@@ -223,12 +223,12 @@ class _Harness {
 
 String? _notice(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(Navigator).first))
-        .read(noticeProvider)
+        .read(noticeProvider).latest
         ?.text;
 
 NoticeLevel? _noticeLevel(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(Navigator).first))
-        .read(noticeProvider)
+        .read(noticeProvider).latest
         ?.level;
 
 /// A button that withdraws [request] through the shared confirm, as the list row does.
@@ -254,15 +254,17 @@ void main() {
       h.session.invoicesSupported = false;
       await h.pump(tester, const SlotScaffold(body: ReceiveView()));
       expect(find.byKey(receiveRequestKey), findsNothing);
-      expect(find.text(_l.phoneRecvAsk), findsNothing);
+      // "Ask for an amount" stays: with epic1 on it makes an epic1 link, no invoice.
+      expect(find.text(_l.deskInvIssueAction), findsNothing);
     });
 
     testWidgets('opens the request form', (tester) async {
       final h = _Harness();
       await h.pump(tester, const SlotScaffold(body: ReceiveView()));
       expect(find.byKey(receiveRequestKey), findsOneWidget);
-      await tester.ensureVisible(find.text(_l.phoneRecvAsk));
-      await tester.tap(find.text(_l.phoneRecvAsk));
+      expect(find.descendant(of: find.byKey(receiveRequestKey), matching: find.text(_l.deskInvIssueAction)), findsOneWidget);
+      await tester.ensureVisible(find.byKey(receiveRequestKey));
+      await tester.tap(find.byKey(receiveRequestKey));
       await tester.pumpAndSettle();
       expect(find.byType(InvoiceRequestScreen), findsOneWidget);
       expect(find.byKey(requestPayerKey), findsOneWidget);
@@ -513,7 +515,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       final levels = <NoticeLevel>[];
-      final sub = h.container(tester).listen<Notice?>(noticeProvider, (_, n) {
+      final sub = h.container(tester).listen<Notice?>(noticeProvider.select((b) => b.latest), (_, n) {
         if (n != null) levels.add(n.level);
       });
       addTearDown(sub.close);
@@ -535,7 +537,7 @@ void main() {
       await h.session.withdrawInvoice(slateId: request.slateId);
       await h.pump(tester, Scaffold(body: _WithdrawHost(request)));
       final levels = <NoticeLevel>[];
-      final sub = h.container(tester).listen<Notice?>(noticeProvider, (_, n) {
+      final sub = h.container(tester).listen<Notice?>(noticeProvider.select((b) => b.latest), (_, n) {
         if (n != null) levels.add(n.level);
       });
       addTearDown(sub.close);
@@ -615,7 +617,7 @@ void main() {
       final request = await h.issue(message: 'Dinner on Friday');
       await details(tester, h, request);
       final levels = <NoticeLevel>[];
-      final sub = h.container(tester).listen<Notice?>(noticeProvider, (_, n) {
+      final sub = h.container(tester).listen<Notice?>(noticeProvider.select((b) => b.latest), (_, n) {
         if (n != null) levels.add(n.level);
       });
       addTearDown(sub.close);
@@ -645,11 +647,6 @@ void main() {
         'expired',
         (FakeWalletSession s, String id) => s.expireIssued(id),
         _l.issuedDetailsExpired,
-      ),
-      (
-        'bounced',
-        (FakeWalletSession s, String id) => s.bounceIssued(id),
-        _l.issuedDetailsBounced,
       ),
     ]) {
       testWidgets('a $name request says so and cannot be withdrawn', (
@@ -704,7 +701,7 @@ void main() {
     testWidgets('an ended request says nothing arrived', (tester) async {
       final h = _Harness();
       final request = await h.issue();
-      await h.session.bounceIssued(request.slateId);
+      await h.session.declineIssued(request.slateId);
       await details(tester, h, request);
       expect(find.text(_l.txDetailsRequestEnded), findsOneWidget);
       expect(find.text(_l.txDetailsCancelledIncoming), findsNothing);
@@ -784,12 +781,13 @@ void main() {
       return (h, request);
     }
 
-    testWidgets('paid is a success with View', (tester) async {
+    testWidgets('paid is info with View: finalized here, not yet confirmed', (tester) async {
       final (h, request) = await onHome(tester);
       await h.session.payIssued(request.slateId);
       await tester.pumpAndSettle();
       expect(_notice(tester), _l.issuerNoticePaid);
-      expect(_noticeLevel(tester), NoticeLevel.success);
+      // A reported event is never shown as success (wallet_notice.dart).
+      expect(_noticeLevel(tester), NoticeLevel.info);
       await tester.tap(
         find.descendant(
           of: find.byKey(noticeKey),
@@ -814,31 +812,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(_notice(tester), _l.issuerNoticeExpired);
       expect(_noticeLevel(tester), NoticeLevel.info);
-    });
-
-    testWidgets('bounced names the payer, with the payment file advice, once', (
-      tester,
-    ) async {
-      final (h, request) = await onHome(tester);
-      await h.session.bounceIssued(request.slateId);
-      await tester.pumpAndSettle();
-      final payer = payerName(const [], request.payerAddress);
-      expect(_notice(tester), _l.issuerNoticeBouncedFrom(payer));
-      expect(_noticeLevel(tester), NoticeLevel.warning);
-      expect(_l.issuerNoticeBouncedFrom(payer), contains('payment file'));
-      // Withdrawn by the app, once; nothing paid.
-      expect(h.session.invoicePayments, 0);
-      expect(h.session.cancelledTxIds, [request.txId]);
-      h.container(tester).read(noticeProvider.notifier).clear();
-      await tester.pumpAndSettle();
-      await h.session.bounceIssued(request.slateId);
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(noticeKey),
-        findsNothing,
-        reason: 'a repeat is the same',
-      );
-      expect(h.session.cancelledTxIds, [request.txId]);
     });
   });
 }

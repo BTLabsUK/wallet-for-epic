@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../devices/device_service.dart' show DeviceSyncTrigger;
 import '../../cancel_final.dart' show CancelResult;
+import '../../epic1.dart' show Epic1LinkMade;
 import 'api.dart';
 import 'devices_state.dart' show deskDeviceHandleProvider;
 import 'desk_store.dart';
@@ -69,7 +70,7 @@ class DeskState {
 
   /// File sends waiting for the recipient's response: the Activity badge.
   int get pendingFiles =>
-      (txs ?? const []).where((t) => t.method == TxMethod.file && t.state == TxState.waitingRecipient && !t.incoming).length;
+      (txs ?? const []).where((t) => t.byFile && t.state == TxState.waitingRecipient && !t.incoming).length;
 
   DeskState copyWith({
     WalletAccount? account,
@@ -368,9 +369,11 @@ class DeskController extends Notifier<DeskState> {
   /// Refresh (Overview, Activity): asks the node now, then reloads everything. Rethrows why the
   /// node could not be asked; the lists are reloaded either way.
   Future<void> syncNow() async {
-    // The other devices are read at the same time, not after the node.
+    // The other devices and the mailboxes are read at the same time, not after the node.
     final devices = ref.read(deskDeviceHandleProvider).service;
     if (devices != null) unawaited(devices.sync(DeviceSyncTrigger.refresh));
+    final mail = api.pairing;
+    if (mail.supported) unawaited(mail.deliveryWake());
     try {
       await api.syncNow();
     } finally {
@@ -647,6 +650,14 @@ class DeskController extends Notifier<DeskState> {
     return result;
   }
 
+  Future<int?> recoveryFee(int id) => api.recoveryFee(id);
+
+  Future<void> recoverTx(int id) async {
+    await api.recoverTx(id);
+    final txs = await api.transactions();
+    state = state.copyWith(txs: txs);
+  }
+
   /// Names a payment, or removes its name (null or blank); the list shows it at once.
   Future<void> setTxLabel(String key, String? label) async {
     await api.setTxLabel(key, label);
@@ -700,6 +711,14 @@ final deskProvider = NotifierProvider<DeskController, DeskState>(DeskController.
 final deskEpic1OnProvider = Provider<bool>((ref) {
   final on = ref.watch(deskProvider.select((s) => (s.account, s.session, s.settings.payments.epic1))).$3;
   return on && ref.read(deskApiProvider).epic1 != null;
+});
+
+/// The open wallet's public epic1 address as a link (index 0), while epic1 is on; null while it
+/// is off.
+final deskEpic1PublicProvider = FutureProvider<Epic1LinkMade?>((ref) async {
+  ref.watch(deskProvider.select((s) => (s.account, s.session)));
+  final epic1 = ref.watch(deskEpic1OnProvider) ? ref.read(deskApiProvider).epic1 : null;
+  return epic1?.publicLink();
 });
 
 /// The confirmations the open wallet's balance counts a coin spendable with (LEPIC's), or the

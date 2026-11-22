@@ -352,6 +352,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
       _RestoreStep.importOffer => _doneStep(context),
     };
     final scaffold = SlotScaffold(
+      mesh: true,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 600), child: body),
@@ -525,15 +526,14 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
               ),
               // Three lines of phrase, this gap and the links make the frame's 168.
               const SizedBox(height: 23),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              // The links take a second line when a large text size makes them wider than the box.
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 4,
                 children: [
                   TrustId(TrustIds.restorePaste, child: _PhraseLink(label: l.commonPaste, onPressed: _pastePhrase)),
                   // The phrase as a QR code (Show QR on the backup screen).
-                  if (offersQrScan(ref)) ...[
-                    const SizedBox(width: 4),
-                    _PhraseLink(key: restoreScanKey, label: l.phoneRestoreScan, icon: KitIcons.scan, onPressed: _scanPhrase),
-                  ],
+                  if (offersQrScan(ref)) _PhraseLink(key: restoreScanKey, label: l.phoneRestoreScan, icon: KitIcons.scan, onPressed: _scanPhrase),
                 ],
               ),
             ],
@@ -590,11 +590,8 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
                     ),
                   ),
                 )
-              : Padding(
-                  padding: EdgeInsets.zero,
-                  // A failure starts the PIN over (the error is its key).
-                  child: PinSetupView(key: ValueKey(_error), onDone: _restore, actionsAtFoot: true),
-                ),
+              // A failure starts the PIN over (the error is its key).
+              : PinSetupView(key: ValueKey(_error), onDone: _restore),
         ),
       ],
     );

@@ -248,8 +248,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   child: Builder(
                     builder: (context) => ListView(
                       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: DockSlack.pad(context, const EdgeInsets.only(bottom: Kit.gutter * 2)),
-                      children: children,
+                      padding: const EdgeInsets.only(bottom: Kit.gutter * 2),
+                      children: [...children, const NoticeSlack()],
                     ),
                   ),
                 ),

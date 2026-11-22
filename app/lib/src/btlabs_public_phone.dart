@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-/// The phone's copy of BT Labs' signed public file (`[support] signed_file`, btlabs-public
-/// FORMAT.md), read as the desktop reads it: once per app run, in the background, verified with
+/// The phone's copy of BT Labs' signed public file (`[support] signed_files`, btlabs-public
+/// FORMAT.md), read as the desktop reads it: once per app run, in the background, from the first
+/// source that gives a copy that verifies ([btlabsPublicUrls], in order), verified with
 /// the keys the app ships ([btlabsKeyring]), never older than the copy kept, which stays in use
 /// when the read is skipped or fails. Only the BT Labs contact's address and the source code link are
 /// taken from it ([useSignedDonation], [useSignedLinks]); the bundled ones stay the fallback.
@@ -22,7 +23,9 @@ import 'updater.dart' show storedUpdateState, updateStateKey;
 /// The last accepted file in the secret store: `{"envelope": …, "state": …}` as JSON text.
 const String btlabsPublicKey = 'app.btlabs_public';
 
-/// Takes the kept copy's contact address, then reads the file once. Node only and Kill switch
+/// Takes the kept copy's contact addresses, then reads the file once: each source in turn until
+/// one answers with a copy that verifies; one that fails, times out or is refused (logged) moves
+/// on to the next, and after a good one no other is read. Node only and Kill switch
 /// read nothing; with Tor on the read goes through tor or not at all (`httpGet`, which also
 /// holds it while tor connects). Never throws, never shows anything: called unawaited at launch.
 Future<void> refreshBtlabsPublicAtStart(
@@ -33,8 +36,8 @@ Future<void> refreshBtlabsPublicAtStart(
   bool Function(String address)? validAddress,
 }) async {
   try {
-    final signed = btlabsPublicUrl;
-    if (signed == null) return; // No signed file in app-config.toml: nothing to read.
+    final sources = btlabsPublicUrls;
+    if (sources.isEmpty) return; // No signed file in app-config.toml: nothing to read.
     final keys = keyring ?? btlabsKeyring;
     final valid = validAddress ?? looksLikeEpicboxAddress;
     final revoked = await _updateRevoked(store);
@@ -47,16 +50,25 @@ Future<void> refreshBtlabsPublicAtStart(
       }
     }
     if (kIsWeb || NetGate.restricted) return;
-    final body = await (fetch ?? fetchBtlabsPublic)(Uri.parse(signed));
-    if (body == null) return;
-    final r = await verifyBtlabsPublic(body, keyring: keys, state: kept?.state, now: (now ?? DateTime.now)().toUtc(), alsoRevoked: revoked);
-    switch (r) {
-      case Rejected(:final reason):
-        logInfo('btlabs', 'btlabs.json not used: ${reason.code}');
-      case Accepted(:final manifest, :final state):
-        await store.write(btlabsPublicKey, jsonEncode({'envelope': body, 'state': state.toJson()}));
-        useSignedDonation(seedContactsFrom(manifest, validAddress: valid));
-        useSignedLinks(manifest);
+    for (final source in sources) {
+      final String? body;
+      try {
+        body = await (fetch ?? fetchBtlabsPublic)(Uri.parse(source));
+      } on Object catch (e) {
+        logInfo('btlabs', 'btlabs.json not read: ${e.runtimeType}');
+        continue;
+      }
+      if (body == null) continue;
+      final r = await verifyBtlabsPublic(body, keyring: keys, state: kept?.state, now: (now ?? DateTime.now)().toUtc(), alsoRevoked: revoked);
+      switch (r) {
+        case Rejected(:final reason):
+          logInfo('btlabs', 'btlabs.json not used: ${reason.code}');
+        case Accepted(:final manifest, :final state):
+          await store.write(btlabsPublicKey, jsonEncode({'envelope': body, 'state': state.toJson()}));
+          useSignedDonation(seedContactsFrom(manifest, validAddress: valid));
+          useSignedLinks(manifest);
+          return;
+      }
     }
   } on Object catch (e) {
     logInfo('btlabs', 'btlabs.json not read: ${e.runtimeType}');

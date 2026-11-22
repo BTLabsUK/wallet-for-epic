@@ -26,7 +26,7 @@ TxEntry _tx(String? to, int time, {TxKind kind = TxKind.sent, TxStatus status = 
   counterparty: to,
   cancellable: false,
   repostable: false,
-  releasable: false,
+  recoverable: false,
 );
 
 void main() {

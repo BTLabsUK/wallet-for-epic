@@ -47,7 +47,7 @@ void main() {
       'When something goes wrong',
       'Maintenance',
     ]);
-    expect(topics, hasLength(DeskFeatures.tor ? 38 : 37));
+    expect(topics, hasLength(DeskFeatures.tor ? 32 : 31));
     expect(topics.map((t) => t.title), contains('What an address looks like'));
     for (final t in topics) {
       expect(helpSections.map((s) => s.id), contains(t.section));
@@ -106,7 +106,7 @@ void main() {
       expect(find.text(s.lede), findsOneWidget);
       expect(find.text(s.title), findsOneWidget, reason: 'head');
     }
-    expect(find.text('5 topics'), findsWidgets, reason: 'Pairing');
+    expect(find.text('6 topics'), findsWidgets, reason: 'Getting started');
     expect(find.text('2 topics'), findsWidgets, reason: 'Maintenance');
     expect(find.text('4 topics'), findsWidgets, reason: 'Troubleshooting, Payments by another wallet, Cancelling a payment and Coins held by another device');
     expect(find.byType(HelpArt), findsNWidgets(6));

@@ -3,7 +3,7 @@
   "@deskE1SetSwitch": {
     "description": "Settings › Payments: the name of the epic1 payment method, on the row with its switch and in the line that says a method is off (a payment format name, kept lowercase)."
   },
-  "deskE1SetInfo": "Pay and get paid with epic1 links, in-person codes and epic1 files. Receive has the link among its other ways. When off, none of them open. All wallets.",
+  "deskE1SetInfo": "Pay and get paid with this wallet’s epic1 address and its links, in person and with epic1 files. Receive shows the epic1 address first. When off, none of them open. All wallets.",
   "@deskE1SetInfo": {
     "description": "The ⓘ text of the epic1 payment method in Settings › Payments."
   },
@@ -11,69 +11,13 @@
   "@deskE1SetSyn": {
     "description": "Settings search: other words that find the epic1 payment method, comma-separated."
   },
-  "deskE1PrintedCodes": "Printed links",
-  "@deskE1PrintedCodes": {
-    "description": "Settings › Transactions › epic1: the row that opens the list of printed payment link codes."
-  },
-  "deskE1PrintedHint": "epic1 links to print or keep. Retire one when it is no longer used.",
-  "@deskE1PrintedHint": {
-    "description": "ⓘ text of the Printed codes row."
-  },
-  "deskE1PrintedCount": "{n} of 32",
-  "@deskE1PrintedCount": {
-    "description": "How many of the 32 printed codes are in use.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "deskE1PrintedNone": "No printed links.",
-  "@deskE1PrintedNone": {
-    "description": "The printed codes panel when there are none."
-  },
-  "deskE1CodeN": "Link {n}",
-  "@deskE1CodeN": {
-    "description": "A printed payment code in the list, numbered from 1.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "deskE1CodeIssued": "Made {date}",
-  "@deskE1CodeIssued": {
-    "description": "When a printed code was made.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "deskE1CodeUsed": "Last paid {date}",
-  "@deskE1CodeUsed": {
-    "description": "When a payment last came to a printed code.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "deskE1LinkTitle": "epic1 link",
   "@deskE1LinkTitle": {
     "description": "Receive: title of the card with this wallet's epic1 payment link."
   },
-  "deskE1LinkSub": "Anyone with epic1 can pay this link.",
-  "@deskE1LinkSub": {
-    "description": "Receive: line under the epic1 link card title."
-  },
   "deskE1CopyLink": "Copy link",
   "@deskE1CopyLink": {
     "description": "Receive: copies the epic1 payment link."
-  },
-  "deskE1AskAmount": "Ask an amount",
-  "@deskE1AskAmount": {
-    "description": "Receive: opens a form to make a link that asks an amount."
   },
   "deskE1MakeLink": "Make link",
   "@deskE1MakeLink": {
@@ -91,27 +35,6 @@
   "deskE1AnyAmount": "Any amount",
   "@deskE1AnyAmount": {
     "description": "Receive: the link lets the payer choose the amount."
-  },
-  "deskE1LanTitle": "Use a server on the local network?",
-  "@deskE1LanTitle": {
-    "description": "Prompt before making a link that names an Epicbox server on the local network."
-  },
-  "deskE1LanBody": "{host} is on the local network. Only payers on the same network can pay this link.",
-  "@deskE1LanBody": {
-    "description": "Body of the local network server prompt.",
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "deskE1UseServer": "Use server",
-  "@deskE1UseServer": {
-    "description": "Confirm button: use the named Epicbox server."
-  },
-  "deskE1OtherWays": "Other ways to receive",
-  "@deskE1OtherWays": {
-    "description": "Receive (epic1 mode): heading over the other ways to receive."
   },
   "deskE1InPerson": "In person",
   "@deskE1InPerson": {
@@ -149,38 +72,13 @@
   "@deskE1To": {
     "description": "Send review row: the epic1 address paid."
   },
-  "deskE1Server": "Server",
-  "@deskE1Server": {
-    "description": "Send review row: the Epicbox server the payment goes through."
-  },
   "deskE1Send": "Send",
   "@deskE1Send": {
     "description": "Send (epic1 mode): button that sends the payment."
   },
-  "deskE1UnknownServerTitle": "Send through this server?",
-  "@deskE1UnknownServerTitle": {
-    "description": "Asked before paying a link whose Epicbox server is not in the wallet's list."
-  },
-  "deskE1UnknownServerBody": "{host} is not in the server list.",
-  "@deskE1UnknownServerBody": {
-    "description": "Body of the unknown server prompt.",
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "deskE1Waiting": "Waiting for the recipient",
   "@deskE1Waiting": {
     "description": "Send (epic1 mode): the payment was posted and waits for the recipient's wallet."
-  },
-  "deskE1NotPosted": "No server took the payment yet.",
-  "@deskE1NotPosted": {
-    "description": "Send (epic1 mode): no server accepted the payment."
-  },
-  "deskE1TryNext": "Try next server",
-  "@deskE1TryNext": {
-    "description": "Send (epic1 mode): posts the payment to the link's next server."
   },
   "deskE1CancelUnlock": "Cancel and unlock",
   "@deskE1CancelUnlock": {
@@ -201,17 +99,5 @@
   "deskE1Back": "Back",
   "@deskE1Back": {
     "description": "Send (epic1 mode): back from the review to the form."
-  },
-  "deskE1PaymentLink": "Payment link",
-  "@deskE1PaymentLink": {
-    "description": "Send (epic1 mode): under the recipient's address once an epic1 link was read, and the method's name in the Payment sent modal."
-  },
-  "deskE1LinkNote": "Note from the recipient",
-  "@deskE1LinkNote": {
-    "description": "Send (epic1 mode): small label over the note the recipient wrote into the payment link."
-  },
-  "deskE1AmountFixed": "Set by the recipient",
-  "@deskE1AmountFixed": {
-    "description": "Send (epic1 mode): badge beside an amount the payment link fixes; it cannot be changed."
   }
 }

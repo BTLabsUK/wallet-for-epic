@@ -20,6 +20,7 @@ import 'package:epic_wallet/src/ui/home_screen.dart' show senderPostedNotice;
 import 'package:epic_wallet/src/ui/theme/protocol.dart' show TimelineState;
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
 import 'package:epic_wallet/src/ui/tx_details_screen.dart' show txExplanation;
+import 'package:epic_wallet/src/wallet/wallet_notice.dart' show WalletNoticeKind;
 import 'package:epic_wallet/src/wallet_service.dart' as core;
 import 'package:epic_wallet/src/wallet_service.dart'
     show
@@ -47,6 +48,7 @@ TxEntry _waiting({
   BigInt? blockHeight,
   core.TxKind kind = core.TxKind.received,
   core.TxFlow flow = core.TxFlow.payment,
+  core.Epic1Via? epic1Via,
 }) => fakeTx(
   slateId: 'posted-1',
   id: 9,
@@ -57,6 +59,7 @@ TxEntry _waiting({
   transport: transport,
   counterparty: transport == 'epicbox' ? 'esSender@epicbox.epiccash.com' : null,
   cancellable: true,
+  epic1Via: epic1Via,
   flow: flow,
   senderReportedPostedAtUnix: reportedAgo == null ? null : _unix(_now.subtract(reportedAgo)),
 );
@@ -112,10 +115,16 @@ void main() {
       expect(senderReportsPosted(_waiting(flow: core.TxFlow.invoice), now: _now), isFalse);
       expect(senderReportsPosted(_waiting(kind: core.TxKind.sent), now: _now), isFalse);
     });
+
+    test('shows for an epic1 receive, which LEPIC lists as a file receive', () {
+      expect(senderReportsPosted(_waiting(transport: 'file', epic1Via: core.Epic1Via.link), now: _now), isTrue);
+      expect(senderReportsPosted(_waiting(kind: core.TxKind.sent), now: _now), isFalse);
+    });
   });
 
   group('LEPIC', () {
     lepic.TransactionDetails details({int? reportedAtMs}) => lepic.TransactionDetails(
+      receivedAtEpic1: false,
       relayCancellable: false,
       txId: 9,
       direction: lepic.TxDirection.incoming,
@@ -125,7 +134,7 @@ void main() {
       amountCredited: BigInt.from(150000000),
       amountDebited: BigInt.zero,
       createdAtMs: 1790000000000,
-      releasable: false,
+      recoverable: false,
       undelivered: false,
       flow: lepic.TxFlow.payment,
       messages: const [],
@@ -228,7 +237,7 @@ void main() {
       c = ProviderContainer(retry: (_, _) => null, overrides: [sessionProvider.overrideWith(() => _Open(session))]);
       addTearDown(c.dispose);
       c.listen(homeProvider, (_, _) {});
-      c.listen(paymentPostedProvider, (_, _) {});
+      c.listen(walletNoticesProvider, (_, _) {});
       await c.read(homeProvider.future);
       await pumpEventQueue();
     }
@@ -238,7 +247,7 @@ void main() {
       final refreshes = session.refreshCalls;
       session.reportPosted(slateId: 'posted-1', kernelExcess: '08abc');
       await pumpEventQueue();
-      expect(c.read(paymentPostedProvider)?.slateId, 'posted-1');
+      expect(c.read(walletNoticesProvider)?.slateId, 'posted-1');
       expect(c.read(homeProvider).value!.transactions.single.senderReportedPostedAtUnix, isNotNull);
       await c.read(homeProvider.future);
       await pumpEventQueue();
@@ -271,7 +280,7 @@ void main() {
       final refreshes = session.refreshCalls;
       session.invoiceEventsController.add(const InvoiceEvent(kind: InvoiceEventKind.receiveSuperseded, slateId: 'x'));
       await pumpEventQueue();
-      expect(c.read(paymentPostedProvider), isNull);
+      expect(c.read(walletNoticesProvider)?.kind, WalletNoticeKind.receiveSuperseded);
       expect(session.refreshCalls, refreshes);
     });
   });

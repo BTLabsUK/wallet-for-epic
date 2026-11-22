@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../log.dart';
 import '../../../trust_ids.dart';
 import '../../widgets/kit.dart';
 import '../../app/tour.dart';
@@ -366,21 +364,6 @@ String ago(AppLocalizations l, DateTime? t) {
   if (d.inMinutes < 60) return l.deskSetFrameMinAgo(d.inMinutes);
   if (d.inHours < 24) return l.deskSetFrameHoursAgo(d.inHours);
   return l.deskSetFrameDaysAgo(d.inDays);
-}
-
-/// Copies [url]; false when the clipboard refused it twice. On Windows another program can
-/// hold the clipboard for a moment (PlatformException), so a refusal is tried once more.
-Future<bool> copyLink(String url) async {
-  for (var attempt = 1; ; attempt++) {
-    try {
-      await Clipboard.setData(ClipboardData(text: url));
-      return true;
-    } on PlatformException catch (e) {
-      logWarn('desk', 'copy refused (attempt $attempt): ${e.code}');
-      if (attempt == 2) return false;
-      await Future<void>.delayed(const Duration(milliseconds: 150));
-    }
-  }
 }
 
 /// A strip entry for the narrow layout.

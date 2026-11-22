@@ -57,10 +57,8 @@ class ContactsMoreButton extends ConsumerWidget {
       leadingIcon: Icon(icon, size: Ctl.iconSm, color: run == null ? c.faint : c.dim),
       child: Text(label, style: run == null ? ts.body.copyWith(color: c.faint) : ts.body),
     );
-    return MenuAnchor(
+    return DeskMenuAnchor(
       consumeOutsideTap: true,
-      onOpen: deskMenuOpened,
-      onClose: deskMenuClosed,
       menuChildren: [
         item(deskContactsImportKey, EIcons.fileDown, l.contactsImport, () => deskImportContacts(context)),
         item(deskContactsExportKey, EIcons.fileUp, l.contactsExport, canExport ? () => deskExportContacts(context) : null),

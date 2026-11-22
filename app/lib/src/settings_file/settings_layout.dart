@@ -7,6 +7,7 @@
 /// file, named once in a notice).
 library;
 
+import '../epic1_address.dart';
 import '../tor_build.dart';
 
 /// Why a value was not used. Each has its own sentence in the notices.
@@ -239,9 +240,11 @@ const List<SettingsKey> settingsKeys = [
   // (`plain_http_nodes.dart`); left out while there is none.
   SettingsKey('node.plain_http', TextListKind(checkNodeAddress), byDefault: <String>[]),
   SettingsKey('epicbox.servers', TextListKind(checkEpicboxServer)),
-  // The relays of epic1 links and codes the user pressed "Use server" for (`epic1_hosts.dart`);
-  // left out while there is none.
-  SettingsKey('epicbox.accepted', TextListKind(checkEpicboxServer), byDefault: <String>[]),
+  // [mailboxes]: the epic1 mailbox list is app-config.toml's `shipped` plus `added` minus
+  // `removed` (Settings › Network & privacy › Mailboxes, `mailboxes.dart`); each left out while
+  // empty.
+  SettingsKey('mailboxes.added', TextListKind(checkEpicboxServer), byDefault: <String>[]),
+  SettingsKey('mailboxes.removed', TextListKind(checkEpicboxServer), byDefault: <String>[]),
   SettingsKey('online.status_site', BoolKind()),
   SettingsKey('online.update_check', BoolKind()),
   SettingsKey('online.price', BoolKind()),
@@ -265,7 +268,8 @@ const Set<String> retiredSettingsTables = {'donate'};
 const Map<String, List<String>> keyComments = {
   'online.announcements': ['# Messages from BT Labs (Settings › Advanced › Announcements). Absent = on.'],
   'node.plain_http': ['# Nodes at a shared address (100.64.x.x: Tailscale) you agreed to reach over plain, unencrypted http.'],
-  'epicbox.accepted': ['# Servers of payment links and codes you agreed to send through ("Use server").'],
+  'mailboxes.added': ['# Mailboxes you added to the default list (Settings › Network & privacy › Mailboxes).'],
+  'mailboxes.removed': ['# Default mailboxes you removed from the list.'],
   'network.mode': ['# Network mode: tor_only, node_only or kill_switch (Settings › Advanced › Network). Absent = normal.'],
 };
 
@@ -325,6 +329,7 @@ const List<SettingsKey> configKeys = [
   SettingsKey('epicbox.tor_connect_timeout_s', _seconds),
   SettingsKey('epicbox.onion_discovery_timeout_s', _seconds),
   SettingsKey('epicbox.onion_discovery_retry_s', _seconds),
+  SettingsKey('epicbox.collect_every_s', _seconds),
   SettingsKey('epicbox.listener_heal_after_s', _seconds),
   SettingsKey('epicbox.listener_heal_max_s', _seconds),
   SettingsKey('epicbox.listener_held_rounds', IntKind(min: 1, max: 64), byDefault: 8),
@@ -332,6 +337,8 @@ const List<SettingsKey> configKeys = [
   SettingsKey('epicbox.resume_reconnect_after_s', IntKind(min: 5, max: 86400), byDefault: 60),
   SettingsKey('epicbox.mux', BoolKind(), byDefault: true),
   SettingsKey('epicbox.mux_waiting_check_s', IntKind(min: 1, max: 86400), byDefault: 300),
+  // [mailboxes]: the default epic1 mailbox list, the CLI's (`lepic-config.toml`).
+  SettingsKey('mailboxes.shipped', TextListKind(checkEpicboxServer, minLength: 1)),
   // [http]: the Link · HTTP listener and HTTP sends.
   SettingsKey('http.listen_port', _port),
   SettingsKey('http.header_timeout_s', _seconds),
@@ -387,7 +394,8 @@ const List<SettingsKey> configKeys = [
   SettingsKey('support.tor_timeout_s', _seconds, requiredWith: ['support.report']),
   SettingsKey('support.report', _url, byDefault: ''),
   SettingsKey('support.donation', TextKind(_donation), byDefault: ''),
-  SettingsKey('support.signed_file', _url, byDefault: ''),
+  SettingsKey('support.donation_epic1', TextKind(_donationEpic1), byDefault: ''),
+  SettingsKey('support.signed_files', _urls, byDefault: <String>[]),
   // [announcements]: no feed, no announcements and no switch.
   SettingsKey('announcements.first_check_s', _seconds, requiredWith: ['announcements.feed']),
   SettingsKey('announcements.check_every_h', IntKind(min: 1, max: 720), requiredWith: ['announcements.feed']),
@@ -430,18 +438,12 @@ const List<SettingsKey> configKeys = [
   SettingsKey('contacts.stale_after_days', IntKind(min: 1, max: 3650), byDefault: 7),
   // ... and, after the check, waits this long for the answers
   SettingsKey('contacts.check_wait_s', IntKind(min: 15, max: 3600), byDefault: 120),
-  // ... the foreground check reads a contact with something in flight this often, and every
-  // contact at these waits, one more each check that finds nothing
-  SettingsKey('contacts.in_flight_check_s', IntKind(min: 15, max: 3600), byDefault: 45),
-  SettingsKey('contacts.idle_check_s', IntListKind(min: 15, max: 3600), byDefault: [45, 90, 180, 300]),
   // ... and a contact's message that fails to apply is held for this many attempts and seconds
   SettingsKey('contacts.hold_attempts', IntKind(min: 1, max: 100), byDefault: 3),
   SettingsKey('contacts.hold_patience_s', IntKind(min: 1, max: 604800), byDefault: 180),
   // ... then kept on this device, up to this size in all and this long
   SettingsKey('contacts.quarantine_max_bytes', IntKind(min: 1, max: 67108864), byDefault: 16777216),
   SettingsKey('contacts.quarantine_keep_days', IntKind(min: 1, max: 3650), byDefault: 30),
-  // ... and a collect stopped at a mailbox's limit repeats this many times
-  SettingsKey('contacts.collect_repeats', IntKind(min: 0, max: 50), byDefault: 5),
   // [camera]: the desktop QR scan's picture checks (`desktop_qr_camera.dart`): no first frame,
   // no frame, the same frame, a black picture, each for this long
   SettingsKey('camera.first_frame_ms', IntKind(min: 500, max: 60000), byDefault: 6000),
@@ -458,6 +460,11 @@ const _statusSite = ['status.directory', 'status.icons', 'status.price'];
 
 /// An Epicbox address, or empty: no BT Labs contact.
 ValueProblem? _donation(String v) => v.isEmpty ? null : checkEpicboxAddress(v);
+
+/// A bare mainnet epic1 address, or empty: the BT Labs contact has no epic1 address. Only
+/// `app-config.toml` has the key, and its problems stop the build rather than show a notice,
+/// so it reuses [ValueProblem.notText].
+ValueProblem? _donationEpic1(String v) => v.isEmpty || isEpic1Address(v) ? null : ValueProblem.notText;
 
 final Map<String, SettingsKey> settingsKeysByPath = {for (final k in settingsKeys) k.path: k};
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The first-run tour is offered (a toast with Show me) only on a fresh install's first run: never after an
+// The first-run tour is offered (a notice with Start tour) only on a fresh install's first run: never after an
 // update of an install that has data (wallets, settings, the first-start answer), whatever older version
 // wrote it, and never on a second launch. Settling it changes nothing else in the store.
 import 'package:epic_wallet/src/first_run_tour.dart';
@@ -45,8 +45,9 @@ void main() {
   test('a fresh install: the tour is offered on the first run, and never on the next', () async {
     final store = MemorySecretStore();
     expect(await _launch(store), isTrue);
-    expect(store.values[_seenKey], 'true');
+    expect(store.values[_seenKey], isNull, reason: 'the offer marks nothing until it is answered');
     expect(await _launch(store), isFalse);
+    expect(store.values[_seenKey], 'true', reason: 'the next launch finds an install that ran before');
   });
 
   test('a fresh install whose first run never opened it (left Home first): not on the second launch', () async {

@@ -10,11 +10,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../models.dart' show InvoiceEvent, InvoiceEventKind, TxEntry, WalletError;
+import '../models.dart' show TxEntry;
 import '../ui/devices/device_parts.dart' show registerPhoneDeviceInviteHandler, unregisterPhoneDeviceInviteHandler;
-import '../ui/notices.dart' show NoticeLevel, noticeProvider;
 import '../network_gate.dart';
-import '../pairing_providers.dart' show requestPassOnProvider;
 import '../providers.dart';
 import '../settings.dart';
 import 'device_providers.dart';
@@ -47,18 +45,12 @@ final deviceServiceProvider = Provider<DeviceService?>((ref) {
   if (session == null || config == null) return null;
   final service = DeviceService(
     // In Tor only the channel waits for tor, so nothing reaches a link server directly.
-    host: SessionDeviceHost(session, online: () => !NetGate.epicboxOff && NetGate.linkedDevices && !torOnlyWaiting),
+    host: SessionDeviceHost(session, online: () => !NetGate.mailboxesOff && NetGate.linkedDevices && !torOnlyWaiting),
     store: DeviceStore(ref.watch(secretStoreProvider), chain: config.chain, walletId: config.walletId),
     defaultName: phoneDeviceName(),
     nameWithCode: _strings().devicesNameWithCode,
   );
   ref.onDispose(service.dispose);
-  // A request to pair from someone not in this phone's contacts goes to the linked device
-  // before it is dismissed here.
-  final passOn = ref.read(requestPassOnProvider)..run = service.passOnRequest;
-  ref.onDispose(() {
-    if (passOn.run == service.passOnRequest) passOn.run = null;
-  });
   // Coins another device starts or stops holding change Home's balance: read it again.
   var held = session.heldOutputs;
   final sub = service.changes.listen((_) {
@@ -68,39 +60,8 @@ final deviceServiceProvider = Provider<DeviceService?>((ref) {
     if (ref.exists(homeProvider)) unawaited(ref.read(homeProvider.notifier).reload());
   });
   ref.onDispose(sub.cancel);
-  // Notices that reached this device only go to the linked device; what it passed on is
-  // applied here: the sender's report as if it came here, a request to pay as a notice.
-  // A core without invoices has no events to pass on.
-  StreamSubscription<InvoiceEvent>? events;
-  try {
-    events = session.invoiceEvents().listen((e) {
-      final kind = switch (e.kind) {
-        InvoiceEventKind.paymentPosted => ForwardKind.posted,
-        InvoiceEventKind.paymentCancelled => ForwardKind.cancelled,
-        InvoiceEventKind.paymentDeclined => ForwardKind.declined,
-        InvoiceEventKind.received => ForwardKind.invoice,
-        _ => null,
-      };
-      if (kind != null) unawaited(service.forward(kind, e.slateId, kernel: e.kernelExcess));
-    }, onError: (_) {});
-  } on WalletError {
-    events = null;
-  }
-  ref.onDispose(() => events?.cancel());
-  final forwarded = service.forwarded.listen((n) {
-    final event = InvoiceEvent(kind: InvoiceEventKind.paymentPosted, slateId: n.slateId, kernelExcess: n.kernel);
-    switch (n.kind) {
-      case ForwardKind.posted:
-        unawaited(ref.read(paymentPostedProvider.notifier).forwarded(event));
-      case ForwardKind.cancelled:
-        unawaited(ref.read(paymentCancelledProvider.notifier).forwarded(event));
-      case ForwardKind.declined:
-        if (ref.exists(homeProvider)) unawaited(ref.read(homeProvider.notifier).reload());
-      case ForwardKind.invoice:
-        ref.read(noticeProvider.notifier).show(_strings().devicesForwardedInvoice(n.device), level: NoticeLevel.info);
-    }
-  });
-  ref.onDispose(forwarded.cancel);
+  // Notices that reached this device only, and what the linked device passed on, go through
+  // the one notice handler ([walletNoticesProvider]).
   // Opened or unlocked: one read, then every 5 s while on screen.
   unawaited(service.load().then((_) => service.sync(DeviceSyncTrigger.unlock)));
   service.setForeground(WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused);

@@ -20,6 +20,9 @@ import 'package:epic_wallet/src/pairing_providers.dart' show PairNet, pairNetPro
 import 'package:epic_wallet/src/ui/receive_screen.dart'
     show ReceiveTab, receiveTabProvider;
 import 'package:epic_wallet/src/ui/server_list_sheet.dart' show ServerListSheet;
+import 'package:epic_wallet/src/ui/node_notices.dart';
+import 'package:epic_wallet/src/ui/notices.dart' show NoticeLevel, noticeProvider;
+import 'package:epic_wallet/src/ui/state_notices.dart';
 import 'package:epic_wallet/src/ui/network_mode_phone.dart' show networkModeChangeKey, networkModeMarkKey, networkModeRowKey, networkSectionKey;
 import 'package:epic_wallet/src/ui/shell_header.dart';
 import 'package:epic_wallet/src/ui/status.dart';
@@ -641,13 +644,13 @@ void main() {
       expect(_label(tester, directIconKey), 'Link, Off (Node only)');
       // Calm: faint with a slash, no problem colour.
       expect(_dot(tester, epicboxStatusKey), _tokens(tester).faint);
-      expect(_tip_(tester, epicboxStatusKey), 'Turned off by the network mode. Change it in Settings\u00a0›\u00a0Network & privacy.');
+      expect(_tip_(tester, epicboxStatusKey), 'Turned off by the connection mode. Change it in Settings\u00a0›\u00a0Network & privacy.');
       await tester.tap(find.byKey(nodeStatusKey));
       await tester.pumpAndSettle();
       final line = find.descendant(of: find.byKey(connectionsSheetKey), matching: find.byKey(networkModeMarkKey));
       expect(line, findsOneWidget);
-      expect(find.descendant(of: line, matching: find.text('Network mode: Node only')), findsOneWidget);
-      expect(_label(tester, networkModeMarkKey), 'Network mode: Node only');
+      expect(find.descendant(of: line, matching: find.text('Connection mode: Node only')), findsOneWidget);
+      expect(_label(tester, networkModeMarkKey), 'Connection mode: Node only');
       expect(_hint(tester, networkModeMarkKey), 'Only the node in use. Epicbox, Link, updates and price are off.');
       expect(find.descendant(of: line, matching: find.text(_l.netMarkChange)), findsOneWidget);
       // Quiet: one line under the title, above the first service row.
@@ -664,7 +667,7 @@ void main() {
       expect(_label(tester, directIconKey), 'Link, Off (Kill switch)');
       await tester.tap(find.byKey(epicboxStatusKey));
       await tester.pumpAndSettle();
-      expect(find.descendant(of: find.byKey(networkModeMarkKey), matching: find.text('Network mode: Kill switch')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(networkModeMarkKey), matching: find.text('Connection mode: Kill switch')), findsOneWidget);
       await tester.tap(find.descendant(of: find.byKey(connectionsSheetKey), matching: find.text('Epicbox, Off (Kill switch)')));
       await tester.pumpAndSettle();
       expect(find.byKey(networkSectionKey), findsOneWidget);
@@ -913,10 +916,8 @@ void main() {
   group('message checks on the connections sheet footer', () {
     final delay = appConfig.checkShowAfter;
     final lines = {
-      '3 messages read': const CheckOutcome(messages: 3),
       '2 messages left for the next check': const CheckOutcome(held: 2),
       '1 message could not be read': const CheckOutcome(unreadable: 1),
-      'More messages wait for the next check': const CheckOutcome(capped: 1),
     };
 
     Future<void> openSheet(WidgetTester tester, MessageChecks checks) async {
@@ -940,23 +941,21 @@ void main() {
       return c;
     }
 
-    for (final net in [PairNet.epicboxOff, PairNet.offline]) {
-      testWidgets('with Epicbox ${net.name}, the footer says nothing about checks', (tester) async {
-        final checks = make();
-        await _pump(tester, checks: checks, pairNet: net);
-        await tester.tap(find.byKey(nodeStatusKey));
-        await tester.pumpAndSettle();
-        await checks.run(CheckSource.collect, () async => 1, outcomeOf: (_) => const CheckOutcome(messages: 3));
-        await settle(tester);
-        expect(inSheet('Checked'), findsNothing);
-        expect(inSheet('3 messages read'), findsNothing);
-        expect(find.byKey(messageCheckRowKey), findsNothing);
-      });
-    }
+    testWidgets('Offline: the footer says nothing about checks', (tester) async {
+      final checks = make();
+      await _pump(tester, checks: checks, pairNet: PairNet.offline);
+      await tester.tap(find.byKey(nodeStatusKey));
+      await tester.pumpAndSettle();
+      await checks.run(CheckSource.collect, () async => 1, outcomeOf: (_) => const CheckOutcome(held: 2));
+      await settle(tester);
+      expect(inSheet('Checked'), findsNothing);
+      expect(inSheet('2 messages left'), findsNothing);
+      expect(find.byKey(messageCheckRowKey), findsNothing);
+    });
 
     testWidgets('no check yet: the footer says nothing', (tester) async {
       await openSheet(tester, make());
-      for (final t in ['Checking messages', 'Checked', 'messages', 'could not be read', 'More messages']) {
+      for (final t in ['Checking messages', 'Checked', 'messages', 'could not be read']) {
         expect(inSheet(t), findsNothing, reason: t);
       }
     });
@@ -983,7 +982,7 @@ void main() {
       await openSheet(tester, checks);
       await expectLater(checks.run<int>(CheckSource.drain, () async => throw StateError('x'), outcomeOf: (_) => const CheckOutcome()), throwsStateError);
       await settle(tester);
-      expect(inSheet("Can't reach"), findsNothing);
+      expect(inSheet('Cannot reach'), findsNothing);
       expect(find.byIcon(Icons.error_outline), findsNothing);
       // Its show-after timer would outlive the test.
       checks.forget(CheckSource.drain);
@@ -997,7 +996,7 @@ void main() {
         throwsStateError,
       );
       await settle(tester);
-      expect(inSheet("Can't reach Epicbox · payments may wait"), findsOneWidget);
+      expect(inSheet('Cannot reach Epicbox · payments may wait'), findsOneWidget);
       expect(inSheet('Checked just now'), findsNothing);
       await tester.ensureVisible(find.byKey(messageCheckRowKey));
       await tester.pumpAndSettle();
@@ -1034,6 +1033,96 @@ void main() {
       for (final other in lines.keys) {
         expect(inSheet(other), findsNothing, reason: other);
       }
+    });
+  });
+
+  // Home's notices while the network stands still: the desktop Overview's, raised into the
+  // slot by NodeNotices, tagged, warning or note, staying, with the way to fix it.
+  group('state notices on Home', () {
+    String? shown(WidgetTester tester, String tag) {
+      final ref = ProviderScope.containerOf(tester.element(find.byType(NodeNotices)));
+      final n = ref.read(noticeProvider).tagged(tag);
+      return n == null ? null : '${n.title}|${n.text}|${n.level.name}|${n.persistent}|${n.action?.label}';
+    }
+
+    void clear(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(NodeNotices))).read(noticeProvider.notifier).clear();
+
+    testWidgets('a node that does not answer: a staying warning with Node settings', (tester) async {
+      await _pump(tester, tip: AsyncError(StateError('down'), StackTrace.empty), child: const NodeNotices());
+      await tester.pump();
+      await tester.pump();
+      expect(
+        shown(tester, nodeDownNoticeTag),
+        '${_l.deskOvCantReachNode('node.example.org')}|${_l.deskOvCantReachNodeText}|warning|true|${_l.deskOvNodeSettings}',
+      );
+      expect(shown(tester, waitingForTorNoticeTag), isNull);
+      clear(tester);
+    });
+
+    testWidgets('a node that answers: no notice', (tester) async {
+      await _pump(tester, child: const NodeNotices());
+      await tester.pump();
+      expect(shown(tester, nodeDownNoticeTag), isNull);
+      expect(shown(tester, waitingForTorNoticeTag), isNull);
+    });
+
+    testWidgets('Tor only, Tor not up yet: a staying note with Change, no node notice', (tester) async {
+      await _pump(
+        tester,
+        tip: AsyncError(StateError('down'), StackTrace.empty),
+        advanced: const AdvancedPrefs(networkMode: NetworkMode.torOnly),
+        tor: _torStarting,
+        child: const NodeNotices(),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(shown(tester, waitingForTorNoticeTag), 'null|${_l.netBlockWaitingForTorLong}|info|true|${_l.netChangeLink}');
+      expect(shown(tester, nodeDownNoticeTag), isNull);
+      clear(tester);
+    }, skip: !torBuilt);
+  });
+
+  // A state's notice once per spell, on both platforms (state_notices.dart).
+  group('state notice spells', () {
+    test('raised at the start, cleared at the end, closed waits for the next spell', () {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final spells = c.read(stateNoticeSpellsProvider.notifier);
+      final notices = c.read(noticeProvider.notifier);
+      var raised = 0;
+      void raise() {
+        raised++;
+        notices.show('down', level: NoticeLevel.warning, persistent: true, tag: nodeDownNoticeTag);
+      }
+
+      spells.follow(nodeDownNoticeTag, 'a', raise);
+      expect(raised, 1);
+      expect(c.read(noticeProvider).tagged(nodeDownNoticeTag), isNotNull);
+      // The same words again: nothing new.
+      spells.follow(nodeDownNoticeTag, 'a', raise);
+      expect(raised, 1);
+      // New words while it is up: raised again in place.
+      spells.follow(nodeDownNoticeTag, 'b', raise);
+      expect(raised, 2);
+      // Closed: other words in the same spell bring it back no more.
+      notices.dismissTag(nodeDownNoticeTag);
+      spells.follow(nodeDownNoticeTag, 'c', raise);
+      expect(raised, 2);
+      expect(c.read(noticeProvider).tagged(nodeDownNoticeTag), isNull);
+      // The state ends, and starts again: a new spell.
+      spells.follow(nodeDownNoticeTag, null, raise);
+      spells.follow(nodeDownNoticeTag, 'c', raise);
+      expect(raised, 3);
+      // Ended while up: the notice goes with it.
+      spells.follow(nodeDownNoticeTag, null, raise);
+      expect(c.read(noticeProvider).tagged(nodeDownNoticeTag), isNull);
+      // Forgotten after a press that closed it: the next words raise it again.
+      spells.follow(nodeDownNoticeTag, 'd', raise);
+      notices.dismissTag(nodeDownNoticeTag);
+      spells.forget(nodeDownNoticeTag);
+      spells.follow(nodeDownNoticeTag, 'd', raise);
+      expect(raised, 5);
+      notices.clear();
     });
   });
 }

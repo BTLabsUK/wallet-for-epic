@@ -1,26 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
-// Server settings a pasted or typed value controls: Connection servers must never point the
-// pairing words at this device or its local network in any spelling, nor leak an onion name with
-// Tor off; a node address must never hide its host; the local node relay must serve only the
+// Server settings a pasted or typed value controls: a mailbox must never be added at this device
+// or its local network in any spelling; a node address must never hide its host; the local node relay must serve only the
 // wallet.
 
 import 'dart:io';
 
+import 'package:epic_wallet/src/mailboxes.dart' show MailboxRefusal, checkTypedMailbox;
 import 'package:epic_wallet/src/net/lan_node_relay.dart';
 import 'package:epic_wallet/src/settings_file/plain_http_nodes.dart';
 import 'package:epic_wallet/src/server_list.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _chosen = ['epicbox.epiccash.com'];
-
-({List<String>? next, SelectionRefusal? refusal}) _add(String typed, {bool torOn = false}) {
-  final value = typedRelayLabel(typed);
-  if (value == null) return (next: null, refusal: null);
-  return toggleSelection(ServerKind.relay, _chosen, value, 3, torOn: torOn);
-}
-
 void main() {
-  group('connection servers', () {
+  group('mailboxes', () {
     // Each one reaches this device or its own network; most are spelt to look like a name.
     const local = [
       '127.0.0.1',
@@ -41,19 +33,11 @@ void main() {
       'wfe.localhost',
     ];
     for (final typed in local) {
-      test('never_meets_on_the_local_address_$typed', () {
-        final r = _add(typed);
-        expect(r.next, isNull, reason: 'became ${r.next}');
+      test('never_adds_the_local_address_$typed', () {
+        final r = checkTypedMailbox(typed, 1);
+        expect(r.refusal, anyOf(MailboxRefusal.local, MailboxRefusal.notAnAddress), reason: 'became ${r.host}');
       });
     }
-
-    test('an_onion_server_needs_tor_in_every_spelling', () {
-      final onion = '${'a' * 55}d.onion';
-      for (final typed in [onion, onion.toUpperCase(), 'wss://$onion', 'https://$onion/', '$onion:443']) {
-        expect(_add(typed).next, isNull, reason: typed);
-        expect(_add(typed, torOn: true).next, isNotNull, reason: typed);
-      }
-    });
 
     test('a_value_with_a_path_user_or_scheme_trick_is_no_server', () {
       for (final typed in [

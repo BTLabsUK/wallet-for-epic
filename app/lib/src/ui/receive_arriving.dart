@@ -11,7 +11,6 @@ import '../amount.dart' show epicUnit;
 import '../initials.dart' show nameInitials;
 import '../l10n.dart';
 import '../network_gate.dart' show NetGate;
-import '../pairing_providers.dart' show PairNet, pairNetProvider;
 import '../providers.dart';
 import '../settings.dart' show clockProvider;
 import '../trust_ids.dart';
@@ -59,7 +58,6 @@ class ReceiveArrivalSheet extends ConsumerWidget {
       who: who,
       target: confirmationsTargetOf(ref),
       wait: tip == null ? BlockWait.none : ref.read(blockWatchProvider).waitOf(tx, now: now, tip: tip),
-      paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
       killSwitch: NetGate.killSwitch,
     );
     final initials = who == null || who.isEmpty ? '' : nameInitials(who, count: 2, phone: true);

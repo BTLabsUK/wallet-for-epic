@@ -46,7 +46,9 @@ class PairFlowPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final padding = DockSlack.pad(context, const EdgeInsets.fromLTRB(Kit.gutter, 8, Kit.gutter, Kit.gutter));
+    // The slack is the list's alone: it lets the content scroll clear of a passing notice. The
+    // pinned buttons keep their place, or the slack would push them (and the list) off screen.
+    const padding = EdgeInsets.fromLTRB(Kit.gutter, 8, Kit.gutter, Kit.gutter);
     final content = Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: phoneFrameBreakpoint),
@@ -63,13 +65,13 @@ class PairFlowPage extends StatelessWidget {
             ),
             Expanded(
               child: ListView(
-                padding: bottom == null ? padding : padding.copyWith(bottom: Kit.gutter),
+                padding: padding,
                 children: children,
               ),
             ),
             if (bottom != null)
               Padding(
-                padding: EdgeInsets.fromLTRB(Kit.gutter, 0, Kit.gutter, padding.bottom),
+                padding: const EdgeInsets.fromLTRB(Kit.gutter, 0, Kit.gutter, Kit.gutter),
                 child: bottom,
               ),
           ],

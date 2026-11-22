@@ -77,12 +77,18 @@ String epic1Unwrap(String text) {
   return text;
 }
 
-/// Whether [text] names an epic1 address with no way to reach it: the bare address, or an
-/// `epic:` link with no query (no server). LEPIC pays only a link that names a server.
-bool epic1AddressOnly(String text) {
-  final t = epic1Unwrap(text.trim()).toLowerCase();
-  return _epic1Bare.hasMatch(t) || (_epic1Link.hasMatch(t) && !t.contains('?'));
+/// [text] as the `epic:` link LEPIC reads: a bare epic1 address (`epic1…`, any case) gets the
+/// scheme (and loses the one `/` a web page may leave) and is paid as a link without an
+/// amount; anything else comes back unwrapped.
+String epic1AsLink(String text) {
+  final t = epic1Unwrap(text.trim());
+  if (!_epic1Bare.hasMatch(t.toLowerCase())) return t;
+  return 'epic:${t.endsWith('/') ? t.substring(0, t.length - 1) : t}';
 }
+
+/// The bare epic1 address in [text] (a link or an address), for a short form beside a method
+/// name: no scheme, no query.
+String epic1Bare(String text) => epic1AsLink(text).replaceFirst(RegExp(r'^epic:(//)?'), '').split('?').first;
 
 /// Whether [text] has the shape of an epic1 link a contact holds (`epic:epic1…`), with no
 /// whitespace; of [network] when one is named (`tepic1` off mainnet). A contacts file and a

@@ -11,9 +11,6 @@ import 'package:crypto/crypto.dart';
 
 import '../contact_label.dart';
 import '../contact_store.dart';
-import '../name_service/pins.dart';
-import '../name_service/link_payments.dart' show LinkPaymentRecords;
-import '../name_service/wire.dart' show Payreq;
 import '../legacy/gui_contacts.dart';
 import '../recipient.dart';
 import '../sealed_file.dart';
@@ -21,7 +18,6 @@ import '../seed_contacts.dart';
 import '../wallet_service.dart';
 import 'domain_check_book.dart';
 import 'export.dart';
-import 'name_service_pins.dart';
 import 'merge.dart';
 import 'meta_store.dart';
 import 'relay_move_book.dart';
@@ -124,11 +120,21 @@ int mergeBackupContacts(
   for (var i = 0; i < book.length; i++) {
     final e = book[i];
     final box = e.epicbox;
-    if (box == null || e.http != null || e.tor != null || e.epic1 != null) continue;
-    if (!stock.any((s) => s.name == e.name && s.note == e.note && _addressKey(s.address) == _addressKey(box))) continue;
+    if (box == null || e.http != null || e.tor != null) continue;
+    // The seed's epic1 link, or none (a seed written before epic1), is still the app's.
+    bool stockOf(SeedContact s) =>
+        s.name == e.name && s.note == e.note && _addressKey(s.address) == _addressKey(box) && (e.epic1 == null || e.epic1 == s.epic1Link);
+    if (!stock.any(stockOf)) continue;
     final from = theirs.where((c) => c.name.trim().isNotEmpty && _sharesAddress(c, e)).firstOrNull;
     if (from == null) continue;
-    final next = ContactFields(id: e.id, name: from.name.trim(), epicbox: box, note: _trimmed(from.note), label: ContactLabel.fromStored(from.label));
+    final next = ContactFields(
+      id: e.id,
+      name: from.name.trim(),
+      epicbox: box,
+      epic1: e.epic1,
+      note: _trimmed(from.note),
+      label: ContactLabel.fromStored(from.label),
+    );
     if (next == e) continue;
     book[i] = next;
     n++;
@@ -419,10 +425,11 @@ class WalletHistory {
   }
 
   /// Gives this wallet each of [seeds] once, in the shared book: a seed the wallet already
-  /// had is not added again (a deleted one never comes back), and a contact with the seed's
-  /// address already in the book becomes the seed (nothing added). A seed's entry the user
-  /// left untouched follows a new address (the signed btlabs.json's), as on the desktop; an
-  /// edited one is left alone. Does nothing without the shared book.
+  /// had is not added again (a deleted one never comes back), and a contact with one of the
+  /// seed's addresses already in the book becomes the seed (nothing added). A seed's entry
+  /// the user left untouched follows new addresses (the signed btlabs.json's, or an epic1
+  /// address a newer app ships), as on the desktop; an edited one is left alone. Does nothing
+  /// without the shared book.
   Future<void> seedContacts(List<SeedContact> seeds) async {
     final shared = _shared;
     // A closed book is not written; the seeds come with the next wallet that opens it.
@@ -432,32 +439,54 @@ class WalletHistory {
         await _followSeed(shared, s);
         continue;
       }
-      if (!shared.list().any((c) => c.epicbox == s.address)) {
-        await shared.save(ContactFields(name: s.name, epicbox: s.address, note: s.note));
-      }
+      final link = s.epic1Link;
+      final same = shared.list().where((c) => c.epicbox == s.address || (link != null && c.epic1 == link)).firstOrNull;
+      if (same == null) await shared.save(ContactFields(name: s.name, epicbox: s.address, epic1: link, note: s.note));
+      // An entry already there is recorded with the epic1 link it has: one without the seed's
+      // gains it on the next open when it is untouched.
+      final wrote = same == null ? link : same.epic1;
       await _store.update((m) {
         m.seededContacts.add(s.id);
         m.seededAddresses[s.id] = s.address;
+        if (wrote != null) m.seededEpic1[s.id] = wrote;
       });
     }
   }
 
-  /// Moves the untouched book entry of the seed [s] to its address now: the seed's name and
-  /// note, one Epicbox address and nothing else, at the address this wallet last wrote. A
-  /// wallet seeded before that was recorded knows no address: there the entry follows when
-  /// only the server moved (same key).
+  /// Moves the book entry of the seed [s] to its addresses now. Its addresses untouched: its
+  /// Epicbox address the one this wallet last wrote (or the seed's), and its epic1 link the one
+  /// this wallet last wrote (none for a seed written before epic1) or the seed's. A name, note,
+  /// HTTP or Tor address the user set stays as it is; an address the user changed by hand is no
+  /// longer the seed's, so the entry is left alone. A wallet seeded before the Epicbox address was
+  /// recorded knows none: there the entry follows when only the server moved (same key). A
+  /// seed without epic1 leaves the entry's as it is.
   Future<void> _followSeed(ContactStore shared, SeedContact s) async {
     final was = meta.seededAddresses[s.id];
-    if (was == s.address) return;
+    final wasLink = meta.seededEpic1[s.id];
+    final link = s.epic1Link;
+    if (was == s.address && (link == null || wasLink == link)) return;
     String key(String a) => a.split('@').first;
+    bool boxUntouched(String box) {
+      if (box == s.address) return true;
+      return was != null ? box == was : key(box) == key(s.address);
+    }
+
     final entry = shared.list().where((c) {
       final box = c.epicbox;
-      if (box == null || c.http != null || c.tor != null || c.name != s.name || c.note != s.note) return false;
-      return was != null ? box == was : box != s.address && key(box) == key(s.address);
+      if (box == null) return false;
+      return boxUntouched(box) && (c.epic1 == wasLink || (link != null && c.epic1 == link));
     }).firstOrNull;
-    if (entry != null) await shared.save(entry.copyWith(epicbox: s.address));
-    if (entry != null || shared.list().any((c) => c.epicbox == s.address)) {
-      await _store.update((m) => m.seededAddresses[s.id] = s.address);
+    if (entry != null && (entry.epicbox != s.address || (link != null && entry.epic1 != link))) {
+      await shared.save(entry.copyWith(epicbox: s.address, epic1: link)); // name and note stay the user's
+    }
+    final book = shared.list();
+    final boxThere = entry != null || book.any((c) => c.epicbox == s.address);
+    final linkThere = link != null && (entry != null || book.any((c) => c.epic1 == link));
+    if (boxThere || linkThere) {
+      await _store.update((m) {
+        if (boxThere) m.seededAddresses[s.id] = s.address;
+        if (linkThere) m.seededEpic1[s.id] = link;
+      });
     }
   }
 
@@ -467,13 +496,6 @@ class WalletHistory {
   /// Saves that the wallet synced to [height] at [at].
   Future<void> recordActivity(DateTime at, BigInt height) =>
       _store.update((m) => m.lastActivity = LastActivity(atUnix: at.toUtc().millisecondsSinceEpoch ~/ 1000, height: height));
-
-  /// The listing pins and paid request ids ([Meta.nameServicePins], [Meta.paidRequests]).
-  LinkMemory linkMemory() => LinkMemory(pins: {...meta.nameServicePins}, paidRequests: {...meta.paidRequests});
-
-  /// Records a payment made from a link ([NameServicePinsMeta.recordLinkPayment]).
-  Future<void> recordLinkPayment(Payreq request, int paidAt, {String? txId}) =>
-      _store.update((m) => m.recordLinkPayment(request, paidAt, txId: txId));
 
   /// Saves how the epic1 exchanges of [slateIds] went ([Meta.epic1Payments]); keeps a mark
   /// already there.
@@ -486,17 +508,6 @@ class WalletHistory {
       }
     });
   }
-
-  /// Records that the slate of the sealed payment [slateId] was handed over plain
-  /// ([Meta.plainResends]).
-  Future<void> recordPlainResend(String slateId) async {
-    if (meta.plainResends.contains(slateId)) return;
-    await _store.update((m) => m.plainResends.add(slateId));
-  }
-
-  /// The records of payments made from links, over this wallet's meta file; [onChange] runs
-  /// after a change.
-  LinkPaymentRecords linkPaymentRecords({void Function()? onChange}) => MetaLinkPayments(_store, onChange: onChange);
 
   /// The contacts' relay moves, over this wallet's meta file ([Meta.relayMoves]).
   MoveLog relayMoveLog() => MetaMoveLog(_store);
@@ -1022,6 +1033,9 @@ class MetaDomainCheckLog implements DomainCheckLog {
 
   @override
   Future<void> markVerified(String id, int? at) => store.update((m) => at == null ? m.domainChecks.verified.remove(id) : m.domainChecks.verified[id] = at);
+
+  @override
+  Future<void> markCheckout(String slateId, CheckoutMark mark, {String? key}) => store.update((m) => m.domainChecks.markCheckout(slateId, mark, key: key));
 }
 
 /// [MoveLog] over the meta file of the open wallet.

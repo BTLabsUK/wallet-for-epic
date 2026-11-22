@@ -120,7 +120,7 @@ class StallRetry {
           } on WalletError catch (error) {
             logWarn('stall', 'repost failed: ${error.kind.name}');
           }
-        } else if (invoicePaymentWaiting(tx) && !NetGate.epicboxOff) {
+        } else if (invoicePaymentWaiting(tx) && !NetGate.mailboxesOff) {
           if (!_due(tx.key, _created(tx), now, answerResendWaits, repeat: false)) {
             continue;
           }

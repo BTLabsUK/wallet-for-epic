@@ -1,6 +1,6 @@
 {
   "deskSetAboutLicencesLead": "Oprogramowanie open source w tym portfelu, każde na własnej licencji.",
-  "deskSetAboutLicenceApp": "BT Wallet od BT Labs: Apache-2.0.",
+  "deskSetAboutLicenceApp": "BT Wallet firmy BT Labs: Apache-2.0.",
   "deskSetAboutBrowserNotOpened": "Nie otwarto przeglądarki",
   "deskSetAboutOpen": "Otwórz",
   "deskSetAboutVersion": "Wersja {version}",
@@ -19,8 +19,6 @@
   "deskSetAboutAgoHours": "{count} h temu",
   "deskSetAboutAgoDays": "{count} d temu",
   "deskSetAboutCopyLink": "Kopiuj link",
-  "deskSetAboutCopied": "Skopiowano",
-  "deskSetAboutNotCopied": "Nie skopiowano",
   "deskSetAboutDownloadPage": "Strona pobierania",
   "deskSetAboutVersionLabel": "Wersja",
   "deskSetAboutNodeLabel": "Węzeł",

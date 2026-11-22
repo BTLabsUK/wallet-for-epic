@@ -224,7 +224,7 @@ void main() {
         await tester.pump();
         tabs.add(_focused());
       }
-      expect(tabs, ['button:${_l.deskSetupSave}', 'switch:Receive through Epicbox']);
+      expect(tabs, ['button:${_l.deskSetupSave}', 'switch:${_l.deskSlSetupEpicboxOn}']);
       await _end(tester);
     });
 
@@ -402,6 +402,30 @@ void main() {
       await _settle(tester);
       expect(container.read(deskNavProvider).route.section, isNot(DeskSection.settings), reason: 'then Esc leaves Settings');
       await _end(tester);
+    });
+
+    testWidgets('a menu that goes while it is open is counted out: Esc and toasts are not held', (tester) async {
+      final menu = MenuController();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildDeskTheme(Brightness.dark),
+          home: Scaffold(
+            body: DeskMenuAnchor(
+              controller: menu,
+              menuChildren: [MenuItemButton(onPressed: () {}, child: const Text('One'))],
+              child: const Text('Anchor'),
+            ),
+          ),
+        ),
+      );
+      menu.open();
+      await tester.pump();
+      expect(find.text('One'), findsOneWidget);
+      expect(deskOpenMenus.value, 1);
+      // Its page leaves with the menu open: MenuAnchor reports no close.
+      await tester.pumpWidget(MaterialApp(theme: buildDeskTheme(Brightness.dark), home: const Scaffold(body: Text('Next'))));
+      await tester.pump();
+      expect(deskOpenMenus.value, 0);
     });
 
     testWidgets('folds an open panel on the page; in a dialog it closes the dialog', (tester) async {

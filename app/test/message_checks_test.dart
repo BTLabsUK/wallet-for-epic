@@ -7,11 +7,11 @@ import 'package:epic_wallet/l10n/app_localizations_en.dart';
 void main() {
   test('outcomes add up and only held, refused and unreadable are news', () {
     const a = CheckOutcome(received: 1, held: 2, rejected: 1);
-    const b = CheckOutcome(messages: 3, dropped: 1, failed: 1);
+    const b = CheckOutcome(dropped: 1);
     final sum = a + b;
-    expect((sum.held, sum.refused, sum.messages, sum.failed, sum.received), (2, 2, 3, 1, 1));
+    expect((sum.held, sum.refused, sum.received), (2, 2, 1));
     expect(sum.hasNews, isTrue);
-    expect(const CheckOutcome(received: 4, messages: 2).hasNews, isFalse);
+    expect(const CheckOutcome(received: 4).hasNews, isFalse);
   });
 
   test('a quick check never shows, a slow one does, a tick stays quiet', () async {
@@ -21,7 +21,7 @@ void main() {
     await checks.run(CheckSource.drain, () async => 1, outcomeOf: (_) => const CheckOutcome());
     expect(seen.contains(true), isFalse);
     expect(checks.value.checkedAt, isNotNull);
-    await checks.run(CheckSource.collect, () => Future<int>.delayed(const Duration(milliseconds: 120), () => 1), outcomeOf: (_) => const CheckOutcome(messages: 1));
+    await checks.run(CheckSource.collect, () => Future<int>.delayed(const Duration(milliseconds: 120), () => 1), outcomeOf: (_) => const CheckOutcome(held: 1));
     expect(seen.contains(true), isTrue);
     expect(checks.value.checking, isFalse);
     seen.clear();
@@ -116,25 +116,20 @@ void main() {
       checkedAt: DateTime(2026, 1, 1, 12, 5),
       failures: [CheckFailure(source: CheckSource.drain, since: DateTime(2026, 1, 1, 13), error: StateError('x'))],
     );
-    expect(messageCheckLines(l, drainDown, now: now).take(2), ["Can't reach Epicbox · payments may wait", 'Payments address on Epicbox']);
+    expect(messageCheckLines(l, drainDown, now: now).take(2), ['Cannot reach Epicbox · payments may wait', 'Payments address on Epicbox']);
     expect(messageCheckSummary(l, messageCheckView(l, drainDown), now: now), keepWhole('Checked 2 h ago'));
     expect(messageCheckView(l, drainDown).hasItems, isTrue, reason: 'the row opens to why and Retry');
     final contactsDown = MessageCheck(failures: [CheckFailure(source: CheckSource.collect, since: now, error: StateError('x'))]);
-    expect(messageCheckLines(l, contactsDown, now: now).take(2), ["Can't reach contacts' mailboxes · messages may wait", "Contacts' mailboxes"]);
-    expect(messageCheckLines(l, const MessageCheck(outcome: CheckOutcome(messages: 3, failed: 1, capped: 1)), now: now), [
-      'Not checked yet',
-      '3 messages read',
-      'More messages wait for the next check',
-    ]);
-    // Turned away and pairings that did not complete leave nothing to do: log only.
-    expect(messageCheckLines(l, const MessageCheck(outcome: CheckOutcome(rejected: 2, dropped: 1, failed: 1)), now: now), ['Not checked yet']);
+    expect(messageCheckLines(l, contactsDown, now: now).take(2), ['Cannot reach contacts’ mailboxes · messages may wait', 'Contacts’ mailboxes']);
+    // Turned away leaves nothing to do: log only.
+    expect(messageCheckLines(l, const MessageCheck(outcome: CheckOutcome(rejected: 2, dropped: 1)), now: now), ['Not checked yet']);
   });
 
   test('a kept message read or removed lowers the unreadable count at once', () async {
     final checks = MessageChecks(showAfter: const Duration(seconds: 5), digestGrace: Duration.zero);
-    await checks.run(CheckSource.collect, () async => 1, outcomeOf: (_) => const CheckOutcome(messages: 2, unreadable: 2));
+    await checks.run(CheckSource.collect, () async => 1, outcomeOf: (_) => const CheckOutcome(held: 2, unreadable: 2));
     checks.setUnreadable(1);
-    expect((checks.value.outcome.unreadable, checks.value.outcome.messages), (1, 2));
+    expect((checks.value.outcome.unreadable, checks.value.outcome.held), (1, 2));
     checks.setUnreadable(0);
     expect(checks.value.outcome.unreadable, 0);
     checks.dispose();
@@ -153,12 +148,10 @@ void main() {
 
   test('the folded summary and the groups', () {
     final l = AppLocalizationsEn();
-    final view = messageCheckView(l, const MessageCheck(outcome: CheckOutcome(messages: 3, held: 2, rejected: 1, failed: 1, unreadable: 1, capped: 1)));
-    expect(messageCheckSummary(l, view), metaLine(['3 read', '2 waiting', '1 to look at'], whole: true));
-    expect(view.of(CheckGroup.read).map((i) => i.kind), [CheckItemKind.read]);
-    expect(view.of(CheckGroup.waiting).map((i) => i.kind), [CheckItemKind.held, CheckItemKind.more]);
+    final view = messageCheckView(l, const MessageCheck(outcome: CheckOutcome(held: 2, rejected: 1, unreadable: 1)));
+    expect(messageCheckSummary(l, view), metaLine(['2 waiting', '1 to look at'], whole: true));
+    expect(view.of(CheckGroup.waiting).map((i) => i.kind), [CheckItemKind.held]);
     expect(view.of(CheckGroup.problems).map((i) => i.kind), [CheckItemKind.unreadable]);
-    expect(messageCheckSummary(l, messageCheckView(l, const MessageCheck(outcome: CheckOutcome(capped: 1)))), keepWhole('more waiting'));
     expect(messageCheckSummary(l, messageCheckView(l, const MessageCheck())), '');
     expect(messageCheckView(l, const MessageCheck()).hasItems, isFalse);
   });

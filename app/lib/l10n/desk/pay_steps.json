@@ -3,20 +3,6 @@
   "@deskPayOnEpicbox": {
     "description": "Payment steps: sub-line under the current step 'Recipient signed' of a send over Epicbox: the payment waits on the Epicbox server for the recipient's wallet. The server's host is in the tooltip. Short."
   },
-  "deskPayConfirmingComma": "Confirming, {count} of {target}",
-  "@deskPayConfirmingComma": {
-    "description": "Deeper payment steps: confirmations so far of the number the wallet waits for.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "1"
-      },
-      "target": {
-        "type": "int",
-        "example": "3"
-      }
-    }
-  },
   "deskPayOnItsWayTo": "On its way to {name}",
   "@deskPayOnItsWayTo": {
     "description": "Overview's card for a payment you sent that is not done yet (Shallow and Deeper); name is the contact.",
@@ -83,7 +69,7 @@
   "@deskPayTileMining": {
     "description": "Deeper Overview tile: mining rewards that are not yet spendable."
   },
-  "deskPayTileAwaiting": "Awaiting reply",
+  "deskPayTileAwaiting": "Awaiting answer",
   "@deskPayTileAwaiting": {
     "description": "Deeper Overview tile and the small Overview picture at Deeper: payments waiting for the other wallet's reply. Short: fits one line in a narrow tile."
   },

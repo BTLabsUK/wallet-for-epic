@@ -3,17 +3,23 @@
 /// scanner call these; the screens behind them live in this folder.
 library;
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../checkout_request.dart' show CheckoutSource;
 import '../../epic1.dart';
 import '../../l10n.dart';
 import '../../models.dart';
 import '../../providers.dart';
+import '../app_dialog.dart';
 import '../epic1/epic1_common.dart' show showEpic1OffSheet;
+import '../kit/kit_icons.dart';
+import '../work_status.dart';
 import 'in_person_logic.dart';
+import 'in_person_read_busy.dart';
 import 'in_person_scan.dart';
 import 'in_person_screens.dart';
 
@@ -56,6 +62,41 @@ Future<bool> openInPersonText(BuildContext context, String text) async {
   }
 }
 
+/// An `epiccash://invoice/1/…` link: a shop's checkout request. It opens only with a checked
+/// domain ([CheckoutSource.link]); a link the wallet cannot read says so.
+Future<void> openInvoiceLink(BuildContext context, String text, {CheckoutSource source = CheckoutSource.link}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final wallet = container.read(epic1Provider);
+  if (wallet == null) return;
+  // One read at a time: a link that comes while another code is read is not opened.
+  if (container.read(inPersonReadingProvider)) return;
+  Uint8List? bytes;
+  try {
+    bytes = wallet.inPersonLinkParse(text.trim());
+  } on Object {
+    bytes = null;
+  }
+  WalletErrorKind? why;
+  if (bytes != null &&
+      await _openCode(context, container, wallet, bytes, fromQr: false, source: source, refused: (kind) => why = kind)) {
+    return;
+  }
+  if (!context.mounted) return;
+  final l = context.l10n;
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => InPersonEndScreen(
+        title: l.deskCoTitle,
+        headline: l.deskCoNotOpened,
+        below: Text(
+          why == WalletErrorKind.epic1WrongNetwork ? l.deskE1ErrCodeWrongNetwork : l.deskCoWhyBadLink,
+          textAlign: TextAlign.center,
+        ),
+      ),
+    ),
+  );
+}
+
 /// A whole in-person code or answer another scanner read as an animated code (Home's scan
 /// reads one as the payment QR it looks like): its review, or an answer's check; with epic1
 /// off, the stop that says epic1 is off.
@@ -89,20 +130,39 @@ Future<void> _openWhole(BuildContext context, ProviderContainer container, Epic1
 }
 
 /// A code's [bytes]: its review, or why it cannot be used. A whole QR code that is no code
-/// may be an answer. When it is neither, [refused] hears why the code was not read.
+/// may be an answer. When it is neither, [refused] hears why the code was not read. While the
+/// code is read a dialog says so ([InPersonReadBusyDialog]), and no second code is read.
 Future<bool> _openCode(
   BuildContext context,
   ProviderContainer container,
   Epic1Wallet wallet,
   Uint8List bytes, {
   required bool fromQr,
+  CheckoutSource source = CheckoutSource.scan,
   void Function(WalletErrorKind kind)? refused,
 }) async {
+  final link = source == CheckoutSource.link;
+  if (container.read(inPersonReadingProvider)) return true;
   try {
-    final info = await wallet.inPersonRead(bytes, minimumConfirmations: container.read(countedConfirmationsProvider));
+    final info = await readInPersonBusy(
+      container,
+      () => wallet.inPersonRead(bytes, minimumConfirmations: container.read(countedConfirmationsProvider)),
+      show: (done) {
+        if (!context.mounted) return;
+        unawaited(
+          showAppDialog<void>(
+            context,
+            dismissible: false,
+            builder: (_) => InPersonReadBusy(done: done, child: InPersonReadBusyDialog(checkout: link)),
+          ),
+        );
+      },
+    );
     if (!context.mounted) return true;
+    // A link carries a shop's request only: a send code in one is no request this wallet pays.
+    if (link && info.stage != InPersonStage.request) return false;
     await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => InPersonReviewScreen(code: bytes, info: info)),
+      MaterialPageRoute<void>(builder: (_) => InPersonReviewScreen(code: bytes, info: info, source: source)),
     );
     return true;
   } on WalletError catch (e) {
@@ -110,7 +170,9 @@ Future<bool> _openCode(
     if (e.kind == WalletErrorKind.codeExpired) {
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (context) => InPersonEndScreen(title: context.l10n.deskIpScanTitle, headline: context.l10n.deskE1ErrCodeExpired),
+          builder: (context) => link
+              ? InPersonEndScreen(title: context.l10n.deskCoTitle, headline: context.l10n.deskCoExpired)
+              : InPersonEndScreen(title: context.l10n.deskIpScanTitle, headline: context.l10n.deskE1ErrCodeExpired),
         ),
       );
       return true;
@@ -136,4 +198,35 @@ Future<bool> _openAnswer(BuildContext context, Epic1Wallet wallet, List<int> byt
     ),
   );
   return true;
+}
+
+/// The key of the dialog shown while a code is read, for tests.
+const Key inPersonReadBusyKey = ValueKey('in-person-read-busy');
+
+/// A code or a checkout request is being read: the bar and "Checking…", until its review or
+/// the reason it cannot be used replaces it.
+class InPersonReadBusyDialog extends StatelessWidget {
+  const InPersonReadBusyDialog({super.key, required this.checkout});
+
+  /// A shop's request from a link; else a scanned or pasted code.
+  final bool checkout;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return AppDialog(
+      key: inPersonReadBusyKey,
+      icon: checkout ? KitIcons.invoice : KitIcons.scan,
+      title: checkout ? l.deskCoTitle : l.deskIpScanTitle,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const LinearProgressIndicator(),
+          const SizedBox(height: 10),
+          WorkStatus(text: l.workChecking),
+        ],
+      ),
+    );
+  }
 }

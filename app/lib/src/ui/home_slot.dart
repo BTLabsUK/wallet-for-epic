@@ -26,12 +26,15 @@ import '../trust_ids.dart';
 import '../log.dart' show logWarn;
 import 'backup_screen.dart' show BackupScreen, backedUpProvider;
 import 'common.dart';
-import 'home_screen.dart' show paymentsNotInBackup, unbackedPayments;
+import 'home_screen.dart' show paymentsNotInBackup, unbackedPayments, updateNoticeTag;
 import 'settings_history.dart' show exportHistoryBackup;
 import 'invoice_review_screen.dart';
 import 'invoices_screen.dart' show invoiceSenderName;
 import 'kit/kit_icons.dart';
 import 'kit/kit_slot_card.dart';
+import 'kit/kit_tokens.dart' show Kit;
+import 'theme/tokens.dart';
+import '../updater.dart';
 
 /// Where a card sits among the slot's pages, and how it asks to be put away.
 class HomeSlotPage {
@@ -53,6 +56,99 @@ abstract class HomeSlotItem {
   bool get needsYou;
 
   Widget build(BuildContext context, WidgetRef ref, HomeSlotPage page);
+}
+
+/// A notice that stays until closed ([Notice.persistent]): the card of the one notice system
+/// (notices.dart), in the slot's own place. It goes before everything else, the higher level
+/// first; its close button, or its action, takes it out of the engine and so out of the slot.
+class NoticeSlotItem extends HomeSlotItem {
+  const NoticeSlotItem(this.notice);
+
+  final Notice notice;
+
+  @override
+  String get id => 'notice-${notice.tag ?? notice.id}';
+
+  @override
+  bool get needsYou => true;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref, HomeSlotPage page) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: Kit.gutter),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        NoticeCard(notice: notice),
+        KitPageDots(count: page.pages, index: page.page),
+      ],
+    ),
+  );
+}
+
+/// The key of the update's line in the slot.
+const updateLineKey = ValueKey<String>('home-update-line');
+
+/// A known update, after its card passed (home_screen.dart [showUpdateNotice]): one line that
+/// stays while the update is offered and changes in place: available, the install permission,
+/// the download with its progress, the install, a failure. Install (or Try again) is the tap.
+/// No close button: the line goes when the update is installed.
+class UpdateSlotItem extends HomeSlotItem {
+  const UpdateSlotItem();
+
+  @override
+  String get id => 'update';
+
+  @override
+  bool get needsYou => true;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref, HomeSlotPage page) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final state = ref.watch(updateProvider);
+    final updater = ref.read(updateProvider.notifier);
+    final version = state.update?.versionName ?? '';
+    final progress = state.progress ?? 0;
+    final pct = (progress * 100).floor();
+    final (title, action, icon) = switch (state.phase) {
+      UpdatePhase.needsPermission => (state.text?.call(l) ?? l.updateAllowInstalls, l.updateInstallButton, KitIcons.download),
+      UpdatePhase.downloading => (l.updateDownloading(version, pct), null, KitIcons.download),
+      UpdatePhase.installing => (l.updateInstalling(version), null, KitIcons.download),
+      UpdatePhase.failed => (state.text?.call(l) ?? l.updateFailed, l.updateTryAgain, KitIcons.error),
+      _ => (l.updateAvailable(version), l.updateInstallButton, KitIcons.download),
+    };
+    return KeyedSubtree(
+      key: updateLineKey,
+      child: KitSlotCard(
+        title: title,
+        leading: KitWell(icon: icon, info: state.phase != UpdatePhase.failed),
+        action: action,
+        trailing: state.phase == UpdatePhase.downloading
+            ? SizedBox.square(
+                dimension: 22,
+                child: CircularProgressIndicator(
+                  value: progress,
+                  strokeWidth: 2,
+                  color: t.info,
+                  backgroundColor: t.hair,
+                  semanticsLabel: l.updateDownloadProgressLabel,
+                  semanticsValue: '$pct%',
+                ),
+              )
+            : null,
+        pages: page.pages,
+        page: page.page,
+        onTap: action == null ? null : updater.install,
+      ),
+    );
+  }
+}
+
+/// Whether the update's line shows: an update is known and offered, and its card is not on show.
+bool _updateLine(UpdateState state, NoticeBoard board) {
+  if (state.update == null || state.phase == UpdatePhase.idle || state.phase == UpdatePhase.upToDate) return false;
+  final card = board.tagged(updateNoticeTag);
+  return card == null || card.tier != NoticeTier.card;
 }
 
 /// An invoice waiting for the user's approval.
@@ -157,9 +253,10 @@ class HistoryBackupSlotItem extends HomeSlotItem {
   }
 }
 
-/// The recovery phrase reminder, as the frame's "Wallet reminders" card: a shield, two lines, a
-/// gold "Back up now" link that opens the back-up, and a × that hides it for [backupReminderEvery].
-/// It stays in the slot until the phrase is written down.
+/// The recovery phrase reminder, as a card of the one notice system (notices.dart) drawn from
+/// the slot's own state: a shield in the warning colour, the words, a "Back up now" button that
+/// opens the back-up, and a × that hides it for [backupReminderEvery]. It stays in the slot
+/// until the phrase is written down.
 class BackupReminderSlotItem extends HomeSlotItem {
   const BackupReminderSlotItem();
 
@@ -172,17 +269,28 @@ class BackupReminderSlotItem extends HomeSlotItem {
   @override
   Widget build(BuildContext context, WidgetRef ref, HomeSlotPage page) {
     final l = context.l10n;
-    return KitReminderCard(
-      icon: KitIcons.security,
-      text: l.phoneBackupReminderText,
-      action: l.phoneBackupReminderAction,
-      onAction: () => unawaited(openBackup(context, ref)),
-      closeLabel: l.commonClose,
-      onClose: () => unawaited(ref.read(backupReminderHiddenProvider.notifier).hide()),
-      pages: page.pages,
-      page: page.page,
-      actionId: TrustIds.homeBackupReminder,
-      closeId: TrustIds.homeBackupReminderClose,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Kit.gutter),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          NoticeCard(
+            // Not in the engine (the id is no notice's): the slot shows it from its own state.
+            notice: Notice(
+              -1,
+              l.phoneBackupReminderText,
+              level: NoticeLevel.warning,
+              icon: KitIcons.security,
+              persistent: true,
+              action: NoticeAction(l.phoneBackupReminderAction, () => unawaited(openBackup(context, ref))),
+            ),
+            // It was there all along: a screen reader reads it in its place.
+            live: false,
+            onClose: () => unawaited(ref.read(backupReminderHiddenProvider.notifier).hide()),
+          ),
+          KitPageDots(count: page.pages, index: page.page),
+        ],
+      ),
     );
   }
 }
@@ -282,7 +390,18 @@ final homeSlotItemsProvider = Provider<List<HomeSlotItem>>((ref) {
   final phrase = _backupReminderItem(ref, backedUp);
   // Calm cards follow what needs the user, in this order: the wallet's own reminders, then (from
   // the `announcements` branch) the messages from BT Labs.
-  return [for (final i in invoices) InvoiceSlotItem(i), ?backup, ?phrase];
+  // A warning that stays leads: it is the one thing on Home that says something is wrong.
+  final board = ref.watch(noticeProvider);
+  final notices = slotNotices(board);
+  // The update's line follows the notices; it rebuilds on a phase, not on each progress tick.
+  final update = ref.watch(updateProvider.select((s) => _updateLine(s, board)));
+  return [
+    for (final n in notices) NoticeSlotItem(n),
+    if (update) const UpdateSlotItem(),
+    for (final i in invoices) InvoiceSlotItem(i),
+    ?backup,
+    ?phrase,
+  ];
 });
 
 /// The ids the user put away with "Later" in this session.
@@ -320,6 +439,14 @@ class _HomeSlotState extends ConsumerState<HomeSlot> {
 
   @override
   Widget build(BuildContext context) {
+    // News that stays and just arrived (an arriving payment) is the page on show, also behind
+    // a warning that goes first. Other notices that stay wait their turn in the pages.
+    ref.listen(noticeProvider.select((b) => b.staying.where((n) => n.announce).lastOrNull), (was, now) {
+      // Closing the newest leaves an older one last: no turn for that.
+      if (now == null || now.id <= (was?.id ?? -1)) return;
+      final at = ref.read(homeSlotVisibleProvider).indexWhere((i) => i is NoticeSlotItem && i.notice.id == now.id);
+      if (at >= 0 && at != _page) setState(() => _page = at);
+    });
     final items = ref.watch(homeSlotVisibleProvider);
     if (items.isEmpty) return const SizedBox.shrink();
     final page = _page.clamp(0, items.length - 1);

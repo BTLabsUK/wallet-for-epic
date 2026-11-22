@@ -12,7 +12,6 @@ import 'package:epic_wallet/src/recipient.dart' show RecipientKind;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/models.dart' show WalletError, WalletErrorKind;
 import 'package:epic_wallet/src/tor_build.dart';
-import 'package:epic_wallet/src/ui/theme/epic1_mark.dart' show Epic1Text;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +20,7 @@ final _l = englishStrings;
 
 const _bare = 'epic1qcontact000000000000000000000000000000';
 const _link = 'epic:$_bare?epicbox=mailbox%40relay.example.invalid';
+const _box = 'esWNvLomAJ2SHT6CU1F4ok2URGQnmUmCAp9XNwEP4N8JS4Ve8qcx@epicbox.example.com';
 
 class _Wallet extends MockDeskWallet {
   _Wallet() : super(delay: Duration.zero);
@@ -86,7 +86,6 @@ void main() {
       final api = await _editor(tester);
       expect(find.byWidgetPredicate((w) => w is EField && w.label == 'Epicbox address'), findsNothing);
       await _fill(tester, _link);
-      expect(find.text(_l.epic1AddressAlone), findsNothing);
       await _save(tester);
       expect(api.saved.single.epic1, _link);
       expect(api.saved.single.epicbox, isNull);
@@ -108,12 +107,11 @@ void main() {
       expect(find.descendant(of: find.byType(EField), matching: find.byWidgetPredicate((w) => w is EBadge && w.icon == MethodIcons.ofRecipient(RecipientKind.epic1))), findsOneWidget);
     });
 
-    testWidgets('a bare epic1 address gets its line at once and is not saved', (tester) async {
+    testWidgets('a bare epic1 address is saved as its epic: link', (tester) async {
       final api = await _editor(tester);
       await _fill(tester, _bare);
-      expect(find.text(_l.epic1AddressAlone), findsOneWidget);
       await _save(tester);
-      expect(api.saved, isEmpty);
+      expect(api.saved.single.epic1, 'epic:$_bare');
     });
 
     testWidgets('a link LEPIC refuses, and garbage, get the invalid-address line', (tester) async {
@@ -126,8 +124,8 @@ void main() {
     });
   });
 
-  group('Send with epic1 on', () {
-    Future<_Wallet> open(WidgetTester tester, Object arg) async {
+  group('Send of a contact with an epic1 link', () {
+    Future<_Wallet> open(WidgetTester tester, Object arg, {bool epic1 = true, List<Contact> seed = const []}) async {
       tester.view.physicalSize = const Size(1280, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -135,9 +133,13 @@ void main() {
       final container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(api)], retry: (_, _) => null);
       addTearDown(container.dispose);
       await tester.runAsync(() async {
+        for (final c in seed) {
+          await api.saveContact(c);
+        }
         final n = container.read(deskProvider.notifier);
         await n.refresh();
-        await n.saveSettings(container.read(deskProvider).settings.copyWith(tourSeen: true));
+        final st = container.read(deskProvider).settings;
+        await n.saveSettings(st.copyWith(tourSeen: true, payments: st.payments.copyWith(epic1: epic1)));
       });
       container.read(deskNavProvider.notifier).reset(DeskRoute.send, arg);
       await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const DeskApp()));
@@ -151,16 +153,54 @@ void main() {
       expect(tester.widget<Epic1ShortAddress>(find.byType(Epic1ShortAddress)).address, _bare);
       expect(find.byKey(const ValueKey('e1-review')), findsOneWidget);
       expect(find.text(_l.deskE1ErrNotLink), findsNothing);
+      expect(find.byKey(const ValueKey('e1-other-way')), findsNothing, reason: 'no other way to offer');
     });
 
-    testWidgets('a pasted bare epic1 address gets its line', (tester) async {
+    final both = Contact(id: 'fay', name: 'Fay', epicbox: _box, epic1: _link);
+
+    testWidgets('a contact with an epic1 link and an Epicbox address is paid by the link; Epicbox stays the other way', (tester) async {
+      await open(tester, SendArgs(contact: both, amount: '2'), seed: [both]);
+      expect(tester.widget<Epic1ShortAddress>(find.byType(Epic1ShortAddress)).address, _bare);
+      expect(find.byKey(const ValueKey('e1-other-way')), findsOneWidget);
+      // Change lists both; Epicbox picked opens the classic form on that address, the amount kept.
+      await tester.tap(find.byKey(const ValueKey('send-route-change')));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('send-address-$_link')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('send-address-$_box')));
+      await _settle(tester);
+      expect(find.byType(Epic1ShortAddress), findsNothing);
+      expect(find.byKey(const ValueKey('send-route-epicbox')), findsOneWidget);
+      expect(find.text('2'), findsWidgets);
+      // The classic form's Change offers the link back, which returns to the epic1 page.
+      await tester.tap(find.byKey(const ValueKey('send-route-change')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('send-address-$_link')));
+      await _settle(tester);
+      expect(tester.widget<Epic1ShortAddress>(find.byType(Epic1ShortAddress)).address, _bare);
+    });
+
+    testWidgets('a contact with only an Epicbox address is paid the classic way', (tester) async {
+      await open(tester, SendArgs(contact: Contact(id: 'bob', name: 'Bob', epicbox: _box)));
+      expect(find.byType(Epic1ShortAddress), findsNothing);
+      expect(find.byKey(const ValueKey('send-route-epicbox')), findsOneWidget);
+    });
+
+    testWidgets('epic1 off: a contact with both is paid at its Epicbox address; its menu has no link', (tester) async {
+      await open(tester, SendArgs(contact: both), epic1: false, seed: [both]);
+      expect(find.byType(Epic1ShortAddress), findsNothing);
+      expect(find.byKey(const ValueKey('send-route-epicbox')), findsOneWidget);
+      expect(find.byKey(const ValueKey('send-route-change')), findsNothing, reason: 'one way left: nothing to change to');
+    });
+
+    testWidgets('a pasted bare epic1 address opens the epic1 page, ready to review', (tester) async {
       await open(tester, SendArgs(contact: Contact(id: 'eve', name: 'Eve', epic1: _link)));
       // Clear goes back to the classic form; the address pasted there opens the epic1 page again.
       await tester.tap(find.byKey(const ValueKey('e1-clear')));
       await _settle(tester);
       await tester.enterText(find.byType(EditableText).first, _bare);
       await _settle(tester);
-      expect(find.byWidgetPredicate((w) => (w is Text && w.data == _l.epic1AddressAlone) || (w is Epic1Text && w.text == _l.epic1AddressAlone)), findsOneWidget);
+      expect(tester.widget<Epic1ShortAddress>(find.byType(Epic1ShortAddress)).address, _bare);
+      expect(find.byKey(const ValueKey('e1-review')), findsOneWidget);
     });
   });
 }

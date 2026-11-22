@@ -128,11 +128,9 @@ class LinkedDevice {
     required this.linkedAt,
     this.lastSeen,
     this.seqOut = 0,
-    this.seqIn = 0,
-    this.waiting = const {},
+    this.nameSeq = 0,
     this.seenIds = const [],
     this.pending = const [],
-    this.early = const {},
     this.otherVersion,
     this.kind,
   });
@@ -142,11 +140,6 @@ class LinkedDevice {
 
   /// What it is, as its hello said; null for a link made before hellos said.
   final DeviceKind? kind;
-
-  /// Sequence numbers among [waiting] whose notices were applied as they came, ahead of a
-  /// missing one (a `send`, a `status` of a known hold, `unlink`, `recv`, `fwd`): they are not
-  /// applied again when the order reaches them.
-  final Set<int> early;
 
   /// The wire version of the last notice from it that was not this app's, until a notice of
   /// this version comes: the user is told to update that device. Null while its notices read.
@@ -159,14 +152,18 @@ class LinkedDevice {
   /// When a notice from it was last read.
   final DateTime? lastSeen;
 
-  /// The last sequence number sent to it, and the last one applied from it.
+  /// The last sequence number sent to it. Every notice sent carries the next one: a device on
+  /// an older app drops a notice whose number does not go up.
   final int seqOut;
-  final int seqIn;
 
-  /// Notices from it that came ahead of a missing one: seq → (envelope JSON, when it came).
-  final Map<int, ({String json, DateTime at})> waiting;
+  /// The `seq` of the last `rename` read from it; 0 while its name is the one its hello gave.
+  /// A rename with a number no higher is older than the name shown and is dropped: notices come
+  /// through two servers and in any order.
+  final int nameSeq;
 
-  /// The ids of the last notices read from it, for duplicates through the second server.
+  /// The ids of the last notices read from it. Every notice is posted on each pairing of the
+  /// link (one per server), so it comes once per server under a different payload id: the
+  /// engine keeps one copy per payload id, this keeps one per notice.
   final List<String> seenIds;
 
   /// Pairings being made with it over the channel.
@@ -187,11 +184,9 @@ class LinkedDevice {
     Map<String, String>? pairings,
     DateTime? lastSeen,
     int? seqOut,
-    int? seqIn,
-    Map<int, ({String json, DateTime at})>? waiting,
+    int? nameSeq,
     List<String>? seenIds,
     List<PendingPairing>? pending,
-    Set<int>? early,
     int? otherVersion,
     bool clearOtherVersion = false,
   }) => LinkedDevice(
@@ -202,11 +197,9 @@ class LinkedDevice {
     linkedAt: linkedAt,
     lastSeen: lastSeen ?? this.lastSeen,
     seqOut: seqOut ?? this.seqOut,
-    seqIn: seqIn ?? this.seqIn,
-    waiting: waiting ?? this.waiting,
+    nameSeq: nameSeq ?? this.nameSeq,
     seenIds: seenIds ?? this.seenIds,
     pending: pending ?? this.pending,
-    early: early ?? this.early,
     otherVersion: clearOtherVersion ? null : otherVersion ?? this.otherVersion,
   );
 
@@ -217,19 +210,18 @@ class LinkedDevice {
     'linked': linkedAt.millisecondsSinceEpoch,
     'seen': lastSeen?.millisecondsSinceEpoch,
     'out': seqOut,
-    'in': seqIn,
-    'waiting': {for (final e in waiting.entries) '${e.key}': {'json': e.value.json, 'at': e.value.at.millisecondsSinceEpoch}},
+    'nseq': nameSeq,
     'ids': seenIds,
     'pending': [for (final p in pending) p.toJson()],
-    'early': early.toList(),
     'ver': otherVersion,
     'kind': kind?.name,
   };
 
   static LinkedDevice? fromJson(Object? j) {
     if (j is! Map || !isHexId(j['id']) || j['name'] is! String) return null;
+    // An older app's 'in', 'waiting' and 'early' (its order of the notices read) are not read:
+    // a notice it held back for a missing one is dropped at the update.
     final pairings = j['pairings'];
-    final waiting = j['waiting'];
     return LinkedDevice(
       deviceId: j['id'] as String,
       name: j['name'] as String,
@@ -237,16 +229,9 @@ class LinkedDevice {
       linkedAt: _time(j['linked']) ?? DateTime.fromMillisecondsSinceEpoch(0),
       lastSeen: _time(j['seen']),
       seqOut: (j['out'] as num?)?.toInt() ?? 0,
-      seqIn: (j['in'] as num?)?.toInt() ?? 0,
-      waiting: {
-        if (waiting is Map)
-          for (final e in waiting.entries)
-            if (int.tryParse('${e.key}') != null && e.value is Map && (e.value as Map)['json'] is String)
-              int.parse('${e.key}'): (json: (e.value as Map)['json'] as String, at: _time((e.value as Map)['at']) ?? DateTime.now()),
-      },
+      nameSeq: (j['nseq'] as num?)?.toInt() ?? 0,
       seenIds: [for (final s in (j['ids'] as List? ?? const [])) '$s'],
       pending: [for (final p in (j['pending'] as List? ?? const [])) ?PendingPairing.fromJson(p)],
-      early: {for (final e in (j['early'] as List? ?? const [])) if (e is num) e.toInt()},
       otherVersion: (j['ver'] as num?)?.toInt(),
       kind: DeviceKind.values.asNameMap()[j['kind']],
     );
@@ -469,6 +454,39 @@ const String replacedReason = 'replaced';
 /// What this device last told the others about one of its own sends.
 enum AnnouncedState { sent, finalized, posted, ended }
 
+/// A payment the linked device received, as its `recv` notice told this device: shown here as
+/// a pending "Received on `<device>`" row until this wallet's chain check shows its outputs
+/// ([mergeDeviceHistory]). Only an update: it never counts toward a balance or a total, and
+/// nothing of it is written to the wallet's log.
+class HeardReceive {
+  const HeardReceive({required this.deviceId, required this.amount, required this.heardAt, this.ended = false});
+
+  /// The device that received it.
+  final String deviceId;
+
+  /// What it received, in atomic units.
+  final BigInt amount;
+
+  /// When the first notice of it came; a replay does not move it.
+  final DateTime heardAt;
+
+  /// The device said its receive ended without confirming (`status`), or it waited past
+  /// [holdMaxAge]: the row is gone, and a replay of the notice does not bring it back.
+  final bool ended;
+
+  HeardReceive copyWith({bool? ended}) => HeardReceive(deviceId: deviceId, amount: amount, heardAt: heardAt, ended: ended ?? this.ended);
+
+  Map<String, Object?> toJson() => {'dev': deviceId, 'amount': '$amount', 'at': heardAt.millisecondsSinceEpoch, 'ended': ended};
+
+  static HeardReceive? fromJson(Object? j) {
+    if (j is! Map || j['dev'] is! String) return null;
+    final amount = BigInt.tryParse('${j['amount']}');
+    final at = _time(j['at']);
+    if (amount == null || at == null) return null;
+    return HeardReceive(deviceId: j['dev'] as String, amount: amount, heardAt: at, ended: j['ended'] == true);
+  }
+}
+
 /// Everything the wallet keeps about linked devices.
 class DeviceBook {
   const DeviceBook({
@@ -485,6 +503,8 @@ class DeviceBook {
     this.outbox = const [],
     this.removedBy,
     this.theirReceives = const {},
+    this.theirMessages = const {},
+    this.heard = const {},
   });
 
   /// A fresh book: a new random device id, [name] as this device's name. With [withCode] the
@@ -499,10 +519,10 @@ class DeviceBook {
   final String deviceName;
   final List<LinkedDevice> devices;
 
-  /// Devices the user removed here whose `unlink` notice no server took yet (this device was
-  /// offline): their outbox entries and pairings stay until a post goes through, then they are
-  /// forgotten. Not a link any more: nothing is read from or sent to them but that notice, and
-  /// they do not count toward [maxLinkedDevices].
+  /// Devices the user removed here while the channel could not reach the servers (Offline,
+  /// paused): their pairings stay until a later read hands their `unlink` to the engine, then
+  /// they are forgotten. Not a link any more: nothing is read from or sent to them but that
+  /// notice, and they do not count toward [maxLinkedDevices].
   final List<LinkedDevice> removing;
   final List<HeldPayment> holds;
 
@@ -511,14 +531,16 @@ class DeviceBook {
   final int serversVersion;
   final ServerProposal? proposal;
 
-  /// The pause switch: nothing is read or sent until it is off.
+  /// The pause switch: nothing is read and no payment is told until it is off, when the
+  /// others hear where each payment stands then. A change the user makes while paused (a
+  /// name) still goes.
   final bool paused;
 
   /// This device's own sends the others were told about: slate id → what they last heard.
   final Map<String, AnnouncedState> announced;
 
-  /// Notices not handed to the engine yet (paused, Offline, a failed post): device id and the
-  /// encoded notice.
+  /// Notices an older app kept to send (device id and encoded notice): handed to the engine
+  /// once at the next read, then empty. This app hands every notice to the engine at once.
   final List<({String deviceId, String json})> outbox;
 
   /// The name of a device that removed this one, until the user saw it.
@@ -529,6 +551,14 @@ class DeviceBook {
   /// was not used ([mergeDeviceHistory], [DeviceService]). Both devices answer payments to the
   /// wallet's one address: the sender takes the first answer and refuses the second.
   final Map<String, List<String>> theirReceives;
+
+  /// The payers' messages of [theirReceives]: slate id → the message. Shown on the row of the
+  /// coins the linked device received.
+  final Map<String, String> theirMessages;
+
+  /// The receives of [theirReceives] whose notice gave an amount: slate id → what this device
+  /// heard. Each shows as a pending row until the chain shows its outputs or it ends.
+  final Map<String, HeardReceive> heard;
 
   /// The one linked device, or null ([maxLinkedDevices]).
   LinkedDevice? get linked => devices.firstOrNull;
@@ -562,6 +592,8 @@ class DeviceBook {
     String? removedBy,
     bool clearRemovedBy = false,
     Map<String, List<String>>? theirReceives,
+    Map<String, String>? theirMessages,
+    Map<String, HeardReceive>? heard,
   }) => DeviceBook(
     deviceId: deviceId,
     deviceName: deviceName ?? this.deviceName,
@@ -576,6 +608,8 @@ class DeviceBook {
     outbox: outbox ?? this.outbox,
     removedBy: clearRemovedBy ? null : removedBy ?? this.removedBy,
     theirReceives: theirReceives ?? this.theirReceives,
+    theirMessages: theirMessages ?? this.theirMessages,
+    heard: heard ?? this.heard,
   );
 
   /// [device] put in place of the one with its id, or added.
@@ -601,6 +635,8 @@ class DeviceBook {
     'outbox': [for (final o in outbox) {'dev': o.deviceId, 'json': o.json}],
     'removedBy': removedBy,
     'theirReceives': theirReceives,
+    'theirMessages': theirMessages,
+    'heard': {for (final e in heard.entries) e.key: e.value.toJson()},
   };
 
   static DeviceBook? fromJson(Object? j) {
@@ -630,6 +666,16 @@ class DeviceBook {
         if (j['theirReceives'] case final Map m)
           for (final e in m.entries)
             if (e.value is List) '${e.key}': [for (final c in e.value as List) '$c'],
+      },
+      theirMessages: {
+        if (j['theirMessages'] case final Map m)
+          for (final e in m.entries)
+            if (e.value is String) '${e.key}': e.value as String,
+      },
+      heard: {
+        if (j['heard'] case final Map m)
+          for (final e in m.entries)
+            '${e.key}': ?HeardReceive.fromJson(e.value),
       },
     );
   }

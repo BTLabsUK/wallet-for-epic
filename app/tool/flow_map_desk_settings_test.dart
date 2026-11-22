@@ -19,7 +19,7 @@ import 'package:epic_wallet/src/desktop/data/devices_state.dart' show deskDevice
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/providers.dart' show secretStoreProvider;
 import 'package:epic_wallet/src/desktop/data/pairing_state.dart' show deskPairingRefusalsProvider;
-import 'package:epic_wallet/src/name_service/payment_refusals.dart' show paymentRefusalsProvider;
+import 'package:epic_wallet/src/payment_refusals.dart' show paymentRefusalsProvider;
 import 'package:epic_wallet/src/secret_store_api.dart' show MemorySecretStore;
 import 'package:epic_wallet/src/desktop/data/models.dart';
 import 'package:epic_wallet/src/desktop/data/state.dart';

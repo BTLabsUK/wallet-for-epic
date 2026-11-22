@@ -15,6 +15,7 @@ import '../transfer/send_advanced.dart' show ERadioRow;
 import 'prefs.dart';
 import 'setting_ids.dart';
 import 'settings_frame.dart';
+import 'settings_mailboxes.dart' show MailboxesGroup;
 import 'settings_advanced.dart' show confirmNetworkModeSwitch;
 import '../../../settings_file/status_site.dart' show statusSiteConfigured, statusSiteHost;
 
@@ -23,7 +24,7 @@ enum PrivacyShot { torOn, torStarting, torFailed }
 
 /// Settings › Network & privacy: how the wallet reaches the network, on one page in the
 /// phone's order. Connection mode (Tor only is the one whole-wallet Tor control; Link · Tor in
-/// Payments is Tor for payments alone), then Server status. The servers and Switch node
+/// Payments is Tor for payments alone), Mailboxes, then Server status. The servers and Switch node
 /// automatically are on the Node and Transactions pages.
 class SettingsPrivacyScreen extends ConsumerWidget {
   const SettingsPrivacyScreen({super.key, this.arg});
@@ -39,6 +40,7 @@ class SettingsPrivacyScreen extends ConsumerWidget {
         children: [
           // ESetGroup owns the gap between groups.
           const JumpSection(section: SettingsJump.network, child: NetworkModeGroup()),
+          const JumpSection(section: SettingsJump.mailboxes, child: MailboxesGroup()),
           const PrivacyGroup(),
         ],
       ),

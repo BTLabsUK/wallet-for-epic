@@ -36,6 +36,8 @@ class NoticeLayout extends SlottedMultiChildRenderObjectWidget<NoticeSlot, Rende
     this.textEnd = 0,
     this.minHeight = 0,
     this.actionsBelow = false,
+    this.actionsStart = false,
+    this.belowEnd = 0,
     this.centered = false,
   });
 
@@ -50,6 +52,14 @@ class NoticeLayout extends SlottedMultiChildRenderObjectWidget<NoticeSlot, Rende
   final double textEnd;
   final double minHeight;
   final bool actionsBelow;
+
+  /// Under the words, the actions start where the words do instead of sitting at the end (a card
+  /// that stays, at a phone's width).
+  final bool actionsStart;
+
+  /// How far the actions keep from the end on a row of their own: the room a surface leaves out
+  /// of its end padding for the close button, so the row ends where the padding would.
+  final double belowEnd;
 
   /// The phone frame's row (HANDOFF 7.6): the icon and [close] centred on the whole row, and a short
   /// action kept beside the words even when they wrap, so the words take the lines and the action
@@ -76,6 +86,8 @@ class NoticeLayout extends SlottedMultiChildRenderObjectWidget<NoticeSlot, Rende
     textEnd: textEnd,
     minHeight: minHeight,
     actionsBelow: actionsBelow,
+    actionsStart: actionsStart,
+    belowEnd: belowEnd,
     centered: centered,
     textDirection: Directionality.of(context),
   );
@@ -89,6 +101,8 @@ class NoticeLayout extends SlottedMultiChildRenderObjectWidget<NoticeSlot, Rende
     ..textEnd = textEnd
     ..minHeight = minHeight
     ..actionsBelow = actionsBelow
+    ..actionsStart = actionsStart
+    ..belowEnd = belowEnd
     ..centered = centered
     ..textDirection = Directionality.of(context);
 }
@@ -105,6 +119,8 @@ class RenderNoticeLayout extends RenderBox with SlottedContainerRenderObjectMixi
     required double textEnd,
     required double minHeight,
     required bool actionsBelow,
+    bool actionsStart = false,
+    double belowEnd = 0,
     required bool centered,
     required TextDirection textDirection,
   }) {
@@ -115,6 +131,8 @@ class RenderNoticeLayout extends RenderBox with SlottedContainerRenderObjectMixi
     _textEnd = textEnd;
     _minHeight = minHeight;
     _actionsBelow = actionsBelow;
+    _actionsStart = actionsStart;
+    _belowEnd = belowEnd;
     _centered = centered;
     _textDirection = textDirection;
   }
@@ -165,6 +183,20 @@ class RenderNoticeLayout extends RenderBox with SlottedContainerRenderObjectMixi
   set actionsBelow(bool v) {
     if (v == _actionsBelow) return;
     _actionsBelow = v;
+    markNeedsLayout();
+  }
+
+  late bool _actionsStart;
+  set actionsStart(bool v) {
+    if (v == _actionsStart) return;
+    _actionsStart = v;
+    markNeedsLayout();
+  }
+
+  late double _belowEnd;
+  set belowEnd(double v) {
+    if (v == _belowEnd) return;
+    _belowEnd = v;
     markNeedsLayout();
   }
 
@@ -239,7 +271,7 @@ class RenderNoticeLayout extends RenderBox with SlottedContainerRenderObjectMixi
     final start = icon.width + (_icon == null ? 0 : _iconGap);
     // The words' room when nothing sits beside them but the close button.
     final room = math.max(0.0, width - start - math.max(close.width, _textEnd));
-    final actions = _actions == null ? Size.zero : size(_actions!, BoxConstraints(maxWidth: math.max(0, width - start)));
+    final actions = _actions == null ? Size.zero : size(_actions!, BoxConstraints(maxWidth: math.max(0, width - start - _belowEnd)));
     final end = math.max(0.0, width - start - close.width);
     final words = _words;
     final unwrapped = words == null ? 0.0 : words.getMaxIntrinsicWidth(double.infinity);
@@ -262,7 +294,7 @@ class RenderNoticeLayout extends RenderBox with SlottedContainerRenderObjectMixi
       if (_actions != null)
         NoticeSlot.actions: beside
             ? Rect.fromLTWH(start + wordsWidth + _actionGap, (row - actions.height) / 2, actions.width, actions.height)
-            : Rect.fromLTWH(width - actions.width, row + _runGap, actions.width, actions.height),
+            : Rect.fromLTWH(_actionsStart ? start : width - _belowEnd - actions.width, row + _runGap, actions.width, actions.height),
     };
     var top = 0.0, bottom = row;
     for (final MapEntry(key: slot, value: r) in rects.entries) {

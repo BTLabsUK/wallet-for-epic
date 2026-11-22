@@ -12,7 +12,6 @@ import 'dart:async';
 /// timestamp to compare.
 enum HeldKind {
   invoice(0),
-  withdrawal(0),
   paid(1),
   expired(2),
   withdrawn(2),
@@ -67,7 +66,7 @@ List<HeldNotice> foldNotices(List<HeldNotice> held) {
 }
 
 /// Where a digest opens: the place that lists what it counts.
-enum DigestPlace { invoices, sentInvoices, activity }
+enum DigestPlace { invoices, sentInvoices }
 
 /// Two or more notices as one line.
 class NoticeDigest {
@@ -83,11 +82,7 @@ class NoticeDigest {
 
   int get total => counts.values.fold(0, (a, b) => a + b);
 
-  DigestPlace get place => counts.keys.every((k) => k == HeldKind.withdrawal)
-      ? DigestPlace.activity
-      : counts.keys.every((k) => k == HeldKind.paid)
-      ? DigestPlace.sentInvoices
-      : DigestPlace.invoices;
+  DigestPlace get place => counts.keys.every((k) => k == HeldKind.paid) ? DigestPlace.sentInvoices : DigestPlace.invoices;
 }
 
 /// The notices of one wallet session's runs. Overlapping runs (a drain inside a collect) and a

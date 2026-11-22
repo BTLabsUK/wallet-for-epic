@@ -1,6 +1,6 @@
 {
   "deskSetPhraseNotCopied": "Nicht kopiert",
-  "deskSetPhraseClipboardRefused": "Die Zwischenablage hat den Text abgelehnt.",
+  "deskSetPhraseClipboardRefused": "Die Zwischenablage hat den Text abgewiesen.",
   "deskSetPhraseCopied": "Phrase kopiert",
   "deskSetPhraseCleared": "Die Zwischenablage wird in 60 s geleert.",
   "deskSetPhraseEnterPassword": "Geben Sie das Passwort ein.",
@@ -9,11 +9,11 @@
   "deskSetPhrasePanel": "Geben Sie das Passwort ein, um die Wörter anzuzeigen",
   "deskSetPhraseShowWords": "Wiederherstellungsphrase anzeigen",
   "deskSetPhraseWordsLabel": "{count, plural, one{Wiederherstellungsphrase, {count} Wort} other{Wiederherstellungsphrase, {count} Wörter}}",
-  "deskSetPhraseShowQr": "Als Code zeigen",
+  "deskSetPhraseShowQr": "QR-Code anzeigen",
   "deskSetPhraseHideWords": "Wiederherstellungsphrase verbergen",
   "deskSetPhraseHidesIn": "Wird in {seconds} s verborgen",
   "deskSetPhraseBackUp": "Phrase sichern",
   "deskSetPhraseBackUpText": "Wer diese Wörter hat, kann die Coins nehmen. Achten Sie darauf, dass niemand den Bildschirm sieht.",
   "deskSetPhraseCopyTitle": "Wiederherstellungsphrase kopieren?",
-  "deskSetPhraseCopyText": "Wer diese Wörter hat, kann Ihr Guthaben nehmen. Bewahren Sie die Kopie sicher auf."
+  "deskSetPhraseCopyText": "Wer diese Wörter hat, kann die Coins nehmen. Bewahren Sie die Kopie sicher auf."
 }

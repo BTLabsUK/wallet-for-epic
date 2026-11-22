@@ -13,6 +13,7 @@ import 'host_settings.dart';
 import 'plain_http_nodes.dart' show withPlainHttpKept;
 import 'settings_backend.dart';
 import 'settings_layout.dart';
+import 'settings_migrate.dart';
 import 'settings_notice.dart';
 import 'toml_edit.dart';
 
@@ -144,7 +145,12 @@ class SettingsFileController {
           logInfo('settings', '${backend.fileName} written from the default copy');
           return shippedText;
         }
-        return t;
+        // An older file's keys, moved over once and written back (settings_migrate.dart).
+        final migrated = migrateSettingsText(t, shipped: shipped.config.mailboxesShipped, shippedText: shippedText);
+        if (migrated == null) return t;
+        await backend.write(migrated);
+        logInfo('settings', '${backend.fileName}: the extra Epicbox servers moved to [mailboxes]');
+        return migrated;
       });
     } on Object catch (e) {
       logWarn('settings', '${backend.fileName} could not be read: $e');

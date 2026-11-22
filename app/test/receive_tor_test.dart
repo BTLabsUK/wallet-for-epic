@@ -93,6 +93,8 @@ class _Harness {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
+          // The Epicbox address on top: the epic1-first Receive is tested in epic1_phone_test.dart.
+          epic1PublicProvider.overrideWith((ref) async => null),
           walletServiceProvider.overrideWithValue(service),
           secretStoreProvider.overrideWithValue(
             store..values['app.payment_prefs'] = payments.encode(),
@@ -416,7 +418,7 @@ void main() {
       await tester.tap(find.byKey(receiveTorAddressKey));
       await tester.pumpAndSettle();
       expect(h.copied, [h.session.onion]);
-      expect(find.text(_l.receiveAddressCopied), findsOneWidget);
+      expect(find.text(_l.scanCopied), findsOneWidget);
     });
 
     testWidgets('not connected: the reason in one line and Retry', (

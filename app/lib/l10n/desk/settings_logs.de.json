@@ -1,5 +1,5 @@
 {
-  "deskSetLogsMemoryOnly": "Das Protokoll wird nur im Arbeitsspeicher gehalten.",
+  "deskSetLogsMemoryOnly": "Das Protokoll liegt nur im Arbeitsspeicher.",
   "deskSetLogsClearTitle": "Protokolle löschen?",
   "deskSetLogsClearDesc": "Löscht die Protokolldateien. Ein später gesendeter Bericht enthält nur, was ab jetzt protokolliert wird.",
   "deskSetLogsClear": "Protokolle löschen",

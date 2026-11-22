@@ -224,6 +224,78 @@ void main() {
     });
   });
 
+  group('an epic1 payment, one address on two installs', () {
+    const message = 'For lunch';
+    TxEntry answer(int tx, int output) => fakeTx(
+      id: tx,
+      slateId: 'e1-1',
+      kind: TxKind.received,
+      status: TxStatus.awaitingConfirmation,
+      amountCredited: BigInt.from(30000000),
+      outputCommits: [cm(output)],
+      messages: const [SlateMessage(role: SlateRole.sender, text: message)],
+      transport: 'epic1',
+      epic1Via: Epic1Via.link,
+      cancellable: true,
+    );
+    // What the chain check lists of the coins the other install received.
+    TxEntry onChain(int output) => fakeTx(
+      id: 10,
+      kind: TxKind.received,
+      status: TxStatus.confirmed,
+      confirmed: true,
+      amountCredited: BigInt.from(30000000),
+      outputCommits: [cm(output)],
+      origin: TxOrigin.otherWallet,
+      timeUnix: clock.now.millisecondsSinceEpoch ~/ 1000,
+    );
+    void expectReceivedOnDesktop(List<TxEntry> rows) {
+      expect(rows, hasLength(1));
+      expect(rows.single.origin, TxOrigin.otherWallet);
+      expect(rows.single.deviceName, 'Desktop');
+      expect(rows.single.kind, TxKind.received);
+      expect(rows.single.amountCredited, BigInt.from(30000000));
+      expect(messageBy(rows.single.messages, SlateRole.sender), message);
+    }
+
+    test('both online: the install that took it tells the other, which shows one row with the message', () async {
+      await linkBoth(a, b);
+      a.session.transactionsValue = [answer(5, 20)];
+      await settle(a, b);
+      expect(b.service.book.theirMessages['e1-1'], message);
+      expectReceivedOnDesktop(mergeDeviceHistory([onChain(20)], b.service.book));
+      expect(mergeDeviceHistory(a.session.transactionsValue, a.service.book).single.id, 5);
+    });
+
+    test('one offline then back: it hears of the payment once back and folds the coin in', () async {
+      var phoneOnline = true;
+      b = Side('Phone', clock: clock, net: net, online: () => phoneOnline);
+      await linkBoth(a, b);
+      phoneOnline = false;
+      a.session.transactionsValue = [answer(5, 20)];
+      await settle(a, b);
+      expect(b.service.book.theirReceives, isEmpty);
+      // Without word from the other install, the chain's coins are another device's.
+      expect(mergeDeviceHistory([onChain(20)], b.service.book).single.deviceName, isNull);
+      phoneOnline = true;
+      await settle(a, b);
+      expectReceivedOnDesktop(mergeDeviceHistory([onChain(20)], b.service.book));
+    });
+
+    test('both racing: the answer the payer did not use is dropped, each shows the payment once', () async {
+      await linkBoth(a, b);
+      a.session.transactionsValue = [answer(5, 20)];
+      b.session.transactionsValue = [answer(9, 21)];
+      await settle(a, b);
+      b.session.transactionsValue = [answer(9, 21), onChain(20)];
+      await b.sync();
+      expect(b.session.cancelledTxIds, [9]);
+      expectReceivedOnDesktop(mergeDeviceHistory(b.session.transactionsValue, b.service.book));
+      expect(mergeDeviceHistory(a.session.transactionsValue, a.service.book).single.id, 5);
+      expect(a.session.cancelledTxIds, isEmpty);
+    });
+  });
+
   test('coins the chain shows received read Received on the device only when it said so', () async {
     await linkBoth(a, b);
     TxEntry credit(int id, int output, {String? kernel}) => fakeTx(

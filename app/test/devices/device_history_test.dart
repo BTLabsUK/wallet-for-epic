@@ -39,7 +39,7 @@ TxEntry _otherWallet(String key, List<int> coins, int time) => TxEntry(
   outputCommits: const [],
   cancellable: false,
   repostable: false,
-  releasable: false,
+  recoverable: false,
   origin: TxOrigin.otherWallet,
   spentCommits: [for (final c in coins) _c(c)],
 );

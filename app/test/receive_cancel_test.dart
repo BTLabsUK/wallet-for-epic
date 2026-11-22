@@ -128,10 +128,10 @@ class _Harness {
 }
 
 String? _notice(WidgetTester tester) =>
-    ProviderScope.containerOf(tester.element(find.byType(Navigator).first)).read(noticeProvider)?.text;
+    ProviderScope.containerOf(tester.element(find.byType(Navigator).first)).read(noticeProvider).latest?.text;
 
 NoticeLevel? _noticeLevel(WidgetTester tester) =>
-    ProviderScope.containerOf(tester.element(find.byType(Navigator).first)).read(noticeProvider)?.level;
+    ProviderScope.containerOf(tester.element(find.byType(Navigator).first)).read(noticeProvider).latest?.level;
 
 Finder get _cancelButton => find.widgetWithText(ButtonStyleButton, _l.txDetailsCancelPayment);
 
@@ -245,7 +245,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(_l.txDetailsCancelTitle), findsOneWidget);
       expect(find.text(_l.txDetailsCancelReceiveBody), findsOneWidget);
-      expect(find.textContaining('If they still send it'), findsOneWidget);
+      expect(find.textContaining('If the sender still sends it'), findsOneWidget);
       expect(find.textContaining('shows as received'), findsOneWidget);
       expect(find.textContaining('week'), findsNothing);
       await tester.tap(find.text(_l.txDetailsCancelKeep));

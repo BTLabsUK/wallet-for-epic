@@ -53,6 +53,7 @@ drain_timeout_s = 120
 tor_connect_timeout_s = 90
 onion_discovery_timeout_s = 45
 onion_discovery_retry_s = 600
+collect_every_s = 30           # contacts' and links' mailboxes: read and posted every N seconds
 listener_heal_after_s = 30     # a listener down this long is restarted, backing off to
 listener_heal_max_s = 300
 listener_held_rounds = 8       # a listener with a message held moves to a new connection after this many rounds
@@ -60,6 +61,14 @@ listener_challenge_rounds = 3  # a listener socket is left when no Challenge com
 resume_reconnect_after_s = 60      # back from the background after this long, the payments drain runs and the listener reconnects even when it says connected
 # mux = true                  # push sessions to the Epicbox relays (mux/1): the listener and the contacts share a socket per relay; false: one socket each, as before
 # mux_waiting_check_s = 300    # a relay re-checks the mailboxes of a waiting session on its own this often (1 to 86400)
+
+[mailboxes]
+# The default epic1 mailboxes, as the CLI ships them.
+shipped = [
+  "mailbox.epic.invalid",
+  "mailbox.net.invalid",
+  "mailbox.lab.invalid",
+]
 
 [http]
 # The Link · HTTP listener and HTTP sends.
@@ -131,7 +140,11 @@ timeout_s = 20
 tor_timeout_s = 90             # the same over Tor: a fresh circuit to the support onion takes 15 to 60 s
 report = "https://support.lab.invalid/v1/report"
 donation = "esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK@box.epic.invalid"
-signed_file = "https://pages.example.invalid/btlabs.json"
+donation_epic1 = "epic1qx2awq8f9gu0txadk74sdzn36r64ghe5p8ah2krwyjgmwx3j7kh3kqlw3vfphq36p9zhzlcu2e2jjtltge3ywperwkm7cwq9kcau8rvhcs6aq3hm"
+signed_files = [
+  "https://first.example.invalid/btlabs.json",
+  "https://pages.example.invalid/btlabs.json",
+]
 [announcements]
 feed = "https://pages.example.invalid/announcements.json"
 first_check_s = 45
@@ -181,11 +194,9 @@ answer_resend_waits_min = [2, 5, 10]
 [contacts]
 # Opening a wallet not opened for more than this many days says so and checks the paired contacts.
 stale_after_days = 7
-# After that check, the contacts are collected every 15 s for this many seconds; one that has not
-# answered by then shows "Not answering".
+# After that check, the core's delivery is woken every 15 s for this many seconds; a contact that
+# has not answered by then shows "Not answering".
 check_wait_s = 120
-in_flight_check_s = 45
-idle_check_s = [45, 90, 180, 300]
 # A message from a contact that fails to apply is held and tried again on later checks, up to
 # this many attempts and for this many seconds, then dropped. The core's bounds.
 hold_attempts = 3
@@ -194,8 +205,6 @@ hold_patience_s = 180
 # all, tried again each time the app opens and removed after this many days.
 quarantine_max_bytes = 16777216
 quarantine_keep_days = 30
-# A collect that stops at a mailbox's message limit runs again, up to this many more times.
-collect_repeats = 5
 
 [camera]
 # The desktop QR scan: No picture when the first frame takes longer than first_frame_ms, when no

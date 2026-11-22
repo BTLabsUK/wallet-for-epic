@@ -13,7 +13,7 @@ import 'package:epic_wallet/src/ui/kit/kit_icons.dart';
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/pairing/pair_screen.dart' show pairNameFieldKey;
 import 'package:epic_wallet/src/relay_directory.dart';
-import 'package:epic_wallet/src/onion_notice.dart' show onionNoticeKey, onionNoticeSeen;
+import 'package:epic_wallet/src/address_notice.dart' show newWalletNoticesSeen;
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_preflight.dart' show FakeRelayProbe, relayProbeProvider;
 import 'package:epic_wallet/src/settings.dart';
@@ -46,6 +46,7 @@ import 'package:epic_wallet/src/ui/settings_pin.dart';
 import 'package:epic_wallet/src/ui/network_mode_phone.dart' show networkModeRowKey, networkSectionKey;
 import 'package:epic_wallet/src/address_format.dart' show shownUrl;
 import 'package:epic_wallet/src/ui/settings_screen.dart';
+import 'package:epic_wallet/src/ui/home_slot.dart' show updateLineKey;
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:epic_wallet/src/tor_build.dart';
@@ -155,7 +156,7 @@ class _Harness {
     if (advanced) store.values['app.advanced'] = 'true';
     if (sealed) {
       store.values['wallet.mainnet.pinSealed'] = fakeSealedPassword(_pin);
-      store.values[onionNoticeKey('mainnet', null)] = onionNoticeSeen;
+      store.values.addAll(newWalletNoticesSeen('mainnet', null));
     }
     // Home's recovery phrase reminder (a notice, due once a day) was shown today: it is not
     // what these tests look at, and an open dock would move the rows they measure.
@@ -693,8 +694,8 @@ void main() {
     });
 
     testWidgets(
-      'the notice offers a version once: closed, it stays closed after reopening and after '
-      'lock and unlock; a newer version shows again',
+      'the card offers a version once: seen as it shows, not again after reopening or after '
+      'lock and unlock, while the line stays on Home; a newer version shows again',
       (tester) async {
         final h = _Harness()..updates.offer = _update;
         await h.pump(tester);
@@ -703,7 +704,10 @@ void main() {
           of: find.byKey(noticeKey),
           matching: find.text('Version $version is available.'),
         );
+        Finder line() => find.byKey(updateLineKey);
         expect(notice(), findsOneWidget);
+        expect(h.store.values[updateNoticeDismissedKey], '1.6.1');
+        expect(line(), findsNothing, reason: 'the card says it while it shows');
         await tester.tap(
           find.descendant(
             of: find.byKey(noticeKey),
@@ -712,14 +716,17 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(notice(), findsNothing);
-        expect(h.store.values[updateNoticeDismissedKey], '1.6.1');
+        expect(line(), findsOneWidget);
+        expect(find.descendant(of: line(), matching: find.text('Version 1.6.1 is available.')), findsOneWidget);
 
         await _leave(tester);
         await _return(tester);
         expect(notice(), findsNothing);
+        expect(line(), findsOneWidget);
         await _lockFromSettings(tester);
         await h.unlock(tester);
         expect(notice(), findsNothing);
+        expect(line(), findsOneWidget);
 
         h.updates.offer = AvailableUpdate(
           versionName: '1.6.2',
@@ -729,10 +736,11 @@ void main() {
         await _leave(tester);
         await _return(tester);
         expect(notice('1.6.2'), findsOneWidget);
+        h.container.read(noticeProvider.notifier).clear();
       },
     );
 
-    testWidgets('an update is offered by the notice only: no dot, no row in Settings', (
+    testWidgets('an update shows on Home: nothing on the Settings tab; the line on Home installs', (
       tester,
     ) async {
       final h = _Harness()
@@ -744,21 +752,24 @@ void main() {
         of: find.byKey(noticeKey),
         matching: find.text('Version 1.6.1 is available.'),
       );
+      Finder line() => find.byKey(updateLineKey);
       expect(notice(), findsOneWidget);
       expect(find.byType(Badge), findsNothing);
+      // The card passes; the line stays.
+      h.container.read(noticeProvider.notifier).clear();
+      await tester.pumpAndSettle();
+      expect(line(), findsOneWidget);
       await tester.tap(find.descendant(of: find.byType(KitTabBar), matching: find.text('Settings')));
       await tester.pumpAndSettle();
-      // Settings never shows a second offer: the same notice (each screen's dock draws it, so
-      // two are in the tree), nothing in the list.
-      expect(notice(), findsWidgets);
+      expect(line(), findsNothing);
+      expect(find.textContaining('1.6.1'), findsNothing);
       expect(find.textContaining('Update to'), findsNothing);
-      expect(
-        find.descendant(of: find.byType(ListView), matching: find.text('Install')),
-        findsNothing,
-      );
-      await tester.tap(
-        find.descendant(of: find.byKey(noticeKey), matching: find.text(_l.updateInstallButton)).first,
-      );
+      expect(find.text(_l.updateInstallButton), findsNothing);
+      expect(find.byType(Badge), findsNothing);
+      await tester.tap(find.descendant(of: find.byType(KitTabBar), matching: find.text('Home')));
+      await tester.pumpAndSettle();
+      expect(line(), findsOneWidget);
+      await tester.tap(find.descendant(of: line(), matching: find.text(_l.updateInstallButton)));
       await tester.pumpAndSettle();
       expect(h.updates.installs, 1);
     });
@@ -1101,22 +1112,26 @@ void main() {
       await h.openSettings(tester, SettingsSection.security);
       await _tapText(tester, _l.settingsChangePin);
 
-      final field = find.byType(TextField);
-      final at = tester.getRect(field);
-      await _enter(tester, _l.settingsPinCurrentLabel, '000000');
+      // The current PIN, the new one and its repeat are typed on one pad that stays put.
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text(_l.settingsPinEnterCurrent), findsOneWidget);
+      final at = tester.getRect(pinPad);
+      await _enter(tester, 'Current PIN', '000000');
       expect(find.textContaining('Wrong PIN'), findsOneWidget);
-      expect(tester.getRect(field), at, reason: 'the error line was held');
+      expect(tester.getRect(pinPad), at, reason: 'the message has its room');
       await _enter(tester, 'Current PIN', _pin);
-      // The new PIN is chosen and repeated on the keypad.
-      expect(pinPad, findsOneWidget);
+      expect(find.text(_l.settingsPinChooseNew(6)), findsOneWidget);
+      expect(tester.getRect(pinPad), at);
       await _enter(tester, 'New PIN', '654321');
+      expect(find.text(_l.pinConfirmTitle), findsOneWidget);
+      expect(tester.getRect(pinPad), at);
       await _enter(tester, 'Repeat PIN', '654321');
 
-      // Back on settings, the toast over the page, and gone after a while.
+      // Back on settings, the quiet line over the page, and gone after a while.
       expect(find.byType(ChangePinScreen), findsNothing);
       expect(
         find.descendant(
-          of: find.byKey(noticeKey),
+          of: find.byKey(noticeQuietKey),
           matching: find.text(_l.settingsPinChanged),
         ),
         findsOneWidget,
@@ -1683,6 +1698,7 @@ void main() {
       );
     }
 
+    // An info notice: the card.
     Finder notice(String text) =>
         find.descendant(of: find.byKey(noticeKey), matching: find.text(text));
 
@@ -1728,6 +1744,10 @@ void main() {
       h.session.relayInvoice(from: shop, slateId: 'i1', amount: BigInt.from(100));
       await h.session.collectInvoices();
       await tester.tap(find.byKey(invoiceSettingsSwitchKey(r.id)));
+      await tester.pumpAndSettle();
+      // The invoice's own arrival card is in front: cards never replace each other.
+      expect(notice(l.invoiceNoticeReceived), findsOneWidget);
+      await tester.tap(find.byKey(noticeCloseKey));
       await tester.pumpAndSettle();
       expect(notice('${l.invSetSwitchedOff('Northwind')} ${l.invSetDeclinedCount(1)}'), findsOneWidget);
       expect(h.session.declinedInvoices, ['i1']);
@@ -1972,7 +1992,9 @@ void main() {
       await _reveal(tester, find.byKey(settingsEpicboxKey));
       expect(find.textContaining('relay'), findsNothing);
       expect(find.textContaining('Relay'), findsNothing);
-      expect(find.textContaining('ailbox'), findsNothing);
+      // "Mailboxes" is the epic1 mailbox list's row; no other line says mailbox.
+      expect(find.textContaining('ailbox'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(settingsRelaysKey), matching: find.text(_l.deskMbTitle)), findsOneWidget);
     });
 
     testWidgets('the Epicbox row opens the picker, which calls the relay an epicbox server', (
@@ -1992,7 +2014,7 @@ void main() {
       );
       // The warning names the address, not a relay or a mailbox.
       expect(find.textContaining('relay'), findsNothing);
-      expect(find.textContaining('ailbox'), findsNothing);
+      expect(find.descendant(of: find.byType(ServerListSheet), matching: find.textContaining('ailbox')), findsNothing);
       await tester.enterText(find.byKey(serverListFieldKey), 'mail.example.com');
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(serverListAddKey));
@@ -2006,7 +2028,9 @@ void main() {
       expect(find.text('Switching gives you a new Epicbox address.'), findsWidgets);
       expect(find.byKey(serverListSwitchKey), findsOneWidget);
       expect(find.textContaining('relay'), findsNothing);
-      expect(find.textContaining('ailbox'), findsNothing);
+      // The one mailbox word is the epic1 Mailboxes row on the page behind.
+      expect(find.textContaining('ailbox'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(settingsRelaysKey), matching: find.text(_l.deskMbTitle)), findsOneWidget);
     });
   });
 

@@ -5,8 +5,8 @@
   "deskInvActOpen": "เปิดในใบแจ้งหนี้",
   "deskInvActBilledBy": "เรียกเก็บโดย",
   "deskInvActOverviewToPay": "{count, plural, =0{ไม่มีรายการที่ต้องชำระ} other{มีใบแจ้งหนี้ที่ต้องชำระ {count} ใบ}}",
-  "deskInvActOverviewWaiting": "{count, plural, =0{ไม่มีใบแจ้งหนี้ที่ออกแล้วรออยู่} other{ใบแจ้งหนี้ที่ออกแล้ว {count} ใบรอผู้ชำระ}}",
-  "deskInvActOverviewAttention": "{count, plural, other{มี {count} รายการที่ต้องจัดการ: ลองใหม่หรือยกเลิก}}",
+  "deskInvActOverviewWaiting": "{count, plural, =0{ไม่มีใบแจ้งหนี้ที่ออกแล้วรออยู่} other{ใบแจ้งหนี้ที่ออกแล้ว {count} ใบรอผู้จ่าย}}",
+  "deskInvActOverviewAttention": "{count, plural, other{มีการชำระเงิน {count} รายการที่ต้องจัดการ: ลองอีกครั้งหรือยกเลิก}}",
   "deskInvActReview": "ตรวจสอบ",
   "deskInvActOpenInvoices": "เปิดใบแจ้งหนี้"
 }

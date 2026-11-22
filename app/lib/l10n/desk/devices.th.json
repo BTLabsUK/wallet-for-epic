@@ -1,12 +1,11 @@
 {
   "deskDevPausedOffline": "หยุดชั่วคราวขณะที่ออฟไลน์เปิดอยู่",
-  "deskDevPausedEpicboxOff": "หยุดชั่วคราวขณะ Epicbox ปิดอยู่",
   "deskDevHeldAmount": "{amount} EPIC",
   "deskDevRenameThis": "เปลี่ยนชื่อคอมพิวเตอร์เครื่องนี้",
   "deskDevRenameDevice": "เปลี่ยนชื่อ {name}",
-  "deskDevPasteLead": "วางรหัสที่อุปกรณ์อีกเครื่องแสดง",
-  "deskDevMakingCode": "กำลังสร้างรหัส…",
+  "deskDevPasteLead": "วางคำเชิญที่อุปกรณ์อีกเครื่องแสดง",
+  "deskDevMakingCode": "กำลังสร้างคำเชิญ…",
   "deskDevConnecting": "กำลังเชื่อมต่อ…",
   "deskDevTheOther": "อุปกรณ์อีกเครื่อง",
-  "deskDevOfferReceived": "นี่คืออุปกรณ์อีกเครื่องของคุณหรือไม่ เชื่อมโยงเพื่อดูว่าใครส่งมา และให้ทั้งสองเครื่องตรงกัน"
+  "deskDevOfferReceived": "มีอุปกรณ์อื่นที่ใช้กระเป๋าเงินนี้ไหม? เชื่อมโยงเพื่อดูว่าใครส่งการชำระเงินนี้ และให้ทั้งสองเครื่องตรงกัน"
 }

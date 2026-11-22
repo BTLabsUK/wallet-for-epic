@@ -48,10 +48,8 @@ class DeskAddToContactsButton extends ConsumerWidget {
       leadingIcon: Icon(icon, size: Ctl.iconSm, color: c.dim),
       child: TrustId(id, child: Text(label, style: ts.body)),
     );
-    return MenuAnchor(
+    return DeskMenuAnchor(
       consumeOutsideTap: true,
-      onOpen: deskMenuOpened,
-      onClose: deskMenuClosed,
       menuChildren: [
         if (suggested case final to?)
           item(deskAddToContactsSuggestedKey, EIcons.user, l.pairAddToNamed(to.name), () async {

@@ -350,7 +350,7 @@ HomeRead readHomeField(
   switch (scanned) {
     case PaymentRequest():
       return HomeRead._(HomeKind.code, verb: verb, code: codeText, classicRequest: true);
-    case PaymentLink() || PairingLink() || SlateText() || SlateFrames():
+    case PairingLink() || SlateText() || SlateFrames():
       return HomeRead._(HomeKind.code, verb: verb, code: codeText);
     case ScannedAddress() || WrongNetwork():
       // A number is no address ("4.5" reads as a host); the words below take it as an amount.

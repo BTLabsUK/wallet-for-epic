@@ -32,6 +32,7 @@ import 'package:epic_wallet/src/ui/settings_history.dart' show historyFilesProvi
 import 'support/fake_history_files.dart';
 import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/advanced.dart' show AdvancedPrefs;
+import 'package:epic_wallet/src/ui/notices.dart' show noticeProvider;
 import 'package:epic_wallet/src/ui/tour/phone_tour.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -332,8 +333,12 @@ void main() {
         tester,
         () async {
           await _openPhone(tester, const HomeScreen(), tour: true);
-          // The tour is offered in a toast; its card (and Skip) opens on "Show me".
-          await tester.tap(find.text(AppLocalizations.of(tester.element(find.byType(HomeScreen))).phoneTourOfferShow));
+          // The tour is offered in a notice in Home's slot; its card (and Skip) opens on Start tour.
+          // The new wallet's address notices page before it in the slot: the offer's own action.
+          final c = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
+          final offer = c.read(noticeProvider).tagged(phoneTourOfferTag)!;
+          c.read(noticeProvider.notifier).dismiss(offer.id);
+          offer.action!.onPressed();
           await tester.pumpAndSettle();
         },
         () => _closePhone(tester),

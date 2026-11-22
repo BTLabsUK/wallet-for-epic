@@ -11,7 +11,6 @@ import 'dart:convert';
 
 import '../amount.dart' show atomicPerEpic, epicDecimals, formatEpic;
 import '../bip39_words.dart';
-import '../name_service/wire.dart' show NameServiceError, NameServiceException, Payreq;
 import '../payment_method.dart' show MethodKind;
 import '../recipient.dart';
 
@@ -36,8 +35,8 @@ const int maxLabelLength = 64;
 const int maxUriAmountEpic = 21000000000;
 
 /// The scheme this wallet writes for a plain payment code: address, amount and note, read by
-/// any Epic wallet. `epiccash:` is read the same way and is also this wallet's own: pairing and
-/// `pay/1/` links live there, never under `epic:`.
+/// any Epic wallet. `epiccash:` is read the same way and is also this wallet's own: pairing
+/// links live there, never under `epic:`.
 const String epicUriScheme = 'epic';
 
 /// What an address check says about an address.
@@ -207,19 +206,6 @@ bool looksLikeRecoveryPhrase(String text) {
   return words.where(bip39Words.contains).length >= words.length - 2;
 }
 
-/// A payment link (`epiccash://pay/1/<p>` or any text holding `p#1/<p>`): the request decoded
-/// by structure, not verified (signatures, network, expiry and `for` are the Send screen's,
-/// through `verifyPayreq`). A link that does not decode carries [error] (`checksum` or
-/// `malformed`) and no request.
-final class PaymentLink extends ScannedCode {
-  const PaymentLink(this.text, {this.request, this.error});
-
-  /// The link as read: the marker and what follows it, up to the first space.
-  final String text;
-  final Payreq? request;
-  final NameServiceError? error;
-}
-
 /// Not an Epic code.
 final class UnknownCode extends ScannedCode {
   const UnknownCode(this.text, {this.reason = UnknownReason.notEpic});
@@ -235,10 +221,7 @@ final class UnknownCode extends ScannedCode {
 bool looksLikeCode(String text) =>
     looksLikeRecoveryPhrase(text) ||
     RegExp(r'^\s*(epic|epiccash|ur):', caseSensitive: false).hasMatch(text) ||
-    switch (classifyScan(text, check: (_) => AddressVerdict.invalid)) {
-      SlateText() || PaymentLink() => true,
-      _ => false,
-    };
+    classifyScan(text, check: (_) => AddressVerdict.invalid) is SlateText;
 
 /// What [raw] is. Never throws; never reads more than [maxScanLength] characters of a line.
 ScannedCode classifyScan(String raw, {required AddressCheck check}) {
@@ -282,8 +265,6 @@ ScannedCode _classify(String raw, AddressCheck check) {
     };
     return PairingLink(kind, shared.group(0)!);
   }
-  final link = _paymentLink(whole);
-  if (link != null) return link;
   final text = _firstLine(raw);
   if (text.isEmpty) return UnknownCode(text);
   final lower = text.toLowerCase();
@@ -314,28 +295,6 @@ ScannedCode _classify(String raw, AddressCheck check) {
     }
   }
   return _payment(text, rest, check);
-}
-
-/// A payment link in [whole]: the last `pay/1/` (else `p#1/`) and the link text after it up to
-/// the first space, so a shared message with the link in it reads. The host is never looked at.
-/// An `epic:` code keeps its note, and `epiccash:` only a `pay/1/` link, whatever they hold.
-PaymentLink? _paymentLink(String whole) {
-  final lower = whole.toLowerCase();
-  if (lower.startsWith('epic:')) return null;
-  if (lower.startsWith('epiccash:') && !lower.startsWith('epiccash://pay/1/')) return null;
-  for (final marker in const ['pay/1/', 'p#1/']) {
-    final at = whole.lastIndexOf(marker);
-    if (at < 0) continue;
-    final end = whole.indexOf(RegExp(r'\s'), at);
-    final link = whole.substring(at, end < 0 ? whole.length : end);
-    if (link.length > maxScanLength) return null;
-    try {
-      return PaymentLink(link, request: Payreq.fromText(link));
-    } on NameServiceException catch (e) {
-      return PaymentLink(link, error: e.error);
-    }
-  }
-  return null;
 }
 
 /// A transaction file's text: slate JSON or an armored slatepack.

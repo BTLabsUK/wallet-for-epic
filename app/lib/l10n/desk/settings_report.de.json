@@ -7,7 +7,7 @@
   "deskSetReportAppLog": "App-Protokoll (letzte {size})",
   "deskSetReportSent": "Bericht gesendet",
   "deskSetReportArrived": "Der Bericht ist angekommen.",
-  "deskSetReportArrivedRef": "Der Bericht ist angekommen. Seine Referenz ist {id}.",
+  "deskSetReportArrivedRef": "Der Bericht ist angekommen. Referenz: {id}.",
   "deskSetReportDescribe": "Beschreiben Sie, was passiert ist.",
   "deskSetReportTitle": "Problem melden",
   "deskSetReportDesc": "Verschlüsselt, sodass nur der Entwickler ihn lesen kann. „In Datei speichern“ legt eine unverschlüsselte Kopie ab.",

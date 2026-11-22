@@ -144,7 +144,7 @@ class _Harness {
   Future<void> open(WidgetTester tester, String json) =>
       pump(tester, SlateFileScreen(file: SlateFile(name: 'from-mail.tx', json: json)));
 
-  /// Approve and save answer, then the PIN.
+  /// Approve and save response, then the PIN.
   Future<void> approve(WidgetTester tester) async {
     await tester.tap(find.byKey(requestFileApproveKey));
     await tester.pumpAndSettle();
@@ -163,7 +163,7 @@ Future<void> _type(WidgetTester tester, String amount) async {
 }
 
 String? _notice(WidgetTester tester) =>
-    ProviderScope.containerOf(tester.element(find.byType(Navigator).first)).read(noticeProvider)?.text;
+    ProviderScope.containerOf(tester.element(find.byType(Navigator).first)).read(noticeProvider).latest?.text;
 
 void main() {
   group('issuer: Save as a file for anyone', () {
@@ -248,7 +248,7 @@ void main() {
   });
 
   group('payer: a request file', () {
-    testWidgets('opens the Review with the warn card and no name; Approve asks for the PIN, then Answer saved', (tester) async {
+    testWidgets('opens the Review with the warn card and no name; Approve asks for the PIN, then Response saved', (tester) async {
       final h = _Harness()..knowRequest();
       await h.open(tester, _requestJson);
       expect(find.text(_l.reqFromFileTitle), findsOneWidget);

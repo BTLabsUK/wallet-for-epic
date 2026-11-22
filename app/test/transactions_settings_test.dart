@@ -146,7 +146,7 @@ void main() {
     expect(find.text(_l.phoneSettingsPayWays), findsOneWidget);
     // Epicbox, then File, Tor and HTTP in the page's order (QR is the phone's).
     expect(_methodRows(tester), ['tx-epicbox', 'tx-file', 'tx-tor', 'tx-http']);
-    expect(_hasTitle('tx-epicbox', MethodIcons.groupName(_l, MethodKind.epicbox)), isTrue);
+    expect(_hasTitle('tx-epicbox', _l.settingsLegacyEpicbox), isTrue);
     expect(_hasTitle('tx-file', _l.phoneSettingsWithFile), isTrue);
     expect(_hasTitle('tx-tor', _l.phoneSettingsTorAddress), isTrue);
     expect(_hasTitle('tx-http', MethodIcons.fullName(_l, MethodKind.linkHttp)), isTrue);
@@ -199,8 +199,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(_payments(c).epicbox, isTrue);
     expect(tester.widget<KitSwitch>(_switchOf('tx-epicbox')).value, isTrue);
-    expect(c.read(noticeProvider)?.text, _l.txLastMethodNotice);
-    expect(c.read(noticeProvider)?.level, NoticeLevel.warning);
+    expect(c.read(noticeProvider).latest?.text, _l.txLastMethodNotice);
+    expect(c.read(noticeProvider).latest?.level, NoticeLevel.warning);
     expect(store.values['app.payment_prefs'], 'v2,noqr|epicbox');
     c.read(noticeProvider.notifier).clear();
     // Another one on: now Epicbox can go, and that one is the last.
@@ -209,11 +209,11 @@ void main() {
     await tester.tap(_row('tx-epicbox'));
     await tester.pumpAndSettle();
     expect(_payments(c).epicbox, isFalse);
-    expect(c.read(noticeProvider), isNull);
+    expect(c.read(noticeProvider).latest, isNull);
     await tester.tap(_row('tx-http'));
     await tester.pumpAndSettle();
     expect(_payments(c).linkHttp, isTrue);
-    expect(c.read(noticeProvider)?.text, _l.txLastMethodNotice);
+    expect(c.read(noticeProvider).latest?.text, _l.txLastMethodNotice);
     c.read(noticeProvider.notifier).clear();
     await tester.pumpAndSettle();
   });

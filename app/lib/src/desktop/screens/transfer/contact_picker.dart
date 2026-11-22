@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../contact_label.dart' show ContactLabelListMark;
 import '../../../models.dart' show PairingRecord;
-import '../../../name_service/payment_refusals.dart' show paymentRefusalsProvider;
+import '../../../payment_refusals.dart' show paymentRefusalsProvider;
 import '../../../ui/pairing/pairing_parts.dart' show NoPaymentsMark, TrustBadge;
 import '../../data/pairing_state.dart' show deskContactPairingProvider, deskPairsProvider;
 import '../../desk_l10n.dart';
@@ -27,17 +27,11 @@ bool contactRefusesPayments(WidgetRef ref, Contact c) => ref
     .watch(paymentRefusalsProvider)
     .refusesPayments(pairingId: ref.watch(deskPairsProvider) ? ref.watch(deskContactPairingProvider(c.id))?.id : null, address: c.epicbox);
 
-/// The epic1 link that pays [c]: the contact has one, epic1 is on, and there is no other way
-/// (no classic address, no pairing). Any other contact is paid through its address or pairing.
-String? contactEpic1Link(WidgetRef ref, Contact c, {bool watch = true}) {
-  final link = c.epic1;
-  if (link == null || c.methodKinds.isNotEmpty) return null;
-  final on = watch ? ref.watch(deskEpic1OnProvider) : ref.read(deskEpic1OnProvider);
-  if (!on) return null;
-  final pairs = watch ? ref.watch(deskPairsProvider) : ref.read(deskPairsProvider);
-  if (pairs && (watch ? ref.watch(deskContactPairingProvider(c.id)) : ref.read(deskContactPairingProvider(c.id))) != null) return null;
-  return link;
-}
+/// The epic1 link Send pays [c] by first: the contact has one and epic1 is on. Its other ways
+/// (a classic address, a pairing) stay the other choice; with epic1 off, null and the classic
+/// way. The phone's rule is the same (`contactEpic1First`).
+String? contactEpic1Link(WidgetRef ref, Contact c, {bool watch = true}) =>
+    (watch ? ref.watch(deskEpic1OnProvider) : ref.read(deskEpic1OnProvider)) ? c.epic1 : null;
 
 /// "Through Anna's pairing" with the trust badge, where a contact with no address shows its
 /// address in a list.
@@ -229,7 +223,7 @@ class _PickRow extends StatefulWidget {
   /// The contact takes no payments: the row stays, dimmed and not pressable, with the reason.
   final bool noPayments;
 
-  /// The epic1 link a contact with no other way is paid through, shown where its address would be.
+  /// The epic1 link Send pays the contact by first, shown where its address would be.
   final String? epic1Link;
 
   /// The pairing of a contact with no address: its row says payments go through it.
@@ -294,7 +288,7 @@ class _PickRowState extends State<_PickRow> {
                         )
                       : EAddressLines(
                         name: widget.contact.name,
-                        address: widget.contact.address.isEmpty && widget.epic1Link != null ? widget.epic1Link! : widget.contact.address,
+                        address: widget.epic1Link ?? widget.contact.address,
                         note: widget.contact.note,
                         nameTrailing: widget.contact.favourite
                             ? Padding(

@@ -34,6 +34,7 @@ import 'kit/kit_row.dart';
 import 'kit/kit_tokens.dart';
 import 'invoices_screen.dart';
 import 'net_block.dart';
+import 'pairing/pair_check.dart' show CheckWordsScreen;
 import 'pairing/pairing_parts.dart';
 import 'pin.dart';
 import 'qr_show_screen.dart' show QrShowDone, showPaidReplyQr;
@@ -478,6 +479,7 @@ const Key requestFileWarnKey = ValueKey('request-file-warn');
 const Key requestFileApproveKey = ValueKey('request-file-approve');
 const Key requestFileNotNowKey = ValueKey('request-file-not-now');
 const Key requestFileMessageKey = ValueKey('request-file-message');
+const Key requestFileCheckWordsKey = ValueKey('request-file-check-words');
 const Key requestQrShowAnswerKey = ValueKey('request-qr-show-answer');
 
 /// A payment request opened from a file (DESIGN §3.3). The file is untrusted: nothing says
@@ -765,8 +767,28 @@ class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScree
                   ),
                 ),
               ],
-            )
-          else ...[
+            ),
+          // Words not checked: the request may still be paid, as one from anyone; the check
+          // is a tap away.
+          if (pairing != null && !pairing.ended && pairing.state.isPaired && pairing.state != PairingState.verified) ...[
+            const SizedBox(height: 16),
+            InlineNotice(
+              key: requestFileCheckWordsKey,
+              level: NoticeLevel.warning,
+              text: l.reqSealedNotVerified(service),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CheckWordsScreen(pairingId: pairing.id, recheck: true),
+                    ),
+                  ),
+                  child: Text(l.noticeCheckWords),
+                ),
+              ],
+            ),
+          ],
+          if (pairing == null) ...[
             Row(
               children: [
                 KitIconWell(widget.scanned ? Icons.qr_code_2 : Icons.description_outlined, color: t.accentText, size: 48),
@@ -1161,14 +1183,8 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
           ],
         ),
       InvoiceStatus.replied => Text(l.invoiceDetailsReplied(service)),
-      InvoiceStatus.posted => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.check_circle_outline, color: t.ok, size: 20),
-          const SizedBox(width: 8),
-          Expanded(child: Text(l.invoiceDetailsPosted(service))),
-        ],
-      ),
+      // The service's word, not the chain's: plain, as a reply is, until the chain confirms it.
+      InvoiceStatus.posted => Text(l.invoiceDetailsPosted(service)),
       InvoiceStatus.replyFailed => warning(
         l.invoiceDetailsReplyFailed(service),
         TextButton.icon(

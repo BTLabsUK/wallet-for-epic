@@ -4,9 +4,6 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:epic_wallet/src/name_service/pins.dart' show LinkMemory;
-import 'package:epic_wallet/src/name_service/receipts.dart' show LinkPaymentRecords;
-import 'package:epic_wallet/src/name_service/wire.dart' show Payreq;
 import 'package:epic_wallet/src/message_checks.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 
@@ -23,14 +20,8 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
   Boosts get boosts => _inner.boosts;
 
   @override
-  Future<String> listingAddress(String serviceKeyHex, int generation) => _inner.listingKeys!.listingAddress(serviceKeyHex, generation);
-
-  @override
   Future<Uint8List> signWithListing(String serviceKeyHex, int generation, String domain, Uint8List message) =>
       _inner.listingKeys!.signWithListing(serviceKeyHex, generation, domain, message);
-
-  @override
-  Future<PaymentsDrainReport> drainListing(String serviceKeyHex, int generation) => _inner.listingKeys!.drainListing(serviceKeyHex, generation);
 
   @override
   Future<List<ListingDrainResult>> drainListings(List<(String, int)> listings) => _inner.listingKeys!.drainListings(listings);
@@ -38,13 +29,6 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
   @override
   Stream<ListenerEvent> startListenerVia({required String group, int? waitingEveryS}) =>
       _inner.push!.startListenerVia(group: group, waitingEveryS: waitingEveryS);
-
-  @override
-  Future<void> contactsPushStart({required String group, int? waitingEveryS}) =>
-      _inner.push!.contactsPushStart(group: group, waitingEveryS: waitingEveryS);
-
-  @override
-  Future<void> contactsPushStop() => _inner.push!.contactsPushStop();
 
   @override
   List<PushSession> pushSessions() => _inner.push!.pushSessions();
@@ -114,10 +98,6 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
       _inner.relayCancelTransaction(txId: txId);
 
   @override
-  Future<void> forgetPeers({required Duration olderThan}) =>
-      _inner.forgetPeers(olderThan: olderThan);
-
-  @override
   Future<void> repostTransaction({required String key}) =>
       _inner.repostTransaction(key: key);
 
@@ -135,8 +115,8 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
   Future<void> postFinished(String text) => _inner.postFinished(text);
 
   @override
-  Future<void> releaseStuckSend({required String key}) =>
-      _inner.releaseStuckSend(key: key);
+  Future<void> recoverTransaction({required String key}) =>
+      _inner.recoverTransaction(key: key);
 
   @override
   Future<Slate> createSendSlate({
@@ -242,12 +222,6 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
 
   @override
   Future<bool> verifyDeviceLink({required List<int> transcript, required String signature}) async => false;
-
-  @override
-  Stream<UnmatchedNotice> unmatchedNotices() => const Stream.empty();
-
-  @override
-  Future<bool> applyForwardedNotice({required String sender, required String notice}) async => false;
 
   @override
   Future<String> onionAddress() async => throw _noTor;
@@ -384,16 +358,6 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
 
   @override
   Chain get chain => _inner.chain;
-
-  @override
-  LinkMemory linkMemory() => _inner.linkMemory();
-
-  @override
-  Future<void> recordLinkPayment(Payreq request, int paidAt, {String? txId}) =>
-      _inner.recordLinkPayment(request, paidAt, txId: txId);
-
-  @override
-  LinkPaymentRecords linkPaymentRecords({void Function()? onChange}) => _inner.linkPaymentRecords(onChange: onChange);
 
   @override
   Future<Uint8List> exportHistory({String? walletName, Map<String, Object?>? settings}) =>

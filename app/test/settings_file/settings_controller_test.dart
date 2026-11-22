@@ -81,6 +81,46 @@ void main() {
     expect(again.notices, isEmpty);
   });
 
+  /// The default copy as 718ac6682 shaped it: the extra Epicbox servers under `[epicbox] meeting`.
+  String oldShape(List<String> meeting) => shippedText.replaceFirstMapped(
+    RegExp(r'\[epicbox\]\n(?:#[^\n]*\n)*servers = \[\n(?:  "[^"]*",\n)*\]\n'),
+    (m) =>
+        '${m[0]}# Where other wallets also find you, besides your own server at the top of the list above.\n'
+        'meeting = [\n${[for (final h in meeting) '  "$h",\n'].join()}]\n',
+  );
+
+  test('an older file: its added extra Epicbox servers become added mailboxes, once, with no notice', () async {
+    final shippedMailbox = config.mailboxesShipped.first;
+    final old = oldShape([shippedMailbox, 'mine.example', '192.168.1.5', 'relay.onion', 'localhost:443']);
+    expect(old, contains('meeting = ['));
+    await file.writeAsString(old);
+
+    final c = await open();
+    expect(c.notices, isEmpty, reason: 'no unknown-key notice for epicbox.meeting');
+    expect(c.settings.mailboxesAdded, ['mine.example'], reason: 'a default, local, private and onion host stay out');
+    expect(c.settings.mailboxesRemoved, isEmpty);
+    final after = await file.readAsString();
+    expect(after, isNot(contains('meeting')));
+    expect(after, contains('[mailboxes]'));
+    expect(after.replaceFirst(RegExp(r'\n\n\[mailboxes\][\s\S]*$'), '\n'), shippedText, reason: 'nothing else changes');
+    await c.close();
+    opened.clear();
+
+    // Once: the next start reads the new key as it is and writes nothing.
+    final again = await open();
+    expect(again.notices, isEmpty);
+    expect(again.settings.mailboxesAdded, ['mine.example']);
+    expect(await file.readAsString(), after);
+  });
+
+  test('an older file with the default extra servers: the old key goes, no mailbox is added', () async {
+    await file.writeAsString(oldShape(['*']));
+    final c = await open();
+    expect(c.notices, isEmpty);
+    expect(c.settings.mailboxesAdded, isEmpty);
+    expect(await file.readAsString(), shippedText);
+  });
+
   test('a pick moves the server to the top in place: comments, unknown keys and order stay', () async {
     await file.writeAsString(shippedText.replaceFirst('[epicbox]\n', '[epicbox]\n# my own note\nmine = "kept"\n'));
     final c = await open();

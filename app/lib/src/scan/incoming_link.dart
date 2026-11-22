@@ -4,10 +4,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_log.dart';
+import '../checkout_request.dart' show invoiceLinkMaxChars, looksLikeInvoiceLink;
 import '../invite_links.dart' show inviteInboxProvider;
 
 /// Longest link accepted; anything longer is dropped before it is looked at.
 const int maxLinkChars = 4096;
+
+/// Longest checkout request link (`epiccash://invoice/…`) accepted, as LEPIC reads it.
+const int maxInvoiceLinkChars = invoiceLinkMaxChars;
+
+/// Whether [raw] is longer than a link of its kind may be.
+bool linkTooLong(String raw) =>
+    raw.length > (raw.length <= maxLinkChars || !looksLikeInvoiceLink(raw) ? maxLinkChars : maxInvoiceLinkChars);
 
 /// How long a link may wait for the wallet to unlock before [IncomingLinkNotifier.take]
 /// treats it as stale.
@@ -112,7 +120,7 @@ class IncomingLinkNotifier extends Notifier<IncomingLink?> {
   /// Runs every check a link must pass, then holds it. The channel and the tests use this;
   /// a link that fails a check is dropped without a trace, except the busy counter.
   void deliver(String raw) {
-    if (raw.length > maxLinkChars) return;
+    if (linkTooLong(raw)) return;
     final text = raw.trim();
     if (text.isEmpty) return;
     final now = ref.read(linkClockProvider)();

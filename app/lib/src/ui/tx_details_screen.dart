@@ -1,12 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
-import '../name_service/pins.dart' show LinkPaymentRec;
-import '../name_service/receipts.dart';
-import '../recipient.dart' show parseRecipient;
-import '../scan/scan_checks.dart' show CodeOrigin;
-import '../scan/scan_router.dart' show PaymentRequest;
-import '../trust/policy.dart' show MailboxSendStage, mailboxSendStage;
-import 'receipt_line.dart';
+
+import '../checkout_request.dart' show isExpiryCancel;
 
 import '../devices/device_ending.dart' show deviceEndingLine;
 import '../devices/phone_devices.dart' show deviceServiceProvider, phoneDevices, watchHistory;
@@ -26,7 +21,7 @@ import 'epic1/epic1_sealed.dart' show Epic1SealedBadge;
 import '../network.dart' show EpicboxRelay;
 import '../epicmail_mark.dart';
 import '../relay_software.dart' show addressRelayIsEpicmail, ownRelay;
-import '../pairing_providers.dart' show PairNet, pairNetProvider, pairingByIdProvider, pairingSlateProvider;
+import '../pairing_providers.dart' show pairingByIdProvider, pairingSlateProvider;
 import '../send_preflight.dart' show recipientRelay;
 import '../settings.dart';
 import '../settings_file/host_settings.dart' show hostSettings;
@@ -34,7 +29,7 @@ import '../wallet_service.dart';
 import '../stall_retry.dart' show invoicePaymentStalled;
 import '../watch_mode.dart' show BlockWait;
 import '../contacts.dart' show contactsProvider;
-import '../trust/contact_trust.dart' show MailboxResendOffer, mailboxResendOffer, relationshipOf, trustAddressOf;
+import '../trust/contact_trust.dart' show mailboxResendOffer, relationshipOf, trustAddressOf;
 import 'address_view.dart';
 import 'common.dart';
 import 'mailbox_resend.dart';
@@ -43,9 +38,7 @@ import 'contacts_screen.dart' show ContactEditScreen;
 import 'invoice_request_screen.dart' show IssuedInvoiceBlock;
 import 'invoice_review_screen.dart' show PaidInvoiceBlock;
 import 'pairing/pair_check.dart' show CheckWordsScreen;
-import 'pairing/pairing_notices.dart' show pairingNewsOnScreen, pairingSlateNoticeTag;
 import 'pairing/pairing_parts.dart' show PairEdgeNotice;
-import 'pairing/withdrawal_block.dart';
 import 'sent_from_other_wallet.dart';
 import 'theme/advanced.dart';
 import 'theme/protocol.dart';
@@ -54,11 +47,12 @@ import 'method_names.dart';
 import 'tx_edit_sheet.dart';
 import 'tx_label.dart';
 import 'inline_button.dart';
-import '../amount.dart' show epicUnit;
+import '../amount.dart' show epicFor, epicUnit;
 import '../initials.dart' show nameInitials;
 import '../network_gate.dart' show NetGate;
 import 'kit/kit_button.dart';
 import 'kit/kit_chip.dart';
+import 'kit/kit_copy.dart';
 import 'kit/kit_group.dart';
 import 'kit/kit_headers.dart';
 import 'kit/kit_help_sheet.dart';
@@ -101,16 +95,17 @@ enum _DurationUnit { minutes, hours, days }
 }
 
 /// Why a cancelled send was cancelled, in the words of the details screen.
-String _cancelledBecause(AppLocalizations l, TxEntry tx, CancelReason reason) =>
+String _cancelledBecause(AppLocalizations l, CancelReason reason) =>
     switch (reason) {
       CancelReason.user => l.phoneTxCancelledByUser,
       CancelReason.release => l.txDetailsCancelledReleased,
-      // A finished send that never confirmed may have left this device; an unanswered one did not.
-      CancelReason.expiry when tx.finalizedAtUnix != null =>
-        l.txDetailsCancelledNotOnChain,
       CancelReason.expiry => l.txDetailsCancelledUnanswered,
+      // Answered but never mined: it may have left this device.
+      CancelReason.expiryNotMined => l.txDetailsCancelledNotOnChain,
+      CancelReason.expiryRefused => l.txDetailsCancelledRefused,
       CancelReason.lateAnswer => l.txDetailsCancelledLateAnswer,
       CancelReason.failed => l.txDetailsCancelledUndelivered,
+      CancelReason.recovered => l.txDetailsCancelledRecovered,
     };
 
 /// Whether the chain has reached the send's expiry height.
@@ -169,7 +164,11 @@ String txExplanation(
   final outgoing = txAmount(tx).outgoing;
   // Coins another wallet on this recovery phrase spent or received: only the chain shows it.
   if (tx.origin == TxOrigin.otherWallet) {
-    if (!outgoing) return tx.deviceName != null ? l.txDetailsDeviceIn(tx.deviceName!) : l.txDetailsOtherWalletIn;
+    if (!outgoing) {
+      final device = tx.deviceName;
+      if (device == null) return l.txDetailsOtherWalletIn;
+      return isReportedReceive(tx) ? l.txDetailsDeviceReports(device) : l.txDetailsDeviceIn(device);
+    }
     // Only the node's answers show it so far: the next completed scan checks it.
     return tx.unverified ? '${l.txDetailsOtherWallet} ${l.txDetailsUnverified}' : l.txDetailsOtherWallet;
   }
@@ -183,9 +182,14 @@ String txExplanation(
     TxPhase.waitingRecipient
         when now != null && invoicePaymentStalled(tx, now) =>
       l.txDetailsStalledBody,
+    // A checkout payment: the shop's server completes it.
+    TxPhase.waitingRecipient when tx.checkout != null =>
+      tx.checkout!.domain == null ? l.deskCoApprovedUnknown : l.deskCoApproved(tx.checkout!.domain!),
     TxPhase.waitingRecipient when tooLong != null => l.txDetailsWaitingTooLong(
       tooLong,
     ),
+    // A day without an answer over a stock Epicbox server: what it may mean and what to do.
+    TxPhase.waitingRecipient when sendUnanswered(tx) && !mailbox => l.txDetailsUnanswered,
     // Through a paired contact's mailbox: an Epicbox payment, though kept as an export.
     TxPhase.waitingRecipient when mailbox || _isEpicboxAddress(tx.counterparty) =>
       l.txDetailsWaitingEpicbox,
@@ -226,13 +230,15 @@ String txExplanation(
           ? l.txDetailsCompleted
           : l.txDetailsCompletedInBlock(groupDigits(l, height)),
     // The receiver refused it: the core cancelled it, whatever else is recorded.
+    TxPhase.cancelled when tx.checkout?.refused ?? false => l.deskCoRefusedDetail,
+    TxPhase.cancelled when tx.checkout != null && isExpiryCancel(tx.cancelReason) => l.deskCoExpiredDetail,
     TxPhase.cancelled when receiverDeclined(tx) => l.txDetailsReceiverDeclined,
     // One the other side could have finished (cancel_final.dart): final once its coins were
     // spent again, by Cancel's spend back or a later payment. [cancelFinal] is null until known.
     // Release coins is such a cancel too: the same words, so a released send whose coins
     // stayed in place reads honestly after Stop waiting.
     TxPhase.cancelled when outgoing && tx.cancelReason != null =>
-      _cancelledBecause(l, tx, tx.cancelReason!),
+      _cancelledBecause(l, tx.cancelReason!),
     // No recorded reason (cancelled before the wallet kept one): infer it.
     // Finalized but never confirmed, then cancelled: by the 14-day limit, or released by the
     // user after the node refused it. Either way it may have left this device once.
@@ -278,6 +284,12 @@ int? daysWaitingTooLong(TxEntry tx, DateTime now) {
 String? ttlLine(AppLocalizations l, TxEntry tx, BigInt? tip) {
   final cutoff = tx.ttlCutoffHeight;
   if (cutoff == null || !isPending(tx)) return null;
+  return ttlLineAt(l, cutoff, tip);
+}
+
+/// The sentence for a pending payment that cancels itself at block [cutoff]; [tip] is the
+/// chain's height, null while unknown. The desktop detail says it too.
+String ttlLineAt(AppLocalizations l, BigInt cutoff, BigInt? tip) {
   final block = groupDigits(l, cutoff);
   if (tip == null) return l.txDetailsCancelsAtBlock(block);
   final left = (cutoff - tip).toInt();
@@ -300,6 +312,14 @@ const Key txDetailsTechnicalKey = ValueKey('tx-details-technical');
 const Key txDetailsCancelReceiveKey = ValueKey('tx-details-cancel-receive');
 const Key txDetailsCancelHoldKey = ValueKey('tx-details-cancel-hold');
 
+/// The line under the actions that says where a recovery of the send stands.
+const Key txDetailsRecoveryKey = ValueKey('tx-details-recovery');
+
+/// The Delivery row, and the node's reply and next try of a payment the network has not taken.
+const Key txDeliveryKey = ValueKey('tx-delivery');
+const Key txNodeReplyKey = ValueKey('tx-node-reply');
+const Key txNextTryKey = ValueKey('tx-next-try');
+
 /// The details' Message rows (the other side's, this wallet's) and the Private note row.
 const Key txTheirMessageKey = ValueKey('tx-their-message');
 const Key txOwnMessageKey = ValueKey('tx-own-message');
@@ -320,36 +340,16 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
   /// The steps of a finished payment are open.
   bool _stepsOpen = false;
 
-  /// The page shows its own withdrawal.
-  bool _shows(PairingEvent e) {
-    if (e.kind != PairingEventKind.withdrawalFromContact || e.slateId == null) return false;
-    if (widget.txKey == 's:${e.slateId}') return true;
-    final tx = ref.read(homeProvider).value?.transactions.where((t) => t.key == widget.txKey).firstOrNull;
-    return tx?.slateId == e.slateId;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    pairingNewsOnScreen.add(_shows);
-    // A withdrawal's notice led here, or would repeat what the page shows.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final slate = widget.txKey.startsWith('s:')
-          ? widget.txKey.substring(2)
-          : ref.read(homeProvider).value?.transactions.where((t) => t.key == widget.txKey).firstOrNull?.slateId;
-      if (slate != null) ref.read(noticeProvider.notifier).dismissTag(pairingSlateNoticeTag(slate));
-    });
-  }
-
   @override
   void dispose() {
     _minute?.cancel();
-    pairingNewsOnScreen.remove(_shows);
     super.dispose();
   }
 
   bool _busy = false;
+
+  /// Recover coins is asking (its fee, then the dialog) or running.
+  bool _recoverAsking = false;
 
   /// The node already had this receive when Cancel was asked: it is on its way, so Cancel
   /// stays away for this visit.
@@ -514,46 +514,40 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     await _reload();
   }
 
-  /// Unlocks the coins of a send the network never took, once the user chose how: Cancel for
-  /// sure also spends them back to this wallet, Stop waiting only unlocks them (cancel_dialog.dart).
-  Future<void> _release(TxEntry tx) async {
+  /// Sends the coins of a finished send back to this wallet once the user confirmed, with its
+  /// fee on the button: the send may still complete first (cancel_final.dart).
+  Future<void> _recover(TxEntry tx) async {
+    // One at a time: a second tap while the fee is read or the dialog is open does nothing.
+    if (_recoverAsking) return;
+    _recoverAsking = true;
+    try {
+      await _recoverAsked(tx);
+    } finally {
+      _recoverAsking = false;
+    }
+  }
+
+  Future<void> _recoverAsked(TxEntry tx) async {
     final session0 = ref.read(sessionProvider);
-    // What moving the coins back costs, on its button; without it the button has no figure.
-    final fee = session0 == null ? null : await spendBackFeeOf(session0, tx);
+    final fee = session0 == null ? null : await recoveryFeeOf(session0, tx);
     if (!mounted) return;
     final l0 = context.l10n;
-    final choice = await showCancelChoices(
+    final yes = await showPlainCancel(
       context,
-      title: l0.txDetailsReleaseTitle,
-      body: l0.txDetailsReleaseBody,
+      title: l0.txDetailsRecoverTitle,
+      body: l0.txDetailsRecoverBody,
       anchor: HelpAnchor.sending,
-      keepLabel: l0.txDetailsReleaseKeepWaiting,
-      fee: fee,
+      keepLabel: l0.mailboxKeepWaiting,
+      cancelLabel: fee == null ? l0.txDetailsRecoverCoins : keepNumbersWithUnits(l0.txDetailsRecoverCoinsFee(epicFor(l0, fee))),
     );
-    if (!choice.cancels || !mounted) return;
+    if (!yes || !mounted) return;
     final session = ref.read(sessionProvider);
     if (session == null) return;
     setState(() => _busy = true);
     try {
-      // The network refused it, but a copy could still reach it: the coins go back to this
-      // wallet as with Cancel (cancel_final.dart).
-      final result = await ref.read(cancelFinalProvider).release(session, tx, spendBack: choice.spendBack);
+      await ref.read(cancelFinalProvider).recover(session, tx);
       if (!mounted) return;
-      final l = context.l10n;
-      _showMessage(
-        switch (result) {
-          CancelResult.cancelled => l.txDetailsFundsReleased,
-          CancelResult.spentBack || CancelResult.spendBackPending => l.txDetailsFundsReleased,
-          CancelResult.stoppedWaiting => l.txDetailsStoppedWaiting,
-          CancelResult.alreadyPaid => l.errorPaymentAlreadyWentThrough,
-        },
-        // Calm, never a warning: a retry or a payment left open is
-        // information, not alarm.
-        level: switch (result) {
-          CancelResult.spendBackPending || CancelResult.stoppedWaiting || CancelResult.alreadyPaid => NoticeLevel.info,
-          _ => NoticeLevel.success,
-        },
-      );
+      _showMessage(context.l10n.txDetailsRecoverStarted, level: NoticeLevel.info);
       await _reload();
     } catch (error) {
       if (mounted) {
@@ -645,48 +639,6 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
         setState(() => _onNetwork = true);
         await _reload();
       }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  /// Cancel and send to their public Epicbox address for a payment made from a payment link nobody answered: one
-  /// confirm, the ordinary cancel (inputs unlocked, a late answer refused), then Send opens with
-  /// the amount, to the payee's saved contact address when there is one, else empty.
-  Future<void> _resendLink(TxEntry tx, LinkPaymentRec rec, String name) async {
-    final l = context.l10n;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l.mailboxResendTitle),
-        content: Text(l.linkResendBody),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.mailboxKeepWaiting)),
-          FilledButton(
-            key: mailboxResendConfirmKey,
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l.mailboxResendAction),
-          ),
-        ],
-      ),
-    );
-    if (sure != true || !mounted) return;
-    final session = ref.read(sessionProvider);
-    if (session == null) return;
-    final contacts = ref.read(contactsProvider).value ?? const <Contact>[];
-    final address = contactEpicboxFor(rec, contacts.map((c) => c.epicbox));
-    setState(() => _busy = true);
-    try {
-      await ref.read(cancelFinalProvider).cancel(session, tx, spendBack: false);
-      unawaited(ref.read(deviceServiceProvider)?.announceNow());
-      if (!mounted) return;
-      ref
-          .read(sendRecipientProvider.notifier)
-          .handRequest(PaymentRequest(recipient: parseRecipient(address ?? ''), amount: rec.amount), CodeOrigin.link);
-      showShellFlow(context, ShellFlow.send);
-    } catch (error) {
-      if (!mounted) return;
-      _showMessage(describeError(context.l10n, error), level: NoticeLevel.error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -814,21 +766,6 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
             now,
           )
         : null;
-    // A payment made from a payment link: its payee's silent rows and the optional receipt.
-    final linkRec = tx.slateId == null ? null : ref.watch(linkPaymentProvider(tx.slateId!));
-    final linkName = linkRec == null ? null : linkPayeeName(ref.watch(nameServiceReceiptsProvider), linkRec);
-    final linkOffer = linkRec != null && mailboxName == null && outgoing && tx.status == TxStatus.awaitingRecipient && !tx.undelivered
-        ? switch (mailboxSendStage(txSentAt(tx), now)) {
-            MailboxSendStage.waiting => null,
-            final stage => MailboxResendOffer(stage: stage, resend: true),
-          }
-        : null;
-    final linkPosted = tx.finalizedAtUnix != null &&
-        (tx.status == TxStatus.awaitingConfirmation || tx.status == TxStatus.confirmed);
-    final linkReceipt = linkRec != null &&
-        outgoing &&
-        mailboxName == null &&
-        (tx.status == TxStatus.awaitingRecipient || linkPosted);
     final wait = tip == null ? BlockWait.none : ref.read(blockWatchProvider).waitOf(tx, now: now, tip: tip);
     final stuck = isStuck(tx);
     final fee = tx.fee;
@@ -848,15 +785,13 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
           null => false,
         };
 
-    // A withdrawal from a paired exchange has its own steps (WithdrawalBlock).
-    final withdrawal = withdrawalOf(ref, tx);
     // An invoice this payment paid (PaidInvoiceBlock): a paired contact's has its own card and
     // steps, so the card here keeps only what the user can do.
     final paidInvoice = switch (tx.slateId) {
       final slate? => ref.watch(paidInvoiceProvider(slate)).value,
       null => null,
     };
-    final ownSteps = withdrawal != null || paidInvoice?.pairingId != null;
+    final ownSteps = paidInvoice?.pairingId != null;
     // LEPIC never releases an invoice payment early: Cancel comes once its time runs out, as
     // the Invoice block says; a withdrawn one offers Cancel there.
     final invoiceHold = paidInvoice != null &&
@@ -878,7 +813,6 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
         : null;
     _tickWhile(cancelHeld && !incoming.senderReportsPosted);
     final t = context.tokens;
-    final paused = ref.watch(pairNetProvider) == PairNet.epicboxOff;
     // The steps of a payment this wallet made or received; none for the other kinds (a status
     // line instead), and none where a block of its own says where it stands.
     final progress = ownSteps
@@ -892,7 +826,6 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
             target: target,
             reserved: tx.kind == TxKind.sent ? epicText(l, tx.amountDebited) : null,
             wait: wait,
-            paused: paused,
             killSwitch: NetGate.killSwitch,
           );
     final via = paymentVia(tx);
@@ -900,13 +833,10 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     final epicmail = via == Via.epicbox && _counterpartyOnEpicmail(ref, tx);
     // What the status area offers beside the status.
     final ownServer = ownEpicboxServer(ref);
-    final who = withdrawal?.name ??
-        name ??
-        (counterparty == null ? null : shortAddress(counterparty, ownServer: ownServer));
+    final who = name ?? (counterparty == null ? null : shortAddress(counterparty, ownServer: ownServer));
     final canSendAgain = outgoing &&
         tx.status == TxStatus.confirmed &&
         paidInvoice == null &&
-        withdrawal == null &&
         counterparty != null;
 
     // The notices and cards of a payment that waits on a paired contact or a payment link.
@@ -943,15 +873,6 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
             onResend: resendAddress == null ? null : () => _resendByEpicbox(tx, mailboxName ?? '', resendAddress),
             onKeepWaiting: () => Navigator.of(context).maybePop(),
           ),
-        if (linkOffer != null && linkRec != null)
-          MailboxResendCard(
-            offer: linkOffer,
-            name: linkName ?? l.linkPayeeLead,
-            busy: _busy,
-            onResend: () => _resendLink(tx, linkRec, linkName ?? l.linkPayeeMid),
-            onKeepWaiting: () => Navigator.of(context).maybePop(),
-          ),
-        if (linkReceipt) ReceiptLine(slateId: tx.slateId!, posted: linkPosted, finalizedAtUnix: tx.finalizedAtUnix),
       ],
     ];
 
@@ -1037,7 +958,10 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
           // A send that never went out, or waits too long, says what to do and which relay was
           // silent: the step only names the state.
           if (txPhase(tx, tip, target: target) == TxPhase.waitingRecipient &&
-              (tx.undelivered || invoicePaymentStalled(tx, now) || daysWaitingTooLong(tx, now) != null))
+              (tx.undelivered ||
+                  invoicePaymentStalled(tx, now) ||
+                  daysWaitingTooLong(tx, now) != null ||
+                  (sendUnanswered(tx) && mailboxName == null)))
             Padding(
               padding: const EdgeInsets.fromLTRB(Kit.gutter + 4, 10, Kit.gutter + 4, 0),
               child: Text(
@@ -1096,7 +1020,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
               now: now,
               mailbox: mailboxName == null
                   ? null
-                  : (name: mailboxName, relay: mailboxPairing?.homeRelay ?? '', paused: paused),
+                  : (name: mailboxName, relay: mailboxPairing?.homeRelay ?? ''),
             ) case final steps?) ...[
               const SizedBox(height: 16),
               StatusTimeline(steps: steps),
@@ -1145,6 +1069,11 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
           chevron: true,
           onTap: _busy ? null : () => _editDetails(tx),
         ),
+      // Where the post of its message stands, while the payment is under way.
+      if (tx.delivery case final d? when isPending(tx)) KitKvRow(key: txDeliveryKey, label: l.txDetailsDelivery, value: deliveryWord(l, d)),
+      // Not on the network: the node's words and when the wallet posts it again.
+      if (tx.nodePost?.reason case final r? when stuck) KitKvRow(key: txNodeReplyKey, label: l.txDetailsNodeReply, value: r),
+      if (tx.nodePost?.nextHeight case final h? when stuck) KitKvRow(key: txNextTryKey, label: l.txDetailsNextTry, value: groupDigits(l, h), mono: true),
       if (fee != null && outgoing)
         KitKvRow(label: l.phonePayFee, value: shownEpic(l, fee, hidden: hidden, exact: true), mono: true)
       else if (tx.origin == TxOrigin.otherWallet && outgoing)
@@ -1154,11 +1083,12 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
         key: txDetailsMoreKey,
         label: l.phonePayMore,
         chevron: true,
-        onTap: () => _showMore(tx, name: name, mailboxName: mailboxName, withdrawal: withdrawal, via: via, label: labelInMore && !device),
+        onTap: () => _showMore(tx, name: name, mailboxName: mailboxName, via: via, label: labelInMore && !device),
         semanticsId: TrustIds.payMore,
       ),
     ];
 
+    final recovering = recoveryLine(l, tx.recovery);
     final buttons = <Widget>[
       // The explanation says it is not on the network.
       if (stuck && !isPostElsewhere(tx))
@@ -1202,16 +1132,6 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                 },
           semanticsId: TrustIds.payDeviceRelease,
         ),
-      if (tx.releasable) ...[
-        Text(l.txDetailsRefusedBody, style: KitType.body.copyWith(color: t.dim)),
-        KitButton(
-          label: l.txDetailsReleaseFunds,
-          icon: Icons.lock_open,
-          kind: KitButtonKind.quiet,
-          onPressed: _busy ? null : () => _release(tx),
-          semanticsId: TrustIds.payRelease,
-        ),
-      ],
       // A request this wallet sent is withdrawn in its own block, which keeps its state; a plain
       // cancel would not.
       if (cancel)
@@ -1241,6 +1161,18 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
           kind: KitButtonKind.quiet,
           onPressed: () => showShellFlow(context, ShellFlow.send, recipient: counterparty),
           semanticsId: TrustIds.paySendAgain,
+        ),
+      // The send's recovery while it runs, or why it did not happen.
+      if (recovering != null) Text(recovering, key: txDetailsRecoveryKey, style: KitType.body.copyWith(color: t.dim)),
+      // Last: a send the network may never mine sends its coins back to this wallet. Not on an
+      // imported row, as on the desktop.
+      if (tx.recoverable && tx.source != TxSource.imported)
+        KitButton(
+          label: l.txDetailsRecoverCoins,
+          icon: Icons.undo,
+          kind: KitButtonKind.quiet,
+          onPressed: _busy ? null : () => _recover(tx),
+          semanticsId: TrustIds.payRecover,
         ),
     ];
 
@@ -1275,7 +1207,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                       children: [
                         _PayHero(
                           tx: tx,
-                          name: withdrawal?.name ?? name,
+                          name: name,
                           who: who,
                           fiat: fiat,
                           hidden: hidden,
@@ -1302,8 +1234,6 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                         PaidInvoiceBlock(tx: tx, onCancel: _busy || tx.id == null ? null : () => _cancel(tx)),
                         // The request this wallet sent, if it is one.
                         IssuedInvoiceBlock(tx: tx),
-                        // A withdrawal a paired exchange sent.
-                        WithdrawalBlock(tx: tx),
                         if (tx.source != TxSource.wallet)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(Kit.gutter, 12, Kit.gutter, 0),
@@ -1472,7 +1402,6 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     TxEntry tx, {
     required String? name,
     required String? mailboxName,
-    required ({PairingSlate slate, String name})? withdrawal,
     required Via? via,
     required bool label,
   }) => showKitSheet<void>(
@@ -1481,8 +1410,6 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
       tx: tx,
       name: name,
       mailboxName: mailboxName,
-      withdrawalName: withdrawal?.name,
-      withdrawalPairingId: withdrawal?.slate.pairingId,
       via: via,
       label: label,
     ),
@@ -1585,6 +1512,17 @@ class _PayHero extends StatelessWidget {
     final line = who != null
         ? (outgoing ? l.phonePayTo(who!) : l.phonePayFrom(who!))
         : txHeading(l, tx, contactName: name);
+    // An epic1 payment with no name: the line under the amount already is the route's name
+    // ("epic1 link"), so the route chip would say it twice. The line stands for the chip then,
+    // the way into the route's sheet included.
+    final route = via == null ? null : _routeName(l, via!, epicmail: epicmail);
+    final lineIsRoute = who == null &&
+        route != null &&
+        (line == route || (tx.epic1Via != null && line == MethodIcons.epic1Name(l, tx.epic1Via!)));
+    // An epic1 payment's face is the epic1 mark where no name gives initials.
+    final epic1Face = tx.epic1Via != null && initials.isEmpty;
+    final lineStyle = KitType.body.copyWith(color: t.dim, height: 1.21);
+    final lineText = fiat == null ? line : '$line · $fiat';
     return Padding(
       // `.hero` sits 6 under the nav: the header's own 6 without a title.
       padding: const EdgeInsets.symmetric(horizontal: Kit.gutter),
@@ -1597,7 +1535,10 @@ class _PayHero extends StatelessWidget {
               height: 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(color: t.raised, borderRadius: BorderRadius.circular(16)),
-              child: initials.isEmpty
+              child: epic1Face
+                  // In the text colour, as the mark always is inside the wallet.
+                  ? Epic1Glyph(size: 28, columns: 5, color: cancelled ? t.dim : t.text)
+                  : initials.isEmpty
                   ? Icon(
                       tx.kind == TxKind.coinbase ? Icons.bolt_rounded : KitIcons.contact,
                       size: 24,
@@ -1617,13 +1558,27 @@ class _PayHero extends StatelessWidget {
             excludeSemantics: hidden,
             child: FittedBox(fit: BoxFit.scaleDown, child: amountText),
           ),
-          const SizedBox(height: 10),
-          Text(
-            fiat == null ? line : '$line · $fiat',
-            textAlign: TextAlign.center,
-            style: KitType.body.copyWith(color: t.dim, height: 1.21),
-          ),
-          if (via != null) ...[
+          if (lineIsRoute)
+            kitId(
+              TrustIds.payRoute,
+              Semantics(
+                button: onVia != null,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onVia,
+                  // The line's own 10 above, and the room the chip's tap target gave below.
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    child: Epic1Text(lineText, textAlign: TextAlign.center, style: lineStyle),
+                  ),
+                ),
+              ),
+            )
+          else ...[
+            const SizedBox(height: 10),
+            Text(lineText, textAlign: TextAlign.center, style: lineStyle),
+          ],
+          if (via != null && !lineIsRoute) ...[
             // `.chip` margin 12, less the 8 the 44 tap target adds above the 28 pill.
             const SizedBox(height: 2),
             KitChip(
@@ -1841,8 +1796,6 @@ class _MoreSheet extends ConsumerStatefulWidget {
     required this.tx,
     required this.name,
     required this.mailboxName,
-    required this.withdrawalName,
-    required this.withdrawalPairingId,
     required this.via,
     required this.label,
   });
@@ -1852,8 +1805,6 @@ class _MoreSheet extends ConsumerStatefulWidget {
   final TxEntry tx;
   final String? name;
   final String? mailboxName;
-  final String? withdrawalName;
-  final String? withdrawalPairingId;
   final Via? via;
 
   @override
@@ -1874,36 +1825,43 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
   }
 
   /// A row of the frame's kind (`.kv` with `.cp`): the shortened value and the copy mark at the end.
-  Widget _copyKv(String title, String value, {required String notice, required String shown, String? id}) {
+  Widget _copyKv(String title, String value, {required String shown, String? id}) {
     final t = context.tokens;
-    return KitKvRow(
-      label: title,
-      valueWidget: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Flexible(child: Text(shown, style: KitType.rowAmount.copyWith(color: t.text, height: 1.3), maxLines: 3, overflow: TextOverflow.ellipsis)),
-          const SizedBox(width: 8),
-          Icon(KitIcons.copy, size: 16, color: t.accentText),
-        ],
+    return KitCopy(
+      text: () => value,
+      builder: (context, copied, copy) => KitKvRow(
+        label: title,
+        // While Copied, the mark takes the value's place: the slot can be too narrow for both.
+        valueWidget: copied
+            ? const KitCopiedMark(copied: true, idle: SizedBox.shrink())
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(child: Text(shown, style: KitType.rowAmount.copyWith(color: t.text, height: 1.3), maxLines: 3, overflow: TextOverflow.ellipsis)),
+                  const SizedBox(width: 8),
+                  Icon(KitIcons.copy, size: 16, color: t.accentText),
+                ],
+              ),
+        semanticsId: id,
+        onTap: copy,
       ),
-      semanticsId: id,
-      onTap: () => copyText(context, value, notice),
     );
   }
 
-  Widget _copyRow(String title, String value, {required String notice, String? shown, String? hint, VoidCallback? after, String? id}) {
+  Widget _copyRow(String title, String value, {String? shown, String? hint, VoidCallback? after, String? id}) {
     final t = context.tokens;
-    return _FieldRow(
-      title: title,
-      body: shown ?? value,
-      bodyLines: 3,
-      hint: hint,
-      semanticsId: id,
-      trailing: Icon(KitIcons.copy, size: 20, color: t.dim),
-      onTap: () async {
-        await copyText(context, value, notice);
-        after?.call();
-      },
+    return KitCopy(
+      text: () => value,
+      onCopied: after,
+      builder: (context, copied, copy) => _FieldRow(
+        title: title,
+        body: shown ?? value,
+        bodyLines: 3,
+        hint: hint,
+        semanticsId: id,
+        trailing: KitCopiedMark(copied: copied, size: 20, idle: Icon(KitIcons.copy, size: 20, color: t.dim)),
+        onTap: copy,
+      ),
     );
   }
 
@@ -1930,13 +1888,7 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
     final live = ref.watch(homeProvider).value?.transactions.where((x) => x.key == tx.key).firstOrNull ?? tx;
     final rows = <Widget>[
       if (widget.label) _LabelRow(tx: live),
-      // A withdrawal names the paired exchange, never its address (RFC C-21).
-      if (widget.withdrawalPairingId != null)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: WithdrawalFromRow(pairingId: widget.withdrawalPairingId!, name: widget.withdrawalName ?? ''),
-        )
-      else if (counterparty != null) ...[
+      if (counterparty != null) ...[
         if (widget.name == null)
           KitKvRow(
             label: l.txDetailsAddToContacts,
@@ -1989,7 +1941,6 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
         _copyKv(
           l.phonePayId,
           slate,
-          notice: l.txDetailsSlateIdCopied,
           shown: technical ? slate : shortAddress(slate),
           id: null,
         ),
@@ -2015,18 +1966,17 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
         )
       else if (technical) ...[
         if (tx.kernelExcess case final kernel?)
-          _copyRow(l.txDetailsKernel, kernel, notice: l.txDetailsKernelCopied),
+          _copyRow(l.txDetailsKernel, kernel),
         for (final (i, commit) in tx.outputCommits.indexed)
           _copyRow(
             singleOutput ? l.txDetailsOutputCommitment : l.txDetailsOutputCommitmentNumbered(i + 1),
             commit,
-            notice: singleOutput ? l.txDetailsOutputCommitmentCopied : l.txDetailsOutputCommitmentNumberedCopied(i + 1),
           ),
         if (tx.ttlCutoffHeight case final cutoff?) KitKvRow(label: l.txDetailsExpiryHeight, value: groupDigits(l, cutoff), mono: true),
         if (tx.id case final id?) KitKvRow(label: l.txDetailsLocalId, value: '$id', mono: true),
       ],
     ];
-    if (widget.withdrawalPairingId == null && counterparty != null) {
+    if (counterparty != null) {
       who = Padding(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(
@@ -2072,25 +2022,31 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
               dividerInset: Kit.dividerInsetPlain,
               children: [
                 if (counterparty != null)
-                  KitKvRow(
-                    label: l.txDetailsCopyAddress,
-                    labelColor: t.accentText,
-                    semanticsId: TrustIds.payCopyAddress,
-                    onTap: () => copyText(context, counterparty, l.txDetailsAddressCopied),
+                  KitCopy(
+                    text: () => counterparty,
+                    builder: (context, copied, copy) => KitKvRow(
+                      label: l.txDetailsCopyAddress,
+                      labelColor: t.accentText,
+                      valueWidget: copied ? const KitCopiedMark(copied: true, idle: SizedBox.shrink()) : null,
+                      semanticsId: TrustIds.payCopyAddress,
+                      onTap: copy,
+                    ),
                   ),
                 if (url != null)
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      KitKvRow(
-                        label: l.txDetailsExplorerLink,
-                        labelColor: t.accentText,
-                        semanticsId: TrustIds.payCopyExplorer,
-                        onTap: () async {
-                          await copyText(context, url, l.txDetailsLinkCopied);
-                          _checkExplorer(tx.blockHeight!.toInt());
-                        },
+                      KitCopy(
+                        text: () => url,
+                        onCopied: () => _checkExplorer(tx.blockHeight!.toInt()),
+                        builder: (context, copied, copy) => KitKvRow(
+                          label: l.txDetailsExplorerLink,
+                          labelColor: t.accentText,
+                          valueWidget: copied ? const KitCopiedMark(copied: true, idle: SizedBox.shrink()) : null,
+                          semanticsId: TrustIds.payCopyExplorer,
+                          onTap: copy,
+                        ),
                       ),
                       if (_behind != null && _behind == tx.blockHeight?.toInt())
                         Padding(
@@ -2129,12 +2085,11 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
             dividerInset: Kit.dividerInsetPlain,
             children: [
               if (more)
-                if (tx.kernelExcess case final kernel?) _copyRow(l.txDetailsKernel, kernel, notice: l.txDetailsKernelCopied),
+                if (tx.kernelExcess case final kernel?) _copyRow(l.txDetailsKernel, kernel),
               for (final (i, commit) in tx.outputCommits.indexed)
                 _copyRow(
                   single ? l.txDetailsOutputCommitment : l.txDetailsOutputCommitmentNumbered(i + 1),
                   commit,
-                  notice: single ? l.txDetailsOutputCommitmentCopied : l.txDetailsOutputCommitmentNumberedCopied(i + 1),
                 ),
               if (more) ...[
                 if (tx.ttlCutoffHeight case final cutoff?) KitKvRow(label: l.txDetailsExpiryHeight, value: groupDigits(l, cutoff), mono: true),

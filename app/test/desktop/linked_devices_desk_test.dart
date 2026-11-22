@@ -198,9 +198,8 @@ void main() {
     expect(find.byKey(ValueKey('dev-remove-${phone.service.book.deviceId}')), findsOneWidget);
     expect(find.text(mockBox), findsOneWidget, reason: 'the servers as a caption under the device');
     expect(find.text('One device can be linked. Remove it to link another.'), findsNothing, reason: 'behind the info hint');
-    expect(find.text('Linking shares payments between the two devices. It does not protect the money: any device that holds the recovery phrase can spend it.'), findsOneWidget);
+    expect(find.text('Linking shares payments between the two devices. It does not protect the coins: any device that holds the recovery phrase can spend them.'), findsOneWidget);
     expect(find.byKey(const ValueKey('dev-none')), findsNothing);
-    expect(find.byKey(devicesEpicboxOffKey), findsNothing);
     expect(find.byKey(devicesUpdateOtherKey), findsNothing);
     await end(tester);
   });
@@ -317,7 +316,7 @@ void main() {
     await end(tester);
   });
 
-  testWidgets('Epicbox off: Link a device disabled with its caption; linked, the line under the device', (tester) async {
+  testWidgets('Epicbox off: Link a device stays enabled, and the linked device has no Epicbox line', (tester) async {
     final desk = await show(tester, const DevicesSettingsBlock());
     // The switch is also the app-wide gate ([NetGate]): put it back for the tests after.
     Future<void> epicbox(bool on) => tester.runAsync(
@@ -326,18 +325,15 @@ void main() {
     addTearDown(() => NetGate.setEpicbox(true));
     await epicbox(false);
     await settle(tester);
-    expect(find.byKey(devicesEpicboxOffKey), findsOneWidget);
-    expect(find.text(_l.devicesEpicboxOffNone), findsOneWidget);
-    expect(tester.widget<EButton>(find.byKey(devicesLinkKey)).onPressed, isNull);
-    // On again: the link is made; off again: the line names the linked device.
+    expect(tester.widget<EButton>(find.byKey(devicesLinkKey)).onPressed, isNotNull);
     await epicbox(true);
     await settle(tester);
-    await linkedPhone(tester, desk);
+    final phone = await linkedPhone(tester, desk);
     await settle(tester);
-    expect(find.byKey(devicesEpicboxOffKey), findsNothing);
     await epicbox(false);
     await settle(tester);
-    expect(find.text('Epicbox is off: Phone does not see this device’s payments.'), findsOneWidget);
+    expect(find.text('Epicbox is off: Phone does not see this device’s payments.'), findsNothing);
+    expect(find.byKey(ValueKey('dev-remove-${phone.service.book.deviceId}')), findsOneWidget);
     await epicbox(true);
     await end(tester);
   });
@@ -346,7 +342,7 @@ void main() {
     final desk = await show(tester, const DevicesSettingsBlock());
     final phone = await linkedPhone(tester, desk);
     final d = desk.book.devices.single;
-    final bytes = Notice(v: 3, type: NoticeType.rename, id: 'f' * 32, seq: d.seqIn + 1, dev: phone.service.book.deviceId, ts: 1, body: const {'name': 'x'}).encode();
+    final bytes = Notice(v: 3, type: NoticeType.rename, id: 'f' * 32, seq: 1, dev: phone.service.book.deviceId, ts: 1, body: const {'name': 'x'}).encode();
     wallet.pairing.receivePayload(d.pairings.values.first, bytes);
     await tester.runAsync(() => desk.sync(DeviceSyncTrigger.tick));
     await settle(tester);
@@ -424,7 +420,7 @@ void main() {
     await end(tester);
   });
 
-  testWidgets('removing a device asks first and says it does not protect the money', (tester) async {
+  testWidgets('removing a device asks first and says it does not protect the coins', (tester) async {
     final desk = await show(tester, const DevicesSettingsBlock());
     final phone = await linkedPhone(tester, desk);
     await settle(tester);

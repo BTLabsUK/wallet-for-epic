@@ -97,6 +97,7 @@ class _LaunchScreenState extends ConsumerState<LaunchScreen> {
   @override
   Widget build(BuildContext context) {
     return SlotScaffold(
+      mesh: true,
       centered: true,
       body: CenteredBody(
         children: [

@@ -36,14 +36,13 @@ String pairingFailureText(AppLocalizations l, PairingFailure failure, {String na
   PairingFailure.wrongNetwork => l.scanWrongNetworkTitle,
   PairingFailure.otherAddress => name.isEmpty ? l.pairOtherAddress : l.pairOtherAddressTitle(name),
   PairingFailure.otherWallet || PairingFailure.addressProofMissing => l.pairOtherWalletTitle,
-  PairingFailure.peerNotProven => l.pairNotProvenBody(name),
   PairingFailure.inProgress => l.pairInProgressTitle(name),
   PairingFailure.crossed => l.pairCrossedTitle(name),
   PairingFailure.kindDiffers => l.pairKindDiffersTitle,
-  PairingFailure.inviteDismissed => l.pairDismissedTitle(name),
   PairingFailure.ended => l.pairEndedShort,
   PairingFailure.waiting => l.pairWaitingFor(name),
   PairingFailure.refusesInvoices => name.isEmpty ? l.pairRefusesInvoices : l.pairRefusesInvoicesTitle(name),
+  PairingFailure.notVerified => name.isEmpty ? l.pairNotVerified : l.pairNotVerifiedTitle(name),
 };
 
 /// The second line of an outcome for [failure], or null where the title says it all.
@@ -64,14 +63,13 @@ String? pairingFailureBody(AppLocalizations l, PairingFailure failure, {String n
       PairingFailure.wrongNetwork => l.pairWrongNetworkBody,
       PairingFailure.otherAddress => name.isEmpty ? null : l.pairOtherAddressBody(name),
       PairingFailure.otherWallet || PairingFailure.addressProofMissing => l.pairOtherWalletBody,
-      PairingFailure.peerNotProven => null,
       PairingFailure.inProgress => null,
       PairingFailure.crossed => null,
       PairingFailure.kindDiffers => l.pairKindDiffersBody,
-      PairingFailure.inviteDismissed => null,
       PairingFailure.ended => l.pairEndedBody,
       PairingFailure.waiting => l.pairWaitingSendBody,
       PairingFailure.refusesInvoices => l.pairRefusesInvoicesBody,
+      PairingFailure.notVerified => l.pairNotVerifiedBody,
     };
 
 /// The reason line of an ended pairing in a notice and on the contact's page, under the title
@@ -104,9 +102,8 @@ String pairingSpan(AppLocalizations l, Duration span) {
 }
 
 /// How an invite reached the pair-request dialog: the camera, a paste, or another app (a
-/// browser's Open in BT Wallet, a tapped `epiccash://pair/…`). A request to this wallet's
-/// address is [PairingInvitePreview.isRequest] instead. Null where the caller cannot tell,
-/// and the dialog then shows no Source row.
+/// browser's Open in BT Wallet, a tapped `epiccash://pair/…`). Null where the caller cannot
+/// tell, and the dialog then shows no Source row.
 enum InviteSource { scanned, pasted, opened }
 
 /// The [InviteSource] of a code that came by [origin].
@@ -116,16 +113,13 @@ InviteSource inviteSourceOf(CodeOrigin origin) => switch (origin) {
   CodeOrigin.paste => InviteSource.pasted,
 };
 
-/// The dialog's Source value for [source], or for a request; null when there is none.
-String? inviteSourceText(AppLocalizations l, InviteSource? source, {bool request = false}) {
-  if (request) return l.pairIncomingSourceRequest;
-  return switch (source) {
-    InviteSource.scanned => l.pairIncomingSourceScanned,
-    InviteSource.pasted => l.pairIncomingSourcePasted,
-    InviteSource.opened => l.pairIncomingSourceOpened,
-    null => null,
-  };
-}
+/// The dialog's Source value for [source]; null when there is none.
+String? inviteSourceText(AppLocalizations l, InviteSource? source) => switch (source) {
+  InviteSource.scanned => l.pairIncomingSourceScanned,
+  InviteSource.pasted => l.pairIncomingSourcePasted,
+  InviteSource.opened => l.pairIncomingSourceOpened,
+  null => null,
+};
 
 /// The host of an invite's home relay (`domain:port`): the server the dialog names. Empty
 /// when the invite names none.
@@ -248,7 +242,6 @@ String sendRoutePublicLineOf(AppLocalizations l, String name) => l.sendRoutePubl
 /// the rule picked it: why, this time. Null when the rule starts on the paired address.
 String? sendRouteReasonText(AppLocalizations l, String name, PairingRecord p, MailboxDefault d) => switch (d.reason) {
   PlainReason.none => null,
-  PlainReason.otherApp => l.sendRouteReasonOtherApp(name),
   PlainReason.notHeard => l.sendRouteReasonNotHeard(name, localDayMonth(l, d.since!)),
   PlainReason.unanswered => l.sendRouteReasonUnanswered(name, l.sendRoutePairedInline, localDayMonth(l, d.since!)),
   PlainReason.notAnswering => l.sendRouteReasonNotAnswering(name, l.sendRoutePairedInline),

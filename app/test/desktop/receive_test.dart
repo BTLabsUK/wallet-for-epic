@@ -3,7 +3,9 @@
 // the compact reveal opens and closes in the same time, panels grow with their switch, and
 // the page carries none of the banned words.
 import 'package:epic_wallet/src/tor_build.dart';
+import 'package:epic_wallet/src/desktop/app/tour.dart' show TourTarget;
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
+import 'package:epic_wallet/src/desktop/screens/epic1/link_card.dart' show Epic1ReceivePanel;
 import 'package:epic_wallet/src/desktop/screens/transfer/receive_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
@@ -62,7 +64,14 @@ Future<void> _internet(WidgetTester tester, ProviderContainer container) async {
   }
 }
 
-// The Epicbox code shows from the start (item 17); the others open on demand.
+/// Swaps the Epicbox address to the top: epic1 is on in the mock, so it comes first.
+Future<void> _classic(WidgetTester tester) async {
+  await tester.ensureVisible(find.byKey(const ValueKey('rx-show-code')));
+  await tester.tap(find.byKey(const ValueKey('rx-show-code')));
+  await tester.pumpAndSettle();
+}
+
+// The top code shows from the start (item 17); the others open on demand.
 const _images = ['rx-qr-image-http', 'rx-qr-image-tor'];
 
 /// [testWidgets] that takes the page down itself: the relay-software provider is autoDispose,
@@ -86,11 +95,13 @@ void main() {
     });
   }
 
-  _testWidgets('the Epicbox code shows on open: no blur, no Show QR or Hide QR', (tester) async {
+  _testWidgets('the Epicbox code shows once swapped in: no blur, no Show QR or Hide QR on it', (tester) async {
     await _pump(tester, const ReceiveArgs());
+    await _classic(tester);
     expect(find.byKey(const ValueKey('rx-qr-image-epicbox')), findsOneWidget);
     expect(find.byKey(const ValueKey('rx-qr-epicbox')), findsNothing);
-    expect(find.text(_l.deskKitQrShow), findsNothing);
+    // The one "Show as a code" is the row's under the address, which swaps epic1 back in.
+    expect(find.text(_l.deskKitQrShow), findsOneWidget);
     expect(find.text(_l.deskKitQrHide), findsNothing);
     expect(find.text('QR code: Epicbox address'), findsOneWidget);
   });
@@ -103,6 +114,7 @@ void main() {
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
     await _pump(tester, const ReceiveArgs());
+    await _classic(tester);
     final reveal = find.byKey(const ValueKey('rx-qr-image-epicbox'));
     expect(reveal, findsOneWidget);
     expect(find.byKey(const ValueKey('rx-ask')), findsNothing);
@@ -178,6 +190,9 @@ void main() {
     expect(panel, findsOneWidget, reason: 'Link · HTTP off: the card stays, so it is turned on here');
     expect(own, findsOneWidget);
     expect(container.read(deskProvider).settings.payments.linkHttp, isFalse);
+    // Under epic1 the Epicbox panel and Other ways sit above it: below the fold at 900 px.
+    await tester.ensureVisible(own);
+    await tester.pumpAndSettle();
     await tester.tap(own);
     for (var i = 0; i < 4; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -190,35 +205,34 @@ void main() {
     expect(find.byKey(const ValueKey('rx-qr-http')), findsNothing, reason: 'no QR code for 127.0.0.1');
   });
 
-  _testWidgets('two columns from 1340 px start level; one column below', (tester) async {
+  _testWidgets('two columns from 1340 px start on one line, the side head in the top bar; one column below', (tester) async {
+    // epic1 is on in the mock: its address panel is the page's main code, the Epicbox panel one
+    // of the other ways (dbed8ee78).
+    final main = find.byType(Epic1ReceivePanel);
+    final side = find.byWidgetPredicate((w) => w is TourTarget && w.id == 'receive-others');
     await _pump(tester, const ReceiveArgs(http: RxHttp.on, tor: RxTor.on), width: 1440);
-    final hero = tester.getRect(find.byKey(const ValueKey('rx-panel-epicbox')));
-    final head = tester.getRect(find.text(_l.deskRecvOtherWays));
-    expect(head.left, greaterThan(hero.right));
-    expect((head.top - hero.top).abs(), lessThan(10));
+    final hero = tester.getRect(main);
+    final others = tester.getRect(side);
+    final head = tester.getRect(find.ancestor(of: find.text(_l.deskRecvOtherWays), matching: find.byType(ESectionHead)));
+    expect(others.left, greaterThan(hero.right));
+    expect(others.top, moreOrLessEquals(hero.top, epsilon: 0.5), reason: 'both columns start on one line');
+    // The side column's head sits in the top bar, over its column.
+    expect(head.bottom, lessThan(hero.top));
+    expect(head.left, moreOrLessEquals(others.left, epsilon: 0.5));
     await _pump(tester, const ReceiveArgs(http: RxHttp.on, tor: RxTor.on), width: 1200);
-    final hero2 = tester.getRect(find.byKey(const ValueKey('rx-panel-epicbox')));
+    final hero2 = tester.getRect(main);
     expect(tester.getRect(find.text(_l.deskRecvOtherWays)).top, greaterThan(hero2.bottom));
   });
 
-  _testWidgets("a header icon scrolls to its method's panel", (tester) async {
-    // With Tor on, Link is the one panel beside Epicbox: a short window puts it below the fold.
-    await _pump(tester, const ReceiveArgs(http: RxHttp.on, tor: RxTor.on), width: 1200, height: 600);
-    final panel = find.byKey(const ValueKey('rx-panel-tor'));
-    final view = tester.getRect(find.byType(Scrollable).first);
-    final before = tester.getRect(panel).top;
-    expect(view.contains(tester.getRect(panel).bottomLeft), isFalse, reason: 'below the fold in one column');
-    await tester.tap(find.bySemanticsLabel(RegExp(r'^Link · Tor: ')));
-    await tester.pumpAndSettle();
-    expect(tester.getRect(panel).top, lessThan(before));
-    expect(view.contains(tester.getRect(panel).topLeft), isTrue);
-  }, skip: !torBuilt);
-
-  _testWidgets('the header says each method in words for screen readers', (tester) async {
-    final handle = tester.ensureSemantics();
+  _testWidgets('the header carries no method icons: the panels say each state', (tester) async {
     await _pump(tester, const ReceiveArgs(http: RxHttp.on));
-    expect(find.bySemanticsLabel(RegExp(r'^Epicbox connected, Link · HTTP receiving')), findsOneWidget);
-    handle.dispose();
+    // A method's icon stands only in its own panel, beside its state line.
+    final icons = find.byType(EMethodIcon);
+    expect(icons, findsWidgets);
+    for (final e in icons.evaluate()) {
+      expect(find.ancestor(of: find.byWidget(e.widget), matching: find.byType(EPanel)), findsWidgets);
+    }
+    expect(find.byKey(const ValueKey('rx-state-http')), findsWidgets);
   });
 
   _testWidgets('Tor not connected: the banner is the one message', (tester) async {

@@ -1,5 +1,5 @@
 {
-  "deskQrHiddenReply": "只给发送方的钱包看。只有对方的钱包能使用它。",
+  "deskQrHiddenReply": "只给发送方的钱包看。只有那个钱包能使用它。",
   "deskQrHiddenPaid": "只给发出付款请求的钱包看。只有那个钱包能使用它。",
   "deskQrTimedOutBody": "另一台设备准备好后再显示。",
   "deskQrCannotShow": "此文件无法显示为二维码。",

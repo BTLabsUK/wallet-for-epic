@@ -34,8 +34,8 @@ import 'device_parts.dart';
 const Key devicesLinkKey = ValueKey('devices-link');
 const Key devicesPauseKey = ValueKey('devices-pause');
 const Key devicesThisKey = ValueKey('devices-this');
-const Key devicesEpicboxOffKey = ValueKey('devices-epicbox-off');
 const Key devicesUpdateOtherKey = ValueKey('devices-update-other');
+const Key devicesOfflineKey = ValueKey('devices-offline');
 const Key devicesRenameKey = ValueKey('devices-rename');
 const Key devicesRemoveKey = ValueKey('devices-remove');
 ValueKey<String> deviceRowKey(String id) => ValueKey('device-$id');
@@ -50,7 +50,7 @@ class LinkedDevicesScreen extends ConsumerWidget {
     final t = context.tokens;
     final view = ref.watch(phoneDevices.view);
     final now = ref.watch(clockProvider)();
-    final epicboxOff = ref.watch(phoneDevicesEpicboxOffProvider);
+    final offline = ref.watch(phoneDevicesOfflineProvider);
     final linked = view?.book.linked;
     final loaded = view != null && view.loaded;
     // Nothing linked, nothing waiting: the empty state with Link a device under it.
@@ -61,7 +61,7 @@ class LinkedDevicesScreen extends ConsumerWidget {
       key: devicesLinkKey,
       label: l.phoneSettingsLinkDevice,
       semanticsId: TrustIds.devicesLink,
-      onPressed: loaded && view.supported && !epicboxOff ? () => openLinkDevice(context, ref) : null,
+      onPressed: loaded && view.supported ? () => openLinkDevice(context, ref) : null,
     );
     return SlotScaffold(
       body: SafeArea(
@@ -164,15 +164,13 @@ class LinkedDevicesScreen extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          // Nothing goes over Epicbox: the devices do not sync.
-                          if (epicboxOff) KitFootnote(l.devicesEpicboxOff(linked.name), key: devicesEpicboxOffKey, color: t.warn),
+                          // Mailboxes are off: the devices do not sync.
+                          if (offline) KitFootnote(l.devicesOffline(linked.name), key: devicesOfflineKey, color: t.warn),
                           // The other device writes another wire version: nothing from it is read
                           // until it is updated.
                           if (linked.otherVersion != null) KitFootnote(l.devicesUpdateOther(linked.name), key: devicesUpdateOtherKey, color: t.warn),
                           KitFootnote(l.devicesMoneyNote),
-                        ] else if (epicboxOff)
-                          // Nothing goes over Epicbox: none can be linked.
-                          KitFootnote(l.devicesEpicboxOffNone, key: devicesEpicboxOffKey),
+                        ],
                         const SizedBox(height: Kit.groupGap),
                         KitGroup(
                           children: [
@@ -199,12 +197,6 @@ class LinkedDevicesScreen extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Nothing goes over Epicbox: none can be linked.
-                        if (empty && epicboxOff)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Text(l.devicesEpicboxOffNone, key: devicesEpicboxOffKey, textAlign: TextAlign.center, style: KitType.rowSub.copyWith(color: t.dim)),
-                          ),
                         link,
                       ],
                     ),

@@ -4,7 +4,6 @@
 library;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../log.dart';
@@ -504,15 +503,7 @@ class _NodeLogDialogState extends ConsumerState<NodeLogDialog> {
                   if (!ok && context.mounted) showEToast(context, l10n.deskSetLnodeFolderNotOpened, text: dir, tone: ETone.warn);
                 },
         ),
-        EButton(
-          label: l10n.commonCopy,
-          onPressed: lines == null
-              ? null
-              : () async {
-                  await Clipboard.setData(ClipboardData(text: lines.join('\n')));
-                  if (context.mounted) showEToast(context, l10n.deskSetLndCopied, text: l10n.deskSetLndLines(lines.length), tone: ETone.ok);
-                },
-        ),
+        ECopyButton(text: lines?.join('\n'), label: l10n.commonCopy, withLabel: true, kind: EBtnKind.secondary, size: EBtnSize.md),
         EButton(label: l10n.commonClose, onPressed: () => Navigator.of(context).pop()),
       ],
     );

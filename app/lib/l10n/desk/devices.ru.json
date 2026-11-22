@@ -1,12 +1,11 @@
 {
   "deskDevPausedOffline": "Приостановлено, пока включён «Офлайн».",
-  "deskDevPausedEpicboxOff": "Приостановлено, пока Epicbox выключен.",
   "deskDevHeldAmount": "{amount} EPIC",
   "deskDevRenameThis": "Переименовать этот компьютер",
   "deskDevRenameDevice": "Переименовать: {name}",
-  "deskDevPasteLead": "Вставьте код, который показывает другое устройство.",
-  "deskDevMakingCode": "Создание кода…",
+  "deskDevPasteLead": "Вставьте приглашение, которое показывает другое устройство.",
+  "deskDevMakingCode": "Создание приглашения…",
   "deskDevConnecting": "Подключение…",
   "deskDevTheOther": "Другое устройство",
-  "deskDevOfferReceived": "Это ваше другое устройство? Свяжите его, чтобы видеть, от кого оно, и держать оба в согласии."
+  "deskDevOfferReceived": "Есть другое устройство с этим кошельком? Свяжите его, чтобы видеть, кто отправил этот платёж, и синхронизировать оба устройства."
 }

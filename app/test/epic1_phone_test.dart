@@ -1,30 +1,36 @@
 // SPDX-License-Identifier: Apache-2.0
 // epic1 payments on the phone, a payment method beside the classic ones: its row in Settings ›
-// Payments (applies at once), the epic1 link among Receive's other ways, the link flow on Send
-// beside the classic form with the unknown server question, Try next and Sent, the stop that
-// says epic1 is off for its links, codes and files, and contacts paid through either.
+// Payments (applies at once), the epic1 address as Receive's main code with its request link,
+// the link flow on Send beside the classic form, Sent, the stop that says epic1 is off for its
+// links, codes and files, and contacts paid through either.
+import 'package:epic_wallet/src/amount.dart' show epicFor;
 import 'package:epic_wallet/src/connection_state.dart' show WalletStatusNotifier, walletStatusProvider;
 import 'package:epic_wallet/src/epic1.dart';
-import 'package:epic_wallet/src/epic1_hosts.dart' show acceptedRelaysIn;
 import 'package:epic_wallet/src/l10n.dart';
+import 'package:epic_wallet/src/mailboxes.dart' show storeMailboxEdit;
+import 'package:epic_wallet/src/network.dart' show EpicboxRelay;
 import 'package:epic_wallet/src/payment_prefs.dart';
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/settings.dart' show appSettingsProvider;
 import 'package:epic_wallet/src/relay_directory.dart';
+import 'package:epic_wallet/src/relay_switch_providers.dart';
 import 'package:epic_wallet/src/send_preflight.dart' show FakeRelayProbe, relayProbeProvider;
 import 'package:epic_wallet/src/settings_file/host_settings.dart' show HostSettings, hostSettings;
 import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/ui/backup_screen.dart' show backedUpProvider;
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/epic1/epic1_common.dart';
+import 'package:epic_wallet/src/ui/epic1/epic1_no_shared.dart';
 import 'package:epic_wallet/src/ui/epic1/epic1_receive.dart';
 import 'package:epic_wallet/src/ui/epic1/epic1_send.dart';
 import 'package:epic_wallet/src/ui/epic1/epic1_settings.dart';
 import 'package:epic_wallet/src/ui/in_person/in_person_entry.dart' show openScannedInPerson;
 import 'package:epic_wallet/src/ui/in_person/in_person_screens.dart' show InPersonFormScreen;
-import 'package:epic_wallet/src/ui/receive_other.dart' show epic1LinkWayKey;
+import 'package:epic_wallet/src/ui/kit/kit_button.dart' show KitButton;
 import 'package:epic_wallet/src/ui/kit/kit_row.dart' show KitSwitch;
+import 'package:epic_wallet/src/ui/mailboxes_sheet.dart';
+import 'package:epic_wallet/src/ui/receive_other.dart' show ReceiveInPersonPage;
 import 'package:epic_wallet/src/ui/receive_screen.dart';
 import 'package:epic_wallet/src/ui/scan_route.dart' show openEpic1Text;
 import 'package:epic_wallet/src/ui/scan_screen.dart' show FakeQrScanner, qrScannerProvider;
@@ -32,7 +38,7 @@ import 'package:epic_wallet/src/ui/send_screen.dart';
 import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/ui/status.dart' show EpicboxState, NodeState, WalletStatus;
 import 'package:epic_wallet/src/ui/status.dart' as status show NodeStatus;
-import 'package:epic_wallet/src/ui/theme/epic1_mark.dart' show Epic1Text;
+import 'package:epic_wallet/src/ui/theme/epic1_mark.dart' show Epic1Text, Epic1Tile;
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter/foundation.dart' show Uint8List;
@@ -70,6 +76,16 @@ class _Config extends WalletConfigNotifier {
   WalletConfig? build() => _config;
 }
 
+class _Moved extends RelaySwitchResultNotifier {
+  @override
+  RelaySwitchResult? build() => const RelaySwitchResult(
+    from: EpicboxRelay(host: 'old.example'),
+    relay: EpicboxRelay(host: 'new.example'),
+    name: 'Stack Wallet',
+    address: 'esmoved@new.example',
+  );
+}
+
 class _NoPrice implements PriceSource {
   @override
   Future<double?> price(String currency) async => null;
@@ -95,6 +111,19 @@ final _forty = WalletSummary(
 /// A session with 40 EPIC and epic1.
 FakeWalletSession _session() => FakeWalletSession(summary: _forty)..epic1Fake = FakeEpic1();
 
+/// The default mailboxes the app ships.
+List<String> get _shipped => hostSettings.config.mailboxesShipped;
+
+/// [_session] whose epic1 list is the default one with [added] and without [removed].
+FakeWalletSession _mailboxSession({List<String> added = const [], List<String> removed = const []}) {
+  final s = _session();
+  s.epic1Fake
+    ..mailboxShipped = _shipped
+    ..mailboxAdded = added
+    ..mailboxRemoved = removed;
+  return s;
+}
+
 /// The shown status with Epicbox in [epicbox] and the node online.
 class _Epicbox extends WalletStatusNotifier {
   _Epicbox(this.epicbox);
@@ -111,10 +140,12 @@ Future<ProviderContainer> _pump(
   Widget home, {
   FakeWalletService? service,
   bool epic1 = true,
+  PaymentPrefs? payments,
   List<Override> extra = const [],
 }) async {
   final store = sendPinStore()..values['app.network'] = 'mainnet';
   if (!epic1) store.values['app.payment_prefs'] = PaymentPrefs.defaults.copyWith(epic1: false).encode();
+  if (payments != null) store.values['app.payment_prefs'] = payments.encode();
   allowPinCheck(session, service);
   tester.view.physicalSize = const Size(1080, 3300);
   tester.view.devicePixelRatio = 3;
@@ -185,22 +216,19 @@ Future<void> _tapFrames(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
-  // "Use server" writes the settings ([acceptedRelaysIn]): each test starts from the same ones.
+  // Settings rows write the settings: each test starts from the same ones.
   late HostSettings saved;
   setUp(() => saved = hostSettings);
   tearDown(() => hostSettings = saved);
 
   group('Settings › Payments', () {
-    testWidgets('the epic1 row follows Epicbox, on by default, with Printed links under it', (tester) async {
+    testWidgets('the epic1 row follows Epicbox, on by default', (tester) async {
       await _pump(tester, _session(), _settings);
       expect(_key(epic1SwitchKey), findsOneWidget);
       expect(_switchOn(tester), isTrue);
-      expect(_key(epic1PrintedKey), findsOneWidget);
       final epicbox = tester.getTopLeft(_key(const ValueKey('tx-epicbox'))).dy;
       final epic1 = tester.getTopLeft(_key(epic1SwitchKey)).dy;
-      final printed = tester.getTopLeft(_key(epic1PrintedKey)).dy;
       expect(epicbox, lessThan(epic1));
-      expect(epic1, lessThan(printed));
       // No mode rows, no pending line.
       expect(_e1(_l.deskE1SetSwitch), findsOneWidget);
       // One line under the name, like the other methods.
@@ -218,11 +246,10 @@ void main() {
       expect(find.textContaining(_l.deskE1SetSwitch), findsNothing);
     });
 
-    testWidgets('turning it off applies at once: Printed links goes, the setting is kept', (tester) async {
+    testWidgets('turning it off applies at once, the setting is kept', (tester) async {
       final container = await _pump(tester, _session(), _settings);
       await _tap(tester, _key(epic1SwitchKey));
       expect(_switchOn(tester), isFalse);
-      expect(_key(epic1PrintedKey), findsNothing);
       expect(container.read(epic1OnProvider), isFalse);
       expect(_storedPayments(container), contains('noepic1'));
       expect(_key(const ValueKey('tx-epicbox')), findsOneWidget);
@@ -230,96 +257,185 @@ void main() {
       await _tap(tester, _key(epic1SwitchKey));
       expect(_switchOn(tester), isTrue);
       expect(container.read(epic1OnProvider), isTrue);
-      expect(_key(epic1PrintedKey), findsOneWidget);
     });
 
     testWidgets('a wallet that kept it off opens with it off', (tester) async {
       final container = await _pump(tester, _session(), _settings, epic1: false);
       expect(_switchOn(tester), isFalse);
-      expect(_key(epic1PrintedKey), findsNothing);
       expect(container.read(epic1OnProvider), isFalse);
-    });
-
-    testWidgets('Printed links: each with Retire, which asks first', (tester) async {
-      final session = _session();
-      await session.epic1Fake.makeLink(kind: Epic1LinkKind.printed, relays: const ['relay.example.invalid']);
-      await session.epic1Fake.makeLink(kind: Epic1LinkKind.printed, relays: const ['relay.example.invalid']);
-      await _pump(tester, session, _settings);
-      expect(find.descendant(of: _key(epic1PrintedKey), matching: find.text(_l.deskE1PhPrintedCount(2, epic1PrintedMax))), findsOneWidget);
-      await _tap(tester, _key(epic1PrintedKey));
-      expect(_key(const ValueKey('epic1-printed-0')), findsOneWidget);
-      expect(_key(const ValueKey('epic1-printed-1')), findsOneWidget);
-      await _tap(tester, _key(const ValueKey('epic1-retire-0')));
-      await _tap(tester, _key(const ValueKey('epic1-retire-yes')));
-      expect(_key(const ValueKey('epic1-printed-0')), findsNothing);
-      expect(_key(const ValueKey('epic1-printed-1')), findsOneWidget);
     });
   });
 
   group('Receive', () {
     const receive = SlotScaffold(body: ReceiveView());
 
-    Future<void> openOther(WidgetTester tester) => _tap(tester, find.text(_l.phoneRecvOther));
+    String shownLink(WidgetTester tester) => tester.widget<ReceiveAddressBlock>(find.byType(ReceiveAddressBlock)).link!;
+    String qr(WidgetTester tester) => tester.widget<ReceiveQr>(find.byType(ReceiveQr)).address;
 
-    testWidgets('epic1 on: the classic layout stays; the epic1 link is the first of the other ways', (tester) async {
+    testWidgets('epic1 on: the epic1 address is the main code, the Legacy Epicbox address in one row under it', (tester) async {
       final session = _session();
       await _pump(tester, session, receive);
-      expect(_key(receiveAddressKey), findsOneWidget);
-      expect(_key(receiveRequestKey), findsOneWidget);
-      expect(_key(epic1LinkCardKey), findsNothing);
-      // No link is made before the row is opened.
-      expect(session.epic1Fake.calls, isNot(contains('makeLink')));
-      // The row of the other ways names the link.
-      expect(find.text(_l.deskE1PhOtherLine), findsOneWidget);
-
-      await openOther(tester);
-      expect(_key(epic1LinkWayKey), findsOneWidget);
-      expect(find.text(_l.deskE1LinkTitle), findsOneWidget);
-      expect(find.text(_l.deskE1LinkSub), findsOneWidget);
-      expect(session.epic1Fake.calls, isNot(contains('makeLink')));
-      // First in the sheet.
-      expect(tester.getTopLeft(_key(epic1LinkWayKey)).dy, lessThan(tester.getTopLeft(find.text(_l.phoneSettingsWithFile)).dy));
-    });
-
-    testWidgets('the epic1 link row opens the link page: QR, Copy link, Ask amount, Request in person; back returns', (tester) async {
-      final session = _session();
-      await _pump(tester, session, receive);
-      await openOther(tester);
-      await _tap(tester, _key(epic1LinkWayKey));
-      expect(find.byType(Epic1ReceiveView), findsOneWidget);
-      expect(_key(epic1LinkCardKey), findsOneWidget);
-      expect(_key(epic1QrKey), findsOneWidget);
+      expect(_key(receiveEpic1AddressKey), findsOneWidget);
+      expect(_key(receiveAddressKey), findsNothing);
+      expect(find.bySemanticsLabel(_l.receiveEpic1QrLabel), findsOneWidget);
+      // One code on screen: the Legacy Epicbox address is a row with Copy and Show as a code.
+      expect(find.byType(ReceiveQr), findsOneWidget);
+      expect(find.descendant(of: _key(receiveOtherCodeKey), matching: find.text(_l.deskSlSetupEpicboxOn)), findsOneWidget);
       expect(_key(epic1CopyLinkKey), findsOneWidget);
       expect(_key(epic1AskAmountKey), findsOneWidget);
-      expect(_key(epic1RequestInPersonKey), findsOneWidget);
-      expect(session.epic1Fake.calls, contains('makeLink'));
-
-      await _tap(tester, find.byTooltip(MaterialLocalizations.of(tester.element(find.byType(Epic1ReceivePage))).backButtonTooltip));
-      expect(find.byType(Epic1ReceiveView), findsNothing);
-      expect(_key(receiveAddressKey), findsOneWidget);
+      expect(_key(epic1RequestStripKey), findsNothing);
+      expect(_key(epic1ListeningKey), findsOneWidget);
+      // The address block holds the bare address; its buttons act on the payment link, and the
+      // code draws the core's upper-case text of it.
+      final block = tester.widget<ReceiveAddressBlock>(find.byType(ReceiveAddressBlock));
+      expect(block.address, startsWith('epic1'));
+      expect(block.link, 'epic:${block.address}');
+      expect(qr(tester), block.link!.toUpperCase());
+      expect(session.epic1Fake.calls, contains('publicLink'));
+      expect(session.epic1Fake.calls, isNot(contains('makeLink')));
+      expect(find.text(_l.phoneRecvOtherLine), findsOneWidget);
     });
 
-    testWidgets('epic1 off: no epic1 row among the other ways', (tester) async {
+    testWidgets('Ask for an amount turns the link into a request link in place; reopening fills the sheet; Clear goes back', (tester) async {
+      final session = _session();
+      await _pump(tester, session, receive);
+      final payment = shownLink(tester);
+      await _tap(tester, _key(epic1AskAmountKey));
+      // Nothing given: Make link waits.
+      expect(tester.widget<KitButton>(_key(epic1MakeLinkKey)).onPressed, isNull);
+      await tester.enterText(_key(epic1AmountFieldKey), '2');
+      await tester.enterText(_key(epic1MessageFieldKey), 'Lunch');
+      await tester.pumpAndSettle();
+      await _tap(tester, _key(epic1MakeLinkKey));
+      expect(session.epic1Fake.calls, contains('makeLink'));
+      expect(shownLink(tester), '$payment?amount=200000000&message=Lunch');
+      expect(qr(tester), shownLink(tester));
+      expect(find.bySemanticsLabel(_l.deskRecvRequestQrLabel), findsOneWidget);
+      final strip = _key(epic1RequestStripKey);
+      expect(find.descendant(of: strip, matching: find.text(_l.deskE1PhLinkAsks(epicFor(_l, BigInt.from(200000000))))), findsOneWidget);
+      expect(find.descendant(of: strip, matching: find.text('Lunch')), findsOneWidget);
+      // The address stays the bare address.
+      expect(tester.widget<ReceiveAddressBlock>(find.byType(ReceiveAddressBlock)).address, isNot(contains('?')));
+
+      await _tap(tester, _key(epic1AskAmountKey));
+      expect(tester.widget<TextField>(_key(epic1AmountFieldKey)).controller!.text, '2');
+      expect(tester.widget<TextField>(_key(epic1MessageFieldKey)).controller!.text, 'Lunch');
+      await _tap(tester, find.text(_l.commonCancel));
+      expect(_key(epic1RequestStripKey), findsOneWidget);
+
+      await _tap(tester, _key(epic1ClearRequestKey));
+      expect(_key(epic1RequestStripKey), findsNothing);
+      expect(shownLink(tester), payment);
+      expect(find.bySemanticsLabel(_l.receiveEpic1QrLabel), findsOneWidget);
+    });
+
+    testWidgets('a message alone makes a request link that asks any amount', (tester) async {
+      await _pump(tester, _session(), receive);
+      await _tap(tester, _key(epic1AskAmountKey));
+      await tester.enterText(_key(epic1MessageFieldKey), 'Rent');
+      await tester.pumpAndSettle();
+      await _tap(tester, _key(epic1MakeLinkKey));
+      expect(shownLink(tester), endsWith('?message=Rent'));
+      expect(find.descendant(of: _key(epic1RequestStripKey), matching: find.text(_l.deskE1PhAnyAmount)), findsOneWidget);
+    });
+
+    testWidgets('a message the core refuses shows under its field and the sheet stays', (tester) async {
+      final session = _session();
+      await _pump(tester, session, receive);
+      await _tap(tester, _key(epic1AskAmountKey));
+      await tester.enterText(_key(epic1MessageFieldKey), 'Bad');
+      await tester.pumpAndSettle();
+      session.epic1Fake.failNext = const WalletError(kind: WalletErrorKind.epic1MessageInvalid, message: 'message');
+      await _tap(tester, _key(epic1MakeLinkKey));
+      expect(_key(epic1MakeLinkKey), findsOneWidget);
+      expect(find.text(_l.deskE1ErrMessageInvalid), findsOneWidget);
+      await _tap(tester, find.text(_l.commonCancel));
+      expect(_key(epic1RequestStripKey), findsNothing);
+    });
+
+    testWidgets('leaving Receive drops the request: a reopened Receive shows the payment link', (tester) async {
+      final session = _session();
+      await _pump(tester, session, receive);
+      final payment = shownLink(tester);
+      await _tap(tester, _key(epic1AskAmountKey));
+      await tester.enterText(_key(epic1AmountFieldKey), '1');
+      await tester.pumpAndSettle();
+      await _tap(tester, _key(epic1MakeLinkKey));
+      expect(shownLink(tester), isNot(payment));
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, session, receive);
+      expect(shownLink(tester), payment);
+      expect(_key(epic1RequestStripKey), findsNothing);
+    });
+
+    testWidgets('Show as a code swaps the two addresses in place; a reopened Receive starts on epic1', (tester) async {
+      final session = _session();
+      await _pump(tester, session, receive);
+      await _tap(tester, _key(receiveShowCodeKey));
+      expect(_key(receiveAddressKey), findsOneWidget);
+      expect(_key(receiveEpic1AddressKey), findsNothing);
+      expect(find.byType(ReceiveQr), findsOneWidget);
+      expect(find.bySemanticsLabel(_l.receiveEpic1QrLabel), findsNothing);
+      expect(find.descendant(of: _key(receiveOtherCodeKey), matching: find.text(_l.receiveEpic1Label)), findsOneWidget);
+      await _tap(tester, _key(receiveShowCodeKey));
+      expect(_key(receiveEpic1AddressKey), findsOneWidget);
+
+      await _tap(tester, _key(receiveShowCodeKey));
+      expect(_key(receiveAddressKey), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, session, receive);
+      expect(_key(receiveEpic1AddressKey), findsOneWidget);
+      expect(_key(receiveAddressKey), findsNothing);
+    });
+
+    testWidgets('a moved Epicbox address says so in its row under epic1, and above its code', (tester) async {
+      await _pump(tester, _session(), receive, extra: [relaySwitchResultProvider.overrideWith(_Moved.new)]);
+      expect(_key(receiveEpic1AddressKey), findsOneWidget);
+      final row = _key(receiveOtherCodeKey);
+      expect(find.descendant(of: row, matching: find.text(_l.payNewAddress)), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text(_l.payNewToday)), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.byKey(const ValueKey('pay-server-line'))), findsOneWidget);
+
+      await _tap(tester, _key(receiveShowCodeKey));
+      expect(_key(receiveAddressKey), findsOneWidget);
+      expect(find.text(_l.payNewToday), findsOneWidget);
+      expect(find.descendant(of: _key(receiveOtherCodeKey), matching: find.text(_l.payNewToday)), findsNothing);
+    });
+
+    testWidgets('Legacy Epicbox address off: the epic1 address alone, no row under it', (tester) async {
+      final session = _session();
+      await _pump(tester, session, receive, payments: PaymentPrefs.defaults.copyWith(epicbox: false));
+      expect(_key(receiveEpic1AddressKey), findsOneWidget);
+      expect(_key(receiveOtherCodeKey), findsNothing);
+      expect(_key(epic1AskAmountKey), findsOneWidget);
+    });
+
+    testWidgets('epic1 off: the Epicbox address, no epic1 parts', (tester) async {
       final session = _session();
       await _pump(tester, session, receive, epic1: false);
       expect(_key(receiveAddressKey), findsOneWidget);
+      expect(_key(receiveOtherCodeKey), findsNothing);
+      expect(_key(epic1AskAmountKey), findsNothing);
       expect(find.text(_l.phoneRecvOtherLine), findsOneWidget);
-      await openOther(tester);
-      expect(_key(epic1LinkWayKey), findsNothing);
       expect(session.epic1Fake.calls, isNot(contains('makeLink')));
     });
 
-    testWidgets('turned off in Settings, Receive drops the row at once', (tester) async {
+    testWidgets('turned off in Settings, Receive shows the Epicbox address at once', (tester) async {
       final session = _session();
       await _pump(tester, session, _settings);
       await _tap(tester, _key(epic1SwitchKey));
       Navigator.of(tester.element(find.byType(SettingsSectionScreen))).push(MaterialPageRoute<void>(builder: (_) => receive));
       await tester.pumpAndSettle();
-      await openOther(tester);
-      expect(_key(epic1LinkWayKey), findsNothing);
+      expect(_key(receiveAddressKey), findsOneWidget);
+      expect(_key(receiveEpic1AddressKey), findsNothing);
     });
 
-    testWidgets('the link page: the listening line follows Epicbox', (tester) async {
+    testWidgets('In person offers Request in person while epic1 is on', (tester) async {
+      await _pump(tester, _session(), const ReceiveInPersonPage());
+      expect(_key(epic1RequestInPersonKey), findsOneWidget);
+    });
+
+    testWidgets('the listening line follows the listener', (tester) async {
       String line(WidgetTester tester) =>
           tester.widget<Text>(find.descendant(of: _key(epic1ListeningKey), matching: find.byType(Text))).data!;
       for (final (state, word) in [
@@ -329,7 +445,7 @@ void main() {
         (null, _l.statusEpicboxOffline),
         (EpicboxState.blocked, _l.statusEpicboxBlocked),
       ]) {
-        await _pump(tester, _session(), const Epic1ReceivePage(), extra: [walletStatusProvider.overrideWith(() => _Epicbox(state))]);
+        await _pump(tester, _session(), receive, extra: [walletStatusProvider.overrideWith(() => _Epicbox(state))]);
         expect(line(tester), word, reason: '$state');
         await tester.pumpWidget(const SizedBox());
       }
@@ -356,34 +472,19 @@ void main() {
       expect(_key(epic1FieldSettingsKey), findsNothing);
     });
 
-    testWidgets('epic1 on: a link with an unknown server asks, reviews, waits, tries the next, then Sent; a classic address works after', (tester) async {
+    testWidgets('epic1 on: a link reviews, waits, then Sent; a classic address works after', (tester) async {
       final session = _session();
-      session.epic1Fake
-        ..linkHosts = const [
-          Epic1Host(host: 'first.example.invalid', port: 443, inRelayList: false),
-          Epic1Host(host: 'second.example.invalid', port: 443, inRelayList: true),
-        ]
-        ..failPosts.add('first.example.invalid');
       final container = await _pump(tester, session, send());
       await tester.enterText(_key(sendRecipientFieldKey), _link);
       await _frames(tester);
 
-      expect(find.text(_l.deskE1PhUnknownTitle), findsOneWidget);
-      await _tapFrames(tester, _key(epic1UseServerKey));
-      expect(find.descendant(of: _key(epic1ReviewServerKey), matching: find.textContaining('first.example.invalid')), findsOneWidget);
       expect(_key(epic1ReviewAmountKey), findsOneWidget);
 
       await _tapFrames(tester, _key(epic1SendButtonKey));
       await answerPin(tester, settle: false);
       await _frames(tester);
       expect(_key(epic1WaitingKey), findsOneWidget);
-      expect(find.text(_l.deskE1PhNotTaken('first.example.invalid')), findsOneWidget);
       expect(_key(epic1CancelUnlockKey), findsOneWidget);
-
-      await _tapFrames(tester, _key(epic1TryNextKey));
-      expect(session.epic1Fake.calls, contains('postNext'));
-      expect(_key(epic1TryNextKey), findsNothing);
-      expect(find.descendant(of: _key(epic1ReviewServerKey), matching: find.textContaining('second.example.invalid')), findsOneWidget);
 
       // The recipient answered: the payment moved on.
       session.transactionsValue = [
@@ -402,46 +503,14 @@ void main() {
       expect(find.byType(Epic1LinkSendScreen), findsNothing);
     });
 
-    testWidgets('epic1 on: a link through a listed server the wallet is not on reviews with no question', (tester) async {
-      // LEPIC knows only the relay in use; the link names another of the Epicbox list, port written.
-      final listed = hostSettings.epicboxServers.last;
-      final session = _session();
-      session.epic1Fake.linkHosts = [Epic1Host(host: listed.host.toUpperCase(), port: listed.port)];
-      await _pump(tester, session, send());
-      await tester.enterText(_key(sendRecipientFieldKey), _link);
-      await _frames(tester);
-      expect(find.text(_l.deskE1PhUnknownTitle), findsNothing);
-      expect(_key(epic1ReviewServerKey), findsOneWidget);
-    });
-
-    testWidgets('epic1 on: "Use server" is kept, the next link through that server asks nothing', (tester) async {
-      const hosts = [Epic1Host(host: 'relay.example.invalid', port: 443)];
-      final session = _session();
-      session.epic1Fake.linkHosts = hosts;
-      await _pump(tester, session, send());
-      await tester.enterText(_key(sendRecipientFieldKey), _link);
-      await _frames(tester);
-      expect(find.text(_l.deskE1PhUnknownTitle), findsOneWidget);
-      await _tapFrames(tester, _key(epic1UseServerKey));
-      expect(acceptedRelaysIn(hostSettings).map((r) => r.label), ['relay.example.invalid']);
-
-      final next = _session();
-      next.epic1Fake.linkHosts = hosts;
-      await tester.pumpWidget(const SizedBox());
-      await _pump(tester, next, send());
-      await tester.enterText(_key(sendRecipientFieldKey), _link);
-      await _frames(tester);
-      expect(find.text(_l.deskE1PhUnknownTitle), findsNothing);
-      expect(_key(epic1ReviewServerKey), findsOneWidget);
-    });
-
-    testWidgets('epic1 on: a link on a listed server reviews with no question and pays', (tester) async {
+    testWidgets('epic1 on: the review shows the payee and the link\'s amount in its field, and pays', (tester) async {
       final session = _session();
       await _pump(tester, session, send());
       await tester.enterText(_key(sendRecipientFieldKey), _link);
       await _frames(tester);
-      expect(find.text(_l.deskE1PhUnknownTitle), findsNothing);
-      expect(_key(epic1ReviewServerKey), findsOneWidget);
+      expect(tester.widget<TextField>(_key(epic1ReviewAmountKey)).controller!.text, '2.5');
+      expect(find.byType(Epic1Tile), findsOneWidget);
+      expect(find.text(_l.deskE1FromLink), findsOneWidget);
 
       await _tapFrames(tester, _key(epic1SendButtonKey));
       await answerPin(tester, settle: false);
@@ -450,12 +519,137 @@ void main() {
       expect(_key(epic1WaitingKey), findsOneWidget);
     });
 
-    testWidgets('epic1 on: a bare epic1 address gets its line, a mistyped link "not an epic1 link"', (tester) async {
-      await _pump(tester, _session(), send());
-      await tester.enterText(_key(sendRecipientFieldKey), 'epic:epic1qlink0000000000000000000000000000');
-      await tester.pumpAndSettle();
-      expect(find.text(_l.epic1AddressAlone), findsOneWidget);
-      expect(find.byType(Epic1LinkSendScreen), findsNothing);
+    testWidgets('epic1 on: a request link paid with a changed amount and message pays what was changed', (tester) async {
+      final session = _session();
+      await _pump(tester, session, send());
+      await tester.enterText(_key(sendRecipientFieldKey), '$_link&message=Quest');
+      await _frames(tester);
+      expect(tester.widget<TextField>(_key(epic1ReviewMessageKey)).controller!.text, 'Quest');
+      expect(find.text(_l.deskE1FromLink), findsNWidgets(2));
+      await tester.enterText(_key(epic1ReviewAmountKey), '3');
+      await tester.enterText(_key(epic1ReviewMessageKey), 'Quest two');
+      await _frames(tester);
+      expect(find.text(_l.deskE1SendLinkAsks(epicText(_l, BigInt.from(250000000)))), findsOneWidget);
+      await _tapFrames(tester, _key(epic1SendButtonKey));
+      await answerPin(tester, settle: false);
+      await _frames(tester);
+      expect(session.epic1Fake.paid.single, (amount: BigInt.from(300000000), message: 'Quest two'));
+      expect(_key(epic1WaitingKey), findsOneWidget);
+    });
+
+    for (final bare in ['epic1qlink0000000000000000000000000000', 'EPIC:EPIC1QLINK0000000000000000000000000000']) {
+      testWidgets('epic1 on: a bare epic1 address ($bare) is paid as a link without an amount', (tester) async {
+        final session = _session();
+        BigInt? paid;
+        session.epic1Fake.onPaid = (_, amount) {
+          paid = amount;
+          return 1;
+        };
+        await _pump(tester, session, send());
+        await tester.enterText(_key(sendRecipientFieldKey), bare);
+        await _frames(tester);
+        expect(find.byType(Epic1LinkSendScreen), findsOneWidget);
+        expect(find.byWidgetPredicate((w) => w is TextField && w.key == epic1ReviewAmountKey), findsOneWidget, reason: 'the address asks no amount');
+        await tester.enterText(_key(epic1ReviewAmountKey), '2');
+        await _tapFrames(tester, _key(epic1SendButtonKey));
+        await answerPin(tester, settle: false);
+        await _frames(tester);
+        expect(session.epic1Fake.calls, contains('payLink'));
+        expect(paid, BigInt.from(200000000));
+        expect(_key(epic1WaitingKey), findsOneWidget);
+      });
+    }
+
+    testWidgets('epic1 on: a link with a message paid with the field cleared sends no message', (tester) async {
+      final session = _session();
+      await _pump(tester, session, send());
+      await tester.enterText(_key(sendRecipientFieldKey), '$_link&message=Quest');
+      await _frames(tester);
+      expect(tester.widget<TextField>(_key(epic1ReviewMessageKey)).controller!.text, 'Quest');
+      await tester.enterText(_key(epic1ReviewMessageKey), '');
+      await _frames(tester);
+      await _tapFrames(tester, _key(epic1SendButtonKey));
+      await answerPin(tester, settle: false);
+      await _frames(tester);
+      // The field's text as it is: '' says "no message", where null would take the link's.
+      expect(session.epic1Fake.paid.single.message, '');
+      expect(session.epic1Fake.sentMessages, [null]);
+      expect(_key(epic1WaitingKey), findsOneWidget);
+    });
+
+    testWidgets('no shared mailbox: the step adds a default mailbox, pays again without a second PIN, says Added', (tester) async {
+      final session = _mailboxSession(removed: _shipped);
+      final f = session.epic1Fake;
+      f.mailboxAdded = ['mine.example'];
+      final container = await _pump(tester, session, send());
+      await tester.enterText(_key(sendRecipientFieldKey), _link);
+      await _frames(tester);
+      await _tapFrames(tester, _key(epic1SendButtonKey));
+      await answerPin(tester, settle: false);
+      await _frames(tester);
+
+      // Nothing was sent; the step lists the defaults and waits for a host.
+      expect(_key(epic1NoSharedSheetKey), findsOneWidget);
+      expect(f.paid, isEmpty);
+      expect(tester.widget<BusyButton>(_key(epic1NoSharedAddPayKey)).onPressed, isNull);
+      for (final h in _shipped) {
+        expect(_key(epic1NoSharedDefaultKey(h)), findsOneWidget);
+      }
+      await _tapFrames(tester, _key(epic1NoSharedDefaultKey(_shipped.first)));
+      expect(tester.widget<TextField>(find.descendant(of: _key(epic1NoSharedFieldKey), matching: find.byType(TextField))).controller!.text, _shipped.first);
+
+      await _tapFrames(tester, _key(epic1NoSharedAddPayKey));
+      expect(f.mailboxAdds, [(host: _shipped.first, anyway: false)]);
+      expect(hostSettings.mailboxesRemoved, isNot(contains(_shipped.first)), reason: 'the edit is stored');
+      expect(_key(epic1NoSharedSheetKey), findsNothing);
+      expect(f.paid.single, (amount: BigInt.from(250000000), message: ''));
+      expect(_key(epic1WaitingKey), findsOneWidget);
+      expect(container.read(noticeProvider).latest?.text, _l.slAdded(_shipped.first));
+    });
+
+    testWidgets('no shared mailbox: a failed test offers Add anyway and pay; Cancel goes back to Review', (tester) async {
+      final session = _mailboxSession(removed: _shipped);
+      final f = session.epic1Fake
+        ..mailboxAdded = ['mine.example']
+        ..mailboxProbes['theirs.example'] = const MailboxProbe(tls: true, greeting: false, push: false);
+      await _pump(tester, session, send());
+      await tester.enterText(_key(sendRecipientFieldKey), '$_link&message=Quest');
+      await _frames(tester);
+      await _tapFrames(tester, _key(epic1SendButtonKey));
+      await answerPin(tester, settle: false);
+      await _frames(tester);
+
+      // Refused at once: a local address.
+      await tester.enterText(find.descendant(of: _key(epic1NoSharedFieldKey), matching: find.byType(TextField)), '192.168.1.20');
+      await _tapFrames(tester, _key(epic1NoSharedAddPayKey));
+      expect(find.text(_l.deskMbRefusedLocal), findsOneWidget);
+      expect(f.mailboxAdds, isEmpty);
+
+      await tester.enterText(find.descendant(of: _key(epic1NoSharedFieldKey), matching: find.byType(TextField)), 'theirs.example');
+      await _frames(tester);
+      await _tapFrames(tester, _key(epic1NoSharedAddPayKey));
+      expect(find.text(_l.deskMbProbeFailedTitle('theirs.example')), findsOneWidget);
+      expect(find.descendant(of: _key(epic1NoSharedAddPayKey), matching: find.text(_l.deskNsmAddAnywayAndPay)), findsOneWidget);
+      expect(f.paid, isEmpty);
+
+      // Cancel: back on Review with the amount and the message kept.
+      await _tapFrames(tester, _key(epic1NoSharedCancelKey));
+      expect(_key(epic1NoSharedSheetKey), findsNothing);
+      expect(tester.widget<TextField>(_key(epic1ReviewMessageKey)).controller!.text, 'Quest');
+      expect(tester.widget<TextField>(_key(epic1ReviewAmountKey)).controller!.text, '2.5');
+
+      // Again, with the failed test taken anyway.
+      await _tapFrames(tester, _key(epic1SendButtonKey));
+      await answerPin(tester, settle: false);
+      await _frames(tester);
+      await tester.enterText(find.descendant(of: _key(epic1NoSharedFieldKey), matching: find.byType(TextField)), 'theirs.example');
+      await _frames(tester);
+      await _tapFrames(tester, _key(epic1NoSharedAddPayKey));
+      await _tapFrames(tester, _key(epic1NoSharedAddPayKey));
+      expect(f.mailboxAdds.last, (host: 'theirs.example', anyway: true));
+      expect(hostSettings.mailboxesAdded, contains('theirs.example'));
+      expect(f.paid.single, (amount: BigInt.from(250000000), message: 'Quest'));
+      expect(_key(epic1WaitingKey), findsOneWidget);
     });
 
     testWidgets('epic1 off: a link stops with the off line and Settings, which opens the Payments row', (tester) async {
@@ -494,6 +688,142 @@ void main() {
         await _tap(tester, noAddress);
         expect(_key(epic1PayInPersonKey), findsNothing);
       }
+    });
+  });
+
+  group('Mailboxes', () {
+    final open = SlotScaffold(
+      body: Builder(builder: (context) => TextButton(onPressed: () => showMailboxesSheet(context), child: const Text('open'))),
+    );
+    Finder row(String host, String text) => find.descendant(of: _key(mailboxesRowKey(host)), matching: find.text(text));
+    Finder field() => find.descendant(of: _key(mailboxesFieldKey), matching: find.byType(TextField));
+
+    testWidgets('each mailbox shows where it comes from and how it answers; a failing one stays listed', (tester) async {
+      final session = _mailboxSession(added: ['mine.example']);
+      session.epic1Fake.mailboxHealth
+        ..[mailboxKey(_shipped[0])] = MailboxHealth(push: true, lastSuccess: DateTime.now())
+        ..[mailboxKey(_shipped[1])] = const MailboxHealth(failures: 3, lastError: 'timed out');
+      await _pump(tester, session, open);
+      await _tap(tester, find.text('open'));
+      expect(row(_shipped[0], _l.serverDefault), findsOneWidget);
+      expect(row(_shipped[0], _l.deskMbStateOk), findsOneWidget);
+      expect(row(_shipped[1], _l.deskMbStateDown(3)), findsOneWidget);
+      expect(row(_shipped[1], 'timed out'), findsOneWidget);
+      expect(row(_shipped[2], _l.deskMbStateConnecting), findsOneWidget);
+      expect(row('mine.example', _l.slAddedByYou), findsOneWidget);
+      expect(find.text(_l.deskMbCount(_shipped.length + 1, mailboxMax)), findsOneWidget);
+    });
+
+    testWidgets('add: a typed host is tested, added and stored; a failed test asks before Add anyway', (tester) async {
+      final session = _mailboxSession();
+      final f = session.epic1Fake..mailboxProbes['bad.example'] = const MailboxProbe(tls: false, greeting: false, push: false);
+      final container = await _pump(tester, session, open);
+      await _tap(tester, find.text('open'));
+
+      await tester.enterText(field(), 'good.example');
+      await tester.pumpAndSettle();
+      await _tap(tester, _key(mailboxesAddKey));
+      expect(f.mailboxAdds.single, (host: 'good.example', anyway: false));
+      expect(hostSettings.mailboxesAdded, ['good.example']);
+      expect(_key(mailboxesRowKey('good.example')), findsOneWidget);
+      expect(container.read(noticeProvider).latest?.text, _l.slAdded('good.example'));
+
+      await tester.enterText(field(), 'bad.example');
+      await tester.pumpAndSettle();
+      await _tap(tester, _key(mailboxesAddKey));
+      expect(find.text(_l.deskMbProbeFailedTitle('bad.example')), findsOneWidget);
+      expect(_key(mailboxesRowKey('bad.example')), findsNothing);
+      expect(hostSettings.mailboxesAdded, ['good.example']);
+      await _tap(tester, _key(mailboxesAddAnywayKey));
+      expect(f.mailboxAdds.last, (host: 'bad.example', anyway: true));
+      expect(hostSettings.mailboxesAdded, ['good.example', 'bad.example']);
+      expect(_key(mailboxesRowKey('bad.example')), findsOneWidget);
+    });
+
+    testWidgets('add: a local address and a non-address are refused with their own line', (tester) async {
+      final session = _mailboxSession();
+      await _pump(tester, session, open);
+      await _tap(tester, find.text('open'));
+      await tester.enterText(field(), '127.0.0.1');
+      await tester.pumpAndSettle();
+      await _tap(tester, _key(mailboxesAddKey));
+      expect(find.text(_l.deskMbRefusedLocal), findsOneWidget);
+      await tester.enterText(field(), 'not a host');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text(_l.deskMbNotAnAddress), findsOneWidget);
+      expect(session.epic1Fake.mailboxAdds, isEmpty);
+    });
+
+    testWidgets('remove stores the edit and Undo puts it back; Reset to defaults clears the edits', (tester) async {
+      final session = _mailboxSession(added: ['mine.example']);
+      final container = await _pump(tester, session, open);
+      // The app's stored edit, as the wallet was opened with it: Undo puts this one back.
+      await tester.runAsync(() => storeMailboxEdit(const MailboxEdit(added: ['mine.example'])));
+      await _tap(tester, find.text('open'));
+      await _tap(tester, _key(mailboxesRemoveKey(_shipped[0])));
+      expect(_key(mailboxesRowKey(_shipped[0])), findsNothing);
+      expect(hostSettings.mailboxesRemoved, [_shipped[0]]);
+      final notice = container.read(noticeProvider).latest!;
+      expect(notice.text, _l.slRemoved(_shipped[0]));
+      notice.action!.onPressed();
+      await tester.pumpAndSettle();
+      expect(_key(mailboxesRowKey(_shipped[0])), findsOneWidget);
+      expect(hostSettings.mailboxesRemoved, isEmpty);
+
+      await _tap(tester, _key(mailboxesResetKey));
+      expect(hostSettings.mailboxesAdded, isEmpty);
+      expect(_key(mailboxesRowKey('mine.example')), findsNothing);
+      expect(_key(mailboxesResetKey), findsNothing);
+    });
+
+    testWidgets('the help names what a mailbox is', (tester) async {
+      await _pump(tester, _mailboxSession(), open);
+      await _tap(tester, find.text('open'));
+      await _tap(tester, find.bySemanticsLabel(_l.deskMbHelpSem));
+      expect(find.text(_l.deskMbHelp1), findsOneWidget);
+    });
+
+    testWidgets('none reachable: Receive says so and its Mailboxes opens the list', (tester) async {
+      final session = _mailboxSession();
+      for (final h in _shipped) {
+        session.epic1Fake.mailboxHealth[mailboxKey(h)] = const MailboxHealth(failures: 2);
+      }
+      await _pump(tester, session, const SlotScaffold(body: ReceiveView()));
+      expect(find.descendant(of: _key(epic1ListeningKey), matching: find.text(_l.deskRecvNoMailbox)), findsOneWidget);
+      await _tap(tester, _key(epic1MailboxesLinkKey));
+      expect(_key(mailboxesSheetKey), findsOneWidget);
+      expect(_key(mailboxesRowKey(_shipped[0])), findsOneWidget);
+    });
+
+    testWidgets('the wallet says none answers: Receive says so until one comes back', (tester) async {
+      final session = _mailboxSession();
+      await _pump(tester, session, const SlotScaffold(body: ReceiveView()));
+      final none = find.descendant(of: _key(epic1ListeningKey), matching: find.text(_l.deskRecvNoMailbox));
+      expect(none, findsNothing);
+      // LEPIC's noneReachable comes before any mailbox shows a failure.
+      session.epic1Fake
+        ..mailboxesNoneReachable = true
+        ..mailboxChanges.add(null);
+      await tester.pumpAndSettle();
+      expect(none, findsOneWidget);
+      // mailboxBack.
+      session.epic1Fake
+        ..mailboxesNoneReachable = false
+        ..mailboxChanges.add(null);
+      await tester.pumpAndSettle();
+      expect(none, findsNothing);
+    });
+
+    testWidgets('the wallet said none answers but one is connected: Receive does not say none', (tester) async {
+      final session = _mailboxSession();
+      // One mailbox failed before the others reported; they then connected without a mailboxBack.
+      session.epic1Fake
+        ..mailboxHealth[mailboxKey(_shipped[0])] = MailboxHealth(push: true, lastSuccess: DateTime.now())
+        ..mailboxHealth[mailboxKey(_shipped[1])] = const MailboxHealth(failures: 9, lastError: 'timed out')
+        ..mailboxesNoneReachable = true;
+      await _pump(tester, session, const SlotScaffold(body: ReceiveView()));
+      expect(find.descendant(of: _key(epic1ListeningKey), matching: find.text(_l.deskRecvNoMailbox)), findsNothing);
     });
   });
 

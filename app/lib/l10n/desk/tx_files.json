@@ -32,6 +32,15 @@
       }
     }
   },
+  "deskTfSignedBefore": "Signed before. Response saved again to {path}",
+  "@deskTfSignedBefore": {
+    "description": "Result line of a sender's file this wallet already signed earlier: nothing new is received, and the same response file is written again. {path} is where it was saved.",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "deskTfAlreadyPosted": "Already posted",
   "@deskTfAlreadyPosted": {
     "description": "Result line of a finished payment this wallet already shows as posted: nothing was sent again."

@@ -4,8 +4,10 @@ library;
 import 'package:flutter/material.dart';
 
 import '../../l10n.dart';
+import '../notices.dart' show NoticeLane;
 import '../theme/tokens.dart';
 import '../tip.dart';
+import 'kit_fit_text.dart';
 import 'kit_icons.dart';
 import 'kit_settings.dart' show KitTag;
 import 'kit_support.dart';
@@ -83,7 +85,11 @@ class KitIconButton extends StatelessWidget {
 /// mark on the first step or a back arrow on a later one, the 17 [title] centred (with an
 /// optional [avatar] before it), and a "?" for help on the right.
 class KitFlowHeader extends StatelessWidget {
-  const KitFlowHeader({super.key, required this.title, required this.onLeading, this.back = false, this.onHelp, this.avatar, this.leadingId, this.helpId, this.showLeading = true});
+  const KitFlowHeader({super.key, required this.title, required this.onLeading, this.back = false, this.onHelp, this.avatar, this.leadingId, this.helpId, this.showLeading = true, this.lane = true});
+
+  /// A passing card shows under the bar and takes its room there ([NoticeLane.header]). False
+  /// where the screen puts the lane itself (under a step strip that follows the bar).
+  final bool lane;
 
   final String title;
 
@@ -102,7 +108,7 @@ class KitFlowHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final l = context.l10n;
-    return SizedBox(
+    final bar = SizedBox(
       height: Kit.flowHeader,
       // `.hdr` pads 12; the 48 targets hold the 40 `.ib` squares 4 in, so 8 here puts them at 12.
       child: Padding(
@@ -131,7 +137,9 @@ class KitFlowHeader extends StatelessWidget {
                   Flexible(
                     child: Semantics(
                       header: true,
-                      child: Text(title, style: KitType.flowTitle.copyWith(color: t.text), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      // At a large text size the title steps down to its room, on up to two lines (two lines of
+                      // the drawn 17 are 44.2 tall: the half pixel lets them stand in the 44 bar).
+                      child: KitFitText(title, style: KitType.flowTitle.copyWith(color: t.text), maxLines: 2, maxHeight: Kit.flowHeader + 0.5, textAlign: TextAlign.center),
                     ),
                   ),
                 ],
@@ -146,7 +154,17 @@ class KitFlowHeader extends StatelessWidget {
         ),
       ),
     );
+    if (!lane) return bar;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [bar, const NoticeLane.header(lead: KitFlowHeader.laneLead, gap: KitFlowHeader.laneGap)],
+    );
   }
+
+  /// The space over and under a passing card that shows under the bar.
+  static const double laneLead = 6;
+  static const double laneGap = 2;
 
   /// The 48 target of a button in the 44 bar: it reaches 2 past the bar on each side.
   static Widget _reach(Widget button) => SizedBox(
@@ -159,7 +177,10 @@ class KitFlowHeader extends StatelessWidget {
 /// The header of a page inside a tab (HANDOFF 7.4): a gold back link named after the page it
 /// returns to ("‹ Settings"), a "?" on the right, then the 28 [title].
 class KitPageHeader extends StatelessWidget {
-  const KitPageHeader({super.key, required this.backLabel, required this.onBack, this.title, this.onHelp, this.backId, this.helpId, this.tag, this.bottomGap = 20});
+  const KitPageHeader({super.key, required this.backLabel, required this.onBack, this.title, this.onHelp, this.backId, this.helpId, this.tag, this.bottomGap = 20, this.lane = true});
+
+  /// A passing card shows under the header and takes its room there ([NoticeLane.header]).
+  final bool lane;
 
   final String backLabel;
   final VoidCallback? onBack;
@@ -245,10 +266,10 @@ class KitPageHeader extends StatelessWidget {
           Padding(
             padding: EdgeInsets.fromLTRB(Kit.gutter, 4, Kit.gutter, bottomGap - 1),
             child: tag == null
-                ? Semantics(header: true, child: Text(title!, style: KitType.pageTitle.copyWith(color: t.text)))
+                ? Semantics(header: true, child: KitFitText(title!, style: KitType.pageTitle.copyWith(color: t.text)))
                 : Row(
                     children: [
-                      Flexible(child: Semantics(header: true, child: Text(title!, style: KitType.pageTitle.copyWith(color: t.text)))),
+                      Flexible(child: Semantics(header: true, child: KitFitText(title!, style: KitType.pageTitle.copyWith(color: t.text)))),
                       const SizedBox(width: 12),
                       KitTag(tag!),
                     ],
@@ -256,6 +277,8 @@ class KitPageHeader extends StatelessWidget {
           )
         else
           const SizedBox(height: 6),
+        // The title has its space under it already; a card adds its own to what follows.
+        if (lane) NoticeLane.header(lead: title == null ? 2 : 0, gap: 12),
       ],
     );
   }
@@ -264,33 +287,49 @@ class KitPageHeader extends StatelessWidget {
 /// The large title of a tab (Home's neighbours: Activity, Contacts, Settings): 30, 44 tall,
 /// with an optional trailing icon button.
 class KitTabTitle extends StatelessWidget {
-  const KitTabTitle(this.title, {super.key, this.trailing});
+  const KitTabTitle(this.title, {super.key, this.trailing, this.lane = true});
 
   final String title;
   final Widget? trailing;
 
+  /// A passing card shows under the title and takes its room there ([NoticeLane.header]).
+  /// False where the title stands in a box of a fixed height: the screen puts the lane itself.
+  final bool lane;
+
+  /// The space over and under a passing card that shows under the title.
+  static const double laneLead = 2;
+  static const double laneGap = 10;
+
   // `.ttl`: 44 tall at 58 from the top (the view's top padding is 54), 16 in. The box is 51 tall
   // so the centre sits on the frame's line and the search field below keeps its 14.
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: Kit.flowHeader + 7,
-    child: Padding(
-      // The trailing button's 40 square sits 4 inside its 48 target, so 12 puts it 16 in.
-      padding: const EdgeInsets.fromLTRB(Kit.gutter, 0, 12, 0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(title, style: KitType.tabTitle.copyWith(color: context.tokens.text), maxLines: 1, overflow: TextOverflow.ellipsis),
+  Widget build(BuildContext context) {
+    final bar = SizedBox(
+      height: Kit.flowHeader + 7,
+      child: Padding(
+        // The trailing button's 40 square sits 4 inside its 48 target, so 12 puts it 16 in.
+        padding: const EdgeInsets.fromLTRB(Kit.gutter, 0, 12, 0),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(title, style: KitType.tabTitle.copyWith(color: context.tokens.text), maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
             ),
-          ),
-          ?trailing,
-        ],
+            ?trailing,
+          ],
+        ),
       ),
-    ),
-  );
+    );
+    if (!lane) return bar;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [bar, const NoticeLane.header(lead: laneLead, gap: laneGap)],
+    );
+  }
 }
 
 /// A section head (HANDOFF 7.4): 18/600 Montserrat with a 12 × 2 deep-gold tick before it.

@@ -11,6 +11,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/invoice_state.dart';
+import '../../data/mock_hosts.dart' show mockBox;
 import '../../data/mock_wallet.dart';
 import '../../../pairing_fake.dart' show FakeDomainProof;
 import '../../widgets/kit.dart';
@@ -50,17 +51,24 @@ class _ProtoPanel extends ConsumerStatefulWidget {
   ConsumerState<_ProtoPanel> createState() => _ProtoPanelState();
 }
 
+/// Where the mock says the damaged database was set aside.
+const String _damagedCopy = '/home/user/.epic/main/wallet_data/wallet.db.damaged-1790000000';
+
 class _ProtoPanelState extends ConsumerState<_ProtoPanel> {
   InvoiceProto get _p => _mock.proto;
 
   MockDeskWallet get _mock => ref.read(deskApiProvider) as MockDeskWallet;
 
+  /// Set by an action that found nothing to act on: the toast says that instead.
+  String? _nothing;
+
   void _do(String done, void Function(InvoiceProto p) act) {
+    _nothing = null;
     act(_p);
     setState(() {});
     ref.read(deskProvider.notifier).refresh();
     ref.read(deskInvoicesProvider.notifier).load();
-    showEToast(context, done, tone: ETone.neutral);
+    showEToast(context, _nothing ?? done, tone: ETone.neutral);
   }
 
   Widget _group(String title, List<(String, String, void Function(InvoiceProto))> actions) {
@@ -108,7 +116,6 @@ class _ProtoPanelState extends ConsumerState<_ProtoPanel> {
             _group('Invoices you issued: the payer', [
               ('Payer pays', 'The payer paid the oldest waiting invoice.', (p) => p.payerPays()),
               ('Payer declines', 'The payer declined the oldest waiting invoice.', (p) => p.payerDeclines()),
-              ('Sends it back', 'A stock wallet sent the oldest waiting invoice back.', (p) => p.payerBounces()),
               ('Late payment', 'A payment for an ended invoice arrived and was refused.', (p) => p.lateReply()),
             ]),
             _group('Invoices to pay: a service', [
@@ -119,6 +126,8 @@ class _ProtoPanelState extends ConsumerState<_ProtoPanel> {
             ]),
             _group('Incoming payments', [
               ('A payment arrives', 'A payment arrived.', (p) => unawaited((ref.read(deskApiProvider) as MockDeskWallet).simulateIncoming())),
+              ('Refused: sender limit', 'A payment was refused at the limit for one sender.', (p) => _mock.refuseIncoming(perSender: true)),
+              ('Refused: wallet limit', 'A payment was refused at the limit for the wallet.', (p) => _mock.refuseIncoming(perSender: false)),
             ]),
             _group('Pairing codes (copied: paste on Pair)', [
               for (final (label, proof, after) in [
@@ -132,6 +141,27 @@ class _ProtoPanelState extends ConsumerState<_ProtoPanel> {
             ]),
             _group('Outgoing payments', [
               ('Next step', 'The newest send moved one step.', (p) => (ref.read(deskApiProvider) as MockDeskWallet).advanceSend()),
+              ('Recipient declines', 'The recipient declined a waiting send.', (p) {
+                if (!_mock.declineSend()) _nothing = 'No send waits for its recipient.';
+              }),
+              ('Left unanswered', 'A waiting Epicbox send is a day old, with no answer.', (p) {
+                if (!_mock.leaveSendUnanswered()) _nothing = 'No Epicbox send waits for its recipient.';
+              }),
+              ('Delivery uncertain', 'The post of a waiting Epicbox send may not have arrived.', (p) {
+                if (!_mock.markDeliveryUncertain()) _nothing = 'No Epicbox send waits for its recipient.';
+              }),
+              ('Mailbox refuses', 'The mailbox refuses the next Epicbox send and asks for a 90 s wait.', (p) => _mock.refuseNextSend = (mailbox: mockBox, waitSecs: 90)),
+              ('Recipient’s server refuses', 'The recipient’s server refuses the next Epicbox send and asks for a 5 min wait.', (p) => _mock.refuseNextSend = (mailbox: null, waitSecs: 300)),
+              ('Reorg reopens', 'The newest confirmed payment counts its confirmations again.', (p) {
+                if (!_mock.reopenConfirmed()) _nothing = 'No confirmed payment.';
+              }),
+            ]),
+            _group('Wallet', [
+              ('Damaged database', 'The next unlock finds the database damaged: lock the wallet.', (p) => _mock.damagedDatabase = _damagedCopy),
+              ('Older epic1 address', 'An epic1 address of an older version is copied: paste it in Send.', (p) => unawaited(Clipboard.setData(ClipboardData(text: _mock.demoOlderEpic1())))),
+              ('Mailbox without push', 'The first mailbox offers no push: see Settings, Mailboxes.', (p) {
+                if (!_mock.mailboxWithoutPush()) _nothing = 'No mailbox in the list.';
+              }),
             ]),
             _group('Chain and clock', [
               ('Mine 1 block', 'One block mined.', (p) => p.blocks(1)),

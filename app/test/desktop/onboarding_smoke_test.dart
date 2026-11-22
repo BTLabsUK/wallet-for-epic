@@ -8,6 +8,7 @@ import 'package:epic_wallet/src/desktop/data/models.dart' show WalletEntry;
 import 'package:epic_wallet/src/desktop/data/state.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/shots.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/create_screen.dart';
+import 'package:epic_wallet/src/desktop/screens/onboarding/damaged_database_dialog.dart' show damagedPathShown;
 import 'package:epic_wallet/src/desktop/screens/onboarding/import_wallets_screen.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/onboarding_parts.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/restore_screen.dart';
@@ -40,11 +41,16 @@ class _FirstRun extends MockDeskWallet {
 }
 
 /// Pumps [child] at desktop size; returns the provider container. [firstRun]: no wallet yet.
-Future<ProviderContainer> _pump(WidgetTester tester, Widget child, {bool firstRun = false}) async {
+/// [api]: the wallet behind the screens instead of the default mock.
+Future<ProviderContainer> _pump(WidgetTester tester, Widget child, {bool firstRun = false, MockDeskWallet? api}) async {
   tester.view.physicalSize = const Size(1280, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final container = ProviderContainer(overrides: [if (firstRun) deskApiProvider.overrideWithValue(_FirstRun())]);
+  final container = ProviderContainer(
+    overrides: [
+      if (api != null) deskApiProvider.overrideWithValue(api) else if (firstRun) deskApiProvider.overrideWithValue(_FirstRun()),
+    ],
+  );
   addTearDown(container.dispose);
   await tester.pumpWidget(
     UncontrolledProviderScope(
@@ -90,6 +96,58 @@ void flows() {
     await tester.tap(find.text(_l.deskOnbUnlockButton).last);
     await _wait(tester, 4000);
     expect(find.textContaining(_l.deskOnbUnlockWrong), findsOneWidget);
+    await _end(tester);
+  });
+
+  testWidgets('unlock: a damaged database is kept and asked about; Cancel stays locked, Start over opens', (tester) async {
+    const file = '/home/user/.epic/main/wallet_data/wallet.db.damaged-1790000000';
+    final api = MockDeskWallet()..damagedDatabase = file;
+    final container = await _pump(tester, const UnlockScreen(), api: api);
+    await tester.enterText(_field(0), 'longpassword');
+    await tester.tap(find.text(_l.deskOnbUnlockButton).last);
+    await _wait(tester, 4000);
+
+    // The dialog says what happened and shows the kept file's whole path.
+    expect(find.text(_l.dbDamagedWhat), findsOneWidget);
+    expect(find.text(file), findsOneWidget);
+    expect(find.text(_l.dbDamagedStartOverText), findsOneWidget);
+    expect(find.text(_l.dbDamagedNotInNew), findsOneWidget);
+    await tester.tap(find.text(_l.commonCancel));
+    await _wait(tester, 500);
+
+    // Declined: the form again with the short line, nothing started over.
+    expect(find.text(_l.dbDamagedWhat), findsNothing);
+    expect(find.text(_l.errorDatabaseDamaged), findsOneWidget);
+    expect(find.text(_l.deskOnbUnlockTitle), findsOneWidget);
+    expect(api.startedOver, 0);
+    expect(container.read(deskNavProvider).route, isNot(DeskRoute.overview));
+
+    // The next unlock asks again; Start over opens the wallet.
+    await tester.enterText(_field(0), 'longpassword');
+    await tester.tap(find.text(_l.deskOnbUnlockButton).last);
+    await _wait(tester, 4000);
+    expect(find.text(_l.dbDamagedWhat), findsOneWidget);
+    await tester.tap(find.text(_l.dbDamagedStartOver));
+    await _wait(tester, 4000);
+    expect(api.startedOver, 1);
+    expect(api.damagedDatabase, isNull);
+    expect(container.read(deskNavProvider).route, DeskRoute.overview);
+    await _end(tester);
+    // The opened wallet's live refresh ends with its container.
+    container.dispose();
+  });
+
+  testWidgets('the kept file shows without the extended-length prefix, on the first Unlock', (tester) async {
+    final api = MockDeskWallet()..damagedDatabase = r'\\?\C:\Users\me\.epic_cash_desktop\wallets\mainnet\lepic\wallet.enc.sqlite3.damaged-1795182239';
+    await _pump(tester, const UnlockScreen(), api: api);
+    await tester.enterText(_field(0), 'longpassword');
+    await tester.tap(find.text(_l.deskOnbUnlockButton).last);
+    await _wait(tester, 4000);
+    expect(find.text(r'C:\Users\me\.epic_cash_desktop\wallets\mainnet\lepic\wallet.enc.sqlite3.damaged-1795182239'), findsOneWidget);
+    expect(damagedPathShown(r'\\?\UNC\server\share\w.db'), r'\\server\share\w.db');
+    expect(damagedPathShown('/home/me/w.db'), '/home/me/w.db');
+    await tester.tap(find.text(_l.commonCancel));
+    await _wait(tester, 500);
     await _end(tester);
   });
 

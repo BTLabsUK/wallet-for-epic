@@ -175,6 +175,76 @@ class Epic1Glyph extends StatelessWidget {
   }
 }
 
+/// The block mark on a plain rounded square: epic1 as the face of a payment, a recipient or a
+/// result, where another method shows a person's initials or its own icon. The square is
+/// plain on purpose: no corner ticks and no frame around the 1 (the pack dropped the mark that
+/// sat inside scan-frame corners), so it never goes inside a ticked tile.
+///
+/// The caller gives the [fill], the [ink] and the [radius], since the phone and the desktop
+/// name their surfaces differently; the ink is the screen's text colour, dim on a cancelled
+/// payment.
+class Epic1Tile extends StatelessWidget {
+  const Epic1Tile({
+    super.key,
+    required this.size,
+    required this.fill,
+    required this.ink,
+    this.radius,
+    this.border,
+    this.circle = false,
+    this.halo,
+  });
+
+  /// The side of the square.
+  final double size;
+  final Color fill;
+  final Color ink;
+
+  /// The corner radius; a third of the side when not given.
+  final double? radius;
+  final Color? border;
+
+  /// A disc in place of the square: the head mark of a result screen.
+  final bool circle;
+
+  /// A ring of this colour around the disc or square, a tenth of the side wide.
+  final Color? halo;
+
+  @override
+  Widget build(BuildContext context) {
+    // The 1 with two noise columns from 32 px, where each block still is a clear square; the
+    // 1 alone below.
+    final columns = size >= 32 ? 5 : 3;
+    final shape = circle ? BoxShape.circle : BoxShape.rectangle;
+    final corners = circle ? null : BorderRadius.circular(radius ?? size / 3);
+    Widget tile = Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: fill,
+        shape: shape,
+        borderRadius: corners,
+        border: border == null ? null : Border.all(color: border!),
+      ),
+      child: Epic1Glyph(size: size * (columns == 5 ? 0.5 : 0.56), columns: columns, color: ink),
+    );
+    if (halo case final ring?) {
+      final width = size / 7.6;
+      tile = Container(
+        padding: EdgeInsets.all(width),
+        decoration: BoxDecoration(
+          color: ring,
+          shape: shape,
+          borderRadius: circle ? null : BorderRadius.circular((radius ?? size / 3) + width),
+        ),
+        child: tile,
+      );
+    }
+    return ExcludeSemantics(child: tile);
+  }
+}
+
 /// Paints the first [columns] columns of [Epic1Art.grid] to fill its size: the 1 in [ink], the
 /// noise in [ink] at [Epic1Art.noiseOpacity].
 class _BlocksPainter extends CustomPainter {
@@ -225,8 +295,10 @@ class Epic1Text extends StatelessWidget {
   final int? maxLines;
   final TextOverflow? overflow;
 
-  /// Matches the token as a word: not inside a longer word or a link like `epic1:…`.
-  static final RegExp token = RegExp(r'(?<![\w:/.-])epic1(?![\w:/-])');
+  /// Matches the token as a word: not inside a longer word, a link like `epic1:…` or a slug
+  /// like `epic1-abc`. A hyphen before a capital is a compound noun (German "epic1-Links"),
+  /// where the token is still the word.
+  static final RegExp token = RegExp(r'(?<![\w:/.-])epic1(?![\w:/]|-(?!\p{Lu}))', unicode: true);
 
   @override
   Widget build(BuildContext context) {

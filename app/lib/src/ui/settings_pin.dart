@@ -29,6 +29,7 @@ class ChangePinScreen extends ConsumerStatefulWidget {
 
 class _ChangePinScreenState extends ConsumerState<ChangePinScreen> {
   final _current = TextEditingController();
+  String _digits = '';
   String? _currentPin;
   String? _pinError;
   String? _error;
@@ -37,15 +38,18 @@ class _ChangePinScreenState extends ConsumerState<ChangePinScreen> {
   @override
   void dispose() {
     _current.clear();
+    _digits = '';
     _currentPin = null;
     _current.dispose();
     super.dispose();
   }
 
-  Future<void> _checkCurrent(String pin) async {
+  /// Checks the current PIN or passphrase. Answers null when it is the right one (kept for
+  /// the change), else the sentence shown ([_pinError] or [_error]).
+  Future<String?> _checkCurrent(String pin) async {
     final config = ref.read(walletConfigProvider);
     final session = ref.read(sessionProvider);
-    if (config == null || session == null || _busy) return;
+    if (config == null || session == null || _busy) return '';
     setState(() {
       _busy = true;
       _pinError = null;
@@ -56,25 +60,35 @@ class _ChangePinScreenState extends ConsumerState<ChangePinScreen> {
       // any other wrong PIN.
       await ref.read(vaultProvider).checkPin(session, config, pin);
       if (mounted) setState(() => _currentPin = pin);
+      return null;
     } on PinRejected catch (rejection) {
-      if (mounted) {
-        setState(
-          () => _pinError = describePinRejection(context.l10n, rejection),
-        );
-      }
+      if (!mounted) return '';
+      final sentence = describePinRejection(context.l10n, rejection);
+      setState(() => _pinError = sentence);
+      return sentence;
     } catch (error) {
-      if (mounted) setState(() => _error = describeError(context.l10n, error));
+      if (!mounted) return '';
+      final sentence = describeError(context.l10n, error);
+      setState(() => _error = sentence);
+      return sentence;
     } finally {
       _current.clear();
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _digits = '';
+        });
+      }
     }
   }
 
-  Future<void> _change(String newPin, bool _) async {
+  /// Saves the new PIN or passphrase and closes the screen. Answers null then, else the
+  /// sentence shown; the current one is asked again.
+  Future<String?> _change(String newPin) async {
     final config = ref.read(walletConfigProvider);
     final session = ref.read(sessionProvider);
     final currentPin = _currentPin;
-    if (config == null || session == null || currentPin == null) return;
+    if (config == null || session == null || currentPin == null) return '';
     setState(() {
       _busy = true;
       _error = null;
@@ -89,7 +103,7 @@ class _ChangePinScreenState extends ConsumerState<ChangePinScreen> {
             newPin: newPin,
           );
       ref.invalidate(usesPassphraseProvider);
-      if (!mounted) return;
+      if (!mounted) return null;
       final l = context.l10n;
       ref
           .read(noticeProvider.notifier)
@@ -102,43 +116,103 @@ class _ChangePinScreenState extends ConsumerState<ChangePinScreen> {
             level: biometricsKept ? NoticeLevel.success : NoticeLevel.warning,
           );
       Navigator.pop(context, true);
+      return null;
     } on PinRejected catch (rejection) {
-      if (mounted) {
-        setState(() {
-          _currentPin = null;
-          _pinError = describePinRejection(context.l10n, rejection);
-        });
-      }
+      if (!mounted) return '';
+      final sentence = describePinRejection(context.l10n, rejection);
+      setState(() {
+        _currentPin = null;
+        _pinError = sentence;
+      });
+      return sentence;
     } catch (error) {
-      if (mounted) {
-        setState(() {
-          _currentPin = null;
-          _error = describeError(context.l10n, error);
-        });
-      }
+      if (!mounted) return '';
+      final sentence = describeError(context.l10n, error);
+      setState(() {
+        _currentPin = null;
+        _error = sentence;
+      });
+      return sentence;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  /// The pad's frame under the app bar: the safe area, at most 600 wide.
+  Widget _padBody(Widget pad) => SafeArea(
+    top: false,
+    child: Center(
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 600), child: pad),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final usesPassphrase = ref.watch(usesPassphraseProvider).value ?? false;
+    final appBar = AppBar(
+      title: Text(
+        !widget.passphrase
+            ? l.settingsPinTitle
+            : usesPassphrase
+            ? l.settingsChangePassphrase
+            : l.passphraseSetTitle,
+      ),
+    );
+    // A PIN is typed on the pad ([PinPad]), a passphrase in a field. A PIN changed for a PIN
+    // is one pad for the current PIN, the new one and its repeat: nothing moves between them.
+    if (!widget.passphrase && !usesPassphrase) {
+      return SlotScaffold(
+        appBar: appBar,
+        body: _padBody(
+          PinSetupView(
+            askBiometrics: false,
+            currentTitle: l.settingsPinEnterCurrent,
+            checkCurrent: _checkCurrent,
+            chooseTitle: l.settingsPinChooseNew(pinLength),
+            save: _change,
+          ),
+        ),
+      );
+    }
+    // A passphrase changed for a PIN: the new PIN on the pad, once the passphrase is checked.
+    if (!widget.passphrase && _currentPin != null) {
+      return SlotScaffold(
+        appBar: appBar,
+        body: _padBody(PinSetupView(askBiometrics: false, chooseTitle: l.settingsPinChooseNew(pinLength), save: _change)),
+      );
+    }
+    // A PIN changed for a passphrase: the current PIN on the pad.
+    if (!usesPassphrase && _currentPin == null) {
+      return SlotScaffold(
+        appBar: appBar,
+        body: _padBody(
+          PinPad(
+            title: l.settingsPinEnterCurrent,
+            digits: _digits,
+            enabled: !_busy,
+            message: _pinError ?? _error,
+            messageChild: _busy ? const PinCheckBar() : null,
+            onChanged: (v) => setState(() {
+              _digits = v;
+              // A new try clears the last answer.
+              if (v.isNotEmpty) {
+                _pinError = null;
+                _error = null;
+              }
+            }),
+            onCompleted: _checkCurrent,
+          ),
+        ),
+      );
+    }
     return SlotScaffold(
       centered: true,
-      appBar: AppBar(
-        title: Text(
-          !widget.passphrase
-              ? l.settingsPinTitle
-              : usesPassphrase
-              ? l.settingsChangePassphrase
-              : l.passphraseSetTitle,
-        ),
-      ),
+      appBar: appBar,
       // Every step has one frame: the glyph, a progress line, a two-line heading, the field
       // with its error line, and the room of the confirm step's button ([PinStepFoot]); so
-      // going from the current PIN to the new one, a check running and an error move nothing.
+      // going from the current passphrase to the new one, a check running and an error move
+      // nothing.
       body: CenteredBody(
         children: [
           const Center(
@@ -149,18 +223,16 @@ class _ChangePinScreenState extends ConsumerState<ChangePinScreen> {
             child: Center(child: _busy ? const LinearProgressIndicator() : null),
           ),
           if (_currentPin == null) ...[
-            PinStepTitle(
-              usesPassphrase ? l.passphraseEnterCurrent : l.settingsPinEnterCurrent,
-            ),
+            PinStepTitle(l.passphraseEnterCurrent),
             const SizedBox(height: 16),
             PinField(
               controller: _current,
-              label: usesPassphrase ? l.passphraseCurrentLabel : l.settingsPinCurrentLabel,
+              label: l.passphraseCurrentLabel,
               enabled: !_busy,
               errorText: _pinError,
               reserveError: true,
               onCompleted: _checkCurrent,
-              passphrase: usesPassphrase,
+              passphrase: true,
             ),
             const SizedBox(height: 8),
             PinStepFoot(child: _error == null ? null : ErrorText(_error!)),
@@ -168,13 +240,7 @@ class _ChangePinScreenState extends ConsumerState<ChangePinScreen> {
             // Kept on screen while the change runs: the progress line says it is busy.
             AbsorbPointer(
               absorbing: _busy,
-              child: widget.passphrase
-                  ? _PassphraseSetup(onDone: (passphrase) => _change(passphrase, false))
-                  : PinSetupView(
-                      askBiometrics: false,
-                      chooseTitle: l.settingsPinChooseNew(pinLength),
-                      onDone: _change,
-                    ),
+              child: _PassphraseSetup(onDone: _change),
             ),
         ],
       ),

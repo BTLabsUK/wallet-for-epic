@@ -5,6 +5,8 @@
 // to this wallet in the same action, so the old payment can never complete: no extra step, one
 // line in the dialog names the network fee. A spend back that fails is tried again while the
 // wallet is open, and the cancelled payment reads "may still finish" until its coins are spent.
+import 'dart:async';
+
 import 'package:epic_wallet/src/cancel_final.dart';
 import 'package:epic_wallet/src/desktop/data/clock.dart';
 import 'package:epic_wallet/src/errors.dart';
@@ -45,7 +47,7 @@ TxEntry _send({
   TxFlow flow = TxFlow.payment,
   bool finalized = false,
   bool cancelled = false,
-  bool releasable = false,
+  bool recoverable = false,
   bool relay = false,
   bool posted = false,
   CancelReason? reason,
@@ -66,7 +68,7 @@ TxEntry _send({
   transport: 'epicbox',
   cancellable: !cancelled,
   repostable: finalized && !cancelled && !posted,
-  releasable: releasable,
+  recoverable: recoverable,
   relayCancellable: relay,
   finalizedAtUnix: finalized ? _at(_now.subtract(const Duration(days: 1))) : null,
   cancelReason: reason,
@@ -148,22 +150,6 @@ void main() {
       expect(await CancelFinal().cancel(s, tx, spendBack: false), CancelResult.stoppedWaiting);
       expect(s.cancelOrder, ['relay 9', 'local 9']);
       expect(s.spentToSelf, isEmpty);
-    });
-
-    test('a send the network refused, released: relay when the relay holds it, then the spend back', () async {
-      final tx = _send(finalized: true, releasable: true, relay: true);
-      final s = _session(tx);
-      expect(await CancelFinal().release(s, tx), CancelResult.spentBack);
-      expect(s.cancelOrder, ['relay 9', 'release ${tx.key}']);
-      expect(s.spentToSelf.single, [_coinA, _coinB]);
-    });
-
-    test('a send the network refused, normally not on the relay: no relay call', () async {
-      final tx = _send(finalized: true, releasable: true);
-      final s = _session(tx);
-      expect(await CancelFinal().release(s, tx), CancelResult.spentBack);
-      expect(s.cancelOrder, ['release ${tx.key}']);
-      expect(s.relayCancelledTxIds, isEmpty);
     });
 
     test('a cancel the relay does not hold goes to no relay', () async {
@@ -317,12 +303,25 @@ void main() {
       expect(s.spentToSelf, hasLength(1));
     });
 
-    test('Release funds follows the rule: released, then its coins spent back', () async {
-      final tx = _send(finalized: true, releasable: true);
+    test('Recover coins asks the core once: no relay, no cancel, no spend back', () async {
+      final tx = _send(finalized: true, recoverable: true);
       final s = _session(tx);
-      expect(await CancelFinal().release(s, tx), CancelResult.spentBack);
-      expect(s.releasedKeys, [tx.key]);
-      expect(s.spentToSelf.single, [_coinA, _coinB]);
+      await CancelFinal().recover(s, tx);
+      expect(s.recoveredKeys, [tx.key]);
+      expect(s.cancelOrder, ['recover ${tx.key}']);
+      expect(s.cancelledTxIds, isEmpty);
+      expect(s.spentToSelf, isEmpty);
+      final after = (await s.transactions(refresh: false)).single;
+      expect(after.recoverable, isFalse);
+      expect(after.recovery?.state, RecoveryState.posted);
+    });
+
+    test('Recover coins costs one fee for the payment\'s coins into one', () async {
+      final tx = _send(finalized: true, recoverable: true);
+      expect(await recoveryFeeOf(_session(tx), tx), spendBackFee(2, 1));
+      // Known once the recovery is built: the core's own figure.
+      final known = copyTx(tx, note: tx.note, pairingId: tx.pairingId, recovery: TxRecovery(state: RecoveryState.posted, fee: BigInt.from(7)));
+      expect(await recoveryFeeOf(_session(known), known), BigInt.from(7));
     });
 
     test('the spend back gives back as many coins as it spends', () async {
@@ -352,14 +351,6 @@ void main() {
       final tx = _send();
       final s = _session(tx);
       expect(await CancelFinal().cancel(s, tx, spendBack: false), CancelResult.cancelled);
-      expect(s.spentToSelf, isEmpty);
-    });
-
-    test('Release coins can only stop waiting too: released, nothing spent', () async {
-      final tx = _send(finalized: true, releasable: true);
-      final s = _session(tx);
-      expect(await CancelFinal().release(s, tx, spendBack: false), CancelResult.stoppedWaiting);
-      expect(s.releasedKeys, [tx.key]);
       expect(s.spentToSelf, isEmpty);
     });
 
@@ -487,7 +478,7 @@ void main() {
     }
 
     String? notice(WidgetTester tester) =>
-        ProviderScope.containerOf(tester.element(find.byType(Navigator).first)).read(noticeProvider)?.text;
+        ProviderScope.containerOf(tester.element(find.byType(Navigator).first)).read(noticeProvider).latest?.text;
 
     Future<void> cancel(WidgetTester tester) async {
       await tester.tap(find.widgetWithText(KitButton, _l.txDetailsCancelPayment).first);
@@ -541,7 +532,7 @@ void main() {
       expect(notice(tester), _l.txDetailsPaymentCancelled);
       final container = ProviderScope.containerOf(tester.element(find.byType(Navigator).first));
       // Calm (the owner, 2026-10-30): a retry is information, not a warning.
-      expect(container.read(noticeProvider)?.level, NoticeLevel.info);
+      expect(container.read(noticeProvider).latest?.level, NoticeLevel.info);
       expect(container.read(cancelFinalProvider).owed, isTrue);
     });
 
@@ -555,7 +546,7 @@ void main() {
   });
 
   group('desktop', () {
-    Tx tx({bool cancelled = false, bool? isFinal}) => Tx(
+    Tx tx({bool cancelled = false, bool? isFinal, bool recoverable = false, TxRecovery? recovery}) => Tx(
       id: 77,
       slateId: 'f0e1d2c3-b4a5-4697-8879-9f3a7c21a0b1',
       direction: TxDirection.sent,
@@ -568,13 +559,15 @@ void main() {
       cancellable: !cancelled,
       notPosted: !cancelled,
       cancelFinal: isFinal,
+      recoverable: recoverable,
+      recovery: recovery,
     );
 
-    Future<void> pump(WidgetTester tester, Tx t) async {
+    Future<void> pump(WidgetTester tester, Tx t, {MockDeskWallet? api}) async {
       tester.view.physicalSize = const Size(900, 1400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final desk = MockDeskWallet(delay: Duration.zero);
+      final desk = api ?? MockDeskWallet(delay: Duration.zero);
       final container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(desk), deskClockProvider.overrideWithValue(() => _now)]);
       addTearDown(container.dispose);
       await tester.runAsync(() => container.read(deskProvider.notifier).refresh());
@@ -600,6 +593,55 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
     });
 
+    testWidgets('Recover coins: the last action, one confirm with its fee', (tester) async {
+      await pump(tester, tx(recoverable: true));
+      final bar = find.byType(TxActionBar);
+      final buttons = find.descendant(of: bar, matching: find.byType(EButton));
+      expect(tester.widget<EButton>(buttons.last).key, deskTxRecoverKey);
+      await tester.tap(find.byKey(deskTxRecoverKey));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+      expect(find.text(_l.txDetailsRecoverBody), findsOneWidget);
+      expect(find.descendant(of: find.byKey(deskTxRecoverConfirmKey), matching: find.textContaining('0.004')), findsOneWidget);
+      await tester.tap(find.byKey(deskTxRecoverConfirmKey));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(_l.txDetailsRecoverStarted), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('Recover coins clicked twice opens one dialog; after Keep waiting it opens again', (tester) async {
+      final api = _GatedFee();
+      await pump(tester, tx(recoverable: true), api: api);
+      // The fee is still being read when the second click lands.
+      final gate = api.gate = Completer<void>();
+      await tester.tap(find.byKey(deskTxRecoverKey));
+      await tester.pump();
+      await tester.tap(find.byKey(deskTxRecoverKey), warnIfMissed: false);
+      await tester.pump();
+      expect(find.text(_l.txDetailsRecoverTitle), findsNothing);
+      gate.complete();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+      api.gate = null;
+      await tester.tap(find.widgetWithText(EButton, _l.mailboxKeepWaiting));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(_l.txDetailsRecoverTitle), findsNothing);
+      await tester.tap(find.byKey(deskTxRecoverKey));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('a recovery under way shows its confirmations', (tester) async {
+      await pump(tester, tx(recovery: const TxRecovery(state: RecoveryState.confirming, confirmations: 3, needed: 10)));
+      expect(find.text(_l.txDetailsRecoveryConfirming(3, 10)), findsOneWidget);
+      expect(find.byKey(deskTxRecoverKey), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 1));
+    });
+
     testWidgets('a cancelled one reads Cancelled, final or not', (tester) async {
       await pump(tester, tx(cancelled: true, isFinal: true));
       expect(find.text(_l.deskTxNowCancelled), findsOneWidget);
@@ -609,6 +651,19 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
     });
   });
+}
+
+/// Holds the recovery fee's read until [gate] completes.
+class _GatedFee extends MockDeskWallet {
+  _GatedFee() : super(delay: Duration.zero);
+
+  Completer<void>? gate;
+
+  @override
+  Future<int?> recoveryFee(int id) async {
+    await gate?.future;
+    return super.recoveryFee(id);
+  }
 }
 
 class _Open extends SessionNotifier {

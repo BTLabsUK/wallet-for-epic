@@ -20,7 +20,6 @@ import 'package:intl/intl.dart' show DateFormat;
 import '../amount.dart';
 import '../initials.dart' show nameInitials;
 import '../l10n.dart';
-import '../pairing_providers.dart' show PairNet, pairNetProvider;
 import '../settings.dart';
 import '../wallet_service.dart';
 import 'address_view.dart' show ShortAddressText;
@@ -167,7 +166,6 @@ class PhoneTxRow extends ConsumerWidget {
     final aside = txTitleAside(tx, contactName: name, ownServer: own);
     final time = dated ? phoneRowDay(l, localTime(tx.timeUnix), now) : localClock(l, localTime(tx.timeUnix));
     final sealed = tx.sealed;
-    final paused = ref.watch(pairNetProvider) == PairNet.epicboxOff;
     final status = open
         ? paymentRowWord(
             l,
@@ -176,10 +174,9 @@ class PhoneTxRow extends ConsumerWidget {
             target: target,
             now: now,
             who: name,
-            pairedWith: txPayeeName(ref, tx),
-            paused: paused,
+            pairedWith: txMailboxName(ref, tx),
           )
-        : txStatusLabel(l, tx, tip, target: target, now: now, paused: paused);
+        : txStatusLabel(l, tx, tip, target: target, now: now);
     final fiat = cancelled ? null : phoneFiat(l, amount, display);
     final sign = outgoing ? minusSign : '+';
     final amountText = display.hidden ? hiddenAmount : '$sign${displayEpic(amount)}';
@@ -234,11 +231,15 @@ class PhoneTxRow extends ConsumerWidget {
     final direction = open
         ? (outgoing ? KitDirection.outLive : KitDirection.incomingLive)
         : (outgoing ? KitDirection.out : KitDirection.incoming);
+    // An epic1 payment with no name shows the epic1 mark, in the text colour as the mark
+    // always is inside the wallet.
+    final epic1Face = initials == null && tx.epic1Via != null;
     final avatar = KitAvatar(
       initials: initials,
-      icon: initials == null ? _fallbackIcon(tx) : null,
+      icon: initials == null && !epic1Face ? _fallbackIcon(tx) : null,
       neutral: cancelled,
       direction: direction,
+      child: epic1Face ? Epic1Glyph(size: 23, columns: 5, color: cancelled ? t.dim : t.text) : null,
     );
 
     void openPage() => onOpen != null

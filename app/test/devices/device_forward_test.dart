@@ -87,57 +87,6 @@ void main() {
     expect(b.session.cancelledTxIds, isEmpty);
   });
 
-  test('a request to pair that reached A only is listed on B; the first Pair wins, A says where', () async {
-    final seenOnA = <PairingEvent>[];
-    a.pairing.events().listen(seenOnA.add);
-    final request = a.pairing.receiveRequest(from: 'esAnnaKey@epicbox.epiccash.com', name: 'Anna')!;
-    await Future<void>.delayed(Duration.zero);
-    await settle(a, b);
-    final onB = (await b.pairing.requests()).single;
-    expect((onB.id, onB.fromAddress, onB.claimedName, onB.inviteLink), (request.id, request.fromAddress, 'Anna', request.inviteLink));
-
-    // B answers it: A hides its own copy and says the request was handled on B.
-    final preview = await b.pairing.openRequest(onB.id);
-    await b.pairing.acceptInvite(token: preview.token, name: 'Alex');
-    await Future<void>.delayed(Duration.zero);
-    await settle(a, b);
-    expect(await a.pairing.requests(), isEmpty);
-    final elsewhere = seenOnA.where((e) => e.kind == PairingEventKind.pairedElsewhere).single;
-    expect((elsewhere.requestId, elsewhere.name), (request.id, 'Phone'));
-    // Nothing went back to A as a new request.
-    expect(seenOnA.where((e) => e.kind == PairingEventKind.requested), hasLength(1));
-  });
-
-  test("a request from someone only in B's contacts: A passes it on before it dismisses it, once", () async {
-    // A's list dismisses a stranger's request as it arrives, before A's own read of the event.
-    a.pairing.events().listen((e) async {
-      if (e.kind != PairingEventKind.requested) return;
-      final r = (await a.pairing.requests()).singleWhere((q) => q.id == e.requestId);
-      await a.service.passOnRequest(r);
-      await a.pairing.dismissRequest(r.id);
-    });
-    final request = a.pairing.receiveRequest(from: 'esAnnaKey@epicbox.epiccash.com', name: 'Anna')!;
-    await Future<void>.delayed(Duration.zero);
-    await settle(a, b);
-    expect(await a.pairing.requests(), isEmpty, reason: 'a stranger on A');
-    final onB = (await b.pairing.requests()).single;
-    expect((onB.id, onB.fromAddress, onB.inviteLink), (request.id, request.fromAddress, request.inviteLink));
-    // Passed on again (another read of the list): nothing new reaches B.
-    await a.service.passOnRequest(request);
-    await settle(a, b);
-    expect(await b.pairing.requests(), hasLength(1));
-  });
-
-  test("a notice for a slate A holds nothing of goes to B as it came, and B's core applies it", () async {
-    a.session.unmatchedController.add(
-      const UnmatchedNotice(slateId: 'out-1', kind: 'posted', sender: 'esPayerKey@epicbox.epiccash.com', notice: '{"lepic":1,"type":"posted"}'),
-    );
-    await Future<void>.delayed(Duration.zero);
-    await settle(a, b);
-    expect(b.session.forwardedNotices.single, (sender: 'esPayerKey@epicbox.epiccash.com', notice: '{"lepic":1,"type":"posted"}'));
-    expect(a.session.forwardedNotices, isEmpty);
-  });
-
   test('two phones of one wallet get names told apart: "Received on" names one device', () async {
     String withCode(String name, String code) => '$name $code';
     final p1 = Side('Phone', clock: clock, net: net, nameWithCode: withCode);
@@ -206,7 +155,6 @@ void main() {
     expect(d.name, 'Phone');
     expect(d.kind, DeviceKind.phone);
     expect(d.otherVersion, isNull);
-    expect(d.early, isEmpty);
     again.dispose();
   });
 }

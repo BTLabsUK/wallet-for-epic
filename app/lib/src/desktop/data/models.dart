@@ -8,7 +8,8 @@ import '../../advanced.dart';
 import '../../amount.dart' show AmountFormatException, AmountProblem, AmountSurface, cutEpic, displayDecimals, epicFor, exactDecimals, exactEpic, normalizeAmountText;
 import '../../amount.dart' as shared show parseEpic;
 import '../../contact_label.dart';
-import '../../models.dart' show DeviceEnding, Epic1Via;
+import '../../history/domain_check_book.dart' show CheckoutMark;
+import '../../models.dart' show CancelReason, DeviceEnding, Epic1Via, TxDelivery, TxNodePost, TxRecovery;
 import '../../payment_prefs.dart';
 import 'package:flutter/foundation.dart';
 import '../../settings_file/host_settings.dart' show appConfig;
@@ -315,6 +316,7 @@ class Tx {
     this.otherWallet = false,
     this.unverified = false,
     this.epic1Via,
+    this.checkout,
     this.sealed = false,
     this.foundByScan = false,
     this.foundDuring,
@@ -323,6 +325,8 @@ class Tx {
     this.cancellable = false,
     this.notPosted = false,
     this.posting = false,
+    this.recoverable = false,
+    this.recovery,
     this.cancelFinal,
     this.undelivered = false,
     this.confirmedAt,
@@ -339,6 +343,10 @@ class Tx {
     this.senderPosted = false,
     this.senderCancelled = false,
     this.receiverDeclined = false,
+    this.unanswered = false,
+    this.cancelReason,
+    this.delivery,
+    this.nodePost,
     this.pairingId,
     this.blockWait = BlockWait.none,
     this.credited = 0,
@@ -346,6 +354,7 @@ class Tx {
     this.deviceEnding,
     this.deviceWhy,
     this.receivedOn,
+    this.reportedOn = false,
   });
 
   final int id;
@@ -367,6 +376,10 @@ class Tx {
   /// (a payment its `recv` notice named); the row reads "Received on `<device>`". The change of
   /// its sends is part of their rows, never a receive.
   final String? receivedOn;
+
+  /// A [receivedOn] receive the device reports and this install has not seen on the chain yet
+  /// (`isReportedReceive`): the row reads "Receiving on `<device>`", pending.
+  final bool reportedOn;
 
   /// The row's stable key as the core names it (`s:<slate>`, `k:<kernel>`, `c:<commitment>`,
   /// `l:<id>`); what labels and details are stored under.
@@ -446,6 +459,10 @@ class Tx {
   /// [method] is then [TxMethod.file], as LEPIC lists it.
   final Epic1Via? epic1Via;
 
+  /// A shop's checkout request this wallet paid: the checked domain, and whether the shop
+  /// refused the answer; null for any other row.
+  final CheckoutMark? checkout;
+
   /// Sealed so that only the two wallets in it could read its slates (the core's
   /// `TxEntry.sealed`): the "Sealed with epic1" mark.
   final bool sealed;
@@ -477,6 +494,13 @@ class Tx {
   /// `TxEntry.posting`): "Posting…", never [notPosted] yet.
   final bool posting;
 
+  /// Our send the network may never mine (core `TxEntry.recoverable`): "Recover coins" sends its
+  /// coins back to this wallet.
+  final bool recoverable;
+
+  /// The recovery started for this send, while it runs or after it failed.
+  final TxRecovery? recovery;
+
   /// For a cancelled payment the other side could have finished without this wallet (an
   /// invoice it paid, a send both signed): whether the cancel is final, its coins spent again
   /// (cancel_final.dart). Null for every other row.
@@ -499,6 +523,20 @@ class Tx {
   /// An outgoing payment whose receiver refused it unanswered (the core's `receiverDeclined`):
   /// the core cancelled it. Reads "Declined by the receiver".
   final bool receiverDeclined;
+
+  /// A send over an Epicbox server with no answer a day after it was made (the core's
+  /// `sendUnanswered`): the recipient may be offline or may have refused it. It still waits.
+  final bool unanswered;
+
+  /// Why a cancelled payment was cancelled, when the core says (expiry by its three reasons).
+  final CancelReason? cancelReason;
+
+  /// Where the post of the payment's message stands, from the core; null when it has none.
+  final TxDelivery? delivery;
+
+  /// The node's latest refusal and the height of the next post, while the network has not taken
+  /// a finished payment ([notPosted]).
+  final TxNodePost? nodePost;
 
   /// Why a payment past its watch window is still not in a block (watch_mode.dart), for the
   /// note in its details.
@@ -572,6 +610,7 @@ class Tx {
       otherWallet: otherWallet,
       unverified: unverified,
       epic1Via: epic1Via,
+      checkout: checkout,
       sealed: sealed,
       foundByScan: foundByScan,
       foundDuring: foundDuring,
@@ -580,6 +619,8 @@ class Tx {
       cancellable: cancellable,
       notPosted: notPosted,
       posting: posting,
+      recoverable: recoverable,
+      recovery: recovery,
       cancelFinal: cancelFinal,
       undelivered: undelivered,
       confirmedAt: confirmedAt,
@@ -596,6 +637,10 @@ class Tx {
       senderPosted: senderPosted,
       senderCancelled: senderCancelled,
       receiverDeclined: receiverDeclined,
+      unanswered: unanswered,
+      cancelReason: cancelReason,
+      delivery: delivery,
+      nodePost: nodePost,
       pairingId: pairingId,
       blockWait: blockWait,
       credited: credited,
@@ -603,6 +648,7 @@ class Tx {
       deviceEnding: deviceEnding,
       deviceWhy: deviceWhy,
       receivedOn: receivedOn,
+      reportedOn: reportedOn,
     );
   }
 
@@ -637,6 +683,7 @@ class Tx {
     otherWallet: otherWallet,
     unverified: unverified,
     epic1Via: epic1Via,
+    checkout: checkout,
     sealed: sealed,
     foundByScan: foundByScan,
     foundDuring: foundDuring,
@@ -645,6 +692,8 @@ class Tx {
     cancellable: cancellable,
     notPosted: notPosted,
     posting: posting,
+    recoverable: recoverable,
+    recovery: recovery,
     cancelFinal: cancelFinal,
     undelivered: undelivered,
     confirmedAt: confirmedAt,
@@ -661,6 +710,10 @@ class Tx {
     senderPosted: senderPosted,
       senderCancelled: senderCancelled,
       receiverDeclined: receiverDeclined,
+      unanswered: unanswered,
+    cancelReason: cancelReason,
+    delivery: delivery,
+    nodePost: nodePost,
     pairingId: pairingId,
     blockWait: blockWait,
     credited: credited,
@@ -668,6 +721,7 @@ class Tx {
     deviceEnding: deviceEnding,
     deviceWhy: deviceWhy,
     receivedOn: receivedOn,
+    reportedOn: reportedOn,
   );
 
   /// A mining reward in a block the chain has not reached [lockHeight] for.
@@ -1275,12 +1329,12 @@ class HistoryFileError implements Exception {
 
 /// A wallet error, in a short sentence for the screen.
 class DeskError implements Exception {
-  const DeskError(this.message, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false, this.keyMissing = false})
+  const DeskError(this.message, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false, this.keyMissing = false, this.fileRefusalNamed = false})
     : _text = null;
 
   /// An error the user reads in their language: [text] words it when shown ([DeskError.text]),
   /// [message] keeps its English for logs.
-  DeskError.l10n(String Function(AppLocalizations l) text, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false, this.keyMissing = false})
+  DeskError.l10n(String Function(AppLocalizations l) text, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false, this.keyMissing = false, this.fileRefusalNamed = false})
     : message = text(englishStrings),
       _text = text;
 
@@ -1339,6 +1393,11 @@ class DeskError implements Exception {
 
   /// A cancel the node refused: it already has the payment.
   final bool cancelRefused;
+
+  /// A payment file the wallet refused for a reason [text] names (a response file for a
+  /// payment this wallet did not send, a payment already received or cancelled): a screen
+  /// shows [text] alone, without its own lead.
+  final bool fileRefusalNamed;
 
   /// Unlock: the wallet's files are there but the secret store (the keychain on macOS) no
   /// longer holds its vault. The recovery phrase seals a new one ([DeskWallet.resetPassword]).
@@ -1538,7 +1597,7 @@ class DeskSettings {
 /// What Send hands over.
 @immutable
 class SendRequest {
-  const SendRequest({required this.method, required this.amount, this.to, this.message, this.sendAll = false, this.dandelion = true, this.allowPlainHttp = false, this.options, this.pairingId, this.sealFor});
+  const SendRequest({required this.method, required this.amount, this.to, this.message, this.sendAll = false, this.dandelion = true, this.allowPlainHttp = false, this.options, this.pairingId, this.sealFor, this.folder});
 
   final TxMethod method;
   final int amount;
@@ -1549,6 +1608,10 @@ class SendRequest {
 
   /// A file send sealed for this pairing (RFC 9.2): only that contact's wallet opens it.
   final String? sealFor;
+
+  /// The folder a file send writes its file to, chosen after the app's files folder could not
+  /// be written; null writes to the files folder.
+  final String? folder;
 
   /// Address or URL; null for a file send.
   final String? to;
@@ -1589,10 +1652,10 @@ final class SendFileReady extends SendResult {
 }
 
 final class SendFailed extends SendResult {
-  const SendFailed(this.message, {this.inActivity = false}) : _word = null;
+  const SendFailed(this.message, {this.inActivity = false, this.chooseFolder = false}) : _word = null;
 
   /// A failure the user reads in their language: [text] words it, [message] keeps its English.
-  SendFailed.l10n(String Function(AppLocalizations l) word, {this.inActivity = false}) : message = word(englishStrings), _word = word;
+  SendFailed.l10n(String Function(AppLocalizations l) word, {this.inActivity = false, this.chooseFolder = false}) : message = word(englishStrings), _word = word;
 
   /// English, for logs and tests.
   final String message;
@@ -1603,12 +1666,16 @@ final class SendFailed extends SendResult {
 
   /// The payment may exist already (waiting in Activity): sending again could pay twice.
   final bool inActivity;
+
+  /// A file send whose file could not be written, nothing sent: Send offers another folder
+  /// ([SendRequest.folder]).
+  final bool chooseFolder;
 }
 
 /// A signed transaction file: the payment and where its response was written.
 @immutable
 class ReceivedFile {
-  const ReceivedFile(this.tx, this.response, {this.sender});
+  const ReceivedFile(this.tx, this.response, {this.sender, this.repeated = false});
 
   final Tx tx;
 
@@ -1618,6 +1685,9 @@ class ReceivedFile {
 
   /// Beside the picked file, or in the app's files folder when that folder is read-only.
   final String response;
+
+  /// This wallet signed this payment before: the stored response came back, nothing new.
+  final bool repeated;
 }
 
 /// A wallet on this computer (Unlock's select, All wallets, Switch wallet).

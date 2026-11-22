@@ -1,13 +1,14 @@
 {
-  "deskTfOpenTitle": "เปิดไฟล์ธุรกรรม",
+  "deskTfOpenTitle": "เปิดไฟล์ชำระเงิน",
   "deskTfOpenText": "เลือกไฟล์เดียวหรือหลายไฟล์ กระเป๋าเงินจะอ่านแต่ละไฟล์ แล้วลงนาม ทำให้เสร็จ หรือส่งเข้าเครือข่าย",
-  "deskTfPickTitle": "ไฟล์ธุรกรรม",
+  "deskTfPickTitle": "ไฟล์ชำระเงิน",
   "deskTfResults": "ไฟล์ที่เปิดแล้ว",
   "deskTfWorking": "กำลังดำเนินการ…",
   "deskTfSigned": "ลงนามแล้ว บันทึกไฟล์ตอบกลับไว้ที่ {path}",
   "deskTfAlreadyPosted": "ส่งเข้าเครือข่ายแล้ว",
   "deskTfInvoice": "ใบแจ้งหนี้ {amount} ตรวจสอบเพื่อชำระ",
   "deskTfReview": "ตรวจสอบ",
-  "deskTfCreate": "สร้างไฟล์การชำระเงิน",
-  "deskTfDropHint": "ลากไฟล์มาวางที่นี่ได้ด้วย"
+  "deskTfCreate": "สร้างไฟล์ชำระเงิน",
+  "deskTfDropHint": "หรือลากไฟล์มาวางที่นี่",
+  "deskTfSignedBefore": "ลงนามไว้แล้วก่อนหน้านี้ บันทึกไฟล์ตอบกลับอีกครั้งไว้ที่ {path}"
 }

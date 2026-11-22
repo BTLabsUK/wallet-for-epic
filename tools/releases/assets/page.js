@@ -163,7 +163,7 @@
   // The browser's own platform: its row is marked This device, once, whatever is shown later.
   var mine = platform();
   var mineRow = mine && $('dl-' + mine);
-  if (mineRow && mineRow.querySelector('.r-get .btn.primary')) {
+  if (mineRow && mineRow.querySelector('.r-get .btn.primary, .r-get a.store[data-store]')) {
     mineRow.classList.add('is-mine');
     var tag = document.createElement('span');
     tag.className = 'mine-tag';
@@ -180,13 +180,21 @@
   function show(key) {
     var row = key && $('dl-' + key);
     var btn = row && row.querySelector('.r-get .btn.primary');
-    if (!btn) return false;
+    // A platform offered only through its store: the big button opens the listing.
+    var store = !btn && row && row.querySelector('.r-get a.store[data-store]');
+    if (!btn && !store) return false;
     var name = row.querySelector('h3').firstChild.textContent.trim();
     var preview = row.hasAttribute('data-preview');
-    dl.href = btn.getAttribute('href');
-    dl.setAttribute('download', '');
-    $('hero-dl-text').textContent = 'Download for ' + name;
-    $('hero-dl-sub').textContent = btn.getAttribute('data-label') + ' · ' + btn.getAttribute('data-size').replace(' ', ' ') + (preview ? ' · Preview' : '');
+    dl.href = (btn || store).getAttribute('href');
+    if (btn) {
+      dl.setAttribute('download', '');
+      $('hero-dl-text').textContent = 'Download for ' + name;
+      $('hero-dl-sub').textContent = btn.getAttribute('data-label') + ' · ' + btn.getAttribute('data-size').replace(' ', ' ') + (preview ? ' · Preview' : '');
+    } else {
+      dl.removeAttribute('download');
+      $('hero-dl-text').textContent = store.getAttribute('data-store');
+      $('hero-dl-sub').textContent = name;
+    }
     var ico = row.querySelector('.ico svg');
     if (ico) { $('hero-dl-ico').textContent = ''; $('hero-dl-ico').appendChild(ico.cloneNode(true)); }
     $('hero-req').textContent = row.querySelector('.req').textContent + ' · ';

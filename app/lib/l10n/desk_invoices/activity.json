@@ -33,7 +33,7 @@
       }
     }
   },
-  "deskInvActOverviewWaiting": "{count, plural, =0{No issued invoices waiting} =1{1 issued invoice waiting for its payer} other{{count} issued invoices waiting for their payers}}",
+  "deskInvActOverviewWaiting": "{count, plural, =0{No issued invoices waiting} =1{1 issued invoice waiting for its payer} other{{count} issued invoices waiting for payers}}",
   "@deskInvActOverviewWaiting": {
     "description": "Overview card line: requests you sent, not answered yet.",
     "placeholders": {

@@ -15,14 +15,9 @@ import 'boosts.dart';
 import 'contact_label.dart';
 import 'epic1.dart';
 import 'desktop/data/mock_hosts.dart' show fakeWalletOnion;
-import 'name_service/base58.dart' show epicboxKeyText, netMainnet;
-import 'name_service/pins.dart' show LinkMemory;
-import 'name_service/link_payments.dart' show LinkPaymentRecords;
-import 'name_service/verify.dart' show refusingVerifier;
-import 'name_service/wire.dart' show Payreq;
+import 'history/domain_check_book.dart' show CheckoutMark;
 import 'history/wallet_history.dart';
 import 'models.dart';
-import 'trust/policy.dart';
 import 'finished_payment.dart' show readFinishedPayment;
 import 'network_gate.dart' show NetGate;
 import 'pairing_api.dart';
@@ -96,20 +91,6 @@ abstract interface class WalletService {
   /// prefix, a port or a path, whose version and checksum hold.
   bool validateOnionAddress({required String address});
 
-  /// Whether [der] (DER bytes) is the K3 signature of [message] under [domain] by the Epicbox key
-  /// [publicKeyText] (LEPIC's `verifyAddressSignatureAt`). Needs no open wallet; false for
-  /// anything malformed. A core with no LEPIC refuses everything.
-  Future<bool> verifyListingSignature(
-    String publicKeyText,
-    String domain,
-    Uint8List message,
-    Uint8List der,
-  );
-
-  /// What the wallet has learned about the software behind [address] (an Epicbox address), or
-  /// null when it knows nothing. Feeds the trust policy (lib/src/trust/policy.dart).
-  Future<PeerCompat?> peerCompat(String address);
-
   Future<bool> walletExists({required WalletConfig config});
 
   /// The tip of the node [config] names with no wallet open: through the app's tor while that
@@ -162,6 +143,25 @@ abstract interface class WalletService {
   /// [WalletErrorKind.wrongPassword]; the core counts it ([pinFailures]) and makes later tries
   /// wait ([pinDelay]).
   Future<WalletSession> openWithPin({
+    required WalletConfig config,
+    required String pin,
+    required String sealedPassword,
+  });
+
+  /// [open], making a new, empty database where a damaged one was set aside: for a user who was
+  /// told of [WalletErrorKind.damagedDatabase] or [WalletErrorKind.damagedKept] and asked to
+  /// start over. The set-aside file stays where it is, with the payment history, notes, labels,
+  /// contacts and open payments; the new database holds none of them. A scan from block 0 must
+  /// run to the end before the wallet sends or receives ([WalletSession.restoreScanRequired]).
+  /// A database that exists opens as it is. Fails as [open] does.
+  Future<WalletSession> startOver({
+    required WalletConfig config,
+    required String password,
+  });
+
+  /// [startOver] for a wallet from [createWithPin]; it shares [openWithPin]'s attempts and
+  /// failures.
+  Future<WalletSession> startOverWithPin({
     required WalletConfig config,
     required String pin,
     required String sealedPassword,
@@ -286,10 +286,6 @@ abstract interface class WalletSession {
   /// `invalidArgument` for an unknown payment.
   Future<RelayCancel> relayCancelTransaction({required int txId});
 
-  /// Drops what the wallet learned about Epicbox keys it has not heard from for [olderThan]
-  /// (the rows behind [WalletService.peerCompat]). Called on every open.
-  Future<void> forgetPeers({required Duration olderThan});
-
   /// Posts a finalized send that never reached the chain again ([TxEntry.repostable]). Its
   /// inputs stay locked until it confirms.
   Future<void> repostTransaction({required String key});
@@ -312,10 +308,12 @@ abstract interface class WalletSession {
   /// for its answer; `transportFailed` when the relay refuses again.
   Future<void> resendEpicbox({required String key});
 
-  /// Unlocks the funds of a finished payment the network refused and that has not reached it
-  /// for a day of blocks ([TxEntry.releasable]). Refuses with [WalletErrorKind.invalidArgument]
-  /// when the node shows the payment on chain or in its pool.
-  Future<void> releaseStuckSend({required String key});
+  /// Spends the inputs of the finished send [key] back to this wallet and pushes that
+  /// ([TxEntry.recoverable]); its progress shows as [TxEntry.recovery]. The send may still be
+  /// mined first; it counts as cancelled once the recovery is confirmed. Refuses with
+  /// [WalletErrorKind.recoveryOpen] while a recovery is under way, and with
+  /// [WalletErrorKind.notRecoverable] when the node shows the send on chain or in its pool.
+  Future<void> recoverTransaction({required String key});
 
   /// [message], when set, is signed into the slate for the recipient to see; LEPIC cuts it
   /// to [slateMessageMaxBytes]. [options] choose the inputs and change; without them a send
@@ -425,17 +423,6 @@ abstract interface class WalletSession {
   /// Whether [signature] is [signDeviceLink] of [transcript] by a wallet of this wallet's
   /// phrase. False for anything malformed.
   Future<bool> verifyDeviceLink({required List<int> transcript, required String signature});
-
-  /// Notices over Epicbox for a slate this wallet holds nothing of (a payer's posted or
-  /// cancelled, an invoice declined or withdrawn): another device on this phrase may hold it,
-  /// so they go to the linked device as they are. Nothing verified them: never shown or acted
-  /// on here.
-  Stream<UnmatchedNotice> unmatchedNotices();
-
-  /// Applies a notice the linked device passed on ([unmatchedNotices] there) under the rules of
-  /// one received here: only from its slate's counterparty, once. Raises the same events.
-  /// Whether it was taken; one for a slate this wallet does not hold either is dropped.
-  Future<bool> applyForwardedNotice({required String sender, required String notice});
 
   /// Starts the wallet's own tor from [torBinary] (the bundled Tor Expert Bundle) and streams
   /// what it does until [stopTor], lock or [dispose]; [libDir] goes on the library path
@@ -586,17 +573,6 @@ abstract interface class WalletSession {
 
   /// The chain of the open wallet.
   Chain get chain;
-
-  /// What this wallet remembered of payments made from payment links: listing pins and paid
-  /// request ids. Deleting the history deletes them.
-  LinkMemory linkMemory();
-
-  /// Records that the user paid [request] from its link at [paidAt] (unix seconds).
-  Future<void> recordLinkPayment(Payreq request, int paidAt, {String? txId});
-
-  /// The records of payments made from links ([recordLinkPayment]); [onChange] runs after one
-  /// changes.
-  LinkPaymentRecords linkPaymentRecords({void Function()? onChange});
 
   /// Encrypted history file that only a wallet with the same recovery phrase can import. It
   /// carries what the phrase and a scan cannot give back; the app adds the wallet's
@@ -769,8 +745,7 @@ abstract interface class WalletSession {
 
   /// Reads the payments address once, finalizing and posting what payers sent, then sweeps
   /// expired invoices. Run it when the wallet opens and on every resume, beside the listener,
-  /// so an issuer that was away finalizes on return. Each request a payer sent back is
-  /// withdrawn and raises one [IssuerEventKind.bounced] event, however often it comes back.
+  /// so an issuer that was away finalizes on return.
   Future<PaymentsDrainReport> drainPayments();
 
   /// What the checks of the payments address and the contacts' mailboxes are doing and found,
@@ -853,20 +828,14 @@ class PushEvent {
   final PushState? state;
 }
 
-/// A session that can read the Epicbox relays through push sessions (mux/1): the listener and
-/// the contacts collect share a socket per relay and group, and the relay says when mail comes.
-/// A relay without mux/1 keeps today's sockets, and the session says `notOffered`. Optional: a
-/// session without it answers null through [PushOf.push], and the app keeps today's calls. The
-/// policy (the groups, when to start and stop) is the app's, in `epicbox_mux.dart`.
+/// A session that can read the Epicbox relays through push sessions (mux/1): the listener
+/// shares a socket per relay and group with LEPIC's own reads of the contacts, and the relay
+/// says when mail comes. A relay without mux/1 keeps today's sockets, and the session says
+/// `notOffered`. Optional: a session without it answers null through [PushOf.push], and the
+/// app keeps today's calls. The listener's group is the app's, in `epicbox_mux.dart`.
 abstract interface class EpicboxPush {
   /// [WalletSession.startListener], reading the relay through the push session of [group].
   Stream<ListenerEvent> startListenerVia({required String group, int? waitingEveryS});
-
-  /// Makes the contacts collect read through the push sessions of [group], from the next collect on.
-  Future<void> contactsPushStart({required String group, int? waitingEveryS});
-
-  /// The contacts collect uses sockets again.
-  Future<void> contactsPushStop();
 
   /// The sessions in use now, with their counters.
   List<PushSession> pushSessions();
@@ -884,24 +853,18 @@ extension PushOf on WalletSession {
   }
 }
 
-/// A session that holds the wallet's listing keys: one Epicbox address per (name service key,
-/// generation), derived from the phrase alone, signing under the listing domains and drained
-/// like the wallet's own address. Optional, so a core without them answers null through
-/// [ListingKeysOf.listingKeys].
+/// A session that holds the keys of the listings an earlier version made: one Epicbox address
+/// per (service key, generation), derived from the phrase alone. Only `listing_wind_down.dart`
+/// uses them, to leave a service and read what still arrives. Optional, so a core without them
+/// answers null through [ListingKeysOf.listingKeys].
 abstract interface class ListingKeys {
-  /// The listing address (`<key>@<domain>[:port]`) of [serviceKeyHex] (33 bytes, hex) at [generation],
-  /// on the wallet's home Epicbox server.
-  Future<String> listingAddress(String serviceKeyHex, int generation);
-
-  /// The DER signature of [message] under [domain] by that listing key.
+  /// The DER signature of [message] under [domain] by the listing key of [serviceKeyHex] (33
+  /// bytes, hex) at [generation].
   Future<Uint8List> signWithListing(String serviceKeyHex, int generation, String domain, Uint8List message);
 
-  /// Reads what is stored for that listing address once, answering as the own address does.
-  Future<PaymentsDrainReport> drainListing(String serviceKeyHex, int generation);
-
-  /// Reads each of [listings] (service key hex, generation) once, at most 16, as [drainListing]
-  /// does for one; one result per listing in the order given, its report or its error. Fails as a
-  /// whole only before any relay is contacted (too many listings, a bad key, no Epicbox).
+  /// Reads each of [listings] (service key hex, generation) once, at most 16, answering as the
+  /// own address does; one result per listing in the order given, its report or its error. Fails
+  /// as a whole only before any relay is contacted (too many listings, a bad key, no Epicbox).
   Future<List<ListingDrainResult>> drainListings(List<(String, int)> listings);
 }
 
@@ -917,28 +880,14 @@ extension ListingKeysOf on WalletSession {
   }
 }
 
-/// Listing keys of made-up keys, for the fakes: a real key text (so it parses) on the home
-/// server, and a hash for a signature.
+/// Listing keys of made-up keys, for the fakes: a hash for a signature.
 class FakeListingKeys implements ListingKeys {
   /// The listings drained: (serviceKey hex, generation) in call order.
   final List<(String, int)> drains = [];
 
   @override
-  Future<String> listingAddress(String serviceKeyHex, int generation) async {
-    final key = sha256.convert(utf8.encode('listing $serviceKeyHex $generation')).bytes;
-    final host = hostSettingsLoaded ? hostSettings.epicboxUse : 'relay.example.invalid';
-    return '${epicboxKeyText([2, ...key], netMainnet)}@$host';
-  }
-
-  @override
   Future<Uint8List> signWithListing(String serviceKeyHex, int generation, String domain, Uint8List message) async =>
       Uint8List.fromList(sha256.convert([...utf8.encode('$serviceKeyHex $generation $domain '), ...message]).bytes);
-
-  @override
-  Future<PaymentsDrainReport> drainListing(String serviceKeyHex, int generation) async {
-    drains.add((serviceKeyHex, generation));
-    return const PaymentsDrainReport();
-  }
 
   /// The batches drained: one list per call, in call order, a failed one included. The listings
   /// of a batch that went through are in [drains] too, the failed ones among them.
@@ -1071,12 +1020,6 @@ class FakeWalletService implements WalletService {
   /// When set, [inspectSlate] waits for it, so tests see the file screen while it reads.
   Completer<void>? inspectGate;
 
-  /// What [peerCompat] returns, by address.
-  final Map<String, PeerCompat> peerCompats = {};
-
-  @override
-  Future<PeerCompat?> peerCompat(String address) async => peerCompats[address];
-
   @override
   Future<SlateInfo> inspectSlate({required String json}) async {
     await inspectGate?.future;
@@ -1184,14 +1127,6 @@ class FakeWalletService implements WalletService {
 
   @override
   bool epicboxAddressOtherChain({required String address}) => false;
-
-  @override
-  Future<bool> verifyListingSignature(
-    String publicKeyText,
-    String domain,
-    Uint8List message,
-    Uint8List der,
-  ) => refusingVerifier(publicKeyText, domain, message, der);
 
   @override
   bool validateOnionAddress({required String address}) =>
@@ -1367,11 +1302,80 @@ class FakeWalletService implements WalletService {
         message: 'wrong password',
       );
     }
+    _checkDamage(config);
     await _openStore();
     openWallets.add(config.dataDir);
     _bindEpic1(config);
     session.openedConfig = config;
     return session..owner = this;
+  }
+
+  @override
+  Future<WalletSession> startOver({
+    required WalletConfig config,
+    required String password,
+  }) async {
+    _startingOver = true;
+    try {
+      return await open(config: config, password: password);
+    } finally {
+      _startingOver = false;
+    }
+  }
+
+  @override
+  Future<WalletSession> startOverWithPin({
+    required WalletConfig config,
+    required String pin,
+    required String sealedPassword,
+  }) async {
+    _startingOver = true;
+    try {
+      return await openWithPin(config: config, pin: pin, sealedPassword: sealedPassword);
+    } finally {
+      _startingOver = false;
+    }
+  }
+
+  /// Set while [startOver] or [startOverWithPin] runs its open.
+  bool _startingOver = false;
+
+  /// Data folders whose damaged database is set aside and kept, to the file it was moved to.
+  /// While a folder is here every open fails with [WalletErrorKind.damagedKept].
+  final Map<String, String> setAsideDatabases = {};
+
+  /// Data folders [startOver] or [startOverWithPin] made a new database in.
+  final List<String> startedOver = [];
+
+  /// The file the fake names for a database it sets aside in [config]'s folder.
+  static String setAsideFileOf(WalletConfig config) => '${config.dataDir}/wallet.db.damaged-1790000000';
+
+  /// Reports a damaged database as the core does: [WalletErrorKind.damagedDatabase] on the open
+  /// that finds it, [WalletErrorKind.damagedKept] on every one after, until a start over.
+  void _checkDamage(WalletConfig config) {
+    if (_startingOver) return _startOver(config);
+    if (damageOnNextOpen) {
+      damageOnNextOpen = false;
+      final file = setAsideDatabases[config.dataDir] = setAsideFileOf(config);
+      throw WalletError(kind: WalletErrorKind.damagedDatabase, message: 'database damaged', setAside: file);
+    }
+    if (setAsideDatabases[config.dataDir] case final file?) {
+      throw WalletError(kind: WalletErrorKind.damagedKept, message: 'damaged database kept', setAside: file);
+    }
+  }
+
+  /// Makes the new, empty database of a start over: the next open works and wants the scan
+  /// from block 0. A folder with nothing set aside opens as it is.
+  void _startOver(WalletConfig config) {
+    if (damageOnNextOpen) {
+      damageOnNextOpen = false;
+      setAsideDatabases[config.dataDir] = setAsideFileOf(config);
+    }
+    if (setAsideDatabases.remove(config.dataDir) == null) return;
+    startedOver.add(config.dataDir);
+    session
+      ..restoreScanPending = true
+      ..restoreFrom = BigInt.zero;
   }
 
   @override
@@ -1454,23 +1458,17 @@ class FakeWalletService implements WalletService {
       throw error;
     }
     _checkPin(pin, sealedPassword);
+    _checkDamage(config);
     await _openStore();
-    if (damageOnNextOpen) {
-      // The core sets the damaged database aside; the next open rebuilds it with the flag set.
-      damageOnNextOpen = false;
-      session
-        ..restoreScanPending = true
-        ..restoreFrom = BigInt.zero;
-      throw const WalletError(kind: WalletErrorKind.damagedDatabase, message: 'database damaged');
-    }
     _bindEpic1(config);
     session.owner = this;
     session.openedConfig = config;
     return session;
   }
 
-  /// When set, the next [openWithPin] reports a damaged database once, as the core does
-  /// before it rebuilds one.
+  /// When set, the next open finds the database damaged: it fails with
+  /// [WalletErrorKind.damagedDatabase], and every open after it with
+  /// [WalletErrorKind.damagedKept], until [startOver] or [startOverWithPin].
   bool damageOnNextOpen = false;
 
   /// How the next opens find the records ([WalletSession.storeOpen]).
@@ -1592,12 +1590,6 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
 
   /// Every cancel call in order: `relay <id>`, `local <id>` and `release <key>`, so a test sees which came first.
   final List<String> cancelOrder = [];
-
-  /// Every [forgetPeers] call's age limit.
-  final List<Duration> forgetPeersCalls = [];
-
-  @override
-  Future<void> forgetPeers({required Duration olderThan}) async => forgetPeersCalls.add(olderThan);
 
   /// Thrown by [cancelTransaction] after it records the id, while set: LEPIC refusing a payment
   /// the network has (`invalidArgument`), or a node it cannot reach.
@@ -1886,20 +1878,23 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
       ..add(copyTx(tx, note: tx.note, undelivered: false));
   }
 
-  /// Keys passed to [releaseStuckSend].
-  final List<String> releasedKeys = [];
+  /// Keys passed to [recoverTransaction].
+  final List<String> recoveredKeys = [];
 
   @override
-  Future<void> releaseStuckSend({required String key}) async {
+  Future<void> recoverTransaction({required String key}) async {
     final tx = transactionsValue.where((t) => t.key == key).firstOrNull;
-    if (tx == null || !tx.releasable) {
+    if (tx == null || !tx.recoverable) {
       throw const WalletError(
-        kind: WalletErrorKind.invalidArgument,
-        message: 'only a payment the network refused can be released',
+        kind: WalletErrorKind.notRecoverable,
+        message: 'this payment cannot be recovered',
       );
     }
-    releasedKeys.add(key);
-    cancelOrder.add('release $key');
+    recoveredKeys.add(key);
+    cancelOrder.add('recover $key');
+    transactionsValue
+      ..remove(tx)
+      ..add(copyTx(tx, note: tx.note, pairingId: tx.pairingId, recoverable: false, recovery: const TxRecovery(state: RecoveryState.posted, needed: 10)));
   }
 
   @override
@@ -2058,9 +2053,6 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   /// The groups [startListenerVia] was called with, in order, and the interval each asked for.
   final List<(String, int?)> listenerVia = [];
 
-  /// The calls of [contactsPushStart] and [contactsPushStop] in order: `start:<group>` and `stop`.
-  final List<String> contactsPushLog = [];
-
   /// The push sessions this fake reports; a test sets them and calls [emitPush].
   List<PushSession> pushSessionList = [];
 
@@ -2071,13 +2063,6 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
     listenerVia.add((group, waitingEveryS));
     return startListener();
   }
-
-  @override
-  Future<void> contactsPushStart({required String group, int? waitingEveryS}) async =>
-      contactsPushLog.add('start:$group');
-
-  @override
-  Future<void> contactsPushStop() async => contactsPushLog.add('stop');
 
   @override
   List<PushSession> pushSessions() => List.unmodifiable(pushSessionList);
@@ -2317,35 +2302,11 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   final FakeListingKeys fakeListing = FakeListingKeys();
 
   @override
-  Future<String> listingAddress(String serviceKeyHex, int generation) => fakeListing.listingAddress(serviceKeyHex, generation);
-
-  @override
   Future<Uint8List> signWithListing(String serviceKeyHex, int generation, String domain, Uint8List message) =>
       fakeListing.signWithListing(serviceKeyHex, generation, domain, message);
 
   @override
-  Future<PaymentsDrainReport> drainListing(String serviceKeyHex, int generation) => fakeListing.drainListing(serviceKeyHex, generation);
-
-  @override
   Future<List<ListingDrainResult>> drainListings(List<(String, int)> listings) => fakeListing.drainListings(listings);
-
-  /// What [unmatchedNotices] streams; a test adds to it as LEPIC's event would.
-  final StreamController<UnmatchedNotice> unmatchedController = StreamController<UnmatchedNotice>.broadcast();
-
-  /// The notices [applyForwardedNotice] was given, in order.
-  final List<({String sender, String notice})> forwardedNotices = [];
-
-  /// What [applyForwardedNotice] answers.
-  bool forwardedNoticeTaken = true;
-
-  @override
-  Stream<UnmatchedNotice> unmatchedNotices() => unmatchedController.stream;
-
-  @override
-  Future<bool> applyForwardedNotice({required String sender, required String notice}) async {
-    forwardedNotices.add((sender: sender, notice: notice));
-    return forwardedNoticeTaken;
-  }
 
   @override
   Future<String> onionAddress() async => onion;
@@ -2792,16 +2753,6 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
 
   @override
   Chain get chain => openedConfig?.chain ?? Chain.mainnet;
-
-  @override
-  LinkMemory linkMemory() => invoiceHistory.linkMemory();
-
-  @override
-  Future<void> recordLinkPayment(Payreq request, int paidAt, {String? txId}) =>
-      invoiceHistory.recordLinkPayment(request, paidAt, txId: txId);
-
-  @override
-  LinkPaymentRecords linkPaymentRecords({void Function()? onChange}) => invoiceHistory.linkPaymentRecords(onChange: onChange);
 
   static const _exportMagic = 'FAKE-WFEH';
 
@@ -3355,6 +3306,17 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
     _emit(InvoiceEventKind.paymentCancelled, slateId);
   }
 
+  /// The recovery of the send [key] moved to [recovery], as LEPIC raises it: the row records it
+  /// and [InvoiceEventKind.recoveryChanged] goes out.
+  void recoveryMoved({required String key, required TxRecovery recovery}) {
+    final i = transactionsValue.indexWhere((t) => t.key == key);
+    if (i >= 0) {
+      final tx = transactionsValue[i];
+      transactionsValue[i] = copyTx(tx, note: tx.note, pairingId: tx.pairingId, recovery: recovery);
+    }
+    _emit(InvoiceEventKind.recoveryChanged, '');
+  }
+
   /// Drops the invoices whose time ran out.
   void _sweepExpired() {
     final now = clock();
@@ -3628,7 +3590,7 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
 
   // Issuing. Requests are transactions in [transactionsValue] with `flow` invoice and their
   // states in [invoiceHistory], as the LEPIC session keeps them; the payer's side is played
-  // by [payIssued], [declineIssued], [expireIssued] and [bounceIssued].
+  // by [payIssued], [declineIssued] and [expireIssued].
 
   /// When set, [issueToContact] throws it and records nothing, as LEPIC does when the relay
   /// does not take the request.
@@ -3827,10 +3789,6 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   Future<void> expireIssued(String slateId) =>
       _settleIssued(slateId, IssuedInvoiceState.expired);
 
-  /// The payer's wallet sent [slateId] back unpaid: the wallet withdraws it once, as the
-  /// LEPIC session does. Call it again for a bounce LEPIC delivers twice.
-  Future<void> bounceIssued(String slateId) => _endIssued(slateId, IssuedInvoiceState.bounced);
-
   Future<void> _endIssued(String slateId, IssuedInvoiceState state) async {
     final issued = _request(slateId);
     if (issued == null || !issued.withdrawable) return;
@@ -3896,7 +3854,8 @@ TxEntry fakeTx({
   bool repostable = false,
   bool undelivered = false,
   String? statusDetail,
-  bool releasable = false,
+  bool recoverable = false,
+  TxRecovery? recovery,
   bool relayCancellable = false,
   int? finalizedAtUnix,
   CancelReason? cancelReason,
@@ -3904,12 +3863,16 @@ TxEntry fakeTx({
   int? senderReportedPostedAtUnix,
   int? senderReportedCancelledAtUnix,
   int? receiverDeclinedAtUnix,
+  int? unansweredAtUnix,
   String? pairingId,
   TxOrigin origin = TxOrigin.thisWallet,
   List<String> spentCommits = const [],
   bool unverified = false,
   Epic1Via? epic1Via,
+  CheckoutMark? checkout,
   bool sentPlain = false,
+  TxDelivery? delivery,
+  TxNodePost? nodePost,
 }) {
   final resolvedStatus =
       status ??
@@ -3954,7 +3917,8 @@ TxEntry fakeTx({
     repostable: repostable,
     undelivered: undelivered,
     statusDetail: statusDetail,
-    releasable: releasable,
+    recoverable: recoverable,
+    recovery: recovery,
     relayCancellable: relayCancellable,
     finalizedAtUnix: finalizedAtUnix,
     cancelReason: cancelReason,
@@ -3962,12 +3926,16 @@ TxEntry fakeTx({
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
     receiverDeclinedAtUnix: receiverDeclinedAtUnix,
+    unansweredAtUnix: unansweredAtUnix,
     pairingId: pairingId,
     origin: origin,
     spentCommits: spentCommits,
     unverified: unverified,
     epic1Via: epic1Via,
+    checkout: checkout,
     sentPlain: sentPlain,
+    delivery: delivery,
+    nodePost: nodePost,
   );
 }
 
@@ -3981,12 +3949,15 @@ TxEntry copyTx(
   int? senderReportedPostedAtUnix,
   int? senderReportedCancelledAtUnix,
   int? receiverDeclinedAtUnix,
+  int? unansweredAtUnix,
   String? label,
   String? counterparty,
   String? transport,
   Set<ManualField>? manualFields,
   int? manualEditedAtUnix,
   String? pairingId,
+  bool? recoverable,
+  TxRecovery? recovery,
 }) => TxEntry(
   key: tx.key,
   id: tx.id,
@@ -4018,7 +3989,8 @@ TxEntry copyTx(
   repostable: tx.repostable,
   undelivered: undelivered ?? tx.undelivered,
   statusDetail: tx.statusDetail,
-  releasable: tx.releasable,
+  recoverable: recoverable ?? tx.recoverable,
+  recovery: recovery ?? tx.recovery,
   relayCancellable: tx.relayCancellable,
   finalizedAtUnix: tx.finalizedAtUnix,
   cancelReason: tx.cancelReason,
@@ -4030,10 +4002,14 @@ TxEntry copyTx(
   senderReportedCancelledAtUnix:
       senderReportedCancelledAtUnix ?? tx.senderReportedCancelledAtUnix,
   receiverDeclinedAtUnix: receiverDeclinedAtUnix ?? tx.receiverDeclinedAtUnix,
+  unansweredAtUnix: unansweredAtUnix ?? tx.unansweredAtUnix,
   origin: tx.origin,
   spentCommits: tx.spentCommits,
   unverified: tx.unverified,
   epic1Via: tx.epic1Via,
+  checkout: tx.checkout,
   sentPlain: tx.sentPlain,
+  delivery: tx.delivery,
+  nodePost: tx.nodePost,
   pairingId: pairingId,
 );

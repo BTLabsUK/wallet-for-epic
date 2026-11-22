@@ -13,7 +13,7 @@
   "deskTxDetailsTitleEdit": "Edytuj szczegóły",
   "deskTxDetailsTip": "Tylko dla płatności znalezionych przy sprawdzaniu salda.",
   "deskTxDetailsFrom": "Od",
-  "deskTxDetailsFromTip": "Kto zapłacił, do Twoich zapisów. Niezweryfikowane.",
+  "deskTxDetailsFromTip": "Kto zapłacił, do ewidencji. Niezweryfikowane.",
   "deskTxDetailsFromHint": "Adres nadawcy",
   "deskTxDetailsFromBad": "Użyj adresu Epicbox, http(s) lub .onion.",
   "deskTxDetailsNote": "Prywatna notatka",
@@ -27,14 +27,14 @@
   "deskTxManualTipFrom": "Dodane przez ciebie {date}. Nie z łańcucha, niezweryfikowane.",
   "deskTxManualTipFromNoDate": "Dodane przez ciebie. Nie z łańcucha, niezweryfikowane.",
   "deskHistConflictTitle": "Szczegóły się różnią",
-  "deskHistConflictLead": "{n, plural, one{Plik ma inne szczegóły dla płatności: {n}. Twoje zostają, chyba że wybierzesz te z pliku.} few{Plik ma inne szczegóły dla płatności: {n}. Twoje zostają, chyba że wybierzesz te z pliku.} many{Plik ma inne szczegóły dla płatności: {n}. Twoje zostają, chyba że wybierzesz te z pliku.} other{Plik ma inne szczegóły dla płatności: {n}. Twoje zostają, chyba że wybierzesz te z pliku.}}",
-  "deskHistConflictMine": "Moje",
+  "deskHistConflictLead": "{n, plural, one{Plik ma inne szczegóły dla {n} płatności. Obecne szczegóły zostają; wybierz te z pliku, aby je zastąpić.} few{Plik ma inne szczegóły dla {n} płatności. Obecne szczegóły zostają; wybierz te z pliku, aby je zastąpić.} many{Plik ma inne szczegóły dla {n} płatności. Obecne szczegóły zostają; wybierz te z pliku, aby je zastąpić.} other{Plik ma inne szczegóły dla {n} płatności. Obecne szczegóły zostają; wybierz te z pliku, aby je zastąpić.}}",
+  "deskHistConflictMine": "Obecne",
   "deskHistConflictBackup": "Plik",
-  "deskHistConflictLeadOldWallet": "{n, plural, one{Historia starego portfela ma inne szczegóły dla płatności: {n}. Twoje zostają, chyba że wybierzesz te ze starego portfela.} few{Historia starego portfela ma inne szczegóły dla płatności: {n}. Twoje zostają, chyba że wybierzesz te ze starego portfela.} many{Historia starego portfela ma inne szczegóły dla płatności: {n}. Twoje zostają, chyba że wybierzesz te ze starego portfela.} other{Historia starego portfela ma inne szczegóły dla płatności: {n}. Twoje zostają, chyba że wybierzesz te ze starego portfela.}}",
+  "deskHistConflictLeadOldWallet": "{n, plural, one{Historia starego portfela ma inne szczegóły dla {n} płatności. Obecne szczegóły zostają; wybierz te ze starego portfela, aby je zastąpić.} few{Historia starego portfela ma inne szczegóły dla {n} płatności. Obecne szczegóły zostają; wybierz te ze starego portfela, aby je zastąpić.} many{Historia starego portfela ma inne szczegóły dla {n} płatności. Obecne szczegóły zostają; wybierz te ze starego portfela, aby je zastąpić.} other{Historia starego portfela ma inne szczegóły dla {n} płatności. Obecne szczegóły zostają; wybierz te ze starego portfela, aby je zastąpić.}}",
   "deskHistConflictOldWallet": "Stary portfel",
   "deskHistConflictApply": "Zastosuj",
-  "deskHistConflictKeepAll": "Zachowaj wszystkie moje",
+  "deskHistConflictKeepAll": "Zachowaj wszystkie obecne",
   "deskHistConflictImport": "Importuj",
   "deskHistConflictEmpty": "puste",
-  "deskHistImportedReplaced": "{n, plural, one{Zastąpiono {n} szczegół, reszta zostaje jak ją wpisano.} few{Zastąpiono {n} szczegóły, reszta zostaje jak ją wpisano.} many{Zastąpiono {n} szczegółów, reszta zostaje jak ją wpisano.} other{Zastąpiono {n} szczegółu, reszta zostaje jak ją wpisano.}}"
+  "deskHistImportedReplaced": "{n, plural, one{Zastąpiono {n} szczegół, pozostałe bez zmian.} few{Zastąpiono {n} szczegóły, pozostałe bez zmian.} many{Zastąpiono {n} szczegółów, pozostałe bez zmian.} other{Zastąpiono {n} szczegółu, pozostałe bez zmian.}}"
 }

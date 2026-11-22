@@ -12,6 +12,9 @@
     tools/releases/build.py put <version> <file> [--github] [--date YYYY-MM-DD]
         Record ONE file of the release <version> (tools/rel publish-one): its slot gets the file's
         name, size and sha256; every other file of the record stays. A file of no slot is refused.
+    tools/releases/build.py store <platform> <version> [--date YYYY-MM-DD]
+        Record the version a platform's app store has (store ios 26.11.5): the iOS row shows it
+        with its date beside the App Store badge. Run it when the store's version changes.
     tools/releases/build.py keep <version> < names
         Of the file names on stdin (the server's downloads/), print the ones the folder keeps
         once <version> is live: per slot, <version>'s files when it has any, else the newest
@@ -24,7 +27,7 @@
 The data is releases.json next to this script: the current release (version, date, files with
 name, size and sha256), and an earlier record for each platform the current one left out. A slot
 is a platform and its variant (with Tor, without; iOS has only the one without): the newest version that has a file in a slot
-is the one the page offers there, and the server keeps. What a file is (platform, label, primary or folded) comes
+is the one the page offers there, and the server keeps. "stores" holds the version each app store has (store). What a file is (platform, label, primary or folded) comes
 from its name, see KINDS: a new kind of build needs one line there and nothing else.
 A file added to a release after its SHA256SUMS was signed (the macOS disk images of 26.11.0) says
 "unlisted": true: the page marks it as outside the signed listing.
@@ -101,20 +104,32 @@ PLATFORMS = [
     ('linux', 'Linux', 'Desktop', 'x86_64, AppImage', False),
     ('android', 'Android', 'Mobile', 'Android 7 or newer, arm64', False),
     ('macos', 'macOS', 'Desktop', 'macOS 12 or newer, Apple silicon', True),
-    ('ios', 'iOS', 'Mobile', 'iPhone and iPad, iOS 15 or newer', True),
+    ('ios', 'iOS', 'Mobile', 'iPhone, iOS 15 or newer', False),
 ]
 APP = 'BT Wallet'
 PLAT = {p[0]: p for p in PLATFORMS}
 
 # The app stores, on their platform's row: (the line above the store's name, its name, its icon,
 # the listing's URL). Without a URL the badge is plain text marked Coming soon; with one it links.
+# The version a store has is in releases.json under "stores" (build.py store), since a store's
+# review can put it behind the release.
 STORES = {
     'android': ('Get it on', 'Google Play', '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.609 1.814 13.792 12 3.61 22.186a.996.996 0 0 1-.61-.92V2.734a1 1 0 0 1 .609-.92zm10.89 10.893 2.302 2.302-10.937 6.333 8.635-8.635zm3.199-3.198 2.807 1.626a1 1 0 0 1 0 1.73l-2.808 1.626L15.206 12l2.492-2.491zM5.864 2.658 16.802 8.99l-2.303 2.303-8.635-8.635z"/></svg>', 'https://play.google.com/store/apps/details?id=uk.btlabs.btwallet'),
-    'ios': ('Download on the', 'App Store', None, None),
+    'ios': ('Download on the', 'App Store', None, 'https://apps.apple.com/us/app/bt-wallet/id6829904361'),
 }
 # Platforms the page offers only through their store: their files stay recorded (and on the
-# server while keep says so) but the page shows no download, version, size or install steps.
+# server while keep says so) but the page shows no file, size, checksum or Verify card: the row
+# has the store's badge and the store's version and date ("stores" in releases.json).
 STORE_ONLY = {'ios'}
+
+
+def store_url(key):
+    return STORES[key][3] if key in STORES else None
+
+
+def offered(key, gg):
+    """The platform has something to get: a primary file, or for a store-only one its listing."""
+    return bool(gg['primary'] or (key in STORE_ONLY and store_url(key)))
 
 # A release mirrored on GitHub gets a Mirror link when its record says "github": true
 # (build.py add --github): the BTLabsUK Release, which tools/rel adds when release.toml
@@ -353,6 +368,19 @@ def cmd_put(args):
     print(f'{ver}: {name} {h.hexdigest()}')
 
 
+def cmd_store(args):
+    """store <platform> <version> [--date D]: the version the platform's store has."""
+    key, ver = args[0], args[1]
+    assert key in STORES, f'{key} has no store'
+    assert vkey(ver) != (0, 0, 0, 0), f'{ver} is not a version'
+    date = args[args.index('--date') + 1] if '--date' in args else dt.date.today().isoformat()
+    dt.date.fromisoformat(date)
+    data = load()
+    data.setdefault('stores', {})[key] = {'version': ver, 'date': date}
+    save(data)
+    print(f'{key}: {STORES[key][1]} has {ver}, {date}')
+
+
 # ---------------------------------------------------------------------------- the page
 
 def group(releases):
@@ -410,7 +438,8 @@ def store_line(key):
     inner = (f'{icon or ICONS["macos"]}<span class="st-t"><span class="st-l">{esc(lead)}</span>'
              f'<span class="st-n">{esc(name)}</span></span>')
     if url:
-        return f'<p class="store-line"><a class="store" href="{esc(url)}">{inner}</a></p>'
+        return (f'<p class="store-line"><a class="store" href="{esc(url)}"'
+                + (f' data-store="{esc(lead)} {esc(name)}"' if key in STORE_ONLY else '') + f'>{inner}</a></p>')
     return f'<p class="store-line"><span class="store">{inner}</span><span class="pill">Coming soon</span></p>'
 
 
@@ -440,13 +469,17 @@ def platform_row(key, g, latest):
     # separately); one the current release left out also carries them on the row for page.js
     # (the hero's version line).
     own = p and p['version'] != latest['version']
+    # A store-only platform shows the version and date its store has; they are always on the row.
+    st = g.get('store') if key in STORE_ONLY and store_url(key) else None
+    ver = p or st
+    own = own or st
     out = [f'<li class="row" data-plat="{key}" id="dl-{key}"{" data-preview" if preview else ""}'
-           + (f' data-version="{esc(p["version"])}" data-date="{p["date"]}" data-when="{human_date(p["date"])}"' if own else '') + '>',
+           + (f' data-version="{esc(ver["version"])}" data-date="{ver["date"]}" data-when="{human_date(ver["date"])}"' if own else '') + '>',
            f'<div class="r-main"><span class="ico">{icon}</span><div class="r-name"><h3>{esc(heading)}'
            + (' <span class="pill">Preview</span>' if preview and p else '') + '</h3>'
            f'<p class="req">{esc(req)}</p>'
-           + (f'<p class="req r-ver">Version <span translate="no">{esc(p["version"])}</span> · '
-              f'<time datetime="{p["date"]}">{human_date(p["date"])}</time></p>' if p else '')
+           + (f'<p class="req r-ver">Version <span translate="no">{esc(ver["version"])}</span> · '
+              f'<time datetime="{ver["date"]}">{human_date(ver["date"])}</time></p>' if ver else '')
            + (checksum_line(key, heading, p) if p else '')
            + '</div>']
     if p:
@@ -626,8 +659,8 @@ def notes(latest, log):
 
 
 def phones(g):
-    """Short install steps for the phones that have a download: the APK (and the IPA while iOS is
-    not store-only)."""
+    """Short install steps for the phones: the APK, and the iPhone from the App Store (the IPA
+    while iOS is not store-only)."""
     cards = []
     if 'android' in g and g['android']['primary']:
         cards.append(f'''<div class="step-card"><h3><span class="ico sm">{ICONS['android']}</span>Android</h3>
@@ -637,6 +670,9 @@ def phones(g):
         cards.append(f'''<div class="step-card"><h3><span class="ico sm">{ICONS['ios']}</span>iPhone and iPad <span class="pill">Preview</span></h3>
       <ol class="steps"><li>Download the IPA on a computer.</li><li>Sign and install it with an Apple ID through AltStore or Sideloadly.</li><li>With a free Apple ID, install it again every 7 days. The wallet stays on the phone.</li></ol>
       <p class="s-note">The IPA is unsigned; an iPhone installs only signed apps.</p></div>''')
+    elif 'ios' in g and offered('ios', g['ios']):
+        cards.append(f'''<div class="step-card"><h3><span class="ico sm">{ICONS['ios']}</span>iPhone</h3>
+      <ol class="steps"><li>Open <a href="{esc(store_url('ios'))}">BT Wallet on the App Store</a> on the iPhone.</li><li>Install it.</li><li>Updates come through the App Store.</li></ol></div>''')
     if not cards:
         return ''
     return f'''<div class="phones"><h3 class="g-h">On a phone</h3><div class="step-cards">{''.join(cards)}</div></div>'''
@@ -685,16 +721,16 @@ def hero(latest, g, plat_line):
     button leads to the platform list. Under it the version and date, a row of links (the
     platform's Install guide and build without Tor once page.js knows it, and Verify downloads:
     the page's one entry to the Verify section besides each card's own link), the other platforms
-    as small links, and the app itself: the desktop Overview and the phone's Home from the release
-    screen catalog, dark and light (the Day look shows the light pair)."""
+    as small links, and the app itself: the desktop Home from the release screen catalog and the
+    phone's Home, dark and light (the Day look shows the light pair)."""
     shot = ('<img class="on-dark-img" src="img/{d}.webp" width="{w}" height="{h}" alt="{alt}" decoding="async"{eager}>'
             '<img class="on-light-img" src="img/{d}-light.webp" width="{w}" height="{h}" alt="{alt}" decoding="async" loading="lazy">')
     desk = shot.format(d='hero-desktop', w=1280, h=800, eager=' fetchpriority="high"',
-                       alt='The desktop app: the Overview with the balance, Send and Receive, and recent activity')
-    phone = shot.format(d='hero-phone', w=640, h=1421, eager=' loading="lazy"',
+                       alt='The desktop app: Home with the balance, Send and Receive, and a payment in progress')
+    phone = shot.format(d='hero-phone', w=640, h=1391, eager=' loading="lazy"',
                         alt='The phone app: the Home screen with the balance and recent activity')
     chips = ''.join(f'<li><a href="#dl-{k}" data-pick="{k}" title="{esc(PLAT[k][1])}">{ICONS[k]}<span>{esc(PLAT[k][1])}</span></a></li>'
-                    for k in g if k in PLAT and g[k]['primary'])
+                    for k in g if k in PLAT and offered(k, g[k]))
     return f'''<section class="hero">
   <div class="wrap hero-in">
   <div class="hero-text">
@@ -724,10 +760,10 @@ def render(out_dir):
     latest = rels[0]
     g = group(rels)
     for k in STORE_ONLY:
-        g[k] = {'primary': None, 'files': []}
+        g[k] = {'primary': None, 'files': [], 'store': data.get('stores', {}).get(k)}
     g = {k: g[k] for k in [p[0] for p in PLATFORMS] + ['other'] if k in g}
-    plat_names = [PLAT[k][1] for k in g if k in PLAT and g[k]['primary'] and not PLAT[k][4]]
-    previews = [PLAT[k][1] for k in g if k in PLAT and g[k]['primary'] and PLAT[k][4]]
+    plat_names = [PLAT[k][1] for k in g if k in PLAT and offered(k, g[k]) and not PLAT[k][4]]
+    previews = [PLAT[k][1] for k in g if k in PLAT and offered(k, g[k]) and PLAT[k][4]]
     plat_line = ', '.join(plat_names) + ('; ' + ' and '.join(previews) + ' preview' if previews else '')
     sizes = [e['size'] for gg in g.values() if gg['primary'] for e in [gg['primary']]]
 
@@ -802,6 +838,8 @@ def main(argv):
         cmd_add(args)
     elif cmd == 'put':
         cmd_put(args)
+    elif cmd == 'store':
+        cmd_store(args)
     elif cmd == 'keep':
         print('\n'.join(sorted(keep(args[0], [n.strip() for n in sys.stdin if n.strip()]))))
     elif cmd == 'render':

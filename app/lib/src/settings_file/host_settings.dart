@@ -205,16 +205,9 @@ class AppConfig {
   /// Opening a wallet last opened longer ago than this checks its paired contacts and says so.
   Duration get contactsStaleAfter => Duration(days: _int('contacts.stale_after_days'));
 
-  /// How long the contact check waits for answers (collected every 15 s) before a contact that
-  /// has not answered shows "Not answering".
+  /// How long the contact check waits for answers (it wakes the core's delivery every 15 s)
+  /// before a contact that has not answered shows "Not answering".
   Duration get contactsCheckWait => _s('contacts.check_wait_s');
-
-  /// The foreground check reads a contact with something in flight this often,
-  Duration get contactsInFlightCheck => _s('contacts.in_flight_check_s');
-
-  /// ... and every contact at the first wait, then the next after each check with no message
-  /// (the last repeats).
-  List<Duration> get contactsIdleChecks => [for (final s in value('contacts.idle_check_s') as List<int>) Duration(seconds: s)];
 
   // [camera]
 
@@ -247,6 +240,11 @@ class AppConfig {
   String get epicboxAddressDefault => _text('epicbox.address_default');
   int get pairingServerCount => _int('epicbox.pairing_servers');
   int get linkServerCount => _int('epicbox.link_servers');
+
+  // [mailboxes]
+
+  /// The default epic1 mailboxes, the CLI's list.
+  List<String> get mailboxesShipped => _texts('mailboxes.shipped');
 
   Duration get listenerHealAfter => _s('epicbox.listener_heal_after_s');
   Duration get listenerHealMax => _s('epicbox.listener_heal_max_s');
@@ -324,11 +322,14 @@ class AppConfig {
   /// Where a report is sent; null: no Send report.
   String? get supportReport => _orNull(_text('support.report'));
 
-  /// The BT Labs contact's address, or null when the file leaves it out: no such contact anywhere.
+  /// The BT Labs contact's Epicbox address, or null when the file leaves it out: no such contact anywhere.
   String? get supportDonation => _orNull(_text('support.donation'));
 
-  /// BT Labs' signed public file; null: not read.
-  String? get supportSignedFile => _orNull(_text('support.signed_file'));
+  /// The BT Labs contact's bare epic1 address, or null: the contact has Epicbox only.
+  String? get supportDonationEpic1 => _orNull(_text('support.donation_epic1'));
+
+  /// Where BT Labs' signed public file is read, in the order tried; empty: not read.
+  List<String> get supportSignedFiles => _texts('support.signed_files');
 
   // [announcements]: no feed, no announcements.
   Duration get announcementsFirstCheck => _s('announcements.first_check_s');
@@ -470,6 +471,14 @@ class HostSettings {
   /// The servers linked devices use: the first `epicbox.link_servers` of the list.
   List<String> get deviceLinkServers => [for (final s in epicboxServers.take(config.linkServerCount)) s.label];
 
+  // [mailboxes]: the user's edits of the default mailbox list (`mailboxes.dart`).
+
+  /// Mailboxes the user added to [AppConfig.mailboxesShipped].
+  List<String> get mailboxesAdded => _texts('mailboxes.added');
+
+  /// Default mailboxes the user removed.
+  List<String> get mailboxesRemoved => _texts('mailboxes.removed');
+
   // [network]: the network mode (`network_mode_file.dart` reads it as a NetworkMode).
 
   /// `network.mode` as written: `tor_only`, `node_only`, `kill_switch`, or empty for Normal.
@@ -517,7 +526,8 @@ class HostSettings {
   List<String> get updatePages => config.updatePages;
   String? get supportReport => config.supportReport;
   String? get supportDonation => config.supportDonation;
-  String? get supportDirectory => config.supportSignedFile;
+  String? get supportDonationEpic1 => config.supportDonationEpic1;
+  List<String> get supportDirectories => config.supportSignedFiles;
   String? get announcementsFeedUrl => config.announcementsFeed;
   String? get linkWebsite => config.linkWebsite;
   String? get linkCommunity => config.linkCommunity;

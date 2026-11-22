@@ -10,7 +10,6 @@
   "deskOvHide": "隐藏",
   "deskOvCantReachNode": "无法连接节点 {url}",
   "deskOvCantReachNodeText": "余额可能不是最新的。请检查节点，或在节点设置中选择其他节点。",
-  "deskOvStarting": "正在启动",
   "deskOvStartNode": "启动节点",
   "deskOvNodeSettings": "节点设置",
   "deskOvTitle": "首页",
@@ -39,7 +38,7 @@
   "deskOvBalance": "余额",
   "deskOvSpendableNow": "现在可用 {amount}",
   "deskOvAsOfBlock": "截至区块 {block}",
-  "deskOvEmptyHint": "分享 Epicbox 地址，接收你的第一笔 EPIC。",
+  "deskOvEmptyHint": "分享 Epicbox 地址，接收第一笔 EPIC。",
   "deskOvFiatNote": "  全部余额",
   "deskOvBreakTotal": "总额",
   "deskOvUpdating": "正在更新",
@@ -72,11 +71,11 @@
   "deskHomeRequestOnly": "请求",
   "deskHomeMaxAmount": "{amount}（最大）",
   "deskHomeMaxWord": "最大",
-  "deskHomeOpenCode": "在发送中打开此代码",
-  "deskHomeNoMatch": "没有联系人或地址匹配 '{text}'",
+  "deskHomeOpenCode": "在“发送”中打开此码",
+  "deskHomeNoMatch": "没有联系人或地址匹配“{text}”",
   "deskHomeOver": "超过可用金额（{spendable}）",
-  "deskHomeFee": "手续费 {fee} · 之后余额 {after}",
+  "deskHomeFee": "手续费 {fee} · 付款后余额 {after}",
   "deskHomeMessage": "留言：{text}",
-  "deskHomeRequestsOff": "请求已关闭。",
-  "deskHomeNotPayer": "{name} 没有可请求的已配对钱包。请求将不带付款人打开。"
+  "deskHomeRequestsOff": "账单已关闭。",
+  "deskHomeNotPayer": "{name} 没有可请求的已配对钱包。将打开不带付款方的请求。"
 }

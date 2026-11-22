@@ -1,12 +1,12 @@
 {
   "deskSetFrameTransactions": "Transakcje",
   "deskSetTxMethods": "Metody",
-  "deskSetTxEpicboxHint": "Płać i dostawaj zapłatę przez serwer Epicbox. Tak idzie większość płatności. Wyłączony: portfel nie łączy się z żadnym serwerem Epicbox, więc bez płatności Epicbox i faktur. Pozostałe metody nadal działają. Wszystkie portfele.",
-  "deskSetTxDirectHint": "Płać i dostawaj zapłatę prosto z portfela do portfela pod adresem internetowym (http://host:{port}), bez serwera pośrodku. Działa tylko, gdy oba portfele są otwarte; wyłączony, gdy Tor jest włączony. Dodaje Link · HTTP do Wyślij, a jego adres do Odbierz. Wszystkie portfele.",
-  "deskSetTxFileHint": "Płać i dostawaj zapłatę, przekazując plik transakcji, bez potrzeby sieci. Dodaje Przesyłanie pliku do Wyślij, a kroki z plikami do Odbierz. Wszystkie portfele.",
+  "deskSetTxEpicboxHint": "Odbiera i wysyła na stare adresy Epicbox. Kontakty, połączone urządzenia, linki epic1 i parowanie używają skrzynek i działają dalej, gdy ta opcja jest wyłączona.",
+  "deskSetTxDirectHint": "Płatności z portfela do portfela pod adresem internetowym (http://host:{port}), bez serwera pośrodku. Oba portfele muszą być otwarte; wyłączone przy włączonym Torze. Dodaje Link · HTTP do Wyślij, a jego adres do Odbierz. Wszystkie portfele.",
+  "deskSetTxFileHint": "Płać i przyjmuj zapłatę, przekazując plik płatności; sieć nie jest potrzebna. Dodaje Przesyłanie pliku do Wyślij, a kroki z plikami do Odbierz. Wszystkie portfele.",
   "deskSetTxStart": "Domyślna metoda",
-  "deskSetTxStartHint": "Metoda, z którą otwiera się strona Wyślij. Dla jednej płatności nadal możesz ją zmienić na stronie Wyślij. Wszystkie portfele.",
-  "deskSetTxLastMethod": "Przynajmniej jedna metoda płatności musi zostać włączona.",
+  "deskSetTxStartHint": "Metoda, z którą otwiera się strona Wyślij; można ją zmienić dla każdej płatności. Wszystkie portfele.",
+  "deskSetTxLastMethod": "Zostaw włączoną przynajmniej jedną metodę płatności.",
   "deskSetTxSending": "Wysyłanie",
-  "deskSetTxTorPayHint": "Tor działa tylko do wysyłania i odbierania płatności pod adresem Tor. Węzeł, kursy i aktualizacje zachowują ustawienie z sekcji Sieć i prywatność. Wszystkie portfele."
+  "deskSetTxTorPayHint": "Tor działa tylko po to, by wysyłać i odbierać płatności pod adresem Tor. Dla węzła, cen i aktualizacji obowiązuje ustawienie z sekcji Sieć i prywatność. Wszystkie portfele."
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """Writes docs/design/key-picture-vectors.json: the test vectors of the key picture
-(docs/design/key-picture.md). The app's test, the invite page's test and the faucet bot read
+(docs/design/key-picture.md). The app's test and the invite page's test read
 copies of that file; this script is the reference implementation they all match.
 
 Usage: tools/key_picture_vectors.py [--check]   (--check: fail if the file differs)
@@ -19,13 +19,6 @@ LABEL = b'BT Wallet key picture v1'
 TILE = '#141418'
 PALETTE = ['#ff8a80', '#ffab5e', '#ffd54f', '#c5e1a5', '#69db7c', '#4dd0c4',
            '#4fc3f7', '#82a8ff', '#b39dff', '#e59bff', '#ff8fc7', '#d0d4dc']
-
-# Keys that get the BT Labs badge: tag 08 of the service's invites, its name, the logo.
-BTLABS_KEYS = [
-    {'key': '342ac7f0d377f6138e71a87eeb14af02279527a5be5ef95a43878babfbd62456',
-     'name': 'BT Labs Faucet', 'logo': 'btlabs'},
-]
-
 
 def picture(key: bytes) -> dict:
     assert len(key) == 32
@@ -89,7 +82,6 @@ def keys() -> list:
         '5f65d38bed127fcbcc9eae382068839a0839199e791c09aacb9e70145ecd4c03',
         'f1716c7fe00cabaf8591b12f1628e5484801d3e84a94857096f13cbc5dbbeb3b',
         'f0d28df52c440ec13c736151e354d645e3af0bcc15476e438fb2f35bef01793b')]
-    out += [bytes.fromhex(k['key']) for k in BTLABS_KEYS]
     # every colour once, and keys whose cells are inverted (fewer than 4 came out)
     seen, inverted, i = {picture(k)['colour'] for k in out}, 0, 0
     while len(seen) < len(PALETTE) or inverted < 2:
@@ -107,17 +99,17 @@ def keys() -> list:
 
 
 def links() -> list:
-    faucet = bytes.fromhex(BTLABS_KEYS[0]['key'])
+    named = keys()[3]
     other = keys()[2]
-    good = link_of([(1, b'\x01'), (2, b'\x00'), (3, b'\x03'), (4, b'BT Labs Faucet'),
+    good = link_of([(1, b'\x01'), (2, b'\x00'), (3, b'\x03'), (4, b'Corner Shop'),
                     (5, bytes.fromhex('000000006aeaeeca')), (6, bytes(16)), (7, bytes(32)),
-                    (8, faucet), (9, b'epicbox.btlabs.uk:443')])
+                    (8, named), (9, b'relay.example.org:443')])
     noname = link_of([(1, b'\x01'), (2, b'\x00'), (8, other)])
     rest = good.split('pair/', 1)[1]
     broken = rest[:-2] + ('A' if rest[-2] != 'A' else 'B') + rest[-1]
     return [
-        {'link': good, 'key': faucet.hex()},
-        {'link': 'https://epiccash.btlabs.uk/pair#' + rest, 'key': faucet.hex()},
+        {'link': good, 'key': named.hex()},
+        {'link': 'https://epiccash.btlabs.uk/pair#' + rest, 'key': named.hex()},
         {'link': noname, 'key': other.hex()},
         {'link': 'epiccash://pair/1/' + broken, 'key': None, 'why': 'checksum'},
         {'link': link_of([(1, b'\x01'), (9, b'x'), (8, other)]), 'key': None, 'why': 'tags out of order'},
@@ -132,7 +124,6 @@ def build() -> str:
         'label': LABEL.decode(),
         'tile': TILE,
         'palette': PALETTE,
-        'btlabs_keys': BTLABS_KEYS,
         'pictures': [picture(k) for k in keys()],
         'links': links(),
     }

@@ -514,7 +514,7 @@
   "@deskNodeUsingPublic": {
     "description": "Status bar title and node popover badge: the wallet reads the chain through a public node meanwhile (the node's address follows on its own line)."
   },
-  "deskNodeTipCatchingUp": "Using {host} · your node is catching up",
+  "deskNodeTipCatchingUp": "Using {host} · the local node is catching up",
   "@deskNodeTipCatchingUp": {
     "description": "Tooltip of the status bar's node part: the public node in use, and the user's own node on this computer is still syncing.",
     "placeholders": {
@@ -524,7 +524,7 @@
       }
     }
   },
-  "deskNodeTipNotSyncing": "Using {host} · your node is not syncing",
+  "deskNodeTipNotSyncing": "Using {host} · the local node is not syncing",
   "@deskNodeTipNotSyncing": {
     "description": "Tooltip of the status bar's node part: the public node in use, and the user's own node has made no progress for a long while.",
     "placeholders": {
@@ -534,11 +534,11 @@
       }
     }
   },
-  "deskNodeCatchingUp": "your node is catching up",
+  "deskNodeCatchingUp": "the local node is catching up",
   "@deskNodeCatchingUp": {
     "description": "Status bar, after 'Using public node ·': the user's own node is still syncing. Lower case: it follows a dot."
   },
-  "deskNodeCatchingUpPct": "your node is catching up {percent}",
+  "deskNodeCatchingUpPct": "the local node is catching up {percent}",
   "@deskNodeCatchingUpPct": {
     "description": "Status bar, after 'Using public node ·': the user's own node is still syncing, with its progress (\"29%\"). Lower case: it follows a dot.",
     "placeholders": {
@@ -548,11 +548,11 @@
       }
     }
   },
-  "deskNodeCatchingUpNote": "Your node is catching up. The wallet moves back to it by itself once it is synced.",
+  "deskNodeCatchingUpNote": "The local node is catching up. The wallet moves back to it by itself once it is synced.",
   "@deskNodeCatchingUpNote": {
     "description": "Node popover note while a public node stands in for the user's own node that is still syncing."
   },
-  "deskNodeCatchingUpNotePct": "Your node is catching up {percent}. The wallet moves back to it by itself once it is synced.",
+  "deskNodeCatchingUpNotePct": "The local node is catching up {percent}. The wallet moves back to it by itself once it is synced.",
   "@deskNodeCatchingUpNotePct": {
     "description": "Node popover note while a public node stands in for the user's own node that is still syncing, with its progress (\"29%\").",
     "placeholders": {
@@ -562,11 +562,11 @@
       }
     }
   },
-  "deskNodeNotSyncing": "Your node is not syncing",
+  "deskNodeNotSyncing": "The local node is not syncing",
   "@deskNodeNotSyncing": {
     "description": "Status bar and node popover: the user's own node has made no progress for a long while; a Restart node action follows."
   },
-  "deskNodeNotSyncingNote": "Your node is not syncing: no progress for {minutes} min. A restart often gets it going again.",
+  "deskNodeNotSyncingNote": "The local node is not syncing: no progress for {minutes} min. A restart often gets it going again.",
   "@deskNodeNotSyncingNote": {
     "description": "Node popover note and tooltip line: the user's own node has not moved for this many minutes; a Restart node button follows.",
     "placeholders": {

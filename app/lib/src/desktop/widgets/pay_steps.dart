@@ -112,10 +112,11 @@ List<PayStep> payStepList(AppLocalizations l, Tx t, {String? name, bool times = 
   // jargon. Over Epicbox the relay's host is in the tooltip, never broken across lines (#06).
   final String? recipientSub;
   String? recipientTip;
-  if (t.incoming || f.signed) {
+  // Windows: never "Recipient signed" beside "Not delivered". A send no attempt delivered
+  // is still at its first step; the recipient's is ahead.
+  final undelivered = !t.incoming && !f.signed && t.undelivered;
+  if (t.incoming || f.signed || undelivered) {
     recipientSub = null;
-  } else if (t.undelivered) {
-    recipientSub = l.deskTxStatusUndelivered;
   } else if (t.byFile) {
     recipientSub = l.deskTxStepWaitingFile;
   } else if (t.method != TxMethod.epicbox) {
@@ -131,7 +132,7 @@ List<PayStep> payStepList(AppLocalizations l, Tx t, {String? name, bool times = 
   // Never "Confirming 0 of 6": until a block has it, Posted is under way.
   final postedHolds = inBlockNow && n <= 0;
 
-  final first = PayStep(t.incoming ? l.txStepArrived : l.txStepStarted, PayStepState.done, started);
+  final first = PayStep(t.incoming ? l.txStepArrived : l.txStepStarted, undelivered ? PayStepState.now : PayStepState.done, started, sub: undelivered ? l.deskTxStatusUndelivered : null);
   final second = t.incoming
       ? PayStep(
           l.txStepSenderFinished,
@@ -141,7 +142,7 @@ List<PayStep> payStepList(AppLocalizations l, Tx t, {String? name, bool times = 
         )
       : PayStep(
           name == null ? l.txStepAccepted : l.paySigned(name),
-          f.signed ? PayStepState.done : PayStepState.now,
+          f.signed ? PayStepState.done : (undelivered ? PayStepState.todo : PayStepState.now),
           '',
           sub: recipientSub,
           subTip: recipientTip,

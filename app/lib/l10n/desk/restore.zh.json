@@ -1,7 +1,7 @@
 {
   "deskOvRestoreTitle": "恢复尚未完成",
-  "deskOvRestoreRunning": "正在链上查找此钱包的资金。已收到的 EPIC 会随查找逐步显示；扫描完成后即可接收和发送。",
-  "deskOvRestoreAfterHeight": "区块 {height} 之后的资金已找到。更早的区块仍在检查中，完成后即可接收和发送。",
+  "deskOvRestoreRunning": "正在链上查找此钱包的币。已收到的 EPIC 会随查找逐步显示；扫描完成后即可接收和发送。",
+  "deskOvRestoreAfterHeight": "区块 {height} 之后的币已找到。更早的区块仍在检查中，完成后即可发送和接收。",
   "deskOvRestoreWaiting": "扫描正在等待网络。",
   "deskOvRestoreFailed": "扫描在结束前中断。扫描完成前无法接收和发送。",
   "deskOvRestoreProgress": "恢复扫描进度",
@@ -12,7 +12,7 @@
   "deskOnbForgotTitle": "设置新密码",
   "deskOnbForgotFailedTitle": "密码未更改",
   "deskOnbForgotFailedLead": "当前密码仍可打开钱包。",
-  "deskOnbForgotLead": "用 {name} 的助记词替换其密码。交易记录、备注和标签保留，无需扫描。",
+  "deskOnbForgotLead": "{name} 的助记词会替换其密码。付款记录、备注和标签保留，无需扫描。",
   "deskOnbForgotPasswordLead": "助记词核对无误。请设置在这台电脑上解锁此钱包的新密码。",
   "deskOnbForgotSet": "设置密码",
   "deskOnbForgotOtherWallet": "此助记词属于另一个钱包，不属于 {name}。没有做任何更改。",

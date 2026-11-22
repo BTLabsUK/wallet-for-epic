@@ -59,7 +59,7 @@ Future<String> _sealedFromAnna(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('Pay with a file for a paired contact: sealed for them, then Send as plain instead', (tester) async {
+  testWidgets('Pay with a file for a paired contact: sealed for them', (tester) async {
     final anna = (await tester.runAsync(MockDeskWallet(delay: Duration.zero).contacts))!.firstWhere((c) => c.id == 'c1');
     final wallet = await _open(tester, DeskRoute.send, arg: SendArgs(method: TxMethod.file, contact: anna, amount: '1'));
     expect(find.byKey(const ValueKey('send-file-for-name')), findsOneWidget);
@@ -78,16 +78,6 @@ void main() {
     expect(isSealedText(text), isTrue);
     expect(text.startsWith('BEGINEPICSEALED') || text.startsWith('BEGINEPICTX.'), isTrue);
     expect(find.text(name), findsWidgets);
-
-    await _tap(tester, find.byKey(const ValueKey('send-file-as-plain')));
-    expect(find.text(_l.sendAsPlainTitle), findsOneWidget);
-    await _tap(tester, find.byKey(const ValueKey('send-file-plain-confirm')));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-    await _settle(tester);
-    expect(find.byKey(const ValueKey('send-file-ready')), findsOneWidget);
-    final plain = wallet.fileTexts.entries.firstWhere((e) => e.key != name);
-    expect(isSealedText(plain.value), isFalse);
-    expect(find.text(plain.key), findsWidgets);
   });
 
   testWidgets('Pay with a file without a contact: no seal, the file is plain', (tester) async {

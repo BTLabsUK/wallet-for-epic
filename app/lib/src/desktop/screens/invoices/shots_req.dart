@@ -74,7 +74,6 @@ final List<DeskShot> invoiceReqShots = [
     p.blocks(6);
   }),
   _sent('inv-req-14-declined', 'Invoices › Issue: the payer declined', (p) => p.payerDeclines()),
-  _sent('inv-req-15-bounced', 'Invoices › Issue: the payer\'s wallet sent it back', (p) => p.payerBounces()),
   _sent('inv-req-17-cancelled', 'Invoices › Issue: paid, never posted, cancelled (Advanced)', (p) {
     p.setNet(ProtoNet.nodeDown);
     p.payerPays();

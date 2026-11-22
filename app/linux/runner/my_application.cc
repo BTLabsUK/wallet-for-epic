@@ -25,8 +25,9 @@ struct _MyApplication {
   gchar* wayland_handle;
 };
 
-// The longest link taken, as the Dart side (lib/src/scan/incoming_link.dart).
-static const gsize kMaxLinkChars = 4096;
+// The longest link taken: an epiccash://invoice/ link's cap. The Dart side holds other links
+// to 4096 (lib/src/scan/incoming_link.dart).
+static const gsize kMaxLinkChars = 8192;
 
 // Whether arg starts with scheme (with its colon, any case) and has more after it.
 static gboolean has_scheme(const gchar* arg, const gchar* scheme) {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-/// The key picture (docs/design/key-picture.md) as a widget: [KeyPictureView] draws it, and
-/// [VerifiedCheck] marks a key on the BT Labs list. The tile is the same in light and dark.
+/// The key picture (docs/design/key-picture.md) as a widget: [KeyPictureView] draws it. The
+/// tile is the same in light and dark.
 library;
 
 import 'package:flutter/material.dart';
@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import '../key_picture.dart';
 import 'theme/palette.dart';
 import 'theme/tokens.dart';
-import 'tip.dart';
 
 /// The picture of a pairing key on its 7x7-unit tile, [size] logical pixels square. Decorative
 /// to screen readers: the words around it carry the meaning. A hairline in the theme's line
@@ -130,34 +129,4 @@ class KeyPicturePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(KeyPicturePainter old) => old.picture.cells != picture.cells || old.picture.colour != picture.colour;
-}
-
-/// The green check after the name of a key on the BT Labs list: a filled [colour] circle with
-/// a dark (or, on a dark green, light) tick. Labelled and tipped with [label].
-class VerifiedCheck extends StatelessWidget {
-  const VerifiedCheck({super.key, required this.label, required this.colour, this.size = 18});
-
-  final String label;
-  final Color colour;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final ink = colour.computeLuminance() > 0.3 ? const Color(0xFF08080A) : Colors.white;
-    return Semantics(
-      label: label,
-      child: Tip(
-        label,
-        excludeFromSemantics: true,
-        child: ExcludeSemantics(
-          child: Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
-            child: Icon(Icons.check_rounded, size: size * 0.72, color: ink),
-          ),
-        ),
-      ),
-    );
-  }
 }

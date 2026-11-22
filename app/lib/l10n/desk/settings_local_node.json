@@ -572,19 +572,6 @@
   "@deskSetLndLogNote": {
     "description": "Node log dialog: note under the log. epic-server.log is a file name and stays."
   },
-  "deskSetLndCopied": "Copied",
-  "@deskSetLndCopied": {
-    "description": "Toast title after the node log was copied."
-  },
-  "deskSetLndLines": "{count, plural, one{{count} line} other{{count} lines}}",
-  "@deskSetLndLines": {
-    "description": "Toast text after the node log was copied.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "deskSetLndBadFolder": "That folder does not work",
   "@deskSetLndBadFolder": {
     "description": "Change folder dialog: title when the chosen folder is unusable. The reasons follow."

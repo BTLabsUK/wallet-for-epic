@@ -14,27 +14,18 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import 'history/domain_check_book.dart' show DomainCheckLog, MemoryDomainCheckLog;
 import 'models.dart';
-import 'recipient.dart' show epic1AddressOnly, epic1Shaped;
+import 'recipient.dart' show epic1Shaped;
 import 'wallet_service.dart' show WalletSession, fakeTx;
-
-/// The kind of an epic1 link this wallet issues.
-enum Epic1LinkKind {
-  /// Shown on a screen: the next mailbox of a ring of 50, drained for seven days after it was
-  /// issued or last used.
-  onScreen,
-
-  /// Printed or kept: one of 32 mailboxes, held until the link is retired.
-  printed,
-}
 
 /// The stage of an in-person code: a send to receive ([send], S1) or a request to pay
 /// ([request], I1).
 enum InPersonStage { send, request }
 
-/// A relay a payment or answer would be posted to: show it before the user confirms.
+/// The relay an in-person answer is posted to.
 class Epic1Host {
-  const Epic1Host({required this.host, required this.port, this.localNetwork = false, this.inRelayList = false});
+  const Epic1Host({required this.host, required this.port, this.localNetwork = false});
 
   final String host;
   final int port;
@@ -42,38 +33,36 @@ class Epic1Host {
   /// An address on the local network rather than the internet.
   final bool localNetwork;
 
-  /// The host is in the wallet's relay list: no "Send through this server?" for it.
-  final bool inRelayList;
-
   /// `host` alone for port 443, otherwise `host:port`, as the UI shows it.
   String get label => port == 443 ? host : '$host:$port';
 
   @override
   bool operator ==(Object other) =>
-      other is Epic1Host && other.host == host && other.port == port && other.localNetwork == localNetwork && other.inRelayList == inRelayList;
+      other is Epic1Host && other.host == host && other.port == port && other.localNetwork == localNetwork;
 
   @override
-  int get hashCode => Object.hash(host, port, localNetwork, inRelayList);
+  int get hashCode => Object.hash(host, port, localNetwork);
 }
 
-/// A link made by [Epic1Wallet.makeLink].
+/// The epic1 address as a link, from [Epic1Wallet.publicLink], or a request link from
+/// [Epic1Wallet.makeLink].
 class Epic1LinkMade {
-  const Epic1LinkMade({required this.link, required this.address, required this.kind, required this.n});
+  const Epic1LinkMade({required this.link, required this.qr, required this.address});
 
-  /// The link text, `epic:epic1…?epicbox=…`, to show as a QR code, copy or share.
+  /// The link text, `epic:epic1…`, to copy or share.
   final String link;
+
+  /// The text drawn as the link's QR code, from the core: the address and the amount without
+  /// the message, in upper case for a link with neither an amount nor a server.
+  final String qr;
 
   /// The epic1 address the link pays.
   final String address;
-  final Epic1LinkKind kind;
-
-  /// The link's number within its kind, from 0. The UI counts printed codes from 1.
-  final int n;
 }
 
 /// What a link asks, from [Epic1Wallet.readLink]. Nothing is stored.
 class Epic1LinkInfo {
-  const Epic1LinkInfo({required this.address, this.amount, this.message, this.label, this.hosts = const []});
+  const Epic1LinkInfo({required this.address, this.amount, this.message, this.label, this.httpHost});
 
   final String address;
 
@@ -84,68 +73,149 @@ class Epic1LinkInfo {
   final String? message;
   final String? label;
 
-  /// The relays the payment tries, in order. One the app does not know (`epic1HostKnown`)
-  /// asks "Send through this server?" first, then the pay goes with `hostsOk: true`.
-  final List<Epic1Host> hosts;
+  /// The host of the link's first `http` or `tor` entry, shown before the user pays; null when
+  /// the payment goes to the payee's mailbox on the wallet's relays.
+  final String? httpHost;
 }
 
-/// One post of an epic1 payment to a relay of its link.
-class Epic1Attempt {
-  const Epic1Attempt({required this.host, this.error});
-  final String host;
+/// The longest message, in characters, a link or an epic1 payment takes on screen.
+const int epic1MessageMax = 120;
 
-  /// Why the post failed; null when it went through.
-  final String? error;
-}
-
-/// A payment to an epic1 link, from [Epic1Wallet.payLink] or [Epic1Wallet.postNext].
+/// A payment to an epic1 link, from [Epic1Wallet.payLink].
 class Epic1Payment {
-  const Epic1Payment({required this.txId, required this.slateId, required this.address, this.attempts = const [], this.posted});
+  const Epic1Payment({required this.txId, required this.slateId, required this.address});
 
   final int txId;
   final String slateId;
   final String address;
-
-  /// The posts made, in order; the last went through when [posted] is set.
-  final List<Epic1Attempt> attempts;
-
-  /// The relay, from 0, the payment was posted to; null when none took it yet ("Try next
-  /// server").
-  final int? posted;
-
-  /// The host the payment went to, for the "Server" row.
-  String? get postedHost => posted == null || attempts.isEmpty ? null : attempts.last.host;
 }
 
 /// An answer this wallet made to a payment that came to one of its links.
 class Epic1Answer {
-  const Epic1Answer({required this.txId, required this.slateId, required this.mailbox, this.host, required this.posted});
+  const Epic1Answer({required this.txId, required this.slateId, required this.mailbox, required this.posted});
 
   final int txId;
   final String slateId;
 
-  /// The relay of the payer's reply mailbox, as the payment wrote it.
+  /// The relay the answer goes to: the one the payment was read from.
   final String mailbox;
-
-  /// The relay to post to; null when it cannot be posted to.
-  final Epic1Host? host;
   final bool posted;
 }
 
-/// A link mailbox in use, from [Epic1Wallet.links]: the printed codes panel lists the
-/// [Epic1LinkKind.printed] ones.
-class Epic1LinkSlot {
-  const Epic1LinkSlot({required this.kind, required this.n, required this.issuedAt, this.usedAt, this.relays = const []});
+/// The most mailboxes a wallet's list holds.
+const int mailboxMax = 16;
 
-  final Epic1LinkKind kind;
-  final int n;
-  final DateTime issuedAt;
+/// Where a mailbox of the list comes from: the default list or the user.
+enum MailboxOrigin { shipped, added }
 
-  /// When a payment last came to the link.
-  final DateTime? usedAt;
+/// What a mailbox row shows: connected with or without push, known to offer no push (the wallet
+/// does not use it), not answering, or not tried yet in this session.
+enum MailboxState { ok, noPush, noMux, down, connecting }
 
-  /// `domain[:port]` of each relay the link names.
-  final List<String> relays;
+/// How a mailbox has answered in this session.
+class MailboxHealth {
+  const MailboxHealth({this.push, this.noMux = false, this.lastSuccess, this.failures = 0, this.lastError});
+
+  /// Whether the mailbox offered to tell the wallet when mail arrives; null before it greeted.
+  final bool? push;
+
+  /// The mailbox is known to offer no push (mux/1): it can be reached, but the wallet posts no
+  /// epic1 mail there and reads no slot on it. Not the same as a mailbox that does not answer.
+  final bool noMux;
+
+  /// The last read or post that worked; null while none has.
+  final DateTime? lastSuccess;
+
+  /// Failures since [lastSuccess].
+  final int failures;
+
+  /// The last error as the mailbox gave it.
+  final String? lastError;
+}
+
+/// A mailbox of the wallet's list, from [Epic1Wallet.mailboxes].
+class Mailbox {
+  const Mailbox({required this.host, required this.origin, this.health = const MailboxHealth()});
+
+  /// `host`, or `host:port` off 443.
+  final String host;
+  final MailboxOrigin origin;
+  final MailboxHealth health;
+
+  MailboxState get state => switch (health) {
+    MailboxHealth(noMux: true) => MailboxState.noMux,
+    MailboxHealth(failures: > 0) => MailboxState.down,
+    MailboxHealth(lastSuccess: null) => MailboxState.connecting,
+    MailboxHealth(push: true) => MailboxState.ok,
+    _ => MailboxState.noPush,
+  };
+}
+
+/// The test of a mailbox before it is added: a secure connection, then the Epicmail greeting,
+/// then whether it offers push. A step after a failed one is not checked (null).
+class MailboxProbe {
+  const MailboxProbe({required this.tls, this.greeting, this.push});
+
+  final bool tls;
+  final bool? greeting;
+
+  /// Whether the mailbox offered push; null when the greeting did not come.
+  final bool? push;
+
+  bool get passed => tls && greeting == true && push == true;
+}
+
+/// The user's edits of the default list, which the app stores (`settings.toml [mailboxes]`).
+class MailboxEdit {
+  const MailboxEdit({this.added = const [], this.removed = const []});
+
+  final List<String> added;
+  final List<String> removed;
+}
+
+/// A mailbox added: its test result and the edits to store.
+class MailboxAdded {
+  const MailboxAdded({required this.probe, required this.edit});
+
+  final MailboxProbe probe;
+  final MailboxEdit edit;
+}
+
+/// [Epic1Wallet.addMailbox] without `anyway` for a mailbox that did not pass the test: nothing
+/// was added.
+class MailboxProbeFailed extends WalletError {
+  const MailboxProbeFailed(this.host, this.probe, {super.message = 'mailbox did not pass the test'})
+    : super(kind: WalletErrorKind.mailboxProbeFailed);
+
+  /// The mailbox as it was typed.
+  final String host;
+  final MailboxProbe probe;
+}
+
+/// A pay that found no default mailbox in the payer's list: nothing was sent. [shipped] is the
+/// default list, empty when the core did not give it.
+class NoSharedMailbox extends WalletError {
+  const NoSharedMailbox(this.shipped, {super.message = 'no shared mailbox'}) : super(kind: WalletErrorKind.noSharedMailbox);
+
+  final List<String> shipped;
+}
+
+/// The form two hosts of a mailbox list are compared in: lower case, without `:443`.
+String mailboxKey(String host) {
+  final h = host.trim().toLowerCase();
+  return h.endsWith(':443') ? h.substring(0, h.length - 4) : h;
+}
+
+/// The list [shipped] plus [added] minus [removed], in that order, each host once.
+List<({String host, MailboxOrigin origin})> mergeMailboxes(List<String> shipped, List<String> added, List<String> removed) {
+  final gone = {for (final h in removed) mailboxKey(h)};
+  final seen = <String>{};
+  return [
+    for (final h in shipped)
+      if (!gone.contains(mailboxKey(h)) && seen.add(mailboxKey(h))) (host: h, origin: MailboxOrigin.shipped),
+    for (final h in added)
+      if (seen.add(mailboxKey(h))) (host: h, origin: MailboxOrigin.added),
+  ];
 }
 
 /// A `.epictx` file or `BEGINEPICTX.` text opened by [Epic1Wallet.openEpictx].
@@ -189,9 +259,93 @@ class InPersonCodeMade {
   String get text => base64Url.encode(bytes);
 }
 
+/// The domain a checkout request is signed for, as the code claims it: shown as the payee's
+/// only after [Epic1Wallet.inPersonRequestVerify] gives [InPersonDomainState.checked].
+class InPersonClaim {
+  const InPersonClaim({required this.domain, required this.key});
+
+  final String domain;
+
+  /// The key that signed the code, as 64 hex digits.
+  final String key;
+}
+
+/// A route a checkout request names beside its mailbox: the shop's own host, `http` or `tor`.
+class InPersonRoute {
+  const InPersonRoute({required this.method, required this.value});
+
+  final String method;
+  final String value;
+
+  /// The shop's own host (`http` or `tor`); the reply mailbox's route is `epicbox`.
+  bool get isDirect => method == 'http' || method == 'tor';
+}
+
+/// What the core made of the domain's file for a code ([Epic1Wallet.inPersonRequestVerify]).
+enum InPersonDomainState { unsigned, checked, refused }
+
+/// [InPersonDomainState] with the domain the code names and, when refused, why (a snake_case
+/// word such as `bad_signature`).
+class InPersonDomainCheck {
+  const InPersonDomainCheck({required this.state, this.domain, this.reason});
+
+  final InPersonDomainState state;
+  final String? domain;
+  final String? reason;
+}
+
+/// What one route did with a posted answer.
+enum InPersonRouteOutcome { accepted, refused, failed }
+
+class InPersonRoutePost {
+  const InPersonRoutePost({required this.route, required this.outcome, this.reason});
+
+  final InPersonRoute route;
+  final InPersonRouteOutcome outcome;
+
+  /// For a refusal, the shop's reason when it gave one: `already_finalized`, `expired`,
+  /// `inputs_spent`, `bad_answer` or `cancelled`; for a failure, what went wrong.
+  final String? reason;
+}
+
+/// An answer posted by [Epic1Wallet.inPersonPost].
+class InPersonPosted {
+  const InPersonPosted({required this.checkCode, this.routes = const []});
+
+  /// Four digits shown only now, after posting.
+  final String checkCode;
+
+  /// One per route, the reply mailbox first, then each direct route.
+  final List<InPersonRoutePost> routes;
+
+  bool get anyAccepted => routes.isEmpty || routes.any((r) => r.outcome == InPersonRouteOutcome.accepted);
+
+  /// The shop's own routes, without the reply mailbox.
+  Iterable<InPersonRoutePost> get direct => routes.where((r) => r.route.isDirect);
+
+  /// The shop's first refusal on a direct route, whatever the mailbox did: the payment is to be
+  /// cancelled. The shop's word is final (a duplicate of the answer it took is accepted, so
+  /// `already_finalized` means another answer won). Null when no direct route refused, or when
+  /// one of them took the answer.
+  InPersonRoutePost? get refusal {
+    if (direct.any((r) => r.outcome == InPersonRouteOutcome.accepted)) return null;
+    return direct.where((r) => r.outcome == InPersonRouteOutcome.refused).firstOrNull;
+  }
+
+  /// Nothing took the answer and every direct route was an `http` one left untried because the
+  /// wallet reaches relays over Tor only: Retry cannot work while that mode holds.
+  bool get torOnlyUnreachable =>
+      !anyAccepted &&
+      direct.isNotEmpty &&
+      direct.every((r) => r.outcome == InPersonRouteOutcome.failed && r.reason == inPersonTorExpected);
+}
+
+/// The reason LEPIC gives an `http` route it did not try in Tor-only mode.
+const String inPersonTorExpected = 'tor_expected';
+
 /// A scanned or pasted code, from [Epic1Wallet.inPersonRead]. Nothing is stored.
 class InPersonCodeInfo {
-  const InPersonCodeInfo({required this.slateId, required this.stage, required this.amount, this.fee, this.message, required this.ttlCutoff, this.mailbox});
+  const InPersonCodeInfo({required this.slateId, required this.stage, required this.amount, this.fee, this.message, required this.ttlCutoff, this.mailbox, this.claim, this.direct = const []});
 
   final String slateId;
   final InPersonStage stage;
@@ -202,9 +356,14 @@ class InPersonCodeInfo {
   final String? message;
   final BigInt ttlCutoff;
 
-  /// The mailbox the answer is posted to; null when it is shown back. One not
-  /// [Epic1Host.inRelayList] is confirmed by the user before [Epic1Wallet.inPersonPost].
+  /// The mailbox the answer is posted to; null when it is shown back.
   final Epic1Host? mailbox;
+
+  /// The domain a checkout request claims; null for a code without one.
+  final InPersonClaim? claim;
+
+  /// The shop's own routes the answer is also posted to.
+  final List<InPersonRoute> direct;
 }
 
 /// The answer to a scanned code, from [Epic1Wallet.inPersonReceive] or [Epic1Wallet.inPersonPay].
@@ -290,43 +449,56 @@ class InPersonQrProgress {
 abstract interface class Epic1Wallet {
   // Links.
 
-  Future<String> address();
+  /// The public address (index 0) as a link without an amount: Receive shows it, and no new
+  /// address is issued for it.
+  Future<Epic1LinkMade> publicLink();
 
-  /// Makes a link on [relays] (the wallet's Epicbox server, `domain[:port]`).
-  Future<Epic1LinkMade> makeLink({BigInt? amount, String? message, Epic1LinkKind kind = Epic1LinkKind.onScreen, required List<String> relays});
+  /// Makes a request link: the address asking [amount] (null: any amount) with [message]. Nothing
+  /// is stored, and the payer may change both.
+  Future<Epic1LinkMade> makeLink({BigInt? amount, String? message});
 
   /// Reads a pasted or scanned link. Throws notAnEpic1Link, epic1WrongNetwork, epic1CannotPay.
   Future<Epic1LinkInfo> readLink(String link);
 
-  /// Pays [link]. [hostsOk] is true once the review showed the link's relays and "Use server"
-  /// was pressed for any not in the relay list; LEPIC refuses false. A payment no relay took comes back with [Epic1Payment.posted] null, or as
-  /// epic1NoMoreRelays.
+  /// Pays [link] [amount] with [message], once the review showed them and the payee. The
+  /// payment goes to the payee's mailbox on every relay of the list.
   Future<Epic1Payment> payLink({
     required String link,
     BigInt? amount,
     required BigInt minimumConfirmations,
     String? message,
     SendOptions? options,
-    required bool hostsOk,
   });
-
-  /// "Try next server": posts the stored payment to the next relay of its link.
-  Future<Epic1Payment> postNext({required String slateId, required bool hostsOk});
 
   /// Answers made to payments that came to this wallet's links.
   Future<List<Epic1Answer>> answers();
 
-  /// Posts the answer for [slateId] to its payer's mailbox.
-  Future<void> postAnswer({required String slateId, required bool relayOk});
-
-  /// The link mailboxes in use (on-screen and printed).
-  Future<List<Epic1LinkSlot>> links();
-
-  /// Retires printed link [n]: payments to it stop arriving.
-  Future<void> retireLink(int n);
-
-  /// Drains the 50 on-screen and 32 printed link mailboxes after a restore; the count found.
+  /// Reads the delivery mailboxes of the account's addresses once after a restore; the count found.
   Future<int> restore();
+
+  // Mailboxes.
+
+  /// Sets the wallet's mailbox list: [shipped] plus [added] minus [removed]. It applies to the
+  /// running session at once; the app stores [added] and [removed].
+  void setMailboxes({required List<String> shipped, required List<String> added, required List<String> removed});
+
+  /// The list, defaults first, each with its origin and health.
+  List<Mailbox> mailboxes();
+
+  /// An event each time the list or a mailbox's health changes: [mailboxes] may read
+  /// differently.
+  Stream<void> mailboxesChanged();
+
+  /// The wallet found no mailbox of the list answering, and none has come back since.
+  bool noneReachable();
+
+  /// Tests [host] and adds it; the edits to store. Throws [MailboxProbeFailed] when it did not
+  /// pass and [anyway] is false, mailboxLocal for a local or private address, mailboxFull at
+  /// [mailboxMax], invalidArgument for a host that is not `host` or `host:port`.
+  Future<MailboxAdded> addMailbox(String host, {bool anyway = false});
+
+  /// Removes [host]; the edits to store. Throws mailboxLast for the only mailbox.
+  Future<MailboxEdit> removeMailbox(String host);
 
   // Files.
 
@@ -351,10 +523,21 @@ abstract interface class Epic1Wallet {
   /// Pays a request code for exactly [amount], the amount shown.
   Future<InPersonAnswerMade> inPersonPay(List<int> code, {required BigInt amount, required BigInt minimumConfirmations, String? message, SendOptions? options});
 
-  /// Posts a stored answer to the mailbox its code named. Returns its check code: four digits
-  /// shown to the user only now, after posting; the other side finalizes the answer showing
-  /// the same. An answer shown back has none.
-  Future<String> inPersonPost({required String slateId, required bool relayOk});
+  /// Posts a stored answer to the mailbox its code named and to each direct route. Returns its
+  /// check code (four digits shown to the user only now, after posting; the other side
+  /// finalizes the answer showing the same) and what each route did. Refusals cancel nothing.
+  Future<InPersonPosted> inPersonPost({required String slateId});
+
+  /// The code an `epiccash://invoice/1/…` link carries. Throws invalidArgument for text that
+  /// is no invoice link or over 8 KiB, invalidSlate for a payload that is not a request.
+  Uint8List inPersonLinkParse(String text);
+
+  /// Whether [file], fetched from the domain [code]'s claim names, proves that claim.
+  InPersonDomainCheck inPersonRequestVerify(List<int> code, List<int> file);
+
+  /// This wallet's record of checkout requests paid and the key each requester's domain
+  /// showed, kept in the wallet's meta store.
+  DomainCheckLog get checkoutLog;
 
   /// The answers taken so far for a code this wallet showed (the pairing collect fetches
   /// them from the reply mailbox).
@@ -403,16 +586,19 @@ String shortMiddle(String text, {int keep = 44}) {
 bool looksLikeEpictx(String text) => text.trimLeft().startsWith('BEGINEPICTX.');
 
 /// [Epic1Wallet] in memory, for widget tests and the desktop mock. Nothing touches the
-/// network; posts succeed unless a test sets [failPosts] or [failNext].
+/// network; calls succeed unless a test sets [failNext].
 class FakeEpic1 implements Epic1Wallet {
   /// The next call throws this, once.
   WalletError? failNext;
 
-  /// Relays that refuse posts (payLink, postNext).
-  final Set<String> failPosts = {};
+  /// Addresses [readLink] refuses as made by an older wallet version, as LEPIC does.
+  final Set<String> olderAddresses = {};
 
   /// In-person codes and answers name no Epicbox server: the answer goes by scan or paste.
   bool inPersonNoMailbox = false;
+
+  /// Holds [inPersonRead] until a test completes it.
+  Completer<void>? inPersonReadHold;
 
   /// Holds [inPersonPost] until a test completes it (or completes it with an error).
   Completer<void>? inPersonPostHold;
@@ -427,13 +613,59 @@ class FakeEpic1 implements Epic1Wallet {
   /// The height a new in-person code expires at.
   BigInt inPersonCutoff = BigInt.from(1030);
 
-  /// What [readLink] reports as the link's hosts; default one relay in the list.
-  List<Epic1Host> linkHosts = const [Epic1Host(host: 'relay.example.invalid', port: 443, inRelayList: true)];
+  /// The claim [inPersonRead] reports, and the verdict [inPersonRequestVerify] gives.
+  InPersonClaim? inPersonClaim;
+  InPersonDomainCheck inPersonVerdict = const InPersonDomainCheck(state: InPersonDomainState.checked, domain: 'shop.example');
 
-  /// What [readLink] reports as the link's message; none by default.
+  /// The routes [inPersonPost] reports; none for a plain code.
+  List<InPersonRoutePost> inPersonRoutes = const [];
+
+  /// The code [inPersonLinkParse] returns: a request.
+  Uint8List inPersonLinkCode = Uint8List.fromList([1, 2, 3]);
+
+  /// The list as [setMailboxes], [addMailbox] and [removeMailbox] leave it.
+  List<String> mailboxShipped = const [];
+  List<String> mailboxAdded = const [];
+  List<String> mailboxRemoved = const [];
+
+  /// The health [mailboxes] reports per host ([mailboxKey]); not tried yet when absent.
+  final Map<String, MailboxHealth> mailboxHealth = {};
+
+  /// The test result [addMailbox] gets per host ([mailboxKey]); passed when absent.
+  final Map<String, MailboxProbe> mailboxProbes = {};
+
+  /// Holds [addMailbox]'s test until a test completes it.
+  Completer<void>? probeHold;
+
+  /// The hosts [addMailbox] was given, with `anyway`, in order.
+  final List<({String host, bool anyway})> mailboxAdds = [];
+
+  /// Mailboxes [addMailbox] put in the list, and their count at the last [NoSharedMailbox]: a
+  /// pay with no default mailbox fails until one is added after it, as LEPIC accepts the
+  /// payee's mailbox once added.
+  int _mailboxesSaved = 0;
+  int? _noSharedAt;
+
+  /// What [mailboxesChanged] gives.
+  final StreamController<void> mailboxChanges = StreamController<void>.broadcast();
+
+  /// The message each [payLink] sent, as LEPIC reads its argument: null takes the link's
+  /// message, an empty one sends none.
+  final List<String?> sentMessages = [];
+
+  /// What [readLink] reports as the host of the link's `http` entry; none by default.
+  String? linkHttpHost;
+
+  /// What [readLink] reports as the message of a link that carries none; none by default.
   String? linkMessage;
 
-  final List<Epic1LinkSlot> _links = [];
+  /// The amount and message of each [payLink] call, in order.
+  final List<({BigInt? amount, String? message})> paid = [];
+
+  /// A mock wallet lists each payment [payLink] makes: it gets the slate id and the amount and
+  /// gives the payment's id in its own list. Unset, the payment gets the fake's own id.
+  int Function(String slateId, BigInt? amount)? onPaid;
+
   final Map<String, InPersonStatus> _codes = {};
   final List<Epic1Answer> answerList = [];
   final List<String> calls = [];
@@ -451,70 +683,59 @@ class FakeEpic1 implements Epic1Wallet {
   String _slate() => '00000000-0000-4000-8000-${(_next++).toString().padLeft(12, '0')}';
 
   @override
-  Future<String> address() async {
-    _call('address');
-    return 'epic1qfake${'q' * 52}';
+  Future<Epic1LinkMade> publicLink() async {
+    _call('publicLink');
+    return Epic1LinkMade(link: 'epic:$_address', qr: 'epic:$_address'.toUpperCase(), address: _address);
   }
 
+  static final String _address = 'epic1qfake${'q' * 52}';
+
   @override
-  Future<Epic1LinkMade> makeLink({BigInt? amount, String? message, Epic1LinkKind kind = Epic1LinkKind.onScreen, required List<String> relays}) async {
+  Future<Epic1LinkMade> makeLink({BigInt? amount, String? message}) async {
     _call('makeLink');
-    final n = _links.where((l) => l.kind == kind).length;
-    if (kind == Epic1LinkKind.printed && n >= 32) {
-      throw const WalletError(kind: WalletErrorKind.printedLinksFull, message: 'printed links full');
-    }
-    _links.add(Epic1LinkSlot(kind: kind, n: kind == Epic1LinkKind.onScreen ? n % 50 : n, issuedAt: DateTime.now(), relays: relays));
-    final q = [if (amount != null) 'amount=$amount', for (final r in relays) 'epicbox=$r'].join('&');
-    return Epic1LinkMade(link: 'epic:${await address()}${q.isEmpty ? '' : '?$q'}', address: await address(), kind: kind, n: n);
+    final query = [
+      if (amount != null) 'amount=$amount',
+      if (message != null && message.isNotEmpty) 'message=${Uri.encodeQueryComponent(message)}',
+    ].join('&');
+    final link = query.isEmpty ? 'epic:$_address' : 'epic:$_address?$query';
+    return Epic1LinkMade(link: link, qr: query.isEmpty ? link.toUpperCase() : link, address: _address);
   }
 
   @override
   Future<Epic1LinkInfo> readLink(String link) async {
     _call('readLink');
-    // As LEPIC: only an `epic:` link parses; one with no query names no server, so cannot be
-    // paid. A link with a query reaches [linkHosts].
+    // As LEPIC: only an `epic:` link parses, in either case.
     if (!looksLikeEpic1Link(link) || !link.trim().toLowerCase().startsWith('epic:')) {
       throw const WalletError(kind: WalletErrorKind.notAnEpic1Link, message: 'not an epic1 link');
     }
-    if (epic1AddressOnly(link)) {
-      throw const WalletError(kind: WalletErrorKind.epic1CannotPay, message: 'the link names no server');
+    final query = link.contains('?') ? Uri.splitQueryString(link.substring(link.indexOf('?') + 1)) : const <String, String>{};
+    final amount = query['amount'];
+    final address = link.split('?').first.substring('epic:'.length).toLowerCase();
+    if (olderAddresses.contains(address)) {
+      throw const WalletError(kind: WalletErrorKind.epic1OlderVersion, message: 'epic1 address of an older wallet version');
     }
-    final amount = RegExp(r'amount=(\d+)').firstMatch(link)?[1];
-    return Epic1LinkInfo(address: link.split('?').first.replaceFirst('epic:', ''), amount: amount == null ? null : BigInt.parse(amount), message: linkMessage, hosts: linkHosts);
+    return Epic1LinkInfo(
+      address: address,
+      amount: amount == null ? null : BigInt.parse(amount),
+      message: query['message'] ?? linkMessage,
+      httpHost: linkHttpHost,
+    );
   }
-
-  Epic1Payment _post(int txId, String slateId, String address, List<Epic1Attempt> before) {
-    final attempts = [...before];
-    for (final h in linkHosts.skip(before.length)) {
-      if (failPosts.contains(h.host)) {
-        attempts.add(Epic1Attempt(host: h.host, error: 'refused'));
-        return Epic1Payment(txId: txId, slateId: slateId, address: address, attempts: attempts);
-      }
-      attempts.add(Epic1Attempt(host: h.host));
-      return Epic1Payment(txId: txId, slateId: slateId, address: address, attempts: attempts, posted: attempts.length - 1);
-    }
-    throw WalletError(kind: WalletErrorKind.epic1NoMoreRelays, message: 'every relay tried', txId: txId);
-  }
-
-  final Map<String, Epic1Payment> _payments = {};
 
   @override
-  Future<Epic1Payment> payLink({required String link, BigInt? amount, required BigInt minimumConfirmations, String? message, SendOptions? options, required bool hostsOk}) async {
+  Future<Epic1Payment> payLink({required String link, BigInt? amount, required BigInt minimumConfirmations, String? message, SendOptions? options}) async {
     _call('payLink');
-    // As LEPIC: no payment without the relays confirmed, listed or not.
-    if (!hostsOk) throw const WalletError(kind: WalletErrorKind.relayNotConfirmed, message: 'relay not confirmed');
     final info = await readLink(link);
-    final p = _post(_next, _slate(), info.address, const []);
-    return _payments[p.slateId] = p;
-  }
-
-  @override
-  Future<Epic1Payment> postNext({required String slateId, required bool hostsOk}) async {
-    _call('postNext');
-    final was = _payments[slateId];
-    if (!hostsOk) throw const WalletError(kind: WalletErrorKind.relayNotConfirmed, message: 'relay not confirmed');
-    if (was == null) throw const WalletError(kind: WalletErrorKind.codeExpired, message: 'no such payment');
-    return _payments[slateId] = _post(was.txId, slateId, was.address, was.attempts);
+    final shipped = {for (final h in mailboxShipped) mailboxKey(h)};
+    if (shipped.isNotEmpty && !_mailboxList().any((m) => shipped.contains(mailboxKey(m.host))) && !(_mailboxesSaved > (_noSharedAt ?? _mailboxesSaved))) {
+      _noSharedAt = _mailboxesSaved;
+      throw NoSharedMailbox(mailboxShipped);
+    }
+    paid.add((amount: amount, message: message));
+    sentMessages.add(message == null ? info.message : (message.isEmpty ? null : message));
+    final id = _next;
+    final slate = _slate();
+    return Epic1Payment(txId: onPaid?.call(slate, amount ?? info.amount) ?? id, slateId: slate, address: info.address);
   }
 
   @override
@@ -524,31 +745,78 @@ class FakeEpic1 implements Epic1Wallet {
   }
 
   @override
-  Future<void> postAnswer({required String slateId, required bool relayOk}) async {
-    _call('postAnswer');
-    final i = answerList.indexWhere((a) => a.slateId == slateId);
-    if (i >= 0) {
-      final a = answerList[i];
-      answerList[i] = Epic1Answer(txId: a.txId, slateId: a.slateId, mailbox: a.mailbox, host: a.host, posted: true);
-    }
-  }
-
-  @override
-  Future<List<Epic1LinkSlot>> links() async {
-    _call('links');
-    return List.of(_links);
-  }
-
-  @override
-  Future<void> retireLink(int n) async {
-    _call('retireLink');
-    _links.removeWhere((l) => l.kind == Epic1LinkKind.printed && l.n == n);
-  }
-
-  @override
   Future<int> restore() async {
     _call('restore');
     return 0;
+  }
+
+  List<({String host, MailboxOrigin origin})> _mailboxList() => mergeMailboxes(mailboxShipped, mailboxAdded, mailboxRemoved);
+
+  MailboxEdit get _mailboxEdit => MailboxEdit(added: List.of(mailboxAdded), removed: List.of(mailboxRemoved));
+
+  @override
+  void setMailboxes({required List<String> shipped, required List<String> added, required List<String> removed}) {
+    _call('setMailboxes');
+    mailboxShipped = List.of(shipped);
+    mailboxAdded = List.of(added);
+    mailboxRemoved = List.of(removed);
+    mailboxChanges.add(null);
+  }
+
+  @override
+  List<Mailbox> mailboxes() {
+    _call('mailboxes');
+    return [
+      for (final m in _mailboxList())
+        Mailbox(host: m.host, origin: m.origin, health: mailboxHealth[mailboxKey(m.host)] ?? const MailboxHealth()),
+    ];
+  }
+
+  @override
+  Stream<void> mailboxesChanged() => mailboxChanges.stream;
+
+  /// What [noneReachable] says; set it, then add to [mailboxChanges].
+  bool mailboxesNoneReachable = false;
+
+  @override
+  bool noneReachable() => mailboxesNoneReachable;
+
+  @override
+  Future<MailboxAdded> addMailbox(String host, {bool anyway = false}) async {
+    _call('addMailbox');
+    mailboxAdds.add((host: host, anyway: anyway));
+    final key = mailboxKey(host);
+    final list = _mailboxList();
+    if (list.any((m) => mailboxKey(m.host) == key)) return MailboxAdded(probe: const MailboxProbe(tls: true, greeting: true, push: true), edit: _mailboxEdit);
+    if (list.length >= mailboxMax) throw const WalletError(kind: WalletErrorKind.mailboxFull, message: 'the list is full');
+    await probeHold?.future;
+    final probe = mailboxProbes[key] ?? const MailboxProbe(tls: true, greeting: true, push: true);
+    if (!probe.passed && !anyway) throw MailboxProbeFailed(host, probe);
+    if (mailboxRemoved.any((h) => mailboxKey(h) == key)) {
+      mailboxRemoved = [for (final h in mailboxRemoved) if (mailboxKey(h) != key) h];
+    } else {
+      mailboxAdded = [...mailboxAdded, host.trim()];
+    }
+    _mailboxesSaved++;
+    mailboxChanges.add(null);
+    return MailboxAdded(probe: probe, edit: _mailboxEdit);
+  }
+
+  @override
+  Future<MailboxEdit> removeMailbox(String host) async {
+    _call('removeMailbox');
+    final key = mailboxKey(host);
+    final list = _mailboxList();
+    final at = list.indexWhere((m) => mailboxKey(m.host) == key);
+    if (at < 0) return _mailboxEdit;
+    if (list.length <= 1) throw const WalletError(kind: WalletErrorKind.mailboxLast, message: 'keep at least one');
+    if (list[at].origin == MailboxOrigin.added) {
+      mailboxAdded = [for (final h in mailboxAdded) if (mailboxKey(h) != key) h];
+    } else {
+      mailboxRemoved = [...mailboxRemoved, list[at].host];
+    }
+    mailboxChanges.add(null);
+    return _mailboxEdit;
   }
 
   @override
@@ -582,6 +850,7 @@ class FakeEpic1 implements Epic1Wallet {
   @override
   Future<InPersonCodeInfo> inPersonRead(List<int> code, {required BigInt minimumConfirmations, SendOptions? options}) async {
     _call('inPersonRead');
+    await inPersonReadHold?.future;
     if (code.isEmpty || code.first > 1) throw const WalletError(kind: WalletErrorKind.invalidSlate, message: 'not a code');
     return InPersonCodeInfo(
       slateId: _slate(),
@@ -589,14 +858,15 @@ class FakeEpic1 implements Epic1Wallet {
       amount: BigInt.from(100000000),
       fee: BigInt.from(700000),
       ttlCutoff: inPersonCutoff,
-      mailbox: inPersonNoMailbox ? null : const Epic1Host(host: 'relay.example.invalid', port: 443, inRelayList: true),
+      mailbox: inPersonNoMailbox ? null : const Epic1Host(host: 'relay.example.invalid', port: 443),
+      claim: inPersonClaim,
     );
   }
 
   InPersonAnswerMade _answer() {
     final slateId = _slate();
     final envelope = Uint8List.fromList(utf8.encode('BEGINEPICTX. fake $slateId. ENDEPICTX.'));
-    return InPersonAnswerMade(txId: _next, slateId: slateId, envelope: envelope, armored: utf8.decode(envelope), mailbox: inPersonNoMailbox ? null : const Epic1Host(host: 'relay.example.invalid', port: 443, inRelayList: true));
+    return InPersonAnswerMade(txId: _next, slateId: slateId, envelope: envelope, armored: utf8.decode(envelope), mailbox: inPersonNoMailbox ? null : const Epic1Host(host: 'relay.example.invalid', port: 443));
   }
 
   @override
@@ -612,13 +882,30 @@ class FakeEpic1 implements Epic1Wallet {
   }
 
   @override
-  Future<String> inPersonPost({required String slateId, required bool relayOk}) async {
+  Future<InPersonPosted> inPersonPost({required String slateId}) async {
     _call('inPersonPost');
-    if (!relayOk) throw const WalletError(kind: WalletErrorKind.relayNotConfirmed, message: 'relay not confirmed');
     await inPersonPostHold?.future;
     if (inPersonServerDown) throw const WalletError(kind: WalletErrorKind.transportFailed, message: 'server down');
-    return '4821';
+    return InPersonPosted(checkCode: '4821', routes: inPersonRoutes);
   }
+
+  @override
+  Uint8List inPersonLinkParse(String text) {
+    _call('inPersonLinkParse');
+    if (!text.toLowerCase().startsWith('epiccash://invoice/1/') || text.length > 8192) {
+      throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'not an invoice link');
+    }
+    return inPersonLinkCode;
+  }
+
+  @override
+  InPersonDomainCheck inPersonRequestVerify(List<int> code, List<int> file) {
+    _call('inPersonRequestVerify');
+    return inPersonVerdict;
+  }
+
+  @override
+  final DomainCheckLog checkoutLog = MemoryDomainCheckLog();
 
   /// Adds an answer to code [slateId], as the collect would.
   void answerCode(String slateId, {String checkCode = '4821'}) {

@@ -17,7 +17,9 @@ import 'package:epic_wallet/src/trust/contact_trust.dart';
 import 'package:epic_wallet/src/trust/policy.dart';
 import 'package:epic_wallet/src/ui/contact_page.dart';
 import 'package:epic_wallet/src/ui/contact_trust_line.dart';
+import 'package:epic_wallet/src/ui/invoice_request_screen.dart' show InvoiceRequestScreen;
 import 'package:epic_wallet/src/ui/mailbox_resend.dart';
+import 'package:epic_wallet/src/ui/pairing/pair_check.dart' show CheckWordsScreen;
 import 'package:epic_wallet/src/ui/pairing/send_pairing.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/tx_details_screen.dart';
@@ -106,11 +108,6 @@ class _Harness {
     );
   }
 
-  /// What the wallet learned about Anna's key.
-  void learned({DateTime? marked, DateTime? unmarked}) {
-    service.peerCompats[_anna] = PeerCompat(lastMarkedAt: marked, lastUnmarkedAt: unmarked);
-  }
-
   /// A waiting mailbox send to Anna made at [sentAt], linked to her pairing as LEPIC does.
   TxEntry waiting(DateTime sentAt) {
     final tx = _mailboxSend(sentAt);
@@ -153,39 +150,44 @@ String _lineText(WidgetTester tester) => tester.widget<Text>(find.byKey(contactT
 
 void main() {
   group('contact page line', () {
-    testWidgets('answered by another wallet app: a line under the Pairing block, no Verified badge', (tester) async {
-      final h = _Harness()
-        ..anna()
-        ..pair()
-        ..learned(marked: _ago(const Duration(days: 40)), unmarked: _ago(const Duration(days: 1)));
-      await h.pump(tester, const ContactPage(contactId: 'c1'));
-      expect(_lineText(tester), _l.trustLineOtherApp('Anna'));
-      expect(find.text(_l.trustVerified), findsNothing, reason: 'a verified contact draws as the frame: the paired line, no badge');
-    });
-
     testWidgets('not heard for 90 days: the date of the latest sign of life', (tester) async {
       final sealed = _ago(const Duration(days: 95));
       final h = _Harness()
         ..anna()
-        ..pair(lastSealedIn: sealed)
-        ..learned(marked: _ago(const Duration(days: 100)));
+        ..pair(lastSealedIn: sealed);
       await h.pump(tester, const ContactPage(contactId: 'c1'));
       expect(_lineText(tester), _l.trustLineNotHeard('Anna', localDayMonth(_l, sealed)));
     });
 
-    testWidgets('a fresh paired contact shows no line; a plain contact answered by another app does', (tester) async {
+    testWidgets('a paired contact heard from 10 days ago shows no line', (tester) async {
       final h = _Harness()
         ..anna()
-        ..pair()
-        ..learned(marked: _ago(const Duration(days: 10)));
+        ..pair(lastSealedIn: _ago(const Duration(days: 10)));
       await h.pump(tester, const ContactPage(contactId: 'c1'));
       expect(find.byKey(contactTrustLineKey), findsNothing);
+    });
+  });
 
-      final g = _Harness()
+  group('Ask', () {
+    testWidgets('paired but not verified: Ask opens the words check, not the request', (tester) async {
+      final h = _Harness()
         ..anna()
-        ..learned(unmarked: _ago(const Duration(days: 2)));
-      await g.pump(tester, const ContactPage(contactId: 'c1'));
-      expect(_lineText(tester), _l.trustLineOtherApp('Anna'));
+        ..pair(state: PairingState.paired);
+      await h.pump(tester, const ContactPage(contactId: 'c1'));
+      await tester.tap(find.text(_l.phoneContactRequest));
+      await tester.pumpAndSettle();
+      expect(find.byType(CheckWordsScreen), findsOneWidget);
+      expect(find.byType(InvoiceRequestScreen), findsNothing);
+    });
+
+    testWidgets('verified: Ask opens the request to Anna', (tester) async {
+      final h = _Harness()
+        ..anna()
+        ..pair();
+      await h.pump(tester, const ContactPage(contactId: 'c1'));
+      await tester.tap(find.text(_l.phoneContactRequest));
+      await tester.pumpAndSettle();
+      expect(find.byType(InvoiceRequestScreen), findsOneWidget);
     });
   });
 
@@ -195,20 +197,22 @@ void main() {
     );
     bool on(WidgetTester tester) => tester.widget<SegmentedButton<bool>>(find.byKey(sendRouteKey)).selected.single;
 
-    testWidgets('the selector starts on the public address, with the reason, while the key answers as another wallet app', (tester) async {
+    testWidgets('the selector starts on the paired address for a contact heard from', (tester) async {
       final h = _Harness()
         ..anna()
         ..pair();
       await h.pump(tester, line());
-      expect(on(tester), isTrue, reason: 'nothing learned: the pairing is the default');
+      expect(on(tester), isTrue);
+    });
 
+    testWidgets('the selector starts on the public address, with the reason, for a contact not heard from for 90 days', (tester) async {
+      final sealed = _ago(const Duration(days: 95));
       final g = _Harness()
         ..anna()
-        ..pair()
-        ..learned(marked: _ago(const Duration(days: 40)), unmarked: _ago(const Duration(days: 1)));
+        ..pair(lastSealedIn: sealed);
       await g.pump(tester, line());
       expect(on(tester), isFalse);
-      expect(find.text(_l.sendRouteReasonOtherApp('Anna')), findsOneWidget);
+      expect(find.text(_l.sendRouteReasonNotHeard('Anna', localDayMonth(_l, sealed))), findsOneWidget);
     });
   });
 
@@ -302,15 +306,5 @@ void main() {
       expect(mailboxResendOffer(paired, _ago(const Duration(days: 8)), _now)?.resendPrimary, isFalse);
       expect(mailboxResendOffer(paired, _ago(const Duration(hours: 1)), _now), isNull);
     });
-  });
-
-  test('opening the wallet drops what was learned about keys silent for 180 days', () async {
-    final h = _Harness();
-    final container = ProviderContainer(overrides: [walletServiceProvider.overrideWithValue(h.service), secretStoreProvider.overrideWithValue(h.store)]);
-    addTearDown(container.dispose);
-    container.read(sessionProvider.notifier).unlocked(h.session);
-    await Future<void>.delayed(Duration.zero);
-    expect(h.session.forgetPeersCalls, [peerCompatRetention]);
-    expect(peerCompatRetention, const Duration(days: 180));
   });
 }

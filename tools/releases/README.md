@@ -18,11 +18,11 @@ at https://epiccash.btlabs.uk/releases/ (same folder, so the page uses relative 
 
 ```
 releases.json      the data: the current release (version, date, files: name, size, sha256); `add` replaces it
-build.py           add / render (see its docstring)
+build.py           add / put / store / keep / render (see its docstring)
 assets/            style.css, page.js, theme.js, fonts/ (Montserrat, JetBrains Mono NL, Geist, Geist Mono,
                    Bricolage Grotesque, Inter; all OFL), img/ (the BT Wallet lockups and favicons from
                    the brand kit, and the hero's hero-desktop*.webp / hero-phone*.webp: the catalog's
-                   desktop/overview/main and phone/home/main, dark and light, phone at 640 px wide)
+                   desktop/overview/main and the phone's Home, dark and light, phone at 640 px wide)
 ```
 
 ## A new release
@@ -54,6 +54,24 @@ their files stay in `downloads/` and in the signed `SHA256SUMS`. By hand:
    each removed file with its checksum under `/tmp/epic-build/wfe-release-archive/<version>/`
    first. Old version URLs answering 404 is intended.
 
+## App stores
+
+`STORES` in build.py holds each store's badge and listing URL: Google Play on the Android row,
+under the APK; the App Store on the iOS row. iOS is store-only (`STORE_ONLY`): its row has the
+badge, the requirement and the version the App Store has, and no file, size, checksum, fold or
+Verify card. The hero's button opens the listing on an iPhone, and iOS is in the hero's platform
+list and the page description.
+
+The App Store's version and date are in `releases.json` under `"stores"`, apart from the
+releases, because Apple's review can put the store behind a release. `add` and `put` leave them
+alone. When the App Store has a new version:
+
+    tools/releases/build.py store ios 26.11.6 --date 2026-12-01
+    tools/releases/build.py render
+
+then commit and deploy as in steps 3 and 4 above. The requirement line follows the Xcode project
+(`IPHONEOS_DEPLOYMENT_TARGET`, `TARGETED_DEVICE_FAMILY`: iPhone, iOS 15).
+
 A new kind of build (a portable zip, an MSIX, a .deb, a universal APK) needs one line in
 `KINDS` in build.py: the file-name pattern, its platform, its label and whether it is the
 platform's primary download. A file no pattern knows still appears, under Other files.
@@ -73,7 +91,8 @@ platform's primary download. A file no pattern knows still appears, under Other 
   and names no checksum app. Commands, the certificate and the signature stay inside the fold.
 - The app is BT Wallet; the coin is Epic Cash. Platforms say Desktop or Mobile, never "Epic Cash
   Desktop/Mobile". BT LABS in caps. The footer keeps the independence line and "Use it within
-  the law where you live." No store names, no tester group.
+  the law where you live." No tester group. Store names only on the store badges and in the
+  iPhone install steps.
 - Three looks in one style.css under `html[data-look]`: a Night, b Grid, c Day (Day follows the
   system's dark mode, like the landing page). theme.js reads the landing page's
   `localStorage['btw-look']` before the first paint (Night when none; this origin only, so
@@ -81,6 +100,11 @@ platform's primary download. A file no pattern knows still appears, under Other 
   switches in place and saves the choice.
 - The changelog (in the page repo) uses the same chrome: build.py's `DEFS`, `header('../')`
   and `footer('../')`, and one inline script (the trailing-slash fix and the saved look).
-- The hero shows real screens, never a mock-up: after a release that changes the Overview or
-  the phone's Home, refresh the four hero images from `/tmp/epic-build/screens/latest`
-  (Pillow: WEBP quality 86 desktop as is, 84 phone resized to 640 wide).
+- The hero shows real screens, never a mock-up: after a release that changes the desktop Home
+  or the phone's Home, refresh the four hero images (Pillow: WEBP quality 86 desktop as is, 84
+  phone resized to 640 wide). Desktop: `desktop/overview/main` and `main-light` from
+  `/tmp/epic-build/screens/latest`. Phone, since 26.11.5: the Home capture of the App Store media
+  pack (iOS Simulator, demo wallet, status bar 09:41), cut out of its outline; the catalog's
+  `phone/home/main` serves when no pack exists for a release. A phone image of another height
+  needs its `h=` in build.py's `hero()`. The phone covers the window's lower right corner, so
+  check that nothing the hero should show sits there (style.css, `.hero-art` and `.phone`).

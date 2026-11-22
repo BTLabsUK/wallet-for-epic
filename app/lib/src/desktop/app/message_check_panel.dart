@@ -64,9 +64,7 @@ class _DeskMessageCheckPanelState extends State<DeskMessageCheckPanel> {
 
   static IconData _icon(CheckItemKind kind) => switch (kind) {
     CheckItemKind.unreachedPayments || CheckItemKind.unreachedContacts => EIcons.error,
-    CheckItemKind.read => EIcons.invoice,
     CheckItemKind.held => EIcons.sand,
-    CheckItemKind.more => EIcons.dots,
     CheckItemKind.unreadable => EIcons.eyeOff,
   };
 
@@ -178,7 +176,7 @@ class _DeskMessageCheckPanelState extends State<DeskMessageCheckPanel> {
   static Color _tone(DeskColors c, CheckGroup g) => switch (g) {
     CheckGroup.unreached => c.risk,
     CheckGroup.problems => c.warn,
-    CheckGroup.read || CheckGroup.waiting => c.dim,
+    CheckGroup.waiting => c.dim,
   };
 
   Widget _item(BuildContext context, CheckItem i, CheckGroup g) {

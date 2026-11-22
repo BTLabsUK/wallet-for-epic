@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -24,13 +25,15 @@ import '../../widgets/tor_chip.dart';
 import '../invoices/invoice_parts.dart' show InvButton, InvW;
 import 'epicbox_notice.dart';
 import 'tx_files_card.dart' show TxFilesCard;
-import '../../data/server_lists.dart' show relayLabel;
 import '../epic1/link_card.dart';
+import '../settings/settings_mailboxes.dart' show deskMailboxListProvider;
+import '../../../mailboxes.dart' show noMailboxReachable;
 import '../../../ui/network_mode_text.dart' show networkModeName, statusOffByModeWord;
 import '../settings/prefs.dart' show SettingsJump, settingsPrefsProvider;
 import '../../../settings_file/host_settings.dart' show appConfig, hostSettings;
 import '../../../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../../../scan/scan_router.dart' show EpicUri;
+import '../../../epic1.dart' show shortMiddle;
 import '../../../l10n.dart' show LocalizedFormatException;
 import '../../../models.dart' show slateMessageMaxBytes;
 import '../../../utf8_limit.dart';
@@ -73,6 +76,11 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
   /// Ask for an amount: the fields are open, and what they hold. A valid amount puts the
   /// address with it in the code, as a link to copy.
   bool _askOpen = false;
+
+  /// Show as a code was pressed on the Epicbox address: it takes the epic1 code's place until
+  /// pressed again. A reopened Receive starts on epic1.
+  bool _classic = false;
+
   final _askAmount = TextEditingController();
   final _askNote = TextEditingController();
 
@@ -160,18 +168,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
           spacing: Sp.x3,
           runSpacing: Sp.x2,
           children: [
-            EButton(
-              key: const ValueKey('rx-ask-copy'),
-              label: l.deskRecvAskCopy,
-              icon: EIcons.copy,
-              size: EBtnSize.sm,
-              onPressed: link == null
-                  ? null
-                  : () async {
-                      await Clipboard.setData(ClipboardData(text: link));
-                      if (mounted) showEToast(context, l.deskRecvAskCopied, tone: ETone.ok);
-                    },
-            ),
+            ECopyButton(key: const ValueKey('rx-ask-copy'), text: link, label: l.deskRecvAskCopy, withLabel: true, kind: EBtnKind.secondary, size: EBtnSize.sm),
             EButton.ghost(
               key: const ValueKey('rx-ask-close'),
               label: l.deskRecvAskClose,
@@ -297,16 +294,6 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
 
   static String _name(AppLocalizations l, TxMethod m) => methodLabel(l, m);
 
-  /// Direct receiving is the clearnet HTTP listener with Tor off and the Tor address with Tor
-  /// on (tor_routes.dart: the listener stops while Tor is on).
-  /// The methods the indicator shows: Epicbox while its switch is on (Settings › Transactions),
-  /// Link · Tor while its switch is on and Tor runs, else Link · HTTP while its switch is on,
-  /// then Tor or HTTP.
-  List<TxMethod> _methodsFor(DeskSettings s) => [
-    if (s.payments.epicbox) TxMethod.epicbox,
-    if (DeskFeatures.tor && s.payments.linkTor && s.tor) TxMethod.tor else if (s.payments.linkHttp) TxMethod.http,
-  ];
-
   bool _switchOn(TxMethod m, ServiceStatus? s, DeskSettings settings) => switch (m) {
     TxMethod.epicbox => s != null && s.epicboxHealth != ServiceHealth.off,
     TxMethod.http => s != null && s.httpListener != ServiceHealth.off,
@@ -317,11 +304,6 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
   /// The reach check said the internet does not reach Link · HTTP's port.
   bool get _reachClosed => ref.watch(deskHttpReachClosedProvider);
 
-  void _jump(TxMethod m) {
-    final at = _panels[m]?.currentContext;
-    if (at != null) Scrollable.ensureVisible(at, duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Dur.base, alignmentPolicy: ScrollPositionAlignmentPolicy.explicit);
-  }
-
   @override
   Widget build(BuildContext context) {
     final st = ref.watch(deskProvider);
@@ -331,9 +313,23 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     final l = context.l10n;
     // The Epicbox switch off (Settings › Transactions): no address to hand out; a notice says
     // where it is turned on and that senders' payments wait at the relay meanwhile.
+    // With epic1 on, its address panel is the page's main code and the Epicbox address a
+    // compact panel among the other ways; Show as a code swaps today's Epicbox panel back in.
+    final e1Made = ref.watch(deskEpic1OnProvider) ? ref.watch(deskEpic1PublicProvider).value : null;
+    final legacy = st.settings.payments.epicbox;
+    final e1Main = e1Made != null && !(_classic && legacy);
     final epicbox = TourTarget(
       id: 'receive-epicbox',
-      child: st.settings.payments.epicbox ? _epicboxPanel(st, status) : _epicboxOffNotice(nav),
+      child: e1Main
+          ? Epic1ReceivePanel(
+              made: e1Made,
+              line: _epic1Line(st, status),
+              onMailboxes: _noMailbox ? () => ref.read(settingsPrefsProvider.notifier).jumpTo(SettingsJump.mailboxes) : null,
+              onInvoice: _invoicesOn ? _issueInvoice : null,
+            )
+          : legacy
+          ? _epicboxPanel(st, status, e1: e1Made?.address)
+          : _epicboxOffNotice(nav),
     );
     // Settings › Transactions: Link · Tor's panel while its switch is on: it starts tor for payments
     // by itself (item 2), or the Tor switch runs it; Link · HTTP's while the Tor switch is off
@@ -342,14 +338,6 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     final p = st.settings.payments;
     final torPanel = DeskFeatures.tor && p.linkTor && (st.settings.tor || torPayWantedIn(st.settings));
     final httpPanel = (!st.settings.tor || status?.httpListener == ServiceHealth.ok);
-    final box = status?.epicbox;
-    final e1On = ref.watch(deskEpic1OnProvider);
-    final others = [
-      // epic1, first of the other ways: closed until Make link; the classic panels stay as they are.
-      if (e1On) Epic1ReceivePanel(relay: box == null ? null : relayLabel(box)),
-      if (torPanel) _torPanel(st, status),
-      if (httpPanel) _httpPanel(st, status),
-    ];
     final tor = netTorState(st.settings, status);
     // The tor behind the Tor address, whoever started it.
     final torRx = torProcessState(st.settings, status);
@@ -358,76 +346,81 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     final files = st.settings.payments.directFile || st.pendingFiles > 0
         ? TourTarget(id: 'receive-files', child: TxFilesCard(offlineNode: deskOfflineUsesNode(st)))
         : null;
+    final others = [
+      if (e1Main && legacy) _legacyPanel(st, status),
+      if (e1Made != null) const Epic1OtherWays(),
+      if (e1Main) ?files,
+      if (torPanel) _torPanel(st, status),
+      if (httpPanel) _httpPanel(st, status),
+    ];
+    final mainFiles = e1Main ? null : files;
     final arriving = _arriving(st);
-    final head = ESectionHead(
+    Widget head({required bool inBar}) => ESectionHead(
       l.deskRecvOtherWays,
       top: 0,
-      trailing: EButton.ghost(label: l.deskRecvSettings, icon: EIcons.settings, size: EBtnSize.inline, onPressed: () => nav.go(DeskRoute.settingsReceiving)),
+      bottom: inBar ? 0 : null,
+      trailing: EButton.ghost(
+        key: e1Made == null ? null : const ValueKey('e1-link-settings'),
+        label: l.deskRecvSettings,
+        icon: EIcons.settings,
+        size: EBtnSize.inline,
+        onPressed: () => nav.go(DeskRoute.settingsReceiving),
+      ),
     );
     List<Widget> gap(List<Widget> xs) => [
       for (var i = 0; i < xs.length; i++) ...[if (i > 0) SizedBox(height: Sp.x3), xs[i]],
     ];
-    return EPage(
-      title: l.deskRecvTitle,
-      // How receiving connects while the Tor switch is on (tor_routes.dart). Nothing with it
-      // off: the switch names only what goes over Tor.
-      titleTrailing: DeskFeatures.tor && torWay(TorRoute.epicbox, tor) != TorWay.clearnet
-          ? TorChip(torWay(TorRoute.epicbox, tor), quiet: _torBanner(st, status))
-          : null,
-      width: EPageWidth.full,
-      actions: [_indicator(st, status)],
-      child: ConstrainedBox(
-        // Wide enough at large windows for the QR beside the Epicbox address and room for
-        // Other ways.
-        constraints: BoxConstraints(maxWidth: 1600.u),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (net != NetBlock.none) ...[_netNotice(net), SizedBox(height: Sp.x4)]
-            else if (torPanel && (torRx == TorState.starting || torRx == TorState.failed) && (torRx == TorState.starting || !ref.watch(connectionGraceProvider))) ...[_torNotice(torRx), SizedBox(height: Sp.x4)],
-            if (arriving != null) ...[_arrivalCard(arriving, nav), SizedBox(height: Sp.x4)],
-            LayoutBuilder(
-              builder: (context, box) {
-                if (box.maxWidth >= Lay.wide) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 7,
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: gap([epicbox, ?files])),
-                      ),
-                      if (others.isNotEmpty) ...[
-                        SizedBox(width: Sp.x6),
-                        Expanded(
-                          flex: 5,
-                          child: TourTarget(
-                            id: 'receive-others',
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, ...gap(others)]),
-                          ),
-                        ),
-                      ],
-                    ],
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    epicbox,
-                    if (others.isNotEmpty) ...[
-                      SizedBox(height: Sp.x8),
-                      TourTarget(
-                        id: 'receive-others',
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head, ...gap(others)]),
-                      ),
-                    ],
-                    if (files != null) ...[SizedBox(height: Sp.x3), files],
+    // Two columns (docs/desktop-ui.md, Two-column pages): the head of the side column sits in
+    // the page's top bar, so both columns' cards start on one line.
+    return LayoutBuilder(
+      builder: (context, outer) {
+        final wide = math.min(EPage.contentWidth(context, outer.maxWidth), Max.columns) >= Lay.wide;
+        final main = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: gap([epicbox, ?mainFiles]));
+        return EPage(
+          title: l.deskRecvTitle,
+          // How receiving connects while the Tor switch is on (tor_routes.dart). Nothing with it
+          // off: the switch names only what goes over Tor.
+          titleTrailing: DeskFeatures.tor && torWay(TorRoute.epicbox, tor) != TorWay.clearnet
+              ? TorChip(torWay(TorRoute.epicbox, tor), quiet: _torBanner(st, status))
+              : null,
+          width: EPageWidth.full,
+          sideHead: wide && others.isNotEmpty ? head(inBar: true) : null,
+          child: ConstrainedBox(
+            // Wide enough at large windows for the QR beside the address and room for Other
+            // ways.
+            constraints: BoxConstraints(maxWidth: Max.columns),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (net != NetBlock.none) ...[_netNotice(net), SizedBox(height: Sp.x4)]
+                else if (torPanel && (torRx == TorState.starting || torRx == TorState.failed) && (torRx == TorState.starting || !ref.watch(connectionGraceProvider))) ...[_torNotice(torRx), SizedBox(height: Sp.x4)],
+                if (arriving != null) ...[_arrivalCard(arriving, nav), SizedBox(height: Sp.x4)],
+                if (wide && others.isNotEmpty)
+                  PageColumns(
+                    main: main,
+                    side: TourTarget(
+                      id: 'receive-others',
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: gap(others)),
+                    ),
+                  )
+                else if (wide)
+                  main
+                else ...[
+                  epicbox,
+                  if (others.isNotEmpty) ...[
+                    SizedBox(height: Sp.x8),
+                    TourTarget(
+                      id: 'receive-others',
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [head(inBar: false), ...gap(others)]),
+                    ),
                   ],
-                );
-              },
+                  if (mainFiles != null) ...[SizedBox(height: Sp.x3), mainFiles],
+                ],
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -487,63 +480,6 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     );
   }
 
-  /// "Receiving" and one icon per method in its state colour; a click scrolls to its panel.
-  Widget _indicator(DeskState st, ServiceStatus? status) {
-    final l = context.l10n;
-    final methods = _methodsFor(st.settings);
-    final offline = deskNetBlock(st).byMode;
-    final lines = {
-      for (final m in methods)
-        m: status == null
-            ? null
-            : offline
-            ? MethodLine(statusOffByModeWord(l, deskNetMode(st)), EState.off)
-            : methodStateLine(l, m, status, st.settings, reachClosed: _reachClosed, epicmail: statusRelayIsEpicmail(ref, status)),
-    };
-    // The line's own word (state_language.dart), spoken: "connected", "receiving", "off".
-    String word(TxMethod m) => lines[m]?.word.toLowerCase() ?? l.deskRecvStateChecking;
-    final receiving = lines.values.any((m) => m != null && m.state != EState.off);
-    // The glyphs alone; "Receiving" stays on the card switch and in this tooltip. With
-    // every method off the header shows nothing, as it would claim receiving.
-    if (!receiving) return const SizedBox.shrink();
-    return Semantics(
-      liveRegion: true,
-      label: [for (final m in methods) l.deskRecvSemList(_name(l, m), word(m))].join(', '),
-      child: ETip(
-        l.deskRecvHeaderTip(metaLine([for (final m in methods) if (lines[m] != null && lines[m]!.state != EState.off) _name(l, m)])),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final m in methods) ...[
-            SizedBox(width: Sp.x2),
-            ETip(
-              lines[m] == null
-                  ? l.deskRecvTipChecking(_name(l, m))
-                  : lines[m]!.detail == null
-                  ? l.deskRecvTip(_name(l, m), lines[m]!.word)
-                  : l.deskRecvTipDetail(_name(l, m), lines[m]!.word, lines[m]!.detail!),
-              child: Semantics(
-                button: true,
-                label: l.deskRecvSemMethod(_name(l, m), word(m)),
-                excludeSemantics: true,
-                onTap: () => _jump(m),
-                child: EInkWell(
-                  borderRadius: BorderRadius.circular(Rad.sm),
-                  onTap: () => _jump(m),
-                  child: Padding(
-                    padding: EdgeInsets.all(2.u),
-                    child: EMethodIcon(m, lines[m]?.state ?? EState.off, size: 20.u),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-      ),
-    );
-  }
-
   Widget? _retry(TxMethod m, MethodLine line) {
     if (!line.retry) return null;
     final busy = _busy.contains(m);
@@ -556,18 +492,135 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     );
   }
 
-  Widget _epicboxPanel(DeskState st, ServiceStatus? status) {
+  /// The address Receive does not show as a code, in one row under the shown one: what it is,
+  /// the address cut in the middle, Copy and Show QR code, which swaps the two. The label and
+  /// the address share the room the buttons leave (the label at most three fifths of it, the
+  /// address the rest), so the row fits at any width and text size and the buttons end at the
+  /// card's right edge, as the card's switch and the other cards' buttons.
+  Widget _otherCode(String other, {required bool epic1}) {
+    final l = context.l10n;
+    final ts = context.ts;
+    return Row(
+      key: const ValueKey('rx-other-code'),
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: math.max(0, box.maxWidth - Sp.x3) * 0.6),
+                  child: Text(epic1 ? l.receiveEpic1Label : l.deskRecvEpicboxAddress, style: ts.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+                SizedBox(width: math.min(Sp.x3, box.maxWidth)),
+                // Read out whole; the Epicbox address keeps its test id wherever it sits.
+                Expanded(
+                  child: TrustId(
+                    epic1 ? null : TrustIds.receiveAddress,
+                    child: Semantics(
+                      label: other,
+                      excludeSemantics: true,
+                      child: Text(shortMiddle(other, keep: 28), style: ts.mono(size: Fs.sm), maxLines: 1, overflow: TextOverflow.clip),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        ECopyButton(text: other, label: epic1 ? l.deskRecvCopyEpic1 : l.deskRecvCopyEpicbox),
+        SizedBox(width: Sp.x2),
+        EButton(key: const ValueKey('rx-show-code'), label: l.deskKitQrShow, icon: EIcons.qr, size: EBtnSize.sm, onPressed: () => setState(() => _classic = !_classic)),
+      ],
+    );
+  }
+
+  /// The Epicbox listener's line: what it says, or the network mode holding it.
+  MethodLine? _epicboxLine(DeskState st, ServiceStatus? status) {
+    final l = context.l10n;
+    if (status == null) return null;
+    if (deskNetBlock(st).byMode) return MethodLine(statusOffByModeWord(l, deskNetMode(st)), EState.off, detail: l.statusOffByModeDetailNet);
+    return methodStateLine(l, TxMethod.epicbox, status, st.settings, epicmail: statusRelayIsEpicmail(ref, status));
+  }
+
+  /// Whether payments to the epic1 address can arrive: "No mailbox can be reached." while every
+  /// mailbox fails, "Listening for payments" while the listener is connected, its own state
+  /// otherwise.
+  MethodLine? _epic1Line(DeskState st, ServiceStatus? status) {
+    if (_noMailbox) return MethodLine(context.l10n.deskRecvNoMailbox, EState.risk);
+    final line = _epicboxLine(st, status);
+    return line == null || line.state != EState.ok ? line : MethodLine(context.l10n.phoneRecvListening, EState.ok, brand: line.brand);
+  }
+
+  /// Every epic1 mailbox fails: the line says so and links to the list.
+  bool get _noMailbox =>
+      noMailboxReachable(ref.watch(deskMailboxListProvider), told: ref.read(deskMailboxListProvider.notifier).told);
+
+  /// Invoices: ask a paired contact to pay.
+  bool get _invoicesOn => ref.watch(deskInvoicesShownProvider) && ref.watch(deskPairsProvider);
+
+  void _issueInvoice() => ref.read(deskNavProvider.notifier).go(DeskRoute.invoiceIssue);
+
+  /// The Legacy Epicbox address beside the epic1 panel: its switch, the address in one row
+  /// with Show as a code, and its state.
+  Widget _legacyPanel(DeskState st, ServiceStatus? status) {
+    const m = TxMethod.epicbox;
+    final l = context.l10n;
+    final addr = st.epicboxAddress;
+    final net = deskNetBlock(st);
+    final line = _epicboxLine(st, status);
+    final noServer = ref.read(hostSettingsProvider).epicboxServers.isEmpty;
+    return _MethodPanel(
+      key: _panels[m],
+      method: m,
+      title: l.deskSlSetupEpicboxOn,
+      state: line?.state ?? EState.off,
+      switchOn: _switchOn(m, status, st.settings),
+      busy: _busy.contains(m) || status == null,
+      onSwitch: status == null || net != NetBlock.none ? null : (v) => _toggle(m, v),
+      grown: true,
+      small: const SizedBox.shrink(),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (noServer)
+            _noEpicboxNotice()
+          else if (addr == null)
+            const Align(alignment: Alignment.centerLeft, child: ESpinner())
+          else if (addr.isEmpty)
+            Text(l.deskRecvAddressUnreadable, style: context.ts.small)
+          else ...[
+            _otherCode(addr, epic1: false),
+            SizedBox(height: Sp.x3),
+            if (line == null) const Align(alignment: Alignment.centerLeft, child: ESpinner()) else EStateLine(line, key: const ValueKey('rx-state-epicbox')),
+            if (status?.epicboxHealth == ServiceHealth.down && !net.byMode) ...[SizedBox(height: Sp.x3), EpicboxDownNotice(sentence: false, status: status)],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _noEpicboxNotice() {
+    final l = context.l10n;
+    return ENotice(
+      key: const ValueKey('rx-no-epicbox'),
+      title: l.deskSlNoEpicboxTitle,
+      text: l.deskSlNoEpicboxText,
+      tone: ETone.warn,
+      icon: EIcons.epicbox,
+      actions: [EButton(label: l.deskRecvSettings, icon: EIcons.settings, size: EBtnSize.inline, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.settingsReceiving))],
+    );
+  }
+
+  /// Today's Epicbox panel: epic1 off, or its address swapped in by Show as a code. [e1] is the
+  /// epic1 address while epic1 is on, in one row under the code to swap back.
+  Widget _epicboxPanel(DeskState st, ServiceStatus? status, {String? e1}) {
     const m = TxMethod.epicbox;
     final ts = context.ts;
     final l = context.l10n;
     final addr = st.epicboxAddress;
     final on = _switchOn(m, status, st.settings);
     final net = deskNetBlock(st);
-    final line = status == null
-        ? null
-        : net.byMode
-        ? MethodLine(statusOffByModeWord(l, deskNetMode(st)), EState.off, detail: l.statusOffByModeDetailNet)
-        : methodStateLine(context.l10n, m, status, st.settings, epicmail: statusRelayIsEpicmail(ref, status));
+    final line = _epicboxLine(st, status);
     final health = net.byMode ? null : status?.epicboxHealth;
     final tag = !on
         ? l.deskRecvTagPaused
@@ -577,14 +630,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     // The Epicbox list of the settings file is empty: no server, so no address and no line.
     final noServer = ref.read(hostSettingsProvider).epicboxServers.isEmpty;
     final Widget addressBox = noServer
-        ? ENotice(
-            key: const ValueKey('rx-no-epicbox'),
-            title: l.deskSlNoEpicboxTitle,
-            text: l.deskSlNoEpicboxText,
-            tone: ETone.warn,
-            icon: EIcons.epicbox,
-            actions: [EButton(label: l.deskRecvSettings, icon: EIcons.settings, size: EBtnSize.inline, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.settingsReceiving))],
-          )
+        ? _noEpicboxNotice()
         : addr == null
         ? Padding(padding: EdgeInsets.symmetric(vertical: Sp.x4), child: ESpinner(size: 20.u))
         : addr.isEmpty
@@ -599,17 +645,18 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
         Text(l.deskRecvEpicboxIntro, style: ts.bodyDim),
         SizedBox(height: Sp.x4),
         addressBox,
+        if (e1 != null && !noServer && addr != null && addr.isNotEmpty) ...[SizedBox(height: Sp.x3), _otherCode(e1, epic1: true)],
         if (!noServer) ...[
           SizedBox(height: Sp.x2),
           Text(l.deskRecvCheckSix, style: ts.caption),
           SizedBox(height: Sp.x4),
           if (line == null) const Align(alignment: Alignment.centerLeft, child: ESpinner()) else EStateLine(line, key: const ValueKey('rx-state-epicbox')),
           if (health == ServiceHealth.down) ...[SizedBox(height: Sp.x3), EpicboxDownNotice(sentence: false, status: status)],
+          // An asked amount goes in the Epicbox code; the epic1 panel asks for its own.
           SizedBox(height: Sp.x4),
           _askBlock(addr),
         ],
-        // Invoices: ask a paired contact to pay.
-        if (ref.watch(deskInvoicesShownProvider) && ref.watch(deskPairsProvider)) ...[
+        if (_invoicesOn) ...[
           SizedBox(height: Sp.x5),
           Wrap(
             spacing: Sp.x3,
@@ -620,7 +667,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
                 label: context.l10n.deskInvIssueAction,
                 icon: EIcons.request,
                 width: InvW.lg,
-                onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.invoiceIssue),
+                onPressed: _issueInvoice,
               ),
               Text(context.l10n.deskInvSetReceiveHint, style: ts.small),
             ],

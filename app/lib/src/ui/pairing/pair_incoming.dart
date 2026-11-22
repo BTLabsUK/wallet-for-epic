@@ -12,7 +12,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../contacts.dart';
 import '../../errors.dart';
 import '../../history/domain_check_book.dart' show DomainStatus;
 import '../../key_picture.dart';
@@ -26,10 +25,9 @@ import '../../tor_build.dart';
 import '../../updater.dart' show updateProvider;
 import '../../wallet_service.dart';
 import '../common.dart';
-import '../address_view.dart' show ShortAddressText;
 import '../key_picture.dart';
 import '../kit/kit_button.dart';
-import '../kit/kit_chip.dart';
+import '../kit/kit_copy.dart';
 import '../kit/kit_group.dart';
 import '../kit/kit_icons.dart';
 import '../kit/kit_row.dart';
@@ -39,6 +37,7 @@ import '../kit/kit_tokens.dart';
 import '../theme/tokens.dart';
 import '../../trust_ids.dart';
 import 'pair_flow.dart';
+import 'pair_peer.dart';
 import 'invite_links.dart';
 import 'pair_check.dart';
 import 'pairing_clip_offer.dart';
@@ -53,6 +52,7 @@ const Key incomingSourceKey = ValueKey('incoming-source');
 const Key incomingSeenAsKey = ValueKey('incoming-seen-as');
 const Key incomingExpiresKey = ValueKey('incoming-expires');
 const Key waitingCancelKey = ValueKey('waiting-cancel');
+const Key waitingStatusKey = ValueKey('waiting-status');
 const Key waitingAnswerBoxKey = ValueKey('waiting-answer-box');
 const Key waitingShareKey = ValueKey('waiting-share');
 const Key waitingFinishFieldKey = ValueKey('waiting-finish-field');
@@ -159,15 +159,14 @@ Future<void> showIncomingInvite(
     builder: (_) => IncomingInviteSheet(preview: preview, contact: contact, source: source),
   );
   if (answered == null || !context.mounted) return;
-  final screen = PairingWaitingScreen(pairingId: answered.id, name: preview.name);
+  final screen = PairingWaitingScreen(pairingId: answered.id, name: preview.name, inviteKey: preview.inviteKey);
   final nav = Navigator.of(context);
   await (replace ? nav.pushReplacement(MaterialPageRoute<void>(builder: (_) => screen)) : nav.push(MaterialPageRoute<void>(builder: (_) => screen)));
 }
 
 /// The sheet, in two forms: from a contact (the request's sender is in Contacts: avatar, "In
 /// your contacts", the sender address) or by code (the name alone, no chip). When the invite
-/// has a key, its key picture takes the avatar's place; a BT Labs service shows its listed
-/// name and a green check after it instead of the claimed name. Under it what pairing does,
+/// has a key, its key picture takes the avatar's place. Under it what pairing does,
 /// then the facts the invite really carries: its server, how it came, the time it has left.
 /// Pair · Not now; no name field, no invoice switch. Pops with the answered record.
 class IncomingInviteSheet extends ConsumerStatefulWidget {
@@ -186,15 +185,6 @@ class IncomingInviteSheet extends ConsumerStatefulWidget {
 class _IncomingInviteSheetState extends ConsumerState<IncomingInviteSheet> {
   bool _busy = false;
 
-  /// The contact the request came from, when its sender is in Contacts.
-  Contact? _sender() {
-    final from = widget.preview.fromAddress;
-    if (from == null) return widget.contact;
-    final contacts = ref.read(contactsProvider).value ?? const <Contact>[];
-    final key = epicboxKey(from);
-    return contacts.where((c) => c.epicbox != null && epicboxKey(c.epicbox!) == key).firstOrNull ?? widget.contact;
-  }
-
   Future<void> _pair() async {
     final l = context.l10n;
     final name = await seenAsForWire(ref);
@@ -206,7 +196,7 @@ class _IncomingInviteSheetState extends ConsumerState<IncomingInviteSheet> {
         (api) => api.acceptInvite(
           token: widget.preview.token,
           name: name,
-          contactId: _sender()?.id,
+          contactId: widget.contact?.id,
           byHand: ref.read(pairNetProvider) != PairNet.online,
         ),
       );
@@ -229,20 +219,15 @@ class _IncomingInviteSheetState extends ConsumerState<IncomingInviteSheet> {
     final l = context.l10n;
     final t = context.tokens;
     final p = widget.preview;
-    final sender = p.isRequest ? _sender() : null;
-    // A key on the BT Labs list is a service of ours: its listed name replaces the claimed one.
     final key = p.inviteKey;
-    final btlabs = sender == null && key != null ? btLabsKeyOf(key) : null;
-    final name = sender?.name ?? btlabs?.name ?? p.name;
-    final noName = sender == null && btlabs == null && isUnnamed(p.name);
-    // No name at all: the start of the sender's address when a request carries it, else Unknown.
-    final tag = walletTag(p.fromAddress);
-    final unnamedLabel = tag == null ? l.commonUnknown : l.phonePairUnnamedShort(tag);
+    final name = p.name;
+    final noName = isUnnamed(p.name);
+    final unnamedLabel = l.commonUnknown;
     final shown = noName ? unnamedLabel : name;
     final seenAs = ref.watch(pairingSeenAsProvider).value ?? '';
     final ownLabel = ownWalletLabel(l, ref);
     final host = relayHostOf(p.homeRelay);
-    final source = inviteSourceText(l, widget.source, request: p.isRequest);
+    final source = inviteSourceText(l, widget.source);
     return kitId(
       TrustIds.pairflowInviteSheet,
       KitSheet(
@@ -258,38 +243,31 @@ class _IncomingInviteSheetState extends ConsumerState<IncomingInviteSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                if (key != null) KeyPictureView(picture: KeyPicture.of(key), size: 56, framed: true) else PairAvatar(name: noName ? unnamedLabel : name, size: 56),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            // The picture, the name and the text sit at the title's 20; the group takes the gutter.
+            Padding(
+              padding: const EdgeInsetsDirectional.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          Flexible(child: Text(shown, style: KitType.rowTitle.copyWith(color: t.text), maxLines: 2, overflow: TextOverflow.ellipsis)),
-                          if (btlabs != null) ...[
-                            const SizedBox(width: 6),
-                            VerifiedCheck(label: l.pairVerifiedService, colour: t.ok),
+                      if (key != null) KeyPictureView(picture: KeyPicture.of(key), size: 56, framed: true) else PairAvatar(name: noName ? unnamedLabel : name, size: 56),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(shown, style: KitType.rowTitle.copyWith(color: t.text), maxLines: 2, overflow: TextOverflow.ellipsis),
                           ],
-                        ],
+                        ),
                       ),
-                      if (sender != null) ...[
-                        const PairGap(6),
-                        KitChip(l.pairInContacts, icon: KitIcons.contact, info: true),
-                      ],
                     ],
                   ),
-                ),
-              ],
+                  const PairGap(14),
+                  Text(l.pairIncomingBody(shown), style: KitType.body.copyWith(color: t.dim)),
+                ],
+              ),
             ),
-            if (p.fromAddress case final from?) ...[
-              const PairGap(8),
-              ShortAddressText(from, style: KitType.rowSub.copyWith(color: t.dim)),
-            ],
-            const PairGap(14),
-            Text(p.isRequest ? l.pairIncomingBodyRequest(shown) : l.pairIncomingBody(shown), style: KitType.body.copyWith(color: t.dim)),
             const PairGap(14),
             KitGroup(
               onSheet: true,
@@ -300,7 +278,11 @@ class _IncomingInviteSheetState extends ConsumerState<IncomingInviteSheet> {
                     key: incomingServerKey,
                     title: l.pairIncomingServer,
                     size: KitRowSize.sheet,
-                    trailing: Flexible(child: Text(host, style: KitType.rowSub.copyWith(fontFamily: t.monoFamily, color: t.text), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    // The host takes three quarters of the row: an ordinary one shows whole on a 360 phone.
+                    trailing: Flexible(
+                      flex: 3,
+                      child: Text(host, style: KitType.rowSub.copyWith(fontFamily: t.monoFamily, color: t.text), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
                   ),
                 KitRow(
                   key: incomingSeenAsKey,
@@ -327,23 +309,27 @@ class _IncomingInviteSheetState extends ConsumerState<IncomingInviteSheet> {
   }
 }
 
-/// The answerer's wait for the confirm (RFC 7.3, 8.2): "Pairing with Anna…", Cancel,
-/// collects every 5 s while open. After [pairReplyFallbackAfter] (at once when Epicbox is off
+/// The answerer's wait for the confirm (RFC 7.3, 8.2): the contact (its key picture and name)
+/// over one status line, Cancel, collects every 5 s while open. A contact that claims a domain
+/// keeps the same block while the domain is asked ("Checking shop.example…"). After [pairReplyFallbackAfter] (at once when Epicbox is off
 /// or the wallet is Offline, or the relay did not take the answer) the Your answer box: a QR,
 /// Share / Copy, and a field for the finish code that comes back by hand. The confirm opens
 /// the words check (a request ends Verified with a notice instead). It can be closed: the
 /// pairing goes on in the background.
 ///
 /// The screen stays one route from the answer to the end: the wait, then the words at once (a
-/// name service's code check or a contact's proven domain take over the same screen when they
-/// arrive), then the result, each step giving way to the next in place.
+/// contact's proven domain takes over the same screen when it
+/// arrives), then the result, each step giving way to the next in place.
 class PairingWaitingScreen extends ConsumerStatefulWidget {
-  const PairingWaitingScreen({super.key, required this.pairingId, this.name = ''});
+  const PairingWaitingScreen({super.key, required this.pairingId, this.name = '', this.inviteKey});
 
   final String pairingId;
 
   /// The inviter's name from its code, until the records have it.
   final String name;
+
+  /// The key the invite carried: its picture stands for the contact on every step.
+  final Uint8List? inviteKey;
 
   @override
   ConsumerState<PairingWaitingScreen> createState() => _PairingWaitingScreenState();
@@ -360,6 +346,9 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
 
   /// The result is Verified by the domain, not by the words.
   bool _byDomain = false;
+
+  /// The domain being asked now, the confirm in and the words held back for it.
+  String? _checking;
   void Function()? _unboost;
   Timer? _slow;
   bool _late = false;
@@ -426,6 +415,8 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
     // The sender's domain is asked first, the wait staying up: a proof ends Verified with no
     // words shown; no proof by the cap, the words.
     if (record != null && record.domainProvable) {
+      final asked = record.peerDomain;
+      if (asked != null && asked.isNotEmpty && record.domainStatus != DomainStatus.refused) setState(() => _checking = asked);
       await holdForDomain(api, record);
       if (!mounted) return;
       try {
@@ -457,9 +448,12 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
     _unboost?.call();
     _unboost = null;
     _slow?.cancel();
-    // The words at once: a domain's proof (started by the service) or a name service's hello
-    // upgrades this same screen when it arrives.
-    setState(() => _stage = _Stage.words);
+    // The words at once: a domain's proof (started by the service) upgrades this same screen
+    // when it arrives.
+    setState(() {
+      _checking = null;
+      _stage = _Stage.words;
+    });
   }
 
   /// The words matched: the result, in place.
@@ -509,10 +503,15 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
     }
   }
 
-  Future<void> _share({required bool copy}) async {
+  /// The reply message, or null before the reply link is made.
+  String? _message() {
     final link = _link;
-    if (link == null) return;
-    await sharePairingMessage(context, ref, context.l10n.pairReplyMessage(link), copy: copy);
+    return link == null ? null : context.l10n.pairReplyMessage(link);
+  }
+
+  Future<void> _share() async {
+    final text = _message();
+    if (text != null) await sharePairingMessage(ref, text);
   }
 
   Future<void> _pasteFinish() async {
@@ -578,13 +577,20 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
     final link = _link;
     final Widget step = switch (_stage) {
       _Stage.waiting => _waiting(l, t, name: name, byHand: byHand, canShare: canShare, link: link),
-      _Stage.words => CheckWordsScreen(pairingId: widget.pairingId, onMatched: _matched, onDomainVerified: _provenLate),
-      _Stage.result => PairingResultScreen(pairingId: widget.pairingId, domain: _byDomain ? _domain : null, onCheckNow: () => setState(() => _stage = _Stage.words)),
+      _Stage.words => CheckWordsScreen(pairingId: widget.pairingId, inviteKey: widget.inviteKey, onMatched: _matched, onDomainVerified: _provenLate),
+      _Stage.result => PairingResultScreen(
+        pairingId: widget.pairingId,
+        domain: _byDomain ? _domain : null,
+        inviteKey: widget.inviteKey,
+        onCheckNow: () => setState(() => _stage = _Stage.words),
+      ),
     };
     return PairFlowStage(stepKey: _stage, child: step);
   }
 
   Widget _waiting(AppLocalizations l, WalletTokens t, {required String name, required bool byHand, required bool canShare, required String? link}) {
+    // The confirm is in and the contact's domain is being asked: the words wait for it.
+    final checking = _checking;
     return PairFlowPage(
       title: l.pairWaitingTitleShort,
       leadingId: TrustIds.pairflowWaitingClose,
@@ -593,23 +599,23 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
         label: l.commonCancel,
         kind: KitButtonKind.quiet,
         semanticsId: TrustIds.pairflowWaitingCancel,
-        onPressed: _cancel,
+        // The pairing is made once the confirm is in: nothing left to cancel while the domain answers.
+        onPressed: checking == null ? _cancel : null,
       ),
       children: [
-        const PairGap(10),
-        Semantics(
-          header: true,
-          liveRegion: true,
-          child: Row(
-            children: [
-              const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
-              const SizedBox(width: 12),
-              Expanded(child: Text(l.pairPairingWith(name), style: KitType.sheetTitle.copyWith(color: t.text))),
-            ],
-          ),
+        PairPeerBlock(
+          name: name,
+          inviteKey: widget.inviteKey,
+          statusKey: waitingStatusKey,
+          // A wait that went past the fallback can last: no endless spinner.
+          mark: checking == null && byHand ? PairPeerMark.waiting : PairPeerMark.busy,
+          status: checking == null ? l.pairWaitingAnswer : l.deskPairDomainChecking(checking),
+          // Over the answer to hand over, the card says what to do: the block makes room for it.
+          note: checking != null ? l.deskPairDomainCheckingNote(checking) : (byHand ? null : l.pairWaitingBody),
+          compact: byHand && checking == null,
         ),
-        if (byHand) ...[
-          const PairGap(18),
+        if (byHand && checking == null) ...[
+          const PairGap(10),
           PairCard(
             key: waitingAnswerBoxKey,
             children: [
@@ -628,25 +634,34 @@ class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: KitButton(
-                              key: waitingShareKey,
-                              label: canShare ? l.commonShare : l.commonCopy,
-                              icon: canShare ? KitIcons.share : KitIcons.copy,
-                              small: true,
-                              semanticsId: TrustIds.pairflowWaitingShare,
-                              onPressed: () => _share(copy: !canShare),
-                            ),
+                            child: canShare
+                                ? KitButton(
+                                    key: waitingShareKey,
+                                    label: l.commonShare,
+                                    icon: KitIcons.share,
+                                    small: true,
+                                    semanticsId: TrustIds.pairflowWaitingShare,
+                                    onPressed: _share,
+                                  )
+                                : KitCopyButton(
+                                    key: waitingShareKey,
+                                    text: _message,
+                                    secret: true,
+                                    label: l.commonCopy,
+                                    kind: KitButtonKind.gold,
+                                    small: true,
+                                    semanticsId: TrustIds.pairflowWaitingShare,
+                                  ),
                           ),
                           if (canShare) ...[
                             const SizedBox(width: 8),
                             Expanded(
-                              child: KitButton(
+                              child: KitCopyButton(
+                                text: _message,
+                                secret: true,
                                 label: l.commonCopy,
-                                icon: KitIcons.copy,
                                 small: true,
-                                kind: KitButtonKind.quiet,
                                 semanticsId: TrustIds.pairflowWaitingCopy,
-                                onPressed: () => _share(copy: true),
                               ),
                             ),
                           ],
@@ -744,10 +759,15 @@ class _FinishCodeScreenState extends ConsumerState<FinishCodeScreen> {
     super.dispose();
   }
 
-  Future<void> _share({required bool copy}) async {
+  /// The finish link message, or null before the link is made.
+  String? _message() {
     final link = _link;
-    if (link == null) return;
-    await sharePairingMessage(context, ref, context.l10n.pairFinishLinkMessage(link), copy: copy);
+    return link == null ? null : context.l10n.pairFinishLinkMessage(link);
+  }
+
+  Future<void> _share() async {
+    final text = _message();
+    if (text != null) await sharePairingMessage(ref, text);
   }
 
   void _check() => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => CheckWordsScreen(pairingId: widget.pairingId)));
@@ -767,13 +787,23 @@ class _FinishCodeScreenState extends ConsumerState<FinishCodeScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          KitButton(
-            key: finishScreenShareKey,
-            label: canShare ? l.commonShare : l.commonCopy,
-            icon: canShare ? KitIcons.share : KitIcons.copy,
-            semanticsId: TrustIds.pairflowFinishScreenShare,
-            onPressed: link == null ? null : () => _share(copy: !canShare),
-          ),
+          if (canShare)
+            KitButton(
+              key: finishScreenShareKey,
+              label: l.commonShare,
+              icon: KitIcons.share,
+              semanticsId: TrustIds.pairflowFinishScreenShare,
+              onPressed: link == null ? null : _share,
+            )
+          else
+            KitCopyButton(
+              key: finishScreenShareKey,
+              text: link == null ? null : _message,
+              secret: true,
+              label: l.commonCopy,
+              kind: KitButtonKind.gold,
+              semanticsId: TrustIds.pairflowFinishScreenShare,
+            ),
           const PairGap(10),
           KitButton(
             key: finishScreenCheckKey,

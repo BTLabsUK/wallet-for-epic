@@ -105,7 +105,6 @@ abstract final class TrustIds {
   static const restoreContinue = 'g4.restore.continue';
   static const restorePassword = 'g4.restore.password';
   static const restorePasswordConfirm = 'g4.restore.passwordConfirm';
-  static const updatestripHide = 'g4.updatestrip.hide';
   static const nav = 'g4.nav';
   static const settingsBack = 'g4.settings.back';
   static const contactsAdd = 'g4.contacts.add';
@@ -139,9 +138,6 @@ abstract final class TrustIds {
   static const pairContactRemoveok = 'pair.contact.removeok';
   static const pairContactCheck = 'pair.contact.check';
   static const pairContactPair = 'pair.contact.pair';
-  static const pairRequestSend = 'pair.request.send';
-  static const pairRequestsRow = 'pair.requests.row';
-  static const pairRequestsPair = 'pair.requests.pair';
   static const invContactIssue = 'inv.contact.issue';
   static const invIssueAmount = 'inv.issue.amount';
   static const invIssueSend = 'inv.issue.send';
@@ -208,7 +204,6 @@ abstract final class TrustIds {
   static const txIpNewcode = 'tx.ip.newcode';
   static const txIpReceive = 'tx.ip.receive';
   static const txIpPay = 'tx.ip.pay';
-  static const txIpUseserver = 'tx.ip.useserver';
   static const txIpDone = 'tx.ip.done';
   static const e1CopyLink = 'g4.e1.copy_link';
   static const e1AskAmount = 'g4.e1.ask_amount';
@@ -219,7 +214,6 @@ abstract final class TrustIds {
   static const e1PayInPerson = 'g4.e1.pay_in_person';
   static const e1Send = 'g4.e1.send';
   static const e1CancelUnlock = 'g4.e1.cancel_unlock';
-  static const e1TryNext = 'g4.e1.try_next';
   static const settingsPageBack = 'g4.settings.page.back';
   static const settingsPageHelp = 'g4.settings.page.help';
   static const settingsHelpSheet = 'g4.settings.help.sheet';
@@ -316,7 +310,7 @@ abstract final class TrustIds {
   static const payRepost = 'g4.pay.repost';
   static const paySendAgainUndelivered = 'g4.pay.send-again-undelivered';
   static const payDeviceRelease = 'g4.pay.device-release';
-  static const payRelease = 'g4.pay.release';
+  static const payRecover = 'g4.pay.recover';
   static const payCancel = 'g4.pay.cancel';
   static const paySendAgain = 'g4.pay.send-again';
   static const pinKey0 = 'g4.pin.key.0';
@@ -476,16 +470,6 @@ abstract final class TrustIds {
   static const pairflowCpPairAgainUnproven = 'g4.pairflow.cp_pair_again_unproven';
   static const pairflowCpHeldCancel = 'g4.pairflow.cp_held_cancel';
   static const pairflowSendCheck = 'g4.pairflow.send_check';
-  static const pairflowNsJoin = 'g4.pairflow.ns_join';
-  static const pairflowNsNotNow = 'g4.pairflow.ns_not_now';
-  static const pairflowNsCheckClose = 'g4.pairflow.ns_check_close';
-  static const pairflowNsMatch = 'g4.pairflow.ns_match';
-  static const pairflowNsNoMatch = 'g4.pairflow.ns_no_match';
-  static const pairflowNsRemoveSheet = 'g4.pairflow.ns_remove_sheet';
-  static const pairflowNsRemoveConfirm = 'g4.pairflow.ns_remove_confirm';
-  static const pairflowNsRemoveKeep = 'g4.pairflow.ns_remove_keep';
-  static const pairflowNsLeave = 'g4.pairflow.ns_leave';
-  static const pairflowNsBlockJoin = 'g4.pairflow.ns_block_join';
   static const tabActivity = 'g4.tab.activity';
   static const tabScan = 'g4.tab.scan';
   static const homeStatus = 'g4.home.status';
@@ -516,7 +500,6 @@ abstract final class TrustIds {
   static const receiveOther = 'g4.receive.other';
   static const receiveOtherSheet = 'g4.receive.other-sheet';
   static const receiveOtherInPerson = 'g4.receive.other-in-person';
-  static const receiveOtherEpic1 = 'g4.receive.other-epic1';
   static const receiveOtherFile = 'g4.receive.other-file';
   static const receiveOtherTor = 'g4.receive.other-tor';
   static const receiveOtherCancel = 'g4.receive.other-cancel';
@@ -538,7 +521,6 @@ abstract final class TrustIds {
   static const contactCopyAddress = 'g4.contact.copy_address';
   static const payCopyAddress = 'g4.pay.copy-address';
   static const payCopyExplorer = 'g4.pay.copy-explorer';
-  static const tourOfferShow = 'g4.tour.offer.show';
   static const pinCancel = 'g4.pin.cancel';
   static const pinChooseDifferent = 'g4.pin.choose-different';
   static const unlockSwitchMode = 'g4.unlock.switch-mode';
@@ -564,10 +546,7 @@ abstract final class TrustIds {
   static const qrscanHelp = 'g4.qrscan.help';
   static const restoreScanClose = 'g4.restore.scan-close';
   static const receiveCodeQr = 'g4.receive.code-qr';
-  static const tourOfferClose = 'g4.tour.offer.close';
   static const fileCancel = 'g4.file.cancel';
-  static const homeBackupReminder = 'g4.home.backup_reminder';
-  static const homeBackupReminderClose = 'g4.home.backup_reminder_close';
   static const pairflowInviteNameRow = 'g4.pairflow.invite_name_row';
   static const homeChange = 'g4.home.change';
   static const advancedAnnouncements = 'g4.advanced.announcements';
@@ -686,7 +665,6 @@ abstract final class TrustIds {
     'g4.restore.continue',
     'g4.restore.password',
     'g4.restore.passwordConfirm',
-    'g4.updatestrip.hide',
     'g4.nav',
     'g4.settings.back',
     'g4.contacts.add',
@@ -720,9 +698,6 @@ abstract final class TrustIds {
     'pair.contact.removeok',
     'pair.contact.check',
     'pair.contact.pair',
-    'pair.request.send',
-    'pair.requests.row',
-    'pair.requests.pair',
     'inv.contact.issue',
     'inv.issue.amount',
     'inv.issue.send',
@@ -789,7 +764,6 @@ abstract final class TrustIds {
     'tx.ip.newcode',
     'tx.ip.receive',
     'tx.ip.pay',
-    'tx.ip.useserver',
     'tx.ip.done',
     'g4.e1.copy_link',
     'g4.e1.ask_amount',
@@ -800,7 +774,6 @@ abstract final class TrustIds {
     'g4.e1.pay_in_person',
     'g4.e1.send',
     'g4.e1.cancel_unlock',
-    'g4.e1.try_next',
     'g4.settings.page.back',
     'g4.settings.page.help',
     'g4.settings.help.sheet',
@@ -897,7 +870,7 @@ abstract final class TrustIds {
     'g4.pay.repost',
     'g4.pay.send-again-undelivered',
     'g4.pay.device-release',
-    'g4.pay.release',
+    'g4.pay.recover',
     'g4.pay.cancel',
     'g4.pay.send-again',
     'g4.pin.key.0',
@@ -1057,16 +1030,6 @@ abstract final class TrustIds {
     'g4.pairflow.cp_pair_again_unproven',
     'g4.pairflow.cp_held_cancel',
     'g4.pairflow.send_check',
-    'g4.pairflow.ns_join',
-    'g4.pairflow.ns_not_now',
-    'g4.pairflow.ns_check_close',
-    'g4.pairflow.ns_match',
-    'g4.pairflow.ns_no_match',
-    'g4.pairflow.ns_remove_sheet',
-    'g4.pairflow.ns_remove_confirm',
-    'g4.pairflow.ns_remove_keep',
-    'g4.pairflow.ns_leave',
-    'g4.pairflow.ns_block_join',
     'g4.tab.activity',
     'g4.tab.scan',
     'g4.home.status',
@@ -1097,7 +1060,6 @@ abstract final class TrustIds {
     'g4.receive.other',
     'g4.receive.other-sheet',
     'g4.receive.other-in-person',
-    'g4.receive.other-epic1',
     'g4.receive.other-file',
     'g4.receive.other-tor',
     'g4.receive.other-cancel',
@@ -1119,7 +1081,6 @@ abstract final class TrustIds {
     'g4.contact.copy_address',
     'g4.pay.copy-address',
     'g4.pay.copy-explorer',
-    'g4.tour.offer.show',
     'g4.pin.cancel',
     'g4.pin.choose-different',
     'g4.unlock.switch-mode',
@@ -1145,10 +1106,7 @@ abstract final class TrustIds {
     'g4.qrscan.help',
     'g4.restore.scan-close',
     'g4.receive.code-qr',
-    'g4.tour.offer.close',
     'g4.file.cancel',
-    'g4.home.backup_reminder',
-    'g4.home.backup_reminder_close',
     'g4.pairflow.invite_name_row',
     'g4.home.change',
     'g4.advanced.announcements',

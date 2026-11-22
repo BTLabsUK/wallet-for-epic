@@ -97,6 +97,14 @@ void main() {
       expect(hits('x@y@$sampleRelay'), isTrue);
     });
 
+    test('a host a file names is a known service host, whole, without case', () {
+      expect(rules.names(sampleRelay), isTrue);
+      expect(rules.names(' EPICBOX.Exchange.Invalid '), isTrue);
+      expect(rules.names('x.$sampleRelay'), isFalse);
+      expect(rules.names('${sampleRelay}x'), isFalse);
+      expect(ServiceRules.none.names(sampleRelay), isFalse);
+    });
+
     test('guidance is read-only', () {
       final guidance = matchService('$_key@$sampleRelay', rules)!;
       expect(() => guidance.hints.clear(), throwsUnsupportedError);

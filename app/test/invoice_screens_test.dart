@@ -6,9 +6,10 @@
 import 'dart:async';
 
 import 'package:epic_wallet/src/amount.dart';
+import 'package:epic_wallet/src/contacts.dart' show contactsProvider;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
-import 'package:epic_wallet/src/onion_notice.dart' show markOnionNoticeSeen;
+import 'package:epic_wallet/src/address_notice.dart' show markNewWalletNoticesSeen;
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
@@ -22,7 +23,7 @@ import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/settings_history.dart';
 import 'support/fake_history_files.dart';
 import 'package:epic_wallet/src/ui/settings_invoices.dart';
-import 'package:epic_wallet/src/ui/kit/kit_headers.dart' show KitPageHeader;
+import 'package:epic_wallet/src/ui/kit/kit_headers.dart' show KitFlowHeader, KitIconButton, KitPageHeader;
 import 'package:epic_wallet/src/ui/kit/kit_button.dart';
 import 'package:epic_wallet/src/ui/kit/kit_icons.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
@@ -76,15 +77,23 @@ class _NoPrice implements PriceSource {
 final class _NoticeLog extends ProviderObserver {
   _NoticeLog(this.texts);
   final List<String> texts;
+  int? _last;
+
+  void _add(NoticeBoard board) {
+    final n = board.latest;
+    if (n == null || n.id == _last) return;
+    _last = n.id;
+    texts.add(n.text);
+  }
 
   @override
   void didUpdateProvider(ProviderObserverContext context, Object? previous, Object? value) {
-    if (context.provider == noticeProvider && value is Notice) texts.add(value.text);
+    if (context.provider == noticeProvider && value is NoticeBoard) _add(value);
   }
 
   @override
   void didAddProvider(ProviderObserverContext context, Object? value) {
-    if (context.provider == noticeProvider && value is Notice) texts.add(value.text);
+    if (context.provider == noticeProvider && value is NoticeBoard) _add(value);
   }
 }
 
@@ -155,7 +164,7 @@ class _Harness {
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
     // Home's Tor address toast has been seen: it would take the notices' place.
-    await markOnionNoticeSeen(store, chain: config.chain.name, walletId: config.walletId);
+    await markNewWalletNoticesSeen(store, chain: config.chain.name, walletId: config.walletId);
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
@@ -209,7 +218,7 @@ class _Harness {
 /// The text of the visible notice.
 String? _notice(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(Navigator).first))
-        .read(noticeProvider)
+        .read(noticeProvider).latest
         ?.text;
 
 /// Text inside a row's rich line.
@@ -353,8 +362,11 @@ void main() {
       await tester.tap(find.text(_l.invoiceApprove));
       await tester.pumpAndSettle();
       expect(find.text(_l.invoicePinReason), findsNothing);
-      // The review's header leaves with its close button.
-      await tester.tap(find.byIcon(KitIcons.close));
+      // The review's header leaves with its close button (the passing notice under the bar has its own).
+      await tester.tap(find.descendant(
+        of: find.descendant(of: find.byType(KitFlowHeader), matching: find.byType(KitIconButton)),
+        matching: find.byIcon(KitIcons.close),
+      ));
       await tester.pumpAndSettle();
       expect(find.text('Anna'), findsNothing, reason: 'the open list dropped it');
     });
@@ -391,7 +403,28 @@ void main() {
       h.session.invoiceEventsController.add(const InvoiceEvent(kind: InvoiceEventKind.receiveSuperseded, slateId: 'x'));
       await tester.pumpAndSettle();
       expect(h.notices, isEmpty);
-      expect(h.container(tester).read(noticeProvider), isNull);
+      expect(h.container(tester).read(noticeProvider).latest, isNull);
+    });
+
+    testWidgets('a refused payment names its sender: the contact, else the short key, else no one', (tester) async {
+      final h = _Harness();
+      // Home's entry is the one that words the notices.
+      await h.pump(tester, const Scaffold(body: InvoicesEntry(visible: false)));
+      final key = _shop.split('@').first;
+      void refused(String slateId, ReceiptCap cap, {String? sender}) =>
+          h.session.invoiceEventsController.add(InvoiceEvent(kind: InvoiceEventKind.paymentRefused, slateId: slateId, receiptCap: cap, sender: sender));
+      refused('r1', ReceiptCap.total);
+      await tester.pumpAndSettle();
+      refused('r2', ReceiptCap.total, sender: key);
+      await tester.pumpAndSettle();
+      await h.container(tester).read(contactsProvider.notifier).save(Contact(id: '', name: 'Shop', address: _shop));
+      refused('r3', ReceiptCap.perSender, sender: key);
+      await tester.pumpAndSettle();
+      expect(h.notices, [
+        _l.deskInvNoticePaymentRefused,
+        _l.deskInvNoticePaymentRefusedFrom(shortAddress(key, relay: false)),
+        _l.deskInvNoticePaymentRefusedSenderFrom('Shop'),
+      ]);
     });
 
     testWidgets('shows an empty state per segment, each with its next step', (
@@ -935,7 +968,7 @@ void main() {
           .read(pendingInvoicesProvider.notifier)
           .refresh();
       await tester.pumpAndSettle();
-      final notice = h.container(tester).read(noticeProvider)!;
+      final notice = h.container(tester).read(noticeProvider).latest!;
       expect(notice.text, _l.invoiceNoticeWithdrawnPaid);
       expect(notice.level, NoticeLevel.warning);
       expect(h.session.cancelledTxIds, isEmpty, reason: 'never on its own');

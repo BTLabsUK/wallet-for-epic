@@ -232,7 +232,7 @@
   "@deskSendAdvSplit": {
     "description": "Title of the switch (and its screen reader label) that splits the change into several outputs, on Send › Advanced."
   },
-  "deskSendAdvSplitText": "Returns the change as several outputs when few would be left, so the next send does not wait.",
+  "deskSendAdvSplitText": "Returns the change as several outputs when few would be left, so the next payment does not wait.",
   "@deskSendAdvSplitText": {
     "description": "Description of the Split change switch on Send › Advanced."
   },
@@ -256,7 +256,7 @@
   "@deskSendPickOpen": {
     "description": "Button (empty state and dialog footer) that opens the Contacts page."
   },
-  "deskSendPickNoMatch": "No contact matches \"{query}\".",
+  "deskSendPickNoMatch": "No contact matches “{query}”.",
   "@deskSendPickNoMatch": {
     "description": "Shown in the Choose contact dialog when the search finds nothing. {query} is what the user typed.",
     "placeholders": {
@@ -388,7 +388,7 @@
   "@deskSendEpicboxOff": {
     "description": "Title of the warning notice on Send when Epicbox receiving is off."
   },
-  "deskSendEpicboxOffTab": "Turn on Epicbox receiving to send by Epicbox, or use {method}.",
+  "deskSendEpicboxOffTab": "Turn on Legacy Epicbox address to send by Epicbox, or use {method}.",
   "@deskSendEpicboxOffTab": {
     "description": "Send page notice when Epicbox receiving is off. {method} is the Direct · File tab's own name, exactly as the tab shows it.",
     "placeholders": {
@@ -398,7 +398,7 @@
       }
     }
   },
-  "deskSendEpicboxTurnOn": "Turn on Epicbox receiving",
+  "deskSendEpicboxTurnOn": "Turn on Legacy Epicbox address",
   "@deskSendEpicboxTurnOn": {
     "description": "Button in that notice."
   },
@@ -529,10 +529,6 @@
   "deskSendHintSent": "Sent.",
   "@deskSendHintSent": {
     "description": "Line under the Review send button after a send went out."
-  },
-  "deskSendHintQueued": "Queued. Enter a new amount and recipient to send again.",
-  "@deskSendHintQueued": {
-    "description": "Line under the Review send button after a payment to a pairing was queued while Epicbox is off: it goes out when Epicbox is back on."
   },
   "deskSendHintNode": "Waiting for the node to sync.",
   "@deskSendHintNode": {

@@ -19,9 +19,15 @@
   "@deskRailPaymentsWait": {
     "description": "Line in the sidebar Epicbox hover card when the Epicbox server does not answer: incoming payments are held until it is back."
   },
-  "deskRailOpenEpicbox": "Open Epicbox receiving",
+  "deskRailOpenEpicbox": "Open {name}",
   "@deskRailOpenEpicbox": {
-    "description": "Last line of the sidebar Epicbox hover card: a click opens the Epicbox receiving settings."
+    "description": "Button in the status bar's Epicbox popover: opens that service's receiving settings. {name} is the row's product name, Epicmail or Epicbox; keep it as it is.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Epicmail"
+      }
+    }
   },
   "deskRailStarting": "Starting",
   "@deskRailStarting": {
@@ -224,17 +230,17 @@
   "@deskTourSendTitle": {
     "description": "Title of the tour card for this page (first-unlock tour). Short."
   },
-  "deskTourSendText": "Pay an Epicbox address, or make a payment file for someone to sign. A review comes before anything leaves.",
+  "deskTourSendText": "Pay an address, a payment link or a contact, or make a payment file for someone to sign. A review comes before anything leaves.",
   "@deskTourSendText": {
-    "description": "Text of the Send step of the first-run tour. Names only what is visible by default."
+    "description": "Text of the Send step of the first-run tour. Names only what is visible by default: the To field takes an address (epic1 or Legacy Epicbox), a payment link or a contact; Pay with a file makes a payment file."
   },
   "deskTourReceiveTitle": "Receive",
   "@deskTourReceiveTitle": {
     "description": "Title of the tour card for this page (first-unlock tour). Short."
   },
-  "deskTourReceiveText": "This wallet’s Epicbox address: share it to be paid. Payment files to sign or finalize are below it.",
+  "deskTourReceiveText": "This wallet’s epic1 address, for payments over Epicmail: share it to be paid. The Legacy Epicbox address and payment files are under Other ways to receive.",
   "@deskTourReceiveText": {
-    "description": "Text of the Receive step of the first-run tour."
+    "description": "Text of the Receive step of the first-run tour. The step points at the epic1 address panel; Legacy Epicbox address (deskSlSetupEpicboxOn) and Other ways to receive (deskRecvOtherWays) are labels on the page: use the same words as those labels."
   },
   "deskTourInvoicesTitle": "Invoices",
   "@deskTourInvoicesTitle": {

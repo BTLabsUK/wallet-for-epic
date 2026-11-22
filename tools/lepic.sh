@@ -19,7 +19,8 @@
 #   tools/lepic.sh lib               print the path of the Linux library
 #   tools/lepic.sh prebuild          sync, then fill the shared cache for linux; keep two keys
 #   tools/lepic.sh prune-shared      remove shared builds (below) unused for LEPIC_SHARED_DAYS (14)
-#   tools/lepic.sh smoke [--interop] [--rev <ref> | --dir <path>] [<out dir>]
+#   tools/lepic.sh smoke [--interop] [--stock-relay] [--from-genesis] [--rebuild-snapshot]
+#                        [--rev <ref> | --dir <path>] [<out dir>]
 #                                    the LEPIC core smoke: LEPIC's CLI acceptance (below)
 #
 # The Linux library is cached in /tmp/epic-build/lepic-prebuilt/<key>/ (LEPIC_PREBUILT_DIR), keyed by
@@ -59,6 +60,22 @@
 # tree's interop/.work (interop/build.sh, in Docker): the upstream ones are built once per
 # upstream pin, lepic incrementally. The installed `lepic` is never touched: the run tests
 # interop/.work/bin/lepic. The result table and logs go to <out dir> (default: a new temp dir).
+# The stack's relay is the Epicmail mailbox, the software we ship, which offers mux/1: the full step
+# set runs on it (the native steps, epic1 links and contact mail, need mux/1). --stock-relay runs the
+# opt-in stock lane instead: the stock Node relay and only the Legacy Epicbox address and stock
+# epic-wallet steps, which public stock relays still carry; run it rarely. (--mux-relay is the old
+# name of the default and does nothing.) The script builds the image tag lepic-acceptance-mux-relay:local
+# from the source directory LEPIC_MUX_RELAY_SRC, else from a clone it keeps in
+# LEPIC_MUX_RELAY_CACHE (~/.cache/wfe-lepic/mux-relay) of LEPIC_MUX_RELAY_REPO (default
+# https://github.com/BTLabsUK/epicmail.git, which clones anonymously), updated on each run. It
+# writes the relay's config there (listen 127.0.0.1:3423, plain ws, store in the container, domain
+# localhost) and hands the image and the file to run.sh as ACCEPTANCE_MUX_RELAY_IMAGE and
+# ACCEPTANCE_MUX_RELAY_CONFIG. ACCEPTANCE_ONLY passes through to run.sh as well.
+# Both runs are quick on a machine that has done them before. LEPIC's interop/build.sh keeps every binary in a
+# cache shared by all checkouts (LEPIC_BUILD_CACHE, default ~/.cache/lepic-build), keyed by what it is built from,
+# so a new worktree compiles only what its sources changed; and the acceptance run starts from a saved funded chain
+# (interop/acceptance/snapshot.sh) instead of mining one. --from-genesis mines and funds from a new chain;
+# --rebuild-snapshot does that and replaces the saved chain. Both pass through to run.sh.
 # The stack takes 127.0.0.1:43413 and :3423 and refuses to start while something holds them; its
 # lock is ~/.cache/lepic-docker-stack.lock, the one every LEPIC Docker stack script takes (LEPIC's
 # interop/lib.sh hold_stack): a second runner waits, naming the holder.
@@ -294,6 +311,8 @@ smoke_run() {
 smoke_seed() {
   local from="$smoke_dir/interop/.work/bin" to="$1/interop/.work/bin" b want
   [ -d "$from" ] || return 0
+  # A tree whose build.sh keeps a shared cache fills .work/bin from it.
+  ! grep -q LEPIC_BUILD_CACHE "$1/interop/build.sh" 2>/dev/null || return 0
   for b in epic:EPIC_COMMIT epic-wallet:EPIC_WALLET_COMMIT epicboxlib:EPICBOX_COMMIT; do
     want="$(. "$1/interop/pins.env" && eval echo "\${${b#*:}}")"
     [ "$(cat "$to/${b%%:*}.commit" 2>/dev/null)" != "$want" ] || continue
@@ -305,13 +324,66 @@ smoke_seed() {
   done
 }
 
+# Builds the mailbox image and writes its config for `smoke` (the default relay), then exports the two
+# variables LEPIC's acceptance run.sh reads.
+mux_relay_setup() {
+  local src="${LEPIC_MUX_RELAY_SRC:-}" cache="${LEPIC_MUX_RELAY_CACHE:-$HOME/.cache/wfe-lepic/mux-relay}"
+  local repo="${LEPIC_MUX_RELAY_REPO:-https://github.com/BTLabsUK/epicmail.git}" tag=lepic-acceptance-mux-relay:local
+  mkdir -p "$cache"
+  if [ -z "$src" ]; then
+    src="$cache/src"
+    if [ -d "$src/.git" ]; then
+      GIT_TERMINAL_PROMPT=0 git -C "$src" pull --quiet --ff-only
+    else
+      GIT_TERMINAL_PROMPT=0 git clone --quiet "$repo" "$src"
+    fi
+  fi
+  # interop/mux-relay-image.sh (when the tree has it) builds for this machine's architecture.
+  if [ -x "${tree:-/nonexistent}/interop/mux-relay-image.sh" ]; then
+    "$tree/interop/mux-relay-image.sh" "$src" "$tag" "$cache/relay.toml"
+    export ACCEPTANCE_MUX_RELAY_IMAGE="$tag" ACCEPTANCE_MUX_RELAY_CONFIG="$cache/relay.toml"
+    return 0
+  fi
+  # The mailbox image is a bare scratch one; the stack's health check needs bash, so its binary
+  # goes into a Debian image (a test rig: the tag floats).
+  docker build --quiet -t "$tag-bin" "$src" > /dev/null
+  docker build --quiet -t "$tag" - > /dev/null <<DOCKER
+FROM $tag-bin AS bin
+FROM debian:bookworm-slim
+COPY --from=bin /usr/local/bin/epicmail /usr/local/bin/mux-relay
+RUN mkdir /data && chown 65532:65532 /data
+USER 65532:65532
+VOLUME ["/data"]
+ENTRYPOINT ["/usr/local/bin/mux-relay"]
+DOCKER
+  cat > "$cache/relay.toml" <<'TOML'
+[server]
+listen = "127.0.0.1:3423"
+domain = "localhost"
+port = 3423
+
+[store]
+path = "/data/epicmail.db"
+
+[federation]
+enabled = false
+
+[log.file]
+enabled = false
+TOML
+  export ACCEPTANCE_MUX_RELAY_IMAGE="$tag" ACCEPTANCE_MUX_RELAY_CONFIG="$cache/relay.toml"
+}
+
 case "${1:-}" in
   smoke)
     shift
-    interop=0 smoke_rev="" tree=""
+    interop=0 smoke_rev="" tree="" mux_relay=1 run_flags=()
     while [ "$#" -gt 0 ]; do
       case "$1" in
         --interop) interop=1 ;;
+        --mux-relay) ;;
+        --stock-relay) mux_relay=0; run_flags+=("$1") ;;
+        --from-genesis|--rebuild-snapshot) run_flags+=("$1") ;;
         --rev) smoke_rev="${2:?--rev needs a branch, tag or commit}"; shift ;;
         --dir) tree="$(cd "${2:?--dir needs a LEPIC checkout}" && pwd)"; shift ;;
         -*) sed -n '/^# `smoke`/,/^# The stack takes/p' "$0" >&2; exit 2 ;;
@@ -354,9 +426,13 @@ case "${1:-}" in
       exit 1
     fi
     echo "== smoke: build done in $((SECONDS - t0))s"
+    if [ "$mux_relay" = 1 ]; then
+      echo "== smoke: the Epicmail relay image"
+      mux_relay_setup
+    fi
     smoke_stack_lock
     smoke_run acceptance "$tree/interop/acceptance" STEPS \
-      "$tree/interop/acceptance/run.sh" --no-build --lepic "$tree/interop/.work/bin/lepic" || exit 1
+      "$tree/interop/acceptance/run.sh" --no-build --lepic "$tree/interop/.work/bin/lepic" ${run_flags[@]+"${run_flags[@]}"} || exit 1
     if [ "$interop" = 1 ]; then
       smoke_run interop "$tree/interop" SCENARIOS "$tree/interop/run.sh" --no-build || exit 1
     fi

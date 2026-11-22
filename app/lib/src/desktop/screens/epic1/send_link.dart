@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-/// Send for an epic1 link: one field, "epic1 link or contact". A link is read, an
-/// unknown server asked about, reviewed with its server and paid. The Payment sent modal
-/// follows; under it the page waits for the recipient with "Try next server" and "Cancel and
-/// unlock", and gives way to Send's start, the classic form, once the payment is answered. A
-/// contact goes to the paired send, and a classic address or transaction goes back to the
+/// Send for an epic1 link: one field, "epic1 link or contact". A link is read, its
+/// amount and message fill the fields, both editable, and the payment is reviewed and paid. The
+/// Payment sent modal follows; under it the page waits for the recipient with Done and "Cancel
+/// and unlock", and gives way to Send's start, the classic form, once the payment is answered.
+/// A contact goes to the paired send, and a classic address or transaction goes back to the
 /// classic form or Import.
 library;
 
@@ -13,19 +13,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../contact_epic1.dart';
+import '../../../amount.dart' as shared show formatEpic;
 import '../../../epic1.dart';
-import '../../../epic1_hosts.dart';
-import '../../../l10n.dart' show LocalizedFormatException;
-import '../../../network.dart' show EpicboxRelay;
+import '../../../l10n.dart' show LocalizedFormatException, localDecimal;
+import '../../../log.dart';
+import '../../../models.dart' show WalletError, WalletErrorKind;
 import '../../../providers.dart' show defaultMinimumConfirmations;
-import '../../../recipient.dart' show epic1AddressOnly, epic1Unwrap;
+import '../../../recipient.dart' show RecipientKind, epic1AsLink, epic1Unwrap;
 import '../../../scan/scan_router.dart';
+import '../../../settings_file/host_settings.dart' show hostSettings;
 import '../../../trust_ids.dart';
-import '../../../ui/theme/brand.dart' show GlyphTile;
 import '../../../ui/theme/epic1_mark.dart';
+import '../../../ui/method_names.dart' show recipientMethodWord;
 import '../../data/desk_errors.dart' show deskErrorText;
-import '../../data/method_names.dart' show relayListedAsEpicmail;
+import '../../data/pairing_state.dart' show deskContactPairingProvider, deskPairsProvider;
 import '../../app/tour.dart' show TourTarget;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
@@ -36,19 +37,24 @@ import '../transfer/contact_picker.dart' show contactEpic1Link, showContactPicke
 import '../transfer/file_panels.dart' show ResultGlyph, ResultPanel;
 import '../transfer/import_tx_screen.dart' show ImportArgs;
 import '../transfer/payment_sent.dart';
-import '../transfer/send_screen.dart' show SendArgs, SendSummaryPanel;
+import '../transfer/send_screen.dart' show DeskContactAddressMenu, SendArgs, SendSummaryPanel;
 import 'epic1_files.dart';
+import 'no_shared_dialog.dart' show showDeskNoSharedMailbox;
 
 enum _Step { form, waiting }
 
 class Epic1SendPage extends ConsumerStatefulWidget {
-  const Epic1SendPage({super.key, this.code, this.amount});
+  const Epic1SendPage({super.key, this.code, this.amount, this.contact});
 
   /// A link or text Send opens with (a desktop link, [SendArgs.code]).
   final String? code;
 
-  /// The amount Send opens with (an amount typed on Home); a link's own amount stands over it.
+  /// The amount Send opens with (an amount typed on Home); a link's own amount replaces it.
   final String? amount;
+
+  /// The contact whose epic1 link [code] is: its other ways (an address, a pairing) are offered
+  /// under To.
+  final Contact? contact;
 
   @override
   ConsumerState<Epic1SendPage> createState() => _Epic1SendPageState();
@@ -57,21 +63,23 @@ class Epic1SendPage extends ConsumerStatefulWidget {
 class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
   final _to = TextEditingController();
   final _amount = TextEditingController();
+  final _message = TextEditingController();
   String _last = '';
   String Function(AppLocalizations l)? _error;
   String? _amountError;
   bool _reading = false;
   String? _link;
   Epic1LinkInfo? _info;
-  bool _hostsOk = false;
   _Step _step = _Step.form;
   bool _busy = false;
+
+  /// The contact paid by its epic1 link: [Epic1SendPage.contact] or one picked here.
+  Contact? _contact;
 
   /// The network fee for the amount, as Send estimates it; null until it comes.
   int? _fee;
   int _feeAsked = 0;
   Epic1Payment? _pay;
-  String? _payError;
 
   /// The amount of [_pay], as sent.
   int _paid = 0;
@@ -86,6 +94,7 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
   void initState() {
     super.initState();
     _amount.text = widget.amount ?? '';
+    _contact = widget.contact;
     final code = widget.code;
     if (code != null && code.trim().isNotEmpty) {
       // In the field as a paste would put it; what it is not clears it.
@@ -100,6 +109,7 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
   void dispose() {
     _to.dispose();
     _amount.dispose();
+    _message.dispose();
     super.dispose();
   }
 
@@ -164,13 +174,8 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
       await openDeskEpictx(context, ref, t);
       return;
     }
-    // An epic1 address alone names no server, so it cannot be paid: the line says so.
-    if (epic1AddressOnly(t)) {
-      final verdict = await checkEpic1(_e1, t);
-      if (mounted) _fail((l) => epic1CheckText(l, verdict, invalid: l.deskE1ErrNotLink) ?? l.deskE1ErrNotLink);
-      return;
-    }
-    if (looksLikeEpic1Link(t)) return _read(t);
+    // A bare epic1 address is paid as a link without an amount.
+    if (looksLikeEpic1Link(t)) return _read(epic1AsLink(t));
     if (await openDeskInPersonText(context, t)) {
       if (mounted) setState(() => _to.clear());
       _last = '';
@@ -180,7 +185,7 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
     final nav = ref.read(deskNavProvider.notifier);
     switch (deskClassify(ref.read(deskApiProvider), t)) {
       // A classic address, request or transaction goes back to its own screen.
-      case ScannedAddress() || PaymentRequest() || WrongNetwork() || PaymentLink() || PairingLink():
+      case ScannedAddress() || PaymentRequest() || WrongNetwork() || PairingLink():
         nav.go(DeskRoute.send, SendArgs(code: t));
       case SlateText() || SlateFrames():
         nav.go(DeskRoute.importTx, ImportArgs(text: t));
@@ -207,44 +212,15 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
       return;
     }
     if (!mounted) return;
-    final unknown = epic1UnknownHost(info.hosts);
-    if (unknown != null) {
-      final ok = await _askServer(unknown.label);
-      if (!mounted) return;
-      if (!ok) {
-        setState(() => _reading = false);
-        return;
-      }
-      unawaited(rememberEpic1Hosts([unknown]));
-    }
+    if (info.amount case final asked?) _amount.text = localDecimal(context.l10n, shared.formatEpic(asked));
+    _message.text = info.message ?? '';
     setState(() {
       _reading = false;
       _link = link;
       _info = info;
-      // The review shows the server and an unknown one was confirmed: LEPIC pays only with this.
-      _hostsOk = true;
       _amountError = null;
     });
     unawaited(_estimate());
-  }
-
-  Future<bool> _askServer(String host) async {
-    final l = context.l10n;
-    final ok = await showEDialog<bool>(
-      context,
-      builder: (ctx) => EDialog(
-        key: const ValueKey('e1-unknown-server'),
-        title: l.deskE1UnknownServerTitle,
-        description: l.deskE1UnknownServerBody(host),
-        icon: EIcons.server,
-        tone: ETone.warn,
-        actions: [
-          EButton(label: l.commonCancel, onPressed: () => Navigator.pop(ctx, false)),
-          EButton.primary(key: const ValueKey('e1-use-server'), label: l.deskE1UseServer, onPressed: () => Navigator.pop(ctx, true)),
-        ],
-      ),
-    );
-    return ok == true;
   }
 
   Future<void> _pick({String query = ''}) async {
@@ -254,6 +230,7 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
     if (contactEpic1Link(ref, c, watch: false) case final link?) {
       _to.text = link;
       _last = link;
+      _contact = c;
       return _open(link);
     }
     // The paired send: it goes native by itself for a contact with epic1.
@@ -281,10 +258,8 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
     return nano;
   }
 
-  /// The amount the summary shows: the link's own, else the typed one; 0 when none is valid.
+  /// The amount in the field; 0 when it is not a valid one.
   int get _shownNano {
-    final fixed = _info?.amount;
-    if (fixed != null) return fixed.toInt();
     try {
       final n = parseEpicIn(context.l10n, _amount.text.trim());
       return n > 0 ? n : 0;
@@ -314,73 +289,76 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
       unawaited(_open(_to.text));
       return;
     }
-    if (_info!.amount == null && _nano() == null) return;
+    if (_nano() == null) return;
     unawaited(_openReview());
   }
 
-  /// The review over the form, as Send's: what goes where and through which server.
+  /// The review over the form: to whom, the amount, the message, the fee and the total. Send
+  /// asks the wallet's password first, as every send does.
   Future<void> _openReview() async {
     final info = _info!;
+    final message = _message.text.trim();
+    final api = ref.read(deskApiProvider);
     final send = await showEDialog<bool>(
       context,
       builder: (ctx) {
         final l = ctx.l10n;
-        final nano = info.amount?.toInt() ?? parseEpicIn(l, _amount.text);
-        final server = info.hosts.firstOrNull?.label;
-        return EDialog(
-          key: const ValueKey('e1-review-panel'),
-          title: l.deskE1ReviewTitle,
-          icon: EIcons.send,
-          body: EFacts([
-            (l.deskE1To, Text(shortMiddle(info.address), style: ctx.ts.mono(size: Fs.sm))),
-            (l.deskSendAmount, Text(epicTextL(l, nano))),
-            if (_fee case final fee?) ...[(l.deskSendNetworkFee, Text(epicTextL(l, fee))), (l.deskSendTotal, Text(epicTextL(l, nano + fee), style: ctx.ts.strong))],
-            if (server != null) (l.deskE1Server, KeyedSubtree(key: const ValueKey('e1-review-server'), child: Text(server))),
-          ]),
-          actions: [
-            EButton(key: const ValueKey('e1-back'), label: l.deskE1Back, onPressed: () => Navigator.of(ctx).pop(false)),
-            EButton.primary(
-              key: const ValueKey('e1-send'),
-              semanticsId: TrustIds.e1Send,
-              label: l.deskE1Send,
-              icon: EIcons.send,
-              autofocus: true,
-              onPressed: () => Navigator.of(ctx).pop(true),
+        final nano = parseEpicIn(l, _amount.text.trim());
+        return _E1Review(
+          checkPassword: api.checkPassword,
+          facts: EFacts([
+            (
+              l.deskE1To,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [Text(_kind(l, info), style: ctx.ts.strong), Epic1ShortAddress(info.address)],
+              ),
             ),
-          ],
+            (l.deskSendAmount, EMoney(nano, surface: AmountSurface.exact)),
+            if (message.isNotEmpty) (l.deskSendFactMessage, Text(message)),
+            if (_fee case final fee?) ...[
+              (l.deskSendNetworkFee, EMoney(fee, surface: AmountSurface.exact)),
+              (l.deskSendTotal, EMoney(nano + fee, surface: AmountSurface.exact, weight: FontWeight.w600)),
+            ],
+          ], labelWidth: 100.u),
         );
       },
     );
     if (send == true && mounted) await _send();
   }
 
-  Future<void> _send() async {
+  /// Pays the link; [retry] on the second try after "No shared mailbox".
+  Future<void> _send({bool retry = false}) async {
     final e1 = _e1;
     final info = _info;
     final link = _link;
-    if (e1 == null || info == null || link == null) return;
-    final nano = info.amount == null ? _nano() : null;
-    if (info.amount == null && nano == null) return;
-    final amount = info.amount?.toInt() ?? nano!;
+    final amount = _nano();
+    if (e1 == null || info == null || link == null || amount == null) return;
     setState(() => _busy = true);
     final conf = ref.read(deskProvider).balance?.minConfirmations ?? defaultMinimumConfirmations;
     try {
       final p = await e1.payLink(
         link: link,
-        amount: nano == null ? null : BigInt.from(nano),
+        amount: BigInt.from(amount),
         minimumConfirmations: BigInt.from(conf),
-        hostsOk: _hostsOk,
+        message: _message.text,
       );
       if (!mounted) return;
       setState(() {
         _pay = p;
         _paid = amount;
-        _payError = null;
         _step = _Step.waiting;
       });
       unawaited(ref.read(deskProvider.notifier).refresh());
-      // A payment no server took is not sent yet: the page says so and offers the next server.
-      if (p.posted != null) unawaited(_showSent(p));
+      unawaited(_showSent(p));
+    } on WalletError catch (e) {
+      if (e.kind == WalletErrorKind.noSharedMailbox && !retry) {
+        if (mounted) setState(() => _busy = false);
+        // Nothing was sent: add the recipient's mailbox, then pay again.
+        if (mounted) await _addMailboxAndPay(e1, e);
+      } else if (mounted) {
+        showEToast(context, deskErrorText(e, context.l10n), tone: ETone.risk);
+      }
     } on Object catch (e) {
       if (mounted) showEToast(context, deskErrorText(e, context.l10n), tone: ETone.risk);
     } finally {
@@ -388,34 +366,23 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
     }
   }
 
+  /// "No shared mailbox": the step that adds the recipient's mailbox; paid again once it is in
+  /// the list. Left, the form stays as it was.
+  Future<void> _addMailboxAndPay(Epic1Wallet e1, WalletError e) async {
+    final shipped = e is NoSharedMailbox && e.shipped.isNotEmpty ? e.shipped : hostSettings.config.mailboxesShipped;
+    final host = await showDeskNoSharedMailbox(context, wallet: e1, shipped: shipped);
+    if (host == null || !mounted) return;
+    showEToast(context, context.l10n.slAdded(host), tone: ETone.ok);
+    await _send(retry: true);
+  }
+
   /// The Payment sent modal for [p], over the waiting page.
   Future<void> _showSent(Epic1Payment p) async {
     _sentShown = true;
-    await showPaymentSent(context, txId: p.txId, amount: _paid, address: p.address, method: context.l10n.deskE1PaymentLink, epic1Link: true);
+    await showPaymentSent(context, txId: p.txId, amount: _paid, address: p.address, method: _kind(context.l10n, _info!), epic1Link: true);
     _sentShown = false;
     // Answered meanwhile: Send's start, unless the modal left for Activity.
     if (mounted && _answered && ref.read(deskNavProvider).route == DeskRoute.send) _start();
-  }
-
-  Future<void> _next() async {
-    final e1 = _e1;
-    final p = _pay;
-    if (e1 == null || p == null) return;
-    setState(() => _busy = true);
-    try {
-      final again = await e1.postNext(slateId: p.slateId, hostsOk: _hostsOk);
-      if (!mounted) return;
-      setState(() {
-        _pay = again;
-        _payError = null;
-      });
-      // The first server that took it: now it is sent.
-      if (p.posted == null && again.posted != null) unawaited(_showSent(again));
-    } on Object catch (e) {
-      if (mounted) setState(() => _payError = deskErrorText(e, context.l10n));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
   Future<void> _cancel() async {
@@ -431,8 +398,49 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
     }
   }
 
+  /// What the link is: a request link when it asks an amount or carries a message.
+  static String _kind(AppLocalizations l, Epic1LinkInfo info) =>
+      info.amount != null || (info.message?.isNotEmpty ?? false) ? l.deskE1RequestLink : l.deskE1PaymentLink;
+
   /// Back to Send's start, the classic form: To cleared, or the payment done. It opens empty
   /// (but for [amount]) with To focused, whatever the classic form held before the link.
+  /// The contact's other way picked under To: the classic form with that address, or with its
+  /// pairing; the amount typed stays.
+  void _otherWay(Contact c, {String? address, String? pairingId}) {
+    final amount = _amount.text.trim();
+    ref.read(deskNavProvider.notifier).go(DeskRoute.send, SendArgs(contact: c, recipient: address, pairingTo: pairingId, amount: amount.isEmpty ? null : amount));
+  }
+
+  /// Under the recipient's row, for a contact paid by its epic1 link: "epic1 link" and Change,
+  /// a menu of its addresses; or, for a contact with a pairing and no address, the paired
+  /// address. Nothing when the contact has no other way.
+  Widget? _otherWays() {
+    final c = _contact;
+    final link = _link;
+    final own = c?.epic1;
+    if (c == null || link == null || own == null || epic1AsLink(own) != epic1AsLink(link)) return null;
+    final l = context.l10n;
+    final pairingId = c.methodKinds.isEmpty && ref.watch(deskPairsProvider) ? ref.watch(deskContactPairingProvider(c.id))?.id : null;
+    if (c.methodKinds.isEmpty && pairingId == null) return null;
+    return Padding(
+      key: const ValueKey('e1-other-way'),
+      padding: EdgeInsets.only(top: Sp.x2),
+      child: Row(
+        children: [
+          Icon(EIcons.link, size: Ctl.iconSm, color: context.dc.dim),
+          SizedBox(width: Sp.x2),
+          Expanded(child: Text(recipientMethodWord(l, RecipientKind.epic1), style: context.ts.small)),
+          if (c.methodKinds.isNotEmpty)
+            DeskContactAddressMenu(contact: c, current: own, onPick: (a) {
+              if (a != own) _otherWay(c, address: a);
+            })
+          else
+            EButton.ghost(key: const ValueKey('e1-other-pairing'), label: l.sendRoutePaired, size: EBtnSize.inline, onPressed: () => _otherWay(c, pairingId: pairingId)),
+        ],
+      ),
+    );
+  }
+
   void _start({String amount = ''}) => ref
       .read(deskNavProvider.notifier)
       .reset(DeskRoute.send, SendArgs(amount: amount.isEmpty ? null : amount, focusTo: true));
@@ -465,17 +473,22 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
       _Step.waiting => _waiting(_pay!),
       _Step.form => _form(),
     };
+    // The form is a two-column page (docs/desktop-ui.md, Two-column pages), as Send; the
+    // waiting and result steps keep the mid width.
     return EPage(
       title: l.deskSendTitle,
-      width: EPageWidth.mid,
-      child: body,
+      width: EPageWidth.full,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: _step == _Step.form ? Max.columns : Ctl.mid),
+        child: body,
+      ),
     );
   }
 
   /// Send's form with an epic1 link in To: the To card (Pay in person under it), the Amount
-  /// card, and Send's summary beside them with Review; under each other when narrow. Once the
-  /// link is read the To field gives way to the recipient's row, the link's note and the seal
-  /// line.
+  /// and Message cards, and Send's summary beside them with Review; under each other when
+  /// narrow. Once the link is read the To field gives way to the recipient's row and the seal
+  /// line, and its amount and message fill their fields.
   Widget _form() {
     final l = context.l10n;
     final c = context.dc;
@@ -490,13 +503,14 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
       padding: EdgeInsets.all(Sp.panel),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
+    // Whom it goes to is the page's object: the ticked card, as on Send.
     final toCard = TourTarget(
       id: 'e1-send-form',
-      child: card(const ValueKey('e1-send-form'), [
+      child: EPageObject(child: card(const ValueKey('e1-send-form'), [
         if (info != null)
           EField(
             label: l.deskSendTo,
-            child: _Recipient(address: info.address, onClear: _start),
+            child: _Recipient(address: info.address, kind: _kind(l, info), onClear: _start),
           )
         else
           EField(
@@ -532,21 +546,8 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
               ),
             ),
           ),
+        if (info != null) ?_otherWays(),
         if (empty && !_reading) const DeskNoCameraLine(),
-        if (info?.message case final m? when m.isNotEmpty) ...[
-          SizedBox(height: Sp.x3),
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x2),
-            decoration: BoxDecoration(color: c.s2, borderRadius: BorderRadius.circular(Rad.sm)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l.deskE1LinkNote, style: ts.caption),
-                Text(m, key: const ValueKey('e1-link-message'), style: ts.body.copyWith(fontStyle: FontStyle.italic)),
-              ],
-            ),
-          ),
-        ],
         // LEPIC seals every payment to a link, so the line holds before it is sent.
         if (info != null) ...[
           SizedBox(height: Sp.x3),
@@ -561,7 +562,7 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
                 Expanded(
                   child: Align(
                     alignment: AlignmentDirectional.centerEnd,
-                    child: _SealSweep(words: metaLine([if (n > 0) epicTextL(l, n), info.message])),
+                    child: _SealSweep(words: metaLine([if (n > 0) epicTextL(l, n), _message.text.trim()])),
                   ),
                 ),
               ],
@@ -584,46 +585,50 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
             ),
           ),
         ),
-      ]),
+      ])),
     );
+    final asked = info?.amount;
+    final linkMessage = info?.message ?? '';
     final amountCard = card(null, [
       EField(
         label: l.deskSendAmount,
         error: _amountError,
-        child: info?.amount != null
-            ? Wrap(
-                spacing: Sp.x3,
-                runSpacing: Sp.x1,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(epicTextL(l, info!.amount!.toInt()), key: const ValueKey('e1-amount-fixed'), style: ts.mono(size: Fs.sm)),
-                  EBadge(l.deskE1AmountFixed, key: const ValueKey('e1-amount-set')),
-                ],
-              )
-            : EInput(
-                key: const ValueKey('e1-amount'),
-                semanticsId: TrustIds.e1Amount,
-                controller: _amount,
-                mono: true,
-                hint: '0',
-                invalid: _amountError != null,
-                semanticLabel: l.deskSendAmountSem,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                onChanged: (_) {
-                  setState(() => _amountError = null);
-                  unawaited(_estimate());
-                },
-                onSubmitted: (_) => _review(),
-              ),
+        help: asked == null ? null : (BigInt.from(n) == asked ? l.deskE1FromLink : l.deskE1SendLinkAsks(epicTextL(l, asked.toInt()))),
+        child: EInput(
+          key: const ValueKey('e1-amount'),
+          semanticsId: TrustIds.e1Amount,
+          controller: _amount,
+          mono: true,
+          hint: '0',
+          invalid: _amountError != null,
+          semanticLabel: l.deskSendAmountSem,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) {
+            setState(() => _amountError = null);
+            unawaited(_estimate());
+          },
+          onSubmitted: (_) => _review(),
+        ),
       ),
     ]);
-    // The link's server, named Epicmail when the status site marks it so.
-    final host = info?.hosts.firstOrNull;
-    final epicmail = host != null && relayListedAsEpicmail(st.epicboxes, EpicboxRelay(host: host.host, port: host.port));
+    final messageCard = card(null, [
+      EField(
+        label: l.deskSendMessage,
+        optional: true,
+        aside: Text(l.deskSendMessageCount(_message.text.characters.length, epic1MessageMax), style: ts.mono(size: Fs.xs, color: c.faint)),
+        help: linkMessage.isNotEmpty && _message.text == linkMessage ? l.deskE1FromLink : l.deskSendMessageHelp,
+        child: EInput(
+          key: const ValueKey('e1-link-message'),
+          controller: _message,
+          maxLines: 3,
+          semanticLabel: l.deskSendMessage,
+          inputFormatters: [LengthLimitingTextInputFormatter(epic1MessageMax)],
+          onChanged: (_) => setState(() {}),
+        ),
+      ),
+    ]);
     final summary = SendSummaryPanel(
       titleTrailing: info == null ? null : Epic1Mark(fontSize: Fs.md, color: c.text),
-      via: info == null ? null : (epicmail ? l.relayNameEpicmail : l.methodEpicbox),
-      viaIcon: EIcons.epicbox,
       to: info == null ? null : shortMiddle(info.address, keep: 18),
       amount: n,
       fee: n > 0 ? _fee : null,
@@ -632,7 +637,7 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
       updating: st.status?.syncProgress != null,
       hint: error != null || _amountError != null ? l.deskSendHintFix : (info == null ? l.deskE1SendFieldHint : l.deskSendNothingLeaves),
       reviewing: _reading || _busy,
-      onReview: empty || _reading || _busy ? null : _review,
+      onReview: empty || _reading || _busy || (info != null && n <= 0) ? null : _review,
       reviewLabel: l.deskE1Review,
       reviewKey: const ValueKey('e1-review'),
       reviewId: TrustIds.e1Review,
@@ -640,72 +645,76 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
     );
     return LayoutBuilder(
       builder: (context, box) {
-        final form = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [toCard, SizedBox(height: Sp.x3), amountCard]);
-        if (box.maxWidth >= Lay.xl) return PanelRow(main: form, side: summary, sideWidth: Ctl.sideSm);
+        final form = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [toCard, SizedBox(height: Sp.x3), amountCard, if (info != null) ...[SizedBox(height: Sp.x3), messageCard]],
+        );
+        if (box.maxWidth >= Lay.xl) return PageColumns(main: form, side: summary);
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [form, SizedBox(height: Sp.col), summary]);
       },
     );
   }
 
-  Widget _row(String label, String value, {Key? key, bool mono = false}) => Padding(
-    key: key,
-    padding: EdgeInsets.symmetric(vertical: Sp.x2),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(width: 120.u, child: Text(label, style: context.ts.bodyDim)),
-        Expanded(child: Text(value, style: mono ? context.ts.mono(size: Fs.sm) : context.ts.body)),
-      ],
-    ),
-  );
-
+  /// The payment while the recipient has not answered: the epic1 mark, to whom and how much,
+  /// the amount and the message, and what can be done. The same card as the page's results.
   Widget _waiting(Epic1Payment p) {
     final l = context.l10n;
     final c = context.dc;
-    final host = p.postedHost;
-    return EPanel(
-      key: const ValueKey('e1-waiting'),
-      padding: EdgeInsets.all(Sp.panel),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(EIcons.clock, size: Ctl.icon, color: c.info),
-              SizedBox(width: Sp.x3),
-              Expanded(child: Text(l.deskE1Waiting, style: context.ts.h3)),
-            ],
-          ),
-          SizedBox(height: Sp.x3),
-          _row(l.deskE1To, shortMiddle(p.address), mono: true),
-          if (host != null) _row(l.deskE1Server, host, key: const ValueKey('e1-waiting-server')),
-          if (host == null || _payError != null) ...[
+    final ts = context.ts;
+    final message = _message.text.trim();
+    return Align(
+      alignment: AlignmentDirectional.topStart,
+      child: EModalCard(
+        key: const ValueKey('e1-waiting'),
+        width: 560.u,
+        tone: ETone.info,
+        epic1Mark: true,
+        heading: Semantics(
+          header: true,
+          child: Text(l.deskE1Waiting, style: ts.h2, textAlign: TextAlign.center),
+        ),
+        lead: l.deskPaySentBody,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: EdgeInsets.all(Sp.x4),
+              decoration: panelBox(c),
+              child: Row(
+                children: [
+                  Epic1Face(size: 36.u),
+                  SizedBox(width: Sp.x3),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Epic1ShortAddress(p.address),
+                        Text(_kind(l, _info!), style: ts.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: Sp.x3),
+                  EMoney(-_paid, sign: true, color: c.txSent, size: Fs.lg),
+                ],
+              ),
+            ),
             SizedBox(height: Sp.x3),
-            ENotice(key: const ValueKey('e1-not-posted'), title: _payError ?? l.deskE1NotPosted, tone: ETone.warn),
+            EFacts([
+              (l.deskSendAmount, EMoney(_paid, surface: AmountSurface.exact)),
+              if (message.isNotEmpty) (l.deskSendFactMessage, Text(message)),
+            ], labelWidth: 100.u),
           ],
-          SizedBox(height: Sp.x5),
-          Wrap(
-            alignment: WrapAlignment.end,
-            spacing: Sp.x3,
-            runSpacing: Sp.x2,
-            children: [
-              EButton(
-                key: const ValueKey('e1-cancel-unlock'),
-                semanticsId: TrustIds.e1CancelUnlock,
-                label: l.deskE1CancelUnlock,
-                icon: EIcons.lock,
-                onPressed: _busy ? null : () => unawaited(_cancel()),
-              ),
-              EButton(
-                key: const ValueKey('e1-try-next'),
-                semanticsId: TrustIds.e1TryNext,
-                label: l.deskE1TryNext,
-                icon: EIcons.refresh,
-                busy: _busy,
-                onPressed: _busy ? null : () => unawaited(_next()),
-              ),
-            ],
+        ),
+        actions: [
+          EButton(
+            key: const ValueKey('e1-cancel-unlock'),
+            semanticsId: TrustIds.e1CancelUnlock,
+            label: l.deskE1CancelUnlock,
+            icon: EIcons.lock,
+            onPressed: _busy ? null : () => unawaited(_cancel()),
           ),
+          EButton.primary(key: const ValueKey('e1-waiting-done'), label: l.deskE1Done, onPressed: _busy ? null : _start),
         ],
       ),
     );
@@ -713,11 +722,14 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
 }
 
 /// The link's recipient in the To field's place, as tall and edged as the input: the epic1
-/// glyph on a ticked tile, the address short with its ends in the accent, what it is, and Clear.
+/// mark on a plain tile, the address short with its ends in the accent, what it is, and Clear.
 class _Recipient extends StatelessWidget {
-  const _Recipient({required this.address, required this.onClear});
+  const _Recipient({required this.address, required this.kind, required this.onClear});
 
   final String address;
+
+  /// "Request link" or "Payment link".
+  final String kind;
   final VoidCallback onClear;
 
   @override
@@ -731,13 +743,13 @@ class _Recipient extends StatelessWidget {
       decoration: BoxDecoration(color: c.s2, borderRadius: BorderRadius.circular(Rad.sm), border: Border.all(color: c.lineField)),
       child: Row(
         children: [
-          GlyphTile(size: 28.u, child: Epic1Glyph(size: Ctl.iconSm, color: c.text)),
+          Epic1Face(size: 28.u),
           SizedBox(width: Sp.x3),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
-              children: [Epic1ShortAddress(address), Text(l.deskE1PaymentLink, style: context.ts.caption)],
+              children: [Epic1ShortAddress(address), Text(kind, style: context.ts.caption)],
             ),
           ),
           SizedBox(width: Sp.x2),
@@ -823,4 +835,91 @@ class _BlocksPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BlocksPainter old) => old.color != color || old.shown != shown || old.block != block || old.gap != gap;
+}
+
+/// The epic1 review: [facts], then the wallet's password; Send closes it with true once the
+/// password is right, Back with false.
+class _E1Review extends StatefulWidget {
+  const _E1Review({required this.facts, required this.checkPassword});
+
+  final Widget facts;
+  final Future<bool> Function(String password) checkPassword;
+
+  @override
+  State<_E1Review> createState() => _E1ReviewState();
+}
+
+class _E1ReviewState extends State<_E1Review> {
+  final _password = TextEditingController(text: deskNoLock ? 'demo' : '');
+  bool _busy = false;
+  String? _wrong;
+
+  bool get _ready => !_busy && _password.text.isNotEmpty;
+
+  @override
+  void dispose() {
+    _password.clear();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _go() async {
+    if (!_ready) return;
+    setState(() => _busy = true);
+    bool ok;
+    try {
+      ok = await widget.checkPassword(_password.text);
+    } on Object catch (e) {
+      logWarn('desk', 'epic1 send password check ended with ${e.runtimeType}');
+      ok = false;
+    }
+    if (!mounted) return;
+    if (!ok) {
+      setState(() {
+        _busy = false;
+        _wrong = context.l10n.deskSendWrongPassword;
+      });
+      _password.selection = TextSelection(baseOffset: 0, extentOffset: _password.text.length);
+      return;
+    }
+    _password.clear();
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return EDialog(
+      key: const ValueKey('e1-review-panel'),
+      title: l.deskE1ReviewTitle,
+      epic1Mark: true,
+      body: widget.facts,
+      // Enter in the password sends once it is filled.
+      foot: EForm(
+        onSubmit: _ready ? _go : null,
+        child: EField(
+          label: l.deskSendPassword,
+          error: _wrong,
+          child: EPasswordInput(
+            key: const ValueKey('e1-password'),
+            controller: _password,
+            autofocus: true,
+            invalid: _wrong != null,
+            onChanged: (_) => setState(() => _wrong = null),
+          ),
+        ),
+      ),
+      actions: [
+        EButton(key: const ValueKey('e1-back'), label: l.deskE1Back, onPressed: _busy ? null : () => Navigator.of(context).pop(false)),
+        EButton.primary(
+          key: const ValueKey('e1-send'),
+          semanticsId: TrustIds.e1Send,
+          label: l.deskE1Send,
+          icon: EIcons.send,
+          busy: _busy,
+          onPressed: _ready ? _go : null,
+        ),
+      ],
+    );
+  }
 }

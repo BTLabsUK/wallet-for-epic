@@ -11,6 +11,7 @@ import 'package:epic_wallet/src/send_preflight.dart';
 import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/file_exchange_help.dart';
+import 'package:epic_wallet/src/ui/kit/kit_icons.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/send_screen.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
@@ -19,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/sample_services.dart';
 import 'support/send_finders.dart';
 
 import 'support/send_pin.dart';
@@ -300,11 +302,12 @@ Future<void> _recipient(WidgetTester tester, String to) async {
 }
 
 /// Goes through the recipient and amount steps for [to] and opens the review.
-Future<void> _review(WidgetTester tester, String to, {String? note}) async {
+/// [noteShown]: the address is one whose note field is already open (a service that needs one).
+Future<void> _review(WidgetTester tester, String to, {String? note, bool noteShown = false}) async {
   await _recipient(tester, to);
   await _enter(tester, 'Amount (EPIC)', '1.5');
   if (note != null) {
-    await _tap(tester, find.text(_l.sendAddNote));
+    if (!noteShown) await _tap(tester, find.text(_l.sendAddNote));
     await _enter(tester, _l.sendNoteLabel, note);
   }
   await _tap(tester, continueButton());
@@ -653,15 +656,16 @@ void main() {
       expect(h.session.epicboxSends.single.to, _bob);
     });
 
-    testWidgets('the hint says "their wallet" for an address with no name', (tester) async {
+    testWidgets('the hint names no one for an address with no name', (tester) async {
       final h = _Harness();
       h.relays.list = [_status(_bobRelay, healthy: true)];
       await h.pump(tester);
       await h.connect(tester);
       await _review(tester, _bob);
       await _reach(tester, find.text(_l.phoneSendReviewHintOfflineNoName));
+      // One offline hint, the one without a name ("The recipient’s wallet ...").
       expect(find.text(_l.phoneSendReviewHintOfflineNoName), findsOneWidget);
-      expect(find.textContaining("s wallet can be offline"), findsNothing);
+      expect(find.textContaining('wallet can be offline'), findsOneWidget);
     });
 
     testWidgets('the hint uses the name of a saved contact', (tester) async {
@@ -802,7 +806,7 @@ void main() {
       await h.connect(tester);
       await _review(tester, _bob);
       expect(find.text(_l.sendNodeDown), findsOneWidget);
-      expect(find.byIcon(Icons.error_outline), findsOneWidget);
+      expect(find.byIcon(KitIcons.error), findsOneWidget);
       expect(_enabled(tester, _sendButton), isFalse);
       await tester.tap(_sendButton, warnIfMissed: false);
       await tester.pumpAndSettle();
@@ -943,7 +947,7 @@ void main() {
         // The message block above pushes the line down: scroll to it.
         final refused = find.text(
           'The recipient’s Epicbox server (box.epic.invalid) refused it. The amount stays locked until '
-          'cancelled, or for up to 1 day.',
+          'cancelled, or for up to 7 days.',
         );
         await tester.scrollUntilVisible(refused, 100, scrollable: find.byType(Scrollable).last);
         expect(refused, findsOneWidget);
@@ -1034,6 +1038,66 @@ void main() {
       await _tap(tester, find.text(_l.sendMakeFile));
       expect(h.session.epicboxSends, hasLength(1));
       expect(h.session.sentAmounts, [epic(1.5)]);
+    });
+
+    testWidgets("a send this wallet's own mailbox refuses names that mailbox and the wait it asked for", (tester) async {
+      final h = _Harness();
+      h.relays.list = [_status(_bobRelay, healthy: true)];
+      h.session.sendError = const WalletError(
+        kind: WalletErrorKind.transportFailed,
+        message: 'send failed: mailbox my.box.invalid:443 refused the post: Rate limit exceeded; retry in 20 s',
+        retryAfterSecs: 20,
+        refusal: PostRefusal(mailbox: 'my.box.invalid'),
+      );
+      await h.pump(tester);
+      await h.connect(tester);
+      await _review(tester, _bob);
+      await _tap(tester, _sendButton);
+      final refused = find.text(
+        'The mailbox my.box.invalid refused it. The amount stays locked until cancelled, or for up to 7 days.\n'
+        'The server asked to wait 20 seconds before the next try.',
+      );
+      await tester.scrollUntilVisible(refused, 100, scrollable: find.byType(Scrollable).last);
+      expect(refused, findsOneWidget);
+      expect(find.textContaining('box.epic.invalid) refused'), findsNothing);
+      expect(find.textContaining('Rate limit'), findsNothing);
+      expect(find.text(_l.sendCancelAndFile), findsOneWidget);
+    });
+
+    testWidgets('a failed send to a known service offers no file: cancel it or leave it', (tester) async {
+      useSampleServices();
+      final exchange = '${'d' * 52}@$sampleRelay';
+      final h = _Harness();
+      h.relays.list = [_status(const EpicboxRelay(host: sampleRelay), healthy: true)];
+      h.session.sendError = const WalletError(kind: WalletErrorKind.transportFailed, message: 'relay sent nothing in time');
+      await h.pump(tester);
+      await h.connect(tester);
+      await _review(tester, exchange, note: 'memo 123', noteShown: true);
+      await _tap(tester, _sendButton);
+      expect(h.session.transactionsValue, hasLength(1));
+      expect(find.text(_l.sendCancelAndFile), findsNothing);
+      expect(_fileButton, findsNothing);
+      expect(find.text(_l.sendAnyway), findsNothing);
+      expect(_sendButton, findsNothing);
+      expect(find.text(_l.sendLeaveIt), findsOneWidget);
+      await _tap(tester, find.byKey(sendCancelPaymentKey));
+      expect(h.session.cancelledTxIds, [h.session.transactionsValue.single.id]);
+      expect(find.text(_l.sendFileTitle), findsNothing);
+    });
+
+    testWidgets('a send to a known service that stored nothing offers no file', (tester) async {
+      useSampleServices();
+      final exchange = '${'d' * 52}@$sampleRelay';
+      final h = _Harness(session: _LostSession(summary: _forty));
+      h.relays.list = [_status(const EpicboxRelay(host: sampleRelay), healthy: true)];
+      await h.pump(tester);
+      await h.connect(tester);
+      await _review(tester, exchange, note: 'memo 123', noteShown: true);
+      await _tap(tester, _sendButton);
+      expect(find.text('The recipient’s Epicbox server ($sampleRelay) is not answering.'), findsOneWidget);
+      expect(_fileButton, findsNothing);
+      expect(find.text(_l.sendCancelAndFile), findsNothing);
+      expect(find.widgetWithText(FilledButton, _l.commonDone), findsOneWidget);
     });
 
     testWidgets(
@@ -1247,6 +1311,12 @@ void main() {
       expect(isKnownRelay(const EpicboxRelay(host: 'box.stack.invalid')), isTrue);
       expect(isKnownRelay(const EpicboxRelay(host: 'box.net.invalid')), isTrue);
       expect(isKnownRelay(const EpicboxRelay(host: 'box.epic.invalid', port: 444)), isFalse);
+      // The relay of a known service: not called unknown, and still on no list of servers.
+      expect(isUnknownRelay(const EpicboxRelay(host: sampleRelay)), isTrue);
+      useSampleServices();
+      expect(isUnknownRelay(const EpicboxRelay(host: sampleRelay)), isFalse);
+      expect(isKnownRelay(const EpicboxRelay(host: sampleRelay)), isFalse);
+      expect(isUnknownRelay(const EpicboxRelay(host: 'epicbox.stackwalle')), isTrue);
     });
 
     testWidgets(

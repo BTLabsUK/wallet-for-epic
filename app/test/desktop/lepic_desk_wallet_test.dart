@@ -32,23 +32,6 @@ final _l = englishStrings;
 
 const _password = 'test-pass-1234';
 
-/// Throws [core.WalletErrorKind.damagedDatabase] on the first open, as LEPIC does once it has
-/// set a damaged database aside.
-class _DamagedOnce extends core.FakeWalletService {
-  _DamagedOnce() : super(password: _password);
-
-  bool damaged = true;
-
-  @override
-  Future<core.WalletSession> open({required core.WalletConfig config, required String password}) async {
-    if (damaged) {
-      damaged = false;
-      throw const core.WalletError(kind: core.WalletErrorKind.damagedDatabase, message: 'moved aside');
-    }
-    return super.open(config: config, password: password);
-  }
-}
-
 /// Checks the password on [mnemonic], as LEPIC does.
 class _StrictSession extends core.FakeWalletSession {
   @override
@@ -445,12 +428,29 @@ void main() {
       await expectLater(wallet.balance(), throwsA(isA<DeskError>()));
     });
 
-    test('a damaged database is rebuilt: opened again, then scanned', () async {
-      final damaged = _DamagedOnce();
+    test('a damaged database is kept: every unlock says so, start over opens a new one and scans', () async {
+      final damaged = core.FakeWalletService(password: _password)..damageOnNextOpen = true;
       final w = make(damaged);
       await w.createWallet(name: '', password: _password);
-      expect(await w.unlock(_password), isTrue);
-      expect((await w.status()).notice, _l.deskErrDbDamaged);
+      await w.lock();
+      final file = isA<core.WalletError>()
+          .having((e) => e.setAside, 'setAside', endsWith('wallet.db.damaged-1790000000'));
+      await expectLater(
+        w.unlock(_password),
+        throwsA(file.having((e) => e.kind, 'kind', core.WalletErrorKind.damagedDatabase)),
+      );
+      await expectLater(
+        w.unlock(_password),
+        throwsA(file.having((e) => e.kind, 'kind', core.WalletErrorKind.damagedKept)),
+      );
+      expect(damaged.startedOver, isEmpty);
+      // A wrong password starts nothing over.
+      expect(await w.startOver('not-the-password'), isFalse);
+      expect(damaged.startedOver, isEmpty);
+
+      expect(await w.startOver(_password), isTrue);
+      expect(damaged.startedOver, hasLength(1));
+      expect((await w.status()).notice, _l.unlockDatabaseRebuilt);
       await w.sync();
       expect(damaged.session.scanCalls, 1);
       expect((await w.status()).notice, isNull);
@@ -541,15 +541,15 @@ void main() {
     });
 
     test('two contacts with one address: the first names the payment, as in Send\'s To', () async {
-      await wallet.saveContact(Contact(id: '', name: 'Faucet', address: 'esA@box.epic.invalid'));
+      await wallet.saveContact(Contact(id: '', name: 'Shop', address: 'esA@box.epic.invalid'));
       await wallet.saveContact(Contact(id: '', name: 'Tip bot', address: 'esA@box.epic.invalid'));
       service.session.transactionsValue = [
         core.fakeTx(id: 1, slateId: 's1', kind: core.TxKind.sent, status: core.TxStatus.awaitingConfirmation, amountDebited: BigInt.from(110), fee: BigInt.from(10), counterparty: 'esA@box.epic.invalid'),
       ];
       await wallet.sync();
       final holders = [for (final c in await wallet.contacts()) if (c.addresses.contains('esA@box.epic.invalid')) c.name];
-      expect(holders, ['Faucet', 'Tip bot']);
-      expect((await wallet.transactions()).single.contactName, 'Faucet');
+      expect(holders, ['Shop', 'Tip bot']);
+      expect((await wallet.transactions()).single.contactName, 'Shop');
     });
 
     test('a mining reward matures by its output\'s lock height, never a fixed count', () async {
@@ -735,7 +735,7 @@ void main() {
       expect(service.session.epicboxSends.single.amount, BigInt.from(1234));
     });
 
-    test('a slate file that cannot be written fails clearly; the payment is in Activity', () async {
+    test('a slate file folder that cannot be made: nothing is sent and another folder is offered', () async {
       final blocker = File('${files.path}${Platform.pathSeparator}not-a-folder')..writeAsStringSync('x');
       final w = LepicDeskWallet(
         service: service,
@@ -747,8 +747,8 @@ void main() {
       addTearDown(w.dispose);
       expect(await w.unlock(_password), isTrue);
       final r = await w.send(const SendRequest(method: TxMethod.file, amount: 5000));
-      expect(r, isA<SendFailed>().having((f) => f.inActivity, 'inActivity', isTrue).having((f) => f.message, 'message', contains('Activity')));
-      expect(service.session.sentAmounts.single, BigInt.from(5000));
+      expect(r, isA<SendFailed>().having((f) => f.chooseFolder, 'chooseFolder', isTrue).having((f) => f.inActivity, 'inActivity', isFalse));
+      expect(service.session.sentAmounts, isEmpty, reason: 'no file to answer: no payment is made');
     });
 
     test('a response that cannot go beside the slate goes to the files folder', () async {
@@ -787,16 +787,27 @@ void main() {
     test('receive reads any file name and never overwrites an earlier answer', () async {
       final sep = Platform.pathSeparator;
       const long = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
-      for (final name in ['$long.tx', 'no-suffix', 'odd name (1).slate.json', 'slate-2.tx', 'slate-2.tx']) {
+      for (final name in ['$long.tx', 'no-suffix', 'odd name (1).slate.json', 'slate-2.tx']) {
         final f = File('${files.path}$sep$name')..writeAsStringSync('{"id":"in"}');
         await wallet.receiveFile(f.path);
       }
       expect(File('${files.path}$sep$long.tx.response').existsSync(), isTrue);
       expect(File('${files.path}${sep}no-suffix.response').existsSync(), isTrue);
       expect(File('${files.path}${sep}odd name (1).slate.json.response').existsSync(), isTrue);
-      // Our own name for the slate keeps the short answer name; a second answer gets -2.
+      // Our own name for the slate keeps the short answer name.
       expect(File('${files.path}${sep}slate-2.response').existsSync(), isTrue);
-      expect(File('${files.path}${sep}slate-2-2.response').existsSync(), isTrue);
+
+      // linux: the same file signed again gets the answer LEPIC stored, which the first
+      // response file holds: that file is named, and no copy is written.
+      final again = await wallet.receiveFile('${files.path}${sep}slate-2.tx');
+      expect(again.response, '${files.path}${sep}slate-2.response');
+      expect(File('${files.path}${sep}slate-2-2.response').existsSync(), isFalse);
+
+      // A different answer under the same name gets -2.
+      service.session.responseSlate = core.Slate(slateId: service.session.responseSlate.slateId, json: '{"id":"other-answer"}');
+      final other = await wallet.receiveFile('${files.path}${sep}slate-2.tx');
+      expect(other.response, '${files.path}${sep}slate-2-2.response');
+      expect(File('${files.path}${sep}slate-2.response').readAsStringSync(), isNot('{"id":"other-answer"}'));
     });
 
     test('remove wallet checks the password, then deletes only its folder', () async {

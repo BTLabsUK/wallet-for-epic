@@ -23,10 +23,6 @@ void main() {
     expect(keyPictureLabel, vectors['label']);
     expect(_css(keyPictureTile), vectors['tile']);
     expect([for (final c in keyPicturePalette) _css(c)], vectors['palette']);
-    final listed = [
-      for (final k in vectors['btlabs_keys'] as List) (k as Map<String, dynamic>),
-    ];
-    expect([for (final k in btLabsKeys) (k.keyHex, k.name, k.logo)], [for (final k in listed) (k['key'], k['name'], k['logo'])]);
   });
 
   group('pictures', () {
@@ -63,13 +59,7 @@ void main() {
     });
   });
 
-  test('BT Labs keys are found by their bytes', () {
-    final faucet = _bytes(btLabsKeys.first.keyHex);
-    expect(btLabsKeyOf(faucet)?.name, 'BT Labs Faucet');
-    expect(btLabsKeyOf(Uint8List(32)), isNull);
-  });
-
-  testWidgets('framed grows by the bracket offset on each side; the check is labelled', (tester) async {
+  testWidgets('framed grows by the bracket offset on each side', (tester) async {
     final picture = KeyPicture.of(Uint8List(32));
     await tester.pumpWidget(
       MaterialApp(
@@ -77,7 +67,6 @@ void main() {
           children: [
             KeyPictureView(key: const ValueKey('plain'), picture: picture, size: 72),
             KeyPictureView(key: const ValueKey('framed'), picture: picture, size: 72, framed: true),
-            const VerifiedCheck(label: 'Verified BT Labs service', colour: Colors.green),
           ],
         ),
       ),
@@ -85,7 +74,5 @@ void main() {
     expect(tester.getSize(find.byKey(const ValueKey('plain'))), const Size.square(72));
     final o = KeyPictureView.frameOffsetOf(72);
     expect(tester.getSize(find.byKey(const ValueKey('framed'))), Size.square(72 + 2 * o));
-    expect(find.bySemanticsLabel('Verified BT Labs service'), findsOneWidget);
-    expect(find.byTooltip('Verified BT Labs service'), findsOneWidget);
   });
 }

@@ -7,9 +7,6 @@
 // A press that does nothing, or only shows a toast, fails unless [_allowed] says why. A press
 // that reaches an API method the real wallet (LepicDeskWallet) only stubs fails too.
 import 'package:epic_wallet/src/cancel_final.dart' show CancelResult;
-import 'package:epic_wallet/src/name_service/name_service.dart' show NameServiceMembership, LinkOutcome, LinkPaymentRecords, Payreq;
-import 'package:epic_wallet/src/scan/scan_router.dart' show PaymentLink;
-import 'package:epic_wallet/src/trust/policy.dart' show PeerCompat;
 import 'package:epic_wallet/src/desktop/app/desk_app.dart';
 import 'package:epic_wallet/src/desktop/app/shell.dart';
 import 'package:epic_wallet/src/desktop/app/shots.dart' show DeskShot;
@@ -21,13 +18,13 @@ import 'package:epic_wallet/src/desktop/data/http_address.dart' show HttpReach;
 import 'package:epic_wallet/src/desktop/data/invoices.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/message_checks.dart' show MessageChecks;
-import 'package:epic_wallet/src/models.dart' show FinishedPayment, InvoiceEvent, QrSlateProgress, StoreMigrationProgress;
+import 'package:epic_wallet/src/models.dart' show FinishedPayment, QrSlateProgress, StoreMigrationProgress;
 import 'package:epic_wallet/src/pairing_api.dart' show PairingApi;
+import 'package:epic_wallet/src/wallet_service.dart' show WalletSession;
 import 'package:epic_wallet/src/boosts.dart' show Boosts;
 import 'package:epic_wallet/src/epic1.dart' show Epic1Wallet;
 import 'package:epic_wallet/src/epicbox_mux.dart' show EpicboxMux;
 import 'package:epic_wallet/src/devices/device_model.dart' show DeviceBook;
-import 'package:epic_wallet/src/name_service/name_service.dart' show NameServiceHost;
 import 'package:epic_wallet/src/devices/device_service.dart' show DeviceHost, ForwardedNotice;
 import 'package:epic_wallet/src/desktop/data/desk_node.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/local_node_dialogs.dart' show deskPickFolder;
@@ -140,6 +137,10 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   Future<bool> unlockRemembered() => _r('unlockRemembered', _m.unlockRemembered);
   @override
+  Future<bool> startOver(String password, {bool remember = false}) => _r('startOver', () => _m.startOver(password, remember: remember));
+  @override
+  Future<bool> startOverRemembered() => _r('startOverRemembered', _m.startOverRemembered);
+  @override
   Stream<StoreMigrationProgress> get storeMigration => _m.storeMigration;
   @override
   Future<bool> isRemembered(String id) => _m.isRemembered(id);
@@ -154,14 +155,6 @@ class _Recorder implements DeskWalletApi, MockBacked {
 
   @override
   MessageChecks? get messageChecks => _m.messageChecks;
-  @override
-  Future<LinkOutcome> openPaymentLink(PaymentLink link, {required NameServiceMembership membership, required int nowSeconds}) =>
-      _r('openPaymentLink', () => _m.openPaymentLink(link, membership: membership, nowSeconds: nowSeconds));
-  @override
-  Future<void> recordLinkPayment(Payreq request, int paidAt, {String? txId}) =>
-      _r('recordLinkPayment', () => _m.recordLinkPayment(request, paidAt, txId: txId));
-  @override
-  LinkPaymentRecords linkPaymentRecords({void Function()? onChange}) => _m.linkPaymentRecords(onChange: onChange);
   @override
   Future<bool> checkPassword(String password) => _r('checkPassword', () => _m.checkPassword(password));
   @override
@@ -280,8 +273,6 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   Future<SendResult> send(SendRequest request) => _r('send', () => _m.send(request));
   @override
-  Future<String> plainFile(String slateId) => _r('plainFile', () => _m.plainFile(slateId));
-  @override
   Future<ReceivedFile> receiveFile(String fileName) => _r('receiveFile', () => _m.receiveFile(fileName));
   @override
   Future<ReceivedFile> receiveText(String text) => _r('receiveText', () => _m.receiveText(text));
@@ -297,6 +288,10 @@ class _Recorder implements DeskWalletApi, MockBacked {
   Future<Tx> finalizeText(String text) => _r('finalizeText', () => _m.finalizeText(text));
   @override
   Future<CancelResult> cancelTx(int id, {bool spendBack = true}) => _r('cancelTx', () => _m.cancelTx(id, spendBack: spendBack));
+  @override
+  Future<int?> recoveryFee(int id) => _m.recoveryFee(id);
+  @override
+  Future<void> recoverTx(int id) => _r('recoverTx', () => _m.recoverTx(id));
   @override
   Future<String> saveContact(Contact contact) => _r('saveContact', () => _m.saveContact(contact));
   @override
@@ -422,13 +417,7 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   EpicboxMux? get mux => _m.mux;
   @override
-  NameServiceHost? nameServiceHost({required bool Function() online}) => _m.nameServiceHost(online: online);
-
-  @override
-  Future<PeerCompat?> peerCompat(String address) => _r('peerCompat', () => _m.peerCompat(address));
-
-  @override
-  Future<void> forgetPeers({required Duration olderThan}) => _r('forgetPeers', () => _m.forgetPeers(olderThan: olderThan));
+  WalletSession? Function()? listingSession() => _m.listingSession();
 
   @override
   DeviceHost? deviceHost({required bool Function() online}) => _m.deviceHost(online: online);
@@ -437,7 +426,7 @@ class _Recorder implements DeskWalletApi, MockBacked {
   void useDevices(DeviceBook? Function()? book) => _m.useDevices(book);
 
   @override
-  set noticeForwarder(void Function(InvoiceEvent e)? forward) => _m.noticeForwarder = forward;
+  set noticeForwarder(NoticeForwarder? forward) => _m.noticeForwarder = forward;
 
   @override
   Future<void> applyForwarded(ForwardedNotice notice) => _m.applyForwarded(notice);
@@ -507,9 +496,12 @@ List<_Control> _controls(Finder scope) {
   return out;
 }
 
-/// What the screen shows, toasts left out.
+/// The notices on screen: the cards and the quiet line.
+final Finder _notices = find.byWidgetPredicate((w) => w is NoticeCard || w.key == noticeQuietKey);
+
+/// What the screen shows, notices left out.
 String _shown() {
-  final toast = find.descendant(of: find.byType(EToast), matching: find.byType(RichText)).evaluate().toSet();
+  final toast = find.descendant(of: _notices, matching: find.byType(RichText)).evaluate().toSet();
   final b = StringBuffer();
   for (final e in find.byType(RichText).evaluate()) {
     if (!toast.contains(e)) b.writeln((e.widget as RichText).text.toPlainText());
@@ -688,8 +680,8 @@ void sweepControls(List<DeskShot> shots, {List<DeskShot> after = const []}) {
 
         final acts = api.calls.where((c) => !_reads.contains(c)).toSet();
         final stub = acts.intersection(_stubbed);
-        final toasted = find.byType(EToast).evaluate().isNotEmpty;
-        if (toasted) deskToastsOf(tester.element(find.byType(EToast).first))?.clear();
+        final toasted = _notices.evaluate().isNotEmpty;
+        if (toasted) ProviderScope.containerOf(tester.element(_notices.first)).read(noticeProvider.notifier).clear();
         await settle();
         final top = <Route<dynamic>>[];
         deskNavigatorKey.currentState?.popUntil((r) {

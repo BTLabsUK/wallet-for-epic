@@ -46,7 +46,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text(_l.noticePairingReplied('Ola')), findsOneWidget);
-    final check = find.widgetWithText(EButton, _l.noticeCheckWords);
+    final check = find.text(_l.noticeCheckWords);
     expect(check, findsOneWidget);
 
     // The toast has slid in.

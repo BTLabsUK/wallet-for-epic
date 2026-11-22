@@ -9,7 +9,6 @@ import 'dart:convert';
 import 'package:epic_wallet/src/devices/device_history.dart';
 import 'package:epic_wallet/src/devices/device_locks.dart';
 import 'package:epic_wallet/src/devices/device_model.dart';
-import 'package:epic_wallet/src/devices/device_service.dart' show noticeWindow;
 import 'package:epic_wallet/src/devices/device_wire.dart';
 import 'package:epic_wallet/src/pairing_fake.dart';
 import 'package:epic_wallet/src/scan/scan_router.dart' show untrustedTextForbidden;
@@ -35,7 +34,7 @@ void main() {
     a = Side('Desktop', clock: clock, net: net);
     b = Side('Phone', clock: clock, net: net);
     await linkBoth(a, b);
-    seq = b.service.book.devices.single.seqIn;
+    seq = 0;
   });
 
   /// [a] says [type] with [body] to [b], numbered next, through their real pairing.
@@ -135,13 +134,10 @@ void main() {
       }
     });
 
-    test('a_notice_too_large_or_too_far_ahead_changes_nothing', () async {
+    test('a_notice_too_large_changes_nothing', () async {
       final name = b.service.book.devices.single.name;
       await say('rename', {'name': 'x' * 40, 'pad': 'y' * deviceNoticeMaxBytes});
-      seq += noticeWindow + 10;
-      await say('rename', {'name': 'Far'});
       expect(b.service.book.devices.single.name, name);
-      expect(b.service.book.devices.single.waiting, isEmpty);
     });
   });
 

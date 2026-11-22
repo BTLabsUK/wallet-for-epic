@@ -125,7 +125,7 @@ class PlatformBiometricStore implements BiometricStore {
   /// English below, the same as in [_storage].
   BiometricPromptText prompt = (
     title: 'Unlock wallet',
-    subtitle: 'Confirm with your fingerprint or face',
+    subtitle: 'Confirm with fingerprint or face',
     usePin: 'Use PIN',
   );
 
@@ -153,7 +153,7 @@ class PlatformBiometricStore implements BiometricStore {
       // "Use PIN". Nothing here is worth migrating: the entry is a copy of the PIN.
       migrateOnAlgorithmChange: false,
       biometricPromptTitle: 'Unlock wallet',
-      biometricPromptSubtitle: 'Confirm with your fingerprint or face',
+      biometricPromptSubtitle: 'Confirm with fingerprint or face',
       biometricPromptNegativeButton: 'Use PIN',
     ),
     iOptions: IOSOptions(

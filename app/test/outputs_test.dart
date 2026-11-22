@@ -499,7 +499,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(h.session.splits, [5]);
     expect(find.text(_l.outputsSplitTitle), findsNothing);
-    expect(container.read(noticeProvider)?.text, _l.outputsSplitStarted(5, 3));
+    expect(container.read(noticeProvider).latest?.text, _l.outputsSplitStarted(5, 3));
   });
 
   testWidgets('Consolidate posts once after the PIN', (tester) async {

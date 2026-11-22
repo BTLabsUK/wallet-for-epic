@@ -3,10 +3,10 @@
   "deskInvActFilter": "Rechnungen",
   "deskInvActBlock": "Rechnung",
   "deskInvActOpen": "In Rechnungen öffnen",
-  "deskInvActBilledBy": "Gestellt von",
+  "deskInvActBilledBy": "Ausgestellt von",
   "deskInvActOverviewToPay": "{count, plural, =0{Nichts zu zahlen} =1{1 Rechnung zu zahlen} other{{count} Rechnungen zu zahlen}}",
-  "deskInvActOverviewWaiting": "{count, plural, =0{Keine ausgestellte Rechnung wartet} =1{1 ausgestellte Rechnung wartet auf den Zahler} other{{count} ausgestellte Rechnungen warten auf die Zahler}}",
-  "deskInvActOverviewAttention": "{count, plural, =1{1 Zahlung braucht Sie: erneut senden oder stornieren} other{{count} Zahlungen brauchen Sie: erneut senden oder stornieren}}",
+  "deskInvActOverviewWaiting": "{count, plural, =0{Keine ausgestellte Rechnung wartet} =1{1 ausgestellte Rechnung wartet auf den Zahler} other{{count} ausgestellte Rechnungen warten auf Zahler}}",
+  "deskInvActOverviewAttention": "{count, plural, =1{1 Zahlung erfordert eine Aktion: erneut senden oder stornieren} other{{count} Zahlungen erfordern eine Aktion: erneut senden oder stornieren}}",
   "deskInvActReview": "Prüfen",
   "deskInvActOpenInvoices": "Rechnungen öffnen"
 }

@@ -13,12 +13,14 @@ import 'package:epic_wallet/src/desktop/data/models.dart';
 import 'package:epic_wallet/src/network_gate.dart' show NetGate;
 import 'package:epic_wallet/src/secret_store_api.dart';
 import 'package:epic_wallet/src/seed_contacts.dart';
+import 'package:epic_wallet/src/settings_file/host_settings.dart';
 import 'package:epic_wallet/src/wallet_registry.dart' show WalletRegistry;
 import 'package:epic_wallet/src/wallet_service.dart' as core;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/btlabs_public_file.dart';
 import '../support/btlabs_sign.dart';
+import '../support/test_settings.dart';
 
 const _password = 'test-pass-1234';
 const _moved = 'esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK@box.stack.invalid';
@@ -160,20 +162,20 @@ void main() {
     expect((await bt(bad)).single.address, btLabsContact!.address);
   });
 
-  test("an edit of the name alone keeps the website's update away", () async {
+  test("an edit of the name alone keeps the name; the website's address still arrives", () async {
     const moved = SeedContact(id: 'btlabs', name: 'BT Labs', address: _moved, note: 'BT Labs, the makers of this wallet.');
     final w = app();
     await w.createWallet(name: 'Main', password: _password);
     expect(await w.unlock(_password), isTrue);
     final c = (await bt(w)).single;
-    await w.saveContact(Contact(id: c.id, name: 'BT Labs edited', address: c.address, note: c.note));
+    await w.saveContact(Contact(id: c.id, name: 'BT Labs edited', address: c.address, epic1: c.epic1, note: c.note));
     await w.lock();
     final web = app(web: (_) => webFile(moved));
     expect(await web.unlock(_password), isTrue);
     await pumpEventQueue(times: 50);
     final after = (await bt(web)).single;
     expect(after.name, 'BT Labs edited');
-    expect(after.address, c.address, reason: 'an edited contact is left alone');
+    expect(after.address, _moved, reason: 'its address was not edited');
   });
 
   test('the website file adds no contact the app does not ship', () async {
@@ -323,16 +325,19 @@ void main() {
         calls++;
         return 'garbage';
       });
-      expect(calls, 1);
+      expect(calls, 2, reason: 'a refused copy moves on to the second source');
       expect((await cache())['tried'], isA<int>());
-      Future<String?> serve(Uri _) {
+      // One file for both runs: its times are whole seconds from now, so a second one built
+      // a second later would be the same serial with another payload, which is refused.
+      final body = await webFile(moved);
+      Future<String?> serve(Uri _) async {
         calls++;
-        return webFile(moved);
+        return body;
       }
 
       await openWith(serve);
       await openWith(serve);
-      expect(calls, 3);
+      expect(calls, 4, reason: 'a good first copy: the second is not read');
     });
 
     test('Node only and Kill switch read nothing', () async {
@@ -363,7 +368,7 @@ void main() {
         calls++;
         return null;
       });
-      expect(calls, 1);
+      expect(calls, 2, reason: 'both sources are asked');
     });
 
     test('a body over 64 KiB is not read', () async {
@@ -434,5 +439,126 @@ void main() {
       await pumpEventQueue(times: 50);
       expect(o.entries.single.host, 'new.lab.invalid');
     });
+  });
+
+  group('two sources', () {
+    test('read in the order of app-config.toml; the first copy that verifies is used', () async {
+      await makeWallet();
+      final asked = <String>[];
+      final w = await openWith((url) async {
+        asked.add('$url');
+        return asked.length == 1 ? 'garbage' : webFile(moved);
+      });
+      expect(asked, hostSettings.supportDirectories);
+      expect((await bt(w)).single.address, _moved);
+    });
+
+    test('a failed first read moves on to the second', () async {
+      await makeWallet();
+      var calls = 0;
+      final w = await openWith((_) async {
+        if (calls++ == 0) throw const SocketException('offline');
+        return webFile(moved);
+      });
+      expect(calls, 2);
+      expect((await bt(w)).single.address, _moved);
+    });
+  });
+
+  // 26.11.5 and earlier seeded BT Labs with its Epicbox address only, in a seed record
+  // without `epic1`; a build with the epic1 address gives it to that contact unless edited.
+  group('an install seeded with one address', () {
+    /// A wallet made by a build without donation_epic1; [then] runs while it is open.
+    Future<void> oldInstall([Future<void> Function(LepicDeskWallet w, Contact c)? then]) async {
+      final before = hostSettings;
+      hostSettings = before.withConfig(AppConfig.fromText(testConfigWithout(['donation_epic1'])));
+      try {
+        final w = app();
+        await w.createWallet(name: 'Main', password: _password);
+        expect(await w.unlock(_password), isTrue);
+        final c = (await bt(w)).single;
+        expect(c.epic1, isNull);
+        await then?.call(w, c);
+        await w.lock();
+      } finally {
+        hostSettings = before;
+      }
+      var records = 0;
+      for (final e in [...secrets.values.entries]) {
+        if (!e.key.startsWith('desk.wallet.')) continue;
+        final j = jsonDecode(e.value);
+        if (j is! Map || j['seeds'] is! Map) continue;
+        for (final r in (j['seeds'] as Map).values) {
+          (r as Map).remove('epic1');
+          records++;
+        }
+        secrets.values[e.key] = jsonEncode(j);
+      }
+      expect(records, 1);
+    }
+
+    test('untouched: the same contact gains the epic1 link and keeps Epicbox', () async {
+      String? id;
+      await oldInstall((_, c) async => id = c.id);
+      final w = app();
+      expect(await w.unlock(_password), isTrue);
+      final c = (await bt(w)).single;
+      expect([c.id, c.epicbox, c.epic1], [id, btLabsContact!.address, btLabsContact!.epic1Link]);
+      await w.lock();
+      expect(await w.unlock(_password), isTrue);
+      expect(await bt(w), hasLength(1), reason: 'no duplicate');
+    });
+
+    final textEdits = <String, Contact Function(Contact)>{
+      'the name': (c) => Contact(id: c.id, name: 'BT Labs (mine)', address: c.address, note: c.note),
+      'the note': (c) => Contact(id: c.id, name: c.name, address: c.address, note: 'my note'),
+    };
+    for (final e in textEdits.entries) {
+      test('edited (${e.key}): gains epic1 and keeps the edit', () async {
+        late Contact edited;
+        await oldInstall((w, c) async => w.saveContact(edited = e.value(c)));
+        final w = app();
+        expect(await w.unlock(_password), isTrue);
+        final c = (await bt(w)).single;
+        expect([c.name, c.note, c.address, c.epic1], [edited.name, edited.note, edited.address, btLabsContact!.epic1Link]);
+      });
+    }
+
+    final edits = <String, Contact Function(Contact)>{
+      'the address': (c) => Contact(id: c.id, name: c.name, address: _moved, note: c.note),
+    };
+    for (final e in edits.entries) {
+      test('edited (${e.key}): left alone, no epic1', () async {
+        late Contact edited;
+        await oldInstall((w, c) async => w.saveContact(edited = e.value(c)));
+        final w = app();
+        expect(await w.unlock(_password), isTrue);
+        final c = (await bt(w)).single;
+        expect([c.name, c.note, c.address, c.epic1], [edited.name, edited.note, edited.address, null]);
+      });
+    }
+
+    test('deleted: it stays gone', () async {
+      await oldInstall((w, c) => w.deleteContact(c.id));
+      final w = app();
+      expect(await w.unlock(_password), isTrue);
+      expect(await bt(w), isEmpty);
+    });
+  });
+
+  test('a new wallet gets both addresses; an epic1 the user changed is left alone', () async {
+    const other =
+        'epic1w2zaxfn8uw8mjgts6zfvfv3fegq7w9aaw2zaxfn8uw8mjgts6zfvfv3fegq7w9aaw2zaxfn8uw8mjgts6zfvfv3fegq7w9aaw2zaxfn8uw8mjgts6zfvfv3fegq7w9aawzzu2j';
+    final bundled = btLabsContact!.address;
+    final w = app();
+    await w.createWallet(name: 'Main', password: _password);
+    expect(await w.unlock(_password), isTrue);
+    final c = (await bt(w)).single;
+    expect([c.epicbox, c.epic1], [bundled, btLabsContact!.epic1Link]);
+    await w.saveContact(Contact(id: c.id, name: c.name, epicbox: c.epicbox, epic1: 'epic:$other', note: c.note));
+    await w.lock();
+    final web = await openWith((_) => webFile(moved));
+    final after = (await bt(web)).single;
+    expect([after.address, after.epic1], [bundled, 'epic:$other'], reason: 'edited: the website moves neither');
   });
 }

@@ -1,12 +1,11 @@
 {
   "deskDevPausedOffline": "离线开启时已暂停。",
-  "deskDevPausedEpicboxOff": "Epicbox 关闭时已暂停。",
   "deskDevHeldAmount": "{amount} EPIC",
   "deskDevRenameThis": "重命名这台电脑",
   "deskDevRenameDevice": "重命名 {name}",
-  "deskDevPasteLead": "粘贴另一台设备显示的代码。",
-  "deskDevMakingCode": "正在生成代码…",
+  "deskDevPasteLead": "粘贴另一台设备显示的邀请。",
+  "deskDevMakingCode": "正在生成邀请…",
   "deskDevConnecting": "正在连接…",
   "deskDevTheOther": "另一台设备",
-  "deskDevOfferReceived": "这是你的另一台设备吗？关联它即可看到是谁发来的，并让两台设备保持同步。"
+  "deskDevOfferReceived": "另一台设备上也有此钱包？关联它即可看到是谁发来这笔付款，并让两台设备保持同步。"
 }

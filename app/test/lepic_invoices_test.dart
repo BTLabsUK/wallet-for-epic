@@ -32,7 +32,7 @@ class _InvoiceWallet with NoBoosts implements lepic.EpicWallet {
   final List<BigInt> resent = [];
   final List<String> declined = [];
   final List<BigInt?> expiries = [];
-  final List<lepic.CollectTrigger> collects = [];
+  int wakes = 0;
   lepic.WalletErrorKind? payError;
   lepic.WalletErrorKind? resendError;
   bool sweepFails = false;
@@ -52,11 +52,9 @@ class _InvoiceWallet with NoBoosts implements lepic.EpicWallet {
 
   @override
   bool get isDisposed => false;
-  @override
-  bool nativeDirectInUse() => false;
 
   @override
-  Future<List<lepic.Epic1AnswerView>> epic1Answers({required lepic.ContactRelayMode relayMode}) async => const [];
+  Future<List<lepic.Epic1AnswerView>> epic1Answers() async => const [];
 
   @override
   void lock() {}
@@ -119,30 +117,12 @@ class _InvoiceWallet with NoBoosts implements lepic.EpicWallet {
   Future<List<lepic.QuarantinedMessageView>> contactQuarantine() async => const [];
 
   @override
-  Future<lepic.ContactCollectReport> contactsCollect({
-    required lepic.CollectTrigger trigger,
-    required lepic.ContactRelayMode relayMode,
-    List<String>? only,
-  }) async {
-    collects.add(trigger);
+  Future<void> deliveryWake({required bool open}) async {
+    wakes++;
     // Two invoices arrive in the shop's mailbox.
     park('new-1', BigInt.from(7));
     park('new-2', BigInt.from(8));
-    return const lepic.ContactCollectReport(
-      capped: 0, kept: 0, refused: 0, timedOut: 0, notReached: 0, quarantined: 0, quarantineDropped: 0, buffered: 0, mailboxes: 1,
-      messages: 2,
-      paired: 0,
-      unreachable: [],
-      delivered: 0,
-      failed: [],
-      ended: [],
-    );
   }
-
-  @override
-  Future<lepic.OutboxReport> contactsOutboxDeliver({
-    required lepic.ContactRelayMode relayMode,
-  }) async => const lepic.OutboxReport(delivered: 0, failed: 0, stuck: 0);
 
   @override
   Future<lepic.InvoiceSweep> sweepInvoices({BigInt? expirySecs}) async {
@@ -186,6 +166,7 @@ class _InvoiceWallet with NoBoosts implements lepic.EpicWallet {
     waiting.remove(invoice);
     stored.add(
       lepic.TransactionDetails(
+        receivedAtEpic1: false,
         relayCancellable: false,
         txId: 9,
         direction: lepic.TxDirection.outgoing,
@@ -195,7 +176,7 @@ class _InvoiceWallet with NoBoosts implements lepic.EpicWallet {
         amountDebited: amount + BigInt.one,
         fee: BigInt.one,
         createdAtMs: 1790000000000,
-        releasable: false,
+        recoverable: false,
         undelivered: false,
         messages: const [],
         flow: lepic.TxFlow.invoice,
@@ -288,10 +269,6 @@ void main() {
   group('invoice events', () {
     test('the payer\'s events map, the issuer\'s are not shown', () {
       expect(
-        lepicInvoiceEvent(_event(lepic.WalletEventKind.invoiceReceived)),
-        const InvoiceEvent(kind: InvoiceEventKind.received, slateId: 'inv-1'),
-      );
-      expect(
         lepicInvoiceEvent(
           _event(
             lepic.WalletEventKind.invoicePosted,
@@ -318,7 +295,7 @@ void main() {
         _event(lepic.WalletEventKind.invoiceFinalized, txId: 3),
         _event(lepic.WalletEventKind.invoiceDeclined, txId: 3),
         _event(lepic.WalletEventKind.transaction, txId: 3),
-        _event(lepic.WalletEventKind.invoiceReceived, slateId: null),
+        _event(lepic.WalletEventKind.invoicePosted, slateId: null),
       ]) {
         expect(lepicInvoiceEvent(e), isNull, reason: e.kind.name);
       }
@@ -484,13 +461,13 @@ void main() {
 
   group('collect and pending', () {
     test(
-      'a collect asks the contacts\' mailboxes, counts what arrived and sweeps',
+      'a collect wakes the delivery, counts what arrived and sweeps',
       () async {
         expect(
           await session.collectInvoices(),
           const InvoiceCollectReport(parked: 2),
         );
-        expect(wallet.collects, [lepic.CollectTrigger.open]);
+        expect(wallet.wakes, 1);
         expect(wallet.expiries, [BigInt.from(86400)]);
       },
     );
@@ -500,9 +477,9 @@ void main() {
       expect((await session.collectInvoices()).parked, 2);
     });
 
-    test('the background collect of the contacts\' mailboxes sweeps too', () async {
-      await session.pairing.collect(trigger: PairingCollectTrigger.foreground);
-      expect(wallet.collects, [lepic.CollectTrigger.foreground]);
+    test('a wake of the delivery sweeps too', () async {
+      await session.pairing.deliveryWake();
+      expect(wallet.wakes, 1);
       expect(wallet.expiries, [BigInt.from(86400)]);
     });
 

@@ -27,7 +27,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:epic_wallet/src/connection_grace.dart' show connectionGraceLengthProvider;
-import 'package:epic_wallet/src/name_service/payment_refusals.dart' show paymentRefusalsProvider;
+import 'package:epic_wallet/src/payment_refusals.dart' show paymentRefusalsProvider;
 import 'package:epic_wallet/src/settings_file/host_settings.dart';
 import 'package:epic_wallet/src/desktop/data/mock_hosts.dart';
 import 'package:epic_wallet/src/app.dart';
@@ -35,7 +35,7 @@ import 'package:epic_wallet/src/restore_scan.dart' show restoreScanProvider;
 import 'package:epic_wallet/src/mock_fixtures.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
-import 'package:epic_wallet/src/onion_notice.dart' show onionNoticeKey, onionNoticeSeen;
+import 'package:epic_wallet/src/address_notice.dart' show newWalletNoticesSeen;
 import 'package:epic_wallet/src/pairing_providers.dart' show pairingRefusalsProvider;
 import 'package:epic_wallet/src/phone_tor.dart';
 import 'package:epic_wallet/src/price.dart';
@@ -82,7 +82,6 @@ import 'package:epic_wallet/src/feedback.dart' show lastSessionProvider;
 import 'package:epic_wallet/src/last_session_types.dart';
 import 'package:epic_wallet/src/ui/network_menu.dart' show showNetworkChooser, showNetworkMenu;
 import 'package:epic_wallet/src/ui/network_mode_phone.dart' show networkModeRowKey;
-import 'package:epic_wallet/src/ui/epic1/epic1_settings.dart' show PrintedCodesScreen;
 import 'package:epic_wallet/src/ui/restore_screen.dart' show RestoreScreen;
 import 'package:epic_wallet/src/ui/launch_screen.dart' show LaunchScreen;
 import 'package:epic_wallet/src/ui/mailbox_resend.dart' show txDetailsResendKey;
@@ -547,7 +546,7 @@ class _Tour {
       if (!notBackedUp) store.values['wallet.mainnet.backedUp'] = '1';
       if (historyMarkOld) store.values['app.history_reminder_first_seen.mainnet'] = '${DateTime.now().subtract(const Duration(days: 40)).millisecondsSinceEpoch ~/ 1000}';
       // A wallet made on this version: the one-time Tor address notice is already seen.
-      store.values[onionNoticeKey('mainnet', null)] = onionNoticeSeen;
+      store.values.addAll(newWalletNoticesSeen('mainnet', null));
     }
     if (epic1) session.epic1Fake = FakeEpic1();
     service = _TourService(
@@ -1181,11 +1180,6 @@ final List<(String, _Start, _Visit)> _visits = [
     await t.push(const OutputsScreen());
     await t.tapText(t.l.outputsConsolidateButton);
     await t.shot('fm-core-settings-consolidate-sheet');
-  }),
-  ('settings.printed-codes', _Start.home, (t) async {
-    t.epic1 = true;
-    await t.push(const PrintedCodesScreen());
-    await t.shot('fm-core-settings-printed-codes');
   }),
   ('settings.plain-http-confirm', _Start.home, (t) async {
     unawaited(showNodePicker(_ctx(t)));

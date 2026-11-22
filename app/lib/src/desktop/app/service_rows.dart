@@ -110,10 +110,12 @@ List<ServiceItem> receivingRailItems(AppLocalizations l, ServiceStatus? st, Desk
     ServiceHealth.down => ShownState.notAnswering.word(l),
     ServiceHealth.off => ShownState.off.word(l),
   };
+  // The connected server's own name: Epicmail where it runs Epicmail, else Epicbox.
+  final ebName = epicmail && eb == ServiceHealth.ok ? l.relayNameEpicmail : 'Epicbox'; // l10n-ok: product name
   final items = [
     ServiceItem(
       icon: EIcons.epicbox,
-      name: epicmail && eb == ServiceHealth.ok ? l.relayNameEpicmail : 'Epicbox', // l10n-ok: product name
+      name: ebName,
       word: st == null ? ShownState.checking.word(l) : ebWord,
       state: st == null
           ? EState.of(ShownState.checking)
@@ -132,7 +134,7 @@ List<ServiceItem> receivingRailItems(AppLocalizations l, ServiceStatus? st, Desk
         if (ebWaits) l.deskRailWaitsForTor,
         if (blocked) l.deskEpicboxBlockedShort(ebHost ?? '') else if (eb == ServiceHealth.down && !ebWaits) l.deskRailPaymentsWait,
       ],
-      open: l.deskRailOpenEpicbox,
+      open: l.deskRailOpenEpicbox(ebName),
       jump: SettingsJump.epicbox,
     ),
   ];

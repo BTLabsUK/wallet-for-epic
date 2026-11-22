@@ -31,11 +31,11 @@ void main() {
     });
   }
 
-  test('address-only is kept through the prefix', () {
-    expect(epic1AddressOnly('https://$_bare'), isTrue);
-    expect(epic1AddressOnly('https://$_bare/'), isTrue);
-    expect(epic1AddressOnly('https://epic:$_bare'), isTrue);
-    expect(epic1AddressOnly('https://$_link'), isFalse);
+  test('a bare address behind the prefix reads as its epic: link', () {
+    expect(epic1AsLink('https://$_bare'), 'epic:$_bare');
+    expect(epic1AsLink('https://$_bare/'), 'epic:$_bare');
+    expect(epic1AsLink('https://epic:$_bare'), 'epic:$_bare');
+    expect(epic1AsLink('https://$_link'), _link);
   });
 
   for (final url in [

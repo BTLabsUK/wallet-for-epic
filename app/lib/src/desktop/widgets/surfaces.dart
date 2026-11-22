@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import 'dart:async';
 import 'dart:ui' show PointMode;
 
 import 'package:flutter/material.dart';
@@ -15,11 +16,14 @@ import '../../balanced_text.dart';
 import '../../log.dart' show logWarn;
 import '../../trust_ids.dart' show TrustId;
 import '../../ui/info_action.dart';
+import '../../ui/kit/kit_icons.dart' show KitIcons;
 import '../../ui/theme/protocol.dart' show CornerTicksPainter, GridFieldPainter;
 import '../theme/icons.dart';
 import '../../ui/badge.dart';
 import '../../ui/theme/epic1_mark.dart';
 import '../../ui/notice_layout.dart';
+import '../../ui/notices.dart' show NoticeCloseButton;
+import '../../ui/widest.dart';
 import '../theme/tokens.dart';
 import 'buttons.dart';
 import 'selectable.dart';
@@ -28,6 +32,7 @@ import 'motion.dart';
 import 'more_options.dart';
 import 'popover.dart';
 import 'tip.dart';
+import 'desk_notices.dart' show deskNoticeSkin;
 
 /// A panel's look with no shadow and no bands: s1 fill, a hairline [edge] (the line colour by
 /// default), [Rad.sm] corners. For hand-built boxes that sit flat.
@@ -229,9 +234,24 @@ class _PageDots extends CustomPainter {
   bool shouldRepaint(_PageDots old) => old.color != color || old.step != step || old.radius != radius;
 }
 
+/// The gold corner ticks of the page's object: the card that leads the main column, the thing
+/// the page acts on (Receive's address, Send's recipient, a request's amount). One per page
+/// (docs/desktop-ui.md, Two-column pages).
+class EPageObject extends StatelessWidget {
+  const EPageObject({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    foregroundPainter: CornerTicksPainter(context.dc.tick, length: 14.u, width: 1.5),
+    child: child,
+  );
+}
+
 /// Section head: a short accent rule and the title in sentence case.
 class ESectionHead extends StatelessWidget {
-  const ESectionHead(this.title, {super.key, this.trailing, this.top});
+  const ESectionHead(this.title, {super.key, this.trailing, this.top, this.bottom});
 
   final String title;
   final Widget? trailing;
@@ -239,11 +259,14 @@ class ESectionHead extends StatelessWidget {
   /// Defaults to [Sp.x8].
   final double? top;
 
+  /// Defaults to [Sp.x3].
+  final double? bottom;
+
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
     return Padding(
-      padding: EdgeInsets.only(top: top ?? Sp.x8, bottom: Sp.x3),
+      padding: EdgeInsets.only(top: top ?? Sp.x8, bottom: bottom ?? Sp.x3),
       child: Row(
         children: [
           Container(width: 14.u, height: 2, color: c.accent),
@@ -275,12 +298,13 @@ extension EToneLook on ETone {
     ETone.gold => (c.accentText, c.accentSoft),
   };
 
-  /// The glyph: a check, an alert or an error; the calm tones an info mark.
+  /// The glyph: a check, an alert or an error; the calm tones an info mark. The one set every
+  /// notice draws its level with, on the phone and here (`ui/notices.dart`, `noticeIcon`).
   IconData get icon => switch (this) {
-    ETone.ok => EIcons.okCircle,
-    ETone.warn => EIcons.alert,
-    ETone.risk => EIcons.error,
-    ETone.info || ETone.neutral || ETone.gold => EIcons.info,
+    ETone.ok => KitIcons.success,
+    ETone.warn => KitIcons.warning,
+    ETone.risk => KitIcons.error,
+    ETone.info || ETone.neutral || ETone.gold => KitIcons.info,
   };
 }
 
@@ -324,10 +348,19 @@ class ENotice extends StatelessWidget {
     this.textColor,
     this.below,
     this.textSpan,
+    this.onClose,
+    this.closeLabel,
+    this.closeKey,
   });
 
   final String title;
   final String? text;
+
+  /// Closes the notice: the notice card's close ([NoticeCloseButton]) at its end, its tooltip
+  /// [closeLabel] (Close by default).
+  final VoidCallback? onClose;
+  final String? closeLabel;
+  final Key? closeKey;
 
   /// [text] as a span, when part of it must not wrap (an address in a [WidgetSpan]).
   final InlineSpan? textSpan;
@@ -358,6 +391,7 @@ class ENotice extends StatelessWidget {
     final glyph = icon ?? tone.icon;
     final strong = ts.strong;
     final line = MediaQuery.textScalerOf(context).scale(strong.fontSize ?? Fs.md) * (strong.height ?? 1.5);
+    final onClose = this.onClose;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x3),
       decoration: BoxDecoration(
@@ -394,6 +428,9 @@ class ENotice extends StatelessWidget {
             ? null
             : Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, spacing: Sp.x2, runSpacing: Sp.x2, children: actions),
         actionsBelow: actionsBelow,
+        close: onClose == null
+            ? null
+            : NoticeCloseButton(key: closeKey, label: closeLabel ?? context.l10n.commonClose, skin: deskNoticeSkin(context), onPressed: onClose),
         iconGap: Sp.x3,
         actionGap: Sp.x4,
         runGap: Sp.x3,
@@ -762,12 +799,16 @@ class EAddress extends StatelessWidget {
 class ECopyButton extends StatefulWidget {
   const ECopyButton({
     super.key,
-    required this.text,
+    this.text,
+    this.read,
     this.label,
     this.onCopied,
     this.withLabel = false,
     this.kind = EBtnKind.ghost,
     this.size = EBtnSize.inline,
+    this.icon = EIcons.copy,
+    this.expand = false,
+    this.autofocus = false,
     this.tabStop,
     this.semanticsId,
   });
@@ -775,15 +816,28 @@ class ECopyButton extends StatefulWidget {
   /// The stable test id for this control (`TrustIds`, lib/src/trust_ids.dart).
   final String? semanticsId;
 
-  final String text;
+  /// The text to copy. With neither it nor [read] the button is off.
+  final String? text;
+
+  /// The text to copy, made at the press (a file's text, a log); null copies nothing.
+  final FutureOr<String?> Function()? read;
+
   /// The button's name; "Copy" when null.
   final String? label;
   final VoidCallback? onCopied;
 
-  /// A button with [label] in words, in [kind] and [size]; otherwise an icon.
+  /// A button with [label] in words, in [kind] and [size]; otherwise an icon. A labelled
+  /// button keeps the width of the widest of its labels, so nothing beside it moves.
   final bool withLabel;
   final EBtnKind kind;
   final EBtnSize size;
+  final IconData icon;
+
+  /// A labelled button that fills its parent's width.
+  final bool expand;
+
+  /// Takes the focus when it appears (the default button of a step).
+  final bool autofocus;
 
   /// Whether the button is a Tab stop; by default a labelled button is, an icon is not.
   final bool? tabStop;
@@ -795,41 +849,92 @@ class ECopyButton extends StatefulWidget {
 class _ECopyButtonState extends State<ECopyButton> {
   bool _done = false;
   bool _failed = false;
+  bool _busy = false;
+  Timer? _back;
 
-  /// One retry on a [PlatformException]: on Windows another program may hold the clipboard
-  /// for a moment. Every refusal is logged.
+  @override
+  void dispose() {
+    _back?.cancel();
+    super.dispose();
+  }
+
   Future<void> _copy() async {
-    for (var attempt = 1; attempt <= 2; attempt++) {
-      try {
-        await Clipboard.setData(ClipboardData(text: widget.text));
-        _failed = false;
-        break;
-      } on PlatformException catch (e) {
-        logWarn('desk', 'copy refused (try $attempt): ${e.code} ${e.message ?? ''}');
-        _failed = true;
-        if (attempt == 1) await Future<void>.delayed(const Duration(milliseconds: 150));
-      } on Object catch (e) {
-        logWarn('desk', 'copy refused: ${e.runtimeType}');
-        _failed = true;
-        break;
-      }
+    if (_busy) return;
+    _busy = true;
+    try {
+      final text = widget.text ?? await widget.read?.call();
+      if (text == null || !mounted) return;
+      _failed = !await eCopyText(text);
+      if (!_failed) widget.onCopied?.call();
+      if (!mounted) return;
+      _back?.cancel();
+      setState(() => _done = true);
+      _back = Timer(eCopiedFor, () {
+        if (mounted) setState(() => _done = false);
+      });
+    } finally {
+      _busy = false;
     }
-    if (!_failed) widget.onCopied?.call();
-    if (!mounted) return;
-    setState(() => _done = true);
-    await Future<void>.delayed(const Duration(milliseconds: 1500));
-    if (mounted) setState(() => _done = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final label = !_done ? (widget.label ?? context.l10n.commonCopy) : (_failed ? context.l10n.deskKitNotCopied : context.l10n.deskKitCopied);
-    final icon = !_done ? EIcons.copy : (_failed ? EIcons.alert : EIcons.check);
-    final Widget button = widget.withLabel
-        ? EButton(semanticsId: widget.semanticsId, label: label, icon: icon, size: widget.size, kind: widget.kind, tabStop: widget.tabStop ?? true, onPressed: _copy)
-        : EIconButton(semanticsId: widget.semanticsId, icon: icon, label: label, color: _done ? (_failed ? context.dc.risk : context.dc.ok) : null, tabStop: widget.tabStop ?? false, onPressed: _copy);
-    return Semantics(liveRegion: true, child: button);
+    final l = context.l10n;
+    final idle = widget.label ?? l.commonCopy;
+    final label = !_done ? idle : (_failed ? l.deskKitNotCopied : l.deskKitCopied);
+    final icon = !_done ? widget.icon : (_failed ? EIcons.alert : EIcons.check);
+    final on = widget.text != null || widget.read != null ? _copy : null;
+    Widget button;
+    if (widget.withLabel) {
+      EButton face(String label, IconData icon, {bool real = false}) => EButton(
+        semanticsId: real ? widget.semanticsId : null,
+        label: label,
+        icon: icon,
+        size: widget.size,
+        kind: widget.kind,
+        expand: real || widget.expand,
+        autofocus: real && widget.autofocus,
+        tabStop: widget.tabStop ?? true,
+        onPressed: real ? on : null,
+      );
+      if (widget.expand) {
+        button = face(label, icon, real: true);
+      } else {
+        // The room of every label, measured unseen; the button fills it.
+        Widget room(String label, IconData icon) => ExcludeFocus(child: face(label, icon));
+        button = Widest(
+          room: [room(idle, widget.icon), room(l.deskKitCopied, EIcons.check), room(l.deskKitNotCopied, EIcons.alert)],
+          child: face(label, icon, real: true),
+        );
+      }
+    } else {
+      button = EIconButton(semanticsId: widget.semanticsId, icon: icon, label: label, color: _done ? (_failed ? context.dc.risk : context.dc.ok) : null, tabStop: widget.tabStop ?? false, onPressed: on);
+    }
+    // One node, a live region: the button's label merges into it, so Copied is heard.
+    return Semantics(container: true, liveRegion: true, child: button);
   }
+}
+
+/// How long a copy button says Copied (or Not copied).
+const Duration eCopiedFor = Duration(milliseconds: 1500);
+
+/// Puts [text] on the clipboard; false when it was refused. One retry on a
+/// [PlatformException]: on Windows another program may hold the clipboard for a moment. Every
+/// refusal is logged. [ECopyButton] and the bar menu's copy row use it.
+Future<bool> eCopyText(String text) async {
+  for (var attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      return true;
+    } on PlatformException catch (e) {
+      logWarn('desk', 'copy refused (try $attempt): ${e.code} ${e.message ?? ''}');
+      if (attempt == 1) await Future<void>.delayed(const Duration(milliseconds: 150));
+    } on Object catch (e) {
+      logWarn('desk', 'copy refused: ${e.runtimeType}');
+      return false;
+    }
+  }
+  return false;
 }
 
 /// Nothing to show yet: glyph tile, title, one line, optional actions.

@@ -1,5 +1,7 @@
 {
   "deskPairDomainChecking": "正在检查 {domain}…",
   "deskPairDomainVerifiedBody": "{domain} 确认这是 {name} 的钱包。无需比对词语。",
-  "deskPairVerifiedByDomain": "已通过 {domain} 验证"
+  "deskPairVerifiedByDomain": "已通过 {domain} 验证",
+  "deskPairDomainCheckingNote": "如果 {domain} 确认此钱包，则无需比对词语。",
+  "deskPairDomainRefused": "{domain} 未确认此钱包。"
 }

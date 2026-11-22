@@ -17,8 +17,9 @@ import '../tor_phone.dart';
 import '../tor_routes.dart' show TorState;
 import '../trust_ids.dart';
 import 'common.dart';
-import 'epic1/epic1_receive.dart' show Epic1ReceivePage;
+import 'epic1/epic1_receive.dart' show epic1RequestInPersonKey;
 import 'file_open_screen.dart';
+import 'in_person/in_person_entry.dart' show openRequestInPerson;
 import 'handshake.dart';
 import 'kit/kit_button.dart';
 import 'kit/kit_group.dart';
@@ -32,26 +33,19 @@ import 'network_mode_text.dart';
 import 'receive_screen.dart';
 import 'request_qr_screen.dart' show openQrRequest;
 import 'settings_screen.dart';
-import 'theme/epic1_mark.dart';
 import 'theme/tokens.dart';
 import 'tor_ui.dart';
 import 'kit/kit_qr_glyph.dart';
 
-/// Key of the sheet's epic1 link row.
-const Key epic1LinkWayKey = ValueKey('receive-other-epic1');
-
 /// Which of the other ways are offered, from the settings and the device.
 class OtherWays {
-  const OtherWays({required this.inPerson, required this.file, required this.tor, this.epic1 = false});
+  const OtherWays({required this.inPerson, required this.file, required this.tor});
 
   final bool inPerson;
   final bool file;
   final bool tor;
 
-  /// The epic1 link, offered while epic1 is on.
-  final bool epic1;
-
-  bool get any => inPerson || file || tor || epic1;
+  bool get any => inPerson || file || tor;
 }
 
 /// Opens the sheet of [ways].
@@ -98,18 +92,6 @@ class _OtherWaysSheet extends ConsumerWidget {
             KitGroup(
               onSheet: true,
               children: [
-                if (ways.epic1)
-                  KitRow(
-                    key: epic1LinkWayKey,
-                    size: KitRowSize.sheet,
-                    minHeight: 72,
-                    leading: KitIconWell.child(Epic1Glyph(size: 20, color: t.accentText)),
-                    title: l.deskE1LinkTitle,
-                    subtitle: l.deskE1LinkSub,
-                    chevron: true,
-                    semanticsId: TrustIds.receiveOtherEpic1,
-                    onTap: () => _open(context, const Epic1ReceivePage()),
-                  ),
                 if (ways.inPerson)
                   KitRow(
                     size: KitRowSize.sheet,
@@ -197,12 +179,22 @@ class ReceiveInPersonPage extends ConsumerWidget {
     // node in use, and says so when that node is not local.
     final offlineNode = watchOfflineUsesNode(context, ref);
     final requests = ref.watch(sessionProvider.select((s) => s?.supportsRequestFiles ?? false));
+    final epic1 = ref.watch(epic1OnProvider);
     return _WayPage(
       title: l.receiveQrTitle,
       onHelp: () => showHandshakeSheet(context, flow: HandshakeFlow.qrReceive),
       children: [
         Text(l.receiveQrBody, style: KitType.body.copyWith(color: t.dim)),
         const SizedBox(height: 20),
+        if (epic1) ...[
+          KitButton(
+            key: epic1RequestInPersonKey,
+            label: l.deskIpRequestTitle,
+            icon: KitIcons.invoice,
+            onPressed: () => openRequestInPerson(context),
+          ),
+          const SizedBox(height: 10),
+        ],
         KitButton(
           key: receiveScanQrKey,
           label: l.qrScanPayment,
@@ -293,7 +285,7 @@ class ReceiveTorPage extends ConsumerWidget {
           AnimatedOpacity(
             opacity: reachable ? 1 : 0.6,
             duration: const Duration(milliseconds: 300),
-            child: ReceiveAddressBlock(address: onion, label: l.receiveTorAddressLabel, cardKey: receiveTorAddressKey, copied: l.receiveAddressCopied),
+            child: ReceiveAddressBlock(address: onion, label: l.receiveTorAddressLabel, cardKey: receiveTorAddressKey),
           ),
           const SizedBox(height: 8),
           Text(l.receiveTorCaption, textAlign: TextAlign.center, style: KitType.rowSub.copyWith(color: t.dim)),

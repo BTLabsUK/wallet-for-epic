@@ -4,11 +4,14 @@ import 'dart:async';
 import 'package:epic_wallet/l10n/app_localizations.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart';
 import 'package:epic_wallet/src/ui/kit/kit_corner_marks.dart';
+import 'package:epic_wallet/src/ui/kit/kit_group.dart';
+import 'package:epic_wallet/src/ui/kit/kit_headers.dart';
 import 'package:epic_wallet/src/ui/kit/kit_icons.dart';
 import 'package:epic_wallet/src/ui/kit/kit_slot_card.dart';
 import 'package:epic_wallet/src/ui/kit/kit_row.dart';
 import 'package:epic_wallet/src/ui/kit/kit_sheet.dart';
 import 'package:epic_wallet/src/ui/kit/kit_tokens.dart';
+import 'package:epic_wallet/src/ui/theme/fonts.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -94,32 +97,51 @@ void main() {
       final icon = tester.widget<Icon>(find.descendant(of: info, matching: find.byIcon(KitIcons.invoice)));
       expect(icon.color, t.info);
     });
+  });
 
-    testWidgets('the reminder card is 90 tall, its link and its cross do their own thing', (tester) async {
-      var acted = 0;
-      var closed = 0;
-      await tester.pumpWidget(
-        _app(
-          KitReminderCard(
-            key: const ValueKey('r'),
-            icon: KitIcons.security,
-            text: 'Your recovery phrase is not backed up. Without it, a lost phone means a lost wallet.',
-            action: 'Back up now',
-            onAction: () => acted++,
-            closeLabel: 'Close',
-            onClose: () => closed++,
-          ),
-        ),
-      );
-      expect(tester.getSize(find.byKey(const ValueKey('r'))).height, greaterThanOrEqualTo(Kit.slotCard));
-      await tester.tap(find.text('Back up now'));
-      expect(acted, 1);
-      expect(closed, 0);
-      await tester.tap(find.byIcon(KitIcons.close));
-      expect(closed, 1);
-      expect(acted, 1);
-      final t = tester.element(find.text('Back up now')).tokens;
-      expect(tester.widget<Text>(find.text('Back up now')).style!.color, t.accentText);
+  group('KitRow value', () {
+    Widget row(String value) => SizedBox(
+      width: 360,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [KitRow(title: 'Made', value: value, chevron: true, onTap: () {})]),
+    );
+    bool cut(WidgetTester tester, String value) => tester.renderObject<RenderParagraph>(find.text(value)).didExceedMaxLines;
+
+    testWidgets('at a large text size a value too wide for the end moves under the title, whole', (tester) async {
+      await tester.pumpWidget(_app(row('January 2025'), textScale: 2));
+      expect(tester.takeException(), isNull);
+      expect(tester.getTopLeft(find.text('January 2025')).dy, greaterThanOrEqualTo(tester.getBottomLeft(find.text('Made')).dy));
+      expect(tester.getTopLeft(find.text('January 2025')).dx, tester.getTopLeft(find.text('Made')).dx);
+      expect(cut(tester, 'January 2025'), isFalse);
+    });
+
+    testWidgets('a value that fits stays at the end, at any text size', (tester) async {
+      for (final scale in [1.0, 2.0]) {
+        await tester.pumpWidget(_app(row('On'), textScale: scale));
+        expect(tester.getCenter(find.text('On')).dy, moreOrLessEquals(tester.getCenter(find.text('Made')).dy, epsilon: 1), reason: 'x$scale');
+        expect(tester.getTopLeft(find.text('On')).dx, greaterThan(tester.getTopRight(find.text('Made')).dx), reason: 'x$scale');
+      }
+    });
+
+    testWidgets('at the plain text size a long value keeps the end and is cut', (tester) async {
+      await tester.pumpWidget(_app(row('node.example.invalid')));
+      expect(tester.getCenter(find.text('node.example.invalid')).dy, moreOrLessEquals(tester.getCenter(find.text('Made')).dy, epsilon: 1));
+      expect(cut(tester, 'node.example.invalid'), isTrue);
+    });
+  });
+
+  group('tabularFigures', () {
+    test('only the digits take the tabular set', () {
+      final span = tabularFigures('PIN-u: 12 s, 3 min');
+      expect(span.toPlainText(), 'PIN-u: 12 s, 3 min');
+      final parts = span.children!.cast<TextSpan>();
+      expect([for (final p in parts) if (p.style?.fontFeatures?.contains(const FontFeature.tabularFigures()) ?? false) p.text], ['12', '3']);
+      expect(interFeatures, isNot(contains(const FontFeature.tabularFigures())), reason: 'the body: its hyphen and spaces keep their width');
+    });
+
+    test('a text with no digit is one plain span', () {
+      final span = tabularFigures('Checking');
+      expect(span.toPlainText(), 'Checking');
+      expect(span.style, isNull);
     });
   });
 
@@ -226,4 +248,42 @@ void main() {
   });
 }
 
-void _noop() {}
+void _noop() {
+  group('large text', () {
+    Widget phone(Widget child) => Align(alignment: Alignment.topLeft, child: SizedBox(width: 360, child: child));
+    int lineCount(RenderParagraph p) => p.getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: p.text.toPlainText().length)).map((b) => b.top.round()).toSet().length;
+
+    testWidgets('a flow header title steps down to its room and is not cut', (tester) async {
+      await tester.pumpWidget(_app(phone(KitFlowHeader(title: 'Restore a wallet', back: true, onLeading: _noop, onHelp: _noop)), textScale: 2));
+      expect(tester.takeException(), isNull);
+      final text = tester.renderObject<RenderParagraph>(find.text('Restore a wallet'));
+      expect(text.didExceedMaxLines, isFalse, reason: 'the whole title shows');
+      expect(text.text.style!.fontSize, greaterThanOrEqualTo(17), reason: 'never under the drawn size');
+      expect(text.text.style!.fontSize, lessThan(34), reason: 'the doubled size does not fit 240 px');
+      expect(tester.getSize(find.byType(KitFlowHeader)).height, Kit.flowHeader, reason: 'the bar keeps its height');
+    });
+
+    testWidgets('a flow header title is as drawn at the plain text size', (tester) async {
+      await tester.pumpWidget(_app(phone(KitFlowHeader(title: 'Send', onLeading: _noop))));
+      final text = tester.renderObject<RenderParagraph>(find.text('Send'));
+      expect(text.text.style!.fontSize, 17);
+      expect(lineCount(text), 1);
+    });
+
+    testWidgets('a long single word in a group label steps down instead of breaking', (tester) async {
+      await tester.pumpWidget(_app(phone(const KitGroupLabel('Wiederherstellungsphrase')), textScale: 2));
+      expect(tester.takeException(), isNull);
+      final text = tester.renderObject<RenderParagraph>(find.text('Wiederherstellungsphrase'));
+      expect(lineCount(text), 1, reason: 'the word stays whole');
+      expect(text.text.style!.fontSize, greaterThanOrEqualTo(13));
+      expect(text.text.style!.fontSize, lessThan(26));
+    });
+
+    testWidgets('a group label of short words keeps the large size and wraps between words', (tester) async {
+      await tester.pumpWidget(_app(phone(const KitGroupLabel('Where to start looking for the coins')), textScale: 2));
+      final text = tester.renderObject<RenderParagraph>(find.text('Where to start looking for the coins'));
+      expect(text.text.style!.fontSize, 26);
+      expect(lineCount(text), greaterThan(1));
+    });
+  });
+}

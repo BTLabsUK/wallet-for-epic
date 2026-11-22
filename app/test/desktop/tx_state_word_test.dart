@@ -7,7 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const word = 'Confirming, 5 of 6';
+  const word = 'Confirming 5 of 6';
   const style = TextStyle(fontSize: 13);
 
   Future<RenderParagraph> pumpIn(WidgetTester tester, double width) async {
@@ -30,8 +30,8 @@ void main() {
     for (final width in [200.0, 90.0, 60.0, 40.0]) {
       final p = await pumpIn(tester, width);
       expect(p.didExceedMaxLines, isFalse, reason: 'a word broken in the middle needs more than two lines at $width');
-      final boxes = p.getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 11));
-      expect(boxes.map((b) => b.top).toSet(), hasLength(1), reason: '"Confirming," sits on one line at $width');
+      final boxes = p.getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 10));
+      expect(boxes.map((b) => b.top).toSet(), hasLength(1), reason: '"Confirming" sits on one line at $width');
       expect(tester.getSize(find.byType(TxStateWord)).width, lessThanOrEqualTo(width), reason: 'it fits the cell at $width');
       expect(tester.getRect(find.byType(RichText)).right, lessThanOrEqualTo(width + 0.5), reason: 'nothing is drawn outside the cell at $width');
     }

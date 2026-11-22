@@ -11,15 +11,15 @@
   "@deskSetAcctForgottenText": {
     "description": "Toast text after the remembered password was forgotten."
   },
-  "deskSetAcctLabelNotSaved": "Label not saved",
+  "deskSetAcctLabelNotSaved": "Name not saved",
   "@deskSetAcctLabelNotSaved": {
     "description": "Toast title when the wallet label could not be saved."
   },
-  "deskSetAcctEnterLabel": "Enter a label",
+  "deskSetAcctEnterLabel": "Enter a name",
   "@deskSetAcctEnterLabel": {
     "description": "Toast text when the wallet label is empty."
   },
-  "deskSetAcctLabelSaved": "Label saved",
+  "deskSetAcctLabelSaved": "Name saved",
   "@deskSetAcctLabelSaved": {
     "description": "Toast title after the wallet label was saved. The label follows as text."
   },
@@ -31,7 +31,7 @@
   "@deskSetAcctLabelHint": {
     "description": "Settings > This wallet: hint under the Label row."
   },
-  "deskSetAcctSaveLabel": "Save label",
+  "deskSetAcctSaveLabel": "Save name",
   "@deskSetAcctSaveLabel": {
     "description": "Tooltip and screen reader label of the check button in the label field."
   },

@@ -13,6 +13,10 @@
 //   link      A shows the link on WFE_LINK_SERVERS (two, comma separated), B reads it; both
 //             reach the four pictures, both match, both hellos; then the second server's
 //             pairing (pair2), and a notice that arrives over both servers
+//   epic1     R (funded by the QA funder when it has no coins) pays A's epic1 address, which B
+//             shares, with a message; whichever install reads the slot answers, the other shows
+//             a pending "Received on" row with the message, and once mined its own refresh
+//             confirms one row with the message
 //   hold      A sends to R (R does not answer): B holds the coins (held outputs, estimate,
 //             "Sent from A" row); A cancels: B releases, row Cancelled on A
 //   post      A sends to R, R answers, A posts: B holds, hears posted, and once mined its own
@@ -24,7 +28,7 @@
 //             not find them
 //
 // Floonet blocks need the miner (`pm2 start /opt/epic/floo-miner/ecosystem.config.cjs`) for fund,
-// post and chain. Nothing prints a phrase or a password. Lines starting with "LIVE" are the
+// epic1, post and chain. Nothing prints a phrase or a password. Lines starting with "LIVE" are the
 // results.
 import 'dart:convert';
 import 'dart:io';
@@ -257,8 +261,8 @@ void main() {
               final y = (await b.pairing.privatePairings()).where((p) => p.id == answer.id).firstOrNull;
               return (x?.state.isPaired ?? false) && (y?.state.isPaired ?? false);
             }, step: () async {
-              await a.pairing.collectPrivate(only: [invite.id]);
-              await b.pairing.collectPrivate(only: [answer.id]);
+              await a.pairing.deliveryWake(quiet: true);
+              await b.pairing.deliveryWake(quiet: true);
             }, tries: 15);
             if (paired) {
               // Unverified, the payload is refused ("the contact is not verified").
@@ -274,7 +278,7 @@ void main() {
               await b.pairing.checkWords(answer.id, PairingCheck.match);
               stage = 'payload';
               await a.pairing.postPayload(id: invite.id, bytes: utf8.encode('probe $relay'));
-              final got = await _until(() async => (await b.pairing.payloads()).any((p) => p.pairingId == answer.id), step: () => b.pairing.collectPrivate(only: [answer.id]), tries: 10);
+              final got = await _until(() async => (await b.pairing.payloads()).any((p) => p.pairingId == answer.id), step: () => b.pairing.deliveryWake(quiet: true), tries: 10);
               final ids = [for (final p in await b.pairing.payloads()) if (p.pairingId == answer.id) p.id];
               if (ids.isNotEmpty) await b.pairing.ackPayloads(ids);
               pairing = got ? 'paired + payload' : 'paired, no payload';
@@ -371,7 +375,7 @@ void main() {
         final bPairings = b.service.book.devices.single.pairings;
         final copies = <String>{};
         await _until(() async => copies.length == bPairings.length, step: () async {
-          await b.pairing.collectPrivate(only: bPairings.values.toList());
+          await b.pairing.deliveryWake(quiet: true);
           for (final p in await b.pairing.payloads()) {
             for (final e in bPairings.entries) {
               if (e.value == p.pairingId) copies.add(e.key);
@@ -384,6 +388,87 @@ void main() {
         expect(b.service.book.devices.single.name, 'Desktop live');
         a.dispose();
         b.dispose();
+
+      case 'epic1':
+        final a = await _wallet('A');
+        final b = await _wallet('B');
+        final r = await _wallet('R');
+        await a.service.load();
+        await b.service.load();
+        await a.refresh();
+        await b.refresh();
+        // R pays from coins of its own: the QA funder's when it has none yet.
+        var rs = await r.refresh();
+        if (rs.spendable < _epic * BigInt.two) {
+          final fund = await Process.start('${_env['HOME']}/epic/qa-funder/fund.sh', [await r.session.epicboxAddress(), _env['WFE_FUND'] ?? '5']);
+          fund.stdout.transform(utf8.decoder).listen((_) {});
+          fund.stderr.transform(utf8.decoder).listen((_) {});
+          await _until(() async => (await r.wallet.drainEpicbox()).received > 0 || (await r.rows()).any((t) => t.kind == TxKind.received), tries: 40, every: const Duration(seconds: 5));
+          _say('fund.sh for R exit ${await fund.exitCode}');
+          await _until(() async {
+            rs = await r.refresh();
+            return rs.spendable >= _epic * BigInt.two;
+          }, tries: 60, every: const Duration(seconds: 15));
+        }
+        _say('R spendable ${_amount(rs.spendable)}');
+        expect(rs.spendable >= _epic * BigInt.two, isTrue);
+        // A and B share one epic1 address: R pays it, whichever install reads the slot answers.
+        final link = (await a.session.epic1Wallet.publicLink()).link;
+        expect((await b.session.epic1Wallet.publicLink()).link, link);
+        const message = 'device-link epic1';
+        final paid = await r.session.epic1Wallet.payLink(link: link, amount: _epic, minimumConfirmations: _oneConf, message: message);
+        _say('R paid A\'s epic1 address: tx ${paid.txId} slate ${paid.slateId}');
+        Future<TxEntry?> answer(_Install w) async => (await w.rows()).where((t) => t.slateId == paid.slateId && t.kind == TxKind.received).firstOrNull;
+        Future<void> read(_Install w) async {
+          try {
+            await w.wallet.drainEpicbox();
+          } on lepic.WalletError catch (e) {
+            _say('${w.name} drain: ${e.kind.name}');
+          }
+          await w.pairing.deliveryWake(quiet: true);
+        }
+        final answered = await _until(() async => await answer(a) != null || await answer(b) != null, step: () async {
+          await read(a);
+          await read(b);
+        }, tries: 40, every: const Duration(seconds: 5));
+        expect(answered, isTrue);
+        final (reader, other) = await answer(a) != null ? (a, b) : (b, a);
+        final readerRow = (await answer(reader))!;
+        _say('${reader.name} read and answered: ${_row(readerRow)}; ${other.name} answered ${await answer(other) != null}');
+        expect(await answer(other), isNull, reason: 'one reader per slot');
+        // The reader tells its linked device; the other shows the pending row with the message.
+        await reader.service.announceNow();
+        final heard = await _until(() async => other.service.book.heard.containsKey(paid.slateId), step: () => _settle(reader, other, rounds: 1), tries: 20);
+        final pending = (await other.shown()).where((t) => t.outputCommits.any(readerRow.outputCommits.contains)).toList();
+        _say('${other.name} heard it: $heard; rows ${pending.map(_row).join(' | ')}; message "${pending.isEmpty ? '-' : messageBy(pending.single.messages, SlateRole.sender)}"');
+        expect(heard, isTrue);
+        expect(pending.single.origin, TxOrigin.otherWallet);
+        expect(pending.single.deviceName, other.service.book.devices.single.name);
+        expect(pending.single.confirmed, isFalse);
+        expect(pending.single.amountCredited, _epic);
+        expect(messageBy(pending.single.messages, SlateRole.sender), message);
+        final otherSummary = await other.session.summary(refresh: false, minimumConfirmations: _oneConf);
+        _say('${other.name} total ${_amount(otherSummary.total)} pending ${_amount(otherSummary.awaitingConfirmation)} with the notice only');
+        // R collects the answer and posts; once mined the other's own refresh confirms one row.
+        final posted = await _until(() async {
+          final t = (await r.rows()).where((t) => t.slateId == paid.slateId).firstOrNull;
+          return t != null && (t.status == TxStatus.awaitingConfirmation || t.confirmed);
+        }, step: () => read(r), tries: 30, every: const Duration(seconds: 5));
+        _say('R posted: $posted');
+        expect(posted, isTrue);
+        final confirmed = await _until(() async {
+          await other.refresh();
+          await other.sync();
+          final mine = (await other.shown()).where((t) => t.outputCommits.any(readerRow.outputCommits.contains)).toList();
+          return mine.length == 1 && mine.single.confirmed;
+        }, tries: 60, every: const Duration(seconds: 15));
+        final mine = (await other.shown()).where((t) => t.outputCommits.any(readerRow.outputCommits.contains)).toList();
+        _say('${other.name} confirmed it: $confirmed; rows ${mine.map(_row).join(' | ')}; message "${mine.isEmpty ? '-' : messageBy(mine.first.messages, SlateRole.sender)}"');
+        expect(confirmed, isTrue);
+        expect(messageBy(mine.single.messages, SlateRole.sender), message);
+        a.dispose();
+        b.dispose();
+        r.dispose();
 
       case 'hold':
         final a = await _wallet('A');
@@ -558,8 +643,8 @@ void main() {
           final y = (await b.pairing.privatePairings()).where((p) => p.id == answer.id).firstOrNull;
           return (x?.state.isPaired ?? false) && (y?.state.isPaired ?? false);
         }, step: () async {
-          await a.pairing.collectPrivate(only: [invite.id]);
-          await b.pairing.collectPrivate(only: [answer.id]);
+          await a.pairing.deliveryWake(quiet: true);
+          await b.pairing.deliveryWake(quiet: true);
         }, tries: 15);
         await a.pairing.checkWords(invite.id, PairingCheck.match);
         await b.pairing.checkWords(answer.id, PairingCheck.match);
@@ -567,8 +652,8 @@ void main() {
         Future<bool> deliver(_Install from, String fromId, _Install to, String toId) async {
           await from.pairing.postPayload(id: fromId, bytes: utf8.encode('from ${from.name}'));
           final got = await _until(() async => (await to.pairing.payloads()).any((p) => p.pairingId == toId), step: () async {
-            await from.pairing.collectPrivate(only: [fromId]);
-            await to.pairing.collectPrivate(only: [toId]);
+            await from.pairing.deliveryWake(quiet: true);
+            await to.pairing.deliveryWake(quiet: true);
           }, tries: 15);
           final ids = [for (final p in await to.pairing.payloads()) if (p.pairingId == toId) p.id];
           if (ids.isNotEmpty) await to.pairing.ackPayloads(ids);
@@ -592,7 +677,7 @@ void main() {
           for (final c in await w.wallet.privatePairings()) {
             _say('$name private ${c.contactId} ${c.state.name} claimed "${c.claimedName}" relay ${c.homeRelay} removed ${c.removedByPeer}');
           }
-          await w.pairing.collectPrivate();
+          await w.pairing.deliveryWake(quiet: true);
           for (final p in await w.pairing.payloads()) {
             _say('$name payload ${p.id} on ${p.pairingId} ${p.bytes.length} bytes at ${p.receivedAt.toUtc()}');
           }
@@ -608,7 +693,7 @@ void main() {
         }
 
       default:
-        fail('WFE_LIVE_STEP: setup, probe, fund, link, hold, post, chain, words or inspect');
+        fail('WFE_LIVE_STEP: setup, probe, fund, link, epic1, hold, post, chain, words or inspect');
     }
   });
 }

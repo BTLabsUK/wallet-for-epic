@@ -2,13 +2,13 @@
   "phoneContactsSearchHint": "Suchen oder Adresse einfügen",
   "phoneContactsAtoZ": "A bis Z",
   "phoneContactsNoPayments": "Noch keine Zahlungen",
-  "phoneContactsAsks": "Verlangt {amount}",
+  "phoneContactsAsks": "Fordert {amount} an",
   "phoneContactsFaces": "Kontakte",
-  "phoneContactPaired": "Gekoppelt · Zahlungen zwischen euch sind versiegelt",
+  "phoneContactPaired": "Gekoppelt · Zahlungen sind versiegelt",
   "phoneContactRequest": "Anfordern",
-  "phoneContactsYouPaid": "Du hast bezahlt",
-  "phoneContactsPaidYou": "Hat dich bezahlt",
-  "phoneContactsArriving": "{count} Zahlungen unterwegs",
+  "phoneContactsYouPaid": "Sie haben bezahlt",
+  "phoneContactsPaidYou": "Hat Sie bezahlt",
+  "phoneContactsArriving": "{count} eingehende Zahlungen",
   "phoneContactsNow": "Jetzt",
-  "phoneContactsWaitingAnswer": "Warten auf die Wallet von {who}"
+  "phoneContactsWaitingAnswer": "Wartet, bis die Wallet von {who} antwortet"
 }

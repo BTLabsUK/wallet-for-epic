@@ -19,7 +19,7 @@
   "@phoneHomeRecent": {
     "description": "Heading over the latest payments on Home"
   },
-  "phoneHomeSeeAll": "See all",
+  "phoneHomeSeeAll": "View all",
   "@phoneHomeSeeAll": {
     "description": "Link at the end of Home's Recent heading; opens the Activity tab"
   },
@@ -101,7 +101,7 @@
   "@phoneTourOfferShow": {
     "description": "Button on the tour offer toast: starts the tour. One or two words."
   },
-  "phoneBackupReminderText": "Your recovery phrase is not backed up. Without it, a lost phone means a lost wallet.",
+  "phoneBackupReminderText": "The recovery phrase is not backed up. Without it, a lost phone means a lost wallet.",
   "phoneBackupReminderAction": "Back up now",
   "@phoneBackupReminderText": {
     "description": "Home slot card while the recovery phrase is not backed up: what is at risk, in two short sentences. Shown beside a shield icon, two lines at most."
@@ -123,7 +123,7 @@
       }
     }
   },
-  "phoneChangeWaitingReply": "{amount} confirming · waiting for reply",
+  "phoneChangeWaitingReply": "{amount} confirming · waiting for answer",
   "@phoneChangeWaitingReply": {
     "description": "Info chip under Home's balance: as phoneChangeWaitingFor, for a send to an address with no contact name.",
     "placeholders": {
@@ -133,7 +133,7 @@
       }
     }
   },
-  "phoneChangeWaitingReplies": "{amount} confirming · waiting for {count} replies",
+  "phoneChangeWaitingReplies": "{amount} confirming · waiting for {count} answers",
   "@phoneChangeWaitingReplies": {
     "description": "Info chip under Home's balance: the change of several sends, none accepted yet. count is 2 or more.",
     "placeholders": {
@@ -175,7 +175,7 @@
       }
     }
   },
-  "phoneChangeRowReply": "waiting for them to accept",
+  "phoneChangeRowReply": "waiting for the recipient to accept",
   "@phoneChangeRowReply": {
     "description": "Balance sheet, under a send's name in the Confirming part: the other side has not accepted the send yet."
   },
@@ -215,7 +215,7 @@
   "@phoneBalanceArriving": {
     "description": "Balance sheet: payments to this wallet that are in a block and confirming."
   },
-  "phoneBalanceChangeNote": "A send spends whole coins. The rest comes back and can be spent after {target} confirmations, about {target} min after the payment is in a block. If a send is cancelled, the full amount comes back.",
+  "phoneBalanceChangeNote": "A payment spends whole coins. The rest comes back and can be spent after {target} confirmations, about {target} min after the payment is in a block. If a payment is cancelled, the full amount comes back.",
   "@phoneBalanceChangeNote": {
     "description": "Balance sheet: note under the rows while a send's change is confirming. target is the confirmations setting; one block is about a minute.",
     "placeholders": {

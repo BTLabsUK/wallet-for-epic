@@ -13,9 +13,8 @@ import '../../devices/device_providers.dart';
 import '../../devices/device_service.dart';
 import '../../devices/device_store.dart';
 import '../../log.dart' show logWarn;
-import '../../models.dart' show Chain, InvoiceEventKind;
+import '../../models.dart' show Chain;
 import '../../network_gate.dart';
-import '../../pairing_providers.dart' show requestPassOnProvider;
 import '../../providers.dart' show secretStoreProvider;
 import '../../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../app/desk_window.dart' show deskWindowProvider;
@@ -57,7 +56,7 @@ final deskDeviceServiceProvider = Provider<DeviceService?>((ref) {
   if (account == null) return null;
   final api = ref.read(deskApiProvider);
   // In Tor only the channel waits for tor, so nothing reaches a link server directly.
-  final host = api.deviceHost(online: () => !NetGate.epicboxOff && NetGate.linkedDevices && !torOnlyWaiting);
+  final host = api.deviceHost(online: () => !NetGate.mailboxesOff && NetGate.linkedDevices && !torOnlyWaiting);
   if (host == null) return null;
   final service = DeviceService(
     host: host,
@@ -70,13 +69,9 @@ final deskDeviceServiceProvider = Provider<DeviceService?>((ref) {
   // What the history, the balance and the outputs show of the other devices.
   api.useDevices(() => service.loaded ? service.book : null);
   final handle = ref.read(deskDeviceHandleProvider)..service = service;
-  // A request to pair from someone not in this computer's contacts goes to the linked device
-  // before it is dismissed here.
-  final passOn = ref.read(requestPassOnProvider)..run = service.passOnRequest;
   ref.onDispose(() {
     api.useDevices(null);
     if (identical(handle.service, service)) handle.service = null;
-    if (passOn.run == service.passOnRequest) passOn.run = null;
     service.dispose();
   });
   // A change of the book (a notice read, a coin released) shows in the lists at once.
@@ -89,7 +84,7 @@ final deskDeviceServiceProvider = Provider<DeviceService?>((ref) {
   ref.onDispose(sub.cancel);
   // Notices that reached this device only go to the linked device; what it passed on is
   // applied here (the lists read again, a request to pay announced).
-  api.noticeForwarder = (e) => unawaited(service.forward(_forwardKindOf(e.kind)!, e.slateId, kernel: e.kernelExcess));
+  api.noticeForwarder = (kind, slateId, kernel) => unawaited(service.forward(kind, slateId, kernel: kernel));
   final forwarded = service.forwarded.listen((n) => unawaited(api.applyForwarded(n)));
   ref.onDispose(() {
     api.noticeForwarder = null;
@@ -118,15 +113,6 @@ final deskDeviceServiceProvider = Provider<DeviceService?>((ref) {
   );
   return service;
 });
-
-/// What a wallet notice is for the linked device, or null for one that is not passed on.
-ForwardKind? _forwardKindOf(InvoiceEventKind kind) => switch (kind) {
-  InvoiceEventKind.paymentPosted => ForwardKind.posted,
-  InvoiceEventKind.paymentCancelled => ForwardKind.cancelled,
-  InvoiceEventKind.paymentDeclined => ForwardKind.declined,
-  InvoiceEventKind.received => ForwardKind.invoice,
-  _ => null,
-};
 
 /// The desktop's device providers ([DeviceProviders.view] and the rest).
 final deskDevices = DeviceProviders(deskDeviceServiceProvider);

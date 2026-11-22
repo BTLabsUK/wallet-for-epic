@@ -16,6 +16,10 @@ bool sendPulseMoves = true;
 /// widget tests; reduced motion stops it too.
 bool paymentNetworkMoves = true;
 
+/// Whether a mailbox's ring breathes while it is not tried yet (`server_tile.dart`). Off in
+/// widget tests; reduced motion stops it too.
+bool mailboxRingPulses = true;
+
 /// Whether the shell's tabs slide (`phone_tab_pager.dart`). Off in widget tests, where a tab is
 /// the screen at once and the old one is gone, as with reduced motion. The pager's own tests turn
 /// it on.

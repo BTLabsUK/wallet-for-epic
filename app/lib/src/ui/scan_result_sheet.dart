@@ -5,13 +5,11 @@ library;
 
 import 'phone_sheet.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n.dart';
 import '../scan/scan_router.dart' show untrustedTextForbidden;
 import '../scan/scan_text.dart';
-import 'notices.dart';
+import 'kit/kit_copy.dart';
 import 'theme/tokens.dart';
 
 const Key scanResultSheetKey = Key('scan-result-sheet');
@@ -30,8 +28,6 @@ Future<bool> showScanResultSheet(
   required String primary,
   String? secondary,
 }) async {
-  final container = ProviderScope.containerOf(context, listen: false);
-  final l = context.l10n;
   final result = await showPhoneSheet<_SheetResult>(
     context: context,
     showDragHandle: true,
@@ -41,21 +37,15 @@ Future<bool> showScanResultSheet(
       text: text,
       preview: preview,
       previewWhole: previewWhole,
-      canCopy: copy != null,
+      copy: copy,
       primary: primary,
       secondary: secondary,
     ),
   );
-  if (result == _SheetResult.copy && copy != null) {
-    await Clipboard.setData(ClipboardData(text: copy));
-    container
-        .read(noticeProvider.notifier)
-        .show(l.scanCopied, level: NoticeLevel.success);
-  }
   return result == _SheetResult.primary;
 }
 
-enum _SheetResult { primary, copy, secondary }
+enum _SheetResult { primary, secondary }
 
 class ScanResultSheet extends StatelessWidget {
   const ScanResultSheet({
@@ -65,7 +55,7 @@ class ScanResultSheet extends StatelessWidget {
     this.text,
     this.preview,
     this.previewWhole = false,
-    this.canCopy = false,
+    this.copy,
     required this.primary,
     this.secondary,
   });
@@ -79,7 +69,9 @@ class ScanResultSheet extends StatelessWidget {
 
   /// Show [preview] whole (an address), up to three lines.
   final bool previewWhole;
-  final bool canCopy;
+
+  /// The text its Copy button copies; the sheet stays open and the button says Copied.
+  final String? copy;
   final String primary;
 
   /// A quiet button before the primary one (Cancel), instead of Copy.
@@ -92,6 +84,7 @@ class ScanResultSheet extends StatelessWidget {
     final theme = Theme.of(context);
     final text = this.text;
     final preview = this.preview;
+    final copy = this.copy;
     final shown = preview == null
         ? null
         : previewWhole
@@ -168,12 +161,15 @@ class ScanResultSheet extends StatelessWidget {
                           Navigator.pop(context, _SheetResult.secondary),
                       child: Text(secondary!),
                     )
-                  else if (canCopy)
-                    TextButton(
-                      key: scanResultCopyKey,
-                      style: TextButton.styleFrom(minimumSize: target),
-                      onPressed: () => Navigator.pop(context, _SheetResult.copy),
-                      child: Text(l.commonCopy),
+                  else if (copy != null)
+                    KitCopy(
+                      text: () => copy,
+                      builder: (context, copied, onCopy) => TextButton(
+                        key: scanResultCopyKey,
+                        style: TextButton.styleFrom(minimumSize: target),
+                        onPressed: onCopy,
+                        child: KitCopyLabel(copied: copied, idle: l.commonCopy),
+                      ),
                     ),
                   FilledButton(
                     key: scanResultPrimaryKey,

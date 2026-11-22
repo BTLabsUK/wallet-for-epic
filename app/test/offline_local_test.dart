@@ -50,13 +50,19 @@ class _Wallet implements lepic.EpicWallet {
     lepic.SendOptions? options,
   }) async {
     sentTo.add(url);
-    return lepic.HttpSentTx(txId: 5, slateId: 'sent-1', amount: amount, fee: BigInt.one, posted: true, dialect: lepic.SendDialect.legacy, format: lepic.SlateWire.legacy);
+    return lepic.HttpSentTx(txId: 5, slateId: 'sent-1', amount: amount, fee: BigInt.one, posted: true, format: lepic.SlateWire.legacy);
   }
 
   final List<bool> torSet = [];
 
   @override
   void setHttpOverTor({required bool enabled}) => torSet.add(enabled);
+
+  @override
+  void setDelivery({required lepic.ContactRelayMode mode}) {}
+
+  @override
+  Stream<lepic.WalletEvent> events() => const Stream.empty();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => throw StateError('reached LEPIC: ${invocation.memberName}');

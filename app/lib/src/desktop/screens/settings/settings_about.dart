@@ -23,7 +23,7 @@ import '../../../network_gate.dart' show NetBlock;
 import '../../desk_l10n.dart';
 import '../../../ui/theme/brand.dart' show BrandVariant, BrandWordmark;
 import '../../widgets/kit.dart';
-import '../../app/title_bar.dart' show copyBuildInfo;
+import '../../app/title_bar.dart' show deskBuildInfo;
 import 'setting_ids.dart';
 import 'settings_frame.dart';
 
@@ -106,13 +106,7 @@ class _SettingsAboutScreenState extends ConsumerState<SettingsAboutScreen> {
                     ),
                     SizedBox(width: Sp.x4),
                     // The build's details, copied whole.
-                    EButton(
-                      key: const ValueKey('about-copy-build'),
-                      label: l.deskBarCopyBuild,
-                      icon: EIcons.copy,
-                      size: EBtnSize.sm,
-                      onPressed: () => unawaited(copyBuildInfo()),
-                    ),
+                    ECopyButton(key: const ValueKey('about-copy-build'), read: deskBuildInfo, label: l.deskBarCopyBuild, withLabel: true, kind: EBtnKind.secondary, size: EBtnSize.sm),
                   ],
                 ),
               ),
@@ -245,7 +239,7 @@ class _LinkRow extends ConsumerWidget {
         children: [
           Flexible(child: Text(shown, style: context.ts.mono(size: Fs.sm, color: c.faint), overflow: TextOverflow.ellipsis)),
           SizedBox(width: Sp.x1),
-          LinkCopyButton(url: url),
+          ECopyButton(text: url, label: l.deskSetAboutCopyLink, tabStop: true),
         ],
       ),
     );
@@ -366,40 +360,6 @@ String _ago(AppLocalizations l, Duration d) {
   if (d.inMinutes < 60) return l.deskSetAboutAgoMin(d.inMinutes);
   if (d.inHours < 24) return l.deskSetAboutAgoHours(d.inHours);
   return l.deskSetAboutAgoDays(d.inDays);
-}
-
-/// The small copy icon beside a link, with Copied (or Not copied) in place for a moment.
-class LinkCopyButton extends StatefulWidget {
-  const LinkCopyButton({super.key, required this.url});
-
-  final String url;
-
-  @override
-  State<LinkCopyButton> createState() => _LinkCopyButtonState();
-}
-
-class _LinkCopyButtonState extends State<LinkCopyButton> {
-  bool? _copied;
-
-  Future<void> _copy() async {
-    final ok = await copyLink(widget.url);
-    if (!mounted) return;
-    setState(() => _copied = ok);
-    await Future<void>.delayed(const Duration(milliseconds: 1500));
-    if (mounted) setState(() => _copied = null);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.dc;
-    final l = context.l10n;
-    final (icon, label, color) = switch (_copied) {
-      null => (EIcons.copy, l.deskSetAboutCopyLink, null),
-      true => (EIcons.check, l.deskSetAboutCopied, c.ok),
-      false => (EIcons.alert, l.deskSetAboutNotCopied, c.risk),
-    };
-    return Semantics(liveRegion: true, child: EIconButton(icon: icon, label: label, color: color, onPressed: _copy));
-  }
 }
 
 /// Label / value rows: a muted label column as wide as its longest word, the values beside

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import '../../../checkout_request.dart' show isExpiryCancel;
 import '../../../network_gate.dart' show NetGate;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,13 +9,13 @@ import '../../../devices/device_ending.dart' show deviceEndingLabel;
 import '../../../l10n.dart' show localClock, localDay, localDayMonth;
 import '../../../models.dart' show DeviceEnding, Epic1Via;
 import '../../../ui/via.dart';
+import '../../../ui/theme/epic1_mark.dart' show Epic1Glyph;
 import '../../../ui/epic1/epic1_sealed.dart' show Epic1SealedBadge;
 import '../../desk_l10n.dart';
 import '../../data/invoice_state.dart';
-import '../../data/pairing_state.dart' show DeskPairNet, deskPairNetProvider, deskPairingNameProvider, deskPairingSlateProvider, deskPairsProvider;
+import '../../data/pairing_state.dart' show deskPairingNameProvider, deskPairingSlateProvider, deskPairsProvider;
 import '../../data/method_names.dart';
 import '../../widgets/kit.dart';
-import '../../../name_service/receipts.dart' show nameServiceReceiptsProvider, linkPayeeName, linkPayeeUnnamed, linkPaymentProvider;
 import '../../../trust/contact_trust.dart' show mailboxStageWord;
 import '../../data/clock.dart' show deskClockProvider;
 import '../invoices/invoice_parts.dart' show payStateWord, requestStateWord;
@@ -30,7 +31,12 @@ String whoOf(AppLocalizations l, Tx t) {
   if (t.contactName != null) return t.contactName!;
   if (t.toSelf) return l.deskTxThisWallet;
   if (t.coinbase) return l.deskTxMiningReward;
-  if (t.otherWallet && t.incoming && t.receivedOn != null) return l.txReceivedOnDevice(t.receivedOn!);
+  // A shop's checkout request: the checked domain, or that the requester is unknown.
+  if (t.checkout case final c?) return c.domain == null ? l.deskCoPaymentToUnknown : l.deskCoPaymentTo(c.domain!);
+  // The device's word until this install's chain check finds the coins.
+  if (t.otherWallet && t.incoming && t.receivedOn != null) {
+    return t.reportedOn ? l.txReceivingOnDevice(t.receivedOn!) : l.txReceivedOnDevice(t.receivedOn!);
+  }
   if (t.otherWallet) return t.incoming ? l.txReceivedByOtherWallet : (t.unverified ? l.txSentFromOtherWalletUnverified : l.txSentFromOtherWallet);
   // A scan find names no one until the user types a sender (then the address, as for any row).
   if (t.foundByScan && t.counterparty == null) return foundTexts(l, t).label;
@@ -115,26 +121,11 @@ String? deskTxMailboxName(WidgetRef ref, Tx t, {bool any = false}) {
   return name.isEmpty ? null : name;
 }
 
-/// The payee of a payment made from a payment link that still waits for its answer: the name
-/// the link or the name service gave it, [linkPayeeUnnamed] when none, null for any other payment.
-String? deskLinkPayee(WidgetRef ref, Tx t) {
-  if (t.incoming || t.slateId.isEmpty || t.state != TxState.waitingRecipient) return null;
-  final rec = ref.watch(linkPaymentProvider(t.slateId));
-  return rec == null ? null : linkPayeeName(ref.watch(nameServiceReceiptsProvider), rec) ?? linkPayeeUnnamed;
-}
-
 /// [statusOf], with "Waiting for Anna to sign" for a send through [mailbox]'s mailbox, and
-/// "Waiting for Anna" for a payment from it: Anna's wallet finalizes by itself, no file. While
-/// Epicbox is off ([paused]) a send waits in the outbox, and the row says that instead.
-(String, ETone) statusWithMailbox(AppLocalizations l, Tx t, String? mailbox, {bool paused = false, DateTime? now}) {
+/// "Waiting for Anna" for a payment from it: Anna's wallet finalizes by itself, no file.
+(String, ETone) statusWithMailbox(AppLocalizations l, Tx t, String? mailbox, {DateTime? now}) {
   if (mailbox == null || t.state != TxState.waitingRecipient || t.undelivered || t.senderPosted || t.senderCancelled) return statusOf(l, t);
   if (t.incoming) return (l.txStatusWaitingFor(mailbox), ETone.info);
-  // A payment link whose payee has no name: the day and week words only.
-  if (mailbox == linkPayeeUnnamed) {
-    final word = now == null ? null : mailboxStageWord(l, t.created, now);
-    return word == null ? statusOf(l, t) : (word, ETone.warn);
-  }
-  if (paused) return (l.contactPausedEpicboxOff, ETone.warn);
   // Unanswered for a day, or gone from the relay after seven: the stage, not the name.
   final stage = now == null ? null : mailboxStageWord(l, t.created, now);
   if (stage != null) return (stage, ETone.warn);
@@ -142,23 +133,23 @@ String? deskLinkPayee(WidgetRef ref, Tx t) {
 }
 
 /// [statusWithMailbox] in plain words for an ordinary payment (Waiting for Alice, Maturing,
-/// Confirming, 2 of 3); every case with a word of its own (not delivered, posting, not posted, a
+/// Confirming 2 of 3); every case with a word of its own (not delivered, posting, not posted, a
 /// backup, an invoice, another device, the sender's cancel) keeps [statusWithMailbox]'s.
-(String, ETone) payStatusWithMailbox(AppLocalizations l, Tx t, String? mailbox, {bool paused = false, DateTime? now}) {
-  final today = statusWithMailbox(l, t, mailbox, paused: paused, now: now);
+(String, ETone) payStatusWithMailbox(AppLocalizations l, Tx t, String? mailbox, {DateTime? now}) {
+  final today = statusWithMailbox(l, t, mailbox, now: now);
   final own = t.deviceEnding != null ||
       (mailbox != null && !t.incoming && t.state == TxState.waitingRecipient && now != null && mailboxStageWord(l, t.created, now) != null) ||
       t.fromBackup ||
       t.isInvoice ||
       t.undelivered ||
+      t.unanswered ||
       t.notPosted ||
       t.posting ||
       t.deviceName != null ||
-      paused ||
       (t.incoming && t.senderCancelled) ||
       (t.method == TxMethod.file && t.state == TxState.waitingRecipient);
   if (own) return today;
-  final name = mailbox == null || mailbox == linkPayeeUnnamed ? t.contactName : mailbox;
+  final name = mailbox ?? t.contactName;
   // A maturing reward is on the chain already: Maturing, as the Outputs screen says, not Arriving.
   if (t.immature) return (l.deskPayMaturing, ETone.info);
   switch (t.state) {
@@ -170,7 +161,7 @@ String? deskLinkPayee(WidgetRef ref, Tx t) {
       return (l.payPosted, ETone.info);
     case TxState.confirming:
       if (NetGate.killSwitch) return today;
-      return (l.deskPayConfirmingComma(t.confirmations, t.confirmationsNeeded), ETone.info);
+      return (l.payConfirming(t.confirmations, t.confirmationsNeeded), ETone.info);
     case TxState.confirmed:
     case TxState.cancelled:
       return today;
@@ -224,14 +215,22 @@ IconData iconOf(Tx t) => switch (t.method) {
 };
 
 /// Whether the state of [t] is another linked device's word (held, ended there, released here,
-/// expired by a fallback) and not yet the chain's: the row carries the info mark.
-bool deskStatusFromDevice(Tx t) => t.deviceName != null && t.height == null;
+/// expired by a fallback, a receive it reports) and not yet the chain's: the row carries the
+/// info mark.
+bool deskStatusFromDevice(Tx t) => (t.deviceName != null && t.height == null) || t.reportedOn;
 
 /// The info mark behind such a status: hover or focus says where the status comes from.
-Widget deskDeviceStatusInfo(AppLocalizations l, Tx t) => Padding(
-  padding: EdgeInsetsDirectional.only(start: Sp.x1),
-  child: EInfoHint(l.devicesStatusInfo(t.deviceName ?? ''), title: l.txSentFromDevice(t.deviceName ?? ''), icon: EIcons.devices),
-);
+Widget deskDeviceStatusInfo(AppLocalizations l, Tx t) {
+  final name = t.deviceName ?? t.receivedOn ?? '';
+  return Padding(
+    padding: EdgeInsetsDirectional.only(start: Sp.x1),
+    child: EInfoHint(
+      l.devicesStatusInfo(name),
+      title: t.reportedOn ? l.txReceivingOnDevice(name) : l.txSentFromDevice(name),
+      icon: EIcons.devices,
+    ),
+  );
+}
 
 /// The state in words, with a tone for its colour.
 (String, ETone) statusOf(AppLocalizations l, Tx t) => t.deviceEnding != null
@@ -241,7 +240,15 @@ Widget deskDeviceStatusInfo(AppLocalizations l, Tx t) => Padding(
     : t.immature
     ? (l.deskTxStatusImmature, ETone.info)
     : switch (t.state) {
+        // The linked device's word: pending until this install's chain check finds it.
+        TxState.waitingRecipient when t.reportedOn => (l.historySectionPending, ETone.info),
         TxState.waitingRecipient when t.undelivered => (l.deskTxStatusUndelivered, ETone.warn),
+        // A checkout payment: the shop completes it, refuses it, or lets it expire.
+        TxState.waitingRecipient when t.checkout != null => (l.deskCoStatusWaiting, ETone.info),
+        TxState.cancelled when t.checkout?.refused ?? false => (l.deskCoStatusRefused, ETone.neutral),
+        TxState.cancelled when t.checkout != null && isExpiryCancel(t.cancelReason) => (l.deskCoStatusExpired, ETone.neutral),
+        // Over a stock Epicbox server, a day without an answer: still waiting, and worth a look.
+        TxState.waitingRecipient when !t.incoming && t.unanswered => (l.mailboxNotAnswered, ETone.warn),
         // The sender's word: over, and cleared by itself (sender_cancel.dart).
         TxState.waitingRecipient || TxState.cancelled when t.incoming && t.senderCancelled => (l.txStatusSenderCancelled, ETone.neutral),
         // The receiver refused it: the core cancelled the send.
@@ -405,7 +412,11 @@ class TxIcon extends StatelessWidget {
         borderRadius: BorderRadius.circular(Rad.sm),
         border: Border.all(color: off ? c.line : c.lineStrong),
       ),
-      child: Icon(tx.isInvoice ? (tx.incoming ? EIcons.request : EIcons.invoice) : iconOf(tx), size: Ctl.icon, color: color),
+      // An epic1 payment shows the epic1 mark, in the text colour as the mark always is inside
+      // the wallet; the amount beside it carries the direction.
+      child: !tx.isInvoice && tx.epic1Via != null
+          ? Center(child: Epic1Glyph(size: size * 0.62, columns: size < 36.u ? null : 5, color: off ? c.txCancelled : c.text))
+          : Icon(tx.isInvoice ? (tx.incoming ? EIcons.request : EIcons.invoice) : iconOf(tx), size: Ctl.icon, color: color),
     );
   }
 }
@@ -578,7 +589,7 @@ class _TxRowState extends ConsumerState<TxRow> {
     final mailbox = deskTxMailboxName(ref, t);
     final (word, tone) =
         invoiceStatusOf(context, ref, t) ??
-        payStatusWithMailbox(context.l10n, t, mailbox ?? deskLinkPayee(ref, t), paused: mailbox != null && ref.watch(deskPairNetProvider) == DeskPairNet.epicboxOff, now: ref.watch(deskClockProvider)());
+        payStatusWithMailbox(context.l10n, t, mailbox, now: ref.watch(deskClockProvider)());
     final toneColor = switch (tone) {
       ETone.ok => c.dim,
       ETone.warn => c.warn,
@@ -595,19 +606,24 @@ class _TxRowState extends ConsumerState<TxRow> {
     final labelled = t.labelText != null && widget.title == null;
     final restoredMethod = restoredMethodOf(l, t, short: true);
     // Through a pairing's mailbox: Epicbox, though LEPIC keeps it as an export.
+    // An epic1 payment that names no one has its method as the title: the second line does not say
+    // it again.
+    final methodIsTitle = !labelled && widget.title == null && mailbox == null && !t.isInvoice && t.epic1Via != null && whoOf(l, t) == methodOf(l, t);
     final method = t.foundByScan
         ? foundTexts(l, t).line
-        : (t.fromBackup ? l.deskTxFromBackup : (mailbox != null ? methodShortLabel(l, TxMethod.epicbox) : methodOf(l, t)));
+        : (t.fromBackup ? l.deskTxFromBackup : (mailbox != null ? methodShortLabel(l, TxMethod.epicbox) : (methodIsTitle ? null : methodOf(l, t))));
     final extra = t.message;
     // A label takes the title; who it replaced moves to the second line so nothing is lost.
     final file = fileNameOf(t);
     final replaced = (labelled || t.deviceName != null) && whoNamesSomeone(t) ? (t.contactName ?? file ?? shortAddress(t.counterparty!, compact: true)) : null;
-    final parts = <String>[?method, ?restoredMethod, ?replaced, ?extra];
+    final sealed = deskShowsSealed(ref, t);
+    // Sealed and nothing else to say: the lock's words, so the line is not a lone icon.
+    final sealedLine = sealed && method == null && restoredMethod == null && replaced == null && extra == null ? l.deskE1Sealed : null;
+    final parts = <String>[?method, ?restoredMethod, ?replaced, ?extra, ?sealedLine];
     // One joiner on both apps ([metaSpans]): " · ", a quieter dot, a break only after it.
     final meta = metaSpans([for (final p in parts) TextSpan(text: p)], dot: TextStyle(color: c.lineField));
     // The sender, method or note the user typed on a scan find carries the tag.
     final typed = t.manualFields.any((f) => f != ManualField.label);
-    final sealed = deskShowsSealed(ref, t);
     final TextStyle titleStyle = ts.strong;
     final Widget name;
     if (labelled) {
@@ -692,7 +708,8 @@ class _TxRowState extends ConsumerState<TxRow> {
           ),
       ],
     );
-    final finalizable = !compact && !t.incoming && t.method == TxMethod.file && t.state == TxState.waitingRecipient;
+    // A file send waits for an answer file; an epic1 payment's answer comes by itself.
+    final finalizable = !compact && !t.incoming && t.byFile && t.state == TxState.waitingRecipient;
     final row = Row(
       children: [
         // The time leads, as the canvas's list: a day's rows read down the clock.

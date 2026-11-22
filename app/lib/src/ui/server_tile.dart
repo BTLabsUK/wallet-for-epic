@@ -3,7 +3,7 @@
 /// from the status site (initials on a muted tint while there is none, or it fails), and the
 /// health as a dot in the corner, in the shared state language ([serverHealthState]): healthy a
 /// solid green dot, behind an amber "!", not answering a red "!", not known yet a blue ring.
-/// Each app passes its own colours ([ServerTileColors]).
+/// [ServerTileView.pulse] makes that ring breathe a few times (a mailbox not tried yet). Each app passes its own colours ([ServerTileColors]).
 library;
 
 import 'package:flutter/material.dart';
@@ -13,6 +13,7 @@ import '../relay_directory.dart' show NodeHealthState, ServerIcon;
 import '../server_icons.dart';
 import '../server_list.dart' show serverInitials;
 import '../state_language.dart';
+import 'motion_switches.dart';
 import 'state_mark.dart';
 
 /// The colours a tile is painted in, from the app's theme.
@@ -61,6 +62,7 @@ class ServerTileView extends ConsumerWidget {
     this.dimmed = false,
     this.dotColor,
     this.showDot = true,
+    this.pulse = false,
     this.size = 36,
     this.radius = 6,
     this.fontFamily,
@@ -80,6 +82,11 @@ class ServerTileView extends ConsumerWidget {
 
   /// False leaves the corner dot off: the state is said beside the tile (a status header).
   final bool showDot;
+
+  /// True makes the dot breathe [serverRingBreaths] times, then hold: a server being tried for
+  /// the first time. Bounded, as a loop that lasts keeps a desktop window drawing
+  /// (`warn_pulse.dart`). Still with reduced motion.
+  final bool pulse;
   final double size;
   final double radius;
   final String? fontFamily;
@@ -161,7 +168,10 @@ class ServerTileView extends ConsumerWidget {
                 Positioned(
                   right: -3,
                   bottom: -3,
-                  child: StateMarkDot(mark: mark, size: 12, color: dot, ink: c.ring, ring: c.ring, ringWidth: 2),
+                  child: _Breath(
+                    on: pulse,
+                    child: StateMarkDot(mark: mark, size: 12, color: dot, ink: c.ring, ring: c.ring, ringWidth: 2),
+                  ),
                 ),
             ],
           ),
@@ -169,4 +179,62 @@ class ServerTileView extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// How many times a tile's ring breathes before it holds still.
+const int serverRingBreaths = 6;
+
+/// [child] fading out and back [serverRingBreaths] times while [on], then plain.
+class _Breath extends StatefulWidget {
+  const _Breath({required this.on, required this.child});
+
+  final bool on;
+  final Widget child;
+
+  @override
+  State<_Breath> createState() => _BreathState();
+}
+
+class _BreathState extends State<_Breath> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+  late final _fade = Tween<double>(begin: 1, end: 0.3).animate(CurvedAnimation(parent: _c, curve: Curves.easeInOut));
+
+  /// Whether this stretch of [_Breath.on] has breathed already.
+  bool _played = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_Breath old) {
+    super.didUpdateWidget(old);
+    if (!widget.on) _played = false;
+    _sync();
+  }
+
+  void _sync() {
+    final moves = widget.on && mailboxRingPulses && !MediaQuery.disableAnimationsOf(context);
+    if (moves && !_played) {
+      _played = true;
+      // Out and back is one breath: an even count ends on the full ring.
+      _c
+        ..value = 0
+        ..repeat(reverse: true, count: serverRingBreaths * 2);
+    } else if (!moves && _c.isAnimating) {
+      _c.stop();
+      _c.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(opacity: _fade, child: widget.child);
 }

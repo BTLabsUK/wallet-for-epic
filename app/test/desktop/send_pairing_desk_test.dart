@@ -11,8 +11,7 @@ import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, englishStrings, localDayMonth;
 import 'package:epic_wallet/src/models.dart' show PairingState;
-import 'package:epic_wallet/src/name_service/payment_refusals.dart';
-import 'package:epic_wallet/src/trust/policy.dart' show PeerCompat;
+import 'package:epic_wallet/src/payment_refusals.dart';
 import 'package:epic_wallet/src/ui/epic1/epic1_sealed.dart' show epic1SealedKey;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -136,24 +135,6 @@ void main() {
     expect(find.text(_l.sendRoutePaired), findsNothing);
   });
 
-  testWidgets('Epicbox off: the readout pauses and the review queues the payment', (tester) async {
-    await tester.runAsync(() async {
-      final s = (await wallet.settings());
-      await wallet.saveSettings(s.copyWith(payments: s.payments.copyWith(epicbox: false)));
-    });
-    await pump(tester, const SendScreen(arg: SendArgs(pairingTo: 'pz', amount: '1', epicboxHealth: ServiceHealth.off)));
-    expect(find.text(_l.contactPausedEpicboxOff), findsOneWidget);
-    await tester.tap(find.widgetWithText(EButton, _l.sendQueue));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('send-review-queued')), findsOneWidget);
-    await tester.enterText(find.descendant(of: find.widgetWithText(EField, _l.deskSendPassword), matching: find.byType(TextField)), 'secret-pass');
-    await tester.pump();
-    await tester.tap(find.widgetWithText(EButton, _l.sendQueue).last);
-    await tester.pumpAndSettle();
-    expect(wallet.sent.single.pairingId, 'pz');
-    expect(find.byKey(const ValueKey('send-queued')), findsOneWidget);
-  });
-
   testWidgets('a contact that moved: the readout gives the relay and the date', (tester) async {
     await pump(tester, const SendScreen(arg: SendArgs(pairingTo: 'pz', amount: '1', epicboxHealth: ServiceHealth.ok)));
     final p = (await tester.runAsync(() async {
@@ -231,11 +212,13 @@ void main() {
     });
 
     testWidgets('a reason the rule knows starts on the public address, with its line', (tester) async {
+      final sealedAt = DateTime.now().subtract(const Duration(days: 95));
+      final r = (await wallet.pairing.pairings()).firstWhere((r) => r.id == mockAnnaPairing);
+      wallet.pairing.seed(r.copyWith(lastSealedIn: sealedAt));
       final anna = await contact(tester, 'c1');
-      wallet.peerCompats[anna.address] = PeerCompat(lastMarkedAt: DateTime.now().subtract(const Duration(days: 40)), lastUnmarkedAt: DateTime.now().subtract(const Duration(days: 1)));
       await pump(tester, SendScreen(arg: SendArgs(contact: anna, amount: '1', epicboxHealth: ServiceHealth.ok)));
       expect(pairedOn(tester), isFalse);
-      expect(find.text(_l.sendRouteReasonOtherApp(anna.name)), findsOneWidget);
+      expect(find.text(_l.sendRouteReasonNotHeard(anna.name, localDayMonth(_l, sealedAt))), findsOneWidget);
       await sendOne(tester);
       expect(wallet.sent.single.pairingId, isNull);
       expect(wallet.sent.single.to, anna.address);

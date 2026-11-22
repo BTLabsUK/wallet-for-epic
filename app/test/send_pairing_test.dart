@@ -9,9 +9,8 @@ import 'package:epic_wallet/src/contacts.dart' show contactsProvider;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/pairing_providers.dart';
-import 'package:epic_wallet/src/pairing_fake.dart' show FakePairing;
+import 'package:epic_wallet/src/history/domain_check_book.dart' show DomainStatus;
 import 'package:epic_wallet/src/settings_file/settings_providers.dart' show hostSettingsProvider;
-import 'package:epic_wallet/src/ui/settings_invoices.dart';
 import 'package:epic_wallet/src/ui/pairing/contact_pairing_block.dart';
 import 'package:epic_wallet/src/ui/pairing/relay_move_sheet.dart';
 import 'package:epic_wallet/src/price.dart';
@@ -20,7 +19,6 @@ import 'package:epic_wallet/src/relay_directory.dart';
 import 'package:epic_wallet/src/send_preflight.dart';
 import 'package:epic_wallet/src/settings.dart' show clockProvider;
 import 'package:epic_wallet/src/slate_files.dart';
-import 'package:epic_wallet/src/trust/policy.dart' show PeerCompat;
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/contact_page.dart';
 import 'package:epic_wallet/src/ui/pairing/send_pairing.dart';
@@ -194,7 +192,6 @@ void main() {
     for (final (name, state, caps, net, on, reason) in [
       ('verified', PairingState.verified, const PairingCaps(), null, true, null),
       ('paired, not verified', PairingState.paired, const PairingCaps(), null, true, null),
-      ('Epicbox off', PairingState.verified, const PairingCaps(), PairNet.epicboxOff, true, null),
       ('Offline', PairingState.verified, const PairingCaps(), PairNet.offline, true, null),
       ('keys changed', PairingState.keysChanged, const PairingCaps(), null, false, _l.contactSendKeysChanged),
       ('wallet does not open sealed messages', PairingState.verified, const PairingCaps(opensSealed: false), null, false, _l.contactSendNoSealed('Anna')),
@@ -228,26 +225,6 @@ void main() {
     });
   });
 
-  group('Epicbox off pauses a paired contact without a notice', () {
-    testWidgets('the contact page shows the paused readout inline and raises no notice', (tester) async {
-      final h = _Harness();
-      // No proven address keeps the pairing block on the page; a settled one sits behind the menu.
-      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', unproven: true);
-      await h.pump(tester, const ContactPage(contactId: 'c1'), net: PairNet.epicboxOff);
-      expect(h.container(tester).read(noticeProvider), isNull);
-      expect(find.text(_l.contactPausedEpicboxOff), findsOneWidget);
-    });
-
-    testWidgets('Settings > Invoices raises no notice and its switch is off', (tester) async {
-      final h = _Harness();
-      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', state: PairingState.verified);
-      await h.pump(tester, const InvoiceSettingsScreen(), net: PairNet.epicboxOff);
-      expect(h.container(tester).read(noticeProvider), isNull);
-      // No text: the switch itself is off while Epicbox is off.
-      expect(tester.widget<Switch>(find.byKey(invoiceSettingsSwitchKey('p1'))).onChanged, isNull);
-    });
-  });
-
   group('Send to a pairing', () {
     testWidgets('the card and the mailbox readout take the To field; no address shows', (tester) async {
       final h = _Harness();
@@ -266,7 +243,6 @@ void main() {
       await _toReview(tester);
       expect(find.textContaining('Anna'), findsWidgets);
       expect(find.textContaining('@'), findsNothing);
-      expect(find.byKey(sendQueuedCardKey), findsNothing);
       await _tap(tester, find.widgetWithText(FilledButton, 'Send 1.5\u00a0EPIC'));
       expect(h.session.pairing.calls, contains('sendViaMailbox'));
       expect(h.session.epicboxSends.single.amount, epic(1.5));
@@ -281,27 +257,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(sendPairingCardKey), findsNothing);
       expect(find.byKey(sendRecipientFieldKey), findsOneWidget);
-    });
-
-    testWidgets('Epicbox off: paused readout, the queue card, Queue payment, then Payment queued', (tester) async {
-      final h = _Harness();
-      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1');
-      await h.openSend(tester, 'p1', net: PairNet.epicboxOff);
-      expect(find.text(_l.contactPausedEpicboxOff), findsOneWidget);
-      await _toReview(tester);
-      await _reach(tester, find.byKey(sendQueuedCardKey));
-      expect(find.byKey(sendQueuedCardKey), findsOneWidget);
-      expect(find.text(_l.sendQueuedEpicboxOff), findsOneWidget);
-      final queue = find.widgetWithText(FilledButton, _l.sendQueue);
-      expect(_enabled(tester, queue), isTrue);
-      await _tap(tester, queue);
-      expect(h.session.pairing.calls, contains('sendViaMailbox'));
-      expect(find.byKey(sendQueuedHeadlineKey), findsOneWidget);
-      expect(find.text(_l.sendQueuedBody('Anna')), findsOneWidget);
-      // The send is still the step under way: it waits in the outbox.
-      expect(find.text(_l.phoneProgSent), findsOneWidget);
-      expect(find.text(_l.contactPausedEpicboxOff), findsOneWidget);
-      expect(find.text(_l.sendTrackWaitingFor('Anna')), findsNothing);
     });
 
     testWidgets('keys changed meanwhile: the warn notice with Check the words, Continue off', (tester) async {
@@ -356,7 +311,7 @@ void main() {
 
     testWidgets('a domain-backed contact asks once; Accept adds the relay last and moves it', (tester) async {
       final h = _Harness();
-      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', relay: old, peerEncKey: FakePairing.serviceKey, requestedRelay: moved);
+      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', relay: old, peerDomain: 'anna.example', domainStatus: DomainStatus.proven, requestedRelay: moved);
       final p = (await h.session.pairing.pairings()).single;
       expect(p.relayMove, RelayMoveState.ask);
       await h.pump(tester, _Ask(p));
@@ -377,7 +332,7 @@ void main() {
 
     testWidgets('Refuse moves nothing and adds no server', (tester) async {
       final h = _Harness();
-      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', relay: old, peerEncKey: FakePairing.serviceKey, requestedRelay: moved);
+      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', relay: old, peerDomain: 'anna.example', domainStatus: DomainStatus.proven, requestedRelay: moved);
       final p = (await h.session.pairing.pairings()).single;
       await h.pump(tester, _Ask(p));
       await tester.tap(find.byKey(_askKey));
@@ -392,7 +347,7 @@ void main() {
 
     testWidgets('a newer move closes the open sheet', (tester) async {
       final h = _Harness();
-      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', relay: old, peerEncKey: FakePairing.serviceKey, requestedRelay: moved);
+      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', relay: old, peerDomain: 'anna.example', domainStatus: DomainStatus.proven, requestedRelay: moved);
       final p = (await h.session.pairing.pairings()).single;
       await h.pump(tester, _Ask(p));
       await tester.tap(find.byKey(_askKey));
@@ -406,7 +361,7 @@ void main() {
 
     testWidgets('an unpairing closes the open sheet', (tester) async {
       final h = _Harness();
-      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', relay: old, peerEncKey: FakePairing.serviceKey, requestedRelay: moved);
+      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', relay: old, peerDomain: 'anna.example', domainStatus: DomainStatus.proven, requestedRelay: moved);
       final p = (await h.session.pairing.pairings()).single;
       await h.pump(tester, _Ask(p));
       await tester.tap(find.byKey(_askKey));
@@ -419,7 +374,7 @@ void main() {
 
     testWidgets('closed without a choice: the request stays on the contact page and Accept there moves it', (tester) async {
       final h = _Harness();
-      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', relay: old, peerEncKey: FakePairing.serviceKey, requestedRelay: moved);
+      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', relay: old, peerDomain: 'anna.example', domainStatus: DomainStatus.proven, requestedRelay: moved);
       final p = (await h.session.pairing.pairings()).single;
       await h.pump(tester, _Ask(p));
       await tester.tap(find.byKey(_askKey));
@@ -439,7 +394,7 @@ void main() {
 
     testWidgets('a refused move is a quiet line with Accept', (tester) async {
       final h = _Harness();
-      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', relay: old, peerEncKey: FakePairing.serviceKey, requestedRelay: moved);
+      h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', relay: old, peerDomain: 'anna.example', domainStatus: DomainStatus.proven, requestedRelay: moved);
       await h.session.pairing.refuseRelayMove('p1', moved);
       await h.pump(tester, const ContactPage(contactId: 'c1'));
       await openContactPairing(tester);
@@ -575,17 +530,18 @@ void main() {
       expect(find.text(_l.sendRouteReasonUnanswered('Anna', _l.sendRoutePairedInline, localDayMonth(_l, sentAt))), findsOneWidget);
     });
 
-    testWidgets('answered by another app starts on the public address', (tester) async {
-      final h = paired();
-      h.service.peerCompats[anna] = PeerCompat(lastMarkedAt: ago(const Duration(days: 40)), lastUnmarkedAt: ago(const Duration(days: 1)));
+    testWidgets('not heard from for 90 days starts on the public address', (tester) async {
+      final sealedAt = ago(const Duration(days: 95));
+      final h = paired(lastSealedIn: sealedAt);
       await open(tester, h, anna);
+      final reason = _l.sendRouteReasonNotHeard('Anna', localDayMonth(_l, sealedAt));
       expect(pairedOn(tester), isFalse);
-      expect(find.text(_l.sendRouteReasonOtherApp('Anna')), findsOneWidget);
+      expect(find.text(reason), findsOneWidget);
       // The user's tap wins: the paired address, its line, and the reason goes.
       await flip(tester);
       expect(pairedOn(tester), isTrue);
       expect(find.text(_l.sendRoutePairedLine(relay)), findsOneWidget);
-      expect(find.text(_l.sendRouteReasonOtherApp('Anna')), findsNothing);
+      expect(find.text(reason), findsNothing);
     });
 
     testWidgets('relay down on a shared server keeps the paired address, with the server line', (tester) async {

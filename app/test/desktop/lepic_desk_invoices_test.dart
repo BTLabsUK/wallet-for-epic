@@ -10,7 +10,7 @@ import 'package:epic_wallet/src/cancel_final.dart' show CancelResult;
 import 'package:epic_wallet/src/desktop/data/invoice_scheduler.dart';
 import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/invoices.dart';
-import 'package:epic_wallet/src/desktop/data/models.dart' show OutputWord, Tx, TxState;
+import 'package:epic_wallet/src/desktop/data/models.dart' show Contact, OutputWord, Tx, TxState;
 import 'package:epic_wallet/src/lepic_wallet_service.dart';
 import 'package:epic_wallet/src/secret_store_api.dart';
 import 'package:epic_wallet/src/wallet_registry.dart' show WalletRegistry;
@@ -39,9 +39,12 @@ lepic.TransactionDetails _tx({
   BigInt? credited,
   BigInt? debited,
   BigInt? confirmedHeight,
-  bool releasable = false,
+  bool recoverable = false,
+  BigInt? ttl,
   int createdAtMs = 1790000000000,
 }) => lepic.TransactionDetails(
+  receivedAtEpic1: false,
+  ttlCutoffHeight: ttl,
   relayCancellable: false,
   txId: txId,
   direction: direction,
@@ -53,7 +56,7 @@ lepic.TransactionDetails _tx({
   fee: direction == lepic.TxDirection.outgoing ? BigInt.from(100) : null,
   createdAtMs: createdAtMs,
   confirmedHeight: confirmedHeight,
-  releasable: releasable,
+  recoverable: recoverable,
   undelivered: false,
   messages: const [],
   flow: lepic.TxFlow.invoice,
@@ -129,13 +132,9 @@ class _Wallet with NoBoosts implements lepic.EpicWallet {
   @override
   Future<List<lepic.ContactInvoiceView>> contactInvoices() async => [...waiting];
 
-  @override
-  Future<lepic.OutboxReport> contactsOutboxDeliver({required lepic.ContactRelayMode relayMode}) async =>
-      const lepic.OutboxReport(delivered: 0, failed: 0, stuck: 0);
-
   // epic1 is on by default, so the collect looks for answers to post: there are none.
   @override
-  Future<List<lepic.Epic1AnswerView>> epic1Answers({required lepic.ContactRelayMode relayMode}) async => const [];
+  Future<List<lepic.Epic1AnswerView>> epic1Answers() async => const [];
 
   @override
   Future<bool> restoreScanRequired() async => false;
@@ -145,8 +144,6 @@ class _Wallet with NoBoosts implements lepic.EpicWallet {
   void lock() {}
   @override
   void dispose() {}
-  @override
-  bool nativeDirectInUse() => false;
   @override
   dynamic noSuchMethod(Invocation invocation) => throw StateError('reached LEPIC: ${invocation.memberName}');
 
@@ -196,20 +193,15 @@ class _Wallet with NoBoosts implements lepic.EpicWallet {
   Future<List<lepic.QuarantinedMessageView>> contactQuarantine() async => const [];
 
   @override
-  Future<lepic.ContactCollectReport> contactsCollect({
-    required lepic.CollectTrigger trigger,
-    required lepic.ContactRelayMode relayMode,
-    List<String>? only,
-  }) async {
+  Future<void> deliveryWake({required bool open}) async {
     invoiceDrains++;
     if (drainError != null) throw _lepicError(drainError!);
-    return const lepic.ContactCollectReport(capped: 0, kept: 0, refused: 0, timedOut: 0, notReached: 0, quarantined: 0, quarantineDropped: 0, buffered: 0, mailboxes: 1, messages: 0, paired: 0, unreachable: [], delivered: 0, failed: [], ended: []);
   }
 
   @override
   Future<lepic.InboxReport> drainEpicbox() async {
     paymentDrains++;
-    return const lepic.InboxReport(buffered: 0, received: 0, finalized: 0, repeated: 0, rejected: 0, held: 0, notices: 0, bounced: 0, dropped: 0);
+    return const lepic.InboxReport(buffered: 0, received: 0, finalized: 0, repeated: 0, rejected: 0, held: 0, notices: 0, dropped: 0);
   }
 
   @override
@@ -315,8 +307,8 @@ Future<void> _settle() => Future<void>.delayed(const Duration(milliseconds: 30))
 
 void main() {
   group('states', () {
-    core.TxEntry entry(lepic.TxStatus status, {lepic.TxDirection direction = lepic.TxDirection.outgoing, int? height, bool releasable = false}) =>
-        lepicTxEntry(_tx(txId: 1, slateId: 's', direction: direction, status: status, counterparty: _shop, credited: BigInt.from(5), confirmedHeight: height == null ? null : BigInt.from(height), releasable: releasable));
+    core.TxEntry entry(lepic.TxStatus status, {lepic.TxDirection direction = lepic.TxDirection.outgoing, int? height, bool recoverable = false}) =>
+        lepicTxEntry(_tx(txId: 1, slateId: 's', direction: direction, status: status, counterparty: _shop, credited: BigInt.from(5), confirmedHeight: height == null ? null : BigInt.from(height), recoverable: recoverable));
 
     test('a paid invoice: every row of flow §4.4', () {
       PayState of(core.TxEntry e, core.InvoiceStatus s) => payState(e, s, tip: 100, minConf: 3);
@@ -326,13 +318,27 @@ void main() {
       expect(of(entry(lepic.TxStatus.posted, height: 99), core.InvoiceStatus.posted), PayState.confirming);
       expect(of(entry(lepic.TxStatus.confirmed, height: 90), core.InvoiceStatus.posted), PayState.completed);
       expect(of(entry(lepic.TxStatus.received), core.InvoiceStatus.withdrawn), PayState.withdrawnAfterPay);
-      expect(of(entry(lepic.TxStatus.received, releasable: true), core.InvoiceStatus.replied), PayState.pastTtl);
+      // Recoverable is not past its time: a posted payment is recovered, never cancelled.
+      expect(of(entry(lepic.TxStatus.received, recoverable: true), core.InvoiceStatus.replied), PayState.delivered);
       final day = DateTime(2026, 10, 23);
       PayState at(DateTime now, core.InvoiceStatus s) => payState(entry(lepic.TxStatus.received), s, tip: 100, minConf: 3, overdueAt: day, now: now);
       expect(at(day.subtract(const Duration(seconds: 1)), core.InvoiceStatus.replied), PayState.delivered);
       expect(at(day, core.InvoiceStatus.replied), PayState.pastTtl);
       expect(at(day, core.InvoiceStatus.posted), PayState.posted, reason: 'the service posted it: no cancel offer');
       expect(of(entry(lepic.TxStatus.cancelled), core.InvoiceStatus.withdrawn), PayState.cancelled);
+    });
+
+    test('a recoverable unmined payment is past its time only by its TTL or the service\'s deadline', () {
+      core.TxEntry e({int? ttl}) => lepicTxEntry(
+        _tx(txId: 1, slateId: 's', direction: lepic.TxDirection.outgoing, status: lepic.TxStatus.posted, counterparty: _shop, credited: BigInt.from(5), recoverable: true, ttl: ttl == null ? null : BigInt.from(ttl)),
+      );
+      PayState byTtl(int tip) => payState(e(ttl: 100), core.InvoiceStatus.replied, tip: tip, minConf: 3);
+      expect(byTtl(100), PayState.delivered);
+      expect(byTtl(101), PayState.pastTtl);
+      final day = DateTime(2026, 10, 23);
+      PayState byDeadline(DateTime now) => payState(e(), core.InvoiceStatus.replied, tip: 100, minConf: 3, overdueAt: day, now: now);
+      expect(byDeadline(day.subtract(const Duration(seconds: 1))), PayState.delivered);
+      expect(byDeadline(day), PayState.pastTtl);
     });
 
     test('a paid invoice still not on the network a while after paying reads Stalled', () {
@@ -350,6 +356,7 @@ void main() {
     test('an unpaid request waits for its payer; once finished it is posted', () {
       core.TxEntry issued(lepic.TxStatus status, {String? kernel}) => lepicTxEntry(
         lepic.TransactionDetails(
+          receivedAtEpic1: false,
           relayCancellable: false,
           txId: 12,
           direction: lepic.TxDirection.incoming,
@@ -360,7 +367,7 @@ void main() {
           amountDebited: BigInt.zero,
           createdAtMs: 1790000000000,
           kernelExcess: kernel,
-          releasable: false,
+          recoverable: false,
           undelivered: false,
           messages: const [],
           flow: lepic.TxFlow.invoice,
@@ -391,7 +398,6 @@ void main() {
       expect(of(core.IssuedInvoiceState.declined), RequestState.declined);
       expect(of(core.IssuedInvoiceState.expired), RequestState.expired);
       expect(of(core.IssuedInvoiceState.withdrawn), RequestState.withdrawn);
-      expect(of(core.IssuedInvoiceState.bounced), RequestState.bounced);
     });
 
     test('an unpaid invoice\'s output: its own word, in no part of the balance', () {
@@ -512,22 +518,6 @@ void main() {
       expect(tx.incoming, isFalse, reason: 'an invoice paid is money going out');
     });
 
-    test('a bounce withdraws the issued invoice once and tells once', () async {
-      lepicWallet.stored.add(_tx(txId: 5, slateId: 'req-1', direction: lepic.TxDirection.incoming, status: lepic.TxStatus.received, counterparty: _payer, credited: BigInt.from(7000)));
-      final notices = <InvoiceNotice>[];
-      final sub = wallet.invoiceNotices().listen(notices.add);
-      addTearDown(sub.cancel);
-      expect((await wallet.invoices()).sent.single.state, RequestState.waiting);
-      for (var n = 0; n < 2; n++) {
-        lepicWallet.events$.add(const lepic.WalletEvent(kind: lepic.WalletEventKind.invoiceBounced, slateId: 'req-1'));
-        await _settle();
-      }
-      expect(lepicWallet.cancelled, [5]);
-      expect(notices.map((n) => n.kind), [InvoiceNoticeKind.bounced]);
-      expect(notices.single.amount, 7000);
-      expect((await wallet.invoices()).sent.single.state, RequestState.bounced);
-    });
-
     test('a decline withdraws the issued invoice and tells', () async {
       lepicWallet.stored.add(_tx(txId: 5, slateId: 'req-1', direction: lepic.TxDirection.incoming, status: lepic.TxStatus.received, counterparty: _payer, credited: BigInt.from(7000)));
       final notices = <InvoiceNotice>[];
@@ -572,10 +562,10 @@ void main() {
     test('nothing awaits a payer: neither the scheduler nor the check drains the payments address', () async {
       await wallet.sync();
       await Future<void>.delayed(const Duration(milliseconds: 150));
-      expect(lepicWallet.invoiceDrains, 0, reason: 'contact invoices come with the shell\'s collect');
+      expect(lepicWallet.invoiceDrains, 0, reason: 'contact invoices come with the core\'s delivery');
       expect(lepicWallet.paymentDrains, 0);
       await wallet.checkInvoices();
-      expect(lepicWallet.invoiceDrains, greaterThan(0), reason: 'the check collects the contacts\' mailboxes');
+      expect(lepicWallet.invoiceDrains, greaterThan(0), reason: 'the check wakes the delivery');
       expect(lepicWallet.paymentDrains, 0, reason: 'no issued invoice waits and the listener stays the user\'s choice');
     });
 
@@ -584,7 +574,7 @@ void main() {
       await wallet.sync();
       expect(wallet.invoiceTimersRunning, isTrue);
       await Future<void>.delayed(const Duration(milliseconds: 150));
-      expect(lepicWallet.invoiceDrains, 0, reason: 'contact invoices come with the shell\'s collect');
+      expect(lepicWallet.invoiceDrains, 0, reason: 'contact invoices come with the core\'s delivery');
       expect(lepicWallet.paymentDrains, greaterThan(0), reason: 'an issued invoice waits and the listener is off');
       await wallet.lock();
       expect(wallet.invoiceTimersRunning, isFalse);
@@ -629,6 +619,46 @@ void main() {
       expect(notices.every((n) => n.who.isEmpty), isTrue, reason: 'the sender is not verified');
       expect(lepicWallet.paid, isEmpty);
       expect(lepicWallet.cancelled, isEmpty);
+    });
+
+    test('a declined send: one notice from the wallet that made it, no cancel run', () async {
+      final notices = <InvoiceNotice>[];
+      final sub = wallet.invoiceNotices().listen(notices.add);
+      addTearDown(sub.cancel);
+      await wallet.invoices();
+      lepicWallet.events$.add(const lepic.WalletEvent(kind: lepic.WalletEventKind.paymentDeclined, slateId: 'sent-1'));
+      await _settle();
+      expect(notices.map((n) => n.kind), [InvoiceNoticeKind.sendDeclined]);
+      expect(notices.single.who, isEmpty);
+      expect(lepicWallet.cancelled, isEmpty, reason: 'the core erased the send');
+    });
+
+    test('a payment refused at a receipt limit: one notice per slate, worded by the limit', () async {
+      final notices = <InvoiceNotice>[];
+      final sub = wallet.invoiceNotices().listen(notices.add);
+      addTearDown(sub.cancel);
+      await wallet.invoices();
+      for (var n = 0; n < 2; n++) {
+        lepicWallet.events$.add(
+          const lepic.WalletEvent(kind: lepic.WalletEventKind.paymentRefused, slateId: 'in-1', sender: _shop, receiptCap: lepic.ReceiptCap.total),
+        );
+        await _settle();
+      }
+      await wallet.saveContact(Contact(id: '', name: 'Shop', address: _shop));
+      lepicWallet.events$.add(
+        const lepic.WalletEvent(kind: lepic.WalletEventKind.paymentRefused, slateId: 'in-2', sender: 'esShopKey', receiptCap: lepic.ReceiptCap.perSender),
+      );
+      await _settle();
+      lepicWallet.events$.add(const lepic.WalletEvent(kind: lepic.WalletEventKind.paymentRefused, slateId: 'in-3'));
+      await _settle();
+      expect(notices.map((n) => n.kind), [
+        InvoiceNoticeKind.paymentRefused,
+        InvoiceNoticeKind.paymentRefusedSender,
+        InvoiceNoticeKind.paymentRefused,
+      ]);
+      // The sender by name when the transport names one: the short key, the contact once saved.
+      expect(notices.map((n) => n.who), ['esShopKey', 'Shop', '']);
+      expect(await wallet.transactions(), isEmpty);
     });
 
     test('paid, then the service withdrew it while offline: its later notice offers Cancel payment', () async {

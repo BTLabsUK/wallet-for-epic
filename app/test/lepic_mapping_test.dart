@@ -1,18 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 // The LEPIC adapter's pure parts: error mapping, history keys and rows. No native library is
 // loaded.
+import 'package:epic_wallet/l10n/app_localizations.dart' show lookupAppLocalizations;
 import 'package:epic_wallet/src/lepic_wallet_service.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:epic_wallet/src/trust/policy.dart';
 import 'package:lepic/lepic.dart' as lepic;
+import 'package:epic_wallet/src/desktop/data/desk_errors.dart' show deskErrorText;
+import 'package:epic_wallet/src/errors.dart' show describeError, slateRefusalText;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/mailboxes.dart' show MailboxRefusal, mailboxRefusalOf;
 import 'package:epic_wallet/src/ui/common.dart' show txTitle;
 
 /// Fails any native call, so a test proves the adapter refused before reaching LEPIC.
 class _NoNativeWallet implements lepic.EpicWallet {
   @override
   bool get isDisposed => false;
+
+  /// The session listens from its open on; no event comes.
+  @override
+  Stream<lepic.WalletEvent> events() => const Stream.empty();
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -50,6 +59,7 @@ class _SendingWallet extends _NoNativeWallet {
   Future<String?> contactOfTransaction({required int txId}) async => null;
 
   lepic.TransactionDetails get _stored => lepic.TransactionDetails(
+    receivedAtEpic1: false,
     relayCancellable: false,
     txId: 5,
     direction: lepic.TxDirection.outgoing,
@@ -59,7 +69,7 @@ class _SendingWallet extends _NoNativeWallet {
     amountDebited: BigInt.from(11),
     fee: BigInt.one,
     createdAtMs: 1790000000000,
-    releasable: false,
+    recoverable: false,
     undelivered: false,
     flow: lepic.TxFlow.payment,
     messages: [
@@ -171,37 +181,6 @@ class _SendingWallet extends _NoNativeWallet {
 }
 
 void main() {
-  group('peer compat mapping', () {
-    test('keeps the stored facts as dates and bits, and leaves what LEPIC derives to the policy', () {
-      final c = lepicPeerCompat(
-        const lepic.PeerCompat(
-          lastMarkedAtMs: 1767225600000,
-          lastUnmarkedAtMs: 1767312000000,
-          claimed: 3,
-          works: 1,
-          featuresAtMs: 1767225600000,
-          lepic: false,
-          notices: false,
-          fresh: false,
-          nativeSlates: false,
-        ),
-      )!;
-      expect(c.lastMarkedAt, DateTime.utc(2026, 1, 1));
-      expect(c.lastUnmarkedAt, DateTime.utc(2026, 1, 2));
-      expect(c.featuresAt, DateTime.utc(2026, 1, 1));
-      expect(c.claimed, 3);
-      expect(c.works, 1);
-      expect(c.claims(featureMarker), isTrue);
-      expect(c.claims(featurePairRequests), isTrue);
-      expect(c.worked(featurePairRequests), isFalse);
-      expect(answeredByOtherApp(c), isTrue);
-    });
-
-    test('a key nothing is known about is no row at all', () {
-      expect(lepicPeerCompat(const lepic.PeerCompat(claimed: 0, works: 0, lepic: false, notices: false, fresh: false, nativeSlates: false)), isNull);
-    });
-  });
-
   group('core wave binding', () {
     test('a call that left a transaction behind keeps its id', () {
       final mapped = mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.notPosted, code: 1, message: 'm', txId: 42));
@@ -211,9 +190,74 @@ void main() {
       final tooNew = mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.walletTooNew, code: 113, message: 'newer'));
       expect(tooNew.kind, WalletErrorKind.walletTooNew);
       expect(tooNew.message, 'newer');
-      // The probe failed before anything was stored: no txId to cancel or resend.
-      expect(mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.peerProbeFailed, code: 1, message: 'm')).txId, isNull);
-      expect(mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.thisComputer, code: 101, message: 'm')).kind, WalletErrorKind.transportFailed);
+    });
+
+    test('an invoice to a contact whose words were not checked offers the check', () {
+      final e = mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.contactNotVerified, code: 64, message: 'm'));
+      expect(pairingFailureOf(e), PairingFailure.notVerified);
+      expect(describeError(englishStrings, e), englishStrings.pairNotVerified);
+    });
+
+    test('a transaction too large to send points to Consolidate on Outputs', () {
+      final e = mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.slateTooLarge, code: 118, message: 'm'));
+      expect(e.kind, WalletErrorKind.slateTooLarge);
+      final l = englishStrings;
+      expect(describeError(l, e), l.errorSlateTooLarge);
+      expect(deskErrorText(e, l), l.errorSlateTooLarge);
+      expect(l.errorSlateTooLarge, contains(l.outputsConsolidateButton.replaceAll('…', '')));
+      expect(l.errorSlateTooLarge, contains(l.outputsTitle));
+    });
+
+    test('a recovery refused says why on both platforms, in the user\'s language', () {
+      final open = mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.recoveryOpen, code: 116, message: 'm'));
+      final gone = mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.notRecoverable, code: 117, message: 'm'));
+      expect(open.kind, WalletErrorKind.recoveryOpen);
+      expect(gone.kind, WalletErrorKind.notRecoverable);
+      for (final l in [englishStrings, lookupAppLocalizations(const Locale('de'))]) {
+        expect(describeError(l, open), l.errorRecoveryOpen);
+        expect(deskErrorText(open, l), l.errorRecoveryOpen);
+        expect(describeError(l, gone), l.errorNotRecoverable);
+        expect(deskErrorText(gone, l), l.errorNotRecoverable);
+      }
+      expect(englishStrings.errorRecoveryOpen, 'A recovery of this payment is already under way.');
+      expect(lookupAppLocalizations(const Locale('de')).errorNotRecoverable, isNot(englishStrings.errorNotRecoverable));
+    });
+  });
+
+  group('one-address binding', () {
+    test('the mailbox list refusals read as the add field words them', () {
+      WalletError e(lepic.WalletErrorKind k, int code) => mapLepicError(lepic.WalletError(kind: k, code: code, message: 'm'));
+      expect(mailboxRefusalOf(e(lepic.WalletErrorKind.mailboxInvalid, 120)), MailboxRefusal.notAnAddress);
+      expect(mailboxRefusalOf(e(lepic.WalletErrorKind.mailboxNotPublic, 121)), MailboxRefusal.local);
+      expect(mailboxRefusalOf(e(lepic.WalletErrorKind.mailboxListFull, 122)), MailboxRefusal.full);
+      expect(e(lepic.WalletErrorKind.lastMailbox, 123).kind, WalletErrorKind.mailboxLast);
+      // A pay the payee's mailbox could take once added; a link with every entry tried is a
+      // delivery that failed.
+      expect(e(lepic.WalletErrorKind.noSharedMailbox, 119).kind, WalletErrorKind.noSharedMailbox);
+      expect(e(lepic.WalletErrorKind.epic1NoMoreRelays, 111).kind, WalletErrorKind.transportFailed);
+    });
+  });
+
+  group('0.6.0 binding', () {
+    test('an epic1 address or link of 0.5 has the older version line, with or without its mailbox', () {
+      for (final mailbox in [null, 'box.example:8443']) {
+        final e = mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.earlierEpic1Address, code: 125, message: 'm', mailbox: mailbox));
+        expect(e.kind, WalletErrorKind.epic1OlderVersion);
+        expect(e.refusal, isNull);
+        expect(describeError(englishStrings, e), englishStrings.deskE1ErrOlderVersion);
+        expect(deskErrorText(e, englishStrings), englishStrings.deskE1ErrOlderVersion);
+      }
+    });
+
+    test('a refused post names the mailbox the core gives', () {
+      WalletError e(String message, String? mailbox) =>
+          mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.transportFailed, code: 0, message: message, mailbox: mailbox));
+      final named = e('send failed: mailbox relay.test:80 refused the post: Rate limit exceeded; retry in 20 s', 'relay.test:80');
+      expect(named.refusal, const PostRefusal(mailbox: 'relay.test:80'));
+      expect(describeError(englishStrings, named), englishStrings.deskErrRelayRefused('relay.test:80'));
+      expect(e('mailbox box.example:443 refused the post', 'box.example:443').refusal, const PostRefusal(mailbox: 'box.example'));
+      expect(e('the relay refused the post: 429', null).refusal, const PostRefusal());
+      expect(e('relay unreachable', null).refusal, isNull);
     });
   });
 
@@ -223,12 +267,10 @@ void main() {
       expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.otherAddress, 81))), PairingFailure.otherWallet);
       expect(lepicPairingFailure(lepic.WalletErrorKind.otherAddress, '', true), PairingFailure.otherAddress);
       expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.addressProofMissing, 82))), PairingFailure.addressProofMissing);
-      expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.peerNotProven, 83))), PairingFailure.peerNotProven);
       expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.pairingInProgress, 84))), PairingFailure.inProgress);
       expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.pairingCrossed, 85))), PairingFailure.crossed);
       expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.pairingKindDiffers, 91))), PairingFailure.kindDiffers);
       expect(mapLepicError(e(lepic.WalletErrorKind.relayMoveNotRequested, 92)).kind, WalletErrorKind.invalidArgument);
-      expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.inviteDismissed, 86))), PairingFailure.inviteDismissed);
       expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.pairingEnded, 87))), PairingFailure.ended);
       expect(pairingFailureOf(mapLepicError(e(lepic.WalletErrorKind.pairingWaiting, 88))), PairingFailure.waiting);
       expect(
@@ -265,8 +307,8 @@ void main() {
       expect(lepicStoreOpen(const lepic.StoreAtRest(state: lepic.StoreAtRestState.fellBackToPlain, reason: 'disk full', rollbackSetAside: false)), StoreOpenOutcome.plainFallback);
     });
 
-    test('the build claims the directory bit only', () async {
-      expect(appHostFeatures, featureNameService);
+    test('the build claims no host bit', () async {
+      expect(appHostFeatures, 0);
     });
   });
 
@@ -316,7 +358,6 @@ void main() {
       for (final kind in [
         lepic.WalletErrorKind.onChain,
         lepic.WalletErrorKind.inPool,
-        lepic.WalletErrorKind.notReleasable,
         lepic.WalletErrorKind.foreignAppData,
         lepic.WalletErrorKind.damagedAppData,
       ]) {
@@ -380,6 +421,7 @@ void main() {
       bool undelivered = true,
       lepic.TxStatus status = lepic.TxStatus.sent,
     }) => lepic.TransactionDetails(
+      receivedAtEpic1: false,
       relayCancellable: false,
       txId: 7,
       direction: lepic.TxDirection.outgoing,
@@ -390,7 +432,7 @@ void main() {
       amountDebited: BigInt.from(11),
       fee: BigInt.one,
       createdAtMs: 1790000000000,
-      releasable: false,
+      recoverable: false,
       undelivered: undelivered,
       flow: lepic.TxFlow.payment,
       messages: const [],
@@ -705,17 +747,12 @@ void main() {
 
   test('listener kinds map one to one, a repeat apart from a receive', () {
     for (final kind in lepic.ListenerEventKind.values) {
-      if (kind == lepic.ListenerEventKind.invoiceBounced) continue;
       final event = lepicListenerEvent(
         lepic.ListenerEvent(kind: kind, txId: 7, message: 'm'),
-      )!;
+      );
       expect(event.kind.name, kind.name);
       expect(event.txId, 7);
       expect(event.message, 'm');
-      expect(
-        lepicListenerBounce(lepic.ListenerEvent(kind: kind, message: '')),
-        isNull,
-      );
     }
     expect(
       lepicListenerEvent(
@@ -750,17 +787,6 @@ void main() {
         retryInMs: 1500,
       ),
     );
-  });
-
-  test('a listener bounce is an issuer event, not a listener one', () {
-    const bounce = lepic.ListenerEvent(
-      kind: lepic.ListenerEventKind.invoiceBounced,
-      txId: 4,
-      slateId: 'inv-4',
-      message: 'sent back',
-    );
-    expect(lepicListenerEvent(bounce), isNull);
-    expect(lepicListenerBounce(bounce), 'inv-4');
   });
 
   test('contacts and enrichment answer without reaching LEPIC', () async {
@@ -799,7 +825,7 @@ void main() {
       String? slateId = 'slate-1',
       int? confirmedAtMs,
       BigInt? confirmedHeight,
-      bool releasable = false,
+      bool recoverable = false,
       List<lepic.SlateMessage> messages = const [],
       lepic.TxFlow flow = lepic.TxFlow.payment,
       lepic.TxOrigin origin = lepic.TxOrigin.wallet,
@@ -807,8 +833,15 @@ void main() {
       lepic.ScanFound? found,
       List<String> outputCommits = const [],
       bool coinbase = false,
+      lepic.ExpiredReason? expiredReason,
+      lepic.DeliveryView? delivery,
+      lepic.NodePostView? post,
     }) => lepic.TransactionDetails(
+      receivedAtEpic1: false,
       relayCancellable: false,
+      expiredReason: expiredReason,
+      delivery: delivery,
+      post: post,
       txId: 7,
       direction: direction,
       status: status,
@@ -822,7 +855,7 @@ void main() {
       kernelExcess: 'ab',
       counterparty: 'key@relay',
       ttlCutoffHeight: BigInt.from(99),
-      releasable: releasable,
+      recoverable: recoverable,
       undelivered: false,
       messages: messages,
       flow: flow,
@@ -853,14 +886,14 @@ void main() {
       expect(row.status, TxStatus.awaitingConfirmation);
       expect(row.repostable, isTrue);
       expect(row.cancellable, isFalse);
-      expect(row.releasable, isFalse);
+      expect(row.recoverable, isFalse);
     });
 
-    test('a send LEPIC lets go of is releasable', () {
+    test('a send LEPIC can recover is recoverable', () {
       final row = lepicTxEntry(
-        details(status: lepic.TxStatus.posted, releasable: true),
+        details(status: lepic.TxStatus.posted, recoverable: true),
       );
-      expect(row.releasable, isTrue);
+      expect(row.recoverable, isTrue);
     });
 
     test('a confirmed send carries its block and the confirmation time', () {
@@ -888,6 +921,54 @@ void main() {
       expect(row.kind, TxKind.receivedCancelled);
       expect(row.status, TxStatus.cancelled);
       expect(row.cancelReason, CancelReason.expiry);
+    });
+
+    test('an expired send keeps which of the three ways it expired', () {
+      CancelReason? reason(lepic.ExpiredReason? why) =>
+          lepicTxEntry(details(status: lepic.TxStatus.expired, expiredReason: why)).cancelReason;
+      expect(reason(lepic.ExpiredReason.noAnswer), CancelReason.expiry);
+      expect(reason(lepic.ExpiredReason.notMined), CancelReason.expiryNotMined);
+      expect(reason(lepic.ExpiredReason.rejectedByNode), CancelReason.expiryRefused);
+      expect(reason(null), CancelReason.expiry);
+    });
+
+    test('the delivery of a send\'s message', () {
+      TxDelivery? of(lepic.DeliveryState? state) => lepicTxEntry(
+        details(
+          status: lepic.TxStatus.sent,
+          delivery: state == null ? null : lepic.DeliveryView(state: state, updatedAtMs: 1790000000500),
+        ),
+      ).delivery;
+      expect(of(lepic.DeliveryState.queued), TxDelivery.waiting);
+      expect(of(lepic.DeliveryState.sent), TxDelivery.sent);
+      expect(of(lepic.DeliveryState.uncertain), TxDelivery.uncertain);
+      expect(of(lepic.DeliveryState.failed), TxDelivery.failed);
+      expect(of(null), isNull);
+    });
+
+    test('the node\'s reply to a finished send and the block of its next post', () {
+      final row = lepicTxEntry(
+        details(
+          status: lepic.TxStatus.finalized,
+          post: lepic.NodePostView(
+            attempts: 2,
+            lastOutcome: lepic.NodePostOutcome.refused,
+            lastError: 'Transaction pool full',
+            lastAttemptAtMs: 1790000600000,
+            nextAttemptHeight: BigInt.from(2500120),
+            acceptedOnce: false,
+          ),
+        ),
+      );
+      expect(row.nodePost, (reason: 'Transaction pool full', nextHeight: 2500120));
+      expect(lepicTxEntry(details(status: lepic.TxStatus.finalized)).nodePost, isNull);
+    });
+
+    test('deliveryChanged is the session notice of the same name', () {
+      expect(
+        lepicInvoiceEvent(const lepic.WalletEvent(kind: lepic.WalletEventKind.deliveryChanged, slateId: 'sent-7')),
+        const InvoiceEvent(kind: InvoiceEventKind.deliveryChanged, slateId: 'sent-7'),
+      );
     });
 
     test('an output a scan restored has no slate', () {
@@ -1087,8 +1168,8 @@ void main() {
       );
       expect(issuedInvoiceOf(cancelled)!.state, IssuedInvoiceState.expired);
       expect(
-        issuedInvoiceOf(cancelled, recorded: IssuedInvoiceState.bounced)!.state,
-        IssuedInvoiceState.bounced,
+        issuedInvoiceOf(cancelled, recorded: IssuedInvoiceState.withdrawn)!.state,
+        IssuedInvoiceState.withdrawn,
       );
       // A received payment is no request; a paid invoice is the payer's side.
       final payment = lepicTxEntry(
@@ -1141,5 +1222,98 @@ void main() {
     );
     expect(lepicContactInvoice(view).message, 'for order 1');
     expect(lepicContactInvoice(lepic.ContactInvoiceView(slateId: 's2', contactId: 'c1', amount: BigInt.one, receivedAtMs: 0, sameAmount: const [])).message, isNull);
+  });
+
+  // The reasons LEPIC gave for stock epic-wallet files (a pool's withdrawal) that the desktop
+  // shows as "Not a payment file for this wallet": the log keeps which one it was.
+  test('a refused slate logs LEPIC\'s reason; other refusals log the kind alone', () {
+    WalletError slate(String message) => mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.invalidSlate, code: 1, message: message));
+    expect(
+      refusalLogLine('finalize', slate('slate 0436430c-2b02-624c-2032-570501212b00 answers no transaction this wallet sent')),
+      'finalize refused: invalidSlate: slate 0436430c-2b02-624c-2032-570501212b00 answers no transaction this wallet sent',
+    );
+    expect(
+      refusalLogLine('receive file', slate('slate 0436430c-2b02-624c-2032-570501212b03 was already received as transaction 12')),
+      'receive file refused: invalidSlate: slate 0436430c-2b02-624c-2032-570501212b03 was already received as transaction 12',
+    );
+    expect(
+      refusalLogLine('receive file', slate('slate could not be decoded: field version_info is missing\nmore')),
+      'receive file refused: invalidSlate: slate could not be decoded: field version_info is missing',
+    );
+    expect(refusalLogLine('receive file', slate('')), 'receive file refused: invalidSlate');
+    final busy = mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.walletBusy, code: 1, message: 'held by tx 3'));
+    expect(refusalLogLine('send file', busy), 'send file refused: ${busy.kind.name}');
+  });
+
+  // The same two reasons on the screen. The sentences are LEPIC's (lepic-wallet finalize.rs
+  // UnknownSlate, receive.rs AlreadyReceived): a change of their words has to fail here.
+  group('a refused payment file', () {
+    WalletError refused(String message, {lepic.WalletErrorKind kind = lepic.WalletErrorKind.invalidSlate}) =>
+        mapLepicError(lepic.WalletError(kind: kind, code: 1, message: message));
+    const notSent = 'slate 0436430c-2b02-624c-2032-570501212b00 answers no transaction this wallet sent';
+    const already = 'slate 0436430c-2b02-624c-2032-570501212b03 was already received as transaction 12';
+
+    test('is read as one of the two named reasons, or none', () {
+      expect(refused(notSent).slateRefusal, SlateRefusal.notSent);
+      expect(refused(already).slateRefusal, SlateRefusal.alreadyReceived);
+      expect(refused('$already\nsource').slateRefusal, SlateRefusal.alreadyReceived);
+      expect(refused(notSent).kind, WalletErrorKind.invalidSlate);
+      expect(refused('slate could not be decoded: field version_info is missing').slateRefusal, isNull);
+      expect(refused('slate at stage S2 is not a payment to receive').slateRefusal, isNull);
+      expect(refused('').slateRefusal, isNull);
+      // Only the reason itself counts, not a source line under another one.
+      expect(refused('slate could not be decoded\n$notSent').slateRefusal, isNull);
+      // Another kind with the same words is not a refused file.
+      expect(refused(already, kind: lepic.WalletErrorKind.invalidArgument).slateRefusal, isNull);
+    });
+
+    test('names the response file of a payment this wallet did not send, desktop and phone', () {
+      const text = 'This response file is for a payment this wallet did not send. Send it back to the sender of the payment file.';
+      expect(deskErrorText(refused(notSent), englishStrings), text);
+      expect(slateRefusalText(englishStrings, refused(notSent)), text);
+    });
+
+    test('names a payment already received or cancelled, desktop and phone', () {
+      const text = 'This payment was already received or cancelled in this wallet. Ask the sender for a new payment file.';
+      expect(deskErrorText(refused(already), englishStrings), text);
+      expect(slateRefusalText(englishStrings, refused(already)), text);
+    });
+
+    // lepic-wallet finalize.rs NotFinalizable: the response to a send cancelled here, an
+    // invalid argument in the bridge. Phone and desktop name it and show no transaction number.
+    test('names the response to a send cancelled here, desktop and phone', () {
+      const text = 'This payment was cancelled in this wallet, so the response cannot finish it. To pay, send it again.';
+      for (final state in const ['cancelled', 'expired']) {
+        final error = refused('transaction 8 is $state and cannot be finalized', kind: lepic.WalletErrorKind.invalidArgument);
+        expect(error.slateRefusal, SlateRefusal.sendCancelled, reason: state);
+        expect(deskErrorText(error, englishStrings), text, reason: state);
+        expect(slateRefusalText(englishStrings, error), text, reason: state);
+        expect(describeError(englishStrings, error), text, reason: state);
+      }
+      // A payment received here is another matter, and so is a source line.
+      final received = refused('transaction 8 is received and cannot be finalized', kind: lepic.WalletErrorKind.invalidArgument);
+      expect(received.slateRefusal, isNull);
+      final source = refused('amount is zero\ntransaction 8 is cancelled and cannot be finalized', kind: lepic.WalletErrorKind.invalidArgument);
+      expect(source.slateRefusal, isNull);
+    });
+
+    test('keeps the one text for every other reason', () {
+      final other = refused('slate could not be decoded: field version_info is missing');
+      expect(deskErrorText(other, englishStrings), 'Not a payment file for this wallet');
+      expect(slateRefusalText(englishStrings, other), isNull);
+      expect(describeError(englishStrings, other), englishStrings.errorInvalidSlate);
+      // A scanned code keeps the usual text for the two reasons too: describeError does not name them.
+      expect(describeError(englishStrings, refused(notSent)), englishStrings.errorInvalidSlate);
+    });
+
+    test('is translated in every language', () {
+      for (final code in const ['de', 'pl', 'ru', 'zh', 'th']) {
+        final l = lookupAppLocalizations(Locale(code));
+        expect(l.slateRefusedNotSent, isNot(englishStrings.slateRefusedNotSent), reason: code);
+        expect(l.slateRefusedAlready, isNot(englishStrings.slateRefusedAlready), reason: code);
+        expect(deskErrorText(refused(notSent), l), l.slateRefusedNotSent, reason: code);
+        expect(deskErrorText(refused(already), l), l.slateRefusedAlready, reason: code);
+      }
+    });
   });
 }

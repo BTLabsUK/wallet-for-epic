@@ -281,7 +281,7 @@ void main() {
       expect(find.byType(RequestFileReviewScreen), findsNothing);
     });
 
-    testWidgets('back from the answer QR without Done: Show reply as QR shows it again', (tester) async {
+    testWidgets('back from the answer QR without Done: Show answer as QR shows it again', (tester) async {
       final h = _Harness()..knowRequest();
       await h.pump(tester, const SlateFileScreen(file: SlateFile(name: scannedSlateName, json: _requestJson), pasted: true, scanned: true));
       await tester.tap(find.byKey(requestFileApproveKey));

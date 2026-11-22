@@ -24,7 +24,7 @@ enum HttpRun { off, busy, on, failed }
 const String builtinNode = 'internal';
 
 /// Where a jump into Settings lands: the node, a receiving group, or the Tor switch (Privacy).
-enum SettingsJump { node, epicbox, http, tor, confirmations, network }
+enum SettingsJump { node, epicbox, http, tor, confirmations, network, mailboxes }
 
 /// A jump request: [n] changes on every request so the same section flashes again. A jump to
 /// a section names [section]; a jump to one row (search) names its [row] id instead.
@@ -87,8 +87,8 @@ class SettingsPrefs {
   /// Own nodes whose plain-http owner secret warning is not shown again.
   final Set<String> plainHttpSeen;
 
-  /// The newest version whose update strip (`app/update_strip.dart`) was closed: the strip
-  /// stays away for it and comes back for a newer one. The status bar's line shows regardless.
+  /// The newest version whose "Version … is available." card passed (`app/now_slot.dart`): not
+  /// again for it, again for a newer one. The status bar's line shows regardless.
   final String? updateSeen;
 
   final JumpTo? jump;
@@ -179,8 +179,8 @@ class SettingsPrefsController extends Notifier<SettingsPrefs> {
 
   void removeWallet(String folder) => state = state.copyWith(removedWallets: {...state.removedWallets, folder});
 
-  /// The update strip was closed for [version]: not again until a newer one.
-  void hideUpdateStrip(String version) => state = state.copyWith(updateSeen: version);
+  /// The update card for [version] passed: not again until a newer one.
+  void markUpdateSeen(String version) => state = state.copyWith(updateSeen: version);
 
   /// Opens the page of row [id] ([SetId]) and shows the row there: scrolled into view, its
   /// control focused, the gold outline fading ([ESetAnchors]). A row that sits under another
@@ -201,6 +201,7 @@ class SettingsPrefsController extends Notifier<SettingsPrefs> {
       SettingsJump.node => DeskRoute.settingsNode,
       SettingsJump.tor => DeskRoute.settingsPrivacy,
       SettingsJump.network => DeskRoute.settingsPrivacy,
+      SettingsJump.mailboxes => DeskRoute.settingsPrivacy,
       SettingsJump.confirmations => DeskRoute.settingsAdvanced,
       _ => DeskRoute.settingsReceiving,
     });

@@ -80,6 +80,7 @@ class DeskStatusBar extends ConsumerWidget {
                 ),
               ),
             ),
+            const DeskQuietLine(),
             if (wide) const _PriceCell(),
             const _ModeCell(),
           ],
@@ -205,6 +206,7 @@ class DeskStartStatusBar extends StatelessWidget {
               ),
             ),
           ),
+          const DeskQuietLine(),
           _BarCell(
             end: true,
             child: Padding(

@@ -13,8 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../amount.dart' as shared show formatEpic;
 import '../../../l10n.dart' show LocalizedFormatException, localDecimal;
-import '../../../name_service/payment_refusals.dart' show paymentRefusalsProvider;
-import '../../../recipient.dart' show epic1AddressOnly, epic1Shaped;
+import '../../../payment_refusals.dart' show paymentRefusalsProvider;
+import '../../../recipient.dart' show epic1Shaped;
 import '../../../scan/scan_checks.dart' show CodeOrigin;
 import '../../../scan/scan_router.dart' show classifyScan;
 import '../../../send_route.dart';
@@ -274,10 +274,6 @@ class _HomeFieldState extends ConsumerState<HomeField> {
         if (r.query.isEmpty) return HomeIntent(line: l.scanPhraseFoundPasted, icon: EIcons.alert, problem: l.scanPhraseFoundPasted);
         return HomeIntent(line: l.deskHomeNoMatch(r.query), icon: EIcons.search, problem: l.deskHomeNoMatch(r.query));
       case HomeKind.code:
-        // Send refuses a bare epic1 address: Home says so instead of opening it.
-        if (epic1AddressOnly(r.code ?? '')) {
-          return HomeIntent(line: l.epic1AddressAlone, icon: EIcons.alert, problem: l.epic1AddressAlone);
-        }
         return HomeIntent(
           line: l.deskHomeOpenCode,
           icon: EIcons.send,
@@ -318,13 +314,10 @@ class _HomeFieldState extends ConsumerState<HomeField> {
     final epic1On = ref.read(deskEpic1OnProvider);
     final epic1Code = r.kind == HomeKind.address && epic1Shaped(r.address ?? '');
     if (epic1Code && !request) {
-      // An epic1 link is paid on Send's epic1 page, which takes the link and the amount. A bare
-      // epic1 address is refused there. With epic1 off, Enter goes to Send, which stops with
-      // the off line and the Settings action; the line says so here.
-      if (epic1AddressOnly(r.address!)) {
-        problem ??= l.epic1AddressAlone;
-        detail = problem;
-      } else if (!epic1On) {
+      // An epic1 link or bare address is paid on Send's epic1 page, which takes the link and
+      // the amount. With epic1 off, Enter goes to Send, which stops with the off line and the
+      // Settings action; the line says so here.
+      if (!epic1On) {
         detail = l.netBlockMethodOff(l.deskE1SetSwitch);
       }
     } else if (r.kind == HomeKind.address && !request) {

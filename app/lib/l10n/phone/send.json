@@ -114,7 +114,7 @@
       }
     }
   },
-  "phoneSendReviewHintOfflineNoName": "Their wallet can be offline. The payment finishes when it next opens.",
+  "phoneSendReviewHintOfflineNoName": "The recipient’s wallet can be offline. The payment finishes when it next opens.",
   "@phoneSendReviewHintOfflineNoName": {
     "description": "Same hint when the person paid has no name yet (an address not in the contacts)."
   },

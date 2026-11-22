@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../balanced_text.dart';
+import 'lattice.dart';
 import 'protocol.dart';
 import 'tokens.dart';
 
@@ -26,6 +27,9 @@ class EpicMark extends StatelessWidget {
 
   /// Height in logical pixels; the width follows the mark's proportions.
   final double size;
+
+  /// The mark's width over its height.
+  static const double aspect = _EpicMarkPainter.aspect;
 
   /// Defaults to the gold gradient in dark mode and the ink (the text colour) in light mode,
   /// as the kit has it.
@@ -164,6 +168,30 @@ class BrandWordmark extends StatelessWidget {
         height: height,
         width: height * aspect,
         colorFilter: color == null ? null : ColorFilter.mode(color, BlendMode.srcIn),
+      ),
+    );
+  }
+}
+
+/// "BT WALLET" alone, [width] wide: the wordmark's first line, the line under it cut away.
+class BrandName extends StatelessWidget {
+  const BrandName({super.key, required this.width});
+
+  final double width;
+
+  /// The first line's share of the artwork's height (70 of 148.46).
+  static const double share = 70 / 148.46;
+
+  /// The line's height at [width].
+  static double heightAt(double width) => width / BrandWordmark.aspect * share;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: Align(
+        alignment: Alignment.topCenter,
+        heightFactor: share,
+        child: BrandWordmark(variant: BrandVariant.mobile, size: width / BrandWordmark.aspect / BrandWordmark.heightRatio),
       ),
     );
   }
@@ -318,6 +346,7 @@ class ProtocolBackdropPainter extends CustomPainter {
     required this.focus,
     this.step = 28,
     this.breath,
+    this.mesh,
   }) : super(repaint: breath);
 
   final Color bg;
@@ -326,6 +355,9 @@ class ProtocolBackdropPainter extends CustomPainter {
   final Alignment focus;
   final double step;
   final Animation<double>? breath;
+
+  /// The first-run ground: the hex mesh in this colour ([paintHexMesh]) instead of the grid.
+  final Color? mesh;
 
   /// [glow] as it is painted now, faded by [breath].
   Color get glowNow {
@@ -352,12 +384,15 @@ class ProtocolBackdropPainter extends CustomPainter {
         ..shader = ui.Gradient.radial(Offset.zero, 380, [glow, glow.withValues(alpha: 0)], const [0, 0.72]),
     );
     canvas.restore();
-    final lines = Paint()..color = grid;
-    for (var x = 13.0; x < size.width; x += step) {
-      canvas.drawRect(Rect.fromLTWH(x, 0, 1, size.height), lines);
-    }
-    for (var y = 13.0; y < size.height; y += step) {
-      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), lines);
+    final mesh = this.mesh;
+    if (mesh == null) {
+      final lines = Paint()..color = grid;
+      for (var x = 13.0; x < size.width; x += step) {
+        canvas.drawRect(Rect.fromLTWH(x, 0, 1, size.height), lines);
+      }
+      for (var y = 13.0; y < size.height; y += step) {
+        canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), lines);
+      }
     }
     canvas.drawRect(
       rect,
@@ -371,11 +406,16 @@ class ProtocolBackdropPainter extends CustomPainter {
         ),
     );
     canvas.restore();
+    // Over the faded light, with its own falloff.
+    if (mesh != null) {
+      paintHexMesh(canvas, size, color: mesh, cell: latticeCellPhone, focus: meshFocusPhone, reach: meshReachPhone);
+    }
   }
 
   @override
   bool shouldRepaint(ProtocolBackdropPainter old) =>
       old.bg != bg ||
+      old.mesh != mesh ||
       old.glow != glow ||
       old.grid != grid ||
       old.focus != focus ||
@@ -396,11 +436,15 @@ class ProtocolBackdrop extends StatefulWidget {
     required this.focus,
     required this.child,
     this.breathing = false,
+    this.mesh = false,
   });
 
   final Alignment focus;
   final Widget child;
   final bool breathing;
+
+  /// The first-run ground: the faint hex mesh instead of the grid.
+  final bool mesh;
 
   @override
   State<ProtocolBackdrop> createState() => _ProtocolBackdropState();
@@ -481,6 +525,7 @@ class _ProtocolBackdropState extends State<ProtocolBackdrop>
         grid: t.text.withValues(alpha: dark ? 0.045 : 0.06),
         focus: widget.focus,
         breath: _breath,
+        mesh: widget.mesh ? t.text.withValues(alpha: meshAlpha(dark: dark)) : null,
       ),
       child: RepaintBoundary(
         child: Theme(

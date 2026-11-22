@@ -5,12 +5,12 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:epic_wallet/src/domain_check.dart' show DomainCheck;
+import 'package:epic_wallet/src/history/domain_check_book.dart' show DomainCheckRec, DomainStatus;
 import 'package:epic_wallet/src/lepic_wallet_service.dart';
 import 'package:epic_wallet/src/models.dart';
-import 'package:epic_wallet/src/pairing_fake.dart' show FakePairing;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/settings_file/host_settings.dart' show appConfig;
-import 'package:epic_wallet/src/ui/message_check_lines.dart' show messageCheckLines;
 import 'package:epic_wallet/src/ui/pairing/pairing_notices.dart' show pairingNoticeOf;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lepic/lepic.dart' as lepic;
@@ -32,7 +32,7 @@ lepic.ContactView _view(
   int? heard,
   int peerProfile = 0,
   int peerCaps = 7,
-  Uint8List? enc,
+  String? domain,
 }) => lepic.ContactView(
   contactId: id,
   label: '',
@@ -58,7 +58,7 @@ lepic.ContactView _view(
   appContact: app,
   homeRelay: relay,
   requestedRelay: requested,
-  peerEncKey: enc,
+  peerDomain: domain,
   importedFromBackup: false,
   lapsed: false,
   removedByPeer: removed,
@@ -76,19 +76,21 @@ class _PairingWallet implements lepic.EpicWallet {
   final List<String> checked = [];
   final Set<String> checkFails = {};
 
-  /// What a collect finds: run with the contacts it was limited to.
-  void Function(List<String>? only)? onCollect;
-  final List<List<String>?> collects = [];
+  /// What a wake of the delivery finds, and how many ran.
+  void Function()? onWake;
+  int wakes = 0;
+  /// The `open` flag of each wake, in order.
+  final List<bool> opens = [];
+
+  /// The relays a wake does not reach: each raises its event, as LEPIC's delivery does.
   List<String> unreachable = [];
   lepic.KeyCheckStart keyCheck = lepic.KeyCheckStart.sent;
 
   @override
   bool get isDisposed => false;
-  @override
-  bool nativeDirectInUse() => false;
 
   @override
-  Future<List<lepic.Epic1AnswerView>> epic1Answers({required lepic.ContactRelayMode relayMode}) async => const [];
+  Future<List<lepic.Epic1AnswerView>> epic1Answers() async => const [];
 
   @override
   void lock() {}
@@ -114,15 +116,6 @@ class _PairingWallet implements lepic.EpicWallet {
   Future<lepic.InvoiceSweep> sweepInvoices({BigInt? expirySecs}) async =>
       lepic.InvoiceSweep(deleted: const [], cancelled: Uint32List(0), cancellable: Uint32List(0));
 
-  /// What collects report in turn; past the end, nothing more.
-  final List<({int capped, int timedOut})> collectEnds = [];
-
-  /// Mailboxes each collect reports stopped at a message held for later.
-  int collectKept = 0;
-
-  /// What collects report of their mailboxes in turn, ahead of [collectKept].
-  final List<({int kept, int mailboxes, int notReached})> collectLooks = [];
-
   final List<lepic.QuarantinedMessageView> quarantine = [];
   final List<String> discarded = [];
   int retries = 0;
@@ -144,37 +137,14 @@ class _PairingWallet implements lepic.EpicWallet {
   }
 
   @override
-  Future<lepic.ContactCollectReport> contactsCollect({
-    required lepic.CollectTrigger trigger,
-    required lepic.ContactRelayMode relayMode,
-    List<String>? only,
-  }) async {
-    collects.add(only);
-    onCollect?.call(only);
-    final end = collectEnds.isEmpty ? (capped: 0, timedOut: 0) : collectEnds.removeAt(0);
-    final look = collectLooks.isEmpty ? (kept: collectKept, mailboxes: 0, notReached: 0) : collectLooks.removeAt(0);
-    return lepic.ContactCollectReport(
-      capped: end.capped,
-      kept: look.kept,
-      refused: 0,
-      timedOut: end.timedOut,
-      notReached: look.notReached,
-      quarantined: 0,
-      quarantineDropped: 0,
-      buffered: 0,
-      mailboxes: look.mailboxes,
-      messages: 1,
-      paired: 0,
-      failed: const [],
-      delivered: 0,
-      unreachable: unreachable,
-      ended: const [],
-    );
+  Future<void> deliveryWake({required bool open}) async {
+    wakes++;
+    opens.add(open);
+    onWake?.call();
+    for (final relay in unreachable) {
+      eventSink.add(lepic.WalletEvent(kind: lepic.WalletEventKind.homeRelayUnreachable, relay: relay));
+    }
   }
-
-  @override
-  Future<lepic.OutboxReport> contactsOutboxDeliver({required lepic.ContactRelayMode relayMode}) async =>
-      const lepic.OutboxReport(delivered: 0, failed: 0, stuck: 0);
 
   @override
   Future<List<lepic.PendingPairingView>> pairingsPending() async => pending;
@@ -228,21 +198,6 @@ class _PairingWallet implements lepic.EpicWallet {
     paired[i] = _view(c.contactId, app: appContact, created: c.createdAtMs, removed: c.removedByPeer, proven: c.paymentsAddress, state: c.state);
   }
 
-  final List<lepic.PairRequestView> requests = [];
-  final List<String> dismissed = [];
-  final List<String?> acceptedExpecting = [];
-
-  @override
-  Future<List<lepic.PairRequestView>> pairingRequests() async => [for (final r in requests) if (!dismissed.contains(r.requestId)) r];
-
-  @override
-  Future<void> pairingRequestDismiss({required String requestId}) async {
-    if (!requests.any((r) => r.requestId == requestId) || dismissed.contains(requestId)) {
-      throw const lepic.WalletError(kind: lepic.WalletErrorKind.pairingNotFound, code: 0, message: 'no request');
-    }
-    dismissed.add(requestId);
-  }
-
   @override
   Future<lepic.InvitePreview> pairingPreview({required String link}) async =>
       lepic.InvitePreview(claimedName: 'Anna', kind: lepic.ContactKind.person, expiresAtMs: 1792990000000, homeRelay: _relay, service: false, pairingClass: lepic.PairingClass.contact, own: false);
@@ -255,10 +210,7 @@ class _PairingWallet implements lepic.EpicWallet {
     required lepic.ContactRelayMode relayMode,
     required lepic.PairingClass pairingClass,
     String? expectAddress,
-  }) async {
-    acceptedExpecting.add(expectAddress);
-    return const lepic.PairingAnswer(contactId: 'answer-1', replyLink: 'epiccash://pair-reply/1/x', posted: true);
-  }
+  }) async => const lepic.PairingAnswer(contactId: 'answer-1', replyLink: 'epiccash://pair-reply/1/x', posted: true);
 
   @override
   Future<lepic.KeyCheckStart> contactKeyCheck({
@@ -316,7 +268,7 @@ void main() {
     session.pairing.events().listen(seen.add);
   });
 
-  group('a collect', () {
+  group('a wake', () {
     lepic.QuarantinedMessageView kept(String id, Duration age) => lepic.QuarantinedMessageView(
       id: id,
       contactId: 'bob',
@@ -326,74 +278,23 @@ void main() {
       size: BigInt.from(100),
     );
 
-    test('goes back to a capped mailbox up to the limit', () async {
-      wallet.collectEnds.addAll(List.filled(20, (capped: 1, timedOut: 0)));
-      await session.pairing.collect(trigger: PairingCollectTrigger.pull);
-      expect(wallet.collects, hasLength(1 + appConfig.number('contacts.collect_repeats')));
+    test('runs one round of LEPIC\'s delivery', () async {
+      await session.pairing.deliveryWake();
+      expect(wallet.wakes, 1);
     });
 
-    test('does not go back when it ran out of time', () async {
-      wallet.collectEnds.addAll([(capped: 1, timedOut: 0), (capped: 1, timedOut: 1), (capped: 1, timedOut: 0)]);
-      await session.pairing.collect(trigger: PairingCollectTrigger.pull);
-      expect(wallet.collects, hasLength(2));
-    });
-
-    test('adds the messages of every round to the check', () async {
-      wallet.collectEnds.addAll([(capped: 1, timedOut: 0), (capped: 0, timedOut: 0)]);
-      await session.pairing.collect(trigger: PairingCollectTrigger.pull);
-      expect(session.checks.value.outcome.messages, 2);
-    });
-
-    test('a message held in a mailbox shows on the check, once over the rounds', () async {
-      wallet
-        ..collectKept = 1
-        ..collectEnds.addAll([(capped: 1, timedOut: 0), (capped: 0, timedOut: 0)]);
-      await session.pairing.collect(trigger: PairingCollectTrigger.pull);
-      expect(session.checks.value.outcome.held, 1);
-    });
-
-    test('a held message stays on the check when a later round does not reach its mailbox', () async {
-      wallet
-        ..collectLooks.addAll([(kept: 1, mailboxes: 50, notReached: 0), (kept: 0, mailboxes: 50, notReached: 0)])
-        ..collectEnds.addAll([(capped: 1, timedOut: 0), (capped: 0, timedOut: 0)]);
-      await session.pairing.collect(trigger: PairingCollectTrigger.pull);
-      expect(messageCheckLines(englishStrings, session.checks.value), contains(englishStrings.msgCheckItemHeld(1)));
-    });
-
-    test('a look at fewer mailboxes leaves what a wider one held', () async {
-      wallet.collectLooks.addAll([
-        (kept: 1, mailboxes: 3, notReached: 0),
-        // One contact's mailbox only.
-        (kept: 0, mailboxes: 1, notReached: 0),
-        // A relay down: only one of the three was read.
-        (kept: 0, mailboxes: 3, notReached: 2),
-      ]);
-      await session.pairing.collect(trigger: PairingCollectTrigger.pull);
-      await (session.pairing as dynamic).collectOrFail(PairingCollectTrigger.foreground, only: ['bob']);
-      expect(session.checks.value.outcome.held, 1);
-      await session.pairing.collect();
-      expect(session.checks.value.outcome.held, 1);
-    });
-
-    test('a look as wide as the last clears what it held', () async {
-      wallet.collectLooks.addAll([(kept: 1, mailboxes: 3, notReached: 0), (kept: 0, mailboxes: 3, notReached: 0)]);
-      await session.pairing.collect(trigger: PairingCollectTrigger.pull);
-      await session.pairing.collect();
-      expect(session.checks.value.outcome.held, 0);
-    });
-
-    test('a pull clears what a wider look held: it reads every mailbox', () async {
-      wallet.collectLooks.addAll([(kept: 1, mailboxes: 3, notReached: 0), (kept: 0, mailboxes: 2, notReached: 0)]);
-      await session.pairing.collect();
-      await session.pairing.collect(trigger: PairingCollectTrigger.pull);
-      expect(session.checks.value.outcome.held, 0);
+    test('passes an open to LEPIC, a pull as none', () async {
+      await session.pairing.deliveryWake(open: true);
+      await session.pairing.deliveryWake();
+      await session.pairing.deliveryWake(quiet: true);
+      expect(wallet.opens, [true, false, false]);
     });
 
     test('tries kept messages again on open only', () async {
       wallet.quarantine.add(kept('a', Duration.zero));
-      await session.pairing.collect(trigger: PairingCollectTrigger.pull);
+      await session.pairing.deliveryWake();
       expect(wallet.retries, 0);
-      await session.pairing.collect(trigger: PairingCollectTrigger.open);
+      await session.pairing.deliveryWake(open: true);
       expect(wallet.retries, 1);
       expect(session.checks.value.outcome.unreadable, 1);
     });
@@ -401,7 +302,7 @@ void main() {
     test('removes kept messages past the keep time', () async {
       final days = appConfig.number('contacts.quarantine_keep_days');
       wallet.quarantine.addAll([kept('old', Duration(days: days + 1)), kept('new', Duration.zero)]);
-      await session.pairing.collect(trigger: PairingCollectTrigger.pull);
+      await session.pairing.deliveryWake();
       expect(wallet.discarded, ['old']);
       expect(session.checks.value.outcome.unreadable, 1);
     });
@@ -566,49 +467,6 @@ void main() {
     expect(r.endedAt, isNotNull);
   });
 
-  test("a request opened and answered expects its sender's address and goes to the linked device", () async {
-    wallet.requests.add(
-      lepic.PairRequestView(
-        requestId: '0123456789abcdef',
-        fromAddress: 'esAnnaKey@epicbox.example.org',
-        claimedName: 'Anna',
-        kind: lepic.ContactKind.person,
-        receivedAtMs: 1792900000000,
-        expiresAtMs: 4102444800000,
-        inviteLink: 'epiccash://pair/1/abc',
-      ),
-    );
-    final listed = (await session.pairing.requests()).single;
-    expect((listed.id, listed.fromAddress, listed.claimedName), ('0123456789abcdef', 'esAnnaKey@epicbox.example.org', 'Anna'));
-
-    final preview = await session.pairing.openRequest(listed.id);
-    expect((preview.fromAddress, preview.requestId), ('esAnnaKey@epicbox.example.org', listed.id));
-    await session.pairing.acceptInvite(token: preview.token, name: 'Alex');
-    expect(wallet.acceptedExpecting.single, 'esAnnaKey@epicbox.example.org');
-    await _settle();
-    expect(seen.where((e) => e.kind == PairingEventKind.requestAnswered).single.requestId, listed.id);
-  });
-
-  test('a request the linked device passed on is listed, and hidden once answered there', () async {
-    final forwarded = PairRequest(
-      id: 'fedcba9876543210',
-      fromAddress: 'esAnnaKey@epicbox.example.org',
-      claimedName: 'Anna',
-      receivedAt: DateTime(2026, 11, 1),
-      expiresAt: DateTime(2100),
-      inviteLink: 'epiccash://pair/1/def',
-    );
-    await session.pairing.takeForwardedRequest(forwarded);
-    expect((await session.pairing.requests()).single.id, forwarded.id);
-    await _settle();
-    expect(seen.last.kind, PairingEventKind.requested);
-
-    await session.pairing.requestHandledOn(forwarded.id, 'Desktop 3F2A');
-    expect(await session.pairing.requests(), isEmpty);
-    await _settle();
-    expect((seen.last.kind, seen.last.name), (PairingEventKind.pairedElsewhere, 'Desktop 3F2A'));
-  });
-
   test('a contact with no Epicbox address takes the pairing; its HTTP and Tor stay', () async {
     final c = await session.saveContact(contact: Contact(id: '', name: 'Ana', http: 'https://wallet.example.org'));
     wallet.paired.add(_view('new'));
@@ -646,7 +504,13 @@ void main() {
   });
 
   group('a contact asks to move to another relay', () {
-    final domain = FakePairing.serviceKey;
+    const domain = 'shop.example';
+
+    /// The contact [id]'s claim of [domain], proven by a check just made.
+    Future<void> proven(String id) => session.epic1Wallet.checkoutLog.record(
+      id,
+      DomainCheckRec(status: DomainStatus.proven, checkedAt: DateTime.now().millisecondsSinceEpoch, attestation: DomainCheck.claimKey(domain, null)),
+    );
 
     lepic.WalletEvent asked(String relay) => lepic.WalletEvent(kind: lepic.WalletEventKind.contactRelayMoveRequested, contactId: 'c1', relay: relay);
 
@@ -677,7 +541,8 @@ void main() {
     }
 
     test('a domain-backed contact: asked once, nothing moves until the user says', () async {
-      wallet.paired.add(_view('c1', requested: 'new.example.org', enc: domain));
+      await proven('c1');
+      wallet.paired.add(_view('c1', requested: 'new.example.org', domain: domain));
       wallet.eventSink.add(asked('new.example.org'));
       await _settle();
 
@@ -692,7 +557,8 @@ void main() {
     });
 
     test('Accept moves a domain-backed contact', () async {
-      wallet.paired.add(_view('c1', requested: 'new.example.org', enc: domain));
+      await proven('c1');
+      wallet.paired.add(_view('c1', requested: 'new.example.org', domain: domain));
       await session.pairing.acceptRelayMove('c1', 'new.example.org');
 
       expect(wallet.moved, ['c1 new.example.org']);
@@ -702,14 +568,15 @@ void main() {
     });
 
     test('Refuse keeps the relay; a move to another relay asks again', () async {
-      wallet.paired.add(_view('c1', requested: 'new.example.org', enc: domain));
+      await proven('c1');
+      wallet.paired.add(_view('c1', requested: 'new.example.org', domain: domain));
       await session.pairing.refuseRelayMove('c1', 'new.example.org');
 
       var r = (await session.pairing.pairings()).single;
       expect((r.homeRelay, r.relayMove), (_relay, RelayMoveState.refused));
       expect(wallet.moved, isEmpty);
 
-      wallet.paired[0] = _view('c1', requested: 'third.example.org', enc: domain);
+      wallet.paired[0] = _view('c1', requested: 'third.example.org', domain: domain);
       r = (await session.pairing.pairings()).single;
       expect(r.relayMove, RelayMoveState.ask);
     });
@@ -722,7 +589,8 @@ void main() {
     });
 
     test('settleRelayMoves makes the silent moves and leaves the asked ones', () async {
-      wallet.paired.addAll([_view('c1', requested: 'new.example.org'), _view('c2', requested: 'other.example.org', enc: domain)]);
+      await proven('c2');
+      wallet.paired.addAll([_view('c1', requested: 'new.example.org'), _view('c2', requested: 'other.example.org', domain: domain)]);
       await session.pairing.settleRelayMoves();
       await _settle();
 
@@ -735,7 +603,7 @@ void main() {
     const every = Duration(milliseconds: 20);
     final longAgo = DateTime.now().millisecondsSinceEpoch - 86400000;
 
-    /// Replaces the contact [id] in the stand-in, as a collect would.
+    /// Replaces the contact [id] in the stand-in, as LEPIC's delivery would.
     void hear(String id, {String? requested, String? relay}) {
       final i = wallet.paired.indexWhere((c) => c.contactId == id);
       final c = wallet.paired[i];
@@ -749,16 +617,15 @@ void main() {
         _view('anna', kind: lepic.ContactKind.person, heard: longAgo),
         _view('old', peerProfile: 2, heard: longAgo, removed: true),
       ]);
-      wallet.onCollect = (only) => hear('shop');
+      wallet.onWake = () => hear('shop');
 
       final outcomes = await session.pairing.checkContacts(wait: wait, every: every);
       await _settle();
 
       expect(wallet.checked, ['shop', 'ex']);
       expect(outcomes, {'shop': ContactCheckOutcome.reachable, 'ex': ContactCheckOutcome.notAnswering});
-      // Each look is at the contacts still waited for.
-      expect(wallet.collects.first, ['shop', 'ex']);
-      expect(wallet.collects.last, ['ex']);
+      // Each look wakes the delivery until the last contact is settled.
+      expect(wallet.wakes, greaterThan(1));
       final records = {for (final r in await session.pairing.pairings()) r.id: r};
       expect(records['ex']!.notAnswering, isTrue);
       expect(records['shop']!.notAnswering, isFalse);
@@ -778,7 +645,7 @@ void main() {
     test('a later check that is answered clears it', () async {
       wallet.paired.add(_view('ex', peerProfile: 2, heard: longAgo));
       await session.pairing.checkContacts(wait: wait, every: every);
-      wallet.onCollect = (only) => hear('ex');
+      wallet.onWake = () => hear('ex');
       final outcomes = await session.pairing.checkContacts(wait: wait, every: every);
 
       expect(outcomes['ex'], ContactCheckOutcome.reachable);
@@ -791,7 +658,7 @@ void main() {
         _view('good', peerProfile: 2, heard: longAgo),
       ]);
       wallet.checkFails.add('bad');
-      wallet.onCollect = (only) => hear('good');
+      wallet.onWake = () => hear('good');
 
       final outcomes = await session.pairing.checkContacts(wait: wait, every: every);
 
@@ -809,12 +676,12 @@ void main() {
       final outcomes = await session.pairing.checkContacts(wait: const Duration(seconds: 5), every: every);
 
       expect(outcomes['ex'], ContactCheckOutcome.notAnswering);
-      expect(wallet.collects.length, 1);
+      expect(wallet.wakes, 1);
     });
 
     test('an answer that names a public relay is followed', () async {
       wallet.paired.add(_view('shop', peerProfile: 2, heard: longAgo));
-      wallet.onCollect = (only) => hear('shop', requested: 'listed.example.org:443');
+      wallet.onWake = () => hear('shop', requested: 'listed.example.org:443');
 
       final outcomes = await session.pairing.checkContacts(wait: wait, every: every);
 
@@ -825,7 +692,7 @@ void main() {
 
     test('an answer that names a relay that is not public is not followed', () async {
       wallet.paired.add(_view('shop', peerProfile: 2, heard: longAgo));
-      wallet.onCollect = (only) => hear('shop', requested: '10.0.0.7');
+      wallet.onWake = () => hear('shop', requested: '10.0.0.7');
 
       final outcomes = await session.pairing.checkContacts(wait: wait, every: every);
       await _settle();

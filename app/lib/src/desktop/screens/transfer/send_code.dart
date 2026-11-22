@@ -8,7 +8,6 @@ library;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../../scan/scan_checks.dart' show CodeOrigin;
 import '../../../scan/scan_router.dart';
@@ -98,7 +97,9 @@ class CodeBanner extends StatelessWidget {
         // Only the parts the app dropped from the code; a plain send has no title of its own.
         tone: ETone.warn,
         icon: codeOriginIcon(code.origin),
-        actions: [EIconButton(key: const ValueKey('send-code-dismiss'), icon: EIcons.close, label: l.sendRequestDismiss, size: EBtnSize.inline, onPressed: onDismiss)],
+        onClose: onDismiss,
+        closeLabel: l.sendRequestDismiss,
+        closeKey: const ValueKey('send-code-dismiss'),
       ),
     );
   }
@@ -150,13 +151,7 @@ void showCodeDialog(BuildContext context, {required IconData icon, required Stri
           ),
         ),
         actions: [
-          EButton(
-            label: ctx.l10n.commonCopy,
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: code));
-              if (ctx.mounted) showEToast(ctx, ctx.l10n.scanCopied, tone: ETone.ok);
-            },
-          ),
+          ECopyButton(text: code, label: ctx.l10n.commonCopy, withLabel: true, kind: EBtnKind.secondary, size: EBtnSize.md, icon: EIcons.copy),
           EButton(label: ctx.l10n.commonOk, onPressed: () => Navigator.of(ctx).pop()),
         ],
       ),

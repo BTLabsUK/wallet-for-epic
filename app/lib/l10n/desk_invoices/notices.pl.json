@@ -1,10 +1,15 @@
 {
-  "deskInvNoticePaid": "Zapłata od {payer}: {amount} EPIC.",
+  "deskInvNoticePaid": "Zapłacono {amount} EPIC (płacący: {payer}).",
   "deskInvNoticeDeclined": "Faktura odrzucona przez: {payer}.",
   "deskInvNoticeIssuedExpired": "Wystawiona przez ciebie faktura wygasła bez zapłaty.",
-  "deskInvNoticeWithdrawn": "Faktura od {service} została wycofana przed twoją odpowiedzią.",
+  "deskInvNoticeWithdrawn": "Serwis {service} wycofał fakturę przed twoją odpowiedzią.",
   "deskInvNoticeExpired": "Faktura wygasła przed twoją odpowiedzią.",
-  "deskInvNoticeUnknownPayment": "Nadeszła płatność za rachunek, którego to urządzenie nie wystawiło. Przez dobę czeka na serwerze na Twoje drugie urządzenie z tym portfelem: otwórz tam portfel, aby ją dokończyć.",
-  "deskInvNoticeUnknownAnswer": "Nadeszła odpowiedź na płatność, której to urządzenie nie wysłało. Przez dobę czeka na serwerze na Twoje drugie urządzenie z tym portfelem: otwórz tam portfel, aby ją dokończyć.",
-  "deskInvNoticeReceiveSuperseded": "Twoje drugie urządzenie z tym portfelem przyjęło płatność, którą odbierało też to urządzenie. Użyj „Sprawdź saldo”, aby zobaczyć ją tutaj."
+  "deskInvNoticeUnknownPayment": "Nadeszła płatność za fakturę, której to urządzenie nie wystawiło. Przez dobę pozostaje na serwerze Epicbox: otwórz ten portfel na drugim urządzeniu, aby ją dokończyć.",
+  "deskInvNoticeUnknownAnswer": "Nadeszła odpowiedź na płatność, której to urządzenie nie wysłało. Przez dobę pozostaje na serwerze Epicbox: otwórz ten portfel na drugim urządzeniu, aby ją dokończyć.",
+  "deskInvNoticeReceiveSuperseded": "Inne urządzenie z tym portfelem przyjęło płatność, którą odbierało też to urządzenie. Użyj „Sprawdź saldo”, aby zobaczyć ją tutaj.",
+  "deskInvNoticeSendDeclined": "Odbiorca odrzucił płatność. Nic nie zostało zapłacone, a monety są znów dostępne.",
+  "deskInvNoticePaymentRefused": "Płatność przychodząca nie została przyjęta: w tym portfelu zbyt wiele płatności czeka, aż nadawcy je dokończą. Można ją wysłać ponownie, gdy część z nich się zakończy.",
+  "deskInvNoticePaymentRefusedSender": "Płatność przychodząca nie została przyjęta: zbyt wiele płatności od tego samego nadawcy czeka, aż je dokończy. Można ją wysłać ponownie, gdy część z nich się zakończy.",
+  "deskInvNoticePaymentRefusedFrom": "Nie przyjęto płatności (nadawca: {who}): w tym portfelu zbyt wiele płatności czeka, aż nadawcy je dokończą. Można ją wysłać ponownie, gdy część z nich się zakończy.",
+  "deskInvNoticePaymentRefusedSenderFrom": "Nie przyjęto płatności (nadawca: {who}): zbyt wiele płatności od tego nadawcy czeka, aż je dokończy. Można ją wysłać ponownie, gdy część z nich się zakończy."
 }

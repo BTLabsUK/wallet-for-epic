@@ -73,7 +73,7 @@ void main() {
     test('the phone and the desktop share the structure and most of the words', () {
       final phone = helpTopics(3, platform: HelpPlatform.phone);
       final desk = helpTopics(3, platform: HelpPlatform.desktop);
-      expect(desk, hasLength(38));
+      expect(desk, hasLength(32));
       // The phone adds "What an address looks like" (and its own QR and passphrase topics)
       // and keeps every desktop id but the desktop-only Home, status bar, folder cleanup, local node
       // and its fit check.
@@ -200,7 +200,7 @@ void main() {
       expect(find.textContaining('topic'), findsWidgets);
       await tester.enterText(find.byKey(helpSearchKey), 'qwertyu');
       await tester.pumpAndSettle();
-      expect(find.text('No help matches "qwertyu"'), findsOneWidget);
+      expect(find.text('No help matches “qwertyu”'), findsOneWidget);
     });
 
     testWidgets('the Outputs topics are not listed or found while Advanced hides Outputs', (tester) async {
@@ -210,7 +210,7 @@ void main() {
       expect(find.text('Smallest or All: which outputs a send spends'), findsNothing);
       await tester.enterText(find.byKey(helpSearchKey), 'consolidate');
       await tester.pumpAndSettle();
-      expect(find.text('No help matches "consolidate"'), findsOneWidget);
+      expect(find.text('No help matches “consolidate”'), findsOneWidget);
     });
 
     testWidgets('a topic opens as a page with its section, body and the related rows', (tester) async {

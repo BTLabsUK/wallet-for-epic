@@ -6,7 +6,10 @@ import 'package:epic_wallet/src/advanced.dart';
 import 'package:epic_wallet/src/net/http.dart';
 import 'package:epic_wallet/src/net/tor_net.dart';
 import 'package:epic_wallet/src/network.dart';
+import 'package:epic_wallet/src/lepic_wallet_service.dart' show lepicRelayMode;
 import 'package:epic_wallet/src/network_gate.dart';
+import 'package:epic_wallet/src/pairing_providers.dart' show PairNet, pairNetProvider;
+import 'package:lepic/lepic.dart' as lepic;
 import 'package:epic_wallet/src/phone_tor.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store_api.dart';
@@ -244,6 +247,31 @@ void main() {
       // Node only refuses an Epicbox action, without the switch's flag.
       NetGate.set(NetworkMode.nodeOnly);
       expect(() => NetGate.checkEpicbox('listener'), throwsA(isA<NetBlocked>().having((e) => e.epicboxOff, 'epicboxOff', isFalse)));
+    });
+
+    test('mailboxes follow the mode only: the Epicbox switch off keeps them online, Node only and Kill switch stop them', () {
+      addTearDown(() {
+        NetGate.set(NetworkMode.standard);
+        NetGate.setEpicbox(true);
+      });
+      PairNet pairNet(NetworkMode m) {
+        final c = ProviderContainer(overrides: [networkModeProvider.overrideWithValue(m)]);
+        addTearDown(c.dispose);
+        return c.read(pairNetProvider);
+      }
+
+      NetGate.set(NetworkMode.standard);
+      NetGate.setEpicbox(false);
+      expect(NetGate.epicboxOff, isTrue);
+      expect(NetGate.mailboxesOff, isFalse);
+      expect(lepicRelayMode(), lepic.ContactRelayMode.online);
+      expect(pairNet(NetworkMode.standard), PairNet.online);
+      for (final m in [NetworkMode.nodeOnly, NetworkMode.killSwitch]) {
+        NetGate.set(m);
+        expect(NetGate.mailboxesOff, isTrue, reason: '$m');
+        expect(lepicRelayMode(), lepic.ContactRelayMode.offline, reason: '$m');
+        expect(pairNet(m), PairNet.offline, reason: '$m');
+      }
     });
   });
 

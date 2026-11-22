@@ -48,6 +48,9 @@ void _inject(Side from, Side to, Map<String, Object?> envelope) {
   to.pairing.receivePayload(d.pairings.values.first, utf8.encode(jsonEncode(envelope)));
 }
 
+/// Any number: this app reads a notice whatever its seq; an older one needs it to go up.
+const _anySeq = 1000;
+
 Map<String, Object?> _env(Side from, int seq, String type, Map<String, Object?> body, {int v = deviceWireVersion, String? id}) => {
   'v': v,
   'type': type,
@@ -120,7 +123,7 @@ void main() {
         time.flushMicrotasks();
         a.pairing.calls.clear();
         time.elapse(deviceSyncEvery + const Duration(milliseconds: 100));
-        expect(a.pairing.calls, contains('collectPrivate'));
+        expect(a.pairing.calls, contains('deliveryWake'));
         again.dispose();
       });
     });
@@ -183,7 +186,7 @@ void main() {
       test('a hello with the right wallet address and $what does not link', () async {
         await showAndScan(a, b);
         // B's engine completes its side without B's service, which would post a real hello.
-        await b.pairing.collectPrivate();
+        await b.pairing.deliveryWake(quiet: true);
         final id = (await b.pairing.privatePairings()).single.id;
         final sas = a.service.link!.sas;
         // B hand-builds its hello: the right address, as anyone could, but no valid proof.
@@ -228,7 +231,7 @@ void main() {
 
     test('a hello of another wire version ends the link and says which device to update', () async {
       await showAndScan(a, b);
-      await b.pairing.collectPrivate();
+      await b.pairing.deliveryWake(quiet: true);
       final id = (await b.pairing.privatePairings()).single.id;
       await b.pairing.checkWords(id, PairingCheck.match);
       final sas = a.service.link!.sas;
@@ -294,7 +297,7 @@ void main() {
     });
 
     test('a send for coins this wallet does not hold is dropped', () async {
-      final seq = b.service.book.devices.single.seqIn + 1;
+      final seq = _anySeq + 1;
       _inject(a, b, _env(a, seq, 'send', {'slateId': 'x', 'inputs': [cm(99)], 'amount': '5'}));
       await b.sync();
       expect(b.service.book.holds, isEmpty);
@@ -303,30 +306,28 @@ void main() {
     test('a release for a payment the device never held is dropped', () async {
       _send(a, 'pay-1');
       await settle(a, b);
-      final seq = b.service.book.devices.single.seqIn + 1;
+      final seq = _anySeq + 1;
       _inject(a, b, _env(a, seq, 'status', {'slateId': 'other', 'state': 'cancelled'}));
       await b.sync();
       expect(b.service.book.holds.single.state, HoldState.held);
     });
 
-    test('an unknown type is ignored and keeps the order', () async {
-      final seq = b.service.book.devices.single.seqIn;
+    test('an unknown type is ignored quietly', () async {
+      final seq = _anySeq;
       _inject(a, b, _env(a, seq + 1, 'labels', {'x': 1}));
       _inject(a, b, _env(a, seq + 2, 'rename', {'name': 'Laptop'}));
       await b.sync();
       final d = b.service.book.devices.single;
       expect(d.name, 'Laptop');
-      expect(d.seqIn, seq + 2);
       expect(d.otherVersion, isNull);
     });
 
-    test('a notice of another wire version keeps the order and names the device to update, until one of this version comes', () async {
-      final seq = b.service.book.devices.single.seqIn;
+    test('a notice of another wire version names the device to update, until one of this version comes', () async {
+      final seq = _anySeq;
       _inject(a, b, _env(a, seq + 1, 'rename', {'name': 'Never'}, v: 3));
       await b.sync();
       var d = b.service.book.devices.single;
       expect(d.name, 'Desktop');
-      expect(d.seqIn, seq + 1);
       expect(d.otherVersion, 3, reason: 'the screen says "Update Desktop to keep this wallet in sync"');
       // An older app writes version 1: the same line.
       _inject(a, b, _env(a, seq + 2, 'rename', {'name': 'Older'}, v: 1));
@@ -341,83 +342,81 @@ void main() {
     });
 
     test('an oversize payload is dropped', () async {
-      final seq = b.service.book.devices.single.seqIn;
       final d = b.service.book.devices.single;
       b.pairing.receivePayload(d.pairings.values.first, List<int>.filled(deviceNoticeMaxBytes + 1, 0x20));
       await b.sync();
-      expect(b.service.book.devices.single.seqIn, seq);
       expect(await b.pairing.payloads(), isEmpty);
     });
 
     test('a bad body is dropped before its handler', () async {
-      final seq = b.service.book.devices.single.seqIn;
+      final seq = _anySeq;
       _inject(a, b, _env(a, seq + 1, 'rename', {'name': 'x' * 80}));
       await b.sync();
       expect(b.service.book.devices.single.name, 'Desktop');
-      expect(b.service.book.devices.single.seqIn, seq + 1);
     });
 
     test('a notice naming another device than its pairing is dropped', () async {
-      final seq = b.service.book.devices.single.seqIn;
+      final seq = _anySeq;
       _inject(a, b, {..._env(a, seq + 1, 'rename', {'name': 'Spoof'}), 'dev': 'f' * 32});
       await b.sync();
       expect(b.service.book.devices.single.name, 'Desktop');
     });
 
-    test('out of order notices apply in order', () async {
-      final seq = b.service.book.devices.single.seqIn;
-      _inject(a, b, _env(a, seq + 2, 'rename', {'name': 'Second'}));
+    test('a status that ends a payment wins over its send arriving after it', () async {
+      _inject(a, b, _env(a, _anySeq + 2, 'status', {'slateId': 'late', 'state': 'cancelled'}));
       await b.sync();
-      expect(b.service.book.devices.single.name, 'Desktop');
-      _inject(a, b, _env(a, seq + 1, 'rename', {'name': 'First'}));
-      await b.sync();
-      expect(b.service.book.devices.single.name, 'Second');
-      expect(b.service.book.devices.single.seqIn, seq + 2);
-    });
-
-    test('a missing notice is given up after a few minutes', () async {
-      final seq = b.service.book.devices.single.seqIn;
-      _inject(a, b, _env(a, seq + 2, 'rename', {'name': 'Later'}));
-      await b.sync();
-      expect(b.service.book.devices.single.name, 'Desktop', reason: 'a rename keeps the order');
-      clock.now = clock.now.add(gapWait + const Duration(seconds: 1));
-      await b.sync();
-      expect(b.service.book.devices.single.name, 'Later');
-    });
-
-    test('a send, an unlink and a status of a known hold apply as they come, ahead of a missing notice', () async {
-      final seq = b.service.book.devices.single.seqIn;
-      // The send came through, the notice before it did not: its coins are held at once.
-      _inject(a, b, _env(a, seq + 2, 'send', {'slateId': 'early', 'inputs': [cm(2)], 'amount': '100'}));
-      await b.sync();
-      expect(b.service.book.heldCommitments, {cm(2)});
-      expect(b.service.book.devices.single.seqIn, seq, reason: 'the order still waits for the missing one');
-      // Its status applies at once too; one for a payment never held waits for the order.
-      _inject(a, b, _env(a, seq + 4, 'status', {'slateId': 'unknown', 'state': 'cancelled'}));
-      _inject(a, b, _env(a, seq + 3, 'status', {'slateId': 'early', 'state': 'cancelled'}));
+      expect(b.service.book.holds, isEmpty);
+      _inject(a, b, _env(a, _anySeq + 1, 'send', {'slateId': 'late', 'inputs': [cm(2)], 'amount': '100'}));
       await b.sync();
       expect(b.service.book.holds.single.state, HoldState.released);
-      // The missing notice comes: the order catches up without applying the early ones twice.
-      _inject(a, b, _env(a, seq + 1, 'rename', {'name': 'First'}));
-      await b.sync();
-      final d = b.service.book.devices.single;
-      expect(d.name, 'First');
-      expect(d.seqIn, seq + 4);
-      expect(d.waiting, isEmpty);
-      expect(d.early, isEmpty);
-      expect(b.service.book.holds.single.state, HoldState.released);
+      expect(b.session.heldOutputs, isEmpty);
     });
 
-    test('an unlink ahead of a missing notice ends the link at once', () async {
-      final seq = b.service.book.devices.single.seqIn;
-      _inject(a, b, _env(a, seq + 2, 'unlink', {}));
+    test('a rename that comes after a newer one is dropped, and a late hello too', () async {
+      _inject(a, b, _env(a, _anySeq + 2, 'rename', {'name': 'Office'}));
+      await b.sync();
+      expect(b.service.book.devices.single.name, 'Office');
+      _inject(a, b, _env(a, _anySeq + 1, 'rename', {'name': 'Desk'}));
+      await b.sync();
+      expect(b.service.book.devices.single.name, 'Office');
+      _inject(a, b, _env(a, 1, 'hello', {
+        'deviceId': a.service.book.deviceId,
+        'name': 'Desktop',
+        'walletAddress': 'x',
+        'servers': [_s1],
+        'proof': 'ab' * 64,
+        'kind': 'desktop',
+      }));
+      await b.sync();
+      expect(b.service.book.devices.single.name, 'Office');
+      _inject(a, b, _env(a, _anySeq + 3, 'rename', {'name': 'Laptop'}));
+      await b.sync();
+      expect(b.service.book.devices.single.name, 'Laptop');
+      // Kept across a restart.
+      expect(LinkedDevice.fromJson(b.service.book.devices.single.toJson())!.nameSeq, _anySeq + 3);
+    });
+
+    test('a repeated notice changes nothing', () async {
+      final send = _env(a, _anySeq, 'send', {'slateId': 'pay-1', 'inputs': [cm(2)], 'amount': '100'}, id: 'a' * 32);
+      _inject(a, b, send);
+      await b.sync();
+      await b.service.releaseByHandOf(a.service.book.deviceId, 'pay-1');
+      _inject(a, b, send);
+      await b.sync();
+      expect(b.service.book.holds.single.state, HoldState.byHand);
+      expect(b.session.heldOutputs, isEmpty);
+    });
+
+    test('an unlink ends the link whatever its number', () async {
+      final seq = _anySeq;
+      _inject(a, b, _env(a, seq - 900, 'unlink', {}));
       await b.sync();
       expect(b.service.book.devices, isEmpty);
       expect(b.service.book.removedBy, 'Desktop');
     });
 
     test('an unlink in order ends the link, saved and told', () async {
-      final seq = b.service.book.devices.single.seqIn;
+      final seq = _anySeq;
       var told = 0;
       final watch = b.service.changes.listen((_) => told++);
       addTearDown(watch.cancel);
@@ -431,13 +430,6 @@ void main() {
       expect(again.book.devices, isEmpty);
       expect(again.book.removedBy, 'Desktop');
       expect(told, greaterThan(0));
-    });
-
-    test('a notice too far ahead is dropped', () async {
-      final seq = b.service.book.devices.single.seqIn;
-      _inject(a, b, _env(a, seq + noticeWindow + 1, 'rename', {'name': 'Far'}));
-      await b.sync();
-      expect(b.service.book.devices.single.waiting, isEmpty);
     });
 
     test('a server change from the other device waits for the user here', () async {
@@ -479,7 +471,7 @@ void main() {
           outputCommits: const [],
           cancellable: false,
           repostable: false,
-          releasable: false,
+          recoverable: false,
           origin: TxOrigin.otherWallet,
           spentCommits: [cm(2)],
         ),
@@ -539,7 +531,7 @@ void main() {
       _send(a, 'pay-1');
       await settle(a, b);
       await b.service.releaseByHandOf(a.service.book.deviceId, 'pay-1');
-      final seq = b.service.book.devices.single.seqIn + 1;
+      final seq = _anySeq + 1;
       _inject(a, b, _env(a, seq, 'status', {'slateId': 'pay-1', 'state': 'posted', 'height': 1000}));
       await b.sync();
       expect(b.service.book.holds.single.state, HoldState.byHand);
@@ -575,7 +567,7 @@ void main() {
           outputCommits: const [],
           cancellable: false,
           repostable: false,
-          releasable: false,
+          recoverable: false,
           origin: TxOrigin.otherWallet,
           spentCommits: [cm(2)],
         ),
@@ -680,7 +672,7 @@ void main() {
     test('a failure code outside the list, or free text, drops the notice', () async {
       _send(a, 'pay-1');
       await settle(a, b);
-      final seq = b.service.book.devices.single.seqIn + 1;
+      final seq = _anySeq + 1;
       _inject(a, b, _env(a, seq, 'status', {'slateId': 'pay-1', 'state': 'failed', 'why': 'the recipient said no'}));
       await b.sync();
       expect(b.service.book.holds.single.state, HoldState.held);

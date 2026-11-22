@@ -134,7 +134,7 @@ void main() {
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 250));
     }
-    expect(find.byKey(const ValueKey('overview-no-node')), findsOneWidget);
+    expect(find.byKey(const ValueKey('overview-notice-node-down')), findsOneWidget);
     expect(find.textContaining('Cannot reach the node'), findsNothing);
     container.read(deskNavProvider.notifier).go(DeskRoute.send);
     for (var i = 0; i < 8; i++) {

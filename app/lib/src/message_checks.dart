@@ -14,15 +14,11 @@ class CheckOutcome {
   const CheckOutcome({
     this.received = 0,
     this.finalized = 0,
-    this.bounced = 0,
     this.held = 0,
     this.rejected = 0,
     this.dropped = 0,
-    this.messages = 0,
-    this.failed = 0,
     this.unreadable = 0,
     this.buffered = 0,
-    this.capped = 0,
   });
 
   /// Payments to this wallet signed and answered.
@@ -30,9 +26,6 @@ class CheckOutcome {
 
   /// Answers finalized and posted.
   final int finalized;
-
-  /// Invoices this wallet issued that came back unpaid.
-  final int bounced;
 
   /// Messages left on the relay for a later check.
   final int held;
@@ -43,21 +36,12 @@ class CheckOutcome {
   /// Messages acknowledged and forgotten (an unknown kind, oversize or malformed).
   final int dropped;
 
-  /// Messages read from the contacts' mailboxes.
-  final int messages;
-
-  /// Pairings that ended without pairing in the collect.
-  final int failed;
-
   /// Messages the wallet keeps because it could not take them: all it holds now, not this
   /// check's alone.
   final int unreadable;
 
   /// Notices kept until their slate arrives.
   final int buffered;
-
-  /// Mailboxes that still had messages when the check ended.
-  final int capped;
 
   /// What a check turned away: refused for good, or dropped.
   int get refused => rejected + dropped;
@@ -69,34 +53,26 @@ class CheckOutcome {
   CheckOutcome operator +(CheckOutcome o) => CheckOutcome(
     received: received + o.received,
     finalized: finalized + o.finalized,
-    bounced: bounced + o.bounced,
     held: held + o.held,
     rejected: rejected + o.rejected,
     dropped: dropped + o.dropped,
-    messages: messages + o.messages,
-    failed: failed + o.failed,
     unreadable: unreadable + o.unreadable,
     buffered: buffered + o.buffered,
-    capped: capped + o.capped,
   );
 
   @override
-  int get hashCode => Object.hash(received, finalized, bounced, held, rejected, dropped, messages, failed, unreadable, buffered, capped);
+  int get hashCode => Object.hash(received, finalized, held, rejected, dropped, unreadable, buffered);
 
   @override
   bool operator ==(Object other) =>
       other is CheckOutcome &&
       received == other.received &&
       finalized == other.finalized &&
-      bounced == other.bounced &&
       held == other.held &&
       rejected == other.rejected &&
       dropped == other.dropped &&
-      messages == other.messages &&
-      failed == other.failed &&
       unreadable == other.unreadable &&
-      buffered == other.buffered &&
-      capped == other.capped;
+      buffered == other.buffered;
 }
 
 /// Which check a run was.
@@ -278,15 +254,11 @@ class MessageChecks {
     _outcomes[CheckSource.collect] = CheckOutcome(
       received: o.received,
       finalized: o.finalized,
-      bounced: o.bounced,
       held: o.held,
       rejected: o.rejected,
       dropped: o.dropped,
-      messages: o.messages,
-      failed: o.failed,
       unreadable: count,
       buffered: o.buffered,
-      capped: o.capped,
     );
     _publish();
   }

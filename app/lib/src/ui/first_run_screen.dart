@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,6 +21,7 @@ import 'kit/kit_brand_tile.dart';
 import 'kit/kit_button.dart';
 import 'kit/kit_headers.dart';
 import 'kit/kit_help_sheet.dart';
+import 'kit/kit_icons.dart';
 import 'kit/kit_row.dart';
 import 'kit/kit_support.dart' show kitId;
 import 'kit/kit_tokens.dart';
@@ -26,7 +29,7 @@ import 'launch_screen.dart';
 import 'tor_wait_screen.dart';
 import 'pin.dart';
 import 'restore_screen.dart';
-import 'theme/brand.dart' show BrandVariant, BrandWordmark;
+import 'theme/brand.dart' show BrandName;
 import 'theme/tokens.dart';
 import 'work_status.dart';
 
@@ -40,18 +43,33 @@ const Key firstRunRestoreKey = ValueKey('first-run-restore');
 const Key firstRunTorOnlyKey = ValueKey('first-run-tor-only');
 
 /// First start, and the start after the last wallet was deleted (HANDOFF 7.7, Start-1): the
-/// brand tile, Create, Restore and, in Tor builds, the Tor only switch. The choice is a step of
-/// its own, before any PIN: with the restore link under the PIN field, a keyboard that covers
-/// it leads to a wallet nobody wanted. Create leads to the PIN on the keypad,
-/// then the repeat, then the biometrics offer; the wallet is made sealed under it.
+/// brand in the field, then one block at the foot with the title, its line, Create, Restore and,
+/// in Tor builds, the Tor only switch. The choice is a step of its own, before any PIN: with the
+/// restore link under the PIN field, a keyboard that covers it leads to a wallet nobody wanted.
+/// Create leads to the PIN on the keypad, then the repeat, then the biometrics offer; the wallet
+/// is made sealed under it.
 ///
 /// On a fresh install nothing connects until Create or Restore ([firstStartProvider]): the
 /// screen answers that first step, with the Tor only switch.
-/// The first step's top gap: the tile sits 188 below the top of the frame.
-const double _welcomeTop = 124;
 
-/// The "Tor only" row under the two buttons: the title, its line, and the switch (`.row`, 12 above,
-/// 4 in, 52 high).
+/// The room under the block at the foot, above the system's bottom inset.
+const double _welcomeFoot = 14;
+
+/// Between the title's line and the cards, and between the cards and the Tor row.
+const double _titleGap = 36;
+const double _torGap = 20;
+
+/// A choice card: 72 high at the least, 13 above and below its words.
+const double _cardMin = 72;
+const double _cardPadV = 13;
+const double _cardTile = 44;
+const double _cardChevron = 20;
+
+/// What a card's words have of the block's [width]: the tile, the chevron and the gaps taken off.
+double _cardWords(double width) => math.max(0.0, width - 12 - _cardTile - 12 - 8 - _cardChevron - 10);
+
+/// The "Tor only" row under the two cards: the title, its line, and the switch ([_torGap] above, 4 in,
+/// 52 high at the least).
 class _TorOnlyRow extends StatelessWidget {
   const _TorOnlyRow({required this.value, required this.onChanged});
 
@@ -77,7 +95,7 @@ class _TorOnlyRow extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 52),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
+              padding: const EdgeInsets.fromLTRB(4, 4, 0, 4),
               child: Row(
                 children: [
                   Expanded(
@@ -91,13 +109,143 @@ class _TorOnlyRow extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 14),
                   IgnorePointer(child: ExcludeSemantics(child: KitSwitch(value: value, onChanged: onChanged))),
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// One choice on the first step: an icon tile, the name, its line and a chevron, on a card. The
+/// [primary] one carries the gold: a gold tile, a gold tint and a gold edge.
+class _ChoiceCard extends StatelessWidget {
+  const _ChoiceCard({
+    super.key,
+    required this.icon,
+    required this.iconSize,
+    required this.title,
+    required this.sub,
+    required this.onTap,
+    required this.id,
+    this.primary = false,
+  });
+
+  final IconData icon;
+  final double iconSize;
+  final String title;
+  final String sub;
+  final VoidCallback? onTap;
+  final String id;
+  final bool primary;
+
+  static TextStyle get titleStyle => KitType.button.copyWith(height: 1.25);
+  static TextStyle get subStyle => KitType.rowSub.copyWith(height: 1.35);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return kitId(
+      id,
+      Semantics(
+        button: true,
+        enabled: onTap != null,
+        excludeSemantics: true,
+        label: title,
+        hint: sub,
+        onTap: onTap,
+        child: Material(
+          color: primary ? Color.alphaBlend(t.goldSoft, t.group) : t.group,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Kit.rGroup),
+            side: BorderSide(color: primary ? t.goldLine : t.hair2),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: _cardMin),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, _cardPadV, 10, _cardPadV),
+                child: Row(
+                  children: [
+                    Container(
+                      width: _cardTile,
+                      height: _cardTile,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: primary ? t.accent : t.fill,
+                        borderRadius: BorderRadius.circular(Kit.rAvatar),
+                      ),
+                      child: Icon(icon, size: iconSize, color: primary ? t.accentInk : t.text),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(title, style: titleStyle.copyWith(color: t.text)),
+                          const SizedBox(height: 3),
+                          Text(sub, style: subStyle.copyWith(color: t.dim)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(KitIcons.chevron, size: _cardChevron, color: t.faint),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The brand in the field above the block: the brand tile with its gold corner marks over
+/// "BT WALLET", both centred in the field. Both grow with the field ([field] high), so a tall
+/// phone gets a larger brand in place of an empty band. A short field (large text, a small
+/// window) takes the name alone; a shorter one, nothing.
+class _WelcomeBrand extends StatelessWidget {
+  const _WelcomeBrand({required this.field, required this.width});
+
+  /// The field's height and the block's width.
+  final double field;
+  final double width;
+
+  /// The field at which the brand is at its smallest and at its largest.
+  static const double _small = 180, _large = 420;
+
+  /// The name alone: its width, and the room it asks for.
+  static const double _alone = 150, _aloneRoom = 44;
+
+  /// The corner marks' room around the tile.
+  static const double _marks = 9;
+
+  @override
+  Widget build(BuildContext context) {
+    if (field < _aloneRoom) return const SizedBox.shrink();
+    final grow = ((field - _small) / (_large - _small)).clamp(0.0, 1.0);
+    final tile = 72 + 24 * grow;
+    final gap = 14 + 8 * grow;
+    final wordWidth = math.min(150 + 40 * grow, width - 8);
+    if (field < tile + 2 * _marks + gap + BrandName.heightAt(wordWidth) + 32) {
+      return Center(child: BrandName(width: math.min(_alone, width - 8)));
+    }
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          KitBrandTile(size: tile, inset: _marks),
+          SizedBox(height: gap),
+          BrandName(width: wordWidth),
+        ],
       ),
     );
   }
@@ -248,6 +396,141 @@ class _FirstRunScreenState extends ConsumerState<FirstRunScreen> {
     );
   }
 
+  /// The first step in its room: the brand in the field, and one block at the foot with the
+  /// title, its line, the two cards and the Tor row. The field takes what the block leaves, and
+  /// the brand its size from the field. Text larger than the room steps down until the block is
+  /// on the first screen and no word of the title is broken, to the plain size at the least; the
+  /// brand gives its room first. What is still taller scrolls.
+  Widget _choice(BuildContext context, BoxConstraints c, {required bool torOffered}) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final direction = Directionality.of(context);
+    // A keyboard-sized inset (a small window) gives the field's room back.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final titleStyle = KitType.pageTitle.copyWith(color: t.text, fontSize: 32, letterSpacing: -0.8, height: 1.25);
+    // A sentence without figures: the body's tabular figures would set its hyphen at a digit's
+    // width ("sign - up").
+    final bodyStyle = KitType.body.copyWith(color: t.dim, height: 1.45, fontFeatures: const [FontFeature('cv11')]);
+    final width = math.max(0.0, c.maxWidth - 2 * Kit.gutter);
+
+    // The block's height, from what the step can show: the title, the line under it, the two
+    // cards, the Tor row and the gaps between them.
+    final painter = TextPainter(textDirection: direction);
+    var block = 0.0;
+    var broken = false;
+    void measure(TextScaler scaler) {
+      painter.textScaler = scaler;
+      double high(String text, TextStyle style, double width) {
+        painter
+          ..text = TextSpan(text: text, style: style)
+          ..layout(maxWidth: math.max(0.0, width));
+        return painter.height;
+      }
+
+      double card(String title, String sub) {
+        final words = _cardWords(width);
+        final text = high(title, _ChoiceCard.titleStyle, words) + 3 + high(sub, _ChoiceCard.subStyle, words);
+        return math.max(_cardMin, 2 * _cardPadV + math.max(_cardTile, text));
+      }
+
+      // A word wider than the line is cut in two. Each word is measured on its own: laid out in
+      // the line's width, the painter reports the cut pieces.
+      broken = l.firstRunTitle.split(' ').any((word) {
+        painter
+          ..text = TextSpan(text: word, style: titleStyle)
+          ..layout();
+        return painter.width > width - 8 + 0.5;
+      });
+      block = high(l.firstRunTitle, titleStyle, width - 8);
+      block += 6 + high(l.phoneWelcomeBody, bodyStyle, width - 8) + _titleGap;
+      block += card(l.firstRunCreate, l.deskOnbWelcomeCreateSub) + 10 + card(l.firstRunRestore, l.deskOnbWelcomeRestoreSub);
+      if (torOffered) {
+        // The row: [_torGap] above, the two lines 3 apart beside the switch, 52 at the least.
+        final lines = width - 4 - 14 - Kit.switchWidth;
+        final text = high(l.undercoverTitle, KitType.rowTitle, lines) + 3 + high(l.phoneWelcomeTorLine, KitType.rowSub, lines);
+        block += _torGap + math.max(52.0, 8 + math.max(text, Kit.switchHeight));
+      }
+      block += _welcomeFoot;
+    }
+
+    final asked = MediaQuery.textScalerOf(context);
+    var textMax = asked.scale(KitType.body.fontSize!) / KitType.body.fontSize!;
+    var scaler = asked;
+    // The least above the title: the screen's gutter.
+    final least = keyboard ? 0.0 : Kit.gutter;
+    var field = 0.0;
+    measure(scaler);
+    if (c.hasBoundedHeight) {
+      final room = c.maxHeight;
+      while ((least + block > room || broken) && textMax > 1) {
+        textMax = math.max(1.0, textMax * 0.92);
+        scaler = asked.clamp(maxScaleFactor: textMax);
+        measure(scaler);
+      }
+      field = keyboard ? 0.0 : math.max(0.0, room - block);
+    }
+    painter.dispose();
+
+    final Widget out = CustomScrollView(
+      slivers: [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(Kit.gutter, 0, Kit.gutter, _welcomeFoot),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: least),
+                    child: ExcludeSemantics(child: _WelcomeBrand(field: field, width: width)),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(header: true, child: Text(l.firstRunTitle, style: titleStyle)),
+                      const SizedBox(height: 6),
+                      Text(l.phoneWelcomeBody, style: bodyStyle),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: _titleGap),
+                _ChoiceCard(
+                  key: firstRunCreateKey,
+                  icon: KitIcons.add,
+                  iconSize: 22,
+                  title: l.firstRunCreate,
+                  sub: l.deskOnbWelcomeCreateSub,
+                  primary: true,
+                  onTap: _busy ? null : () => _go(restore: false),
+                  id: TrustIds.welcomeCreate,
+                ),
+                const SizedBox(height: 10),
+                _ChoiceCard(
+                  key: firstRunRestoreKey,
+                  icon: KitIcons.refresh,
+                  iconSize: 20,
+                  title: l.firstRunRestore,
+                  sub: l.deskOnbWelcomeRestoreSub,
+                  onTap: _busy ? null : () => _go(restore: true),
+                  id: TrustIds.welcomeRestore,
+                ),
+                if (torOffered) ...[
+                  const SizedBox(height: _torGap),
+                  _TorOnlyRow(value: _tor, onChanged: _busy ? null : (v) => setState(() => _tor = v)),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+    return identical(scaler, asked) ? out : MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: scaler), child: out);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -266,71 +549,11 @@ class _FirstRunScreenState extends ConsumerState<FirstRunScreen> {
       body = Column(
         children: [
           KitFlowHeader(title: '', back: true, onLeading: _backFromPin, onHelp: _pinHelp, leadingId: TrustIds.welcomePinBack, helpId: TrustIds.welcomePinHelp),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.zero,
-              child: PinSetupView(onDone: _finish, actionsAtFoot: true),
-            ),
-          ),
+          Expanded(child: PinSetupView(onDone: _finish)),
         ],
       );
     } else if (_answer == null && choosing) {
-      // The frame: the tile 188 from the top, the wordmark 40 high 34 below it, the title 34
-      // below that, the buttons and the Tor row at the foot (34 above the edge).
-      final compact = MediaQuery.viewInsetsOf(context).bottom > 0;
-      body = CustomScrollView(
-        slivers: [
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(Kit.gutter, 0, Kit.gutter, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // A keyboard-sized inset (a small window) gives the top room back.
-                  SizedBox(height: compact ? 0 : _welcomeTop),
-                  if (!compact) ...[
-                    const ExcludeSemantics(child: Center(child: KitBrandTile())),
-                    const SizedBox(height: 22),
-                  ],
-                  const Center(
-                    child: ExcludeSemantics(
-                      child: SizedBox(height: 40, child: FittedBox(child: BrandWordmark(variant: BrandVariant.mobile, size: 26))),
-                    ),
-                  ),
-                  SizedBox(height: compact ? 20 : 34),
-                  Semantics(
-                    header: true,
-                    child: Text(l.firstRunTitle, style: KitType.pageTitle.copyWith(color: t.text), textAlign: TextAlign.center),
-                  ),
-                  const SizedBox(height: 10),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: Text(l.phoneWelcomeBody, style: KitType.body.copyWith(color: t.dim, height: 1.45), textAlign: TextAlign.center),
-                  ),
-                  const Spacer(),
-                  const SizedBox(height: Kit.gutter),
-                  KitButton(
-                    key: firstRunCreateKey,
-                    label: l.firstRunCreate,
-                    onPressed: _busy ? null : () => _go(restore: false),
-                    semanticsId: TrustIds.welcomeCreate,
-                  ),
-                  const SizedBox(height: 10),
-                  KitButton(
-                    key: firstRunRestoreKey,
-                    label: l.firstRunRestore,
-                    kind: KitButtonKind.quiet,
-                    onPressed: _busy ? null : () => _go(restore: true),
-                    semanticsId: TrustIds.welcomeRestore,
-                  ),
-                  if (torOffered) _TorOnlyRow(value: _tor, onChanged: _busy ? null : (v) => setState(() => _tor = v)),
-                ],
-              ),
-            ),
-          ),
-        ],
-      );
+      body = LayoutBuilder(builder: (context, c) => _choice(context, c, torOffered: torOffered));
     } else {
       body = Center(
         child: SingleChildScrollView(
@@ -368,6 +591,7 @@ class _FirstRunScreenState extends ConsumerState<FirstRunScreen> {
         if (!didPop) _backFromPin();
       },
       child: SlotScaffold(
+        mesh: true,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 600), child: body),

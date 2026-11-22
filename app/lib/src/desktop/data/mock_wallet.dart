@@ -16,33 +16,28 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 
+import '../../address_format.dart' show shortAddress;
 import '../../advanced.dart' show NetworkMode;
 import '../../devices/device_model.dart' show DeviceBook, HoldState;
 import '../../devices/device_service.dart' show DeviceHost, ForwardedNotice;
-import '../../name_service/base58.dart' show netMainnet;
-import '../../name_service/name_service_service.dart' show ListingDrain, NameServiceHost;
-import '../../name_service/receipts.dart' show LinkPaymentRecords, MemoryLinkPayments;
 import '../../wallet_service.dart' show OutputCategory, WalletOutput, WalletOutputStatus, fakeAddressSignature;
 import '../../network.dart' show EpicboxRelay;
 import '../../message_checks.dart' show MessageChecks;
-import '../../models.dart' show epicboxKey, KernelLocation, StoreMigrationProgress, DeviceEnding, FinishedPayment, InvoiceEvent, QrSlateProgress, TxEntry, PairingCaps, PairingParty, PairingSlate, PairingState, SealMode, SlatePurpose, maxMinimumConfirmations, minMinimumConfirmations, UnmatchedNotice;
+import '../../models.dart' show PostRefusal, TxDelivery, Epic1Via, RecoveryState, TxRecovery, KernelLocation, StoreMigrationProgress, DeviceEnding, FinishedPayment, QrSlateProgress, TxEntry, PairingCaps, PairingParty, PairingSlate, PairingState, SealMode, SlatePurpose, maxMinimumConfirmations, minMinimumConfirmations;
 import '../../ui/network_mode_text.dart' show networkModeName;
 import '../../network_gate.dart';
 import '../../boosts.dart' show Boosts, MemoryBoosts;
 import '../../epic1.dart';
 import '../../epicbox_mux.dart' show EpicboxMux;
 import '../../pairing_fake.dart';
-import '../../trust/policy.dart' show PeerCompat;
+import '../../relay_refusal.dart' show withRefusalWait;
+import '../../known_relays.dart' show recipientRelay;
 import '../../providers.dart' show defaultMinimumConfirmations;
 import '../../seed_contacts.dart';
 import '../../slate_files.dart' show isSealedText, responseFileName, sealedFileName, sendFileName;
 import '../../pairing_text.dart' show pairingName;
 import '../../finished_payment.dart' show readFinishedPayment;
-import '../../wallet_service.dart' show FakeListingKeys, FakeWalletService, FakeWalletSession, qrFragmentLen, qrSingleCodeMaxLen, ListingDrainResult, PaymentsDrainReport, WalletError, WalletErrorKind, onionAddressFormat;
-import '../../name_service/name_service.dart' show NameServiceMembership, NameServiceVerifier, LinkMemory, LinkOutcome, Payreq, openLink, refusingVerifier;
-import '../../history/name_service_pins.dart';
-import '../../history/meta_store.dart' show Meta;
-import '../../scan/scan_router.dart' show PaymentLink;
+import '../../wallet_service.dart' show FakeWalletService, FakeWalletSession, qrFragmentLen, qrSingleCodeMaxLen, WalletError, WalletErrorKind, WalletSession, onionAddressFormat;
 import '../app/routes.dart' show deskNoLock;
 import 'api.dart';
 import 'backup_settings_desk.dart';
@@ -155,7 +150,7 @@ class MockDeskWallet implements DeskWalletApi {
     Contact(id: 'c8', name: 'Northwind Exchange', address: _northwindAddr),
     Contact(id: 'c9', name: 'Marta W.', address: 'esQka2Wq8TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtF3x@$mockBox'),
     // Seeded into every new wallet.
-    if (btLabsContact case final b?) Contact(id: 'btlabs', name: b.name, address: b.address, note: b.note),
+    if (btLabsContact case final b?) Contact(id: 'btlabs', name: b.name, epicbox: b.address, epic1: b.epic1Link, note: b.note),
   ];
 
   late final List<Tx> _txs = [
@@ -419,6 +414,15 @@ class MockDeskWallet implements DeskWalletApi {
   /// When set, unlocks refuse with the store's wrong-key error.
   bool wrongKey = false;
 
+  /// When set, the wallet's database is damaged and the core set it aside as this file: the
+  /// first unlock refuses with [WalletErrorKind.damagedDatabase], every one after with
+  /// [WalletErrorKind.damagedKept], until [startOver].
+  String? damagedDatabase;
+  bool _damageFound = false;
+
+  /// How often [startOver] or [startOverRemembered] opened the wallet.
+  int startedOver = 0;
+
   final StreamController<StoreMigrationProgress> _migration = StreamController<StoreMigrationProgress>.broadcast();
 
   @override
@@ -426,6 +430,11 @@ class MockDeskWallet implements DeskWalletApi {
 
   Future<void> _copyStore() async {
     if (wrongKey) throw const WalletError(kind: WalletErrorKind.wrongKey, message: 'the store key check does not match');
+    if (damagedDatabase case final file?) {
+      final kind = _damageFound ? WalletErrorKind.damagedKept : WalletErrorKind.damagedDatabase;
+      _damageFound = true;
+      throw WalletError(kind: kind, message: 'the wallet database is damaged', setAside: file);
+    }
     for (final (i, step) in migrationSteps.indexed) {
       _migration.add(step);
       if (i == 0) await migrationGate?.future;
@@ -457,33 +466,25 @@ class MockDeskWallet implements DeskWalletApi {
     return true;
   }
 
-  /// The signature check the links use; tests give one that accepts the vectors.
-  NameServiceVerifier linkVerifier = refusingVerifier;
-  /// What the wallet remembers of link payments: tests seed pins here.
-  final Meta linkMeta = Meta();
-
   @override
-  Future<LinkOutcome> openPaymentLink(PaymentLink link, {required NameServiceMembership membership, required int nowSeconds}) => openLink(
-    request: link.request,
-    error: link.error,
-    net: netMainnet,
-    nowSeconds: nowSeconds,
-    verifier: linkVerifier,
-    membership: membership,
-    memory: LinkMemory(pins: {...linkMeta.nameServicePins}, paidRequests: {...linkMeta.paidRequests}),
-  );
-
-  /// The payments recorded from links, for tests.
-  final List<Payreq> linkPaid = [];
-
-  @override
-  Future<void> recordLinkPayment(Payreq request, int paidAt, {String? txId}) async {
-    linkPaid.add(request);
-    linkMeta.recordLinkPayment(request, paidAt, txId: txId);
+  Future<bool> startOver(String password, {bool remember = false}) async {
+    if (password.isEmpty || password == 'wrong') return unlock(password, remember: remember);
+    _startOver();
+    return unlock(password, remember: remember);
   }
 
   @override
-  LinkPaymentRecords linkPaymentRecords({void Function()? onChange}) => MemoryLinkPayments(linkMeta.linkPayments);
+  Future<bool> startOverRemembered() async {
+    if (_remembered.contains(_selected)) _startOver();
+    return unlockRemembered();
+  }
+
+  void _startOver() {
+    if (damagedDatabase == null) return;
+    damagedDatabase = null;
+    _damageFound = false;
+    startedOver++;
+  }
 
   @override
   Future<bool> checkPassword(String password) async {
@@ -646,7 +647,7 @@ class MockDeskWallet implements DeskWalletApi {
   DeviceHost? deviceHost({required bool Function() online}) => _MockDeviceHost(pairing, online, walletOutputs);
 
   @override
-  NameServiceHost? nameServiceHost({required bool Function() online}) => _MockNameServiceHost(pairing, online);
+  WalletSession? Function()? listingSession() => null;
 
   /// The canned outputs as the core lists them, for linked devices.
   Future<List<WalletOutput>> walletOutputs() async => [
@@ -673,7 +674,7 @@ class MockDeskWallet implements DeskWalletApi {
   void useDevices(DeviceBook? Function()? book) => _deviceBook = book;
 
   @override
-  set noticeForwarder(void Function(InvoiceEvent e)? forward) {}
+  set noticeForwarder(NoticeForwarder? forward) {}
 
   @override
   Future<void> applyForwarded(ForwardedNotice notice) async {}
@@ -995,6 +996,14 @@ class MockDeskWallet implements DeskWalletApi {
 
   Future<SendResult> _send(SendRequest r) async {
     await _wait(4);
+    if (refuseNextSend case final refusal? when r.method == TxMethod.epicbox) {
+      refuseNextSend = null;
+      // The recipient's own server, as the adapter names it when the core names none.
+      final named = refusal.mailbox;
+      final mailbox = named ?? recipientRelay((r.to ?? '').trim())?.label ?? mockBox;
+      final e = WalletError(kind: WalletErrorKind.transportFailed, message: 'the mailbox refused the message', retryAfterSecs: refusal.waitSecs, refusal: PostRefusal(mailbox: named));
+      return SendFailed.l10n((l) => withRefusalWait(l, e, named != null ? l.sendMailboxRefusedNothing(mailbox) : l.sendRelayRefusedNothing(mailbox)));
+    }
     if (r.to != null && r.to!.contains('offline')) {
       return const SendFailed('The recipient did not answer. Nothing was sent.');
     }
@@ -1016,6 +1025,8 @@ class MockDeskWallet implements DeskWalletApi {
       created: DateTime.now(),
       counterparty: r.to,
       message: r.message,
+      // As the core: a send cancels itself 10,080 blocks on.
+      expiryHeight: mockTip + 10080,
     );
     _txs.insert(0, tx);
     if (r.method == TxMethod.file && r.sealFor != null) {
@@ -1055,15 +1066,6 @@ class MockDeskWallet implements DeskWalletApi {
   final Map<String, String> fileTexts = {};
 
   @override
-  Future<String> plainFile(String slateId) async {
-    await _wait(0.4);
-    final plain = await pairing.plainSlate('s:$slateId');
-    final name = sendFileName(slateId);
-    fileTexts[name] = plain;
-    return name;
-  }
-
-  @override
   String network = 'mainnet';
 
   @override
@@ -1084,8 +1086,12 @@ class MockDeskWallet implements DeskWalletApi {
     return _txs.firstWhere((t) => t.id == 38);
   }
 
+  /// The ids [cancelTx] was called with, for tests.
+  final List<int> cancelledTxIds = [];
+
   @override
   Future<CancelResult> cancelTx(int id, {bool spendBack = true}) async {
+    cancelledTxIds.add(id);
     await _wait();
     final i = _txs.indexWhere((t) => t.id == id);
     if (i < 0) return CancelResult.cancelled;
@@ -1095,6 +1101,18 @@ class MockDeskWallet implements DeskWalletApi {
     final spendsBack = mayFinish && spendBack;
     _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: TxState.cancelled, method: t.method, amount: t.amount, fee: t.fee, created: t.created, counterparty: t.counterparty, contactName: t.contactName, message: t.message, cancelFinal: mayFinish ? spendsBack : null);
     return spendsBack ? CancelResult.spentBack : mayFinish ? CancelResult.stoppedWaiting : CancelResult.cancelled;
+  }
+
+  @override
+  Future<int?> recoveryFee(int id) async => _epic(0.004);
+
+  @override
+  Future<void> recoverTx(int id) async {
+    await _wait();
+    final i = _txs.indexWhere((t) => t.id == id);
+    if (i < 0) return;
+    final t = _txs[i];
+    _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: t.state, method: t.method, amount: t.amount, fee: t.fee, created: t.created, counterparty: t.counterparty, contactName: t.contactName, message: t.message, recovery: const TxRecovery(state: RecoveryState.posted, needed: 10));
   }
 
   /// Replaces row [key] with the user's entries; null when no row has that key.
@@ -1383,9 +1401,98 @@ class MockDeskWallet implements DeskWalletApi {
     return true;
   }
 
-  /// The prototype shows its other side's moves on the page itself.
+  /// When set, the next Epicbox send is refused by this mailbox (null: the server of the
+  /// recipient's address), with the wait it asks for, as the core reports it
+  /// ([WalletError.refusal], [WalletError.retryAfterSecs]). One send only.
+  ({String? mailbox, int waitSecs})? refuseNextSend;
+
+  /// The Demo panel's "Recipient declines": the newest send still waiting for its recipient
+  /// goes, as the core erases a declined one, and the notice says so. False with none waiting.
+  bool declineSend() {
+    final i = _txs.indexWhere((t) => !t.incoming && !t.coinbase && t.flow != TxFlow.invoice && t.state == TxState.waitingRecipient);
+    if (i < 0) return false;
+    final t = _txs.removeAt(i);
+    _changes.add(null);
+    _notices.add(InvoiceNotice(InvoiceNoticeKind.sendDeclined, slateId: t.slateId));
+    return true;
+  }
+
+  /// Tests: the send [id] is posted, as a finalize leaves it in LEPIC.
+  void markPosted(int id) {
+    final i = _txs.indexWhere((t) => t.id == id);
+    final t = _txs[i];
+    _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: TxState.posted, method: t.method, amount: t.amount, fee: t.fee, created: t.created, counterparty: t.counterparty, contactName: t.contactName, message: t.message);
+    _changes.add(null);
+  }
+
+  /// The Demo panel's "Left unanswered": the newest Epicbox send still waiting for its
+  /// recipient gets the core's mark of a send no wallet answered. False with none waiting.
+  bool leaveSendUnanswered() {
+    final i = _txs.indexWhere((t) => !t.incoming && !t.coinbase && t.flow != TxFlow.invoice && t.method == TxMethod.epicbox && t.state == TxState.waitingRecipient);
+    if (i < 0) return false;
+    final t = _txs[i];
+    _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: t.state, method: t.method, amount: t.amount, fee: t.fee, created: t.created.subtract(const Duration(days: 1, hours: 2)), cancellable: t.cancellable, counterparty: t.counterparty, contactName: t.contactName, message: t.message, unanswered: true);
+    _changes.add(null);
+    return true;
+  }
+
+  /// The Demo panel's "Delivery uncertain": the newest Epicbox send still waiting for its
+  /// recipient gets the core's mark of a post that may not have arrived. False with none waiting.
+  bool markDeliveryUncertain() {
+    final i = _txs.indexWhere((t) => !t.incoming && !t.coinbase && t.flow != TxFlow.invoice && t.method == TxMethod.epicbox && t.state == TxState.waitingRecipient);
+    if (i < 0) return false;
+    final t = _txs[i];
+    _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: t.state, method: t.method, amount: t.amount, fee: t.fee, created: t.created, cancellable: t.cancellable, counterparty: t.counterparty, contactName: t.contactName, message: t.message, unanswered: t.unanswered, delivery: TxDelivery.uncertain);
+    _changes.add(null);
+    return true;
+  }
+
+  /// The Demo panel's "Reorg reopens": the newest confirmed payment is in a block the chain
+  /// dropped, so it counts its confirmations again, as the core reopens it. False with none.
+  bool reopenConfirmed() {
+    final i = _txs.indexWhere((t) => !t.coinbase && t.flow != TxFlow.invoice && t.state == TxState.confirmed);
+    if (i < 0) return false;
+    final t = _txs[i];
+    _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: TxState.confirming, method: t.method, amount: t.amount, fee: t.fee, created: t.created, confirmations: 1, counterparty: t.counterparty, contactName: t.contactName, message: t.message, height: t.height, kernel: t.kernel, epic1Via: t.epic1Via, checkout: t.checkout, sealed: t.sealed);
+    _changes.add(null);
+    return true;
+  }
+
+  /// The Demo panel's "Mailbox without push": the first mailbox of the list answers but offers
+  /// no push, so the wallet does not use it ([MailboxHealth.noMux]). False with no mailbox.
+  bool mailboxWithoutPush() {
+    final all = epic1Fake.mailboxes();
+    if (all.isEmpty) return false;
+    epic1Fake.mailboxHealth[mailboxKey(all.first.host)] = const MailboxHealth(noMux: true);
+    epic1Fake.mailboxChanges.add(null);
+    return true;
+  }
+
+  /// The Demo panel's refused payments: this wallet took no more unfinished payments
+  /// ([perSender]: from one sender). Nothing is stored; the notice says it, naming the sender:
+  /// a contact for the sender's limit, a short address for the wallet's.
+  void refuseIncoming({required bool perSender}) => _notices.add(
+    InvoiceNotice(
+      perSender ? InvoiceNoticeKind.paymentRefusedSender : InvoiceNoticeKind.paymentRefused,
+      slateId: 'bb${_rng.nextInt(99999999).toString().padLeft(8, '0')}-2c3d-4e4f-8a5b-6c7d8e9f0a1b',
+      who: perSender ? 'Anna Kowalska' : shortAddress('esHk2nB7cVxZ3mL9kJ5hG2fD8sA6pP4iU1yT7rE3wQ9eR5tU4m@$mockBox', compact: true),
+    ),
+  );
+
+  /// The Demo panel's "Older epic1 address": an address this wallet refuses as made by an
+  /// older version, for pasting into Send or a contact.
+  String demoOlderEpic1() {
+    final address = 'epic1q0lder${'q' * 51}';
+    epic1Fake.olderAddresses.add(address);
+    return address;
+  }
+
+  final StreamController<InvoiceNotice> _notices = StreamController<InvoiceNotice>.broadcast();
+
+  /// The prototype shows its other side's invoice moves on the page itself; the notices here
+  /// are the ones no row is left to say.
   @override
-  Stream<InvoiceNotice> invoiceNotices() => const Stream.empty();
+  Stream<InvoiceNotice> invoiceNotices() => _notices.stream;
 
   @override
   Future<InvoiceBook> invoices() async {
@@ -1513,8 +1620,29 @@ class MockDeskWallet implements DeskWalletApi {
     return spendBack ? CancelResult.spentBack : CancelResult.stoppedWaiting;
   }
 
-  /// The epic1 payments of the selected wallet.
-  final FakeEpic1 epic1Fake = FakeEpic1();
+  /// The epic1 payments of the selected wallet. A paid link joins the list as LEPIC keeps it:
+  /// a file send that names no one, waiting for the recipient.
+  late final FakeEpic1 epic1Fake = FakeEpic1()
+    ..onPaid = (slateId, amount) {
+      final id = _nextId++;
+      _txs.insert(
+        0,
+        Tx(
+          id: id,
+          slateId: slateId,
+          direction: TxDirection.sent,
+          state: TxState.waitingRecipient,
+          cancellable: true,
+          method: TxMethod.file,
+          amount: amount?.toInt() ?? 0,
+          fee: _epic(0.006),
+          created: DateTime.now(),
+          epic1Via: Epic1Via.link,
+          sealed: true,
+        ),
+      );
+      return id;
+    };
 
   @override
   Epic1Wallet? get epic1 => epic1Fake;
@@ -1530,24 +1658,6 @@ class MockDeskWallet implements DeskWalletApi {
   /// pairings. The Prototype panel and the tour drive its other side.
   @override
   late final FakePairing pairing = _seedPairing(FakePairing());
-
-  /// What [peerCompat] returns, by address key; the prototype's proven peers.
-  final Map<String, PeerCompat> peerCompats = {};
-
-  @override
-  Future<PeerCompat?> peerCompat(String address) async {
-    final key = epicboxKey(address);
-    for (final e in peerCompats.entries) {
-      if (epicboxKey(e.key) == key) return e.value;
-    }
-    return null;
-  }
-
-  /// Every [forgetPeers] call's age limit.
-  final List<Duration> forgetPeersCalls = [];
-
-  @override
-  Future<void> forgetPeers({required Duration olderThan}) async => forgetPeersCalls.add(olderThan);
 
   /// A code of a shop for the Demo panel: its sender confirms 2 s after the answer. With
   /// [proof] the shop claims harbor-books.example, whose check takes [after] and ends as
@@ -1568,7 +1678,7 @@ class MockDeskWallet implements DeskWalletApi {
       name: 'Northwind Exchange',
       contactId: 'c8',
       peerProfile: 2,
-      caps: const PairingCaps(issuesInvoices: true, sharedInbox: true, sendsWithdrawals: true),
+      caps: const PairingCaps(issuesInvoices: true, sharedInbox: true),
       allowInvoices: true,
       paymentsAddress: _northwindAddr,
       relay: 'relay.northwind.example',
@@ -1799,39 +1909,6 @@ class MockDeskWallet implements DeskWalletApi {
 }
 
 /// The mock's linked-devices host: the prototype's pairing engine, no coins of its own.
-class _MockNameServiceHost implements NameServiceHost {
-  _MockNameServiceHost(this.pairing, this._online);
-
-  @override
-  final FakePairing pairing;
-  @override
-  final Boosts boosts = MemoryBoosts();
-  final bool Function() _online;
-  final FakeListingKeys _keys = FakeListingKeys();
-
-  @override
-  bool get online => _online();
-
-  @override
-  int get net => netMainnet;
-
-  @override
-  NameServiceVerifier get verifier => refusingVerifier;
-
-  @override
-  Future<String> listingAddress(String serviceKeyHex, int generation) => _keys.listingAddress(serviceKeyHex, generation);
-
-  @override
-  Future<Uint8List> sign(String serviceKeyHex, int generation, String domain, Uint8List message) =>
-      _keys.signWithListing(serviceKeyHex, generation, domain, message);
-
-  @override
-  Future<PaymentsDrainReport> drain(String serviceKeyHex, int generation) => _keys.drainListing(serviceKeyHex, generation);
-
-  @override
-  Future<List<ListingDrainResult>> drainMany(List<ListingDrain> listings) => _keys.drainListings([for (final l in listings) (l.serviceKeyHex, l.generation)]);
-}
-
 class _MockDeviceHost implements DeviceHost {
   _MockDeviceHost(this.pairing, this._online, this._outputs);
 
@@ -1856,12 +1933,6 @@ class _MockDeviceHost implements DeviceHost {
 
   @override
   Future<bool> verifyProof(List<int> message, String signature) async => signature == fakeAddressSignature(_epicboxKey, message);
-
-  @override
-  Stream<UnmatchedNotice> unmatchedNotices() => const Stream.empty();
-
-  @override
-  Future<bool> applyForwardedNotice(String sender, String notice) async => false;
 
   @override
   Future<List<WalletOutput>> outputs() => _outputs();

@@ -113,7 +113,7 @@ void main() {
     testWidgets('nothing matches: the line says so, Enter does nothing, To is untouched', (tester) async {
       final container = await _open(tester);
       await _type(tester, 'xyzzy');
-      expect(_l.deskHomeNoMatch('xyzzy'), "No contact or address matches 'xyzzy'");
+      expect(_l.deskHomeNoMatch('xyzzy'), 'No contact or address matches “xyzzy”');
       expect(find.text(_l.deskHomeNoMatch('xyzzy')), findsWidgets);
       await _enter(tester);
       expect(container.read(deskNavProvider).route, DeskRoute.overview);
@@ -286,12 +286,16 @@ void main() {
     }
 
     for (final typed in ['10 $_e1Addr', '$_e1Addr 10', _e1Addr]) {
-      testWidgets('"$typed": a bare epic1 address is refused as Send refuses it, Enter does nothing', (tester) async {
+      testWidgets('"$typed": a bare epic1 address opens the epic1 page as a link does', (tester) async {
         final container = await _open(tester, epic1: true);
         await _type(tester, typed);
-        expect(_line(tester), contains(_l.epic1AddressAlone));
+        expect(find.byKey(const ValueKey('home-field-problem')), findsNothing);
         await _enter(tester);
-        expect(container.read(deskNavProvider).route, DeskRoute.overview);
+        final nav = container.read(deskNavProvider);
+        expect(nav.route, DeskRoute.send);
+        // Alone it goes as a code, as a lone link does; with an amount, as the recipient.
+        final args = nav.arg as SendArgs;
+        expect(args.code ?? args.recipient, _e1Addr);
         await _end(tester);
       });
     }

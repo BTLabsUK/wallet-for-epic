@@ -22,8 +22,10 @@
 ///
 /// The method switches (Settings › Transactions, `PaymentPrefs`) are read here too, so the
 /// mode and "off" are one gate: [netBlockFor] with `epicbox:` or `offered:` for the screens,
-/// [NetGate.checkEpicbox] and [NetGate.checkMethod] for the code that connects. Epicbox off:
-/// no relay connection, no listener, no Epicbox sends or invoices, no push. Link · HTTP or
+/// [NetGate.checkEpicbox] and [NetGate.checkMethod] for the code that connects. Epicbox off
+/// stops the classic Epicbox address only: no listener, no drain, no send to a classic address,
+/// no push for it. Mailboxes (contacts, pairing, linked devices, epic1 links, in-person codes)
+/// go on ([NetGate.mailboxesOff]). Link · HTTP or
 /// Link · Tor off: no listener of that kind, no address on Receive, no send to such an
 /// address. QR Payment and File Transfer off: not offered.
 library;
@@ -248,8 +250,14 @@ abstract final class NetGate {
   /// [m] is on in Settings › Transactions.
   static bool offers(MethodKind m) => _payments.offers(m);
 
-  /// Nothing over Epicbox now: the mode refuses it, or the Epicbox switch is off.
+  /// Nothing over the classic Epicbox address now: the mode refuses it, or the Epicbox switch
+  /// is off. Only the listener, the drain and sends to classic addresses read it.
   static bool get epicboxOff => restricted || !epicbox;
+
+  /// No mailbox traffic now. Mailboxes (contacts, pairing, linked devices, epic1 links,
+  /// in-person codes) follow only the network mode; the Epicbox switch does not reach them.
+  /// The transport choice for LEPIC features lives here, so it can change in one place.
+  static bool get mailboxesOff => restricted;
 
   static bool get torOnly => mode == NetworkMode.torOnly;
 
@@ -261,8 +269,8 @@ abstract final class NetGate {
   /// Pairing is on for everyone; the stored switch value is ignored.
   static bool get pairing => true;
 
-  /// Linked devices: their private pairings are collected and posted to ([linkedDevices]), with
-  /// the contact mailboxes left alone while [pairing] is off.
+  /// Linked devices: the linked-devices host counts as online only while this is on and mailboxes
+  /// are not off; the core's delivery reads their private pairings with the contacts'.
   static bool get linkedDevices => _linkedDevices;
 
   static void setExperimental(AdvancedPrefs prefs) {
@@ -296,6 +304,11 @@ abstract final class NetGate {
     check(what);
     if (!epicbox) throw NetBlocked(mode, what, epicboxOff: true, methodOff: MethodKind.epicbox);
   }
+
+  /// Throws [NetBlocked] for a call to a mailbox (a contact's payment or invoice, an epic1 link,
+  /// an in-person answer, a linked device): refused by the mode as [check] and by nothing else,
+  /// as [mailboxesOff] says. The Epicbox switch does not reach it.
+  static void checkMailboxes(String what) => check(what);
 
   /// Throws [NetBlocked] for an action by method [m] (a listener, a send, an address handed
   /// out): refused by the mode as [check] (File Transfer and QR Payment reach only the node,

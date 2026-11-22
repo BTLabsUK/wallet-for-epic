@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../checkout_request.dart' show CheckoutSource, looksLikeInvoiceLink;
 import '../devices/device_link_code.dart';
 import '../errors.dart';
 import '../l10n.dart';
@@ -26,9 +27,8 @@ import 'devices/device_parts.dart' show openLinkDevice;
 import 'common.dart' show popToShell;
 import 'epic1/epic1_common.dart' show showEpic1OffSheet;
 import 'epic1/epic1_send.dart' show openEpic1LinkSend;
-import 'in_person/in_person_entry.dart' show openInPersonText;
+import 'in_person/in_person_entry.dart' show openInPersonText, openInvoiceLink;
 import 'in_person/in_person_logic.dart' show InPersonBytes, readInPersonText;
-import 'link_send.dart' show openPaymentLink;
 import 'notices.dart';
 import 'pairing/pair_incoming.dart' show openPairingLink;
 import 'receive_screen.dart' show scanSlateQr;
@@ -68,7 +68,7 @@ Future<void> openScannedText(
   Future<void> Function()? scanAgain,
 }) async {
   // An epic1 thing is paid or opened, or says epic1 is off, with Settings.
-  if (await openEpic1Text(context, ref, text)) return;
+  if (await openEpic1Text(context, ref, text, origin: origin)) return;
   if (!context.mounted) return;
   final invite = parseInvite(text);
   if (invite != null) {
@@ -93,12 +93,22 @@ Future<void> openScannedText(
 /// An epic1 thing in [text]: with epic1 on an epic1 link is paid and an in-person code opened;
 /// with it off, an epic1 link, file or in-person code stops with the line that says epic1 is
 /// off. Classic text is left to the caller, whichever way epic1 is. True when [text] was taken
-/// here.
-Future<bool> openEpic1Text(BuildContext context, WidgetRef ref, String text) async {
+/// here. An `epiccash://invoice/…` link opened from another app ([origin] link) needs a checked
+/// domain; scanned or pasted it may show with a caution.
+Future<bool> openEpic1Text(BuildContext context, WidgetRef ref, String text, {CodeOrigin origin = CodeOrigin.paste}) async {
   if (ref.read(epic1Provider) == null) return false;
+  final invoice = looksLikeInvoiceLink(text);
   if (!ref.read(epic1OnProvider)) {
-    if (!looksLikeEpic1Link(text) && !looksLikeEpictx(text) && !_isInPersonQr(ref.read(epic1Provider), text)) return false;
+    if (!invoice && !looksLikeEpic1Link(text) && !looksLikeEpictx(text) && !_isInPersonQr(ref.read(epic1Provider), text)) {
+      return false;
+    }
     await showEpic1OffSheet(context);
+    return true;
+  }
+  if (invoice) {
+    // A link's text, opened or pasted, needs a checked domain; read off a screen by the camera,
+    // it may open with the caution.
+    await openInvoiceLink(context, text, source: origin == CodeOrigin.qr ? CheckoutSource.scan : CheckoutSource.link);
     return true;
   }
   if (looksLikeEpic1Link(text)) {
@@ -152,13 +162,6 @@ Future<void> openScannedCode(
       } else {
         // A link never carries a QR Payment part, and pasting one is near impossible.
         await _showUnknown(context, UnknownCode(text), origin, scanAgain);
-      }
-    // A payment link is checked first: a refusal says why, an opened one fills Send.
-    case PaymentLink():
-      final link = await openPaymentLink(context, ref, code, scanAgain: scanAgain);
-      if (link != null && context.mounted) {
-        ref.read(sendRecipientProvider.notifier).handLink(link, origin);
-        showSendTab(context, ref);
       }
     case SlateText(:final text):
       await _showSlateText(context, text);

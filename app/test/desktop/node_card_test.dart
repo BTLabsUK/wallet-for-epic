@@ -121,7 +121,7 @@ void main() {
     expect(find.text(_l.deskKitFactYes), findsOneWidget);
     expect(find.text('last block 3 min ago'), findsOneWidget);
     expect(find.textContaining('status.lab.invalid is not reachable'), findsOneWidget);
-    expect(find.textContaining('Status site last reached'), findsNothing, reason: 'never reached this session');
+    expect(find.textContaining('last reached'), findsNothing, reason: 'never reached this session');
   });
 
   // a 26.10.x desktop: a 4.1.1 node whose ready_for_txs call failed read "node before 4.1.0".

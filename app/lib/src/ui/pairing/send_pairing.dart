@@ -240,13 +240,12 @@ class PairingRecipientCard extends StatelessWidget {
 }
 
 /// A [PairSwitchRow] without the switch: the mailbox a pairing-only contact is paid through,
-/// as a fact. [paused] while Epicbox is off: the payment waits.
+/// as a fact.
 class PairReadoutRow extends StatelessWidget {
-  const PairReadoutRow({super.key, required this.label, required this.hint, this.paused = false});
+  const PairReadoutRow({super.key, required this.label, required this.hint});
 
   final String label;
   final String hint;
-  final bool paused;
 
   @override
   Widget build(BuildContext context) {
@@ -259,7 +258,7 @@ class PairReadoutRow extends StatelessWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
           child: Row(
             children: [
-              Icon(paused ? Icons.pause : EpicGlyphs.sealed, size: 20, color: paused ? t.warn : t.dim),
+              Icon(EpicGlyphs.sealed, size: 20, color: t.dim),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -305,7 +304,6 @@ class SendPairingMailbox extends ConsumerWidget {
         ],
       );
     }
-    final paused = ref.watch(pairNetProvider) == PairNet.epicboxOff;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -316,8 +314,7 @@ class SendPairingMailbox extends ConsumerWidget {
           children: [
             PairReadoutRow(
               label: l.sendRoutePaired,
-              hint: paused ? l.contactPausedEpicboxOff : sendRoutePairedLineOf(l, pairing),
-              paused: paused,
+              hint: sendRoutePairedLineOf(l, pairing),
             ),
           ],
         ),

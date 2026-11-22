@@ -203,6 +203,9 @@ Widget _page2(AppLocalizations l) => Column(
       const Center(child: KitPinDots(filled: 3)),
       const SizedBox(height: 12),
       KitKeypad(onDigit: (_) {}, onDelete: _noop, onPoint: _noop),
+      const SizedBox(height: 12),
+      // The PIN pad's key tiles.
+      KitKeypad(tileHeight: 64, onDigit: (_) {}, onDelete: _noop, onBiometrics: _noop),
       const SizedBox(height: 16),
       const Center(child: KitPinDots(filled: 6, error: true)),
       const SizedBox(height: 8),

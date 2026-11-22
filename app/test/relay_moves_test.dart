@@ -2,23 +2,13 @@
 // A paired contact's relay move (`relay_moves.dart`), on the fake: a domain-backed contact
 // asks once and waits for Accept or Refuse; any other is moved without a word and dated for
 // 30 days; a relay that is not a public DNS name is never followed; the book reads back.
-import 'dart:typed_data';
-
-import 'package:epic_wallet/src/domain_backed.dart';
+import 'package:epic_wallet/src/history/domain_check_book.dart' show DomainStatus;
 import 'package:epic_wallet/src/pairing_fake.dart';
 import 'package:epic_wallet/src/relay_moves.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('isDomainBacked', () {
-    test('a BT Labs key is; another key, or none, is not', () {
-      expect(isDomainBacked((peerEncKey: FakePairing.serviceKey, domainProven: false)), isTrue);
-      expect(isDomainBacked((peerEncKey: Uint8List(32), domainProven: false)), isFalse);
-      expect(isDomainBacked((peerEncKey: null, domainProven: false)), isFalse);
-    });
-  });
-
   group('isPublicRelayHost', () {
     test('a public DNS name, with or without a port', () {
       expect(isPublicRelayHost('epicbox.example.org'), isTrue);
@@ -56,7 +46,7 @@ void main() {
     });
 
     test('a domain-backed contact asks once; closing it leaves it open', () async {
-      final r = api.seedPaired(name: 'Shop', relay: 'old.example.org', peerEncKey: FakePairing.serviceKey);
+      final r = api.seedPaired(name: 'Shop', relay: 'old.example.org', peerDomain: 'shop.example', domainStatus: DomainStatus.proven);
       await api.askRelayMove(r.id, 'new.example.org');
 
       var p = (await api.pairings()).single;
@@ -71,7 +61,7 @@ void main() {
     });
 
     test('Accept moves the contact and dates it', () async {
-      final r = api.seedPaired(name: 'Shop', relay: 'old.example.org', peerEncKey: FakePairing.serviceKey);
+      final r = api.seedPaired(name: 'Shop', relay: 'old.example.org', peerDomain: 'shop.example', domainStatus: DomainStatus.proven);
       await api.askRelayMove(r.id, 'new.example.org');
       await api.acceptRelayMove(r.id, 'new.example.org');
 
@@ -82,7 +72,7 @@ void main() {
     });
 
     test('Refuse moves nothing; the same relay is not asked again, another one is', () async {
-      final r = api.seedPaired(name: 'Shop', relay: 'old.example.org', peerEncKey: FakePairing.serviceKey);
+      final r = api.seedPaired(name: 'Shop', relay: 'old.example.org', peerDomain: 'shop.example', domainStatus: DomainStatus.proven);
       await api.askRelayMove(r.id, 'new.example.org');
       await api.refuseRelayMove(r.id, 'new.example.org');
 
@@ -114,7 +104,7 @@ void main() {
 
     test('a relay that is not a public DNS name is not followed, from anyone', () async {
       final anna = api.seedPaired(name: 'Anna', relay: 'old.example.org');
-      final shop = api.seedPaired(name: 'Shop', relay: 'old.example.org', peerEncKey: FakePairing.serviceKey);
+      final shop = api.seedPaired(name: 'Shop', relay: 'old.example.org', peerDomain: 'shop.example', domainStatus: DomainStatus.proven);
       await api.askRelayMove(anna.id, '192.168.1.20');
       await api.askRelayMove(shop.id, 'relay.lan');
       await api.acceptRelayMove(shop.id, 'relay.lan');
@@ -127,7 +117,7 @@ void main() {
 
     test('a move waiting from before the open settles at the first list', () async {
       api.seedPaired(name: 'Anna', relay: 'old.example.org', requestedRelay: 'new.example.org');
-      api.seedPaired(name: 'Shop', relay: 'old.example.org', requestedRelay: 'new.example.org', peerEncKey: FakePairing.serviceKey);
+      api.seedPaired(name: 'Shop', relay: 'old.example.org', requestedRelay: 'new.example.org', peerDomain: 'shop.example', domainStatus: DomainStatus.proven);
 
       final shown = {for (final p in await api.pairings()) p.name: (p.homeRelay, p.relayMove)};
       expect(shown['Anna'], ('new.example.org', RelayMoveState.none));

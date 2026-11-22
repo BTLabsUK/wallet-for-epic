@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-/// Receive by epic1 link (Receive-5): a page of "Other ways to receive" with the epic1 link as a
-/// QR with the epic1 mark, Copy link and Share, "Ask for an amount" (a sheet) and in person.
+/// The epic1 parts of Receive: the sheet "Ask for an amount" that makes a request link, the strip
+/// that says what the request asks, and the line saying whether payments can arrive.
 library;
 
 import 'package:flutter/material.dart';
@@ -14,307 +14,79 @@ import '../../epic1.dart';
 import '../../errors.dart';
 import '../../l10n.dart';
 import '../../epicmail_mark.dart';
+import '../../mailboxes.dart' show mailboxListProvider, noMailboxReachable;
+import '../mailboxes_sheet.dart' show showMailboxesSheet;
 import '../../relay_software.dart' show ownRelayIsEpicmail;
 import '../../providers.dart';
-import '../../slate_files.dart' show slateFilesProvider;
 import '../../models.dart' show WalletError, WalletErrorKind;
-import '../common.dart';
-import '../in_person/in_person_entry.dart';
-import '../receive_screen.dart' show ReceiveQr, shareAddress;
 import '../kit/kit_button.dart';
 import '../kit/kit_chip.dart';
-import '../kit/kit_group.dart';
-import '../kit/kit_headers.dart';
-import '../kit/kit_icons.dart';
-import '../kit/kit_row.dart';
 import '../kit/kit_sheet.dart';
 import '../kit/kit_tokens.dart';
-import '../settings_sections.dart';
 import '../status.dart' show EpicboxState;
-import '../theme/logo_qr.dart';
 import '../theme/tokens.dart';
-import '../theme/epic1_mark.dart';
-import 'epic1_common.dart';
-import '../kit/kit_qr_glyph.dart';
 
 /// Keys for tests and the screenshot tour.
-const Key epic1LinkCardKey = ValueKey('epic1-link-card');
-const Key epic1QrKey = ValueKey('epic1-qr');
 const Key epic1CopyLinkKey = ValueKey('epic1-copy-link');
 const Key epic1ShareLinkKey = ValueKey('epic1-share-link');
 const Key epic1AskAmountKey = ValueKey('epic1-ask-amount');
 const Key epic1AmountFieldKey = ValueKey('epic1-amount-field');
 const Key epic1MessageFieldKey = ValueKey('epic1-message-field');
 const Key epic1MakeLinkKey = ValueKey('epic1-make-link');
-const Key epic1RelaySettingsKey = ValueKey('epic1-relay-settings');
-const Key epic1RequestInPersonKey = ValueKey('epic1-request-in-person');
+const Key epic1RequestStripKey = ValueKey('epic1-request-strip');
+const Key epic1ClearRequestKey = ValueKey('epic1-clear-request');
 const Key epic1ListeningKey = ValueKey('epic1-listening');
+const Key epic1MailboxesLinkKey = ValueKey('epic1-mailboxes');
+const Key epic1RequestInPersonKey = ValueKey('epic1-request-in-person');
 
-/// The page the "epic1 link" row of Other ways to receive opens: the sheet's other pages' back
-/// header over the link view. No link is made until this page is open.
-class Epic1ReceivePage extends StatelessWidget {
-  const Epic1ReceivePage({super.key});
+/// A request link and what it asks.
+typedef Epic1Request = ({Epic1LinkMade link, BigInt? amount, String? message});
 
-  @override
-  Widget build(BuildContext context) => SlotScaffold(
-    body: SafeArea(
-      child: Column(
-        children: [
-          KitFlowHeader(
-            title: context.l10n.deskE1LinkTitle,
-            back: true,
-            onLeading: () => Navigator.of(context).maybePop(),
-            leadingId: TrustIds.receiveWayBack,
-          ),
-          const Expanded(child: Epic1ReceiveView()),
-        ],
-      ),
-    ),
-  );
-}
+/// Opens "Ask for an amount", filled with [current]'s amount and message; the request link made,
+/// or null when the sheet was closed.
+Future<Epic1Request?> askEpic1Amount(BuildContext context, {Epic1Request? current}) =>
+    showKitSheet<Epic1Request>(context: context, builder: (_) => _AskAmountSheet(current: current));
 
-class Epic1ReceiveView extends ConsumerStatefulWidget {
-  const Epic1ReceiveView({super.key});
+/// What the request link asks, under the QR code: "Asks {amount}" or "Any amount", the message in
+/// one line, and Clear, which goes back to the payment link.
+class Epic1RequestStrip extends StatelessWidget {
+  const Epic1RequestStrip({super.key, required this.request, required this.onClear});
 
-  @override
-  ConsumerState<Epic1ReceiveView> createState() => _Epic1ReceiveViewState();
-}
-
-class _Epic1ReceiveViewState extends ConsumerState<Epic1ReceiveView> {
-  Epic1LinkMade? _link;
-  BigInt? _amount;
-  Object? _error;
-  bool _busy = false;
-
-  /// A local network server was accepted for links on this screen.
-  bool _lanOk = false;
-
-  /// The relay the link was made for; a new one is made when the server changes.
-  String? _madeFor;
-
-  String? get _relay => epic1OwnRelay(ref)?.label;
-
-  Future<void> _make({BigInt? amount, String? message}) async {
-    final epic1 = ref.read(epic1Provider);
-    final relay = _relay;
-    if (epic1 == null || relay == null || _busy) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final made = await epic1.makeLink(amount: amount, message: message, relays: [relay]);
-      if (!mounted) return;
-      setState(() {
-        _link = made;
-        _amount = amount;
-        _madeFor = relay;
-      });
-    } catch (e) {
-      if (mounted) setState(() => _error = e);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _share(String link) =>
-      shareAddress(context, ref, address: link, chain: ref.read(walletConfigProvider)?.chain, logo: QrLogo.epic1);
-
-  Future<void> _askAmount() async {
-    final asked = await showKitSheet<({BigInt amount, String? message})>(context: context, builder: (_) => const _AskAmountSheet());
-    if (asked != null) await _make(amount: asked.amount, message: asked.message);
-  }
-
-  Future<void> _settings() => openSettingsSection(context, SettingsSection.privacyNetwork);
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final relay = ref.watch(walletConfigProvider.select((c) => c == null ? null : epic1OwnRelay(ref)?.label));
-    final place = relay == null ? null : epic1RelayPlace(relay.split(':').first);
-    // The server changed since the link was made: a new link for the new one.
-    if (relay != null && _madeFor != null && relay != _madeFor && !_busy) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _make();
-      });
-    }
-    final Widget card;
-    var linkShown = false;
-    if (place == Epic1RelayPlace.thisDevice || _ownRelayError(_error)) {
-      card = _Notice(text: l.deskE1ErrOwnRelayLocal, action: l.deskE1PhSettings, actionKey: epic1RelaySettingsKey, onAction: _settings);
-    } else if (place == Epic1RelayPlace.localNetwork && !_lanOk) {
-      card = _Notice(
-        title: l.deskE1PhLanTitle,
-        text: l.deskE1PhLanBody(relay!),
-        action: l.deskE1PhMakeLink,
-        actionKey: epic1MakeLinkKey,
-        onAction: () async {
-          setState(() => _lanOk = true);
-          await _make();
-        },
-        secondary: l.deskE1PhSettings,
-        onSecondary: _settings,
-      );
-    } else if (_link case final link?) {
-      linkShown = true;
-      card = _LinkCard(
-        link: link.link,
-        amount: _amount,
-        onCopy: () => copyText(context, link.link, l.deskE1PhLinkCopied),
-        onShare: ref.watch(slateFilesProvider).canShareText ? () => _share(link.link) : null,
-      );
-    } else if (_error case final error?) {
-      card = _Notice(text: describeError(l, error), action: l.deskE1PhMakeLink, actionKey: epic1MakeLinkKey, onAction: _make);
-    } else {
-      if (relay != null && !_busy) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _link == null && _error == null) _make();
-        });
-      }
-      card = const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
-    }
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: Padding(
-              // Frame: the QR 34 under the header; its corner marks take the 14 above it.
-              padding: const EdgeInsets.fromLTRB(Kit.gutter, 20, Kit.gutter, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  card,
-                  const SizedBox(height: 22),
-                  KitGroup(
-                    margin: EdgeInsets.zero,
-                    children: [
-                      if (linkShown)
-                        KitRow(
-                          key: epic1AskAmountKey,
-                          leading: KitIconWell(KitIcons.invoice, color: context.tokens.accentText),
-                          title: l.phoneRecvAsk,
-                          subtitle: l.phoneRecvAskLineLink,
-                          chevron: true,
-                          onTap: _busy ? null : _askAmount,
-                        ),
-                      KitRow(
-                        key: epic1RequestInPersonKey,
-                        leading: KitIconWell.child(KitQrGlyph(color: context.tokens.accentText)),
-                        title: l.deskIpRequestTitle,
-                        chevron: true,
-                        onTap: () => openRequestInPerson(context),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-bool _ownRelayError(Object? e) => e is WalletError && e.kind == WalletErrorKind.ownRelayLocal;
-
-/// A line in a card with one or two buttons.
-class _Notice extends StatelessWidget {
-  const _Notice({
-    this.title,
-    required this.text,
-    required this.action,
-    required this.onAction,
-    this.actionKey,
-    this.secondary,
-    this.onSecondary,
-  });
-
-  final String? title;
-  final String text;
-  final String action;
-  final VoidCallback onAction;
-  final Key? actionKey;
-  final String? secondary;
-  final VoidCallback? onSecondary;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tokens;
-    return Container(
-      padding: const EdgeInsets.all(Kit.gutter),
-      decoration: BoxDecoration(color: t.fill, borderRadius: BorderRadius.circular(Kit.rGroup)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (title != null) ...[Text(title!, style: KitType.rowTitle.copyWith(color: t.text)), const SizedBox(height: 6)],
-          Text(text, style: KitType.body.copyWith(color: t.dim)),
-          const SizedBox(height: 14),
-          KitButton(key: actionKey, label: action, onPressed: onAction),
-          if (secondary != null) ...[
-            const SizedBox(height: 10),
-            KitButton(label: secondary!, kind: KitButtonKind.quiet, onPressed: onSecondary),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// The link: its QR with the epic1 mark, the wordmark and what it asks, Copy link and Share.
-class _LinkCard extends StatelessWidget {
-  const _LinkCard({required this.link, required this.amount, required this.onCopy, required this.onShare});
-
-  final String link;
-  final BigInt? amount;
-  final VoidCallback onCopy;
-  final VoidCallback? onShare;
+  final Epic1Request request;
+  final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final t = context.tokens;
-    return Column(
-      key: epic1LinkCardKey,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final amount = request.amount;
+    final message = request.message;
+    return Row(
+      key: epic1RequestStripKey,
       children: [
-        KeyedSubtree(
-          key: epic1QrKey,
-          child: ReceiveQr(address: link, semanticsLabel: l.deskE1PhLinkQrLabel, logo: QrLogo.epic1),
+        KitChip(amount == null ? l.deskE1PhAnyAmount : l.deskE1PhLinkAsks(epicFor(l, amount))),
+        const SizedBox(width: 10),
+        Expanded(
+          child: message == null
+              ? const SizedBox.shrink()
+              : Text(message, maxLines: 1, overflow: TextOverflow.ellipsis, style: KitType.rowSub.copyWith(color: t.dim)),
         ),
-        // The frame's heading line sits 20 under the QR block (its mark is taller than the text).
-        const SizedBox(height: 20),
-        Center(child: Epic1Text(l.deskE1PhLinkTitle, style: KitType.flowTitle.copyWith(color: t.text, fontSize: 18))),
-        const SizedBox(height: 12),
-        Center(child: KitChip(amount == null ? l.deskE1PhAnyAmount : l.deskE1PhLinkAsks(epicFor(l, amount!)))),
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            Expanded(
-              child: KitButton(key: epic1CopyLinkKey, label: l.deskE1PhCopyLink, kind: KitButtonKind.quiet, icon: KitIcons.copy, onPressed: onCopy),
-            ),
-            if (onShare != null) ...[
-              const SizedBox(width: 10),
-              Expanded(
-                child: KitButton(key: epic1ShareLinkKey, label: l.commonShare, icon: KitIcons.share, onPressed: onShare),
-              ),
-            ],
-          ],
+        Semantics(
+          button: true,
+          label: l.deskRecvClearRequestSem,
+          excludeSemantics: true,
+          child: KitButton(key: epic1ClearRequestKey, label: l.slClear, kind: KitButtonKind.ghost, expand: false, onPressed: onClear),
         ),
-        const SizedBox(height: 16),
-        const _ListeningLine(),
       ],
     );
   }
 }
 
-/// The listener's state under the buttons, as Receive's line says it: "Listening for payments"
-/// with a green dot only while Epicbox listens; connecting, offline or blocked otherwise.
-class _ListeningLine extends ConsumerWidget {
-  const _ListeningLine();
+/// Whether payments to the epic1 address can arrive: "Listening for payments" with a green dot
+/// while the listener runs; connecting, offline or blocked otherwise. While every mailbox
+/// fails, "No mailbox can be reached." in red and a link to the list.
+class Epic1ListeningLine extends ConsumerWidget {
+  const Epic1ListeningLine({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -323,13 +95,16 @@ class _ListeningLine extends ConsumerWidget {
     // As the header shows it: offline only once it lasts; a stopped listener (null) at once.
     final epicbox = ref.watch(walletStatusProvider.select((s) => s.epicbox));
     // The relay says it runs Epicmail: "Connected · Epicmail" with its logo, while it is connected.
-    final epicmail = epicbox == EpicboxState.online && ownRelayIsEpicmail(ref);
-    final (String word, Color color) = switch (epicbox) {
-      EpicboxState.online => (l.phoneRecvListening, t.ok),
-      EpicboxState.blocked => (l.statusEpicboxBlocked, t.risk),
-      null || EpicboxState.offline => (l.statusEpicboxOffline, t.risk),
-      EpicboxState.connecting => (l.statusEpicboxConnecting, t.dim),
-    };
+    final noMailbox = noMailboxReachable(ref.watch(mailboxListProvider), told: ref.read(mailboxListProvider.notifier).told);
+    final epicmail = !noMailbox && epicbox == EpicboxState.online && ownRelayIsEpicmail(ref);
+    final (String word, Color color) = noMailbox
+        ? (l.deskRecvNoMailbox, t.risk)
+        : switch (epicbox) {
+            EpicboxState.online => (l.phoneRecvListening, t.ok),
+            EpicboxState.blocked => (l.statusEpicboxBlocked, t.risk),
+            null || EpicboxState.offline => (l.statusEpicboxOffline, t.risk),
+            EpicboxState.connecting => (l.statusEpicboxConnecting, t.dim),
+          };
     return Semantics(
       container: true,
       liveRegion: true,
@@ -352,26 +127,40 @@ class _ListeningLine extends ConsumerWidget {
           Flexible(
             child: epicmail
                 ? EpicmailName.connected(l, style: KitType.rowSub.copyWith(color: t.dim), size: 14)
-                : Text(word, style: KitType.rowSub.copyWith(color: epicbox == EpicboxState.online ? t.dim : color)),
+                : Text(word, style: KitType.rowSub.copyWith(color: !noMailbox && epicbox == EpicboxState.online ? t.dim : color)),
           ),
+          if (noMailbox)
+            TextButton(
+              key: epic1MailboxesLinkKey,
+              onPressed: () => showMailboxesSheet(context),
+              style: TextButton.styleFrom(foregroundColor: t.accent, minimumSize: const Size(44, 44), textStyle: KitType.rowSub),
+              child: Text(l.deskMbTitle),
+            ),
         ],
       ),
     );
   }
 }
 
-/// Amount and an optional message for a link that asks an amount.
-class _AskAmountSheet extends StatefulWidget {
-  const _AskAmountSheet();
+/// An amount or a message, or both, for a request link. Make link makes it here, so an amount or
+/// a message the core refuses shows under its field.
+class _AskAmountSheet extends ConsumerStatefulWidget {
+  const _AskAmountSheet({this.current});
+
+  final Epic1Request? current;
 
   @override
-  State<_AskAmountSheet> createState() => _AskAmountSheetState();
+  ConsumerState<_AskAmountSheet> createState() => _AskAmountSheetState();
 }
 
-class _AskAmountSheetState extends State<_AskAmountSheet> {
-  final _amount = TextEditingController();
-  final _message = TextEditingController();
+class _AskAmountSheetState extends ConsumerState<_AskAmountSheet> {
+  late final _amount = TextEditingController(text: widget.current?.amount == null ? '' : formatEpic(widget.current!.amount!));
+  late final _message = TextEditingController(text: widget.current?.message ?? '');
   String? _amountError;
+  String? _messageError;
+  bool _busy = false;
+
+  bool get _given => _amount.text.trim().isNotEmpty || _message.text.trim().isNotEmpty;
 
   @override
   void dispose() {
@@ -380,26 +169,49 @@ class _AskAmountSheetState extends State<_AskAmountSheet> {
     super.dispose();
   }
 
-  void _done() {
+  Future<void> _done() async {
     final l = context.l10n;
+    final epic1 = ref.read(epic1Provider);
+    if (epic1 == null || _busy || !_given) return;
+    BigInt? amount;
+    if (_amount.text.trim().isNotEmpty) {
+      try {
+        amount = parseEpic(_amount.text);
+        if (amount == BigInt.zero) throw AmountFormatException(AmountProblem.malformed, (l) => l.amountEnterExample, _amount.text);
+      } catch (e) {
+        setState(() => _amountError = describeError(l, e));
+        return;
+      }
+    }
+    final text = _message.text.trim();
+    final message = text.isEmpty ? null : text;
+    setState(() => _busy = true);
     try {
-      final amount = parseEpic(_amount.text);
-      if (amount == BigInt.zero) throw AmountFormatException(AmountProblem.malformed, (l) => l.amountEnterExample, _amount.text);
-      final message = _message.text.trim();
-      Navigator.pop(context, (amount: amount, message: message.isEmpty ? null : message));
+      final link = await epic1.makeLink(amount: amount, message: message);
+      if (mounted) Navigator.pop(context, (link: link, amount: amount, message: message));
     } catch (e) {
-      setState(() => _amountError = describeError(l, e));
+      if (!mounted) return;
+      final onMessage = e is WalletError && e.kind == WalletErrorKind.epic1MessageInvalid;
+      setState(() {
+        _busy = false;
+        if (onMessage) {
+          _messageError = describeError(l, e);
+        } else {
+          _amountError = describeError(l, e);
+        }
+      });
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final t = context.tokens;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: KitSheet(
         title: l.phoneRecvAsk,
-        primary: KitButton(key: epic1MakeLinkKey, label: l.deskE1PhMakeLink, onPressed: _done),
+        primary: KitButton(key: epic1MakeLinkKey, label: l.deskE1PhMakeLink, busy: _busy, onPressed: _given && !_busy ? _done : null),
         secondary: KitButton(label: l.commonCancel, kind: KitButtonKind.ghost, onPressed: () => Navigator.pop(context), semanticsId: TrustIds.receiveAskCancel),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: Kit.gutter),
@@ -414,18 +226,19 @@ class _AskAmountSheetState extends State<_AskAmountSheet> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
                 decoration: InputDecoration(labelText: l.deskE1PhAmount, suffixText: epicUnit, errorText: _amountError),
-                onChanged: (_) {
-                  if (_amountError != null) setState(() => _amountError = null);
-                },
+                onChanged: (_) => setState(() => _amountError = null),
               ),
               const SizedBox(height: 12),
               TextField(
                 key: epic1MessageFieldKey,
                 controller: _message,
-                maxLength: 120,
-                decoration: InputDecoration(labelText: l.deskE1PhMessage),
+                maxLength: epic1MessageMax,
+                decoration: InputDecoration(labelText: l.deskE1PhMessage, errorText: _messageError),
+                onChanged: (_) => setState(() => _messageError = null),
                 onSubmitted: (_) => _done(),
               ),
+              const SizedBox(height: 4),
+              Text(l.deskRecvAskHelper, style: KitType.rowSub.copyWith(color: t.dim)),
             ],
           ),
         ),

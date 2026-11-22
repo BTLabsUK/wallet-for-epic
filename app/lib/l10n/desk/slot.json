@@ -31,7 +31,7 @@
   "@deskSlotPaymentIn": {
     "description": "Sidebar slot line: a payment to this wallet is confirming; '1 of 3' (confirmations) follows."
   },
-  "deskSlotPaymentsOut": "Payments on their way",
+  "deskSlotPaymentsOut": "Payments on the way",
   "@deskSlotPaymentsOut": {
     "description": "Sidebar slot line: several sent payments are confirming (the least advanced one's count follows)."
   },

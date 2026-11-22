@@ -26,3 +26,11 @@ String txMethodWord(AppLocalizations l, String? transport) {
 
 /// The name of the method an address is reached by.
 String recipientMethodWord(AppLocalizations l, RecipientKind kind) => MethodIcons.recipientFullName(l, kind);
+
+/// The name of a contact's address on its detail page, as Receive names the wallet's own:
+/// "epic1 address" and "Legacy Epicbox address"; HTTP and Tor by their method.
+String contactAddressLabel(AppLocalizations l, RecipientKind kind) => switch (kind) {
+  RecipientKind.epic1 => l.receiveEpic1Label,
+  RecipientKind.epicbox => l.settingsLegacyEpicbox,
+  _ => recipientMethodWord(l, kind),
+};

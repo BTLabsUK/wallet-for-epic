@@ -14,9 +14,9 @@ import 'theme/protocol.dart' show EdgeCard;
 import 'theme/tokens.dart';
 
 /// Home's card for a restore that has not finished ([restoreScanProvider]): the scan from
-/// block 0 running, waiting for the network, or failed with Try again. After a rebuilt
-/// database it also offers the history backup ([historyImportOfferProvider]). Nothing when
-/// neither applies.
+/// block 0 running, waiting for the network, or failed with Try again. After a start over
+/// on a damaged database it also offers the history backup ([historyImportOfferProvider]).
+/// Nothing when neither applies.
 class RestoreCard extends ConsumerWidget {
   const RestoreCard({super.key});
 

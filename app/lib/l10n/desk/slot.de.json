@@ -1,14 +1,14 @@
 {
   "deskSlotHelp": "Hilfe",
-  "deskSlotScanning": "Chain wird durchsucht",
-  "deskSlotScanWaits": "Durchsuchen wartet auf das Netzwerk",
-  "deskSlotScanStopped": "Durchsuchen angehalten",
+  "deskSlotScanning": "Blockchain wird durchsucht",
+  "deskSlotScanWaits": "Scan wartet auf das Netzwerk",
+  "deskSlotScanStopped": "Scan angehalten",
   "deskSlotTryAgain": "Erneut versuchen",
   "deskSlotSending": "Zahlung wird gesendet",
   "deskSlotPaymentOut": "Zahlung unterwegs",
-  "deskSlotPaymentIn": "Zahlung kommt an",
+  "deskSlotPaymentIn": "Zahlung trifft ein",
   "deskSlotPaymentsOut": "Zahlungen unterwegs",
-  "deskSlotPaymentsMoving": "Zahlungen bestätigen",
+  "deskSlotPaymentsMoving": "Zahlungen werden bestätigt",
   "deskSlotOf": "{done} von {needed}",
   "deskSlotWaitingBlock": "wartet auf einen Block",
   "deskSlotNodeStarting": "Lokaler Node startet",
@@ -16,5 +16,5 @@
   "deskSlotOpenRecheck": "„Guthaben neu prüfen“ öffnen",
   "deskSlotOpenSend": "Senden öffnen",
   "deskSlotOpenActivity": "In Aktivität öffnen",
-  "deskSlotNotPosted": "Zahlung nicht im Netzwerk"
+  "deskSlotNotPosted": "Zahlung nicht übertragen"
 }

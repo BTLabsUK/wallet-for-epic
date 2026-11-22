@@ -38,7 +38,6 @@ String payerWordOf(AppLocalizations l, IssuedRequest r) => r.inPerson ? l.deskE1
     RequestState.waiting => (r.inPerson ? l.deskInvIssuerWaitingInPerson : (r.byFile ? l.reqFileLead : l.deskInvIssuerWaitingText(who)), ETone.neutral),
     RequestState.paid || RequestState.confirming || RequestState.completed => (nameless ? l.deskFinPostedText : l.deskInvIssuerPaidText(who), ETone.ok),
     RequestState.notPosted => (l.deskInvIssuerNotPostedText, ETone.risk),
-    RequestState.bounced => (l.deskInvIssuerBounced(who), ETone.warn),
     _ => (l.deskInvIssuerEnded, ETone.neutral),
   };
 }
@@ -340,7 +339,6 @@ class RequestDetail extends ConsumerWidget {
               InvButton(label: l.deskInvIssuerWithdraw, kind: EBtnKind.danger, width: InvW.md, onPressed: () => showWithdrawRequest(context, ref, r)),
             if (r.state == RequestState.notPosted)
               InvButton(label: l.deskInvIssuerRepost, kind: EBtnKind.primary, width: InvW.md, onPressed: () => repostRequestPayment(context, ref, r)),
-            if (r.state == RequestState.bounced) InvButton(label: l.deskInvIssuerSendFile, width: InvW.md, tooltip: l.deskInvIssuerSoon, onPressed: null),
           ],
         ),
         // Advanced › Technical details shows the slate id; Cancel payment, a recovery, always shows.

@@ -1,7 +1,7 @@
 {
-  "phoneLinkScanSub": "Отсканируйте код на другом устройстве",
+  "phoneLinkScanSub": "Отсканируйте QR-код на другом устройстве",
   "phoneLinkShowSub": "Другое устройство отсканирует его",
-  "phoneLinkPasteSub": "Вставьте полученный код или ссылку",
+  "phoneLinkPasteSub": "Вставьте полученное приглашение",
   "phonePairUnnamedShort": "Кошелёк {code}",
-  "phonePairSeenAsEmptyShows": "Если пусто, они увидят {label}."
+  "phonePairSeenAsEmptyShows": "Если оставить пустым, контакт увидит {label}."
 }

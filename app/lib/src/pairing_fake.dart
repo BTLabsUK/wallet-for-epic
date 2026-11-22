@@ -4,9 +4,9 @@
 /// sealed files are readable JSON that only this fake opens.
 ///
 /// Tests drive the other side with [answerInvite], [confirmAnswer], [hear], [peerMatch],
-/// [peerMismatch], [neverFinished], [removedByPeer], [receiveRequest], [failPending],
+/// [peerMismatch], [neverFinished], [removedByPeer], [failPending],
 /// [changeKeys], [restoreKeys], [setRelayDown], [askRelayMove] and [emit]. With
-/// [autoAnswerAfter] set, a request is answered and an answer confirmed on their own after
+/// [autoAnswerAfter] set, a code is answered and an answer confirmed on their own after
 /// that long, as the preview wants.
 library;
 
@@ -15,16 +15,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'name_service/wire.dart' show nsHelloUnsigned, withSignature;
 import 'history/domain_check_book.dart' show DomainStatus;
-import 'key_picture.dart' show btLabsKeys, inviteKeyOf;
+import 'key_picture.dart' show inviteKeyOf;
 import 'models.dart';
 import 'pairing_api.dart';
-import 'recipient.dart';
 import 'relay_moves.dart';
 import 'sas_table.dart';
 import 'trust/policy.dart' show featureStatusNotices, statedAutomated;
-import 'wallet_service.dart' show FakeWalletSession, fakeTx;
+import 'wallet_service.dart' show FakeWalletSession;
 
 /// The fake's links: `epiccash://<path>/1/<base64url of a JSON object>`.
 String fakePairingLink(String path, Map<String, Object?> body) =>
@@ -264,8 +262,8 @@ class FakePairing implements PairingApi {
   /// The relay the fake's own codes name ("Delivered via").
   String homeRelay = mockBox;
 
-  /// This wallet's own payments address: what a request goes out from, and the key the
-  /// lower-key rule compares.
+  /// This wallet's own payments address: what its codes name, and the key the lower-key rule
+  /// compares.
   String ownAddress = fakePairedAddress('self');
 
   /// When set, [pairings] answers after this long, as the core's call does.
@@ -278,22 +276,14 @@ class FakePairing implements PairingApi {
   /// When set, [attach] takes this long, as the core's call does while it writes the record.
   Duration? attachDelay;
 
-  /// When set, the other side answers requests and confirms answers on its own after this long.
+  /// When set, the other side answers codes and confirms answers on its own after this long.
   Duration? autoAnswerAfter;
 
   /// The name the other side gives itself when it answers on its own.
   String autoAnswerName = 'Anna';
 
-  /// When set, the relay is not reachable: answers wait to go by hand, requests cannot be
-  /// posted.
+  /// When set, the relay is not reachable: answers wait to go by hand.
   bool relayUnreachable = false;
-
-  /// Epicbox is off on this wallet: a request cannot be sent ([PairingFailure.relayUnreachable]).
-  bool epicboxOff = false;
-
-  /// The Epicbox keys a request may go to: proven peers (a marked payment within 30 days and
-  /// pair requests claimed). Addresses or keys; compared by key.
-  final Set<String> provenPeers = {};
 
   /// The feature bits the other side announces when it answers ([answerInvite] default):
   /// status notices on, so the inviter waits until heard.
@@ -317,15 +307,10 @@ class FakePairing implements PairingApi {
   final List<KeptMessage> keptList = [];
   final Set<String> keptTakenOnRetry = {};
   final Map<String, PairingInvitePreview> _previews = {};
+  final Map<String, String?> _codeFrom = {};
 
   /// The standing code, apart from [records]: an unused code is no row.
   PairingRecord? standing;
-
-  /// The live requests to this wallet's address, oldest first, and the ids dismissed or
-  /// answered (replays are dropped).
-  final List<PairRequest> requestList = [];
-  final Set<String> dismissedRequests = {};
-  final Set<String> answeredRequests = {};
 
   /// Codes whose reply was opened by hand: as LEPIC, only these hold a finish link, unless
   /// the confirm could not be posted ([relayUnreachable]).
@@ -371,8 +356,8 @@ class FakePairing implements PairingApi {
     return null;
   }
 
-  /// A pairing in progress with [address]'s key: a pending code or request expecting it, a
-  /// waiting record, or a live request from it (lower-key rule applies to these).
+  /// A pairing in progress with [address]'s key: a pending code expecting it or a waiting
+  /// record (lower-key rule applies to these).
   PairingRecord? inProgressWith(String address) {
     for (final r in records) {
       if (r.state == PairingState.pendingInvite && _sameKey(r.expectAddress, address)) return r;
@@ -410,17 +395,11 @@ class FakePairing implements PairingApi {
     emit(PairingEvent(PairingEventKind.contactUpdated, pairingId: record.id));
   }
 
-  /// The key of the first BT Labs service, for [seedPaired]'s `peerEncKey`.
-  static Uint8List get serviceKey {
-    final hex = btLabsKeys.first.keyHex;
-    return Uint8List.fromList([for (var i = 0; i < hex.length; i += 2) int.parse(hex.substring(i, i + 2), radix: 16)]);
-  }
-
   /// A paired contact in one call, for tests and the preview. [state] waiting leaves the peer
   /// unheard; ended needs [endedReason]. [unproven]: made before 26.10.25, no proven address.
-  /// [peerEncKey] one of [btLabsKeys] makes a BT Labs service ([isDomainBacked]); [peerDomain] is
-  /// a claimed domain, at [domainStatus] (claimed unless given), and a proven one makes it so too;
-  /// [requestedRelay] is a move it asked for before the wallet opened, settled at the next list.
+  /// [peerDomain] is a claimed domain, at [domainStatus] (claimed unless given); a proven one
+  /// makes the contact domain-backed ([isDomainBacked]). [requestedRelay] is a move it asked
+  /// for before the wallet opened, settled at the next list.
   PairingRecord seedPaired({
     bool unproven = false,
     required String name,
@@ -441,10 +420,8 @@ class FakePairing implements PairingApi {
     List<SasWord>? sas,
     PairingEndReason? endedReason,
     int? peerFeatures,
-    bool nativeSlates = false,
     int? peerProfile,
     bool inviter = false,
-    Uint8List? peerEncKey,
     String? requestedRelay,
     String? peerDomain,
     DomainStatus? domainStatus,
@@ -473,12 +450,10 @@ class FakePairing implements PairingApi {
       peerHeardAt: state == PairingState.waiting ? null : now.subtract(const Duration(days: 3)),
       peerVerifiedAt: peerVerifiedAt,
       peerFeatures: peerFeatures ?? this.peerFeatures,
-      nativeSlates: nativeSlates,
       peerProfile: peerProfile ?? this.peerProfile,
       endedReason: ended ? (endedReason ?? PairingEndReason.peerMismatch) : null,
       endedAt: ended ? now.subtract(const Duration(hours: 1)) : null,
       relayDown: relayDown,
-      peerEncKey: peerEncKey,
       requestedRelay: requestedRelay,
       peerDomain: peerDomain,
       domainStatus: peerDomain == null ? null : domainStatus ?? DomainStatus.claimed,
@@ -611,34 +586,6 @@ class FakePairing implements PairingApi {
     emit(PairingEvent(PairingEventKind.unpaired, pairingId: id, name: _nameOf(marked)));
   }
 
-  /// A request to pair came to this wallet's address from [from] (the sender's `key@relay`),
-  /// claiming [name]. Stored and raised as [PairingEventKind.requested] unless its sender has
-  /// a live pairing, or it is not newer than the one kept for that sender; a newer one
-  /// replaces the older. Returns the stored request, or null when it was dropped.
-  PairRequest? receiveRequest({required String from, required String name, Duration expiresIn = pairingInviteExpiry, PairingParty kind = PairingParty.person}) {
-    if (recordFor(from) != null) return null;
-    final now = clock();
-    final expires = now.add(expiresIn);
-    final older = requestList.where((q) => _sameKey(q.fromAddress, from)).firstOrNull;
-    if (older != null && !expires.isAfter(older.expiresAt)) return null;
-    requestList.removeWhere((q) => _sameKey(q.fromAddress, from));
-    // 16 hex characters, as LEPIC's request ids (the invite id).
-    final id = (++_seq).toRadixString(16).padLeft(16, '0');
-    final request = PairRequest(
-      id: id,
-      fromAddress: from,
-      claimedName: name,
-      kind: kind,
-      receivedAt: now,
-      expiresAt: expires,
-      inviteLink: fakePairingLink('pair', {'t': id, 'n': name, 'e': expires.millisecondsSinceEpoch, 'k': kind.name, 'i': false, 'r': homeRelay, 'from': from}),
-    );
-    requestList.add(request);
-    if (requestList.length > 20) requestList.removeAt(0);
-    emit(PairingEvent(PairingEventKind.requested, requestId: id, sender: from, name: name));
-    return request;
-  }
-
   /// The old records a keys-changed pairing would replace, by the new pairing's id: they stay
   /// as they were, out of the list, until the user decides (RFC 7.8 after the review).
   final Map<String, PairingRecord> _superseded = {};
@@ -695,6 +642,12 @@ class FakePairing implements PairingApi {
     if (down) emit(PairingEvent(PairingEventKind.homeRelayUnreachable, pairingId: id, name: _nameOf(r)));
   }
 
+  /// The key a fake link carries as hex (see [inviteLinkFrom]'s `key`), or null.
+  static Uint8List? _keyOf(Object? hex) {
+    if (hex is! String || hex.isEmpty || hex.length.isOdd) return null;
+    return Uint8List.fromList([for (var i = 0; i < hex.length; i += 2) int.parse(hex.substring(i, i + 2), radix: 16)]);
+  }
+
   /// A code of another wallet, as its link: [openInvite] reads it. [from] is the sender's
   /// address when the code travels as a request.
   String inviteLinkFrom({
@@ -705,6 +658,7 @@ class FakePairing implements PairingApi {
     String? from,
     FakeDomain? domain,
     Duration? confirmAfter,
+    Uint8List? key,
   }) {
     final token = _id('invite');
     return fakePairingLink('pair', {
@@ -714,6 +668,7 @@ class FakePairing implements PairingApi {
       'k': kind.name,
       'r': relay ?? homeRelay,
       'from': ?from,
+      if (key != null) 'key': [for (final b in key) b.toRadixString(16).padLeft(2, '0')].join(),
       if (domain != null) ...{'d': domain.domain, 'dp': domain.proof.name, 'dt': domain.after.inMilliseconds},
       if (confirmAfter != null) 'ac': confirmAfter.inMilliseconds,
     });
@@ -796,14 +751,14 @@ class FakePairing implements PairingApi {
     return shown;
   }
 
-  PairingRecord _newCode({required String name, String? expectAddress, String? label, String? contactId, PairingWay way = PairingWay.link}) {
+  PairingRecord _newCode({required String name, String? expectAddress, String? label, String? contactId}) {
     final id = _id('invite');
     final now = clock();
     final expires = now.add(pairingInviteExpiry);
     return PairingRecord(
       id: id,
       state: PairingState.pendingInvite,
-      way: way,
+      way: PairingWay.link,
       inviter: true,
       createdAt: now,
       label: label,
@@ -844,37 +799,6 @@ class FakePairing implements PairingApi {
     _checkName(name);
     calls.add('ownName');
     return records.where((r) => r.state.isPaired || r.state == PairingState.waiting).length;
-  }
-
-  /// The requests this wallet sent, in order, as (to, name).
-  final List<({String to, String name})> sentRequests = [];
-
-  @override
-  Future<PairingRecord> requestPairing({required String toAddress, required String name, String? contactId}) async {
-    _require('requestPairing');
-    final shown = _checkName(name);
-    if (parseRecipient(toAddress).kind != RecipientKind.epicbox) {
-      throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'not an Epicbox address');
-    }
-    if (epicboxOff) throw pairingError(PairingFailure.relayUnreachable);
-    final key = epicboxKey(toAddress);
-    if (!provenPeers.any((p) => epicboxKey(p) == key)) throw pairingError(PairingFailure.peerNotProven);
-    if (recordFor(toAddress) != null) throw pairingError(PairingFailure.alreadyUsed);
-    if (inProgressWith(toAddress) != null || requestList.any((q) => _sameKey(q.fromAddress, toAddress))) {
-      throw pairingError(PairingFailure.inProgress);
-    }
-    if (relayUnreachable) throw const WalletError(kind: WalletErrorKind.transportFailed, message: 'the request could not be posted');
-    calls.add('request');
-    sentRequests.add((to: toAddress, name: shown));
-    final label = contactId == null ? null : session?.contactsValue.where((c) => c.id == contactId).firstOrNull?.name;
-    final record = _newCode(name: shown, expectAddress: toAddress, label: label, contactId: contactId, way: PairingWay.request);
-    _put(record);
-    _later(() {
-      if (!records.any((r) => r.id == record.id && r.state == PairingState.pendingInvite)) return;
-      answerInvite(record.id);
-      _later(() => hear(record.id));
-    });
-    return record;
   }
 
   /// Codes cancelled and kept hidden until they expire: a late answer is refused.
@@ -919,7 +843,7 @@ class FakePairing implements PairingApi {
     final r = _get(id);
     // A reply that came through the relay was confirmed through it too: no finish code to
     // send, unless the confirm could not be posted.
-    if (!_repliedByHand.contains(id) && !relayUnreachable && !epicboxOff) throw pairingError(PairingFailure.notFound);
+    if (!_repliedByHand.contains(id) && !relayUnreachable) throw pairingError(PairingFailure.notFound);
     return fakePairingLink('pair-confirm', {'t': r.id, 'n': r.shownName});
   }
 
@@ -938,8 +862,8 @@ class FakePairing implements PairingApi {
     if (records.any((r) => r.id == token) || standing?.id == token || _cancelled.contains(token)) throw pairingError(PairingFailure.ownCard);
     final expires = DateTime.fromMillisecondsSinceEpoch((body['e'] as num?)?.toInt() ?? 0);
     if (!clock().isBefore(expires)) throw pairingError(PairingFailure.expired);
-    // A copy of a stored request (forwarded by the linked device, or opened from its row).
-    final stored = requestList.where((q) => q.id == token).firstOrNull;
+    // The inviter's address, for the lower-key rule when codes cross.
+    _codeFrom[token] = body['from'] as String?;
     final preview = PairingInvitePreview(
       token: token,
       name: body['n'] as String? ?? '',
@@ -947,9 +871,7 @@ class FakePairing implements PairingApi {
       kind: PairingParty.values.asNameMap()[body['k']] ?? PairingParty.person,
       homeRelay: body['r'] as String? ?? homeRelay,
       wordsAvailable: !relayUnreachable,
-      fromAddress: stored?.fromAddress ?? body['from'] as String?,
-      requestId: stored?.id,
-      inviteKey: inviteKeyOf(link),
+      inviteKey: inviteKeyOf(link) ?? _keyOf(body['key']),
     );
     _previews[token] = preview;
     final domain = body['d'] as String?;
@@ -965,49 +887,6 @@ class FakePairing implements PairingApi {
   }
 
   @override
-  Future<List<PairRequest>> requests() async {
-    if (!enabled) return const [];
-    final now = clock();
-    requestList.removeWhere((q) => q.expiredAt(now));
-    return [for (final q in requestList) if (!dismissedRequests.contains(q.id) && !answeredRequests.contains(q.id)) q];
-  }
-
-  @override
-  Future<PairingInvitePreview> openRequest(String requestId) async {
-    _require('openRequest');
-    final q = requestList.where((r) => r.id == requestId).firstOrNull;
-    if (q == null) throw pairingError(PairingFailure.notFound);
-    return openInvite(q.inviteLink);
-  }
-
-  @override
-  Future<void> dismissRequest(String requestId) async {
-    _require('dismissRequest');
-    if (!requestList.any((q) => q.id == requestId)) throw pairingError(PairingFailure.notFound);
-    calls.add('dismiss');
-    dismissedRequests.add(requestId);
-  }
-
-  @override
-  Future<void> requestHandledOn(String requestId, String device) async {
-    _require('requestHandledOn');
-    final q = requestList.where((r) => r.id == requestId).firstOrNull;
-    if (q == null) throw pairingError(PairingFailure.notFound);
-    calls.add('handledOn');
-    dismissedRequests.add(requestId);
-    emit(PairingEvent(PairingEventKind.pairedElsewhere, requestId: requestId, name: device, sender: q.fromAddress));
-  }
-
-  @override
-  Future<void> takeForwardedRequest(PairRequest request) async {
-    _require('takeForwardedRequest');
-    if (request.expiredAt(clock()) || requestList.any((q) => q.id == request.id)) return;
-    calls.add('forwardedRequest');
-    requestList.add(request);
-    emit(PairingEvent(PairingEventKind.requested, requestId: request.id, sender: request.fromAddress, name: request.claimedName));
-  }
-
-  @override
   Future<PairingRecord> acceptInvite({
     required String token,
     required String name,
@@ -1018,8 +897,7 @@ class FakePairing implements PairingApi {
     final preview = _previews[token];
     if (preview == null) throw pairingError(PairingFailure.invalid);
     if (!clock().isBefore(preview.expiresAt)) throw pairingError(PairingFailure.expired);
-    if (dismissedRequests.contains(token)) throw pairingError(PairingFailure.inviteDismissed);
-    final from = preview.fromAddress;
+    final from = _codeFrom[token];
     if (from != null) {
       if (recordFor(from) != null) throw pairingError(PairingFailure.alreadyUsed);
       // Crossed codes: the pairing made by the lower key survives.
@@ -1033,20 +911,16 @@ class FakePairing implements PairingApi {
     }
     calls.add('accept');
     _previews.remove(token);
-    if (preview.requestId != null) {
-      answeredRequests.add(preview.requestId!);
-      emit(PairingEvent(PairingEventKind.requestAnswered, requestId: preview.requestId));
-    }
     final now = clock();
     final record = PairingRecord(
       id: _id('pairing'),
       state: PairingState.pendingReply,
-      way: preview.isRequest ? PairingWay.request : PairingWay.link,
+      way: PairingWay.link,
       inviter: false,
       createdAt: now,
       name: preview.name,
       kind: preview.kind,
-      caps: PairingCaps(issuesInvoices: preview.kind != PairingParty.person, sendsWithdrawals: preview.kind == PairingParty.exchange),
+      caps: PairingCaps(issuesInvoices: preview.kind != PairingParty.person),
       homeRelay: preview.homeRelay,
       contactId: contactId,
       expiresAt: now.add(pairingReplyWait),
@@ -1119,25 +993,6 @@ class FakePairing implements PairingApi {
       case PairingCheck.skip:
         return r;
     }
-  }
-
-  @override
-  Future<int> collect({PairingCollectTrigger trigger = PairingCollectTrigger.foreground, List<String>? only}) async {
-    collects.add(trigger);
-    collectedOnly.add(only);
-    if (!enabled) return 0;
-    final now = clock();
-    var taken = 0;
-    // An answer whose confirm never came in the invite's window ends as not completed (C-16);
-    // an expired request stays listed ("No answer from Anna's wallet"), until it is removed.
-    for (final r in [...records]) {
-      if (r.state == PairingState.pendingReply && r.expiredAt(now)) {
-        failPending(r.id, PairingFailure.notCompleted);
-        taken++;
-      }
-    }
-    requestList.removeWhere((q) => q.expiredAt(now));
-    return taken;
   }
 
   @override
@@ -1255,9 +1110,7 @@ class FakePairing implements PairingApi {
     final r = _get(id);
     _needsLive(r);
     if (!r.caps.paysInvoices) throw pairingError(PairingFailure.refusesInvoices);
-    if (r.state != PairingState.verified) {
-      throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'the contact cannot be sent requests');
-    }
+    if (r.state != PairingState.verified) throw pairingError(PairingFailure.notVerified);
     final s = session;
     if (s == null) throw pairingUnsupported('requestPayment');
     calls.add('request');
@@ -1296,13 +1149,6 @@ class FakePairing implements PairingApi {
     _needsLive(r);
     if (!r.seals) throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'not sealing for this contact');
     final body = base64Url.encode(utf8.encode(jsonEncode({'p': id, 's': slateJson})));
-    // Kept by the transaction, as the engine keeps a sealed send, for [plainSlate].
-    try {
-      final slateId = (jsonDecode(slateJson) as Map<String, Object?>)['id'];
-      if (slateId is String) sealedSends['s:$slateId'] = (id: id, slateJson: slateJson);
-    } on Object {
-      // Not a slate the fake can read: sealed all the same.
-    }
     calls.add('seal');
     return '$_armorHead$body$_armorFoot';
   }
@@ -1387,18 +1233,8 @@ class FakePairing implements PairingApi {
     return marked;
   }
 
-  /// Every [collect], by its trigger.
-  final List<PairingCollectTrigger> collects = [];
-
-  /// The `only` of each [collect], in step with [collects].
-  final List<List<String>?> collectedOnly = [];
-
-  @override
-  int messagesCollected = 0;
-
-  /// What [collecting] says; a test sets it.
-  @override
-  bool collecting = false;
+  /// Every [deliveryWake], by its flags.
+  final List<({bool open, bool quiet})> wakes = [];
 
   /// The pairing and slate inside sealed [text], as [openSlate] reads it.
   ({String id, String slateJson}) _inside(String text) {
@@ -1460,20 +1296,6 @@ class FakePairing implements PairingApi {
   /// engine does from the slate's payment proof.
   final Map<String, String> plainFrom = {};
 
-  /// The sealed sends by transaction key, with their slate and pairing, for [plainSlate].
-  final Map<String, ({String id, String slateJson})> sealedSends = {};
-
-  @override
-  Future<String> plainSlate(String txKey) async {
-    _require('plainSlate');
-    final sent = sealedSends[txKey];
-    if (sent == null) throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'not a sealed send');
-    calls.add('plain');
-    final r = records.where((e) => e.id == sent.id).firstOrNull;
-    if (r != null) _put(r.copyWith(seal: SealMode.degraded));
-    return sent.slateJson;
-  }
-
   @override
   Future<void> repostViaMailbox(String txKey) async {
     _require('repostViaMailbox');
@@ -1488,32 +1310,6 @@ class FakePairing implements PairingApi {
 
   @override
   Future<PairingSlate?> slateOf(String slateId) async => enabled ? slates[slateId] : null;
-
-  /// The exchange of [id] sent a withdrawal of [amount] (RFC 12.5): the wallet signed and
-  /// answered it on its own, and it waits for the exchange to post. Raises
-  /// [PairingEventKind.withdrawalFromContact]. Returns the slate id.
-  String withdrawalFrom(String id, BigInt amount, {String? reference}) {
-    final r = _get(id);
-    final s = session;
-    final slateId = _id('withdrawal');
-    s?.transactionsValue.add(
-      fakeTx(
-        id: 700 + slates.length,
-        slateId: slateId,
-        kind: TxKind.received,
-        // Signed and answered here; the exchange finalizes and posts. Not on the chain yet,
-        // so it can be cancelled, as LEPIC's received transaction can.
-        status: TxStatus.awaitingConfirmation,
-        cancellable: true,
-        createdAtUnix: clock().millisecondsSinceEpoch ~/ 1000,
-        amountCredited: amount,
-        counterparty: r.paymentsAddress,
-      ),
-    );
-    slates[slateId] = PairingSlate(pairingId: id, purpose: SlatePurpose.withdrawal, reference: reference);
-    emit(PairingEvent(PairingEventKind.withdrawalFromContact, pairingId: id, name: _nameOf(r), slateId: slateId, amount: amount));
-    return slateId;
-  }
 
   @override
   Future<int> useImportedPairings() async {
@@ -1549,7 +1345,6 @@ class FakePairing implements PairingApi {
             'verified_at': r.verifiedAt?.millisecondsSinceEpoch,
             'contact_id': r.contactId,
             'peer_features': r.peerFeatures,
-            'native_slates': r.nativeSlates,
             'peer_profile': r.peerProfile,
             'peer_heard_at': r.peerHeardAt?.millisecondsSinceEpoch,
             'peer_verified_at': r.peerVerifiedAt?.millisecondsSinceEpoch,
@@ -1586,7 +1381,6 @@ class FakePairing implements PairingApi {
           paymentsAddress: m['payments'] as String?,
           contactId: m['contact_id'] as String?,
           peerFeatures: m['peer_features'] as int? ?? 0,
-          nativeSlates: m['native_slates'] as bool? ?? false,
           peerProfile: m['peer_profile'] as int? ?? 0,
           peerHeardAt: at('peer_heard_at') ?? created,
           peerVerifiedAt: at('peer_verified_at'),
@@ -1715,20 +1509,21 @@ class FakePairing implements PairingApi {
   }
 
   @override
-  Future<int> collectPrivate({List<String>? only}) async {
-    if (!enabled) return 0;
-    calls.add('collectPrivate');
-    if (!relayUnreachable) {
-      for (final m in _outbox) {
-        m._to!._inbox.add(m);
-      }
-      _outbox.clear();
-    } else {
-      return 0;
+  Future<void> deliveryWake({bool open = false, bool quiet = false}) async {
+    wakes.add((open: open, quiet: quiet));
+    if (!enabled) return;
+    calls.add('deliveryWake');
+    final now = clock();
+    // An answer whose confirm never came in the invite's window ends as not completed (C-16).
+    for (final r in [...records]) {
+      if (r.state == PairingState.pendingReply && r.expiredAt(now)) failPending(r.id, PairingFailure.notCompleted);
     }
-    var taken = 0;
+    if (relayUnreachable) return;
+    for (final m in _outbox) {
+      m._to!._inbox.add(m);
+    }
+    _outbox.clear();
     for (final m in [..._inbox]) {
-      if (only != null && !only.contains(m.to)) continue;
       _inbox.remove(m);
       final i = _privateIndex(m.to);
       if (i < 0) continue;
@@ -1739,21 +1534,17 @@ class FakePairing implements PairingApi {
           _peers[r.id] = (fake: m.from!, id: m.fromId!);
           _putPrivate(r.copyWith(state: PairingState.paired, name: m.name, sas: fakeSasWords('private:${m.token}')));
           _deliver(m.from!, _PrivateMail.confirm(to: m.fromId!, from: this, fromId: r.id, token: m.token!));
-          taken++;
         case _MailKind.confirm:
           if (r.state != PairingState.pendingReply) continue;
           _peers[r.id] = (fake: m.from!, id: m.fromId!);
           _putPrivate(r.copyWith(state: PairingState.paired, sas: fakeSasWords('private:${m.token}'), homeRelay: _answeredOn.remove(r.id)));
-          taken++;
         case _MailKind.payload:
           if (!r.state.isPaired) continue;
           _payloads.add(PairingPayload(id: privateNet._next('payload'), pairingId: r.id, bytes: m.bytes!, receivedAt: clock()));
         case _MailKind.unpaired:
           _putPrivate(r.copyWith(state: PairingState.ended, endedReason: PairingEndReason.unpaired, endedAt: clock()));
-          taken++;
       }
     }
-    return taken;
   }
 
   @override
@@ -1785,34 +1576,9 @@ class FakePairing implements PairingApi {
     _deliver(peer.fake, _PrivateMail.payload(to: peer.id, bytes: List.unmodifiable(bytes)));
   }
 
-  /// The peer of the contact pairing [id] posts [bytes] (a name service's hello, an unlisted):
-  /// they wait for [payloads] like any other.
+  /// The peer of the contact pairing [id] posts [bytes]: they wait for [payloads] like any other.
   void receiveContactPayload(String id, List<int> bytes) {
     _payloads.add(PairingPayload(id: privateNet._next('payload'), pairingId: id, bytes: List.unmodifiable(bytes), receivedAt: clock()));
-  }
-
-  /// The peer of the contact pairing [id] is a name service and posts its hello: [bind] is the four
-  /// SAS indexes of the pairing unless given, [handle] 16 bytes; the signature is filler, for a
-  /// host whose verifier accepts it. [serviceKey] is 33 bytes.
-  void nameServiceHello(
-    String id, {
-    required Uint8List serviceKey,
-    Uint8List? handle,
-    Uint8List? bind,
-    int net = 0,
-    int issued = 1,
-    String? label,
-  }) {
-    final r = records.firstWhere((e) => e.id == id);
-    final unsigned = nsHelloUnsigned(
-      label: label,
-      net: net,
-      serviceKey: serviceKey,
-      handle: handle ?? Uint8List.fromList(List.generate(16, (i) => 0x40 + i)),
-      bind: bind ?? sasIndexesOf(r.sas)!,
-      issued: issued,
-    );
-    receiveContactPayload(id, withSignature(unsigned, Uint8List.fromList(List.filled(70, 7))));
   }
 
   @override

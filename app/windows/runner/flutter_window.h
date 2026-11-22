@@ -17,8 +17,9 @@ class FlutterWindow : public Win32Window {
  public:
   // WM_COPYDATA's dwData for a link a second start hands over (main.cpp).
   static constexpr ULONG_PTR kLinkCopyDataId = 0x45504943;  // "EPIC"
-  // The longest link taken, as the Dart side (lib/src/scan/incoming_link.dart).
-  static constexpr size_t kMaxLinkChars = 4096;
+  // The longest link taken: an epiccash://invoice/ link's cap. The Dart side holds other
+  // links to 4096 (lib/src/scan/incoming_link.dart).
+  static constexpr size_t kMaxLinkChars = 8192;
 
   // Creates a new FlutterWindow hosting a Flutter view running |project|.
   explicit FlutterWindow(const flutter::DartProject& project);

@@ -10,7 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n.dart' show LocalizedFormatException;
-import '../../../models.dart' show PairingRecord, PairingState, WalletError, WalletErrorKind, pairingFailureOf;
+import '../../../models.dart' show PairingFailure, PairingRecord, PairingState, WalletError, WalletErrorKind, pairingFailureOf;
 import '../../../network_gate.dart' show NetBlocked;
 import '../../../pairing_text.dart' show pairingFailureBody, pairingFailureText;
 import '../../../slate_files.dart' show sendFileName;
@@ -21,6 +21,7 @@ import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/pairing_state.dart';
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
+import '../pairing/pair_screens.dart' show showDeskCheckWords;
 import '../scan/desk_scan.dart' show DeskPasted, DeskScanned;
 import '../transfer/epicbox_notice.dart' show EpicboxDownNotice;
 import '../transfer/file_panels.dart' show FileChip, ResultPanel, ResultGlyph;
@@ -68,6 +69,10 @@ List<PairingRecord> deskRequestPayers(Iterable<PairingRecord> all) => [
   return (title: l.deskInvIssuerFailed, body: null);
 }
 
+/// The contact's words were not checked: the core sends requests only to verified contacts.
+bool _notVerified(Object error) =>
+    pairingFailureOf(error is InvoiceError ? error.source ?? error : error) == PairingFailure.notVerified;
+
 /// A request opened with its fields filled in (Home's field): [to] is a pairing id or a
 /// [Contact], none for a request to pick the payer later.
 class RequestArgs {
@@ -103,6 +108,9 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
   bool _submitted = false;
   bool _busy = false;
   ({String title, String? body})? _failure;
+
+  /// The pairing whose words are to be checked before it can be asked: the failure offers it.
+  String? _check;
 
   @override
   void initState() {
@@ -185,6 +193,7 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
         setState(() {
           _busy = false;
           _failure = issueInvoiceFailure(l, e, name: name);
+          _check = _notVerified(e) ? to : null;
         });
       }
     }
@@ -351,7 +360,16 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
         ),
         if (_failure != null) ...[
           SizedBox(height: Sp.x4),
-          ENotice(tone: ETone.risk, icon: EIcons.error, title: _failure!.title, text: _failure!.body),
+          ENotice(
+            tone: ETone.risk,
+            icon: EIcons.error,
+            title: _failure!.title,
+            text: _failure!.body,
+            actions: [
+              if (_check case final id?)
+                EButton(semanticsId: TrustIds.pairContactCheck, label: l.noticeCheckWords, size: EBtnSize.sm, onPressed: () => showDeskCheckWords(context, ref, id, recheck: true)),
+            ],
+          ),
         ],
         SizedBox(height: Sp.x6),
         Wrap(

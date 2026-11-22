@@ -20,14 +20,12 @@ import 'package:lepic/lepic.dart' as lepic;
 // ignore: implementation_imports
 import 'package:lepic/src/rust/api/contact.dart' as lepic_contact show sealedFileExtension;
 // ignore: implementation_imports
-import 'package:lepic/src/rust/api/in_person.dart' as lepic_in_person show inPersonQrParts, inPersonQrRead;
+import 'package:lepic/src/rust/api/in_person.dart' as lepic_in_person show inPersonLinkParse, inPersonQrParts, inPersonQrRead, inPersonRequestVerify;
 import 'package:meta/meta.dart' show visibleForTesting;
 
-import 'name_service/pins.dart' show LinkMemory;
-import 'name_service/link_payments.dart' show LinkPaymentRecords;
-import 'name_service/wire.dart' show Payreq, fromHex, toHex;
 import 'history/export.dart';
 import 'history/meta_store.dart';
+import 'history/domain_check_book.dart' show DomainCheckLog;
 import 'history/wallet_history.dart';
 import 'seed_contacts.dart';
 import 'sealed_text.dart' show isSealedText, sealedExtensionHook;
@@ -39,19 +37,20 @@ import 'finished_payment.dart';
 import 'key_picture.dart' show inviteKeyOf;
 import 'legacy/gui_contacts.dart' show AddressChecks;
 import 'listener_receives.dart';
-import 'coalesce.dart';
 import 'log.dart';
 import 'message_checks.dart';
 import 'net/lan_node_relay.dart';
 import 'net/tor_net.dart' show TorNet;
 import 'net/tor_switch.dart';
+import 'mailbox_apply.dart';
 import 'network_gate.dart';
 import 'pin_wrap.dart';
 import 'tor_build.dart';
-import 'trust/policy.dart' show PeerCompat, appHostFeatures, statedAutomated;
+import 'trust/policy.dart' show appHostFeatures, statedAutomated;
 import 'send_route.dart' show HostScope, plainHttpGoesDirect, plainHttpHeldNow, urlHostScope;
 import 'redact.dart';
 import 'relay_moves.dart';
+import 'core_refusals.dart';
 import 'sealed_file.dart';
 import 'secret_store_api.dart';
 import 'settings_file/host_settings.dart';
@@ -168,6 +167,14 @@ lepic.NodeRoute nodeRouteFor(String nodeUrl) {
   return const lepic.NodeRoute();
 }
 
+/// The log line of a payment call LEPIC refused. A refused slate also carries LEPIC's reason
+/// (a reply file, a payment already received or cancelled, a field it could not read): the
+/// screens show one text for all of them, and a problem report needs to tell them apart.
+String refusalLogLine(String what, WalletError e) {
+  final reason = e.kind == WalletErrorKind.invalidSlate ? e.message.split('\n').first.trim() : '';
+  return '$what refused: ${e.kind.name}${reason.isEmpty ? '' : ': $reason'}';
+}
+
 /// LEPIC's error as the app's. The switch is exhaustive, so a kind LEPIC adds breaks the build
 /// here instead of reaching the UI unmapped.
 WalletError mapLepicError(lepic.WalletError error) {
@@ -175,12 +182,10 @@ WalletError mapLepicError(lepic.WalletError error) {
   if (lepicPairingFailure(error.kind, error.message) case final failure?) return pairingError(failure);
   final kind = switch (error.kind) {
     lepic.WalletErrorKind.contactsOffline ||
-    lepic.WalletErrorKind.epicboxOff ||
     lepic.WalletErrorKind.invalidPairingText ||
     lepic.WalletErrorKind.inviteExpired ||
     lepic.WalletErrorKind.alreadyPaired ||
     lepic.WalletErrorKind.pairingNotFound ||
-    lepic.WalletErrorKind.pairingWordsUnavailable ||
     lepic.WalletErrorKind.sealedForAnotherWallet ||
     lepic.WalletErrorKind.sealedUnopenable ||
     lepic.WalletErrorKind.pairingWordsNotFound ||
@@ -190,11 +195,9 @@ WalletError mapLepicError(lepic.WalletError error) {
     // Pairing v3: [lepicPairingFailure] words each one above; listed so the switch stays whole.
     lepic.WalletErrorKind.otherAddress ||
     lepic.WalletErrorKind.addressProofMissing ||
-    lepic.WalletErrorKind.peerNotProven ||
     lepic.WalletErrorKind.pairingInProgress ||
     lepic.WalletErrorKind.pairingCrossed ||
     lepic.WalletErrorKind.pairingKindDiffers ||
-    lepic.WalletErrorKind.inviteDismissed ||
     lepic.WalletErrorKind.pairingEnded ||
     lepic.WalletErrorKind.pairingWaiting => WalletErrorKind.pairingFailed,
     // A payment that asked for a proof this wallet does not sign (another key's, or any for a
@@ -205,11 +208,11 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.contactNotFound ||
     // A relay move the contact did not ask for (or no longer asks for): nothing moved.
     lepic.WalletErrorKind.relayMoveNotRequested ||
-    lepic.WalletErrorKind.contactNotVerified ||
     lepic.WalletErrorKind.sealingOff ||
     lepic.WalletErrorKind.noSlateToSend ||
     lepic.WalletErrorKind.keyCheckRefused ||
-    // Reached only past lepicPairingFailure, which names it.
+    // Reached only past lepicPairingFailure, which names them.
+    lepic.WalletErrorKind.contactNotVerified ||
     lepic.WalletErrorKind.contactRefusesInvoices => WalletErrorKind.invalidArgument,
     lepic.WalletErrorKind.invalidMnemonic => WalletErrorKind.invalidMnemonic,
     lepic.WalletErrorKind.wrongPassword => WalletErrorKind.wrongPassword,
@@ -244,6 +247,7 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.urCodeTooLarge => WalletErrorKind.qrCodeTooLarge,
     lepic.WalletErrorKind.io => WalletErrorKind.io,
     lepic.WalletErrorKind.damagedDatabase => WalletErrorKind.damagedDatabase,
+    lepic.WalletErrorKind.damagedKept => WalletErrorKind.damagedKept,
     lepic.WalletErrorKind.httpUrlInvalid => WalletErrorKind.httpUrlInvalid,
     lepic.WalletErrorKind.plainHttpNotAllowed =>
       WalletErrorKind.plainHttpNotAllowed,
@@ -258,9 +262,12 @@ WalletError mapLepicError(lepic.WalletError error) {
     // wallet or a damaged one, as invalidArgument; the UI words them from that.
     lepic.WalletErrorKind.onChain ||
     lepic.WalletErrorKind.inPool ||
-    lepic.WalletErrorKind.notReleasable ||
     lepic.WalletErrorKind.foreignAppData ||
     lepic.WalletErrorKind.damagedAppData => WalletErrorKind.invalidArgument,
+    // A recovery already open, or a send whose inputs cannot pay one: the screens offer it
+    // only on a recoverable send, so this is a race.
+    lepic.WalletErrorKind.recoveryOpen => WalletErrorKind.recoveryOpen,
+    lepic.WalletErrorKind.notRecoverable => WalletErrorKind.notRecoverable,
     lepic.WalletErrorKind.invoiceNotFound => WalletErrorKind.invoiceNotFound,
     lepic.WalletErrorKind.amountMismatch => WalletErrorKind.amountMismatch,
     lepic.WalletErrorKind.invoiceAlreadyPaid =>
@@ -277,36 +284,33 @@ WalletError mapLepicError(lepic.WalletError error) {
       WalletErrorKind.restoreScanRequired,
     // Another Epic wallet's saved_txs record opened as a payment file: not one to answer.
     lepic.WalletErrorKind.savedTransaction => WalletErrorKind.savedTransaction,
-    // A native send stored and not delivered (its inputs stay locked, txId set), as notDelivered.
-    lepic.WalletErrorKind.nativeExchangeFailed => WalletErrorKind.transportFailed,
-    // An epic1 payment stored, and every relay of its link was tried.
-    lepic.WalletErrorKind.epic1NoMoreRelays => WalletErrorKind.epic1NoMoreRelays,
-    // The probe of a native peer failed before the send was made: nothing was stored and no
-    // input is locked, so there is nothing to cancel or resend. A send to this computer is
-    // refused before it is stored as well; ThisComputer may come with no txId.
-    lepic.WalletErrorKind.peerProbeFailed ||
-    lepic.WalletErrorKind.thisComputer => WalletErrorKind.transportFailed,
+    // A pay with no default mailbox in the payer's list: the step that adds the payee's
+    // mailbox reads the default list from app-config.toml.
+    lepic.WalletErrorKind.noSharedMailbox => WalletErrorKind.noSharedMailbox,
+    // Every entry of a link tried, none took the payment.
+    lepic.WalletErrorKind.epic1NoMoreRelays => WalletErrorKind.transportFailed,
     // A wallet newer than this build wrote the store: this build opens none of it, and nothing
     // changed.
     lepic.WalletErrorKind.walletTooNew => WalletErrorKind.walletTooNew,
+    // Too many outputs for one transaction: the text points to Consolidate.
+    lepic.WalletErrorKind.slateTooLarge => WalletErrorKind.slateTooLarge,
     // In-person codes and epic1 links (`epic1.dart`): each has its own line on screen.
     lepic.WalletErrorKind.inPersonNotFound || lepic.WalletErrorKind.epic1NotFound => WalletErrorKind.codeExpired,
-    lepic.WalletErrorKind.relayNotConfirmed => WalletErrorKind.relayNotConfirmed,
     lepic.WalletErrorKind.inPersonNoMailbox => WalletErrorKind.inPersonNoMailbox,
     lepic.WalletErrorKind.urCodeIncomplete => WalletErrorKind.urCodeIncomplete,
     lepic.WalletErrorKind.epic1CannotPay => WalletErrorKind.epic1CannotPay,
-    lepic.WalletErrorKind.printedLinksFull => WalletErrorKind.printedLinksFull,
-    lepic.WalletErrorKind.ownRelayLocal => WalletErrorKind.ownRelayLocal,
+    // The mailbox list (Settings › Mailboxes, the pay step that adds the payee's).
+    lepic.WalletErrorKind.mailboxInvalid => WalletErrorKind.invalidArgument,
+    lepic.WalletErrorKind.mailboxNotPublic => WalletErrorKind.mailboxLocal,
+    lepic.WalletErrorKind.mailboxListFull => WalletErrorKind.mailboxFull,
+    lepic.WalletErrorKind.lastMailbox => WalletErrorKind.mailboxLast,
     lepic.WalletErrorKind.epic1RelayInvalid => WalletErrorKind.epic1RelayInvalid,
     lepic.WalletErrorKind.epic1MessageInvalid => WalletErrorKind.epic1MessageInvalid,
     lepic.WalletErrorKind.epic1Finalized => WalletErrorKind.epic1Finalized,
     lepic.WalletErrorKind.epic1WrongNetwork => WalletErrorKind.epic1WrongNetwork,
     lepic.WalletErrorKind.notAnEpic1Link => WalletErrorKind.notAnEpic1Link,
-    // A payment to the link waits for its answer (finalize, cancel or post it to the next
-    // relay first). No screen offers that yet, so it reads as the generic error.
-    lepic.WalletErrorKind.epic1PaymentPending => WalletErrorKind.other,
-    lepic.WalletErrorKind.pinnedNoAdvert ||
-    lepic.WalletErrorKind.pinChanged => WalletErrorKind.other,
+    // An epic1 address or link of LEPIC 0.5 or earlier: nothing stored, the old format's line.
+    lepic.WalletErrorKind.earlierEpic1Address => WalletErrorKind.epic1OlderVersion,
     // Decided on by kind, never by the core's English message.
     lepic.WalletErrorKind.unsupported => WalletErrorKind.unsupported,
     lepic.WalletErrorKind.cancelled => WalletErrorKind.cancelled,
@@ -324,6 +328,16 @@ WalletError mapLepicError(lepic.WalletError error) {
   return WalletError(
     kind: kind,
     txId: error.txId,
+    setAside: error.setAside,
+    retryAfterSecs: error.retryAfterSecs,
+    // The link of an earlier release names its mailbox too; that is no refusal.
+    refusal: kind == WalletErrorKind.epic1OlderVersion ? null : postRefusalOf(error.message, mailbox: error.mailbox),
+    // The payment file refusals the screens name have no kind of their own either.
+    slateRefusal: switch (kind) {
+      WalletErrorKind.invalidSlate => slateRefusalOf(error.message),
+      WalletErrorKind.invalidArgument when isSendCancelledRefusal(error.message) => SlateRefusal.sendCancelled,
+      _ => null,
+    },
     message: split
         ? sendUnbuildable
         : error.kind == lepic.WalletErrorKind.nothingToConsolidate
@@ -371,23 +385,6 @@ StoreOpenOutcome lepicStoreOpen(lepic.StoreAtRest s) {
   };
 }
 
-/// LEPIC's `PeerCompat` as the app's: the stored facts only; what follows from them (LEPIC's
-/// `lepic`, `notices`, `fresh`) the trust policy derives itself from the same dates. Null for a
-/// key nothing is known about (everything unset), so the policy sees no row at all.
-PeerCompat? lepicPeerCompat(lepic.PeerCompat c) {
-  if (c.lastMarkedAtMs == null && c.lastUnmarkedAtMs == null && c.featuresAtMs == null && c.claimed == 0 && c.works == 0) {
-    return null;
-  }
-  DateTime? at(int? ms) => ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
-  return PeerCompat(
-    lastMarkedAt: at(c.lastMarkedAtMs),
-    lastUnmarkedAt: at(c.lastUnmarkedAtMs),
-    claimed: c.claimed,
-    works: c.works,
-    featuresAt: at(c.featuresAtMs),
-  );
-}
-
 T _guardSync<T>(T Function() call) {
   try {
     return call();
@@ -416,10 +413,17 @@ Stream<T> _netStream<T>(String what, Stream<T> Function() make) => NetGate.restr
     ? Stream.error(NetBlocked(NetGate.mode, what))
     : _guardStream(make());
 
-/// [_netGuard] for a call over Epicbox (a send, a resend, an invoice): refused by the mode and
+/// [_netGuard] for a call over classic Epicbox (a send, a resend, a drain): refused by the mode and
 /// with the Epicbox switch off ([NetGate.checkEpicbox]).
 Future<T> _epicboxGuard<T>(String what, Future<T> Function() call) async {
   NetGate.checkEpicbox(what);
+  return _guard(call);
+}
+
+/// [_guard] for a call to a mailbox (contacts, epic1 links, in-person answers): refused only by
+/// the network mode ([NetGate.checkMailboxes]), never by the Epicbox switch.
+Future<T> _mailboxGuard<T>(String what, Future<T> Function() call) async {
+  NetGate.checkMailboxes(what);
   return _guard(call);
 }
 
@@ -539,11 +543,9 @@ TorEvent lepicTorEvent(lepic.TorEvent e) => TorEvent(
   socksPort: e.socksPort,
 );
 
-/// LEPIC's listener event as the app's, or null for `invoiceBounced`, which is an issuer
-/// event: the session handles it ([lepicListenerBounce]) and the listener's own stream does
-/// not show it. `repeated` stays apart from `received`: it is a slate answered before, not a
-/// new payment.
-ListenerEvent? lepicListenerEvent(lepic.ListenerEvent e) {
+/// LEPIC's listener event as the app's. `repeated` stays apart from `received`: it is a slate
+/// answered before, not a new payment.
+ListenerEvent lepicListenerEvent(lepic.ListenerEvent e) {
   final kind = switch (e.kind) {
     lepic.ListenerEventKind.connected => ListenerEventKind.connected,
     lepic.ListenerEventKind.disconnected => ListenerEventKind.disconnected,
@@ -552,26 +554,16 @@ ListenerEvent? lepicListenerEvent(lepic.ListenerEvent e) {
     lepic.ListenerEventKind.finalized => ListenerEventKind.finalized,
     lepic.ListenerEventKind.error => ListenerEventKind.error,
     lepic.ListenerEventKind.stopped => ListenerEventKind.stopped,
-    lepic.ListenerEventKind.invoiceBounced => null,
   };
-  return kind == null
-      ? null
-      : ListenerEvent(
-          kind: kind,
-          slateId: e.slateId,
-          txId: e.txId,
-          message: e.message,
-          reason: e.reason,
-          retryInMs: e.retryInMs?.toInt(),
-        );
+  return ListenerEvent(
+    kind: kind,
+    txId: e.txId,
+    message: e.message,
+    reason: e.reason,
+    retryInMs: e.retryInMs?.toInt(),
+  );
 }
 
-/// The slate id of the issued invoice a listener event says came back unpaid, or null for
-/// any other event.
-String? lepicListenerBounce(lepic.ListenerEvent e) =>
-    e.kind == lepic.ListenerEventKind.invoiceBounced ? e.slateId : null;
-
-/// LEPIC's view of a peer as the app's.
 /// The app's send options as LEPIC's. Strategy All spends every output, a consolidating
 /// send, so its change is always one output, whatever count it was given.
 /// [exclude]: commitments no coin selection may take (coins another linked device holds).
@@ -660,6 +652,23 @@ List<SlateMessage> lepicMessages(List<lepic.SlateMessage> messages) => [
     ),
 ];
 
+/// LEPIC's recovery of a send as the app's.
+TxRecovery? lepicRecovery(lepic.TransactionRecovery? r) => r == null
+    ? null
+    : TxRecovery(
+        state: switch (r.state) {
+          lepic.RecoveryState.uncertain => RecoveryState.uncertain,
+          lepic.RecoveryState.posted => RecoveryState.posted,
+          lepic.RecoveryState.confirming => RecoveryState.confirming,
+          lepic.RecoveryState.done => RecoveryState.done,
+          lepic.RecoveryState.failed => RecoveryState.failed,
+        },
+        confirmations: r.confirmations.toInt(),
+        needed: r.needed.toInt(),
+        fee: r.fee,
+        error: r.error,
+      );
+
 /// A message as LEPIC takes it: trimmed, and none when blank.
 String? _message(String? text) {
   final t = text?.trim() ?? '';
@@ -698,10 +707,12 @@ PendingInvoice lepicContactInvoice(lepic.ContactInvoiceView i) {
 /// issued), which the app, a payer only, does not show. The app's own `declined` comes from
 /// [LepicWalletSession.declineInvoice].
 InvoiceEvent? lepicInvoiceEvent(lepic.WalletEvent e) {
+  if (e.kind == lepic.WalletEventKind.recoveryChanged) {
+    return const InvoiceEvent(kind: InvoiceEventKind.recoveryChanged, slateId: '');
+  }
   final slateId = e.slateId;
   if (slateId == null) return null;
   final kind = switch (e.kind) {
-    lepic.WalletEventKind.invoiceReceived => InvoiceEventKind.received,
     lepic.WalletEventKind.invoicePosted => InvoiceEventKind.posted,
     lepic.WalletEventKind.invoiceWithdrawn => InvoiceEventKind.withdrawn,
     lepic.WalletEventKind.invoiceExpired when e.txId == null =>
@@ -716,8 +727,11 @@ InvoiceEvent? lepicInvoiceEvent(lepic.WalletEvent e) {
     // The sender of a payment this wallet answered reports it cancelled: LEPIC checked who and
     // cancelled nothing; the app releases it (sender_cancel.dart).
     lepic.WalletEventKind.paymentCancelled => InvoiceEventKind.paymentCancelled,
-    // The receiver of a send this wallet made refused it unanswered: LEPIC cancelled the send.
+    // The receiver of a send this wallet made refused it unanswered: LEPIC erased the send.
     lepic.WalletEventKind.paymentDeclined => InvoiceEventKind.paymentDeclined,
+    lepic.WalletEventKind.deliveryChanged => InvoiceEventKind.deliveryChanged,
+    // A new payment to this wallet refused at a limit on waiting receipts: advisory.
+    lepic.WalletEventKind.paymentRefused => InvoiceEventKind.paymentRefused,
     _ => null,
   };
   if (kind == null) return null;
@@ -728,6 +742,14 @@ InvoiceEvent? lepicInvoiceEvent(lepic.WalletEvent e) {
         kind == InvoiceEventKind.posted || kind == InvoiceEventKind.paymentPosted
         ? e.kernelExcess
         : null,
+    receiptCap: kind != InvoiceEventKind.paymentRefused
+        ? null
+        : switch (e.receiptCap) {
+            lepic.ReceiptCap.perSender => ReceiptCap.perSender,
+            lepic.ReceiptCap.total => ReceiptCap.total,
+            null => null,
+          },
+    sender: kind == InvoiceEventKind.paymentRefused ? e.sender : null,
   );
 }
 
@@ -744,7 +766,6 @@ InvoiceEvent? lepicInvoiceEvent(lepic.WalletEvent e) {
     lepic.WalletEventKind.invoiceDeclined => IssuedInvoiceState.declined,
     lepic.WalletEventKind.invoiceExpired when e.txId != null =>
       IssuedInvoiceState.expired,
-    lepic.WalletEventKind.invoiceBounced => IssuedInvoiceState.bounced,
     _ => null,
   };
   return state == null ? null : (slateId: slateId, state: state);
@@ -891,10 +912,17 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool pos
         outgoing &&
         d.status == lepic.TxStatus.sent &&
         resendTransports.contains(d.transport),
-    releasable: d.releasable,
+    recoverable: d.recoverable,
+    recovery: lepicRecovery(d.recovery),
     relayCancellable: d.relayCancellable,
-    cancelReason: d.status == lepic.TxStatus.expired
-        ? CancelReason.expiry
+    cancelReason: d.cancelledReason == lepic.CancelledReason.recovered
+        ? CancelReason.recovered
+        : d.status == lepic.TxStatus.expired
+        ? switch (d.expiredReason) {
+            lepic.ExpiredReason.notMined => CancelReason.expiryNotMined,
+            lepic.ExpiredReason.rejectedByNode => CancelReason.expiryRefused,
+            lepic.ExpiredReason.noAnswer || null => CancelReason.expiry,
+          }
         : null,
     statusDetail: imported == null ? null : importedDetail(d, imported),
     flow: switch (d.flow) {
@@ -916,7 +944,22 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool pos
     receiverDeclinedAtUnix: d.receiverDeclinedAtMs == null
         ? null
         : d.receiverDeclinedAtMs! ~/ 1000,
+    unansweredAtUnix: d.unansweredAtMs == null ? null : d.unansweredAtMs! ~/ 1000,
     pairingId: pairingId,
+    // A payment that came to this wallet's epic1 address: a link's payment unless the history
+    // file says it was taken in person (the merge prefers that mark).
+    epic1Via: !outgoing && d.receivedAtEpic1 ? Epic1Via.link : null,
+    delivery: switch (d.delivery?.state) {
+      lepic.DeliveryState.queued => TxDelivery.waiting,
+      lepic.DeliveryState.sent => TxDelivery.sent,
+      lepic.DeliveryState.uncertain => TxDelivery.uncertain,
+      lepic.DeliveryState.failed => TxDelivery.failed,
+      null => null,
+    },
+    nodePost: switch (d.post) {
+      final p? => (reason: p.lastError, nextHeight: p.nextAttemptHeight?.toInt()),
+      null => null,
+    },
   );
 }
 
@@ -1175,6 +1218,7 @@ class LepicWalletService implements WalletService {
       torConnectTimeoutS: c.number('epicbox.tor_connect_timeout_s'),
       onionDiscoveryTimeoutS: c.number('epicbox.onion_discovery_timeout_s'),
       onionDiscoveryRetryS: c.number('epicbox.onion_discovery_retry_s'),
+      collectEveryS: c.number('epicbox.collect_every_s'),
     ),
     http: lepic.HttpTuning(
       headerTimeoutS: c.number('http.header_timeout_s'),
@@ -1304,21 +1348,6 @@ class LepicWalletService implements WalletService {
         ),
       );
 
-  /// The open wallet's rows: null while no wallet is open, for an address LEPIC refuses (it
-  /// does not parse, or is on the other network) and for a key nothing is known about. The
-  /// trust policy treats null as the safe default.
-  @override
-  Future<PeerCompat?> peerCompat(String address) async {
-    final session = _open;
-    if (session == null) return null;
-    try {
-      return await session.peerCompat(address);
-    } on WalletError catch (e) {
-      if (e.kind == WalletErrorKind.invalidArgument) return null;
-      rethrow;
-    }
-  }
-
   @override
   Future<SlateInfo> inspectSlate({required String json}) => _guard(
     () async => lepicSlateInfo(
@@ -1355,25 +1384,6 @@ class LepicWalletService implements WalletService {
   @override
   bool validateEpicboxAddress({required String address}) => lepic
       .validateEpicboxAddress(address: lepicEpicboxAddress(address), chain: _lepicChain(_chain));
-
-  @override
-  Future<bool> verifyListingSignature(
-    String publicKeyText,
-    String domain,
-    Uint8List message,
-    Uint8List der,
-  ) async {
-    try {
-      return lepic.verifyAddressSignatureAt(
-        publicKey: publicKeyText,
-        domain: domain,
-        message: message,
-        signature: toHex(der),
-      );
-    } on Object {
-      return false;
-    }
-  }
 
   @override
   bool epicboxAddressOtherChain({required String address}) =>
@@ -1478,6 +1488,22 @@ class LepicWalletService implements WalletService {
     ),
   );
 
+  @override
+  Future<WalletSession> startOver({
+    required WalletConfig config,
+    required String password,
+  }) => _guard(
+    () async => _session(
+      config,
+      await lepic.EpicWallet.startOver(
+        runtime: _runtime,
+        config: await _config(config),
+        store: await _store(config),
+        password: password,
+      ),
+    ),
+  );
+
   /// [wallet] with its history archive, `<dataDir>/wfe_meta.json`. A wallet whose archive
   /// cannot be read is closed again.
   Future<LepicWalletSession> _session(
@@ -1499,16 +1525,7 @@ class LepicWalletService implements WalletService {
       ))
         ..nodeUrl = config.nodeUrl
         ..nodeApiSecret = config.nodeApiSecret;
-      await session.readStoreOpen();
-      session.retireNativeDirect();
-      // The open wallet, for [peerCompat]; forgotten when the session goes. A session opened
-      // beside one still alive (another wallet opened for a moment) hands it back on dispose.
-      final previous = _open;
-      _open = session;
-      session.onDispose = () {
-        if (!identical(_open, session)) return;
-        _open = previous != null && previous.onDispose != null ? previous : null;
-      };
+      await session.opened();
       return session;
     } catch (_) {
       await contacts?.detach(walletId, sealer);
@@ -1517,9 +1534,6 @@ class LepicWalletService implements WalletService {
       rethrow;
     }
   }
-
-  /// The session opened last and not disposed yet, whose store [peerCompat] reads.
-  LepicWalletSession? _open;
 
   /// The address book of [chain]'s wallets, sealed, with this wallet attached; null without
   /// [contactsDir]. A book that cannot be read (its folder unreadable) never keeps a wallet from
@@ -1566,7 +1580,29 @@ class LepicWalletService implements WalletService {
     required WalletConfig config,
     required String pin,
     required String sealedPassword,
-  }) async {
+  }) => _openWithPin(config, pin, sealedPassword, lepic.EpicWallet.openWithPin);
+
+  /// As [openWithPin], Keystore refusal included: the two share the PIN's attempts.
+  @override
+  Future<WalletSession> startOverWithPin({
+    required WalletConfig config,
+    required String pin,
+    required String sealedPassword,
+  }) => _openWithPin(config, pin, sealedPassword, lepic.EpicWallet.startOverWithPin);
+
+  Future<WalletSession> _openWithPin(
+    WalletConfig config,
+    String pin,
+    String sealedPassword,
+    Future<lepic.EpicWallet> Function({
+      required lepic.LepicRuntime runtime,
+      required lepic.WalletConfig config,
+      required lepic.AppSecretStore store,
+      required String pin,
+      required String sealedPassword,
+    })
+    openWallet,
+  ) async {
     _RefusalWatch? store;
     try {
       return await _guard(() async {
@@ -1574,7 +1610,7 @@ class LepicWalletService implements WalletService {
         final watched = store = _RefusalWatch(await _storeKeys(config));
         return _session(
           config,
-          await lepic.EpicWallet.openWithPin(
+          await openWallet(
             runtime: _runtime,
             config: walletConfig,
             store: lepic.lepicSecretStore(watched),
@@ -1702,9 +1738,21 @@ class LepicWalletSession
     // The record as it was before this session's first refresh replaces it.
     final at = _history.lastActivity?.atUnix;
     _lastActivityAtOpen = at == null ? null : DateTime.fromMillisecondsSinceEpoch(at * 1000, isUtc: true);
-    // Both checks go over Epicbox: once it is off (its switch, Node only, Kill switch), what
-    // they last found or failed is not shown.
-    _gateWatch = [NetGate.epicboxSwitch.listen((_) => _forgetChecksOff()), NetGate.changes.listen((_) => _forgetChecksOff())];
+    // The drain goes over the classic Epicbox address, the collect over the mailboxes: once
+    // its transport is off ([NetGate.epicboxOff], [NetGate.mailboxesOff]), what it last found
+    // or failed is not shown.
+    // The delivery loop follows the mode: every change sets it again (the Epicbox switch
+    // leaves it as it is).
+    _gateWatch = [
+      NetGate.epicboxSwitch.listen((_) {
+        _forgetChecksOff();
+        applyDelivery();
+      }),
+      NetGate.changes.listen((_) {
+        _forgetChecksOff();
+        applyDelivery();
+      }),
+    ];
     // Retry: the drain and a full look at the contacts, each failure shown at once.
     checks.retrier = () async {
       try {
@@ -1712,17 +1760,19 @@ class LepicWalletSession
       } on Object catch (error) {
         logWarn('invoices', 'payments drain failed: ${error.runtimeType}');
       }
-      if (_pairing.supported) await _pairing.collect(trigger: PairingCollectTrigger.pull);
+      await _pairing.deliveryWake();
     };
+    // LEPIC's events are heard from the open on, before any screen asks.
+    _watchEvents();
   }
 
   late final List<StreamSubscription<Object?>> _gateWatch;
 
+  /// A check's result goes when its transport is off: the classic drain with the Epicbox
+  /// switch or the mode, the mailbox collect with the mode.
   void _forgetChecksOff() {
-    if (!NetGate.epicboxOff) return;
-    for (final s in CheckSource.values) {
-      checks.forget(s);
-    }
+    if (NetGate.epicboxOff) checks.forget(CheckSource.drain);
+    if (NetGate.mailboxesOff) checks.forget(CheckSource.collect);
   }
 
   @override
@@ -1731,8 +1781,8 @@ class LepicWalletSession
   @override
   late final Boosts boosts = _LepicBoosts(_wallet);
 
-  /// A payment step whose answer comes through the contacts' mailboxes: they are collected
-  /// every 5 s for 2 min, as `lepic serve` does.
+  /// A payment step whose answer comes through the contacts' mailboxes: the core's delivery
+  /// loop ticks at least every 5 s for 2 min.
   void _collectSoon() => boosts.boost(Poller.relays, const Duration(minutes: 2), boostMinInterval);
 
   /// The node the wallet uses (open, then [setServers]). Offline still lets a refresh, a scan
@@ -1751,7 +1801,7 @@ class LepicWalletSession
     try {
       return await _guard(call);
     } on WalletError catch (e) {
-      logInfo('wallet', '$what refused: ${e.kind.name}');
+      logInfo('wallet', refusalLogLine(what, e));
       rethrow;
     }
   }
@@ -1818,17 +1868,54 @@ class LepicWalletSession
     if (_storeOpen != StoreOpenOutcome.plainFallback) await _retirePlainCopies();
   }
 
-  /// The experimental "epic1 payments" switch (before epic1 became a payment method) stored
-  /// LEPIC's `native_direct`. Nothing sets it now: epic1 links, in-person codes and epic1 files
-  /// work without it. A wallet that stored it on has it stored off here, so every wallet sends
-  /// the same slates to its contacts and to Link addresses from its next unlock.
+  /// What every open does before the session is handed out: the store's state, the mailbox
+  /// list set ([applyMailboxes]) and delivery started.
   @visibleForTesting
-  void retireNativeDirect() {
+  Future<void> opened() async {
+    await readStoreOpen();
     try {
-      if (_wallet.nativeDirect()) _wallet.setNativeDirect(enabled: false);
-    } on Object catch (error) {
-      logWarn('epic1', 'native_direct not read: ${error is lepic.WalletError ? error.kind.name : error.runtimeType}');
+      applyMailboxes(epic1Wallet, hostSettings);
+    } on WalletError catch (error) {
+      logWarn('mailboxes', 'list not set: ${error.kind.name}');
     }
+    applyDelivery();
+    _watchMailboxes();
+  }
+
+  /// Starts, keeps or ends the session's delivery loop in the mode the network gate gives
+  /// ([lepicRelayMode]). A new session has no loop until this runs; a lock ends it. A failure
+  /// (a locked wallet, no Epicbox server configured) is logged only.
+  @visibleForTesting
+  void applyDelivery() {
+    if (_wallet.isDisposed) return;
+    try {
+      _wallet.setDelivery(mode: lepicRelayMode());
+    } on lepic.WalletError catch (error) {
+      logWarn('relays', 'delivery mode not set: ${error.kind.name}');
+    }
+  }
+
+  /// Tells [_LepicEpic1.mailboxesChanged]: the list was set or edited, or a push session moved
+  /// (a mailbox's health may read differently).
+  final StreamController<void> _mailboxChanges = StreamController<void>.broadcast();
+
+  /// LEPIC said no mailbox of the list can be reached, and none has come back since.
+  bool _noneReachable = false;
+  StreamSubscription<lepic.EpicboxSessionEvent>? _mailboxSessions;
+
+  /// Follows the push sessions for the mailbox list's health, from the open to [dispose].
+  void _watchMailboxes() {
+    if (_mailboxSessions != null || _wallet.isDisposed) return;
+    _mailboxSessions = _wallet.watchEpicboxSessions().listen(
+      (e) {
+        if (e.kind == lepic.EpicboxSessionEventKind.noneReachable) _noneReachable = true;
+        if (e.kind == lepic.EpicboxSessionEventKind.mailboxBack) _noneReachable = false;
+        _mailboxChanges.add(null);
+      },
+      // No Epicbox relay configured: the list has no health to follow.
+      onError: (Object error) => logWarn('mailboxes', 'sessions not followed: ${error.runtimeType}'),
+      cancelOnError: true,
+    );
   }
 
   /// Days an `after-rollback` plain database is kept before [_retirePlainCopies] deletes it, so
@@ -1880,15 +1967,12 @@ class LepicWalletSession
   final lepic.EpicWallet _wallet;
   final WalletHistory _history;
 
-  /// Told once, first thing in [dispose]: the service drops its handle on this session.
-  void Function()? onDispose;
-
   @override
   void dispose() {
-    onDispose?.call();
-    onDispose = null;
     _walletEvents?.cancel();
     _walletEvents = null;
+    unawaited(_mailboxSessions?.cancel());
+    _mailboxSessions = null;
     for (final w in _gateWatch) {
       unawaited(w.cancel());
     }
@@ -1896,7 +1980,6 @@ class LepicWalletSession
     _invoiceEvents.close();
     _issuerEvents.close();
     checks.dispose();
-    _unmatched.close();
     _history.close();
     final detach = _detachBook;
     _detachBook = null;
@@ -2063,31 +2146,6 @@ class LepicWalletSession
   @override
   late final Epic1Wallet epic1Wallet = _LepicEpic1(this);
 
-  /// An answer to a payment that came to a link is posted after each collect: the payer's
-  /// own link named the mailbox, so no one is asked ([Epic1Wallet.postAnswer] with `relayOk`). One
-  /// run at a time; a failure is logged and the next collect tries again.
-  Future<void> _postEpic1Answers() async {
-    if (_postingAnswers || _wallet.isDisposed) return;
-    if (lepicRelayMode() != lepic.ContactRelayMode.online) return;
-    _postingAnswers = true;
-    try {
-      for (final a in await _wallet.epic1Answers(relayMode: lepic.ContactRelayMode.online)) {
-        if (a.posted || a.host == null) continue;
-        try {
-          await _wallet.epic1PostAnswer(slateId: a.slateId, relayOk: true, relayMode: lepic.ContactRelayMode.online);
-        } on lepic.WalletError catch (error) {
-          logWarn('epic1', 'answer not posted: ${error.kind.name}');
-        }
-      }
-    } on lepic.WalletError catch (error) {
-      logWarn('epic1', 'answers not read: ${error.kind.name}');
-    } finally {
-      _postingAnswers = false;
-    }
-  }
-
-  bool _postingAnswers = false;
-
   /// The stored row of [txId], as the history shows it. Only its own pairing is asked: the
   /// history takes a row's pairing from that row alone.
   Future<TxEntry> _entry(int txId) async {
@@ -2187,18 +2245,6 @@ class LepicWalletSession
     };
   });
 
-  /// What LEPIC learned about the key at [address] ([lepicPeerCompat]); null for a key nothing
-  /// is known about. Throws [WalletErrorKind.invalidArgument] for an address LEPIC refuses.
-  Future<PeerCompat?> peerCompat(String address) =>
-      _guard(() async => lepicPeerCompat(await _wallet.peerCompat(address: address)));
-
-  @override
-  Future<void> forgetPeers({required Duration olderThan}) => _guard(() async {
-    final forgotten = await _wallet.forgetPeers(olderThanDays: olderThan.inDays);
-    // A count only: the keys themselves never reach the log.
-    if (forgotten > 0) logDebug('trust', 'forgot $forgotten silent peers');
-  });
-
   @override
   Future<void> repostTransaction({required String key}) =>
       _nodeGuard('repost', () async {
@@ -2227,8 +2273,17 @@ class LepicWalletSession
   }
 
   @override
-  Future<void> releaseStuckSend({required String key}) =>
-      _nodeNetGuard('release', () async => _wallet.releaseTransaction(txId: await _txIdOf(key)));
+  Future<void> recoverTransaction({required String key}) => _nodeNetGuard('recover', () async {
+    try {
+      await _wallet.recoverTransaction(txId: await _txIdOf(key));
+    } on lepic.WalletError catch (e) {
+      // The node holds the send: it can no longer be recovered.
+      if (e.kind == lepic.WalletErrorKind.onChain || e.kind == lepic.WalletErrorKind.inPool) {
+        throw WalletError(kind: WalletErrorKind.notRecoverable, message: e.message);
+      }
+      rethrow;
+    }
+  });
 
   /// The amount [estimateMax] last returned. A send of exactly the wallet's current maximum is
   /// a send-all and takes every coin into one change output, as the max estimate did, so fee
@@ -2521,29 +2576,13 @@ class LepicWalletSession
   @override
   Stream<ListenerEvent> startListener() => _epicboxStream('listener', () => _listenerEvents(_wallet.startListener()));
 
-  Stream<ListenerEvent> _listenerEvents(Stream<lepic.ListenerEvent> events) => events.expand((e) {
-    final bounced = lepicListenerBounce(e);
-    if (bounced != null) _onBounce(bounced);
-    final event = lepicListenerEvent(e);
-    return event == null ? const <ListenerEvent>[] : [event];
-  });
+  Stream<ListenerEvent> _listenerEvents(Stream<lepic.ListenerEvent> events) => events.map(lepicListenerEvent);
 
   @override
   Stream<ListenerEvent> startListenerVia({required String group, int? waitingEveryS}) => _epicboxStream(
     'listener',
     () => _listenerEvents(_wallet.startListenerVia(via: lepic.ListenVia(group: group, waitingEveryS: waitingEveryS))),
   );
-
-  @override
-  Future<void> contactsPushStart({required String group, int? waitingEveryS}) => _epicboxGuard(
-    'contacts push',
-    () => _wallet.contactsPushStart(via: lepic.ListenVia(group: group, waitingEveryS: waitingEveryS)),
-  );
-
-  @override
-  Future<void> contactsPushStop() async {
-    if (!_wallet.isDisposed) await _guard(_wallet.contactsPushStop);
-  }
 
   @override
   List<PushSession> pushSessions() => _wallet.isDisposed
@@ -2657,18 +2696,6 @@ class LepicWalletSession
     if (bytes == null) return false;
     return _guard(() => _wallet.deviceLinkVerify(transcript: transcript, signature: bytes));
   }
-
-  final StreamController<UnmatchedNotice> _unmatched = StreamController<UnmatchedNotice>.broadcast();
-
-  @override
-  Stream<UnmatchedNotice> unmatchedNotices() {
-    _watchEvents();
-    return _unmatched.stream;
-  }
-
-  @override
-  Future<bool> applyForwardedNotice({required String sender, required String notice}) =>
-      _guard(() => _wallet.noticeApplyForwarded(sender: sender, notice: notice));
 
   static String _hexOf(List<int> bytes) => [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')].join();
 
@@ -2980,7 +3007,7 @@ class LepicWalletSession
     };
     if (fresh.isEmpty) return;
     try {
-      final answered = {for (final a in await _wallet.epic1Answers(relayMode: lepicRelayMode())) a.slateId};
+      final answered = {for (final a in await _wallet.epic1Answers()) a.slateId};
       _epic1Looked.addAll(fresh);
       await _history.recordEpic1(fresh.where(answered.contains), Epic1Via.link);
     } on Object catch (e) {
@@ -3045,16 +3072,6 @@ class LepicWalletSession
 
   @override
   Chain get chain => _history.chain;
-
-  @override
-  LinkMemory linkMemory() => _history.linkMemory();
-
-  @override
-  Future<void> recordLinkPayment(Payreq request, int paidAt, {String? txId}) =>
-      _history.recordLinkPayment(request, paidAt, txId: txId);
-
-  @override
-  LinkPaymentRecords linkPaymentRecords({void Function()? onChange}) => _history.linkPaymentRecords(onChange: onChange);
 
   /// The history as a `.wfeh` file LEPIC seals under a key from the seed, so only a wallet
   /// with the same recovery phrase opens it.
@@ -3198,6 +3215,9 @@ class LepicWalletSession
   /// Slates LEPIC reported as unknown in this session, so a redelivered one is told once.
   final Set<String> _unknownSlates = {};
 
+  /// Payments refused at a limit on waiting receipts that the user was already told about.
+  final Set<String> _refusedSlates = {};
+
   /// Invoices this wallet was asked to pay and has not answered: LEPIC deletes a waiting one
   /// it withdraws, so only this tells a real withdraw from an event about something else.
   final Set<String> _waitingSlates = {};
@@ -3213,7 +3233,7 @@ class LepicWalletSession
     return result;
   }
 
-  /// Subscribes to LEPIC's events on the first invoice call, so a notice found by a collect
+  /// Subscribes to LEPIC's events at the wallet's open, so a notice found by a collect
   /// updates the archive before the app's event goes out.
   void _watchEvents() {
     if (_walletEvents != null || _wallet.isDisposed) return;
@@ -3244,14 +3264,6 @@ class LepicWalletSession
     if (e.kind == lepic.WalletEventKind.missed) {
       logWarn('wallet', 'events missed: ${e.missed}');
       _pairing.eventsMissed();
-      return;
-    }
-    // For the linked device only: nothing here holds its slate, and nothing verified it.
-    if (e.kind == lepic.WalletEventKind.noticeUnmatched) {
-      final (slate, kind, sender, notice) = (e.slateId, e.noticeKind, e.sender, e.notice);
-      if (slate != null && kind != null && sender != null && notice != null && !_unmatched.isClosed) {
-        _unmatched.add(UnmatchedNotice(slateId: slate, kind: kind, sender: sender, notice: notice));
-      }
       return;
     }
     // LEPIC may have linked a row to its pairing meanwhile.
@@ -3316,9 +3328,14 @@ class LepicWalletSession
           if (!_unknownSlates.add(event.slateId)) return;
         case InvoiceEventKind.paymentPosted ||
             InvoiceEventKind.paymentCancelled ||
-            InvoiceEventKind.paymentDeclined:
+            InvoiceEventKind.paymentDeclined ||
+            InvoiceEventKind.recoveryChanged ||
+            InvoiceEventKind.deliveryChanged:
           // LEPIC raises it once per payment and records the report itself.
           break;
+        case InvoiceEventKind.paymentRefused:
+          // A relay that offers the payment again raises it again: one notice per slate.
+          if (!_refusedSlates.add(event.slateId)) return;
       }
     } on WalletError catch (error) {
       logWarn(
@@ -3354,7 +3371,6 @@ class LepicWalletSession
 
   /// A request as a file for anyone (I1), kept as an issued invoice waiting for its payer.
   Future<Slate> _issueFile({required BigInt amount, String? message}) => _nodeGuard('request file', () async {
-    _watchEvents();
     if (amount <= BigInt.zero) {
       throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'the amount must be above zero');
     }
@@ -3374,15 +3390,14 @@ class LepicWalletSession
   @override
   PairingApi get pairing => _pairing;
 
-  /// Invoices come only from paired contacts (RFC 0002 11): an open collect of their
-  /// mailboxes, then the sweep.
+  /// Invoices come only from paired contacts (RFC 0002 11): their mailboxes read now, then the
+  /// sweep.
   @override
-  Future<InvoiceCollectReport> collectInvoices() => _epicboxGuard('invoice collect', () async {
-    _watchEvents();
+  Future<InvoiceCollectReport> collectInvoices() => _mailboxGuard('invoice collect', () async {
     final before = (await _wallet.contactInvoices()).length;
-    // What the sweep expires is news of the same run.
+    // What the sweep expires is news of the same run; a wake that fails fails the check.
     await checks.notices.during(() async {
-      await _pairing.collectOrFail(PairingCollectTrigger.open);
+      await _pairing._wake(open: true);
       await _sweep();
     });
     final after = (await _wallet.contactInvoices()).length;
@@ -3407,7 +3422,6 @@ class LepicWalletSession
 
   @override
   Future<List<PendingInvoice>> pendingInvoices() => _guard(() async {
-    _watchEvents();
     final pending = [
       for (final i in await _wallet.contactInvoices()) lepicContactInvoice(i),
     ];
@@ -3419,8 +3433,7 @@ class LepicWalletSession
   Future<PaidInvoice> payInvoice({
     required String slateId,
     required BigInt amount,
-  }) => _epicboxGuard('pay invoice', () async {
-    _watchEvents();
+  }) => _mailboxGuard('pay invoice', () async {
     final pending = (await _wallet.contactInvoices()).where((i) => i.slateId == slateId).firstOrNull;
     if (pending == null) {
       throw const WalletError(
@@ -3436,7 +3449,6 @@ class LepicWalletSession
       options: _heldOnly,
       relayMode: lepicRelayMode(),
     );
-    _deliverOutbox();
     _collectSoon();
     final result = PaidInvoice(
       slateId: slateId,
@@ -3457,25 +3469,9 @@ class LepicWalletSession
     return result;
   });
 
-  /// Posts what waits in the contacts' outbox now, not on the next collect: a request, a
-  /// payment or a decline reaches the contact at once. A failure is logged only; the next
-  /// collect posts it again.
-  void _deliverOutbox() {
-    if (NetGate.epicboxOff) return;
-    unawaited(
-      Future.sync(() => _wallet.contactsOutboxDeliver(relayMode: lepicRelayMode())).then<void>(
-        (_) {},
-        onError: (Object error) => logWarn(
-          'pairing',
-          'outbox not delivered: ${error is lepic.WalletError ? error.kind.name : error.runtimeType}',
-        ),
-      ),
-    );
-  }
-
   @override
   Future<PaidInvoice> resendInvoiceReply({required String slateId}) =>
-      _epicboxGuard('invoice reply', () async {
+      _mailboxGuard('invoice reply', () async {
         final paid = await _paidInvoice(slateId);
         if (paid == null) {
           throw const WalletError(
@@ -3496,9 +3492,8 @@ class LepicWalletSession
 
   @override
   Future<void> declineInvoice({required String slateId}) => _guard(() async {
-    _watchEvents();
     await _wallet.contactDeclineInvoice(slateId: slateId);
-    _deliverOutbox();
+    _collectSoon();
     _waitingSlates.remove(slateId);
     if (!_invoiceEvents.isClosed) {
       _invoiceEvents.add(
@@ -3558,7 +3553,6 @@ class LepicWalletSession
 
   @override
   Stream<InvoiceEvent> invoiceEvents() {
-    _watchEvents();
     return _invoiceEvents.stream;
   }
 
@@ -3629,10 +3623,9 @@ class LepicWalletSession
     }
   }
 
-  /// An issuer event from LEPIC, for a request still waiting. A decline is final and a
-  /// bounce means the payer cannot pay it, so the app withdraws the request itself, which
-  /// frees the output LEPIC set aside for it. A repeated event finds it no longer waiting and
-  /// changes nothing, so a bounce LEPIC delivers twice withdraws and tells once. A request
+  /// An issuer event from LEPIC, for a request still waiting. A decline is final, so the app
+  /// withdraws the request itself, which frees the output LEPIC set aside for it. A repeated
+  /// event finds it no longer waiting and changes nothing. A request
   /// without a record (its write failed) is moved and told too: a live event is news, unlike
   /// the catch-up in [_reconcileIssued], which stays silent for such a request.
   Future<void> _onIssuerEvent(String slateId, IssuedInvoiceState state) async {
@@ -3640,10 +3633,9 @@ class LepicWalletSession
     if (recorded != null && recorded != IssuedInvoiceState.waiting) return;
     final issued = await _request(slateId);
     if (issued == null) return;
-    // LEPIC moved its transaction already for a payment or an expiry. A decline or a bounce
-    // counts only for a request it still holds; anything else is settled by what LEPIC says.
-    if (state == IssuedInvoiceState.declined ||
-        state == IssuedInvoiceState.bounced) {
+    // LEPIC moved its transaction already for a payment or an expiry. A decline counts only
+    // for a request it still holds; anything else is settled by what LEPIC says.
+    if (state == IssuedInvoiceState.declined) {
       if (!issued.withdrawable) return;
       try {
         await _wallet.cancelTransaction(txId: issued.txId!);
@@ -3658,19 +3650,6 @@ class LepicWalletSession
     await _settleIssued(slateId, state, payerAddress: issued.payerAddress, pairingId: issued.pairingId);
   }
 
-  /// A bounce the listener reported. LEPIC raises it on [lepic.EpicWallet.events] too; the
-  /// second one changes nothing.
-  void _onBounce(String slateId) {
-    _watchEvents();
-    unawaited(
-      _inTurn(() => _onIssuerEvent(slateId, IssuedInvoiceState.bounced))
-          .catchError(
-            (Object error) =>
-                logWarn('invoices', 'bounce not handled: ${error.runtimeType}'),
-          ),
-    );
-  }
-
   /// Asks the paired contact [contactId] for [amount] (RFC 11.2): sealed, queued for its
   /// mailbox, posted once now when the mode allows. The payment comes back by collecting.
   Future<IssuedInvoice> _issueToContact({
@@ -3678,7 +3657,6 @@ class LepicWalletSession
     required BigInt amount,
     String? message,
   }) => _guard(() async {
-    _watchEvents();
     if (amount <= BigInt.zero) {
       throw const WalletError(
         kind: WalletErrorKind.invalidArgument,
@@ -3704,7 +3682,6 @@ class LepicWalletSession
       rethrow;
     }
     _txContacts[sent.txId] = contactId;
-    _deliverOutbox();
     _collectSoon();
     final issued = IssuedInvoice(
       slateId: sent.slateId,
@@ -3732,7 +3709,6 @@ class LepicWalletSession
 
   @override
   Future<List<IssuedInvoice>> issuedInvoices() => _guard(() async {
-    _watchEvents();
     return _inTurn(_reconcileIssued);
   });
 
@@ -3766,7 +3742,6 @@ class LepicWalletSession
   @override
   Future<IssuedInvoice?> issuedInvoice({required String slateId}) =>
       _guard(() async {
-        _watchEvents();
         final requests = await _inTurn(_reconcileIssued);
         return requests.where((i) => i.slateId == slateId).firstOrNull;
       });
@@ -3787,8 +3762,7 @@ class LepicWalletSession
 
   @override
   Future<IssuedInvoice> withdrawInvoice({required String slateId}) =>
-      _epicboxGuard('withdraw invoice', () async {
-        _watchEvents();
+      _mailboxGuard('withdraw invoice', () async {
         return _inTurn(() async {
           final issued = await _request(slateId);
           if (issued == null || !issued.withdrawable) {
@@ -3821,27 +3795,22 @@ class LepicWalletSession
       : checks.run(
     CheckSource.drain,
     () => _epicboxGuard('payments drain', () async {
-      _watchEvents();
-      // Each bounce raises `invoiceBounced` on the events, which withdraws that request.
       final report = await _wallet.drainEpicbox();
       await _sweep();
-      await _postEpic1Answers();
       return report;
     }),
     outcomeOf: (r) => CheckOutcome(
       received: r.received,
       finalized: r.finalized,
-      bounced: r.bounced,
       held: r.held,
       rejected: r.rejected,
       dropped: r.dropped,
       buffered: r.buffered,
     ),
-  ).then((r) => PaymentsDrainReport(received: r.received, finalized: r.finalized, bounced: r.bounced));
+  ).then((r) => PaymentsDrainReport(received: r.received, finalized: r.finalized));
 
   @override
   Stream<IssuerEvent> issuerEvents() {
-    _watchEvents();
     return _issuerEvents.stream;
   }
 
@@ -3852,24 +3821,14 @@ class LepicWalletSession
   Future<PaymentsDrainReport?> drainEpicboxAt({required String domain, required int port}) async => null;
 
   @override
-  Future<String> listingAddress(String serviceKeyHex, int generation) =>
-      _guard(() => _wallet.epicboxAddressAt(serviceKey: serviceKeyHex, generation: generation));
-
-  @override
   Future<Uint8List> signWithListing(String serviceKeyHex, int generation, String domain, Uint8List message) =>
-      _guard(() async => fromHex(await _wallet.signWithAddressKeyAt(serviceKey: serviceKeyHex, generation: generation, domain: domain, message: message)));
-
-  @override
-  Future<PaymentsDrainReport> drainListing(String serviceKeyHex, int generation) => _epicboxGuard('listing drain', () async {
-    _watchEvents();
-    final report = await _wallet.drainEpicboxAt(serviceKey: serviceKeyHex, generation: generation);
-    await _sweep();
-    return PaymentsDrainReport(received: report.received, finalized: report.finalized, bounced: report.bounced);
-  });
+      _guard(() async {
+        final hex = await _wallet.signWithAddressKeyAt(serviceKey: serviceKeyHex, generation: generation, domain: domain, message: message);
+        return Uint8List.fromList([for (var i = 0; i + 1 < hex.length; i += 2) int.parse(hex.substring(i, i + 2), radix: 16)]);
+      });
 
   @override
   Future<List<ListingDrainResult>> drainListings(List<(String, int)> listings) => _epicboxGuard('listing drain', () async {
-    _watchEvents();
     final drains = await _wallet.drainEpicboxListings(
       listings: [for (final (key, generation) in listings) lepic.ListingRef(serviceKey: key, generation: generation)],
     );
@@ -3877,7 +3836,7 @@ class LepicWalletSession
     return [
       for (final d in drains)
         if (d.report case final r?)
-          (report: PaymentsDrainReport(received: r.received, finalized: r.finalized, bounced: r.bounced), error: null)
+          (report: PaymentsDrainReport(received: r.received, finalized: r.finalized), error: null)
         else
           (report: null, error: mapLepicError(d.error!)),
     ];
@@ -3890,34 +3849,15 @@ class LepicWalletSession
 // switch ([lepicRelayMode]); the ones that only make or read a code work in every mode (an
 // in-person code is then answered by scan).
 
-/// The slot of a relay in the contract's [Epic1Host], from LEPIC's host class.
-Epic1Host _epic1Host(lepic.Epic1Host h) => Epic1Host(
-  host: h.host,
-  port: h.port,
-  localNetwork: h.class_ == lepic.HostClassView.localNetwork,
-  inRelayList: h.inRelayList,
-);
-
 Epic1Host _inPersonHost(lepic.InPersonHost h) =>
-    Epic1Host(host: h.host, port: h.port, localNetwork: h.localNetwork, inRelayList: h.inRelayList);
-
-Epic1LinkKind _epic1Kind(lepic.Epic1LinkKind k) => switch (k) {
-  lepic.Epic1LinkKind.onScreen => Epic1LinkKind.onScreen,
-  lepic.Epic1LinkKind.printed => Epic1LinkKind.printed,
-};
+    Epic1Host(host: h.host, port: h.port, localNetwork: h.localNetwork);
 
 InPersonStage _inPersonStage(lepic.SlateStage s) => switch (s) {
   lepic.SlateStage.i1 => InPersonStage.request,
   _ => InPersonStage.send,
 };
 
-Epic1Payment _epic1Payment(lepic.Epic1Paid p) => Epic1Payment(
-  txId: p.txId,
-  slateId: p.slateId,
-  address: p.address,
-  attempts: [for (final a in p.attempts) Epic1Attempt(host: a.host, error: a.error)],
-  posted: p.posted,
-);
+Epic1Payment _epic1Payment(lepic.Epic1Paid p) => Epic1Payment(txId: p.txId, slateId: p.slateId, address: p.address);
 
 InPersonCodeMade _inPersonCode(lepic.InPersonCode c) => InPersonCodeMade(
   txId: c.txId,
@@ -3981,37 +3921,27 @@ class _LepicEpic1 implements Epic1Wallet {
   lepic.EpicWallet get _w => _s._wallet;
 
   @override
-  Future<String> address() => _guard(_w.epic1Address);
+  DomainCheckLog get checkoutLog => _s._history.domainCheckLog();
 
   @override
-  Future<Epic1LinkMade> makeLink({
-    BigInt? amount,
-    String? message,
-    Epic1LinkKind kind = Epic1LinkKind.onScreen,
-    required List<String> relays,
-  }) => _guard(() async {
-    final l = await _w.epic1LinkMake(
-      amount: amount,
-      message: _message(message),
-      kind: switch (kind) {
-        Epic1LinkKind.onScreen => lepic.Epic1LinkKind.onScreen,
-        Epic1LinkKind.printed => lepic.Epic1LinkKind.printed,
-      },
-      relays: relays,
-      relayMode: lepicRelayMode(),
-    );
-    return Epic1LinkMade(link: l.link, address: l.address, kind: _epic1Kind(l.kind), n: l.n);
+  Future<Epic1LinkMade> publicLink() => _guard(() async => _linkMade(await _w.epic1Address()));
+
+  @override
+  Future<Epic1LinkMade> makeLink({BigInt? amount, String? message}) => _guard(() async {
+    return _linkMade(await _w.epic1LinkMake(amount: amount, message: _message(message)));
   });
+
+  static Epic1LinkMade _linkMade(lepic.Epic1Link l) => Epic1LinkMade(link: l.link, qr: l.qr, address: l.address);
 
   @override
   Future<Epic1LinkInfo> readLink(String link) => _guard(() async {
-    final r = await _w.epic1LinkRead(link: link.trim(), relayMode: lepicRelayMode());
+    final r = await _w.epic1LinkRead(link: link.trim());
     return Epic1LinkInfo(
       address: r.address,
       amount: r.amount,
       message: r.message,
       label: r.label,
-      hosts: [for (final h in r.hosts) _epic1Host(h)],
+      httpHost: r.httpHost,
     );
   });
 
@@ -4022,16 +3952,17 @@ class _LepicEpic1 implements Epic1Wallet {
     required BigInt minimumConfirmations,
     String? message,
     SendOptions? options,
-    required bool hostsOk,
-  }) => _epicboxGuard('pay an epic1 link', () async {
+  }) => _mailboxGuard('pay an epic1 link', () async {
     final paid = await _s._counted(
       () async => _w.epic1Pay(
         link: link.trim(),
         amount: amount,
         minimumConfirmations: minimumConfirmations,
-        message: _message(message),
+        // As the field has it: null is the link's message, an empty one sends none.
+        message: message,
         options: await _s._optionsFor(amount ?? BigInt.zero, minimumConfirmations, options),
-        hostsOk: hostsOk,
+        // The whole list: a payee's mailbox the user adds at NoSharedMailbox is on it.
+        mailboxes: const [],
         relayMode: lepicRelayMode(),
       ),
     );
@@ -4041,50 +3972,91 @@ class _LepicEpic1 implements Epic1Wallet {
   });
 
   @override
-  Future<Epic1Payment> postNext({required String slateId, required bool hostsOk}) =>
-      _epicboxGuard('post an epic1 payment', () async {
-        final paid = await _s._counted(
-          () => _w.epic1PostNext(slateId: slateId, hostsOk: hostsOk, relayMode: lepicRelayMode()),
-        );
-        await _s._markEpic1(paid.slateId, Epic1Via.link);
-        return _epic1Payment(paid);
-      });
-
-  @override
   Future<List<Epic1Answer>> answers() => _guard(() async => [
-    for (final a in await _w.epic1Answers(relayMode: lepicRelayMode()))
-      Epic1Answer(
-        txId: a.txId,
-        slateId: a.slateId,
-        mailbox: a.mailbox,
-        host: a.host == null ? null : _epic1Host(a.host!),
-        posted: a.posted,
-      ),
+    for (final a in await _w.epic1Answers())
+      Epic1Answer(txId: a.txId, slateId: a.slateId, mailbox: a.mailbox, posted: a.posted),
   ]);
 
   @override
-  Future<void> postAnswer({required String slateId, required bool relayOk}) =>
-      _epicboxGuard('post an epic1 answer', () async {
-        await _w.epic1PostAnswer(slateId: slateId, relayOk: relayOk, relayMode: lepicRelayMode());
-      });
+  Future<int> restore() => _mailboxGuard('epic1 restore', () async {
+    final r = await _w.epic1Restore(relayMode: lepicRelayMode());
+    // A mailbox not read is no failure, and the screen does not name them (spec §8).
+    for (final n in r.notRead) {
+      logInfo('epic1', 'restore: a mailbox not read (${n.reason.name})');
+    }
+    return r.taken;
+  });
+
+  /// [call] with LEPIC's error as the app's, for the synchronous list calls.
+  T _list<T>(T Function() call) {
+    try {
+      return call();
+    } on lepic.WalletError catch (error) {
+      throw mapLepicError(error);
+    }
+  }
 
   @override
-  Future<List<Epic1LinkSlot>> links() => _guard(() async => [
-    for (final l in await _w.epic1Links())
-      Epic1LinkSlot(
-        kind: _epic1Kind(l.kind),
-        n: l.n,
-        issuedAt: _msAt(l.issuedAtMs),
-        usedAt: l.usedAtMs == null ? null : _msAt(l.usedAtMs!),
-        relays: l.relays,
+  void setMailboxes({required List<String> shipped, required List<String> added, required List<String> removed}) {
+    _list(() => _w.mailboxSet(shipped: shipped, added: added, removed: removed));
+    _s._mailboxChanges.add(null);
+  }
+
+  @override
+  List<Mailbox> mailboxes() => [
+    for (final m in _list(_w.mailboxList))
+      Mailbox(
+        host: m.host,
+        origin: switch (m.origin) {
+          lepic.MailboxOrigin.shipped => MailboxOrigin.shipped,
+          lepic.MailboxOrigin.added => MailboxOrigin.added,
+        },
+        health: MailboxHealth(
+          push: m.push,
+          noMux: m.noMux,
+          lastSuccess: m.lastSuccessAtMs == null ? null : _msAt(m.lastSuccessAtMs!),
+          failures: m.failures,
+          lastError: m.lastError,
+        ),
       ),
-  ]);
+  ];
 
   @override
-  Future<void> retireLink(int n) => _guard(() => _w.epic1LinkRetire(n: n));
+  bool noneReachable() => _s._noneReachable;
 
   @override
-  Future<int> restore() => _epicboxGuard('epic1 restore', () => _w.epic1Restore(relayMode: lepicRelayMode()));
+  Stream<void> mailboxesChanged() => _s._mailboxChanges.stream;
+
+  @override
+  Future<MailboxAdded> addMailbox(String host, {bool anyway = false}) => _mailboxGuard('add a mailbox', () async {
+    final lepic.MailboxAdded r;
+    try {
+      r = await _w.mailboxAdd(host: host.trim(), anyway: anyway);
+    } on lepic.WalletError catch (error) {
+      throw mapLepicError(error);
+    }
+    final probe = _probeOf(r.probe);
+    if (!r.added) throw MailboxProbeFailed(host, probe);
+    _s._mailboxChanges.add(null);
+    return MailboxAdded(probe: probe, edit: MailboxEdit(added: r.changes.added, removed: r.changes.removed));
+  });
+
+  @override
+  Future<MailboxEdit> removeMailbox(String host) async {
+    final r = _list(() => _w.mailboxRemove(host: host.trim()));
+    _s._mailboxChanges.add(null);
+    return MailboxEdit(added: r.changes.added, removed: r.changes.removed);
+  }
+
+  /// LEPIC's test as the app's: a step not reached is null.
+  static MailboxProbe _probeOf(lepic.MailboxProbe p) {
+    bool? step(lepic.MailboxProbeStep s) => switch (s) {
+      lepic.MailboxProbeStep.passed => true,
+      lepic.MailboxProbeStep.failed => false,
+      lepic.MailboxProbeStep.notReached => null,
+    };
+    return MailboxProbe(tls: step(p.tls) ?? false, greeting: step(p.greeting), push: step(p.push));
+  }
 
   @override
   Future<EpictxOpened> openEpictx(String text) => _guard(() async {
@@ -4142,6 +4114,8 @@ class _LepicEpic1 implements Epic1Wallet {
           message: r.message,
           ttlCutoff: r.ttlCutoff,
           mailbox: r.mailbox == null ? null : _inPersonHost(r.mailbox!),
+          claim: r.claim == null ? null : InPersonClaim(domain: r.claim!.domain, key: r.claim!.key),
+          direct: [for (final d in r.direct) InPersonRoute(method: d.method, value: d.value)],
         );
       });
 
@@ -4170,11 +4144,42 @@ class _LepicEpic1 implements Epic1Wallet {
   )));
 
   @override
-  Future<String> inPersonPost({required String slateId, required bool relayOk}) =>
-      _epicboxGuard('post an in-person answer', () async {
-        final posted = await _w.inPersonPost(slateId: slateId, relayOk: relayOk, relayMode: lepicRelayMode());
-        return posted.checkCode;
+  Future<InPersonPosted> inPersonPost({required String slateId}) =>
+      _mailboxGuard('post an in-person answer', () async {
+        final posted = await _w.inPersonPost(slateId: slateId, relayMode: lepicRelayMode());
+        return InPersonPosted(
+          checkCode: posted.checkCode,
+          routes: [
+            for (final r in posted.routes)
+              InPersonRoutePost(
+                route: InPersonRoute(method: r.route.method, value: r.route.value),
+                outcome: switch (r.outcome) {
+                  lepic.InPersonPostOutcome.accepted => InPersonRouteOutcome.accepted,
+                  lepic.InPersonPostOutcome.refused => InPersonRouteOutcome.refused,
+                  lepic.InPersonPostOutcome.failed => InPersonRouteOutcome.failed,
+                },
+                reason: r.reason,
+              ),
+          ],
+        );
       });
+
+  @override
+  Uint8List inPersonLinkParse(String text) => _guardSync(() => lepic_in_person.inPersonLinkParse(text: text.trim()));
+
+  @override
+  InPersonDomainCheck inPersonRequestVerify(List<int> code, List<int> file) => _guardSync(() {
+    final c = lepic_in_person.inPersonRequestVerify(code: code, file: file, chain: _lepicChain(_s.chain));
+    return InPersonDomainCheck(
+      state: switch (c.state) {
+        lepic.InPersonDomainState.unsigned => InPersonDomainState.unsigned,
+        lepic.InPersonDomainState.checked => InPersonDomainState.checked,
+        lepic.InPersonDomainState.refused => InPersonDomainState.refused,
+      },
+      domain: c.domain,
+      reason: c.reason,
+    );
+  });
 
   @override
   Future<InPersonStatus> inPersonAnswers(String slateId) => _guard(() async {
@@ -4253,15 +4258,11 @@ class _LepicEpic1 implements Epic1Wallet {
 // keys, mailboxes, outbox and contact invoices; this adapter maps them to the app's
 // [PairingApi] and carries what the app needs between calls (an invite's link and words for
 // Pending invites, the answer to send by hand, what the user chose before the words check).
-// Relay calls take the mode from the network mode and the Epicbox switch ([NetGate]).
+// Relay calls take the mode from the network mode alone ([NetGate.mailboxesOff]); the Epicbox
+// switch does not reach them.
 
-/// The relay mode of a contact call: off by the mode (Node only, Kill switch), Epicbox off, or
-/// online.
-lepic.ContactRelayMode lepicRelayMode() => NetGate.restricted
-    ? lepic.ContactRelayMode.offline
-    : !NetGate.epicbox
-    ? lepic.ContactRelayMode.epicboxOff
-    : lepic.ContactRelayMode.online;
+/// The relay mode of a contact call: offline by the mode (Node only, Kill switch), else online.
+lepic.ContactRelayMode lepicRelayMode() => NetGate.mailboxesOff ? lepic.ContactRelayMode.offline : lepic.ContactRelayMode.online;
 
 PairingState lepicPairingState(lepic.PairingState s) => switch (s) {
   lepic.PairingState.pendingInvite => PairingState.pendingInvite,
@@ -4320,23 +4321,20 @@ PairingFailure? lepicPairingFailure(lepic.WalletErrorKind k, [String message = '
   lepic.WalletErrorKind.inviteExpired => PairingFailure.expired,
   lepic.WalletErrorKind.alreadyPaired => PairingFailure.alreadyUsed,
   lepic.WalletErrorKind.pairingWordsNotFound || lepic.WalletErrorKind.pairingNotFound => PairingFailure.notFound,
-  // No built-in relay for the network: words have nowhere to go.
-  lepic.WalletErrorKind.pairingWordsUnavailable => PairingFailure.noRelay,
-  lepic.WalletErrorKind.contactsOffline ||
-  lepic.WalletErrorKind.epicboxOff => PairingFailure.relayUnreachable,
+  lepic.WalletErrorKind.contactsOffline => PairingFailure.relayUnreachable,
   lepic.WalletErrorKind.sealedForAnotherWallet => PairingFailure.sealedForOther,
   lepic.WalletErrorKind.sealedUnopenable => PairingFailure.changedOnTheWay,
   // Pairing v3 (LEPIC schema v13).
   lepic.WalletErrorKind.otherAddress => attach ? PairingFailure.otherAddress : PairingFailure.otherWallet,
   lepic.WalletErrorKind.addressProofMissing => PairingFailure.addressProofMissing,
-  lepic.WalletErrorKind.peerNotProven => PairingFailure.peerNotProven,
   lepic.WalletErrorKind.pairingInProgress => PairingFailure.inProgress,
   lepic.WalletErrorKind.pairingCrossed => PairingFailure.crossed,
   lepic.WalletErrorKind.pairingKindDiffers => PairingFailure.kindDiffers,
-  lepic.WalletErrorKind.inviteDismissed => PairingFailure.inviteDismissed,
   lepic.WalletErrorKind.pairingEnded => PairingFailure.ended,
   lepic.WalletErrorKind.pairingWaiting => PairingFailure.waiting,
   lepic.WalletErrorKind.contactRefusesInvoices => PairingFailure.refusesInvoices,
+  // An invoice between contacts needs the words checked on both sides.
+  lepic.WalletErrorKind.contactNotVerified => PairingFailure.notVerified,
   _ => null,
 };
 
@@ -4488,7 +4486,7 @@ class _LepicPairing implements PairingApi {
   @override
   Future<Map<String, ContactCheckOutcome>> checkContacts({Duration? wait, Duration every = contactCheckEvery, Set<String>? only}) async {
     final outcomes = <String, ContactCheckOutcome>{};
-    if (!supported || !NetGate.pairing || NetGate.epicboxOff) return outcomes;
+    if (!supported || !NetGate.pairing || NetGate.mailboxesOff) return outcomes;
     if (_checkRunning) return outcomes;
     _checkRunning = true;
     final window = wait ?? appConfig.contactsCheckWait;
@@ -4525,9 +4523,9 @@ class _LepicPairing implements PairingApi {
         await Future<void>.delayed(step);
         waited += step;
         try {
-          await collectOrFail(PairingCollectTrigger.foreground, only: asked.keys.toList());
+          await _wake(quiet: true);
         } on lepic.WalletError catch (error) {
-          logWarn('pairing', 'contact check collect failed: ${error.kind.name}');
+          logWarn('pairing', 'contact check read failed: ${error.kind.name}');
         }
         final now = {for (final c in await _w.contacts()) c.contactId: c};
         for (final id in asked.keys.toList()) {
@@ -4573,18 +4571,10 @@ class _LepicPairing implements PairingApi {
   /// The address-book contact a pending pairing attaches to once it completes.
   final Map<String, String> _attachLater = {};
 
-  /// Requests a linked device passed on, by id: answered here as LEPIC's own are, never stored
-  /// by LEPIC. They go when answered, dismissed, handled on the other device or expired.
-  final Map<String, PairRequest> _forwardedRequests = {};
-
-  /// The sender of each request opened here, by its invite link: accepting it expects the
-  /// confirm to prove that address.
-  final Map<String, ({String requestId, String fromAddress})> _requestLinks = {};
-
   /// Answers that did not reach the relay: they go by hand.
   final Set<String> _unposted = {};
 
-  /// Relays that did not answer (`domain:port`), until a collect finds them again.
+  /// Relays that did not answer (`domain:port`) since the last [deliveryWake] began.
   final Set<String> _relaysDown = {};
 
   /// What a slate a contact took part in was for, from the events.
@@ -4594,7 +4584,7 @@ class _LepicPairing implements PairingApi {
   final Map<String, String> _checking = {};
 
   /// New pairings the engine folded into the old one when the key check found the old keys.
-  /// It deletes them once their last message is out, a collect later and with no event, so
+  /// It deletes them once their last message is out, later and with no event, so
   /// they are never listed meanwhile: a contact has one pairing, the old one.
   final Set<String> _folded = {};
 
@@ -4652,7 +4642,6 @@ class _LepicPairing implements PairingApi {
     peerHeardAt: c.peerHeardAtMs == null ? null : _ms(c.peerHeardAtMs!.toInt()),
     peerVerifiedAt: c.peerVerifiedAtMs == null ? null : _ms(c.peerVerifiedAtMs!.toInt()),
     peerFeatures: c.peerFeatures,
-    nativeSlates: c.nativeSlates,
     awaiting: c.awaiting,
     peerProfile: c.peerProfile,
     // What the contact's card says its wallet does: one without bit 1 is refused invoices.
@@ -4660,7 +4649,6 @@ class _LepicPairing implements PairingApi {
     endedReason: c.endedReason == null ? null : lepicPairingEndReason(c.endedReason!),
     endedAt: c.endedAtMs == null ? null : _ms(c.endedAtMs!.toInt()),
     requestedRelay: c.requestedRelay,
-    peerEncKey: c.peerEncKey,
     peerDomain: c.peerDomain,
     peerDomainAttestation: c.peerDomainAttestation,
     domainStatus: _domain.statusOf(c.contactId, c.peerDomain),
@@ -4874,85 +4862,6 @@ class _LepicPairing implements PairingApi {
   Future<int> setOwnName(String name) => _call(() => _w.contactsSetOwnName(name: name.trim()));
 
   @override
-  Future<PairingRecord> requestPairing({required String toAddress, required String name, String? contactId}) => _call(() async {
-    final view = await _w.pairingRequestSend(
-      toAddress: lepicEpicboxAddress(toAddress),
-      name: name.trim(),
-      relayMode: lepicRelayMode(),
-    );
-    final id = view.contactId;
-    _ways[id] = PairingWay.request;
-    if (contactId != null) _attachLater[id] = contactId;
-    return _pending(view);
-  });
-
-  PairRequest _request(lepic.PairRequestView r) => PairRequest(
-    id: r.requestId,
-    fromAddress: r.fromAddress,
-    claimedName: r.claimedName,
-    kind: lepicPairingParty(r.kind),
-    receivedAt: _ms(r.receivedAtMs.toInt()),
-    expiresAt: _ms(r.expiresAtMs.toInt()),
-    inviteLink: r.inviteLink,
-  );
-
-  @override
-  Future<List<PairRequest>> requests() => _call(() async {
-    final now = DateTime.now();
-    _forwardedRequests.removeWhere((_, r) => r.expiredAt(now));
-    final own = [for (final r in await _w.pairingRequests()) _request(r)];
-    final ids = {for (final r in own) r.id};
-    // Oldest first, LEPIC's and the linked device's alike.
-    return [...own, for (final r in _forwardedRequests.values) if (!ids.contains(r.id)) r]
-      ..sort((a, b) => a.receivedAt.compareTo(b.receivedAt));
-  });
-
-  @override
-  Future<void> takeForwardedRequest(PairRequest request) async {
-    if (request.expiredAt(DateTime.now())) return;
-    _forwardedRequests[request.id] = request;
-    if (!_events.isClosed) {
-      _events.add(PairingEvent(PairingEventKind.requested, requestId: request.id, sender: request.fromAddress, name: request.claimedName));
-    }
-  }
-
-  @override
-  Future<PairingInvitePreview> openRequest(String requestId) => _call(() async {
-    final request = (await requests()).where((r) => r.id == requestId).firstOrNull ?? (throw pairingError(PairingFailure.notFound));
-    final link = request.inviteLink.trim();
-    final preview = await _w.pairingPreview(link: link);
-    _requestLinks[link] = (requestId: request.id, fromAddress: request.fromAddress);
-    return _preview(link, preview, fromAddress: request.fromAddress, requestId: request.id);
-  });
-
-  @override
-  Future<void> dismissRequest(String requestId) => _call(() async {
-    final forwarded = _forwardedRequests.remove(requestId) != null;
-    try {
-      await _w.pairingRequestDismiss(requestId: requestId);
-    } on lepic.WalletError catch (error) {
-      // One the linked device passed on is not LEPIC's here.
-      if (!(forwarded && error.kind == lepic.WalletErrorKind.pairingNotFound)) rethrow;
-    }
-  });
-
-  @override
-  Future<void> requestHandledOn(String requestId, String device) => _call(() async {
-    final known = _forwardedRequests.remove(requestId) != null;
-    var stored = false;
-    try {
-      await _w.pairingRequestDismiss(requestId: requestId);
-      stored = true;
-    } on lepic.WalletError catch (error) {
-      // Not stored here (it reached the other device only), or answered or gone already.
-      if (error.kind != lepic.WalletErrorKind.pairingNotFound) rethrow;
-    }
-    if ((known || stored) && !_events.isClosed) {
-      _events.add(PairingEvent(PairingEventKind.pairedElsewhere, requestId: requestId, name: device));
-    }
-  });
-
-  @override
   Future<void> cancelInvite(String id) => _call(() => _w.pairingCancel(contactId: id));
 
   /// A reply or confirmation pasted by hand.
@@ -4974,15 +4883,13 @@ class _LepicPairing implements PairingApi {
   @override
   Future<String> confirmLink(String id) async => _confirmLinks[id] ?? (throw pairingError(PairingFailure.notFound));
 
-  PairingInvitePreview _preview(String link, lepic.InvitePreview p, {String? fromAddress, String? requestId}) => PairingInvitePreview(
+  PairingInvitePreview _preview(String link, lepic.InvitePreview p) => PairingInvitePreview(
     token: link,
     name: p.claimedName,
     expiresAt: _ms(p.expiresAtMs.toInt()),
     kind: lepicPairingParty(p.kind),
     homeRelay: p.homeRelay,
     wordsAvailable: lepicRelayMode() == lepic.ContactRelayMode.online,
-    fromAddress: fromAddress,
-    requestId: requestId,
     inviteKey: inviteKeyOf(link),
   );
 
@@ -5007,28 +4914,18 @@ class _LepicPairing implements PairingApi {
     String? contactId,
     bool byHand = false,
   }) => _call(() async {
-    // A request's code: the confirm must prove the sender's address, and LEPIC marks the
-    // request answered.
-    final request = _requestLinks[token.trim()];
     final answer = await _w.pairingAccept(
       link: token,
       name: name.trim(),
       byHand: byHand,
       relayMode: lepicRelayMode(),
       pairingClass: lepic.PairingClass.contact,
-      expectAddress: request?.fromAddress,
     );
     final id = answer.contactId;
     _replyLinks[id] = answer.replyLink;
-    _ways[id] = request == null ? PairingWay.link : PairingWay.request;
-    // A request's answer ends Verified by the address proof; a code's may by the domain.
-    if (request == null) _answeredHere.add(id);
-    if (request != null) {
-      _requestLinks.remove(token.trim());
-      _forwardedRequests.remove(request.requestId);
-      // The first Pair wins: a linked device hides its copy ([requestHandledOn]).
-      if (!_events.isClosed) _events.add(PairingEvent(PairingEventKind.requestAnswered, requestId: request.requestId, pairingId: id));
-    }
+    _ways[id] = PairingWay.link;
+    // A code's answer may end Verified by the domain.
+    _answeredHere.add(id);
     if (contactId != null) _attachLater[id] = contactId;
     if (!answer.posted && !byHand) _unposted.add(id);
     return (await pairing(id)) ??
@@ -5073,151 +4970,39 @@ class _LepicPairing implements PairingApi {
     return _record(await _w.contact(contactId: id));
   });
 
-  final Coalesced _collects = Coalesced();
-
   @override
-  bool get collecting => _collects.running;
-
-  /// The mailboxes held for later at the last look, and how many mailboxes it read. Nothing
-  /// says which: only a look as wide can clear them.
-  ({int count, int read}) _held = (count: 0, read: 0);
-
-  @override
-  Future<int> collect({PairingCollectTrigger trigger = PairingCollectTrigger.foreground, List<String>? only}) async {
-    if (!supported || NetGate.epicboxOff) return 0;
+  Future<void> deliveryWake({bool open = false, bool quiet = false}) async {
+    if (!supported || NetGate.mailboxesOff) return;
     // What the sweep expires is news of the same run.
-    return _s.checks.notices.during(() async {
+    await _s.checks.notices.during(() async {
       try {
-        // A trigger during a running collect marks one rerun; the later ones add none.
-        // The tick stays quiet whatever it reads: the user asked for no look.
-        // The rerun reads every contact when any of the requests did.
-        return await _collects.run(
-          () => collectOrFail(trigger, only: only, quiet: _quietTrigger(trigger)),
-          rank: only == null ? 1 : 0,
-        );
+        await _wake(open: open, quiet: quiet);
       } on lepic.WalletError catch (error) {
-        logWarn('pairing', 'collect failed: ${error.kind.name}');
-        return 0;
+        logWarn('pairing', 'delivery wake failed: ${error.kind.name}');
       } finally {
-        // Contact invoices arrive with this collect: what ran out expires on the same beat.
+        // Contact invoices arrive with this read: what ran out expires on the same beat.
         if (!_s._wallet.isDisposed) await _s._sweep();
       }
     });
   }
 
-  /// The tick and a push read quietly: the user asked for no look.
-  static bool _quietTrigger(PairingCollectTrigger t) =>
-      t == PairingCollectTrigger.foreground || t == PairingCollectTrigger.push;
-
-  /// [collect], failing as LEPIC does: a check the user asked for says when the relay is
-  /// down.
-  Future<int> collectOrFail(PairingCollectTrigger trigger, {List<String>? only, bool? quiet}) => !NetGate.pairing || NetGate.epicboxOff
-      // Pairing or Epicbox off: no pairing or contact mailbox is opened, and no check runs.
-      ? Future.value(0)
-      : _s.checks.run(
+  /// One round of LEPIC's delivery now, as the check of the contacts' mailboxes: a relay that
+  /// does not answer comes back as an event ([_relaysDown]). [open]: LEPIC takes back at once a
+  /// mailbox another install of the wallet took over, and the messages kept unread are tried
+  /// again.
+  Future<void> _wake({bool open = false, bool quiet = false}) => _s.checks.run<int>(
     CheckSource.collect,
-    () => _collectCounted(trigger, only: only),
-    // The 45-second tick stays quiet; a look the user asked for, or a resume, shows.
-    quiet: quiet ?? (_quietTrigger(trigger) && only == null),
-    outcomeOf: (r) => CheckOutcome(
-      messages: r.messages,
-      failed: r.failed,
-      held: r.held,
-      dropped: r.lost,
-      buffered: r.buffered,
-      capped: r.capped,
-      unreadable: r.unreadable,
-    ),
-  ).then((r) {
-    messagesCollected += r.messages;
-    return r.paired;
-  });
-
-  @override
-  int messagesCollected = 0;
-
-  Future<({int paired, int messages, int failed, int held, int lost, int buffered, int capped, int unreadable})> _collectCounted(
-    PairingCollectTrigger trigger, {
-    List<String>? only,
-  }) async {
-    _s._watchEvents();
-    final before = {for (final c in await _w.contacts()) c.contactId};
-    Future<lepic.ContactCollectReport> once() => _w.contactsCollect(
-      trigger: switch (trigger) {
-        PairingCollectTrigger.open => lepic.CollectTrigger.open,
-        PairingCollectTrigger.foreground => lepic.CollectTrigger.foreground,
-        PairingCollectTrigger.pull => lepic.CollectTrigger.pull,
-        PairingCollectTrigger.push => lepic.CollectTrigger.push,
-      },
-      relayMode: lepicRelayMode(),
-      only: only,
-    );
-    var report = await once();
-    var (paired, messages, failed, ended) = (report.paired, report.messages, report.failed.length, report.ended.length);
-    var (lost, buffered) = (report.quarantineDropped, report.buffered);
-    var (kept, read, reachedAll) = (report.kept, report.mailboxes - report.notReached, report.notReached == 0);
-    // A mailbox stopped at its message limit has more waiting. Out of time, it waits for the
-    // next check. The limit on repeats is the app's: LEPIC only reports.
-    for (var i = appConfig.number('contacts.collect_repeats'); i > 0 && report.capped > 0 && report.timedOut == 0; i--) {
-      report = await once();
-      paired += report.paired;
-      messages += report.messages;
-      failed += report.failed.length;
-      ended += report.ended.length;
-      lost += report.quarantineDropped;
-      buffered += report.buffered;
-      // A message held stops its mailbox, and the same one stops it on a second look: the
-      // rounds do not add. A later round may read other mailboxes.
-      kept = max(kept, report.kept);
-      read = max(read, report.mailboxes - report.notReached);
-      reachedAll = reachedAll && report.notReached == 0;
-    }
-    // Open and pull read every mailbox; a tick may skip some, and [only] reads a few. What a
-    // look did not read stays held.
-    final explicit = trigger == PairingCollectTrigger.open || trigger == PairingCollectTrigger.pull;
-    _held = only == null && reachedAll && (explicit || read >= _held.read)
-        ? (count: kept, read: kept > 0 ? read : 0)
-        : (count: max(kept, _held.count), read: max(kept > 0 ? read : 0, _held.read));
-    final unreadable = await _tendQuarantine(retry: trigger == PairingCollectTrigger.open);
-    // A relay that answers again is no longer down; a look at a few contacts says nothing of
-    // the others' relays.
-    if (only == null) {
-      _relaysDown.retainAll(report.unreachable);
-    } else {
-      final looked = {
-        for (final c in await _w.contacts())
-          if (only.contains(c.contactId) && c.homeRelay != null) c.homeRelay!,
-      };
-      _relaysDown.removeAll(looked.difference(report.unreachable.toSet()));
-    }
-    try {
-      await _w.contactsOutboxDeliver(relayMode: lepicRelayMode());
-    } on lepic.WalletError catch (error) {
-      // The outbox retries on the next collect.
-      logWarn('pairing', 'outbox not delivered: ${error.kind.name}');
-    }
-    // The engine drops a folded pairing without an event: the lists read again.
-    final now = {for (final c in await _w.contacts()) c.contactId};
-    _folded.retainAll(now);
-    // A claimed domain is checked after the collect, not in it; what is not due is skipped.
-    if (only == null) unawaited(_checkDomains());
-    await _s._postEpic1Answers();
-    // Pairings that ended this cycle are kept, ended: their own events name them; the lists
-    // read again.
-    if ((before.difference(now).isNotEmpty || ended > 0) && !_events.isClosed) {
-      _events.add(const PairingEvent(PairingEventKind.contactUpdated));
-    }
-    return (
-      paired: paired + ended,
-      messages: messages,
-      failed: failed,
-      held: _held.count,
-      lost: lost,
-      buffered: buffered,
-      capped: report.capped,
-      unreadable: unreadable,
-    );
-  }
+    () async {
+      _relaysDown.clear();
+      await _w.deliveryWake(open: open);
+      final unreadable = await _tendQuarantine(retry: open);
+      // A claimed domain is checked after the read, not in it; what is not due is skipped.
+      unawaited(_checkDomains());
+      return unreadable;
+    },
+    quiet: quiet,
+    outcomeOf: (unreadable) => CheckOutcome(unreadable: unreadable),
+  );
 
   /// How many messages the wallet keeps unread (LEPIC's quarantine), for the status. Old ones are
   /// removed; with [retry] (on open, which an update also goes through) the rest are tried again.
@@ -5416,21 +5201,6 @@ class _LepicPairing implements PairingApi {
   });
 
   @override
-  Future<String> plainSlate(String txKey) => _call(() async {
-    final int? txId = txKey.startsWith('s:') ? await _txOfSlate(txKey.substring(2)) : await _s._txIdOf(txKey);
-    if (txId == null) throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'not a sealed send');
-    final plain = await _w.contactPlainFallback(txId: txId);
-    // The payment no longer counts as sealed ([TxEntry.sentPlain]); a failed write is logged.
-    try {
-      final slateId = txKey.startsWith('s:') ? txKey.substring(2) : (await _s._entry(txId)).slateId;
-      if (slateId != null) await _s._history.recordPlainResend(slateId);
-    } on Object catch (e) {
-      logWarn('history', 'plain resend not saved (${e.runtimeType})');
-    }
-    return plain;
-  });
-
-  @override
   Future<void> repostViaMailbox(String txKey) => _call(() async {
     final int? txId = txKey.startsWith('s:') ? await _txOfSlate(txKey.substring(2)) : await _s._txIdOf(txKey);
     final contact = txId == null ? null : await _w.contactOfTransaction(txId: txId);
@@ -5453,7 +5223,6 @@ class _LepicPairing implements PairingApi {
 
   @override
   Stream<PairingEvent> events() {
-    _s._watchEvents();
     return _events.stream;
   }
 
@@ -5511,26 +5280,6 @@ class _LepicPairing implements PairingApi {
   });
 
   @override
-  Future<int> collectPrivate({List<String>? only}) async {
-    if (NetGate.restricted || !NetGate.linkedDevices) return 0;
-    _s._watchEvents();
-    try {
-      final ids = only ?? [for (final c in await _w.privatePairings()) c.contactId];
-      if (ids.isEmpty) return 0;
-      final report = await _w.contactsCollect(trigger: lepic.CollectTrigger.foreground, relayMode: lepicRelayMode(), only: ids);
-      try {
-        await _w.contactsOutboxDeliver(relayMode: lepicRelayMode());
-      } on lepic.WalletError catch (error) {
-        logWarn('devices', 'outbox not delivered: ${error.kind.name}');
-      }
-      return report.paired;
-    } on lepic.WalletError catch (error) {
-      logWarn('devices', 'collect failed: ${error.kind.name}');
-      return 0;
-    }
-  }
-
-  @override
   Future<void> postPayload({required String id, required List<int> bytes}) => _call(() async {
     await _w.contactPostPayload(contactId: id, payload: Uint8List.fromList(bytes), relayMode: lepicRelayMode());
   });
@@ -5563,11 +5312,12 @@ class _LepicPairing implements PairingApi {
       }
     }
     if (e.kind == lepic.WalletEventKind.contactKeysChanged && id != null) _checking.remove(id);
-    if (e.kind == lepic.WalletEventKind.contactPaymentFinalized && id != null && slateId != null) {
+    // A payment a contact sent sealed, whatever purpose its sender named, is an ordinary
+    // receive from that contact.
+    if ((e.kind == lepic.WalletEventKind.contactPaymentFinalized || e.kind == lepic.WalletEventKind.withdrawalFromContact) &&
+        id != null &&
+        slateId != null) {
       _slates[slateId] = PairingSlate(pairingId: id, purpose: SlatePurpose.payment);
-    }
-    if (e.kind == lepic.WalletEventKind.withdrawalFromContact && id != null && slateId != null) {
-      _slates[slateId] = PairingSlate(pairingId: id, purpose: SlatePurpose.withdrawal, reference: e.reference);
     }
     if (e.kind == lepic.WalletEventKind.pairingReplied || e.kind == lepic.WalletEventKind.pairingConfirmed) {
       if (id != null) {
@@ -5591,13 +5341,11 @@ class _LepicPairing implements PairingApi {
         lepic.ContactChange.ended => PairingEventKind.ended,
         lepic.ContactChange.card || null => PairingEventKind.contactUpdated,
       },
-      lepic.WalletEventKind.pairingRequested => PairingEventKind.requested,
       lepic.WalletEventKind.homeRelayUnreachable => PairingEventKind.homeRelayUnreachable,
       lepic.WalletEventKind.contactKeysRestored => PairingEventKind.keysRestored,
       lepic.WalletEventKind.contactKeysChanged => PairingEventKind.keysChanged,
       lepic.WalletEventKind.invoiceFromContact => PairingEventKind.invoiceFromContact,
-      lepic.WalletEventKind.withdrawalFromContact => PairingEventKind.withdrawalFromContact,
-      lepic.WalletEventKind.sealedReceived => PairingEventKind.sealedReceived,
+      lepic.WalletEventKind.withdrawalFromContact || lepic.WalletEventKind.sealedReceived => PairingEventKind.sealedReceived,
       lepic.WalletEventKind.sealedUnopenable => PairingEventKind.sealedUnopenable,
       lepic.WalletEventKind.outboxDelivered => PairingEventKind.outboxDelivered,
       lepic.WalletEventKind.outboxStuck => PairingEventKind.outboxStuck,
@@ -5629,8 +5377,6 @@ class _LepicPairing implements PairingApi {
         },
         slateId: slateId,
         amount: e.amount,
-        requestId: e.requestId,
-        sender: kind == PairingEventKind.requested ? e.sender : null,
         endedReason: e.endedReason == null ? null : lepicPairingEndReason(e.endedReason!),
       ),
     );

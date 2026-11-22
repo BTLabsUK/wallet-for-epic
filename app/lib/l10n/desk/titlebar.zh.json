@@ -4,7 +4,7 @@
   "deskBarShortcuts": "键盘快捷键",
   "deskBarAbout": "关于 {app}",
   "deskBarQuit": "退出",
-  "deskBarWalletsHere": "此电脑上的钱包",
+  "deskBarWalletsHere": "这台电脑上的钱包",
   "deskBarAddWallet": "添加钱包",
   "deskBarWalletSettings": "钱包设置",
   "deskBarStatus": "连接状态",
@@ -26,6 +26,5 @@
   "deskBarKeySearch": "首页输入框；在设置中为设置搜索",
   "deskBarKeySearchHere": "在设置中搜索",
   "deskBarCopyBuild": "复制构建信息",
-  "deskBarBuildCopied": "已复制构建信息",
   "deskBarKeyMenu": "打开应用菜单"
 }

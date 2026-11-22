@@ -168,11 +168,8 @@ void main() {
       wallet.epicboxBlocked = true;
       wallet.epicboxInstead = const EpicboxRelay(host: 'box.stack.invalid');
       await show(tester);
-      expect(find.textContaining(_l.deskEpicboxBlockedWord, findRichText: true), findsOneWidget);
-      expect(
-        find.textContaining('This network blocks box.epic.invalid. Try another server', findRichText: true),
-        findsOneWidget,
-      );
+      expect(_epicboxLine(_l.deskEpicboxBlockedWord), findsOneWidget);
+      expect(_epicboxLine('This network blocks box.epic.invalid. Try another server'), findsOneWidget);
       expect(find.widgetWithText(EButton, 'Switch to box.stack.invalid'), findsOneWidget);
       expect(find.text(_l.slSwitchBody), findsOneWidget);
       expect(find.text('Not answering', findRichText: true), findsNothing);
@@ -186,7 +183,7 @@ void main() {
     testWidgets('blocked with no other relay left: the sentence, no button', (tester) async {
       wallet.epicboxBlocked = true;
       await show(tester);
-      expect(find.textContaining(_l.deskEpicboxBlockedWord, findRichText: true), findsOneWidget);
+      expect(_epicboxLine(_l.deskEpicboxBlockedWord), findsOneWidget);
       expect(find.byType(EButton).evaluate().where((e) => (e.widget as EButton).label.startsWith('Switch to')), isEmpty);
     });
 
@@ -196,6 +193,13 @@ void main() {
     });
   });
 }
+
+/// [text] in the Epicbox panel's state line. With epic1 on (the default) the epic1 panel's line
+/// follows the same listener, so the page says it twice: once per panel.
+Finder _epicboxLine(String text) => find.descendant(
+  of: find.byKey(const ValueKey('rx-state-epicbox')),
+  matching: find.textContaining(text, findRichText: true),
+);
 
 /// The mock wallet, recording the relay switches.
 class _Wallet extends MockDeskWallet {

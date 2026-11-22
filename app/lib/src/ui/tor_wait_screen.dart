@@ -9,6 +9,7 @@ import '../settings.dart';
 import '../tor_build.dart';
 import 'common.dart';
 import 'theme/brand.dart';
+import 'theme/fonts.dart' show tabularFigures;
 import 'theme/tokens.dart';
 import 'undercover_art.dart';
 
@@ -81,6 +82,7 @@ class _TorWaitScreenState extends ConsumerState<TorWaitScreen> {
     return PopScope(
       canPop: false,
       child: SlotScaffold(
+        mesh: true,
         body: ScreenBody(
           bottom: Column(
             mainAxisSize: MainAxisSize.min,
@@ -122,8 +124,9 @@ class _TorWaitScreenState extends ConsumerState<TorWaitScreen> {
                   const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2)),
                   const SizedBox(width: 10),
                   Flexible(
-                    child: Text(
-                      progress == null ? l.torWaitBusy : '${l.torWaitBusy} ${percentText(l, progress)}',
+                    // The percentage counts up in a centred row: tabular digits, so the row holds still.
+                    child: Text.rich(
+                      tabularFigures(progress == null ? l.torWaitBusy : '${l.torWaitBusy} ${percentText(l, progress)}'),
                       style: theme.textTheme.bodyMedium?.copyWith(color: t.dim),
                     ),
                   ),

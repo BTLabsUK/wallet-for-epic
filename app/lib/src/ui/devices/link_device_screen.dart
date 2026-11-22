@@ -19,6 +19,7 @@ import '../../settings.dart' show autoLockHoldProvider, clockProvider;
 import '../common.dart';
 import '../kit/kit_button.dart';
 import '../kit/kit_chip.dart';
+import '../kit/kit_copy.dart';
 import '../kit/kit_group.dart';
 import '../kit/kit_icons.dart';
 import '../kit/kit_row.dart';
@@ -317,12 +318,13 @@ class _LinkDeviceScreenState extends ConsumerState<LinkDeviceScreen> {
         PairNote(l.linkWaiting, center: true),
       ],
       bottom: _Buttons([
-        KitButton(
+        KitCopyButton(
           key: linkCopyKey,
+          text: () => code,
+          secret: true,
           label: l.linkCopy,
-          icon: KitIcons.copy,
+          kind: KitButtonKind.gold,
           semanticsId: TrustIds.linkdevCopy,
-          onPressed: () => copySecretText(context, code, l.linkCopied),
         ),
         _cancelButton(context),
       ]),

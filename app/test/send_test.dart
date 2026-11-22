@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:epic_wallet/src/address_notice.dart' show newWalletNoticesSeen;
 import 'package:epic_wallet/src/amount.dart' show normalizeAmountText;
 import 'package:epic_wallet/src/app.dart';
 import 'package:epic_wallet/src/contacts.dart';
@@ -21,10 +22,14 @@ import 'package:epic_wallet/src/ui/contact_page.dart';
 import 'package:epic_wallet/src/ui/contacts_screen.dart';
 import 'package:epic_wallet/src/ui/kit/kit_amount.dart' show KitAvailableBar;
 import 'package:epic_wallet/src/ui/kit/kit_empty_state.dart';
+import 'package:epic_wallet/src/ui/kit/kit_headers.dart' show KitFlowHeader, KitIconButton;
+import 'package:epic_wallet/src/ui/kit/kit_keypad.dart' show KitKeypad;
+import 'package:epic_wallet/src/ui/kit/kit_tokens.dart' show Kit;
 import 'package:epic_wallet/src/ui/kit/kit_search_field.dart';
 import 'package:epic_wallet/src/ui/help_screen.dart';
 import 'package:epic_wallet/src/ui/receive_screen.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
+import 'package:epic_wallet/src/ui/cancel_dialog.dart' show cancelKeepKey;
 import 'package:epic_wallet/src/ui/send_screen.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart';
 import 'package:epic_wallet/src/ui/slate_file_screen.dart';
@@ -444,6 +449,7 @@ class _AppHarness {
   _AppHarness({bool advanced = false}) {
     store.values['wallet.mainnet.pinSealed'] = fakeSealedPassword(_pin);
     store.values['app.auto_lock'] = '1';
+    store.values.addAll(newWalletNoticesSeen('mainnet', null));
     if (advanced) store.values['app.advanced'] = 'true';
     service = FakeWalletService(
       existingWallets: {'/fake/wallets/mainnet'},
@@ -788,7 +794,16 @@ void main() {
       await buildInPage(tester, find.byKey(sendCancelPaymentKey));
       expect(find.byKey(sendCancelPaymentKey), findsOneWidget);
       expect(find.text(_l.sendCancelPayment), findsOneWidget);
+      // It asks first, as the payment's details do; Keep leaves the file as it is.
       await _tap(tester, find.byKey(sendCancelPaymentKey));
+      expect(find.text(_l.txDetailsCancelTitle), findsOneWidget);
+      expect(find.text(_l.txDetailsCancelSendBody, findRichText: true), findsOneWidget);
+      await _tap(tester, find.byKey(cancelKeepKey));
+      expect(h.session.cancelledTxIds, isEmpty);
+      expect(find.byKey(sendCancelPaymentKey), findsOneWidget);
+      await _tap(tester, find.byKey(sendCancelPaymentKey));
+      // The dialog's own button, over the page's.
+      await _tap(tester, find.text(_l.txDetailsCancelPayment).last);
       expect(h.session.cancelledTxIds, [7]);
       expect(find.byKey(sendCancelPaymentKey), findsNothing);
     });
@@ -880,7 +895,7 @@ void main() {
         expect(find.textContaining('cancels by itself'), findsNothing);
         await _tap(tester, find.text(_l.sendTrackIfNot));
         expect(
-          find.textContaining('If it is still not completed after 1 day'),
+          find.textContaining('If it is still not completed after 7 days'),
           findsOneWidget,
         );
         // Close the sheet by its dim.
@@ -1512,16 +1527,15 @@ void main() {
       await _tap(tester, find.text(_l.slateSaveToDevice));
       expect(h.files.saved.single.name, 'slate-1.tx');
       expect(h.files.saved.single.json, h.session.sendSlate.json);
-      // The confirmation is in the notice slot, not a snack bar.
+      // The confirmation is the quiet line, not a snack bar.
       expect(
         find.descendant(
-          of: find.byKey(noticeKey),
+          of: find.byKey(noticeQuietKey),
           matching: find.text('Saved slate-1.tx'),
         ),
         findsOneWidget,
       );
       expect(find.byType(SnackBar), findsNothing);
-      // The toast floats over the top rows: it leaves before the next tap there.
       ProviderScope.containerOf(tester.element(find.byType(MaterialApp).first)).read(noticeProvider.notifier).dismiss();
       await tester.pumpAndSettle();
       await _tap(tester, find.text(_l.phoneFileShare));
@@ -1736,7 +1750,10 @@ void main() {
       expect(h.locked, isFalse);
       await h.finishTrip(tester);
       expect(h.container.read(autoLockHoldProvider), 0);
-      expect(h.files.sharedImages.single.text, h.session.address);
+      // Receive shares the address it shows: the epic1 one, which comes first.
+      final shown = h.container.read(epic1PublicProvider).value!.link;
+      expect(shown, startsWith('epic:epic1'));
+      expect(h.files.sharedImages.single.text, shown);
 
       // The control: a minute locks an ordinary trip away.
       await h.awayAndBack(tester, const Duration(minutes: 1));
@@ -1841,6 +1858,112 @@ void main() {
       expect(find.text(NotPostedNotice.text(englishStrings)), findsOneWidget);
       expect(find.textContaining('sent to the network'), findsNothing);
       expect(find.text(_l.slateFinishPayment), findsNothing);
+    });
+  });
+
+  group('a payment file of an own send', () {
+    SlateFileScreen screen(_Harness h) {
+      h.service.slateInfos[h.session.responseSlate.json] = SlateInfo(
+        slateId: 'slate-1',
+        amount: epic(1.5),
+        fee: h.session.fee,
+        stage: SlateStage.send,
+      );
+      return SlateFileScreen(
+        file: SlateFile(name: 'slate-1.tx', json: h.session.responseSlate.json),
+      );
+    }
+
+    testWidgets('is refused when it opens, no Accept', (tester) async {
+      final h = _Harness();
+      h.session.transactionsValue = [
+        fakeTx(
+          id: 8,
+          slateId: 'slate-1',
+          kind: TxKind.sent,
+          status: TxStatus.awaitingRecipient,
+          createdAtUnix: 1790000000,
+          amountDebited: epic(1.5) + h.session.fee,
+          fee: h.session.fee,
+        ),
+      ];
+      await h.pump(tester, screen(h));
+      expect(find.text(_l.slateRefusedAlready), findsOneWidget);
+      expect(find.text(_l.phoneAcceptTitle), findsNothing);
+    });
+
+    testWidgets('a received payment with that id still shows the accept screen', (tester) async {
+      final h = _Harness();
+      h.session.transactionsValue = [
+        fakeTx(
+          id: 8,
+          slateId: 'slate-1',
+          kind: TxKind.received,
+          status: TxStatus.awaitingConfirmation,
+          createdAtUnix: 1790000000,
+          amountCredited: epic(1.5),
+        ),
+      ];
+      await h.pump(tester, screen(h));
+      expect(find.text(_l.slateRefusedAlready), findsNothing);
+    });
+  });
+
+  group('the response to a send cancelled here', () {
+    SlateFileScreen screen(_Harness h) {
+      h.service.slateInfos[h.session.responseSlate.json] = SlateInfo(
+        slateId: 'slate-1',
+        amount: epic(1.5),
+        fee: h.session.fee,
+        stage: SlateStage.response,
+      );
+      return SlateFileScreen(
+        file: SlateFile(
+          name: 'slate-1.tx.response',
+          json: h.session.responseSlate.json,
+        ),
+      );
+    }
+
+    testWidgets('is refused when it opens: the reason, no Finish payment', (
+      tester,
+    ) async {
+      final h = _Harness();
+      h.session.transactionsValue = [
+        fakeTx(
+          id: 8,
+          slateId: 'slate-1',
+          kind: TxKind.sentCancelled,
+          status: TxStatus.cancelled,
+          createdAtUnix: 1790000000,
+          amountDebited: epic(1.5) + h.session.fee,
+          fee: h.session.fee,
+        ),
+      ];
+      await h.pump(tester, screen(h));
+      expect(find.text(_l.slateRefusedCancelled), findsOneWidget);
+      expect(find.text(_l.slateFinishPayment), findsNothing);
+      expect(find.text(_l.slateIncomingResponseHint), findsNothing);
+      expect(h.session.finalizedSlates, isEmpty);
+    });
+
+    testWidgets('a send still waiting is finished as before', (tester) async {
+      final h = _Harness();
+      h.session.transactionsValue = [
+        fakeTx(
+          id: 8,
+          slateId: 'slate-1',
+          kind: TxKind.sent,
+          status: TxStatus.awaitingRecipient,
+          createdAtUnix: 1790000000,
+          amountDebited: epic(1.5) + h.session.fee,
+          fee: h.session.fee,
+        ),
+      ];
+      await h.pump(tester, screen(h));
+      expect(find.text(_l.slateRefusedCancelled), findsNothing);
+      await _tap(tester, find.text(_l.slateFinishPayment));
+      expect(h.session.finalizedSlates, [h.session.responseSlate.json]);
     });
   });
 
@@ -2030,14 +2153,14 @@ void main() {
       );
     });
 
-    test('a bad transaction text does not say "slate" or "JSON"', () {
+    test('a bad payment text does not say "slate" or "JSON"', () {
       final text = describeError(
         englishStrings,
         const WalletError(kind: WalletErrorKind.invalidSlate, message: 'x'),
       );
       expect(text, isNot(contains('slate')));
       expect(text, isNot(contains('JSON')));
-      expect(text, contains('transaction text'));
+      expect(text, contains('payment text'));
     });
   });
 
@@ -2180,11 +2303,65 @@ void main() {
       final handle = tester.ensureSemantics();
       final h = _Harness();
       await h.pump(tester, _receiveTab());
+      // The epic1 address shows first, so its QR carries the epic1 description.
       expect(
-        tester.getSemantics(find.bySemanticsLabel(_l.receiveQrLabel)),
-        matchesSemantics(label: _l.receiveQrLabel, isImage: true),
+        tester.getSemantics(find.bySemanticsLabel(_l.receiveEpic1QrLabel)),
+        matchesSemantics(label: _l.receiveEpic1QrLabel, isImage: true),
       );
       handle.dispose();
+    });
+  });
+
+  group('a passing card', () {
+    testWidgets('on the amount step it shows above the keypad: the keypad, the amount and the header stay', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, _sendTab());
+      await _toAmount(tester);
+      final c = ProviderScope.containerOf(tester.element(find.byType(SendView)));
+      final keypad = find.byType(KitKeypad);
+      final keypadAt = tester.getRect(keypad);
+      final barAt = tester.getRect(find.byType(KitAvailableBar));
+      final headerAt = tester.getRect(find.byType(KitFlowHeader));
+      // A finger on a key just before.
+      final press = await tester.startGesture(keypadAt.center);
+      await press.cancel();
+      c.read(noticeProvider.notifier).show('Could not send', level: NoticeLevel.error);
+      await tester.pump();
+      for (var at = 0; at < 400; at += 16) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.getRect(keypad), keypadAt, reason: 'the keypad stays in every frame');
+      }
+      final card = tester.getRect(find.byType(NoticeCard));
+      expect(card.bottom, lessThanOrEqualTo(keypadAt.top));
+      expect(card.top, greaterThanOrEqualTo(headerAt.bottom));
+      expect(tester.getRect(find.byType(KitFlowHeader)), headerAt, reason: 'the header stays');
+      expect(tester.getRect(find.byType(KitAvailableBar)), barAt, reason: 'the amount stays');
+      expect(card.overlaps(barAt), isFalse);
+      c.read(noticeProvider.notifier).clear();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(keypad), keypadAt);
+    });
+
+    testWidgets('on the first step it has its room under the bar and the step moves down', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, _sendTab());
+      final c = ProviderScope.containerOf(tester.element(find.byType(SendView)));
+      final field = sendField(_address);
+      final before = tester.getRect(field).top;
+      final headerAt = tester.getRect(find.byType(KitFlowHeader));
+      c.read(noticeProvider.notifier).show('Could not send', level: NoticeLevel.error);
+      await tester.pumpAndSettle();
+      final card = tester.getRect(find.byType(NoticeCard));
+      expect(card.top, headerAt.top + Kit.flowHeader + KitFlowHeader.laneLead);
+      expect(card.left, Kit.gutter);
+      expect(tester.getRect(field).top, before + card.height + KitFlowHeader.laneLead + KitFlowHeader.laneGap);
+      for (final button in find.descendant(of: find.byType(KitFlowHeader), matching: find.byType(KitIconButton)).evaluate()) {
+        final box = button.renderObject! as RenderBox;
+        expect(card.overlaps(box.localToGlobal(Offset.zero) & box.size), isFalse, reason: 'a header button is under the card');
+      }
+      c.read(noticeProvider.notifier).clear();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(field).top, before);
     });
   });
 

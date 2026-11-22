@@ -30,6 +30,7 @@ import '../../trust_ids.dart';
 import '../data/desk_update.dart' show deskAppVersion;
 import '../data/invoice_state.dart' show deskInvoiceBadgeProvider;
 import '../../ui/theme/brand.dart' show EpicMark;
+import '../../ui/widest.dart';
 
 
 
@@ -464,14 +465,16 @@ Widget _menuItem(
   String? keys,
   Widget? trailing,
   VoidCallback? onPressed,
-}) => _MenuRow(key: key, icon: icon, leading: leading, label: label, keys: keys, trailing: trailing, onPressed: onPressed);
+  String Function()? copy,
+}) => _MenuRow(key: key, icon: icon, leading: leading, label: label, keys: keys, trailing: trailing, onPressed: onPressed, copy: copy);
 
 /// A [MenuItemButton] that screen readers see as a button. On desktop Flutter leaves the button
 /// flag off a menu item (only the web build sets it), so Windows UIA read a row as plain text
 /// with no invoke action. One node carries the name, the button flag, the tap and the focus; the
-/// tap closes the menu as a click does.
+/// tap closes the menu as a click does. A row with [copy] copies its text and stays open: its
+/// glyph and label say Copied for a moment (as [ECopyButton] does), heard by screen readers.
 class _MenuRow extends StatefulWidget {
-  const _MenuRow({super.key, this.icon, this.leading, required this.label, this.keys, this.trailing, this.onPressed});
+  const _MenuRow({super.key, this.icon, this.leading, required this.label, this.keys, this.trailing, this.onPressed, this.copy});
 
   final IconData? icon;
   final Widget? leading;
@@ -480,6 +483,9 @@ class _MenuRow extends StatefulWidget {
   final Widget? trailing;
   final VoidCallback? onPressed;
 
+  /// The text the row copies, made at the press.
+  final String Function()? copy;
+
   @override
   State<_MenuRow> createState() => _MenuRowState();
 }
@@ -487,6 +493,10 @@ class _MenuRow extends StatefulWidget {
 class _MenuRowState extends State<_MenuRow> {
   final _focus = FocusNode(debugLabel: 'bar-menu-row');
   bool _focused = false;
+
+  /// After a copy: null, or whether the clipboard took it, while the row says so.
+  bool? _copied;
+  Timer? _back;
 
   @override
   void initState() {
@@ -500,13 +510,29 @@ class _MenuRowState extends State<_MenuRow> {
 
   @override
   void dispose() {
+    _back?.cancel();
     _focus
       ..removeListener(_onFocus)
       ..dispose();
     super.dispose();
   }
 
+  Future<void> _copy(String Function() text) async {
+    final ok = await eCopyText(text());
+    if (!mounted) return;
+    _back?.cancel();
+    setState(() => _copied = ok);
+    _back = Timer(eCopiedFor, () {
+      if (mounted) setState(() => _copied = null);
+    });
+  }
+
   void _activate(BuildContext context) {
+    final copy = widget.copy;
+    if (copy != null) {
+      unawaited(_copy(copy));
+      return;
+    }
     MenuController.maybeOf(context)?.close();
     widget.onPressed?.call();
   }
@@ -515,15 +541,30 @@ class _MenuRowState extends State<_MenuRow> {
   Widget build(BuildContext context) {
     final c = context.dc;
     final ts = context.ts;
-    final onPressed = widget.onPressed;
+    final l = context.l10n;
+    final copy = widget.copy;
+    final onPressed = copy != null ? () => unawaited(_copy(copy)) : widget.onPressed;
     final keys = widget.keys;
-    final icon = widget.icon;
+    final copied = _copied;
+    final icon = copied == null ? widget.icon : (copied ? EIcons.check : EIcons.alert);
+    final iconColor = copied == null ? c.dim : (copied ? c.ok : c.risk);
+    final label = copied == null ? widget.label : (copied ? l.deskKitCopied : l.deskKitNotCopied);
+    final style = ts.body.copyWith(color: onPressed == null ? c.faint : c.text);
+    // A copy row keeps the width of its widest label, so the menu does not narrow.
+    final text = copy == null
+        ? Text(label, style: style)
+        : Widest(
+            room: [Text(widget.label, style: style), Text(l.deskKitCopied, style: style), Text(l.deskKitNotCopied, style: style)],
+            child: Align(alignment: AlignmentDirectional.centerStart, child: Text(label, style: style)),
+          );
     return Semantics(
+      container: true,
+      liveRegion: copy != null,
       button: true,
       enabled: onPressed != null,
       focusable: onPressed != null,
       focused: _focused,
-      label: widget.label,
+      label: label,
       hint: keys,
       onTap: onPressed == null ? null : () => _activate(context),
       onFocus: onPressed == null ? null : _focus.requestFocus,
@@ -531,6 +572,7 @@ class _MenuRowState extends State<_MenuRow> {
       child: MenuItemButton(
         focusNode: _focus,
         onPressed: onPressed,
+        closeOnActivate: copy == null,
         style: ButtonStyle(
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           minimumSize: WidgetStatePropertyAll(Size(0, 36.u)),
@@ -541,13 +583,13 @@ class _MenuRowState extends State<_MenuRow> {
             (s) => s.contains(WidgetState.hovered) || s.contains(WidgetState.focused) ? c.hover : null,
           ),
         ),
-        leadingIcon: widget.leading ?? (icon == null ? null : Icon(icon, size: 19.u, color: c.dim)),
+        leadingIcon: widget.leading ?? (icon == null ? null : Icon(icon, size: 19.u, color: iconColor)),
         trailingIcon: keys != null
             ? Padding(padding: EdgeInsetsDirectional.only(start: Sp.x6), child: Text(keys, style: ts.caption.copyWith(fontSize: Fs.xs, color: c.faint)))
             : widget.trailing,
         child: Padding(
           padding: EdgeInsetsDirectional.only(start: Sp.x1),
-          child: Text(widget.label, style: ts.body.copyWith(color: onPressed == null ? c.faint : c.text)),
+          child: text,
         ),
       ),
     );
@@ -610,17 +652,13 @@ class _BarMenuState extends State<DeskBarMenu> {
 
   @override
   Widget build(BuildContext context) {
-    return MenuAnchor(
+    return DeskMenuAnchor(
       controller: _menu,
       consumeOutsideTap: true,
       style: _menuStyle(minWidth: widget.minWidth),
       alignmentOffset: Offset(0, 4.u),
-      onOpen: () {
-        deskMenuOpened();
-        setState(() => _open = true);
-      },
+      onOpen: () => setState(() => _open = true),
       onClose: () {
-        deskMenuClosed();
         if (mounted) setState(() => _open = false);
       },
       menuChildren: [
@@ -752,7 +790,7 @@ class _Brand extends ConsumerWidget {
         _menuItem(context, key: const ValueKey('bar-menu-report'), icon: EIcons.bug, label: l.deskSetReportTitle, onPressed: _reportProblem),
         _menuItem(context, icon: EIcons.keyboard, label: l.deskBarShortcuts, keys: '?', onPressed: () => showDeskShortcuts()), // l10n-ok: the key
         _menuItem(context, icon: EIcons.info, label: l.deskBarAbout(appName), onPressed: () => _go(ref, DeskRoute.settingsAbout)),
-        _menuItem(context, key: const ValueKey('bar-menu-build'), icon: EIcons.copy, label: l.deskBarCopyBuild, onPressed: () => unawaited(copyBuildInfo())),
+        _menuItem(context, key: const ValueKey('bar-menu-build'), icon: EIcons.copy, label: l.deskBarCopyBuild, copy: deskBuildInfo),
         _menuDivider(c),
         _menuItem(context, key: const ValueKey('bar-menu-quit'), icon: EIcons.logout, label: l.deskBarQuit, keys: deskKeys('Q'), onPressed: () => deskClose(ref)),
       ],
@@ -799,14 +837,6 @@ String deskSystemName() {
     // A name only; the version line above says the rest.
   }
   return Platform.operatingSystem;
-}
-
-/// Copies [deskBuildInfo] and says so.
-Future<void> copyBuildInfo() async {
-  final info = deskBuildInfo();
-  await Clipboard.setData(ClipboardData(text: info));
-  final shown = deskNavigatorKey.currentContext;
-  if (shown != null && shown.mounted) showEToast(shown, shown.l10n.deskBarBuildCopied, text: info, tone: ETone.ok);
 }
 
 /// A place in the app; an open dialog is closed first (the bar is above it).

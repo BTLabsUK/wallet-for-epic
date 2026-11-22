@@ -5,6 +5,7 @@ import 'package:epic_wallet/src/desktop/app/shell.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
+import 'package:epic_wallet/src/l10n.dart' show AppLocalizations;
 import 'package:epic_wallet/src/message_checks.dart';
 import 'package:epic_wallet/src/wallet_service.dart' show PairingEvent, PairingEventKind;
 import 'package:flutter/material.dart';
@@ -31,6 +32,8 @@ Future<(ProviderContainer, MockDeskWallet, MessageChecks)> _shell(WidgetTester t
     UncontrolledProviderScope(
       container: c,
       child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: buildDeskTheme(Brightness.dark),
         home: Consumer(builder: (_, ref, _) => DeskShell(at: ref.watch(deskNavProvider))),
       ),
@@ -57,24 +60,24 @@ void main() {
     checks.notices.begin();
     api.pairing.emit(_invoice('a'));
     api.pairing.emit(_invoice('b'));
-    api.pairing.emit(PairingEvent(PairingEventKind.withdrawalFromContact, name: 'Ola', slateId: 'c', amount: BigInt.from(100000000)));
+    api.pairing.emit(PairingEvent(PairingEventKind.requestWithdrawn, name: 'Ola', slateId: 'c'));
     await _settle(tester);
-    expect(find.byType(EToast), findsNothing, reason: 'held until the run ends');
+    expect(find.byType(NoticeCard), findsNothing, reason: 'held until the run ends');
 
     checks.notices.end();
     await _settle(tester);
     expect(find.text(digest), findsOneWidget);
-    expect(find.byType(EToast), findsOneWidget);
+    expect(find.byType(NoticeCard), findsOneWidget);
 
     c.read(deskNavProvider.notifier).go(DeskRoute.overview);
     await _settle(tester);
     expect(find.text(digest), findsOneWidget);
 
-    expect(find.byKey(toastItemsKey), findsNothing, reason: 'folded at first');
-    await tester.tap(find.byKey(toastUnfoldKey));
+    expect(find.byKey(noticeItemsKey), findsNothing, reason: 'folded at first');
+    await tester.tap(find.byKey(noticeUnfoldKey));
     await _settle(tester);
     expect(find.text('2 invoices'), findsOneWidget);
-    expect(find.text('1 withdrawal'), findsOneWidget);
+    expect(find.text('1 invoice withdrawn'), findsOneWidget);
     await tester.tap(find.text('2 invoices'));
     await _settle(tester);
     expect(c.read(deskNavProvider).route, DeskRoute.invoices);
@@ -82,14 +85,16 @@ void main() {
   });
 
   testWidgets('one notice of a run is today\'s toast', (tester) async {
-    final (_, api, checks) = await _shell(tester);
+    final (c, api, checks) = await _shell(tester);
     checks.notices.begin();
     api.pairing.emit(_invoice('a'));
     await _settle(tester);
-    expect(find.byType(EToast), findsNothing);
+    expect(find.byType(NoticeCard), findsNothing);
     checks.notices.end();
     await _settle(tester);
     expect(find.textContaining('Ola requests'), findsOneWidget);
     expect(find.textContaining('updates'), findsNothing);
+    c.read(noticeProvider.notifier).clear();
+    await _settle(tester);
   });
 }

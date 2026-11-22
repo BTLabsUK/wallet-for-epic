@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The issuer's side of the LEPIC adapter (RFC 11.2) against a stand-in `EpicWallet`:
-// requests to a paired contact, LEPIC's events to states, withdraw, bounces, the payments
+// requests to a paired contact, LEPIC's events to states, withdraw, the payments
 // drain and sweep, reconciling missed events, records across a reopen, and that no issuer
 // path spends. No native library is loaded.
 import 'dart:async';
@@ -52,22 +52,21 @@ class _IssuerWallet with NoBoosts implements lepic.EpicWallet {
 
   /// The cancels in the order they reached LEPIC: `relay <id>`, `local <id>`.
   final List<String> cancelOrder = [];
-  int bounced = 0;
   int _next = 40;
 
   @override
   bool get isDisposed => false;
   @override
-  bool nativeDirectInUse() => false;
-
-  @override
-  Future<List<lepic.Epic1AnswerView>> epic1Answers({required lepic.ContactRelayMode relayMode}) async => const [];
+  Future<List<lepic.Epic1AnswerView>> epic1Answers() async => const [];
 
   @override
   void lock() {}
 
   @override
   void dispose() {}
+
+  @override
+  void setDelivery({required lepic.ContactRelayMode mode}) {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
@@ -89,17 +88,6 @@ class _IssuerWallet with NoBoosts implements lepic.EpicWallet {
   Future<String?> contactOfTransaction({required int txId}) async =>
       contactOf[txId];
 
-  /// Outbox deliveries asked for, one after each request.
-  int delivered = 0;
-
-  @override
-  Future<lepic.OutboxReport> contactsOutboxDeliver({
-    required lepic.ContactRelayMode relayMode,
-  }) async {
-    delivered++;
-    return const lepic.OutboxReport(delivered: 1, failed: 0, stuck: 0);
-  }
-
   @override
   Future<List<lepic.TransactionDetails>> transactions() async => [
     ...stored.values,
@@ -115,6 +103,7 @@ class _IssuerWallet with NoBoosts implements lepic.EpicWallet {
     lepic.TxFlow flow = lepic.TxFlow.payment,
     List<lepic.SlateMessage> messages = const [],
   }) => stored[txId] = lepic.TransactionDetails(
+    receivedAtEpic1: false,
     relayCancellable: relayHolds,
     txId: txId,
     direction: lepic.TxDirection.incoming,
@@ -125,7 +114,7 @@ class _IssuerWallet with NoBoosts implements lepic.EpicWallet {
     amountCredited: amount,
     amountDebited: BigInt.zero,
     createdAtMs: 1790000000000,
-    releasable: false,
+    recoverable: false,
     undelivered: false,
     messages: messages,
     flow: flow,
@@ -203,10 +192,14 @@ class _IssuerWallet with NoBoosts implements lepic.EpicWallet {
   }
 
   @override
+  Future<void> deliveryWake({required bool open}) async => calls.add('deliveryWake');
+
+  @override
+  Future<List<lepic.QuarantinedMessageView>> contactQuarantine() async => const [];
+
+  @override
   Future<lepic.InboxReport> drainEpicbox() async {
     calls.add('drainEpicbox');
-    final b = bounced;
-    bounced = 0;
     return lepic.InboxReport(
       buffered: 0, received: 1,
       finalized: 2,
@@ -214,7 +207,6 @@ class _IssuerWallet with NoBoosts implements lepic.EpicWallet {
       rejected: 0,
       held: 0,
       notices: 0,
-      bounced: b,
       dropped: 0,
     );
   }
@@ -325,8 +317,6 @@ void main() {
         wallet.issued.single.expires!.toInt(),
         closeTo(before.add(invoiceExpiry).millisecondsSinceEpoch ~/ 1000, 5),
       );
-      // Posted at once, not on the next collect.
-      expect(wallet.delivered, 1);
       expect(issued.slateId, 'issued-40');
       expect(issued.txId, 40);
       // The pairing names the payer; its mailbox is no address to show (RFC C-21).
@@ -382,16 +372,10 @@ void main() {
         )?.state,
         IssuedInvoiceState.expired,
       );
-      expect(
-        lepicIssuerEvent(
-          _event(lepic.WalletEventKind.invoiceBounced, slateId: 's', txId: 1),
-        )?.state,
-        IssuedInvoiceState.bounced,
-      );
       for (final e in [
         // Without a txId it was an invoice to pay.
         _event(lepic.WalletEventKind.invoiceExpired, slateId: 's'),
-        _event(lepic.WalletEventKind.invoiceReceived, slateId: 's'),
+        _event(lepic.WalletEventKind.invoiceFromContact, slateId: 's'),
         _event(lepic.WalletEventKind.invoicePosted, slateId: 's', txId: 1),
         _event(lepic.WalletEventKind.invoiceWithdrawn, slateId: 's', txId: 1),
         _event(lepic.WalletEventKind.transaction, txId: 1),
@@ -494,112 +478,6 @@ void main() {
     });
   });
 
-  group('bounces', () {
-    lepic.WalletEvent bounce(IssuedInvoice i) => _event(
-      lepic.WalletEventKind.invoiceBounced,
-      slateId: i.slateId,
-      txId: i.txId,
-    );
-
-    test('an event marks that request, withdraws it and tells once', () async {
-      final a = await ask(five);
-      final b = await ask(five);
-      // LEPIC raises it again for a bounce redelivered before it was settled.
-      wallet.eventSink
-        ..add(bounce(a))
-        ..add(bounce(a));
-      await _settle();
-      expect(events, [
-        told(IssuerEventKind.bounced, a.slateId),
-      ]);
-      expect(wallet.cancelled, [a.txId]);
-      final states = {
-        for (final i in await session.issuedInvoices()) i.slateId: i.state,
-      };
-      expect(states, {
-        a.slateId: IssuedInvoiceState.bounced,
-        b.slateId: IssuedInvoiceState.waiting,
-      });
-    });
-
-    test(
-      'the listener\'s bounce does the same, and with the event once',
-      () async {
-        final a = await ask(five);
-        final seen = <ListenerEvent>[];
-        final sub = session.startListener().listen(seen.add);
-        wallet.listenerSink
-          ..add(
-            lepic.ListenerEvent(
-              kind: lepic.ListenerEventKind.invoiceBounced,
-              txId: a.txId,
-              slateId: a.slateId,
-              message: 'sent back',
-            ),
-          )
-          ..add(
-            const lepic.ListenerEvent(
-              kind: lepic.ListenerEventKind.connected,
-              message: 'up',
-            ),
-          );
-        // While the listener runs LEPIC raises it on the events too.
-        wallet.eventSink.add(bounce(a));
-        await _settle();
-        await sub.cancel();
-        expect(events, [
-          told(IssuerEventKind.bounced, a.slateId),
-        ]);
-        expect(wallet.cancelled, [a.txId]);
-        // The listener's own stream shows the connection, not the bounce.
-        expect([for (final e in seen) e.kind], [ListenerEventKind.connected]);
-      },
-    );
-
-    test('the listener\'s bounce alone marks, withdraws and tells', () async {
-      final a = await ask(five);
-      final sub = session.startListener().listen((_) {});
-      wallet.listenerSink.add(
-        lepic.ListenerEvent(
-          kind: lepic.ListenerEventKind.invoiceBounced,
-          txId: a.txId,
-          slateId: a.slateId,
-          message: 'sent back',
-        ),
-      );
-      await _settle();
-      await sub.cancel();
-      expect(events, [
-        told(IssuerEventKind.bounced, a.slateId),
-      ]);
-      expect(wallet.cancelled, [a.txId]);
-      expect(
-        (await session.issuedInvoice(slateId: a.slateId))!.state,
-        IssuedInvoiceState.bounced,
-      );
-    });
-
-    test('a bounce for a request already ended changes nothing', () async {
-      final a = await ask(five);
-      await session.withdrawInvoice(slateId: a.slateId);
-      wallet.eventSink.add(bounce(a));
-      await _settle();
-      expect(
-        (await session.issuedInvoice(slateId: a.slateId))!.state,
-        IssuedInvoiceState.withdrawn,
-      );
-      expect(wallet.cancelled, [a.txId]);
-      expect(events.map((e) => e.kind), [IssuerEventKind.withdrawn]);
-    });
-
-    test('a drain no longer raises a signal of its own', () async {
-      wallet.bounced = 2;
-      expect((await session.drainPayments()).bounced, 2);
-      await _settle();
-      expect(events, isEmpty);
-    });
-  });
-
   group('requests from LEPIC', () {
     test(
       'one without a record shows what LEPIC says, without a notice',
@@ -636,23 +514,10 @@ void main() {
           'restored-waiting': IssuedInvoiceState.waiting,
           'restored-paid': IssuedInvoiceState.paid,
         });
-        // It can be withdrawn like any other, and the payer's bounce still counts.
-        wallet.eventSink.add(
-          _event(
-            lepic.WalletEventKind.invoiceBounced,
-            slateId: 'restored-waiting',
-            txId: 60,
-          ),
-        );
+        // It can be withdrawn like any other.
+        await session.withdrawInvoice(slateId: 'restored-waiting');
         await _settle();
         expect(wallet.cancelled, [60]);
-        expect(events, [
-          const IssuerEvent(
-            kind: IssuerEventKind.bounced,
-            slateId: 'restored-waiting',
-            payerAddress: _restoredPayer,
-          ),
-        ]);
       },
     );
   });
@@ -749,19 +614,34 @@ void main() {
       expect(session.checks.value.failed, isFalse);
     });
 
-    test('the collect does not run and is no failed check', () async {
+    // The mailboxes follow the mode only: the Epicbox switch reaches the classic drain.
+    test('the wake still runs', () async {
       NetGate.setEpicbox(false);
-      expect(await session.pairing.collect(trigger: PairingCollectTrigger.pull), 0);
+      await session.pairing.deliveryWake();
+      expect(wallet.calls, contains('deliveryWake'));
+    });
+
+    test('in Node only the wake does not run and is no failed check', () async {
+      NetGate.set(NetworkMode.nodeOnly);
+      await session.pairing.deliveryWake();
+      expect(wallet.calls, isNot(contains('deliveryWake')));
       expect(session.checks.value, const MessageCheck());
     });
 
+    test('a failed drain from before is forgotten when the switch turns off', () async {
+      await fail(CheckSource.drain);
+      expect(session.checks.value.failed, isTrue);
+      NetGate.setEpicbox(false);
+      expect(session.checks.value.failed, isFalse);
+    });
+
+    test('a failed collect from before stays when the switch turns off', () async {
+      await fail(CheckSource.collect);
+      NetGate.setEpicbox(false);
+      expect(session.checks.value.failed, isTrue);
+    });
+
     for (final source in CheckSource.values) {
-      test('a failed ${source.name} from before is forgotten when the switch turns off', () async {
-        await fail(source);
-        expect(session.checks.value.failed, isTrue);
-        NetGate.setEpicbox(false);
-        expect(session.checks.value.failed, isFalse);
-      });
 
       test('a failed ${source.name} from before is forgotten in Node only', () async {
         await fail(source);

@@ -69,8 +69,8 @@ abstract final class Kit {
   static const double toastMin = 56;
   static const double toastIcon = 34;
 
-  /// The distance of a toast from the top edge of the screen, and from each side.
-  static const double toastTop = 50;
+  /// The distance of a notice card below the status bar, and from each side.
+  static const double toastTop = 4;
   static const double toastSide = 12;
   static const double slotCard = 90;
   static const double qr = 212;
@@ -125,7 +125,8 @@ abstract final class Kit {
 
 /// The type of the redesign, from wallet.css: Montserrat 600 for figures and titles, Inter for
 /// rows and buttons, JetBrains Mono for amounts and addresses. Colour is left to the caller (a
-/// part copies the style with its colour). Figures are tabular. A CSS letter-spacing in em is
+/// part copies the style with its colour). Figures are tabular in the titles and the amounts,
+/// proportional in the platform face ([interFeatures] says why). A CSS letter-spacing in em is
 /// written here as em × size; a CSS line-height as the same multiple.
 abstract final class KitType {
   static const _tabular = [FontFeature.tabularFigures()];
@@ -139,7 +140,7 @@ abstract final class KitType {
     fontFeatures: _tabular,
   );
 
-  /// The platform face: Inter, with tnum and cv11 like the frames' body. [height] is the CSS
+  /// The platform face: Inter, with cv11 like the frames' body. [height] is the CSS
   /// line-height (the frames' body is 1.3).
   static TextStyle _body(double size, {FontWeight weight = FontWeight.w400, double height = 1.3}) => TextStyle(
     fontFamily: interFamily,

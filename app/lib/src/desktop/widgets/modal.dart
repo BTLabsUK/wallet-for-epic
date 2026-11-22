@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
+import '../../ui/theme/epic1_mark.dart' show Epic1Tile;
 import '../../ui/theme/protocol.dart' show CornerTicksPainter;
 import 'buttons.dart';
 import 'selectable.dart';
@@ -90,8 +91,10 @@ List<Widget> modalGlow(BuildContext context, ETone tone) {
 }
 
 /// A modal's mark: a ticked tile in the tone with [icon], or [child] (the Epic mark, a spinner).
+/// With [epic1] it is the epic1 mark on a plain tile in the tone: the block 1 never stands
+/// inside corner ticks.
 class EModalMark extends StatelessWidget {
-  const EModalMark({super.key, this.tone = ETone.neutral, this.icon, this.child, this.short = false});
+  const EModalMark({super.key, this.tone = ETone.neutral, this.icon, this.child, this.short = false, this.epic1 = false});
 
   final ETone tone;
   final IconData? icon;
@@ -100,10 +103,18 @@ class EModalMark extends StatelessWidget {
   /// A short window: the smaller tile.
   final bool short;
 
+  /// The epic1 mark in place of the ticked tile (a payment to an epic1 link).
+  final bool epic1;
+
   @override
   Widget build(BuildContext context) {
     final (line, soft) = modalTone(context, tone);
     final size = (short ? 40 : 52).u;
+    if (epic1) {
+      return ExcludeSemantics(
+        child: Epic1Tile(size: size, fill: soft.withValues(alpha: soft.a * 0.5), ink: context.dc.text, radius: Rad.sm, border: line.withValues(alpha: line.a * 0.55)),
+      );
+    }
     return ExcludeSemantics(
       child: Container(
         width: size,
@@ -277,6 +288,7 @@ class EModalCard extends StatelessWidget {
     this.tone = ETone.neutral,
     this.icon,
     this.mark,
+    this.epic1Mark = false,
     this.title,
     this.heading,
     this.lead,
@@ -295,6 +307,9 @@ class EModalCard extends StatelessWidget {
   /// The mark's glyph; with neither it nor [mark] the card has no mark (a wide card of words).
   final IconData? icon;
   final Widget? mark;
+
+  /// The epic1 mark on a plain tile as the card's mark ([EModalMark.epic1]).
+  final bool epic1Mark;
   final String? title;
 
   /// Stands in for [title]'s text (a title with a control in it).
@@ -328,8 +343,8 @@ class EModalCard extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (icon != null || mark != null) ...[
-          Center(child: EModalMark(tone: tone, icon: icon, short: short, child: mark)),
+        if (icon != null || mark != null || epic1Mark) ...[
+          Center(child: EModalMark(tone: tone, icon: icon, short: short, epic1: epic1Mark, child: mark)),
           // Room between the mark, the title and what follows, the same in every modal.
           SizedBox(height: m.markGap),
         ],

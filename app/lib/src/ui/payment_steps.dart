@@ -13,7 +13,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n.dart';
 import '../network_gate.dart' show NetGate;
-import '../pairing_providers.dart' show PairNet, pairNetProvider;
 import '../settings.dart' show clockProvider;
 import '../stall_retry.dart' show invoicePaymentStalled;
 import '../wallet_service.dart';
@@ -32,12 +31,11 @@ String paymentStepWord(
   DateTime? now,
   String? who,
   String? pairedWith,
-  bool paused = false,
 }) {
-  final today = txStatusLabel(l, tx, tip, target: target, now: now, pairedWith: pairedWith, paused: paused);
+  final today = txStatusLabel(l, tx, tip, target: target, now: now, pairedWith: pairedWith);
   return switch (txPhase(tx, tip, target: target)) {
     // Not delivered / stalled keep their own words.
-    TxPhase.waitingRecipient when tx.undelivered || pairedWith != null => today,
+    TxPhase.waitingRecipient when tx.undelivered || pairedWith != null || sendUnanswered(tx) => today,
     TxPhase.waitingRecipient when now != null && invoicePaymentStalled(tx, now) => today,
     TxPhase.waitingRecipient => who == null ? l.txStatusWaitingRecipient : l.txStatusWaitingFor(who),
     // The sender's word and cancel notes keep theirs; otherwise the payment is on its way in.
@@ -64,8 +62,7 @@ String paymentStepWordOf(WidgetRef ref, TxEntry tx, BigInt? tip) {
     target: confirmationsTargetOf(ref),
     now: ref.watch(clockProvider)(),
     who: txPartyName(ref, tx),
-    pairedWith: txPayeeName(ref, tx),
-    paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
+    pairedWith: txMailboxName(ref, tx),
   );
 }
 
@@ -78,7 +75,7 @@ List<TimelineStep>? paymentSteps(
   int? target,
   DateTime? now,
   String? who,
-  ({String name, String relay, bool paused})? mailbox,
+  ({String name, String relay})? mailbox,
   String? waiting,
   String? held,
 }) {
@@ -146,9 +143,7 @@ class PaymentTimeline extends ConsumerWidget {
       target: confirmationsTargetOf(ref),
       now: ref.watch(clockProvider)(),
       who: txPartyName(ref, tx),
-      mailbox: mailbox == null
-          ? null
-          : (name: mailbox, relay: '', paused: ref.watch(pairNetProvider) == PairNet.epicboxOff),
+      mailbox: mailbox == null ? null : (name: mailbox, relay: ''),
     );
     if (steps == null) return const SizedBox.shrink();
     return RoundSteps(steps: steps);

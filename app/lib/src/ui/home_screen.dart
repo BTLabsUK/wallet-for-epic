@@ -18,6 +18,7 @@ import '../settings.dart';
 import '../slate_files.dart';
 import '../trust_ids.dart';
 import '../updater.dart';
+import '../wallet/wallet_notice.dart' show WalletNotice, WalletNoticeKind;
 import '../wallet_service.dart';
 import '../watch_mode.dart';
 import 'common.dart';
@@ -44,12 +45,15 @@ import 'status.dart';
 import 'kit/kit_ground.dart' show KitGround;
 import 'tour/phone_tour.dart';
 import 'relay_down.dart' show RelayDownNotices;
+import 'mailbox_notices.dart' show MailboxNotices;
+import 'node_notices.dart' show NodeNotices;
 import '../settings_file/host_settings.dart' show appConfig;
 import '../log.dart' show logInfo, logWarn;
 import '../payment_prefs.dart' show PaymentPrefs;
-import '../onion_notice.dart' show markOnionNoticeSeen, onionNoticeDue;
+import '../address_notice.dart';
+export '../address_notice.dart' show epic1AddressNoticeTag, onionNoticeTag;
 import 'home_status.dart' show directIconShown;
-import '../pairing_providers.dart' show pairingCall;
+import '../pairing_providers.dart' show pairingApiProvider, pairingCall;
 import '../stale_open.dart';
 import 'invite_link_gate.dart';
 
@@ -273,7 +277,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _openLink();
       // After unlock, once: the last session froze or crashed, its log can be sent.
       unawaited(offerLastSessionReport(context, ref));
-      unawaited(_offerOnionNotice());
+      unawaited(_offerAddressNotice());
       _noteStaleOpen();
     });
   }
@@ -288,33 +292,61 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     unawaited(pairingCall(ref, (api) => api.checkContacts()).then<void>((_) {}, onError: (Object _) {}));
   }
 
-  /// The one notice a wallet from before the onion's own key sees (onion_notice.dart): once,
-  /// also when closed without its link. The link is copied: the phone opens no browser itself.
-  Future<void> _offerOnionNotice() async {
+  /// One notice per opening a wallet from before an update sees about an address it changed
+  /// (address_notice.dart), the epic1 address first: once, also when closed without its action.
+  /// Not during the tour and never over another notice: it waits until that one closes.
+  Future<void> _offerAddressNotice() async {
     if (!mounted || ref.read(phoneTourProvider).open) return;
     final config = ref.read(walletConfigProvider);
     if (config == null) return;
     final store = ref.read(secretStoreProvider);
-    // The old address matters only to a wallet receiving over Tor now; otherwise it waits.
-    final prefs = await ref.read(appSettingsProvider.future).then<PaymentPrefs?>((s) => s.payments, onError: (Object _) => null);
-    if (!mounted) return;
-    final linkOn = (prefs?.linkTor ?? false) || directIconShown(ref.read(phoneTorProvider));
-    if (!linkOn) {
-      logInfo('home', 'onion notice held: Tor receiving is off');
-      return;
+    final chain = config.chain.name;
+    AddressNotice? due;
+    for (final n in AddressNotice.values) {
+      if (!await addressNoticeDue(store, n, chain: chain, walletId: config.walletId)) continue;
+      // The old Tor address matters only to a wallet receiving over Tor now; otherwise it waits.
+      if (n == AddressNotice.onion && !await _receivesOverTor()) {
+        logInfo('home', 'onion notice held: Tor receiving is off');
+        continue;
+      }
+      due = n;
+      break;
     }
-    if (!await onionNoticeDue(store, chain: config.chain.name, walletId: config.walletId)) return;
-    // Never over another notice (a payment, the records' copy): the next opening shows it.
-    if (!mounted || ref.read(noticeProvider) != null) return;
+    if (due == null || !mounted) return;
     try {
-      await markOnionNoticeSeen(store, chain: config.chain.name, walletId: config.walletId);
+      await markAddressNoticeSeen(store, due, chain: chain, walletId: config.walletId);
     } on Object catch (e) {
-      logWarn('home', 'onion notice marker not saved: ${e.runtimeType}');
+      logWarn('home', '${due.name} notice marker not saved: ${e.runtimeType}');
       return;
     }
-    if (!mounted || ref.read(noticeProvider) != null) return;
+    // Home's slot pages through the notices that stay: it shows beside any other.
+    if (mounted) _showAddressNotice(due);
+  }
+
+  void _showAddressNotice(AddressNotice due) {
+    if (!mounted) return;
     final l = context.l10n;
-    ref.read(noticeProvider.notifier).show(l.torAddressChangedTitle, level: NoticeLevel.info, persistent: true, tag: onionNoticeTag);
+    final notices = ref.read(noticeProvider.notifier);
+    switch (due) {
+      case AddressNotice.epic1:
+        notices.show(
+          l.deskE1AddrChangedText,
+          title: l.deskE1AddrChangedPhTitle,
+          level: NoticeLevel.info,
+          persistent: true,
+          tag: epic1AddressNoticeTag,
+          action: NoticeAction(l.homeReceiveButton, () => ref.read(shellFlowProvider.notifier).open(ShellFlow.receive)),
+          event: true,
+        );
+      case AddressNotice.onion:
+        notices.show(l.torAddressChangedTitle, level: NoticeLevel.info, persistent: true, tag: onionNoticeTag, event: true);
+    }
+  }
+
+  Future<bool> _receivesOverTor() async {
+    final prefs = await ref.read(appSettingsProvider.future).then<PaymentPrefs?>((s) => s.payments, onError: (Object _) => null);
+    if (!mounted) return false;
+    return (prefs?.linkTor ?? false) || directIconShown(ref.read(phoneTorProvider));
   }
 
   @override
@@ -328,6 +360,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _refresh() async {
     ref.invalidate(nodeTipProvider);
+    final mail = ref.read(pairingApiProvider);
+    if (mail.supported) unawaited(mail.deliveryWake());
     try {
       await ref.read(homeProvider.notifier).reload();
     } catch (_) {
@@ -502,16 +536,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       text,
       level: paymentNoticeLevel(event.kind),
       txKey: key,
-      // An arriving payment waits for the user, with View when the list has it.
-      persistent: event.kind == ListenerEventKind.received,
       // A failed payment the list does not name yet still has a way in: Activity.
       activity: event.kind == ListenerEventKind.error && event.slateId != null && key == null,
+      event: true,
+      // An arriving payment stays until closed, in Home's slot; off Home it also passes once.
+      // Its own notice: two payments with the same words do not fold into one View.
+      stays: event.kind == ListenerEventKind.received,
+      tag: event.kind == ListenerEventKind.received && (event.slateId ?? key) != null ? 'payment-${event.slateId ?? key}' : null,
     );
   }
 
-  /// The sender of an incoming payment reports it posted; the row says so already
-  /// ([paymentPostedProvider] read the list first).
-  void _notifyPosted(InvoiceEvent event) {
+  /// The sender of an incoming payment reports it posted, here or on the linked device; the row
+  /// says so already ([walletNoticesProvider] read the list first).
+  void _notifyPosted(WalletNotice event) {
     final tx = ref
         .read(homeProvider)
         .value
@@ -524,19 +561,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         tx,
         hidden: ref.read(appSettingsProvider).value?.hideBalances ?? false,
       ),
-      level: NoticeLevel.info,
+      level: noticeLevelOf(event.tone),
       txKey: tx?.key,
+      event: true,
     );
   }
 
   /// A notice with a way to the payment when it is known, or to Activity when [activity]. It
-  /// leaves on its own unless [persistent]; the payment is always one tap away in the list too.
+  /// leaves on its own, or with [stays] waits in Home's slot until closed; the payment is
+  /// always one tap away in the list too.
   void _showNotice(
     String text, {
     required NoticeLevel level,
     String? txKey,
     bool activity = false,
-    bool persistent = false,
+    bool event = false,
+    bool stays = false,
+    String? tag,
   }) {
     final Widget? target = txKey != null
         ? TxDetailsScreen(txKey: txKey)
@@ -548,7 +589,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .show(
           text,
           level: level,
-          persistent: persistent,
+          event: event,
+          persistent: stays,
+          announce: stays,
+          tag: tag,
           action: target == null
               ? null
               : NoticeAction(context.l10n.homeNoticeView, () {
@@ -603,12 +647,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.listen(listenerProvider.select((s) => s.last), (_, event) {
       if (event != null) _notify(event);
     });
-    ref.listen(paymentPostedProvider, (_, event) {
-      if (event != null) _notifyPosted(event);
+    // The one notice handler lives while home shows, from the wallet's open on. Home words a
+    // sender's posted report; the Invoices entry the rest; the row words a cancel.
+    ref.listen(walletNoticesProvider, (_, n) {
+      if (n != null && n.kind == WalletNoticeKind.paymentPosted) _notifyPosted(n);
     });
-    // Keeps the release of payments their senders cancelled listening while home shows; the
-    // row words it.
-    ref.listen(paymentCancelledProvider, (_, _) {});
     // The phone's Tor controller lives as long as the shell: it starts tor on unlock when Tor
     // receiving is on, and keeps it for a send. A listen, not a watch: progress ticks must
     // not rebuild the shell. The app's own requests (status, price, updates, support) follow
@@ -697,6 +740,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   const DeviceLifecycle(child: SizedBox.shrink()),
                   // The Epicbox relay offer as a notice.
                   const RelayDownNotices(),
+                  // No epic1 mailbox answers: a warning until one does.
+                  const MailboxNotices(),
+                  // The node not answering, Tor only waiting for Tor: a notice while it lasts.
+                  const NodeNotices(),
                   Positioned.fill(
                     // A sideways swipe moves between the bar's tabs, the screens following the
                     // finger (reduced motion: a flick moves to the next one with no motion).
@@ -706,10 +753,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       selected: tab.index,
                       onSelect: _goTab,
                       children: [
-                        HomeTab(onRefresh: _refresh),
-                        const HistoryScreen(),
-                        const ContactsScreen(),
-                        const SettingsScreen(),
+                        // Home is where the notices that stay are.
+                        NoticeHome(active: tab == ShellTab.home, child: HomeTab(onRefresh: _refresh)),
+                        // A tab's lanes show a passing card only while it is the tab on show.
+                        NoticeLanes(active: tab == ShellTab.activity, child: const HistoryScreen()),
+                        NoticeLanes(active: tab == ShellTab.contacts, child: const ContactsScreen()),
+                        NoticeLanes(active: tab == ShellTab.settings, child: const SettingsScreen()),
                       ],
                       flat: (screen) => GestureDetector(
                         behavior: HitTestBehavior.translucent,
@@ -799,13 +848,17 @@ class _Backdrop extends ConsumerWidget {
 }
 
 
-/// The notice tag of the update phases, so each phase replaces the one before.
+/// The notice tag of the update's cards (the version that passes once, a failure).
 const String updateNoticeTag = 'update';
 
-/// Shows the notice for [state]: available (persistent, Install), downloading (persistent, with
-/// its progress), installing (persistent), failed (error, Try again), up to date after a check
-/// from Settings (success). Idle closes it; checking says nothing here, since a check on start
-/// is quiet and Settings announces its own.
+/// The cards of an update; the line that stays is Home's slot ([UpdateSlotItem]).
+///
+/// - available: one card ("Version X is available.", Install) the first time a version is
+///   known, once per version, also across restarts ([UpdateNotifier.dismissNotice] keeps it);
+/// - failed: an error card (Try again); the slot's line says it too;
+/// - up to date after a check from Settings: the quiet line;
+/// - permission, download and install: no card, the slot's line updates in place;
+/// - idle: the card goes; checking says nothing.
 void showUpdateNotice(
   AppLocalizations l,
   UpdateState state,
@@ -813,78 +866,34 @@ void showUpdateNotice(
   UpdateNotifier updater,
 ) {
   final update = state.update;
-  // The available, downloading and installing phases always carry the update.
   final version = update?.versionName ?? '';
-  void show(
-    String text,
-    NoticeLevel level, {
-    NoticeAction? action,
-    bool persistent = false,
-    double? progress,
-    VoidCallback? onClose,
-  }) => notices.show(
-    text,
-    level: level,
-    action: action,
-    persistent: persistent,
-    progress: progress,
-    progressLabel: progress == null ? null : l.updateDownloadProgressLabel,
-    tag: updateNoticeTag,
-    onClose: onClose,
-  );
   switch (state.phase) {
     case UpdatePhase.idle:
       notices.dismissTag(updateNoticeTag);
-    case UpdatePhase.checking:
+    case UpdatePhase.checking || UpdatePhase.needsPermission || UpdatePhase.downloading || UpdatePhase.installing:
       break;
     case UpdatePhase.upToDate:
       final text = state.text;
-      text == null
-          ? show(l.updateUpToDate, NoticeLevel.success)
-          : show(text(l), NoticeLevel.info);
+      notices.show(text == null ? l.updateUpToDate : text(l), level: text == null ? NoticeLevel.success : NoticeLevel.info, tag: updateNoticeTag);
     case UpdatePhase.available:
-      // Offered once per version: closed, it stays closed until About's Check for updates.
-      if (updater.noticeDismissed(version)) {
-        notices.dismissTag(updateNoticeTag);
-        return;
-      }
-      show(
+      if (updater.noticeDismissed(version)) return;
+      notices.show(
         state.text?.call(l) ?? l.updateAvailable(version),
-        NoticeLevel.info,
-        persistent: true,
+        level: NoticeLevel.info,
         action: NoticeAction(l.updateInstallButton, updater.install),
-        onClose: () => updater.dismissNotice(version),
+        tag: updateNoticeTag,
+        event: true,
       );
-    case UpdatePhase.needsPermission:
-      // Allow, then return: the update carries on by itself; Update asks again.
-      show(
-        state.text?.call(l) ?? l.updateAllowInstalls,
-        NoticeLevel.info,
-        persistent: true,
-        action: NoticeAction(l.updateInstallButton, updater.install),
-      );
-    case UpdatePhase.downloading:
-      final progress = state.progress ?? 0;
-      show(
-        l.updateDownloading(version, (progress * 100).floor()),
-        NoticeLevel.info,
-        persistent: true,
-        progress: progress,
-      );
-    case UpdatePhase.installing:
-      show(l.updateInstalling(version), NoticeLevel.info, persistent: true);
+      // Passed once: from now on the slot's line has it.
+      unawaited(updater.dismissNotice(version));
     case UpdatePhase.failed:
-      show(
+      notices.show(
         state.text?.call(l) ?? l.updateFailed,
-        NoticeLevel.error,
-        action: NoticeAction(
-          l.updateTryAgain,
-          update == null ? updater.check : updater.install,
-        ),
+        level: NoticeLevel.error,
+        action: NoticeAction(l.updateTryAgain, update == null ? updater.check : updater.install),
+        tag: updateNoticeTag,
+        event: true,
       );
   }
 }
-
-/// The one notice about the changed Tor address (onion_notice.dart).
-const String onionNoticeTag = 'onion-notice';
 

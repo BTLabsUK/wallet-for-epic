@@ -139,6 +139,10 @@ final class ServiceRules {
   static const ServiceRules none = ServiceRules._({});
 
   final Map<String, Set<ServiceHint>> _hintsByRelay;
+
+  /// Whether a file names [host] (no port, any case) as a service's relay. Send then does not
+  /// call it unknown; it joins no list of servers and is never contacted for it.
+  bool names(String host) => _hintsByRelay.containsKey(host.trim().toLowerCase());
 }
 
 /// The rules in use, set once at start (`startServices`).

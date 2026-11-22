@@ -1,10 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'advanced.dart' show NetworkMode;
+import 'epic1.dart' show MailboxProbeFailed;
 import 'l10n.dart';
 import 'network_gate.dart';
 import 'pairing_text.dart';
 import 'pin_wrap.dart' show KeyWrapUnavailable, PinKeyLost;
+import 'relay_refusal.dart' show withRefusalWait;
 import 'wallet_service.dart';
+
+/// Why the wallet refused a payment file, for the reasons the file screens name: a response
+/// file for a payment this wallet did not send, a payment already received or cancelled here,
+/// and the response to a send cancelled here. Null for every other error, which keeps the
+/// screen's usual text.
+String? slateRefusalText(AppLocalizations l, Object error) => switch (error) {
+  WalletError(slateRefusal: SlateRefusal.notSent) => l.slateRefusedNotSent,
+  WalletError(slateRefusal: SlateRefusal.alreadyReceived) => l.slateRefusedAlready,
+  WalletError(slateRefusal: SlateRefusal.sendCancelled) => l.slateRefusedCancelled,
+  _ => null,
+};
 
 /// Turns anything thrown by the wallet layer into a sentence for the user, in [l]'s language.
 ///
@@ -19,7 +32,9 @@ String describeError(AppLocalizations l, Object error) {
   if (error is PinKeyLost) return l.errorPinKeyLost;
   if (error is KeyWrapUnavailable) return l.errorKeystoreRefused;
   if (error is WalletError) {
-    return switch (error.kind) {
+    // The response to a send cancelled here: the core's sentence names a transaction number.
+    if (error.slateRefusal == SlateRefusal.sendCancelled) return l.slateRefusedCancelled;
+    return withRefusalWait(l, error, switch (error.kind) {
       WalletErrorKind.invalidMnemonic => l.errorInvalidMnemonic,
       WalletErrorKind.wrongPassword => l.errorWrongPassword,
       WalletErrorKind.walletAlreadyExists => l.errorWalletAlreadyExists,
@@ -37,10 +52,11 @@ String describeError(AppLocalizations l, Object error) {
       WalletErrorKind.amountMismatch =>
         _coreSentence(l, error.message) ??
             _withDetail(l.errorInvalidInput, error.message),
-      WalletErrorKind.transportFailed => _withDetail(
-        l.errorTransportFailed,
-        error.message,
-      ),
+      // A mailbox that refused is named; a server that did not answer is not.
+      WalletErrorKind.transportFailed => switch (error.refusal?.mailbox) {
+        final mailbox? => l.deskErrRelayRefused(mailbox),
+        null => _withDetail(l.errorTransportFailed, error.message),
+      },
       WalletErrorKind.chainBusy => l.errorChainBusy,
       WalletErrorKind.walletBusy => l.errorWalletBusy,
       WalletErrorKind.networkOff => l.netBlockKillSwitch,
@@ -49,8 +65,9 @@ String describeError(AppLocalizations l, Object error) {
       WalletErrorKind.paymentExpired =>
         (l.localeName == 'en' ? _plainSentence(error.message) : null) ??
             l.errorPaymentExpired,
-      WalletErrorKind.io ||
-      WalletErrorKind.damagedDatabase => _withDetail(l.errorIo, error.message),
+      WalletErrorKind.io => _withDetail(l.errorIo, error.message),
+      // Set aside and kept by the core; Unlock asks before a start over.
+      WalletErrorKind.damagedDatabase || WalletErrorKind.damagedKept => l.errorDatabaseDamaged,
       // A bad address or URL: the core's sentence names what is wrong with it.
       WalletErrorKind.httpUrlInvalid ||
       WalletErrorKind.plainHttpNotAllowed ||
@@ -85,26 +102,31 @@ String describeError(AppLocalizations l, Object error) {
       WalletErrorKind.peerInputsSpent => l.errorPaymentCancelledCoinsMoved,
       WalletErrorKind.cancelledOnRelay => l.errorCancelledOnRelay,
       WalletErrorKind.epic1CannotPay => l.deskE1ErrCannotPay,
-      WalletErrorKind.epic1NoMoreRelays => l.deskE1ErrNoMoreRelays,
-      WalletErrorKind.printedLinksFull => l.deskE1ErrPrintedFull,
-      WalletErrorKind.ownRelayLocal => l.deskE1ErrOwnRelayLocal,
+      WalletErrorKind.mailboxLocal => l.deskMbRefusedLocal,
+      WalletErrorKind.mailboxFull => l.deskMbFull,
+      WalletErrorKind.mailboxProbeFailed => l.deskMbProbeFailedTitle(error is MailboxProbeFailed ? error.host : ''),
+      WalletErrorKind.mailboxLast => l.slKeepOne,
+      WalletErrorKind.noSharedMailbox => l.deskNsmBody,
       WalletErrorKind.epic1MessageInvalid => l.deskE1ErrMessageInvalid,
       WalletErrorKind.epic1Finalized => l.deskE1ErrFinalized,
       WalletErrorKind.epic1WrongNetwork => l.deskE1ErrWrongNetwork,
       WalletErrorKind.codeExpired => l.deskE1ErrCodeExpired,
       WalletErrorKind.notAnEpic1Link => l.deskE1ErrNotLink,
+      WalletErrorKind.epic1OlderVersion => l.deskE1ErrOlderVersion,
       WalletErrorKind.epic1RelayInvalid => l.deskE1ErrRelayInvalid,
       WalletErrorKind.savedTransaction => l.deskE1ErrSavedTx,
       WalletErrorKind.walletTooNew => l.deskE1ErrWalletTooNew,
-      // Flow kinds: the epic1 screens handle them (unknown-server confirm, keep scanning).
-      WalletErrorKind.relayNotConfirmed ||
+      WalletErrorKind.slateTooLarge => l.errorSlateTooLarge,
+      WalletErrorKind.recoveryOpen => l.errorRecoveryOpen,
+      WalletErrorKind.notRecoverable => l.errorNotRecoverable,
+      // Flow kinds: the epic1 screens handle them (the answer shown back, keep scanning).
       WalletErrorKind.inPersonNoMailbox ||
       WalletErrorKind.urCodeIncomplete ||
       WalletErrorKind.phraseMismatch ||
       WalletErrorKind.unsupported ||
       WalletErrorKind.cancelled ||
       WalletErrorKind.other => _withDetail(l.errorOther, error.message),
-    };
+    });
   }
   if (error is ScanFailed) return _withDetail(l.errorScanFailed, error.detail);
   // Plain http:// to another device with the Tor switch on: a Tor exit could take it.

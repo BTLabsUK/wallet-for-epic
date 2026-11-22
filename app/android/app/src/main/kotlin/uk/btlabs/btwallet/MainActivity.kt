@@ -14,7 +14,9 @@ import io.flutter.plugin.common.MethodChannel
 // FlutterFragmentActivity, because the biometric prompt (local_auth, flutter_secure_storage)
 // needs a FragmentActivity.
 private const val MAX_BYTES = 1 shl 20
-private const val MAX_LINK_CHARS = 4096
+// The longest link taken: an epiccash://invoice/ link's cap; Dart holds other links to 4096
+// (lib/src/scan/incoming_link.dart).
+private const val MAX_LINK_CHARS = 8192
 
 /** ClipDescription.EXTRA_IS_SENSITIVE (API 33), by value so older SDK levels compile. */
 private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
@@ -361,7 +363,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     /**
      * The link text an intent brings, or null: a VIEW of an epic: or epiccash: link, or of an
-     * https link of the link page (`/p` or `/pair` with a fragment), or a SEND of plain text
+     * https link of the link page (`/pair` with a fragment), or a SEND of plain text
      * with no file (a shared message, read by the scan router). Only the data string or the
      * shared text is read, never other extras, and never opened as a file. Any other https
      * link is no business of the wallet.
@@ -382,10 +384,10 @@ class MainActivity : FlutterFragmentActivity() {
         return if (text.isBlank() || text.length > MAX_LINK_CHARS) null else text
     }
 
-    /** An https link of the link page: path /p or /pair, and the code in the fragment. */
+    /** An https link of the link page: path /pair, and the code in the fragment. */
     private fun isPageLink(data: Uri): Boolean {
         val path = data.path?.trimEnd('/')
-        return (path == "/p" || path == "/pair") && !data.encodedFragment.isNullOrEmpty()
+        return path == "/pair" && !data.encodedFragment.isNullOrEmpty()
     }
 
     private fun isSharedText(intent: Intent): Boolean {

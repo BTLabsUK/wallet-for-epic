@@ -1,7 +1,7 @@
 // The desktop status popover's lines for the wallet's message checks (Epicbox popover):
 // "Checking messages" after notices.check_show_after_ms, "Checked just now", a failed check,
-// and, unfolded, the lines for messages read, pairings failed, held, refused, kept and more
-// waiting. Each shows for a report that has it and is absent otherwise.
+// and, unfolded, the lines for messages held and kept. Each shows for a report that has it and
+// is absent otherwise.
 import 'dart:async';
 
 import 'package:epic_wallet/src/desktop/app/desk_app.dart';
@@ -20,10 +20,8 @@ import 'package:flutter_test/flutter_test.dart';
 final _delay = appConfig.checkShowAfter;
 
 final _lines = {
-  '3 messages read': const CheckOutcome(messages: 3),
   '2 messages left for the next check': const CheckOutcome(held: 2),
   '1 message could not be read': const CheckOutcome(unreadable: 1),
-  'More messages wait for the next check': const CheckOutcome(capped: 1),
 };
 
 const _popover = ValueKey('status-pop-epicbox');
@@ -65,9 +63,9 @@ Future<void> _end(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('with Epicbox off, the popover says nothing about checks', (tester) async {
-    final checks = await _openPopover(tester, pairNet: DeskPairNet.epicboxOff);
-    await checks.run(CheckSource.collect, () async => 1, outcomeOf: (_) => const CheckOutcome(messages: 3));
+  testWidgets('Offline: the popover says nothing about checks', (tester) async {
+    final checks = await _openPopover(tester, pairNet: DeskPairNet.offline);
+    await checks.run(CheckSource.collect, () async => 1, outcomeOf: (_) => const CheckOutcome(held: 2));
     await tester.pump(const Duration(milliseconds: 500));
     expect(_inPopover('Checked'), findsNothing);
     expect(find.byKey(deskMessageCheckRowKey), findsNothing);
@@ -76,7 +74,7 @@ void main() {
 
   testWidgets('no check yet: the popover says nothing about checks', (tester) async {
     await _openPopover(tester);
-    for (final t in ['Checking messages', 'Checked just now', 'Messages', 'could not be read', 'More messages']) {
+    for (final t in ['Checking messages', 'Checked just now', 'Messages', 'could not be read']) {
       expect(_inPopover(t), findsNothing, reason: t);
     }
     await _end(tester);
@@ -103,7 +101,7 @@ void main() {
     final checks = await _openPopover(tester);
     await expectLater(checks.run<int>(CheckSource.collect, () async => throw StateError('x'), outcomeOf: (_) => const CheckOutcome()), throwsStateError);
     await tester.pump();
-    expect(_inPopover("Can't reach contacts' mailboxes · messages may wait"), findsNothing);
+    expect(_inPopover('Cannot reach contacts’ mailboxes · messages may wait'), findsNothing);
     checks.forget(CheckSource.collect);
     await _end(tester);
   });
@@ -112,7 +110,7 @@ void main() {
     final checks = await _openPopover(tester);
     await expectLater(checks.run<int>(CheckSource.collect, () async => throw StateError('x'), outcomeOf: (_) => const CheckOutcome(), asked: true), throwsStateError);
     await tester.pump();
-    expect(_inPopover("Can't reach contacts' mailboxes · messages may wait"), findsOneWidget);
+    expect(_inPopover('Cannot reach contacts’ mailboxes · messages may wait'), findsOneWidget);
     expect(_inPopover('Checked just now'), findsNothing);
     await _end(tester);
   });

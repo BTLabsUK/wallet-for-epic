@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // The phone's cancel confirmations (copy, 2026-10-30; calmer, 2026-11-01). Where
-// the other side could still finish the payment (an invoice this wallet paid, a refused send
-// released), the dialog has one sentence, a two-line comparison and three choices named by
-// outcome: Move coins back with its fee (the one primary), Unlock coins, and the dismiss.
-// Unlock cancels (or releases) with nothing spent; Move coins back still spends the coins
-// back. A plain cancel (a send still waiting) keeps one free cancel and no comparison.
+// the other side could still finish the payment (an invoice this wallet paid), the dialog has
+// one sentence, a two-line comparison and three choices named by outcome: Move coins back with
+// its fee (the one primary), Unlock coins, and the dismiss. Unlock cancels with nothing spent;
+// Move coins back still spends the coins back. A plain cancel (a send still waiting) keeps one
+// free cancel and no comparison. Recover coins asks once, with its fee.
+import 'dart:async';
+
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_preflight.dart';
 import 'package:epic_wallet/src/settings.dart';
+import 'package:epic_wallet/src/text_join.dart' show keepNumbersWithUnits;
 import 'package:epic_wallet/src/ui/cancel_dialog.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart' show KitButton;
 import 'package:epic_wallet/src/ui/common.dart' show DangerButton;
@@ -31,26 +34,27 @@ const _coinA = 'aa00000000000000000000000000000000000000000000000000000000000000
 const _other = 'cc00000000000000000000000000000000000000000000000000000000000000cc';
 
 /// An outgoing payment: an invoice this wallet paid, a send waiting for its answer, or with
-/// [releasable] a finished send the network refused for about a day.
-TxEntry _send({TxFlow flow = TxFlow.payment, bool releasable = false}) => fakeTx(
+/// [recoverable] a finished send the network has not mined for about a day.
+TxEntry _send({TxFlow flow = TxFlow.payment, bool recoverable = false, TxSource source = TxSource.wallet}) => fakeTx(
   id: 9,
+  source: source,
   slateId: 'pay-1',
   kind: TxKind.sent,
-  status: releasable ? TxStatus.awaitingConfirmation : TxStatus.awaitingRecipient,
+  status: recoverable ? TxStatus.awaitingConfirmation : TxStatus.awaitingRecipient,
   createdAtUnix: _at(_now.subtract(const Duration(days: 2))),
   amountDebited: epic(3),
   fee: epic(0.007),
   numInputs: 1,
   counterparty: 'esService@epicbox.epiccash.com',
   transport: 'epicbox',
-  cancellable: !releasable,
-  repostable: releasable,
-  releasable: releasable,
-  finalizedAtUnix: releasable ? _at(_now.subtract(const Duration(days: 1))) : null,
+  cancellable: !recoverable,
+  repostable: recoverable,
+  recoverable: recoverable,
+  finalizedAtUnix: recoverable ? _at(_now.subtract(const Duration(days: 1))) : null,
   flow: flow,
 );
 
-FakeWalletSession _session(TxEntry tx) => FakeWalletSession(
+_GatedSession _session(TxEntry tx) => _GatedSession(
   summary: WalletSummary(
     lastConfirmedHeight: BigInt.from(2500000),
     minimumConfirmations: BigInt.from(3),
@@ -90,7 +94,7 @@ FakeWalletSession _session(TxEntry tx) => FakeWalletSession(
   ];
 
 /// A 360 dp phone, as the tour renders it: the stacked choices must fit there.
-Future<FakeWalletSession> _pump(WidgetTester tester, TxEntry tx) async {
+Future<_GatedSession> _pump(WidgetTester tester, TxEntry tx) async {
   final session = _session(tx);
   final store = MemorySecretStore();
   store.values['wallet.mainnet.backedUp'] = '1';
@@ -123,15 +127,15 @@ Future<FakeWalletSession> _pump(WidgetTester tester, TxEntry tx) async {
 }
 
 /// The button sits below the steps on the page: scroll it in before the tap.
-Future<void> _tapRelease(WidgetTester tester) async {
-  final button = find.widgetWithText(KitButton, _l.txDetailsReleaseFunds);
+Future<void> _tapRecover(WidgetTester tester) async {
+  final button = find.widgetWithText(KitButton, _l.txDetailsRecoverCoins);
   await tester.ensureVisible(button);
   await tester.pumpAndSettle();
   await tester.tap(button);
   await tester.pumpAndSettle();
 }
 
-Notice? _notice(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(Navigator).first)).read(noticeProvider);
+Notice? _notice(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(Navigator).first)).read(noticeProvider).latest;
 
 Future<void> _openCancel(WidgetTester tester) async {
   await tester.tap(find.widgetWithText(KitButton, _l.txDetailsCancelPayment).first);
@@ -224,29 +228,59 @@ void main() {
     expect(_notice(tester)?.text, _l.txDetailsPaymentCancelled);
   });
 
-  testWidgets('Release coins: the same three choices; Unlock coins releases with nothing spent', (tester) async {
-    final s = await _pump(tester, _send(releasable: true));
-    await _tapRelease(tester);
-    expect(find.text(_l.txDetailsReleaseTitle), findsOneWidget);
-    expect(find.text(_l.txDetailsReleaseBody), findsOneWidget);
-    expect(find.text(_l.cancelMoreInHelp), findsAtLeastNWidgets(1));
-    _expectThreeChoices(tester, keep: _l.txDetailsReleaseKeepWaiting);
-    await tester.tap(find.byKey(cancelStopWaitingKey));
+  testWidgets('Recover coins: the last action, one confirm with its fee, then the recovery shows', (tester) async {
+    final s = await _pump(tester, _send(recoverable: true));
+    expect(tester.widgetList<KitButton>(find.byType(KitButton)).last.label, _l.txDetailsRecoverCoins);
+    await _tapRecover(tester);
+    expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+    expect(find.text(_l.txDetailsRecoverBody), findsOneWidget);
+    final confirm = find.text(keepNumbersWithUnits(_l.txDetailsRecoverCoinsFee('0.004 EPIC')));
+    expect(confirm, findsOneWidget);
+    await tester.tap(confirm);
     await tester.pumpAndSettle();
-    expect(s.releasedKeys, ['s:pay-1']);
+    expect(s.recoveredKeys, ['s:pay-1']);
     expect(s.spentToSelf, isEmpty);
-    expect(_notice(tester)?.text, _l.txDetailsStoppedWaiting);
-    expect(_notice(tester)?.level, NoticeLevel.info);
+    expect(_notice(tester)?.text, _l.txDetailsRecoverStarted);
+    expect(find.text(_l.txDetailsRecoveryWaiting), findsOneWidget);
+    expect(find.text(_l.txDetailsRecoverCoins), findsNothing);
   });
 
-  testWidgets('Release coins, Move coins back: released and the coins spent back', (tester) async {
-    final s = await _pump(tester, _send(releasable: true));
-    await _tapRelease(tester);
-    await tester.tap(find.byKey(cancelForSureKey));
+  testWidgets('Recover coins, Keep waiting: nothing recovered', (tester) async {
+    final s = await _pump(tester, _send(recoverable: true));
+    await _tapRecover(tester);
+    await tester.tap(find.byKey(cancelKeepKey));
     await tester.pumpAndSettle();
-    expect(s.releasedKeys, ['s:pay-1']);
-    expect(s.spentToSelf.single, [_coinA]);
-    expect(_notice(tester)?.text, _l.txDetailsFundsReleased);
+    expect(s.recoveredKeys, isEmpty);
+    expect(find.text(_l.txDetailsRecoverCoins), findsOneWidget);
+  });
+
+  testWidgets('Recover coins is not offered on an imported row, as on the desktop', (tester) async {
+    await _pump(tester, _send(recoverable: true, source: TxSource.imported));
+    expect(find.text(_l.txDetailsRecoverCoins), findsNothing);
+  });
+
+  testWidgets('Recover coins tapped twice opens one dialog; after Keep waiting it opens again', (tester) async {
+    final s = await _pump(tester, _send(recoverable: true));
+    final button = find.widgetWithText(KitButton, _l.txDetailsRecoverCoins);
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    // The fee is still being read when the second tap lands.
+    final gate = s.gate = Completer<void>();
+    await tester.tap(button);
+    await tester.pump();
+    await tester.tap(button, warnIfMissed: false);
+    await tester.pump();
+    expect(find.text(_l.txDetailsRecoverTitle), findsNothing);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+    s.gate = null;
+    await tester.tap(find.byKey(cancelKeepKey));
+    await tester.pumpAndSettle();
+    expect(find.text(_l.txDetailsRecoverTitle), findsNothing);
+    await _tapRecover(tester);
+    expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+    expect(s.recoveredKeys, isEmpty);
   });
 
   test('the words stay calm and plain (the owner, 2026-10-30)', () {
@@ -255,7 +289,7 @@ void main() {
       _l.txDetailsCancelNotPostedBody,
       _l.txDetailsCancelSendBody,
       _l.txDetailsCancelReceiveBody,
-      _l.txDetailsReleaseBody,
+      _l.txDetailsRecoverBody,
       _l.cancelCompareMoveBack,
       _l.cancelCompareUnlock,
       _l.txDetailsStoppedWaiting,
@@ -267,7 +301,7 @@ void main() {
       expect(s, isNot(matches(RegExp(r'\d'))), reason: 'no counts or amounts: $s');
     }
     // The dialog's one sentence stays one sentence.
-    for (final s in [_l.txDetailsCancelRequestBody, _l.txDetailsCancelNotPostedBody, _l.txDetailsCancelSendBody, _l.txDetailsReleaseBody]) {
+    for (final s in [_l.txDetailsCancelRequestBody, _l.txDetailsCancelNotPostedBody, _l.txDetailsCancelSendBody]) {
       expect(s.split('. ').length, 1, reason: s);
     }
     // The buttons are named by outcome: what happens to the coins and the payment.
@@ -278,6 +312,19 @@ void main() {
       expect(s.split('. ').length, 1, reason: 'one line each: $s');
     }
   });
+}
+
+/// Holds the outputs read (the recovery fee's) until [gate] completes.
+class _GatedSession extends FakeWalletSession {
+  _GatedSession({super.summary, super.transactions});
+
+  Completer<void>? gate;
+
+  @override
+  Future<List<WalletOutput>> outputs() async {
+    await gate?.future;
+    return super.outputs();
+  }
 }
 
 class _Open extends SessionNotifier {

@@ -1,7 +1,7 @@
 {
-  "deskStatusFailover": "Переключение узла",
+  "deskStatusFailover": "Автопереключение узла",
   "deskStatusOn": "Вкл.",
   "deskStatusHeight": "Высота",
   "deskStatusVersion": "Версия",
-  "deskStatusRecheckHint": "Если сумма выглядит неверно, кошелёк заново читает цепочку."
+  "deskStatusRecheckHint": "Если сумма выглядит неверно, кошелёк заново читает блокчейн."
 }

@@ -1,12 +1,11 @@
 {
-  "deskDevPausedOffline": "Pausiert, solange Offline eingeschaltet ist.",
-  "deskDevPausedEpicboxOff": "Pausiert, solange Epicbox aus ist.",
+  "deskDevPausedOffline": "Pausiert, solange „Offline“ an ist.",
   "deskDevHeldAmount": "{amount} EPIC",
   "deskDevRenameThis": "Diesen Computer umbenennen",
   "deskDevRenameDevice": "{name} umbenennen",
-  "deskDevPasteLead": "Fügen Sie den Code ein, den das andere Gerät zeigt.",
-  "deskDevMakingCode": "Code wird erstellt…",
-  "deskDevConnecting": "Verbindung wird hergestellt…",
+  "deskDevPasteLead": "Fügen Sie die Einladung ein, die das andere Gerät zeigt.",
+  "deskDevMakingCode": "Einladung wird erstellt…",
+  "deskDevConnecting": "Verbindung…",
   "deskDevTheOther": "Das andere Gerät",
-  "deskDevOfferReceived": "Ist das Ihr anderes Gerät? Verknüpfen, um zu sehen, von wem es kam, und beide abzugleichen."
+  "deskDevOfferReceived": "Ein anderes Gerät mit dieser Wallet? Verknüpfen Sie es, um zu sehen, wer diese Zahlung gesendet hat, und beide abzugleichen."
 }

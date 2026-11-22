@@ -11,7 +11,7 @@
   "@deskOutRefresh": {
     "description": "Tooltip of the icon button on Outputs that asks the node for new data; also the button when the list could not be loaded."
   },
-  "deskOutLockedNote": "Locked outputs are being spent by a transaction in progress. Their change shows under Locked in sends and is not in Total until the transaction completes, so Total counts the coins once.",
+  "deskOutLockedNote": "Locked outputs are being spent by a transaction in progress. The change shows under Locked in sends and is not in Total until the transaction completes, so Total counts the coins once.",
   "@deskOutLockedNote": {
     "description": "Small note under the balance tiles on Outputs, shown while some outputs are locked."
   },
@@ -115,7 +115,7 @@
   "@deskOutConsCardTitle": {
     "description": "Title of the Consolidate card on Outputs."
   },
-  "deskOutConsCardText": "Merges every spendable output into one. Smaller fees on the next send; everything is locked until it confirms.",
+  "deskOutConsCardText": "Merges every spendable output into one. Smaller fees on the next payment; everything is locked until it confirms.",
   "@deskOutConsCardText": {
     "description": "Text of the Consolidate card on Outputs."
   },
@@ -285,7 +285,7 @@
       }
     }
   },
-  "deskOutStatusAwaiting": "Waiting for the response",
+  "deskOutStatusAwaiting": "Waiting for the answer",
   "@deskOutStatusAwaiting": {
     "description": "Status of an output of a payment still waiting to be finalized. Narrow status column."
   },
@@ -477,7 +477,7 @@
   "@deskOutFactLocked": {
     "description": "Label in the dialog's facts list: the amount locked while the transaction confirms."
   },
-  "deskOutFactLockedValue": "{amount} EPIC, {blocks, plural, one{about 1 block} other{about {blocks} blocks}}. Nothing stays spendable.",
+  "deskOutFactLockedValue": "{amount} EPIC, {blocks, plural, one{1 confirmation} other{{blocks} confirmations}}. Nothing stays spendable.",
   "@deskOutFactLockedValue": {
     "description": "Value in the dialog's facts list: how much is locked and for how long. {blocks} is the wallet's minimum confirmations (Settings > Advanced): blocks until the change confirms.",
     "placeholders": {

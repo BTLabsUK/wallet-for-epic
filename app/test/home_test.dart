@@ -11,17 +11,18 @@ import 'package:epic_wallet/src/dev_networks.dart' show devNetworksProvider;
 import 'package:epic_wallet/src/epic1.dart' show FakeEpic1;
 import 'package:epic_wallet/src/connection_state.dart';
 import 'package:epic_wallet/src/network.dart';
-import 'package:epic_wallet/src/onion_notice.dart';
+import 'package:epic_wallet/src/address_notice.dart';
 import 'package:epic_wallet/src/amount.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
+import 'package:epic_wallet/src/feedback.dart' show lastSessionProvider;
+import 'package:epic_wallet/src/last_session_types.dart';
 import 'package:epic_wallet/src/recent_activity.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_preflight.dart';
 import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/payment_prefs.dart';
-import 'package:epic_wallet/src/ui/cancel_dialog.dart' show cancelForSureKey;
 import 'package:epic_wallet/src/ui/kit/kit_button.dart' show KitButton, KitButtonKind;
 import 'package:epic_wallet/src/ui/kit/kit_icons.dart' show KitIcons;
 import 'package:epic_wallet/src/ui/kit/kit_sheet.dart' show KitSheet;
@@ -30,11 +31,14 @@ import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/history_screen.dart';
 import 'package:epic_wallet/src/ui/phone_tx_row.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
+import 'package:epic_wallet/src/ui/backup_screen.dart' show BackupScreen;
 import 'package:epic_wallet/src/ui/receive_screen.dart';
 import 'package:epic_wallet/src/ui/home_screen.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/send_screen.dart';
 import 'package:epic_wallet/src/ui/settings_history.dart';
+import 'package:epic_wallet/src/ui/settings_screen.dart' show SettingsScreen, SettingsSection, settingsGroupKey;
+import 'package:epic_wallet/src/ui/contacts_screen.dart' show ContactsScreen, contactsMoreKey;
 import 'support/fake_history_files.dart';
 import 'package:epic_wallet/src/ui/shell_header.dart';
 import 'package:epic_wallet/src/ui/status.dart';
@@ -46,10 +50,14 @@ import 'package:epic_wallet/src/vault.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:epic_wallet/src/ui/kit/kit_tab_bar.dart' show kitScanButtonKey;
 import 'package:epic_wallet/src/ui/home_tab.dart' show homeFigureKey, homePillKey;
+import 'package:epic_wallet/src/ui/home_slot.dart' show HomeSlot, updateLineKey;
 import 'package:epic_wallet/src/ui/home_status.dart' show connectionsSheetKey;
 import 'package:epic_wallet/src/ui/kit/kit_row.dart' show KitRow;
+import 'package:epic_wallet/src/ui/kit/kit_tokens.dart' show Kit;
+import 'package:epic_wallet/src/ui/kit/kit_headers.dart' show KitIconButton, KitSectionHead, KitTabTitle;
 import 'support/shell_where.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderViewportBase;
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart' show SemanticsData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -318,7 +326,7 @@ class _Harness {
     this.still = false,
     this.advanced = AdvancedPrefs.none,
     FakeWalletSession? session,
-    bool fromBeforeOnionKey = false,
+    AddressNotice? fromBefore,
     this.extraOverrides = const [],
   }) : session =
            session ??
@@ -331,8 +339,10 @@ class _Harness {
     store.values['wallet.${chain.name}.backedUp'] = '1';
     // Every send asks this PIN; the check goes through the service that opened the session.
     store.values['wallet.${chain.name}.pinSealed'] = fakeSealedPassword(_pin);
-    // Made on this version, as creation and restore mark it: no notice about the Tor address.
-    if (!fromBeforeOnionKey) store.values[onionNoticeKey(chain.name, config.walletId)] = onionNoticeSeen;
+    // Made on this version, as creation and restore mark it: none of the address notices;
+    // [fromBefore] is the one this wallet has not seen.
+    store.values.addAll(newWalletNoticesSeen(chain.name, config.walletId));
+    if (fromBefore != null) store.values.remove(fromBefore.key(chain.name, config.walletId));
     this.session.owner = service;
     // The reminder is already tracked from today, so home does not write the setting.
     store.values['app.history_reminder_first_seen.${chain.name}'] =
@@ -876,8 +886,8 @@ void main() {
       expect(find.textContaining('in about 2 hours'), findsOneWidget);
       await _back(tester);
 
-      // Four payments are all on Home: no "View all" to the same rows.
-      expect(find.textContaining('View all'), findsNothing);
+      // Four payments are all on Home: the Recent head has the one "View all", none under the rows.
+      expect(find.textContaining('View all'), findsOneWidget);
     });
 
     testWidgets('only the five newest, pending first', (tester) async {
@@ -900,8 +910,8 @@ void main() {
       expect(_selectedTab(tester), ShellWhere.activity);
     });
 
-    // "See all" sits on the Recent head whatever the list holds, and opens the Activity tab.
-    testWidgets('See all opens Activity, under one payment and five', (tester) async {
+    // "View all" sits on the Recent head whatever the list holds, and opens the Activity tab.
+    testWidgets('View all opens Activity, under one payment and five', (tester) async {
       for (final n in [1, recentActivityCount]) {
         await tester.pumpWidget(const SizedBox());
         await _Harness(transactions: _latticeTxs(n)).pump(tester);
@@ -1590,7 +1600,7 @@ void main() {
 
         await h.pump(tester, const TxDetailsScreen(txKey: 's:refused'));
         expect(find.text(_l.phoneProgNotPosted), findsOneWidget);
-        expect(find.textContaining('Published to the network'), findsNothing);
+        expect(find.textContaining('Posted to the network'), findsNothing);
         expect(find.textContaining('Confirming 0'), findsNothing);
         await _tap(tester, find.text(_l.txDetailsBroadcastAgain));
         expect(h.session.repostedKeys, contains('s:refused'));
@@ -1843,6 +1853,9 @@ void main() {
     ) async {
       final h = _Harness();
       await h.pump(tester);
+      // On another tab the payment also passes as a card, which outlives home.
+      ProviderScope.containerOf(tester.element(find.byType(HomeScreen))).read(shellTabProvider.notifier).go(ShellTab.settings);
+      await tester.pumpAndSettle();
       h.session.listenerEvents.add(
         ListenerEvent(
           kind: ListenerEventKind.received,
@@ -1887,11 +1900,11 @@ void main() {
           ListenerEvent(kind: kind, slateId: 'from-alice', message: 'raw'),
         );
         await tester.pumpAndSettle();
-        expect(c.read(noticeProvider)?.level, level, reason: kind.name);
+        expect(c.read(noticeProvider).latest?.level, level, reason: kind.name);
       }
     });
 
-    testWidgets('update phases become notices, the download with progress', (
+    testWidgets('an update: one card per version, then a line on Home that changes in place; a failure passes as a card', (
       tester,
     ) async {
       final h = _Harness();
@@ -1911,61 +1924,81 @@ void main() {
           size: 1,
         ),
       );
-      Notice? shown() => c.read(noticeProvider);
+      Notice? shown() => c.read(noticeProvider).tagged(updateNoticeTag);
+      Finder line() => find.byKey(updateLineKey);
+      Finder inLine(String text) => find.descendant(of: line(), matching: find.text(text));
 
       updates.set(UpdateState(UpdatePhase.available, update: update));
       await tester.pumpAndSettle();
-      expect(find.text('Version 1.4.0 is available.'), findsOneWidget);
+      expect(find.descendant(of: find.byKey(noticeKey), matching: find.text('Version 1.4.0 is available.')), findsOneWidget);
       expect(shown()?.level, NoticeLevel.info);
-      expect(shown()?.persistent, isTrue);
-      await tester.tap(find.text(_l.updateInstallButton));
+      expect(shown()?.tier, NoticeTier.card, reason: 'it passes');
+      expect(line(), findsNothing, reason: 'the card says it while it shows');
+      await tester.tap(find.descendant(of: find.byKey(noticeKey), matching: find.text(_l.updateInstallButton)));
       await tester.pumpAndSettle();
       expect(updates.installs, 1);
+      expect(shown(), isNull);
+      expect(inLine('Version 1.4.0 is available.'), findsOneWidget);
+
+      // The same version again (the next check): no second card, the line stays.
+      updates.set(const UpdateState(UpdatePhase.checking));
+      await tester.pumpAndSettle();
+      updates.set(UpdateState(UpdatePhase.available, update: update));
+      await tester.pumpAndSettle();
+      expect(shown(), isNull);
+      expect(line(), findsOneWidget);
+
+      updates.set(UpdateState(UpdatePhase.needsPermission, update: update));
+      await tester.pumpAndSettle();
+      expect(inLine(_l.updateAllowInstalls), findsOneWidget);
+      expect(shown(), isNull);
 
       updates.set(
         UpdateState(UpdatePhase.downloading, update: update, progress: 0.42),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Downloading version 1.4.0… 42%'), findsOneWidget);
-      final bar = tester.widget<LinearProgressIndicator>(
-        find.descendant(
-          of: find.byKey(noticeKey),
-          matching: find.byType(LinearProgressIndicator),
-        ),
+      final at = tester.element(line());
+      expect(inLine('Downloading version 1.4.0… 42%'), findsOneWidget);
+      final ring = tester.widget<CircularProgressIndicator>(
+        find.descendant(of: line(), matching: find.byType(CircularProgressIndicator)),
       );
-      expect(bar.value, 0.42);
-      final id = shown()!.id;
+      expect(ring.value, 0.42);
       updates.set(
         UpdateState(UpdatePhase.downloading, update: update, progress: 0.5),
       );
-      await tester.pumpAndSettle();
-      expect(shown()!.id, id, reason: 'the same card, updated in place');
-      expect(find.text('Downloading version 1.4.0… 50%'), findsOneWidget);
+      await tester.pump();
+      expect(tester.element(line()), same(at), reason: 'the same line, updated in place');
+      expect(inLine('Downloading version 1.4.0… 50%'), findsOneWidget);
+      expect(shown(), isNull);
 
       updates.set(UpdateState(UpdatePhase.installing, update: update));
       await tester.pumpAndSettle();
-      expect(
-        find.text('Installing version 1.4.0…'),
-        findsOneWidget,
-      );
+      expect(inLine('Installing version 1.4.0…'), findsOneWidget);
 
       updates.set(UpdateState(UpdatePhase.failed, update: update));
       await tester.pumpAndSettle();
       expect(shown()?.level, NoticeLevel.error);
-      await tester.tap(find.text('Try again'));
+      expect(shown()?.tier, NoticeTier.card);
+      await tester.tap(find.descendant(of: find.byKey(noticeKey), matching: find.text(_l.updateTryAgain)));
       await tester.pumpAndSettle();
       expect(updates.installs, 2);
+      expect(inLine(_l.updateFailed), findsOneWidget);
+      expect(inLine(_l.updateTryAgain), findsOneWidget);
 
       updates.set(const UpdateState(UpdatePhase.upToDate));
       await tester.pumpAndSettle();
       expect(find.text(_l.updateUpToDate), findsOneWidget);
       expect(shown()?.level, NoticeLevel.success);
+      expect(shown()?.tier, NoticeTier.quiet);
+      expect(line(), findsNothing);
 
       updates.set(UpdateState(UpdatePhase.available, update: update));
       await tester.pumpAndSettle();
       updates.set(const UpdateState(UpdatePhase.idle));
       await tester.pumpAndSettle();
       expect(shown(), isNull);
+      expect(line(), findsNothing);
+      c.read(noticeProvider.notifier).clear();
     });
   });
 
@@ -2030,14 +2063,15 @@ void main() {
       expect(find.textContaining('receive payments'), findsNothing);
     });
 
-    testWidgets('the phrase reminder is a card in the slot, not a notice', (tester) async {
+    testWidgets('the phrase reminder is a card in the slot with the notices\' look, not a notice raised', (tester) async {
       final h = _Harness(transactions: _backlog());
       _reminderDue(h);
       h.store.values.remove('wallet.mainnet.backedUp');
       await h.pump(tester);
-      expect(find.text(_l.phoneBackupReminderText), findsOneWidget);
-      expect(find.text(_l.phoneBackupReminderAction), findsOneWidget);
-      expect(find.byKey(noticeKey), findsNothing);
+      final card = find.byKey(noticeKey);
+      expect(find.descendant(of: card, matching: find.text(_l.phoneBackupReminderText)), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.text(_l.phoneBackupReminderAction)), findsOneWidget);
+      expect(ProviderScope.containerOf(tester.element(find.byType(HomeScreen))).read(noticeProvider).all, isEmpty);
       // Nothing is stored just by showing it.
       expect(h.store.values['wallet.mainnet.backupNoticeAt'], isNull);
       // The history reminder waits until the phrase is written down.
@@ -2047,6 +2081,30 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await h.pump(tester);
       expect(find.text(_l.phoneBackupReminderText), findsOneWidget);
+    });
+
+    testWidgets('the slot turns to a payment that arrives, not to an older one when the newest is closed', (tester) async {
+      final h = _Harness(transactions: _backlog());
+      _reminderDue(h);
+      h.store.values.remove('wallet.mainnet.backedUp');
+      await h.pump(tester);
+      final notices = ProviderScope.containerOf(tester.element(find.byType(HomeScreen))).read(noticeProvider.notifier);
+      int arrive(String words, String tag) => notices.show(words, level: NoticeLevel.success, persistent: true, announce: true, tag: tag);
+      arrive('5 EPIC arrived', 'payment-a');
+      await tester.pumpAndSettle();
+      expect(find.text('5 EPIC arrived'), findsOneWidget);
+      final newest = arrive('7 EPIC arrived', 'payment-b');
+      await tester.pumpAndSettle();
+      expect(find.text('7 EPIC arrived'), findsOneWidget);
+      // On to the reminder, the page after the notices; then the newest payment is closed
+      // elsewhere: the page stays.
+      await tester.fling(find.byType(HomeSlot), const Offset(-300, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text(_l.phoneBackupReminderText), findsOneWidget);
+      notices.dismiss(newest);
+      await tester.pumpAndSettle();
+      expect(find.text(_l.phoneBackupReminderText), findsOneWidget);
+      expect(find.text('5 EPIC arrived'), findsNothing);
     });
 
     testWidgets('the cross hides the phrase reminder for a day, then it comes back', (tester) async {
@@ -2099,7 +2157,7 @@ void main() {
     testWidgets('a wallet made through the vault opens without it, the phrase reminder shows', (
       tester,
     ) async {
-      final h = _Harness(transactions: _backlog(), fromBeforeOnionKey: true);
+      final h = _Harness(transactions: _backlog(), fromBefore: AddressNotice.onion);
       _reminderDue(h);
       h.store.values
         ..remove('wallet.mainnet.backedUp')
@@ -2116,7 +2174,7 @@ void main() {
     testWidgets('a wallet from before the update sees one line, once; the phrase reminder is in the slot', (
       tester,
     ) async {
-      final h = _Harness(transactions: _backlog(), fromBeforeOnionKey: true);
+      final h = _Harness(transactions: _backlog(), fromBefore: AddressNotice.onion);
       _reminderDue(h);
       h.store.values.remove('wallet.mainnet.backedUp');
       h.store.values['app.payment_prefs'] = PaymentPrefs.phoneDefaults.copyWith(linkTor: true).encode();
@@ -2124,12 +2182,14 @@ void main() {
       final notice = find.byKey(noticeKey);
       expect(find.descendant(of: notice, matching: find.text(_l.torAddressChangedTitle)), findsOneWidget);
       expect(find.descendant(of: notice, matching: find.byIcon(KitIcons.close)), findsOneWidget);
-      expect(h.store.values[onionNoticeKey('mainnet', null)], onionNoticeSeen);
+      expect(h.store.values[AddressNotice.onion.key('mainnet', null)], addressNoticeSeen);
       expect(h.store.values['wallet.mainnet.backupNoticeAt'], isNull);
 
       await tester.tap(find.descendant(of: notice, matching: find.byIcon(KitIcons.close)));
       await tester.pumpAndSettle();
-      expect(notice, findsNothing);
+      // The slot's card is the reminder's now.
+      expect(find.text(_l.torAddressChangedTitle), findsNothing);
+      expect(find.descendant(of: notice, matching: find.text(_l.phoneBackupReminderText)), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       await h.pump(tester);
@@ -2139,19 +2199,343 @@ void main() {
 
     testWidgets('a wallet with epic1 sees it too: it is not held back', (tester) async {
       final session = FakeWalletSession(summary: _summary(), transactions: _backlog())..epic1Fake = FakeEpic1();
-      final h = _Harness(session: session, fromBeforeOnionKey: true);
+      final h = _Harness(session: session, fromBefore: AddressNotice.onion);
       h.store.values['app.payment_prefs'] = PaymentPrefs.phoneDefaults.copyWith(linkTor: true).encode();
       await h.pump(tester);
       expect(find.descendant(of: find.byKey(noticeKey), matching: find.text(_l.torAddressChangedTitle)), findsOneWidget);
-      expect(h.store.values[onionNoticeKey('mainnet', null)], onionNoticeSeen);
+      expect(h.store.values[AddressNotice.onion.key('mainnet', null)], addressNoticeSeen);
     });
 
     testWidgets('with Tor receiving off it does not show, and waits', (tester) async {
-      final h = _Harness(transactions: _backlog(), fromBeforeOnionKey: true);
+      final h = _Harness(transactions: _backlog(), fromBefore: AddressNotice.onion);
       h.store.values['app.payment_prefs'] = PaymentPrefs.phoneDefaults.copyWith(linkTor: false).encode();
       await h.pump(tester);
       expect(find.text(_l.torAddressChangedTitle), findsNothing);
-      expect(h.store.values[onionNoticeKey('mainnet', null)], isNull);
+      expect(h.store.values[AddressNotice.onion.key('mainnet', null)], isNull);
+    });
+  });
+
+  group('the epic1 address notice', () {
+    Finder inNotice(Finder f) => find.descendant(of: find.byKey(noticeKey), matching: f);
+
+    testWidgets('a wallet from before the update sees it once; Receive opens Receive and closes it', (tester) async {
+      final h = _Harness(transactions: _backlog(), fromBefore: AddressNotice.epic1);
+      await h.pump(tester);
+      expect(inNotice(find.text(_l.deskE1AddrChangedPhTitle)), findsOneWidget);
+      expect(inNotice(find.text(_l.deskE1AddrChangedText)), findsOneWidget);
+      expect(h.store.values[AddressNotice.epic1.key('mainnet', null)], addressNoticeSeen);
+
+      await tester.tap(inNotice(find.text(_l.homeReceiveButton)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(noticeKey), findsNothing);
+      expect(find.byWidgetPredicate((w) => w is ShellFlowRoute && w.flow == ShellFlow.receive), findsOneWidget);
+
+      // The next opening: not again.
+      await tester.pumpWidget(const SizedBox());
+      await h.pump(tester);
+      expect(find.text(_l.deskE1AddrChangedPhTitle), findsNothing);
+    });
+
+    testWidgets('ios U2: behind the last session notice, it shows once that one closes, in the same opening', (
+      tester,
+    ) async {
+      final h = _Harness(
+        transactions: _backlog(),
+        fromBefore: AddressNotice.epic1,
+        extraOverrides: [
+          lastSessionProvider.overrideWithValue(
+            _KeptSession(const LastSessionLog(end: LastSessionEnd.closed, cause: 'crash')),
+          ),
+        ],
+      );
+      await h.pump(tester);
+      expect(inNotice(find.text(_l.deskLastSessionClosed)), findsOneWidget);
+      expect(find.text(_l.deskE1AddrChangedPhTitle), findsNothing);
+
+      await tester.tap(inNotice(find.text(_l.deskLastSessionNotNow)));
+      await tester.pumpAndSettle();
+      expect(inNotice(find.text(_l.deskE1AddrChangedPhTitle)), findsOneWidget);
+      expect(h.store.values[AddressNotice.epic1.key('mainnet', null)], addressNoticeSeen);
+    });
+
+    testWidgets('a wallet made or restored through the vault opens without it', (tester) async {
+      final h = _Harness(transactions: _backlog(), fromBefore: AddressNotice.epic1);
+      h.store.values.remove('wallet.mainnet.pinSealed');
+      final created = await tester.runAsync(
+        () => WalletVault(store: h.store, biometrics: MemoryBiometricStore(), service: FakeWalletService(), legacyFiles: (_) async => false).create(h.config, pin: _Harness._pin),
+      );
+      created!.session.dispose();
+      await h.pump(tester);
+      expect(find.text(_l.deskE1AddrChangedPhTitle), findsNothing);
+    });
+
+    testWidgets('with the Tor notice due too, this one first and the Tor one at the next opening', (tester) async {
+      final h = _Harness(transactions: _backlog(), fromBefore: AddressNotice.epic1);
+      h.store.values.remove(AddressNotice.onion.key('mainnet', null));
+      h.store.values['app.payment_prefs'] = PaymentPrefs.phoneDefaults.copyWith(linkTor: true).encode();
+      await h.pump(tester);
+      expect(inNotice(find.text(_l.deskE1AddrChangedPhTitle)), findsOneWidget);
+      expect(find.text(_l.torAddressChangedTitle), findsNothing);
+      expect(h.store.values[AddressNotice.onion.key('mainnet', null)], isNull);
+
+      await tester.tap(inNotice(find.byIcon(KitIcons.close)));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      await h.pump(tester);
+      expect(find.text(_l.deskE1AddrChangedPhTitle), findsNothing);
+      expect(inNotice(find.text(_l.torAddressChangedTitle)), findsOneWidget);
+    });
+
+    testWidgets('it stays on Home: Settings and Security open clear of it, and Recovery phrase takes the tap', (
+      tester,
+    ) async {
+      final h = _Harness(transactions: _backlog(), fromBefore: AddressNotice.epic1);
+      await h.pump(tester, const HomeScreen(), 1, const Size(1080, 2340));
+      expect(inNotice(find.text(_l.deskE1AddrChangedPhTitle)), findsOneWidget);
+      final c = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
+
+      c.read(shellTabProvider.notifier).go(ShellTab.settings);
+      await tester.pumpAndSettle();
+      expect(find.byKey(noticeKey, skipOffstage: false), findsNothing);
+
+      await tester.tap(find.byKey(settingsGroupKey(SettingsSection.security)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(noticeKey, skipOffstage: false), findsNothing);
+      // The notice is a card in Home's slot, so no other page has it over its rows.
+      await tester.tap(find.ancestor(of: find.text(_l.backupTitle), matching: find.byType(KitRow)));
+      await tester.pumpAndSettle();
+      expect(find.byType(BackupScreen), findsOneWidget);
+      expect(find.byKey(noticeKey, skipOffstage: false), findsNothing);
+
+      // Back on Home it is there again, until closed.
+      final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+      nav.popUntil((route) => route.isFirst);
+      c.read(shellTabProvider.notifier).go(ShellTab.home);
+      await tester.pumpAndSettle();
+      expect(inNotice(find.text(_l.deskE1AddrChangedPhTitle)), findsOneWidget);
+      await tester.tap(inNotice(find.byIcon(KitIcons.close)));
+      await tester.pumpAndSettle();
+      c.read(shellTabProvider.notifier).go(ShellTab.settings);
+      await tester.pumpAndSettle();
+      c.read(shellTabProvider.notifier).go(ShellTab.home);
+      await tester.pumpAndSettle();
+      expect(find.byKey(noticeKey), findsNothing);
+    });
+  });
+
+  group('passing cards on Home', () {
+    const phone = Size(1080, 2340);
+    ProviderContainer scope(WidgetTester tester) => ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
+    Finder cardOf(String text) => find.ancestor(of: find.text(text), matching: find.byType(NoticeCard));
+
+    testWidgets('a card passes in the page under the slot notice, at its margins and width, and covers nothing', (tester) async {
+      final h = _Harness(transactions: _backlog());
+      await h.pump(tester, const HomeScreen(), 1, phone);
+      final c = scope(tester);
+      c.read(noticeProvider.notifier).show('Stays here', level: NoticeLevel.warning, persistent: true);
+      await tester.pumpAndSettle();
+      final head = find.byType(KitSectionHead).first;
+      final before = tester.getTopLeft(head).dy;
+      c.read(noticeProvider.notifier).show('Could not send', level: NoticeLevel.error);
+      await tester.pumpAndSettle();
+      final stays = tester.getRect(cardOf('Stays here'));
+      final card = tester.getRect(cardOf('Could not send'));
+      expect(find.descendant(of: find.byType(NoticeLane), matching: find.text('Could not send')), findsOneWidget);
+      expect(card.left, stays.left);
+      expect(card.width, stays.width);
+      expect(card.top, greaterThanOrEqualTo(stays.bottom));
+      // Never over the logo or the status chip: under the top bar.
+      expect(card.top, greaterThan(tester.getRect(find.byKey(homePillKey)).bottom));
+      expect(card.top, greaterThan(tester.getRect(find.byType(EpicMark).first).bottom));
+      // What is under it moved down by the card and its gap.
+      expect(tester.getTopLeft(head).dy, before + card.height + homeCardGap);
+      // And back when it left.
+      await tester.tap(find.descendant(of: cardOf('Could not send'), matching: find.byKey(noticeCloseKey)));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(head).dy, before);
+      c.read(noticeProvider.notifier).clear();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('scrolled past its place the card is under the top bar, above the page, still over nothing', (tester) async {
+      final h = _Harness(transactions: _backlog());
+      await h.pump(tester, const HomeScreen(), 1, const Size(1080, 1500));
+      final c = scope(tester);
+      await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -400));
+      await tester.pumpAndSettle();
+      final view = find.byType(CustomScrollView).first;
+      final before = tester.getRect(view).top;
+      c.read(noticeProvider.notifier).show('Could not send', level: NoticeLevel.error);
+      await tester.pumpAndSettle();
+      final card = tester.getRect(cardOf('Could not send'));
+      expect(card.top, greaterThanOrEqualTo(tester.getRect(find.byKey(homePillKey)).bottom - 2));
+      expect(card.top, greaterThan(tester.getRect(find.byType(EpicMark).first).bottom));
+      expect(tester.getRect(view).top, before + card.height + homeCardGap, reason: 'the page starts under the card');
+      c.read(noticeProvider.notifier).clear();
+      await tester.pumpAndSettle();
+    });
+
+    // Off Home the card has its room in the screen's own layout, under its header.
+    const small = Size(1080, 1920);
+    Future<ProviderContainer> onTab(WidgetTester tester, ShellTab tab, Size size) async {
+      final h = _Harness(transactions: _backlog());
+      await h.pump(tester, const HomeScreen(), 1, size);
+      final c = scope(tester);
+      c.read(shellTabProvider.notifier).go(tab);
+      await tester.pumpAndSettle();
+      return c;
+    }
+
+    /// No control of [screen] is under the card.
+    void coversNothing(WidgetTester tester, Finder screen) {
+      final card = tester.getRect(cardOf('Could not send'));
+      final controls = find.descendant(
+        of: screen,
+        matching: find.byWidgetPredicate((w) => w is InkResponse || w is IconButton || w is KitIconButton || w is EditableText),
+      );
+      expect(controls, findsWidgets);
+      for (final e in controls.evaluate()) {
+        var own = false;
+        e.visitAncestorElements((a) {
+          own = a.widget is NoticeCard;
+          return !own;
+        });
+        if (own) continue;
+        final box = e.renderObject! as RenderBox;
+        // What of it shows: a row scrolled out above its list is under nothing.
+        var rect = box.localToGlobal(Offset.zero) & box.size;
+        for (RenderObject? up = box.parent; up != null; up = up.parent) {
+          if (up is RenderViewportBase) rect = rect.intersect(up.localToGlobal(Offset.zero) & up.size);
+        }
+        if (rect.isEmpty) continue;
+        expect(card.overlaps(rect), isFalse, reason: 'the card $card is over ${e.widget.runtimeType} at $rect');
+      }
+    }
+
+    /// [read] at every frame while a card comes or goes.
+    Future<List<double>> frames(WidgetTester tester, double Function() read) async {
+      await tester.pump();
+      final out = [read()];
+      for (var at = 0; at < 400; at += 16) {
+        await tester.pump(const Duration(milliseconds: 16));
+        out.add(read());
+      }
+      return out;
+    }
+
+    for (final (name, size) in [('small phone', small), ('large phone', phone)]) {
+      testWidgets('Settings, $name: the card has its room under the title and the list moves down', (tester) async {
+        final c = await onTab(tester, ShellTab.settings, size);
+        final screen = find.byType(SettingsScreen);
+        final title = find.descendant(of: screen, matching: find.text(_l.settingsTitle));
+        final list = find.descendant(of: screen, matching: find.byType(ListView)).first;
+        final titleAt = tester.getRect(title);
+        final before = tester.getRect(list).top;
+        c.read(noticeProvider.notifier).show('Could not send', level: NoticeLevel.error);
+        await tester.pumpAndSettle();
+        final card = tester.getRect(cardOf('Could not send'));
+        expect(find.descendant(of: find.descendant(of: screen, matching: find.byType(KitTabTitle)), matching: cardOf('Could not send')), findsOneWidget);
+        expect(find.byType(NoticeCard), findsOneWidget);
+        expect(tester.getRect(title), titleAt, reason: 'the title stays');
+        expect(card.top, greaterThanOrEqualTo(titleAt.bottom));
+        expect(card.left, Kit.gutter);
+        expect(card.right, size.width / 3 - Kit.gutter);
+        expect(tester.getRect(list).top, before + card.height + KitTabTitle.laneLead + KitTabTitle.laneGap);
+        coversNothing(tester, screen);
+        // Back on Home it is in the page.
+        c.read(shellTabProvider.notifier).go(ShellTab.home);
+        await tester.pumpAndSettle();
+        expect(find.descendant(of: find.byType(NoticeHome), matching: cardOf('Could not send')), findsOneWidget);
+        expect(find.byType(NoticeCard), findsOneWidget);
+        c.read(shellTabProvider.notifier).go(ShellTab.settings);
+        c.read(noticeProvider.notifier).clear();
+        await tester.pumpAndSettle();
+        expect(tester.getRect(list).top, before);
+      });
+
+      testWidgets('Contacts, $name: the card has its room under the title; the "+" stays free', (tester) async {
+        final c = await onTab(tester, ShellTab.contacts, size);
+        final screen = find.byType(ContactsScreen);
+        final more = find.byKey(contactsMoreKey);
+        final moreAt = tester.getRect(more);
+        final head = tester.getRect(find.descendant(of: screen, matching: find.byType(KitTabTitle)));
+        c.read(noticeProvider.notifier).show('Could not send', level: NoticeLevel.error);
+        await tester.pumpAndSettle();
+        final card = tester.getRect(cardOf('Could not send'));
+        expect(find.descendant(of: find.descendant(of: screen, matching: find.byType(KitTabTitle)), matching: cardOf('Could not send')), findsOneWidget);
+        expect(tester.getRect(more), moreAt, reason: 'the "+" stays');
+        expect(card.top, greaterThanOrEqualTo(moreAt.bottom));
+        expect(card.left, Kit.gutter);
+        // What follows the title starts lower by the card, its lead and its gap.
+        expect(
+          tester.getRect(find.descendant(of: screen, matching: find.byType(KitTabTitle))).bottom,
+          head.bottom + card.height + KitTabTitle.laneLead + KitTabTitle.laneGap,
+        );
+        coversNothing(tester, screen);
+        c.read(noticeProvider.notifier).clear();
+        await tester.pumpAndSettle();
+        expect(tester.getRect(find.descendant(of: screen, matching: find.byType(KitTabTitle))), head);
+      });
+
+      testWidgets('Payments, $name: the card has its room under the title; the menu stays free', (tester) async {
+        final c = await onTab(tester, ShellTab.activity, size);
+        final screen = find.byType(HistoryScreen);
+        final menu = find.byKey(historyMenuKey);
+        final menuAt = tester.getRect(menu);
+        final row = find.descendant(of: screen, matching: find.byType(PhoneTxRow)).first;
+        final before = tester.getRect(row).top;
+        c.read(noticeProvider.notifier).show('Could not send', level: NoticeLevel.error);
+        await tester.pumpAndSettle();
+        final card = tester.getRect(cardOf('Could not send'));
+        expect(find.descendant(of: screen, matching: cardOf('Could not send')), findsOneWidget);
+        expect(find.descendant(of: find.byType(NoticeDock), matching: cardOf('Could not send')), findsNothing);
+        expect(tester.getRect(menu), menuAt, reason: 'the menu stays');
+        expect(card.top, greaterThanOrEqualTo(menuAt.bottom - 2));
+        expect(card.left, Kit.gutter);
+        expect(tester.getRect(row).top, before + card.height + KitTabTitle.laneLead);
+        coversNothing(tester, screen);
+        c.read(noticeProvider.notifier).clear();
+        await tester.pumpAndSettle();
+        expect(tester.getRect(row).top, before);
+      });
+    }
+
+    testWidgets('Settings: a card that comes just after a press leaves the row under the finger where it is', (tester) async {
+      final c = await onTab(tester, ShellTab.settings, small);
+      final screen = find.byType(SettingsScreen);
+      final row = find.descendant(of: screen, matching: find.byType(KitRow)).at(2);
+      final before = tester.getRect(row);
+      // A finger down on the row, as the start of a tap.
+      final press = await tester.startGesture(before.center);
+      await press.cancel();
+      c.read(noticeProvider.notifier).show('Could not send', level: NoticeLevel.error);
+      final came = await frames(tester, () => tester.getRect(row).top);
+      expect(came.toSet(), {before.top}, reason: 'the row stays in every frame');
+      expect(cardOf('Could not send'), findsOneWidget);
+      coversNothing(tester, screen);
+      c.read(noticeProvider.notifier).clear();
+      final went = await frames(tester, () => tester.getRect(row).top);
+      expect(went.toSet(), {before.top});
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('Payments: a card that comes just after a press goes to the top and leaves the rows where they are', (tester) async {
+      final c = await onTab(tester, ShellTab.activity, small);
+      final screen = find.byType(HistoryScreen);
+      final row = find.descendant(of: screen, matching: find.byType(PhoneTxRow)).at(1);
+      final before = tester.getRect(row);
+      final press = await tester.startGesture(before.center);
+      await press.cancel();
+      c.read(noticeProvider.notifier).show('Could not send', level: NoticeLevel.error);
+      final came = await frames(tester, () => tester.getRect(row).top);
+      expect(came.toSet(), {before.top}, reason: 'the row stays in every frame');
+      expect(find.descendant(of: find.byType(NoticeDock), matching: cardOf('Could not send')), findsOneWidget);
+      coversNothing(tester, screen);
+      c.read(noticeProvider.notifier).clear();
+      final went = await frames(tester, () => tester.getRect(row).top);
+      expect(went.toSet(), {before.top});
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byKey(historyMenuKey)).top, greaterThan(0), reason: 'the title is back');
     });
   });
 
@@ -2181,7 +2565,7 @@ void main() {
       expect(find.text(_l.phoneHomeFirstPayment), findsOneWidget);
       expect(find.text(_l.phoneHomeFirstPaymentHint), findsOneWidget);
       expect(find.textContaining('while this app is open'), findsNothing);
-      expect(find.text('See all'), findsNothing);
+      expect(find.text('View all'), findsNothing);
       expect(find.text('Show my address'), findsNothing);
       KitButtonKind kind(String label) => tester.widget<KitButton>(find.widgetWithText(KitButton, label)).kind;
       expect(kind(_l.homeReceiveButton), KitButtonKind.gold);
@@ -2393,9 +2777,9 @@ void main() {
 
       // A tap on the explorer row copies it.
       await _tap(tester, find.text(_l.txDetailsExplorerLink));
-      expect(find.text(_l.txDetailsLinkCopied), findsOneWidget);
-      // In the notice slot, not a snack bar.
-      expect(find.byKey(noticeKey), findsOneWidget);
+      // The row says Copied in place: no notice, no snack bar.
+      expect(find.text(_l.scanCopied), findsOneWidget);
+      expect(find.byKey(noticeKey), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
     });
 
@@ -2504,7 +2888,7 @@ void main() {
       );
       expect(
         txExplanation(englishStrings, finished(repostable: false), _tip),
-        startsWith('Published to the network'),
+        startsWith('Posted to the network'),
       );
     });
 
@@ -2534,7 +2918,7 @@ void main() {
       );
     });
 
-    testWidgets('release funds asks first, then releases', (tester) async {
+    testWidgets('Recover coins asks first, then recovers', (tester) async {
       final h = _Harness(
         transactions: [
           fakeTx(
@@ -2547,31 +2931,26 @@ void main() {
             amountCredited: epic(1),
             amountDebited: epic(3),
             repostable: true,
-            releasable: true,
+            recoverable: true,
           ),
         ],
       );
       await h.pump(tester, const TxDetailsScreen(txKey: 's:refused'));
-      final release = find.widgetWithText(KitButton, _l.txDetailsReleaseFunds);
-      await _tap(tester, release);
-      // One calm sentence, the two-line comparison, the choices named by outcome.
-      expect(find.text(_l.txDetailsReleaseBody), findsOneWidget);
-      expect(find.text(_l.cancelCompareMoveBack), findsOneWidget);
-      expect(find.textContaining('Unlock coins: free'), findsOneWidget);
-      expect(find.textContaining(_l.cancelMoveBack), findsNWidgets(2));
-      expect(find.text(_l.cancelUnlockOpen), findsOneWidget);
-      await _tap(tester, find.text(_l.txDetailsReleaseKeepWaiting));
-      expect(h.session.releasedKeys, isEmpty);
-      await _tap(tester, release);
-      await _tap(tester, find.byKey(cancelForSureKey));
-      expect(h.session.releasedKeys, ['s:refused']);
-      expect(find.textContaining(_l.txDetailsFundsReleased), findsOneWidget);
+      final recover = find.widgetWithText(KitButton, _l.txDetailsRecoverCoins);
+      await _tap(tester, recover);
+      expect(find.text(_l.txDetailsRecoverBody), findsOneWidget);
+      await _tap(tester, find.text(_l.mailboxKeepWaiting));
+      expect(h.session.recoveredKeys, isEmpty);
+      await _tap(tester, recover);
+      await _tap(tester, find.textContaining(_l.txDetailsRecoverCoins).last);
+      expect(h.session.recoveredKeys, ['s:refused']);
+      expect(find.textContaining(_l.txDetailsRecoverStarted), findsOneWidget);
     });
 
-    testWidgets('no release button unless the core allows it', (tester) async {
+    testWidgets('no Recover coins unless the core allows it', (tester) async {
       final h = _Harness();
       await h.pump(tester, const TxDetailsScreen(txKey: 's:send-bob'));
-      expect(find.text(_l.txDetailsReleaseFunds), findsNothing);
+      expect(find.text(_l.txDetailsRecoverCoins), findsNothing);
     });
   });
 
@@ -2766,7 +3145,7 @@ void main() {
       // Unanswered and expired: nothing left the device.
       expect(
         txExplanation(englishStrings, cancelledSend(cutoff: _tip), _tip),
-        startsWith('The recipient did not answer within 24 hours'),
+        startsWith('The recipient did not answer in time'),
       );
       // Cancelled by the user.
       expect(
@@ -2876,17 +3255,26 @@ void main() {
         ),
         startsWith('The network never took it'),
       );
+      // The core says which of the three ways it expired.
       expect(
-        say(cancelled(CancelReason.expiry, finalizedAt: _at(_now))),
+        say(cancelled(CancelReason.expiryNotMined, finalizedAt: _at(_now))),
         startsWith('It did not reach the network in time'),
       );
       expect(
+        say(cancelled(CancelReason.expiryRefused, finalizedAt: _at(_now))),
+        startsWith('The node refused it each time it was posted'),
+      );
+      expect(
+        say(cancelled(CancelReason.expiry, finalizedAt: _at(_now))),
+        startsWith('The recipient did not answer in time'),
+      );
+      expect(
         say(cancelled(CancelReason.expiry)),
-        startsWith('The recipient did not answer within 24 hours'),
+        startsWith('The recipient did not answer in time'),
       );
       expect(
         say(cancelled(CancelReason.lateAnswer, cutoff: _tip - BigInt.one)),
-        startsWith('The recipient answered after the 24-hour limit'),
+        startsWith('The recipient answered after the time limit'),
       );
       expect(
         say(cancelled(CancelReason.failed)),
@@ -2896,7 +3284,7 @@ void main() {
       // No recorded reason: the old rule.
       expect(
         say(cancelled(null, cutoff: _tip - BigInt.one)),
-        startsWith('The recipient did not answer within 24 hours'),
+        startsWith('The recipient did not answer in time'),
       );
       expect(say(cancelled(null)), startsWith('Nothing was paid'));
       // a cancelled send may have reached the recipient, so it never says
@@ -3538,11 +3926,11 @@ void main() {
       final h = _Harness(still: true);
       await h.pump(tester);
       await _tab(tester, _l.homeReceiveButton);
-      expect(find.byKey(receiveAddressKey).hitTestable(), findsOneWidget);
+      expect(find.byKey(receiveEpic1AddressKey).hitTestable(), findsOneWidget);
       for (final tab in ['Wallet', 'Send', 'Receive']) {
         await _tab(tester, tab);
       }
-      expect(find.byKey(receiveAddressKey).hitTestable(), findsOneWidget);
+      expect(find.byKey(receiveEpic1AddressKey).hitTestable(), findsOneWidget);
       expect(find.text(_l.receiveFileTitle), findsNothing);
     });
 
@@ -3635,15 +4023,17 @@ void main() {
       },
     );
 
-    testWidgets('pull to refresh on the Wallet tab reloads from the node', (
+    testWidgets('pull to refresh on the Wallet tab reloads from the node and wakes the delivery', (
       tester,
     ) async {
       final h = _Harness();
       await h.pump(tester, const HomeScreen(), 1, const Size(1080, 2340));
       final before = h.session.refreshCalls;
+      final wakes = h.session.pairing.wakes.length;
       await tester.fling(_walletList(), const Offset(0, 400), 1000);
       await tester.pumpAndSettle();
       expect(h.session.refreshCalls, before + 1);
+      expect(h.session.pairing.wakes.skip(wakes), [(open: false, quiet: false)]);
     });
 
     for (final tab in ['Send', 'Wallet', 'Receive']) {
@@ -3827,7 +4217,7 @@ void main() {
   });
 
   group('announcement toast', () {
-    const first = Announcement(id: 'first-2611', text: 'Faucet open for beta testers.');
+    const first = Announcement(id: 'first-2611', text: 'Relay maintenance on Sunday.');
     const second = Announcement(id: 'second-2611', text: 'A second message.');
     final card = find.byKey(const ValueKey('home-announcement'));
 
@@ -3836,7 +4226,7 @@ void main() {
       final h = _Harness(extraOverrides: [announcementsProvider.overrideWith(() => fake)]);
       await h.pump(tester);
       expect(card, findsOneWidget);
-      expect(find.text('Faucet open for beta testers.'), findsOneWidget);
+      expect(find.text('Relay maintenance on Sunday.'), findsOneWidget);
       expect(find.text('A second message.'), findsNothing);
       expect(fake.seen, ['first-2611']);
       expect(fake.dismissed, isEmpty);
@@ -3850,7 +4240,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('announcement-dismiss')));
       await tester.pumpAndSettle();
       expect(fake.dismissed, ['first-2611']);
-      expect(find.text('Faucet open for beta testers.'), findsNothing);
+      expect(find.text('Relay maintenance on Sunday.'), findsNothing);
       expect(find.text('A second message.'), findsOneWidget);
     });
 
@@ -3862,4 +4252,23 @@ void main() {
       expect(find.byType(AnnouncementCard), findsNothing);
     });
   });
+}
+
+class _KeptSession implements LastSessionSource {
+  _KeptSession(this.kept);
+
+  final LastSessionLog kept;
+  int offers = 0;
+
+  @override
+  bool get due => offers == 0;
+
+  @override
+  void offered() => offers++;
+
+  @override
+  Future<LastSessionLog?> read() async => kept;
+
+  @override
+  void clean() {}
 }

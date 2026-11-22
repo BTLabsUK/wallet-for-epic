@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-import '../name_service/receipts.dart' show nameServiceReceiptsProvider, linkPayeeName, linkPayeeUnnamed, linkPaymentProvider;
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent, PointerEvent;
-import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
@@ -14,14 +11,16 @@ import '../address_format.dart' show displayCase;
 import '../address_format.dart' as address_format show shortAddress;
 import '../advanced.dart' show AdvancedFeature, NetworkModeRestricted;
 import '../amount.dart';
+import '../checkout_request.dart' show isExpiryCancel;
 import '../devices/device_ending.dart';
 import 'info_hint.dart' show InfoHint;
 import '../contacts.dart' show contactNameFor, contactsProvider;
 import '../l10n.dart';
+import '../log.dart' show logWarn;
 import '../trust/contact_trust.dart' show mailboxStageWord;
 import '../network_gate.dart' show NetGate;
 import '../phrase_clipboard.dart' show copySecretToClipboard;
-import '../pairing_providers.dart' show PairNet, pairNetProvider, pairingNameProvider, pairingSlateProvider, pairingSupportedProvider;
+import '../pairing_providers.dart' show pairingNameProvider, pairingSlateProvider, pairingSupportedProvider;
 import '../price.dart';
 import '../providers.dart';
 import '../settings.dart';
@@ -33,6 +32,7 @@ import 'home_screen.dart';
 import 'launch_screen.dart';
 import 'address_view.dart' show ShortAddressText;
 import 'method_names.dart' show methodKindOfTransport;
+import 'kit/kit_copy.dart' show KitCopyIconButton;
 import 'kit/kit_ground.dart' show KitGround;
 import 'kit/kit_tokens.dart' show Kit, KitType;
 import 'motion_switches.dart';
@@ -110,6 +110,8 @@ void lockWallet(
   LockReason reason = LockReason.manual,
 }) {
   ref.read(lockReasonProvider.notifier).set(reason);
+  // Nothing of the open wallet stays over the unlock screen: a card's View would open its rows.
+  ref.read(noticeProvider.notifier).clear();
   ref.read(sessionProvider.notifier).lock();
   Navigator.of(context).pushAndRemoveUntil(
     MaterialPageRoute<void>(builder: (_) => const LaunchScreen()),
@@ -117,29 +119,24 @@ void lockWallet(
   );
 }
 
-/// Copies [text] and confirms with a success notice [notice], a whole sentence such as
-/// `l.addressCopied` (never a noun with "copied" glued on: other languages inflect it).
+/// Copies [text]; false when the clipboard refused it. No notice: the control that copied says
+/// Copied in place (`KitCopyButton`, `KitCopyIconButton`, `KitCopy` in `kit/kit_copy.dart`).
 /// Never use this for the recovery phrase.
-Future<void> copyText(BuildContext context, String text, String notice) async {
-  await Clipboard.setData(ClipboardData(text: text));
-  if (!context.mounted) return;
-  ProviderScope.containerOf(
-    context,
-    listen: false,
-  ).read(noticeProvider.notifier).show(notice, level: NoticeLevel.success);
+Future<bool> copyText(String text) async {
+  try {
+    await Clipboard.setData(ClipboardData(text: text));
+    return true;
+  } on PlatformException catch (e) {
+    logWarn('ui', 'copy refused: ${e.code}');
+    return false;
+  }
 }
 
 /// [copyText] for secret text (a payment file, pairing words or a link): marked sensitive on
 /// Android and cleared after [secretClipboardLifetime] ([copySecretToClipboard]).
-Future<void> copySecretText(BuildContext context, String text, String notice) async {
-  if (!await copySecretToClipboard(text)) {
-    await Clipboard.setData(ClipboardData(text: text));
-  }
-  if (!context.mounted) return;
-  ProviderScope.containerOf(
-    context,
-    listen: false,
-  ).read(noticeProvider.notifier).show(notice, level: NoticeLevel.success);
+Future<bool> copySecretText(String text) async {
+  if (await copySecretToClipboard(text)) return true;
+  return copyText(text);
 }
 
 /// The height of the line under the app bar that [SlotScaffold.idle] draws in.
@@ -183,11 +180,15 @@ class SlotProgress extends StatelessWidget {
   }
 }
 
-/// A [Scaffold] with a [ProgressSlot] under the app bar and the [NoticeDock] under that. With
-/// [centered], [body] sits in the middle of the space left (and scrolls when it does not fit);
-/// otherwise it starts right below the dock, which moves it down while a notice shows. [idle]
-/// is what the slot shows, such as a [SlotProgress]. Every phone page stands on the [KitGround]
-/// (the frames' glow and grid); under the home shell it keeps the shell's.
+/// A [Scaffold] with a [ProgressSlot] under the app bar and the places a notice shows on the
+/// phone: the lanes of a passing card ([NoticeLanes]: the kit's headers and some pages hold a
+/// `NoticeLane`; the [NoticeDock] at the top of the body stands in where none is on show) and
+/// the [NoticeQuietDock] (the quiet line, a chip at the bottom of the body). A card takes its
+/// own room and the content under it moves down while it passes; the quiet line takes none.
+/// With [centered], [body] sits in the middle of the
+/// space (and scrolls when it does not fit). [idle] is what the slot shows, such as a
+/// [SlotProgress]. Every phone page stands on the [KitGround] (the frames' glow and grid); under
+/// the home shell it keeps the shell's.
 class SlotScaffold extends StatefulWidget {
   const SlotScaffold({
     super.key,
@@ -196,6 +197,7 @@ class SlotScaffold extends StatefulWidget {
     this.centered = false,
     this.idle,
     this.breathing = false,
+    this.mesh = false,
     this.floatingActionButton,
     this.bottomNavigationBar,
   });
@@ -207,6 +209,9 @@ class SlotScaffold extends StatefulWidget {
 
   /// The ground's light swells and fades slowly ([ProtocolBackdrop.breathing]).
   final bool breathing;
+
+  /// The first-run ground ([KitGround.mesh]).
+  final bool mesh;
   final Widget? floatingActionButton;
   final Widget? bottomNavigationBar;
 
@@ -215,8 +220,6 @@ class SlotScaffold extends StatefulWidget {
 }
 
 class _SlotScaffoldState extends State<SlotScaffold> {
-  final DockMeter _dock = DockMeter();
-
   @override
   Widget build(BuildContext context) {
     final body = widget.body;
@@ -226,232 +229,21 @@ class _SlotScaffoldState extends State<SlotScaffold> {
       bottomNavigationBar: widget.bottomNavigationBar,
       // The slot is a line laid over the top edge, not a row: the frames have no 2 dp above the
       // content.
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              MeasureDock(meter: _dock, child: const NoticeDock()),
-              Expanded(
-                child: StillUnderDock(
-                  meter: _dock,
-                  child: widget.centered ? CenteredScroll(child: body) : body,
-                ),
-              ),
-            ],
-          ),
-          Positioned(top: 0, left: 0, right: 0, child: ProgressSlot(idle: widget.idle)),
-        ],
-      ),
-    );
-    return KitGround(breathing: widget.breathing, child: scaffold);
-  }
-}
-
-/// Keeps a scrolling [child] still on screen while the [NoticeDock] above it opens or closes
-/// for a passing notice: as the dock moves the body's top edge, the body scrolls by as much in
-/// the same layout pass, so the row under the finger stays and a second tap lands where the
-/// first did. A list too short to scroll that far has no room to do it, so while
-/// the dock is open [DockSlack] gives the lists that read it ([ScreenBody], Settings) empty
-/// room below their last row. The rows that slide under the card come back when it leaves a
-/// few seconds later. A persistent notice (the update banner, there for minutes) instead
-/// pushes the content down and takes its own space, with no slack, so nothing sits under it
-///. So does a passing notice that no finger led to: one after a tap in a dialog
-/// or on another screen, or from the wallet by itself. Holding still would only slide the top
-/// of the screen under the card (a status card's header), with no finger to keep still
-/// for. The finger counts while the last press anywhere in the app was in this body, at most
-/// [touchWindow] before the notice. A change at the bottom (the keyboard) is left alone.
-/// [meter] reads the [NoticeDock]'s height, so the slack lasts exactly as long as it is open.
-class StillUnderDock extends ConsumerStatefulWidget {
-  const StillUnderDock({super.key, required this.child, this.meter});
-
-  final Widget child;
-  final DockMeter? meter;
-
-  /// How long after a press in the body a notice still counts as led by it.
-  static const Duration touchWindow = Duration(seconds: 3);
-
-  @override
-  ConsumerState<StillUnderDock> createState() => _StillUnderDockState();
-}
-
-/// The last press anywhere in the app: its pointer and when it went down.
-int _lastPress = -1;
-DateTime _lastPressAt = DateTime.fromMillisecondsSinceEpoch(0);
-bool _pressRoute = false;
-
-void _onAnyPointer(PointerEvent event) {
-  if (event is! PointerDownEvent) return;
-  _lastPress = event.pointer;
-  _lastPressAt = DateTime.now();
-}
-
-class _StillUnderDockState extends ConsumerState<StillUnderDock> {
-  final _use = SlackUse();
-  ScrollPosition? _position;
-  double? _dockBefore;
-  bool _slack = false;
-
-  /// Whether the dock's last change pushes the content: a persistent notice, or one no press
-  /// in this body led to; opening for it, or closing after it. Otherwise the content stays.
-  bool _push = false;
-
-  /// The last press in this body.
-  int _press = -2;
-
-  @override
-  void initState() {
-    super.initState();
-    if (!_pressRoute) {
-      _pressRoute = true;
-      GestureBinding.instance.pointerRouter.addGlobalRoute(_onAnyPointer);
-    }
-  }
-
-  /// Whether a finger in this body led to the notice arriving now.
-  bool get _touched =>
-      _press == _lastPress && DateTime.now().difference(_lastPressAt) <= StillUnderDock.touchWindow;
-
-  double get _dockHeight => widget.meter?.height ?? 0;
-
-  bool _onMetrics(ScrollMetricsNotification n) {
-    if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
-      _position = Scrollable.maybeOf(n.context)?.position;
-    }
-    return false;
-  }
-
-  /// In the body's layout, after the dock's: the body's top moved by as much as the dock grew.
-  void _onLayout() {
-    final height = _dockHeight;
-    final before = _dockBefore;
-    _dockBefore = height;
-    if (_slack && height < 0.5 && ref.read(noticeProvider) == null) {
-      _slack = false;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() {});
-      });
-    }
-    final position = _position;
-    if (before == null || position == null || !position.hasPixels) return;
-    final moved = height - before;
-    if (moved.abs() < 0.01 || _push) return;
-    var to = math.max(position.pixels + moved, position.minScrollExtent);
-    // Without slack to scroll into, the content moves by the rest.
-    if (!_use.used) to = math.min(to, math.max(position.maxScrollExtent, position.pixels));
-    position.correctBy(to - position.pixels);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    ref.listen<Notice?>(noticeProvider, (previous, notice) {
-      if (notice == null) return; // Closing goes the way it opened.
-      // Decided as the dock opens; a notice replacing one keeps its way, unless persistent.
-      _push = notice.persistent || (previous == null || previous.persistent ? !_touched : _push);
-    });
-    // Slack from the moment a notice arrives, before the dock has moved anything, and until
-    // the dock is shut; none for a notice that pushes the content instead.
-    final notice = ref.watch(noticeProvider);
-    if (notice != null && notice.persistent) {
-      _push = true;
-    } else if (!_push && (notice != null || _dockHeight >= 0.5)) {
-      _slack = true;
-    }
-    return NotificationListener<ScrollMetricsNotification>(
-      onNotification: _onMetrics,
-      child: Listener(
-        onPointerDown: (e) => _press = e.pointer,
-        child: DockSlack(
-          extra: _slack ? MediaQuery.sizeOf(context).height : 0,
-          use: _use,
-          child: _OnLayout(onLayout: _onLayout, child: widget.child),
+      body: NoticeLanes(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // The dock's card takes its room above the body; the quiet line sits at the body's
+            // bottom edge and takes none.
+            NoticeDockLayout(body: widget.centered ? CenteredScroll(child: body) : body),
+            Positioned(top: 0, left: 0, right: 0, child: ProgressSlot(idle: widget.idle)),
+            const NoticeQuietDock(),
+          ],
         ),
       ),
     );
+    return KitGround(breathing: widget.breathing, mesh: widget.mesh, child: scaffold);
   }
-}
-
-/// The height the [NoticeDock] had in its last layout.
-class DockMeter {
-  double height = 0;
-}
-
-/// [child] with its height written to [meter] as it is laid out.
-class MeasureDock extends SingleChildRenderObjectWidget {
-  const MeasureDock({super.key, required this.meter, super.child});
-
-  final DockMeter meter;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderMeasureDock(meter);
-
-  @override
-  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
-      (renderObject as _RenderMeasureDock).meter = meter;
-}
-
-class _RenderMeasureDock extends RenderProxyBox {
-  _RenderMeasureDock(this.meter);
-
-  DockMeter meter;
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    meter.height = size.height;
-  }
-}
-
-/// Whether a list under a [DockSlack] reads it.
-class SlackUse {
-  bool used = false;
-}
-
-/// Runs [onLayout] in its own layout, before its child's.
-class _OnLayout extends SingleChildRenderObjectWidget {
-  const _OnLayout({required this.onLayout, super.child});
-
-  final VoidCallback onLayout;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) => _RenderOnLayout(onLayout);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderOnLayout renderObject) =>
-      renderObject.onLayout = onLayout;
-}
-
-class _RenderOnLayout extends RenderProxyBox {
-  _RenderOnLayout(this.onLayout);
-
-  VoidCallback onLayout;
-
-  @override
-  void performLayout() {
-    onLayout();
-    super.performLayout();
-  }
-}
-
-/// Empty room for a scrolling list under a docked notice ([StillUnderDock]): as tall as the
-/// screen while the dock is open, else none. A list adds it to its bottom padding with [pad].
-class DockSlack extends InheritedWidget {
-  const DockSlack({super.key, required this.extra, required this.use, required super.child});
-
-  final double extra;
-  final SlackUse use;
-
-  /// [base] with the slack under it.
-  static EdgeInsets pad(BuildContext context, EdgeInsets base) {
-    final slack = context.dependOnInheritedWidgetOfExactType<DockSlack>();
-    if (slack == null) return base;
-    slack.use.used = true;
-    return slack.extra == 0 ? base : base.copyWith(bottom: base.bottom + slack.extra);
-  }
-
-  @override
-  bool updateShouldNotify(DockSlack old) => old.extra != extra;
 }
 
 /// [child] in the middle of the space it gets, scrolling when it does not fit. For a short
@@ -764,8 +556,18 @@ String? _specialTitle(
 }) {
   if (tx.origin == TxOrigin.linkedDevice) return l.txSentFromDevice(tx.deviceName ?? '');
   if (tx.kind == TxKind.coinbase) return l.txMiningReward;
+  // A shop's checkout request: the checked domain, or that the requester is unknown.
+  if (tx.checkout case final c?) {
+    final domain = c.domain;
+    return domain == null ? l.deskCoPaymentToUnknown : l.deskCoPaymentTo(domain);
+  }
   if (tx.origin == TxOrigin.otherWallet) {
-    if (!_outgoingKind(tx)) return tx.deviceName != null ? l.txReceivedOnDevice(tx.deviceName!) : l.txReceivedByOtherWallet;
+    if (!_outgoingKind(tx)) {
+      final device = tx.deviceName;
+      if (device == null) return l.txReceivedByOtherWallet;
+      // The device's word until this install's chain check finds the coins.
+      return isReportedReceive(tx) ? l.txReceivingOnDevice(device) : l.txReceivedOnDevice(device);
+    }
     return tx.unverified ? l.txSentFromOtherWalletUnverified : l.txSentFromOtherWallet;
   }
   if (tx.source == TxSource.restored && !hasCounterparty) {
@@ -880,8 +682,7 @@ int? rewardMaturityOf(TxEntry tx) =>
         : null;
 
 /// `Waiting for recipient`, `Confirming 1/3`, `Completed`, …; `Waiting for Anna` for a
-/// payment to or from the paired contact [pairedWith] through its mailbox ([txMailboxName]),
-/// and for a send to it while Epicbox is off ([paused]) that it waits in the outbox.
+/// payment to or from the paired contact [pairedWith] through its mailbox ([txMailboxName]).
 /// When [tx] was made, from its creation time.
 DateTime txSentAt(TxEntry tx) => DateTime.fromMillisecondsSinceEpoch(tx.createdAtUnix * 1000);
 
@@ -892,18 +693,24 @@ String txStatusLabel(
   int? target,
   DateTime? now,
   String? pairedWith,
-  bool paused = false,
 }) => switch (txPhase(tx, tip, target: target)) {
+  // The linked device's word: pending until this install's chain check finds it, never the
+  // sender's wait.
+  _ when isReportedReceive(tx) => l.historySectionPending,
+  // A checkout payment: the shop completes it, refuses it, or lets it expire.
+  TxPhase.waitingRecipient when tx.checkout != null && !tx.undelivered => l.deskCoStatusWaiting,
+  TxPhase.cancelled when tx.checkout?.refused ?? false => l.deskCoStatusRefused,
+  TxPhase.cancelled when tx.checkout != null && isExpiryCancel(tx.cancelReason) => l.deskCoStatusExpired,
   TxPhase.waitingRecipient when tx.undelivered => l.txStatusNotDelivered,
   TxPhase.waitingRecipient when now != null && invoicePaymentStalled(tx, now) =>
     l.txStatusStalled,
-  TxPhase.waitingRecipient when pairedWith == linkPayeeUnnamed => (now != null && _outgoingKind(tx) ? mailboxStageWord(l, txSentAt(tx), now) : null) ?? l.txStatusWaitingRecipient,
-  TxPhase.waitingRecipient when pairedWith != null && paused => l.contactPausedEpicboxOff,
   // Through a paired contact's mailbox, unanswered for a day or gone from the relay after
   // seven: the stage, not the name (trust policy).
   TxPhase.waitingRecipient when pairedWith != null && now != null && _outgoingKind(tx) && mailboxStageWord(l, txSentAt(tx), now) != null =>
     mailboxStageWord(l, txSentAt(tx), now)!,
   TxPhase.waitingRecipient when pairedWith != null => l.txStatusWaitingFor(pairedWith),
+  // Over a stock Epicbox server, a day without an answer: still waiting, and worth a look.
+  TxPhase.waitingRecipient when sendUnanswered(tx) => l.mailboxNotAnswered,
   TxPhase.waitingRecipient => l.txStatusWaitingRecipient,
   // The sender's word: the wallet clears it by itself (sender_cancel.dart).
   TxPhase.waitingSender when senderCancelled(tx) => l.txStatusSenderCancelled,
@@ -1050,7 +857,6 @@ class TxStatusLine extends ConsumerWidget {
                     now: now,
                     who: txPartyName(ref, tx),
                     pairedWith: mailbox,
-                    paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
                   ),
                   style: inProgress ? base?.copyWith(color: t.info) : base,
                 ),
@@ -1081,8 +887,7 @@ class TxStatusLine extends ConsumerWidget {
 /// rows. The current step names what the wallet waits for ("Waiting for recipient").
 ///
 /// A payment through a paired contact's [mailbox] names it (DESIGN 1.2): "Sent through Anna's
-/// mailbox" with its relay (or, paused while Epicbox is off, still current: it waits in the
-/// outbox), then "Answer from Anna", "Checking Anna's mailbox" while it is awaited.
+/// mailbox" with its relay, then "Answer from Anna", "Checking Anna's mailbox" while it is awaited.
 ///
 /// The Send trackers show the same steps ([sendSteps]); [waiting] is their sub-line under the
 /// current "Recipient signed" step ("Waiting for Anna's wallet"), [held] under the done first
@@ -1093,7 +898,7 @@ List<TimelineStep>? txTimeline(
   BigInt? tip, {
   int? target,
   DateTime? now,
-  ({String name, String relay, bool paused})? mailbox,
+  ({String name, String relay})? mailbox,
   String? waiting,
   String? held,
 }) {
@@ -1153,18 +958,15 @@ List<TimelineStep>? txTimeline(
   }
   if (at == null) return null;
   if (mailbox != null && _outgoingKind(tx)) {
-    final (:name, :relay, :paused) = mailbox;
-    final queued = paused && at == 1;
+    final (:name, :relay) = mailbox;
     final answer = l.txStepAnswerFrom(name);
     return [
       TimelineStep(
         l.txStepSentMailbox(name),
-        queued ? TimelineState.current : TimelineState.done,
-        detail: queued ? l.contactPausedEpicboxOff : (relay.isEmpty ? null : l.contactDeliveredVia(relay)),
+        TimelineState.done,
+        detail: relay.isEmpty ? null : l.contactDeliveredVia(relay),
       ),
-      if (queued)
-        TimelineStep(answer, TimelineState.todo)
-      else if (at == 1)
+      if (at == 1)
         TimelineStep(answer, TimelineState.current, detail: l.txStepCollecting(name))
       else
         TimelineStep(answer, TimelineState.done),
@@ -1254,31 +1056,11 @@ String? txPartyName(WidgetRef ref, TxEntry tx) {
   final linked = txPairingName(ref, tx);
   final slate = tx.slateId;
   if (linked != null || slate == null || !txAmount(tx).outgoing) return linked;
-  if (tx.flow != TxFlow.invoice) return txMailboxName(ref, tx) ?? linkPayeeOf(ref, tx);
+  if (tx.flow != TxFlow.invoice) return txMailboxName(ref, tx);
   final pairingId = ref.watch(paidInvoiceProvider(slate)).value?.pairingId;
   if (pairingId == null) return null;
   final name = ref.watch(pairingNameProvider(pairingId));
   return name.isEmpty ? null : name;
-}
-
-/// The payee of a payment made from a payment link, by the name the link or the name service
-/// gave it, or null: not such a payment, or no name.
-String? linkPayeeOf(WidgetRef ref, TxEntry tx) {
-  final slate = tx.slateId;
-  if (slate == null || tx.kind != TxKind.sent) return null;
-  final rec = ref.watch(linkPaymentProvider(slate));
-  return rec == null ? null : linkPayeeName(ref.watch(nameServiceReceiptsProvider), rec);
-}
-
-/// Who a row waits for, for its status: the paired contact whose mailbox it went through, else
-/// the payee of a payment link ([linkPayeeUnnamed] when it has no name, so the 24 hour and
-/// 7 day words still show).
-String? txPayeeName(WidgetRef ref, TxEntry tx) {
-  final mailbox = txMailboxName(ref, tx);
-  if (mailbox != null) return mailbox;
-  final slate = tx.slateId;
-  if (slate == null || tx.kind != TxKind.sent || ref.watch(linkPaymentProvider(slate)) == null) return null;
-  return linkPayeeOf(ref, tx) ?? linkPayeeUnnamed;
 }
 
 /// The name of the pairing [tx] was exchanged with ([TxEntry.pairingId]), or null; nothing
@@ -1339,19 +1121,20 @@ class TxStatusChip extends ConsumerWidget {
         tip,
         target: target,
         now: now,
-        pairedWith: txPayeeName(ref, tx),
-        paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
+        pairedWith: txMailboxName(ref, tx),
       ),
       tone: tone,
     );
     // A status another device told, not yet the chain's: the mark says so.
-    if (tx.origin != TxOrigin.linkedDevice || tx.blockHeight != null) return badge;
+    final reported = isReportedReceive(tx);
+    if (!reported && (tx.origin != TxOrigin.linkedDevice || tx.blockHeight != null)) return badge;
     final name = tx.deviceName ?? '';
+    final l = context.l10n;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         badge,
-        InfoHint(context.l10n.devicesStatusInfo(name), size: InfoHint.inRow, title: context.l10n.txSentFromDevice(name)),
+        InfoHint(l.devicesStatusInfo(name), size: InfoHint.inRow, title: reported ? l.txReceivingOnDevice(name) : l.txSentFromDevice(name)),
       ],
     );
   }
@@ -1854,6 +1637,9 @@ String txSpokenLabel(
   } else if (tx.origin == TxOrigin.otherWallet) {
     what = out
         ? l.txSpokenSentFromOtherWallet(amount)
+        // The device's word until the chain's: the title it shows, then the amount.
+        : tx.deviceName != null && isReportedReceive(tx)
+        ? '${l.txReceivingOnDevice(tx.deviceName!)}, $amount'
         : tx.deviceName != null
         ? l.txSpokenReceivedOnDevice(tx.deviceName!, amount)
         : l.txSpokenReceivedByOtherWallet(amount);
@@ -1984,8 +1770,7 @@ class TxTile extends ConsumerWidget {
                 target: confirmationsTargetOf(ref),
                 now: now,
                 who: name,
-                pairedWith: txPayeeName(ref, tx),
-                paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
+                pairedWith: txMailboxName(ref, tx),
               ),
               hidden: display.hidden,
               label: tx.label,
@@ -2192,7 +1977,8 @@ class BusyButton extends StatelessWidget {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                 const SizedBox(width: 10),
-                Text(busyLabel ?? label),
+                // A long label (one that names a host) shortens instead of overflowing.
+                Flexible(child: Text(busyLabel ?? label, maxLines: 1, overflow: TextOverflow.ellipsis)),
               ],
             )
           : Text(label)),
@@ -2302,12 +2088,7 @@ class SlateBox extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: Text(title, style: theme.textTheme.titleSmall)),
-                IconButton(
-                  tooltip: context.l10n.slateCopyTooltip,
-                  icon: const Icon(Icons.copy),
-                  onPressed: () =>
-                      copySecretText(context, json, context.l10n.slateCopied),
-                ),
+                KitCopyIconButton(text: () => json, secret: true, label: context.l10n.slateCopyTooltip),
               ],
             ),
             ConstrainedBox(
@@ -2390,12 +2171,12 @@ class ScreenBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final bottom = this.bottom;
     final scrolling = this.scrolling;
-    final padding = DockSlack.pad(context, const EdgeInsets.all(16));
+    final padding = const EdgeInsets.all(16);
     final Widget list = scrolling == null
-        ? ListView(padding: padding, children: children)
+        ? ListView(padding: padding, children: [...children, const NoticeSlack()])
         : LayoutBuilder(
             builder: (context, box) => box.maxHeight < pinnedMinHeight
-                ? ListView(padding: padding, children: [...children, scrolling])
+                ? ListView(padding: padding, children: [...children, scrolling, const NoticeSlack()])
                 : Padding(
                     padding: padding.copyWith(bottom: 0),
                     child: Column(

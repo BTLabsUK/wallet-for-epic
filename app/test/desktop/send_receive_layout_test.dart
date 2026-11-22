@@ -3,6 +3,10 @@
 // Review leads to the password and the Payment sent modal, whose line follows the payment (a
 // declined send says so) and whose method is Epicmail for a relay the status site marks. Receive
 // has its switch and the Payment files card with one Open.
+import 'dart:convert' show utf8;
+import 'dart:typed_data' show Uint8List;
+
+import 'package:epic_wallet/src/desktop/data/files.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/receive_screen.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart';
@@ -31,6 +35,19 @@ class _Wallet extends MockDeskWallet {
 
   /// Once set, the status site lists the relay of [_to] with its Epicmail mark.
   bool epicmail = false;
+
+  /// Once set, signing a payment file answers as LEPIC does for one signed before.
+  bool repeated = false;
+
+  /// Once set, signing refuses with the two-sentence "not sent here" refusal.
+  bool refuse = false;
+
+  @override
+  Future<ReceivedFile> receiveFile(String fileName) async {
+    if (refuse) throw DeskError.l10n((l) => l.slateRefusedNotSent, fileRefusalNamed: true);
+    final r = await super.receiveFile(fileName);
+    return ReceivedFile(r.tx, r.response, repeated: repeated);
+  }
 
   @override
   Future<List<EpicboxServer>> epicboxes() async => [
@@ -194,4 +211,51 @@ void main() {
     expect(find.text(_l.postFinishedTitle), findsNothing);
     expect(find.textContaining('closed'), findsNothing);
   });
+
+  /// Opens one payment file ([_pay]) through the card's Open and lets the signing finish.
+  Future<void> openPayment(WidgetTester tester, _Wallet wallet) async {
+    await tester.tap(find.byKey(const ValueKey('rx-files-open')));
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+  }
+
+  testWidgets('Receive card: a payment file signed before says Signed before', (tester) async {
+    final w = await _pumpFiles(tester);
+    w.repeated = true;
+    await openPayment(tester, w);
+    expect(find.textContaining('Signed before. Response saved again to'), findsWidgets);
+    expect(find.textContaining('Signed. Response saved to'), findsNothing);
+  });
+
+  testWidgets('Receive card: a two-sentence refusal keeps its final period', (tester) async {
+    final w = await _pumpFiles(tester);
+    w.refuse = true;
+    await openPayment(tester, w);
+    expect(find.textContaining(_l.slateRefusedNotSent), findsOneWidget);
+  });
+}
+
+final _pay = Uint8List.fromList(utf8.encode('{"ver":"4:3","id":"0436430c-2b02-624c-2032-570501212b00","sta":"S1"}'));
+
+class _Pick implements DeskFiles {
+  @override
+  Future<String?> pickSlate({required String title}) async => null;
+
+  @override
+  Future<List<PickedSlate>> pickSlates({required String title}) async => [(name: 'pay.tx', path: 'pay.tx', bytes: _pay)];
+}
+
+Future<_Wallet> _pumpFiles(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1280, 1000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final wallet = _Wallet();
+  final container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(wallet), deskFilesProvider.overrideWithValue(_Pick())]);
+  addTearDown(container.dispose);
+  await tester.runAsync(() => container.read(deskProvider.notifier).refresh());
+  await tester.pumpWidget(UncontrolledProviderScope(container: container, child: MaterialApp(theme: buildDeskTheme(Brightness.dark), home: const Scaffold(body: ReceiveScreen()))));
+  await tester.pumpAndSettle();
+  return wallet;
 }

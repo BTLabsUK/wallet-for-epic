@@ -11,7 +11,7 @@
   "@phoneUnlockResetBody": {
     "description": "Body of the Forgot PIN sheet on the unlock screen."
   },
-  "phoneWelcomeBody": "Make a wallet in under a minute, or bring one back with its recovery phrase.",
+  "phoneWelcomeBody": "No sign-up. The keys stay on this phone.",
   "@phoneWelcomeBody": {
     "description": "Text under the Welcome title on the first screen."
   },
@@ -113,7 +113,7 @@
   "@phoneStepPayShow": {
     "description": "Step 1 of paying in person: the payer shows a QR code."
   },
-  "phoneStepPayScan": "Scan the reply",
+  "phoneStepPayScan": "Scan the answer",
   "@phoneStepPayScan": {
     "description": "Step 2 of paying in person: the payer scans the other phone's answer."
   },
@@ -129,7 +129,7 @@
   "@phoneStepRecvScan": {
     "description": "Step 1 of getting paid in person: scan the payer's QR code."
   },
-  "phoneStepRecvShow": "Show the reply",
+  "phoneStepRecvShow": "Show the answer",
   "@phoneStepRecvShow": {
     "description": "Step 2 of getting paid in person: show a QR code with the answer."
   },
@@ -167,11 +167,11 @@
   "@phoneQrReplyShowing": {
     "description": "Dim line under the receiver's answer code while it is shown."
   },
-  "phoneQrAimAnswer": "Point at the reply code on the other phone.",
+  "phoneQrAimAnswer": "Point at the answer code on the other phone.",
   "@phoneQrAimAnswer": {
     "description": "Line under the camera when the payer scans the answer on the other phone."
   },
-  "phoneQrScanAnswer": "Scan the reply code",
+  "phoneQrScanAnswer": "Scan the answer code",
   "@phoneQrScanAnswer": {
     "description": "Button on the payer's QR screen: scan the answer on the other phone."
   },
@@ -191,7 +191,7 @@
   "@phoneQrDoneScanned": {
     "description": "A step of the finished in-person payment: the other phone read this phone's code."
   },
-  "phoneQrDoneAnswerRead": "The reply was read",
+  "phoneQrDoneAnswerRead": "The answer was read",
   "@phoneQrDoneAnswerRead": {
     "description": "A step of the finished in-person payment: this phone read the other phone's answer."
   },
@@ -199,7 +199,7 @@
   "@phoneQrDoneCodeRead": {
     "description": "A step of the finished in-person payment: this phone read the other phone's code."
   },
-  "phoneQrDoneAnswerSeen": "The payer scanned the reply code",
+  "phoneQrDoneAnswerSeen": "The payer scanned the answer code",
   "@phoneQrDoneAnswerSeen": {
     "description": "A step of the finished in-person payment: the other phone read this phone's answer."
   },
@@ -269,7 +269,7 @@
   "@phoneFileShare": {
     "description": "Gold button: hand the payment file to another app."
   },
-  "phoneFileShareReply": "Share reply",
+  "phoneFileShareReply": "Share response",
   "@phoneFileShareReply": {
     "description": "Gold button: hand the reply file to another app."
   },
@@ -331,7 +331,7 @@
   "@phoneAcceptNote": {
     "description": "Label of the sender's message row."
   },
-  "phoneAcceptHintQr": "Accept it, then show the reply code to the payer. Nothing arrives until the payer scans it.",
+  "phoneAcceptHintQr": "Accept it, then show the answer code to the payer. Nothing arrives until the payer scans it.",
   "@phoneAcceptHintQr": {
     "description": "Info line on the incoming payment page, in person."
   },
@@ -360,7 +360,7 @@
       }
     }
   },
-  "phoneRestoreStartNote": "The search for your coins starts from this month. If unsure, pick an earlier one: a later one can miss coins. An older month means a longer search.",
+  "phoneRestoreStartNote": "The search for coins starts from this month. If unsure, pick an earlier one: a later one can miss coins. An older month means a longer search.",
   "@phoneRestoreStartNote": {
     "description": "Help text under the Wallet created row on the Restore screen."
   }

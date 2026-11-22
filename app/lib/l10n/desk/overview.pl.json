@@ -10,7 +10,6 @@
   "deskOvHide": "Ukryj",
   "deskOvCantReachNode": "Brak połączenia z węzłem {url}",
   "deskOvCantReachNodeText": "Salda mogą być nieaktualne. Sprawdź węzeł albo wybierz inny w ustawieniach węzła.",
-  "deskOvStarting": "Uruchamianie",
   "deskOvStartNode": "Uruchom węzeł",
   "deskOvNodeSettings": "Ustawienia węzła",
   "deskOvTitle": "Start",
@@ -35,7 +34,7 @@
   "deskOvReceive": "Odbierz",
   "deskOvScan": "Skanuj",
   "deskOvSendWaits": "Wysyłanie wróci po synchronizacji węzła.",
-  "deskOvSendWaitsNode": "Wysyłanie będzie możliwe, gdy węzeł odpowie.",
+  "deskOvSendWaitsNode": "Wysyłanie będzie znów możliwe, gdy węzeł odpowie.",
   "deskOvBalance": "Saldo",
   "deskOvSpendableNow": "{amount} do wydania teraz",
   "deskOvAsOfBlock": "Stan na blok {block}",
@@ -73,10 +72,10 @@
   "deskHomeMaxAmount": "{amount} (maks.)",
   "deskHomeMaxWord": "maks.",
   "deskHomeOpenCode": "Otwórz ten kod w Wyślij",
-  "deskHomeNoMatch": "Żaden kontakt ani adres nie pasuje do '{text}'",
+  "deskHomeNoMatch": "Żaden kontakt ani adres nie pasuje do „{text}”",
   "deskHomeOver": "Więcej niż dostępne ({spendable})",
   "deskHomeFee": "Opłata {fee} · Saldo po: {after}",
   "deskHomeMessage": "Wiadomość: {text}",
-  "deskHomeRequestsOff": "Prośby są wyłączone.",
-  "deskHomeNotPayer": "{name} nie ma sparowanego portfela, który można poprosić. Prośba otworzy się bez płatnika."
+  "deskHomeRequestsOff": "Faktury są wyłączone.",
+  "deskHomeNotPayer": "{name} nie ma sparowanego portfela, do którego można wysłać prośbę. Prośba otworzy się bez płacącego."
 }

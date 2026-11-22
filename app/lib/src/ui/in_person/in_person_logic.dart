@@ -399,20 +399,58 @@ class InPersonCodeWatch extends ChangeNotifier implements InPersonOnline {
   }
 }
 
-/// An answer sent through the code's Epicbox server [mailbox] ([Epic1Wallet.inPersonPost]),
-/// after the user agreed to the server. [post] starts it; Retry calls it again.
+/// An answer sent through the code's Epicbox server [mailbox] and the shop's direct routes
+/// ([Epic1Wallet.inPersonPost]), after the user agreed to the server. [post] starts it; Retry
+/// calls it again.
+///
+/// A route that refused the answer while none took it ends the payment: [onRefused] cancels it
+/// (the in-person cancel, the same as Cancel on an unanswered payment), [refusal] keeps why,
+/// and the answer is not shown.
 class InPersonAnswerPost extends ChangeNotifier implements InPersonOnline {
-  InPersonAnswerPost({required this.wallet, required this.slateId, required this.mailbox, required this.cutoff});
+  InPersonAnswerPost({
+    required this.wallet,
+    required this.slateId,
+    this.mailbox,
+    required this.cutoff,
+    String? host,
+    this.onRefused,
+    this.onCancelPayment,
+  }) : _host = host ?? mailbox?.host ?? '';
 
   final Epic1Wallet wallet;
   final String slateId;
-  final Epic1Host mailbox;
+  final Epic1Host? mailbox;
+  final String _host;
+
+  /// Cancels the payment after a refusal; null leaves it.
+  final Future<void> Function()? onRefused;
+
+  /// Cancels the payment when the user gives up on an answer that reached nobody
+  /// ([cancelPayment]); null offers no cancel.
+  final Future<void> Function()? onCancelPayment;
 
   @override
   final BigInt cutoff;
 
   @override
-  String get host => mailbox.host;
+  String get host => _host;
+
+  /// The route that refused the answer, once a refusal ended the payment.
+  InPersonRoutePost? refusal;
+
+  /// The cancel after [refusal] or [cancelPayment] failed: the payment is still open until its
+  /// code expires.
+  bool cancelFailed = false;
+
+  /// The last post reached nobody, and the shop's routes could not be tried in Tor-only mode:
+  /// Retry cannot help while that mode holds.
+  bool torOnlyUnreachable = false;
+
+  /// [cancelPayment] is running.
+  bool cancelling = false;
+
+  /// The user cancelled the payment ([cancelPayment]).
+  bool paymentCancelled = false;
 
   InPersonOnlineStep _step = InPersonOnlineStep.posting;
   @override
@@ -426,28 +464,65 @@ class InPersonAnswerPost extends ChangeNotifier implements InPersonOnline {
   bool _disposed = false;
 
   /// The answer goes to the other phone as a QR code and text.
-  bool get showAnswer => _step == InPersonOnlineStep.failed || _step == InPersonOnlineStep.cancelled;
+  bool get showAnswer => refusal == null && !paymentCancelled && (_step == InPersonOnlineStep.failed || _step == InPersonOnlineStep.cancelled);
 
   /// Sends the answer.
   Future<void> post() async {
     if (_step == InPersonOnlineStep.sent || _step == InPersonOnlineStep.cancelled) return;
     final round = ++_round;
     _set(InPersonOnlineStep.posting);
+    final InPersonPosted posted;
     try {
-      final code = await wallet.inPersonPost(slateId: slateId, relayOk: true);
-      if (round != _round) {
-        // It went through after Cancel: the other phone may ask about its check code.
-        if (_step == InPersonOnlineStep.cancelled && checkCode == null) {
-          checkCode = code;
-          if (!_disposed) notifyListeners();
-        }
-        return;
-      }
-      checkCode = code;
-      _set(InPersonOnlineStep.sent);
+      posted = await wallet.inPersonPost(slateId: slateId);
     } on Object {
       if (round == _round) _set(InPersonOnlineStep.failed);
+      return;
     }
+    if (round != _round) {
+      // It went through after Cancel: the other phone may ask about its check code.
+      if (_step == InPersonOnlineStep.cancelled && checkCode == null && !paymentCancelled && posted.anyAccepted && posted.refusal == null) {
+        checkCode = posted.checkCode;
+        if (!_disposed) notifyListeners();
+      }
+      return;
+    }
+    if (posted.refusal case final refused?) {
+      refusal = refused;
+      _round++;
+      try {
+        await onRefused?.call();
+      } on Object {
+        cancelFailed = true;
+      }
+      _set(InPersonOnlineStep.cancelled);
+      return;
+    }
+    // Every route failed: nothing took the answer, so Retry or show it back.
+    if (!posted.anyAccepted) {
+      torOnlyUnreachable = posted.torOnlyUnreachable;
+      _set(InPersonOnlineStep.failed);
+      return;
+    }
+    checkCode = posted.checkCode;
+    _set(InPersonOnlineStep.sent);
+  }
+
+  /// Cancels the payment after a post that reached nobody, so its funds are free again.
+  Future<void> cancelPayment() async {
+    final cancel = onCancelPayment;
+    if (cancel == null || cancelling || paymentCancelled || _step != InPersonOnlineStep.failed) return;
+    _round++;
+    cancelling = true;
+    cancelFailed = false;
+    if (!_disposed) notifyListeners();
+    try {
+      await cancel();
+      paymentCancelled = true;
+    } on Object {
+      cancelFailed = true;
+    }
+    cancelling = false;
+    _set(paymentCancelled ? InPersonOnlineStep.cancelled : InPersonOnlineStep.failed);
   }
 
   @override

@@ -154,7 +154,6 @@ void main() {
     expect(text(tester, _l.deskSendMessage), 'Lunch with Anna');
     // A normal send: no Invoice card, no "Message from the recipient" card.
     expect(banner(), findsNothing);
-    expect(find.text(_l.sendRequestTitle), findsNothing);
     expect(find.text('Invoice'), findsNothing);
     expect(find.byKey(const ValueKey('send-code-claims')), findsNothing);
     expect(find.text(_l.payeeNoteLabel), findsNothing);
@@ -211,7 +210,6 @@ void main() {
     expect(text(tester, _l.deskSendAmount), '3');
     expect(find.text('Bakery'), findsNothing);
     expect(banner(), findsNothing);
-    expect(find.text(_l.sendRequestTitle), findsNothing);
 
     // A different address: the code goes, and the amount it put in with it.
     await clearTo(tester);
@@ -273,7 +271,7 @@ void main() {
     final cases = {
       'epic:$_floonet?amount=1': 'This address is for a different Epic network. This wallet cannot pay it.',
       'epic:notanaddress?amount=1': 'The address in this code is not valid.',
-      'ur:epic-slate/1-3/lpadaxcsencylobemohsgmoyadtaadehoeadaeaoaeamtdaebs': 'That is one part of an animated QR code. Scan the code with the camera, or paste the transaction’s whole text.',
+      'ur:epic-slate/1-3/lpadaxcsencylobemohsgmoyadtaadehoeadaeaoaeamtdaebs': 'That is one part of an animated QR code. Scan the code with the camera, or paste the whole payment text.',
       'epiccash://pair/1/AbCdEfGh123': 'Pairing is not available in this version.',
       // a code refused as a whole says so at once.
       'epic:$_annaAddress?amount=1&amount=2': 'This is not an Epic address or payment code.',
@@ -398,7 +396,9 @@ void main() {
       await tester.tap(inDialog(find.text(_l.commonCopy)));
       await tester.pumpAndSettle();
       expect(clip, link == 'epic:$_floonet' ? _floonet : link, reason: 'the whole text, or the address');
-      expect(find.text(_l.scanCopied), findsOneWidget);
+      // The button says Copied in place; no toast.
+      expect(inDialog(find.text(_l.deskKitCopied)), findsOneWidget);
+      expect(container.read(noticeProvider).isEmpty, isTrue);
       await tester.tap(inDialog(find.text(_l.commonOk)));
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsNothing);

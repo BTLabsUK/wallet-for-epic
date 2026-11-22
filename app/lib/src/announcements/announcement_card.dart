@@ -5,6 +5,7 @@
 /// belongs (notice dock or Activity list) and decides what `onShown` and `onDismiss` do.
 library;
 
+import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
 import 'dart:typed_data' show Uint8List;
 
@@ -154,7 +155,7 @@ class _AnnouncementCardState extends ConsumerState<AnnouncementCard> {
       ref.read(noticeProvider.notifier).show(
         note,
         level: NoticeLevel.warning,
-        action: NoticeAction(l.commonCopy, () => copyText(context, url, l.settingsLinkCopied)),
+        action: NoticeAction(l.commonCopy, () => unawaited(copyText(url))),
       );
     }
   }

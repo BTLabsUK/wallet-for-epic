@@ -11,7 +11,7 @@ import '../../../price.dart' show fiatChoiceProvider, fiatText, priceProvider;
 import '../../../trust_ids.dart';
 import '../../app/desk_failover.dart' show deskNodeHealthProvider;
 import '../../app/relay_offer.dart' show DeskRelayNotice;
-import '../../app/shell_notices.dart' show DeskShellNotices, deskShellNoticesShownProvider;
+import '../../app/shell_notices.dart' show DeskShellNotices;
 import '../../app/tour.dart';
 import '../../data/invoice_state.dart' show deskInvoicesProvider;
 import '../../data/pairing_state.dart' show deskInvoicesShownProvider;
@@ -21,11 +21,16 @@ import '../../desk_l10n.dart';
 import '../../../amount.dart' show AmountSurface, atomicPerEpic, epicUnit, surfaceEpic;
 import '../../../l10n.dart' show localDigits, localInt;
 import '../../../ui/common.dart' show epicExact, exactAmountTip;
+import '../../../ui/mailbox_notices.dart' show noMailboxNoticeTag;
+import '../../../ui/notices.dart' show Notice, NoticeAction, NoticeCard, NoticeLevel, noticeProvider, slotNotices;
+import '../../../ui/state_notices.dart';
 import '../../widgets/kit.dart';
 import '../../widgets/pay_steps.dart' show DeskPaymentSteps, PayAccentBox, PayStepDots, payInFlight, payStepList, payStepNowText;
 import '../invoices/overview_card.dart';
 import '../settings/backup.dart' show HistoryReminder, historyBackupProvider, showHistoryImportOffer;
 import '../settings/prefs.dart' show SettingsJump, settingsPrefsProvider;
+import '../settings/settings_mailboxes.dart' show deskMailboxListProvider;
+import '../../../mailboxes.dart' show noMailboxReachable;
 import '../../../recent_activity.dart' show recentActivityCount, showViewAll;
 import '../../../ui/theme/lattice.dart' show BrandLattice, latticeCellDesktop, latticeStrength;
 import 'activity_screen.dart' show ActivityArgs;
@@ -96,8 +101,76 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     } on Object catch (e) {
       if (mounted) showEToast(context, context.l10n.deskOvNodeNotStarted, text: deskErrorText(e, context.l10n), tone: ETone.risk);
     } finally {
-      if (mounted) setState(() => _restarting = false);
+      // Its notice went with the press: a node still down raises it again on this build.
+      if (mounted) {
+        ref.read(stateNoticeSpellsProvider.notifier).forget(nodeDownNoticeTag);
+        setState(() => _restarting = false);
+      }
     }
+  }
+
+  /// The words of the node's notice while [nodeDownSaid]: the empty Node list, or the node that
+  /// does not answer. The phone's (`ui/node_notices.dart`).
+  (String, String)? _nodeWords(bool nodeDownSaid, String nodeUrl) {
+    if (!nodeDownSaid) return null;
+    final l = context.l10n;
+    return ref.watch(hostSettingsProvider.select((h) => h.nodeUrls.isEmpty))
+        ? (l.deskSlNoNodeTitle, l.deskSlNoNodeText)
+        : (l.deskOvCantReachNode(nodeUrl), l.deskOvCantReachNodeText);
+  }
+
+  /// The node's notice: Start node first where the built-in node is the one, Node settings.
+  Notice _nodeNotice((String, String) words) {
+    final l = context.l10n;
+    final settings = NoticeAction(l.deskOvNodeSettings, () => ref.read(deskNavProvider.notifier).go(DeskRoute.settingsNode));
+    final start = ref.read(settingsPrefsProvider).builtin && !_restarting ? NoticeAction(l.deskOvStartNode, () => unawaited(_restartNode())) : null;
+    return Notice(
+      0,
+      words.$2,
+      title: words.$1,
+      level: NoticeLevel.warning,
+      persistent: true,
+      tag: nodeDownNoticeTag,
+      action: start ?? settings,
+      secondary: start == null ? null : settings,
+    );
+  }
+
+  /// Raises and clears the notices of the wallet's state in the slot, as the phone's Home does
+  /// (`state_notices.dart`): the node, the mailboxes and Tor. Each stays while its state holds.
+  void _followStates({required (String, String)? nodeWords, required bool noMailbox, required bool waitingForTor}) {
+    final l = context.l10n;
+    // After this frame: a provider is not changed while this screen builds.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final spells = ref.read(stateNoticeSpellsProvider.notifier);
+      final notices = ref.read(noticeProvider.notifier);
+      spells.follow(nodeDownNoticeTag, nodeWords == null ? null : '${nodeWords.$1}\n${nodeWords.$2}', () {
+        final n = _nodeNotice(nodeWords!);
+        notices.show(n.text, title: n.title, level: n.level, persistent: true, tag: n.tag, action: n.action, secondary: n.secondary, event: true);
+      });
+      spells.follow(noMailboxNoticeTag, noMailbox ? l.deskMbNoneReachableTitle : null, () {
+        notices.show(
+          l.deskMbNoneReachableText,
+          title: l.deskMbNoneReachableTitle,
+          level: NoticeLevel.warning,
+          persistent: true,
+          tag: noMailboxNoticeTag,
+          action: NoticeAction(l.deskMbTitle, () => ref.read(settingsPrefsProvider.notifier).jumpTo(SettingsJump.mailboxes)),
+          event: true,
+        );
+      });
+      spells.follow(waitingForTorNoticeTag, waitingForTor ? l.netBlockWaitingForTorLong : null, () {
+        notices.show(
+          l.netBlockWaitingForTorLong,
+          level: NoticeLevel.info,
+          persistent: true,
+          tag: waitingForTorNoticeTag,
+          action: NoticeAction(l.netChangeLink, () => ref.read(settingsPrefsProvider.notifier).jumpTo(SettingsJump.network)),
+          event: true,
+        );
+      });
+    });
   }
 
   @override
@@ -136,15 +209,21 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     final invoicesWait = book != null && (book.waiting.isNotEmpty || book.openRequests.isNotEmpty || book.needsAction.isNotEmpty);
 
     // A restored wallet's first unlock asks once about its history backup, after the
-    // first-run tour, never over it.
+    // first-run tour, never over it, and after the scan it owes: the offer says the balance
+    // is back.
     final tour = ref.watch(deskTourProvider);
-    if (shot == null && !_importOffered && tour.seen && !tour.open && (ref.watch(historyBackupProvider).value?.importOffer ?? false)) {
+    if (shot == null && restore == null && !_importOffered && tour.seen && !tour.open && (ref.watch(historyBackupProvider).value?.importOffer ?? false)) {
       _importOffered = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(showHistoryImportOffer(context, ref));
       });
     }
-    final notices = _notices(context, s, restore: restore, nodeDownSaid: nodeDownSaid, nodeUrl: nodeUrl, netBlock: netBlock);
+    final nodeWords = _nodeWords(nodeDownSaid, nodeUrl);
+    if (shot == null) {
+      final noMailbox = ref.watch(deskEpic1OnProvider) && noMailboxReachable(ref.watch(deskMailboxListProvider), told: ref.read(deskMailboxListProvider.notifier).told);
+      _followStates(nodeWords: nodeWords, noMailbox: noMailbox, waitingForTor: netBlock == NetBlock.waitingForTor);
+    }
+    final notices = _notices(context, s, restore: restore, shotNode: shot == null ? null : nodeWords);
 
     // The Epicbox server offer and the move as toasts (item 16), not cards in the layout.
     return DeskRelayNotice(
@@ -167,7 +246,12 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Raises the address notice into the slot; draws nothing.
+            const DeskShellNotices(),
             for (final n in notices) ...[n, gap],
+            // Passing cards go here, in the page: the edge and the width of the notices that
+            // stay, and the balance moves down under them, so a card covers no button.
+            const DeskNoticeLane(),
             if (shot != null) _ShotNotices(shot: shot, nodeUrl: nodeUrl, restarting: _restarting, onRestartNode: _restartNode),
             TourTarget(
               id: 'balance',
@@ -228,72 +312,30 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     );
   }
 
-  /// The notices above the balance, most pressing last: the shell's, a restore's scan, the
-  /// node's and Tor's.
-  List<Widget> _notices(
-    BuildContext context,
-    DeskState s, {
-    required RestoreScan? restore,
-    required bool nodeDownSaid,
-    required String nodeUrl,
-    required NetBlock netBlock,
-  }) {
-    final l = context.l10n;
-    final nav = ref.read(deskNavProvider.notifier);
+  /// The notices above the balance: Home's slot (the wallet's state among them), a message from
+  /// BT Labs, a restore's scan and the history reminder. [shotNode] draws the node's notice of a
+  /// screenshot, which is not raised.
+  List<Widget> _notices(BuildContext context, DeskState s, {required RestoreScan? restore, required (String, String)? shotNode}) {
     final announcement = ref.watch(firstLiveAnnouncementProvider);
+    final skin = deskNoticeSkin(context);
     return [
-      // A message from BT Labs, on the notices' surface: one at a time, until dismissed.
+      // The notices that stay until closed: Home's slot, as on the phone. They never float.
+      for (final n in slotNotices(ref.watch(noticeProvider)))
+        NoticeCard(key: ValueKey('overview-notice-${n.tag ?? n.id}'), notice: n, skin: deskNoticeSkin(context)),
+      if (shotNode != null) NoticeCard(key: const ValueKey('overview-notice-$nodeDownNoticeTag'), notice: _nodeNotice(shotNode), skin: skin, live: false, onClose: () {}),
+      // A message from BT Labs, on the slot card's surface: one at a time, until dismissed.
       if (announcement != null)
         DecoratedBox(
           key: const ValueKey('overview-announcement'),
           decoration: BoxDecoration(
-            color: context.dc.s1,
-            borderRadius: BorderRadius.circular(Rad.sm),
-            border: Border.all(color: context.dc.lineStrong),
+            color: skin.surface,
+            borderRadius: BorderRadius.circular(skin.radius),
+            border: Border.all(color: skin.border),
           ),
           child: AnnouncementToast(announcement, dense: true),
         ),
-      // The shell's notice; the Epicbox server offer is a toast.
-      if (ref.watch(deskShellNoticesShownProvider)) const DeskShellNotices(),
       if (restore != null) RestoreScanPanel(scan: restore),
       if (ref.watch(historyBackupProvider).value case final backup? when backup.reminder != null && !backup.importOffer) HistoryReminder(state: backup),
-      // The Node list is empty: nothing to reach, so no "Cannot reach the node at …".
-      if (nodeDownSaid && ref.watch(hostSettingsProvider.select((h) => h.nodeUrls.isEmpty)))
-        ENotice(
-          key: const ValueKey('overview-no-node'),
-          tone: ETone.warn,
-          icon: EIcons.server,
-          title: l.deskSlNoNodeTitle,
-          text: l.deskSlNoNodeText,
-          actionsBelow: true,
-          actions: [EButton(label: l.deskOvNodeSettings, size: EBtnSize.inline, onPressed: () => nav.go(DeskRoute.settingsNode))],
-        )
-      else if (nodeDownSaid)
-        ENotice(
-          tone: ETone.risk,
-          title: l.deskOvCantReachNode(nodeUrl),
-          text: l.deskOvCantReachNodeText,
-          actionsBelow: true,
-          actions: [
-            if (ref.watch(settingsPrefsProvider).builtin)
-              EButton(
-                label: _restarting ? l.deskOvStarting : l.deskOvStartNode,
-                icon: EIcons.refresh,
-                size: EBtnSize.inline,
-                busy: _restarting,
-                onPressed: _restarting ? null : _restartNode,
-              ),
-            EButton(label: l.deskOvNodeSettings, kind: EBtnKind.ghost, size: EBtnSize.inline, onPressed: () => nav.go(DeskRoute.settingsNode)),
-          ],
-        ),
-      // Tor only, Tor not up yet: the node waits for it (in progress, as Send and Receive say).
-      if (netBlock == NetBlock.waitingForTor)
-        ENotice(
-          key: const ValueKey('overview-waiting-tor'),
-          tone: ETone.info,
-          title: l.netBlockWaitingForTorLong,
-          actions: [EButton(label: l.netChangeLink, size: EBtnSize.inline, onPressed: () => ref.read(settingsPrefsProvider.notifier).jumpTo(SettingsJump.network))],
-        ),
     ];
   }
 }
@@ -1005,7 +1047,7 @@ class _InFlight extends ConsumerWidget {
 }
 
 /// A file send that waits for the recipient's response file (what [DeskState.pendingFiles] counts).
-bool _waitsForFile(Tx t) => t.method == TxMethod.file && t.state == TxState.waitingRecipient && !t.incoming;
+bool _waitsForFile(Tx t) => t.byFile && t.state == TxState.waitingRecipient && !t.incoming;
 
 /// A payment under way on one line: who, the step it is at in words, the five steps as dots
 /// (dropped when the row is narrow), the amount.

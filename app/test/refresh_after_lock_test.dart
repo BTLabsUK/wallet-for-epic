@@ -24,6 +24,10 @@ class _Wallet implements lepic.EpicWallet {
     throw const lepic.WalletError(kind: lepic.WalletErrorKind.nodeUnreachable, code: 0, message: 'no node');
   }
 
+  /// The session subscribes to LEPIC's events at its open; this wallet has none.
+  @override
+  Stream<lepic.WalletEvent> events() => const Stream.empty();
+
   @override
   Future<lepic.WalletSummary> summary({required bool refresh}) async {
     summaries++;

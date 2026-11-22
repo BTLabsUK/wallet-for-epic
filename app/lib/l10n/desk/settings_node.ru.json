@@ -20,6 +20,6 @@
   "deskNodeSwitchStopping": "Остановка локального узла…",
   "deskNodeSwitchStoppingWord": "Остановка",
   "deskSetNodeConnection": "Подключение",
-  "deskSetNodeFailover": "Менять узел автоматически",
+  "deskSetNodeFailover": "Автопереключение узла",
   "deskSetNodeStatus": "Состояние"
 }

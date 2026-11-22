@@ -70,6 +70,8 @@ Future<void> _pump(WidgetTester tester, Widget screen, {bool moved = false}) asy
         qrScannerProvider.overrideWithValue(FakeQrScanner(supported: true)),
         sessionProvider.overrideWith(() => _OpenSession(session)),
         if (moved) relaySwitchResultProvider.overrideWith(_Moved.new),
+        // The classic Epicbox address on top: epic1 made no address here.
+        epic1PublicProvider.overrideWith((ref) async => null),
       ],
       child: MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,

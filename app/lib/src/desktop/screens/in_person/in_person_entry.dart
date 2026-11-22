@@ -4,14 +4,17 @@
 /// shows codes and takes pasted ones.
 library;
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../checkout_request.dart' show CheckoutSource, isCheckout, looksLikeInvoiceLink;
 import '../../../epic1.dart';
 import '../../../wallet_service.dart' show WalletError, WalletErrorKind;
 import '../../../ui/in_person/in_person_logic.dart';
+import '../../../ui/in_person/in_person_read_busy.dart';
 import '../../../camera/camera_presence.dart';
 import '../../../ui/in_person/in_person_scan.dart' show InPersonScanned;
 import '../../data/api.dart' show DeskWalletApi;
@@ -20,6 +23,7 @@ import '../../widgets/kit.dart';
 import '../scan/desk_scan.dart';
 import 'in_person_reader.dart';
 import 'in_person_dialogs.dart';
+import 'checkout_dialog.dart';
 import '../epic1/epic1_files.dart' show jumpToEpic1SwitchIn, showEpic1OffStopIn;
 import '../transfer/finalize_screen.dart' show FinalizeArgs;
 import '../transfer/import_tx_screen.dart' show ImportArgs;
@@ -47,6 +51,37 @@ Future<void> openDeskInPersonBytes(BuildContext context, Uint8List bytes) async 
   await _openBytes(context, api, wallet, bytes, true);
 }
 
+/// An `epiccash://invoice/1/…` [text] (ADR 0068) from [source]: the checkout review, or why it
+/// is not opened. Pair and device links never come here.
+Future<void> openDeskInvoiceLink(BuildContext context, String text, {CheckoutSource source = CheckoutSource.link}) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final api = container.read(deskApiProvider);
+  final wallet = api.epic1;
+  if (wallet == null) return;
+  if (!container.read(deskEpic1OnProvider)) {
+    await showEpic1OffStopIn(context, () => jumpToEpic1SwitchIn(container));
+    return;
+  }
+  // One read at a time: a link that comes while another code is read is not opened.
+  if (container.read(inPersonReadingProvider)) return;
+  final l = context.l10n;
+  Uint8List? bytes;
+  WalletErrorKind? why;
+  try {
+    bytes = wallet.inPersonLinkParse(text.trim());
+  } on WalletError catch (e) {
+    why = e.kind;
+  } on Object {
+    bytes = null;
+  }
+  if (bytes != null && await _openBytes(context, api, wallet, bytes, false, source: source, refused: (kind) => why = kind)) return;
+  if (!context.mounted) return;
+  await showEDialog<void>(
+    context,
+    builder: (_) => DeskCheckoutNotOpenedDialog(why: why == WalletErrorKind.epic1WrongNetwork ? l.deskE1ErrCodeWrongNetwork : l.deskCoWhyBadLink),
+  );
+}
+
 /// Pasted or opened [text] that may be an in-person code or answer. Handles it and returns
 /// true, or returns false when it is neither.
 Future<bool> openDeskInPersonText(BuildContext context, String text) async {
@@ -54,6 +89,11 @@ Future<bool> openDeskInPersonText(BuildContext context, String text) async {
   final api = container.read(deskApiProvider);
   final wallet = api.epic1;
   if (wallet == null) return false;
+  // A pasted or opened invoice link is a link: it opens only with a checked domain.
+  if (looksLikeInvoiceLink(text)) {
+    await openDeskInvoiceLink(context, text);
+    return true;
+  }
   final read = readInPersonText(wallet, text);
   if (read == null) return false;
   // epic1 is off: a whole in-person code or answer stops with the off line. One part of an
@@ -100,27 +140,55 @@ Future<bool> openDeskInPersonText(BuildContext context, String text) async {
 }
 
 /// A whole code's [bytes], read from text or the camera: its review, or an answer's check.
+/// While the code is read a dialog says so ([DeskInPersonReadBusyDialog]), and no second code
+/// is read.
 Future<bool> _openBytes(
   BuildContext context,
   DeskWalletApi api,
   Epic1Wallet wallet,
   Uint8List bytes,
   bool fromQr, {
+  CheckoutSource source = CheckoutSource.scan,
   void Function(WalletErrorKind kind)? refused,
 }) async {
+  final link = source == CheckoutSource.link;
+  final container = ProviderScope.containerOf(context, listen: false);
+  if (container.read(inPersonReadingProvider)) return true;
   final InPersonCodeInfo info;
   try {
-    info = await wallet.inPersonRead(bytes, minimumConfirmations: BigInt.from(await api.minimumConfirmations()));
+    info = await readInPersonBusy(
+      container,
+      () async => wallet.inPersonRead(bytes, minimumConfirmations: BigInt.from(await api.minimumConfirmations())),
+      show: (done) {
+        if (!context.mounted) return;
+        unawaited(
+          showEDialog<void>(
+            context,
+            dismissible: false,
+            builder: (_) => InPersonReadBusy(done: done, child: DeskInPersonReadBusyDialog(checkout: link)),
+          ),
+        );
+      },
+    );
   } on Object catch (e) {
     if (!context.mounted) return true;
     if (deskInPersonExpired(e)) {
-      await showEDialog<void>(context, builder: (_) => const DeskInPersonExpiredDialog());
+      await showEDialog<void>(
+        context,
+        builder: (_) => link ? const DeskCheckoutExpiredDialog() : const DeskInPersonExpiredDialog(),
+      );
       return true;
     }
     if (e is WalletError) refused?.call(e.kind);
-    return fromQr && await _openAnswer(context, wallet, bytes);
+    return !link && fromQr && await _openAnswer(context, wallet, bytes);
   }
   if (!context.mounted) return true;
+  // A link carries only a shop's request; anything else from one is not opened.
+  if (link && info.stage != InPersonStage.request) return false;
+  if (link || isCheckout(info)) {
+    await showEDialog<void>(context, dismissible: false, builder: (_) => DeskCheckoutDialog(code: bytes, info: info, source: source));
+    return true;
+  }
   await showEDialog<void>(context, dismissible: false, builder: (_) => DeskInPersonReviewDialog(code: bytes, info: info));
   return true;
 }

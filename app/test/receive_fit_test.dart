@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
-import 'package:epic_wallet/src/onion_notice.dart' show onionNoticeKey, onionNoticeSeen;
+import 'package:epic_wallet/src/address_notice.dart' show newWalletNoticesSeen;
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
@@ -105,11 +105,13 @@ Future<void> _pump(
   );
   final store = MemorySecretStore()
     ..values['wallet.${config.chain.name}.backedUp'] = '1'
-    ..values[onionNoticeKey(config.chain.name, null)] = onionNoticeSeen;
+    ..values.addAll(newWalletNoticesSeen(config.chain.name, null));
   await tester.pumpWidget(
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
+        // The Epicbox address on top: the epic1-first Receive is tested in epic1_phone_test.dart.
+        epic1PublicProvider.overrideWith((ref) async => null),
         walletServiceProvider.overrideWithValue(
           FakeWalletService(session: session),
         ),

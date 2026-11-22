@@ -61,10 +61,6 @@
   "@deskOvCantReachNodeText": {
     "description": "Text of the notice that the node does not answer."
   },
-  "deskOvStarting": "Starting",
-  "@deskOvStarting": {
-    "description": "Label of the Start node button while the node is starting. One word."
-  },
   "deskOvStartNode": "Start node",
   "@deskOvStartNode": {
     "description": "Button in the node-down notice: start the built-in node. Short."
@@ -421,7 +417,7 @@
   "@deskHomeOpenCode": {
     "description": "Preview line under Home's field for a pasted payment code, link or slate."
   },
-  "deskHomeNoMatch": "No contact or address matches '{text}'",
+  "deskHomeNoMatch": "No contact or address matches “{text}”",
   "@deskHomeNoMatch": {
     "description": "Line under Home's field when the typing names nothing. The typed text is in quotes.",
     "placeholders": {
@@ -465,9 +461,9 @@
       }
     }
   },
-  "deskHomeRequestsOff": "Requests are off.",
+  "deskHomeRequestsOff": "Invoices are off.",
   "@deskHomeRequestsOff": {
-    "description": "Line under Home's field: a request was typed while requests are switched off."
+    "description": "Line under Home's field: a request for a payment was typed while Invoices is off."
   },
   "deskHomeNotPayer": "{name} has no paired wallet to ask. Request opens without a payer.",
   "@deskHomeNotPayer": {

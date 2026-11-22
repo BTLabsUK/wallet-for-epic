@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /// The phone's one "restore not finished" state, driven by the core's flag.
 ///
-/// A wallet rebuilt from its phrase (a restore, or a damaged database the core set aside) gets
+/// A wallet rebuilt from its phrase (a restore, or a start over after a damaged database) gets
 /// no new output keys until a scan from the restore's start has finished: receiving, sending and
 /// invoices are refused meanwhile ([WalletErrorKind.restoreScanRequired]). The start is the
 /// height the restore recorded (block 0 when it recorded none). The core keeps the flag
@@ -192,8 +192,8 @@ class RestoreScanNotifier extends Notifier<RestoreScanState> {
     if (!ref.read(scanProvider).running) _own = false;
   }
 
-  /// After a restore with epic1 on: the 50 on-screen and 32 printed link mailboxes of the own
-  /// relay, drained once. A failure is logged; nothing waits on it.
+  /// After a restore with epic1 on: the delivery mailboxes of the account's addresses, read
+  /// once. A failure is logged; nothing waits on it.
   Future<void> _restoreLinks(WalletSession session) async {
     final epic1 = session.epic1;
     if (epic1 == null) return;
@@ -239,9 +239,9 @@ class RestoreScanNotifier extends Notifier<RestoreScanState> {
   }
 }
 
-/// The wallet's database was rebuilt at unlock (it was damaged): its history, notes and labels
-/// are not in the new one, so Home offers a history backup import until it is used or closed.
-/// Gone with the session.
+/// The wallet was opened with a new database at unlock (a start over; the damaged one is
+/// kept): its history, notes and labels are not in the new one, so Home offers a history
+/// backup import until it is used or closed. Gone with the session.
 final historyImportOfferProvider = NotifierProvider<HistoryImportOffer, bool>(
   HistoryImportOffer.new,
 );

@@ -8,6 +8,7 @@ import '../../address_format.dart';
 import '../data/addresses.dart';
 import '../../text_join.dart' show metaSeparator;
 import '../theme/tokens.dart';
+import '../../ui/theme/epic1_mark.dart' show Epic1Tile;
 import 'surfaces.dart';
 import 'tip.dart';
 
@@ -43,6 +44,22 @@ class EShortAddress extends StatelessWidget {
     text = Semantics(label: address, excludeSemantics: true, child: text);
     if (!tooltip) return text;
     return ETip.value(address, mono: true, child: text);
+  }
+}
+
+/// The face of an epic1 link where a contact shows an avatar: the epic1 mark on a plain tile.
+/// Never inside corner ticks.
+class Epic1Face extends StatelessWidget {
+  const Epic1Face({super.key, required this.size});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    return ExcludeSemantics(
+      child: Epic1Tile(size: size, fill: c.s3, ink: c.text, radius: Rad.sm, border: c.line),
+    );
   }
 }
 

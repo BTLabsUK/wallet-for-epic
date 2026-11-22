@@ -5,7 +5,6 @@ library;
 
 import 'help_content.dart';
 import 'help_devices.dart';
-import 'help_name_service.dart';
 import '../models.dart' show defaultMinimumConfirmations, maxMinimumConfirmations, minMinimumConfirmations;
 import '../settings_file/host_settings.dart' show appConfig, hostSettings;
 
@@ -58,15 +57,15 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       ),
     HelpTopic(
       'start',
-      'Odbierz pierwsze EPIC',
+      'Odbierz EPIC',
       'Otwórz Odbierz, skopiuj adres Epicbox i przekaż go nadawcy. Płatność dotrze sama.',
       [
         HelpBlock.p('Adres Epicbox to długi kod, który kończy się znakiem **@** i nazwą serwera Epicbox, na przykład **…@${hostSettings.epicboxUse}**. Można go bezpiecznie udostępniać: inni potrzebują go, aby zapłacić, i nikt nie może nim nic zabrać.'),
-        const HelpBlock.ol(['Otwórz [[Odbierz|Receive]].', 'Skopiuj adres i wyślij go płacącemu albo naciśnij **Pokaż jako kod**, aby płacący go zeskanował.', 'Płatność sama pojawi się w Aktywności.']),
+        const HelpBlock.ol(['Otwórz [[Odbierz|Receive]].', 'Skopiuj adres i wyślij go płacącemu albo naciśnij **Pokaż kod QR**, aby płacący go zeskanował.', 'Płatność sama pojawi się w Aktywności.']),
         if (phone)
           const HelpBlock.p('Odbieranie działa, gdy aplikacja jest otwarta, a węzeł zsynchronizowany. Płatność wysłana przy zamkniętej aplikacji czeka na serwerze Epicbox jak w skrytce pocztowej i dociera po następnym odblokowaniu.')
         else
-          const HelpBlock.p('Odbieranie włącza się samo po odblokowaniu, gdy węzeł jest zsynchronizowany. Jeśli portfel jest zamknięty, gdy ktoś płaci, Epicbox przechowuje płatność, a portfel odbiera ją po następnym odblokowaniu.'),
+          const HelpBlock.p('Odbieranie włącza się samo po odblokowaniu, gdy węzeł jest zsynchronizowany. Jeśli portfel jest zamknięty, gdy ktoś płaci, serwer Epicbox przechowuje płatność, a portfel odbiera ją po następnym odblokowaniu.'),
         HelpBlock.p('Nowa płatność ma stan **Czeka na nadawcę**, dopóki portfel nadawcy jej nie zakończy, a potem **Potwierdzanie**. Po osiągnięciu wymaganej liczby potwierdzeń ($confirmations) można ją wydać.'),
         if (!phone) ...[
           HelpBlock.p('**Inne sposoby odbierania**, obok adresu, zawiera Link. Przez Link portfel nadawcy płaci prosto do tego portfela, bez serwera pośrodku, ale tylko gdy ten portfel jest otwarty. **Ustawienia** w tym miejscu otwierają $payPlace.'),
@@ -84,12 +83,12 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       'Otwórz Wyślij, wklej adres Epicbox odbiorcy, wpisz kwotę, sprawdź opłatę i wyślij.',
       [
         HelpBlock.ol(['Otwórz [[Wyślij|Send]] i wklej adres odbiorcy lub wybierz kontakt.', 'Wpisz kwotę. Opłata jest widoczna przed wysłaniem.', phone ? 'Dotknij **Dalej**, sprawdź dane, potem **Wyślij … EPIC**.' : 'Naciśnij **Sprawdź**. **Sprawdź i wyślij** pokazuje płatność: wpisz hasło portfela, potem naciśnij **Wyślij … EPIC**.']),
-        const HelpBlock.p('Sparowany kontakt ma w Wyślij dwie opcje, opisane w „Płatności po sparowaniu”; płatność z opcją sparowaną jest zapieczętowana. Każdy inny kontakt dostaje płatność na swój publiczny adres Epicbox.'),
-        const HelpBlock.p('Teraz musi odpowiedzieć portfel odbiorcy (zobacz „Dlaczego transakcja wymaga obu stron?”). Przez Epicbox odbiorca nie musi być teraz online: płatność poczeka, aż jego portfel się otworzy. W tym czasie użyte monety są zablokowane, więc nie da się ich wydać dwa razy.'),
+        const HelpBlock.p('Sparowany kontakt ma w Wyślij dwie opcje, opisane w „Płatności po sparowaniu”; płatność z opcją sparowaną jest zapieczętowana. Każdy inny kontakt dostaje płatność na publiczny adres Epicbox.'),
+        const HelpBlock.p('Teraz musi odpowiedzieć portfel odbiorcy (zobacz „Dlaczego płatność wymaga obu portfeli?”). Przez Epicbox odbiorca nie musi być teraz online: płatność poczeka, aż portfel odbiorcy się otworzy. W tym czasie użyte monety są zablokowane, więc nie da się ich wydać dwa razy.'),
         HelpBlock.p('Gdy odpowiedź wróci, portfel sam zakończy płatność i opublikuje ją w sieci. Staje się ostateczna po osiągnięciu wymaganej liczby potwierdzeń ($confirmations).'),
         HelpBlock.p('**Brak odpowiedzi?** Stan zmienia się na **Czeka na odbiorcę**. Poproś odbiorcę o otwarcie portfela. Jeśli odpowiedź nigdy nie przyjdzie, anuluj płatność w $cancelPlace, aby odblokować monety. Płatność, na którą nikt nie odpowie, anuluje się sama po około jednym dniu.'),
         if (phone)
-          HelpBlock.p('Wysyłanie wymaga zsynchronizowanego węzła. Adres Epicbox wymaga też odpowiadającego serwera Epicbox; adres bezpośredni (${tor ? 'http lub .onion' : 'http'}) wymaga, by portfel odbiorcy był w tej chwili otwarty i osiągalny.')
+          HelpBlock.p('Wysyłanie wymaga zsynchronizowanego węzła. Adres Epicbox wymaga też odpowiadającego serwera Epicbox; adres Link (${tor ? 'http lub .onion' : 'http'}) wymaga, by portfel odbiorcy był w tej chwili otwarty i osiągalny.')
         else
           HelpBlock.p('Wysyłanie wymaga zsynchronizowanego węzła. Adres Epicbox wymaga też włączonego odbierania przez Epicbox; adres Link (${tor ? 'http lub .onion' : 'http'}) wymaga, by portfel odbiorcy był w tej chwili otwarty i osiągalny.'),
       ],
@@ -98,13 +97,13 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
     HelpTopic(
       'start',
       'Wyślij plikiem',
-      'Sposób ręczny: zapisz plik transakcji, przekaż go odbiorcy, a potem otwórz plik odpowiedzi, który odeśle.',
+      'Sposób ręczny: zapisz plik płatności, przekaż go odbiorcy, a potem otwórz plik odpowiedzi, który odeśle.',
       [
         const HelpBlock.p('Bezpośrednio · Przesyłanie pliku to ten sam uścisk dłoni co przez Epicbox, tylko wiadomości przekazujesz ręcznie, na przykład na czacie lub na pendrivie. Działa to bez Epicbox i bez tego, by oba portfele były online w tym samym czasie.'),
         if (phone)
-          const HelpBlock.ol(['**Nadawca:** w Wyślij wybiera **Bezpośrednio · Przesyłanie pliku**, wpisuje kwotę i udostępnia plik (kończy się na .tx). Od teraz monety są zablokowane.', '**Odbiorca:** otwiera plik w [[Odbierz › Bezpośrednio · Plik|Receive › Direct · File]]. Jego portfel podpisuje go i udostępnia plik odpowiedzi (kończy się na .response). Ten plik odsyła.', '**Nadawca:** otwiera plik odpowiedzi w [[Odbierz › Bezpośrednio · Plik|Receive › Direct · File]]. Portfel kończy płatność i wysyła ją do sieci.'])
+          const HelpBlock.ol(['**Nadawca:** w Wyślij wybiera **Bezpośrednio · Przesyłanie pliku**, wpisuje kwotę i udostępnia plik (kończy się na .tx). Od teraz monety są zablokowane.', '**Odbiorca:** otwiera plik w [[Odbierz › Bezpośrednio · Plik|Receive › Direct · File]]. Jego portfel podpisuje go i udostępnia plik odpowiedzi (kończy się na .response). Ten plik odsyła.', '**Nadawca:** otwiera plik odpowiedzi w [[Odbierz › Bezpośrednio · Plik|Receive › Direct · File]]. Portfel kończy płatność i publikuje ją.'])
         else
-          const HelpBlock.ol(['**Nadawca:** w [[Wyślij|Send]] wybiera **Zapłać plikiem** w polu Do (albo naciska **Utwórz plik płatności** w Odbierz), wpisuje kwotę i zapisuje plik (kończy się na .tx). Od teraz monety są zablokowane.', '**Odbiorca:** w [[Odbierz|Receive]], w karcie **Pliki płatności**, naciska **Otwórz** i wybiera plik. Portfel podpisuje go i zapisuje plik odpowiedzi (kończy się na .response) do odesłania.', '**Nadawca:** otwiera plik odpowiedzi w ten sam sposób. W **Dokończ płatność** można go też zeskanować jako kod albo wkleić jako tekst. Portfel kończy płatność i wysyła ją do sieci.']),
+          const HelpBlock.ol(['**Nadawca:** w [[Wyślij|Send]] wybiera **Zapłać plikiem** w polu Do (albo naciska **Utwórz plik płatności** w Odbierz), wpisuje kwotę i zapisuje plik (kończy się na .tx). Od teraz monety są zablokowane.', '**Odbiorca:** w [[Odbierz|Receive]], w karcie **Pliki płatności**, naciska **Otwórz** i wybiera plik. Portfel podpisuje go i zapisuje plik odpowiedzi (kończy się na .response) do odesłania.', '**Nadawca:** otwiera plik odpowiedzi w ten sam sposób. W **Dokończ płatność** można go też zeskanować jako kod albo wkleić jako tekst. Portfel kończy płatność i publikuje ją.']),
         HelpBlock.p('Inne portfele Epic Cash nazywają te kroki po swojemu. Jeśli plik odpowiedzi nigdy nie przyjdzie, anuluj płatność w $cancelPlace, aby odblokować monety.'),
       ],
       id: HelpId.file,
@@ -116,21 +115,21 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
         'Dwa telefony obok siebie płacą animowanym kodem QR, bez połączenia między nimi.',
         [
           HelpBlock.p('Płatność wędruje jako animowany kod QR, który drugi telefon skanuje aparatem. Nic nie jest szyfrowane, więc pokazuj kod tylko osobie, której płacisz.'),
-          HelpBlock.ol(['**Nadawca:** w Wyślij wybiera **Bezpośrednio · Płatność QR**, wpisuje kwotę, dotyka **Utwórz kod QR płatności**, a potem **Pokaż QR**. Kod pozostaje ukryty, dopóki go nie pokażesz, odlicza 3, 2, 1 i sam znika po 40 sekundach.', '**Odbiorca:** w [[Odbierz › Bezpośrednio · QR|Receive › Direct · QR]] dotyka **Skanuj kod QR płatności**, przyjmuje płatność i pokazuje odpowiedź w ten sam sposób.', '**Nadawca:** dotyka **Skanuj odpowiedź**. Portfel wysyła płatność, a śledzenie pokazuje jej postęp.']),
-          HelpBlock.p('Trzymaj kod w kadrze, aż wszystkie części zostaną odczytane: pierścień i licznik pokazują postęp. Kod, który nie jest kodem QR płatności, jest pomijany, z komunikatem. Na ekranie z kodem zrzuty ekranu są zablokowane.'),
+          HelpBlock.ol(['**Nadawca:** w Wyślij wybiera **Bezpośrednio · Płatność QR**, wpisuje kwotę, dotyka **Utwórz kod QR płatności**, a potem **Pokaż kod QR**. Kod pozostaje ukryty, dopóki go nie pokażesz, odlicza 3, 2, 1 i sam znika po 40 sekundach.', '**Odbiorca:** w [[Odbierz › Bezpośrednio · QR|Receive › Direct · QR]] dotyka **Zeskanuj kod**, przyjmuje płatność i pokazuje odpowiedź w ten sam sposób.', '**Nadawca:** dotyka **Skanuj odpowiedź**. Portfel publikuje płatność, a śledzenie pokazuje jej postęp.']),
+          HelpBlock.p('Trzymaj kod w kadrze, aż wszystkie części zostaną odczytane: pierścień i licznik pokazują postęp. Kod, który nie jest kodem płatności, jest pomijany, z komunikatem. Na ekranie z kodem zrzuty ekranu są zablokowane.'),
         ],
         id: HelpId.qr,
       ),
     HelpTopic(
       'start',
-      'Metody płatności i zasady wysyłki',
-      'Każda metoda to przełącznik; Epicbox jest domyślnie włączony. Wysyłanie otwiera się na metodzie domyślnej.',
+      'Metody płatności i domyślne ustawienia wysyłki',
+      'Każda metoda to przełącznik; Stary adres Epicbox jest domyślnie włączony. Wyślij otwiera się z metodą domyślną.',
       [
-        HelpBlock.p('Strona Transakcje w $payPlace zawiera trzy rzeczy.'),
+        HelpBlock.p('$payPlace zawiera trzy rzeczy.'),
         HelpBlock.ul([
-          '${phone ? '**Metody płatności.**' : '**Metody.**'} Po jednym przełączniku. **Epicbox** jest domyślnie włączony; wyłączony, portfel nie łączy się z żadnym serwerem, więc nie ma płatności Epicbox ani faktur, a Odbierz nie pokazuje adresu Epicbox (płatności wysłane na niego czekają na serwerze). ${tor ? "**Link · HTTP** (na adresy internetowe), **Link · Tor** (na adresy .onion oraz z adresem Tor ${phone ? 'tego telefonu' : 'tego komputera'}, na który można ci płacić) i ${phone ? '**Bezpośrednio · Płatność QR** oraz ' : ''}**Bezpośrednio · Przesyłanie pliku**" : "**Link · HTTP** (na adresy internetowe)${phone ? ', **Bezpośrednio · Płatność QR**' : ''} i **Bezpośrednio · Przesyłanie pliku**"} nie potrzebują serwera Epicbox. Wyłączona metoda nie pojawia się w Wyślij i Odbierz.${phone ? ' Na telefonie **Link · HTTP** nie ma przełącznika: tylko wysyła, na każdy wklejony adres http(s).' : ''}',
+          '${phone ? '**Metody płatności.**' : '**Metody.**'} Po jednym przełączniku. **Stary adres Epicbox** jest domyślnie włączony; wyłączony, portfel nie odbiera ani nie wysyła na stare adresy Epicbox, a Odbierz ukrywa ten adres (płatności wysłane na niego czekają na serwerze). Kontakty, połączone urządzenia, linki epic1 i parowanie używają skrzynek i działają dalej. ${tor ? "**Link · HTTP** (na adresy internetowe), **Link · Tor** (na adresy .onion oraz z adresem Tor ${phone ? 'tego telefonu' : 'tego komputera'}, na który można ci płacić) i ${phone ? '**Bezpośrednio · Płatność QR** oraz ' : ''}**Bezpośrednio · Przesyłanie pliku**" : "**Link · HTTP** (na adresy internetowe)${phone ? ', **Bezpośrednio · Płatność QR**' : ''} i **Bezpośrednio · Przesyłanie pliku**"} nie potrzebują serwera Epicbox. Wyłączona metoda nie pojawia się w Wyślij i Odbierz.${phone ? ' Na telefonie **Link · HTTP** nie ma przełącznika: tylko wysyła, na każdy wklejony adres http(s).' : ''}',
           if (phone) '**Domyślna metoda.** Metoda, z którą otwiera się ekran Wyślij; na ekranie Wyślij można wybrać inną.' else '**Domyślna metoda**, w grupie **Wysyłanie**: metoda, z którą otwiera się ekran Wyślij; na ekranie Wyślij można wybrać inną.',
-          if (phone) '**Zasady wysyłki.** Które wyjścia wydaje wysyłka, Najmniejsze czy Wszystkie, i czy jej reszta jest dzielona. Widać je tylko wtedy, gdy w Zaawansowanych włączone są **Opcje wysyłki**.' else '**Strategia wysyłek** i **Podziel resztę**, w grupie **Wysyłanie**: które wyjścia wydaje wysyłka, Najmniejsze czy Wszystkie, i czy jej reszta jest dzielona. Widać je, gdy w Zaawansowanych włączone są **Opcje wysyłki**.',
+          if (phone) '**Domyślne ustawienia wysyłki.** Które wyjścia wydaje płatność, Najmniejsze czy Wszystkie, i czy jej reszta jest dzielona. Widać je tylko wtedy, gdy w Zaawansowanych włączone są **Opcje wysyłki**.' else '**Strategia wysyłek** i **Podziel resztę**, w grupie **Wysyłanie**: które wyjścia wydaje płatność, Najmniejsze czy Wszystkie, i czy jej reszta jest dzielona. Widać je, gdy w Zaawansowanych włączone są **Opcje wysyłki**.',
         ]),
       ],
       id: HelpId.methods,
@@ -138,7 +137,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
     HelpTopic(
         'start',
         'Jak wygląda adres',
-        tor ? 'Adres Epicbox zaczyna się od es i kończy znakiem @ i nazwą serwera. Adres bezpośredni to adres internetowy lub kończy się na .onion.' : 'Adres Epicbox zaczyna się od es i kończy znakiem @ i nazwą serwera. Adres bezpośredni to adres internetowy.',
+        tor ? 'Adres Epicbox zaczyna się od es i kończy znakiem @ i nazwą serwera. Adres Link to adres internetowy lub kończy się na .onion.' : 'Adres Epicbox zaczyna się od es i kończy znakiem @ i nazwą serwera. Adres Link to adres internetowy.',
         [
           HelpBlock.ul([
             '**Epicbox**: około 52 znaków zaczynających się od **es**, potem **@** i serwer, na przykład **esXXXX…XXXX@${hostSettings.epicboxUse}**. Domyślny sposób; odbiorca może być offline.',
@@ -147,18 +146,18 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
             else
               '**Link · HTTP**: własny portfel odbiorcy, otwarty w tej chwili. Adres internetowy, np. **http://host:${appConfig.httpListenPort}**, idzie przez Link · HTTP.',
           ]),
-          HelpBlock.p('Wyślij wybiera sposób na podstawie adresu wklejonego w pole Do. Gdy odczytujesz adres na głos, porównaj pierwsze sześć i ostatnie sześć znaków.'),
+          HelpBlock.p('Wyślij wybiera metodę na podstawie adresu wklejonego w pole Do. Gdy odczytujesz adres na głos, porównaj pierwsze sześć i ostatnie sześć znaków.'),
         ],
         id: HelpId.addresses,
       ),
     HelpTopic(
       'how',
-      'Dlaczego transakcja wymaga obu stron?',
+      'Dlaczego płatność wymaga obu portfeli?',
       'W Epic Cash portfel odbiorcy pomaga zbudować każdą transakcję, więc oba portfele muszą wziąć w niej udział.',
       [
-        HelpBlock.p('Epic Cash używa Mimblewimble. Zamiast zapisywać w łańcuchu bloków adres i kwotę, oba portfele budują każdą transakcję razem, jak w uścisku dłoni:'),
-        HelpBlock.ol(['Portfel nadawcy ją rozpoczyna i blokuje wysyłane wyjścia.', 'Portfel odbiorcy dodaje swoją część i podpisuje.', 'Portfel nadawcy też podpisuje, kończy transakcję i wysyła ją do sieci.']),
-        HelpBlock.p('Coś musi przenosić wiadomości między portfelami. **Epicbox** przechowuje każdą wiadomość, gdy drugi portfel jest offline, więc oba nie muszą być online jednocześnie. ${tor ? '**Link · HTTP** i **Link · Tor** trafiają prosto' : '**Link · HTTP** trafia prosto'} do drugiego portfela, gdy jest otwarty. **Bezpośrednio · Przesyłanie pliku** z plikiem transakcji to sposób ręczny.'),
+        HelpBlock.p('Epic Cash używa Mimblewimble. Zamiast zapisywać w łańcuchu adres i kwotę, oba portfele budują każdą transakcję razem, jak w uścisku dłoni:'),
+        HelpBlock.ol(['Portfel nadawcy ją rozpoczyna i blokuje wysyłane wyjścia.', 'Portfel odbiorcy dodaje swoją część i podpisuje.', 'Portfel nadawcy też podpisuje, kończy transakcję i publikuje ją w sieci.']),
+        HelpBlock.p('Coś musi przenosić wiadomości między portfelami. Serwer **Epicbox** przechowuje każdą wiadomość, gdy drugi portfel jest offline, więc oba nie muszą być online jednocześnie. ${tor ? '**Link · HTTP** i **Link · Tor** trafiają prosto' : '**Link · HTTP** trafia prosto'} do drugiego portfela, gdy jest otwarty. **Bezpośrednio · Przesyłanie pliku**, z plikiem płatności, to sposób ręczny.'),
       ],
       handshake: true,
       id: HelpId.handshake,
@@ -170,18 +169,18 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       [
         const HelpBlock.p('Gdy sieć przyjmie transakcję, górnik umieszcza ją w bloku. Blok z transakcją to pierwsze potwierdzenie, a każdy kolejny blok dodaje następne i utrudnia cofnięcie transakcji.'),
         HelpBlock.p('Ten portfel uznaje transakcję za ostateczną, gdy liczba potwierdzeń osiągnie **$confirmations**. Do tego czasu ma ona stan **Potwierdzanie**, a odebranych wyjść nie można jeszcze wydać. Tę liczbę można zmienić w ustawieniach: domyślnie $defaultMinimumConfirmations, od $minMinimumConfirmations do $maxMinimumConfirmations. Mniej potwierdzeń to szybciej, ale mniej bezpiecznie: od czasu do czasu łańcuch zastępuje swoje najnowsze bloki (reorganizacja) i płatność z małą liczbą potwierdzeń może zostać przez to cofnięta.'),
-        const HelpBlock.ul(['**Czeka na odbiorcę** lub **Czeka na nadawcę**: oba portfele muszą podpisać płatność. Przez Epicbox dzieje się to samo.', '**Potwierdzanie**: płatność jest w łańcuchu i zbiera potwierdzenia.', '**Do wydania**: potwierdzenia są, a monety można wydać.']),
+        const HelpBlock.ul(['**Czeka na odbiorcę** lub **Czeka na nadawcę**: oba portfele muszą podpisać płatność. Przez Epicbox dzieje się to samoczynnie.', '**Potwierdzanie**: płatność jest w łańcuchu i zbiera potwierdzenia.', '**Do wydania**: potwierdzenia są, a monety można wydać.']),
         const HelpBlock.p('Trwa dłużej niż zwykle? Portfel widzi nowe bloki tylko przez swój węzeł: sprawdź, czy węzeł jest zsynchronizowany.'),
       ],
       id: HelpId.confirmations,
     ),
     HelpTopic(
       'how',
-      'Co pokazuje łańcuch bloków',
+      'Co pokazuje łańcuch',
       'Żadnych adresów ani kwot: tylko zapisy monet, które sieć może sprawdzić, nie widząc, kto ani ile.',
       [
         const HelpBlock.p('W wielu łańcuchach bloków każdy może wyszukać adres i zobaczyć jego saldo i historię. Epic Cash działa inaczej:'),
-        HelpBlock.ul(['**Brak adresów w łańcuchu bloków.** Adres Epicbox mówi tylko serwerowi Epicbox, dokąd dostarczać wiadomości. Nigdy nie jest zapisywany w łańcuchu bloków.', '**Brak kwot w łańcuchu bloków.** Kwoty są ukryte kryptograficznie, a sieć i tak może sprawdzić, że żadne monety nie powstały z niczego.', '**Notatki poza łańcuchem bloków.** Wiadomość dodana do płatności trafia tylko do drugiego portfela. Kontakty i nazwy portfeli zostają na $device.']),
+        HelpBlock.ul(['**Brak adresów w łańcuchu.** Adres Epicbox mówi tylko serwerowi Epicbox, dokąd dostarczać wiadomości. Nigdy nie jest zapisywany w łańcuchu.', '**Brak kwot w łańcuchu.** Kwoty są ukryte kryptograficznie, a sieć i tak może sprawdzić, że żadne monety nie powstały z niczego.', '**Wiadomości i notatki poza łańcuchem.** Wiadomość dodana do płatności trafia tylko do drugiego portfela. Notatki, kontakty i nazwy portfeli zostają na $device.']),
         HelpBlock.p('Czego nie ukrywa: węzeł i serwer Epicbox widzą adres IP portfela, a węzeł publiczny może zobaczyć, o które wyjścia portfel pyta. ${tor ? 'W trybie **Tylko Tor** portfel łączy się z węzłem i serwerem Epicbox przez Tor. ' : ''}VPN ukrywa adres IP.'),
       ],
       id: HelpId.privacy,
@@ -193,7 +192,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       [
         const HelpBlock.p('Saldo to zbiór wyjść. Aby wysłać 3 EPIC z wyjścia o wartości 5 EPIC, portfel wydaje całe wyjście: 3 EPIC trafiają do odbiorcy, niewielka opłata do górników, a pozostała kwota wraca jako nowe wyjście, czyli **reszta**.'),
         const HelpBlock.p('Dlatego po wysłaniu część salda może być niedostępna:'),
-        HelpBlock.ul(['**Zablokowane**: wyjścia w płatności, która nie jest jeszcze zakończona. Zostaną odblokowane, jeśli płatność zostanie anulowana.', '**Czeka na sfinalizowanie**: transakcja, która wciąż czeka na drugi portfel.', '**Potwierdzane**: wyjścia w bloku, który nie ma jeszcze wymaganej liczby potwierdzeń ($confirmations), w tym reszta.']),
+        HelpBlock.ul(['**Zablokowane w wysyłkach**: wyjścia w płatności, która nie jest jeszcze zakończona. Zostaną odblokowane, jeśli płatność zostanie anulowana.', '**Czeka na nadawcę**: płatność do tego portfela, której portfel nadawcy jeszcze nie zakończył.', '**Potwierdzanie**: wyjścia w bloku, który nie ma jeszcze wymaganej liczby potwierdzeń ($confirmations), w tym reszta.']),
         const HelpBlock.p('Wyjścia są wymienione na stronie [[Wyjścia|Outputs]].'),
       ],
       id: HelpId.locked,
@@ -232,7 +231,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
     ),
     HelpTopic(
       'safety',
-      'Twoja fraza odzyskiwania',
+      'Fraza odzyskiwania',
       'Te słowa to jedyny sposób, by odzyskać EPIC. Zapisz je na papierze i nigdy nikomu ich nie udostępniaj.',
       [
         HelpBlock.p('Fraza odzyskiwania (24 słowa w nowym portfelu) to klucz do pieniędzy. Dzięki niej portfel można przywrócić na dowolnym ${phone ? 'telefonie lub komputerze' : 'komputerze'}, a każdy inny, kto ją ma, może zabrać EPIC.'),
@@ -251,8 +250,8 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
         'PIN lub hasło odblokowuje ten portfel na tym telefonie. Monety przywraca tylko fraza odzyskiwania.',
         [
           HelpBlock.p('PIN lub hasło odblokowuje ten portfel na tym telefonie; monety przywraca tylko fraza odzyskiwania. Hasło jest dłuższe i trudniejsze do odgadnięcia: co najmniej 10 znaków, nie same cyfry. Włączysz je w [[Ustawienia › Bezpieczeństwo|Settings › Security]].'),
-          HelpBlock.p('Czas łamania pokazywany przy wyborze hasła to szacunek dla tego telefonu.'),
-          HelpBlock.p('**Zapomniane?** Przywróć portfel z jego frazy odzyskiwania i wybierz nowe.'),
+          HelpBlock.p('Czas łamania pokazywany przy wyborze hasła to oszacowanie dla tego telefonu.'),
+          HelpBlock.p('**Nie pamiętasz?** Przywróć portfel z jego frazy odzyskiwania i wybierz nowe.'),
         ],
         id: HelpId.passphrase,
       ),
@@ -261,11 +260,11 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       'Kopie zapasowe i przywracanie',
       'Fraza odzyskiwania to kopia zapasowa. Aby przywrócić portfel, wpisz jej słowa w „Przywróć z frazy”.',
       [
-        const HelpBlock.p('Fraza odzyskiwania przywraca wszystko, co jest w łańcuchu bloków, czyli saldo.'),
-        HelpBlock.p('**Aby przywrócić** portfel na nowym ${phone ? 'telefonie' : 'komputerze'} lub po utracie: otwórz $restorePlace, wpisz słowa i wybierz ${phone ? 'PIN' : 'hasło'}. Po otwarciu portfel skanuje łańcuch bloków w poszukiwaniu swoich wyjść. Saldo pojawi się po tym pierwszym skanowaniu; znalezione płatności są oznaczone jako **Odzyskane środki**.'),
-        HelpBlock.p('**Czego przywracanie nie odtworzy:** tego, czego nigdy nie było w łańcuchu bloków, np. kto komu zapłacił, notatek i etykiet, kontaktów, faktur, ustawień i nazw portfeli. Plik danych portfela je zachowuje: $historyBackupPlace.${phone ? ' Trzymaj ten plik poza telefonem, na przykład w chmurze lub na pendrivie.' : ''}'),
+        const HelpBlock.p('Fraza odzyskiwania przywraca wszystko, co jest w łańcuchu, czyli saldo.'),
+        HelpBlock.p('**Aby przywrócić** portfel na nowym ${phone ? 'telefonie' : 'komputerze'} lub po utracie: otwórz $restorePlace, wpisz słowa i wybierz ${phone ? 'PIN' : 'hasło'}. Po otwarciu portfel skanuje łańcuch w poszukiwaniu swoich wyjść. Saldo pojawi się po tym pierwszym skanowaniu; znalezione płatności są oznaczone jako **Przywrócono**.'),
+        HelpBlock.p('**Czego przywracanie nie odtworzy:** tego, czego nigdy nie było w łańcuchu, np. kto ile zapłacił, notatek i etykiet, kontaktów, faktur, ustawień i nazw portfeli. Plik danych portfela je zachowuje: $historyBackupPlace.${phone ? ' Trzymaj ten plik poza telefonem, na przykład w chmurze lub na pendrivie.' : ''}'),
         const HelpBlock.p('**Plik danych portfela to nie fraza odzyskiwania.** Nie zawiera słów i sam nie przywróci portfela. Aby przywrócić: najpierw wpisz frazę odzyskiwania, potem zaimportuj plik; portfel zaproponuje to zaraz po przywróceniu.'),
-        HelpBlock.p('**Saldo wygląda na błędne?** Uruchom $recheckPlace. Portfel jeszcze raz przeszukuje cały łańcuch bloków w poszukiwaniu swoich wyjść.'),
+        HelpBlock.p('**Saldo wygląda na błędne?** Uruchom $recheckPlace. Portfel jeszcze raz przeszukuje cały łańcuch w poszukiwaniu swoich wyjść.'),
         if (!phone)
           const HelpBlock.p('**Eksportuj CSV** zapisuje listę płatności jako plik arkusza o nazwie **epic-payments-<portfel>-<data>.csv**, z kolumnami: data, typ, stan, kwota, opłata, druga strona, notatka, ID slate, kernel i wysokość bloku. Plik nie jest szyfrowany: każdy, kto go ma, odczyta kwoty, daty, adresy i notatki. Nie można go ponownie zaimportować; do tego służy **Eksportuj dane portfela**.'),
         if (!phone)
@@ -279,9 +278,9 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       'Import tylko odczytuje starsze portfele i pliki. Najpierw zrób kopię zapasową każdego portfela; importujesz na własne ryzyko.',
       [
         HelpBlock.p('To wczesna wersja nowej aplikacji.'),
-        HelpBlock.p('Import tylko odczytuje twoje stare portfele i pliki; nigdy ich nie usuwa ani nie zmienia.'),
-        HelpBlock.p('Zanim przejdziesz dalej, upewnij się, że masz kopię zapasową każdego portfela: jego frazę odzyskiwania oraz pliki portfela, jeśli je przechowujesz.'),
-        HelpBlock.p('Importujesz na własne ryzyko, a odpowiedzialność za ewentualne straty spoczywa na tobie.'),
+        HelpBlock.p('Import tylko odczytuje stare portfele i pliki; nigdy ich nie usuwa ani nie zmienia.'),
+        HelpBlock.p('Najpierw zrób kopię zapasową każdego portfela: jego frazy odzyskiwania oraz plików portfela, jeśli są.'),
+        HelpBlock.p('Importujesz na własne ryzyko; za ewentualne straty nie przyjmuje się odpowiedzialności.'),
       ],
       id: HelpId.importWarning,
     ),
@@ -293,7 +292,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
         [
           HelpBlock.p('Każde światło to jedna usługa: **Węzeł**, **Epicbox**, a gdy są włączone, **Link · HTTP**${tor ? ' i **Tor**' : ''}. Kolor pokazuje stan; po wskazaniu kursorem widać nazwę i stan słowami.'),
           HelpBlock.p('Kliknięcie światła pokazuje jego stan, używany serwer i przycisk do jego ustawień. Światło Epicbox proponuje też inny serwer, gdy używany przestaje odpowiadać.'),
-          HelpBlock.p('Obok świateł: to, co dzieje się teraz, na przykład wysyłana płatność, potem kurs EPIC i tryb połączenia. Wąskie okno zostawia światła, a pomija nazwy i kurs.'),
+          HelpBlock.p('Obok świateł: to, co dzieje się teraz, na przykład wysyłana płatność, potem cena EPIC i tryb połączenia. Wąskie okno zostawia światła, a pomija nazwy i cenę.'),
         ],
         id: HelpId.statusBar,
       ),
@@ -302,17 +301,17 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       phone ? 'Węzły' : 'Węzły: publiczny lub lokalny',
       phone
           ? 'Węzeł łączy portfel z siecią Epic Cash. Portfel używa węzła publicznego; wybierz inny, gdy zostaje w tyle.'
-          : 'Węzeł łączy portfel z siecią Epic Cash. Węzeł publiczny działa od razu; lokalny jest twój.',
+          : 'Węzeł łączy portfel z siecią Epic Cash. Węzeł publiczny jest najszybszy; lokalny działa na tym komputerze.',
       [
-        const HelpBlock.p('Portfel potrzebuje węzła, aby czytać łańcuch bloków (saldo i potwierdzenia) i wysyłać transakcje do sieci.'),
+        const HelpBlock.p('Portfel potrzebuje węzła, aby czytać łańcuch (saldo i potwierdzenia) i publikować transakcje w sieci.'),
         if (phone)
-          HelpBlock.p('**Węzeł publiczny** to jeden z węzłów prowadzonych przez innych. Działa od razu. Jego operator widzi adres IP portfela i o które wyjścia portfel pyta${tor ? '; w trybie **Tylko Tor** portfel łączy się z nim przez Tor' : ''}.')
+          HelpBlock.p('**Węzeł publiczny** to jeden z węzłów prowadzonych przez innych. Działa od razu. Kto go prowadzi, widzi adres IP portfela i o które wyjścia portfel pyta${tor ? '; w trybie **Tylko Tor** portfel łączy się z nim przez Tor' : ''}.')
         else
-          const HelpBlock.ul(['**Węzeł publiczny** (domyślnie): jeden z publicznych węzłów prowadzonych przez innych. Działa od razu. Jego operator widzi adres IP portfela i o które wyjścia portfel pyta.', '**Węzeł lokalny**: działa na tym komputerze jako osobny program, który uruchamia się i zatrzymuje razem z aplikacją. Najpierw pobiera cały łańcuch, potem codziennie trochę; na dysku zajmuje około 5 GB i powoli rośnie. Gdy się synchronizuje, portfel pokazuje jego postęp i używa węzła publicznego. Zobacz „Uruchamianie węzła lokalnego”.']),
+          const HelpBlock.ul(['**Węzeł publiczny** (domyślnie): jeden z publicznych węzłów prowadzonych przez innych. Działa od razu. Kto go prowadzi, widzi adres IP portfela i o które wyjścia portfel pyta.', '**Węzeł lokalny**: działa na tym komputerze jako osobny program, który uruchamia się i zatrzymuje razem z aplikacją. Najpierw pobiera cały łańcuch, potem codziennie trochę; na dysku zajmuje około 5 GB i powoli rośnie. Gdy się synchronizuje, portfel pokazuje jego postęp i używa węzła publicznego. Zobacz „Uruchamianie węzła lokalnego”.']),
         if (phone)
-          HelpBlock.p('Dotknij ikony węzła na karcie Portfel, aby zobaczyć stan węzła i przełączyć się na inny. Wysyłanie wymaga zsynchronizowanego węzła; przy stanie takim jak **12 w tyle** lub **Nie odpowiada** portfel sam przechodzi na inny węzeł z twojej listy, chyba że automatyczna zmiana węzła jest wyłączona: wtedy trzeba wybrać inny. Aby dodać węzeł po adresie, otwórz $nodePlace i wpisz adres w polu nad listą.')
+          HelpBlock.p('Dotknij ikony węzła na karcie Portfel, aby zobaczyć stan węzła i przełączyć się na inny. Wysyłanie wymaga zsynchronizowanego węzła; przy stanie takim jak **12 w tyle** lub **Nie odpowiada** portfel sam przechodzi na inny węzeł z listy, chyba że Automatyczna zmiana węzła jest wyłączona: wtedy trzeba wybrać inny. Aby dodać węzeł po adresie, otwórz $nodePlace i wpisz adres w polu nad listą.')
         else
-          HelpBlock.p('Zmienisz go w $nodePlace: węzły są wymienione wraz ze stanem. Kliknij jednego, aby od razu przełączyć się na niego, albo wpisz adres, aby przefiltrować listę lub dodać węzeł. Wysyłanie wymaga zsynchronizowanego węzła; gdy węzeł zostaje w tyle, portfel proponuje inny. **Węzeł** na pasku stanu pokazuje jego stan.'),
+          HelpBlock.p('Zmienisz go w $nodePlace: każdy węzeł jest wymieniony ze swoim stanem. Kliknij jednego, aby od razu przełączyć się na niego, albo wpisz adres, aby przefiltrować listę lub dodać węzeł. Wysyłanie wymaga zsynchronizowanego węzła; gdy węzeł zostaje w tyle, portfel proponuje inny. **Węzeł** na pasku stanu pokazuje jego stan.'),
       ],
       id: HelpId.node,
     ),
@@ -328,7 +327,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
             '**Porty.** Port API (3413) to ten, z którym rozmawia portfel; port P2P (3414) to ten, przez który inne węzły łączą się z tym. Zmieniaj je tylko wtedy, gdy inny węzeł na tym komputerze lub w tej sieci już ich używa. Węzeł uruchamia się ponownie z nowymi portami.',
             '**Peery.** Węzeł sam znajduje peery. Preferowane peery są dodawane najpierw. Maks. przychodzących i Maks. wychodzących przyjmują liczbę od 8 do 500. Peery można zablokować i odblokować na karcie Peery.',
             '**Dane łańcucha.** **Użyj istniejących** pozwala węzłowi czytać dane łańcucha, które zostawił inny węzeł Epic na tym komputerze, zamiast je pobierać; nic nie jest kopiowane, a Usuń dane łańcucha jest dla tego folderu wyłączone. **Usuń** kasuje dane łańcucha tego węzła; cały łańcuch pobierze się ponownie przy następnym uruchomieniu. Klucze i historia zostają.',
-            '**Dostęp właściciela.** Etap synchronizacji i peery pochodzą z API właściciela węzła. Jego sekret to pierwsza linia pliku **.api_secret** w folderze danych węzła. Portfel trzyma sekret w kluczowniku tego komputera, nigdy w ustawieniach ani w pliku danych portfela. Do węzła na innym komputerze sekret idzie jawnie przez http, czytelny w tej sieci: w sieci współdzielonej użyj VPN lub https.',
+            '**Dostęp właściciela.** Etap synchronizacji i peery pochodzą z API właściciela węzła. Jego sekret to pierwsza linia pliku **.api_secret** w folderze danych węzła. Portfel trzyma sekret w pęku kluczy tego komputera, nigdy w ustawieniach ani w pliku danych portfela. Do węzła na innym komputerze sekret idzie jawnie przez http, czytelny w tej sieci: w sieci współdzielonej użyj VPN lub https.',
           ]),
         ],
         id: HelpId.localNode,
@@ -344,23 +343,23 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
             '**Większość dnia.** Dobry wybór: węzeł jest zsynchronizowany prawie cały czas.',
             '**Godzina lub dwie.** Działa, z nadrabianiem na początku każdej wizyty.',
             '**Kilka minut.** Większość każdej wizyty schodzi na nadrabianie. Węzeł publiczny jest szybszy.',
-            '**Połączenie z limitem danych.** Pierwsza synchronizacja pobiera cały łańcuch, około 5 GB. Uruchom ją na połączeniu bez limitu danych.',
+            '**Z limitem lub mobilne.** Pierwsza synchronizacja pobiera cały łańcuch, około 5 GB. Uruchom ją na połączeniu bez limitu danych.',
           ]),
-          HelpBlock.p('Sprawdzenie zadaje te dwa pytania, gdy w $nodePlace wybrano węzeł lokalny. Podpowiada odpowiedź na podstawie tego, jak długo portfel był otwarty w ostatnich dniach; czas liczony jest tylko na tym komputerze i nigdzie nie jest wysyłany. W Windows sprawdza też, czy połączenie ma limit danych.'),
+          HelpBlock.p('Sprawdzenie dopasowania zadaje te dwa pytania, gdy w $nodePlace wybrano węzeł lokalny. Podpowiada odpowiedź na podstawie tego, jak długo portfel był otwarty w ostatnich dniach; czas liczony jest tylko na tym komputerze i nigdzie nie jest wysyłany. W Windows sprawdza też, czy połączenie ma limit danych.'),
         ],
         id: HelpId.nodeFit,
       ),
     HelpTopic(
       'network',
       'Epicbox',
-      'Epicbox dostarcza transakcje między portfelami i przechowuje je, gdy drugi portfel jest offline.',
+      'Serwer Epicbox przenosi płatności między portfelami i przechowuje je, gdy drugi portfel jest offline.',
       [
-        const HelpBlock.p('Oba portfele biorą udział w każdej transakcji, więc ich wiadomości potrzebują miejsca spotkań. Serwer Epicbox jest takim miejscem: przechowuje płatność wysłaną do tego portfela, aż portfel będzie online, i przekazuje odpowiedź portfela. Wiadomości są szyfrowane, a Epicbox nie może wydać monet.'),
+        const HelpBlock.p('Oba portfele biorą udział w każdej transakcji, więc wiadomości między nimi potrzebują miejsca spotkań. Serwer Epicbox jest takim miejscem: przechowuje płatność wysłaną do tego portfela, aż portfel będzie online, i przekazuje odpowiedź portfela. Wiadomości są szyfrowane, a Epicbox nie może wydać monet.'),
         const HelpBlock.p('Adres Epicbox to klucz publiczny portfela, potem **@** i nazwa jego serwera Epicbox.'),
         if (phone)
-          HelpBlock.p('Serwer ustawisz, dotykając ikony Epicbox na karcie Portfel lub w $epicboxPlace: serwery są wymienione wraz ze stanem. Dotknij jednego i potwierdź albo wpisz adres, aby przefiltrować listę lub dodać serwer. Wybór innego serwera zmienia część po @, więc przekaż nowy adres osobom, które płacą. Inne portfele Epic Cash też używają Epicbox; dwa portfele mogą używać różnych serwerów.')
+          HelpBlock.p('Serwer ustawisz, dotykając ikony Epicbox na karcie Portfel lub w $epicboxPlace: każdy serwer jest wymieniony ze swoim stanem. Dotknij jednego i potwierdź albo wpisz adres, aby przefiltrować listę lub dodać serwer. Wybór innego serwera zmienia część po @, więc przekaż nowy adres osobom, które płacą. Inne portfele Epic Cash też używają Epicbox; dwa portfele mogą używać różnych serwerów.')
         else
-          HelpBlock.p('Serwer ustawisz w $epicboxPlace: serwery są wymienione wraz ze stanem. Kliknij jednego i potwierdź albo wpisz adres, aby przefiltrować listę lub dodać serwer. Wybór innego serwera zmienia część po @, więc przekaż nowy adres osobom, które płacą. Inne portfele Epic Cash też używają Epicbox; dwa portfele mogą używać różnych serwerów.'),
+          HelpBlock.p('Serwer ustawisz w $epicboxPlace: każdy serwer jest wymieniony ze swoim stanem. Kliknij jednego i potwierdź albo wpisz adres, aby przefiltrować listę lub dodać serwer. Wybór innego serwera zmienia część po @, więc przekaż nowy adres osobom, które płacą. Inne portfele Epic Cash też używają Epicbox; dwa portfele mogą używać różnych serwerów.'),
       ],
       id: HelpId.epicbox,
     ),
@@ -368,7 +367,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       HelpTopic(
         'network',
         'Tor',
-        'Tryb sieci Tylko Tor kieruje połączenia portfela przez Tor i daje mu adres .onion. Wolniej. Domyślnie wyłączony.',
+        'Tryb połączenia Tylko Tor kieruje połączenia portfela przez Tor i daje mu adres .onion. Wolniej. Domyślnie wyłączony.',
         [
           HelpBlock.p('W trybie $torPlace połączenie z Epicbox idzie przez Tor, płatność na adres .onion idzie przez Tor, a portfel ma własny adres Tor (kończy się na .onion), na który inne portfele mogą płacić bezpośrednio.'),
           const HelpBlock.ul([
@@ -385,13 +384,13 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       const HelpTopic(
         'network',
         'Tor',
-        'Tryb sieci Tylko Tor kieruje połączenia portfela przez Tor, bez otwierania portów. Wolniej. Domyślnie wyłączony.',
+        'Tryb połączenia Tylko Tor kieruje połączenia portfela przez Tor, bez otwierania portów. Wolniej. Domyślnie wyłączony.',
         [
-          HelpBlock.p('Z włączonym Torem połączenie z serwerem Epicbox idzie przez Tor, a portfel ma adres Tor (kończy się na .onion), na który inne portfele mogą płacić bezpośrednio, z dowolnego miejsca, bez przekierowywania czegokolwiek na routerze. Włączenie Tora nie zmienia adresów, które udostępniasz.'),
+          HelpBlock.p('Z włączonym Torem połączenie z serwerem Epicbox idzie przez Tor, a portfel ma adres Tor (kończy się na .onion), na który inne portfele mogą płacić bezpośrednio, z dowolnego miejsca, bez przekierowywania czegokolwiek na routerze. Włączenie Tora nie zmienia adresu Epicbox.'),
           HelpBlock.ul([
             'Włącz go w [[Ustawienia › Sieć i prywatność › Tylko Tor|Settings › Network & privacy › Tor only]] albo w menu trybu połączenia na pasku stanu. **Tor** na pasku stanu pokazuje jego stan.',
             'Gdy Tor się uruchamia lub nie jest połączony, to, co idzie przez Tor, czeka; nic nie idzie obok. Ponów lub wybierz inny tryb połączenia.',
-            'Link · HTTP na adres http(s) nie idzie przez Tor; Wyślij o tym informuje.',
+            'Płatności Link na adres http(s) nie idą przez Tor; Wyślij o tym informuje.',
             'Odbieranie przez Link · HTTP jest wyłączone, gdy Tor jest włączony: płatności prosto z innego portfela docierają na adres Link · Tor.',
             'W niektórych krajach Tor jest blokowany lub niedozwolony; tam się nie połączy.',
           ]),
@@ -401,33 +400,33 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       ),
     HelpTopic(
       'network',
-      'Tryby sieci',
+      'Tryby połączenia',
       tor
-          ? 'Normalny, Tylko Tor, Tylko węzeł lub Wyłącznik awaryjny: z czym łączy się każdy z nich i jak płacić z portfela, który nigdy nie wchodzi online.'
-          : 'Normalny, Tylko węzeł lub Wyłącznik awaryjny: z czym łączy się każdy z nich i jak płacić z portfela, który nigdy nie wchodzi online.',
+          ? 'Wszystkie połączenia, Tylko Tor, Tylko węzeł lub Wyłącznik awaryjny: z czym łączy się każdy z nich i jak płacić z portfela, który nigdy nie wchodzi online.'
+          : 'Wszystkie połączenia, Tylko węzeł lub Wyłącznik awaryjny: z czym łączy się każdy z nich i jak płacić z portfela, który nigdy nie wchodzi online.',
       [
         HelpBlock.p('To, ile internetu używa portfel, to jeden wybór, tryb połączenia, w $netPlace, a portfel go zapamiętuje. ${phone ? 'Poza trybem **Wszystkie połączenia** oznaczenie na karcie Portfel podaje tryb; dotknij go, by go zmienić.' : 'Menu trybu połączenia na pasku stanu pokazuje tryb; kliknij je, by go zmienić.'}'),
         HelpBlock.ul([
-          '**Wszystkie połączenia**: wszystko, do czego portfel jest skonfigurowany: węzeł, Epicbox, Link, strona statusu, kurs i sprawdzanie aktualizacji.',
+          '**Wszystkie połączenia**: wszystko, do czego portfel jest skonfigurowany: węzeł, Epicbox, Link, stan serwerów, cena i sprawdzanie aktualizacji.',
           if (tor)
-            '**Tylko Tor**: każde połączenie idzie przez Tor, także z węzłem i Epicbox. Dopóki Tor nie jest gotowy, nic się nie łączy, a ikony statusu mówią **Oczekiwanie na Tor**. Odbieranie przez Link · HTTP zostaje wyłączone.',
-          '**Tylko węzeł**: portfel rozmawia tylko z używanym węzłem, pierwszym na twojej liście węzłów. Wyłączone są Epicbox, Link, strona statusu, kurs, sprawdzanie aktualizacji, linki do eksploratora, zgłoszenia problemów, parowanie i połączone urządzenia. ${phone ? '**Bezpośrednio · Płatność QR** i **Bezpośrednio · Przesyłanie pliku**' : '**Bezpośrednio · Przesyłanie pliku**'} działają.${tor ? ' Gdy Tor jest włączony, z węzłem łączy się przez Tor.' : ''}',
-          '**Wyłącznik awaryjny**: nic się nie łączy, także węzeł. Portfel otwiera się z ostatnio znanym saldem i historią. Możesz tworzyć, podpisywać i kończyć płatności przez ${phone ? '**Bezpośrednio · Przesyłanie pliku** i **Bezpośrednio · Płatność QR**' : '**Bezpośrednio · Przesyłanie pliku**'}, pokazywać swój adres, robić kopię zapasową i eksportować. Płatności czekające na odbiorcę są wstrzymane i wznawiają się po wyjściu z trybu.',
+            '**Tylko Tor**: każde połączenie idzie przez Tor, także z węzłem i Epicbox. Dopóki Tor nie jest gotowy, nic się nie łączy, a ikony stanu mówią **Oczekiwanie na Tor**. Odbieranie przez Link · HTTP zostaje wyłączone.',
+          '**Tylko węzeł**: portfel rozmawia tylko z używanym węzłem, pierwszym na liście węzłów. Wyłączone są Epicbox, Link, stan serwerów, cena, sprawdzanie aktualizacji, linki do eksploratora, zgłoszenia problemów, parowanie i połączone urządzenia. ${phone ? '**Bezpośrednio · Płatność QR** i **Bezpośrednio · Przesyłanie pliku**' : '**Bezpośrednio · Przesyłanie pliku**'} działają.${tor ? ' Gdy Tor jest włączony, z węzłem łączy się przez Tor.' : ''}',
+          '**Wyłącznik awaryjny**: nic się nie łączy, także węzeł. Portfel otwiera się z ostatnio znanym saldem i historią. Możesz tworzyć, podpisywać i kończyć płatności przez ${phone ? '**Bezpośrednio · Przesyłanie pliku** i **Bezpośrednio · Płatność QR**' : '**Bezpośrednio · Przesyłanie pliku**'}, pokazywać adres, robić kopię zapasową i eksportować. Płatności czekające na odbiorcę są wstrzymane i wznawiają się po wyjściu z Wyłącznika awaryjnego.',
         ]),
-        const HelpBlock.h('Dlaczego własny węzeł przy trybie Tylko węzeł', anchor: HelpAnchor.ownNode),
-        HelpBlock.p('Używany węzeł widzi każde zapytanie portfela. Węzeł na $device lub w twojej sieci zachowuje to dla ciebie i odpowiada szybko. Działa każdy węzeł. Wybierz go w $nodePlace.'),
-        const HelpBlock.h('Płacenie z Wyłącznika awaryjnego', anchor: HelpAnchor.coldStorage),
+        const HelpBlock.h('Jaki węzeł w trybie Tylko węzeł', anchor: HelpAnchor.ownNode),
+        HelpBlock.p('Używany węzeł widzi każde zapytanie portfela. Węzeł na $device lub w sieci lokalnej zachowuje to w tajemnicy i odpowiada szybko. Działa każdy węzeł. Wybierz go w $nodePlace.'),
+        const HelpBlock.h('Płacenie przy Wyłączniku awaryjnym', anchor: HelpAnchor.coldStorage),
         HelpBlock.ol([
           'Utwórz płatność jak zwykle przez ${phone ? '**Bezpośrednio · Przesyłanie pliku** lub **Bezpośrednio · Płatność QR**' : '**Bezpośrednio · Przesyłanie pliku**'} i dokończ ją, gdy wróci odpowiedź.',
-          'Portfel pokaże **Gotowa, niewysłana**: płatność jest kompletna, ale wysłać ją może tylko urządzenie online.',
-          '**Zapisz plik** i ${phone ? '**Pokaż QR**' : '**skopiuj** tekst'}, a potem zanieś na urządzenie online.',
+          'Portfel pokaże **Gotowa, nieopublikowana**: płatność jest kompletna, ale opublikować ją może tylko urządzenie online.',
+          '**Zapisz plik** lub ${phone ? '**Pokaż kod QR**' : '**Skopiuj** tekst'}, a potem zanieś na urządzenie online.',
           phone
-              ? 'Tam w menu Aktywności wybierz **Wyślij gotową płatność**, wczytaj plik lub zeskanuj kod i naciśnij **Wyślij**. Zrobi to każdy portfel Epic Cash; klucz nie jest potrzebny.'
+              ? 'Tam w menu Aktywności wybierz **Opublikuj gotową płatność**, wczytaj plik lub zeskanuj kod i naciśnij **Opublikuj**. Zrobi to każdy portfel Epic Cash; klucz nie jest potrzebny.'
               : 'Tam w Odbierz, w karcie **Pliki płatności**, naciśnij **Otwórz** i wybierz plik: portfel go publikuje. Zrobi to każdy portfel Epic Cash; klucz nie jest potrzebny.',
-          'Tutaj płatność pokaże **Do wysłania z innego urządzenia**, a po wyjściu z trybu i gdy portfel zobaczy ją w łańcuchu, **Potwierdzanie**.',
+          'Tutaj płatność pokaże **Do opublikowania gdzie indziej**, a po wyjściu z Wyłącznika awaryjnego i gdy portfel zobaczy ją w łańcuchu, **Potwierdzanie**.',
         ]),
-        HelpBlock.p('Usługi wyłączone przez tryb są szare jako **Wyłączone (Tylko węzeł)**: to tryb, nie błąd. Przy przełączaniu nic nie jest anulowane; płatność czekająca na odbiorcę przez Epicbox wznawia się po wyjściu z trybu${tor ? ' (lub po przejściu na Tylko Tor)' : ''}.'),
-        HelpBlock.p('**Automatyczna zmiana węzła** jest domyślnie włączona. Gdy twój węzeł przestaje odpowiadać lub zostaje w tyle, portfel przechodzi na najlepszy działający węzeł z twojej listy, tylko na czas tej sesji: twój własny węzeł zostaje zapisany, a portfel wraca na niego przy następnym uruchomieniu albo gdy sam wybierzesz węzeł. Gdy żaden węzeł z listy nie odpowiada, portfel próbuje dalej i łączy się, gdy tylko któryś odpowie. Nigdy nie zmienia węzła w trybach Tylko węzeł i Wyłącznik awaryjny${phone ? '' : ' ani nie odchodzi od węzła na tym komputerze'}${tor ? ', a przy Tylko Tor przechodzi tylko na węzeł osiągalny przez Tor' : ''}.'),
+        HelpBlock.p('Usługi wyłączone przez tryb są szare jako **Wyłączone (Tylko węzeł)**: to tryb, nie błąd. Przy przełączaniu nic nie jest anulowane; płatność czekająca na odbiorcę przez Epicbox wznawia się, gdy tryb znów pozwoli połączyć się z Epicbox.'),
+        HelpBlock.p('**Automatyczna zmiana węzła** jest domyślnie włączona. Gdy wybrany węzeł przestaje odpowiadać lub zostaje w tyle, portfel przechodzi na najlepszy działający węzeł z listy, tylko na czas tej sesji: wybrany węzeł zostaje zapisany, a portfel wraca na niego przy następnym uruchomieniu albo gdy węzeł zostanie wybrany ręcznie. Gdy żaden węzeł z listy nie odpowiada, portfel próbuje dalej i łączy się, gdy tylko któryś odpowie. Nigdy nie zmienia węzła w trybach Tylko węzeł i Wyłącznik awaryjny${phone ? '' : ' ani nie odchodzi od węzła na tym komputerze'}${tor ? ', a przy Tylko Tor przechodzi tylko na węzeł osiągalny przez Tor' : ''}.'),
       ],
       id: HelpId.modes,
     ),
@@ -441,14 +440,14 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
           '**Wyjścia**: strona Wyjścia z monetami, z których składa się saldo, i to, co można z nimi zrobić.',
           '**Szczegóły techniczne**: ID slate, kernel, commitmenty i wysokość bloku w ${phone ? 'szczegółach płatności' : 'transakcji'}. Bez tego link **Więcej** przy transakcji pokazuje je jednorazowo.',
           if (phone)
-            '**Opcje wysyłki**: Strategia i Podziel resztę, w $payPlace: które wyjścia wydaje wysyłka i czy jej reszta jest dzielona.'
+            '**Opcje wysyłki**: Strategia i Podziel resztę, w $payPlace: które wyjścia wydaje płatność i czy jej reszta jest dzielona.'
           else
-            '**Opcje wysyłki**: sekcja w Wyślij, w której jedna wysyłka wybiera Najmniejsze lub Wszystkie i czy dzielić resztę.',
+            '**Opcje wysyłki**: sekcja w Wyślij, w której płatność wybiera Najmniejsze lub Wszystkie i czy dzielić resztę.',
           '**Szczegóły serwerów**: hosty, opóźnienie, wersja i wysokość bloku na listach węzłów i Epicbox oraz na karcie stanu.',
           if (phone)
-            '**Sprawdź od wysokości**: pozwala Sprawdź saldo zacząć od wysokości bloku lub daty zamiast od pierwszego bloku. Przywracanie zawsze daje taki wybór.'
+            '**Sprawdź od wysokości**: pozwala funkcji Sprawdź saldo zacząć od wysokości bloku lub daty zamiast od pierwszego bloku. Przywracanie zawsze daje taki wybór.'
           else
-            '**Sprawdź od wysokości**: pozwala Sprawdź saldo odrzucić także niepotwierdzone transakcje. Przywracanie każdemu daje wybór bloku początkowego.',
+            '**Sprawdź od wysokości**: pozwala funkcji Sprawdź saldo odrzucić także niepotwierdzone transakcje. Przywracanie każdemu daje wybór bloku początkowego.',
           if (phone) '**Bezpośrednio · Przesyłanie pliku**: Przesyłanie pliku w $payPlace, aby płacić lub dostawać płatności plikiem, który przekazujesz sam.',
           if (!phone) '**Węzeł lokalny**: pozwala temu komputerowi uruchomić własny węzeł, w $nodePlace.',
           if (!phone) '**Logi**: grupa Logi w $filesPlace, by otworzyć folder logów lub wyczyścić logi. Zgłoszenie problemu i tak dołącza log.',
@@ -457,7 +456,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
           '**Połączone urządzenia**: włączone w każdym portfelu, więc nie ma tu przełącznika. Nadal są oznaczone jako eksperyment. Zobacz „Jak działają połączone urządzenia”.',
         ]),
         HelpBlock.p('**Potwierdzenia** określają, ile bloków odebrana płatność czeka, zanim jej wyjścia będzie można wydać: domyślnie $defaultMinimumConfirmations, od $minMinimumConfirmations do $maxMinimumConfirmations. Mniej potwierdzeń to szybciej, ale mniej bezpiecznie.${phone ? '' : ' Ustawia się je w $payPlace.'}'),
-        HelpBlock.p(phone ? 'Tryb sieci i **automatyczna zmiana węzła** są w $netPlace: zobacz „Tryby sieci”.' : 'Tryb sieci jest w $netPlace: zobacz „Tryby sieci”. **Zmieniaj węzeł automatycznie** jest w $nodePlace.'),
+        HelpBlock.p(phone ? 'Tryb połączenia i **Automatyczna zmiana węzła** są w $netPlace: zobacz „Tryby połączenia”.' : 'Tryb połączenia jest w $netPlace: zobacz „Tryby połączenia”. **Automatyczna zmiana węzła** jest w $nodePlace.'),
       ],
       id: HelpId.advanced,
     ),
@@ -469,7 +468,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
           : 'Najczęściej węzeł wciąż się synchronizuje, odbiorca jeszcze nie odpowiedział albo port jest zajęty.',
       [
         if (phone)
-          const HelpBlock.p('**„Synchronizacja węzła” lub „Brak połączenia z siecią.”** Wysyłanie wymaga węzła, który odpowiada i nadrobił zaległości. Naciśnij **Ponów** w Wyślij, poczekaj chwilę albo dotknij ikony węzła na karcie Portfel i wybierz inny węzeł.')
+          const HelpBlock.p('**„Synchronizacja węzła” lub „Nie można teraz połączyć się z siecią.”** Wysyłanie wymaga węzła, który odpowiada i nadrobił zaległości. Naciśnij **Ponów** w Wyślij, poczekaj chwilę albo dotknij ikony węzła na karcie Portfel i wybierz inny węzeł.')
         else
           const HelpBlock.p('**„Węzeł niezsynchronizowany”: nie można wysłać.** Wysyłanie będzie możliwe, gdy węzeł nadrobi zaległości. Poczekaj chwilę albo wybierz inny węzeł w [[Ustawienia › Węzeł|Settings › Node]].'),
         if (phone)
@@ -492,7 +491,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
         else
           const HelpBlock.p('**„Nieprawidłowe hasło”.** Sprawdź Caps Lock i układ klawiatury. Zapomniane hasło: przywróć portfel z frazy odzyskiwania i wybierz nowe.'),
         HelpBlock.p(tor
-            ? '**Akcja jest wyszarzona i wymienia tryb albo mówi „Czeka na Tor”.** W $netPlace włączono Tylko Tor, Tylko węzeł lub Wyłącznik awaryjny. Przywróć tam tryb Wszystkie połączenia albo poczekaj, aż Tor się połączy.'
+            ? '**Akcja jest wyszarzona i wymienia tryb albo mówi „Oczekiwanie na Tor”.** W $netPlace włączono Tylko Tor, Tylko węzeł lub Wyłącznik awaryjny. Przywróć tam tryb Wszystkie połączenia albo poczekaj, aż Tor się połączy.'
             : '**Akcja jest wyszarzona i wymienia tryb.** W $netPlace włączono Tylko węzeł lub Wyłącznik awaryjny. Przywróć tam tryb Wszystkie połączenia.'),
         HelpBlock.p('**Saldo wygląda na błędne.** Uruchom $recheckPlace.'),
       ],
@@ -505,8 +504,8 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       [
         HelpBlock.p('Wiersz **Wysłano z innego urządzenia** lub **Odebrano na innym urządzeniu** to płatność innego portfela używającego tej samej frazy odzyskiwania. Łańcuch pokazuje te monety jako wydane lub odebrane, więc ten portfel ją wyświetla.'),
         HelpBlock.p('Kwota to to, co opuściło ten portfel po odjęciu reszty, która wróciła, albo to, co wpłynęło. Druga strona i opłata nie są tu znane.'),
-        HelpBlock.p('**Jeśli nie używasz z tą frazą innego portfela**, najpierw zapytaj inny węzeł: przełącz węzeł i użyj „Sprawdź saldo”. Węzeł, który pomija monety w odpowiedziach, może sprawić, że wyglądają na wydane. Jeśli nadal są wydane, ktoś inny może znać frazę odzyskiwania: przenieś EPIC do nowego portfela z nową frazą.'),
-        HelpBlock.p('**Wysyłka, która kończy się komunikatem „Węzeł pokazuje te monety jako już wydane, a ten portfel ich nie wydał. Najpewniej zrobił to inny portfel z Twoją frazą odzyskiwania.”**, została zwolniona. Portfel się odświeża; wyślij ponownie, gdy saldo będzie poprawne.'),
+        HelpBlock.p('**Jeśli żaden inny portfel nie używa tej frazy**, najpierw zapytaj inny węzeł: przełącz węzeł i użyj „Sprawdź saldo”. Węzeł, który pomija monety w odpowiedziach, może sprawić, że wyglądają na wydane. Jeśli nadal są wydane, ktoś inny może znać frazę odzyskiwania: przenieś EPIC do nowego portfela z nową frazą.'),
+        HelpBlock.p('**Płatność, która kończy się komunikatem „Węzeł pokazuje te monety jako już wydane, a ten portfel ich nie wydał. Najpewniej zrobił to inny portfel z tą samą frazą odzyskiwania.”**, została zwolniona. Portfel się odświeża; wyślij ponownie, gdy saldo będzie poprawne.'),
       ],
       id: HelpId.otherWallet,
     ),
@@ -520,16 +519,15 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
         const HelpBlock.p('**Przenieś monety z powrotem** najpierw przenosi monety z powrotem do tego portfela, za zwykłą opłatą sieciową; potem stara płatność już nigdy nie przejdzie. **Odblokuj monety** jest bez opłaty i nic nie przenosi: monety znów można wydać, a płatność zostaje, jak jest. Jeśli druga strona mimo to ją dokończy, pokaże się jako zapłacona; jeśli nie, nic się nie stanie.'),
         const HelpBlock.h('Wysyłanie', anchor: HelpAnchor.sending),
         const HelpBlock.p('Płatność wysłana z tego portfela najpierw czeka na odpowiedź drugiej strony. Dopóki czeka, anulowanie jest pewne: bez tego portfela nic nie może przejść, a monety są od razu odblokowane. Bez opłaty. Drugi portfel może nadal pokazywać płatność jako oczekującą, ale nie może jej dokończyć.'),
-        HelpBlock.p('Gdy odpowiedź wróci, ten portfel kończy płatność i publikuje ją w sieci w jednym kroku. Płatności, która dotarła do sieci, nie da się anulować, cofnąć ani zwrócić; tylko odbiorca może ją odesłać. Jeśli sieć jej nie przyjmie, płatność i tak jest kompletna i wciąż może przejść później. ${phone ? 'Po około dniu portfel proponuje „Zwolnij środki”, z tymi samymi dwoma sposobami: Przenieś monety z powrotem przenosi monety z powrotem do tego portfela, za zwykłą opłatą sieciową; Odblokuj monety jest bez opłaty.' : 'Portfel proponuje opublikować ją ponownie albo anulować. To anulowanie najpierw sprawdza sieć i odmawia, gdy sieć już ma płatność. W przeciwnym razie daje te same dwa sposoby: Przenieś monety z powrotem przenosi monety z powrotem do tego portfela, za zwykłą opłatą sieciową; Odblokuj monety jest bez opłaty.'}'),
-        const HelpBlock.p('Płatność, na którą nikt nie odpowiada, anuluje się sama po około jednym dniu (1 440 blokach), a monety są odblokowane. Dotyczy to tak samo płatności Epicbox, Link i Bezpośrednio: anulowanie jest pewne, dopóki odpowiedź drugiej strony nie trafi do tego portfela.'),
-        HelpBlock.p('**Płatność wygląda na zablokowaną.** Zwykle drugi portfel jest offline. Poczekaj albo anuluj ją w $cancelPlace i wyślij ponownie. Anulowana płatność nie może przejść później.'),
-        const HelpBlock.p('**Odrzucona przez odbiorcę**: portfel odbiorcy odrzucił płatność. Wysyłka została anulowana, a jej monety znów można wydać.'),
+        HelpBlock.p('Gdy odpowiedź wróci, ten portfel kończy płatność i publikuje ją w sieci w jednym kroku. Płatności, która dotarła do sieci, nie da się anulować, cofnąć ani zwrócić; tylko odbiorca może ją odesłać. Jeśli sieć jej nie przyjmie, płatność i tak jest kompletna i wciąż może przejść później. ${phone ? 'Po około dniu portfel proponuje „Odzyskaj monety”: odsyła monety z powrotem do tego portfela, za zwykłą opłatą sieciową.' : 'Portfel proponuje opublikować ją ponownie albo anulować. To anulowanie najpierw sprawdza sieć i odmawia, gdy sieć już ma płatność. W przeciwnym razie daje te same dwa sposoby: Przenieś monety z powrotem przenosi monety z powrotem do tego portfela, za zwykłą opłatą sieciową; Odblokuj monety jest bez opłaty.'}'),
+        const HelpBlock.p('Płatność, na którą nikt nie odpowiada, anuluje się sama po około 7 dniach (10 080 blokach), a monety są odblokowane. Dotyczy to tak samo płatności Epicbox, Link i Bezpośrednio: anulowanie jest pewne, dopóki odpowiedź drugiej strony nie trafi do tego portfela.'),
+        HelpBlock.p('**Płatność wygląda, jakby utknęła.** Zwykle drugi portfel jest offline. Poczekaj albo anuluj ją w $cancelPlace i wyślij ponownie. Anulowana płatność nie może przejść później.'),
         const HelpBlock.h('Odbieranie', anchor: HelpAnchor.receiving),
         const HelpBlock.p('Gdy płatność przychodzi, ten portfel odpowiada od razu i żadne jego monety nie są blokowane. Od tej chwili portfel nadawcy kończy płatność i publikuje ją w sieci. Anulowanie jest niedostępne przez 15 minut, a dłużej, gdy nadawca zgłasza, że ją opublikował.'),
         const HelpBlock.p('Potem anulowanie usuwa płatność, której nadawca nigdy nie opublikował. Nie jest pewne: portfel najpierw sprawdza sieć i odmawia, gdy płatność już tam jest. Anulowana płatność pozostaje pod obserwacją. Jeśli nadawca opublikuje ją później, i tak dotrze i pokaże się jako odebrana.'),
         const HelpBlock.h('Faktury', anchor: HelpAnchor.requests),
-        const HelpBlock.p('Faktura wysłana z tego portfela nie trzyma żadnych monet, dopóki nie zostanie zapłacona. Do tego czasu można ją wycofać w każdej chwili: płacący nie może już jej zapłacić i żadne monety się nie przenoszą. Faktura, której nikt nie zapłaci, wygasa po 24 godzinach. Fakturę pokazaną jako kod QR można zapłacić raz; drugi skan jest odrzucany, więc nic nie jest płacone dwa razy.'),
-        const HelpBlock.p('Faktura zapłacona z tego portfela działa odwrotnie: druga strona ma już wszystko, czego potrzebuje, by dokończyć płatność. Anulowanie pojawia się, gdy minie czas faktury, około dnia po zapłacie, albo wcześniej, gdy druga strona ją wycofa. Daje te same dwa sposoby: Przenieś monety z powrotem przenosi monety z powrotem do tego portfela, za zwykłą opłatą sieciową, więc stara płatność nie może już przejść; Odblokuj monety jest bez opłaty i zostawia ją drugiej stronie. Jeśli monet nie da się przenieść od razu, portfel ponawia próbę, dopóki jest otwarty. Do tego czasu druga strona wciąż mogłaby dokończyć płatność, a jeśli to zrobi, pokaże się ona jako zapłacona.'),
+        const HelpBlock.p('Faktura wysłana z tego portfela nie trzyma żadnych monet, dopóki nie zostanie opłacona. Do tego czasu można ją wycofać w każdej chwili: płacący nie może już jej opłacić i żadne monety się nie przenoszą. Faktura, której nikt nie opłaci, wygasa po 24 godzinach. Fakturę pokazaną jako kod QR można opłacić raz; drugi skan jest odrzucany, więc nic nie jest płacone dwa razy.'),
+        const HelpBlock.p('Faktura opłacona z tego portfela działa odwrotnie: druga strona ma już wszystko, czego potrzebuje, by dokończyć płatność. Anulowanie pojawia się, gdy minie czas faktury, około dnia po opłaceniu, albo wcześniej, gdy druga strona ją wycofa. Daje te same dwa sposoby: Przenieś monety z powrotem przenosi monety z powrotem do tego portfela, za zwykłą opłatą sieciową, więc stara płatność nie może już przejść; Odblokuj monety jest bez opłaty i zostawia ją drugiej stronie. Jeśli monet nie da się przenieść od razu, portfel ponawia próbę, dopóki jest otwarty. Do tego czasu druga strona wciąż mogłaby dokończyć płatność, a jeśli to zrobi, pokaże się ona jako zapłacona.'),
       ],
       id: HelpId.cancel,
     ),
@@ -541,8 +539,8 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
         [
           HelpBlock.ul([
             '**Usuń z listy** w [[Ustawienia › Portfele|Settings › Wallets]] zdejmuje portfel z listy. Jego folder zostaje na dysku, a strona proponuje go ponownie w grupie **Usunięte z listy**.',
-            '**Usunięcie folderu portfela bez jego frazy odzyskiwania oznacza utratę EPIC, które zawiera.** Usuwać tylko portfel z zapisaną frazą albo pusty i już niepotrzebny.',
-            'Foldery leżą w **wallets** w folderze danych (**Otwórz folder** obok [[Ustawienia › Pliki i logi › Pliki aplikacji|Settings › Files & logs › App files]]), po jednym na portfel, nazwane jego identyfikatorem; **WALLET.txt** w środku podaje nazwę portfela. Przy zamkniętym BT Wallet usunąć tylko ten jeden folder identyfikatora, a resztę zostawić bez zmian.',
+            '**Usunięcie folderu portfela bez jego frazy odzyskiwania oznacza utratę EPIC, które zawiera.** Usuwaj tylko portfel z zapisaną frazą albo pusty i już niepotrzebny.',
+            'Foldery leżą w **wallets** w folderze danych (**Otwórz folder** obok [[Ustawienia › Pliki i logi › Pliki aplikacji|Settings › Files & logs › App files]]), po jednym na portfel, nazwane jego identyfikatorem; **WALLET.txt** w środku podaje nazwę portfela. Przy zamkniętym BT Wallet usuń tylko ten jeden folder identyfikatora, a resztę zostaw bez zmian.',
           ]),
         ],
         id: HelpId.cleanup,
@@ -550,7 +548,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
     HelpTopic(
       phone ? 'network' : 'maintenance',
       phone ? 'Listy serwerów' : 'Plik ustawień',
-      phone ? 'Z którego węzła i serwera Epicbox korzysta portfel.' : 'Jeden plik zawiera Twoje listy węzłów i serwerów Epicbox. Błąd w nim nigdy nie kosztuje ostatnich dobrych ustawień.',
+      phone ? 'Z którego węzła i serwera Epicbox korzysta portfel.' : 'Jeden plik zawiera listy węzłów i serwerów Epicbox. Błąd w nim nigdy nie kosztuje ostatnich dobrych ustawień.',
       [
         if (phone) ...[
           HelpBlock.p(
@@ -562,10 +560,10 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
           ]),
         ] else ...[
           HelpBlock.p(
-            'Plik **settings.toml** zawiera Twoje listy węzłów i serwerów Epicbox oraz trzy przełączniki: strona stanu, sprawdzanie aktualizacji i ceny. Wszystko inne przychodzi z aplikacją. Leży w folderze danych: **~/.epic_cash_desktop/settings.toml** w Linuksie i macOS, **%USERPROFILE%\\.epic_cash_desktop\\settings.toml** w Windows (**Otwórz folder** obok [[Ustawienia › Pliki i logi › Pliki aplikacji|Settings › Files & logs › App files]]).',
+            'Plik **settings.toml** zawiera listy węzłów i serwerów Epicbox oraz trzy przełączniki: stan serwerów, sprawdzanie aktualizacji i ceny. Wszystko inne przychodzi z aplikacją. Leży w folderze danych: **~/.epic_cash_desktop/settings.toml** w Linuksie i macOS, **%USERPROFILE%\\.epic_cash_desktop\\settings.toml** w Windows (**Otwórz folder** obok [[Ustawienia › Pliki i logi › Pliki aplikacji|Settings › Files & logs › App files]]).',
           ),
           HelpBlock.ul([
-            'Zmiana w aplikacji jest od razu zapisywana do pliku. Zmiana zapisana w pliku działa, gdy aplikacja pracuje, po chwili.',
+            'Zmiana w aplikacji jest od razu zapisywana do pliku. Zmiana zapisana w pliku działa także w trakcie pracy aplikacji.',
             '**Pierwszy serwer każdej listy jest tym używanym.** Wybrany serwer przechodzi na górę; zmiana kolejności zmienia używany. Gdy pierwszy węzeł nie odpowiada, próbowany jest następny.',
             '**Pierwszy serwer Epicbox jest w adresie Epicbox każdego portfela.** Gdy na górę trafi inny, każdy portfel dostaje nowy adres; płatności wysłane na stary adres nie dochodzą.',
             '**Błąd w pliku:** ostatnie dobre ustawienia pozostają w użyciu, komunikat wskazuje wiersz, a uszkodzony plik nigdy nie jest nadpisywany.',
@@ -577,6 +575,5 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       id: HelpId.settingsFile,
     ),
     ...deviceHelpTopics('pl', phone: phone),
-    ...nameServiceHelpTopics('pl', phone: phone),
   ];
 }

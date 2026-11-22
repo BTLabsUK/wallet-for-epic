@@ -54,6 +54,7 @@ drain_timeout_s = 120
 tor_connect_timeout_s = 90
 onion_discovery_timeout_s = 45
 onion_discovery_retry_s = 600
+collect_every_s = 30           # contacts' and links' mailboxes: read and posted every N seconds
 listener_heal_after_s = 30     # a listener down this long is restarted, backing off to
 listener_heal_max_s = 300
 listener_held_rounds = 8       # a listener with a message held moves to a new connection after this many rounds
@@ -61,6 +62,12 @@ listener_challenge_rounds = 3  # a listener socket is left when no Challenge com
 resume_reconnect_after_s = 60      # back from the background after this long, the payments drain runs and the listener reconnects even when it says connected
 # mux = true                  # push sessions to the Epicbox relays (mux/1): the listener and the contacts share a socket per relay; false: one socket each, as before
 # mux_waiting_check_s = 300    # a relay re-checks the mailboxes of a waiting session on its own this often (1 to 86400)
+
+[mailboxes]
+# The default epic1 mailbox on floonet, as the CLI ships it (`[floonet] mailboxes`).
+shipped = [
+  "epicbox.btlabs.uk",
+]
 
 [http]
 # The Link · HTTP listener and HTTP sends.
@@ -138,7 +145,13 @@ tor_timeout_s = 90             # the same over Tor: a fresh circuit to the suppo
 report = "https://support.btlabs.uk/v1/report"
 # The Epicbox address of the BT Labs contact. Comment this line out to leave the contact out everywhere.
 donation = "esWxboBPMgL4RqufRYcGUJ7t6YVWGvyuid6xRM62UkRzSb3jUcNK@epicbox.btlabs.uk"
-signed_file = "https://raw.githubusercontent.com/BTLabsUK/btlabs-epic.github.io/main/btlabs.json"
+# No donation_epic1: the BT Labs epic1 address is a mainnet one, not payable on a test chain.
+# donation_epic1 = "epic1qx2awq8f9gu0txadk74sdzn36r64ghe5p8ah2krwyjgmwx3j7kh3kqlw3vfphq36p9zhzlcu2e2jjtltge3ywperwkm7cwq9kcau8rvhcs6aq3hm"
+# BT Labs' signed btlabs.json, tried in this order: the first copy that verifies is used.
+signed_files = [
+  "https://epiccash.btlabs.uk/api/v1/btlabs.json",
+  "https://raw.githubusercontent.com/BTLabsUK/btlabs-epic.github.io/main/btlabs.json",
+]
 
 [links]
 website = "https://epiccash.com"
@@ -196,5 +209,3 @@ hold_patience_s = 180
 # all, tried again each time the app opens and removed after this many days.
 quarantine_max_bytes = 16777216
 quarantine_keep_days = 30
-# A collect that stops at a mailbox's message limit runs again, up to this many more times.
-collect_repeats = 5

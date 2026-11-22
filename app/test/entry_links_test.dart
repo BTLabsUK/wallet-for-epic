@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// The ways a payment link or invite reaches the app: an https link of the link page (any host),
+// The ways a link or invite reaches the app: an https link of the invite page (any host),
 // a shared message with one in it, and the desktop runner's hand-off. The Android intent filters
 // are checked by the debug build's manifest merge; here is what Dart does with the text.
 import 'package:epic_wallet/src/invite_links.dart';
@@ -11,40 +11,23 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'name_service_vectors_support.dart';
-
 AddressVerdict _invalid(Recipient _) => AddressVerdict.invalid;
 
 const _pairRest = '1/AbC_d-ef0123456789xyz';
 
+final _payLink = 'epic:es${'a' * 50}@epicbox.example.org?amount=1.5';
+
+/// A link of the kind a listing service handed out up to 26.11.5: the wallet no longer reads it.
+const _oldPay = '1/AAECAwQFBgcICQoLDA0ODw';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final requests = vectorList(loadVectors(), 'payreqs');
-  final texts = [for (final e in requests) (e['text']! as Map<String, Object?>).cast<String, String>()];
 
-  group('payment links from the vectors', () {
-    test('the https link of any host reads as the epiccash:// one does', () {
-      for (final t in texts) {
-        final scheme = classifyScan(t['scheme']!, check: _invalid);
-        expect(scheme, isA<PaymentLink>());
-        for (final host in ['links.example', 'epiccash.btlabs.uk', 'other.example.net:8443']) {
-          final p = t['scheme']!.substring('epiccash://pay/'.length);
-          final https = classifyScan('https://$host/p#$p', check: _invalid);
-          expect(https, isA<PaymentLink>(), reason: host);
-          expect((https as PaymentLink).error, isNull);
-          expect(https.request, isNotNull);
-          expect(https.request!.toBytes(), (scheme as PaymentLink).request!.toBytes());
-        }
-        expect(classifyScan(t['https']!, check: _invalid), isA<PaymentLink>());
+  group('links the wallet does not read', () {
+    test('a payment link of a listing service, in either form, is no payment', () {
+      for (final text in ['epiccash://pay/$_oldPay', 'https://links.example/p#$_oldPay', 'Pay me here:\nhttps://links.example/p#$_oldPay\nThanks!']) {
+        expect(classifyScan(text, check: _invalid), isA<UnknownCode>(), reason: text);
       }
-    });
-
-    test('a shared message with the link in it opens as if pasted', () {
-      final link = texts.first['https']!;
-      final shared = classifyScan('Pay me here:\n$link\nThanks!', check: _invalid);
-      expect(shared, isA<PaymentLink>());
-      expect((shared as PaymentLink).request, isNotNull);
-      expect(classifyScan('Pay me $link please', check: _invalid), isA<PaymentLink>());
     });
 
     test('any other text or https URL is a code the wallet does not read', () {
@@ -59,7 +42,7 @@ void main() {
       for (final host in ['epiccash.btlabs.uk', 'invite.example.org']) {
         expect(parseInvite('https://$host/pair#$_pairRest'), const InviteLink(InviteKind.pair, 'epiccash://pair/$_pairRest'));
       }
-      expect(parseInvite(texts.first['https']!), isNull);
+      expect(parseInvite('https://links.example/p#$_oldPay'), isNull);
     });
   });
 
@@ -70,9 +53,9 @@ void main() {
       return c;
     }
 
-    test('an https payment link is held for the router, fragment intact', () {
+    test('an https link that is no invite is held for the router, fragment intact', () {
       final c = container();
-      final link = texts.first['https']!;
+      const link = 'https://links.example/p#$_oldPay';
       c.read(incomingLinkProvider.notifier).deliver(link);
       expect(c.read(incomingLinkProvider)?.text, link);
       expect(c.read(inviteInboxProvider).held, isNull);
@@ -109,8 +92,8 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
     });
 
-    test('a pay link the runner holds (a cold start) reaches the link notifier whole', () async {
-      final link = texts.first['scheme']!;
+    test('a long payment link the runner holds (a cold start) reaches the link notifier whole', () async {
+      final link = '$_payLink&message=${'m' * 600}';
       expect(link.length, greaterThan(500));
       pending = link;
       final c = ProviderContainer();
@@ -123,8 +106,8 @@ void main() {
       expect(c.read(inviteInboxProvider).held, isNull);
     });
 
-    test('a pay link on the command line reaches the link notifier', () async {
-      final link = texts.first['scheme']!;
+    test('a payment link on the command line reaches the link notifier', () async {
+      final link = _payLink;
       final c = ProviderContainer(overrides: [launchArgumentsProvider.overrideWithValue(['--flag', link])]);
       addTearDown(c.dispose);
       c.read(inviteInboxProvider);
@@ -133,7 +116,7 @@ void main() {
     });
 
     test('a link opened while the app runs arrives over the channel', () async {
-      final link = texts.last['scheme']!;
+      final link = _payLink;
       final c = ProviderContainer();
       addTearDown(c.dispose);
       c.read(inviteInboxProvider);

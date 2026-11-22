@@ -21,6 +21,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import '../wallet_service.dart';
+import 'domain_check_book.dart' show CheckoutMark;
 import 'meta_store.dart';
 
 String kindName(TxKind k) => switch (k) {
@@ -59,16 +60,22 @@ String cancelReasonName(CancelReason c) => switch (c) {
   CancelReason.user => 'user',
   CancelReason.release => 'release',
   CancelReason.expiry => 'expiry',
+  CancelReason.expiryNotMined => 'expiry_not_mined',
+  CancelReason.expiryRefused => 'expiry_refused',
   CancelReason.lateAnswer => 'late_answer',
   CancelReason.failed => 'failed',
+  CancelReason.recovered => 'recovered',
 };
 
 CancelReason? cancelReasonFrom(String? s) => switch (s) {
   'user' => CancelReason.user,
   'release' => CancelReason.release,
   'expiry' => CancelReason.expiry,
+  'expiry_not_mined' => CancelReason.expiryNotMined,
+  'expiry_refused' => CancelReason.expiryRefused,
   'late_answer' => CancelReason.lateAnswer,
   'failed' => CancelReason.failed,
+  'recovered' => CancelReason.recovered,
   _ => null,
 };
 
@@ -125,19 +132,24 @@ class MergedTx {
       undelivered = e.undelivered,
       posting = e.posting,
       statusDetail = e.statusDetail,
-      releasable = e.releasable,
+      recoverable = e.recoverable,
+      recovery = e.recovery,
       finalizedAtUnix = e.finalizedAtUnix,
       cancelReason = e.cancelReason,
       flow = e.flow,
       senderReportedPostedAtUnix = e.senderReportedPostedAtUnix,
       senderReportedCancelledAtUnix = e.senderReportedCancelledAtUnix,
       receiverDeclinedAtUnix = e.receiverDeclinedAtUnix,
+      unansweredAtUnix = e.unansweredAtUnix,
       pairingId = e.pairingId,
       origin = e.origin,
       spentCommits = e.spentCommits,
       unverified = e.unverified,
       epic1Via = e.epic1Via,
-      sentPlain = e.sentPlain;
+      checkout = e.checkout,
+      sentPlain = e.sentPlain,
+      delivery = e.delivery,
+      nodePost = e.nodePost;
 
   String key;
   int? id;
@@ -173,7 +185,8 @@ class MergedTx {
   bool undelivered;
   bool posting;
   String? statusDetail;
-  bool releasable;
+  bool recoverable;
+  TxRecovery? recovery;
   int? finalizedAtUnix;
   CancelReason? cancelReason;
 
@@ -184,6 +197,7 @@ class MergedTx {
   int? senderReportedPostedAtUnix;
   int? senderReportedCancelledAtUnix;
   int? receiverDeclinedAtUnix;
+  int? unansweredAtUnix;
 
   /// From the live row, never stored or exported: whose spend it is, and the inputs LEPIC saw
   /// spent.
@@ -191,11 +205,18 @@ class MergedTx {
   List<String> spentCommits;
   bool unverified;
 
-  /// From the live row, else [Meta.epic1Payments]: never exported.
+  /// From [Meta.epic1Payments], else the live row: never exported.
   Epic1Via? epic1Via;
+
+  /// From [DomainCheckBook.checkouts]: never exported.
+  CheckoutMark? checkout;
 
   /// From the live row, else [Meta.plainResends]: never exported.
   bool sentPlain;
+
+  /// From the live row, never stored or exported.
+  TxDelivery? delivery;
+  TxNodePost? nodePost;
 
   /// LEPIC's link to a pairing, from the live row, else the record's: exported, so a restored
   /// wallet still knows which paired contact a payment was with.
@@ -241,26 +262,33 @@ class MergedTx {
     undelivered: undelivered,
     posting: posting,
     statusDetail: statusDetail,
-    releasable: releasable,
+    recoverable: recoverable,
+    recovery: recovery,
     finalizedAtUnix: finalizedAtUnix,
     cancelReason: cancelReason,
     flow: flow,
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
     receiverDeclinedAtUnix: receiverDeclinedAtUnix,
+    unansweredAtUnix: unansweredAtUnix,
     pairingId: pairingId,
     origin: origin,
     spentCommits: spentCommits,
     unverified: unverified,
     epic1Via: epic1Via,
+    checkout: checkout,
     sentPlain: sentPlain,
+    delivery: delivery,
+    nodePost: nodePost,
   );
 }
 
 /// A LEPIC row with what the old core recorded about the same slate, if anything.
 MergedTx _fromLive(TxEntry e, Meta meta) {
   final m = MergedTx._from(e);
-  if (e.slateId != null) m.epic1Via ??= Epic1Via.fromStored(meta.epic1Payments[e.slateId]);
+  // The saved mark first: it alone tells a payment taken in person from a link's.
+  if (e.slateId != null) m.epic1Via = Epic1Via.fromStored(meta.epic1Payments[e.slateId]) ?? m.epic1Via;
+  if (e.slateId != null) m.checkout = meta.domainChecks.checkouts[e.slateId] ?? m.checkout;
   if (e.slateId != null && meta.plainResends.contains(e.slateId)) m.sentPlain = true;
   final ann = e.slateId == null ? null : meta.annotations[e.slateId];
   if (ann != null) {
@@ -302,7 +330,7 @@ MergedTx _fromRecord(Record r) {
       cancellable: false,
       repostable: false,
       statusDetail: _someStr(r.statusDetail),
-      releasable: false,
+      recoverable: false,
       cancelReason: status == TxStatus.cancelled
           ? cancelReasonFrom(r.cancelReason)
           : null,

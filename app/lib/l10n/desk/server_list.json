@@ -42,7 +42,7 @@
       }
     }
   },
-  "deskSlSetupEpicboxOn": "Receive through Epicbox",
+  "deskSlSetupEpicboxOn": "Legacy Epicbox address",
   "@deskSlSetupEpicboxOn": {
     "description": "Setup's Epicbox step: the switch that turns Epicbox receiving on or off for this wallet."
   },

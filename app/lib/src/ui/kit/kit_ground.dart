@@ -11,12 +11,16 @@ import '../theme/brand.dart' show ProtocolBackdrop, topGlow;
 /// same ground as in the frames. Under a [KitGround] another one paints nothing: a page inside
 /// the home shell keeps the shell's light (and its breathing) instead of drawing a second one.
 class KitGround extends StatelessWidget {
-  const KitGround({super.key, required this.child, this.breathing = false});
+  const KitGround({super.key, required this.child, this.breathing = false, this.mesh = false});
 
   final Widget child;
 
   /// The light swells and fades slowly ([ProtocolBackdrop.breathing]).
   final bool breathing;
+
+  /// The first-run ground: the faint hex mesh in place of the grid ([ProtocolBackdrop.mesh]),
+  /// on Welcome and the steps that follow it.
+  final bool mesh;
 
   /// Whether a [KitGround] above [context] already paints the ground.
   static bool paintedAbove(BuildContext context) =>
@@ -28,6 +32,7 @@ class KitGround extends StatelessWidget {
     return ProtocolBackdrop(
       focus: topGlow,
       breathing: breathing,
+      mesh: mesh,
       child: _GroundScope(child: child),
     );
   }

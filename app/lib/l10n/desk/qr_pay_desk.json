@@ -19,7 +19,7 @@
   "@deskQrAimPayment": {
     "description": "Hint in desktop's scan dialog when scanning a sender's animated payment QR."
   },
-  "deskQrAimReply": "Point the camera at the reply QR on the other device.",
+  "deskQrAimReply": "Point the camera at the answer QR on the other device.",
   "@deskQrAimReply": {
     "description": "Hint in desktop's scan dialog when scanning the reply to this wallet's payment or invoice."
   },
@@ -39,7 +39,7 @@
   "@deskQrPastedName": {
     "description": "Name of a result line in Transaction files on desktop for a transaction pasted in the scan dialog, in place of a file name."
   },
-  "deskSetTxQrHint": "Pay and get paid by showing and scanning a transaction as an animated code, with no network needed. On this computer it comes with File Transfer: Show as a code and Scan a code sit beside the file buttons.",
+  "deskSetTxQrHint": "Pay and get paid by showing and scanning a transaction as an animated QR code, with no network needed. On this computer it comes with File Transfer: Show QR code and Scan a code sit beside the file buttons.",
   "@deskSetTxQrHint": {
     "description": "Hint of the QR Payment method in desktop Settings › Payment methods."
   },

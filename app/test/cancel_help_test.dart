@@ -83,7 +83,7 @@ void main() {
         expect(all, contains('Cancel is certain'));
         expect(all, contains('It is not certain'));
         expect(all, contains('could still finish the payment'));
-        expect(all, contains('1,440 blocks'));
+        expect(all, contains('10,080 blocks'));
       });
     }
 

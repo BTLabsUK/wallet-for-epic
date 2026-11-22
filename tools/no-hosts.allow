@@ -59,9 +59,18 @@ lepic/crates/lepic-ffi/src/api/types.rs	node\.example:3413
 lepic/crates/lepic-node/src/http.rs	node\.example:3413
 lepic-flutter/lib/src/rust/api/types.dart	node\.example:3413
 
-# LEPIC CLI tests that check the values of the shipped, embedded config files.
-lepic/crates/lepic-cli/src/app_config.rs	"epicbox\.epiccash\.com"
-lepic/crates/lepic-cli/src/settings_file.rs	"epicbox\.(epiccash\.com|btlabs\.uk)"
+# LEPIC CLI: a refused node_url's message shows the form the value takes, with a loopback node
+# address as the example (words for the user, never dialled).
+lepic/crates/lepic-cli/src/settings.rs	http://127\.0\.0\.1:3413
+# LEPIC: the epic1 link test's mailbox entry, an RFC 2606 relay name with a port (test data).
+lepic/crates/lepic-epic1/src/link/tests.rs	[Rr]elay\.[Ee]xample\.org:8443
+
+# LEPIC CLI tests that check the values of the shipped, embedded config files: the mailboxes
+# and the floonet node (assertions in #[cfg(test)] modules, never dialled).
+lepic/crates/lepic-cli/src/app_config.rs	epicbox\.(epiccash\.com|btlabs\.uk|epicnet\.us)
+lepic/crates/lepic-cli/src/app_config.rs	(https://)?floo-node\.btlabs\.uk
+lepic/crates/lepic-cli/src/settings_file.rs	epicbox\.(epiccash\.com|btlabs\.uk|epicnet\.us)
+lepic/crates/lepic-cli/src/settings_file.rs	(https://)?floo-node\.btlabs\.uk
 
 # LEPIC CLI tests that check the shipped list of public nodes and the ports in it (assertions in
 # #[cfg(test)] modules, never dialled).
@@ -104,6 +113,19 @@ lepic/crates/lepic-peer/src/origin/tests.rs	[a-z2-7]{56}\.onion
 lepic/crates/lepic-peer/src/origin/tests.rs	(?<![0-9])3415(?![0-9])|/api/v1/inbox
 lepic/crates/lepic-native-slate/src/tail/tests.rs	:65535(?![0-9])
 lepic/crates/lepic-epic1/src/link/tests.rs	:2100(?![0-9])
+# LEPIC unit-test data: the onion address and port of the payment-link and delivery tests, an
+# address the link parser must refuse, and a public address the local-network rule must not
+# take for a LAN one (test input, never dialled).
+lepic/crates/lepic-epic1/src/link/tests.rs	[a-z2-7]{56}\.onion
+lepic/crates/lepic-epic1/src/link/tests.rs	:8080(?![0-9])
+lepic/crates/lepic-epic1/src/link/tests.rs	http=1\.2\.3\.04
+lepic/crates/lepic-wallet-contacts/src/delivery/peer.rs	[a-z2-7]{56}\.onion
+lepic/crates/lepic-wallet-contacts/src/delivery/peer.rs	"93\.184\.216\.34"
+# LEPIC unit-test data for checkout requests: the direct route's onion address and ports in
+# the tail tests, and the onion address of serve's --public-url tests (test input, never dialled).
+lepic/crates/lepic-native-slate/src/tail/tests.rs	[a-z2-7]{56}\.onion
+lepic/crates/lepic-native-slate/src/tail/tests.rs	:(8080|8443)(?![0-9])
+lepic/crates/lepic-cli/src/commands/serve/v1/payments/checkout.rs	[a-z2-7]{56}\.onion
 
 # LEPIC unit-test data in files that are not tests.rs: the webhook SSRF test's address table
 # (public and non-public unicast addresses the guard must pass or refuse), epicbox links in the

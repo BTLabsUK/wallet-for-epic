@@ -44,14 +44,13 @@ class InvoiceSettingsBlock extends ConsumerWidget {
     final n = ref.read(deskInvoicesProvider.notifier);
     final contacts = ref.watch(deskProvider.select((s) => s.contacts)) ?? const <Contact>[];
     final paired = ref.watch(deskPairedProvider);
-    final paused = ref.watch(deskPairNetProvider) == DeskPairNet.epicboxOff;
     final nav = ref.read(deskNavProvider.notifier);
 
     Widget row(PairingRecord r) {
       final contact = contacts.where((x) => x.id == r.contactId).firstOrNull;
       final name = contact?.name ?? peerLabel(l, r);
       final verified = r.state == PairingState.verified;
-      // Keys changed, as the contact shows it: the risk badge, paused until the words match.
+      // Keys changed, as the contact shows it: the risk badge, off until the words match.
       final changed = r.state == PairingState.keysChanged;
       final state = changed
           ? l.contactKeysChangedStatus
@@ -95,7 +94,7 @@ class InvoiceSettingsBlock extends ConsumerWidget {
             ESwitch(
               value: verified && r.allowInvoices,
               semanticLabel: l.invSetAllowFor(name),
-              onChanged: !verified || paused
+              onChanged: !verified
                   ? null
                   : (v) async {
                       try {
@@ -126,10 +125,6 @@ class InvoiceSettingsBlock extends ConsumerWidget {
         SizedBox(height: Sp.x2),
         Text(l.invSetLeadDesktop, style: ts.bodyDim),
         SizedBox(height: Sp.x5),
-        if (paused) ...[
-          ENotice(title: l.contactPausedEpicboxOff, text: l.invSetPausedBody, tone: ETone.info, icon: Icons.pause_circle_outline),
-          SizedBox(height: Sp.x4),
-        ],
         ESetGroup(
           title: l.invSetPaired,
           trailing: SetAnchor(id: SetId.pairShop, child: EButton(label: l.invSetPairShop, icon: EIcons.trusted, size: EBtnSize.sm, onPressed: () => nav.go(DeskRoute.pair))),

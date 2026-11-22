@@ -4,9 +4,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_log.dart';
-import 'trust/contact_trust.dart' show peerCompatRetention;
 import 'wallet/held_coins.dart' show heldSpendable;
-import 'wallet/upkeep.dart' show releaseSenderCancelled, resendUndelivered, retrySpendBack, retryStalled;
+import 'wallet/upkeep.dart' as upkeep show releaseSenderCancelled;
+import 'wallet/upkeep.dart' show resendUndelivered, retrySpendBack, retryStalled;
 import 'dev_networks.dart';
 import 'server_list_file.dart' show useServerValues;
 import 'settings_file/settings_providers.dart';
@@ -17,7 +17,6 @@ import 'l10n.dart' show englishStrings;
 import 'network.dart';
 import 'phone_tor.dart';
 import 'scan/scan_checks.dart' show CodeOrigin;
-import 'name_service/link_open.dart' show LinkOpened;
 import 'scan/scan_router.dart' show PaymentRequest;
 import 'tor_phone.dart' show phoneTorState;
 import 'tor_routes.dart';
@@ -43,7 +42,8 @@ export 'models.dart' show defaultMinimumConfirmations;
 import 'phrase_clipboard.dart';
 import 'settings_file/host_settings.dart' show appConfig;
 import 'pairing_providers.dart' show invoiceSessionProvider;
-import 'devices/device_service.dart' show DeviceSyncTrigger;
+import 'devices/device_service.dart' show DeviceSyncTrigger, ForwardKind;
+import 'wallet/wallet_notice.dart';
 import 'devices/phone_devices.dart' show deviceServiceProvider;
 
 final BigInt minimumConfirmations = BigInt.from(defaultMinimumConfirmations);
@@ -239,6 +239,12 @@ final epic1OnProvider = Provider<bool>(
   (ref) => ref.watch(epic1Provider) != null && (ref.watch(appSettingsProvider).value?.payments.epic1 ?? true),
 );
 
+/// The public epic1 address as a link (index 0), while epic1 is on; null while it is off.
+final epic1PublicProvider = FutureProvider<Epic1LinkMade?>((ref) async {
+  final epic1 = ref.watch(epic1OnProvider) ? ref.watch(epic1Provider) : null;
+  return epic1?.publicLink();
+});
+
 class SessionNotifier extends Notifier<WalletSession?> {
   @override
   WalletSession? build() => null;
@@ -259,15 +265,7 @@ class SessionNotifier extends Notifier<WalletSession?> {
   void unlocked(WalletSession session) {
     final previous = state;
     if (previous != null && !identical(previous, session)) previous.dispose();
-    if (!identical(previous, session)) {
-      logInfo('session', 'wallet unlocked');
-      // What the wallet learned about keys silent since: dropped on every open.
-      unawaited(
-        session
-            .forgetPeers(olderThan: peerCompatRetention)
-            .catchError((Object e) => logDebug('session', 'peers not pruned: ${e.runtimeType}')),
-      );
-    }
+    if (!identical(previous, session)) logInfo('session', 'wallet unlocked');
     state = session;
   }
 
@@ -528,13 +526,14 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
   }
 
   /// Releases the incoming payments their senders cancelled (sender_cancel.dart), then reads
-  /// the list again when any was. A failed release is tried again at the next refresh.
+  /// the list again when any was. Nothing unless a release is owed (at open, after a report,
+  /// after a failed release).
   Future<void> _releaseSenderCancelled(
     WalletSession session,
     List<TxEntry> transactions,
   ) async {
     if (!ref.mounted) return;
-    final released = await releaseSenderCancelled(ref.read(senderCancelReleaseProvider), session, transactions, tag: 'home');
+    final released = await upkeep.releaseSenderCancelled(ref.read(senderCancelReleaseProvider), session, transactions, tag: 'home');
     await _relistAfter(released);
   }
 
@@ -554,10 +553,9 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     await _relistAfter(await retrySpendBack(ref.read(cancelFinalProvider), session, tag: 'home'));
   }
 
-  /// A payment's sender reports it cancelled ([paymentCancelledProvider]): the row says so at
-  /// once, and the payment is released if it still waits.
-  Future<void> senderCancelled() async {
-    await relist();
+  /// Releases the payments their senders cancelled that still wait, when a release is owed
+  /// ([walletNoticesProvider] owes one on each report).
+  Future<void> releaseSenderCancelled() async {
     final shown = state.value;
     final session = shown?.session;
     if (!ref.mounted || shown == null || session == null) return;
@@ -1015,21 +1013,14 @@ Duration get listenerHealAfter => appConfig.listenerHealAfter;
 /// The longest wait between two self-heal restarts of a listener that does not connect.
 Duration get listenerHealMax => appConfig.listenerHealMax;
 
-/// The open wallet's push sessions to the Epicbox relays (`epicbox_mux.dart`): started with the
-/// wallet, ended with it. Null while locked, with `epicbox.mux` off, on a core without them, and
+/// The open wallet's push sessions to the Epicbox relays for the payments listener
+/// (`epicbox_mux.dart`). Null while locked, with `epicbox.mux` off, on a core without them, and
 /// while Node only, the Kill switch or the Epicbox switch keeps the wallet off the relays.
 final epicboxMuxProvider = Provider<EpicboxMux?>((ref) {
   final session = ref.watch(sessionProvider);
   if (ref.watch(networkModeProvider.select((m) => m == NetworkMode.nodeOnly || m == NetworkMode.killSwitch))) return null;
   if (ref.watch(appSettingsProvider.select((s) => s.value?.payments.epicbox ?? true)) == false) return null;
-  final mux = EpicboxMux.of(session, MuxPolicy.of(appConfig));
-  if (mux == null) return null;
-  ref.onDispose(() {
-    mux.close();
-    unawaited(mux.stopContacts());
-  });
-  unawaited(mux.startContacts());
-  return mux;
+  return EpicboxMux.of(session, MuxPolicy.of(appConfig));
 });
 
 class ListenerNotifier extends Notifier<ListenerState> {
@@ -1331,52 +1322,59 @@ class ListenerNotifier extends Notifier<ListenerState> {
   }
 }
 
-/// The latest report from the sender of an incoming Epicbox payment that it posted the
-/// transaction (LEPIC's `paymentPosted`); home words it as a notice. Advisory: the payment
-/// counts once the chain confirms it. Each report shows on its row at once
-/// ([HomeNotifier.relist]) and asks for one chain check, home's refresh against the node: at
-/// once when none runs, else once after the running one ends, however many reports came
-/// meanwhile. Never a second refresh beside a running one, and never a listener or a drain:
-/// the report only comes from one, which Epicbox off ([NetGate.epicboxOff]) already refuses.
-final paymentPostedProvider =
-    NotifierProvider<PaymentPostedNotifier, InvoiceEvent?>(
-      PaymentPostedNotifier.new,
-    );
+/// The phone's side of the one notice handler (wallet/wallet_notice.dart): LEPIC's events from
+/// the wallet's open on, and what the linked device passed on, each handled once. Its state is
+/// the latest notice; home and the Invoices entry word it. A report never moves funds: the row
+/// shows it at once ([HomeNotifier.relist]), a posted one asks for one chain check (at once
+/// when no refresh runs, else once after the running one ends), a cancelled one owes the
+/// release of the payment ([SenderCancelRelease]).
+final walletNoticesProvider = NotifierProvider<WalletNoticesNotifier, WalletNotice?>(WalletNoticesNotifier.new);
 
-class PaymentPostedNotifier extends Notifier<InvoiceEvent?> {
+class WalletNoticesNotifier extends Notifier<WalletNotice?> implements WalletNoticeHost {
   /// Waits for the running refresh to end, while a check is owed.
   ProviderSubscription<AsyncValue<HomeData>>? _owed;
 
+  /// The wallet the notices are about.
+  WalletSession? _session;
+
   @override
-  InvoiceEvent? build() {
+  WalletNotice? build() {
     final session = ref.watch(sessionProvider);
-    ref.onDispose(() => _owed?.close());
+    _session = session;
+    final devices = ref.watch(deviceServiceProvider);
+    ref.onDispose(() {
+      _owed?.close();
+      _owed = null;
+    });
     if (session == null) return null;
-    final events = session
-        .invoiceEvents()
-        .where((e) => e.kind == InvoiceEventKind.paymentPosted)
-        .listen((e) => unawaited(_onPosted(e)), onError: (_) {});
-    ref.onDispose(events.cancel);
+    final handler = WalletNoticeHandler(this, session: session, senderCancel: ref.read(senderCancelReleaseProvider));
+    DateTime now() => ref.read(clockProvider)();
+    if (session.supportsInvoices) {
+      try {
+        final events = session.invoiceEvents().listen(
+          (e) => unawaited(handler.handle(WalletNotice.fromInvoiceEvent(e, at: now()))),
+          onError: (_) {},
+        );
+        ref.onDispose(events.cancel);
+      } on WalletError {
+        // A core without invoices has no events.
+      }
+    }
+    if (devices != null) {
+      final forwarded = devices.forwarded.listen((n) => unawaited(handler.handle(WalletNotice.fromForwarded(n, at: now()))));
+      ref.onDispose(forwarded.cancel);
+    }
     return null;
   }
 
-  /// The linked device heard the sender's report instead ([DeviceService.forwarded]): the
-  /// same list read and chain check.
-  Future<void> forwarded(InvoiceEvent event) => _onPosted(event);
-
-  Future<void> _onPosted(InvoiceEvent event) async {
-    logInfo('home', 'sender reports a payment posted');
-    try {
-      await ref.read(homeProvider.notifier).relist();
-    } catch (error) {
-      logInfo('home', 'list not read: ${error.runtimeType}');
-    }
-    if (!ref.mounted) return;
-    _checkChain();
-    state = event;
+  @override
+  Future<void> relist() async {
+    if (ref.mounted) await ref.read(homeProvider.notifier).relist();
   }
 
-  void _checkChain() {
+  @override
+  void checkChain() {
+    if (!ref.mounted) return;
     if (!homeRefreshing(ref.read(homeProvider))) {
       ref.invalidate(homeProvider);
       return;
@@ -1389,41 +1387,29 @@ class PaymentPostedNotifier extends Notifier<InvoiceEvent?> {
       ref.invalidate(homeProvider);
     });
   }
-}
 
-/// The latest report from the sender of a payment this wallet answered that it cancelled it
-/// (LEPIC's `paymentCancelled`). Each report shows on its row at once and releases the payment
-/// if it still waits ([HomeNotifier.senderCancelled]); one the network has already stays.
-final paymentCancelledProvider =
-    NotifierProvider<PaymentCancelledNotifier, InvoiceEvent?>(
-      PaymentCancelledNotifier.new,
-    );
-
-class PaymentCancelledNotifier extends Notifier<InvoiceEvent?> {
   @override
-  InvoiceEvent? build() {
-    final session = ref.watch(sessionProvider);
-    if (session == null) return null;
-    final events = session
-        .invoiceEvents()
-        .where((e) => e.kind == InvoiceEventKind.paymentCancelled)
-        .listen((e) => unawaited(_onCancelled(e)), onError: (_) {});
-    ref.onDispose(events.cancel);
-    return null;
+  Future<void> releaseSenderCancelled() async {
+    if (ref.mounted) await ref.read(homeProvider.notifier).releaseSenderCancelled();
   }
 
-  /// The linked device heard the sender's report instead ([DeviceService.forwarded]); the
-  /// service dropped this device's answer, so only the list is read again.
-  Future<void> forwarded(InvoiceEvent event) => _onCancelled(event);
+  @override
+  List<TxEntry> get rows {
+    if (!ref.mounted) return const [];
+    final home = ref.read(homeProvider).value;
+    if (home == null || !identical(home.session, _session)) return const [];
+    return home.transactions;
+  }
 
-  Future<void> _onCancelled(InvoiceEvent event) async {
-    logInfo('home', 'sender reports a payment cancelled');
-    try {
-      await ref.read(homeProvider.notifier).senderCancelled();
-    } catch (error) {
-      logInfo('home', 'list not read: ${error.runtimeType}');
-    }
-    if (ref.mounted) state = event;
+  @override
+  void forward(ForwardKind kind, String slateId, String? kernel) {
+    final devices = ref.read(deviceServiceProvider);
+    if (devices != null) unawaited(devices.forward(kind, slateId, kernel: kernel));
+  }
+
+  @override
+  Future<void> present(WalletNotice notice) async {
+    if (ref.mounted) state = notice;
   }
 }
 
@@ -1471,15 +1457,13 @@ class ShellFlowNotifier extends Notifier<ShellFlow?> {
 /// A recipient handed to the Send tab, from a scanned QR code or Send again. [id] tells two
 /// hand-offs of the same text apart. A payment code ([request]) also brings an amount, a note
 /// and where it came from ([origin]); it only fills the form. [pairingId] is a paired contact
-/// with no address, paid through its mailbox; [text] is empty then. A payment link ([link]) brings
-/// its listing address, amount and trust line; [text] is the listing address.
+/// with no address, paid through its mailbox; [text] is empty then.
 typedef RecipientHandoff = ({
   int id,
   String text,
   PaymentRequest? request,
   CodeOrigin? origin,
   String? pairingId,
-  LinkOpened? link,
 });
 
 /// The latest [RecipientHandoff], until the Send form that took it is cleared.
@@ -1499,11 +1483,11 @@ class SendRecipientNotifier extends Notifier<RecipientHandoff?> {
 
   /// Hands over [text] as the recipient; [origin] when it came from a scan, paste or link.
   void hand(String text, {CodeOrigin? origin}) =>
-      state = (id: _next++, text: text, request: null, origin: origin, pairingId: null, link: null);
+      state = (id: _next++, text: text, request: null, origin: origin, pairingId: null);
 
   /// Hands over the pairing [pairingId] as the recipient: a contact with no address.
   void handPairing(String pairingId) =>
-      state = (id: _next++, text: '', request: null, origin: null, pairingId: pairingId, link: null);
+      state = (id: _next++, text: '', request: null, origin: null, pairingId: pairingId);
 
   /// Hands over a payment code: Send fills the address, the amount and the note.
   void handRequest(PaymentRequest request, CodeOrigin origin) => state = (
@@ -1512,17 +1496,6 @@ class SendRecipientNotifier extends Notifier<RecipientHandoff?> {
     request: request,
     origin: origin,
     pairingId: null,
-    link: null,
-  );
-
-  /// Hands over an opened payment link: Send fills the listing address and the amount.
-  void handLink(LinkOpened link, CodeOrigin origin) => state = (
-    id: _next++,
-    text: link.request.card.address,
-    request: null,
-    origin: origin,
-    pairingId: null,
-    link: link,
   );
 
   void clear() => state = null;
@@ -1703,8 +1676,8 @@ final issuedInvoiceProvider = FutureProvider.autoDispose
 /// An issuer event for a notice. [id] tells two equal events apart.
 typedef IssuerNotice = ({int id, IssuerEvent event});
 
-/// The latest issuer event of the open wallet: paid, declined, withdrawn, expired or
-/// bounced. Kept alive by [paymentsDrainProvider], so no event of a drain is missed.
+/// The latest issuer event of the open wallet: paid, declined, withdrawn or expired. Kept
+/// alive by [paymentsDrainProvider], so no event of a drain is missed.
 final issuerNoticeProvider =
     NotifierProvider<IssuerNoticeNotifier, IssuerNotice?>(
       IssuerNoticeNotifier.new,

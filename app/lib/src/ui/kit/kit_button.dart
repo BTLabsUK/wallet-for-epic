@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 library;
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -52,6 +54,25 @@ class KitButton extends StatelessWidget {
   /// and the button does not react.
   final bool busy;
 
+  /// At a large text size (1.5 and up) a label may wrap, so it gets room above and below; at the
+  /// sizes the frames are drawn at the button is exactly its minimum height.
+  static bool _roomy(TextScaler scaler) => scaler.scale(16) >= 24;
+
+  /// How tall a gold or quiet button [width] wide is with [label] at [scaler]: what [build] lays
+  /// out, for a page that fits its words to its room before it builds them.
+  static double heightFor(String label, {required double width, required TextScaler scaler, required TextDirection direction}) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: KitType.button.copyWith(fontWeight: FontWeight.w600)),
+      textDirection: direction,
+      textScaler: scaler,
+      maxLines: label.trim().contains(' ') ? 2 : 1,
+      ellipsis: '\u2026',
+    )..layout(maxWidth: math.max(0.0, width - 40));
+    final words = painter.height;
+    painter.dispose();
+    return math.max(Kit.button, words + (_roomy(scaler) ? 12 : 0));
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -64,9 +85,7 @@ class KitButton extends StatelessWidget {
       KitButtonKind.danger => (t.fill, t.risk),
       KitButtonKind.off => (t.fill, t.faint),
     };
-    // At a large text size (1.5 and up) a label may wrap, so it gets room above and below; at the
-    // sizes the frames are drawn at the button is exactly its minimum height.
-    final roomy = MediaQuery.textScalerOf(context).scale(16) >= 24;
+    final roomy = _roomy(MediaQuery.textScalerOf(context));
     final radius = small ? Kit.rButtonSmall : Kit.rButton;
     final style = (small ? KitType.buttonSmall : KitType.button).copyWith(
       color: fg,

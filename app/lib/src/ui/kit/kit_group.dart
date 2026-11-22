@@ -3,8 +3,8 @@ library;
 
 import 'package:flutter/material.dart';
 
-import '../theme/epic1_mark.dart' show Epic1Text;
 import '../theme/tokens.dart';
+import 'kit_fit_text.dart';
 import 'kit_tokens.dart';
 
 /// A grouped panel (HANDOFF 7.3): the group fill, a hairline edge, radius 20, and a 1 px hair
@@ -101,7 +101,8 @@ class KitGroupLabel extends StatelessWidget {
     padding: EdgeInsets.fromLTRB(inset, top, inset, 8),
     child: Semantics(
       header: true,
-      child: Epic1Text(text, style: KitType.groupLabel.copyWith(color: context.tokens.dim)),
+      // A long single word (German compounds) steps down at a large text size, never cut mid-word.
+      child: KitFitText(text, style: KitType.groupLabel.copyWith(color: context.tokens.dim), marks: true),
     ),
   );
 }

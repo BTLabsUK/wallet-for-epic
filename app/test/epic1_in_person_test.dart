@@ -168,7 +168,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('a scanned send code: review, Receive, posted, the check code shows', (tester) async {
+  testWidgets('a scanned send code: review, Receive, posted with no question about its server, the check code shows', (tester) async {
     await pump(tester);
     final code = base64Url.encode([InPersonStage.send.index, ...List.filled(32, 7)]);
     final context = tester.element(find.text('request'));
@@ -176,6 +176,7 @@ void main() {
     openInPersonText(context, code).then((v) => handled = v);
     await frames(tester);
     expect(find.text(_l.deskIpReceiveTitle), findsOneWidget);
+    // The code names relay.example.invalid, in no server list: the answer goes there at once.
     await tester.tap(find.text(_l.deskIpReceiveButton));
     await frames(tester);
     expect(fake.calls, containsAllInOrder(['inPersonRead', 'inPersonReceive', 'inPersonPost']));

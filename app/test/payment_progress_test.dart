@@ -17,10 +17,10 @@ final _tip = BigInt.from(2500000);
 List<String> _labels(PaymentProgress p) => [for (final s in p.steps) s.title];
 List<KitStepState> _states(PaymentProgress p) => [for (final s in p.steps) s.state];
 
-PaymentProgress? _go(TxEntry tx, {String? who = 'Tom', BlockWait wait = BlockWait.none, bool paused = false, bool kill = false, String? reserved}) =>
-    paymentProgress(_l, tx, _tip, now: _now, who: who, target: 3, wait: wait, paused: paused, killSwitch: kill, reserved: reserved);
+PaymentProgress? _go(TxEntry tx, {String? who = 'Tom', BlockWait wait = BlockWait.none, bool kill = false, String? reserved}) =>
+    paymentProgress(_l, tx, _tip, now: _now, who: who, target: 3, wait: wait, killSwitch: kill, reserved: reserved);
 
-TxEntry _sent(TxStatus status, {BigInt? height, String transport = 'epicbox', bool repostable = false, bool undelivered = false, int? finalized, int? blockTime}) =>
+TxEntry _sent(TxStatus status, {BigInt? height, String transport = 'epicbox', bool repostable = false, bool undelivered = false, int? finalized, int? blockTime, Epic1Via? epic1Via}) =>
     fakeTx(
       slateId: 'a',
       kind: TxKind.sent,
@@ -32,6 +32,7 @@ TxEntry _sent(TxStatus status, {BigInt? height, String transport = 'epicbox', bo
       createdAtUnix: _at(_now.subtract(const Duration(hours: 2))),
       finalizedAtUnix: finalized,
       blockTimeUnix: blockTime,
+      epic1Via: epic1Via,
     );
 
 TxEntry _received(TxStatus status, {BigInt? height, int? reported}) => fakeTx(
@@ -55,22 +56,21 @@ void main() {
       expect(_states(p), [KitStepState.done, KitStepState.now, KitStepState.later]);
       expect(p.current, 1);
       expect(p.network, isFalse);
-      expect(p.reason, 'It answers when Tom next opens it. 12.508 EPIC is set aside until then.');
+      expect(p.reason, 'Tom’s wallet answers when it is next opened. 12.508 EPIC is set aside until then.');
       expect(p.steps[1].detail, p.reason);
       expect(p.steps[0].detail, isNotNull, reason: 'a done step shows its time');
-      expect(_go(_sent(TxStatus.awaitingRecipient, transport: 'file'), who: null)!.reason, 'It continues when the answer file comes back.');
+      expect(_go(_sent(TxStatus.awaitingRecipient, transport: 'file'), who: null)!.reason, 'It continues when the response file comes back.');
+      // A paid epic1 link waits on a server: no response file, whatever its transport is called.
+      expect(
+        _go(_sent(TxStatus.awaitingRecipient, transport: 'file', epic1Via: Epic1Via.link), who: null)!.reason,
+        'The recipient’s wallet answers when it is next opened.',
+      );
     });
 
     test('goes back to the first step when it was not delivered', () {
       final p = _go(_sent(TxStatus.awaitingRecipient, undelivered: true))!;
       expect(p.current, 0);
       expect(p.reason, isNotEmpty);
-    });
-
-    test('goes back to the first step while Epicbox is off', () {
-      final p = _go(_sent(TxStatus.awaitingRecipient), paused: true)!;
-      expect(p.current, 0);
-      expect(p.reason, _l.contactPausedEpicboxOff);
     });
 
     test('is in the network, with the animated mark, until a block holds it', () {

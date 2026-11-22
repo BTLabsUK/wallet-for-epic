@@ -1,11 +1,11 @@
 {
   "deskSetFrameTransactions": "交易",
   "deskSetTxMethods": "方式",
-  "deskSetTxEpicboxHint": "通过 Epicbox 服务器付款和收款。大多数付款都走这条路。关闭后，钱包不连接任何 Epicbox 服务器：没有 Epicbox 付款或账单。其他方式仍可使用。所有钱包。",
-  "deskSetTxDirectHint": "通过网址（http://host:{port}）在钱包之间直接付款和收款，中间没有服务器。仅在双方钱包都打开时有效；Tor 开启时关闭。会在“发送”中加入 链接 · HTTP，并在“接收”中加入它的地址。所有钱包。",
-  "deskSetTxFileHint": "通过传递交易文件付款和收款，无需网络。会在“发送”中加入“文件传输”，并在“接收”中加入文件步骤。所有钱包。",
+  "deskSetTxEpicboxHint": "接收并发送到旧版 Epicbox 地址。联系人、关联设备、epic1 链接和配对使用信箱，此项关闭时仍可使用。",
+  "deskSetTxDirectHint": "通过网址（http://host:{port}）在钱包之间直接付款，中间没有服务器。双方钱包都必须打开；Tor 开启时关闭。会在“发送”中加入“链接 · HTTP”，并在“接收”中加入它的地址。所有钱包。",
+  "deskSetTxFileHint": "通过传递付款文件付款和收款，无需网络。会在“发送”中加入“文件传输”，并在“接收”中加入文件步骤。所有钱包。",
   "deskSetTxStart": "默认方式",
-  "deskSetTxStartHint": "“发送”页面打开时使用的方式。单笔付款时，仍可在“发送”页面更改。所有钱包。",
+  "deskSetTxStartHint": "“发送”打开时使用的方式；每笔付款都可以更改。所有钱包。",
   "deskSetTxLastMethod": "至少保留一种付款方式开启。",
   "deskSetTxSending": "发送",
   "deskSetTxTorPayHint": "Tor 只用于在 Tor 地址收发付款。节点、价格和更新沿用“网络与隐私”中的设置。所有钱包。"

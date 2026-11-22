@@ -22,6 +22,7 @@ import '../pairing_providers.dart';
 import '../l10n.dart';
 import '../notice_digest.dart';
 import '../providers.dart';
+import '../wallet/wallet_notice.dart';
 import '../wallet_service.dart';
 import 'common.dart';
 import 'help_screen.dart' show HelpId, openHelp;
@@ -104,17 +105,14 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
   late final AppLifecycleListener _lifecycle = AppLifecycleListener(
     onResume: _collect,
   );
-  StreamSubscription<InvoiceEvent>? _events;
-
   @override
   void initState() {
     super.initState();
     _lifecycle;
-    ref.listenManual<WalletSession?>(
-      invoiceSessionProvider,
-      (_, session) => _subscribe(session),
-      fireImmediately: true,
-    );
+    // The one notice handler hears them from the wallet's open on; this words them.
+    ref.listenManual<WalletNotice?>(walletNoticesProvider, (_, notice) {
+      if (notice != null) unawaited(_notify(notice));
+    });
     ref.listenManual<IssuerNotice?>(issuerNoticeProvider, (_, notice) {
       if (notice != null) _notifyIssuer(notice.event);
     });
@@ -122,16 +120,8 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
 
   @override
   void dispose() {
-    _events?.cancel();
     _lifecycle.dispose();
     super.dispose();
-  }
-
-  void _subscribe(WalletSession? session) {
-    _events?.cancel();
-    _events = null;
-    if (session == null || !session.supportsInvoices) return;
-    _events = session.invoiceEvents().listen(_notify);
   }
 
   Future<void> _collect() async {
@@ -144,43 +134,45 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
     }
   }
 
-  Future<void> _notify(InvoiceEvent event) async {
+  /// Words a notice of the one handler ([walletNoticesProvider]); its level comes from its
+  /// tone ([noticeTone]). Home words a sender's posted report.
+  Future<void> _notify(WalletNotice n) async {
+    if (!mounted) return;
     final notices = ref.read(noticeProvider.notifier);
     final l = context.l10n;
-    void view(String text, NoticeLevel level, VoidCallback? open) =>
-        notices.show(
-          text,
-          level: level,
-          action: open == null ? null : NoticeAction(l.homeNoticeView, open),
-        );
+    final level = noticeLevelOf(n.tone);
+    void view(String text, VoidCallback? open) => notices.show(
+      text,
+      level: level,
+      action: open == null ? null : NoticeAction(l.homeNoticeView, open),
+      event: true,
+    );
     // Routine news waits for the end of its run ([NoticeBatch]).
     void hold(HeldKind kind, {void Function()? show}) =>
-        raiseNotice(ref.read(sessionProvider)?.checks.notices, HeldNotice(kind, slateId: event.slateId, show: show));
+        raiseNotice(ref.read(sessionProvider)?.checks.notices, HeldNotice(kind, slateId: n.slateId, show: show));
     // Who sent it, read before the list drops it.
-    final invoice = ref.read(pendingInvoicesProvider).value?.where((i) => i.slateId == event.slateId).firstOrNull;
-    switch (event.kind) {
+    final invoice = ref.read(pendingInvoicesProvider).value?.where((i) => i.slateId == n.slateId).firstOrNull;
+    switch (n.kind) {
       // An open Invoices or Review screen shows it at once, not on its next visit: a new one
       // listed, an ended one gone and its Approve off.
-      case InvoiceEventKind.received || InvoiceEventKind.withdrawn || InvoiceEventKind.expired || InvoiceEventKind.declined:
+      case WalletNoticeKind.invoiceReceived || WalletNoticeKind.invoiceWithdrawn || WalletNoticeKind.invoiceExpired || WalletNoticeKind.invoiceDeclined:
         ref.read(pendingInvoicesProvider.notifier).reload().ignore();
       default:
         break;
     }
-    switch (event.kind) {
-      case InvoiceEventKind.received:
-        hold(HeldKind.invoice, show: () => view(l.invoiceNoticeReceived, NoticeLevel.info, () => _openInvoice(event.slateId)));
-      case InvoiceEventKind.posted:
+    switch (n.kind) {
+      case WalletNoticeKind.invoiceReceived:
+        hold(HeldKind.invoice, show: () => view(l.invoiceNoticeReceived, () => _openInvoice(n.slateId)));
+      case WalletNoticeKind.invoicePosted:
         hold(HeldKind.paid, show: () async {
-          final open = await _openPayment(event.slateId);
-          if (mounted) view(l.invoiceNoticePosted, NoticeLevel.success, open);
+          final open = await _openPayment(n.slateId);
+          if (mounted) view(l.invoiceNoticePosted, open);
         });
-      case InvoiceEventKind.withdrawn:
+      case WalletNoticeKind.invoiceWithdrawn:
         // Held before the check below: no prompt for an invoice withdrawn in the same run.
         hold(HeldKind.withdrawn);
         final session = ref.read(sessionProvider);
-        final paid = session == null
-            ? null
-            : await session.paidInvoice(slateId: event.slateId);
+        final paid = session == null ? null : await session.paidInvoice(slateId: n.slateId);
         if (!mounted) return;
         if (paid == null) {
           // The sender by name, a person as much as a service.
@@ -189,44 +181,67 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
               : l.deskInvNoticeWithdrawn(
                   invoiceSenderName(l, ref.read(pairingsProvider).value ?? const [], ref.read(contactsProvider).value ?? const [], invoice.pairingId),
                 );
-          hold(HeldKind.withdrawn, show: () => view(text, NoticeLevel.info, null));
+          hold(HeldKind.withdrawn, show: () => view(text, null));
         } else {
           // Cancel, which asks first, while the payment can still be cancelled; else the way
           // to its details.
-          final tx = await _findPayment(event.slateId);
+          final tx = await _findPayment(n.slateId);
           if (!mounted) return;
           notices.show(
             l.invoiceNoticeWithdrawnPaid,
-            level: NoticeLevel.warning,
+            level: noticeLevelOf(noticeTone(WalletNoticeKind.paidInvoiceWithdrawn, n.certainty)),
             action: tx == null
                 ? null
                 : tx.cancellable && tx.id != null
-                ? NoticeAction(
-                    l.txDetailsCancelPayment,
-                    () => _cancelPayment(tx),
-                  )
+                ? NoticeAction(l.txDetailsCancelPayment, () => _cancelPayment(tx))
                 : NoticeAction(l.homeNoticeView, _detailsOf(tx.key)),
+            event: true,
           );
         }
-      case InvoiceEventKind.expired:
-        hold(HeldKind.expired, show: () => view(l.invoiceNoticeExpired, NoticeLevel.info, null));
-      case InvoiceEventKind.declined:
+      case WalletNoticeKind.invoiceExpired:
+        hold(HeldKind.expired, show: () => view(l.invoiceNoticeExpired, null));
+      case WalletNoticeKind.invoiceDeclined:
         // The review screen says so itself.
         hold(HeldKind.declined);
       // Unverified (anyone can raise it): a notice only, naming no one.
-      case InvoiceEventKind.unknownInvoicePayment:
-        view(l.deskInvNoticeUnknownPayment, NoticeLevel.warning, null);
-      case InvoiceEventKind.unknownSendAnswer:
-        view(l.deskInvNoticeUnknownAnswer, NoticeLevel.warning, null);
-      case InvoiceEventKind.receiveSuperseded:
+      case WalletNoticeKind.unknownInvoicePayment:
+        view(l.deskInvNoticeUnknownPayment, null);
+      case WalletNoticeKind.unknownSendAnswer:
+        view(l.deskInvNoticeUnknownAnswer, null);
+      case WalletNoticeKind.receiveSuperseded:
         // The balance may be stale: check it again by itself instead of telling the user to.
         logInfo('invoices', 'a receive was superseded: rechecking the balance');
         if (!NetGate.killSwitch) unawaited(ref.read(scanProvider.notifier).run());
-      // Not an invoice: home words it (paymentPostedProvider, paymentCancelledProvider).
-      case InvoiceEventKind.paymentPosted:
-        break;
-      case InvoiceEventKind.paymentCancelled || InvoiceEventKind.paymentDeclined:
+      case WalletNoticeKind.paymentCancelled:
+        // The row words it.
         hold(HeldKind.cancelled);
+      case WalletNoticeKind.paymentDeclined:
+        // The wallet erased the send, so no row is left to word it. Only the wallet that made
+        // the send says so; its linked device reads the list.
+        hold(HeldKind.cancelled);
+        if (n.source == NoticeSource.counterparty) view(l.deskInvNoticeSendDeclined, null);
+      // Nothing was stored, so no row words it. The session tells each slate once.
+      // The sender by name when the transport names one: the contact, else the short address.
+      case WalletNoticeKind.paymentRefused:
+        final sender = n.sender?.trim() ?? '';
+        final who = sender.isEmpty
+            ? null
+            : contactForKey(ref.read(contactsProvider).value ?? const [], sender)?.name ?? shortAddress(sender, relay: false);
+        final perSender = n.receiptCap == ReceiptCap.perSender;
+        view(
+          switch ((perSender, who)) {
+            (true, null) => l.deskInvNoticePaymentRefusedSender,
+            (true, final from?) => l.deskInvNoticePaymentRefusedSenderFrom(from),
+            (false, null) => l.deskInvNoticePaymentRefused,
+            (false, final from?) => l.deskInvNoticePaymentRefusedFrom(from),
+          },
+          null,
+        );
+      case WalletNoticeKind.invoiceOnDevice:
+        view(l.devicesForwardedInvoice(n.name ?? ''), null);
+      // Home words a posted report; the row and the payment's page show the rest.
+      default:
+        break;
     }
   }
 
@@ -243,39 +258,31 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
     void hold(HeldKind kind, void Function() show) =>
         raiseNotice(ref.read(sessionProvider)?.checks.notices, HeldNotice(kind, slateId: event.slateId, show: show));
     switch (event.kind) {
+      // Finalized here, not yet confirmed: reported, so not the success level.
       case IssuerEventKind.paid:
         hold(HeldKind.paid, () => notices.show(
           l.issuerNoticePaid,
-          level: NoticeLevel.success,
+          level: noticeLevelOf(noticeTone(WalletNoticeKind.issuerPaid, NoticeCertainty.reported)),
           action: view,
+          event: true,
         ));
       case IssuerEventKind.declined:
         notices.show(
           l.issuerNoticeDeclined,
-          level: NoticeLevel.warning,
+          level: noticeLevelOf(noticeTone(WalletNoticeKind.issuerDeclined, NoticeCertainty.reported)),
           action: view,
+          event: true,
         );
       case IssuerEventKind.withdrawn:
         // The user withdrew it a moment ago; nothing to open.
-        notices.show(l.issuerNoticeWithdrawn, level: NoticeLevel.warning);
+        notices.show(l.issuerNoticeWithdrawn, level: noticeLevelOf(noticeTone(WalletNoticeKind.issuerWithdrawn, NoticeCertainty.reported)), event: true);
       case IssuerEventKind.expired:
         hold(HeldKind.expired, () => notices.show(
           l.issuerNoticeExpired,
-          level: NoticeLevel.info,
+          level: noticeLevelOf(noticeTone(WalletNoticeKind.issuerExpired, NoticeCertainty.reported)),
           action: view,
+          event: true,
         ));
-      case IssuerEventKind.bounced:
-        // Named, so the user knows whom to ask for a payment file.
-        final payer = payerName(
-          ref.read(contactsProvider).value ?? const <Contact>[],
-          event.payerAddress ?? '',
-          paired: event.pairingId == null ? null : ref.read(pairingNameProvider(event.pairingId!)),
-        );
-        notices.show(
-          l.issuerNoticeBouncedFrom(payer),
-          level: NoticeLevel.warning,
-          action: view,
-        );
     }
   }
 
@@ -451,6 +458,8 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     if (!mounted) return;
     // Payments for requests this wallet sent come to the payments address.
     unawaited(ref.read(paymentsDrainProvider.notifier).drain());
+    final mail = ref.read(pairingApiProvider);
+    if (mail.supported) unawaited(mail.deliveryWake());
     try {
       await ref.read(pendingInvoicesProvider.notifier).refresh();
     } catch (_) {

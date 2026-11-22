@@ -48,5 +48,35 @@
   "deskInvNoticeReceiveSuperseded": "Another device with this wallet took a payment this device was also receiving. Recheck balance to see it here.",
   "@deskInvNoticeReceiveSuperseded": {
     "description": "Notice (desktop and phone): another install on the same recovery phrase answered the same incoming payment and the sender completed that one, so this install's copy of the receive ended. 'Recheck balance' is the name of the rescan action in Settings."
+  },
+  "deskInvNoticeSendDeclined": "The recipient declined a payment. Nothing was paid, and the coins are spendable again.",
+  "@deskInvNoticeSendDeclined": {
+    "description": "Warning notice (desktop and phone): the recipient declined a payment this wallet sent. The wallet has removed the payment and released its coins, so nothing in Activity shows it."
+  },
+  "deskInvNoticePaymentRefused": "An incoming payment was refused: this wallet has too many payments waiting for senders to finish. It can be sent again once some of them complete.",
+  "@deskInvNoticePaymentRefused": {
+    "description": "Warning notice (desktop and phone): this wallet refused a payment sent to it, because this wallet holds too many received payments that senders have not finished yet. Nothing was stored. The sender can send it again later."
+  },
+  "deskInvNoticePaymentRefusedSender": "An incoming payment was refused: too many payments from the same sender are waiting for that sender. It can be sent again once some of them complete.",
+  "@deskInvNoticePaymentRefusedSender": {
+    "description": "Warning notice (desktop and phone): this wallet refused a payment sent to it, because too many received payments from that same sender still wait for the sender to finish them. Nothing was stored. The sender can send it again later."
+  },
+  "deskInvNoticePaymentRefusedFrom": "A payment from {who} was refused: this wallet has too many payments waiting for senders to finish. It can be sent again once some of them complete.",
+  "@deskInvNoticePaymentRefusedFrom": {
+    "description": "Warning notice (desktop and phone): this wallet refused a payment sent to it, because this wallet holds too many received payments that senders have not finished yet. Nothing was stored. The sender can send it again later. who is the sender: the contact name or a short address. Without a known sender the notice is deskInvNoticePaymentRefused.",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvNoticePaymentRefusedSenderFrom": "A payment from {who} was refused: too many payments from this sender are waiting for the sender. It can be sent again once some of them complete.",
+  "@deskInvNoticePaymentRefusedSenderFrom": {
+    "description": "Warning notice (desktop and phone): this wallet refused a payment sent to it, because too many received payments from that same sender still wait for the sender to finish them. Nothing was stored. The sender can send it again later. who is the sender: the contact name or a short address. Without a known sender the notice is deskInvNoticePaymentRefusedSender.",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
   }
 }

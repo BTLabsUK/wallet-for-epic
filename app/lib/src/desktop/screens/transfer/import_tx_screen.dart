@@ -16,6 +16,7 @@ import '../epic1/epic1_files.dart' show openDeskEpictx;
 import '../invoices/review_screen.dart' show RequestFileReview;
 import '../scan/desk_scan.dart' show DeskPasted, DeskScanned;
 import 'file_panels.dart';
+import 'finalize_screen.dart' show FinalizeArgs;
 import 'qr_payment.dart';
 
 /// Argument of the Import route: [done] opens on the saved response file, [error] on a
@@ -67,6 +68,9 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
   /// What was signed came as pasted text, not a file: its error says so.
   bool _pasted = false;
   String? _response;
+
+  /// The payment was signed here before: the stored response came back.
+  bool _repeated = false;
   ImportError? _error;
 
   /// The wallet's own reason, under a failed signing.
@@ -92,6 +96,7 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         final api = ref.read(deskApiProvider);
         if (await _isRequest(() => api.readRequestText(text), pasted: true)) return;
+        if (await _isResponse(text)) return;
         await _receive(() => api.receiveText(text), pasted: true);
       });
     }
@@ -101,26 +106,46 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
     final files = ref.read(deskFilesProvider);
     final path = files == null ? 'invoice_0042.slate' : await files.pickSlate(title: context.l10n.deskImpPickTitle);
     if (path == null || !mounted) return;
-    if (files != null && await _epictxFile(path)) return;
+    final text = files == null ? null : await _fileText(path);
+    if (!mounted) return;
+    if (text != null && await _epictxFile(path, text)) return;
     final api = ref.read(deskApiProvider);
     if (await _isRequest(() => api.readRequestFile(path))) return;
+    if (text != null && await _isResponse(text, file: path)) return;
     await _receive(() => api.receiveFile(path), mock: files == null);
+  }
+
+  /// The chosen file as text, to tell what it is; null when it cannot be read or is too large
+  /// (signing then says why).
+  Future<String?> _fileText(String path) async {
+    try {
+      final file = File(path);
+      if (await file.length() > maxSlateFileBytes) return null;
+      return utf8.decode(await file.readAsBytes(), allowMalformed: true);
+    } on Object {
+      return null;
+    }
   }
 
   /// An epic1 file (`.epictx`) goes on to its flow while epic1 is on, else to the off stop; a
   /// classic file is read here as always. True when the file was handled here.
-  Future<bool> _epictxFile(String path) async {
-    final String text;
+  Future<bool> _epictxFile(String path, String text) async {
+    if (!(path.toLowerCase().endsWith('.epictx') || looksLikeEpictx(text))) return false;
+    await openDeskEpictx(context, ref, text);
+    return true;
+  }
+
+  /// A response file (the answer to one of this wallet's payments or invoices) is not signed:
+  /// Finalize takes it, the [file] itself or the [text]. True when it was one.
+  Future<bool> _isResponse(String text, {String? file}) async {
+    final bool response;
     try {
-      final file = File(path);
-      if (await file.length() > maxSlateFileBytes) return false;
-      text = utf8.decode(await file.readAsBytes(), allowMalformed: true);
+      response = await ref.read(deskApiProvider).isResponseText(text);
     } on Object {
       return false;
     }
-    if (!mounted) return false;
-    if (!(path.toLowerCase().endsWith('.epictx') || looksLikeEpictx(text))) return false;
-    await openDeskEpictx(context, ref, text);
+    if (!response || !mounted) return false;
+    ref.read(deskNavProvider.notifier).go(DeskRoute.finalize, file == null ? FinalizeArgs(text: text) : FinalizeArgs(file: file));
     return true;
   }
 
@@ -162,6 +187,7 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
       setState(() {
         _tx = r.tx;
         _sender = r.sender;
+        _repeated = r.repeated;
         _response = mock ? 'f0e1d2c3.response' : r.response;
       });
     } on DeskError catch (e) {
@@ -190,6 +216,7 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
     };
     final api = ref.read(deskApiProvider);
     if (await _isRequest(() => api.readRequestText(text), pasted: true)) return;
+    if (await _isResponse(text)) return;
     await _receive(() => api.receiveText(text), pasted: true);
     final response = _response;
     if (scanned && response != null && deskQrShowsFile(response) && mounted) {
@@ -199,6 +226,7 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
 
   void _again() => setState(() {
     _response = null;
+    _repeated = false;
     _tx = null;
     _sender = null;
     _request = null;
@@ -257,13 +285,13 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
             SizedBox(height: Sp.x5),
           ],
           if (_error != null) ...[
-            ENotice(title: _error!.title(l), text: _error == ImportError.failed && _detail != null ? _failedText(l, _detail!.text(l)) : (_error == ImportError.wrongType && _pasted ? l.deskImpWrongTypePasted : _error!.text(l)), tone: ETone.risk, icon: EIcons.error),
+            ENotice(title: _error!.title(l), text: _error == ImportError.failed && _detail != null ? (_detail!.fileRefusalNamed ? _detail!.text(l) : _failedText(l, _detail!.text(l))) : (_error == ImportError.wrongType && _pasted ? l.deskImpWrongTypePasted : _error!.text(l)), tone: ETone.risk, icon: EIcons.error),
             SizedBox(height: Sp.x5),
           ],
           if (_response != null)
             ResultPanel(
               title: _answered ? l.reqAnswerTitle : l.deskImpSaved,
-              text: _answered ? l.reqAnswerLead : l.deskImpSavedText,
+              text: _answered ? l.reqAnswerLead : (_repeated ? l.deskImpSignedBeforeText(_response!.split(RegExp(r'[/\\]')).last) : l.deskImpSavedText),
               body: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

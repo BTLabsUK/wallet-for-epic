@@ -164,8 +164,8 @@ void leaveAfterFailedDelete(BuildContext context, WidgetRef ref, Object error) {
       .read(noticeProvider.notifier)
       .show(
         l.deleteFailedNotice(describeError(l, error)),
+        // Passes over the launch screen: Home, where a notice stays, does not come next.
         level: NoticeLevel.error,
-        persistent: true,
       );
   Navigator.of(context).pushAndRemoveUntil(
     MaterialPageRoute<void>(builder: (_) => const LaunchScreen()),

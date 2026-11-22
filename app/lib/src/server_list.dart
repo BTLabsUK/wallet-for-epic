@@ -12,110 +12,15 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show immutable, listEquals, setEquals;
 
-import 'net/local_address.dart' show isLocalIp;
 import 'network.dart' show EpicboxRelay;
 import 'public_servers.dart' show nodeKey;
 import 'relay_directory.dart' show ServerIcon;
+import 'relay_label.dart';
+
+export 'relay_label.dart';
 
 /// A list's kind: nodes or Epicbox relays.
 enum ServerKind { node, relay }
-
-/// The picker's selection mode: a set of up to [limit] servers, ticked in the list, for a
-/// setting that uses several servers at once (Connection servers, limit 3; the linked devices'
-/// Servers, limit 2). `null` where a picker takes one server, as the Node and Epicbox settings do.
-///
-/// The picker keeps the set itself while open, starting from [chosen]; every tick, untick,
-/// reset and Undo calls [onChanged] with the whole new set (list values).
-@immutable
-class RelaySelection {
-  const RelaySelection({
-    required this.limit,
-    required this.chosen,
-    required this.defaults,
-    required this.onChanged,
-    required this.title,
-    required this.note,
-  });
-
-  /// How many servers may be chosen at most; one always is.
-  final int limit;
-
-  /// The set now, as list values.
-  final List<String> chosen;
-
-  /// The set "Reset to defaults" restores, as list values; the list shows them first.
-  final List<String> defaults;
-
-  /// Called with the new set after every change.
-  final void Function(List<String> chosen) onChanged;
-
-  /// The picker's title ("Connection servers").
-  final String title;
-
-  /// The line under the field ("Choose up to 3.").
-  final String note;
-}
-
-/// Why a tick was refused: the last one stays, the set is full, a server other wallets cannot
-/// reach (an IP address on this device's network), an onion while Tor is off.
-enum SelectionRefusal { keepOne, limit, localAddress, onionWithoutTor }
-
-/// Whether the relay [value] is written as an address only this device's network reaches:
-/// loopback, private or link-local. Other wallets cannot meet there.
-bool isLocalRelay(String value) {
-  final host = EpicboxRelay.parse(value)?.host ?? value;
-  if (host == 'localhost' || host.endsWith('.localhost') || isLocalIp(host)) return true;
-  // A number the system resolver reads as an address (`127.1`, `2130706433`, `0x7f000001`,
-  // octal parts) or 0.0.0.0/8, which reaches this device: no server name is all numbers.
-  final numeric = RegExp(r'^(0x[0-9a-f]+|[0-9]+)(\.(0x[0-9a-f]+|[0-9]+)){0,3}$').hasMatch(host);
-  final dottedQuad = RegExp(r'^[1-9][0-9]{0,2}(\.(0|[1-9][0-9]{0,2})){3}$').hasMatch(host);
-  return numeric && !dottedQuad;
-}
-
-/// Whether the relay [value] is an onion address.
-bool isOnionRelay(String value) => (EpicboxRelay.parse(value)?.host ?? value).endsWith('.onion');
-
-/// What a tick on [value] does to [chosen] in a selection with [limit]: the new set, or why not.
-/// [torOn] decides whether an onion relay may be added.
-({List<String>? next, SelectionRefusal? refusal}) toggleSelection(
-  ServerKind kind,
-  List<String> chosen,
-  String value,
-  int limit, {
-  bool torOn = false,
-}) {
-  final k = serverKeyOf(kind, value);
-  final at = chosen.indexWhere((c) => serverKeyOf(kind, c) == k);
-  if (at >= 0) {
-    if (chosen.length <= 1) return (next: null, refusal: SelectionRefusal.keepOne);
-    return (next: [...chosen]..removeAt(at), refusal: null);
-  }
-  if (kind == ServerKind.relay && isLocalRelay(value)) return (next: null, refusal: SelectionRefusal.localAddress);
-  if (kind == ServerKind.relay && !torOn && isOnionRelay(value)) {
-    return (next: null, refusal: SelectionRefusal.onionWithoutTor);
-  }
-  if (chosen.length >= limit) return (next: null, refusal: SelectionRefusal.limit);
-  return (next: [...chosen, value], refusal: null);
-}
-
-/// Whether [a] and [b] hold the same servers of [kind], in any order.
-bool sameServerSet(ServerKind kind, Iterable<String> a, Iterable<String> b) =>
-    setEquals({for (final v in a) serverKeyOf(kind, v)}, {for (final v in b) serverKeyOf(kind, v)});
-
-/// The list in a selection's order: the defaults first (in the defaults' order), then the rest
-/// in list order. Chosen rows keep their place.
-List<T> selectionOrder<T>(ServerKind kind, List<T> rows, String Function(T) valueOf, List<String> defaults) {
-  final keys = [for (final d in defaults) serverKeyOf(kind, d)];
-  int rank(T r) {
-    final i = keys.indexOf(serverKeyOf(kind, valueOf(r)));
-    return i < 0 ? keys.length : i;
-  }
-  final out = [...rows];
-  // A stable sort: equal ranks keep the list's order.
-  final indexed = [for (var i = 0; i < out.length; i++) (i, out[i])];
-  indexed.sort((a, b) => rank(a.$2) != rank(b.$2) ? rank(a.$2).compareTo(rank(b.$2)) : a.$1.compareTo(b.$1));
-  return [for (final e in indexed) e.$2];
-}
 
 /// What makes two values the same server: `host:port` for nodes, the label for relays.
 String serverKeyOf(ServerKind kind, String value) => kind == ServerKind.node
@@ -269,18 +174,6 @@ String? typedNodeUrl(String text) {
   return u.hasPort
       ? '${u.scheme}://${u.host.toLowerCase()}:${u.port}'
       : '${u.scheme}://${u.host.toLowerCase()}';
-}
-
-/// A typed relay as the list stores it (its label: `host`, or `host:port` off 443), or null.
-String? typedRelayLabel(String text) {
-  var t = text.trim().replaceFirst(RegExp(r'^(wss|https)://', caseSensitive: false), '');
-  if (t.endsWith('/')) t = t.substring(0, t.length - 1);
-  final relay = EpicboxRelay.parse(t);
-  if (relay == null) return null;
-  final host = relay.host;
-  if (host.startsWith('.') || host.endsWith('.') || host.contains('..')) return null;
-  if (!host.contains('.') && !t.contains(':')) return null;
-  return relay.label;
 }
 
 /// Whether a row matches what is typed: the host, or the operator's name. A typed scheme is

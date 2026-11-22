@@ -191,7 +191,7 @@ void main() {
       // The phone's words: never spendable, so nothing "leaves your balance".
       expect(find.textContaining('leaves your balance'), findsNothing);
       expect(find.textContaining('Nothing has arrived yet'), findsOneWidget);
-      expect(find.textContaining('If they still send it'), findsOneWidget);
+      expect(find.textContaining('If the sender still sends it'), findsOneWidget);
       expect(find.textContaining('shows as received'), findsOneWidget);
       expect(find.textContaining('week'), findsNothing);
       expect(find.textContaining('locked amount'), findsNothing);
@@ -304,6 +304,13 @@ void main() {
       await wallet.cancelTx(7);
       expect(session.cancelCalls, [7]);
       expect((await wallet.transactions()).single.state, TxState.cancelled);
+    });
+
+    test('Recover coins on an id the wallet does not have says so, as Send again does', () async {
+      await expectLater(
+        wallet.recoverTx(8),
+        throwsA(isA<DeskError>().having((e) => e.message, 'message', _l.deskErrTxNotFound)),
+      );
     });
   });
 }

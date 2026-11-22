@@ -101,7 +101,6 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
     final t = context.tokens;
     final paired = ref.watch(pairedProvider);
     final contacts = ref.watch(contactsProvider).value ?? const <Contact>[];
-    final paused = ref.watch(pairNetProvider) == PairNet.epicboxOff;
     final loading = ref.watch(pairingsProvider).isLoading;
     final pairButton = OutlinedButton.icon(
       key: invoiceSettingsPairKey,
@@ -132,7 +131,7 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
             SettingsHeader.inBody(l.invSetPaired),
             PairCard(
               children: [
-                for (final r in paired) _row(l, t, r, contacts, paused),
+                for (final r in paired) _row(l, t, r, contacts),
               ],
             ),
             const SizedBox(height: 16),
@@ -160,7 +159,7 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
     );
   }
 
-  Widget _row(AppLocalizations l, WalletTokens t, PairingRecord r, List<Contact> contacts, bool paused) {
+  Widget _row(AppLocalizations l, WalletTokens t, PairingRecord r, List<Contact> contacts) {
     final theme = Theme.of(context);
     final contact = r.contactId == null ? null : contacts.where((c) => c.id == r.contactId).firstOrNull;
     final name = contact?.name ?? peerLabel(l, r);
@@ -171,7 +170,7 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
     final suggested = orphan
         ? sameNamedContact<Contact>(r, contacts, (c) => c.name, paired: (c) => all.any((p) => p.id != r.id && p.contactId == c.id && p.state.isPaired), epicboxOf: (c) => c.epicbox)
         : null;
-    // Keys changed, as the contact page shows it: the risk badge, paused until the words match.
+    // Keys changed, as the contact page shows it: the risk badge, off until the words match.
     final changed = r.state == PairingState.keysChanged;
     final subtitle = changed
         ? l.contactKeysChangedPaused
@@ -210,7 +209,7 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
               child: Switch(
                 key: invoiceSettingsSwitchKey(r.id),
                 value: verified && r.allowInvoices,
-                onChanged: !verified || paused || _busy.contains(r.id) ? null : (v) => _set(r, name, v),
+                onChanged: !verified || _busy.contains(r.id) ? null : (v) => _set(r, name, v),
               ),
             ),
             if (orphan || checkWords)

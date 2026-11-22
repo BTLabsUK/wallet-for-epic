@@ -20,7 +20,7 @@ import 'package:epic_wallet/src/desktop/data/pairing_state.dart' show deskPairin
 import 'package:epic_wallet/src/desktop/screens/pairing/add_to_contacts_button.dart';
 import 'package:epic_wallet/src/desktop/screens/pairing/relay_move_dialog.dart';
 import 'package:epic_wallet/src/settings_file/settings_providers.dart' show hostSettingsProvider;
-import 'package:epic_wallet/src/desktop/screens/pairing/pair_screens.dart' show DeskPairedSaveDialog, deskConfirmRemovePairingKey, deskSaveContactNameKey, deskWay1SendKey;
+import 'package:epic_wallet/src/desktop/screens/pairing/pair_screens.dart' show DeskPairedSaveDialog, deskConfirmRemovePairingKey, deskSaveContactNameKey;
 import 'package:epic_wallet/src/desktop/screens/settings/settings_advanced.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/contacts_screen.dart';
 import 'package:epic_wallet/src/history/domain_check_book.dart' show DomainStatus;
@@ -219,11 +219,7 @@ void main() {
     await tester.ensureVisible(find.byKey(deskContactPairAgainUnprovenKey));
     await tester.tap(find.byKey(deskContactPairAgainUnprovenKey));
     await _real(tester);
-    expect(
-      find.byKey(deskWay1SendKey).evaluate().isNotEmpty || _c.read(deskNavProvider).route == DeskRoute.pair,
-      isTrue,
-      reason: 'a new pairing with the contact starts: the request, or the Pair screen for it',
-    );
+    expect(_c.read(deskNavProvider).route, DeskRoute.pair, reason: 'a new pairing with the contact starts on the Pair screen');
   });
 
   testWidgets('verified by its domain: the row names the domain, no words checked, no "has not checked yet"', (tester) async {
@@ -435,7 +431,7 @@ void main() {
     Future<void> asking(WidgetTester tester) async {
       await tester.runAsync(() async {
         final r = (await _pairing.pairing(mockAnnaPairing))!;
-        _fake.seed(r.copyWith(peerEncKey: FakePairing.serviceKey));
+        _fake.seed(r.copyWith(peerDomain: 'anna.example', domainStatus: DomainStatus.proven));
         await _fake.askRelayMove(mockAnnaPairing, moved);
       });
       _c.invalidate(deskPairingsProvider);

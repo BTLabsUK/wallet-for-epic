@@ -1,5 +1,7 @@
 {
   "deskPairDomainChecking": "Проверка {domain}…",
-  "deskPairDomainVerifiedBody": "{domain} подтверждает, что это кошелёк {name}. Сравнивать слова не нужно.",
-  "deskPairVerifiedByDomain": "Проверено через {domain}"
+  "deskPairDomainVerifiedBody": "{domain} подтверждает, что это кошелёк контакта {name}. Сравнивать слова не нужно.",
+  "deskPairVerifiedByDomain": "Проверено через {domain}",
+  "deskPairDomainCheckingNote": "Если {domain} подтвердит этот кошелёк, сравнивать слова не нужно.",
+  "deskPairDomainRefused": "{domain} не подтверждает этот кошелёк."
 }

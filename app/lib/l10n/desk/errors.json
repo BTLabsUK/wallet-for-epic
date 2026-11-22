@@ -59,9 +59,9 @@
   "@deskErrWalletBusy": {
     "description": "An error message the user reads when the wallet is busy with another operation."
   },
-  "deskErrDbDamaged": "Wallet database damaged, rebuilding",
+  "deskErrDbDamaged": "Wallet database damaged",
   "@deskErrDbDamaged": {
-    "description": "An error message the user reads (also a notice on Overview) when the wallet database is damaged and is being rebuilt."
+    "description": "Title of the damaged-database sheet and dialog. The error line is errorDatabaseDamaged, on the phone and the desktop."
   },
   "deskErrPaymentExpired": "Payment expired",
   "@deskErrPaymentExpired": {
@@ -153,9 +153,9 @@
   "@deskErrWalletLocking": {
     "description": "An error message the user reads when an action is asked while the wallet is locking."
   },
-  "deskErrDbDamagedDetail": "Wallet database damaged. {detail}",
+  "deskErrDbDamagedDetail": "The wallet database is damaged. {detail}",
   "@deskErrDbDamagedDetail": {
-    "description": "An error message the user reads when the damaged wallet database could not be reopened. {detail} is the second error.",
+    "description": "Forgot password: the wallet database is damaged and cannot confirm the phrase. {detail} is the hint to restore the wallet from its phrase.",
     "placeholders": {
       "detail": {
         "type": "String"
@@ -641,9 +641,27 @@
       }
     }
   },
+  "deskErrNotDeliveredRefused": "Not delivered: {relay} refused it. The payment waits in Activity; cancel it there to free the coins.",
+  "@deskErrNotDeliveredRefused": {
+    "description": "Send (desktop): the mailbox or Epicbox server refused the payment; the wallet keeps it in Activity with its coins on hold. {relay} is the host name of the server that refused it: the mailbox the error named, else the recipient's Epicbox server.",
+    "placeholders": {
+      "relay": {
+        "type": "String"
+      }
+    }
+  },
   "deskErrRelayNoAnswer": "{relay} did not answer.",
   "@deskErrRelayNoAnswer": {
     "description": "An error message the user reads when Send again to an Epicbox address fails because the recipient's relay did not answer. {relay} is its host name, as in the address.",
+    "placeholders": {
+      "relay": {
+        "type": "String"
+      }
+    }
+  },
+  "deskErrRelayRefused": "{relay} refused it.",
+  "@deskErrRelayRefused": {
+    "description": "Send again (desktop): the mailbox or Epicbox server refused the payment when it was sent again. {relay} is the host name of the server that refused it.",
     "placeholders": {
       "relay": {
         "type": "String"

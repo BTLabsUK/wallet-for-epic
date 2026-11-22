@@ -23,7 +23,7 @@ import 'preview_live.dart';
 /// `?relaydown` on the page's URL: the relay is gone as soon as Home opens.
 bool get previewRelayDownAtOnce => Uri.base.queryParameters.containsKey('relaydown');
 
-/// `?relaymove` on the page's URL: a contact has moved relay and a BT Labs service asks to.
+/// `?relaymove` on the page's URL: a contact has moved relay and a contact with a proven domain asks to.
 bool get previewRelayMove => Uri.base.queryParameters.containsKey('relaymove');
 
 /// `?epic1` on the page's URL: the wallet's payments with Anna went sealed through her pairing.

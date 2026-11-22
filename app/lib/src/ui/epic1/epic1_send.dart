@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/// Paying an epic1 link: read, "Send through this server?", Review, Waiting for the
-/// recipient, Sent.
+/// Paying an epic1 link: read, Review, Waiting for the recipient, Sent.
 library;
 
 import 'dart:async';
@@ -12,48 +11,97 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../amount.dart';
 import '../../devices/phone_devices.dart' show deviceServiceProvider;
 import '../../epic1.dart';
-import '../../epic1_hosts.dart';
 import '../../errors.dart';
 import '../../l10n.dart';
+import '../../mailboxes.dart' show mailboxListProvider;
 import '../../models.dart';
 import '../../providers.dart';
-import '../../recipient.dart' show epic1Unwrap;
-import '../app_dialog.dart';
+import '../../recipient.dart' show RecipientKind, epic1AsLink;
+import '../../settings.dart' show clockProvider;
+import '../../settings_file/host_settings.dart' show hostSettings;
 import '../common.dart';
 import '../pin.dart' show showPinSheet, usesPassphrase;
+import '../kit/kit_chip.dart';
+import '../kit/kit_ground.dart' show KitGround;
+import '../kit/kit_group.dart';
+import '../kit/kit_headers.dart';
+import '../kit/kit_kv.dart';
+import '../kit/kit_result_mark.dart';
+import '../kit/kit_row.dart';
+import '../kit/kit_sheet.dart';
+import '../kit/kit_steps.dart';
+import '../kit/kit_tokens.dart';
+import '../method_names.dart';
+import '../payment_progress.dart';
+import '../status_icons.dart' show EpicGlyphs;
+import '../theme/epic1_mark.dart';
 import '../theme/tokens.dart';
 import '../tip.dart';
-import '../kit/kit_ground.dart' show KitGround;
-import 'epic1_common.dart';
+import '../tx_details_screen.dart' show TxDetailsScreen;
+import 'epic1_no_shared.dart' show showNoSharedMailboxSheet;
 
 /// Keys for tests and the screenshot tour.
 const Key epic1FieldSettingsKey = ValueKey('epic1-field-settings');
 /// The "No address?" sheet's Pay in person row (an epic1 in-person code).
 const Key epic1PayInPersonKey = ValueKey('epic1-pay-in-person');
-const Key epic1UseServerKey = ValueKey('epic1-use-server');
-const Key epic1ReviewServerKey = ValueKey('epic1-review-server');
 const Key epic1ReviewAmountKey = ValueKey('epic1-review-amount');
+const Key epic1ReviewMessageKey = ValueKey('epic1-review-message');
 const Key epic1SendButtonKey = ValueKey('epic1-send-button');
 const Key epic1WaitingKey = ValueKey('epic1-waiting');
-const Key epic1TryNextKey = ValueKey('epic1-try-next');
 const Key epic1CancelUnlockKey = ValueKey('epic1-cancel-unlock');
 const Key epic1SentKey = ValueKey('epic1-sent');
 const Key epic1DoneKey = ValueKey('epic1-done');
+/// The review's way row (epic1 link, Change) of a contact with another way.
+const Key epic1OtherWayKey = ValueKey('epic1-other-way');
 
-/// Pays the epic1 [link]: true when it was sent and Done pressed.
-Future<bool> openEpic1LinkSend(BuildContext context, String link) async {
-  final done = await Navigator.of(context).push<bool>(
-    MaterialPageRoute<bool>(builder: (_) => Epic1LinkSendScreen(link: epic1Unwrap(link.trim()))),
+/// Another way to pay the contact of an epic1 link: one of its addresses of a method, or its
+/// pairing's mailbox.
+class Epic1OtherWay {
+  const Epic1OtherWay.address(RecipientKind this.kind, String this.address) : pairingId = null;
+  const Epic1OtherWay.pairing(String this.pairingId) : kind = null, address = null;
+
+  final RecipientKind? kind;
+  final String? address;
+  final String? pairingId;
+}
+
+/// The ways of [contact] beside its epic1 link: its addresses of a method, else its pairing
+/// when that pays through its mailbox. Empty for a contact with only a link.
+List<Epic1OtherWay> epic1OtherWays(Contact contact, PairingRecord? pairing) => [
+  for (final k in contact.methodKinds) Epic1OtherWay.address(k, contact.addressOf(k)!),
+  if (contact.methodKinds.isEmpty && (pairing?.paysByMailbox ?? false)) Epic1OtherWay.pairing(pairing!.id),
+];
+
+/// Pays the epic1 [link], or a bare epic1 address as a link without an amount: true when it
+/// was sent and Done pressed. A contact's [others] (its other ways, for [name]) are offered on
+/// the review; the one picked closes the screen and goes to [onOther].
+Future<bool> openEpic1LinkSend(
+  BuildContext context,
+  String link, {
+  String name = '',
+  List<Epic1OtherWay> others = const [],
+  ValueChanged<Epic1OtherWay>? onOther,
+}) async {
+  final done = await Navigator.of(context).push<Object?>(
+    MaterialPageRoute<Object?>(builder: (_) => Epic1LinkSendScreen(link: epic1AsLink(link), name: name, others: onOther == null ? const [] : others)),
   );
+  if (done is Epic1OtherWay) {
+    onOther?.call(done);
+    return false;
+  }
   return done == true;
 }
 
 enum _Stage { reading, review, waiting, sent, cancelled }
 
 class Epic1LinkSendScreen extends ConsumerStatefulWidget {
-  const Epic1LinkSendScreen({super.key, required this.link});
+  const Epic1LinkSendScreen({super.key, required this.link, this.name = '', this.others = const []});
 
   final String link;
+
+  /// The contact paid, and its other ways ([epic1OtherWays]): the review's Change offers them.
+  final String name;
+  final List<Epic1OtherWay> others;
 
   @override
   ConsumerState<Epic1LinkSendScreen> createState() => _Epic1LinkSendScreenState();
@@ -65,12 +113,11 @@ class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> {
   Epic1Payment? _payment;
   Object? _error;
   bool _busy = false;
-
-  /// The review showed the link's server, and "Use server" was pressed for one not in the
-  /// server list: LEPIC pays only with this true.
-  bool _hostsOk = false;
   final _amount = TextEditingController();
+  final _message = TextEditingController();
   String? _amountError;
+  FeeEstimate? _estimate;
+  Timer? _debounce;
 
   @override
   void initState() {
@@ -80,55 +127,59 @@ class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _amount.dispose();
+    _message.dispose();
     super.dispose();
   }
 
   Future<void> _read() async {
-    final l = context.l10n;
     final epic1 = ref.read(epic1Provider);
     if (epic1 == null) return;
     try {
       final info = await epic1.readLink(widget.link);
       if (!mounted) return;
-      final unknown = epic1UnknownHost(info.hosts);
-      if (unknown != null) {
-        final use = await askEpic1(
-          context,
-          title: l.deskE1PhUnknownTitle,
-          body: l.deskE1PhUnknownBody(unknown.label),
-          yes: l.deskE1PhUseServer,
-          icon: Icons.dns_outlined,
-          tone: DialogTone.warn,
-          yesKey: epic1UseServerKey,
-        );
-        if (!mounted) return;
-        if (!use) {
-          Navigator.pop(context, false);
-          return;
-        }
-        unawaited(rememberEpic1Hosts([unknown]));
-      }
+      _amount.text = info.amount == null ? '' : formatEpic(info.amount!);
+      _message.text = info.message ?? '';
       setState(() {
-        _hostsOk = true;
         _info = info;
         _stage = _Stage.review;
       });
+      _amountChanged();
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
   }
 
-  BigInt? _amountToPay() {
-    final asked = _info?.amount;
-    if (asked != null) return asked;
+  /// The amount in the field, or null while it is empty, zero or not a number.
+  BigInt? get _parsed {
     try {
       final a = parseEpic(_amount.text);
-      if (a == BigInt.zero) throw AmountFormatException(AmountProblem.malformed, (l) => l.amountEnterExample, _amount.text);
-      return a;
-    } catch (e) {
-      setState(() => _amountError = describeError(context.l10n, e));
+      return a == BigInt.zero ? null : a;
+    } catch (_) {
       return null;
+    }
+  }
+
+  /// A new amount: its error goes, and the fee is estimated again once typing stops.
+  void _amountChanged() {
+    _debounce?.cancel();
+    setState(() {
+      _amountError = null;
+      _estimate = null;
+    });
+    final amount = _parsed;
+    if (amount != null) _debounce = Timer(const Duration(milliseconds: 400), () => _estimateFee(amount));
+  }
+
+  Future<void> _estimateFee(BigInt amount) async {
+    final session = ref.read(sessionProvider);
+    if (session == null) return;
+    try {
+      final estimate = await session.estimateFee(amount: amount, minimumConfirmations: ref.read(countedConfirmationsProvider));
+      if (mounted && _parsed == amount) setState(() => _estimate = estimate);
+    } catch (e) {
+      if (mounted && _parsed == amount) setState(() => _amountError = describeError(context.l10n, e));
     }
   }
 
@@ -151,12 +202,13 @@ class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> {
     return ok == true && mounted;
   }
 
-  Future<void> _send() async {
+  /// Pays the link; [gated] false on the second try after "No shared mailbox", whose PIN was
+  /// just given.
+  Future<void> _send({bool gated = true}) async {
     final epic1 = ref.read(epic1Provider);
-    final amount = _amountToPay();
+    final amount = _parsed;
     if (epic1 == null || amount == null || _busy) return;
-    final total = _info?.amount ?? amount;
-    if (!await _pinGate(total)) return;
+    if (gated && !await _pinGate(amount)) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -164,9 +216,9 @@ class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> {
     try {
       final payment = await epic1.payLink(
         link: widget.link,
-        amount: _info?.amount == null ? amount : null,
+        amount: amount,
         minimumConfirmations: ref.read(countedConfirmationsProvider),
-        hostsOk: _hostsOk,
+        message: _message.text,
       );
       ref.invalidate(homeProvider);
       if (!mounted) return;
@@ -174,6 +226,14 @@ class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> {
         _payment = payment;
         _stage = _Stage.waiting;
       });
+    } on WalletError catch (e) {
+      if (e.kind != WalletErrorKind.noSharedMailbox) {
+        if (mounted) setState(() => _error = e);
+        return;
+      }
+      if (mounted) setState(() => _busy = false);
+      // Nothing was sent: add the recipient's mailbox, then pay again.
+      if (gated && mounted) await _addMailboxAndPay(e);
     } catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {
@@ -181,22 +241,15 @@ class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> {
     }
   }
 
-  Future<void> _tryNext() async {
-    final epic1 = ref.read(epic1Provider);
-    final payment = _payment;
-    if (epic1 == null || payment == null || _busy) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final next = await epic1.postNext(slateId: payment.slateId, hostsOk: _hostsOk);
-      if (mounted) setState(() => _payment = next);
-    } catch (e) {
-      if (mounted) setState(() => _error = e);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  /// "No shared mailbox": the step that adds the recipient's mailbox; paid again once it is in
+  /// the list. Left, Review stays as it was.
+  Future<void> _addMailboxAndPay(WalletError e) async {
+    final shipped = e is NoSharedMailbox && e.shipped.isNotEmpty ? e.shipped : hostSettings.config.mailboxesShipped;
+    final host = await showNoSharedMailboxSheet(context, shipped: shipped);
+    if (host == null || !mounted) return;
+    ref.read(mailboxListProvider.notifier).refresh();
+    ref.read(noticeProvider.notifier).show(context.l10n.slAdded(host), level: NoticeLevel.success);
+    await _send(gated: false);
   }
 
   Future<void> _cancel() async {
@@ -225,150 +278,376 @@ class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    // Waiting turns into Sent when the recipient's answer moved the payment on.
-    if (_stage == _Stage.waiting && _payment != null) {
-      final tx = ref.watch(homeProvider.select((h) => h.value?.transactions.where((t) => t.id == _payment!.txId).firstOrNull));
-      if (tx != null && tx.status != TxStatus.awaitingRecipient) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _stage == _Stage.waiting) {
-            setState(() => _stage = tx.status == TxStatus.cancelled ? _Stage.cancelled : _Stage.sent);
-          }
-        });
-      }
+    // The payment as the wallet lists it: its steps, and Waiting turning into Sent when the
+    // recipient's answer moved it on.
+    final tx = _payment == null
+        ? null
+        : ref.watch(homeProvider.select((h) => h.value?.transactions.where((t) => t.id == _payment!.txId).firstOrNull));
+    if (_stage == _Stage.waiting && tx != null && tx.status != TxStatus.awaitingRecipient) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _stage == _Stage.waiting) {
+          setState(() => _stage = tx.status == TxStatus.cancelled ? _Stage.cancelled : _Stage.sent);
+        }
+      });
     }
-    final (title, children, bottom) = switch (_stage) {
-      _Stage.reading => (l.deskE1PhReview, _reading(context), null),
-      _Stage.review => (l.deskE1PhReview, _review(context), _reviewAction(context)),
-      _Stage.waiting => (l.homeSendButton, _waiting(context), _waitingAction(context)),
-      _Stage.sent => (l.deskE1PhSent, _end(context, sent: true), _doneAction(context)),
-      _Stage.cancelled => (l.deskE1PhCancelled, _end(context, sent: false), _doneAction(context)),
+    final open = _stage == _Stage.reading || _stage == _Stage.review;
+    final (children, bottom) = switch (_stage) {
+      _Stage.reading => (_reading(context), null),
+      _Stage.review => (_review(context), _reviewAction(context)),
+      _Stage.waiting => (_waiting(context, tx), _waitingAction(context)),
+      _Stage.sent => (_end(context, tx, sent: true), _doneAction(context, tx)),
+      _Stage.cancelled => (_end(context, tx, sent: false), _doneAction(context, null)),
     };
     return PopScope(
       // A payment on its way is left with Done or Cancel and unlock, never by Back.
-      canPop: _stage == _Stage.reading || _stage == _Stage.review,
-      child: KitGround(child: Scaffold(
-        appBar: AppBar(title: Text(title), automaticallyImplyLeading: _stage == _Stage.reading || _stage == _Stage.review),
-        body: SafeArea(
-          child: ScreenBody(
-            bottom: bottom,
+      canPop: open,
+      child: KitGround(
+        child: Scaffold(
+          body: Column(
             children: [
-              ...children,
-              if (_error case final e?) ...[const SizedBox(height: 12), ErrorText(describeError(l, e))],
+              SafeArea(
+                bottom: false,
+                child: KitFlowHeader(
+                  title: open ? l.deskE1PhReview : '',
+                  back: true,
+                  showLeading: open,
+                  onLeading: () => Navigator.pop(context, false),
+                ),
+              ),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: _body(context, [
+                    ...children,
+                    if (_error case final e?) ...[const SizedBox(height: 12), ErrorText(describeError(l, e))],
+                  ], bottom),
+                ),
+              ),
             ],
           ),
         ),
-      )),
+      ),
     );
   }
 
+  /// The body of Send's steps: the list at 16, at most 600 wide, the actions under it.
+  Widget _body(BuildContext context, List<Widget> children, Widget? bottom) => SafeArea(
+    top: false,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 16), children: children),
+            ),
+            if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: bottom),
+          ],
+        ),
+      ),
+    ),
+  );
+
   List<Widget> _reading(BuildContext context) => [
-    if (_error == null) const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator())),
+    if (_error == null)
+      Padding(
+        padding: const EdgeInsets.only(top: 56),
+        child: Center(
+          child: SizedBox.square(
+            dimension: 24,
+            child: CircularProgressIndicator(strokeWidth: 2, color: context.tokens.accent),
+          ),
+        ),
+      ),
   ];
 
-  Widget _row(BuildContext context, String label, Widget value, {Key? key}) {
+  /// Who is paid: the epic1 mark, "To" and the link's address, its two ends in gold as Send's
+  /// review shows an address. [sealed] adds the chip of a payment that goes sealed.
+  Widget _recipient(BuildContext context, String address, {bool sealed = false}) {
+    final l = context.l10n;
     final t = context.tokens;
+    final short = shortAddress(address);
+    final mono = KitType.address.copyWith(color: t.text, fontSize: 12.5);
+    final cut = short.indexOf('…');
+    final gold = TextStyle(color: t.accentText);
     return Padding(
-      key: key,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Row(
         children: [
-          Text(label, style: TextStyle(color: t.dim)),
-          const SizedBox(height: 2),
-          value,
+          Epic1Tile(size: 44, fill: t.raised, ink: t.text, radius: 14),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(l.deskE1PhTo, maxLines: 1, style: KitType.rowTitle.copyWith(color: t.text)),
+                const SizedBox(height: 3),
+                Tip.value(
+                  address,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: cut < 0
+                        ? Text(short, style: mono, maxLines: 1)
+                        : Text.rich(
+                            TextSpan(
+                              style: mono,
+                              children: [
+                                TextSpan(text: short.substring(0, cut), style: gold),
+                                const TextSpan(text: ' … '),
+                                TextSpan(text: short.substring(cut + 1), style: gold),
+                              ],
+                            ),
+                            maxLines: 1,
+                            softWrap: false,
+                          ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (sealed) ...[
+            const SizedBox(width: 12),
+            KitChip(l.trustSealed, bright: true, leading: Icon(EpicGlyphs.sealed, size: 12, color: t.accentText)),
+          ],
         ],
       ),
     );
   }
 
-  Widget _mono(BuildContext context, String text, {String? whole}) {
-    final w = Text(text, style: TextStyle(fontFamily: context.tokens.monoFamily));
-    return whole == null ? w : Tip.value(whole, child: w);
-  }
+  /// The payment's facts under the recipient: one group, the recipient first.
+  Widget _facts(BuildContext context, String address, {bool sealed = false, List<Widget> rows = const []}) => KitGroup(
+    margin: EdgeInsets.zero,
+    dividerInset: Kit.dividerInsetPlain,
+    children: [_recipient(context, address, sealed: sealed), ...rows],
+  );
 
-  String? get _host => _payment?.postedHost ?? _info?.hosts.firstOrNull?.host;
-
+  /// The amount and the message, filled from the link and both editable; then the fee and the
+  /// total of the amount in the field.
   List<Widget> _review(BuildContext context) {
     final l = context.l10n;
     final info = _info!;
-    final theme = Theme.of(context);
+    final asked = info.amount;
+    final amount = _parsed;
+    final linkMessage = info.message ?? '';
+    final estimate = _estimate;
     return [
-      _row(context, l.deskE1PhTo, _mono(context, shortAddress(info.address), whole: info.address)),
-      if (info.amount case final amount?)
-        _row(context, l.deskE1PhAmount, Text(epicFor(l, amount), style: theme.textTheme.titleLarge), key: epic1ReviewAmountKey)
-      else
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: TextField(
-            key: epic1ReviewAmountKey,
-            controller: _amount,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-            decoration: InputDecoration(labelText: l.deskE1PhAmount, suffixText: epicUnit, errorText: _amountError),
-            onChanged: (_) => setState(() => _amountError = null),
-          ),
+      const SizedBox(height: 6),
+      _facts(context, info.address, sealed: true, rows: [if (widget.others.isNotEmpty) _wayRow(context)]),
+      const SizedBox(height: 18),
+      TextField(
+        key: epic1ReviewAmountKey,
+        controller: _amount,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+        autocorrect: false,
+        enableSuggestions: false,
+        decoration: InputDecoration(
+          labelText: l.deskE1PhAmount,
+          suffixText: epicUnit,
+          helperText: asked == null ? null : (amount == asked ? l.deskE1FromLink : l.deskE1SendLinkAsks(epicText(l, asked))),
+          errorText: _amountError,
         ),
-      if (info.message case final message? when message.isNotEmpty)
-        _row(context, l.deskE1PhNote, Text('“$message”', style: const TextStyle(fontStyle: FontStyle.italic))),
-      if (_host case final host?) _row(context, l.deskE1PhServer, _mono(context, host), key: epic1ReviewServerKey),
+        onChanged: (_) => _amountChanged(),
+      ),
+      const SizedBox(height: 14),
+      TextField(
+        key: epic1ReviewMessageKey,
+        controller: _message,
+        maxLength: epic1MessageMax,
+        textInputAction: TextInputAction.done,
+        buildCounter: (context, {required currentLength, required isFocused, maxLength}) => Text(
+          l.sendMessageCounter(currentLength, epic1MessageMax),
+          style: KitType.rowSub.copyWith(color: context.tokens.dim),
+        ),
+        decoration: InputDecoration(
+          labelText: l.deskE1PhMessage,
+          helperText: linkMessage.isNotEmpty && _message.text == linkMessage ? l.deskE1FromLink : l.sendNoteHelper,
+          helperMaxLines: 2,
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+      if (amount != null && estimate != null) ...[
+        const SizedBox(height: 14),
+        KitGroup(
+          margin: EdgeInsets.zero,
+          dividerInset: Kit.dividerInsetPlain,
+          children: [
+            KitKv(label: l.sendNetworkFee, value: epicExact(l, estimate.fee)),
+            KitKv(label: l.sendReviewTotal, labelStrong: true, value: epicExact(l, amount + estimate.fee), valueWeight: FontWeight.w500),
+          ],
+        ),
+      ],
     ];
   }
 
-  Widget _reviewAction(BuildContext context) => BusyButton(
-    key: epic1SendButtonKey,
-    label: context.l10n.deskE1PhSend,
-    busy: _busy,
-    onPressed: _busy ? null : _send,
-  );
+  /// The way the contact is paid, its epic1 link, and Change: its other ways in a picker. One
+  /// picked leaves this screen for it.
+  Widget _wayRow(BuildContext context) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final first = widget.name.trim().split(RegExp(r'\s+')).first;
+    final epic1 = recipientMethodWord(l, RecipientKind.epic1);
+    return KitRow(
+      key: epic1OtherWayKey,
+      leading: KitIconWell(MethodIcons.ofRecipient(RecipientKind.epic1), color: t.accentText),
+      title: epic1,
+      value: l.sendRouteChange,
+      chevron: true,
+      semanticsLabel: metaLine([epic1, l.sendRouteChange]),
+      onTap: () => KitPickerSheet.show<Object>(
+        context: context,
+        title: l.sendRouteAddressesOf(first),
+        selected: widget.link,
+        choices: [
+          KitChoice<Object>(value: widget.link, title: epic1, subtitle: shortAddress(_info!.address), leading: KitIconWell(MethodIcons.ofRecipient(RecipientKind.epic1))),
+          for (final (i, w) in widget.others.indexed)
+            KitChoice<Object>(
+              key: ValueKey('epic1-other-way-$i'),
+              value: w,
+              title: w.kind == null ? l.sendRoutePaired : recipientMethodWord(l, w.kind!),
+              subtitle: w.address == null ? null : shortAddress(w.address!),
+              leading: KitIconWell(w.kind == null ? EpicGlyphs.sealed : MethodIcons.ofRecipient(w.kind!)),
+            ),
+        ],
+        onSelected: (v) {
+          if (v is Epic1OtherWay && mounted) Navigator.pop(this.context, v);
+        },
+      ),
+    );
+  }
 
-  List<Widget> _waiting(BuildContext context) {
+  Widget _reviewAction(BuildContext context) {
+    final l = context.l10n;
+    final amount = _parsed;
+    return BusyButton(
+      key: epic1SendButtonKey,
+      kit: true,
+      label: amount == null ? l.deskE1PhSend : l.sendReviewSendButton(epicText(l, amount)),
+      busyLabel: l.sendSending,
+      busy: _busy,
+      onPressed: _busy || amount == null ? null : _send,
+    );
+  }
+
+  /// The head of a payment made: the mark, the headline and the amount under it, as Send's
+  /// tracker has them.
+  List<Widget> _head(BuildContext context, {required Widget mark, required String headline}) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final message = _message.text;
+    return [
+      const SizedBox(height: 22),
+      Center(child: mark),
+      const SizedBox(height: 28),
+      Semantics(
+        header: true,
+        liveRegion: true,
+        child: Text(
+          headline,
+          textAlign: TextAlign.center,
+          style: KitType.pageTitle.copyWith(fontSize: 26, letterSpacing: -0.52, color: t.text),
+        ),
+      ),
+      if (_parsed case final amount?) ...[
+        const SizedBox(height: 8),
+        Text(
+          metaLine([epicText(l, amount), if (message.isNotEmpty) message]),
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: KitType.address.copyWith(fontSize: 17).copyWith(color: t.dim),
+        ),
+      ],
+      const SizedBox(height: 32),
+    ];
+  }
+
+  /// The payment's steps: the wallet's own once it lists the payment, and the same three
+  /// before that.
+  List<KitStep> _steps(BuildContext context, TxEntry? tx) {
+    final l = context.l10n;
+    final amount = _parsed;
+    final reserved = amount == null ? null : epicText(l, amount + (tx?.fee ?? BigInt.zero));
+    if (tx != null) {
+      final progress = paymentProgress(
+        l,
+        tx,
+        tipHeight(ref),
+        now: ref.read(clockProvider)(),
+        target: confirmationsTargetOf(ref),
+        reserved: reserved,
+      );
+      if (progress != null) return progress.steps;
+    }
+    return [
+      KitStep(title: l.phoneProgSent, state: KitStepState.done),
+      KitStep(
+        title: l.phoneProgWaitingAnswer,
+        state: KitStepState.now,
+        detail: reserved == null ? null : l.phoneProgSetAside(reserved),
+      ),
+      KitStep(title: l.txStepConfirmed, state: KitStepState.later),
+    ];
+  }
+
+  List<Widget> _waiting(BuildContext context, TxEntry? tx) {
     final l = context.l10n;
     final t = context.tokens;
     final payment = _payment!;
-    final notTaken = payment.posted == null;
+    final amount = _parsed;
+    final message = _message.text;
     return [
-      Row(
-        key: epic1WaitingKey,
-        children: [
-          if (notTaken) Icon(Icons.cloud_off_outlined, color: t.dim) else const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-          const SizedBox(width: 12),
-          Expanded(child: Text(l.deskE1PhWaiting, style: Theme.of(context).textTheme.titleMedium)),
+      ..._head(
+        context,
+        // The epic1 mark in the place of the tracker's ring.
+        mark: Epic1Tile(
+          size: 76,
+          circle: true,
+          fill: t.info.withValues(alpha: 0.12),
+          halo: t.info.withValues(alpha: 0.05),
+          ink: t.text,
+        ),
+        headline: l.deskE1PhWaiting,
+      ),
+      KitSteps(key: epic1WaitingKey, steps: _steps(context, tx), margin: EdgeInsets.zero),
+      const SizedBox(height: 12),
+      _facts(
+        context,
+        payment.address,
+        sealed: tx?.sealed ?? false,
+        rows: [
+          if (amount != null) KitKv(label: l.deskE1PhAmount, value: epicExact(l, amount)),
+          if (message.isNotEmpty) KitKv(label: l.deskE1PhNote, valueText: message),
         ],
       ),
-      const SizedBox(height: 12),
-      _row(context, l.deskE1PhTo, _mono(context, shortAddress(payment.address), whole: payment.address)),
-      if (_info?.amount ?? _amountOrNull() case final amount?) _row(context, l.deskE1PhAmount, Text(epicFor(l, amount))),
-      if (_host case final host?) _row(context, l.deskE1PhServer, _mono(context, host), key: epic1ReviewServerKey),
-      if (notTaken && payment.attempts.isNotEmpty) Text(l.deskE1PhNotTaken(payment.attempts.last.host), style: TextStyle(color: t.dim)),
     ];
   }
 
-  BigInt? _amountOrNull() {
-    try {
-      return parseEpic(_amount.text);
-    } catch (_) {
-      return null;
-    }
-  }
+  /// `.btn.ghost` at the frames' 44: dim text, weight 500, no ground.
+  ButtonStyle _ghostStyle(BuildContext context) => TextButton.styleFrom(
+    foregroundColor: context.tokens.dim,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    minimumSize: const Size.fromHeight(44),
+    textStyle: KitType.button.copyWith(fontWeight: FontWeight.w500),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Kit.rButton)),
+  );
 
+  /// A payment on its way is left with Done and waits on its own, or cancelled here.
   Widget _waitingAction(BuildContext context) {
     final l = context.l10n;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_payment?.posted == null) ...[
-          FilledButton(
-            key: epic1TryNextKey,
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            onPressed: _busy ? null : _tryNext,
-            child: Text(l.deskE1PhTryNext),
-          ),
-          const SizedBox(height: 8),
-        ],
-        OutlinedButton(
+        BusyButton(key: epic1DoneKey, kit: true, label: l.deskE1PhDone, onPressed: _busy ? null : () => Navigator.pop(context, true)),
+        const SizedBox(height: 6),
+        TextButton(
           key: epic1CancelUnlockKey,
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          style: _ghostStyle(context),
           onPressed: _busy ? null : _cancel,
           child: Text(l.deskE1PhCancelUnlock),
         ),
@@ -376,21 +655,42 @@ class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> {
     );
   }
 
-  List<Widget> _end(BuildContext context, {required bool sent}) {
+  List<Widget> _end(BuildContext context, TxEntry? tx, {required bool sent}) {
     final l = context.l10n;
-    final t = context.tokens;
+    final address = _payment?.address ?? _info?.address;
     return [
-      const SizedBox(height: 24),
-      Icon(sent ? Icons.check_circle : Icons.undo, key: sent ? epic1SentKey : null, size: 48, color: sent ? t.accentText : t.dim),
-      const SizedBox(height: 12),
-      Text(sent ? l.deskE1PhSent : l.deskE1PhCancelled, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+      ..._head(
+        context,
+        mark: KitResultMark(key: sent ? epic1SentKey : null, ok: sent),
+        headline: sent ? l.deskE1PhSent : l.sendTrackCancelled,
+      ),
+      if (sent && tx != null) ...[
+        KitSteps(steps: _steps(context, tx), margin: EdgeInsets.zero),
+        const SizedBox(height: 12),
+      ],
+      if (address != null) _facts(context, address, sealed: sent && (tx?.sealed ?? false)),
     ];
   }
 
-  Widget _doneAction(BuildContext context) => FilledButton(
-    key: epic1DoneKey,
-    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-    onPressed: () => Navigator.pop(context, _stage == _Stage.sent),
-    child: Text(context.l10n.deskE1PhDone),
-  );
+  /// Done, and after a payment sent a quiet way to its own page.
+  Widget _doneAction(BuildContext context, TxEntry? tx) {
+    final l = context.l10n;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BusyButton(key: epic1DoneKey, kit: true, label: l.deskE1PhDone, onPressed: () => Navigator.pop(context, _stage == _Stage.sent)),
+        if (tx != null) ...[
+          const SizedBox(height: 6),
+          TextButton(
+            style: _ghostStyle(context),
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(builder: (_) => TxDetailsScreen(txKey: tx.key)),
+            ),
+            child: Text(l.phoneSendViewPayment),
+          ),
+        ],
+      ],
+    );
+  }
 }

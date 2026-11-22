@@ -668,15 +668,15 @@ class UpdateNotifier extends Notifier<UpdateState> {
     write: (key, text) => ref.read(secretStoreProvider).write(key, text),
   );
 
-  /// The version whose notice was closed ([updateNoticeDismissedKey]), read with the state.
+  /// The version whose card has shown ([updateNoticeDismissedKey]), read with the state.
   String? _dismissed;
   bool _dismissedRead = false;
 
-  /// Whether the user closed the notice offering [version].
+  /// Whether the card offering [version] has shown already.
   bool noticeDismissed(String version) => _dismissed == version;
 
-  /// The user closed the notice offering [version]: it stays closed for that version, also
-  /// after a restart, until a check from About.
+  /// The card offering [version] has shown: not again for that version, also after a restart,
+  /// until a check from About. Home's line carries the update from then on.
   Future<void> dismissNotice(String version) async {
     _dismissed = version;
     try {

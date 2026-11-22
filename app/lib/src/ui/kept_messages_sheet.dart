@@ -16,6 +16,8 @@ import '../settings_file/host_settings.dart' show appConfig;
 import 'app_dialog.dart';
 import 'common.dart';
 import 'kept_messages_text.dart';
+import 'kit/kit_copy.dart';
+import 'kit/kit_icons.dart';
 import 'phone_sheet.dart';
 import 'settings_sections.dart' show appVersionProvider;
 import 'theme/tokens.dart';
@@ -154,15 +156,14 @@ class _KeptMessagesSheetState extends ConsumerState<KeptMessagesSheet> {
           Divider(height: 1, thickness: 1, color: t.line),
           const SizedBox(height: 12),
           if (kept != null && kept.isNotEmpty)
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              icon: const Icon(Icons.copy_outlined, size: 18),
-              label: Text(l.msgKeptCopy),
-              onPressed: () async {
-                final version = ref.read(appVersionProvider).value;
-                final details = keptSupportText(kept, addressOf: (id) => ref.read(pairingByIdProvider(id))?.paymentsAddress, appVersion: version);
-                await copyText(context, details, l.msgKeptCopied);
-              },
+            KitCopy(
+              text: () => keptSupportText(kept, addressOf: (id) => ref.read(pairingByIdProvider(id))?.paymentsAddress, appVersion: ref.read(appVersionProvider).value),
+              builder: (context, copied, copy) => OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                icon: Icon(copied ? KitIcons.check : Icons.copy_outlined, size: 18),
+                label: KitCopyLabel(copied: copied, idle: l.msgKeptCopy),
+                onPressed: copy,
+              ),
             ),
           TextButton(
             style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48), foregroundColor: t.dim),

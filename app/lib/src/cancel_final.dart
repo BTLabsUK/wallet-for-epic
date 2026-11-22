@@ -72,13 +72,32 @@ Future<BigInt?> spendBackFeeOf(WalletSession session, TxEntry tx) async {
   }
 }
 
+/// What recovering the send [tx] costs ([WalletSession.recoverTransaction]): its inputs, still
+/// held for it, into one output. [TxRecovery.fee] once known; otherwise counted from the coins
+/// linked to it, null when none are or the outputs cannot be read.
+Future<BigInt?> recoveryFeeOf(WalletSession session, TxEntry tx) async {
+  final known = tx.recovery?.fee;
+  if (known != null) return known;
+  final id = tx.id;
+  if (id == null) return null;
+  try {
+    final n = (await session.outputs())
+        .where((o) => o.txId == id && (o.status == WalletOutputStatus.locked || o.status == WalletOutputStatus.unspent))
+        .length;
+    return n == 0 ? null : spendBackFee(n, 1);
+  } on WalletError catch (e) {
+    logWarn('cancel', 'fee not estimated: ${e.kind.name}');
+    return null;
+  }
+}
+
 /// Whether cancelling [tx] also spends its coins back to this wallet: an outgoing payment the
 /// other side may complete without this wallet. An invoice this wallet paid, or a send both
 /// wallets signed that is not confirmed.
 ///
-/// A send is covered only while it is finalized and the network refused it ([TxEntry.repostable],
-/// which includes [TxEntry.releasable]): there a copy can still reach the network without this
-/// wallet doing more. One the node already holds in its pool or a block, or whose post is under
+/// A send is covered only while it is finalized and the network refused it
+/// ([TxEntry.repostable]): there a copy can still reach the network without this wallet doing
+/// more. One the node already holds in its pool or a block, or whose post is under
 /// way, is not: it lands whatever this wallet does, so it is offered no cancel at all.
 bool cancelSpendsBack(TxEntry tx) =>
     tx.kind == TxKind.sent && (tx.flow == TxFlow.invoice || tx.repostable);
@@ -175,31 +194,12 @@ class CancelFinal {
     return _afterCancel(session, id, coins);
   }
 
-  /// Releases the stuck send [tx] ([WalletSession.releaseStuckSend], whose errors it passes on:
-  /// nothing changed then) and spends the coins it had locked back to this wallet, as [cancel]
-  /// does: the network refused the send, but a copy of it could still reach it. With [spendBack]
-  /// false it only releases ([CancelResult.stoppedWaiting]).
-  Future<CancelResult> release(WalletSession session, TxEntry tx, {bool spendBack = true}) async {
-    await relayCancelFirst(session, tx);
-    if (!spendBack) {
-      await session.releaseStuckSend(key: tx.key);
-      return CancelResult.stoppedWaiting;
-    }
-    final id = tx.id;
-    var coins = const <WalletOutput>[];
-    if (id != null) {
-      try {
-        coins = _lockedBy(id, await session.outputs());
-      } on WalletError catch (e) {
-        logWarn('cancel', 'locked coins not read: ${e.kind.name}');
-      }
-    }
-    await session.releaseStuckSend(key: tx.key);
-    if (id == null) return CancelResult.cancelled;
-    return _afterCancel(session, id, coins);
-  }
+  /// Recovers the coins of the finished send [tx] ([WalletSession.recoverTransaction], whose
+  /// errors it passes on: nothing changed then): a send to this wallet of the send's own inputs.
+  /// The send may still be mined first; it ends cancelled once the recovery is confirmed.
+  Future<void> recover(WalletSession session, TxEntry tx) => session.recoverTransaction(key: tx.key);
 
-  /// After [id] was cancelled or released: spends back [coins], or when none were read before,
+  /// After [id] was cancelled: spends back [coins], or when none were read before,
   /// the coins the cancel freed (they keep their link to it).
   Future<CancelResult> _afterCancel(WalletSession session, int id, List<WalletOutput> coins) async {
     if (coins.isEmpty) {

@@ -41,7 +41,7 @@ core.TxEntry _entry({String? transport, String? counterparty, core.TxStatus stat
   transport: transport,
   cancellable: false,
   repostable: false,
-  releasable: false,
+  recoverable: false,
 );
 
 void main() {

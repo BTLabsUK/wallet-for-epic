@@ -25,7 +25,6 @@ import 'settings_frame.dart' show SettingsFrame;
 const Key devicesLinkKey = ValueKey('dev-link');
 const Key devicesPauseKey = ValueKey('dev-pause');
 const Key devicesRemovedByKey = ValueKey('dev-removed-by');
-const Key devicesEpicboxOffKey = ValueKey('dev-epicbox-off');
 const Key devicesUpdateOtherKey = ValueKey('dev-update-other');
 const Key devicesHeldKey = ValueKey('dev-held');
 const Key devicesRenameFieldKey = ValueKey('dev-rename-field');
@@ -84,7 +83,7 @@ class DevicesSettingsBlock extends ConsumerWidget {
             ENotice(title: l.devicesUnsupported, tone: ETone.info, icon: EIcons.info),
             SizedBox(height: Sp.x4),
           ],
-          _DevicesGroup(view: view, service: service, epicboxOff: net == DeskPairNet.epicboxOff),
+          _DevicesGroup(view: view, service: service),
           _SyncGroup(view: view, service: service, net: net),
           if (view.held.isNotEmpty) _HeldGroup(view: view, service: service),
         ],
@@ -105,13 +104,10 @@ class SettingsLoadingBlock extends StatelessWidget {
 }
 
 class _DevicesGroup extends ConsumerWidget {
-  const _DevicesGroup({required this.view, required this.service, required this.epicboxOff});
+  const _DevicesGroup({required this.view, required this.service});
 
   final DeviceView view;
   final DeviceService service;
-
-  /// Nothing goes over Epicbox: the devices do not sync, and none can be linked.
-  final bool epicboxOff;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -151,7 +147,7 @@ class _DevicesGroup extends ConsumerWidget {
                   label: l.devicesLink,
                   icon: EIcons.link,
                   size: EBtnSize.sm,
-                  onPressed: view.supported && !epicboxOff ? () => unawaited(showDeskLinkDevice(context)) : null,
+                  onPressed: view.supported ? () => unawaited(showDeskLinkDevice(context)) : null,
                 ),
                 ),
           rows: [
@@ -202,14 +198,12 @@ class _DevicesGroup extends ConsumerWidget {
                   ],
                 ),
               ),
-            // Under the linked device: Epicbox off, an app to update, then the money note once.
+            // Under the linked device: an app to update, then the money note once.
             if (book.linked case final d?) ...[
-              if (epicboxOff) ESetRow(key: devicesEpicboxOffKey, leading: EIcons.alert, text: l.devicesEpicboxOff(d.name)),
               if (d.otherVersion != null) ESetRow(key: devicesUpdateOtherKey, leading: EIcons.alert, text: l.devicesUpdateOther(d.name)),
               ESetRow(key: const ValueKey('dev-money-note'), text: l.devicesMoneyNote),
             ] else ...[
               ESetRow(key: const ValueKey('dev-none'), text: l.devicesEmpty),
-              if (epicboxOff) ESetRow(key: devicesEpicboxOffKey, text: l.devicesEpicboxOffNone),
             ],
           ],
         ),
@@ -273,7 +267,7 @@ Future<void> removeLinkedDevice(BuildContext context, DeviceService service, Lin
   if (context.mounted) showEToast(context, l.devicesRemoved(d.name), tone: ETone.neutral);
 }
 
-/// The pause switch, and why the channel rests when Offline or Epicbox is off.
+/// The pause switch, and why the channel rests when Offline.
 class _SyncGroup extends StatelessWidget {
   const _SyncGroup({required this.view, required this.service, required this.net});
 
@@ -284,11 +278,7 @@ class _SyncGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final rests = switch (net) {
-      DeskPairNet.offline => l.deskDevPausedOffline,
-      DeskPairNet.epicboxOff => l.deskDevPausedEpicboxOff,
-      DeskPairNet.online => null,
-    };
+    final rests = net == DeskPairNet.offline ? l.deskDevPausedOffline : null;
     return ESetGroup(
       rows: [
         ESetRow(

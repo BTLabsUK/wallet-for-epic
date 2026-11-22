@@ -5,16 +5,17 @@
 ///
 /// Receiving, in one path ([_receive]): the payload must come through a private pairing of a
 /// linked device and name that device → at most [deviceNoticeMaxBytes] (before parsing) → not
-/// seen before (by id) → in order (by seq, waiting up to [noticeWindow] ahead and [gapWait] for
-/// a missing one) → a body valid for its type → its handler in [_handlers]. A `send`, a
-/// `status` of a known hold, `unlink`, `recv` and `fwd` are keyed by slate or device and apply
-/// the same however often they come, so they apply as they arrive, ahead of a missing one
-/// ([_applyEarly]); `servers` and the `pair2*` notices keep the order. Anything else is dropped
-/// and logged without amounts or addresses. A notice of another wire version keeps its place
-/// in the order and marks its device: the user is told to update it ([LinkedDevice.otherVersion]).
+/// seen before (by id: the same notice comes once per server) → a body valid for its type → its
+/// handler in [_handlers], as it arrives. Each handler is keyed by slate, device or version and
+/// applies the same however often and in whatever order its notices come: a `send` that comes
+/// after the `status` ending it is ended at once ([_lateStatus]), `servers` keeps the highest
+/// version, a `pair2*` answers the step it names. Anything else is dropped and logged without
+/// amounts or addresses. A notice of another wire version marks its device: the user is told
+/// to update it ([LinkedDevice.otherVersion]).
 ///
-/// Sending, in one path ([_send]): numbered, stamped, kept in the book's outbox and posted to
-/// every pairing of the linked device (one per server).
+/// Sending, in one path ([_send]): numbered (an older app reads only a rising `seq`), stamped
+/// and handed to the engine on every pairing of the linked device (one per server). The engine
+/// queues, retries and posts it ([PairingApi.postPayload]); this keeps no outbox.
 ///
 /// A wallet is on two devices at most: this one and one linked device ([maxLinkedDevices]).
 /// Links are pairwise, so with a third device one of them would not hear the other's payments.
@@ -70,12 +71,6 @@ abstract interface class DeviceHost {
   /// Whether [signature] is [signProof] of [message] by a wallet of this wallet's phrase.
   Future<bool> verifyProof(List<int> message, String signature);
 
-  /// Notices for a slate this device holds nothing of ([WalletSession.unmatchedNotices]).
-  Stream<UnmatchedNotice> unmatchedNotices();
-
-  /// Applies a notice the linked device passed on ([WalletSession.applyForwardedNotice]).
-  Future<bool> applyForwardedNotice(String sender, String notice);
-
   Future<List<WalletOutput>> outputs();
 
   /// This wallet's history as the session lists it, chain-check rows included.
@@ -124,13 +119,6 @@ class SessionDeviceHost implements DeviceHost {
       session.verifyDeviceLink(transcript: message, signature: signature);
 
   @override
-  Stream<UnmatchedNotice> unmatchedNotices() => session.unmatchedNotices();
-
-  @override
-  Future<bool> applyForwardedNotice(String sender, String notice) =>
-      session.applyForwardedNotice(sender: sender, notice: notice);
-
-  @override
   Future<List<WalletOutput>> outputs() => session.outputs();
 
   @override
@@ -158,13 +146,6 @@ class SessionDeviceHost implements DeviceHost {
 List<int> helloTranscript(String deviceId, List<SasWord> sas) =>
     utf8.encode(jsonEncode(['epiccash/device-link/hello/v1', deviceId, for (final w in sas) w.name]));
 
-/// How far ahead of the next expected notice one is kept; further ones are dropped.
-const int noticeWindow = 64;
-
-/// How long a missing notice is waited for before the ones after it apply. Every notice goes
-/// through both servers, so one that did not come in a few minutes is lost.
-const Duration gapWait = Duration(minutes: 3);
-
 /// How often the channel is read in the foreground with a device linked, and while a link
 /// is being made.
 const Duration deviceSyncEvery = Duration(seconds: 5);
@@ -187,6 +168,9 @@ int linkMinutesLeft(DateTime t, DateTime now) => ((t.difference(now).inSeconds +
 
 /// The ids of notices remembered per device for duplicates.
 const int _seenIdsKept = 200;
+
+/// The `status` notices remembered, until this app closes, for payments not known here yet.
+const int _lateStatusKept = 64;
 
 /// Why a link did not complete.
 enum LinkFailure {
@@ -389,17 +373,6 @@ class DeviceService {
   bool _foreground = false;
   bool _disposed = false;
 
-  /// What reaches this device only and goes on to the linked device: requests to pair and
-  /// their answers here ([_onPairingEvent]), notices for slates held elsewhere.
-  StreamSubscription<PairingEvent>? _pairingEvents;
-  StreamSubscription<UnmatchedNotice>? _unmatched;
-
-  /// Requests the linked device passed on: never passed back.
-  final Set<String> _requestsFromLinked = {};
-
-  /// Requests passed on to the linked device: each once.
-  final Set<String> _requestsPassedOn = {};
-
   /// Done once the book is read ([load]) or the service is let go.
   final Completer<void> _ready = Completer<void>();
 
@@ -427,7 +400,6 @@ class DeviceService {
 
   Future<void> load() async {
     _book ??= await store.load(defaultName: defaultName, withCode: nameWithCode);
-    _passOn();
     host.heldOutputs = book.heldCommitments;
     _changed();
     // The apps set the foreground before the book is read: with devices linked already (a
@@ -453,8 +425,6 @@ class DeviceService {
     if (!_ready.isCompleted) _ready.complete();
     _driver.stop();
     _endLinkBoost?.call();
-    _pairingEvents?.cancel();
-    _unmatched?.cancel();
     _changes.close();
     _forwarded.close();
   }
@@ -526,16 +496,17 @@ class DeviceService {
     if (_pace != null) _schedule();
   }
 
+  /// Whether the channel may reach the servers now: not paused, not Offline, pairing there.
+  bool get _reach => !book.paused && host.online && _api.privateSupported;
+
   Future<void> _sync(DeviceSyncTrigger trigger) async {
     if (!loaded) await load();
-    final reach = !book.paused && host.online && _api.privateSupported;
+    final reach = _reach;
     final flow = _link;
     final linking = flow != null && flow.pairingId != null && flow.phase != LinkPhase.done && flow.phase != LinkPhase.failed;
     if (reach && (book.devices.isNotEmpty || book.removing.isNotEmpty || linking)) {
       try {
-        await _api.collectPrivate(
-          only: [for (final d in [...book.devices, ...book.removing]) ...d.pairingIds, if (linking) flow.pairingId!],
-        );
+        await _api.deliveryWake(quiet: true);
         // Payloads first: a hello that came before its pairing ended still answers the link.
         await _readPayloads();
         if (linking) await _pollLink();
@@ -546,10 +517,12 @@ class DeviceService {
       }
     }
     try {
-      await _announce();
-      if (reach) await _flush();
+      if (reach) await _handOver();
+      // While paused the others hear nothing; once it is off they hear where each payment is.
+      if (!book.paused) await _announce();
       await _sweep();
       await _dropAnswersTakenThere();
+      await _endHeardPastAge();
     } on Object catch (e) {
       logWarn('devices', 'linked devices check failed: ${_kind(e)}');
     }
@@ -559,16 +532,11 @@ class DeviceService {
 
   Future<void> _readPayloads() async {
     final list = await _api.payloads();
-    if (list.isEmpty) {
-      // A notice waiting for a missing one may be due now.
-      await _applyWaitingAll();
-      return _put(book);
-    }
+    if (list.isEmpty) return;
     final done = <String>[];
     for (final p in await _ownPayloads(list)) {
       if (await _receive(p)) done.add(p.id);
     }
-    await _applyWaitingAll();
     await _put(book);
     if (done.isNotEmpty) await _api.ackPayloads(done);
     // Something came: the next read is a whole interval from now.
@@ -577,8 +545,7 @@ class DeviceService {
 
   /// The payloads of [list] that belong to this service: those of a linked device, a device
   /// being removed, the link under way, or any other private pairing. A payload of a contact
-  /// pairing is the name service's (`name_service/name_service_service.dart`): it stays with the engine
-  /// for that service to read and acknowledge.
+  /// pairing is not this service's and stays with the engine.
   Future<List<PairingPayload>> _ownPayloads(List<PairingPayload> list) async {
     bool known(String pairingId) =>
         _link?.pairingId == pairingId ||
@@ -604,16 +571,10 @@ class DeviceService {
     final n = decoded.notice;
     if (n == null) return _drop('notice not readable (${decoded.drop?.name})');
     if (n.dev != device.deviceId) return _drop('notice names another device than its pairing');
-    if (device.seenIds.contains(n.id) || n.seq <= device.seqIn) return true;
-    if (n.seq > device.seqIn + noticeWindow) return _drop('notice too far ahead');
-    _book = book.withDevice(
-      device.copyWith(
-        waiting: {...device.waiting, n.seq: (json: jsonEncode(n.toJson()), at: _clock())},
-        seenIds: _keepIds([...device.seenIds, n.id]),
-      ),
-    );
-    await _applyWaiting(device.deviceId);
-    await _applyEarly(device.deviceId);
+    // The same notice through the other server.
+    if (device.seenIds.contains(n.id)) return true;
+    _book = book.withDevice(device.copyWith(seenIds: _keepIds([...device.seenIds, n.id]), lastSeen: _clock()));
+    await _dispatch(device.deviceId, n);
     return true;
   }
 
@@ -637,62 +598,6 @@ class DeviceService {
   bool _drop(String why) {
     logWarn('devices', 'dropped: $why');
     return true;
-  }
-
-  Future<void> _applyWaitingAll() async {
-    for (final d in [...book.devices]) {
-      if (d.waiting.isNotEmpty) await _applyWaiting(d.deviceId);
-    }
-  }
-
-  /// Applies the waiting notices of [deviceId] in order; past [gapWait] a missing one is given
-  /// up and the next present one applies. One applied as it came ([_applyEarly]) only takes
-  /// its place.
-  Future<void> _applyWaiting(String deviceId) async {
-    while (true) {
-      final d = book.device(deviceId);
-      if (d == null || d.waiting.isEmpty) return;
-      var next = d.seqIn + 1;
-      var entry = d.waiting[next];
-      if (entry == null) {
-        final first = (d.waiting.keys.toList()..sort()).first;
-        if (_clock().difference(d.waiting[first]!.at) < gapWait) return;
-        logWarn('devices', 'notices ${d.seqIn + 1}..${first - 1} never came; going on');
-        next = first;
-        entry = d.waiting[first]!;
-      }
-      final waiting = {...d.waiting}..remove(next);
-      final applied = d.early.contains(next);
-      _book = book.withDevice(d.copyWith(seqIn: next, waiting: waiting, early: {...d.early}..remove(next), lastSeen: _clock()));
-      if (applied) continue;
-      final n = noticeFromJson(jsonDecode(entry.json));
-      if (n != null) await _dispatch(deviceId, n);
-    }
-  }
-
-  /// Applies, in order, the waiting notices of [deviceId] that stand on their own, ahead of a
-  /// missing one: a `send` (the coins it names are held or already are), a `status` whose hold
-  /// is known, `unlink`, `recv` and `fwd`. The order still carries them ([_applyWaiting]).
-  Future<void> _applyEarly(String deviceId) async {
-    for (final seq in (book.device(deviceId)?.waiting.keys.toList() ?? <int>[])..sort()) {
-      final d = book.device(deviceId);
-      if (d == null || d.early.contains(seq)) continue;
-      final entry = d.waiting[seq];
-      if (entry == null) continue;
-      final n = noticeFromJson(jsonDecode(entry.json));
-      if (n == null || !_standsAlone(d, n)) continue;
-      _book = book.withDevice(d.copyWith(early: {...d.early, seq}, lastSeen: _clock()));
-      await _dispatch(deviceId, n);
-    }
-  }
-
-  bool _standsAlone(LinkedDevice d, Notice n) {
-    if (!n.readable || !noticeBodyValid(n.type!, n.body)) return false;
-    return switch (n.type!) {
-      NoticeType.send || NoticeType.unlink || NoticeType.recv || NoticeType.fwd => true,
-      NoticeType.status => book.holds.any((h) => h.deviceId == d.deviceId && h.slateId == n.body['slateId']),
-      _ => false,
-    };
   }
 
   Future<void> _dispatch(String deviceId, Notice n) async {
@@ -739,8 +644,10 @@ class DeviceService {
 
   Future<void> _reserved(LinkedDevice from, Notice n) async {}
 
-  // A hello again from a linked device changes nothing but its name.
+  // A hello again from a linked device changes nothing but its name, and not that once a
+  // rename was read: a hello is always number 1, so it is the older word.
   Future<void> _onHello(LinkedDevice from, Notice n) async {
+    if (from.nameSeq > 0) return;
     final name = _apart(_shownName(n.body['name'], from.name), from.deviceId);
     if (name != from.name) _book = book.withDevice(from.copyWith(name: name));
   }
@@ -752,35 +659,43 @@ class DeviceService {
     while (next.length > _theirReceivesKept) {
       next.remove(next.keys.first);
     }
-    _book = book.copyWith(theirReceives: next);
+    final message = n.body['message'] as String?;
+    final messages = {
+      for (final e in book.theirMessages.entries)
+        if (next.containsKey(e.key)) e.key: e.value,
+      slateId: ?message,
+    };
+    // The pending row: from the first notice that gave an amount. A duplicate or a replay keeps
+    // the first one, ended or not, so it neither adds a row nor waits longer.
+    final amount = BigInt.tryParse(n.body['amount'] as String? ?? '');
+    final heard = {
+      for (final e in book.heard.entries)
+        if (next.containsKey(e.key)) e.key: e.value,
+    };
+    if (amount != null && outputs.isNotEmpty && !heard.containsKey(slateId)) {
+      heard[slateId] = HeardReceive(deviceId: from.deviceId, amount: amount, heardAt: _clock());
+    }
+    _book = book.copyWith(theirReceives: next, theirMessages: messages, heard: heard);
+    await _applyLateStatus(from.deviceId, slateId);
   }
 
-  /// A report or a request that reached the other device only. A payer's `posted` or
-  /// `cancelled` for a payment this device answered too: that answer never completes (the payer
-  /// used the other device's, or cancelled), so it is dropped here, quietly. Every kind goes to
+  /// Ends the pending rows of receives no device ended within [holdMaxAge], the longest this
+  /// device keeps a linked device's payment without the chain or the device deciding.
+  Future<void> _endHeardPastAge() async {
+    final now = _clock();
+    final past = [
+      for (final e in book.heard.entries)
+        if (!e.value.ended && now.difference(e.value.heardAt) > holdMaxAge) e.key,
+    ];
+    if (past.isEmpty) return;
+    await _put(book.copyWith(heard: {...book.heard, for (final k in past) k: book.heard[k]!.copyWith(ended: true)}));
+  }
+
+  /// A report that reached the other device only. A payer's `posted` or `cancelled` for a
+  /// payment this device answered too: that answer never completes (the payer used the other
+  /// device's, or cancelled), so it is dropped here, quietly. Every kind goes to
   /// the app ([forwarded]) to show or to read its lists again.
   Future<void> _onForward(LinkedDevice from, Notice n) async {
-    switch (n.body['kind']) {
-      case 'pair':
-        return _onForwardedRequest(n.body);
-      case 'paired':
-        final id = n.body['requestId'] as String;
-        _requestsFromLinked.remove(id);
-        try {
-          await _api.requestHandledOn(id, from.name);
-        } on Object catch (e) {
-          logInfo('devices', 'a request answered on the linked device was not known here: ${_kind(e)}');
-        }
-        return;
-      case 'notice':
-        try {
-          final taken = await host.applyForwardedNotice(n.body['sender'] as String, n.body['notice'] as String);
-          logInfo('devices', taken ? 'a notice the linked device passed on applied' : 'a notice the linked device passed on matched nothing here');
-        } on Object catch (e) {
-          logWarn('devices', 'a notice the linked device passed on was refused: ${_kind(e)}');
-        }
-        return;
-    }
     final kind = ForwardKind.values.asNameMap()[n.body['kind']]!;
     final slateId = n.body['slateId'] as String;
     // A declined send was made here or on the linked device, never answered: nothing to drop.
@@ -809,8 +724,11 @@ class DeviceService {
     }
   }
 
+  /// Takes the newest name only: a rename numbered no higher than the last one read came late.
   Future<void> _onRename(LinkedDevice from, Notice n) async {
-    _book = book.withDevice(from.copyWith(name: _apart(_shownName(n.body['name'], from.name), from.deviceId)));
+    if (n.seq <= from.nameSeq) return;
+    final name = _apart(_shownName(n.body['name'], from.name), from.deviceId);
+    _book = book.withDevice(from.copyWith(name: name, nameSeq: n.seq));
   }
 
   /// A device's name as the user reads it: plain text, no direction marks or invisible
@@ -856,14 +774,41 @@ class DeviceService {
       return;
     }
     _book = book.copyWith(holds: [...book.holds, hold]);
+    await _applyLateStatus(from.deviceId, slateId);
+  }
+
+  /// The `status` notices that came before the payment they are about (its `send` or `recv`
+  /// came later, through the other server or after a gap): device id and slate id → notices.
+  /// Each applies when its payment comes, so a status that ends it wins whatever the order. In
+  /// memory only: should the app close first, the chain or [holdMaxAge] ends that hold.
+  final _lateStatus = <(String, String), List<Notice>>{};
+
+  Future<void> _applyLateStatus(String deviceId, String slateId) async {
+    final late = _lateStatus.remove((deviceId, slateId));
+    if (late == null) return;
+    for (final n in late) {
+      final from = book.device(deviceId);
+      if (from != null) await _onStatus(from, n);
+    }
   }
 
   Future<void> _onStatus(LinkedDevice from, Notice n) async {
     final slateId = n.body['slateId'] as String;
+    // A receive of the linked device that ended without confirming: its pending row goes.
+    final heard = book.heard[slateId];
+    final endsHeard = heard != null && heard.deviceId == from.deviceId && _receiveEnds.contains(n.body['state']);
+    if (endsHeard && !heard.ended) _book = book.copyWith(heard: {...book.heard, slateId: heard.copyWith(ended: true)});
     // Only the device that held the coins releases them.
     final i = book.holds.indexWhere((h) => h.deviceId == from.deviceId && h.slateId == slateId);
     if (i < 0) {
-      _drop('status for a payment this device never held');
+      if (!endsHeard) {
+        logInfo('devices', 'a status came before its payment; kept for it');
+        final key = (from.deviceId, slateId);
+        _lateStatus[key] = [...?_lateStatus.remove(key), n].take(8).toList();
+        while (_lateStatus.length > _lateStatusKept) {
+          _lateStatus.remove(_lateStatus.keys.first);
+        }
+      }
       return;
     }
     final height = n.body['height'] as int?;
@@ -986,7 +931,7 @@ class DeviceService {
     if (r != null && !r.state.isPaired) {
       // The answer can come before this side read that the pairing is made: read it now, as
       // this notice is not read twice.
-      await _api.collectPrivate(only: [p.pairingId]);
+      await _api.deliveryWake(quiet: true);
       r = await _privateRecord(p.pairingId);
     }
     if (r == null || !r.state.isPaired) return;
@@ -1042,15 +987,33 @@ class DeviceService {
 
   // Sending.
 
-  /// Numbers [type] with [body] for [deviceId], keeps it in the outbox and posts it.
+  /// Numbers [type] with [body] for [deviceId] and hands it to the engine ([_post]). The number
+  /// is stored first: it only goes up, as an older app on the other device requires.
   Future<void> _send(String deviceId, NoticeType type, Map<String, Object?> body) async {
     final d = book.device(deviceId);
     if (d == null) return;
     final seq = d.seqOut + 1;
-    final n = Notice(type: type, id: randomHexId(), seq: seq, dev: book.deviceId, ts: _clock().millisecondsSinceEpoch, body: body);
-    _book = book.withDevice(d.copyWith(seqOut: seq)).copyWith(outbox: [...book.outbox, (deviceId: deviceId, json: jsonEncode(n.toJson()))]);
+    _book = book.withDevice(d.copyWith(seqOut: seq));
     await _put(book);
-    if (!book.paused && host.online) await _flush();
+    await _post(d, _notice(type, seq, body));
+  }
+
+  Notice _notice(NoticeType type, int seq, Map<String, Object?> body) =>
+      Notice(type: type, id: randomHexId(), seq: seq, dev: book.deviceId, ts: _clock().millisecondsSinceEpoch, body: body);
+
+  /// Hands [n] to the engine on every pairing of [d], one per server, so it arrives while one
+  /// server is down; the engine queues it, posts it when it may reach the servers and retries
+  /// it. A pairing that refuses it (ended, not open for payloads) is skipped.
+  Future<void> _post(LinkedDevice d, Notice n) => _postBytes(d, n.encode());
+
+  Future<void> _postBytes(LinkedDevice d, List<int> bytes) async {
+    for (final id in d.pairings.values) {
+      try {
+        await _api.postPayload(id: id, bytes: bytes);
+      } on Object catch (e) {
+        logWarn('devices', 'notice not handed over on one server: ${_kind(e)}');
+      }
+    }
   }
 
   /// [type] to every linked device.
@@ -1066,7 +1029,7 @@ class DeviceService {
   /// ([ForwardKind.invoice]). The apps call it from their notice handlers. Nothing without a
   /// linked device.
   Future<void> forward(ForwardKind kind, String slateId, {String? kernel}) async {
-    if (book.devices.isEmpty) return;
+    if (book.devices.isEmpty || book.paused) return;
     try {
       await _broadcast(NoticeType.fwd, {'kind': kind.name, 'slateId': slateId, 'kernel': ?kernel});
     } on Object catch (e) {
@@ -1074,127 +1037,19 @@ class DeviceService {
     }
   }
 
-  /// Passes on what reaches this device only: requests to pair (and that one was answered
-  /// here, so the other device hides its copy: the first Pair wins) and notices for slates
-  /// this device holds nothing of. Subscribed once, when the book is read.
-  void _passOn() {
-    if (_disposed) return;
-    try {
-      _pairingEvents ??= _api.events().listen((e) => unawaited(_onPairingEvent(e)), onError: (Object _) {});
-    } on Object catch (e) {
-      logInfo('devices', 'no pairing events to pass on: ${_kind(e)}');
-    }
-    try {
-      _unmatched ??= host.unmatchedNotices().listen(
-        (n) => unawaited(_broadcastForward({'kind': 'notice', 'sender': n.sender, 'notice': n.notice})),
-        onError: (Object _) {},
-      );
-    } on Object catch (e) {
-      logInfo('devices', 'no notices to pass on: ${_kind(e)}');
-    }
-  }
-
-  Future<void> _onPairingEvent(PairingEvent e) async {
-    final id = e.requestId;
-    if (id == null || book.devices.isEmpty) return;
-    if (e.kind == PairingEventKind.requestAnswered) {
-      _requestsFromLinked.remove(id);
-      return _broadcastForward({'kind': 'paired', 'requestId': id});
-    }
-    if (e.kind != PairingEventKind.requested || _requestsFromLinked.contains(id)) return;
-    final PairRequest? request;
-    try {
-      request = (await _api.requests()).where((r) => r.id == id).firstOrNull;
-    } on Object catch (e) {
-      return logWarn('devices', 'a request to pair was not read: ${_kind(e)}');
-    }
-    // Dismissed here already (a stranger's): it was passed on before ([passOnRequest]).
-    if (request == null) return;
-    await _passOnRequest(request);
-  }
-
-  /// Passes [request] on to the linked device before this device dismisses it: its sender is
-  /// not in this device's address book, but may be in the other's. Waits for the book to be
-  /// read; each request goes once.
-  Future<void> passOnRequest(PairRequest request) async {
-    await _ready.future;
-    await _passOnRequest(request);
-  }
-
-  Future<void> _passOnRequest(PairRequest request) async {
-    if (_disposed || book.devices.isEmpty || _requestsFromLinked.contains(request.id)) return;
-    if (!_requestsPassedOn.add(request.id)) return;
-    await _broadcastForward({
-      'kind': 'pair',
-      'requestId': request.id,
-      'link': request.inviteLink,
-      'from': request.fromAddress,
-      'name': request.claimedName,
-      'party': request.kind.name,
-      'received': request.receivedAt.millisecondsSinceEpoch,
-      'expires': request.expiresAt.millisecondsSinceEpoch,
-    });
-  }
-
-  Future<void> _onForwardedRequest(Map<String, Object?> b) async {
-    final request = PairRequest(
-      id: b['requestId'] as String,
-      fromAddress: b['from'] as String,
-      claimedName: cleanUntrustedText(b['name'] as String) ?? '',
-      kind: PairingParty.values.asNameMap()[b['party']] ?? PairingParty.person,
-      receivedAt: DateTime.fromMillisecondsSinceEpoch(b['received'] as int),
-      expiresAt: DateTime.fromMillisecondsSinceEpoch(b['expires'] as int),
-      inviteLink: b['link'] as String,
-    );
-    _requestsFromLinked.add(request.id);
-    try {
-      await _api.takeForwardedRequest(request);
-    } on Object catch (e) {
-      logWarn('devices', 'a request the linked device passed on was not taken: ${_kind(e)}');
-    }
-  }
-
-  Future<void> _broadcastForward(Map<String, Object?> body) async {
-    if (_disposed || book.devices.isEmpty) return;
-    try {
-      await _broadcast(NoticeType.fwd, body);
-    } on Object catch (e) {
-      logWarn('devices', 'passing a notice on failed: ${_kind(e)}');
-    }
-  }
-
-  /// Posts the outbox: an entry is done once one pairing of its device took it. A device being
-  /// removed whose notices all went is forgotten then.
-  Future<void> _flush() async {
-    if (book.outbox.isEmpty) return _finishRemovals();
-    final left = <({String deviceId, String json})>[];
+  /// What the channel hands over at a read that may reach the servers: an older app's outbox,
+  /// once, and the `unlink` of each device removed while it could not ([DeviceBook.removing]),
+  /// which is forgotten then.
+  Future<void> _handOver() async {
+    if (book.outbox.isEmpty && book.removing.isEmpty) return;
     for (final o in book.outbox) {
       final d = book.device(o.deviceId) ?? book.removingDevice(o.deviceId);
-      if (d == null) continue;
-      final bytes = utf8.encode(o.json);
-      var took = false;
-      for (final id in d.pairings.values) {
-        try {
-          await _api.postPayload(id: id, bytes: bytes);
-          took = true;
-        } on Object catch (e) {
-          logWarn('devices', 'notice not posted on one server: ${_kind(e)}');
-        }
-      }
-      if (!took) left.add(o);
+      if (d != null) await _postBytes(d, utf8.encode(o.json));
     }
-    await _put(book.copyWith(outbox: left));
-    await _finishRemovals();
-  }
-
-  // Removals waiting for this device to be online ([DeviceBook.removing]).
-
-  /// Forgets each device being removed whose notices a server took.
-  Future<void> _finishRemovals() async {
-    final done = [for (final d in book.removing) if (!book.outbox.any((o) => o.deviceId == d.deviceId)) d.deviceId];
-    if (done.isEmpty) return;
-    for (final id in done) {
-      await _endRemoval(id);
+    _book = book.copyWith(outbox: const []);
+    for (final d in [...book.removing]) {
+      await _post(d, _notice(NoticeType.unlink, d.seqOut + 1, const {}));
+      await _endRemoval(d.deviceId);
     }
     await _put(book);
   }
@@ -1215,18 +1070,14 @@ class DeviceService {
     await _put(book);
   }
 
-  /// Forgets the device [deviceId] being removed: its pairings go (which also tells it) and
-  /// so do its notices not sent.
+  /// Forgets the device [deviceId] being removed: its pairings go, which also tells it.
   Future<void> _endRemoval(String deviceId) async {
     final d = book.removingDevice(deviceId);
     if (d == null) return;
     for (final id in d.pairingIds) {
       await _unpair(id);
     }
-    _book = book.copyWith(
-      removing: [for (final r in book.removing) if (r.deviceId != deviceId) r],
-      outbox: [for (final o in book.outbox) if (o.deviceId != deviceId) o],
-    );
+    _book = book.copyWith(removing: [for (final r in book.removing) if (r.deviceId != deviceId) r]);
   }
 
   // This device's own sends: the others hear when one starts and when it moves on or ends.
@@ -1239,18 +1090,35 @@ class DeviceService {
     for (final r in rows) {
       final slateId = r.slateId;
       if (r.origin != TxOrigin.thisWallet || slateId == null || r.id == null) continue;
-      if (r.kind == TxKind.received && !r.isRequest) {
-        // An answer this device made: the other hears it, for a payment both answered.
+      if ((r.kind == TxKind.received || r.kind == TxKind.receivedCancelled) && !r.isRequest) {
+        // An answer this device made: the other hears it, with the amount and the payer's
+        // message, and shows it as pending until its own chain check shows it. A payment both
+        // answered is told apart by it too.
         final key = 'recv:$slateId';
+        final ended = r.kind == TxKind.receivedCancelled || r.status == TxStatus.cancelled;
         if (r.confirmed) {
           announced.remove(key);
-        } else if (announced[key] == null && r.status != TxStatus.cancelled) {
+        } else if (ended) {
+          // Ended without confirming: the other's pending row goes. Past [holdMaxAge] the
+          // other ended it already.
+          final age = _clock().difference(DateTime.fromMillisecondsSinceEpoch(r.createdAtUnix * 1000));
+          if (announced[key] == AnnouncedState.sent) {
+            if (age <= holdMaxAge) await _broadcast(NoticeType.status, {'slateId': slateId, 'state': _receiveEndOf(r)});
+            announced[key] = AnnouncedState.ended;
+          }
+        } else if (announced[key] == null) {
           outs ??= await host.outputs();
           final mine = r.outputCommits.isNotEmpty
               ? r.outputCommits
               : [for (final o in outs) if (o.txId == r.id) o.commitment];
           if (mine.isEmpty) continue;
-          await _broadcast(NoticeType.recv, {'slateId': slateId, 'outputs': mine.take(16).toList()});
+          final message = messageBy(r.messages, SlateRole.sender);
+          await _broadcast(NoticeType.recv, {
+            'slateId': slateId,
+            'outputs': mine.take(16).toList(),
+            'message': ?message,
+            'amount': '${r.amountCredited}',
+          });
           announced[key] = AnnouncedState.sent;
         }
         continue;
@@ -1316,9 +1184,9 @@ class DeviceService {
   static (AnnouncedState, String) _stateOf(TxEntry r) {
     if (r.kind == TxKind.sentCancelled || r.status == TxStatus.cancelled) {
       return (AnnouncedState.ended, switch (r.cancelReason) {
-        CancelReason.expiry || CancelReason.lateAnswer => 'expired',
+        CancelReason.expiry || CancelReason.expiryNotMined || CancelReason.expiryRefused || CancelReason.lateAnswer => 'expired',
         CancelReason.failed => 'failed',
-        CancelReason.release => 'released',
+        CancelReason.release || CancelReason.recovered => 'released',
         _ => 'cancelled',
       });
     }
@@ -1327,6 +1195,16 @@ class DeviceService {
     }
     return (AnnouncedState.sent, 'sent');
   }
+
+  /// How this device's receive [r] ended without confirming, as told to the others.
+  static String _receiveEndOf(TxEntry r) => switch (r.cancelReason) {
+    CancelReason.expiry || CancelReason.expiryNotMined || CancelReason.expiryRefused || CancelReason.lateAnswer => 'expired',
+    CancelReason.failed => 'failed',
+    _ => 'cancelled',
+  };
+
+  /// The `status` states that end a linked device's receive here ([HeardReceive.ended]).
+  static const _receiveEnds = {'cancelled', 'expired', 'failed', 'released'};
 
   /// Why a send of this device failed, as a code the others word themselves; null for any other
   /// ending. A send the core cancelled at once because its transport failed never reached the
@@ -1500,9 +1378,7 @@ class DeviceService {
       await _unpair(id);
     }
     final holds = keepHolds ? book.holds : unlinkHolds(book.holds, deviceId, spent: await _spent(), now: _clock());
-    _book = book
-        .withoutDevice(deviceId)
-        .copyWith(holds: holds, outbox: [for (final o in book.outbox) if (o.deviceId != deviceId) o], clearProposal: true);
+    _book = book.withoutDevice(deviceId).copyWith(holds: holds, clearProposal: true);
   }
 
   // The user's actions.
@@ -1511,9 +1387,10 @@ class DeviceService {
   /// device), its pairings go, which also tells it should the notice not arrive, and its coins
   /// are freed here. It does not protect the money: a device with the phrase can always spend.
   ///
-  /// When no server takes the notice now (Offline, paused, no network), the device moves to
-  /// [DeviceBook.removing] with its pairings and the notice kept, and is forgotten once a later
-  /// read posts it. Removing a device being removed forgets it here at once.
+  /// The engine drops what still waits for a pairing that goes, so when the channel cannot
+  /// reach the servers now (Offline, paused), the device moves to [DeviceBook.removing] with
+  /// its pairings, and a later read that can hands the notice over and forgets it
+  /// ([_handOver]). Removing a device being removed forgets it here at once.
   Future<void> removeDevice(String deviceId) async {
     if (book.removingDevice(deviceId) != null) {
       await _endRemoval(deviceId);
@@ -1521,13 +1398,13 @@ class DeviceService {
       _schedule();
       return;
     }
-    if (book.device(deviceId) == null) return;
-    await _send(deviceId, NoticeType.unlink, const {});
     final d = book.device(deviceId);
-    if (d != null && book.outbox.any((o) => o.deviceId == deviceId)) {
+    if (d == null) return;
+    if (!_reach) {
       final holds = unlinkHolds(book.holds, deviceId, spent: await _spent(), now: _clock());
       _book = book.withoutDevice(deviceId).copyWith(removing: [...book.removing, d], holds: holds, clearProposal: true);
     } else {
+      await _send(deviceId, NoticeType.unlink, const {});
       await _forget(deviceId);
     }
     await _put(book);
@@ -1774,7 +1651,7 @@ class DeviceService {
       // does; out before the unpair, which drops what still waits in the outbox.
       await _api.checkWords(id, PairingCheck.match);
       await _api.postPayload(id: id, bytes: n.encode());
-      await _api.collectPrivate(only: [id]);
+      await _api.deliveryWake(quiet: true);
     } on Object catch (e) {
       logWarn('devices', 'the refusal was not posted: ${_kind(e)}');
     }
@@ -1851,7 +1728,6 @@ class DeviceService {
       linkedAt: _clock(),
       lastSeen: _clock(),
       seqOut: 1,
-      seqIn: 1,
       seenIds: [hello.id],
     );
     // The only link: both devices take the set of the device that showed the code, whatever an
@@ -1862,6 +1738,7 @@ class DeviceService {
       serversVersion: max(1, book.serversVersion + 1),
       clearProposal: true,
       theirReceives: const {},
+      theirMessages: const {},
     );
     await _put(book);
     _setLink(flow.to(LinkPhase.done, device: device));

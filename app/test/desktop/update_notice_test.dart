@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// An update in the sidebar's slot (app/now_slot.dart) and in Settings › About › Updates
+// An update in the status bar's line (app/now_slot.dart) and in Settings › About › Updates
 // (app/update_notice.dart): nothing without an update; Update available is a line by itself →
-// Downloading 42 % → "Epic Cash … is ready" (Restart now / Later) → … is ready · Restart now; a failed
-// step says so and offers the next way; a copy that cannot install updates opens the download
-// page at every step and says so; About carries the button for the step and the page's address.
-// The update strip (app/update_strip.dart) above the page: Update available only, Update
-// downloads, × hides it for that version and a newer one brings it back; the slot stays.
+// Downloading 42 % → … is ready · Restart now, whose press asks "Epic Cash … is ready" (Restart
+// now / Later), never by itself; a failed step says so in a card and in the line and offers the
+// next way; a copy that cannot install updates opens the download page at every step and says
+// so; About carries the button for the step and the page's address. One card, "Version … is
+// available." with Update, passes once per version, also across a restart; no strip.
 import 'dart:async';
 import 'dart:io';
 
@@ -20,7 +20,7 @@ import 'package:epic_wallet/src/desktop/screens/settings/settings_about.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/prefs.dart' show settingsPrefsProvider;
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
-import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, englishStrings;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,6 +57,9 @@ class _Fake extends DeskUpdateController {
 
   @override
   DeskUpdateState build() => initial;
+
+  /// The controller moves on by itself (the download's progress, its end).
+  void set(DeskUpdateState s) => state = s;
 
   @override
   Future<void> download() async {
@@ -107,7 +110,10 @@ void main() {
     DeskUpdateState? downloadEnds,
     DeskUpdateApplier? applier,
     Map<String, dynamic>? prefs,
+    bool seen = true,
   }) async {
+    // Most tests are about the line: the version's card has passed already.
+    prefs ??= seen ? {'updateSeen': _v} : null;
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -128,7 +134,12 @@ void main() {
     await tester.runAsync(() => container.read(deskProvider.notifier).refresh());
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: MaterialApp(theme: buildDeskTheme(Brightness.dark), home: home),
+      child: MaterialApp(
+        theme: buildDeskTheme(Brightness.dark),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: home,
+      ),
     ));
     await settle(tester);
     return container;
@@ -137,7 +148,10 @@ void main() {
   Finder line() => find.byKey(const ValueKey('now-update'));
   Finder act() => find.byKey(const ValueKey('about-update-act'));
   Finder ready() => find.byKey(const ValueKey('update-ready'));
-  Finder strip() => find.byKey(const ValueKey('update-strip'));
+  Finder card() => find.text(_l.updateAvailable(_v));
+
+  /// The board emptied: a passing card's timer must not outlive the test.
+  void clear(ProviderContainer c) => c.read(noticeProvider.notifier).clear();
   String tip(WidgetTester tester) => tester.widget<Tooltip>(find.descendant(of: line(), matching: find.byType(Tooltip)).first).message!;
 
   /// Taps [target] and lets the restart's real awaits (the quit) run.
@@ -175,17 +189,25 @@ void main() {
     }
   });
 
-  testWidgets('Update available is a line by itself (no dot to find first); a click downloads, and the checked download asks to restart; Later keeps Restart now in the slot', (tester) async {
+  testWidgets('Update available is a line by itself (no dot to find first); a click downloads, the line says Restart now and no dialog comes; its press asks; Later keeps Restart now', (tester) async {
     await pump(tester, _state(DeskUpdatePhase.available), downloadEnds: _state(DeskUpdatePhase.ready));
     expect(line(), findsOneWidget);
     expect(find.byKey(const ValueKey('now-update-dot')), findsNothing);
     expect(find.descendant(of: line(), matching: find.text(_l.deskUpdAvailable)), findsOneWidget);
     expect(find.descendant(of: line(), matching: find.text(_v)), findsOneWidget);
     expect(tip(tester), contains('Download $_v'));
+    // Information, no gold: the info dot, and the version in the line's dim words.
+    expect(tester.widget<EStatusDot>(find.descendant(of: line(), matching: find.byType(EStatusDot))).tone, ETone.info);
+    expect(tester.widget<Text>(find.descendant(of: line(), matching: find.text(_v))).style?.fontWeight, isNull);
     await tester.tap(line());
     await tester.pumpAndSettle();
     expect(fake.downloads, 1);
     expect(opened, isEmpty);
+    expect(ready(), findsNothing, reason: 'the checked download only changes the line');
+    expect(find.descendant(of: line(), matching: find.text(_l.deskUpdRestartNow)), findsOneWidget);
+    expect(tester.widget<Text>(find.descendant(of: line(), matching: find.text(_l.deskUpdRestartNow))).style?.fontWeight, FontWeight.w600);
+    await tester.tap(line());
+    await tester.pumpAndSettle();
     expect(ready(), findsOneWidget);
     expect(find.text(_l.deskUpdReadyTitle), findsOneWidget);
     expect(find.text(_l.deskUpdReadyBody), findsOneWidget);
@@ -202,6 +224,9 @@ void main() {
     await pump(tester, _state(DeskUpdatePhase.available), downloadEnds: _state(DeskUpdatePhase.ready), restartOk: true, applier: const DmgApplier());
     await tester.tap(line());
     await tester.pumpAndSettle();
+    expect(ready(), findsNothing);
+    await tester.tap(line());
+    await tester.pumpAndSettle();
     expect(ready(), findsOneWidget);
     expect(find.descendant(of: ready(), matching: find.text('$_v is ready')), findsOneWidget);
     expect(find.descendant(of: ready(), matching: find.text(hint)), findsOneWidget);
@@ -210,7 +235,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.descendant(of: line(), matching: find.text(_l.deskUpdOpenDmg)), findsOneWidget);
     expect(tip(tester), contains(hint));
-    await tapAndRun(tester, line());
+    await tester.tap(line());
+    await tester.pumpAndSettle();
+    await tapAndRun(tester, find.widgetWithText(EButton, _l.deskUpdOpenDmg));
     expect((fake.restarts, quits), (1, 1));
     await tester.pumpWidget(const SizedBox());
   }, skip: !inAppUpdates);
@@ -219,34 +246,49 @@ void main() {
     await pump(tester, _state(DeskUpdatePhase.available), downloadEnds: _state(DeskUpdatePhase.ready), restartOk: true);
     await tester.tap(line());
     await tester.pumpAndSettle();
+    await tester.tap(line());
+    await tester.pumpAndSettle();
     await tapAndRun(tester, find.widgetWithText(EButton, _l.deskUpdRestartNow));
     expect(fake.restarts, 1);
     expect(quits, 1);
     await tester.pumpWidget(const SizedBox());
   }, skip: !inAppUpdates);
 
-  testWidgets('no ready dialog during a send, nor after a download that failed', (tester) async {
+  testWidgets('Restart now during a send: no dialog, the app says it cannot quit yet; a download that failed: a card and the line say so', (tester) async {
     final container = await pump(tester, _state(DeskUpdatePhase.available), downloadEnds: _state(DeskUpdatePhase.ready));
     final done = Completer<void>();
     final send = container.read(deskSendingProvider.notifier).during(() => done.future);
     await tester.pump();
-    await tester.tap(line());
-    // The send's line moves without end: no settling while it shows.
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
+    Future<void> run() async {
+      // The send's line moves without end: no settling while it shows.
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
     }
+
+    await tester.tap(line());
+    await run();
     expect(fake.downloads, 1);
-    expect(ready(), findsNothing, reason: 'a send is under way');
     expect(find.descendant(of: line(), matching: find.text(_l.deskUpdRestartNow)), findsOneWidget);
+    await tester.tap(line());
+    await run();
+    expect(ready(), findsNothing, reason: 'a send is under way');
+    expect(find.text(_l.deskShellNotQuitTitle), findsOneWidget);
+    expect(fake.restarts, 0);
+    clear(container);
     done.complete();
     await send;
     await tester.pumpWidget(const SizedBox());
 
-    await pump(tester, _state(DeskUpdatePhase.available), downloadEnds: _state(DeskUpdatePhase.available, problem: 'The download stopped.'));
+    final c = await pump(tester, _state(DeskUpdatePhase.available), downloadEnds: _state(DeskUpdatePhase.available, problem: 'The download stopped.'));
     await tester.tap(line());
     await tester.pumpAndSettle();
     expect(ready(), findsNothing);
     expect(find.descendant(of: line(), matching: find.text(_l.deskUpdFailed)), findsOneWidget);
+    final failed = find.ancestor(of: find.text('The download stopped.'), matching: find.byType(NoticeCard));
+    expect(failed, findsOneWidget);
+    expect(find.descendant(of: failed, matching: find.text(_l.deskUpdTryAgain)), findsOneWidget);
+    clear(c);
     await tester.pumpWidget(const SizedBox());
   }, skip: !inAppUpdates);
 
@@ -269,16 +311,24 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   }, skip: !inAppUpdates);
 
-  testWidgets('Update ready: the line restarts; one that fails does not quit', (tester) async {
+  testWidgets('Update ready: the line asks, then restarts; one that fails does not quit', (tester) async {
+    Future<void> restartNow() async {
+      await tester.tap(line());
+      await tester.pumpAndSettle();
+      expect(ready(), findsOneWidget);
+      await tapAndRun(tester, find.widgetWithText(EButton, _l.deskUpdRestartNow));
+    }
+
     await pump(tester, _state(DeskUpdatePhase.ready), restartOk: true);
     expect(find.descendant(of: line(), matching: find.text(_l.deskUpdRestartNow)), findsOneWidget);
-    await tapAndRun(tester, line());
+    expect(ready(), findsNothing);
+    await restartNow();
     expect(fake.restarts, 1);
     expect(quits, 1);
     await tester.pumpWidget(const SizedBox());
 
     await pump(tester, _state(DeskUpdatePhase.ready));
-    await tapAndRun(tester, line());
+    await restartNow();
     expect(fake.restarts, 1);
     expect(quits, 0);
     await tester.pumpWidget(const SizedBox());
@@ -290,7 +340,7 @@ void main() {
     expect(find.widgetWithText(ELink, _l.deskSetAboutDownloadPage), findsOneWidget);
     expect(find.text('releases.lab.invalid/releases'), findsNothing);
     final card = find.widgetWithText(ESetGroup, _l.deskSetFrameAbout);
-    expect(find.descendant(of: card, matching: find.byType(LinkCopyButton)), findsNothing);
+    expect(find.descendant(of: card, matching: find.byType(ECopyButton)), findsNothing);
     expect(find.descendant(of: card, matching: find.widgetWithText(EButton, 'Open')), findsNothing);
     expect(find.widgetWithText(EButton, _l.deskSetAboutCheckNow), findsOneWidget);
     expect(act(), findsNothing);
@@ -320,8 +370,10 @@ void main() {
       switch (label) {
         case 'Download and install' || 'Try again' when s.phase == DeskUpdatePhase.available:
           expect(fake.downloads, 1, reason: why);
-          expect(ready(), findsOneWidget, reason: '$why: the checked download asks to restart');
+          expect(ready(), findsNothing, reason: '$why: the checked download does not ask by itself');
         case 'Restart to update':
+          expect(ready(), findsOneWidget, reason: '$why: the press asks first');
+          await tapAndRun(tester, find.widgetWithText(EButton, _l.deskUpdRestartNow));
           expect(fake.restarts, 1, reason: why);
         case 'Try again':
           expect(fake.retries, 1, reason: why);
@@ -352,7 +404,10 @@ void main() {
       show.value = false;
       await Future<void>.delayed(const Duration(milliseconds: 50));
     };
-    await tapAndRun(tester, act());
+    await tester.ensureVisible(act());
+    await tester.tap(act());
+    await tester.pumpAndSettle();
+    await tapAndRun(tester, find.widgetWithText(EButton, _l.deskUpdRestartNow));
     expect(act(), findsNothing);
     expect(fake.restarts, 1);
     expect(quits, 1);
@@ -363,25 +418,30 @@ void main() {
     expect(deskUpdateEvery, const Duration(hours: 1));
   });
 
-  group('the update strip', () {
-    testWidgets('Update available: the strip above the page names the version; Update downloads; the slot stays', (tester) async {
-      await pump(tester, _state(DeskUpdatePhase.available));
-      expect(strip(), findsOneWidget);
-      expect(find.descendant(of: strip(), matching: find.text(_l.updateAvailable(_v))), findsOneWidget);
+  group('the update card', () {
+    testWidgets('Update available: one card names the version, Update downloads; no strip; the line stays; seen on the next start', (tester) async {
+      final c = await pump(tester, _state(DeskUpdatePhase.available), seen: false);
+      expect(card(), findsOneWidget);
+      expect(find.ancestor(of: card(), matching: find.byType(NoticeCard)), findsOneWidget);
+      expect(find.byKey(const ValueKey('update-strip')), findsNothing);
       expect(line(), findsOneWidget);
-      // Above the page (the selectable area holds the page and its title), inside the content column.
-      final stripBox = tester.getRect(strip());
-      final pageBox = tester.getRect(find.byType(DeskSelectable));
-      expect(stripBox.bottom, lessThanOrEqualTo(pageBox.top));
-      expect(stripBox.left, pageBox.left);
-      expect(stripBox.height, lessThan(64));
-      await tester.tap(find.byKey(const ValueKey('update-strip-act')));
+      expect(c.read(settingsPrefsProvider).updateSeen, _v);
+      expect(c.read(settingsPrefsProvider).toJson()['updateSeen'], _v);
+      await tester.tap(find.descendant(of: find.byType(NoticeCard), matching: find.text(_l.deskUpdStripAct)));
       await tester.pumpAndSettle();
       expect(fake.downloads, 1);
       expect(opened, isEmpty);
+      expect(card(), findsNothing);
+      clear(c);
+      await tester.pumpWidget(const SizedBox());
+
+      final again = await pump(tester, _state(DeskUpdatePhase.available), prefs: {'updateSeen': _v});
+      expect(card(), findsNothing);
+      expect(line(), findsOneWidget);
+      clear(again);
     });
 
-    testWidgets('only while an update is available: not downloading, ready, failed or without one', (tester) async {
+    testWidgets('only for an update offered: not downloading, ready, failed or without one', (tester) async {
       for (final s in [
         DeskUpdateState(DeskUpdatePhase.idle),
         DeskUpdateState(DeskUpdatePhase.latest),
@@ -389,32 +449,35 @@ void main() {
         _state(DeskUpdatePhase.ready),
         _state(DeskUpdatePhase.available, problem: 'nope'),
       ]) {
-        await pump(tester, s);
-        expect(strip(), findsNothing, reason: '${s.phase} ${s.problem}');
+        final c = await pump(tester, s, seen: false);
+        expect(card(), findsNothing, reason: '${s.phase} ${s.problem}');
+        clear(c);
         await tester.pumpWidget(const SizedBox());
       }
     });
 
-    testWidgets('× hides the strip for this version and keeps it hidden on the next start; the slot stays', (tester) async {
-      final c = await pump(tester, _state(DeskUpdatePhase.available));
-      final close = find.byKey(const ValueKey('update-strip-close'));
-      expect(tester.widget<Tooltip>(find.descendant(of: close, matching: find.byType(Tooltip)).first).message, _l.deskUpdStripHide);
-      await tester.tap(close);
-      await tester.pumpAndSettle();
-      expect(strip(), findsNothing);
-      expect(line(), findsOneWidget);
-      expect(c.read(settingsPrefsProvider).updateSeen, _v);
-      expect(c.read(settingsPrefsProvider).toJson()['updateSeen'], _v);
-      await tester.pumpWidget(const SizedBox());
-
-      await pump(tester, _state(DeskUpdatePhase.available), prefs: {'updateSeen': _v});
-      expect(strip(), findsNothing);
-      expect(line(), findsOneWidget);
+    testWidgets('a newer version than the seen one brings the card back', (tester) async {
+      final c = await pump(tester, _state(DeskUpdatePhase.available), prefs: {'updateSeen': '99.0.9'});
+      expect(card(), findsOneWidget);
+      clear(c);
     });
 
-    testWidgets('a newer version than the hidden one brings the strip back', (tester) async {
-      await pump(tester, _state(DeskUpdatePhase.available), prefs: {'updateSeen': '99.0.9'});
-      expect(strip(), findsOneWidget);
+    testWidgets('after the card the line changes in place: Downloading 42 %, then Restart now; no second card, no dialog', (tester) async {
+      final c = await pump(tester, _state(DeskUpdatePhase.available), seen: false);
+      expect(card(), findsOneWidget);
+      clear(c);
+      await tester.pump();
+      fake.set(_state(DeskUpdatePhase.downloading, progress: 0.42));
+      await settle(tester);
+      expect(find.descendant(of: line(), matching: find.text(_l.deskUpdDownloading('42'))), findsOneWidget);
+      expect(find.byType(NoticeCard), findsNothing);
+      fake.set(_state(DeskUpdatePhase.ready));
+      await settle(tester);
+      expect(line(), findsOneWidget);
+      expect(find.descendant(of: line(), matching: find.text(_l.deskUpdRestartNow)), findsOneWidget);
+      expect(find.byType(NoticeCard), findsNothing);
+      expect(ready(), findsNothing);
+      await tester.pumpWidget(const SizedBox());
     });
   });
 }

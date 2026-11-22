@@ -3,11 +3,31 @@ import 'dart:io' show Platform;
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show InlineSpan, TextSpan, TextStyle;
 import 'package:flutter/services.dart';
 
-/// The phone's body face: Inter, with tabular figures and the frames' `cv11` (single-storey a). Every phone text style that is not a title or an amount carries them.
+/// The phone's body face: Inter, with the frames' `cv11` (single-storey a). Every phone text style that is not a title or an amount carries it.
+/// Its figures are proportional: Inter's tabular set (`tnum`) also swaps the hyphen, the space, the brackets and the punctuation for
+/// forms as wide as a digit, which sets "re-check" and "epic1-Adresse" with a gap. Titles and amounts keep tabular figures in their own faces.
 const String interFamily = 'Inter';
-const List<FontFeature> interFeatures = [FontFeature.tabularFigures(), FontFeature('cv11')];
+const List<FontFeature> interFeatures = [FontFeature('cv11')];
+
+const List<FontFeature> _interTabular = [FontFeature.tabularFigures(), FontFeature('cv11')];
+final RegExp _figures = RegExp(r'[0-9]+');
+
+/// [text] as a span whose digits alone are tabular, for a body text whose number changes in place (a countdown, a percentage): the
+/// words beside it hold still, and the hyphens and the punctuation keep their own widths. For `Text.rich`.
+TextSpan tabularFigures(String text) {
+  final spans = <InlineSpan>[];
+  var at = 0;
+  for (final m in _figures.allMatches(text)) {
+    if (m.start > at) spans.add(TextSpan(text: text.substring(at, m.start)));
+    spans.add(TextSpan(text: m.group(0), style: const TextStyle(fontFeatures: _interTabular)));
+    at = m.end;
+  }
+  if (at < text.length) spans.add(TextSpan(text: text.substring(at)));
+  return TextSpan(children: spans);
+}
 
 /// The Chinese UI's characters (and the language names), for installs without a CJK font.
 const String cjkFamily = 'NotoSansSCSubset';

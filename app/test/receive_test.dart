@@ -13,6 +13,7 @@ import 'package:epic_wallet/src/ui/file_exchange_help.dart';
 import 'package:epic_wallet/src/ui/receive_screen.dart';
 import 'package:epic_wallet/src/ui/slate_file_screen.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart';
+import 'package:epic_wallet/src/ui/kit/kit_copy.dart' show kitCopiedFor;
 import 'package:epic_wallet/src/ui/kit/kit_tokens.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/ui/theme/brand.dart';
@@ -113,6 +114,8 @@ class _Harness {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
+          // The Epicbox address on top: the epic1-first Receive is tested in epic1_phone_test.dart.
+          epic1PublicProvider.overrideWith((ref) async => null),
           devNetworksProvider.overrideWithValue(true),
           walletServiceProvider.overrideWithValue(service),
           secretStoreProvider.overrideWithValue(MemorySecretStore()),
@@ -264,12 +267,14 @@ void main() {
     ) async {
       final h = _Harness();
       await h.pump(tester);
-      // The notice floats over the top and leaves with the next tap.
+      // The pressed control says Copied for a moment; no notice.
       for (final target in [_addressText, find.text(_l.commonCopy)]) {
         await _tap(tester, target);
-        expect(find.text(_l.receiveAddressCopied), findsOneWidget);
-        h.container.read(noticeProvider.notifier).clear();
+        expect(find.text(_l.scanCopied), findsOneWidget);
+        expect(h.container.read(noticeProvider).isEmpty, isTrue);
+        await tester.pump(kitCopiedFor);
         await tester.pumpAndSettle();
+        expect(find.text(_l.scanCopied), findsNothing);
       }
       expect(h.copied, [_address, _address]);
     });
@@ -315,6 +320,7 @@ void main() {
           label: 'Epicbox address',
           value: _address,
           isButton: true,
+          isLiveRegion: true,
           hasTapAction: true,
           onTapHint: 'Copy',
         ),
@@ -719,6 +725,11 @@ void main() {
       expect(h.files.shared.single.name, 'from-bob.tx.response');
       // The frame has Copy as text beside Share reply, for a file as for pasted text.
       expect(find.text(_l.phoneFileCopyText), findsOneWidget);
+
+      // ios: Done ends the flow; the file page closes with it.
+      await _tap(tester, find.text(_l.commonDone).last);
+      expect(find.text(_l.phoneAcceptTitle), findsNothing);
+      expect(find.text(_l.phoneFileOpenFile), findsNothing);
     });
 
     testWidgets('paste: an empty clipboard and text that is no payment', (

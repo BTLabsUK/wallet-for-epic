@@ -66,24 +66,24 @@ void main() {
     (c.read(relaySwitchProvider.notifier) as _Offer).show();
     await tester.pumpAndSettle();
     expect(_title, findsNothing);
-    expect(c.read(noticeProvider), isNull);
+    expect(c.read(noticeProvider).latest, isNull);
     expect(c.read(connectionGraceProvider), isTrue);
     c.read(connectionGraceProvider.notifier).end();
     await tester.pumpAndSettle();
     expect(_title, findsOneWidget);
   });
 
-  testWidgets('compact: title, one line, Switch, no Not now; swiped away, it waits', (tester) async {
+  testWidgets('compact: title, one line, Switch, no Not now; closed, it waits', (tester) async {
     final c = await _pump(tester, grace: false);
     final offer = c.read(relaySwitchProvider.notifier) as _Offer;
     offer.show();
     await tester.pumpAndSettle();
     expect(_title, findsOneWidget);
     expect(find.text(_l.statusRelayDownShort(_to)), findsOneWidget);
-    expect(find.widgetWithText(TextButton, _l.statusSwitch), findsOneWidget);
+    expect(find.descendant(of: find.byKey(noticeKey), matching: find.text(_l.statusSwitch)), findsOneWidget);
     expect(find.text(_l.pairNotNow), findsNothing);
-    // A toast has no close button; swiping it away is Not now.
-    await tester.drag(find.byKey(noticeKey), const Offset(0, -80));
+    // Closing the card is Not now.
+    await tester.tap(find.byKey(noticeCloseKey));
     await tester.pumpAndSettle();
     expect(offer.waited, 1);
   });
@@ -92,12 +92,12 @@ void main() {
     final c = await _pump(tester, grace: false);
     (c.read(relaySwitchProvider.notifier) as _Offer).show();
     await tester.pumpAndSettle();
-    expect(c.read(noticeProvider)?.tag, relayOfferNoticeTag);
+    expect(c.read(noticeProvider).latest?.tag, relayOfferNoticeTag);
     final nav = tester.state<NavigatorState>(find.byType(Navigator));
     nav.push(MaterialPageRoute<void>(builder: (_) => const SlotScaffold(body: Text('details'))));
     await tester.pumpAndSettle();
     expect(find.text('details'), findsOneWidget);
-    expect(c.read(noticeProvider), isNull);
+    expect(c.read(noticeProvider).latest, isNull);
     expect(_title, findsNothing);
     // Back on the shell: the offer, still standing, shows again.
     nav.pop();

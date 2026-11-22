@@ -25,7 +25,8 @@ class AppDelegate: FlutterAppDelegate {
 /// else held as the one pending link for `takePending`.
 final class IncomingLink: NSObject {
   static let shared = IncomingLink()
-  private static let maxLinkChars = 4096
+  // An epiccash://invoice/ link's cap; Dart holds other links to 4096 (incoming_link.dart).
+  private static let maxLinkChars = 8192
   private var channel: FlutterMethodChannel?
   private var pending: String?
 

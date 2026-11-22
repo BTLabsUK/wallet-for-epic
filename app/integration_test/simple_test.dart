@@ -190,7 +190,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(HomeScreen),
-        matching: find.textContaining('Your recovery phrase is not backed up'),
+        matching: find.textContaining('The recovery phrase is not backed up'),
       ),
       findsOneWidget,
     );

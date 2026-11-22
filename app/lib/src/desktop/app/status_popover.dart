@@ -139,7 +139,10 @@ class DeskStatusPopover extends ConsumerWidget {
         final modeLine = i.byMode && i.second != i.word;
         second = modeLine ? i.second : relay;
         secondMono = !modeLine;
-        if (address != null && address.isNotEmpty) facts.add((label: l.statusAddress, value: common.shortAddress(address, relay: false), mono: true));
+        // The address this server holds is the legacy Epicbox one, named as on Receive and
+        // shown while that address is on; the epic1 address belongs to the mailboxes.
+        final legacy = ref.watch(deskProvider.select((s) => s.settings.payments.epicbox));
+        if (legacy && address != null && address.isNotEmpty) facts.add((label: l.settingsLegacyEpicbox, value: common.shortAddress(address, relay: false), mono: true));
         // Message checks run over Epicbox only: nothing to tell while it is off or blocked.
         if (ref.watch(deskPairNetProvider) == DeskPairNet.online) {
           panel = DeskMessageCheckPanel(

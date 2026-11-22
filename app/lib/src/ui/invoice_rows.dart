@@ -224,11 +224,6 @@ class _RequestRowState extends ConsumerState<RequestRow> {
         t.warn,
         l.issuedDeclined,
       ),
-      IssuedInvoiceState.bounced => marked(
-        Icons.reply,
-        t.warn,
-        l.issuedBounced,
-      ),
     };
     return _InvoiceRowFrame(
       icon: Icons.call_received,

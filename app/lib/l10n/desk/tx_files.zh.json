@@ -1,7 +1,7 @@
 {
-  "deskTfOpenTitle": "打开交易文件",
+  "deskTfOpenTitle": "打开付款文件",
   "deskTfOpenText": "选择一个或多个文件。钱包会逐个读取，并对其签名、完成或广播。",
-  "deskTfPickTitle": "交易文件",
+  "deskTfPickTitle": "付款文件",
   "deskTfResults": "已打开的文件",
   "deskTfWorking": "正在处理…",
   "deskTfSigned": "已签名。回复已保存到 {path}",
@@ -9,5 +9,6 @@
   "deskTfInvoice": "一张 {amount} 的账单。确认后即可付款。",
   "deskTfReview": "确认",
   "deskTfCreate": "创建付款文件",
-  "deskTfDropHint": "也可以把文件拖到这里。"
+  "deskTfDropHint": "或把文件拖到这里。",
+  "deskTfSignedBefore": "此前已签名。回复已再次保存到 {path}"
 }

@@ -23,6 +23,13 @@
 /// install on the same phrase may have received it. A payment both devices answered (one
 /// address, one relay) shows once: this device's own answer is left out once the chain shows
 /// the linked device's ([answersTakenThere]).
+///
+/// Before the chain shows it, a receive the linked device told about with its amount
+/// ([DeviceBook.heard]) shows as a pending "Received on `<device>`" row with the payer's
+/// message ([heardRow]). That row is only an update: it never enters a balance or a total and
+/// nothing of it is written to the wallet's log. It goes once the chain check shows its outputs
+/// (the chain's row takes its place), once this wallet has a row of the same payment, and once
+/// the device ends it or it waits past the cap ([HeardReceive.ended]).
 library;
 
 import '../models.dart';
@@ -37,7 +44,11 @@ List<TxEntry> mergeDeviceHistory(List<TxEntry> rows, DeviceBook book) {
   if (book.holds.isEmpty && book.devices.isEmpty && book.theirReceives.isEmpty) return rows;
   final taken = answersTakenThere(rows, book).toSet();
   final linked = book.linked;
-  final theirOutputs = {for (final o in book.theirReceives.values) ...o};
+  // Each output the linked device received → the slate it answered.
+  final theirOutputs = {
+    for (final e in book.theirReceives.entries)
+      for (final o in e.value) o: e.key,
+  };
   // Held, ended without spending (by the device, by the fallbacks or by hand) and confirmed all
   // keep their row.
   final shown = [for (final h in book.holds) if (h.state.holds || h.state.freed || h.state == HoldState.spent) h];
@@ -62,7 +73,7 @@ List<TxEntry> mergeDeviceHistory(List<TxEntry> rows, DeviceBook book) {
   final changeOf = Map<HeldPayment, List<TxEntry>>.identity();
   for (final r in rows) {
     if (r.origin != TxOrigin.otherWallet || r.spentCommits.isNotEmpty || r.amountCredited <= BigInt.zero) continue;
-    if (r.outputCommits.any(theirOutputs.contains)) continue;
+    if (r.outputCommits.any(theirOutputs.containsKey)) continue;
     final h = book.holds.where((h) => !h.replaced && _isChange(r, h, spendOf[h])).firstOrNull;
     if (h == null) continue;
     (changeOf[h] ??= []).add(r);
@@ -75,8 +86,8 @@ List<TxEntry> mergeDeviceHistory(List<TxEntry> rows, DeviceBook book) {
     if (linked != null && r.origin == TxOrigin.otherWallet && r.spentCommits.isEmpty && r.amountCredited > BigInt.zero) {
       // Coins of this wallet the linked device received: the answers it told about. Nothing
       // else is its for sure.
-      if (r.outputCommits.any(theirOutputs.contains)) {
-        out.add(r.withDeviceName(linked.name));
+      if (r.outputCommits.map((o) => theirOutputs[o]).nonNulls.firstOrNull case final slateId?) {
+        out.add(r.withDeviceName(linked.name, message: book.theirMessages[slateId]));
         continue;
       }
     }
@@ -84,6 +95,19 @@ List<TxEntry> mergeDeviceHistory(List<TxEntry> rows, DeviceBook book) {
   }
   for (final h in shown) {
     out.add(deviceRow(h, _nameOf(book, h), chain: spendOf[h], change: changeOf[h] ?? const []));
+  }
+  if (linked != null && book.heard.isNotEmpty) {
+    // One row per payment: none while this wallet's own rows have it, by its slate or its
+    // outputs.
+    final slates = {for (final r in rows) ?r.slateId};
+    final outputs = {for (final r in rows) ...r.outputCommits};
+    for (final e in book.heard.entries) {
+      final heard = e.value;
+      final theirs = book.theirReceives[e.key] ?? const <String>[];
+      if (heard.ended || heard.deviceId != linked.deviceId || theirs.isEmpty) continue;
+      if (slates.contains(e.key) || theirs.any(outputs.contains)) continue;
+      out.add(heardRow(heard, theirs, linked.name, message: book.theirMessages[e.key]));
+    }
   }
   out.sort((a, b) => b.timeUnix.compareTo(a.timeUnix));
   return out;
@@ -120,6 +144,34 @@ List<TxEntry> answersTakenThere(List<TxEntry> rows, DeviceBook book) {
       if (r.origin == TxOrigin.thisWallet && !r.confirmed && (r.kind == TxKind.received || r.kind == TxKind.receivedCancelled))
         if (book.theirReceives[r.slateId] case final theirs? when theirs.any(onChain.contains)) r,
   ];
+}
+
+/// The pending row of a receive the linked device [name] told about ([HeardReceive]), whose
+/// outputs are [outputs]: received, waiting for its block, with the payer's [message]. Keyed by
+/// its first output, a key the chain's row of it carries too, so a note written on it stays
+/// with the payment.
+TxEntry heardRow(HeardReceive heard, List<String> outputs, String name, {String? message}) {
+  final at = heard.heardAt.millisecondsSinceEpoch ~/ 1000;
+  return TxEntry(
+    key: 'c:${outputs.first}',
+    kind: TxKind.received,
+    status: TxStatus.awaitingConfirmation,
+    source: TxSource.wallet,
+    createdAtUnix: at,
+    timeUnix: at,
+    confirmed: false,
+    amountCredited: heard.amount,
+    amountDebited: BigInt.zero,
+    numInputs: 0,
+    numOutputs: outputs.length,
+    outputCommits: outputs,
+    deviceName: name,
+    messages: [if (message != null && message.isNotEmpty) SlateMessage(role: SlateRole.sender, text: message)],
+    cancellable: false,
+    repostable: false,
+    recoverable: false,
+    origin: TxOrigin.otherWallet,
+  );
 }
 
 String _nameOf(DeviceBook book, HeldPayment h) => book.device(h.deviceId)?.name ?? h.deviceName ?? '';
@@ -189,7 +241,7 @@ TxEntry deviceRow(HeldPayment h, String name, {TxEntry? chain, List<TxEntry> cha
     messages: [if (message != null && message.isNotEmpty) SlateMessage(role: SlateRole.sender, text: message)],
     cancellable: false,
     repostable: false,
-    releasable: false,
+    recoverable: false,
     origin: TxOrigin.linkedDevice,
     spentCommits: chain?.spentCommits ?? h.commitments,
   );

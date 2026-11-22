@@ -12,7 +12,7 @@ import 'package:epic_wallet/src/connection_state.dart';
 import 'package:epic_wallet/src/dev_networks.dart';
 import 'package:epic_wallet/src/app.dart';
 import 'package:epic_wallet/src/network.dart';
-import 'package:epic_wallet/src/onion_notice.dart' show onionNoticeKey, onionNoticeSeen;
+import 'package:epic_wallet/src/address_notice.dart' show newWalletNoticesSeen;
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/relay_directory.dart';
@@ -107,7 +107,7 @@ class _Device {
     if (advanced) store.values['app.advanced'] = 'true';
     if (sealedMainnet) {
       store.values['wallet.mainnet.pinSealed'] = fakeSealedPassword(_pin);
-      store.values[onionNoticeKey('mainnet', null)] = onionNoticeSeen;
+      store.values.addAll(newWalletNoticesSeen('mainnet', null));
     }
   }
 
@@ -364,7 +364,7 @@ void main() {
         expect({...device.store.values}..remove('app.level'), {
           'wallet.mainnet.pinSealed': fakeSealedPassword(_pin),
           'wallet.mainnet.pinBiometrics': '1',
-          onionNoticeKey('mainnet', null): onionNoticeSeen,
+          ...newWalletNoticesSeen('mainnet', null),
         });
         expect(device.bio.values, {'wallet.mainnet.pin': _pin});
       },
@@ -1287,19 +1287,53 @@ void main() {
       );
     });
 
-    testWidgets('a damaged database at unlock opens the rebuilt wallet, says so and scans', (tester) async {
+    testWidgets('a damaged database at unlock is kept: asked, declined stays locked, asked again', (tester) async {
       final session = _fundedSession();
       final service = _existing(session: session)..damageOnNextOpen = true;
       await _pumpApp(tester, service, _Device(sealedMainnet: true));
-      await _unlockToHome(tester, keepNotices: true);
+      expect(find.text(_l.unlockTitle), findsOneWidget);
+      await _enter(tester, 'PIN', _pin);
 
+      // The open failed: the sheet says what happened and names the kept file, not its folder.
+      expect(find.text(_l.deskErrDbDamaged), findsOneWidget);
+      expect(find.text(_l.dbDamagedWhat), findsOneWidget);
+      expect(find.text('wallet.db.damaged-1790000000'), findsOneWidget);
+      expect(find.text(_l.dbDamagedStartOverText), findsOneWidget);
+      expect(find.text(_l.dbDamagedNotInNew), findsOneWidget);
+      await _tapText(tester, _l.commonCancel);
+
+      // Declined: still locked, nothing started over, and the line says why.
+      expect(find.byKey(homeFigureKey), findsNothing);
+      expect(find.text(_l.unlockTitle), findsOneWidget);
+      expect(find.text(_l.errorDatabaseDamaged), findsOneWidget);
+      expect(service.startedOver, isEmpty);
+      expect(session.scanStarts, isEmpty);
+
+      // The next unlock finds the kept file and asks again.
+      await _enter(tester, 'PIN', _pin);
+      expect(find.text(_l.dbDamagedWhat), findsOneWidget);
+      expect(find.text('wallet.db.damaged-1790000000'), findsOneWidget);
+      await _tapText(tester, _l.commonCancel);
+      expect(find.byKey(homeFigureKey), findsNothing);
+      expect(service.startedOver, isEmpty);
+    });
+
+    testWidgets('start over on a damaged database opens a new one, says so and scans', (tester) async {
+      final session = _fundedSession();
+      final service = _existing(session: session)..damageOnNextOpen = true;
+      await _pumpApp(tester, service, _Device(sealedMainnet: true));
+      expect(find.text(_l.unlockTitle), findsOneWidget);
+      await _enter(tester, 'PIN', _pin);
+      await _tapText(tester, _l.dbDamagedStartOver);
+
+      expect(service.startedOver, [_mainnetDir]);
       expect(find.byKey(homeFigureKey), findsOneWidget);
-      expect(find.textContaining('The wallet database was damaged and has been rebuilt'), findsOneWidget);
-      // The rebuilt database carries the flag: the scan from block 0 ran by itself.
+      expect(find.text(_l.unlockDatabaseRebuilt), findsOneWidget);
+      // The new database carries the flag: the scan from block 0 ran by itself.
       expect(session.scanStarts, [null]);
       expect(session.restoreScanPending, isFalse);
       // The history is not in the new database: Home offers the backup until it is closed.
-      // The rebuilt-database notice shows its whole text and pushes the card down.
+      // The notice shows its whole text and pushes the card down.
       expect(find.textContaining('A wallet data file brings back payment history', skipOffstage: false), findsOneWidget);
       await _clearNotices(tester);
       await _tapText(tester, _l.restoreImportNotNow);

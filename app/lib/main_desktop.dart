@@ -41,12 +41,10 @@ import 'src/announcements/announcements_service.dart' show announcementsFeedProv
 import 'src/desktop/data/desk_update.dart' show deskUpdateAutoProvider;
 import 'src/desktop/keyring_check.dart';
 import 'src/desktop/screens/settings/local_node_dialogs.dart' show deskPickFolder;
+import 'src/desktop/screens/transfer/send_screen.dart' show deskPickSendFolder;
 import 'src/desktop/data/desk_first_start.dart';
-import 'src/desktop/data/name_service_state.dart' show deskNameServices, deskLinkPayments;
 import 'src/desktop/data/pairing_state.dart' show deskPairingRefusalsProvider;
-import 'src/name_service/membership.dart' show nameServiceMembershipProvider;
-import 'src/name_service/payment_refusals.dart' show paymentRefusalsProvider;
-import 'src/name_service/receipts.dart' show nameServiceReceiptsProvider, linkPaymentRecordsProvider;
+import 'src/payment_refusals.dart' show paymentRefusalsProvider;
 import 'src/desktop/data/desk_store.dart';
 import 'src/desktop/data/file_dialogs.dart';
 import 'src/desktop/data/files.dart';
@@ -111,7 +109,7 @@ Future<void> main(List<String> args) async {
     await startServices();
     final DeskWindow? window = await SystemDeskWindow.init() ?? await MacDeskWindow.init();
     await placeDeskWindow(null);
-    runApp(ProviderScope(overrides: [launch, announcementsPlatformProvider.overrideWithValue('desktop'), announcementsFeedProvider.overrideWithValue(null), nameServiceMembershipProvider.overrideWith((ref) => ref.watch(deskNameServices.membership)), paymentRefusalsProvider.overrideWith((ref) => ref.watch(deskPairingRefusalsProvider)), nameServiceReceiptsProvider.overrideWith((ref) => ref.watch(deskNameServices.receipts)), linkPaymentRecordsProvider.overrideWith((ref) => ref.watch(deskLinkPayments)), if (deskSystemNoticesSupported) deskSystemNotifierProvider.overrideWithValue(PluginSystemNotifier()), if (window != null) deskWindowProvider.overrideWithValue(window)], child: mockShots(const DeskApp())));
+    runApp(ProviderScope(overrides: [launch, announcementsPlatformProvider.overrideWithValue('desktop'), announcementsFeedProvider.overrideWithValue(null), paymentRefusalsProvider.overrideWith((ref) => ref.watch(deskPairingRefusalsProvider)), if (deskSystemNoticesSupported) deskSystemNotifierProvider.overrideWithValue(PluginSystemNotifier()), if (window != null) deskWindowProvider.overrideWithValue(window)], child: mockShots(const DeskApp())));
     WidgetsBinding.instance.addPostFrameCallback((_) => removeSplash());
     return;
   }
@@ -119,6 +117,7 @@ Future<void> main(List<String> args) async {
     WidgetsFlutterBinding.ensureInitialized();
     await setUpDeskFileDialogs();
     deskPickFolder = () => FilePicker.getDirectoryPath(dialogTitle: 'Choose the data folder');
+    deskPickSendFolder = () => FilePicker.getDirectoryPath();
     // Before the logs and wallets ask for the support folder: Linux's own, never a stray one.
     await settleDataFolder();
     await startLogging();
@@ -236,7 +235,15 @@ Future<List<Override>> deskOverrides() async {
     service: container.read(walletServiceProvider),
     walletDir: container.read(walletDirProvider),
     secrets: secrets,
-    filesDir: () async => await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory(),
+    // Downloads, else Documents; when the system knows neither, a file send asks for a folder.
+    filesDir: () async {
+      try {
+        if (await getDownloadsDirectory() case final d?) return d;
+      } on Object catch (e) {
+        logWarn('desk', 'no downloads folder: ${e.runtimeType}');
+      }
+      return getApplicationDocumentsDirectory();
+    },
     settings: boot.settings,
     relayDirectory: directory,
     nodeDirectory: directory is NodeDirectory ? directory as NodeDirectory : null,
@@ -292,11 +299,7 @@ Future<List<Override>> deskOverrides() async {
   }
   return [
     deskApiProvider.overrideWithValue(wallet),
-    // What the rest of the app may ask of the name services the open wallet joined.
-    nameServiceMembershipProvider.overrideWith((ref) => ref.watch(deskNameServices.membership)),
     paymentRefusalsProvider.overrideWith((ref) => ref.watch(deskPairingRefusalsProvider)),
-    nameServiceReceiptsProvider.overrideWith((ref) => ref.watch(deskNameServices.receipts)),
-    linkPaymentRecordsProvider.overrideWith((ref) => ref.watch(deskLinkPayments)),
     // The balance line's dollars (overview_screen.dart), not the phone's fiat settings; none on
     // a dev build's test network.
     fiatChoiceProvider.overrideWith((ref) async => (show: preset.chain == mainnetPreset.chain, currency: 'usd')),

@@ -23,7 +23,7 @@
   "deskSetComboUse": "使用 {host}",
   "deskSetFrameBack": "钱包",
   "deskSetFrameBackTip": "返回钱包（Esc）",
-  "deskSetFrameBackTo": "返回{page}",
+  "deskSetFrameBackTo": "返回“{page}”",
   "deskSetFrameEscKey": "Esc",
   "deskSetFrameEscHint": "返回钱包",
   "deskSetFrameExperiment": "实验"

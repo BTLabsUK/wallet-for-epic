@@ -21,7 +21,7 @@ import '../../providers.dart' show defaultMinimumConfirmations;
 import '../data/state.dart';
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
-import 'keyboard.dart' show deskMenuClosed, deskMenuOpened;
+import 'keyboard.dart' show DeskMenuAnchor;
 import 'buttons.dart';
 import 'selectable.dart';
 import 'qr_zoom.dart';
@@ -577,13 +577,9 @@ class _ESelectState<T> extends State<ESelect<T>> {
       builder: (context, box) {
         // The text column of each option: the field's width less the check and trailing room.
         final width = math.max(120.u, box.maxWidth - 160.u);
-        return MenuAnchor(
+        return DeskMenuAnchor(
           controller: _controller,
-          onOpen: () {
-            deskMenuOpened();
-            _measure();
-          },
-          onClose: deskMenuClosed,
+          onOpen: _measure,
           // A click outside only closes the list: it does not also press what is under it.
           consumeOutsideTap: true,
           // The app's menu look comes from the theme's menuTheme; the list is the field's width.

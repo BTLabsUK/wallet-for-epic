@@ -1,12 +1,12 @@
 {
   "deskSetFrameTransactions": "Transaktionen",
   "deskSetTxMethods": "Methoden",
-  "deskSetTxEpicboxHint": "Zahlen und bezahlt werden über einen Epicbox-Server. Die meisten Zahlungen laufen so. Aus: Die Wallet verbindet sich mit keinem Epicbox-Server, also keine Epicbox-Zahlungen oder Rechnungen. Die anderen Methoden funktionieren weiter. Alle Wallets.",
-  "deskSetTxDirectHint": "Zahlen und bezahlt werden direkt von Wallet zu Wallet unter einer Web-Adresse (http://host:{port}), ohne Server dazwischen. Funktioniert nur, solange beide Wallets geöffnet sind; aus, solange Tor an ist. Fügt Link · HTTP zu Senden und seine Adresse zu Empfangen hinzu. Alle Wallets.",
-  "deskSetTxFileHint": "Zahlen und bezahlt werden, indem Sie eine Transaktionsdatei übergeben, ganz ohne Netzwerk. Fügt die Dateiübertragung zu Senden und die Dateischritte zu Empfangen hinzu. Alle Wallets.",
+  "deskSetTxEpicboxHint": "Liest und sendet an alte Epicbox-Adressen. Kontakte, verknüpfte Geräte, epic1-Links und Kopplung nutzen Postfächer und funktionieren weiter, wenn dies aus ist.",
+  "deskSetTxDirectHint": "Zahlungen von Wallet zu Wallet unter einer Web-Adresse (http://host:{port}), ohne Server dazwischen. Beide Wallets müssen geöffnet sein; aus, solange Tor an ist. Fügt Link · HTTP zu Senden und die zugehörige Adresse zu Empfangen hinzu. Alle Wallets.",
+  "deskSetTxFileHint": "Zahlen und bezahlt werden, indem Sie eine Zahlungsdatei übergeben, ohne Netzwerk. Fügt die Dateiübertragung zu Senden und die Dateischritte zu Empfangen hinzu. Alle Wallets.",
   "deskSetTxStart": "Standardmethode",
-  "deskSetTxStartHint": "Die Methode, mit der die Seite Senden sich öffnet. Für eine einzelne Zahlung können Sie sie auf Senden trotzdem ändern. Alle Wallets.",
-  "deskSetTxLastMethod": "Mindestens eine Zahlungsmethode bleibt eingeschaltet.",
+  "deskSetTxStartHint": "Die Methode, mit der Senden sich öffnet; sie lässt sich für jede Zahlung ändern. Alle Wallets.",
+  "deskSetTxLastMethod": "Lassen Sie mindestens eine Zahlungsmethode eingeschaltet.",
   "deskSetTxSending": "Senden",
   "deskSetTxTorPayHint": "Tor läuft nur, um Zahlungen an der Tor-Adresse zu senden und zu empfangen. Node, Kurse und Updates folgen der Einstellung unter Netzwerk & Datenschutz. Alle Wallets."
 }

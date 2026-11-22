@@ -2,11 +2,11 @@
   "deskTorPayOff": "Выкл.",
   "deskTorPayStarting": "Запуск Tor · только для платежей",
   "deskTorPayReady": "Принимает",
-  "deskTorPayBlockedNodeOnly": "Выкл. в режиме {mode}: подключается только узел.",
-  "deskTorPayBlockedKill": "Выкл. в режиме {mode}: ничего не подключается.",
+  "deskTorPayBlockedNodeOnly": "Выкл. в режиме «{mode}»: подключается только узел.",
+  "deskTorPayBlockedKill": "Выкл. в режиме «{mode}»: ничего не подключается.",
   "deskTorPayFailed": "Tor не подключился.",
   "deskTorPayFailedWhy": "Tor не подключился: {problem}.",
-  "deskTorPayRestOn": "Tor для всех подключений: вкл. (Сеть и конфиденциальность).",
-  "deskTorPayRestOff": "Tor для всех подключений: выкл. (Сеть и конфиденциальность).",
+  "deskTorPayRestOn": "Tor для всех соединений: вкл. («Сеть и приватность»).",
+  "deskTorPayRestOff": "Tor для всех соединений: выкл. («Сеть и приватность»).",
   "deskRailTorForPayments": "Для платежей"
 }

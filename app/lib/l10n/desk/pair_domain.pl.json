@@ -1,5 +1,7 @@
 {
   "deskPairDomainChecking": "Sprawdzanie {domain}…",
-  "deskPairDomainVerifiedBody": "{domain} potwierdza, że to portfel {name}. Bez porównywania słów.",
-  "deskPairVerifiedByDomain": "Zweryfikowano przez {domain}"
+  "deskPairDomainVerifiedBody": "{domain} potwierdza, że to portfel kontaktu {name}. Nie trzeba porównywać słów.",
+  "deskPairVerifiedByDomain": "Zweryfikowano przez {domain}",
+  "deskPairDomainCheckingNote": "Jeśli {domain} potwierdzi ten portfel, nie trzeba porównywać słów.",
+  "deskPairDomainRefused": "{domain} nie potwierdza tego portfela."
 }

@@ -386,9 +386,17 @@ void main() {
     });
 
     testWidgets('Epicbox off: the notice stands in the address panel\'s place', (tester) async {
-      await _open(tester, DeskRoute.receive, payments: const PaymentPrefs(epicbox: false));
+      // epic1 off too: with it on, its address is the page's code and the Epicbox panel is just gone.
+      await _open(tester, DeskRoute.receive, payments: const PaymentPrefs(epicbox: false, epic1: false));
       expect(find.byKey(const ValueKey('rx-epicbox-off')), findsOneWidget);
       expect(find.text(_l.netBlockEpicboxOff), findsOneWidget);
+      expect(find.text(_l.deskRecvEpicboxAddress), findsNothing);
+    });
+
+    testWidgets('Epicbox off with epic1 on: no Epicbox panel among the other ways', (tester) async {
+      await _open(tester, DeskRoute.receive, payments: const PaymentPrefs(epicbox: false));
+      expect(find.byKey(const ValueKey('rx-epicbox-off')), findsNothing);
+      expect(find.byKey(const ValueKey('rx-panel-epicbox')), findsNothing);
       expect(find.text(_l.deskRecvEpicboxAddress), findsNothing);
     });
 

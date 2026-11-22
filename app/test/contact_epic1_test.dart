@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // A contact's epic1 link (lib/src/contact_epic1.dart): read by shape, checked by LEPIC's
 // readLink (FakeEpic1 here, which refuses as LEPIC does), stored under its own key, and paid
-// through the epic1 flow in epic1 mode. A bare epic1 address is not payable: a line says so.
+// through the epic1 flow in epic1 mode. A bare epic1 address is payable and kept as its link.
 // Synthetic data.
 import 'dart:convert';
 import 'dart:io';
@@ -115,49 +115,51 @@ class _UnderState extends State<_Under> {
 
 void main() {
   group('reading', () {
-    test('a link and a bare address are epic1; only a link with a server is more than an address', () {
+    test('a link and a bare address are epic1; a bare address reads as its epic: link', () {
       expect(parseRecipient(_link).kind, RecipientKind.epic1);
       expect(parseRecipient(_bare).kind, RecipientKind.epic1);
       expect(parseRecipient('t$_bare').kind, RecipientKind.epic1);
       expect(parseRecipient(' $_link\n').address, _link);
-      expect(epic1AddressOnly(_bare), isTrue);
-      expect(epic1AddressOnly('epic:$_bare'), isTrue, reason: 'a link that names no server');
-      expect(epic1AddressOnly(_link), isFalse);
+      expect(epic1AsLink(_bare), 'epic:$_bare');
+      expect(epic1AsLink(' ${_bare.toUpperCase()}\n'), 'epic:${_bare.toUpperCase()}');
+      expect(epic1AsLink(_link), _link);
       expect(epic1Shaped(_box), isFalse);
       expect(parseRecipient(_box).kind, RecipientKind.epicbox);
     });
 
-    test("LEPIC's verdict: link, address alone, other network, cannot pay, invalid", () async {
+    test("LEPIC's verdict: link, other network, cannot pay, invalid", () async {
       final e1 = FakeEpic1();
       expect(await checkEpic1(e1, _link), Epic1Check.link);
-      expect(await checkEpic1(e1, _bare), Epic1Check.addressOnly);
+      expect(await checkEpic1(e1, _bare), Epic1Check.link);
       expect(e1.calls.last, 'readLink', reason: 'a bare address is read as epic:<address>');
       expect(await checkEpic1(e1, 'epic1-not-an-address'), Epic1Check.invalid);
       e1.failNext = const WalletError(kind: WalletErrorKind.epic1WrongNetwork, message: 'floonet');
       expect(await checkEpic1(e1, 't$_bare'), Epic1Check.otherNetwork);
       e1.failNext = const WalletError(kind: WalletErrorKind.epic1CannotPay, message: 'no relay');
       expect(await checkEpic1(e1, _link), Epic1Check.cannotPay);
+      e1.failNext = const WalletError(kind: WalletErrorKind.epic1OlderVersion, message: 'older version');
+      expect(await checkEpic1(e1, _bare), Epic1Check.olderVersion);
       e1.failNext = const WalletError(kind: WalletErrorKind.notAnEpic1Link, message: 'bad checksum');
       expect(await checkEpic1(e1, _bare), Epic1Check.invalid);
       // Locked: the shape alone.
       expect(await checkEpic1(null, _link), Epic1Check.link);
-      expect(await checkEpic1(null, _bare), Epic1Check.addressOnly);
+      expect(await checkEpic1(null, _bare), Epic1Check.link);
     });
 
     test('each verdict has its line; a payable link none', () {
       expect(epic1CheckText(_l, Epic1Check.link, invalid: 'x'), isNull);
-      expect(epic1CheckText(_l, Epic1Check.addressOnly, invalid: 'x'), _l.epic1AddressAlone);
       expect(epic1CheckText(_l, Epic1Check.otherNetwork, invalid: 'x'), _l.deskE1ErrWrongNetwork);
       expect(epic1CheckText(_l, Epic1Check.cannotPay, invalid: 'x'), _l.deskE1ErrCannotPay);
+      expect(epic1CheckText(_l, Epic1Check.olderVersion, invalid: 'x'), _l.deskE1ErrOlderVersion);
       expect(epic1CheckText(_l, Epic1Check.invalid, invalid: 'x'), 'x');
     });
 
-    test('the invalid-address line names epic1 links; checkRecipient says a bare address is not enough', () {
+    test('the invalid-address line names epic1 links; checkRecipient takes a bare address', () {
       expect(_l.contactsAddressInvalidAny, contains('epic1 link'));
       expect(_l.contactsAddressInvalidAnyNoTor, contains('epic1 link'));
       expect(_l.deskConErrAddressInvalid, contains('epic1 link'));
       final service = FakeWalletService(session: FakeWalletSession());
-      expect(checkRecipient(_l, service, _bare), _l.epic1AddressAlone);
+      expect(checkRecipient(_l, service, _bare), isNull);
       expect(checkRecipient(_l, service, _link), isNull);
     });
   });
@@ -239,12 +241,56 @@ void main() {
       expect(find.text(_l.netBlockMethodOff(_l.deskE1SetSwitch)), findsOneWidget);
     });
 
+    test('epic1 first: the link while epic1 is on, the other ways beside it', () {
+      final both = Contact(id: '2', name: 'F', epicbox: _box, epic1: _link);
+      final box = Contact(id: '3', name: 'B', epicbox: _box);
+      expect(contactEpic1First(both, epic1On: true), _link);
+      expect(contactEpic1First(both, epic1On: false), isNull);
+      expect(contactEpic1First(box, epic1On: true), isNull);
+      expect([for (final w in epic1OtherWays(both, null)) (w.kind, w.address)], [(RecipientKind.epicbox, _box)]);
+      expect(epic1OtherWays(Contact(id: '1', name: 'E', epic1: _link), null), isEmpty);
+    });
+
+    testWidgets('epic1 on: a contact with a link and an Epicbox address is paid by the link; Epicbox stays the other way', (tester) async {
+      final h = _Harness();
+      final fay = await h.session.saveContact(contact: Contact(id: '', name: 'Fay', epicbox: _box, epic1: _link));
+      await h.pump(tester, ContactPage(contactId: fay.id));
+      await tester.tap(find.byKey(contactPageSendKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(Epic1LinkSendScreen).evaluate().single.widget, isA<Epic1LinkSendScreen>().having((s) => s.link, 'link', _link));
+      // The review's way row: Change lists the link and Epicbox; Epicbox picked goes to Send with it.
+      await tester.tap(find.byKey(epic1OtherWayKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('epic1-other-way-0')));
+      await tester.pumpAndSettle();
+      expect(find.byType(Epic1LinkSendScreen), findsNothing);
+      final container = h.container(tester);
+      expect(container.read(shellFlowProvider), ShellFlow.send);
+      expect(container.read(sendRecipientProvider)?.text, _box);
+    });
+
+    testWidgets('epic1 off: a contact with a link and an Epicbox address is paid at the Epicbox address', (tester) async {
+      final h = _Harness(epic1: false);
+      final fay = await h.session.saveContact(contact: Contact(id: '', name: 'Fay', epicbox: _box, epic1: _link));
+      await h.pump(tester, ContactPage(contactId: fay.id));
+      await tester.tap(find.byKey(contactPageSendKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(Epic1LinkSendScreen), findsNothing);
+      final container = h.container(tester);
+      expect(container.read(shellFlowProvider), ShellFlow.send);
+      expect(container.read(sendRecipientProvider)?.text, _box);
+    });
+
     testWidgets('a contact with an Epicbox address is paid as in classic, epic1 on or off', (tester) async {
       for (final on in [true, false]) {
         final h = _Harness(epic1: on);
         final bob = await h.session.saveContact(contact: Contact(id: '', name: 'Bob', epicbox: _box));
         await h.pump(tester, ContactPage(contactId: bob.id));
         expect(tester.widget<KitButton>(find.byKey(contactPageSendKey)).onPressed, isNotNull, reason: 'epic1 on: $on');
+        await tester.tap(find.byKey(contactPageSendKey));
+        await tester.pumpAndSettle();
+        expect(find.byType(Epic1LinkSendScreen), findsNothing, reason: 'epic1 on: $on');
+        expect(h.container(tester).read(sendRecipientProvider)?.text, _box, reason: 'epic1 on: $on');
         await tester.pumpWidget(const SizedBox());
       }
     });
@@ -286,14 +332,13 @@ void main() {
       expect(find.byWidgetPredicate((w) => w is ShortAddressText && w.address == _link), findsOneWidget);
     });
 
-    testWidgets('a bare epic1 address gets its line and is not saved', (tester) async {
+    testWidgets('a bare epic1 address is saved as its epic: link', (tester) async {
       final h = _Harness();
       await h.pump(tester, _Under(key: UniqueKey(), const ContactEditScreen()));
       await fill(tester, _bare);
-      expect(find.text(_l.epic1AddressAlone), findsOneWidget);
       await tester.tap(find.text(_l.contactsSave));
       await tester.pumpAndSettle();
-      expect((await h.session.contacts()).where((c) => c.name == 'Eve'), isEmpty);
+      expect((await h.session.contacts()).singleWhere((c) => c.name == 'Eve').epic1, 'epic:$_bare');
     });
 
     testWidgets('what LEPIC refuses, and garbage, get the invalid-address line', (tester) async {

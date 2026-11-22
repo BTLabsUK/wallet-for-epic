@@ -5,7 +5,6 @@ library;
 
 import 'phone_sheet.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../errors.dart';
@@ -16,7 +15,9 @@ import '../smart_outputs.dart';
 import '../devices/phone_devices.dart' show phoneDevices;
 import '../wallet_service.dart';
 import 'common.dart';
+import 'kit/kit_copy.dart';
 import 'kit/kit_headers.dart';
+import 'kit/kit_icons.dart';
 import 'pin.dart';
 import 'settings_sections.dart' show SettingsSection, openSettingsSection;
 import 'theme/advanced.dart';
@@ -833,18 +834,13 @@ class _OutputSheet extends ConsumerWidget {
             ),
             Align(
               alignment: AlignmentDirectional.centerEnd,
-              child: TextButton.icon(
-                icon: const Icon(Icons.copy, size: 18),
-                label: Text(l.outputsCopy),
-                onPressed: () async {
-                  await Clipboard.setData(
-                    ClipboardData(text: output.commitment),
-                  );
-                  if (!context.mounted) return;
-                  ref
-                      .read(noticeProvider.notifier)
-                      .show(l.outputsCopied, level: NoticeLevel.success);
-                },
+              child: KitCopy(
+                text: () => output.commitment,
+                builder: (context, copied, copy) => TextButton.icon(
+                  icon: Icon(copied ? KitIcons.check : Icons.copy, size: 18),
+                  label: KitCopyLabel(copied: copied, idle: l.outputsCopy),
+                  onPressed: copy,
+                ),
               ),
             ),
           ],

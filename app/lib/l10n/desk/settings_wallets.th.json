@@ -11,8 +11,8 @@
   "deskSetWalletsCreate": "สร้างกระเป๋าเงิน",
   "deskSetWalletsCreateText": "กระเป๋าเงินใหม่พร้อมวลีกู้คืนใหม่",
   "deskSetWalletsImport": "นำเข้ากระเป๋าเงิน",
-  "deskSetWalletsImportText": "จาก Epic Wallet รุ่นเก่าหรือโฟลเดอร์",
+  "deskSetWalletsImportText": "จาก Epic Wallet รุ่นเก่า หรือจากโฟลเดอร์",
   "deskSetWalletsRestore": "กู้คืนจากวลีกู้คืน",
   "deskSetWalletsRestoreText": "จากวลีกู้คืน",
-  "deskSetWalletsOnComputer": "ในคอมพิวเตอร์นี้"
+  "deskSetWalletsOnComputer": "บนคอมพิวเตอร์เครื่องนี้"
 }

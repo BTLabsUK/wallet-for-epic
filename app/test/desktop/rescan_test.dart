@@ -168,7 +168,7 @@ void main() {
     expect(find.text(_l.deskSetRescanFound), findsOneWidget);
     expect(find.text(_l.deskSetRescanDeleted), findsOneWidget);
     expect(find.text(_l.deskSetRescanUnlocked), findsOneWidget);
-    expect(find.text('The balance is up to date. Unconfirmed payments were cancelled and their coins unlocked.'), findsOneWidget);
+    expect(find.text('The balance is up to date. Unconfirmed payments were cancelled and the coins unlocked.'), findsOneWidget);
     expect(find.widgetWithText(EButton, _l.deskSetRescanRecheckAgain), findsOneWidget);
   });
 
@@ -199,7 +199,7 @@ void main() {
     await run(tester, const Duration(milliseconds: 200));
     await tester.pumpAndSettle();
     expect(find.text(_l.deskSetRescanStoppedLine), findsWidgets);
-    expect(find.textContaining('Unconfirmed transactions were not deleted'), findsOneWidget);
+    expect(find.textContaining(_l.deskSetRescanNotDeleted), findsOneWidget);
     expect(find.text(_l.deskSetRescanFound), findsNothing);
   });
 

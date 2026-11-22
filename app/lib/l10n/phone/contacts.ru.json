@@ -1,14 +1,14 @@
 {
-  "phoneContactsSearchHint": "Поиск или вставьте адрес",
+  "phoneContactsSearchHint": "Поиск или вставка адреса",
   "phoneContactsAtoZ": "А–Я",
   "phoneContactsNoPayments": "Платежей пока нет",
   "phoneContactsAsks": "Просит {amount}",
   "phoneContactsFaces": "Контакты",
-  "phoneContactPaired": "Связаны · платежи между вами запечатаны",
+  "phoneContactPaired": "Сопряжён · платежи запечатаны",
   "phoneContactRequest": "Запросить",
   "phoneContactsYouPaid": "Вы заплатили",
-  "phoneContactsPaidYou": "Заплатил(а) вам",
-  "phoneContactsArriving": "{count, plural, few{{count} платежа в пути} many{{count} платежей в пути} other{{count} платежа в пути}}",
+  "phoneContactsPaidYou": "Вам заплатили",
+  "phoneContactsArriving": "Платежей в пути: {count}",
   "phoneContactsNow": "Сейчас",
-  "phoneContactsWaitingAnswer": "Ждём ответа кошелька: {who}"
+  "phoneContactsWaitingAnswer": "Ожидание ответа кошелька получателя {who}"
 }

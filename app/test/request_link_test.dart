@@ -148,10 +148,14 @@ Future<void> _note(WidgetTester tester, String message) async {
 
 AddressVerdict _valid(Recipient _) => AddressVerdict.valid;
 
+/// Epicbox on, epic1 off: the address link is the classic request. With epic1 on, Receive's
+/// "Ask for an amount" makes an epic1 link and the form has no address link.
+const String _epic1Off = 'noepic1|epicbox';
+
 void main() {
   group('the form', () {
     testWidgets('asks "From anyone" with the address by default and shows the link', (tester) async {
-      final h = _Harness();
+      final h = _Harness(payments: _epic1Off);
       await h.pump(tester, const InvoiceRequestScreen());
       expect(find.descendant(of: find.byKey(requestPayerKey), matching: find.text(_l.phoneRecvFromAnyone)), findsOneWidget);
       expect(find.byKey(requestShowLinkKey), findsOneWidget);
@@ -160,7 +164,7 @@ void main() {
     });
 
     testWidgets('shows one still code of the address with the amount; nothing is requested, nothing to scan back', (tester) async {
-      final h = _Harness();
+      final h = _Harness(payments: _epic1Off);
       await h.pump(tester, const _Entry());
       await tester.tap(find.text('entry'));
       await tester.pumpAndSettle();
@@ -184,7 +188,7 @@ void main() {
     });
 
     testWidgets('the payer picker still offers the animated code', (tester) async {
-      final h = _Harness();
+      final h = _Harness(payments: _epic1Off);
       await h.pump(tester, const InvoiceRequestScreen());
       await tester.tap(find.byKey(requestPayerKey));
       await tester.pumpAndSettle();
@@ -205,7 +209,7 @@ void main() {
 
   group('Receive', () {
     testWidgets('offers Ask for amount without invoices when the address is there', (tester) async {
-      final h = _Harness();
+      final h = _Harness(payments: _epic1Off);
       h.session.invoicesSupported = false;
       await h.pump(tester, const SlotScaffold(body: ReceiveView()));
       expect(find.byKey(receiveRequestKey), findsOneWidget);

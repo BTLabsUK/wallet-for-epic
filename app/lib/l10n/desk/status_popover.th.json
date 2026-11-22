@@ -3,5 +3,5 @@
   "deskStatusOn": "เปิด",
   "deskStatusHeight": "ความสูง",
   "deskStatusVersion": "เวอร์ชัน",
-  "deskStatusRecheckHint": "ถ้าจำนวนเงินดูไม่ถูกต้อง กระเป๋าเงินจะอ่านเชนใหม่อีกครั้ง"
+  "deskStatusRecheckHint": "ถ้าจำนวนดูไม่ถูกต้อง กระเป๋าเงินจะอ่านบล็อกเชนอีกครั้ง"
 }

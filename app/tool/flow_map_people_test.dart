@@ -27,15 +27,14 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:epic_wallet/src/connection_grace.dart' show connectionGraceLengthProvider;
-import 'package:epic_wallet/src/name_service/payment_refusals.dart' show paymentRefusalsProvider;
+import 'package:epic_wallet/src/payment_refusals.dart' show paymentRefusalsProvider;
 import 'package:epic_wallet/src/settings_file/host_settings.dart';
 import 'package:epic_wallet/src/desktop/data/mock_hosts.dart';
 import 'package:epic_wallet/src/app.dart';
-import 'package:epic_wallet/src/contacts.dart' show contactsProvider;
 import 'package:epic_wallet/src/mock_fixtures.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
-import 'package:epic_wallet/src/onion_notice.dart' show onionNoticeKey, onionNoticeSeen;
+import 'package:epic_wallet/src/address_notice.dart' show newWalletNoticesSeen;
 import 'package:epic_wallet/src/pairing_providers.dart' show pairingRefusalsProvider;
 import 'package:epic_wallet/src/phone_tor.dart';
 import 'package:epic_wallet/src/scan/incoming_link.dart' show incomingLinkProvider;
@@ -57,11 +56,9 @@ import 'package:epic_wallet/src/relay_switch_providers.dart'
 import 'package:epic_wallet/src/ui/kit/kit_keypad.dart' show KitKeypad;
 import 'package:epic_wallet/src/ui/common.dart'
     show epicText;
-import 'package:epic_wallet/src/trust/policy.dart' show PeerCompat, featurePairRequests;
 import 'package:epic_wallet/src/ui/contact_page.dart' show ContactPage, contactPageMoreKey;
 import 'package:epic_wallet/src/ui/invoice_request_screen.dart' show requestPayerKey;
 import 'package:epic_wallet/src/pairing_fake.dart' show fakePairingLink;
-import 'package:epic_wallet/src/pairing_providers.dart' show pairRequestsProvider;
 import 'package:epic_wallet/src/ui/pairing/pair_check.dart';
 import 'package:epic_wallet/src/ui/pairing/pair_incoming.dart';
 import 'package:epic_wallet/src/ui/pairing/pair_screen.dart';
@@ -84,12 +81,11 @@ import 'package:epic_wallet/src/ui/devices/linked_devices_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 
-import 'package:epic_wallet/src/epic1.dart' show Epic1Host, InPersonAnswerMade, InPersonCodeInfo, InPersonStage;
+import 'package:epic_wallet/src/epic1.dart' show InPersonStage;
 import 'package:epic_wallet/src/ui/in_person/in_person_entry.dart';
 import 'package:epic_wallet/src/ui/in_person/in_person_scan.dart';
 import 'package:epic_wallet/src/ui/in_person/in_person_online.dart' show inPersonOnlineKey;
-import 'package:epic_wallet/src/ui/pairing/pair_way1.dart';
-import 'package:epic_wallet/src/ui/contact_page.dart' show contactPageAddressesKey, contactPageDeleteKey, contactPageHeaderPairKey;
+import 'package:epic_wallet/src/ui/contact_page.dart' show contactPageAddressesKey, contactPageDeleteKey;
 import 'package:epic_wallet/src/ui/invoice_review_screen.dart' show RequestFileReviewScreen;
 import 'package:epic_wallet/src/epic1.dart' show FakeEpic1;
 import 'package:epic_wallet/src/ui/epic1/epic1_receive.dart' show epic1RequestInPersonKey;
@@ -488,7 +484,6 @@ class _Tour {
 
   /// The wallet opens in epic1 mode (its epic1 switch was on at unlock).
   bool epic1 = false;
-  bool unlisted = false;
 
   /// A relay offer standing from the start (level 1), as the notice shows it.
   bool relayOffer = false;
@@ -546,8 +541,8 @@ class _Tour {
     store.values['wallet.mainnet.pinSealed'] = fakeSealedPassword(_pin);
     store.values['wallet.mainnet.backedUp'] = '1';
     // A wallet made on this version: the one-time Tor address notice is already seen.
-    store.values[onionNoticeKey('mainnet', null)] = onionNoticeSeen;
-    if (epic1) session.epic1Fake = unlisted ? _UnlistedEpic1() : FakeEpic1();
+    store.values.addAll(newWalletNoticesSeen('mainnet', null));
+    if (epic1) session.epic1Fake = FakeEpic1();
     service = FakeWalletService(
       existingWallets: {_mainnetDir},
       session: session,
@@ -1093,7 +1088,6 @@ Future<DeviceService> _linkedDevices(_Tour t, {bool linked = true}) async {
           pairings: {s1: 'p-desk-1', s2: 'p-desk-2'},
           linkedAt: now.subtract(const Duration(days: 3)),
           lastSeen: now.subtract(const Duration(minutes: 2)),
-          seqIn: 6,
           seqOut: 4,
         ),
       ],
@@ -1126,25 +1120,6 @@ Future<DeviceService> _linkedDevices(_Tour t, {bool linked = true}) async {
 
 
 
-/// A wallet whose mailbox is not in the shipped relay list, so "Send through this server?" asks.
-class _UnlistedEpic1 extends FakeEpic1 {
-  _UnlistedEpic1();
-
-  static const _host = Epic1Host(host: 'relay.unlisted.example', port: 443, inRelayList: false);
-
-  @override
-  Future<InPersonCodeInfo> inPersonRead(List<int> code, {required BigInt minimumConfirmations, SendOptions? options}) async {
-    final i = await super.inPersonRead(code, minimumConfirmations: minimumConfirmations, options: options);
-    return InPersonCodeInfo(slateId: i.slateId, stage: i.stage, amount: i.amount, fee: i.fee, ttlCutoff: i.ttlCutoff, mailbox: _host);
-  }
-
-  @override
-  Future<InPersonAnswerMade> inPersonReceive(List<int> code, {String? message}) async {
-    final a = await super.inPersonReceive(code, message: message);
-    return InPersonAnswerMade(txId: a.txId, slateId: a.slateId, envelope: a.envelope, armored: a.armored, mailbox: _host);
-  }
-}
-
 String _nm(String n) => 'fm-people-$n';
 
 Future<void> _more(_Tour t, Key item) async {
@@ -1160,6 +1135,8 @@ Future<void> _openCode(_Tour t, int stage) async {
 
 Future<void> _makeRequestCode(_Tour t) async {
   await t.openReceive();
+  await t.tapText(t.l.phoneRecvOther);
+  await t.tapText(t.l.phoneSettingsInPerson);
   await t.tap(find.byKey(epic1RequestInPersonKey));
   await t.tester.enterText(find.byKey(inPersonAmountKey), localDecimal(t.l, '1.5'));
   await t.frames();
@@ -1167,7 +1144,7 @@ Future<void> _makeRequestCode(_Tour t) async {
   await t.frames();
 }
 
-final Set<String> _epic1 = {'in-person', 'in-person-scan', 'in-person-online', 'in-person-review', 'in-person-server', 'in-person-pin', 'in-person-answered', 'in-person-end'};
+final Set<String> _epic1 = {'in-person', 'in-person-scan', 'in-person-online', 'in-person-review', 'in-person-pin', 'in-person-answered', 'in-person-end'};
 
 final List<(String, _Start, Future<void> Function(_Tour))> _visits = [
   ('contact-addresses', _Start.home, (t) async {
@@ -1210,37 +1187,6 @@ final List<(String, _Start, Future<void> Function(_Tour))> _visits = [
     await t.tap(find.byKey(checkNoMatchKey));
     await t.shot(_nm('pairing-mismatch'));
   }),
-  ('pairing-request-sheet', _Start.home, (t) async {
-    _pairTourContacts(t);
-    final api = t.session.pairing;
-    api.records.removeWhere((r) => r.id == 'p-bob');
-    final bob = t.session.contactsValue.indexWhere((c) => c.id == 'c2');
-    t.session.contactsValue[bob] = Contact(id: 'c2', name: 'Bob', epicbox: _bob);
-    t.service.peerCompats[_bob] = PeerCompat(
-      lastMarkedAt: DateTime.now().subtract(const Duration(days: 1)),
-      claimed: featurePairRequests,
-    );
-    await t.push(const ContactPage(contactId: 'c2'));
-    await t.tap(find.byKey(contactPageHeaderPairKey));
-    await t.shot(_nm('pairing-request-sheet'));
-  }),
-  ('pairing-requests', _Start.home, (t) async {
-    _pairTourContacts(t);
-    final api = t.session.pairing;
-    t.session.contactsValue.addAll([
-      Contact(id: 'c-dana', name: 'Dana', epicbox: _address('dana')),
-      Contact(id: 'c-erik', name: 'Erik', epicbox: _address('erik')),
-    ]);
-    api.receiveRequest(from: _address('dana'), name: 'Dana');
-    api.receiveRequest(from: _address('erik'), name: 'Erik');
-    final container = ProviderScope.containerOf(t.tester.element(find.byType(Navigator).first));
-    container.invalidate(contactsProvider);
-    await container.read(contactsProvider.future);
-    await t.push(const PairRequestsScreen());
-    await container.read(pairRequestsProvider.notifier).reload();
-    await t.frames();
-    await t.shot(_nm('pairing-requests'));
-  }),
   ('pairing-invite-gate', _Start.home, (t) async {
     final api = t.session.pairing;
     final link = api.inviteLinkFrom(name: 'Northwind Exchange', kind: PairingParty.exchange);
@@ -1264,6 +1210,8 @@ final List<(String, _Start, Future<void> Function(_Tour))> _visits = [
   }),
   ('in-person', _Start.home, (t) async {
     await t.openReceive();
+    await t.tapText(t.l.phoneRecvOther);
+    await t.tapText(t.l.phoneSettingsInPerson);
     await t.tap(find.byKey(epic1RequestInPersonKey));
     await t.shot(_nm('in-person'));
   }),
@@ -1279,11 +1227,6 @@ final List<(String, _Start, Future<void> Function(_Tour))> _visits = [
   ('in-person-review', _Start.home, (t) async {
     await _openCode(t, InPersonStage.send.index);
     await t.shot(_nm('in-person-review'));
-  }),
-  ('in-person-server', _Start.home, (t) async {
-    await _openCode(t, InPersonStage.send.index);
-    await t.tapText(t.l.deskIpReceiveButton);
-    await t.shot(_nm('in-person-server'));
   }),
   ('in-person-pin', _Start.home, (t) async {
     await _openCode(t, InPersonStage.request.index);
@@ -1372,7 +1315,6 @@ void main() {
     testWidgets('people $name', (tester) async {
       final tour = _Tour(tester, ThemeMode.dark)
         ..epic1 = _epic1.contains(name)
-        ..unlisted = name == 'in-person-server'
         ..visit = name;
       await tour.start(from);
       await visit(tour);

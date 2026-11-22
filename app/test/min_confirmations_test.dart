@@ -149,7 +149,7 @@ void main() {
     session.setMinimumConfirmationsError = refused;
     await _tap(tester, confirmationsPlusKey);
     expect(_value(tester), '6');
-    expect(container.read(noticeProvider)?.level, NoticeLevel.error);
+    expect(container.read(noticeProvider).latest?.level, NoticeLevel.error);
     expect(container.read(homeProvider).value?.summary.minimumConfirmations, BigInt.from(6));
   });
 

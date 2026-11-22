@@ -8,9 +8,6 @@ import '../l10n.dart';
 import '../models.dart' show PairingEndReason, PairingRecord, PairingState;
 import 'policy.dart';
 
-/// How long LEPIC keeps what it learned about a key that was silent since: pruned on open.
-const Duration peerCompatRetention = Duration(days: 180);
-
 /// The relationship the user has with a contact, from the address book and its pairing.
 /// [inContacts]: the contact is saved; [epicboxAddress]: its Epicbox address from the book.
 Relationship relationshipOf({
@@ -48,7 +45,6 @@ String? trustAddressOf(String? epicboxAddress, PairingRecord? pairing) => epicbo
 /// The words of a contact line, or null for none.
 String? contactLineText(AppLocalizations l, ContactLine line, String name) => switch (line.kind) {
   ContactLineKind.none => null,
-  ContactLineKind.answeredByOtherApp => l.trustLineOtherApp(name),
   ContactLineKind.notHeardSince => l.trustLineNotHeard(name, localDayMonth(l, line.since!)),
 };
 

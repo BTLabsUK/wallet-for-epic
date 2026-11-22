@@ -1,6 +1,6 @@
 {
   "phoneKitReady": "Gotowy",
-  "phoneKitReconnecting": "Łączenie ponownie",
+  "phoneKitReconnecting": "Ponowne łączenie",
   "phoneKitAvailable": "Dostępne",
   "phoneKitLeaves": "Zostaje {amount} po opłacie {fee}",
   "phoneKitBack": "Wstecz",
@@ -9,6 +9,6 @@
   "phoneKitSwapCurrency": "Zmień walutę",
   "phoneKitStepDone": "Gotowe",
   "phoneKitStepNow": "W toku",
-  "phoneKitStepLater": "Jeszcze nie rozpoczęte",
+  "phoneKitStepLater": "Nierozpoczęte",
   "phoneKitPickerSaveFailed": "Nie zapisano. Spróbuj ponownie."
 }

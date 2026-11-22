@@ -8,7 +8,7 @@ library;
 import 'dart:async';
 import 'dart:math' as math;
 
-import '../name_service/payment_refusals.dart' show paymentRefusalsProvider;
+import '../payment_refusals.dart' show paymentRefusalsProvider;
 import 'phone_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,9 +30,9 @@ import 'invoice_request_screen.dart' show InvoiceRequestScreen;
 import 'kit/kit_avatar.dart';
 import 'kit/kit_button.dart';
 import 'kit/kit_chip.dart';
+import 'kit/kit_copy.dart';
 import 'kit/kit_corner_marks.dart';
 import 'kit/kit_group.dart';
-import 'kit/kit_headers.dart' show KitIconButton;
 import 'kit/kit_icons.dart';
 import 'kit/kit_sheet.dart' show KitSheet, showKitSheet;
 import 'kit/kit_support.dart';
@@ -53,10 +53,8 @@ import 'contacts_screen.dart';
 import 'history_screen.dart' show HistoryScreen;
 import 'method_names.dart';
 import 'pairing/contact_pairing_block.dart';
-import 'pairing/name_service_parts.dart' show NameServiceBlock;
 import 'pairing/pair_check.dart';
 import 'pairing/pair_screen.dart';
-import 'pairing/pair_way1.dart' show pairWithContact;
 import 'pairing/pairing_parts.dart';
 import 'pairing/pairing_notices.dart' show pairingContactNoticeTag, pairingNewsOnScreen;
 import 'scan_route.dart' show sendPayments;
@@ -65,8 +63,9 @@ import 'theme/logo_qr.dart';
 import 'theme/epic1_mark.dart' show Epic1Glyph;
 import 'theme/tokens.dart';
 import 'tip.dart';
+import '../contact_epic1.dart' show contactEpic1First;
 import 'epic1/epic1_common.dart' show contactHasClassicWay;
-import 'epic1/epic1_send.dart' show openEpic1LinkSend;
+import 'epic1/epic1_send.dart' show epic1OtherWays, openEpic1LinkSend;
 
 /// Keys of the contact page, for tests.
 const Key contactPageSendKey = ValueKey('contact-page-send');
@@ -200,8 +199,7 @@ class _PaymentBubble extends ConsumerWidget {
       target: target,
       now: now,
       who: name,
-      pairedWith: txPayeeName(ref, tx),
-      paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
+      pairedWith: txMailboxName(ref, tx),
     );
     final date = shortDate(l, localTime(tx.timeUnix), now);
     final signed = display.hidden ? hiddenAmount : '${outgoing ? minusSign : '+'}${displayEpic(amount)}';
@@ -214,7 +212,6 @@ class _PaymentBubble extends ConsumerWidget {
             now: now,
             who: name,
             target: target,
-            paused: ref.watch(pairNetProvider) == PairNet.epicboxOff,
             killSwitch: NetGate.killSwitch,
             clockAt: true,
           )
@@ -454,13 +451,22 @@ class _ContactPageState extends ConsumerState<ContactPage> {
     return all?.where((c) => c.id == widget.contactId).firstOrNull ?? (all == null ? widget.initial : null);
   }
 
-  /// Send with the contact's address whose method is on (Epicbox, Tor, HTTP), as Send picks it;
-  /// a contact with no address, through its pairing's mailbox.
-  /// A contact with only an epic1 link is paid by the link (the header offers Send only while
-  /// epic1 is on).
+  /// Send: by the contact's epic1 link while epic1 is on ([contactEpic1First]), its other ways
+  /// under the review's Change. Else with the contact's address whose method is on (Epicbox,
+  /// Tor, HTTP), as Send picks it; a contact with no address, through its pairing's mailbox. A
+  /// contact with only an epic1 link has no Send while epic1 is off.
   void _send(Contact contact, PairingRecord? pairing) {
-    if (contact.epic1 != null && !contactHasClassicWay(contact, pairing)) {
-      unawaited(openEpic1LinkSend(context, contact.epic1!));
+    if (contactEpic1First(contact, epic1On: ref.read(epic1OnProvider)) case final link?) {
+      unawaited(openEpic1LinkSend(
+        context,
+        link,
+        name: contact.name,
+        others: epic1OtherWays(contact, pairing),
+        onOther: (w) {
+          if (!mounted) return;
+          showShellFlow(context, ShellFlow.send, recipient: w.address, pairingTo: w.pairingId);
+        },
+      ));
     } else if (pairing != null && contact.methodKinds.isEmpty) {
       showShellFlow(context, ShellFlow.send, pairingTo: pairing.id);
     } else {
@@ -573,9 +579,12 @@ class _ContactPageState extends ConsumerState<ContactPage> {
                           icon: KitIcons.receive,
                           kind: KitButtonKind.quiet,
                           semanticsId: TrustIds.contactRequest,
-                          onPressed: () => Navigator.of(context).push<void>(
-                            MaterialPageRoute<void>(builder: (_) => InvoiceRequestScreen(pairingId: pairing.id)),
-                          ),
+                          // Requests go only to a verified contact: before that, Ask checks the words.
+                          onPressed: pairing.state == PairingState.verified
+                              ? () => Navigator.of(context).push<void>(
+                                  MaterialPageRoute<void>(builder: (_) => InvoiceRequestScreen(pairingId: pairing.id)),
+                                )
+                              : () => _openCheck(pairing),
                         ),
                       ),
                   ],
@@ -687,15 +696,10 @@ class _ContactPageState extends ConsumerState<ContactPage> {
                             ),
                             _Payments(contact: contact, pairing: pairing),
                             const SizedBox(height: 8),
-                            // A contact that takes no payments: its own card first, then Pairing. Addresses are in the menu.
-                            if (noPayments && pairs && pairing != null && !pairing.ended) NameServiceBlock(pairingId: pairing.id, label: contact.name),
                             // A settled pairing is in the menu's Pairing sheet; one that asks something stays here.
                             if (pairingOnPage) ...[
                               PairSection(l.contactPairing),
                               ContactPairingBlock(contact: contact, pairing: pairing, pending: pending, busy: _busy, run: _run, onPair: () => _pair(contact)),
-                              // A service the user paired with and took a name from: Pay me as @name · since, the
-                              // picture code and Leave, or the button that turns it on.
-                              if (!noPayments && pairing != null && !pairing.ended) NameServiceBlock(pairingId: pairing.id, label: contact.name),
                             ],
                             // The compatibility line (trust policy): one sentence, never a badge; a plain
                             // contact's key can answer as another wallet app with pairing off too.
@@ -730,8 +734,8 @@ class _ContactPageState extends ConsumerState<ContactPage> {
     );
   }
 
-  /// The pairing as a sheet from the "…" menu: the block and, for a contact that takes payments,
-  /// its name-service card. It follows the providers, so a removed pairing shows Pair again.
+  /// The pairing as a sheet from the "…" menu. It follows the providers, so a removed pairing
+  /// shows Pair again.
   void _showPairing(Contact contact) {
     showKitSheet<void>(
       context: context,
@@ -742,7 +746,6 @@ class _ContactPageState extends ConsumerState<ContactPage> {
             final c = ref.watch(contactsProvider).value?.where((e) => e.id == contact.id).firstOrNull ?? contact;
             final pairing = ref.watch(contactPairingProvider(c.id));
             final pending = pairing == null || pairing.ended ? ref.watch(contactPendingPairingProvider(c.id)) : null;
-            final noPayments = ref.watch(paymentRefusalsProvider).refusesPayments(pairingId: pairing?.id, address: c.epicbox);
             return ValueListenableBuilder<bool>(
               valueListenable: _busyNote,
               builder: (context, busy, _) => Padding(
@@ -752,7 +755,6 @@ class _ContactPageState extends ConsumerState<ContactPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     ContactPairingBlock(contact: c, pairing: pairing, pending: pending, busy: busy, run: _run, onPair: () => _pair(c)),
-                    if (!noPayments && pairing != null && !pairing.ended) NameServiceBlock(pairingId: pairing.id, label: c.name),
                   ],
                 ),
               ),
@@ -763,8 +765,8 @@ class _ContactPageState extends ConsumerState<ContactPage> {
     );
   }
 
-  /// Pair: the request sheet when a request can go, else the Pair screen for the contact.
-  void _pair(Contact contact) => pairWithContact(context, ref, contact);
+  /// Pair: the Pair screen for the contact.
+  void _pair(Contact contact) => _showMyCode(contact);
 
   void _showMyCode(Contact contact) => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => PairScreen(contact: contact)));
 
@@ -1091,14 +1093,13 @@ class _Addresses extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    KitChip(recipientMethodWord(l, kind)),
-                    const Spacer(),
-                    KitIconButton(
-                      icon: KitIcons.copy,
+                    // The longer Receive names ("Legacy Epicbox address") shorten before Copy moves.
+                    Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: KitChip(contactAddressLabel(l, kind)))),
+                    KitCopyIconButton(
+                      text: () => contact.addressOf(kind),
                       label: l.contactCopyAddress(recipientMethodWord(l, kind)),
                       color: t.accentText,
                       semanticsId: TrustIds.contactCopyAddress,
-                      onPressed: () => copyText(context, contact.addressOf(kind)!, l.contactsCopied),
                     ),
                   ],
                 ),
@@ -1204,12 +1205,7 @@ class _CodeSheetState extends State<_CodeSheet> {
             child: Row(
               children: [
                 Expanded(child: MarkedAddress(address, selectable: true)),
-                IconButton(
-                  tooltip: l.commonCopy,
-                  color: t.accentText,
-                  icon: const Icon(Icons.copy, size: 20),
-                  onPressed: () => copyText(context, address, l.contactsCopied),
-                ),
+                KitCopyIconButton(text: () => address, label: l.commonCopy, color: t.accentText, bare: true),
               ],
             ),
           ),

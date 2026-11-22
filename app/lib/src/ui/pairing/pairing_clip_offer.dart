@@ -4,10 +4,8 @@
 /// Paste finish link, Paste link, the field's paste icon), never by itself.
 library;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../l10n.dart';
 import '../../slate_files.dart';
 import '../common.dart';
 
@@ -16,14 +14,13 @@ import '../common.dart';
 /// top, pasted, leaves the next screen to that step, which moves on by itself.
 final Map<String, bool Function()> pairingStepsOnScreen = {};
 
-/// Shares one of the three messages ([text]) on the share sheet, or copies it with [copy] or
-/// where there is none.
-Future<void> sharePairingMessage(BuildContext context, WidgetRef ref, String text, {bool copy = false}) async {
-  final l = context.l10n;
+/// Shares one of the three messages ([text]) on the share sheet. Where there is none the screen
+/// shows a copy button instead (`KitCopyButton`), which says Copied in place.
+Future<void> sharePairingMessage(WidgetRef ref, String text) async {
   final files = ref.read(slateFilesProvider);
-  if (copy || !files.canShareText) {
-    await copySecretText(context, text, l.pairMessageCopied);
-  } else {
+  if (files.canShareText) {
     await files.shareText(text);
+  } else {
+    await copySecretText(text);
   }
 }

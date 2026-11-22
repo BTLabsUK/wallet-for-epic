@@ -10,7 +10,7 @@ import 'notice_digest.dart';
 /// "3 new updates": the folded line.
 String noticeDigestText(AppLocalizations l, NoticeDigest digest) => l.noticeDigestNew(digest.total);
 
-/// One line per kind of [digest]: "2 invoices", "1 withdrawal", "2 invoices paid".
+/// One line per kind of [digest]: "2 invoices", "2 invoices paid".
 typedef DigestItem = ({HeldKind kind, int count, String text, DigestPlace place});
 
 /// The lines the digest unfolds into, in [HeldKind] order; a kind that is never counted
@@ -24,7 +24,6 @@ List<DigestItem> noticeDigestItems(AppLocalizations l, NoticeDigest digest) => [
 
 String? _part(AppLocalizations l, HeldKind kind, int count) => switch (kind) {
   HeldKind.invoice => l.noticeDigestInvoices(count),
-  HeldKind.withdrawal => l.noticeDigestWithdrawals(count),
   HeldKind.paid => l.noticeDigestPaid(count),
   HeldKind.expired => l.noticeDigestExpired(count),
   HeldKind.withdrawn => l.noticeDigestWithdrawn(count),

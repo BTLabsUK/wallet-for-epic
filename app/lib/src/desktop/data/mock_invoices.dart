@@ -399,14 +399,6 @@ class InvoiceProto {
     _changed();
   }
 
-  /// The payer's wallet cannot pay invoices and sends the oldest waiting request back.
-  void payerBounces() {
-    final r = _oldestWaiting;
-    if (r == null) return;
-    _setReq(r.slateId, (x) => x.copyWith(state: RequestState.bounced, answeredAt: now));
-    _changed();
-  }
-
   /// A payment for the newest request that ended unpaid arrives late: refused, nothing moves.
   void lateReply() {
     final r = sent.where((x) => x.state.endedUnpaid).firstOrNull;

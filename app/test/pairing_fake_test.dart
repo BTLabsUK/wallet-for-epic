@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // The fake pairing engine (RFC 0002, pairing v3) the screens, the tour and the web preview
-// run on: the standing invite, requests to a contact and their answers, the states a pairing
-// goes through (Waiting until heard, Paired, Verified, Ended with its reason), the request
-// filter, the mismatch hold, crossed invites, the attach rules, and the backup.
+// run on: the standing invite and its answers, the states a pairing goes through (Waiting
+// until heard, Paired, Verified, Ended with its reason), the mismatch hold, crossed invites,
+// the attach rules, and the backup.
 import 'package:epic_wallet/src/history/domain_check_book.dart' show DomainStatus;
 import 'package:epic_wallet/src/pairing_fake.dart';
 import 'package:epic_wallet/src/pairing_providers.dart' show repostWaitingSends, waitingSendKeys;
@@ -110,7 +110,7 @@ void main() {
     test('the other side: the invite read, answered, and confirmed as paired', () async {
       final link = api.inviteLinkFrom(name: 'Northwind', kind: PairingParty.exchange);
       final preview = await api.openInvite(link);
-      expect((preview.name, preview.kind, preview.isRequest), ('Northwind', PairingParty.exchange, false));
+      expect((preview.name, preview.kind), ('Northwind', PairingParty.exchange));
       final answered = await api.acceptInvite(token: preview.token, name: 'Alex');
       expect(answered.state, PairingState.pendingReply);
       api.confirmAnswer(answered.id);
@@ -150,113 +150,21 @@ void main() {
       final preview = await api.openInvite(api.inviteLinkFrom(name: 'Anna'));
       final answered = await api.acceptInvite(token: preview.token, name: 'Alex');
       now = now.add(const Duration(hours: 2));
-      expect(await api.collect(), 1);
+      await api.deliveryWake();
       expect(await api.pairing(answered.id), isNull);
-    });
-  });
-
-  group('Way 1, a request to a contact', () {
-    test('only to a proven peer, never twice, and the answer must come from that address', () async {
-      await expectLater(api.requestPairing(toAddress: _anna, name: 'Alex', contactId: 'c1'), _failure(PairingFailure.peerNotProven));
-      api.provenPeers.add(_anna);
-      final sent = await api.requestPairing(toAddress: _anna, name: 'Alex', contactId: 'c1');
-      expect((sent.state, sent.way, sent.expectAddress, sent.contactId), (PairingState.pendingInvite, PairingWay.request, _anna, 'c1'));
-      expect(api.standing, isNull, reason: 'a request carries its own invite, never the standing one');
-      expect(pairingsInContacts(await api.pairings()).single.id, sent.id, reason: 'a sent request is a row');
-      await expectLater(api.requestPairing(toAddress: _anna, name: 'Alex'), _failure(PairingFailure.inProgress));
-      // An answer from another wallet stores nothing.
-      final events = <PairingEvent>[];
-      api.events().listen(events.add);
-      expect(api.answerInvite(sent.id, name: 'Mallory', fromAddress: _tom), isNull);
-      await pumpEventQueue();
-      expect(events.single.failure, PairingFailure.otherWallet);
-      expect(await api.pairing(sent.id), isNull);
-    });
-
-    test('answered by the expected address: Waiting, then Verified once heard, no words needed', () async {
-      api.provenPeers.add(_anna);
-      final sent = await api.requestPairing(toAddress: _anna, name: 'Alex', contactId: 'c1');
-      api.answerInvite(sent.id, name: 'Anna', fromAddress: _anna);
-      var r = (await api.pairing(sent.id))!;
-      expect(r.state, PairingState.waiting);
-      api.hear(sent.id);
-      r = (await api.pairing(sent.id))!;
-      expect((r.state, r.paymentsAddress), (PairingState.verified, _anna));
-      await expectLater(api.requestPairing(toAddress: _anna, name: 'Alex'), _failure(PairingFailure.alreadyUsed));
-    });
-
-    test('Epicbox off or a failed post: nothing stored', () async {
-      api.provenPeers.add(_anna);
-      api.epicboxOff = true;
-      await expectLater(api.requestPairing(toAddress: _anna, name: 'Alex'), _failure(PairingFailure.relayUnreachable));
-      api.epicboxOff = false;
-      api.relayUnreachable = true;
-      await expectLater(api.requestPairing(toAddress: _anna, name: 'Alex'), throwsA(isA<WalletError>().having((e) => e.kind, 'kind', WalletErrorKind.transportFailed)));
-      expect(await api.pairings(), isEmpty);
-    });
-
-    test('the receiving side: a request is stored, one per sender, newer replaces, dismissed hides until a newer one', () async {
-      final events = <PairingEvent>[];
-      api.events().listen(events.add);
-      final first = api.receiveRequest(from: _anna, name: 'Anna')!;
-      await pumpEventQueue();
-      expect((events.single.kind, events.single.requestId, events.single.sender), (PairingEventKind.requested, first.id, _anna));
-      expect(api.receiveRequest(from: _anna, name: 'Anna', expiresIn: const Duration(days: 6)), isNull, reason: 'not newer');
-      await api.dismissRequest(first.id);
-      expect(await api.requests(), isEmpty);
-      now = now.add(const Duration(hours: 1));
-      final newer = api.receiveRequest(from: _anna, name: 'Anna')!;
-      expect((await api.requests()).single.id, newer.id, reason: 'a newer request shows again');
-      // Accepting a dismissed copy (forwarded by the other device) is refused.
-      final dismissed = await api.openInvite(first.inviteLink);
-      await expectLater(api.acceptInvite(token: dismissed.token, name: 'Alex'), _failure(PairingFailure.inviteDismissed));
-    });
-
-    test('the app shows requests from contacts only', () {
-      final a = api.receiveRequest(from: _anna, name: 'Anna')!;
-      api.receiveRequest(from: _tom, name: 'Tom');
-      final shown = requestsFromContacts(api.requestList, {epicboxKey(_anna)});
-      expect(shown.map((r) => r.id), [a.id]);
-    });
-
-    test('a request answered on the linked device: hidden here, with the device named', () async {
-      final events = <PairingEvent>[];
-      api.events().listen(events.add);
-      final q = api.receiveRequest(from: _anna, name: 'Anna')!;
-      await api.requestHandledOn(q.id, 'Desktop');
-      await pumpEventQueue();
-      expect(await api.requests(), isEmpty);
-      expect((events.last.kind, events.last.name, events.last.requestId), (PairingEventKind.pairedElsewhere, 'Desktop', q.id));
-    });
-
-    test('answering a request: the preview carries the sender, the answer expects it, both verified at the confirm', () async {
-      final q = api.receiveRequest(from: _anna, name: 'Anna')!;
-      final preview = await api.openRequest(q.id);
-      expect((preview.fromAddress, preview.requestId, preview.isRequest), (_anna, q.id, true));
-      final answered = await api.acceptInvite(token: preview.token, name: 'Alex', contactId: 'c1');
-      expect((answered.expectAddress, answered.way), (_anna, PairingWay.request));
-      expect(await api.requests(), isEmpty, reason: 'answered, no longer listed');
-      api.confirmAnswer(answered.id);
-      final r = (await api.pairing(answered.id))!;
-      expect((r.state, r.paymentsAddress), (PairingState.verified, _anna));
-    });
-
-    test('a request from a key with a live pairing is dropped', () async {
-      api.seedPaired(name: 'Anna', paymentsAddress: _anna);
-      expect(api.receiveRequest(from: _anna, name: 'Anna'), isNull);
     });
   });
 
   group('crossed invites', () {
     test('the wallet with the lower key keeps its own; the other answers and withdraws', () async {
-      api.provenPeers.add(_anna);
-      final own = await api.requestPairing(toAddress: _anna, name: 'Alex', contactId: 'c1');
+      final own = PairingRecord(id: 'own', state: PairingState.pendingInvite, way: PairingWay.link, inviter: true, createdAt: now, contactId: 'c1', expectAddress: _anna);
+      api.seed(own);
       final theirs = await api.openInvite(api.inviteLinkFrom(name: 'Anna', from: _anna));
-      // This wallet's key is the lower one: its own request wins, the answer is refused.
+      // This wallet's key is the lower one: its own code wins, the answer is refused.
       api.ownAddress = 'es${'1' * 50}@epicbox.epiccash.com';
       await expectLater(api.acceptInvite(token: theirs.token, name: 'Alex'), _failure(PairingFailure.crossed));
       expect(await api.pairing(own.id), isNotNull);
-      // The higher key: the answer goes ahead and the own request is withdrawn.
+      // The higher key: the answer goes ahead and the own code is withdrawn.
       api.ownAddress = 'es${'z' * 50}@epicbox.epiccash.com';
       final events = <PairingEvent>[];
       api.events().listen(events.add);
@@ -344,6 +252,12 @@ void main() {
       await expectLater(api.requestPayment(id: shop.id, amount: BigInt.one), _failure(PairingFailure.refusesInvoices));
       expect(api.calls, isNot(contains('request')));
     });
+
+    test('an invoice to a contact whose words were not checked is refused by that reason', () async {
+      final anna = api.seedPaired(name: 'Anna', state: PairingState.paired, paymentsAddress: _anna);
+      await expectLater(api.requestPayment(id: anna.id, amount: BigInt.one), _failure(PairingFailure.notVerified));
+      expect(api.calls, isNot(contains('request')));
+    });
   });
 
   group('attach', () {
@@ -380,8 +294,7 @@ void main() {
     api.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', peerVerifiedAt: now);
     api.seedPaired(id: 'p2', name: 'Waiting', state: PairingState.waiting);
     api.seedPaired(id: 'p3', name: 'Gone', state: PairingState.ended);
-    api.provenPeers.add(_tom);
-    await api.requestPairing(toAddress: _tom, name: 'Alex');
+    api.seed(PairingRecord(id: 'p4', state: PairingState.pendingInvite, way: PairingWay.link, inviter: true, createdAt: now));
     final backup = api.exportBackup();
     expect((backup!['records'] as List).map((r) => (r as Map)['id']), ['p1']);
     final other = FakeWalletSession().pairing;
@@ -459,7 +372,6 @@ void main() {
     expect(api.supported, isFalse);
     await expectLater(api.standingCode(name: 'x'), throwsA(isA<WalletError>()));
     expect(await api.pairings(), isEmpty);
-    expect(await api.requests(), isEmpty);
     expect(const NoPairing().supported, isFalse);
   });
 

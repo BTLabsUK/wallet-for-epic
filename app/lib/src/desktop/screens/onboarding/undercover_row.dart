@@ -25,8 +25,8 @@ Future<void> showUndercoverHelp(BuildContext context) => showEDialog<void>(
   },
 );
 
-/// Tor only from the start: a hairline and one quiet line (the Tor mark, lit when on, the name,
-/// its ⓘ; the line is the toggle).
+/// Tor only from the start: one quiet line (the Tor mark, lit when on, the name, its ⓘ; the
+/// line is the toggle), at the start of the column under Welcome's ways in.
 class DeskUndercoverRow extends StatelessWidget {
   const DeskUndercoverRow({super.key, required this.value, required this.onChanged});
 
@@ -39,16 +39,15 @@ class DeskUndercoverRow extends StatelessWidget {
     final l = context.l10n;
     final title = l.undercoverTitle;
     final onChanged = this.onChanged;
-    // A hairline, then one quiet centred line: the Tor mark, dim while off and lit when on,
-    // "Tor only" and its ⓘ. The line is the toggle: a click, or Enter or Space once focused.
+    // One quiet line: the Tor mark, dim while off and lit when on, "Tor only" and its ⓘ.
+    // The line is the toggle: a click, or Enter or Space once focused.
     void toggle() => onChanged?.call(!value);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Divider(height: 1, thickness: 1, color: c.line),
-        SizedBox(height: Sp.x2),
-        Center(
+        Align(
+          alignment: AlignmentDirectional.centerStart,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

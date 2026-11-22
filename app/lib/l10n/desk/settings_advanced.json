@@ -43,7 +43,7 @@
   "@deskSetAdvRecheck": {
     "description": "Advanced switch: recheck balance from a height, delete unconfirmed, restore from a height."
   },
-  "deskSetAdvRecheckHint": "Lets Recheck balance also drop unconfirmed transactions. Restore offers a start block to everyone, whatever this says.",
+  "deskSetAdvRecheckHint": "Lets Recheck balance also cancel unconfirmed payments. Restore offers a start block to everyone, whatever this says.",
   "@deskSetAdvRecheckHint": {
     "description": "Hover card of the Recheck from a height switch on the Advanced page."
   },

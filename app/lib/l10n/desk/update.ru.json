@@ -4,7 +4,7 @@
   "deskUpdOpensPage": "Открывает страницу загрузки",
   "deskUpdDownloading": "Загрузка: {percent} %",
   "deskUpdRestart": "Перезапустить и обновить",
-  "deskUpdReady": "{version} готова",
+  "deskUpdReady": "Версия {version} готова",
   "deskUpdRestartHint": "Приложение закроется, установит обновление и откроется снова.",
   "deskUpdFailed": "Не удалось скачать обновление",
   "deskUpdTryAgain": "Повторить",
@@ -22,6 +22,5 @@
   "deskUpdLater": "Позже",
   "deskUpdOpenDmg": "Открыть образ диска",
   "deskUpdDmgHint": "Приложение закроется и откроется образ диска: перетащите BT Wallet в «Программы» и замените старую версию. Epic Cash Desktop, если он там есть, переместите в Корзину.",
-  "deskUpdStripAct": "Обновить",
-  "deskUpdStripHide": "Скрыть до следующей версии"
+  "deskUpdStripAct": "Обновить"
 }

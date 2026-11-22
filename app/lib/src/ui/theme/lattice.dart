@@ -6,6 +6,7 @@
 library;
 
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
@@ -210,4 +211,108 @@ class LatticePainter extends CustomPainter {
   @override
   bool shouldRepaint(LatticePainter old) =>
       old.color != color || old.strength != strength || old.cell != cell || old.vignette != vignette || old.gain != gain;
+}
+
+/// Where the first-run mesh is strongest on the phone (right of the middle, in the upper
+/// third) and how far it reaches, as shares of the width and the height.
+const Alignment meshFocusPhone = Alignment(.4, -.4);
+const Size meshReachPhone = Size(.95, .46);
+
+/// The same on the desktop: behind the right column of the Welcome screen.
+const Alignment meshFocusDesktop = Alignment(.42, -.04);
+const Size meshReachDesktop = Size(.36, .6);
+
+/// The mesh's line alpha at its strongest, for the dark and the light theme. Faint by
+/// design: the lines blend into the ground and are gone well before the edges.
+double meshAlpha({required bool dark}) => dark ? .08 : .075;
+
+/// The first-run mesh: the lattice's hexes as plain lines of one weight with a small node on
+/// each corner, strongest at [focus] and fading out in a long soft falloff that ends [reach]
+/// (shares of the width and the height) away from it. The ground of Welcome and of the steps
+/// that follow it (PIN, phrase, restore), on the phone and the desktop. [color] carries the
+/// alpha of the strongest point. Painted on the canvas it is given: no background of its own.
+void paintHexMesh(
+  Canvas canvas,
+  Size size, {
+  required Color color,
+  required double cell,
+  required Alignment focus,
+  required Size reach,
+}) {
+  if (size.isEmpty || color.a <= 0) return;
+  final area = Offset.zero & size;
+  final r = cell, hw = math.sqrt(3) * r, vs = 1.5 * r;
+  final c = focus.alongSize(size);
+  final rx = reach.width * size.width, ry = reach.height * size.height;
+  if (rx <= 0 || ry <= 0) return;
+  // Only the hexes the falloff can reach.
+  final box = Rect.fromLTRB(c.dx - rx, c.dy - ry, c.dx + rx, c.dy + ry).intersect(area);
+  if (box.isEmpty) return;
+  final lines = Path();
+  final nodes = Path();
+  // Each hex draws its upper left, upper right and right edge, and the nodes at its top and
+  // upper right corner: every edge and every corner of the lattice once.
+  final jFrom = (box.top / vs).floor() - 1, jTo = (box.bottom / vs).ceil() + 1;
+  final iFrom = (box.left / hw).floor() - 1, iTo = (box.right / hw).ceil() + 1;
+  for (var j = jFrom; j <= jTo; j++) {
+    for (var i = iFrom; i <= iTo; i++) {
+      // Corners on whole pixels: an upright edge then lies between two pixel columns and draws
+      // as soft as the slanted ones (at a random offset some would be crisp, some not).
+      final x = i * hw + (j.isOdd ? hw / 2 : 0), cy = j * vs;
+      final cx = x.roundToDouble(), left = (x - hw / 2).roundToDouble(), right = (x + hw / 2).roundToDouble();
+      lines
+        ..moveTo(left, cy - r / 2)
+        ..lineTo(cx, cy - r)
+        ..lineTo(right, cy - r / 2)
+        ..lineTo(right, cy + r / 2);
+      nodes
+        ..addRect(Rect.fromLTWH(cx - 1, cy - r - 1, 2, 2))
+        ..addRect(Rect.fromLTWH(right - 1, cy - r / 2 - 1, 2, 2));
+    }
+  }
+  final solid = color.withValues(alpha: 1);
+  canvas
+    ..save()
+    ..clipRect(box)
+    ..saveLayer(box, Paint()..color = color)
+    ..drawPath(
+      lines,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = solid.withValues(alpha: .62),
+    )
+    ..drawPath(nodes, Paint()..color = solid)
+    // The falloff: an ellipse around the focus, full in the middle, a long tail to nothing.
+    ..translate(c.dx, c.dy)
+    ..scale(rx, ry)
+    ..drawRect(
+      Rect.fromLTRB(-2, -2, 2, 2),
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = ui.Gradient.radial(
+          Offset.zero,
+          1,
+          const [Color(0xFF000000), Color(0xB3000000), Color(0x47000000), Color(0x00000000)],
+          const [0, .3, .62, 1],
+        ),
+    )
+    ..restore()
+    ..restore();
+}
+
+/// Paints [paintHexMesh] over the space it is given.
+class HexMeshPainter extends CustomPainter {
+  const HexMeshPainter({required this.color, required this.cell, required this.focus, required this.reach});
+
+  final Color color;
+  final double cell;
+  final Alignment focus;
+  final Size reach;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintHexMesh(canvas, size, color: color, cell: cell, focus: focus, reach: reach);
+
+  @override
+  bool shouldRepaint(HexMeshPainter old) => old.color != color || old.cell != cell || old.focus != focus || old.reach != reach;
 }

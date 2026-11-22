@@ -117,10 +117,6 @@
   "@deskBarCopyBuild": {
     "description": "App menu item (title bar): copies the running build (version, rebuild, commit, core, system) for a bug report."
   },
-  "deskBarBuildCopied": "Build info copied",
-  "@deskBarBuildCopied": {
-    "description": "Toast after the build info was copied; the copied line shows under it."
-  },
   "deskBarKeyMenu": "Open the app menu",
   "@deskBarKeyMenu": {
     "description": "Keyboard-shortcuts row: F10 opens the app menu in the title bar."

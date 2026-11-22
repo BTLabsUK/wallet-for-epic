@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Remove while this device is offline: the notice waits in the book with the device shown as
-// being removed, goes on the next read online, and only then the device and its pairings go.
+// Remove while this device is offline: the device is shown as being removed and keeps its
+// pairings; the next read online hands the notice to the engine, then the device and its pairings go.
 import 'dart:convert';
 
 import 'package:epic_wallet/src/devices/device_model.dart';
@@ -25,13 +25,14 @@ void main() {
     await linkBoth(a, b);
   });
 
-  test('offline Remove keeps the notice and the pairings, shows the device as being removed', () async {
+  test('offline Remove keeps the pairings and shows the device as being removed', () async {
     final bId = b.service.book.deviceId;
     online = false;
+    final before = a.pairing.posted.length;
     await a.service.removeDevice(bId);
     expect(a.service.book.devices, isEmpty);
     expect(a.service.book.removing.single.deviceId, bId);
-    expect(a.service.book.outbox.where((o) => o.deviceId == bId), isNotEmpty);
+    expect(a.pairing.posted, hasLength(before), reason: 'nothing is handed to the engine while offline');
     expect(await a.pairing.privatePairings(), isNotEmpty, reason: 'the pairing carries the notice later');
     expect(a.service.canLinkMore, isTrue, reason: 'a device being removed is not a link');
     await settle(a, b);

@@ -12,7 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../amount.dart';
 import '../../cancel_final.dart' show relayCancelFirst;
 import '../../contacts.dart';
-import '../../name_service/payment_refusals.dart' show paymentRefusalsProvider;
+import '../../payment_refusals.dart' show paymentRefusalsProvider;
 import '../../trust/policy.dart' show statedAutomated;
 import '../../history/domain_check_book.dart' show DomainStatus;
 import '../../l10n.dart';
@@ -63,12 +63,11 @@ const Key contactPageDomainRowKey = ValueKey('contact-page-domain-row');
 /// Pairing sheet, as the contact frame shows only the name, the Paired line and the payments.
 bool pairingNeedsPage(WidgetRef ref, Contact contact, PairingRecord? p, PairingRecord? q) {
   if (p == null || q != null || p.state == PairingState.ended) return true;
-  final paused = ref.watch(pairNetProvider) == PairNet.epicboxOff;
   final moveOpen = p.requestedRelay != null && (p.relayMove == RelayMoveState.ask || p.relayMove == RelayMoveState.open);
   return p.state == PairingState.keysChanged ||
       p.state == PairingState.waiting ||
       ref.watch(keysBackProvider).contains(p.id) ||
-      (!paused && (p.relayDown || p.notAnswering || moveOpen)) ||
+      (p.relayDown || p.notAnswering || moveOpen) ||
       (p.paymentsAddress != null && contact.epicbox != null && !pairingVouchesFor(p, contact.epicbox)) ||
       p.seal == SealMode.degraded ||
       ((p.state == PairingState.verified || p.state == PairingState.paired) && p.paymentsAddress == null);
@@ -140,8 +139,8 @@ class ContactPairingBlock extends ConsumerWidget {
     );
   }
 
-  /// A request sent (or a code answered, waiting for its confirm): Waiting, with Cancel and
-  /// Show my code from the first moment. Expired unanswered: No answer, Pair again, Remove.
+  /// A code answered, waiting for its confirm: Waiting, with Cancel and Show my code from the
+  /// first moment. Expired unanswered: No answer, Pair again, Remove.
   Widget _pendingBlock(BuildContext context, WidgetRef ref, PairingRecord q, DateTime now) {
     final l = context.l10n;
     final t = context.tokens;
@@ -169,10 +168,7 @@ class ContactPairingBlock extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(expired ? l.pairNoAnswerFrom(name) : l.pairWaitingFor(name), style: KitType.rowTitle.copyWith(color: t.text)),
-                        if (q.state == PairingState.pendingInvite)
-                          Text(l.pairRequestSent(localDayMonth(l, q.createdAt)), style: KitType.rowSub.copyWith(color: t.dim))
-                        else
-                          Text(l.pairPairingWith(name), style: KitType.rowSub.copyWith(color: t.dim)),
+                        Text(l.pairPairingWith(name), style: KitType.rowSub.copyWith(color: t.dim)),
                       ],
                     ),
                   ),
@@ -286,8 +282,6 @@ class ContactPairingBlock extends ConsumerWidget {
     final l = context.l10n;
     final t = context.tokens;
     final name = contact.name;
-    final net = ref.watch(pairNetProvider);
-    final paused = net == PairNet.epicboxOff;
     final changed = p.state == PairingState.keysChanged;
     final verified = p.state == PairingState.verified;
     final waiting = p.state == PairingState.waiting;
@@ -396,8 +390,8 @@ class ContactPairingBlock extends ConsumerWidget {
     final moveOpen = asked != null && (p.relayMove == RelayMoveState.ask || p.relayMove == RelayMoveState.open);
     Future<void> acceptMove() => run(() => acceptPhoneRelayMove(ref, p, asked!));
     Future<void> refuseMove() => run(() => refusePhoneRelayMove(ref, p, asked!));
-    final moveLine = paused || moveShown == null
-        ? (paused || p.movedAt == null ? null : l.contactMovedOn(localDayMonth(l, p.movedAt!)))
+    final moveLine = moveShown == null
+        ? (p.movedAt == null ? null : l.contactMovedOn(localDayMonth(l, p.movedAt!)))
         : switch (p.relayMove) {
             RelayMoveState.refused => l.contactMoveRefused(moveShown),
             RelayMoveState.notPublic => l.contactMoveNotPublic(moveShown),
@@ -407,14 +401,14 @@ class ContactPairingBlock extends ConsumerWidget {
       padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 6, 12),
       child: Row(
         children: [
-          Icon(paused ? Icons.pause_circle_outline : Icons.alt_route, size: 20, color: t.dim),
+          Icon(Icons.alt_route, size: 20, color: t.dim),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  paused ? l.contactPausedEpicboxOff : l.contactDeliveredVia(p.homeRelay),
+                  l.contactDeliveredVia(p.homeRelay),
                   style: KitType.body.copyWith(color: t.dim),
                 ),
                 if (moveLine != null)
@@ -422,7 +416,7 @@ class ContactPairingBlock extends ConsumerWidget {
               ],
             ),
           ),
-          if (!paused && asked != null && p.relayMove == RelayMoveState.refused)
+          if (asked != null && p.relayMove == RelayMoveState.refused)
             KitButton(key: contactPageMoveAcceptKey, label: l.relayMoveAccept, small: true, expand: false, kind: KitButtonKind.quiet, semanticsId: TrustIds.pairflowCpMoveRetry, onPressed: busy ? null : acceptMove),
         ],
       ),
@@ -458,7 +452,7 @@ class ContactPairingBlock extends ConsumerWidget {
               ],
             ),
           );
-    final switchesLocked = busy || paused || changed || waiting;
+    final switchesLocked = busy || changed || waiting;
     final keyCheckOpen = keyCheckOpenFor(ref.watch(pairingsProvider).value ?? const <PairingRecord>[], p);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -486,12 +480,12 @@ class ContactPairingBlock extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
         ],
-        if (p.relayDown && !paused) ...[
+        if (p.relayDown) ...[
           PairEdgeNotice(tone: BadgeTone.warn, title: l.contactRelayDownTitle(name), body: l.contactRelayDownBody),
           const SizedBox(height: 12),
         ],
         // The check after a long gap got no answer: Pair again, until the contact is heard.
-        if (p.notAnswering && !paused && !changed) ...[
+        if (p.notAnswering && !changed) ...[
           PairEdgeNotice(
             key: contactPageNotAnsweringKey,
             tone: BadgeTone.warn,
@@ -513,7 +507,7 @@ class ContactPairingBlock extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
         ],
-        if (moveOpen && !paused) ...[
+        if (moveOpen) ...[
           PairEdgeNotice(
             key: contactPageMoveAskedKey,
             tone: BadgeTone.info,

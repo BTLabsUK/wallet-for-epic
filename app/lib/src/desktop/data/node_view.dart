@@ -61,10 +61,10 @@ class NodeStandIn {
   final String? percent;
   final bool notSyncing;
 
-  /// "Using node.example.org · your node is catching up".
+  /// "Using node.example.org · the local node is catching up".
   String tip(AppLocalizations l) => notSyncing ? l.deskNodeTipNotSyncing(host) : l.deskNodeTipCatchingUp(host);
 
-  /// The status bar's "your node is catching up 29%" after "Using public node".
+  /// The status bar's "the local node is catching up 29%" after "Using public node".
   String detail(AppLocalizations l) => percent == null ? l.deskNodeCatchingUp : l.deskNodeCatchingUpPct(percent!);
 
   /// The node popover's note.

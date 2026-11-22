@@ -167,17 +167,17 @@ const homeCases = <HomeCase>[
   // A chat or web page put https:// before the link: the link itself is read
   HomeCase('E06', 'epic1', '10000 https://$hfEpic1Link', HomeKind.address, 'epic1 on: Send · epic1 page, code and Amount 10000 · epic1 off: Send stops with the off line', to: hfEpic1Link, amount: '10000', recipient: RecipientInputKind.text),
   HomeCase('E07', 'epic1', 'send 5 to HTTPS://$hfEpic1Link', HomeKind.address, 'epic1 on: Send · epic1 page, code and Amount 5 · epic1 off: Send stops with the off line', to: hfEpic1Link, amount: '5', recipient: RecipientInputKind.text),
-  // A bare epic1 address (with or without an amount) is refused with epic1 on or off, as Send refuses it
-  HomeCase('E04', 'epic1', '10000 $hfEpic1', HomeKind.address, 'Nothing opens · "An epic1 address alone cannot be paid. Paste the epic1 link."', to: hfEpic1, amount: '10000', recipient: RecipientInputKind.text, enters: false, line: 'An epic1 address alone cannot be paid. Paste the epic1 link.'),
-  HomeCase('E05', 'epic1', '$hfEpic1 10', HomeKind.address, 'Nothing opens · "An epic1 address alone cannot be paid. Paste the epic1 link."', to: hfEpic1, amount: '10', recipient: RecipientInputKind.text, enters: false, line: 'An epic1 address alone cannot be paid. Paste the epic1 link.'),
+  // A bare epic1 address is paid as a link without a server: with an amount it opens Send's epic1 page with both; epic1 off, Send stops with the off line
+  HomeCase('E04', 'epic1', '10000 $hfEpic1', HomeKind.address, 'epic1 on: Send · epic1 page, address and Amount 10000 · epic1 off: Send stops with the off line', to: hfEpic1, amount: '10000', recipient: RecipientInputKind.text),
+  HomeCase('E05', 'epic1', '$hfEpic1 10', HomeKind.address, 'epic1 on: Send · epic1 page, address and Amount 10 · epic1 off: Send stops with the off line', to: hfEpic1, amount: '10', recipient: RecipientInputKind.text),
   // Codes
   HomeCase('C01', 'code', hfRequest, HomeKind.code, 'Send · filled from the payment request (To, Amount 3, Message "coffee")'),
-  HomeCase('C02', 'code', hfEpic1, HomeKind.code, 'Nothing opens · "An epic1 address alone cannot be paid. Paste the epic1 link."', enters: false, line: 'An epic1 address alone cannot be paid. Paste the epic1 link.'),
+  HomeCase('C02', 'code', hfEpic1, HomeKind.code, 'Send · the epic1 address goes through Send\'s paste, as a link does'),
   HomeCase('C03', 'code', hfEpic1Link, HomeKind.code, 'Send · the epic1 link goes through Send\'s paste'),
   HomeCase('C04', 'code', hfPhrase, HomeKind.none, 'Nothing opens · the phrase is not echoed', enters: false),
   // Nothing
-  HomeCase('X01', 'none', 'xyz', HomeKind.none, 'Nothing opens · "No contact or address matches \'xyz\'"', enters: false),
-  HomeCase('X02', 'none', 'zzz 5', HomeKind.none, 'Nothing opens · "No contact or address matches \'zzz 5\'"', enters: false),
+  HomeCase('X01', 'none', 'xyz', HomeKind.none, 'Nothing opens · No contact or address matches “xyz”', enters: false),
+  HomeCase('X02', 'none', 'zzz 5', HomeKind.none, 'Nothing opens · No contact or address matches “zzz 5”', enters: false),
   HomeCase('X03', 'none', '', HomeKind.blank, 'Nothing opens · no line', enters: false),
   HomeCase('X04', 'none', '   ', HomeKind.blank, 'Nothing opens · no line', enters: false),
   // Request

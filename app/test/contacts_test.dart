@@ -2,7 +2,7 @@
 // The phone's Contacts screen and contact page, against
 // FakeWalletSession.
 
-import 'package:epic_wallet/src/name_service/name_service.dart';
+import 'package:epic_wallet/src/payment_refusals.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/pairing_providers.dart' show pairingRefusalsProvider;
 import 'package:epic_wallet/src/price.dart';
@@ -307,7 +307,7 @@ void main() {
   });
 
   group('the card profile says no payments', () {
-    // A pairing whose card carries the profile word, and no name service entry.
+    // A pairing whose card carries the profile word.
     Future<_Harness> seeded(int profile) async {
       final h = _Harness(fromPairings: true);
       await h.add('Alice', _alice);

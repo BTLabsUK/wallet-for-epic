@@ -23,29 +23,6 @@ const List<int> keyPicturePalette = [
   0xFF4fc3f7, 0xFF82a8ff, 0xFFb39dff, 0xFFe59bff, 0xFFff8fc7, 0xFFd0d4dc,
 ];
 
-/// A BT Labs service, known by its key: shown with a verified check after [name].
-class BtLabsKey {
-  const BtLabsKey(this.keyHex, this.name, this.logo);
-
-  /// Tag 08 of the service's invites, lower-case hex.
-  final String keyHex;
-  final String name;
-  final String logo;
-}
-
-const List<BtLabsKey> btLabsKeys = [
-  BtLabsKey('342ac7f0d377f6138e71a87eeb14af02279527a5be5ef95a43878babfbd62456', 'BT Labs Faucet', 'btlabs'),
-];
-
-/// The BT Labs service with [key], if it is one.
-BtLabsKey? btLabsKeyOf(Uint8List key) {
-  final hex = _hex(key);
-  for (final k in btLabsKeys) {
-    if (k.keyHex == hex) return k;
-  }
-  return null;
-}
-
 class KeyPicture {
   const KeyPicture._(this.seed, this.colour, this.cells);
 
@@ -125,4 +102,3 @@ int _popcount(int v) {
   return n;
 }
 
-String _hex(List<int> bytes) => [for (final b in bytes) b.toRadixString(16).padLeft(2, '0')].join();

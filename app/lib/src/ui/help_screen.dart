@@ -47,9 +47,9 @@ import 'tour/phone_tour.dart';
 export '../help/help_content.dart' show HelpId;
 
 /// Days after which a send that was never answered cancels itself: LEPIC gives every app send
-/// a limit of 1,440 blocks, a day at one block a minute, past which it neither finalizes nor
+/// a limit of 10,080 blocks, 7 days at one block a minute, past which it neither finalizes nor
 /// posts it.
-const int sendTtlDays = 1;
+const int sendTtlDays = 7;
 
 /// The key of the search field, for tests.
 const Key helpSearchKey = ValueKey('help-search');

@@ -15,7 +15,6 @@ import 'package:epic_wallet/src/desktop/screens/invoices/pay_dialogs.dart' show 
 import 'package:epic_wallet/src/desktop/screens/pairing/pair_screens.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/shots.dart' show tapShotKey;
 import 'package:epic_wallet/src/desktop/screens/transfer/import_tx_screen.dart' show ImportArgs;
-import 'package:epic_wallet/src/desktop/screens/transfer/link_trust.dart' show showLinkNoPayments, showLinkRefusal;
 import 'package:epic_wallet/src/desktop/screens/transfer/qr_payment.dart' show DeskQrKind, showDeskSlateQr;
 import 'package:epic_wallet/src/desktop/screens/transfer/send_code.dart' show showCodeDialog, showSlateTextDialog;
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
@@ -34,7 +33,7 @@ import 'package:epic_wallet/src/desktop/data/devices_state.dart' show deskDevice
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/providers.dart' show secretStoreProvider;
 import 'package:epic_wallet/src/desktop/data/pairing_state.dart' show deskPairingRefusalsProvider;
-import 'package:epic_wallet/src/name_service/payment_refusals.dart' show paymentRefusalsProvider;
+import 'package:epic_wallet/src/payment_refusals.dart' show paymentRefusalsProvider;
 import 'package:epic_wallet/src/secret_store_api.dart' show MemorySecretStore;
 import 'package:epic_wallet/src/server_icons.dart';
 import 'package:flutter/material.dart';
@@ -161,8 +160,6 @@ final List<DeskShot> _shots = [
       dialog: (ctx) async => showCodeDialog(ctx, icon: EIcons.qr, title: _l(ctx).scanNotEpicTitle, text: _l(ctx).scanNotEpicBody, code: 'https://example.org/pay/42')),
   _shot('send-code-wrong-network', 'Send: pasted address of another network', DeskRoute.send,
       dialog: (ctx) async => showCodeDialog(ctx, icon: Icons.public_off, title: _l(ctx).scanWrongNetworkTitle, text: _l(ctx).scanWrongNetworkBody, code: '$_payeeAddr@$mockBox')),
-  _shot('send-link-refused', 'Send: a link that is refused', DeskRoute.send, dialog: (ctx) async => showLinkRefusal(ctx, _l(ctx).linkChanged)),
-  _shot('send-link-no-payments', 'Send: a link to a contact that takes no payments', DeskRoute.send, dialog: (ctx) async => showLinkNoPayments(ctx, 'Northwind')),
   _shot('qr-slate-payment', 'Show QR: a payment file', DeskRoute.send, dialog: (ctx) => showDeskSlateQr(ctx, kind: DeskQrKind.payment, json: _slateJson, onScanReply: () {})),
   _shot('qr-slate-request', 'Show QR: an invoice request', DeskRoute.invoiceIssue, dialog: (ctx) => showDeskSlateQr(ctx, kind: DeskQrKind.request, json: _slateJson)),
   _shot('in-person-send', 'Send: Pay in person', DeskRoute.send, dialog: openDeskPayInPerson),

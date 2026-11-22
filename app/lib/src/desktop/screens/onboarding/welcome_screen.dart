@@ -8,7 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../first_start.dart' show firstStartProvider;
 import '../../../tor_build.dart' show torBuilt;
-import '../../../ui/theme/brand.dart' show BrandVariant, BrandWordmark;
+import '../../../ui/kit/kit_brand_tile.dart';
+import '../../../ui/theme/brand.dart' show BrandName;
 import '../../../ui/theme/epic1_mark.dart' show Epic1Text;
 import '../../data/desk_first_start.dart' show deskFirstStartProvider;
 import '../../widgets/kit.dart';
@@ -18,6 +19,12 @@ import 'onboarding_parts.dart';
 
 /// Where the app keeps its data (`appDataDirectory`), as the home-relative path the screens show.
 const _defaultFolder = '~/$desktopDataFolderName'; // l10n-ok: a path
+
+/// The first start's two columns: the brand, the greeting and the facts, and the ways in.
+const double _introWidth = 440, _waysWidth = 500;
+
+/// The row lockup's height (about 212 wide) and the greeting's size.
+const double _brandSize = 60, _nameWidth = 156, _titleSize = 38;
 
 /// Why the mock folder picker refuses a folder.
 enum _FolderIssue { notEmpty, walletFolder }
@@ -114,83 +121,160 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       icon: EIcons.folderOpen,
       onTap: toImport,
     );
-    final gap = Sp.x2p5;
+    final gap = Sp.x3;
     // Tor only from the first connection: a fresh install, Tor builds.
     final offered = torBuilt && held && !hasWallets;
-    return EHeroScreen(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: hasWallets ? 480.u : 780.u),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Center(child: EGlyphTile()),
-                  SizedBox(height: Sp.x4p5),
-                  if (hasWallets)
-                    Semantics(
-                      header: true,
-                      child: Text(l.deskOnbWelcomeAdd, style: ts.h1, textAlign: TextAlign.center),
-                    )
-                  else ...[
-                    Semantics(
-                      header: true,
-                      child: Center(child: BrandWordmark(variant: BrandVariant.desktop, size: Fs.h1.u, label: appName)),
-                    ),
-                    SizedBox(height: Sp.x3p5),
-                    Text(l.deskOnbWelcomeTagline, style: ts.bodyDim, textAlign: TextAlign.center),
-                  ],
-                  SizedBox(height: 28.u),
-                  // Create first and widest; Restore and Import side by side under it when they fit.
-                  create,
-                  SizedBox(height: gap),
-                  LayoutBuilder(
-                    builder: (context, box) => box.maxWidth >= Lay.md
-                        ? IntrinsicHeight(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [Expanded(child: restore), SizedBox(width: gap), Expanded(child: import)],
-                            ),
-                          )
-                        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [restore, SizedBox(height: gap), import]),
-                  ),
-                  if (!hasWallets) ...[
-                    SizedBox(height: 28.u),
-                    const _Facts(),
-                    // Niche, so under the doors and quiet.
-                    if (offered) ...[
-                      SizedBox(height: Sp.x6),
-                      Center(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: 480.u),
-                          child: DeskUndercoverRow(value: _undercover, onChanged: _busy ? null : (v) => setState(() => _undercover = v)),
-                        ),
-                      ),
-                    ],
-                  ],
-                  if (flow.testNet) ...[
-                    SizedBox(height: Sp.x4),
-                    NetNote(flow.network, l.deskOnbWelcomeTestNote, center: true),
-                  ],
-                  if (hasWallets) ...[
-                    SizedBox(height: Sp.x5),
-                    Center(
-                      child: ELink(
-                        label: l.deskOnbWelcomeBack,
-                        onPressed: () => nav.canBack ? nav.back() : nav.reset(DeskRoute.unlock),
-                      ),
-                    ),
-                  ],
-                  if (DeskFeatures.testNetworks || DeskFeatures.dataFolder) ...[
-                    SizedBox(height: Sp.x6),
-                    EDetails(
-                      title: l.deskOnbWelcomeAdvanced,
-                      initiallyOpen: widget.arg == 'advanced' || flow.dataFolder != null,
-                      child: _advanced(context, flow, hasWallets),
-                    ),
-                  ],
-                ],
+    final advanced = DeskFeatures.testNetworks || DeskFeatures.dataFolder
+        ? EDetails(
+            title: l.deskOnbWelcomeAdvanced,
+            initiallyOpen: widget.arg == 'advanced' || flow.dataFolder != null,
+            child: _advanced(context, flow, hasWallets),
+          )
+        : null;
+    if (hasWallets) {
+      // Another wallet: the mark, the question and the three ways in, in one centred column.
+      return EHeroScreen(
+        mesh: true,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 480.u),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Center(child: EGlyphTile()),
+              SizedBox(height: Sp.x4p5),
+              Semantics(
+                header: true,
+                child: Text(l.deskOnbWelcomeAdd, style: ts.h1, textAlign: TextAlign.center),
               ),
-            ),
+              SizedBox(height: 28.u),
+              create,
+              SizedBox(height: gap),
+              restore,
+              SizedBox(height: gap),
+              import,
+              if (flow.testNet) ...[
+                SizedBox(height: Sp.x4),
+                NetNote(flow.network, l.deskOnbWelcomeTestNote, center: true),
+              ],
+              SizedBox(height: Sp.x5),
+              Center(
+                child: ELink(
+                  label: l.deskOnbWelcomeBack,
+                  onPressed: () => nav.canBack ? nav.back() : nav.reset(DeskRoute.unlock),
+                ),
+              ),
+              if (advanced != null) ...[SizedBox(height: Sp.x6), advanced],
+            ],
+          ),
+        ),
+      );
+    }
+    // The first start. Left: the brand, the greeting, what the app is. Right: the ways in.
+    final short = isShortWindow(context);
+    final intro = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // The brand tile with its corner marks, and "BT WALLET" beside it.
+        Semantics(
+          label: appName,
+          excludeSemantics: true,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              KitBrandTile(size: _brandSize.u),
+              SizedBox(width: 14.u),
+              BrandName(width: _nameWidth.u),
+            ],
+          ),
+        ),
+        SizedBox(height: short ? Sp.x6 : 56.u),
+        Semantics(
+          header: true,
+          child: Text(
+            l.firstRunTitle,
+            style: ts.display.copyWith(fontSize: _titleSize, height: 1.15, letterSpacing: _titleSize * -0.03 * deskScale),
+          ),
+        ),
+        SizedBox(height: Sp.x2p5),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 380.u),
+          child: Text(l.deskOnbWelcomeTagline, style: ts.lead),
+        ),
+      ],
+    );
+    final ways = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        create,
+        SizedBox(height: gap),
+        restore,
+        SizedBox(height: gap),
+        import,
+        // Niche, so under the doors and quiet.
+        if (offered) ...[
+          SizedBox(height: Sp.x2),
+          DeskUndercoverRow(value: _undercover, onChanged: _busy ? null : (v) => setState(() => _undercover = v)),
+        ],
+        if (flow.testNet) ...[
+          SizedBox(height: Sp.x4),
+          NetNote(flow.network, l.deskOnbWelcomeTestNote),
+        ],
+        if (advanced != null) ...[SizedBox(height: Sp.x5), advanced],
+      ],
+    );
+    return EHeroScreen(
+      mesh: true,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: Lay.wide),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            if (box.maxWidth < Lay.xl - Sp.x16) {
+              // One column: the greeting, the ways in, then the facts.
+              return Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: _waysWidth.u),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      intro,
+                      SizedBox(height: Sp.x8),
+                      ways,
+                      SizedBox(height: Sp.x8),
+                      const _Facts(),
+                    ],
+                  ),
+                ),
+              );
+            }
+            // Two columns in the mock's shares (440 and 500 of 1040), the rest between them.
+            final between = (box.maxWidth - (_introWidth + _waysWidth).u).clamp(Sp.x10, double.infinity);
+            final share = (box.maxWidth - between) / (_introWidth + _waysWidth);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: _introWidth * share,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      intro,
+                      SizedBox(height: short ? Sp.x6 : Sp.x10),
+                      ConstrainedBox(constraints: BoxConstraints(maxWidth: 400.u), child: const _Facts()),
+                    ],
+                  ),
+                ),
+                SizedBox(width: between),
+                SizedBox(width: _waysWidth * share, child: ways),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -292,8 +376,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   }
 }
 
-/// A way in: a tile with its glyph, the title, one line, an arrow. The [main] one (Create) is
-/// larger and wears the brand's tint.
+/// A way in: a card with its glyph on a tile, the title, one line, an arrow. The [main] one
+/// (Create) is larger, wears the brand's tint and holds the only gold tile.
 class _Door extends StatefulWidget {
   const _Door({super.key, required this.semanticsId, required this.title, required this.text, required this.icon, required this.onTap, this.main = false});
 
@@ -316,8 +400,9 @@ class _DoorState extends State<_Door> {
     final c = context.dc;
     final ts = context.ts;
     final main = widget.main;
-    final tile = (main ? 44 : 36).u;
-    final edge = main || _hover ? c.accent.withValues(alpha: _hover ? 0.7 : 0.45) : c.lineStrong;
+    final tile = (main ? 46 : 40).u;
+    final edge = main ? (_hover ? c.accentText : c.accent.withValues(alpha: 0.45)) : (_hover ? c.faint : c.lineStrong);
+    final fill = main ? Color.alphaBlend(c.accentFaint, c.s1) : (_hover ? c.s3 : c.s1);
     return TrustId(
       widget.semanticsId,
       child: Semantics(
@@ -327,12 +412,13 @@ class _DoorState extends State<_Door> {
           onTap: widget.onTap,
           builder: (context, focused) => FocusRing(
             focused: focused,
+            radius: Rad.lg,
             child: AnimatedContainer(
               duration: Dur.fast,
-              padding: main ? EdgeInsets.symmetric(horizontal: Sp.x5, vertical: Sp.x4p5) : EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x3p5),
+              padding: main ? EdgeInsets.symmetric(horizontal: Sp.x5, vertical: Sp.x4p5) : EdgeInsets.symmetric(horizontal: Sp.x4p5, vertical: Sp.x4),
               decoration: BoxDecoration(
-                color: main ? Color.alphaBlend(c.accentFaint, c.s1) : c.s1,
-                borderRadius: BorderRadius.circular(Rad.sm),
+                color: fill,
+                borderRadius: BorderRadius.circular(Rad.lg),
                 border: Border.all(color: edge),
               ),
               child: Row(
@@ -341,26 +427,25 @@ class _DoorState extends State<_Door> {
                     width: tile,
                     height: tile,
                     decoration: BoxDecoration(
-                      color: main ? c.accentSoft : c.s3,
-                      borderRadius: BorderRadius.circular(Rad.sm),
-                      border: main ? Border.all(color: c.accent.withValues(alpha: 0.45)) : null,
+                      color: main ? c.accent : (_hover ? c.s4 : c.s3),
+                      borderRadius: BorderRadius.circular(12.u),
                     ),
-                    child: Icon(widget.icon, size: Ctl.icon, color: main ? c.accentText : c.dim),
+                    child: Icon(widget.icon, size: Ctl.icon, color: main ? c.accentInk : c.text),
                   ),
-                  SizedBox(width: Sp.x3p5),
+                  SizedBox(width: Sp.x4),
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(widget.title, style: main ? ts.h3 : ts.strong.copyWith(fontSize: (ts.strong.fontSize ?? Fs.md) * Fs.lg / Fs.md)),
-                        SizedBox(height: 2.u),
-                        Text(widget.text, style: ts.small),
+                        Text(widget.title, style: main ? ts.h3 : ts.strong.copyWith(fontSize: Fs.lg, height: 1.3)),
+                        SizedBox(height: 3.u),
+                        Text(widget.text, style: ts.bodyDim.copyWith(height: 1.35)),
                       ],
                     ),
                   ),
                   SizedBox(width: Sp.x3),
-                  Icon(EIcons.chevronRight, size: Ctl.iconSm, color: main ? c.accentText : c.faint),
+                  Icon(EIcons.chevronRight, size: Ctl.iconSm, color: c.faint),
                 ],
               ),
             ),
@@ -371,7 +456,8 @@ class _DoorState extends State<_Door> {
   }
 }
 
-/// What the app is, in three short facts under the doors.
+/// What the app is, in three short facts: a list under a rule, beside the ways in (under
+/// them in one column).
 class _Facts extends StatelessWidget {
   const _Facts();
 
@@ -380,42 +466,35 @@ class _Facts extends StatelessWidget {
     final c = context.dc;
     final ts = context.ts;
     final l = context.l10n;
-    final style = ts.small;
     Widget fact(IconData icon, String title, String text) => Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(padding: EdgeInsets.only(top: 2.u), child: Icon(icon, size: Ctl.iconSm, color: c.accentText)),
-        SizedBox(width: Sp.x2p5),
+        Padding(padding: EdgeInsets.only(top: 1.u), child: Icon(icon, size: 18.u, color: c.accentText)),
+        SizedBox(width: Sp.x3p5),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: ts.strong.copyWith(fontSize: style.fontSize)),
-              Epic1Text(text, style: style),
+              Text(title, style: ts.strong.copyWith(height: 1.35)),
+              SizedBox(height: 2.u),
+              Epic1Text(text, style: ts.bodyDim.copyWith(height: 1.45)),
             ],
           ),
         ),
       ],
     );
-    final facts = [
-      fact(EIcons.lock, l.deskOnbWelcomeFactAccount, l.deskOnbWelcomeFactAccountText),
-      fact(EIcons.link, l.deskOnbWelcomeFactLink, l.deskOnbWelcomeFactLinkText),
-      fact(EIcons.server, l.deskOnbWelcomeFactNode, l.deskOnbWelcomeFactNodeText),
-    ];
-    return LayoutBuilder(
-      builder: (context, box) => box.maxWidth >= Lay.md
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final (i, f) in facts.indexed) ...[if (i > 0) SizedBox(width: Sp.x5p5), Expanded(child: f)],
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, f) in facts.indexed) ...[if (i > 0) SizedBox(height: Sp.x3), f],
-              ],
-            ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(height: 1, thickness: 1, color: c.line),
+        SizedBox(height: Sp.x8),
+        fact(EIcons.lock, l.deskOnbWelcomeFactAccount, l.deskOnbWelcomeFactAccountText),
+        SizedBox(height: Sp.x5),
+        fact(EIcons.link, l.deskOnbWelcomeFactLink, l.deskOnbWelcomeFactLinkText),
+        SizedBox(height: Sp.x5),
+        fact(EIcons.server, l.deskOnbWelcomeFactNode, l.deskOnbWelcomeFactNodeText),
+      ],
     );
   }
 }

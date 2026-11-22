@@ -10,7 +10,7 @@ import 'dart:typed_data';
 import 'package:characters/characters.dart';
 
 import 'contact_label.dart';
-import 'history/domain_check_book.dart' show DomainStatus;
+import 'history/domain_check_book.dart' show CheckoutMark, DomainStatus;
 import 'recipient.dart';
 
 /// Why a payment was cancelled.
@@ -18,11 +18,18 @@ enum CancelReason {
   /// The user cancelled it.
   user,
 
-  /// The user released a finished send the network refused (`release_stuck_send`).
+  /// An earlier version released a finished send the network refused. Only stored history
+  /// carries it now; recovery took its place ([recovered]).
   release,
 
-  /// Its 14-day limit passed without an answer; epic-wallet's refresh cancelled it.
+  /// Its answer never came before its cutoff: no kernel of it can be mined.
   expiry,
+
+  /// It was answered but not mined before its cutoff. Its kernel may still be mined.
+  expiryNotMined,
+
+  /// The node refused every post of it until its cutoff. Its coins are spendable again.
+  expiryRefused,
 
   /// The recipient's answer came at or too near the 14-day limit, so it was cancelled
   /// instead of finished.
@@ -31,6 +38,85 @@ enum CancelReason {
   /// The send failed before it reached the recipient (the transport failed), and the core
   /// cancelled it at once.
   failed,
+
+  /// A recovery ([TxEntry.recovery]) spent its inputs back to this wallet and was confirmed.
+  recovered,
+}
+
+/// Where the post of a payment's slate to a route of a payment link or a contact's mailbox
+/// stands ([TxEntry.delivery]).
+enum TxDelivery {
+  /// Waiting to be posted.
+  waiting,
+
+  /// A route took it.
+  sent,
+
+  /// Posted, but the route did not answer; it may have arrived.
+  uncertain,
+
+  /// No route took it, or its time ran out.
+  failed,
+}
+
+/// The posts of a finished send to the node ([TxEntry.nodePost]): the node's text for the
+/// latest one, when it refused it or could not be reached, and the block height from which the
+/// wallet posts it again, while it is not on the network.
+typedef TxNodePost = ({String? reason, int? nextHeight});
+
+/// Where a recovery of a send stands ([TxEntry.recovery]).
+enum RecoveryState {
+  /// The push was not answered; a refresh pushes it again.
+  uncertain,
+
+  /// The node took it.
+  posted,
+
+  /// On chain, waiting for its confirmations.
+  confirming,
+
+  /// Confirmed: the send is cancelled and its coins are back.
+  done,
+
+  /// It did not happen; the send is as it was ([TxRecovery.error]).
+  failed,
+}
+
+/// The latest recovery of a send: a send to this wallet of the send's own inputs
+/// (`recover_transaction`). The send counts as cancelled only once it is [RecoveryState.done].
+class TxRecovery {
+  final RecoveryState state;
+  final int confirmations;
+  final int needed;
+
+  /// Its fee in nanoepic, once known.
+  final BigInt? fee;
+
+  /// Why it failed, for [RecoveryState.failed].
+  final String? error;
+
+  const TxRecovery({
+    required this.state,
+    this.confirmations = 0,
+    this.needed = 0,
+    this.fee,
+    this.error,
+  });
+
+  /// True while it can still complete.
+  bool get open => state != RecoveryState.done && state != RecoveryState.failed;
+
+  @override
+  int get hashCode => Object.hash(state, confirmations, needed, fee, error);
+
+  @override
+  bool operator ==(Object other) =>
+      other is TxRecovery &&
+      state == other.state &&
+      confirmations == other.confirmations &&
+      needed == other.needed &&
+      fee == other.fee &&
+      error == other.error;
 }
 
 /// What the Epicbox relay answered to a cancel told to it (`relayCancelTransaction`). The
@@ -77,7 +163,7 @@ class Contact {
   final String? tor;
 
   /// An epic1 link, `epic:epic1…?epicbox=…` (`tepic1` on the test network), paid while
-  /// epic1 is on. Never a bare epic1 address: that alone cannot be paid.
+  /// epic1 is on. A bare epic1 address is saved as its link, `epic:<address>`.
   final String? epic1;
 
   // No pairing here: the address book is shared by every wallet on the device, a pairing is
@@ -1588,9 +1674,12 @@ class TxEntry {
   /// reached the chain.
   final String? statusDetail;
 
-  /// True for a finalized send the node refused and whose kernel was still not on chain a day
-  /// of blocks after it was finalized: `release_stuck_send(key)` unlocks its funds.
-  final bool releasable;
+  /// True for a finished send with no open recovery whose inputs are all still held for it
+  /// and pay the fee: [WalletSession.recoverTransaction] can spend them back to this wallet.
+  final bool recoverable;
+
+  /// The send's latest recovery, in any state.
+  final TxRecovery? recovery;
 
   /// True when the Epicbox relay still holds this payment under an id, so a cancel can be
   /// told to the relay and through it to the other party (`relayCancelTransaction`): it has a
@@ -1625,9 +1714,17 @@ class TxEntry {
   /// and drops it once the payment confirms. [senderCancelled] says when to show it.
   final int? senderReportedCancelledAtUnix;
 
-  /// When the receiver of this send refused it unanswered (unix seconds); null otherwise. The
-  /// core cancelled the send then. [receiverDeclined] says when to show it.
+  /// When the receiver of this send refused it unanswered (unix seconds); null otherwise. Only
+  /// on a send the core could not erase then (one to this wallet itself, one an open recovery
+  /// holds) or one an older version recorded: a declined send is erased, and
+  /// [InvoiceEventKind.paymentDeclined] says so. [receiverDeclined] says when to show it.
   final int? receiverDeclinedAtUnix;
+
+  /// When a refresh marked this send over stock Epicbox unanswered, a day after it was made
+  /// (unix seconds); null otherwise, and once the send is answered or ends. The recipient may
+  /// be offline, or may have refused the payment without being able to say so. An answer that
+  /// comes later still completes it. [sendUnanswered] says when to show it.
+  final int? unansweredAtUnix;
 
   /// The pairing this payment was exchanged with (sealed to or from it, through its mailbox
   /// or as a sealed file), as LEPIC links it; null for any other row. The row and its details
@@ -1649,9 +1746,20 @@ class TxEntry {
   /// recorded one; null for every other row. LEPIC lists these as file sends.
   final Epic1Via? epic1Via;
 
-  /// The slate of this sealed payment was also handed over plain, to a contact that could not
-  /// open sealed text (`PairingApi.plainSlate`, recorded in [Meta.plainResends]).
+  /// A checkout request this wallet paid: the shop's checked domain, or none for an unknown
+  /// requester, and whether the shop refused the answer. Null for every other row.
+  final CheckoutMark? checkout;
+
+  /// The slate of this sealed payment was also handed over plain, by an earlier version that
+  /// could (recorded in [Meta.plainResends]).
   final bool sentPlain;
+
+  /// Where the post of this payment's slate stands, when the wallet posted it to a route of a
+  /// payment link or a contact's mailbox; null for every other row.
+  final TxDelivery? delivery;
+
+  /// The posts of this finished send to the node, once there was one; null otherwise.
+  final TxNodePost? nodePost;
 
   /// Sealed between the two wallets in it: [txSealed].
   bool get sealed => txSealed(epic1Via: epic1Via, pairingId: pairingId, sentPlain: sentPlain);
@@ -1692,7 +1800,8 @@ class TxEntry {
     this.undelivered = false,
     this.posting = false,
     this.statusDetail,
-    required this.releasable,
+    required this.recoverable,
+    this.recovery,
     this.relayCancellable = false,
     this.finalizedAtUnix,
     this.cancelReason,
@@ -1702,16 +1811,21 @@ class TxEntry {
     this.senderReportedPostedAtUnix,
     this.senderReportedCancelledAtUnix,
     this.receiverDeclinedAtUnix,
+    this.unansweredAtUnix,
     this.pairingId,
     this.origin = TxOrigin.thisWallet,
     this.spentCommits = const [],
     this.unverified = false,
     this.epic1Via,
+    this.checkout,
     this.sentPlain = false,
+    this.delivery,
+    this.nodePost,
   });
 
-  /// This row as one the linked device [name] received (Linked devices).
-  TxEntry withDeviceName(String name) => TxEntry(
+  /// This row as one the linked device [name] received (Linked devices), with the payer's
+  /// [message] it heard of when the row has none.
+  TxEntry withDeviceName(String name, {String? message}) => TxEntry(
     key: key,
     id: id,
     slateId: slateId,
@@ -1740,14 +1854,15 @@ class TxEntry {
     label: label,
     manualFields: manualFields,
     manualEditedAtUnix: manualEditedAtUnix,
-    messages: messages,
+    messages: messages.isEmpty && message != null ? [SlateMessage(role: SlateRole.sender, text: message)] : messages,
     ttlCutoffHeight: ttlCutoffHeight,
     cancellable: cancellable,
     repostable: repostable,
     undelivered: undelivered,
     posting: posting,
     statusDetail: statusDetail,
-    releasable: releasable,
+    recoverable: recoverable,
+    recovery: recovery,
     relayCancellable: relayCancellable,
     finalizedAtUnix: finalizedAtUnix,
     cancelReason: cancelReason,
@@ -1757,12 +1872,16 @@ class TxEntry {
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
     receiverDeclinedAtUnix: receiverDeclinedAtUnix,
+    unansweredAtUnix: unansweredAtUnix,
     pairingId: pairingId,
     origin: origin,
     spentCommits: spentCommits,
     unverified: unverified,
     epic1Via: epic1Via,
+    checkout: checkout,
     sentPlain: sentPlain,
+    delivery: delivery,
+    nodePost: nodePost,
   );
 
   /// This row as one sent through the pairing [pairing] (the fakes mark their mailbox sends so).
@@ -1802,7 +1921,8 @@ class TxEntry {
     undelivered: undelivered,
     posting: posting,
     statusDetail: statusDetail,
-    releasable: releasable,
+    recoverable: recoverable,
+    recovery: recovery,
     relayCancellable: relayCancellable,
     finalizedAtUnix: finalizedAtUnix,
     cancelReason: cancelReason,
@@ -1812,12 +1932,16 @@ class TxEntry {
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
     receiverDeclinedAtUnix: receiverDeclinedAtUnix,
+    unansweredAtUnix: unansweredAtUnix,
     pairingId: pairing,
     origin: origin,
     spentCommits: spentCommits,
     unverified: unverified,
     epic1Via: epic1Via,
+    checkout: checkout,
     sentPlain: sentPlain,
+    delivery: delivery,
+    nodePost: nodePost,
   );
 
   /// This mining reward with its output's lock [height] known.
@@ -1857,7 +1981,8 @@ class TxEntry {
     undelivered: undelivered,
     posting: posting,
     statusDetail: statusDetail,
-    releasable: releasable,
+    recoverable: recoverable,
+    recovery: recovery,
     relayCancellable: relayCancellable,
     finalizedAtUnix: finalizedAtUnix,
     cancelReason: cancelReason,
@@ -1867,12 +1992,16 @@ class TxEntry {
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
     receiverDeclinedAtUnix: receiverDeclinedAtUnix,
+    unansweredAtUnix: unansweredAtUnix,
     pairingId: pairingId,
     origin: origin,
     spentCommits: spentCommits,
     unverified: unverified,
     epic1Via: epic1Via,
+    checkout: checkout,
     sentPlain: sentPlain,
+    delivery: delivery,
+    nodePost: nodePost,
   );
 
   /// A request this wallet sent: an invoice it issued, paid or not. LEPIC keeps it as an
@@ -1926,7 +2055,8 @@ class TxEntry {
       undelivered.hashCode ^
       posting.hashCode ^
       statusDetail.hashCode ^
-      releasable.hashCode ^
+      recoverable.hashCode ^
+      recovery.hashCode ^
       relayCancellable.hashCode ^
       finalizedAtUnix.hashCode ^
       cancelReason.hashCode ^
@@ -1936,12 +2066,16 @@ class TxEntry {
       senderReportedPostedAtUnix.hashCode ^
       senderReportedCancelledAtUnix.hashCode ^
       receiverDeclinedAtUnix.hashCode ^
+      unansweredAtUnix.hashCode ^
       pairingId.hashCode ^
       origin.hashCode ^
       Object.hashAll(spentCommits) ^
       unverified.hashCode ^
       epic1Via.hashCode ^
-      sentPlain.hashCode;
+      checkout.hashCode ^
+      sentPlain.hashCode ^
+      delivery.hashCode ^
+      nodePost.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1984,7 +2118,8 @@ class TxEntry {
           undelivered == other.undelivered &&
           posting == other.posting &&
           statusDetail == other.statusDetail &&
-          releasable == other.releasable &&
+          recoverable == other.recoverable &&
+          recovery == other.recovery &&
           relayCancellable == other.relayCancellable &&
           finalizedAtUnix == other.finalizedAtUnix &&
           cancelReason == other.cancelReason &&
@@ -1994,12 +2129,16 @@ class TxEntry {
           senderReportedPostedAtUnix == other.senderReportedPostedAtUnix &&
           senderReportedCancelledAtUnix == other.senderReportedCancelledAtUnix &&
           receiverDeclinedAtUnix == other.receiverDeclinedAtUnix &&
+          unansweredAtUnix == other.unansweredAtUnix &&
           pairingId == other.pairingId &&
           origin == other.origin &&
           _listEquals(spentCommits, other.spentCommits) &&
           unverified == other.unverified &&
           epic1Via == other.epic1Via &&
-          sentPlain == other.sentPlain;
+          checkout == other.checkout &&
+          sentPlain == other.sentPlain &&
+          delivery == other.delivery &&
+          nodePost == other.nodePost;
 }
 
 /// [tx] is "to be posted elsewhere": a send finalized and not posted ([TxEntry.repostable]:
@@ -2030,17 +2169,25 @@ class FinishedPayment {
 /// How long a sender's posted report shows, as LEPIC keeps it.
 const senderReportWindow = Duration(hours: 1);
 
-/// Whether [tx] shows that its sender reports it posted: an incoming Epicbox payment (not a
-/// request) still waiting for its sender, with a report under [senderReportWindow] old at
-/// [now]. Advisory: the payment counts only once the chain confirms it, and then this is false.
+/// Whether [tx] shows that its sender reports it posted: an incoming Epicbox or epic1 payment
+/// (not a request) still waiting for its sender, with a report under [senderReportWindow] old
+/// at [now]. Advisory: the payment counts only once the chain confirms it, and then this is
+/// false. LEPIC lists an epic1 receive as a file receive ([TxEntry.epic1Via] marks it). Other
 /// Link (HTTP, Tor) and Direct (QR Payment, File Transfer) payments never show it.
 bool senderReportsPosted(TxEntry tx, {required DateTime now}) {
   final at = tx.senderReportedPostedAtUnix;
   if (at == null) return false;
-  if (tx.kind != TxKind.received || tx.isRequest || tx.transport != 'epicbox') return false;
+  if (tx.kind != TxKind.received || tx.isRequest) return false;
+  if (tx.transport != 'epicbox' && tx.epic1Via == null) return false;
   if (tx.status != TxStatus.awaitingConfirmation || tx.blockHeight != null) return false;
   return now.difference(DateTime.fromMillisecondsSinceEpoch(at * 1000)) < senderReportWindow;
 }
+
+/// Whether [tx] is the row of a receive the linked device reports ([TxOrigin.otherWallet]) and
+/// this install's own wallet has not seen on the chain yet. It reads as pending, never as
+/// received; once this install's chain row exists, that row replaces it.
+bool isReportedReceive(TxEntry tx) =>
+    tx.origin == TxOrigin.otherWallet && tx.deviceName != null && !tx.confirmed && tx.blockHeight == null;
 
 /// Whether [tx] is an incoming payment (not a request) whose sender reported that it cancelled
 /// it, and which has not confirmed: still waiting here ([senderCancelPending]) or already
@@ -2053,12 +2200,17 @@ bool senderCancelled(TxEntry tx) =>
     !tx.confirmed &&
     tx.blockHeight == null;
 
-/// Whether [tx] is a send this wallet made whose receiver refused it unanswered. The core
-/// cancelled it then. Reads "Declined by the receiver".
+/// Whether [tx] is a send this wallet made whose receiver refused it unanswered and that is
+/// still stored (see [TxEntry.receiverDeclinedAtUnix]). Reads "Declined by the receiver".
 bool receiverDeclined(TxEntry tx) =>
     tx.receiverDeclinedAtUnix != null &&
     !tx.isRequest &&
     (tx.kind == TxKind.sent || tx.kind == TxKind.sentCancelled);
+
+/// Whether [tx] is a send over stock Epicbox still waiting for its answer a day after it was
+/// made ([TxEntry.unansweredAtUnix]). Reads "Not answered yet".
+bool sendUnanswered(TxEntry tx) =>
+    tx.unansweredAtUnix != null && !tx.isRequest && tx.kind == TxKind.sent && tx.status == TxStatus.awaitingRecipient;
 
 /// [senderCancelled] and still waiting for its sender here: the app releases it by itself
 /// (sender_cancel.dart), and Cancel is offered at once, without [receiveCancelHold].
@@ -2268,10 +2420,41 @@ class WalletError implements Exception {
   /// failed or its clean-up cancel failed: cancel it or try its step again. Null when none.
   final int? txId;
 
-  const WalletError({required this.kind, required this.message, this.txId});
+  /// The file a damaged database was moved to, for [WalletErrorKind.damagedDatabase] and
+  /// [WalletErrorKind.damagedKept]. Null for every other kind.
+  final String? setAside;
+
+  /// The seconds a mailbox or peer asked the wallet to wait before the next try, when its
+  /// refusal named a wait (a rate limit or a full slot). Null otherwise.
+  final int? retryAfterSecs;
+
+  /// Set when a server refused the post (as against not answering), with the mailbox the
+  /// refusal names. Null for every other error.
+  final PostRefusal? refusal;
+
+  /// Which of the two payment file refusals the screens name this is, for a
+  /// [WalletErrorKind.invalidSlate] that is one of them. Null for every other error.
+  final SlateRefusal? slateRefusal;
+
+  const WalletError({
+    required this.kind,
+    required this.message,
+    this.txId,
+    this.setAside,
+    this.retryAfterSecs,
+    this.refusal,
+    this.slateRefusal,
+  });
 
   @override
-  int get hashCode => kind.hashCode ^ message.hashCode ^ txId.hashCode;
+  int get hashCode =>
+      kind.hashCode ^
+      message.hashCode ^
+      txId.hashCode ^
+      setAside.hashCode ^
+      retryAfterSecs.hashCode ^
+      refusal.hashCode ^
+      slateRefusal.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -2280,10 +2463,48 @@ class WalletError implements Exception {
           runtimeType == other.runtimeType &&
           kind == other.kind &&
           message == other.message &&
-          txId == other.txId;
+          txId == other.txId &&
+          setAside == other.setAside &&
+          retryAfterSecs == other.retryAfterSecs &&
+          refusal == other.refusal &&
+          slateRefusal == other.slateRefusal;
 
   @override
   String toString() => 'WalletError(${kind.name}): $message';
+}
+
+/// A payment file the wallet refused for a reason the screens name. Every other refused file
+/// has one text.
+enum SlateRefusal {
+  /// A response file for a payment this wallet did not send: the wallet's own response file
+  /// opened in it, most often. It belongs to the sender of the payment file.
+  notSent,
+
+  /// A payment file for a payment this wallet already has: received before with other
+  /// content, or cancelled or expired here. The sender has to make a new one.
+  alreadyReceived,
+
+  /// A response to a payment this wallet sent and then cancelled, or that expired here: its
+  /// coins are back, so the response finishes nothing.
+  sendCancelled,
+}
+
+/// A server refused a post: a payment, an answer or a cancel it would not take.
+class PostRefusal {
+  /// The mailbox that refused, `host` or `host:port` as addresses write it. Null when the
+  /// refusal names none: the recipient's Epicbox server then.
+  final String? mailbox;
+
+  const PostRefusal({this.mailbox});
+
+  @override
+  int get hashCode => mailbox.hashCode;
+
+  @override
+  bool operator ==(Object other) => other is PostRefusal && other.mailbox == mailbox;
+
+  @override
+  String toString() => 'PostRefusal(${mailbox ?? 'unnamed'})';
 }
 
 enum WalletErrorKind {
@@ -2343,9 +2564,15 @@ enum WalletErrorKind {
   /// [WalletService.resetPassword] was given a valid phrase of another wallet: nothing changed.
   phraseMismatch,
 
-  /// The wallet database was damaged; the core set it aside. Opening the wallet again rebuilds
-  /// it, then a scan brings the funds back. History, labels and messages are not in the new one.
+  /// The wallet database was damaged; the core set it aside and kept it ([WalletError.setAside]
+  /// names the file). Nothing new was made, and opening again fails with [damagedKept]. Once the
+  /// user asks, [WalletService.startOver] makes a new, empty database, and a scan from block 0
+  /// brings the funds back. History, labels and messages are not in the new one.
   damagedDatabase,
+
+  /// No wallet database, and a damaged one set aside earlier is kept ([WalletError.setAside]
+  /// names it). Opening again never helps: [WalletService.startOver] once the user asks.
+  damagedKept,
 
   /// The address given to an HTTP send is not an `http(s)://host[:port][/path]` URL, or
   /// names a `.onion` host. Nothing was stored.
@@ -2414,18 +2641,8 @@ enum WalletErrorKind {
   /// phrase stays open.
   wrongKey,
 
-  /// epic1 (`epic1.dart`). The link names no relay this wallet can reach. Nothing was stored.
+  /// epic1 (`epic1.dart`). The link names no mailbox this wallet can reach. Nothing was stored.
   epic1CannotPay,
-
-  /// Every relay of the link was tried and none took the payment. It is stored with its inputs
-  /// locked; the screen offers "Cancel and unlock".
-  epic1NoMoreRelays,
-
-  /// All 32 printed links are in use: one must be retired before another is made.
-  printedLinksFull,
-
-  /// The wallet's own Epicbox server is on this device (loopback): no link can name it.
-  ownRelayLocal,
 
   /// A link or payment message that is too long or holds unsupported characters.
   epic1MessageInvalid,
@@ -2443,8 +2660,30 @@ enum WalletErrorKind {
   /// The text is not an epic1 link.
   notAnEpic1Link,
 
+  /// An epic1 address or link made by an older version of the app: no longer readable. The
+  /// payer uses the Epicbox address, or an address or link from the updated app.
+  epic1OlderVersion,
+
   /// A relay given for a link is not `host` or `host:port`.
   epic1RelayInvalid,
+
+  /// Mailboxes (`epic1.dart`). A local or private address: other wallets cannot reach a mailbox
+  /// there. Nothing was added.
+  mailboxLocal,
+
+  /// The mailbox list has 16 entries already. Nothing was added.
+  mailboxFull,
+
+  /// The mailbox did not pass the test ([MailboxProbeFailed] carries the result). Nothing was
+  /// added; it can be added anyway.
+  mailboxProbeFailed,
+
+  /// The last mailbox of the list cannot be removed.
+  mailboxLast,
+
+  /// The payer's mailbox list holds no default mailbox ([NoSharedMailbox] carries the default
+  /// list). Nothing was sent and no coins are locked.
+  noSharedMailbox,
 
   /// Another Epic wallet's saved transaction record opened as a payment file.
   savedTransaction,
@@ -2452,10 +2691,18 @@ enum WalletErrorKind {
   /// A newer build of the app wrote the wallet's records: this one opens none of it.
   walletTooNew,
 
-  /// Flow kinds, never shown: a post to a relay the user has not confirmed, an in-person code
-  /// that names no reply mailbox (the answer is shown back), an animated QR code still missing
-  /// parts (keep scanning).
-  relayNotConfirmed,
+  /// The transaction would carry more outputs than fit in one: Consolidate on Outputs first.
+  slateTooLarge,
+
+  /// The send already has a recovery under way: it cannot be recovered again until that ends.
+  recoveryOpen,
+
+  /// The send can no longer be recovered: the node holds it, or its inputs cannot pay a
+  /// recovery.
+  notRecoverable,
+
+  /// Flow kinds, never shown: an in-person code that names no reply mailbox (the answer is
+  /// shown back), an animated QR code still missing parts (keep scanning).
   inPersonNoMailbox,
   urCodeIncomplete,
   io,
@@ -2728,9 +2975,34 @@ enum InvoiceEventKind {
   /// (sender_cancel.dart); the node is asked first, so one already on the network stays.
   paymentCancelled,
 
-  /// Not an invoice: the receiver of a send this wallet made refused it unanswered. The core
-  /// cancelled the send itself; the list is refreshed. Nothing is forwarded.
+  /// Not an invoice: the receiver of a send this wallet made refused it unanswered. The send
+  /// never happened: the core erased it and freed its coins, so the list no longer has it.
+  /// Once per send. The list is read again and the user is told.
   paymentDeclined,
+
+  /// Not an invoice: the recovery of a send this wallet made moved on ([TxEntry.recovery]).
+  /// The list is read again, and with it the payment's page. `slateId` is empty: the core
+  /// names the send by its local id only. Nothing is forwarded.
+  recoveryChanged,
+
+  /// Not an invoice: the post of a payment's slate to a route of a payment link or a contact's
+  /// mailbox went uncertain or failed, or an uncertain one was sent ([TxEntry.delivery]). The
+  /// list is read again. Nothing is forwarded.
+  deliveryChanged,
+
+  /// Not an invoice: a new payment to this wallet was refused because too many received
+  /// payments still wait for their senders ([InvoiceEvent.receiptCap] says which limit).
+  /// Nothing was stored. Once per refused delivery; a sender over stock Epicbox is not told.
+  paymentRefused,
+}
+
+/// The limit on received payments still waiting for their senders that refused a new one.
+enum ReceiptCap {
+  /// The limit for one sender.
+  perSender,
+
+  /// The limit over all senders.
+  total,
 }
 
 class InvoiceEvent {
@@ -2740,14 +3012,24 @@ class InvoiceEvent {
   /// For [InvoiceEventKind.posted] and [InvoiceEventKind.paymentPosted] only.
   final String? kernelExcess;
 
+  /// For [InvoiceEventKind.paymentRefused]: the limit that was full; null for one a later core
+  /// adds.
+  final ReceiptCap? receiptCap;
+
+  /// For [InvoiceEventKind.paymentRefused]: the sender's address or key as the transport names
+  /// it, when it names one.
+  final String? sender;
+
   const InvoiceEvent({
     required this.kind,
     required this.slateId,
     this.kernelExcess,
+    this.receiptCap,
+    this.sender,
   });
 
   @override
-  int get hashCode => kind.hashCode ^ slateId.hashCode ^ kernelExcess.hashCode;
+  int get hashCode => kind.hashCode ^ slateId.hashCode ^ kernelExcess.hashCode ^ receiptCap.hashCode ^ sender.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -2755,7 +3037,9 @@ class InvoiceEvent {
       other is InvoiceEvent &&
           kind == other.kind &&
           slateId == other.slateId &&
-          kernelExcess == other.kernelExcess;
+          kernelExcess == other.kernelExcess &&
+          receiptCap == other.receiptCap &&
+          sender == other.sender;
 }
 
 /// What one collect of the paired contacts' mailboxes did for invoices
@@ -2815,10 +3099,6 @@ enum IssuedInvoiceState {
 
   /// Its time ran out unpaid, and the wallet cancelled it.
   expired,
-
-  /// The payer's wallet cannot pay invoices and sent it back, as a stock `epic-wallet` does;
-  /// the app withdrew it. That payer can still send a payment, as a file or to the address.
-  bounced,
 }
 
 /// An invoice this wallet issued: a request to the payer at [payerAddress], their invoice
@@ -2919,7 +3199,7 @@ String? _receiverMessage(TxEntry tx) =>
     tx.messages.where((m) => m.role == SlateRole.receiver).firstOrNull?.text;
 
 /// The request [tx] is, from LEPIC's transaction, or null when it is not one. [recorded] is
-/// the state the app kept for it: an ending it learned (declined, withdrawn, bounced) wins,
+/// the state the app kept for it: an ending it learned (declined, withdrawn) wins,
 /// since LEPIC says only cancelled; otherwise the transaction says waiting, paid or, once
 /// cancelled, expired. The payer is LEPIC's counterparty, empty when it kept none.
 IssuedInvoice? issuedInvoiceOf(TxEntry tx, {IssuedInvoiceState? recorded}) {
@@ -3003,10 +3283,6 @@ enum IssuerEventKind {
   declined,
   withdrawn,
   expired,
-
-  /// The payer's wallet sent it back unpaid: it cannot pay invoices. Tell the user to ask
-  /// that person for a payment file instead.
-  bounced,
 }
 
 /// The event an issued invoice raises on moving to [state]; none for [waiting], where every
@@ -3017,7 +3293,6 @@ IssuerEventKind? issuerEventFor(IssuedInvoiceState state) => switch (state) {
   IssuedInvoiceState.declined => IssuerEventKind.declined,
   IssuedInvoiceState.withdrawn => IssuerEventKind.withdrawn,
   IssuedInvoiceState.expired => IssuerEventKind.expired,
-  IssuedInvoiceState.bounced => IssuerEventKind.bounced,
 };
 
 class IssuerEvent {
@@ -3058,25 +3333,20 @@ class PaymentsDrainReport {
   /// Answers finalized and posted: sends of this wallet, and paid invoices it issued.
   final int finalized;
 
-  /// Invoices this wallet issued that came back unpaid.
-  final int bounced;
-
   const PaymentsDrainReport({
     this.received = 0,
     this.finalized = 0,
-    this.bounced = 0,
   });
 
   @override
-  int get hashCode => received.hashCode ^ finalized.hashCode ^ bounced.hashCode;
+  int get hashCode => received.hashCode ^ finalized.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is PaymentsDrainReport &&
           received == other.received &&
-          finalized == other.finalized &&
-          bounced == other.bounced;
+          finalized == other.finalized;
 }
 
 /// Mirrors epic-wallet's `WalletInfo`.
@@ -3240,11 +3510,8 @@ enum SealMode {
 
 /// How a pairing began.
 enum PairingWay {
-  /// A code: the QR scanned, or the link shared or pasted (Way 2).
+  /// A code: the QR scanned, or the link shared or pasted.
   link,
-
-  /// A request sent to a contact's Epicbox address (Way 1).
-  request,
 }
 
 /// What the user decided on the four words. [skip] stays for the core's sake; the app no
@@ -3278,27 +3545,23 @@ class PairingCaps {
     this.paysInvoices = true,
     this.issuesInvoices = false,
     this.sharedInbox = false,
-    this.sendsWithdrawals = false,
   });
 
   /// From the card's u16 bits: 0 opens sealed files, 1 pays invoices, 2 issues invoices, 3 a
-  /// service's shared inbox, 4 sends withdrawals.
+  /// service's shared inbox. The wallet reads no other bit.
   factory PairingCaps.fromBits(int bits) => PairingCaps(
     opensSealed: bits & 1 != 0,
     paysInvoices: bits & 2 != 0,
     issuesInvoices: bits & 4 != 0,
     sharedInbox: bits & 8 != 0,
-    sendsWithdrawals: bits & 16 != 0,
   );
 
   final bool opensSealed;
   final bool paysInvoices;
   final bool issuesInvoices;
   final bool sharedInbox;
-  final bool sendsWithdrawals;
 
-  int get bits =>
-      (opensSealed ? 1 : 0) | (paysInvoices ? 2 : 0) | (issuesInvoices ? 4 : 0) | (sharedInbox ? 8 : 0) | (sendsWithdrawals ? 16 : 0);
+  int get bits => (opensSealed ? 1 : 0) | (paysInvoices ? 2 : 0) | (issuesInvoices ? 4 : 0) | (sharedInbox ? 8 : 0);
 
   @override
   int get hashCode => bits;
@@ -3333,7 +3596,6 @@ class PairingRecord {
     this.peerHeardAt,
     this.peerVerifiedAt,
     this.peerFeatures = 0,
-    this.nativeSlates = false,
     this.peerProfile = 0,
     this.endedReason,
     this.endedAt,
@@ -3342,7 +3604,6 @@ class PairingRecord {
     this.otherDevice = false,
     this.checksKeys = false,
     this.requestedRelay,
-    this.peerEncKey,
     this.peerDomain,
     this.peerDomainAttestation,
     this.domainStatus,
@@ -3419,10 +3680,6 @@ class PairingRecord {
   /// reads them through the trust policy only.
   final int peerFeatures;
 
-  /// New payments to this contact go as epic1 slates, as the core reports it. The app
-  /// does not act on it: `native_direct` is retired (2026-11-15).
-  final bool nativeSlates;
-
   /// The profile word of the contact's card (tag `0x80`, 0 when absent): what the contact says
   /// about itself. Decoded from the stored card on every read, never stored by the app. Read
   /// through the trust policy only (`statedNoPayments`, `statedAutomated`).
@@ -3450,9 +3707,6 @@ class PairingRecord {
   /// The relay the contact asked to move to and this wallet has not followed yet, `host[:port]`.
   /// Kept by the core from the stored card, so it outlasts a restart.
   final String? requestedRelay;
-
-  /// The contact's encryption key (32 bytes), null until known. What `isDomainBacked` reads.
-  final Uint8List? peerEncKey;
 
   /// The domain the contact claims in this pairing, normalised (lower case, no trailing dot),
   /// null when it claims none. Unverified until [domainStatus] says proven.
@@ -3550,13 +3804,11 @@ class PairingRecord {
     DateTime? peerVerifiedAt,
     bool clearPeerVerified = false,
     int? peerFeatures,
-    bool? nativeSlates,
     int? peerProfile,
     PairingEndReason? endedReason,
     DateTime? endedAt,
     String? requestedRelay,
     bool clearRequestedRelay = false,
-    Uint8List? peerEncKey,
     String? peerDomain,
     Uint8List? peerDomainAttestation,
     DomainStatus? domainStatus,
@@ -3590,7 +3842,6 @@ class PairingRecord {
     peerHeardAt: peerHeardAt ?? this.peerHeardAt,
     peerVerifiedAt: clearPeerVerified ? null : peerVerifiedAt ?? this.peerVerifiedAt,
     peerFeatures: peerFeatures ?? this.peerFeatures,
-    nativeSlates: nativeSlates ?? this.nativeSlates,
     peerProfile: peerProfile ?? this.peerProfile,
     endedReason: endedReason ?? this.endedReason,
     endedAt: endedAt ?? this.endedAt,
@@ -3599,7 +3850,6 @@ class PairingRecord {
     otherDevice: otherDevice ?? this.otherDevice,
     checksKeys: checksKeys,
     requestedRelay: clearRequestedRelay ? null : requestedRelay ?? this.requestedRelay,
-    peerEncKey: peerEncKey ?? this.peerEncKey,
     peerDomain: peerDomain ?? this.peerDomain,
     peerDomainAttestation: peerDomainAttestation ?? this.peerDomainAttestation,
     domainStatus: domainStatus ?? this.domainStatus,
@@ -3628,44 +3878,6 @@ enum RelayMoveState {
 
   /// The relay is not a public DNS name: not followed, a quiet line on the contact page.
   notPublic,
-}
-
-/// A request to pair that came to this wallet's Epicbox address (Way 1), as the core keeps it
-/// until it is answered, dismissed or expired. The app shows only requests from contacts and
-/// dismisses the rest on arrival; a linked device may answer it instead ([PairingApi.requestHandledOn]).
-class PairRequest {
-  const PairRequest({
-    required this.id,
-    required this.fromAddress,
-    required this.claimedName,
-    required this.receivedAt,
-    required this.expiresAt,
-    required this.inviteLink,
-    this.kind = PairingParty.person,
-  });
-
-  /// The request's id (its invite id): names it to accept, dismiss or forward.
-  final String id;
-
-  /// `key@relay`, as the relay authenticated the sender.
-  final String fromAddress;
-
-  /// The name the sender chose: a claim, not checked.
-  final String claimedName;
-  final PairingParty kind;
-  final DateTime receivedAt;
-  final DateTime expiresAt;
-
-  /// `epiccash://pair/1/…`: what a linked device needs to answer it instead.
-  final String inviteLink;
-
-  bool expiredAt(DateTime now) => !now.isBefore(expiresAt);
-
-  @override
-  int get hashCode => id.hashCode;
-
-  @override
-  bool operator ==(Object other) => other is PairRequest && other.id == id;
 }
 
 /// The pairing the address-book contact [contactId] uses, of [pairings] (newest first), or
@@ -3737,8 +3949,6 @@ class PairingInvitePreview {
     this.kind = PairingParty.person,
     this.homeRelay = '',
     this.wordsAvailable = true,
-    this.fromAddress,
-    this.requestId,
     this.inviteKey,
   });
 
@@ -3755,17 +3965,9 @@ class PairingInvitePreview {
   /// The relay the answer goes to is reachable now; false sends the answer by hand.
   final bool wordsAvailable;
 
-  /// A request that came to this wallet's address (Way 1): the sender's `key@relay` and the
-  /// stored request's id. Null for a code scanned or pasted.
-  final String? fromAddress;
-  final String? requestId;
-
   /// The inviter's pairing key (tag 08 of the link), which the key picture is drawn from; null
   /// when the link has none or fails its check.
   final Uint8List? inviteKey;
-
-  /// Came as a request to this wallet's address, so its sender is a known key.
-  bool get isRequest => fromAddress != null;
 }
 
 /// Why a pairing step did not go through. The core's `WalletError` carries it as
@@ -3830,10 +4032,6 @@ enum PairingFailure {
   /// none came. Nothing changed.
   addressProofMissing,
 
-  /// A request cannot be sent: no Epic Cash payment with that address yet, or its wallet did
-  /// not claim pair requests.
-  peerNotProven,
-
   /// That address already has a pairing in progress (a code waiting, a wallet not heard yet,
   /// or its own request here): open that row instead.
   inProgress,
@@ -3845,9 +4043,6 @@ enum PairingFailure {
   /// An invite's answer names another contact kind than the invite did. Nothing was stored.
   kindDiffers,
 
-  /// The request was dismissed here (a copy from the linked device, for instance).
-  inviteDismissed,
-
   /// The pairing ended: nothing new goes through it.
   ended,
 
@@ -3856,6 +4051,9 @@ enum PairingFailure {
 
   /// The contact's card says its wallet does not pay invoices: none was sent.
   refusesInvoices,
+
+  /// Requests go only between contacts who checked the words: none was sent.
+  notVerified,
 }
 
 /// The [PairingFailure] behind [error], or null for any other error.
@@ -3901,9 +4099,6 @@ enum PairingEventKind {
   /// A contact the user allows sent a request to pay.
   invoiceFromContact,
 
-  /// A contact sent a withdrawal; the wallet answered it.
-  withdrawalFromContact,
-
   /// A contact's relay stopped answering.
   homeRelayUnreachable,
 
@@ -3936,10 +4131,6 @@ enum PairingEventKind {
   /// record is now ended.
   unpaired,
 
-  /// A request to pair came to this wallet's address ([PairingEvent.requestId],
-  /// [PairingEvent.sender]). The app shows it only from a contact.
-  requested,
-
   /// The other wallet was heard for the first time: the pairing left Waiting ("Paired with
   /// Anna").
   heard,
@@ -3952,13 +4143,6 @@ enum PairingEventKind {
 
   /// The pairing ended on the other side's word or by time ([PairingEvent.endedReason]).
   ended,
-
-  /// A request was answered on a linked device ([PairingEvent.name] is the device).
-  pairedElsewhere,
-
-  /// This device answered the request [PairingEvent.requestId] (the first Pair wins): the
-  /// linked device hides its copy. Shown nowhere.
-  requestAnswered,
 }
 
 class PairingEvent {
@@ -3970,19 +4154,11 @@ class PairingEvent {
     this.slateId,
     this.amount,
     this.count = 0,
-    this.requestId,
-    this.sender,
     this.endedReason,
   });
 
   final PairingEventKind kind;
   final String? pairingId;
-
-  /// For [PairingEventKind.requested] and [PairingEventKind.pairedElsewhere]: the request.
-  final String? requestId;
-
-  /// For [PairingEventKind.requested]: the sender's `key@relay`.
-  final String? sender;
 
   /// For [PairingEventKind.ended].
   final PairingEndReason? endedReason;
@@ -3995,7 +4171,7 @@ class PairingEvent {
   final int count;
 
   @override
-  int get hashCode => Object.hash(kind, pairingId, name, failure, slateId, amount, count, requestId, sender, endedReason);
+  int get hashCode => Object.hash(kind, pairingId, name, failure, slateId, amount, count, endedReason);
 
   @override
   bool operator ==(Object other) =>
@@ -4007,46 +4183,25 @@ class PairingEvent {
       slateId == other.slateId &&
       amount == other.amount &&
       count == other.count &&
-      requestId == other.requestId &&
-      sender == other.sender &&
       endedReason == other.endedReason;
-}
-
-/// A notice that came over Epicbox for a slate this wallet holds nothing of
-/// ([WalletSession.unmatchedNotices]): passed on to the linked device as it is, never shown.
-class UnmatchedNotice {
-  const UnmatchedNotice({required this.slateId, required this.kind, required this.sender, required this.notice});
-
-  final String slateId;
-
-  /// `posted`, `cancelled`, `declined` or `withdrawn`, as the notice says (unverified).
-  final String kind;
-
-  /// The Epicbox address it came from, as the relay authenticated it.
-  final String sender;
-
-  /// The notice itself, to pass on unchanged.
-  final String notice;
 }
 
 /// What a slate that came through a pairing was for (RFC 3.3, TLV `04`).
 enum SlatePurpose { payment, deposit, withdrawal, refund, request }
 
-/// A transaction a paired contact took part in, by its slate ([PairingApi.slateOf]): who, what
-/// for, and the contact's own reference (shown, never trusted for crediting).
+/// A transaction a paired contact took part in, by its slate ([PairingApi.slateOf]): who and
+/// what for.
 class PairingSlate {
-  const PairingSlate({required this.pairingId, required this.purpose, this.reference});
+  const PairingSlate({required this.pairingId, required this.purpose});
 
   final String pairingId;
   final SlatePurpose purpose;
-  final String? reference;
 
   @override
-  int get hashCode => Object.hash(pairingId, purpose, reference);
+  int get hashCode => Object.hash(pairingId, purpose);
 
   @override
-  bool operator ==(Object other) =>
-      other is PairingSlate && other.pairingId == pairingId && other.purpose == purpose && other.reference == reference;
+  bool operator ==(Object other) => other is PairingSlate && other.pairingId == pairingId && other.purpose == purpose;
 }
 
 /// A payment file or paste as [PairingApi.openSlate] opened it. A plain one comes back as it
@@ -4111,10 +4266,6 @@ class PaidSealedRequest {
   final bool sealed;
 }
 
-/// Why the pairing mailboxes are collected now (RFC 8.4): the app opened, resumed or was
-/// unlocked; the foreground tick; a pull to refresh; a push wake-up.
-enum PairingCollectTrigger { open, foreground, pull, push }
-
 /// What a contact check found for one contact (`PairingApi.checkContacts`).
 enum ContactCheckOutcome {
   /// Heard from after the check was sent.
@@ -4132,7 +4283,7 @@ enum ContactCheckOutcome {
 
 /// One opaque payload a pairing received (`contact_post_payload` on the other side), kept by
 /// the engine until [PairingApi.ackPayloads] takes it off. A private pairing (linked devices)
-/// carries them, and a contact pairing once Paired or Verified (a name service's); the engine
+/// carries them, and a contact pairing once Paired or Verified; the engine
 /// reads nothing in [bytes].
 class PairingPayload {
   const PairingPayload({required this.id, required this.pairingId, required this.bytes, required this.receivedAt});

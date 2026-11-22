@@ -89,6 +89,9 @@ class HomeTab extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const _HomeHeader(),
+          // A passing card while its place in the page is scrolled out of view, or when a
+          // finger is on the page (the page keeps its rows where they are).
+          const NoticeLane.header(gap: homeCardGap),
           Expanded(
             child: RefreshIndicator(
               onRefresh: onRefresh,
@@ -115,6 +118,9 @@ class HomeTab extends ConsumerWidget {
                             ],
                             // The cards carry the gutter themselves.
                             const HomeSlot(),
+                            // Passing cards: in the page under the slot's notices, at their
+                            // margins and width, so a card is never over the logo or the pill.
+                            const NoticeLane(gap: homeCardGap),
                             // An unfinished restore: its own card, with the scan in it.
                             if (restoreUnfinished || importOffer)
                               const Padding(padding: EdgeInsets.fromLTRB(Kit.gutter, 0, Kit.gutter, homeCardGap), child: RestoreCard())

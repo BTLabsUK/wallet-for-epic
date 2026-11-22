@@ -3,11 +3,11 @@
 
 <p><b>Payment methods</b></p>
 <ul>
-<li>Epicbox: the recipient can be offline; an Epicbox server holds the payment until their wallet collects it.</li>
+<li>Epicbox: the recipient can be offline; an Epicbox server holds the payment until the recipient's wallet collects it.</li>
 <li>Link · HTTP: a payment to a web address that the recipient's wallet answers.</li>
 <li>Link · Tor: a payment to a .onion address, through the Tor network. The phone can have a Tor address of its own to be paid at.</li>
 <li>Direct · QR Payment: two phones side by side pay with an animated QR code, with no connection between them.</li>
-<li>Direct · File Transfer: a transaction file is passed on by any means, and its response file comes back the same way.</li>
+<li>Direct · File Transfer: a payment file is passed on by any means, and its response file comes back the same way.</li>
 </ul>
 <p>Each method is a switch in Settings. Epicbox is on by default.</p>
 

@@ -156,6 +156,7 @@ void main() {
 
   group('LEPIC', () {
     lepic.TransactionDetails details({int? cancelledAtMs}) => lepic.TransactionDetails(
+      receivedAtEpic1: false,
       relayCancellable: false,
       txId: 9,
       direction: lepic.TxDirection.incoming,
@@ -165,7 +166,7 @@ void main() {
       amountCredited: BigInt.from(100000000),
       amountDebited: BigInt.zero,
       createdAtMs: 1790000000000,
-      releasable: false,
+      recoverable: false,
       undelivered: false,
       flow: lepic.TxFlow.payment,
       messages: const [],
@@ -201,7 +202,7 @@ void main() {
       c = ProviderContainer(retry: (_, _) => null, overrides: [sessionProvider.overrideWith(() => _Open(session))]);
       addTearDown(c.dispose);
       c.listen(homeProvider, (_, _) {});
-      c.listen(paymentCancelledProvider, (_, _) {});
+      c.listen(walletNoticesProvider, (_, _) {});
       await c.read(homeProvider.future);
       await pumpEventQueue();
     }
@@ -210,7 +211,7 @@ void main() {
       await open([_waiting(cancelled: false)]);
       session.reportCancelled(slateId: 'cancelled-1');
       await pumpEventQueue();
-      expect(c.read(paymentCancelledProvider)?.slateId, 'cancelled-1');
+      expect(c.read(walletNoticesProvider)?.slateId, 'cancelled-1');
       expect(session.cancelledTxIds, [9]);
       final row = c.read(homeProvider).value!.transactions.single;
       expect(row.kind, TxKind.receivedCancelled);

@@ -24,8 +24,8 @@ import '../notices.dart' show NoticeLevel, noticeProvider;
 import '../scan_screen.dart';
 import '../../trust_ids.dart';
 import '../kit/kit_button.dart';
+import '../kit/kit_copy.dart';
 import '../kit/kit_group.dart';
-import '../kit/kit_headers.dart';
 import '../kit/kit_icons.dart';
 import '../kit/kit_row.dart';
 import '../kit/kit_sheet.dart';
@@ -151,10 +151,16 @@ class _PairScreenState extends ConsumerState<PairScreen> {
     }
   }
 
-  Future<void> _share({required bool copy}) async {
+  /// The invite message, or null before the code is made.
+  String? _inviteMessage() {
     final code = _code;
-    if (code == null) return;
-    await sharePairingMessage(context, ref, context.l10n.pairInviteMessage(pairingInviteText(code, invitePage: ref.read(invitePageProvider))), copy: copy);
+    if (code == null) return null;
+    return context.l10n.pairInviteMessage(pairingInviteText(code, invitePage: ref.read(invitePageProvider)));
+  }
+
+  Future<void> _share() async {
+    final text = _inviteMessage();
+    if (text != null) await sharePairingMessage(ref, text);
   }
 
   Future<void> _changeName() async {
@@ -216,11 +222,6 @@ class _PairScreenState extends ConsumerState<PairScreen> {
     }
   }
 
-  Future<void> _shareFinish({required bool copy}) async {
-    final link = _finishLink;
-    if (link == null) return;
-    await sharePairingMessage(context, ref, context.l10n.pairFinishLinkMessage(link), copy: copy);
-  }
 
   void _checkWords(String id) => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => CheckWordsScreen(pairingId: id)));
 
@@ -228,7 +229,6 @@ class _PairScreenState extends ConsumerState<PairScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final contact = widget.contact;
-    final net = ref.watch(pairNetProvider);
     final seenAs = ref.watch(pairingSeenAsProvider).value ?? '';
     final ownLabel = ownWalletLabel(l, ref);
     final canShare = ref.watch(slateFilesProvider).canShareText;
@@ -260,28 +260,36 @@ class _PairScreenState extends ConsumerState<PairScreen> {
             Row(
               children: [
                 Expanded(
-                  child: KitButton(
-                    key: pairShareKey,
-                    label: canShare ? l.commonShare : l.commonCopy,
-                    icon: canShare ? KitIcons.share : KitIcons.copy,
-                    semanticsId: TrustIds.pairflowShare,
-                    onPressed: code == null ? null : () => _share(copy: !canShare),
-                  ),
+                  child: canShare
+                      ? KitButton(
+                          key: pairShareKey,
+                          label: l.commonShare,
+                          icon: KitIcons.share,
+                          semanticsId: TrustIds.pairflowShare,
+                          onPressed: code == null ? null : _share,
+                        )
+                      : KitCopyButton(
+                          key: pairShareKey,
+                          text: code == null ? null : _inviteMessage,
+                          secret: true,
+                          label: l.commonCopy,
+                          kind: KitButtonKind.gold,
+                          semanticsId: TrustIds.pairflowShare,
+                        ),
                 ),
                 if (canShare) ...[
                   const SizedBox(width: 8),
-                  KitIconButton(
+                  KitCopyIconButton(
                     key: pairCopyKey,
-                    icon: KitIcons.copy,
+                    text: code == null ? null : _inviteMessage,
+                    secret: true,
                     label: l.commonCopy,
                     filled: true,
                     semanticsId: TrustIds.pairflowCopy,
-                    onPressed: code == null ? null : () => _share(copy: true),
                   ),
                 ],
               ],
             ),
-            if (net == PairNet.epicboxOff) ...[const PairGap(8), PairSmallPrint(l.pairEpicboxOffLine)],
           ],
         ),
         const PairGap(),
@@ -305,8 +313,6 @@ class _PairScreenState extends ConsumerState<PairScreen> {
             name: ref.watch(pairingNameProvider(_finishFor!)),
             link: _finishLink!,
             canShare: canShare,
-            onShare: () => _shareFinish(copy: !canShare),
-            onCopy: () => _shareFinish(copy: true),
             onCheck: () => _checkWords(_finishFor!),
           ),
         ],
@@ -408,19 +414,18 @@ class _StatusLine extends ConsumerWidget {
 /// The finish code box: after an answer taken by hand, the confirm to send back the same way,
 /// then the words.
 class _FinishBox extends StatelessWidget {
-  const _FinishBox({required this.name, required this.link, required this.canShare, required this.onShare, required this.onCopy, required this.onCheck});
+  const _FinishBox({required this.name, required this.link, required this.canShare, required this.onCheck});
 
   final String name;
   final String link;
   final bool canShare;
-  final VoidCallback onShare;
-  final VoidCallback onCopy;
   final VoidCallback onCheck;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final t = context.tokens;
+    final message = l.pairFinishLinkMessage(link);
     return PairCard(
       key: pairFinishBoxKey,
       children: [
@@ -435,16 +440,27 @@ class _FinishBox extends StatelessWidget {
               const PairGap(12),
               ShareBox(text: link),
               const PairGap(12),
-              KitButton(
-                key: pairFinishShareKey,
-                label: canShare ? l.commonShare : l.commonCopy,
-                icon: canShare ? KitIcons.share : KitIcons.copy,
-                semanticsId: TrustIds.pairflowFinishShare,
-                onPressed: onShare,
+              Consumer(
+                builder: (context, ref, _) => canShare
+                    ? KitButton(
+                        key: pairFinishShareKey,
+                        label: l.commonShare,
+                        icon: KitIcons.share,
+                        semanticsId: TrustIds.pairflowFinishShare,
+                        onPressed: () => sharePairingMessage(ref, message),
+                      )
+                    : KitCopyButton(
+                        key: pairFinishShareKey,
+                        text: () => message,
+                        secret: true,
+                        label: l.commonCopy,
+                        kind: KitButtonKind.gold,
+                        semanticsId: TrustIds.pairflowFinishShare,
+                      ),
               ),
               if (canShare) ...[
                 const PairGap(8),
-                KitButton(label: l.commonCopy, icon: KitIcons.copy, kind: KitButtonKind.quiet, semanticsId: TrustIds.pairflowFinishCopy, onPressed: onCopy),
+                KitCopyButton(text: () => message, secret: true, label: l.commonCopy, semanticsId: TrustIds.pairflowFinishCopy),
               ],
               const PairGap(8),
               KitButton(key: pairCheckWordsKey, label: l.pairCheckWords, kind: KitButtonKind.quiet, semanticsId: TrustIds.pairflowFinishCheck, onPressed: onCheck),

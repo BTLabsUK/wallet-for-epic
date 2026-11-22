@@ -85,25 +85,21 @@ void main() {
     expect(noticeBodyValid(NoticeType.fwd, {'kind': 'invoice', 'slateId': 's'}), isTrue);
     expect(noticeBodyValid(NoticeType.fwd, {'kind': 'pay-it', 'slateId': 's'}), isFalse);
     expect(noticeBodyValid(NoticeType.fwd, {'kind': 'posted'}), isFalse);
-    final pair = {
-      'kind': 'pair',
-      'requestId': '0123456789abcdef',
-      'link': 'epiccash://pair/1/x',
-      'from': 'esKey@relay',
-      'name': 'Anna',
-      'received': 1,
-      'expires': 2,
-    };
-    expect(noticeBodyValid(NoticeType.fwd, pair), isTrue);
-    // An older device still writes the party; it parses, whatever the value.
-    for (final party in ['person', 'shop', 'exchange']) {
-      expect(noticeBodyValid(NoticeType.fwd, {...pair, 'party': party}), isTrue, reason: party);
-    }
-    expect(noticeBodyValid(NoticeType.fwd, {...pair, 'requestId': 'not-an-id'}), isFalse);
-    expect(noticeBodyValid(NoticeType.fwd, {...pair}..remove('link')), isFalse);
-    expect(noticeBodyValid(NoticeType.fwd, {'kind': 'paired', 'requestId': '0123456789abcdef'}), isTrue);
-    expect(noticeBodyValid(NoticeType.fwd, {'kind': 'notice', 'sender': 'esKey@relay', 'notice': '{}'}), isTrue);
-    expect(noticeBodyValid(NoticeType.fwd, {'kind': 'notice', 'sender': 'esKey@relay', 'notice': 'x' * (forwardNoticeMaxLength + 1)}), isFalse);
+    // Requests to pair are gone: an older device's copy of one is refused.
+    expect(noticeBodyValid(NoticeType.fwd, {'kind': 'pair', 'requestId': '0123456789abcdef', 'link': 'epiccash://pair/1/x'}), isFalse);
+    expect(noticeBodyValid(NoticeType.fwd, {'kind': 'paired', 'requestId': '0123456789abcdef'}), isFalse);
+    // Notices passed on as they came are gone as well.
+    expect(noticeBodyValid(NoticeType.fwd, {'kind': 'notice', 'sender': 'esKey@relay', 'notice': '{}'}), isFalse);
+    // A receive names its outputs; the payer's message is optional, so a released device's
+    // notice without it is read, and a released device reads this one's (it checks only the
+    // slate and the outputs).
+    expect(noticeBodyValid(NoticeType.recv, {'slateId': 's', 'outputs': [commit]}), isTrue);
+    expect(noticeBodyValid(NoticeType.recv, {'slateId': 's', 'outputs': [commit], 'message': 'For lunch'}), isTrue);
+    expect(noticeBodyValid(NoticeType.recv, {'slateId': 's', 'outputs': [commit], 'message': 'x' * 513}), isFalse);
+    expect(noticeBodyValid(NoticeType.recv, {'slateId': 's', 'outputs': [commit], 'message': 7}), isFalse);
+    expect(noticeBodyValid(NoticeType.recv, {'slateId': 's', 'outputs': [commit], 'amount': '30000000'}), isTrue);
+    expect(noticeBodyValid(NoticeType.recv, {'slateId': 's', 'outputs': [commit], 'amount': 30000000}), isFalse, reason: 'a string, like every amount');
+    expect(noticeBodyValid(NoticeType.recv, {'slateId': 's', 'outputs': [commit], 'amount': '-1'}), isFalse);
   });
 
   test("a hello's proof is a device-link signature in hex, and never absent", () {

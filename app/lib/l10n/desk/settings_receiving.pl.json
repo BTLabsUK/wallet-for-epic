@@ -14,7 +14,7 @@
   "deskSetRecvEpicboxServerHint": "Który serwer przechowuje płatności na ten adres. Oba portfele mogą używać różnych serwerów.",
   "deskSetRecvEpicboxOwnHint": "Ten portfel ma własny serwer Epicbox, zachowany ze starszej aplikacji. Zmiana tutaj dotyczy tylko tego portfela.",
   "deskSetRecvSwitchingServer": "Przełączanie serwera Epicbox…",
-  "deskSetRecvListNote": "Stan ze {site}.",
+  "deskSetRecvListNote": "Stan ze strony {site}.",
   "deskSetRecvHttpText": "Prosto z innego portfela na adres internetowy tego komputera, gdy ten portfel jest otwarty.",
   "deskSetRecvHttpOffTitle": "Wyłączone, gdy Tor jest włączony",
   "deskSetRecvHttpOffText": "Płatności prosto z innego portfela docierają wtedy na adres Link · Tor.",
@@ -39,6 +39,6 @@
   "deskSetHttpExposed": "Udostępnione jest tylko API odbierania. Zwykłe HTTP nie jest szyfrowane.",
   "deskSetHttpBackLocal": "Wróć do trybu lokalnego",
   "deskSetRecvEpboxOffSent": "Wysłano {time} · czeka na odpowiedź",
-  "deskSetRecvEpboxOffNote": "Płatności wysłane na adres Epicbox czekają na serwerze, aż Epicbox znów będzie włączony.",
+  "deskSetRecvEpboxOffNote": "Płatności wysłane na stary adres Epicbox czekają na serwerze, aż zostanie włączony.",
   "deskSetRecvEpboxKeepOn": "Zostaw włączony"
 }

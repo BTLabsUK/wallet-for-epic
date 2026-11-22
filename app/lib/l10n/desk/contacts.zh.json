@@ -58,7 +58,7 @@
   "deskConLabelDefault": "默认",
   "deskConLabelCurrent": "标签：{name}",
   "deskPairNameTitle": "配对时显示的名称",
-  "deskPairNameDesc": "已配对的钱包会在密封付款和发票旁显示此名称。留空则不带名称配对。",
+  "deskPairNameDesc": "已配对的钱包会在密封付款和账单旁显示此名称。留空则不带名称配对。",
   "deskPairNameField": "显示的名称",
   "deskConJoinButton": "打开通讯录",
   "deskConJoinDesc": "输入使用该通讯录的其他钱包的密码。",

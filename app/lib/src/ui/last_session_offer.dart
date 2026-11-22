@@ -32,5 +32,6 @@ Future<void> offerLastSessionReport(BuildContext context, WidgetRef ref) async {
         action: NoticeAction(l.deskLastSessionSend, () {
           if (context.mounted) openFeedback(context, lastSession: kept);
         }),
+        event: true,
       );
 }

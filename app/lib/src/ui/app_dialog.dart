@@ -14,6 +14,7 @@ import 'package:flutter/rendering.dart';
 
 import '../trust_ids.dart';
 import 'common.dart' show DangerButton;
+import 'notices.dart' show NoticeScope;
 import 'theme/dialog_metrics.dart';
 import 'theme/epic1_mark.dart';
 import 'theme/tokens.dart';
@@ -24,9 +25,14 @@ export 'theme/dialog_metrics.dart' show DialogWidth;
 /// in its words; never by colour alone.
 enum DialogTone { neutral, info, ok, warn, risk }
 
-/// Opens an [AppDialog] (or any widget) over the scrim. Returns what the dialog pops.
+/// Opens an [AppDialog] (or any widget) over the scrim. Returns what the dialog pops. A notice
+/// raised by what the user does in the dialog shows over it ([NoticeScope]).
 Future<T?> showAppDialog<T>(BuildContext context, {required WidgetBuilder builder, bool dismissible = true}) =>
-    showDialog<T>(context: context, barrierDismissible: dismissible, builder: builder);
+    showDialog<T>(
+      context: context,
+      barrierDismissible: dismissible,
+      builder: (context) => NoticeScope(floating: true, child: Builder(builder: builder)),
+    );
 
 /// A question with one answer: [cancelLabel] (the outlined secondary) or [confirmLabel] (the
 /// filled primary, or with [risk] the outlined risk style). True only for the confirm; closing

@@ -16,6 +16,8 @@ import '../../log.dart';
 import '../../settings_file/settings_notice.dart';
 import '../../settings_file/settings_notice_text.dart';
 import '../../settings_file/settings_providers.dart';
+import '../../ui/notices.dart' show NoticeLevel;
+import '../../ui/settings_file_notices.dart' show settingsNoticeLevel;
 import '../data/desk_errors.dart' show deskErrorText;
 import '../widgets/kit.dart';
 import 'desk_app.dart' show deskNavigatorKey;
@@ -58,20 +60,22 @@ class _DeskSettingsFileWatchState extends ConsumerState<DeskSettingsFileWatch> {
         await desk.useNode(c.to);
       } else {
         await desk.useEpicbox(c.to);
-        _toast((l) => l.deskSendEpicboxSwitched(c.to), ETone.ok);
+        _toast((l) => l.deskSendEpicboxSwitched(c.to), ETone.ok, event: true);
       }
     } on Object catch (e) {
       logWarn('settings', 'hand-edited ${c.key} not applied: ${e.runtimeType}');
-      _toast((l) => l.deskSetRecvServerNotChanged, ETone.risk, text: (l) => deskErrorText(e, l));
+      _toast((l) => l.deskSetRecvServerNotChanged, ETone.risk, text: (l) => deskErrorText(e, l), event: true);
     }
   }
 
   /// A toast on the navigator's page, the app's notice standard; false before it is up.
-  bool _toast(String Function(AppLocalizations l) title, ETone tone, {String Function(AppLocalizations l)? text}) {
+  /// [event]: the wallet raised it, not the user's last step, so it outlives the page it opens
+  /// on.
+  bool _toast(String Function(AppLocalizations l) title, ETone tone, {String Function(AppLocalizations l)? text, bool event = false}) {
     final context = deskNavigatorKey.currentContext;
     if (context == null || !context.mounted) return false;
     final l = context.l10n;
-    showEToast(context, title(l), text: text?.call(l), tone: tone);
+    showEToast(context, title(l), text: text?.call(l), tone: tone, event: event);
     return true;
   }
 
@@ -79,10 +83,9 @@ class _DeskSettingsFileWatchState extends ConsumerState<DeskSettingsFileWatch> {
     if (notices.isEmpty || !mounted) return;
     final shown = <SettingsNotice>[];
     for (final n in notices) {
-      final error = n.kind == SettingsNoticeKind.syntaxError ||
-          n.kind == SettingsNoticeKind.readFailed ||
-          n.kind == SettingsNoticeKind.writeFailed;
-      if (!_toast((l) => settingsNoticeText(l, n), error ? ETone.risk : ETone.warn)) break;
+      // The phone's level for the kind (`ui/settings_file_notices.dart`).
+      final error = settingsNoticeLevel(n) == NoticeLevel.error;
+      if (!_toast((l) => settingsNoticeText(l, n), error ? ETone.risk : ETone.warn, event: true)) break;
       shown.add(n);
     }
     final notifier = ref.read(settingsNoticesProvider.notifier);

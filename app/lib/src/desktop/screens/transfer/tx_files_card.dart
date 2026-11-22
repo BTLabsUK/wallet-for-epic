@@ -21,6 +21,7 @@ import '../../../models.dart' show FinishedPayment;
 import '../../../network_gate.dart' show NetGate;
 import '../../../slate_files.dart' show decodeSlateFile, maxSlateFileBytes;
 import '../../../trust_ids.dart';
+import '../../data/api.dart' show DeskWalletApi;
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/files.dart';
 import '../../data/invoice_state.dart' show RequestFile;
@@ -38,6 +39,13 @@ final bool _dropsHere = !kIsWeb &&
     (defaultTargetPlatform == TargetPlatform.linux ||
         defaultTargetPlatform == TargetPlatform.windows ||
         defaultTargetPlatform == TargetPlatform.macOS);
+
+/// The slate ids of this wallet's payments that are posted already: finishing one of them
+/// again posts nothing new.
+Set<String> postedSlateIds(List<Tx>? txs) => {
+  for (final t in txs ?? const <Tx>[])
+    if (!t.notPosted && (t.state == TxState.posted || t.state == TxState.confirming || t.state == TxState.confirmed)) t.slateId,
+};
 
 /// The Payment files card. [offlineNode]: Offline on a node that is not local; the files still
 /// run, through it.
@@ -176,6 +184,17 @@ class _TxFilesCardState extends ConsumerState<TxFilesCard> {
     return _route(f.name, text, path: kIsWeb ? null : f.path);
   }
 
+  /// The posted payments read fresh, as Finalize reads them: the loaded list is empty before the
+  /// first read after unlock and behind until the next refresh, and a repeat then read as new.
+  Future<Set<String>> _postedNow(DeskWalletApi api) async {
+    final loaded = ref.read(deskProvider).txs;
+    try {
+      return postedSlateIds(await api.transactions());
+    } on Object {
+      return postedSlateIds(loaded);
+    }
+  }
+
   /// Works out what the transaction [text] is and does its step: the file at [path], or the
   /// text itself when null (the browser build, a scanned or pasted code). A payment signed from
   /// a scan shows its reply as a QR code at once ([showReply]).
@@ -195,9 +214,7 @@ class _TxFilesCardState extends ConsumerState<TxFilesCard> {
       finished = null;
     }
     if (finished != null) {
-      final id = finished.slateId;
-      final known = (ref.read(deskProvider).txs ?? const <Tx>[]).where((t) => t.slateId == id);
-      if (known.any((t) => !t.notPosted && (t.state == TxState.posted || t.state == TxState.confirming || t.state == TxState.confirmed))) {
+      if ((await _postedNow(api)).contains(finished.slateId)) {
         return say(l.deskTfAlreadyPosted, _Tone.ok);
       }
       try {
@@ -227,13 +244,15 @@ class _TxFilesCardState extends ConsumerState<TxFilesCard> {
 
     // The answer to one of this wallet's payments, or to its invoice: finalize and post.
     if (await api.isResponseText(text)) {
+      // A response finalized before: the wallet gives back that payment, which is no news.
+      final posted = await _postedNow(api);
       try {
         final tx = path == null ? await api.finalizeText(text) : await api.finalizeFile(path);
         // Kill switch finishes without a node: the payment waits in Activity as a file to post.
         if (NetGate.killSwitch && tx.notPosted) {
           return say(l.finalizeNotPostedTitle, _Tone.wait, action: l.deskFinViewActivity, onAction: () => nav.go(DeskRoute.activity, tx.id));
         }
-        return say(l.deskFinPosted, _Tone.ok);
+        return say(posted.contains(tx.slateId) ? l.deskTfAlreadyPosted : l.deskFinPosted, _Tone.ok);
       } on Object catch (e) {
         return failed(e);
       }
@@ -245,7 +264,7 @@ class _TxFilesCardState extends ConsumerState<TxFilesCard> {
       // The reply goes back the way the payment came: a scanned one is shown as a QR code.
       void show() => showDeskSlateQr(context, kind: DeskQrKind.reply, path: r.response);
       if (showReply && mounted) unawaited(Future.microtask(show));
-      return say(l.deskTfSigned(r.response), _Tone.ok, action: l.qrShow, onAction: show);
+      return say(r.repeated ? l.deskTfSignedBefore(r.response) : l.deskTfSigned(r.response), _Tone.ok, action: l.qrShow, onAction: show);
     } on Object catch (e) {
       return failed(e);
     }
@@ -415,5 +434,12 @@ class _TxFilesCardState extends ConsumerState<TxFilesCard> {
   }
 }
 
-/// [text] without its closing full stop: a result line, not a sentence of its own.
-String _bare(String text) => text.endsWith('.') ? text.substring(0, text.length - 1) : text;
+/// [text] without its closing full stop: a result line, not a sentence of its own. Text of two
+/// sentences keeps it; a dot inside a name or an amount does not count as a sentence end.
+String _bare(String text) {
+  if (!text.endsWith('.')) return text;
+  final body = text.substring(0, text.length - 1);
+  return body.contains(_sentenceEnd) ? text : body;
+}
+
+final _sentenceEnd = RegExp(r'[.!?] |。');

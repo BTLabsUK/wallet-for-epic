@@ -89,11 +89,11 @@
   "@phoneProgInNetwork": {
     "description": "Reason line: the payment is on the network and waits for the next block."
   },
-  "phoneProgAnswersEpicbox": "It answers when the recipient next opens it.",
+  "phoneProgAnswersEpicbox": "The recipient’s wallet answers when it is next opened.",
   "@phoneProgAnswersEpicbox": {
     "description": "Reason line of a sent payment that waits for the other wallet, sent through Epicbox."
   },
-  "phoneProgAnswersEpicboxNamed": "It answers when {who} next opens it.",
+  "phoneProgAnswersEpicboxNamed": "{who}’s wallet answers when it is next opened.",
   "@phoneProgAnswersEpicboxNamed": {
     "description": "Reason line of a sent payment that waits for the other wallet, sent through Epicbox. {who} is the recipient's name.",
     "placeholders": {
@@ -117,11 +117,11 @@
       }
     }
   },
-  "phoneProgAnswersFile": "It continues when the answer file comes back.",
+  "phoneProgAnswersFile": "It continues when the response file comes back.",
   "@phoneProgAnswersFile": {
     "description": "Reason line of a sent payment that travels as a file and waits for the answer file."
   },
-  "phoneProgAnswersFileNamed": "It continues when the answer file from {who} comes back.",
+  "phoneProgAnswersFileNamed": "It continues when the response file from {who} comes back.",
   "@phoneProgAnswersFileNamed": {
     "description": "Reason line of a sent payment that travels as a file and waits for the answer file. {who} is the recipient's name.",
     "placeholders": {
@@ -403,7 +403,7 @@
   "@phonePayViaEpicboxIn": {
     "description": "Explanation in the route sheet for a payment received by Epicbox."
   },
-  "phonePayViaEpic1": "The payment was sealed in a link and handed over by you. Whoever opened the link in Epic Wallet received it.",
+  "phonePayViaEpic1": "The payment was sealed in a link and handed over by you. Whoever opened the link in BT Wallet received it.",
   "@phonePayViaEpic1": {
     "description": "Explanation in the route sheet for a payment made with a payment link."
   },

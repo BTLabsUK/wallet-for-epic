@@ -8,7 +8,7 @@ import '../../data/invoice_state.dart';
 import '../../../models.dart' show PairingState;
 import '../../../sas_table.dart';
 import '../../data/mock_wallet.dart';
-import '../../data/pairing_state.dart' show deskPairRequestsProvider, deskPairingsProvider;
+import '../../data/pairing_state.dart' show deskPairingsProvider;
 import '../pairing/pair_screens.dart' show DeskPairedSaveDialog, showDeskCheckWordsFor;
 import '../../widgets/kit.dart';
 import '../wallet/contacts_screen.dart' show ContactsArgs;
@@ -101,21 +101,6 @@ final List<DeskShot> invoiceSetShotsCore = [
   const DeskShot(id: 'inv-set-08-contact-exchange', title: 'Contact: an exchange, invoices allowed', route: DeskRoute.contacts, arg: ContactsArgs(selectedId: 'c8')),
   const DeskShot(id: 'pair-01-pair', title: 'Contacts › Pair: Your invite and Have their invite?', route: DeskRoute.pair),
   DeskShot(
-    id: 'pair-02-contact-waiting',
-    title: 'Contact: a request sent, waiting',
-    route: DeskRoute.contacts,
-    prepare: (c, _) async {
-      final p = (c.read(deskApiProvider) as MockDeskWallet).pairing..clock = DateTime.now;
-      final tom = (c.read(deskProvider).contacts ?? const <Contact>[]).where((x) => x.name == 'BT Labs').firstOrNull;
-      if (tom?.epicbox case final a?) {
-        p.provenPeers.add(a);
-        await p.requestPairing(toAddress: a, name: 'Alex', contactId: tom!.id);
-      }
-      c.invalidate(deskPairingsProvider);
-    },
-    arg: const ContactsArgs(selectedId: 'c2'),
-  ),
-  DeskShot(
     id: 'pair-06-contact-ended',
     title: 'Contact: the pairing ended, the other side reported the words do not match',
     route: DeskRoute.contacts,
@@ -124,18 +109,6 @@ final List<DeskShot> invoiceSetShotsCore = [
       (c.read(deskApiProvider) as MockDeskWallet).pairing.peerMismatch(mockAnnaPairing);
       c.invalidate(deskPairingsProvider);
     },
-  ),
-  DeskShot(
-    id: 'pair-07-requests',
-    title: 'Contacts › Pair requests: a request from a contact',
-    route: DeskRoute.contacts,
-    prepare: (c, _) async {
-      final p = (c.read(deskApiProvider) as MockDeskWallet).pairing..clock = DateTime.now;
-      final piotr = (c.read(deskProvider).contacts ?? const <Contact>[]).where((x) => x.name.startsWith('Piotr')).firstOrNull;
-      if (piotr?.epicbox case final a?) p.receiveRequest(from: a, name: 'Piotr');
-      c.invalidate(deskPairRequestsProvider);
-    },
-    dialog: (ctx) => showEDialog<void>(ctx, builder: (_) => const SizedBox.shrink()),
   ),
   // A re-pair after a restore: the result offers the contact of its name first.
   DeskShot(

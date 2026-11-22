@@ -3,18 +3,18 @@
 /// web build takes `announcement_desk_web.dart` instead, so it does not compile the desktop.
 library;
 
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'dart:async' show unawaited;
+
 import 'package:flutter/widgets.dart' show BuildContext;
 
 import '../desktop/data/files.dart' show openInBrowser;
-import '../desktop/widgets/kit.dart' show ETone, showEToast;
+import '../desktop/widgets/kit.dart' show ETone, eCopyText, showEToast;
 
 /// Opens [url] in the desktop's browser.
 Future<bool> announcementOpenInBrowser(String url) => openInBrowser(url);
 
-/// [note] as a desktop warning toast with [copyLabel], which copies [url].
+/// [note] as a desktop warning toast with [copyLabel], which copies [url] and closes the toast
+/// (no second toast for the copy).
 void showAnnouncementDeskToast(BuildContext context, String note, {required String url, required String copyLabel}) {
-  showEToast(context, note, text: url, tone: ETone.warn, action: (label: copyLabel, run: () {
-    Clipboard.setData(ClipboardData(text: url));
-  }));
+  showEToast(context, note, text: url, tone: ETone.warn, action: (label: copyLabel, run: () => unawaited(eCopyText(url))));
 }

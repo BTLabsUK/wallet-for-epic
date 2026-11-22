@@ -171,7 +171,8 @@ class DeskTourState {
 /// opens by itself once, not on every start.
 ///
 /// - [seen]: shown (or skipped) before, in this run or a saved one;
-/// - [openIfUnseen]: the automatic first open; never when the saved flag says seen;
+/// - [offerIfUnseen]: whether the first unlock offers it ([offerDeskTour]); never when the saved
+///   flag says seen;
 /// - [open]: opens it now (Show the tour, the screenshots), seen from then on;
 /// - [markSeen]: saves the flag; [open] and closing an open tour call it;
 /// - [close]: closes it (Done, Skip, Esc, lock);
@@ -186,14 +187,14 @@ class DeskTourController extends Notifier<DeskTourState> {
 
   bool get seen => state.seen;
 
-  /// Opens it unless it was seen: in this run, or by the flag saved now (read again, as what
-  /// the app holds in memory may be older). True when it opened.
-  Future<bool> openIfUnseen() async {
-    if (state.seen) return false;
+  /// Whether the tour is to be offered: unseen in this run and by the flag saved now (read
+  /// again, as what the app holds in memory may be older). Marks nothing.
+  Future<bool> offerIfUnseen() async {
+    if (state.seen || state.open) return false;
     final store = ref.read(deskStoreProvider);
     try {
       if (store != null && (await store.settings()).tourSeen) {
-        logDebug('tour', 'saved as seen; not opened');
+        logDebug('tour', 'saved as seen; not offered');
         state = DeskTourState(seen: true, open: state.open, start: state.start);
         return false;
       }
@@ -201,9 +202,7 @@ class DeskTourController extends Notifier<DeskTourState> {
       // An unreadable store: the boot value decides.
       logWarn('tour', 'seen flag not read: ${e.runtimeType}');
     }
-    if (state.seen || state.open) return false;
-    open();
-    return true;
+    return !state.seen && !state.open;
   }
 
   void open({int at = 0}) {
@@ -248,8 +247,35 @@ void startDeskTour(WidgetRef ref) {
   ref.read(deskTourProvider.notifier).open();
 }
 
-/// Not by itself under `flutter test` (the smoke tests and the screenshot tour pump Overview).
+/// Not offered by itself under `flutter test` (the smoke tests and the screenshot tour pump
+/// Overview).
 final bool deskTourAuto = kIsWeb || !Platform.environment.containsKey('FLUTTER_TEST');
+
+/// The tag of the tour offer's notice at the top of Overview.
+const String deskTourOfferTag = 'tour-offer';
+
+/// After an unlock, when the tour was never seen: a notice that stays at the top of Overview
+/// asks, with Start tour and Not now. Start tour opens the tour; Not now or the close mark
+/// saves it as seen. It never goes by itself; a lock takes it with the rest of the board, and
+/// unanswered it is asked again after the next unlock. True when the offer is up.
+Future<bool> offerDeskTour(BuildContext context) async {
+  final tour = ProviderScope.containerOf(context, listen: false).read(deskTourProvider.notifier);
+  if (!await tour.offerIfUnseen() || !context.mounted) return false;
+  final l = context.l10n;
+  void seen() => unawaited(tour.markSeen());
+  showEToast(
+    context,
+    l.phoneTourOffer,
+    tone: ETone.info,
+    persistent: true,
+    event: true,
+    tag: deskTourOfferTag,
+    action: (label: l.deskSetHelpTourStart, run: tour.open),
+    secondary: (label: l.deskAppNotNow, run: seen),
+    onClose: seen,
+  );
+  return true;
+}
 
 // ---- overlay -------------------------------------------------------------------------------
 

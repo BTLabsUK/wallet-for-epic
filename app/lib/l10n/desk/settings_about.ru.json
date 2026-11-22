@@ -1,5 +1,5 @@
 {
-  "deskSetAboutLicencesLead": "Открытое программное обеспечение в этом кошельке, каждое под своей лицензией.",
+  "deskSetAboutLicencesLead": "Программы с открытым исходным кодом в этом кошельке, каждая под своей лицензией.",
   "deskSetAboutLicenceApp": "BT Wallet от BT Labs: Apache-2.0.",
   "deskSetAboutBrowserNotOpened": "Браузер не открылся",
   "deskSetAboutOpen": "Открыть",
@@ -19,8 +19,6 @@
   "deskSetAboutAgoHours": "{count} ч назад",
   "deskSetAboutAgoDays": "{count} дн. назад",
   "deskSetAboutCopyLink": "Копировать ссылку",
-  "deskSetAboutCopied": "Скопировано",
-  "deskSetAboutNotCopied": "Не скопировано",
   "deskSetAboutDownloadPage": "Страница загрузки",
   "deskSetAboutVersionLabel": "Версия",
   "deskSetAboutNodeLabel": "Узел",

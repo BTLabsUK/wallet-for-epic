@@ -1,8 +1,4 @@
 {
-  "deskInvIssuerSoon": "Coming soon",
-  "@deskInvIssuerSoon": {
-    "description": "Why a method or button is disabled: not built yet."
-  },
   "deskInvIssuerAmount": "Amount",
   "@deskInvIssuerAmount": {
     "description": "Field label: how much the payer is asked to pay, in EPIC."
@@ -167,19 +163,6 @@
         "type": "String"
       }
     }
-  },
-  "deskInvIssuerBounced": "{payer}’s wallet cannot pay invoices; ask {payer} to send a payment instead.",
-  "@deskInvIssuerBounced": {
-    "description": "Detail text and warning notice of a request the payer's wallet returned.",
-    "placeholders": {
-      "payer": {
-        "type": "String"
-      }
-    }
-  },
-  "deskInvIssuerSendFile": "Use a file",
-  "@deskInvIssuerSendFile": {
-    "description": "Button: make a request file for a payer whose wallet cannot pay over Epicbox."
   },
   "deskInvIssuerLate": "A payment arrived after this invoice ended. It was refused; nothing changed.",
   "@deskInvIssuerLate": {

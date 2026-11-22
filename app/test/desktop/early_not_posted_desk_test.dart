@@ -34,7 +34,7 @@ core.TxEntry _finalized({bool posting = false, bool repostable = false}) => core
   cancellable: false,
   repostable: repostable,
   posting: posting,
-  releasable: false,
+  recoverable: false,
 );
 
 void main() {

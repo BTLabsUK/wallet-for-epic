@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,12 +13,14 @@ import '../reserved_slot.dart';
 import '../trust_ids.dart';
 import '../vault.dart';
 import 'common.dart';
+import 'kit/kit_brand_tile.dart';
 import 'kit/kit_button.dart';
 import 'kit/kit_icons.dart';
 import 'kit/kit_keypad.dart';
 import 'kit/kit_row.dart' show KitIconWell;
 import 'kit/kit_sheet.dart';
 import 'kit/kit_tokens.dart';
+import 'theme/fonts.dart' show tabularFigures;
 import 'theme/tokens.dart';
 import 'work_status.dart';
 
@@ -179,63 +182,157 @@ String? pinKeyId(String key) => switch (key) {
   _ => null,
 };
 
-/// The PIN's six dots on the wallet's own keypad (HANDOFF 7.8): the dots, then [KitKeypad]. The
-/// digits stay with the caller ([digits], [onChanged]); [onCompleted] runs once [pinLength] of
-/// them are in. A hardware keyboard types too (digits and Backspace), so a tablet or a driver
-/// with a keyboard needs no touch. With [enabled] false the keys are dimmed and do nothing
-/// (while a PIN is checked). [error] draws the dots in risk. The PIN goes nowhere but to
+/// The one PIN pad of the phone (unlock, a new PIN and its repeat, a PIN change, the PIN
+/// sheet): a [title], an optional [hint], the six dots, a message line, and the block of key
+/// tiles ([KitKeypad.tileHeight]) fixed at the foot, with [above] over it (Forgot PIN) and
+/// [below] under it (the sheet's Cancel). The free room is above the keys.
+///
+/// Every part has a room that does not depend on what it holds, so nothing moves or changes
+/// size when the title changes with the step, the hint goes, a message comes, a check runs or
+/// the dots fill and clear: the title takes the lines the longest of [titles] needs, the hint
+/// keeps its room while [hintShown] is false, the message has two lines (more where the screen
+/// has them), and text that needs more than its room is drawn smaller, never pushed out. Keep
+/// one PinPad for all steps of a screen (no key per step). A head taller than the screen
+/// leaves (large text on a short screen) loses the [brand] tile, then is drawn smaller as a
+/// whole: nothing scrolls and nothing overflows.
+///
+/// The digits stay with the caller ([digits], [onChanged]); [onCompleted] runs once
+/// [pinLength] of them are in. A hardware keyboard types too (digits and Backspace). With
+/// [enabled] false the keys take nothing, at once; they dim only when that lasts
+/// ([PinBusyDim]), so a quick check shows no change. A [message] draws the dots in risk and,
+/// when it comes, shakes them once (not under reduced motion); the six dots of a refused PIN
+/// are drawn for the length of the shake, as a count only. The PIN goes nowhere but to
 /// [onChanged] and [onCompleted]: this widget keeps and logs nothing.
-class PinPad extends StatelessWidget {
+class PinPad extends StatefulWidget {
   const PinPad({
     super.key,
+    required this.title,
+    this.titles = const [],
+    this.hint,
+    this.hintShown = true,
     required this.digits,
     required this.onChanged,
     required this.onCompleted,
-    this.error = false,
+    this.message,
+    this.notice,
+    this.messageChild,
     this.enabled = true,
+    this.biometrics = false,
     this.onBiometrics,
+    this.brand = false,
+    this.above = const [],
     this.below,
-    this.top = const [],
-    this.fill = false,
-    this.topGap,
-    this.footGap = 0,
+    this.sheet = false,
   });
+
+  final String title;
+
+  /// Every title this pad shows over its steps, for the title's room.
+  final List<String> titles;
+
+  /// The line under the title; it keeps its room while [hintShown] is false.
+  final String? hint;
+  final bool hintShown;
 
   final String digits;
   final ValueChanged<String> onChanged;
   final ValueChanged<String> onCompleted;
-  final bool error;
+
+  /// A refusal, in risk under the dots (a wrong PIN, a mismatch, an error).
+  final String? message;
+
+  /// A standing notice in the message's room while there is no [message]; with one, the page
+  /// has no brand tile and the room above the keys is the notice's.
+  final String? notice;
+
+  /// Instead of the text: a progress line or a button in the message's room.
+  final Widget? messageChild;
   final bool enabled;
 
-  /// Shows the biometrics key bottom-left and calls this when it is pressed.
+  /// Shows the biometrics key bottom-left; it calls [onBiometrics], and does nothing while
+  /// that is null (a check runs), staying where it is.
+  final bool biometrics;
   final VoidCallback? onBiometrics;
 
-  /// What sits between the dots and the keys: the error line, the wait, the progress.
+  /// The brand tile over the title where the screen has the room (the unlock page).
+  final bool brand;
+
+  /// Rows right above the keys, each in a room of [aboveSlot] (Forgot PIN).
+  final List<Widget> above;
+
+  /// Under the keys (the sheet's Cancel).
   final Widget? below;
 
-  /// What sits above the dots: the title and its hint.
-  final List<Widget> top;
+  /// The PIN sheet: as high as its parts, the title at the sheet's size. Otherwise the pad
+  /// fills the height it is given.
+  final bool sheet;
 
-  /// With a bounded height: [top] and the dots are centred in the room above the keys, which
-  /// sit at the foot of the screen. Otherwise everything follows in one column.
-  final bool fill;
+  /// The room of one row of [above]: a 52 button and 4 over the keys.
+  static const double aboveSlot = 56;
 
-  /// With [fill]: [top] starts this far below the top, not centred (the setup steps' frame).
-  final double? topGap;
+  /// The room under the keys (or under [below]), over the safe area.
+  static const double foot = 8;
 
-  /// With [fill]: the room under the keys.
-  final double footGap;
+  static const double _side = 24;
+  static const double _brandHeight = Kit.brandTileSmall + 18 + 25;
+
+  @override
+  State<PinPad> createState() => _PinPadState();
+}
+
+class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
+  late final AnimationController _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 360));
+
+  /// All digits were in and none was typed since: a refusal that comes now is of that PIN.
+  bool _wasFull = false;
+
+  /// The refused PIN's six dots are drawn while the dots shake.
+  bool _ghost = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _wasFull = widget.digits.length == pinLength;
+    _shake.addStatusListener((status) {
+      if (status == AnimationStatus.completed && _ghost && mounted) setState(() => _ghost = false);
+    });
+  }
+
+  @override
+  void didUpdateWidget(PinPad oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.digits.length == pinLength) {
+      _wasFull = true;
+    } else if (widget.digits.isNotEmpty) {
+      _wasFull = false;
+      _ghost = false;
+    }
+    if (widget.message != null && oldWidget.message == null) {
+      final refused = _wasFull && widget.digits.isEmpty;
+      _wasFull = false;
+      if (!MediaQuery.disableAnimationsOf(context)) {
+        _ghost = refused;
+        _shake.forward(from: 0);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _shake.dispose();
+    super.dispose();
+  }
 
   void _digit(String d) {
-    if (!enabled || digits.length >= pinLength) return;
-    final next = digits + d;
-    onChanged(next);
-    if (next.length == pinLength) onCompleted(next);
+    if (!widget.enabled || widget.digits.length >= pinLength) return;
+    final next = widget.digits + d;
+    widget.onChanged(next);
+    if (next.length == pinLength) widget.onCompleted(next);
   }
 
   void _delete() {
-    if (!enabled || digits.isEmpty) return;
-    onChanged(digits.substring(0, digits.length - 1));
+    if (!widget.enabled || widget.digits.isEmpty) return;
+    widget.onChanged(widget.digits.substring(0, widget.digits.length - 1));
   }
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
@@ -252,28 +349,179 @@ class PinPad extends StatelessWidget {
     return KeyEventResult.ignored;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final head = Column(
+  /// A room [height] high and as wide as the pad; [child] is laid out [width] wide in it and
+  /// drawn smaller when it is taller than the room.
+  Widget _room({required double? height, required double width, required AlignmentGeometry alignment, Widget? child}) => SizedBox(
+    height: height,
+    width: double.infinity,
+    child: child == null ? null : FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: SizedBox(width: width, child: child)),
+  );
+
+  Widget _head(BuildContext context, BoxConstraints c) {
+    final t = context.tokens;
+    final direction = Directionality.of(context);
+    final sheet = widget.sheet;
+    final width = c.maxWidth;
+    final textWidth = math.max(0.0, width - 2 * PinPad._side);
+    final titleStyle = (sheet ? KitType.sheetTitle : KitType.unlockTitle).copyWith(color: t.text);
+    final hintStyle = KitType.body.copyWith(color: t.dim, height: 1.45);
+    final hint = widget.hint;
+    final hintGap = hint == null ? 0.0 : (sheet ? 6.0 : 10.0);
+    final dotsGap = sheet ? 24.0 : 30.0;
+    final messageGap = sheet ? 10.0 : 14.0;
+    final tail = sheet ? 10.0 : 0.0;
+
+    // The rooms, from what the screen can show and never from what it shows now.
+    final painter = TextPainter(textDirection: direction, textAlign: TextAlign.center);
+    var titleRoom = 0.0;
+    var hintRoom = 0.0;
+    var messageRoom = 0.0;
+    var parts = 0.0;
+    void measure(TextScaler scaler) {
+      painter.textScaler = scaler;
+      var titleLines = 1;
+      for (final title in {widget.title, ...widget.titles}) {
+        painter
+          ..text = TextSpan(text: title, style: titleStyle)
+          ..layout(maxWidth: textWidth);
+        titleLines = math.max(titleLines, painter.computeLineMetrics().length);
+      }
+      titleRoom = painter.preferredLineHeight * math.min(titleLines, 3);
+      hintRoom = 0.0;
+      if (hint != null) {
+        painter
+          ..text = TextSpan(text: hint, style: hintStyle)
+          ..layout(maxWidth: textWidth);
+        hintRoom = painter.height;
+      }
+      messageRoom = ReservedSlot.heightOf(KitType.body, 2, scaler, direction);
+      parts = titleRoom + hintGap + hintRoom + dotsGap + Kit.pinDot + messageGap + messageRoom + tail;
+    }
+
+    // Text larger than the room takes: the words step down until the head fits, to the plain
+    // size at the least. The dots and the gaps keep their size.
+    final asked = MediaQuery.textScalerOf(context);
+    var textMax = asked.scale(KitType.body.fontSize!) / KitType.body.fontSize!;
+    var scaler = asked;
+    measure(scaler);
+    if (c.hasBoundedHeight) {
+      final room = c.maxHeight - (sheet ? 0.0 : 8.0);
+      while (parts > room && textMax > 1) {
+        textMax = math.max(1.0, textMax * 0.92);
+        scaler = asked.clamp(maxScaleFactor: textMax);
+        measure(scaler);
+      }
+    }
+    painter.dispose();
+
+    // The sheet is its parts. A page puts the title 26 under its header; the unlock page has
+    // the brand tile where there is room for it and shares the free room, two parts above and
+    // one below (with a notice: all of it to the notice).
+    var brand = widget.brand && !sheet && widget.notice == null;
+    var top = sheet ? 0.0 : (widget.brand ? 8.0 : 26.0);
+    var fits = true;
+    if (c.hasBoundedHeight) {
+      var free = c.maxHeight - top - parts - (brand ? PinPad._brandHeight : 0);
+      if (free < 0 && brand) {
+        brand = false;
+        free += PinPad._brandHeight;
+      }
+      if (free < 0 && top > 8) {
+        final give = math.min(top - 8, -free);
+        top -= give;
+        free += give;
+      }
+      fits = free >= 0;
+      if (fits && brand) top += free * 2 / 3;
+    }
+
+    final text = widget.message ?? widget.notice;
+    final Widget? message = widget.messageChild != null
+        ? DefaultTextStyle.merge(
+            style: KitType.body.copyWith(color: t.dim),
+            textAlign: TextAlign.center,
+            child: Align(alignment: Alignment.topCenter, heightFactor: 1, child: widget.messageChild),
+          )
+        : text == null
+        ? null
+        : Semantics(
+            liveRegion: true,
+            child: Text(text, style: KitType.body.copyWith(color: t.risk), textAlign: TextAlign.center),
+          );
+    final dots = SizedBox(
+      height: Kit.pinDot,
+      child: AnimatedBuilder(
+        animation: _shake,
+        builder: (context, child) {
+          final v = _shake.value;
+          final dx = _shake.isAnimating ? 7 * math.sin(v * 6 * math.pi) * math.sin(v * math.pi) : 0.0;
+          return Transform.translate(offset: Offset(dx, 0), child: child);
+        },
+        child: TrustId(
+          TrustIds.pinField,
+          child: KitPinDots(filled: widget.digits.length, drawn: _ghost ? pinLength : null, error: widget.message != null),
+        ),
+      ),
+    );
+    final messagePart = _room(height: fits && !sheet && c.hasBoundedHeight ? null : messageRoom, width: textWidth, alignment: Alignment.topCenter, child: message);
+    final column = Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        ...top,
-        TrustId(TrustIds.pinField, child: KitPinDots(filled: digits.length, error: error)),
-        if (below != null) ...[const SizedBox(height: 14), below!],
+        SizedBox(height: top),
+        if (brand) ...[const KitBrandTile(size: Kit.brandTileSmall), const SizedBox(height: 25)],
+        _room(
+          height: titleRoom,
+          width: textWidth,
+          alignment: Alignment.bottomCenter,
+          child: Semantics(
+            header: true,
+            child: Text(widget.title, style: titleStyle, textAlign: TextAlign.center),
+          ),
+        ),
+        if (hint != null) ...[
+          SizedBox(height: hintGap),
+          _room(
+            height: hintRoom,
+            width: textWidth,
+            alignment: Alignment.topCenter,
+            child: widget.hintShown ? Text(hint, style: hintStyle, textAlign: TextAlign.center) : null,
+          ),
+        ],
+        SizedBox(height: dotsGap),
+        dots,
+        SizedBox(height: messageGap),
+        // On a page the message has what is left above the keys, two lines at least.
+        if (fits && !sheet && c.hasBoundedHeight) Expanded(child: messagePart) else messagePart,
+        if (tail > 0) SizedBox(height: tail),
       ],
     );
-    final keys = Opacity(
-      opacity: enabled ? 1 : 0.4,
+    final Widget out = fits
+        ? column
+        // Taller than the room at the plain text size too: the whole head smaller, in its room.
+        : SizedBox(
+            height: c.maxHeight,
+            width: double.infinity,
+            child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.topCenter, child: SizedBox(width: width, child: column)),
+          );
+    return identical(scaler, asked) ? out : MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: scaler), child: out);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final head = LayoutBuilder(builder: _head);
+    final keys = PinBusyDim(
+      busy: !widget.enabled,
       child: IgnorePointer(
-        ignoring: !enabled,
+        ignoring: !widget.enabled,
         child: KitKeypad(
+          tileHeight: KitKeypad.tileHeightFor(MediaQuery.sizeOf(context).height),
           onDigit: _digit,
           onDelete: _delete,
           onDeleteLong: () {
-            if (enabled && digits.isNotEmpty) onChanged('');
+            if (widget.enabled && widget.digits.isNotEmpty) widget.onChanged('');
           },
-          onBiometrics: onBiometrics,
+          onBiometrics: widget.onBiometrics,
+          keepBiometrics: widget.biometrics,
           idFor: pinKeyId,
         ),
       ),
@@ -281,22 +529,84 @@ class PinPad extends StatelessWidget {
     return Focus(
       autofocus: true,
       onKeyEvent: _key,
-      child: fill
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: topGap == null
-                      ? Center(child: SingleChildScrollView(child: head))
-                      : SingleChildScrollView(padding: EdgeInsets.only(top: topGap!), child: head),
+      child: Column(
+        mainAxisSize: widget.sheet ? MainAxisSize.min : MainAxisSize.max,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.sheet) Flexible(child: head) else Expanded(child: head),
+          for (final row in widget.above)
+            SizedBox(
+              height: PinPad.aboveSlot,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Kit.gutter, 0, Kit.gutter, 4),
+                child: LayoutBuilder(
+                  builder: (context, c) => FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(width: c.maxWidth, child: Center(heightFactor: 1, child: row)),
+                  ),
                 ),
-                keys,
-                SizedBox(height: footGap),
-              ],
-            )
-          : Column(mainAxisSize: MainAxisSize.min, children: [head, const SizedBox(height: 22), keys]),
+              ),
+            ),
+          keys,
+          ?widget.below,
+          const SizedBox(height: PinPad.foot),
+        ],
+      ),
     );
   }
+}
+
+/// Dims [child] to 40% while [busy], but only once that has lasted [PinCheckBar.showAfter]:
+/// a check that ends sooner changes nothing on screen. The PIN pad's keys use it, and the
+/// buttons beside the pad that wait with them (Forgot PIN, the sheet's Cancel).
+class PinBusyDim extends StatefulWidget {
+  const PinBusyDim({super.key, required this.busy, required this.child});
+
+  final bool busy;
+  final Widget child;
+
+  @override
+  State<PinBusyDim> createState() => _PinBusyDimState();
+}
+
+class _PinBusyDimState extends State<PinBusyDim> {
+  Timer? _timer;
+  bool _dim = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.busy) _wait();
+  }
+
+  @override
+  void didUpdateWidget(PinBusyDim oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.busy == oldWidget.busy) return;
+    _timer?.cancel();
+    if (widget.busy) {
+      _wait();
+    } else {
+      _dim = false;
+    }
+  }
+
+  void _wait() => _timer = Timer(PinCheckBar.showAfter, () {
+    if (mounted) setState(() => _dim = true);
+  });
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedOpacity(
+    opacity: _dim ? 0.4 : 1,
+    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
+    child: widget.child,
+  );
 }
 
 /// The line under the PIN's dots: [text] in risk (a wrong PIN) or, with [quiet], in the dim
@@ -324,24 +634,30 @@ class PinMessage extends StatelessWidget {
   }
 }
 
-/// Picks a PIN on the keypad, confirms it, then asks about biometric unlock where the device
-/// has it. Calls [onDone] once, with the PIN and the biometric answer. It brings its own title
-/// and hint; the screen around it brings the header.
+/// Picks a PIN on the pad ([PinPad]), asks it again, then asks about biometric unlock where
+/// the device has it; [onDone] gets the PIN and the biometric answer, once. All steps are one
+/// pad: the title changes, the hint keeps its room, nothing else moves. It fills the height it
+/// is given and brings its own title and hint; the screen around it brings the header.
+///
+/// A PIN change gives [currentTitle] and [checkCurrent] (the first step asks the current PIN)
+/// and [save] instead of [onDone].
 class PinSetupView extends ConsumerStatefulWidget {
   const PinSetupView({
     super.key,
-    required this.onDone,
-    this.intro,
+    this.onDone,
+    this.save,
     this.askBiometrics = true,
     this.chooseTitle,
-    this.actionsAtFoot = false,
-  });
+    this.currentTitle,
+    this.checkCurrent,
+  }) : assert((onDone == null) != (save == null)),
+       assert((currentTitle == null) == (checkCurrent == null));
 
-  final void Function(String pin, bool useBiometrics) onDone;
+  final void Function(String pin, bool useBiometrics)? onDone;
 
-  /// The keypad at the foot of the screen with the title centred in the room above it (needs a
-  /// bounded height), as first run does; otherwise the parts follow one another.
-  final bool actionsAtFoot;
+  /// Instead of [onDone]: saves the new PIN while the pad waits. Answers null when it is
+  /// saved, else the sentence to show; the view then starts over at its first step.
+  final Future<String?> Function(String pin)? save;
 
   /// Whether to offer biometric unlock after the PIN. Off when changing an existing PIN.
   final bool askBiometrics;
@@ -349,22 +665,34 @@ class PinSetupView extends ConsumerStatefulWidget {
   /// Replaces "Choose a 6-digit PIN".
   final String? chooseTitle;
 
-  /// Shown above the title of the first step.
-  final Widget? intro;
+  /// The title of the step that asks the current PIN (with [checkCurrent]).
+  final String? currentTitle;
+
+  /// Gets the current PIN typed on the first step. Answers null when it is the right one,
+  /// else the sentence to show under the dots.
+  final Future<String?> Function(String pin)? checkCurrent;
 
   @override
   ConsumerState<PinSetupView> createState() => _PinSetupViewState();
 }
 
-enum _PinStep { choose, confirm }
+enum _PinStep { current, choose, confirm }
 
 class _PinSetupViewState extends ConsumerState<PinSetupView> {
   late final Future<bool> _biometricsAvailable = ref.read(biometricStoreProvider).isAvailable();
-  _PinStep _step = _PinStep.choose;
-  bool _mismatch = false;
+  late _PinStep _step = _first;
+  String? _message;
   String _digits = '';
   String _chosen = '';
   bool _asking = false;
+
+  /// A check or the save runs: the dots stay full, the keys wait.
+  bool _busy = false;
+
+  /// The beat on the full dots before the repeat step.
+  bool _beat = false;
+
+  _PinStep get _first => widget.checkCurrent == null ? _PinStep.choose : _PinStep.current;
 
   @override
   void dispose() {
@@ -373,16 +701,33 @@ class _PinSetupViewState extends ConsumerState<PinSetupView> {
     super.dispose();
   }
 
+  Future<void> _currentEntered(String pin) async {
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    final refusal = await widget.checkCurrent!(pin);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _digits = '';
+      _message = refusal;
+      if (refusal == null) _step = _PinStep.choose;
+    });
+  }
+
   void _chosenPin(String pin) {
     // A beat on the full dots before the next step, so the sixth digit is seen.
     setState(() {
       _chosen = pin;
-      _mismatch = false;
+      _message = null;
+      _beat = true;
     });
     Future<void>.delayed(const Duration(milliseconds: 160), () {
       if (!mounted) return;
       setState(() {
         _digits = '';
+        _beat = false;
         _step = _PinStep.confirm;
       });
     });
@@ -393,8 +738,22 @@ class _PinSetupViewState extends ConsumerState<PinSetupView> {
       setState(() {
         _digits = '';
         _chosen = '';
-        _mismatch = true;
+        _message = context.l10n.pinMismatch;
         _step = _PinStep.choose;
+      });
+      return;
+    }
+    final save = widget.save;
+    if (save != null) {
+      setState(() => _busy = true);
+      final failure = await save(pin);
+      if (!mounted || failure == null) return;
+      setState(() {
+        _busy = false;
+        _digits = '';
+        _chosen = '';
+        _message = failure;
+        _step = _first;
       });
       return;
     }
@@ -403,67 +762,51 @@ class _PinSetupViewState extends ConsumerState<PinSetupView> {
       setState(() => _asking = true);
       final use = await showPinBiometricsOffer(context);
       if (!mounted) return;
-      widget.onDone(_chosen, use);
+      widget.onDone!(_chosen, use);
     } else {
-      widget.onDone(pin, false);
+      widget.onDone!(pin, false);
     }
   }
 
   void _chooseDifferent() => setState(() {
     _digits = '';
     _chosen = '';
+    _message = null;
     _step = _PinStep.choose;
   });
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tokens;
     final l = context.l10n;
-    final choose = _step == _PinStep.choose;
-    final hintStyle = KitType.body.copyWith(color: t.dim, height: 1.45);
-    final frame = widget.actionsAtFoot;
-    final top = <Widget>[
-      if (choose) ?widget.intro,
-      Semantics(
-        header: true,
-        child: Text(
-          choose ? (widget.chooseTitle ?? l.pinChooseTitle(pinLength)) : l.pinConfirmTitle,
-          style: KitType.pageTitle.copyWith(color: t.text, fontSize: frame ? 24 : null, letterSpacing: frame ? -0.48 : null),
-          textAlign: TextAlign.center,
-        ),
-      ),
-      SizedBox(height: frame ? (choose ? 10 : 0) : 12),
-      // The hint's room stays on the repeat step, so the keypad and the title do not move.
-      if (frame && !choose)
-        const SizedBox.shrink()
-      else
-        Padding(
-        padding: EdgeInsets.symmetric(horizontal: frame ? 40 : 0),
-        child: ReservedSlot.like(
-          alignment: AlignmentDirectional.topCenter,
-          model: Text(l.phonePinChooseHint, style: hintStyle, textAlign: TextAlign.center),
-          child: choose ? Text(l.phonePinChooseHint, style: hintStyle, textAlign: TextAlign.center) : null,
-        ),
-      ),
-      SizedBox(height: frame ? 44 : 28),
-    ];
+    final chooseTitle = widget.chooseTitle ?? l.pinChooseTitle(pinLength);
+    final currentTitle = widget.currentTitle;
     return PinPad(
-      key: ValueKey('pin-${_step.name}'),
-      top: top,
-      fill: widget.actionsAtFoot,
-      topGap: frame ? 54 : null,
-      footGap: frame ? 25 : 0,
+      title: switch (_step) {
+        _PinStep.current => currentTitle!,
+        _PinStep.choose => chooseTitle,
+        _PinStep.confirm => l.pinConfirmTitle,
+      },
+      titles: [?currentTitle, chooseTitle, l.pinConfirmTitle],
+      hint: l.phonePinChooseHint,
+      hintShown: _step == _PinStep.choose,
       digits: _asking ? _chosen : _digits,
-      enabled: !_asking,
-      onChanged: (v) => setState(() => _digits = v),
-      onCompleted: choose ? _chosenPin : _confirmed,
-      error: _mismatch,
-      below: PinMessage(
-        _mismatch ? l.pinMismatch : null,
-        child: !choose && !_asking
-            ? KitButton(label: l.pinChooseDifferent, onPressed: _chooseDifferent, kind: KitButtonKind.ghost, small: true, expand: false, semanticsId: TrustIds.pinChooseDifferent)
-            : null,
-      ),
+      enabled: !_asking && !_busy && !_beat,
+      onChanged: (v) => setState(() {
+        _digits = v;
+        // A new try clears the last answer.
+        if (v.isNotEmpty) _message = null;
+      }),
+      onCompleted: switch (_step) {
+        _PinStep.current => _currentEntered,
+        _PinStep.choose => _chosenPin,
+        _PinStep.confirm => _confirmed,
+      },
+      message: _message,
+      messageChild: _busy
+          ? const PinCheckBar()
+          : _step == _PinStep.confirm && !_asking
+          ? KitButton(label: l.pinChooseDifferent, onPressed: _chooseDifferent, kind: KitButtonKind.ghost, small: true, expand: false, semanticsId: TrustIds.pinChooseDifferent)
+          : null,
     );
   }
 }
@@ -660,10 +1003,13 @@ class _PinWaitNoteState extends State<PinWaitNote> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final left = widget.until.difference(DateTime.now());
-    return Text(
-      left <= Duration.zero
-          ? l.pinChecking
-          : _describeWait(left, l.pinCheckingSeconds, l.pinCheckingMinutes),
+    // The seconds count down in a centred line: tabular digits, so the words hold still.
+    return Text.rich(
+      tabularFigures(
+        left <= Duration.zero
+            ? l.pinChecking
+            : _describeWait(left, l.pinCheckingSeconds, l.pinCheckingMinutes),
+      ),
       textAlign: TextAlign.center,
     );
   }
@@ -857,6 +1203,30 @@ class _PinSheetState<T extends Object> extends ConsumerState<_PinSheet<T>> {
             if (checkAt != null) ...[const SizedBox(height: 8), PinWaitNote(until: checkAt)],
           ])
         : null;
+    // 48 high, 4 under the keys. It waits with the keys while the action runs (closing the
+    // sheet would not stop it), and looks no different unless that lasts.
+    final cancel = Padding(
+      padding: const EdgeInsets.fromLTRB(Kit.gutter, 4, Kit.gutter, 0),
+      child: PinBusyDim(
+        busy: _busy,
+        child: TrustId(
+          TrustIds.pinCancel,
+          child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: t.dim,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              minimumSize: const Size.fromHeight(Kit.touchMin),
+              textStyle: KitType.button.copyWith(fontWeight: FontWeight.w500),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Kit.rButton)),
+            ),
+            onPressed: () {
+              if (!_busy) Navigator.pop(context);
+            },
+            child: Text(l.commonCancel, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ),
+      ),
+    );
     // Closing the sheet would not stop a running action, so it stays open until the action ends.
     return PopScope(
       canPop: !_busy,
@@ -864,61 +1234,60 @@ class _PinSheetState<T extends Object> extends ConsumerState<_PinSheet<T>> {
         color: t.sheet,
         child: SafeArea(
           top: false,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.only(bottom: (viewInset > 0 ? 0 : 16) + MediaQuery.viewInsetsOf(context).bottom),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const KitGrabber(),
-                if (passphrase) ...[
-                  ...head.map((w) => Padding(padding: const EdgeInsets.symmetric(horizontal: Kit.gutter), child: w)),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Kit.gutter),
-                    child: PinField(
-                      controller: _passphrase,
-                      label: l.passphraseLabel,
-                      enabled: !_busy,
-                      errorText: _error,
-                      onCompleted: _run,
-                      passphrase: true,
-                    ),
-                  ),
-                  if (progress != null) Padding(padding: const EdgeInsets.only(top: 8, left: Kit.gutter, right: Kit.gutter), child: progress),
-                ] else
-                  // The keys stand 28 from the sides (the pad's own inset); the title and the
-                  // hint keep the gutter. The message and the check take room only when there
-                  // is something to say, so the pad is the frame's height when quiet.
-                  PinPad(
-                    top: [for (final w in head) Padding(padding: const EdgeInsets.symmetric(horizontal: Kit.gutter), child: w)],
-                    digits: _digits,
-                    enabled: !_busy,
-                    error: _error != null,
-                    onChanged: (v) => setState(() => _digits = v),
-                    onCompleted: _run,
-                    onBiometrics: _biometrics ? _useBiometrics : null,
-                    below: (_error != null || progress != null) ? PinMessage(_error, child: progress) : null,
-                  ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: TrustId(
-                    TrustIds.pinCancel,
-                    child: TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: t.dim,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        minimumSize: const Size.fromHeight(44),
-                        textStyle: KitType.button.copyWith(fontWeight: FontWeight.w500),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Kit.rButton)),
+          child: passphrase
+              ? SingleChildScrollView(
+                  padding: EdgeInsets.only(bottom: (viewInset > 0 ? 0 : 16) + MediaQuery.viewInsetsOf(context).bottom),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const KitGrabber(),
+                      ...head.map((w) => Padding(padding: const EdgeInsets.symmetric(horizontal: Kit.gutter), child: w)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: Kit.gutter),
+                        child: PinField(
+                          controller: _passphrase,
+                          label: l.passphraseLabel,
+                          enabled: !_busy,
+                          errorText: _error,
+                          onCompleted: _run,
+                          passphrase: true,
+                        ),
                       ),
-                      onPressed: _busy ? null : () => Navigator.pop(context),
-                      child: Text(l.commonCancel),
-                    ),
+                      if (progress != null) Padding(padding: const EdgeInsets.only(top: 8, left: Kit.gutter, right: Kit.gutter), child: progress),
+                      cancel,
+                    ],
                   ),
+                )
+              // The one pad ([PinPad]): the message and the check have their room whether or
+              // not there is something to say, so a wrong PIN changes nothing about the sheet.
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const KitGrabber(),
+                    Flexible(
+                      child: PinPad(
+                        sheet: true,
+                        title: l.pinPromptTitle,
+                        hint: reason,
+                        digits: _digits,
+                        enabled: !_busy,
+                        message: _error,
+                        messageChild: progress,
+                        onChanged: (v) => setState(() {
+                          _digits = v;
+                          // A new try clears the last answer.
+                          if (v.isNotEmpty) _error = null;
+                        }),
+                        onCompleted: _run,
+                        biometrics: _biometrics,
+                        onBiometrics: _biometrics && !_busy ? _useBiometrics : null,
+                        below: cancel,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
         ),
       ),
     );

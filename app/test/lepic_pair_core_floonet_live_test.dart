@@ -93,7 +93,7 @@ Future<(LepicWalletSession, lepic.EpicWallet)> _wallet(String name, {String? mne
   return (LepicWalletSession(w), w);
 }
 
-Future<void> _collect(LepicWalletSession s) => s.pairing.collect(trigger: PairingCollectTrigger.pull);
+Future<void> _collect(LepicWalletSession s) => s.pairing.deliveryWake();
 
 /// Collects [s] until [done] or [tries] cycles 5 s apart.
 Future<bool> _collectUntil(LepicWalletSession s, Future<bool> Function() done, {int tries = 24}) async {

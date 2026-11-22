@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Issuing invoices against the fake: issue, withdraw, each payer answer to its state,
-// the bounced signal, records in wfe_meta.json across a reopen, the payments drain on open and
+// the notice, records in wfe_meta.json across a reopen, the payments drain on open and
 // on resume, and that no issuer path spends.
 import 'dart:convert';
 import 'dart:io';
@@ -210,31 +210,6 @@ void main() {
       expect(s.cancelledTxIds, [a.txId]);
     });
 
-    test('a bounce withdraws that request once and names its payer', () async {
-      final a = await s.issueToContact(amount: five, address: payer);
-      final b = await s.issueToContact(amount: five, address: addr('Q'));
-      await s.bounceIssued(a.slateId);
-      await s.bounceIssued(a.slateId);
-      await settle();
-      expect(events, [
-        IssuerEvent(
-          kind: IssuerEventKind.bounced,
-          slateId: a.slateId,
-          payerAddress: payer,
-        ),
-      ]);
-      expect(s.cancelledTxIds, [a.txId]);
-      expect(
-        (await s.issuedInvoice(slateId: a.slateId))!.state,
-        IssuedInvoiceState.bounced,
-      );
-      expect(
-        (await s.issuedInvoice(slateId: b.slateId))!.state,
-        IssuedInvoiceState.waiting,
-      );
-      expectNothingSpent(s);
-    });
-
     test('a drain sweeps requests whose day ran out', () async {
       final a = await s.issueToContact(amount: five, address: payer);
       await s.drainPayments();
@@ -355,23 +330,23 @@ void main() {
       expect(s.drainPaymentCalls, 0);
     });
 
-    test('a bounce reaches the notice once', () async {
+    test('a decline reaches the notice once', () async {
       c.listen(paymentsDrainProvider, (_, _) {});
       c.read(sessionProvider.notifier).unlocked(s);
       await settle();
       final issued = await s.issueToContact(amount: five, address: payer);
-      await s.bounceIssued(issued.slateId);
+      await s.declineIssued(issued.slateId);
       await settle();
       final first = c.read(issuerNoticeProvider)!;
       expect(
         first.event,
         IssuerEvent(
-          kind: IssuerEventKind.bounced,
+          kind: IssuerEventKind.declined,
           slateId: issued.slateId,
           payerAddress: payer,
         ),
       );
-      await s.bounceIssued(issued.slateId);
+      await s.declineIssued(issued.slateId);
       await settle();
       expect(c.read(issuerNoticeProvider)!.id, first.id, reason: 'no second');
     });

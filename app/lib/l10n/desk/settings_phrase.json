@@ -44,9 +44,9 @@
       }
     }
   },
-  "deskSetPhraseShowQr": "Show as a code",
+  "deskSetPhraseShowQr": "Show QR code",
   "@deskSetPhraseShowQr": {
-    "description": "Settings › Recovery phrase: button that shows the phrase as a QR code. 'Show as a code', never 'Show QR'."
+    "description": "Settings › Recovery phrase: button that shows the phrase as a QR code. 'Show QR code', never 'Show as a code'."
   },
   "deskSetPhraseHideWords": "Hide recovery phrase",
   "@deskSetPhraseHideWords": {

@@ -28,5 +28,23 @@
         "type": "String"
       }
     }
+  },
+  "deskPairDomainCheckingNote": "If {domain} confirms this wallet, there are no words to compare.",
+  "@deskPairDomainCheckingNote": {
+    "description": "Pairing, desktop and phone: the line under \"Checking {domain}…\" while the wallet asks the domain the new contact claims, before the four words would show. {domain} is the domain, e.g. shop.example.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deskPairDomainRefused": "{domain} does not confirm this wallet.",
+  "@deskPairDomainRefused": {
+    "description": "Pairing, desktop and phone: a line under the four words when the domain the new contact claims was read and does not list this wallet's key, so the words have to be compared. {domain} is the domain, e.g. shop.example.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
   }
 }

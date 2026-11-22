@@ -60,7 +60,7 @@ class PaymentProgress {
 /// [who] is the other side's name (null: "the recipient" or "the sender"), [target] the
 /// confirmations the wallet counts a payment complete at, [reserved] the formatted amount a
 /// waiting send keeps set aside ("12.508 EPIC"), [wait] why a payment past its watch window is
-/// still in no block, [paused] that Epicbox is off, [killSwitch] that every connection is held,
+/// still in no block, [killSwitch] that every connection is held,
 /// [clockAt] that a step done today carries "at 18:12" instead of "Today 18:12".
 PaymentProgress? paymentProgress(
   AppLocalizations l,
@@ -71,7 +71,6 @@ PaymentProgress? paymentProgress(
   int? target,
   String? reserved,
   BlockWait wait = BlockWait.none,
-  bool paused = false,
   bool killSwitch = false,
   bool clockAt = false,
 }) {
@@ -118,10 +117,11 @@ PaymentProgress? paymentProgress(
       } else if (tx.undelivered || invoicePaymentStalled(tx, now)) {
         // It never went out: back to the first step, with the status the wallet already words.
         at = 0;
-        reason = txStatusLabel(l, tx, tip, target: target, now: now, paused: paused);
-      } else if (paused) {
-        at = 0;
-        reason = l.contactPausedEpicboxOff;
+        reason = txStatusLabel(l, tx, tip, target: target, now: now);
+      } else if (sendUnanswered(tx)) {
+        // It went out and a day passed without an answer: the step stays, the word changes.
+        at = 1;
+        reason = txStatusLabel(l, tx, tip, target: target, now: now);
       } else {
         at = 1;
         reason = _waitingReason(l, tx, name, reserved);
@@ -224,9 +224,10 @@ PaymentProgress? paymentProgress(
   );
 }
 
-/// Why a send waits for the other side's answer, by how it travels.
+/// Why a send waits for the other side's answer, by how it travels. A paid epic1 link waits on
+/// a server like an Epicbox payment, whatever the wallet names its transport.
 String _waitingReason(AppLocalizations l, TxEntry tx, String? who, String? reserved) {
-  final answer = switch (tx.transport) {
+  final answer = switch (tx.epic1Via == Epic1Via.link ? 'epicbox' : tx.transport) {
     'epicbox' => who == null ? l.phoneProgAnswersEpicbox : l.phoneProgAnswersEpicboxNamed(who),
     'file' => who == null ? l.phoneProgAnswersFile : l.phoneProgAnswersFileNamed(who),
     _ => who == null ? l.phoneProgAnswersLive : l.phoneProgAnswersLiveNamed(who),
@@ -246,11 +247,10 @@ String paymentRowWord(
   DateTime? now,
   String? who,
   String? pairedWith,
-  bool paused = false,
 }) {
-  final today = txStatusLabel(l, tx, tip, target: target, now: now, pairedWith: pairedWith, paused: paused);
+  final today = txStatusLabel(l, tx, tip, target: target, now: now, pairedWith: pairedWith);
   return switch (txPhase(tx, tip, target: target)) {
-    TxPhase.waitingRecipient when tx.undelivered || pairedWith != null => today,
+    TxPhase.waitingRecipient when tx.undelivered || pairedWith != null || sendUnanswered(tx) => today,
     TxPhase.waitingRecipient when now != null && invoicePaymentStalled(tx, now) => today,
     TxPhase.waitingRecipient => who == null ? l.txStatusWaitingRecipient : l.txStatusWaitingFor(who),
     TxPhase.waitingSender when senderCancelled(tx) || pairedWith != null => today,

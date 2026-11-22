@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-// A payment arrives: the desktop shows the phone's notice, kept until closed, with View to the
-// payment; with the window behind others the system's notification shows too, and a click on
-// it opens the same payment.
+// A payment arrives: the desktop shows the phone's notice, with View to the payment. It stays in
+// Home's slot until closed; raised on another page it also passes once as a card there. With the
+// window behind others the system's notification shows too, and a click on it opens the same
+// payment.
 import 'package:epic_wallet/src/desktop/app/desk_window.dart';
 import 'package:epic_wallet/src/desktop/app/shell.dart';
 import 'package:epic_wallet/src/desktop/app/system_notice.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
+import 'package:epic_wallet/src/desktop/screens/wallet/contacts_transfer.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
-import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/l10n.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,8 +41,8 @@ class _Behind extends DeskWindow {
 void main() {
   setUpAll(initializeDateFormatting);
 
-  Future<(ProviderContainer, MockDeskWallet, _Notifier)> open(WidgetTester tester, {required bool inFront}) async {
-    tester.view.physicalSize = const Size(1280, 900);
+  Future<(ProviderContainer, MockDeskWallet, _Notifier)> open(WidgetTester tester, {required bool inFront, Size size = const Size(1280, 900)}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final api = MockDeskWallet(delay: Duration.zero);
@@ -57,6 +59,8 @@ void main() {
       UncontrolledProviderScope(
         container: c,
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: buildDeskTheme(Brightness.dark),
           home: Consumer(builder: (_, ref, _) => DeskShell(at: ref.watch(deskNavProvider))),
         ),
@@ -66,9 +70,19 @@ void main() {
     return (c, api, notifier);
   }
 
+  // The close button of the card that carries [text].
+  Finder closeOf(String text) => find.descendant(of: find.ancestor(of: find.text(text), matching: find.byType(NoticeCard)), matching: find.byKey(noticeCloseKey));
+
   // Activity loads from the mock: let its waits finish.
   Future<void> settle(WidgetTester tester) async {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  // The stack slides after a card goes: a few frames.
+  Future<void> slide(WidgetTester tester) async {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
@@ -84,21 +98,116 @@ void main() {
     return _l.homeNoticeReceivedAmountFrom(formatEpicL(_l, tx.amount), tx.contactName!);
   }
 
-  testWidgets('a payment arrives with the window in front: the notice stays and View opens the payment', (tester) async {
+  testWidgets('a payment arrives with the window in front, off Home: the card passes once, the notice waits on Home, and View opens the payment', (tester) async {
     final (c, api, notifier) = await open(tester, inFront: true);
     final text = await arrive(tester, api);
     expect(find.text(text), findsOneWidget);
-    // Kept: no clock closes it.
-    await tester.pump(const Duration(minutes: 5));
-    expect(find.text(text), findsOneWidget);
     expect(notifier.shown, isEmpty);
+    // The card has a clock, its level's time and 4 s more for View: after that it is gone from
+    // this page, and the notice waits in Home's slot.
+    await tester.pump(const Duration(seconds: 9));
+    await slide(tester);
+    expect(find.text(text), findsNothing);
+    expect(c.read(noticeProvider).staying.single.text, text);
+    c.read(deskNavProvider.notifier).go(DeskRoute.overview);
+    await settle(tester);
+    expect(find.text(text), findsOneWidget);
+    // It has no clock there: closed by hand.
+    await tester.pump(const Duration(seconds: 20));
+    await slide(tester);
+    expect(find.text(text), findsOneWidget);
+    await tester.tap(closeOf(text));
+    await slide(tester);
+    expect(find.text(text), findsNothing);
+    expect(c.read(noticeProvider).staying, isEmpty);
 
-    await tester.tap(find.widgetWithText(EButton, _l.homeNoticeView));
+    c.read(deskNavProvider.notifier).go(DeskRoute.settingsAbout);
+    await settle(tester);
+    final again = await arrive(tester, api);
+    await slide(tester);
+    await tester.tap(find.text(_l.homeNoticeView));
     await settle(tester);
     expect(c.read(deskNavProvider).route, DeskRoute.activity);
-    expect(find.text(text), findsNothing);
+    expect(find.text(again), findsNothing);
+    // View answered it: it does not wait on Home.
+    expect(c.read(noticeProvider).staying, isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a declined send shows beside a payment that arrived, survives a change of screen, and is read', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final (c, api, _) = await open(tester, inFront: true);
+    final arrived = await arrive(tester, api);
+    final declined = _l.deskInvNoticeSendDeclined;
+    expect(api.declineSend(), isTrue);
+    await settle(tester);
+    // The desktop shows up to three cards: both are up.
+    expect(find.text(arrived), findsOneWidget);
+    expect(find.text(declined), findsOneWidget);
+    // A change of screen does not take them away.
+    c.read(deskNavProvider.notifier).go(DeskRoute.contacts);
+    await settle(tester);
+    expect(find.text(arrived), findsOneWidget);
+    expect(find.text(declined), findsOneWidget);
+    await tester.tap(closeOf(arrived));
+    await slide(tester);
+    expect(find.text(arrived), findsNothing);
+    expect(find.text(declined), findsOneWidget);
+    // Its own node with its words, never merged into the window's.
+    expect(find.bySemanticsLabel(RegExp(RegExp.escape(declined))), findsOneWidget);
+    // It passes by itself too: the wallet erased the send, and the card was the notice.
+    await tester.pump(const Duration(seconds: 12));
+    await slide(tester);
+    expect(find.text(declined), findsNothing);
+    semantics.dispose();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a refused payment notice outlives a change of screen beside a payment that arrived', (tester) async {
+    final (c, api, _) = await open(tester, inFront: true);
+    final arrived = await arrive(tester, api);
+    api.refuseIncoming(perSender: true);
+    await settle(tester);
+    c.read(deskNavProvider.notifier).go(DeskRoute.contacts);
+    await settle(tester);
+    await tester.tap(closeOf(arrived));
+    await slide(tester);
+    expect(find.text(arrived), findsNothing);
+    expect(find.text(_l.deskInvNoticePaymentRefusedSenderFrom('Anna Kowalska')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 12));
+    expect(tester.takeException(), isNull);
+  });
+
+  // The card stays on every screen until its time is up: it sits under the page's top bar, so the
+  // bar's buttons and their menus stay free. The smallest window too (deskWindowMinSize).
+  for (final size in const [Size(1280, 900), Size(800, 700)]) {
+    testWidgets('a card leaves the page top bar free at ${size.width.round()} wide: its buttons take their taps', (tester) async {
+      final (c, api, _) = await open(tester, inFront: true, size: size);
+      final arrived = await arrive(tester, api);
+      c.read(deskNavProvider.notifier).go(DeskRoute.contacts);
+      await settle(tester);
+      expect(find.text(arrived), findsOneWidget);
+      final toast = tester.getRect(find.byType(NoticeCard));
+      final more = find.byType(ContactsMoreButton);
+      expect(toast.top, greaterThanOrEqualTo(Ctl.titleBar + Ctl.topbar));
+      expect(toast.overlaps(tester.getRect(more)), isFalse);
+      expect(toast.left, greaterThanOrEqualTo(0));
+      expect(toast.right, lessThanOrEqualTo(size.width));
+      // The button under where the notice used to sit opens its menu. The menu drops into the
+      // notice's place: the notice steps aside while it is open and is back when it closes.
+      await tester.tap(more);
+      await slide(tester);
+      expect(find.byType(MenuItemButton).hitTestable(), findsNWidgets(2));
+      expect(find.text(arrived), findsNothing);
+      await tester.tap(more);
+      await slide(tester);
+      expect(find.byType(MenuItemButton), findsNothing);
+      expect(find.text(arrived), findsOneWidget);
+      c.read(noticeProvider.notifier).clear();
+      await slide(tester);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('a payment arrives with the window behind others: the system notification shows and its click opens the payment', (tester) async {
     final (c, api, notifier) = await open(tester, inFront: false);
@@ -117,7 +226,8 @@ void main() {
     await arrive(tester, api);
     expect(notifier.shown, hasLength(1));
     await settle(tester);
-    await tester.pump(const Duration(seconds: 2));
+    c.read(noticeProvider.notifier).clear();
+    await slide(tester);
     expect(tester.takeException(), isNull);
   });
 }

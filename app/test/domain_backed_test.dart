@@ -1,29 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
-// The one predicate for a domain-backed contact (`domain_backed.dart`): a BT Labs key or a
-// proven domain makes it; a claimed or refused domain does not.
-import 'dart:typed_data';
-
+// The one predicate for a domain-backed contact (`domain_backed.dart`): a proven domain makes
+// it; a claimed or refused domain does not, and no key does without the proof.
 import 'package:epic_wallet/src/domain_backed.dart';
 import 'package:epic_wallet/src/history/domain_check_book.dart';
-import 'package:epic_wallet/src/pairing_fake.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('isDomainBacked', () {
-    test('a BT Labs key is, with or without a proven domain', () {
-      expect(isDomainBacked((peerEncKey: FakePairing.serviceKey, domainProven: false)), isTrue);
-      expect(isDomainBacked((peerEncKey: FakePairing.serviceKey, domainProven: true)), isTrue);
-    });
-
-    test('a proven domain is, whatever the key', () {
-      expect(isDomainBacked((peerEncKey: Uint8List(32), domainProven: true)), isTrue);
-      expect(isDomainBacked((peerEncKey: null, domainProven: true)), isTrue);
-    });
-
-    test('another key, or none, with no proven domain is not', () {
-      expect(isDomainBacked((peerEncKey: Uint8List(32), domainProven: false)), isFalse);
-      expect(isDomainBacked((peerEncKey: null, domainProven: false)), isFalse);
+    test('a proven domain is; without the proof nothing is', () {
+      expect(isDomainBacked((domainProven: true)), isTrue);
+      expect(isDomainBacked((domainProven: false)), isFalse);
     });
   });
 

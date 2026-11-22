@@ -117,6 +117,38 @@ void main() {
     expect((row.note, row.label, row.flow), ('rent', 'Flat', TxFlow.payment));
   });
 
+  test('a backup that holds listing pins, paid request ids and link payments restores without them', () async {
+    // A file of 26.11.x with the fields of the removed payment links, in the shapes that
+    // version stored them, and one in a shape it never wrote.
+    final old = utf8.encode(
+      '{"format":"wfe-history","version":2,"chain":"Mainnet","wallet_fp":"fp",'
+      '"exported_at_unix":5,"app_version":"26.11.5","last_confirmed_height":40,'
+      '"txs":[{"slate_id":"a","kind":"Sent","status":"Confirmed","confirmed":true,'
+      '"created_at_unix":1790000000,"amount_credited":0,"amount_debited":300,'
+      '"num_inputs":1,"num_outputs":1,"output_commits":[],"note":"rent","label":"Flat"}],'
+      '"contacts":[{"id":"c1","name":"Bob","address":"$_bob"}],"favourites":["c1"],'
+      '"name_service_pins":{"02ab:49d3":{"listing_key":"03cd","first_paid":1799000000,"last_paid":1799000500}},'
+      '"paid_requests":{"a1b2":1799000500},'
+      '"link_payments":{"a":{"reqid":"a1b2","dkey":"02ab","label":"Shop","amount":"300",'
+      '"address":"es1@relay","paid_at":1799000500,"told":[1]},"b":"not a record"},'
+      '"settings":{"v":1,"theme":"dark","name_service_pins":{"x":1}}}',
+    );
+    final p = HistoryPayload.decode(old);
+    final h = WalletHistory.memory();
+    final r = await h.importPayload(p, const [], walletFp: 'fp');
+    expect((r.applied, r.added, r.contactsAdded, r.notesAdded, r.labelsAdded), (true, 1, 1, 1, 1));
+    final row = h.transactions(const []).single;
+    expect((row.slateId, row.note, row.label), ('a', 'rent', 'Flat'));
+    // What this wallet writes next, the backup and its own file, holds none of them.
+    final next = jsonDecode(utf8.decode(h.exportPayload(const [], walletFp: 'fp', appVersion: 't').encode())) as Map<String, dynamic>;
+    final stored = h.meta.toJson();
+    for (final k in ['name_service_pins', 'paid_requests', 'link_payments']) {
+      expect(p.toJson().containsKey(k), isFalse, reason: k);
+      expect(next.containsKey(k), isFalse, reason: k);
+      expect(stored.containsKey(k), isFalse, reason: k);
+    }
+  });
+
   group('invoices', () {
     test('come back after a restore with their message, contact and end', () async {
       final before = WalletHistory.memory();

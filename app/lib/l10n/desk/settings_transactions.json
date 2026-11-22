@@ -7,7 +7,7 @@
   "@deskSetTxMethods": {
     "description": "Payments: heading of the payment method switches."
   },
-  "deskSetTxEpicboxHint": "Pay and get paid through an Epicbox server; most payments go this way. When off, no Epicbox server is contacted: no Epicbox payments or invoices, other methods still work. All wallets.",
+  "deskSetTxEpicboxHint": "Reads and sends to legacy Epicbox addresses. Contacts, linked devices, epic1 links and pairing use mailboxes and keep working when this is off.",
   "@deskSetTxEpicboxHint": {
     "description": "Hover card behind the info icon of the Epicbox row on Settings › Transactions."
   },

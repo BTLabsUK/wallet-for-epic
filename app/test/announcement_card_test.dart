@@ -21,13 +21,13 @@ final Uint8List _png = base64Decode(
 
 final Uint8List _broken = Uint8List.fromList(List<int>.generate(64, (i) => i));
 
-const _faucet = AnnouncementLink(label: 'Open faucet', url: 'https://t.me/BTLABS_BOT?start=faucet');
+const _more = AnnouncementLink(label: 'Read more', url: 'https://t.me/BTLABS_BOT?start=news');
 
 Announcement _msg({
-  String text = 'Faucet open for beta testers: a small amount of EPIC to try payments.',
-  AnnouncementLink? link = _faucet,
+  String text = 'Beta testers wanted: try payments with a small amount of EPIC.',
+  AnnouncementLink? link = _more,
   Uint8List? png,
-}) => Announcement(id: 'faucet-open-2611', text: text, link: link, imagePng: png);
+}) => Announcement(id: 'beta-open-2611', text: text, link: link, imagePng: png);
 
 Future<void> _pump(
   WidgetTester tester,
@@ -163,7 +163,7 @@ void main() {
   group('link', () {
     testWidgets('shows the label, the host of an https address and the external glyph', (tester) async {
       await _pump(tester, AnnouncementCard(_msg(), onDismiss: () {}));
-      expect(_linkText(tester), 'Open faucet · t.me');
+      expect(_linkText(tester), 'Read more · t.me');
       expect(find.descendant(of: _link, matching: find.byIcon(Icons.open_in_new)), findsOneWidget);
     });
 
@@ -183,7 +183,7 @@ void main() {
       final handle = tester.ensureSemantics();
       await _pump(tester, AnnouncementCard(_msg(), onDismiss: () {}));
       final node = tester.getSemantics(find.descendant(of: _link, matching: find.byType(Semantics)).first);
-      expect(node.label, 'Open faucet, t.me, opens in the browser');
+      expect(node.label, 'Read more, t.me, opens in the browser');
       expect(node.flagsCollection.isLink, isTrue);
       expect(node.flagsCollection.isButton, isFalse);
       handle.dispose();
@@ -196,7 +196,7 @@ void main() {
       expect(opened, isEmpty);
       await tester.tap(_link);
       await tester.pump();
-      expect(opened, ['https://t.me/BTLABS_BOT?start=faucet']);
+      expect(opened, ['https://t.me/BTLABS_BOT?start=news']);
     });
 
     testWidgets('Tor only keeps the browser shut: the tap says so and offers Copy', (tester) async {
@@ -215,7 +215,7 @@ void main() {
       await tester.pump();
       final l = lookupAppLocalizations(const Locale('en'));
       expect(opened, isEmpty);
-      final notice = container.read(noticeProvider);
+      final notice = container.read(noticeProvider).latest;
       expect(notice?.text, l.browserOffTorOnly);
       expect(notice?.level, NoticeLevel.warning);
       expect(notice?.action?.label, l.commonCopy);
@@ -230,7 +230,7 @@ void main() {
       await _pump(tester, AnnouncementCard(_msg(), onDismiss: () {}), container: container);
       await tester.tap(_link);
       await tester.pump();
-      expect(container.read(noticeProvider)?.text, lookupAppLocalizations(const Locale('en')).deskSetAboutBrowserNotOpened);
+      expect(container.read(noticeProvider).latest?.text, lookupAppLocalizations(const Locale('en')).deskSetAboutBrowserNotOpened);
       container.read(noticeProvider.notifier).clear();
     });
 

@@ -24,7 +24,7 @@ import '../../../ui/contact_label_mark.dart' show contactLabelMarkKey;
 import '../pairing/add_to_contacts_button.dart' show deskAddToContactsKey, deskAddToContactsNewKey;
 import '../pairing/relay_move_dialog.dart' show DeskRelayMoveDialog;
 import '../../../pairing_api.dart' show KeptMessage;
-import '../../../pairing_fake.dart' show FakePairing;
+import '../../../history/domain_check_book.dart' show DomainStatus;
 import 'contacts_screen.dart';
 import 'contacts_transfer.dart' show deskExportContacts, deskImportContacts;
 import 'outputs_dialogs.dart';
@@ -97,9 +97,9 @@ Future<void> _checkRunning(ProviderContainer c) async {
   unawaited(_checks(c).run(CheckSource.collect, () => Completer<int>().future, outcomeOf: (_) => const CheckOutcome()));
 }
 
-/// A check that read three messages and held, refused or could not read others.
+/// A check that held, refused or could not read messages.
 Future<void> _checkEnded(ProviderContainer c) async {
-  await _checks(c).run(CheckSource.collect, () async => 1, outcomeOf: (_) => const CheckOutcome(messages: 3, held: 2, rejected: 1, unreadable: 1, capped: 1));
+  await _checks(c).run(CheckSource.collect, () async => 1, outcomeOf: (_) => const CheckOutcome(held: 2, rejected: 1, unreadable: 1));
 }
 
 /// [_checkEnded] with the unread message kept: a payment file from Anna this wallet's version
@@ -120,7 +120,7 @@ Future<void> _checkKept(ProviderContainer c) async {
 Future<void> _digest(ProviderContainer c, BuildContext _) async {
   final mock = mockBehind(c.read(deskApiProvider))!;
   final batch = (mock.messageChecks ?? _checks(c)).notices..begin();
-  for (final (i, kind) in [PairingEventKind.invoiceFromContact, PairingEventKind.invoiceFromContact, PairingEventKind.withdrawalFromContact].indexed) {
+  for (final (i, kind) in [PairingEventKind.invoiceFromContact, PairingEventKind.invoiceFromContact, PairingEventKind.requestWithdrawn].indexed) {
     mock.pairing.emit(PairingEvent(kind, name: 'Anna', slateId: 'digest-$i'));
   }
   await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -172,12 +172,12 @@ Future<void> _cancelFinal(ProviderContainer c, BuildContext _) async {
   await c.read(deskProvider.notifier).refresh();
 }
 
-/// Two pairings in no contact on the Contacts list: a verified one (the faucet), and one that
+/// Two pairings in no contact on the Contacts list: a verified one, and one that
 /// answered but was not heard from since (Cancel).
 Future<void> _unsavedPairings(ProviderContainer c) async {
   final api = c.read(deskApiProvider);
   if (api is! MockDeskWallet) return;
-  api.pairing.seedPaired(id: 'p-faucet', name: 'BT Labs Faucet', paymentsAddress: 'esFaucetKey9TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtF3w@$mockBox', verifiedAt: DateTime(2026, 10, 28));
+  api.pairing.seedPaired(id: 'p-shop', name: 'Corner Shop', paymentsAddress: 'esShopKey9TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtF3wQ@$mockBox', verifiedAt: DateTime(2026, 10, 28));
   api.pairing.seedPaired(id: 'p-sam', name: 'Sam', state: PairingState.waiting);
   c.invalidate(deskPairingsProvider);
 }
@@ -207,7 +207,7 @@ Future<void> Function(ProviderContainer) _annaAsks({bool shown = false, bool ref
   final api = c.read(deskApiProvider);
   if (api is! MockDeskWallet) return;
   final r = (await api.pairing.pairing(mockAnnaPairing))!;
-  api.pairing.seed(r.copyWith(peerEncKey: FakePairing.serviceKey));
+  api.pairing.seed(r.copyWith(peerDomain: 'anna.example', domainStatus: DomainStatus.proven));
   await api.pairing.askRelayMove(mockAnnaPairing, _movedRelay);
   if (shown) await api.pairing.markRelayMoveShown(mockAnnaPairing, _movedRelay);
   if (refused) await api.pairing.refuseRelayMove(mockAnnaPairing, _movedRelay);
@@ -245,7 +245,7 @@ final List<DeskShot> walletShots = [
     },
   ),
   DeskShot(id: '10s-notice-digest', title: 'One toast for several notices of a check', route: DeskRoute.overview, before: (c) async => _checks(c), prepare: _digest),
-  DeskShot(id: '10s-notice-digest-open', title: 'The toast unfolded: one line per kind', route: DeskRoute.overview, before: (c) async => _checks(c), prepare: _digest, after: (c, _) => _click(toastUnfoldKey)),
+  DeskShot(id: '10s-notice-digest-open', title: 'The toast unfolded: one line per kind', route: DeskRoute.overview, before: (c) async => _checks(c), prepare: _digest, after: (c, _) => _click(noticeUnfoldKey)),
   DeskShot(id: '10s-status-http', title: 'Link · HTTP status popover', route: DeskRoute.overview, prepare: _status('http')),
   DeskShot(id: '10s-status-tor', title: 'Tor status popover', route: DeskRoute.overview, prepare: _status('tor')),
   const DeskShot(id: '10-overview', title: 'Overview', route: DeskRoute.overview),

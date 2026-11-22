@@ -5,9 +5,7 @@
 /// tour and the web preview.
 ///
 /// One code, two ways. The wallet holds one standing code (7 days), shown as a QR and shared
-/// as a link. Way 1 sends a request to a contact's Epicbox address; Way 2 is the code, scanned
-/// or pasted, finished over Epicbox or by hand, then the four words. A request between two
-/// contacts proves both addresses and ends Verified without words.
+/// as a link: scanned or pasted, finished over Epicbox or by hand, then the four words.
 ///
 /// Nothing here pays or signs a payment. A pairing step that cannot go on throws a
 /// [WalletError] of kind [WalletErrorKind.pairingFailed]; [pairingFailureOf] says why.
@@ -16,7 +14,7 @@ library;
 import 'domain_check.dart' show DomainStatus;
 import 'models.dart';
 
-/// How long a code (the standing one, or the one a request carries) is good for (RFC 7.1).
+/// How long a code is good for (RFC 7.1).
 const Duration pairingInviteExpiry = Duration(days: 7);
 
 /// A standing code with less than this left is replaced by a fresh one.
@@ -25,7 +23,7 @@ const Duration pairingInviteRenewBefore = Duration(hours: 24);
 /// How long the answerer waits for the confirm (RFC 8.2).
 const Duration pairingReplyWait = Duration(hours: 1);
 
-/// How often the contact check collects the contacts it asked, until the wait ends.
+/// How often the contact check reads the mailboxes ([PairingApi.deliveryWake]) until the wait ends.
 const Duration contactCheckEvery = Duration(seconds: 15);
 
 /// How long a private invite (a device link's QR) is good for.
@@ -107,8 +105,8 @@ abstract interface class PairingApi {
   Future<void> markRelayMoveShown(String id, String relay);
 
   /// The stale contact check (after a long gap): asks each paired shop and exchange whose
-  /// pairing has not ended to answer (people are not checked), then collects just those
-  /// contacts every [every] for [wait] (default `[contacts] check_wait_s`). Per contact: heard
+  /// pairing has not ended to answer (people are not checked), then reads the mailboxes
+  /// every [every] for [wait] (default `[contacts] check_wait_s`). Per contact: heard
   /// after the check was sent is [ContactCheckOutcome.reachable]; a card on another relay is
   /// [ContactCheckOutcome.moved] (settled as [settleRelayMoves] does); an unreachable home relay, or no word by the end of
   /// the wait, is [ContactCheckOutcome.notAnswering] ([PairingRecord.notAnswering], until the
@@ -131,17 +129,7 @@ abstract interface class PairingApi {
   /// collect. Returns how many. Called with [standingCode] when the user changes the name.
   Future<int> setOwnName(String name);
 
-  /// Way 1: sends a request to pair to [toAddress], a contact's Epicbox address, as [name].
-  /// The request carries a code of its own (never the standing one) and expects the answer to
-  /// prove [toAddress]. [contactId] is the contact it attaches to once answered. Fails
-  /// `peerNotProven` (no Epic Cash payment with that key yet, or its wallet does not take
-  /// requests), `alreadyUsed` for a live pairing with that key, `inProgress` for one in
-  /// progress, `relayUnreachable` when Epicbox is off or Offline, and transport errors when
-  /// the post failed: nothing is stored then. Returns the pending record
-  /// ([PairingState.pendingInvite], [PairingRecord.expectAddress] set).
-  Future<PairingRecord> requestPairing({required String toAddress, required String name, String? contactId});
-
-  /// Cancels the code or request [id] (a later answer is told it was cancelled), or forgets
+  /// Cancels the code [id] (a later answer is told it was cancelled), or forgets
   /// the answer [id] still waiting for its confirm. A cancelled code stays hidden until it
   /// expires, so a late answer is refused, not left hanging.
   Future<void> cancelInvite(String id);
@@ -160,34 +148,10 @@ abstract interface class PairingApi {
   /// Opens a code (`epiccash://pair/1/…`, also pasted as text) without answering it.
   Future<PairingInvitePreview> openInvite(String link);
 
-  /// The requests to pair that came to this wallet's address and are still live (not
-  /// answered, dismissed or expired), oldest first. The core knows no address book: the app
-  /// shows those from contacts and dismisses the rest on arrival.
-  Future<List<PairRequest>> requests();
-
-  /// Opens the stored request [requestId] as a preview, as [openInvite] does a code: its
-  /// sender address is on the preview, and accepting it expects the confirm to prove it.
-  Future<PairingInvitePreview> openRequest(String requestId);
-
-  /// Hides the request [requestId]. Its code is remembered until it expires, so a replay is
-  /// dropped; a newer request from the same sender shows again.
-  Future<void> dismissRequest(String requestId);
-
-  /// The request [requestId] was answered on the linked device [device] (the first Pair
-  /// wins): hidden here, with a [PairingEventKind.pairedElsewhere] notice naming the device.
-  Future<void> requestHandledOn(String requestId, String device);
-
-  /// A request the linked device received and passed on (the relay hands a message to one
-  /// device only): listed by [requests] and answered here as one that came here, until it is
-  /// answered, dismissed, handled on the other device or expired. Raises
-  /// [PairingEventKind.requested]. Not kept across a restart.
-  Future<void> takeForwardedRequest(PairRequest request);
-
   /// Answers the code of [preview] as [name]. [contactId] attaches the
   /// pairing to an address-book contact. The answer goes through the code's relay; when
   /// [byHand] is set, or the relay is unreachable ([PairingRecord.relayDown] on the result),
-  /// it waits to be sent as a link ([replyLink]). A preview of a request expects the confirm
-  /// to prove the sender's address. Fails `inviteDismissed`, `inProgress`, `alreadyUsed`, and
+  /// it waits to be sent as a link ([replyLink]). Fails `inProgress`, `alreadyUsed`, and
   /// `crossed` when this wallet's own pairing with the same key wins the lower-key rule (its
   /// own then survives; otherwise the own one is withdrawn). Returns the record,
   /// [PairingState.pendingReply].
@@ -214,18 +178,12 @@ abstract interface class PairingApi {
   /// the ended record. [PairingCheck.skip] is not offered by the app.
   Future<PairingRecord?> checkWords(String id, PairingCheck check);
 
-  /// Collects the pairing and contact mailboxes once (an open code, an answer waiting for
-  /// its confirm, a contact's invoices, payments and withdrawals): what it finds comes as
-  /// [events]. [trigger] says why (RFC 8.4). Returns how many pairings it completed or ended.
-  /// [only] reads just those contacts' and pairings' mailboxes (ids as [checkContacts] takes them).
-  Future<int> collect({PairingCollectTrigger trigger = PairingCollectTrigger.foreground, List<String>? only});
-
-  /// How many contact messages every collect of this wallet has taken in all: a caller reads
-  /// it before and after a collect to know whether it brought any.
-  int get messagesCollected;
-
-  /// True while a [collect] runs: one that starts now joins it (its rerun) and returns 0 at once.
-  bool get collecting;
+  /// Reads the pairing, contact and linked-device mailboxes now and posts what waits, for a
+  /// flow that needs it at once; LEPIC reads them on its own every `epicbox.collect_every_s`.
+  /// What it finds comes as [events]. [open] (an open or a resume) tries the messages kept
+  /// unread again; [quiet] (a read the user did not ask for) never shows "checking". Never
+  /// throws: a failure is logged.
+  Future<void> deliveryWake({bool open = false, bool quiet = false});
 
   /// Removes the pairing [id] (C-19). Its contact stays.
   Future<void> removePairing(String id);
@@ -307,17 +265,13 @@ abstract interface class PairingApi {
     SendOptions? options,
   });
 
-  /// The plain copy of the sealed send [txKey] (RFC 9.3, "Send as plain instead"): the same
-  /// slate, so it cannot be paid twice. The contact's seal becomes [SealMode.degraded].
-  Future<String> plainSlate(String txKey);
-
   /// Posts the waiting mailbox send [txKey] again to its contact's current mailbox (RFC 10.5):
   /// for a send already delivered to the keys the contact lost, which the engine does not
   /// redirect. A receiver that holds the slate answers again; the engine drops duplicates.
   Future<void> repostViaMailbox(String txKey);
 
-  /// The paired contact and purpose of the transaction with slate [slateId] (a withdrawal
-  /// from an exchange, a deposit request it paid, ...), or null when no pairing took part.
+  /// The paired contact and purpose of the transaction with slate [slateId] (a payment to or
+  /// from the contact, a request it paid, ...), or null when no pairing took part.
   Future<PairingSlate?> slateOf(String slateId);
 
   // Backup (RFC 10.5, 9.5).
@@ -334,8 +288,8 @@ abstract interface class PairingApi {
   // linked devices (`devices/`). Their keys are their own domain, mixed with fresh secrets from
   // the QR and the answer, so the phrase alone does not find them. They have no pairing words
   // (QR or paste only), are never listed by [pairings] or a backup, and carry only opaque
-  // payloads: no slates, invoices or notices. A contact pairing takes payloads only between
-  // Paired and Verified (the name service's).
+  // payloads: no slates, invoices or notices. A contact pairing takes payloads only once
+  // Paired or Verified.
   // [checkWords] and [removePairing] work on both classes.
 
   /// True when this core makes private pairings. The other private calls throw when false.
@@ -353,11 +307,6 @@ abstract interface class PairingApi {
   /// ([PairingFailure.invalid]), so is this wallet's own ([PairingFailure.ownCard]). Returns the
   /// record, [PairingState.pendingReply] until the inviter's confirm is collected.
   Future<PairingRecord> acceptPrivateInvite({required String link, required String name});
-
-  /// Collects the private pairings' mailboxes once ([only]: just these pairings): answers,
-  /// confirms, payloads and removals. Payloads wait in [payloads]. Returns how many pairings it
-  /// completed or ended.
-  Future<int> collectPrivate({List<String>? only});
 
   /// Posts [bytes] to the private pairing [id] (outbox: retried until a server took it).
   /// Refused for a contact pairing and for one not paired.
@@ -424,10 +373,6 @@ class NoPairing implements PairingApi {
   Future<int> setOwnName(String name) async => throw pairingUnsupported('setOwnName');
 
   @override
-  Future<PairingRecord> requestPairing({required String toAddress, required String name, String? contactId}) async =>
-      throw pairingUnsupported('requestPairing');
-
-  @override
   Future<void> cancelInvite(String id) async => throw pairingUnsupported('cancelInvite');
 
   @override
@@ -438,21 +383,6 @@ class NoPairing implements PairingApi {
 
   @override
   Future<PairingInvitePreview> openInvite(String link) async => throw pairingUnsupported('openInvite');
-
-  @override
-  Future<List<PairRequest>> requests() async => const [];
-
-  @override
-  Future<PairingInvitePreview> openRequest(String requestId) async => throw pairingUnsupported('openRequest');
-
-  @override
-  Future<void> dismissRequest(String requestId) async => throw pairingUnsupported('dismissRequest');
-
-  @override
-  Future<void> requestHandledOn(String requestId, String device) async => throw pairingUnsupported('requestHandledOn');
-
-  @override
-  Future<void> takeForwardedRequest(PairRequest request) async => throw pairingUnsupported('takeForwardedRequest');
 
   @override
   Future<PairingRecord> acceptInvite({required String token, required String name, String? contactId, bool byHand = false}) async =>
@@ -468,13 +398,7 @@ class NoPairing implements PairingApi {
   Future<PairingRecord?> checkWords(String id, PairingCheck check) async => throw pairingUnsupported('checkWords');
 
   @override
-  Future<int> collect({PairingCollectTrigger trigger = PairingCollectTrigger.foreground, List<String>? only}) async => 0;
-
-  @override
-  int get messagesCollected => 0;
-
-  @override
-  bool get collecting => false;
+  Future<void> deliveryWake({bool open = false, bool quiet = false}) async {}
 
   @override
   Future<void> removePairing(String id) async => throw pairingUnsupported('removePairing');
@@ -534,9 +458,6 @@ class NoPairing implements PairingApi {
   }) async => throw pairingUnsupported('sendViaMailbox');
 
   @override
-  Future<String> plainSlate(String txKey) async => throw pairingUnsupported('plainSlate');
-
-  @override
   Future<void> repostViaMailbox(String txKey) async => throw pairingUnsupported('repostViaMailbox');
 
   @override
@@ -561,9 +482,6 @@ class NoPairing implements PairingApi {
   @override
   Future<PairingRecord> acceptPrivateInvite({required String link, required String name}) async =>
       throw pairingUnsupported('acceptPrivateInvite');
-
-  @override
-  Future<int> collectPrivate({List<String>? only}) async => 0;
 
   @override
   Future<void> postPayload({required String id, required List<int> bytes}) async => throw pairingUnsupported('postPayload');
@@ -599,13 +517,6 @@ String? pairingLinkIn(String text) {
   final m = RegExp(r'epiccash://(?:pair|pair-reply|pair-confirm|contact)/[A-Za-z0-9_\-/=]+', caseSensitive: false).firstMatch(text);
   return m?.group(0);
 }
-
-/// The requests of [all] the app shows: those whose sender is an address-book contact, by
-/// the key of its Epicbox address ([contactKeys]). The rest are dismissed on arrival.
-List<PairRequest> requestsFromContacts(Iterable<PairRequest> all, Set<String> contactKeys) => [
-  for (final r in all)
-    if (contactKeys.contains(epicboxKey(r.fromAddress))) r,
-];
 
 /// The pairing records of [all] that sit in Contacts: a request this wallet sent, an answer
 /// waiting for its confirm, and every stored record (waiting, paired, verified, keys changed,

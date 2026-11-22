@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The optional passphrase in place of the PIN: the screens of a wallet that uses one,
 // and the proof that a PIN wallet's screens still read as before.
+import 'package:epic_wallet/src/address_notice.dart' show newWalletNoticesSeen;
 import 'package:epic_wallet/src/app.dart';
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
@@ -43,6 +44,8 @@ class _Harness {
   _Harness({bool passphrase = false, bool everUsed = false}) {
     store.values['wallet.mainnet.pinSealed'] = fakeSealedPassword(passphrase ? _passphrase : _pin);
     store.values['wallet.mainnet.backedUp'] = '1';
+    // A wallet made on this version: no address-changed notice over the Settings rows.
+    store.values.addAll(newWalletNoticesSeen('mainnet', null));
     if (passphrase) store.values['wallet.mainnet.pinPassphrase'] = '1';
     if (passphrase || everUsed) store.values['wallet.mainnet.pinPassphraseEver'] = '1';
     service = FakeWalletService(existingWallets: {_mainnetDir}, session: session);
@@ -131,7 +134,9 @@ void main() {
       expect(find.text(_l.phoneSettingsPassphrase), findsOneWidget);
       await _tapText(tester, 'Change PIN');
       expect(find.text('Enter the current PIN'), findsOneWidget);
-      expect(find.widgetWithText(TextField, 'Current PIN'), findsOneWidget);
+      // The current PIN is typed on the pad, like every PIN.
+      expect(pinPad, findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
     });
 
     testWidgets('sets a passphrase: rules, crack-time hint, mismatch, then the notice', (tester) async {
@@ -140,7 +145,7 @@ void main() {
       await _enter(tester, 'PIN', _pin);
       await h.openSecurity(tester);
       await _tapText(tester, _l.phoneSettingsPassphrase);
-      await _enter(tester, _l.settingsPinCurrentLabel, _pin);
+      await _enter(tester, 'PIN', _pin);
 
       expect(find.text(_l.passphraseChooseTitle), findsOneWidget);
       expect(find.textContaining('At least 10 characters and not only digits'), findsOneWidget);
@@ -183,7 +188,7 @@ void main() {
       await _submit(tester, 'Repeat the passphrase', _passphrase);
       expect(find.byType(ChangePinScreen), findsNothing);
       expect(
-        find.descendant(of: find.byKey(noticeKey), matching: find.text('Passphrase set')),
+        find.descendant(of: find.byKey(noticeQuietKey), matching: find.text('Passphrase set')),
         findsOneWidget,
       );
       expect(h.store.values['wallet.mainnet.pinSealed'], fakeSealedPassword(_passphrase));

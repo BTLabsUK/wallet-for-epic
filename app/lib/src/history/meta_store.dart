@@ -15,7 +15,6 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
-import '../name_service/pins.dart' show LinkPaymentRec, ListingPin;
 import '../contact_label.dart';
 import '../log.dart';
 import '../recipient.dart';
@@ -233,9 +232,10 @@ class PaidInvoiceRec {
 
 /// What the app knows of an invoice this wallet issued, keyed by slate id in
 /// [Meta.issuedInvoices]. LEPIC keeps the request (`flow` invoice, incoming) with its payer,
-/// amount, message and time, but says only `cancelled` for a declined, withdrawn or bounced
-/// one; the state here tells them apart and makes each notice go out once. Fields of
-/// earlier records LEPIC now gives are read past.
+/// amount, message and time, but says only `cancelled` for a declined or withdrawn one; the
+/// state here tells them apart and makes each notice go out once. Fields of earlier records
+/// LEPIC now gives are read past, and a `bounced` one (an invoice the app withdrew because the
+/// payer's wallet sent it back) reads as withdrawn.
 class IssuedInvoiceRec {
   IssuedInvoiceRec({required this.state});
 
@@ -243,9 +243,9 @@ class IssuedInvoiceRec {
     final m = asObject(json, 'issued invoice');
     final state = _str(m['state'], 'issued invoice state');
     return IssuedInvoiceRec(
-      state:
-          IssuedInvoiceState.values.where((s) => s.name == state).firstOrNull ??
-          _bad('issued invoice state'),
+      state: state == 'bounced'
+          ? IssuedInvoiceState.withdrawn
+          : IssuedInvoiceState.values.where((s) => s.name == state).firstOrNull ?? _bad('issued invoice state'),
     );
   }
 
@@ -699,9 +699,7 @@ class Meta {
     Iterable<String>? favourites,
     Iterable<String>? seededContacts,
     Map<String, String>? seededAddresses,
-    Map<String, ListingPin>? nameServicePins,
-    Map<String, int>? paidRequests,
-    Map<String, LinkPaymentRec>? linkPayments,
+    Map<String, String>? seededEpic1,
     Map<String, String>? epic1Payments,
     Iterable<String>? plainResends,
     RelayMoveBook? relayMoves,
@@ -712,9 +710,7 @@ class Meta {
        favourites = SplayTreeSet.of(favourites ?? const []),
        seededContacts = SplayTreeSet.of(seededContacts ?? const []),
        seededAddresses = SplayTreeMap.of(seededAddresses ?? const {}),
-       nameServicePins = SplayTreeMap.of(nameServicePins ?? const {}),
-       paidRequests = SplayTreeMap.of(paidRequests ?? const {}),
-       linkPayments = SplayTreeMap.of(linkPayments ?? const {}),
+       seededEpic1 = SplayTreeMap.of(seededEpic1 ?? const {}),
        epic1Payments = SplayTreeMap.of(epic1Payments ?? const {}),
        plainResends = SplayTreeSet.of(plainResends ?? const []),
        paidInvoices = SplayTreeMap.of(paidInvoices ?? const {}),
@@ -773,53 +769,18 @@ class Meta {
       favourites: [for (final v in list('favourites')) _str(v, 'favourite')],
       seededContacts: [for (final v in list('seeded_contacts')) _str(v, 'seeded contact')],
       seededAddresses: map('seeded_addresses').map((k, v) => MapEntry(k, _str(v, 'seeded address'))),
-      nameServicePins: map('name_service_pins').map((k, v) {
-        final pin = asObject(v, 'name service pin');
-        return MapEntry(
-          k,
-          ListingPin(
-            listingKey: _str(pin['listing_key'], 'name service pin'),
-            firstPaid: _i64(pin['first_paid'], 'name service pin'),
-            lastPaid: _i64(pin['last_paid'], 'name service pin'),
-          ),
-        );
-      }),
-      paidRequests: map('paid_requests').map((k, v) => MapEntry(k, _i64(v, 'paid request'))),
-      linkPayments: map('link_payments').map((k, v) {
-        final r = asObject(v, 'link payment');
-        return MapEntry(
-          k,
-          LinkPaymentRec(
-            reqid: _str(r['reqid'], 'link payment'),
-            serviceKey: _str(r['dkey'], 'link payment'),
-            label: _optStr(r['label'], 'link payment'),
-            amount: BigInt.parse(_str(r['amount'], 'link payment')),
-            address: _str(r['address'], 'link payment'),
-            paidAt: _i64(r['paid_at'], 'link payment'),
-            told: {
-              for (final s in (r['told'] as List? ?? const [])) _i64(s, 'link payment'),
-            },
-          ),
-        );
-      }),
+      seededEpic1: map('seeded_epic1').map((k, v) => MapEntry(k, _str(v, 'seeded epic1 link'))),
       epic1Payments: map('epic1_payments').map((k, v) => MapEntry(k, _str(v, 'epic1 payment'))),
       plainResends: [for (final s in (m['plain_resends'] as List? ?? const [])) _str(s, 'plain resend')],
       relayMoves: _relayMoves(m['relay_moves']),
-      domainChecks: _domainChecks(m['domain_checks']),
+      // Read as far as it goes: a bad entry is left out, never the whole file.
+      domainChecks: DomainCheckBook.fromJson(m['domain_checks']),
     );
   }
 
   static RelayMoveBook _relayMoves(Object? json) {
     try {
       return RelayMoveBook.fromJson(json);
-    } on FormatException catch (e) {
-      _bad(e.message);
-    }
-  }
-
-  static DomainCheckBook _domainChecks(Object? json) {
-    try {
-      return DomainCheckBook.fromJson(json);
     } on FormatException catch (e) {
       _bad(e.message);
     }
@@ -879,25 +840,18 @@ class Meta {
   /// when not empty, and not part of a history file.
   final SplayTreeMap<String, String> seededAddresses;
 
-  /// The listing key paid for each name service listing (`<serviceKey>:<handle>`, hex), from payment
-  /// links. Written only when not empty, and not part of a history file.
-  final SplayTreeMap<String, ListingPin> nameServicePins;
-
-  /// Request ids (hex) of payment links paid, with the unix second, kept 30 days. Written only
-  /// when not empty, and not part of a history file.
-  final SplayTreeMap<String, int> paidRequests;
-
-  /// Payments made from payment links, by slate id: what the receipt line and the
-  /// silent-payee rows need. Kept 30 days. Written only when not empty, and not part of a
+  /// The epic1 link this wallet last wrote for each seed contact (by seed id), as
+  /// [seededAddresses] is for its Epicbox address. None for a seed written before epic1: its
+  /// untouched entry has no epic1 link. Written only when not empty, and not part of a
   /// history file.
-  final SplayTreeMap<String, LinkPaymentRec> linkPayments;
+  final SplayTreeMap<String, String> seededEpic1;
 
   /// epic1 exchanges by slate id: how each went (`Epic1Via.stored`: a link or an in-person
   /// code), which LEPIC lists as file sends. Written only when not empty, and not part of a
   /// history file.
   final SplayTreeMap<String, String> epic1Payments;
 
-  /// Slate ids of sealed payments whose slate was also handed over plain (`PairingApi.plainSlate`):
+  /// Slate ids of sealed payments whose slate was also handed over plain by an earlier version:
   /// those show no Sealed mark. Written only when not empty, and not part of a history file.
   final SplayTreeSet<String> plainResends;
 
@@ -952,13 +906,7 @@ class Meta {
     if (favourites.isNotEmpty) out['favourites'] = [...favourites];
     if (seededContacts.isNotEmpty) out['seeded_contacts'] = [...seededContacts];
     if (seededAddresses.isNotEmpty) out['seeded_addresses'] = {...seededAddresses};
-    if (nameServicePins.isNotEmpty) {
-      out['name_service_pins'] = {for (final e in nameServicePins.entries) e.key: e.value.toJson()};
-    }
-    if (paidRequests.isNotEmpty) out['paid_requests'] = {...paidRequests};
-    if (linkPayments.isNotEmpty) {
-      out['link_payments'] = {for (final e in linkPayments.entries) e.key: e.value.toJson()};
-    }
+    if (seededEpic1.isNotEmpty) out['seeded_epic1'] = {...seededEpic1};
     if (epic1Payments.isNotEmpty) out['epic1_payments'] = {...epic1Payments};
     if (plainResends.isNotEmpty) out['plain_resends'] = [...plainResends];
     if (!relayMoves.isEmpty) out['relay_moves'] = relayMoves.toJson();
@@ -990,9 +938,7 @@ bool mergePlainMeta(Meta into, Meta plain) {
   maps(into.paidInvoices, plain.paidInvoices);
   maps(into.issuedInvoices, plain.issuedInvoices);
   maps(into.seededAddresses, plain.seededAddresses);
-  maps(into.nameServicePins, plain.nameServicePins);
-  maps(into.paidRequests, plain.paidRequests);
-  maps(into.linkPayments, plain.linkPayments);
+  maps(into.seededEpic1, plain.seededEpic1);
   maps(into.epic1Payments, plain.epic1Payments);
   into.plainResends.addAll(plain.plainResends);
   into.relayMoves.addAll(plain.relayMoves);

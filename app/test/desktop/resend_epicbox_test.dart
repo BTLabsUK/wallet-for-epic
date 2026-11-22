@@ -6,15 +6,15 @@ import 'dart:io';
 
 import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
-import 'package:epic_wallet/src/desktop/desk_l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/desktop/screens/wallet/tx_detail.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/tx_display.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
+import 'package:epic_wallet/src/ui/kit/kit_icons.dart' show KitIcons;
 import 'package:epic_wallet/src/secret_store_api.dart';
 import 'package:epic_wallet/src/wallet_registry.dart' show WalletRegistry;
 import 'package:epic_wallet/src/wallet_service.dart' as core;
-import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, englishStrings;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,6 +68,8 @@ Future<void> _pump(WidgetTester tester, Tx tx, _Desk desk) async {
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: buildDeskTheme(Brightness.dark),
         home: Scaffold(
           body: SingleChildScrollView(
@@ -107,10 +109,10 @@ void main() {
     await tester.tap(find.widgetWithText(EButton, 'Send again'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    final toast = find.byType(EToast);
+    final toast = find.byType(NoticeCard);
     expect(find.descendant(of: toast, matching: find.text('Not sent')), findsOneWidget);
-    expect(find.descendant(of: toast, matching: find.byIcon(EIcons.error)), findsOneWidget);
-    expect(find.descendant(of: toast, matching: find.byIcon(EIcons.okCircle)), findsNothing);
+    expect(find.descendant(of: toast, matching: find.byIcon(KitIcons.error)), findsOneWidget);
+    expect(find.descendant(of: toast, matching: find.byIcon(KitIcons.success)), findsNothing);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   });

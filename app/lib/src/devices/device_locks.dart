@@ -33,7 +33,7 @@ import 'device_model.dart';
 const int holdCutoffMargin = 10;
 
 /// Blocks after a posted payment before its coins are freed here, as LEPIC makes its own sends
-/// releasable.
+/// recoverable.
 const int holdPostedBlocks = 1440;
 
 /// The longest coins stay held without the chain or the device deciding: the servers' 7 days.

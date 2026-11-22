@@ -1,6 +1,5 @@
 {
   "deskPayOnEpicbox": "在 Epicbox 上",
-  "deskPayConfirmingComma": "确认中，{count}/{target}",
   "deskPayOnItsWayTo": "正在发往 {name}",
   "deskPaySendingInPerson": "正在当面发送",
   "deskPayArrivingFrom": "正在收取来自 {name} 的付款",

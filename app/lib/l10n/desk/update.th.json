@@ -5,16 +5,16 @@
   "deskUpdDownloading": "กำลังดาวน์โหลด {percent}%",
   "deskUpdRestart": "รีสตาร์ทเพื่ออัปเดต",
   "deskUpdReady": "{version} พร้อมแล้ว",
-  "deskUpdRestartHint": "แอปจะปิด ติดตั้งอัปเดต แล้วเปิดใหม่",
+  "deskUpdRestartHint": "แอปจะปิด ติดตั้งอัปเดต แล้วเปิดอีกครั้ง",
   "deskUpdFailed": "ดาวน์โหลดอัปเดตไม่ได้",
   "deskUpdTryAgain": "ลองอีกครั้ง",
   "deskUpdInstallFailed": "ติดตั้งอัปเดตไม่ได้",
   "deskUpdOpenPage": "เปิดหน้าดาวน์โหลด",
-  "deskUpdErrDamaged": "ไฟล์ไม่ตรงกับข้อมูลอัปเดตที่ลงลายเซ็นไว้",
+  "deskUpdErrDamaged": "ไฟล์ไม่ตรงกับข้อมูลอัปเดตที่ลงนามไว้",
   "deskUpdErrStopped": "การดาวน์โหลดหยุดลง",
   "deskUpdErrInstall": "แทนที่ด้วยเวอร์ชันใหม่ไม่ได้",
   "deskUpdUnfinished": "อัปเดตไม่เสร็จ ลองอีกครั้ง",
-  "deskUpdManual": "ชุดนี้ติดตั้งอัปเดตเองไม่ได้",
+  "deskUpdManual": "แอปชุดนี้ติดตั้งอัปเดตเองไม่ได้",
   "deskUpdDownloadInstall": "ดาวน์โหลดและติดตั้ง",
   "deskUpdReadyTitle": "รีสตาร์ทเพื่ออัปเดต",
   "deskUpdReadyBody": "กระเป๋าเงินจะล็อก แล้วแอปจะเปิดใหม่",
@@ -22,6 +22,5 @@
   "deskUpdLater": "ภายหลัง",
   "deskUpdOpenDmg": "เปิดดิสก์อิมเมจ",
   "deskUpdDmgHint": "แอปจะปิดและดิสก์อิมเมจจะเปิดขึ้น: ลาก BT Wallet ไปไว้ในโฟลเดอร์แอปพลิเคชันแทนที่เวอร์ชันเก่า ถ้ามี Epic Cash Desktop อยู่ ให้ย้ายไปที่ถังขยะ",
-  "deskUpdStripAct": "อัปเดต",
-  "deskUpdStripHide": "ซ่อนจนกว่าจะมีเวอร์ชันถัดไป"
+  "deskUpdStripAct": "อัปเดต"
 }

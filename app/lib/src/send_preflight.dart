@@ -55,7 +55,7 @@ class SendPreflight {
   final EpicboxRelay? relay;
   final CheckOutcome? relayOutcome;
 
-  /// The recipient's relay when the app does not know it ([isKnownRelay]): a warning that the
+  /// The recipient's relay when the app does not know it ([isUnknownRelay]): a warning that the
   /// address may be mistyped, never a block.
   final EpicboxRelay? unknownRelay;
 
@@ -118,7 +118,7 @@ SendPreflight sendPreflight({
     relayOutcome: relayOutcome,
     // Not while the monitor's list is still coming: it may well list it.
     unknownRelay:
-        relay == null || relays.isLoading || isKnownRelay(relay, extra: known)
+        relay == null || relays.isLoading || !isUnknownRelay(relay, extra: known)
         ? null
         : relay,
   );

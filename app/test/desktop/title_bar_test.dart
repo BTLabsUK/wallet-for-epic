@@ -265,7 +265,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(copied, startsWith('BT Wallet '));
     expect(copied, contains('core '));
-    expect(find.text(_l.deskBarBuildCopied), findsOneWidget);
+    // The row says Copied in place and the menu stays open; no toast.
+    expect(find.text(_l.deskKitCopied), findsOneWidget);
+    expect(find.byKey(const ValueKey('bar-menu-help')), findsOneWidget);
+    await tester.pump(eCopiedFor);
+    await tester.pumpAndSettle();
+    expect(find.text(_l.deskKitCopied), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the send ends while "A send is in progress" is open: it goes by itself, the dialog under it stays', (tester) async {

@@ -87,15 +87,14 @@ void main() {
           _held(HeldKind.invoice, 'a'),
           _held(HeldKind.invoice, 'a', named: true),
           _held(HeldKind.invoice, 'b'),
-          _held(HeldKind.withdrawal, 'c'),
+          _held(HeldKind.paid, 'c'),
           _held(HeldKind.invoice, 'd'),
           _held(HeldKind.withdrawn, 'd'),
         ]),
       );
-      expect(digest.counts, {HeldKind.invoice: 2, HeldKind.withdrawal: 1, HeldKind.withdrawn: 1});
+      expect(digest.counts, {HeldKind.invoice: 2, HeldKind.paid: 1, HeldKind.withdrawn: 1});
       expect(digest.total, 4);
       expect(digest.place, DigestPlace.invoices);
-      expect(NoticeDigest({HeldKind.withdrawal: 2}).place, DigestPlace.activity);
       expect(NoticeDigest({HeldKind.paid: 2}).place, DigestPlace.sentInvoices);
     });
   });
@@ -103,11 +102,11 @@ void main() {
   group('the words', () {
     test('one line counts the updates; the items count by kind with their plurals and places', () {
       final l = englishStrings;
-      expect(noticeDigestText(l, NoticeDigest({HeldKind.invoice: 2, HeldKind.withdrawal: 1})), '3 new updates');
+      expect(noticeDigestText(l, NoticeDigest({HeldKind.invoice: 2, HeldKind.paid: 1})), '3 new updates');
       expect(noticeDigestText(l, NoticeDigest({HeldKind.invoice: 1})), '1 new update');
-      final items = noticeDigestItems(l, NoticeDigest({HeldKind.invoice: 2, HeldKind.withdrawal: 1}));
-      expect(items.map((i) => i.text), ['2 invoices', '1 withdrawal']);
-      expect(items.map((i) => i.place), [DigestPlace.invoices, DigestPlace.activity]);
+      final items = noticeDigestItems(l, NoticeDigest({HeldKind.invoice: 2, HeldKind.paid: 1}));
+      expect(items.map((i) => i.text), ['2 invoices', '1 invoice paid']);
+      expect(items.map((i) => i.place), [DigestPlace.invoices, DigestPlace.sentInvoices]);
       expect(
         noticeDigestItems(l, NoticeDigest({HeldKind.invoice: 1, HeldKind.paid: 2, HeldKind.expired: 1, HeldKind.withdrawn: 1})).map((i) => i.text),
         ['1 invoice', '2 invoices paid', '1 invoice expired', '1 invoice withdrawn'],
@@ -117,11 +116,11 @@ void main() {
 
     test('Polish and Russian decline the count', () {
       final pl = lookupAppLocalizations(const Locale('pl'));
-      expect(noticeDigestText(pl, NoticeDigest({HeldKind.invoice: 5, HeldKind.withdrawal: 2})), '7 nowych aktualizacji');
-      expect(noticeDigestItems(pl, NoticeDigest({HeldKind.invoice: 5, HeldKind.withdrawal: 2})).map((i) => i.text), ['5 faktur', '2 wypłaty']);
+      expect(noticeDigestText(pl, NoticeDigest({HeldKind.invoice: 5, HeldKind.paid: 2})), '7 nowych powiadomień');
+      expect(noticeDigestItems(pl, NoticeDigest({HeldKind.invoice: 5, HeldKind.paid: 2})).map((i) => i.text), ['5 faktur', '2 faktury opłacone']);
       final ru = lookupAppLocalizations(const Locale('ru'));
-      expect(noticeDigestText(ru, NoticeDigest({HeldKind.invoice: 2, HeldKind.withdrawal: 1})), '3 новых обновления');
-      expect(noticeDigestItems(ru, NoticeDigest({HeldKind.invoice: 2, HeldKind.withdrawal: 1})).map((i) => i.text), ['2 счёта', '1 вывод']);
+      expect(noticeDigestText(ru, NoticeDigest({HeldKind.invoice: 2, HeldKind.paid: 1})), '3 новых обновления');
+      expect(noticeDigestItems(ru, NoticeDigest({HeldKind.invoice: 2, HeldKind.paid: 1})).map((i) => i.text), ['2 счёта', '1 счёт оплачен']);
     });
   });
 
@@ -153,7 +152,7 @@ void main() {
       final run = _Run();
       await run.checks.run(CheckSource.collect, () async {
         run.raise(HeldKind.invoice, 'a');
-        run.raise(HeldKind.withdrawal, 'b');
+        run.raise(HeldKind.paid, 'b');
       }, outcomeOf: (_) => const CheckOutcome(), quiet: true);
       await run.settled();
       expect(run.shown, isEmpty);
@@ -176,7 +175,7 @@ void main() {
       run.batch.begin();
       run.raise(HeldKind.invoice, 'a');
       run.batch.end();
-      run.raise(HeldKind.withdrawal, 'b');
+      run.raise(HeldKind.paid, 'b');
       await run.settled();
       expect(run.digests.single.total, 2);
       // The run is over: the next one is alone.
@@ -186,7 +185,7 @@ void main() {
 
     test('what the event tail still delivers after the grace is in the result', () async {
       late _Run run;
-      run = _Run(settle: () async => run.raise(HeldKind.withdrawal, 'b'));
+      run = _Run(settle: () async => run.raise(HeldKind.paid, 'b'));
       run.batch.begin();
       run.raise(HeldKind.invoice, 'a');
       run.batch.end();

@@ -130,7 +130,7 @@ void main() {
     );
     await h.see(tester, 'https://example.com');
     expect(
-      find.text('That is not a reply code. Scan the reply code on the other phone.'),
+      find.text('That is not an answer code. Scan the answer code on the other phone.'),
       findsOneWidget,
     );
     await tester.pump(qrNoticeFor);

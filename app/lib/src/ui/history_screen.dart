@@ -15,7 +15,7 @@ import '../providers.dart';
 import 'theme/tokens.dart';
 import '../settings.dart';
 import '../wallet_service.dart';
-import '../pairing_providers.dart' show pairingsProvider;
+import '../pairing_providers.dart' show pairingApiProvider, pairingsProvider;
 import 'common.dart';
 import 'invoice_review_screen.dart';
 import 'invoices_screen.dart' show invoiceSenderName;
@@ -243,6 +243,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
   Future<void> _refresh() async {
     ref.invalidate(nodeTipProvider);
+    final mail = ref.read(pairingApiProvider);
+    if (mail.supported) unawaited(mail.deliveryWake());
     try {
       await ref.read(homeProvider.notifier).reload();
     } catch (_) {
@@ -356,7 +358,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         : Container(
             height: 44,
             margin: const EdgeInsets.only(top: 4),
-            child: OverflowBox(maxHeight: Kit.flowHeader + 12, child: KitTabTitle(l.historyTitle, trailing: _menu(context))),
+            child: OverflowBox(maxHeight: Kit.flowHeader + 12, child: KitTabTitle(l.historyTitle, trailing: _menu(context), lane: false)),
           );
 
     return SlotScaffold(
@@ -374,6 +376,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 child: CustomScrollView(
                   slivers: [
                     SliverToBoxAdapter(child: header),
+                    // The tab's title stands in a box of a fixed height: a passing card has
+                    // its lane under it here (the pushed page's header holds its own).
+                    if (!canPop)
+                      const SliverToBoxAdapter(child: NoticeLane.header(lead: KitTabTitle.laneLead, gap: 0)),
                     SliverToBoxAdapter(
                       child: KitSearchField(
                         // `.search` margin 14 above its 42 pill, which sits 3 inside the 48 field.
@@ -459,6 +465,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           },
                         ),
                       ),
+                    const SliverToBoxAdapter(child: NoticeSlack()),
                   ],
                 ),
               ),

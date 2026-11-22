@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 /// What the desktop says and does about a newer BT Wallet (`data/desk_update.dart`), in
 /// the status bar's line (`now_slot.dart`) and in Settings › About › Updates, the same steps in
-/// both: Update available → Downloading 42 % → Restart to update, with a dialog that offers the
-/// restart once the download is checked. A step that fails says so and offers the next way: try
+/// both: Update available → Downloading 42 % → Restart to update, whose press opens a dialog
+/// that asks before the restart (never by itself once the download is checked). A step that fails says so and offers the next way: try
 /// the download again, or the download page. An update that did not finish (Windows) says
 /// "Update didn't finish. Try again." and runs the steps again. A copy that cannot install
 /// updates by itself opens the download page at every step, and says why.
@@ -24,7 +24,8 @@ import '../widgets/kit.dart';
 import 'desk_app.dart' show deskNavigatorKey;
 
 /// What the slot's line says in state [u]: two lines, the hover text, and whether it is a warning.
-/// [act] is false while the download runs (nothing to click). [byHand]: the user replaces the app
+/// [act]: the second line is the click's action word (Restart now, Try again), the only part in
+/// the accent; a version is not. [byHand]: the user replaces the app
 /// (macOS, [DeskUpdateApplier.byHand]).
 ({String title, String second, String? tip, bool warn, bool act}) deskUpdateWords(AppLocalizations l, DeskUpdateState u, {bool byHand = false}) {
   final v = u.version ?? '';
@@ -44,7 +45,7 @@ import 'desk_app.dart' show deskNavigatorKey;
       act: true,
     ),
     DeskUpdatePhase.ready => (title: l.deskUpdInstallFailed, second: l.deskUpdOpenPage, tip: u.problem, warn: true, act: true),
-    DeskUpdatePhase.unfinished => (title: l.deskUpdUnfinished, second: v, tip: u.problem ?? l.deskUpdRestartHint, warn: true, act: true),
+    DeskUpdatePhase.unfinished => (title: l.deskUpdUnfinished, second: v, tip: u.problem ?? l.deskUpdRestartHint, warn: true, act: false),
     _ when u.problem != null => (
       title: l.deskUpdFailed,
       second: u.file != null ? l.deskUpdTryAgain : l.deskUpdOpenPage,
@@ -57,7 +58,7 @@ import 'desk_app.dart' show deskNavigatorKey;
       second: v,
       tip: u.file != null ? l.deskUpdDownload(v) : '${l.deskUpdOpensPage}\n${l.deskUpdManual}',
       warn: false,
-      act: true,
+      act: false,
     ),
   };
 }
@@ -73,19 +74,17 @@ String? deskUpdateActLabel(AppLocalizations l, DeskUpdateState u, {bool byHand =
 };
 
 /// The click on an update (the slot's line, About's button): download, restart, try again, or
-/// open the page. A download that arrives checked offers the restart ([showUpdateReadyDialog]).
+/// open the page. The download's end only changes the line to Restart now; the restart asks
+/// first ([showUpdateReadyDialog]).
 Future<void> deskUpdateAct(BuildContext context, WidgetRef ref) async {
   final u = ref.read(deskUpdateProvider);
   switch (u.phase) {
     case DeskUpdatePhase.unfinished:
       await retryUpdate(context, ref);
     case DeskUpdatePhase.available when u.file != null:
-      // The line or the page that started it may be gone when the download ends.
-      final container = ProviderScope.containerOf(context, listen: false);
-      await container.read(deskUpdateProvider.notifier).download();
-      await showUpdateReadyDialog(container, context.mounted ? context : null);
+      await ref.read(deskUpdateProvider.notifier).download();
     case DeskUpdatePhase.ready when u.problem == null:
-      await restartToUpdate(context, ref);
+      await showUpdateReadyDialog(ProviderScope.containerOf(context, listen: false), context);
     case DeskUpdatePhase.available || DeskUpdatePhase.ready:
       final page = u.page ?? deskReleasesUrl;
       if (page != null) await openUpdatePage(context, ref, page);
@@ -105,16 +104,20 @@ Future<void> openUpdatePage(BuildContext context, WidgetRef ref, String page) as
   }
 }
 
-/// "Epic Cash 26.10.19 is ready": Restart now or Later, once the download the user started is
-/// checked. Later leaves "Restart to update" in the slot. Not while a payment is being sent (the
-/// slot's line waits for a click), nor when the download did not end ready. [fallback] shows it
-/// where the app's navigator is not there (tests).
+/// "Epic Cash 26.10.19 is ready": Restart now or Later, when the user presses Restart now (the
+/// line, About). Later leaves "Restart to update" in the line. While a payment is being sent a
+/// toast says the app cannot quit yet; nothing when the download did not end ready. [fallback]
+/// shows it where the app's navigator is not there (tests).
 Future<void> showUpdateReadyDialog(ProviderContainer container, BuildContext? fallback) async {
   final u = container.read(deskUpdateProvider);
   if (u.phase != DeskUpdatePhase.ready || u.problem != null) return;
-  if (container.read(deskProvider.notifier).sending > 0) return;
   final shown = deskNavigatorKey.currentContext ?? (fallback != null && fallback.mounted ? fallback : null);
   if (shown == null) return;
+  if (container.read(deskProvider.notifier).sending > 0) {
+    final l = shown.l10n;
+    showEToast(shown, l.deskShellNotQuitTitle, text: l.deskShellNotQuitBody, tone: ETone.warn);
+    return;
+  }
   final byHand = container.read(deskUpdateApplierProvider)?.byHand ?? false;
   final now = await showEDialog<bool>(
     shown,
@@ -136,10 +139,8 @@ Future<void> showUpdateReadyDialog(ProviderContainer container, BuildContext? fa
   if (now == true && shown.mounted) await _restart(shown, container);
 }
 
-/// Restart to update: never in the middle of a send (as Quit); the update is put in place and
-/// started, then the app quits. A failure stays in the slot and in About.
-Future<void> restartToUpdate(BuildContext context, WidgetRef ref) => _restart(context, ProviderScope.containerOf(context, listen: false));
-
+/// Restart to update (the dialog's Restart now): never in the middle of a send (as Quit); the
+/// update is put in place and started, then the app quits. A failure stays in the line and in About.
 Future<void> _restart(BuildContext context, ProviderContainer container) async {
   final l = context.l10n;
   if (container.read(deskProvider.notifier).sending > 0) {

@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../contact_epic1.dart';
 import '../contact_label.dart';
 import '../contacts.dart';
-import '../name_service/payment_refusals.dart' show paymentRefusalsProvider;
+import '../payment_refusals.dart' show paymentRefusalsProvider;
 import '../errors.dart';
 import '../initials.dart' show nameInitials;
 import '../l10n.dart';
@@ -41,7 +41,6 @@ import 'method_names.dart';
 import 'pairing/pair_check.dart' show attachPairingTo, confirmRemovePairing, pickContactForPairing, savePairingAsNewContact;
 import 'pairing/pair_incoming.dart' show confirmCancelPairing;
 import 'pairing/pair_screen.dart';
-import 'pairing/pair_way1.dart' show PairRequestsRow;
 import 'pairing/pairing_parts.dart';
 import '../pairing_text.dart' show pairingEndedRowText;
 import 'scan_screen.dart';
@@ -139,8 +138,8 @@ final contactActivityProvider = Provider<Map<String, ContactActivity>>((ref) {
 /// The address book. With [pick], tapping a contact returns it instead of opening its page.
 /// As a tab it reads as the phone's Contacts (HANDOFF 6): a title with Add and, where the
 /// wallet pairs, Pair; a search field; a strip of faces; and the contacts, by latest payment
-/// with a contact that needs the user on top, or A to Z. The list starts with Pair requests
-/// while contacts' requests wait, and carries each pairing's badge and the pending rows.
+/// with a contact that needs the user on top, or A to Z. The list carries each pairing's badge
+/// and the pending rows.
 class ContactsScreen extends ConsumerStatefulWidget {
   const ContactsScreen({super.key, this.pick = false, this.forPayment = false});
 
@@ -225,7 +224,6 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     final l = context.l10n;
     final t = context.tokens;
     final pairs = ref.watch(pairingSupportedProvider) && !widget.pick;
-    final requests = pairs ? (ref.watch(pairRequestsProvider).value ?? const <PairRequest>[]).length : 0;
     // Pairings in no contact: stored ones, and an answer to a code waiting for its confirm.
     final orphans = pairs
         ? [
@@ -240,7 +238,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     // A shared book this wallet has no key to yet: said closed, never shown as an empty one.
     final closed = !(ref.watch(sessionProvider)?.contactsAvailable ?? true);
     final none = closed || switch (contacts) {
-      AsyncData(:final value) => value.isEmpty && requests == 0 && orphans.isEmpty,
+      AsyncData(:final value) => value.isEmpty && orphans.isEmpty,
       _ => false,
     };
     final Widget content;
@@ -395,13 +393,10 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     final t = context.tokens;
     final l = context.l10n;
     final query = _search.text.trim().toLowerCase();
-    final pairs = ref.watch(pairingSupportedProvider) && !widget.pick;
     final activity = ref.watch(contactActivityProvider);
     final pick = widget.pick;
     final az = _az || pick;
     final children = <Widget>[
-      // Requests from contacts, while any wait.
-      if (pairs && query.isEmpty) const PairRequestsRow(),
       // Pairings in no contact, by the name they chose: waiting or ended with their row, the
       // rest with Add to contacts or Remove pairing.
       ...[
@@ -419,6 +414,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: Kit.gutter, vertical: 32),
               child: Text(l.contactsNoMatchQuery(_search.text.trim()), textAlign: TextAlign.center, style: KitType.body.copyWith(color: t.dim)),
             ),
+          const NoticeSlack(),
         ],
       );
     }
@@ -491,7 +487,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
     } else {
       children.add(KitGroup(children: [for (final c in ordered) rowOf(c)]));
     }
-    return ListView(padding: const EdgeInsets.only(bottom: Kit.gutter), children: children);
+    return ListView(padding: const EdgeInsets.only(bottom: Kit.gutter), children: [...children, const NoticeSlack()]);
   }
 }
 
@@ -1142,7 +1138,8 @@ class _ContactEditScreenState extends ConsumerState<ContactEditScreen> {
     String? of(RecipientKind kind) {
       for (final f in _fields) {
         final text = f.text.text.trim();
-        if (text.isNotEmpty && parseRecipient(text).kind == kind) return parseRecipient(text).address;
+        // A bare epic1 address is kept as its `epic:` link, the form a contacts file reads.
+        if (text.isNotEmpty && parseRecipient(text).kind == kind) return kind == RecipientKind.epic1 ? epic1AsLink(parseRecipient(text).address) : parseRecipient(text).address;
       }
       return null;
     }

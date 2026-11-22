@@ -55,80 +55,6 @@
   "@deskRecvTryAgain": {
     "description": "Retry button on the HTTP panel on Receive when the HTTP listener failed."
   },
-  "deskRecvStateChecking": "checking",
-  "@deskRecvStateChecking": {
-    "description": "Spoken state of a receiving method for screen readers, lowercase: still being checked."
-  },
-  "deskRecvSemList": "{method} {state}",
-  "@deskRecvSemList": {
-    "description": "Screen reader text for one receiving method in the page header summary, e.g. \"Epicbox on\". The summary joins these with commas.",
-    "placeholders": {
-      "method": {
-        "type": "String",
-        "example": "Epicbox"
-      },
-      "state": {
-        "type": "String",
-        "example": "on"
-      }
-    }
-  },
-  "deskRecvSemMethod": "{method}: {state}",
-  "@deskRecvSemMethod": {
-    "description": "Screen reader label of a receiving method's icon button in the page header, e.g. \"Epicbox: on\".",
-    "placeholders": {
-      "method": {
-        "type": "String",
-        "example": "Epicbox"
-      },
-      "state": {
-        "type": "String",
-        "example": "on"
-      }
-    }
-  },
-  "deskRecvTipChecking": "{method} · Checking",
-  "@deskRecvTipChecking": {
-    "description": "Tooltip of a receiving method's icon in the page header while it is being checked.",
-    "placeholders": {
-      "method": {
-        "type": "String",
-        "example": "Epicbox"
-      }
-    }
-  },
-  "deskRecvTip": "{method} · {state}",
-  "@deskRecvTip": {
-    "description": "Tooltip of a receiving method's icon in the page header. {state} is the state word such as On or Off.",
-    "placeholders": {
-      "method": {
-        "type": "String",
-        "example": "Epicbox"
-      },
-      "state": {
-        "type": "String",
-        "example": "On"
-      }
-    }
-  },
-  "deskRecvTipDetail": "{method} · {state}\n{detail}",
-  "@deskRecvTipDetail": {
-    "description": "Tooltip of a receiving method's icon in the page header with a second line of detail.",
-    "placeholders": {
-      "method": {
-        "type": "String",
-        "example": "Epicbox"
-      },
-      "state": {
-        "type": "String",
-        "example": "On"
-      },
-      "detail": {
-        "type": "String",
-        "example": "epicbox.example.org"
-      }
-    }
-  },
   "deskRecvTagPaused": "Paused",
   "@deskRecvTagPaused": {
     "description": "Small tag on the covered Epicbox QR code while Epicbox receiving is off."
@@ -153,6 +79,10 @@
   "@deskRecvCopyEpicbox": {
     "description": "Screen reader and tooltip label of the copy button next to the Epicbox address."
   },
+  "deskRecvCopyEpic1": "Copy epic1 address",
+  "@deskRecvCopyEpic1": {
+    "description": "Screen reader and tooltip label of the copy button next to the epic1 address on Receive (and in the row under it when the Epicbox address is shown)."
+  },
   "deskRecvEpicboxIntro": "Share it to get paid.",
   "@deskRecvEpicboxIntro": {
     "description": "Intro text of the Epicbox panel on Receive."
@@ -173,17 +103,13 @@
   "@deskRecvAskNote": {
     "description": "Label of the optional note field under Ask for an amount on Receive."
   },
-  "deskRecvAskHint": "The code now holds your address and this amount. Whoever scans or pastes it gets a normal send to you with the amount filled in.",
+  "deskRecvAskHint": "The code now holds this wallet’s address and this amount. Whoever scans or pastes it pays this wallet as usual, with the amount filled in.",
   "@deskRecvAskHint": {
     "description": "Line under the amount fields on Receive: what the changed code does."
   },
   "deskRecvAskCopy": "Copy link",
   "@deskRecvAskCopy": {
     "description": "Button that copies the payment link (address with the amount)."
-  },
-  "deskRecvAskCopied": "Link copied",
-  "@deskRecvAskCopied": {
-    "description": "Toast after the payment link was copied."
   },
   "deskRecvAskClose": "Back to the address",
   "@deskRecvAskClose": {
@@ -201,7 +127,7 @@
   "@deskRecvHttpIntro": {
     "description": "Intro text of the HTTP panel on Receive."
   },
-  "deskRecvHttpTorHintNet": "Turn on Link · Tor in Settings › Payments for a Tor address instead.",
+  "deskRecvHttpTorHintNet": "Turn on Link · Tor in Settings › Transactions for a Tor address instead.",
   "@deskRecvHttpTorHintNet": {
     "description": "Receive, Link · HTTP: where Tor is turned on for a Tor address instead (Settings › Network & privacy)."
   },
@@ -209,7 +135,7 @@
   "@deskRecvDirectTor": {
     "description": "Title of the Tor panel on Receive."
   },
-  "deskRecvTorIntroNet": "Straight from another wallet over Tor while this one is open. Link · Tor is set in Settings › Payments.",
+  "deskRecvTorIntroNet": "Straight from another wallet over Tor while this one is open. Link · Tor is set in Settings › Transactions.",
   "@deskRecvTorIntroNet": {
     "description": "Receive, Link · Tor: intro line; names where Tor is set (Settings › Network & privacy)."
   },
@@ -248,15 +174,6 @@
       "title": {
         "type": "String",
         "example": "Epicbox address"
-      }
-    }
-  },
-  "deskRecvHeaderTip": "Receiving: {methods}",
-  "@deskRecvHeaderTip": {
-    "description": "Tooltip of the Receive header's method glyphs: the methods receiving now, joined with ' · '.",
-    "placeholders": {
-      "methods": {
-        "type": "String"
       }
     }
   }

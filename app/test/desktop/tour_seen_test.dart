@@ -28,6 +28,13 @@ Future<ProviderContainer> _start(DeskStore store) async {
   return container;
 }
 
+/// As the offer's Start tour: opens it when it is still to be offered. True when it opened.
+Future<bool> _openIfUnseen(DeskTourController tour) async {
+  if (!await tour.offerIfUnseen()) return false;
+  tour.open();
+  return true;
+}
+
 void main() {
   group('tour seen', () {
     test('a first start has not seen it; once opened, the next start has', () async {
@@ -68,7 +75,7 @@ void main() {
     // As main_desktop.dart launches: the tour settled first, before this run writes a key.
     Future<bool> launch(DeskStore store, {bool wallets = false}) async {
       await deskSettleFirstRunTour(store, walletsOnDisk: () async => wallets);
-      return (await _start(store)).read(deskTourProvider.notifier).openIfUnseen();
+      return _openIfUnseen((await _start(store)).read(deskTourProvider.notifier));
     }
 
     test('a fresh install opens it on the first run, never on the next', () async {

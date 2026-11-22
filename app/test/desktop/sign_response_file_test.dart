@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: Apache-2.0
+// "Sign a payment file" on the desktop with a response file: the answer to a payment is not
+// signed, Finalize takes it, as Send, the Receive card and in-person entry do. The response of
+// a payment this wallet did not send then gets its own reason on the Finalize screen.
+import 'dart:io';
+
+import 'package:epic_wallet/src/desktop/data/files.dart';
+import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
+import 'package:epic_wallet/src/desktop/screens/transfer/finalize_screen.dart';
+import 'package:epic_wallet/src/desktop/screens/transfer/import_tx_screen.dart';
+import 'package:epic_wallet/src/desktop/theme/theme.dart';
+import 'package:epic_wallet/src/desktop/widgets/kit.dart';
+import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+final _l = englishStrings;
+
+const _response = '{"ver":"4:3","id":"0436430c-2b02-624c-2032-570501212b00","sta":"S2"}';
+const _payment = '{"ver":"4:3","id":"0436430c-2b02-624c-2032-570501212b00","sta":"S1"}';
+
+/// Records what the screens ask of the wallet; [notSent] refuses a response as LEPIC does one
+/// that answers no payment this wallet sent.
+class _Wallet extends MockDeskWallet {
+  _Wallet() : super(delay: Duration.zero);
+
+  final received = <String>[];
+  final finalized = <String>[];
+  bool notSent = false;
+  bool repeated = false;
+
+  @override
+  Future<ReceivedFile> receiveFile(String fileName) async {
+    received.add(fileName);
+    final r = await super.receiveFile(fileName);
+    return ReceivedFile(r.tx, r.response, repeated: repeated);
+  }
+
+  @override
+  Future<ReceivedFile> receiveText(String text) {
+    received.add(text);
+    return super.receiveText(text);
+  }
+
+  @override
+  Future<Tx> finalizeFile(String fileName) {
+    finalized.add(fileName);
+    if (notSent) throw DeskError.l10n((l) => l.slateRefusedNotSent, fileRefusalNamed: true);
+    return super.finalizeFile(fileName);
+  }
+
+  @override
+  Future<Tx> finalizeText(String text) {
+    finalized.add(text);
+    if (notSent) throw DeskError.l10n((l) => l.slateRefusedNotSent, fileRefusalNamed: true);
+    return super.finalizeText(text);
+  }
+}
+
+class _Pick implements DeskFiles {
+  _Pick(this.path);
+
+  final String path;
+
+  @override
+  Future<String?> pickSlate({required String title}) async => path;
+
+  @override
+  Future<List<PickedSlate>> pickSlates({required String title}) async => const [];
+}
+
+late _Wallet _wallet;
+late ProviderContainer _c;
+
+/// Lets real file reads finish: each one ends on the real event loop and goes on at the next pump.
+Future<void> _real(WidgetTester tester, [int rounds = 8]) async {
+  for (var i = 0; i < rounds; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+}
+
+/// The Sign screen, with Finalize in its place once the route says so (as the shell does).
+Future<void> _open(WidgetTester tester, {String? file, Object? arg}) async {
+  tester.view.physicalSize = const Size(1280, 1400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  _wallet = _Wallet();
+  _c = ProviderContainer(
+    overrides: [
+      deskApiProvider.overrideWithValue(_wallet),
+      if (file != null) deskFilesProvider.overrideWithValue(_Pick(file)),
+    ],
+  );
+  addTearDown(_c.dispose);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: _c,
+      child: MaterialApp(
+        theme: buildDeskTheme(Brightness.dark),
+        home: Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) {
+              final at = ref.watch(deskNavProvider);
+              return at.route == DeskRoute.finalize ? FinalizeScreen(arg: at.arg) : ImportTxScreen(arg: arg);
+            },
+          ),
+        ),
+      ),
+    ),
+  );
+  await _real(tester);
+}
+
+void main() {
+  late Directory tmp;
+
+  setUp(() async => tmp = await Directory.systemTemp.createTemp('desk-sign-response-test-'));
+  tearDown(() async {
+    if (tmp.existsSync()) await tmp.delete(recursive: true);
+  });
+
+  String write(String name, String text) {
+    final path = '${tmp.path}${Platform.pathSeparator}$name';
+    File(path).writeAsStringSync(text);
+    return path;
+  }
+
+  testWidgets('a chosen response file goes to Finalize as that file, not to signing', (tester) async {
+    final path = write('payment.tx.response', _response);
+    await _open(tester, file: path);
+    await tester.tap(find.text(_l.deskFinChooseFile));
+    await _real(tester, 12);
+    final at = _c.read(deskNavProvider);
+    expect(at.route, DeskRoute.finalize);
+    expect((at.arg as FinalizeArgs?)?.file, path);
+    expect(_wallet.received, isEmpty);
+    expect(_wallet.finalized, [path]);
+    expect(find.text(_l.deskFinPosted), findsWidgets);
+  });
+
+  testWidgets('macOS: the response of a payment posted before says Already posted, not Payment posted', (tester) async {
+    final path = write('payment.tx.response', _response);
+    await _open(tester, file: path);
+    _wallet.markPosted(38);
+    await _real(tester);
+    await tester.tap(find.text(_l.deskFinChooseFile));
+    await _real(tester, 12);
+    expect(_wallet.finalized, [path]);
+    expect(find.text(_l.deskTfAlreadyPosted), findsWidgets);
+    expect(find.text(_l.deskFinPosted), findsNothing);
+    expect(find.text(_l.deskFinPostedBeforeText), findsOneWidget);
+    expect(find.text(_l.deskFinPostedText), findsNothing);
+  });
+
+  testWidgets('the response of a payment this wallet did not send: Finalize names the reason', (tester) async {
+    final path = write('payment.tx.response', _response);
+    await _open(tester, file: path);
+    _wallet.notSent = true;
+    await tester.tap(find.text(_l.deskFinChooseFile));
+    await _real(tester, 12);
+    expect(_wallet.received, isEmpty);
+    expect(find.text(_l.deskFinFailed), findsOneWidget);
+    expect(find.text(_l.slateRefusedNotSent), findsOneWidget);
+    expect(find.text(_l.deskErrNotTxFile), findsNothing);
+  });
+
+  testWidgets('a chosen payment file is signed here as before', (tester) async {
+    final path = write('payment.tx', _payment);
+    await _open(tester, file: path);
+    await tester.tap(find.text(_l.deskFinChooseFile));
+    await _real(tester, 12);
+    expect(_c.read(deskNavProvider).route, isNot(DeskRoute.finalize));
+    expect(_wallet.received, [path]);
+    expect(_wallet.finalized, isEmpty);
+    expect(find.text(_l.deskImpSaved), findsOneWidget);
+  });
+
+  testWidgets('a response as pasted text goes to Finalize as text', (tester) async {
+    await _open(tester, arg: const ImportArgs(text: _response));
+    await _real(tester, 12);
+    final at = _c.read(deskNavProvider);
+    expect(at.route, DeskRoute.finalize);
+    expect((at.arg as FinalizeArgs?)?.text, _response);
+    expect(_wallet.received, isEmpty);
+    expect(_wallet.finalized, [_response]);
+  });
+
+  testWidgets('a payment file signed before: the text says so and names the response file', (tester) async {
+    final path = write('payment.tx', _payment);
+    await _open(tester, file: path);
+    _wallet.repeated = true;
+    await tester.tap(find.text(_l.deskFinChooseFile));
+    await _real(tester, 12);
+    expect(find.text(_l.deskImpSaved), findsOneWidget);
+    expect(find.textContaining('This payment file was signed before.'), findsOneWidget);
+    expect(find.text(_l.deskImpSavedText), findsNothing);
+  });
+}

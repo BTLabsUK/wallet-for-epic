@@ -2,24 +2,23 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../trust_ids.dart';
 import '../desk_l10n.dart';
-import '../app/routes.dart' show deskNavProvider, DeskLocation;
 
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
 import '../../ui/theme/dialog_metrics.dart';
+import '../../ui/notices.dart' show NoticeScope, NoticeScopeLine;
 import '../../ui/theme/epic1_mark.dart';
 import 'buttons.dart';
+import 'desk_notices.dart';
 import 'modal.dart';
-import 'motion.dart';
 import 'selectable.dart';
 import 'surfaces.dart';
 
 export '../../ui/theme/dialog_metrics.dart' show DialogWidth, DialogMetrics;
+export 'desk_notices.dart';
 
 /// Opens an [EDialog] over a scrim. Returns what the dialog pops.
 Future<T?> showEDialog<T>(BuildContext context, {required WidgetBuilder builder, bool dismissible = true}) =>
@@ -62,6 +61,7 @@ class EDialog extends StatelessWidget {
     this.titleTrailing,
     this.icon,
     this.iconWidget,
+    this.epic1Mark = false,
     this.tone = ETone.neutral,
     this.body,
     this.actions = const [],
@@ -93,6 +93,9 @@ class EDialog extends StatelessWidget {
 
   /// A widget in the mark's place (a server's tile), instead of the glyph.
   final Widget? iconWidget;
+
+  /// The epic1 mark on a plain tile in the mark's place ([EModalMark.epic1]).
+  final bool epic1Mark;
   final ETone tone;
   final Widget? body;
 
@@ -166,7 +169,7 @@ class EDialog extends StatelessWidget {
                         padding: EdgeInsets.fromLTRB(padX, m.padTop, padX, 0),
                         child: Column(
                           children: [
-                            EModalMark(tone: tone, icon: icon ?? toneIcon(tone), short: short, child: iconWidget),
+                            EModalMark(tone: tone, icon: icon ?? toneIcon(tone), short: short, epic1: epic1Mark, child: iconWidget),
                             // Room between the mark, the title and what follows, the same in every modal.
                             SizedBox(height: m.markGap),
                             Semantics(
@@ -204,6 +207,8 @@ class EDialog extends StatelessWidget {
                       ),
                     ),
                   if (foot != null) Padding(padding: EdgeInsets.fromLTRB(padX, Sp.x4, padX, 0), child: foot),
+                  // What the user does in the dialog is answered here, never behind it.
+                  NoticeScopeLine(skin: deskNoticeSkin(context), padding: EdgeInsets.fromLTRB(padX, Sp.x4, padX, 0)),
                   if (actions.isNotEmpty)
                     Padding(
                       padding: EdgeInsets.fromLTRB(padX, m.footTop, padX, 0),
@@ -236,8 +241,9 @@ class EDialog extends StatelessWidget {
         ),
       ),
     );
-    if (!dismissible) return dialog;
-    return _EscCloses(child: dialog);
+    final framed = NoticeScope(child: dialog);
+    if (!dismissible) return framed;
+    return _EscCloses(child: framed);
   }
 }
 
@@ -348,7 +354,8 @@ class EDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    return Material(
+    return NoticeScope(
+      child: Material(
       color: c.s1,
       child: Container(
         width: width,
@@ -379,6 +386,7 @@ class EDrawer extends StatelessWidget {
                 child: DeskSelectable(child: body),
               ),
             ),
+            NoticeScopeLine(skin: deskNoticeSkin(context), padding: EdgeInsets.fromLTRB(Sp.x6, 0, Sp.x6, Sp.x4)),
             if (actions.isNotEmpty)
               Container(
                 padding: EdgeInsets.symmetric(horizontal: Sp.x6, vertical: Sp.x4),
@@ -390,436 +398,6 @@ class EDrawer extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// A toast at the window's top right: icon, title, one line. Use [showEToast]. [tone] has no default,
-/// so a failure never borrows the success tick: [ETone.risk] for errors, [ETone.warn] for refusals
-/// and cautions, [ETone.ok] or [ETone.gold] for done, [ETone.info] or [ETone.neutral] for notes.
-/// [action] is the next step (a button that closes the toast first); it stays longer. [items]
-/// fold under the title (a digest's kinds), a chevron unfolds them, each a way somewhere; such
-/// a toast stays while the pointer is over it or it is unfolded. A toast
-/// goes with the screen it was shown on; one that [stay]s shows again on the next, until it is
-/// closed or the window leaves the wallet (lock, welcome). A [persistent] toast waits for the
-/// user: it has a close button and no clock (an arriving payment); others queue behind it.
-void showEToast(
-  BuildContext context,
-  String title, {
-    String? text,
-    required ETone tone,
-    ({String label, VoidCallback run})? action,
-    List<({String label, VoidCallback run})> items = const [],
-    bool stay = false,
-    bool persistent = false,
-  }) {
-    final c = context.dc;
-    final toasts = deskToastsOf(context);
-    if (toasts == null) return;
-    final color = _toastColor(c, tone);
-    var acted = false;
-    final icon = _toastIcon(tone);
-    Widget head({Widget? trailing}) => _toastHead(
-      c,
-      icon: icon,
-      color: color,
-      title: title,
-      text: text,
-      actionLabel: action?.label,
-      onAction: action == null
-          ? null
-          : () {
-              acted = true;
-              toasts.hide();
-              action.run();
-            },
-      trailing: trailing ??
-          (persistent
-              ? EIconButton(icon: EIcons.close, label: context.l10n.commonClose, tabStop: false, onPressed: toasts.hide)
-              : null),
-    );
-    // A toast with items keeps its own clock: it stops while the pointer is over the toast or
-    // the items are unfolded, so the host's own must not run out first.
-    final folds = items.isNotEmpty;
-    final shown = toasts.add(
-      EToast(
-        padding: folds ? EdgeInsets.fromLTRB(Sp.x3, Sp.x2, Sp.x2, Sp.x2) : EdgeInsets.symmetric(horizontal: Sp.x4, vertical: Sp.x3p5),
-        child: folds
-            ? _ToastFold(
-                head: head,
-                items: items,
-                onItem: (item) {
-                  acted = true;
-                  toasts.hide();
-                  item.run();
-                },
-                onExpire: toasts.hide,
-              )
-            : head(),
-      ),
-      folds || persistent ? const Duration(days: 1) : Duration(seconds: action == null ? 4 : 10),
-    );
-    _closeWithScreen(
-      context,
-      toasts,
-      shown,
-      showAgain: () => stay && !acted,
-      again: () => showEToast(context, title, text: text, tone: tone, action: action, items: items, stay: true, persistent: persistent),
-    );
-  }
-
-/// A toast's colour for [tone].
-Color _toastColor(DeskColors c, ETone tone) => switch (tone) {
-  ETone.ok => c.ok,
-  ETone.risk => c.risk,
-  ETone.warn => c.warn,
-  ETone.info => c.info,
-  ETone.neutral => c.dim,
-  // Gold is the brand's, never a notice's: a done toast in gold reads as done (ok).
-  ETone.gold => c.ok,
-};
-
-/// A toast's icon for [tone].
-IconData _toastIcon(ETone tone) => switch (tone) {
-  ETone.risk => EIcons.error,
-  ETone.warn => EIcons.alert,
-  ETone.info || ETone.neutral => EIcons.info,
-  ETone.ok || ETone.gold => EIcons.okCircle,
-};
-
-/// A toast's line: icon, title over [text], the action's button and [trailing].
-Widget _toastHead(
-  DeskColors c, {
-  required IconData icon,
-  required Color color,
-  required String title,
-  String? text,
-  String? actionLabel,
-  VoidCallback? onAction,
-  Widget? trailing,
-}) => Row(
-  children: [
-    Icon(icon, size: Ctl.icon, color: color),
-    SizedBox(width: Sp.x3),
-    Expanded(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(color: c.text, fontSize: Fs.md, fontWeight: FontWeight.w600),
-          ),
-          if (text != null)
-            Text(
-              text,
-              style: TextStyle(color: c.dim, fontSize: Fs.sm),
-            ),
-        ],
-      ),
-    ),
-    if (actionLabel != null) ...[
-      SizedBox(width: Sp.x3),
-      EButton(label: actionLabel, size: EBtnSize.sm, onPressed: onAction),
-    ],
-    if (trailing != null) ...[SizedBox(width: Sp.x2), trailing],
-  ],
-);
-
-/// A toast belongs to the screen it was shown on: leaving the screen closes it, and every toast
-/// of that screen. When [showAgain] says so, [again] shows it on the next screen (not a bare one).
-void _closeWithScreen(
-  BuildContext context,
-  DeskToasts toasts,
-  Future<void> shown, {
-  required bool Function() showAgain,
-  required VoidCallback again,
-}) {
-  ProviderContainer? container;
-  try {
-    container = ProviderScope.containerOf(context, listen: false);
-  } on Object {
-    container = null;
-  }
-  if (container == null) return;
-  ProviderSubscription<DeskLocation>? sub;
-  sub = container.listen(deskNavProvider, (prev, next) {
-    if (prev?.route != next.route) {
-      // Every toast of the screen goes, the queued ones too.
-      toasts.clear();
-      sub?.close();
-      sub = null;
-      if (showAgain() && !next.route.bare) {
-        // After every toast of the old screen cleared, this one's own clear included.
-        scheduleMicrotask(() {
-          if (context.mounted) again();
-        });
-      }
-    }
-  });
-  shown.then((_) {
-    sub?.close();
-    sub = null;
-  });
-}
-
-/// A toast's surface: the raised card at the window's top right.
-class EToast extends StatelessWidget {
-  const EToast({super.key, required this.child, required this.padding});
-
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.dc;
-    return Material(
-      color: c.s4,
-      elevation: 6,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Rad.sm), side: BorderSide(color: c.lineStrong)),
-      child: SizedBox(width: 380.u, child: Padding(padding: padding, child: child)),
-    );
-  }
-}
-
-/// The toasts of one window (one root overlay): one shows at a time, the rest wait their turn.
-class DeskToasts extends ChangeNotifier {
-  final List<({Widget toast, Duration duration, Completer<void> closed})> _queue = [];
-  Timer? _timer;
-
-  /// The toast on screen; null for none.
-  Widget? get current => _queue.isEmpty ? null : _queue.first.toast;
-
-  /// Queues [toast] for [duration]; completes when it is gone.
-  Future<void> add(Widget toast, Duration duration) {
-    final closed = Completer<void>();
-    _queue.add((toast: toast, duration: duration, closed: closed));
-    if (_queue.length == 1) _start();
-    notifyListeners();
-    return closed.future;
-  }
-
-  void _start() {
-    _timer?.cancel();
-    if (_queue.isNotEmpty) _timer = Timer(_queue.first.duration, hide);
-  }
-
-  /// The toast on screen goes; the next one, if any, comes.
-  void hide() {
-    if (_queue.isEmpty) return;
-    final gone = _queue.removeAt(0);
-    if (!gone.closed.isCompleted) gone.closed.complete();
-    _start();
-    notifyListeners();
-  }
-
-  /// Every toast goes, the waiting ones too.
-  void clear() {
-    _timer?.cancel();
-    for (final t in _queue) {
-      if (!t.closed.isCompleted) t.closed.complete();
-    }
-    _queue.clear();
-    notifyListeners();
-  }
-}
-
-final _toastsOf = Expando<DeskToasts>();
-
-/// The toasts of [context]'s window, with their host placed in its root overlay the first time;
-/// null outside an app (no overlay).
-DeskToasts? deskToastsOf(BuildContext context) {
-  // A Navigator's own context sits above its overlay: then that navigator's.
-  final overlay = Overlay.maybeOf(context, rootOverlay: true) ?? Navigator.maybeOf(context, rootNavigator: true)?.overlay;
-  if (overlay == null) return null;
-  final known = _toastsOf[overlay];
-  if (known != null) return known;
-  final toasts = _toastsOf[overlay] = DeskToasts();
-  final entry = OverlayEntry(builder: (_) => _ToastHost(toasts: toasts));
-  // Not while a frame is being built (a toast from a build or a layout callback): right after it.
-  if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (overlay.mounted) overlay.insert(entry);
-    });
-  } else {
-    overlay.insert(entry);
-  }
-  return toasts;
-}
-
-/// Where toasts show: the window's top right, under the title bar, over the page. When the
-/// window's overlay goes, its toasts and their clock go with it.
-class _ToastHost extends StatefulWidget {
-  const _ToastHost({required this.toasts});
-
-  final DeskToasts toasts;
-
-  @override
-  State<_ToastHost> createState() => _ToastHostState();
-}
-
-class _ToastHostState extends State<_ToastHost> {
-  DeskToasts get toasts => widget.toasts;
-
-  @override
-  void dispose() {
-    toasts.clear();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: toasts,
-    builder: (context, _) {
-      final toast = toasts.current;
-      if (toast == null) return const SizedBox.shrink();
-      final still = MediaQuery.disableAnimationsOf(context);
-      // Under the title bar, at the page's right edge.
-      return Positioned(
-        top: Ctl.titleBar + Sp.x3,
-        right: Sp.x4,
-        child: TweenAnimationBuilder<double>(
-          key: ObjectKey(toast),
-          tween: Tween(begin: 0, end: 1),
-          duration: still ? Duration.zero : Dur.base,
-          curve: Motion.easeOut,
-          builder: (context, t, child) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, (1 - t) * -8), child: child)),
-          child: toast,
-        ),
-      );
-    },
-  );
-}
-
-/// The unfold chevron and the items of a digest toast, for tests.
-const Key toastUnfoldKey = ValueKey('toast-unfold');
-const Key toastItemsKey = ValueKey('toast-items');
-
-/// How long a toast with items stays, folded and untouched.
-const Duration toastFoldDuration = Duration(seconds: 10);
-
-/// A toast's body that folds: the head with a chevron at its end, and under it, once unfolded,
-/// one row per item, each a way somewhere. Its clock stops while the pointer is over it or the
-/// items are unfolded.
-class _ToastFold extends StatefulWidget {
-  const _ToastFold({required this.head, required this.items, required this.onItem, required this.onExpire});
-
-  final Widget Function({Widget? trailing}) head;
-  final List<({String label, VoidCallback run})> items;
-  final void Function(({String label, VoidCallback run}) item) onItem;
-  final VoidCallback onExpire;
-
-  @override
-  State<_ToastFold> createState() => _ToastFoldState();
-}
-
-class _ToastFoldState extends State<_ToastFold> {
-  bool _open = false;
-  bool _hover = false;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _arm();
-  }
-
-  void _arm() {
-    _timer?.cancel();
-    _timer = Timer(toastFoldDuration, () {
-      if (mounted) widget.onExpire();
-    });
-  }
-
-  void _settle() {
-    if (_hover || _open) {
-      _timer?.cancel();
-    } else {
-      _arm();
-    }
-  }
-
-  void _toggle() {
-    setState(() => _open = !_open);
-    _settle();
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final c = context.dc;
-    final ts = context.ts;
-    final still = MediaQuery.disableAnimationsOf(context);
-    return MouseRegion(
-      onEnter: (_) {
-        _hover = true;
-        _settle();
-      },
-      onExit: (_) {
-        _hover = false;
-        _settle();
-      },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            button: true,
-            expanded: _open,
-            onTap: _toggle,
-            child: EInkWell(
-              onTap: _toggle,
-              borderRadius: BorderRadius.circular(Rad.sm),
-              child: widget.head(
-                trailing: AnimatedRotation(
-                  turns: _open ? 0.5 : 0,
-                  duration: still ? Duration.zero : Motion.expand,
-                  curve: Motion.easeOut,
-                  child: EIconButton(
-                    key: toastUnfoldKey,
-                    icon: EIcons.chevronDown,
-                    label: _open ? l.msgCheckHideDetails : l.msgCheckShowDetails,
-                    onPressed: _toggle,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          ExpandFade(
-            open: _open,
-            child: Padding(
-              key: toastItemsKey,
-              padding: EdgeInsetsDirectional.only(start: Ctl.icon + Sp.x3 - Sp.x2, top: Sp.x2),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final item in widget.items)
-                    EInkWell(
-                      onTap: () => widget.onItem(item),
-                      borderRadius: BorderRadius.circular(Rad.sm),
-                      hoverColor: c.hover,
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: Sp.x2, vertical: Sp.x1p5),
-                        child: Row(
-                          children: [
-                            Expanded(child: Text(item.label, style: ts.body)),
-                            Icon(EIcons.chevronRight, size: Ctl.iconSm, color: c.dim),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

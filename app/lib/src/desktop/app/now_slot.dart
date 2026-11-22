@@ -12,7 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../node/local_node_state.dart' show LocalNodePhase;
 import '../data/desk_node.dart' show deskLocalNodeProvider, deskNodeNotSyncingProvider, deskRestartLocalNode, deskNodeInfoProvider, deskOwnerSecretProvider, deskOwnStatusProvider, NodeHead, nodeClassOf;
-import '../data/desk_update.dart' show DeskUpdatePhase, deskUpdateProvider;
+import '../data/desk_update.dart' show DeskUpdatePhase, DeskUpdateState, deskUpdateProvider, isNewerVersion;
 import '../data/desk_update_apply.dart' show deskUpdateApplierProvider;
 import '../data/node_view.dart' show localNodeView, digits, syncPercent;
 import 'desk_failover.dart' show deskFailoverProvider;
@@ -53,6 +53,39 @@ class NowItem {
   final VoidCallback? onTap;
 
   String get words => [detail == null ? title : metaLine([title, detail]), ?hint].join('\n');
+}
+
+/// The tag of the update's cards (`ui/notices.dart`): one at a time, the newer one in its place.
+const String deskUpdateNoticeTag = 'update';
+
+/// The cards over the status bar's update line: "Version 26.11.9 is available." with Update, once
+/// per version ([SettingsPrefs.updateSeen], also after a restart), and a step that fails (a
+/// download, the install). The line itself changes in place for the rest: the download's
+/// progress, Restart now.
+void _updateCards(BuildContext context, WidgetRef ref, DeskUpdateState u) {
+  void act() => unawaited(deskUpdateAct(context, ref));
+  ref.listen(deskUpdateProvider, (was, now) {
+    final problem = now.problem;
+    if (!now.offered || problem == null || problem == was?.problem) return;
+    final l = context.l10n;
+    final w = deskUpdateWords(l, now, byHand: ref.read(deskUpdateApplierProvider)?.byHand ?? false);
+    showEToast(context, w.title, text: problem, tone: ETone.warn, action: (label: w.second, run: act), tag: deskUpdateNoticeTag, event: true);
+  });
+  bool fresh(String? v) {
+    final seen = ref.read(settingsPrefsProvider).updateSeen;
+    return v != null && (seen == null || isNewerVersion(v, seen));
+  }
+
+  final v = u.version;
+  ref.watch(settingsPrefsProvider.select((p) => p.updateSeen));
+  if (u.phase != DeskUpdatePhase.available || u.problem != null || !fresh(v)) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    // Once: the first frame that sees it marks it seen, and the rebuilds after it find it so.
+    if (!context.mounted || !fresh(v) || ref.read(deskUpdateProvider).version != v) return;
+    ref.read(settingsPrefsProvider.notifier).markUpdateSeen(v!);
+    final l = context.l10n;
+    showEToast(context, l.updateAvailable(v), tone: ETone.info, action: (label: l.deskUpdStripAct, run: act), tag: deskUpdateNoticeTag, event: true);
+  });
 }
 
 /// What goes on now, the most important first (the status bar shows two).
@@ -106,6 +139,7 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
   // 3. An update: out (download it, or the page), to restart, to try again; 8. one downloading.
   final u = ref.watch(deskUpdateProvider);
   NowItem? downloading;
+  if (inAppUpdates) _updateCards(context, ref, u);
   if (inAppUpdates && u.offered) {
     final w = deskUpdateWords(l, u, byHand: ref.read(deskUpdateApplierProvider)?.byHand ?? false);
     if (u.phase == DeskUpdatePhase.downloading) {
@@ -115,7 +149,7 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
         NowItem(
           id: 'update',
           icon: w.warn ? EIcons.alert : (u.phase == DeskUpdatePhase.available ? EIcons.download : EIcons.restart),
-          tone: w.warn ? ETone.warn : ETone.gold,
+          tone: w.warn ? ETone.warn : ETone.info,
           title: w.title,
           detail: w.second,
           act: w.act,
@@ -165,7 +199,7 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
   }
   // 6. Invoices to pay are the Invoices tab's count (title_bar.dart), not said twice here.
   // 7. The local node starting or syncing: with a public node standing in, "Using public node ·
-  // your node is catching up 29%"; with no progress for a long while, "Your node is not
+  // the local node is catching up 29%"; with no progress for a long while, "The local node is not
   // syncing" and a click restarts it.
   if (ref.watch(settingsPrefsProvider.select((p) => p.builtin))) {
     final node = ref.watch(deskLocalNodeProvider).value;

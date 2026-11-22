@@ -52,6 +52,7 @@ class _PostingWallet implements lepic.EpicWallet {
   }
 
   void status(int txId, lepic.TxStatus status) => stored[txId] = lepic.TransactionDetails(
+    receivedAtEpic1: false,
     relayCancellable: false,
     txId: txId,
     direction: lepic.TxDirection.outgoing,
@@ -64,7 +65,7 @@ class _PostingWallet implements lepic.EpicWallet {
     fee: BigInt.from(800000),
     kernelExcess: status == lepic.TxStatus.sent ? null : '08abc$txId',
     createdAtMs: 1790000000000,
-    releasable: false,
+    recoverable: false,
     undelivered: false,
     flow: lepic.TxFlow.payment,
     messages: const [],

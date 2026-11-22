@@ -8,11 +8,19 @@ library;
 
 import '../models.dart';
 
-/// Sends over Epicbox that still wait for the recipient's reply: Settings warns before Epicbox
-/// is turned off while any is (the reply arrives once it is on again).
+/// Sends to a classic Epicbox address that still wait for the recipient's reply: Settings warns
+/// before Epicbox is turned off while any is (the reply arrives once it is on again). A contact's
+/// or an epic1 link's payment goes by mailbox, which the switch does not reach, so it is not counted.
 int pendingEpicboxSends(Iterable<TxEntry>? txs) =>
     txs
-        ?.where((x) => x.kind == TxKind.sent && x.status == TxStatus.awaitingRecipient && x.transport == 'epicbox')
+        ?.where(
+          (x) =>
+              x.kind == TxKind.sent &&
+              x.status == TxStatus.awaitingRecipient &&
+              x.transport == 'epicbox' &&
+              x.pairingId == null &&
+              x.epic1Via == null,
+        )
         .length ??
     0;
 

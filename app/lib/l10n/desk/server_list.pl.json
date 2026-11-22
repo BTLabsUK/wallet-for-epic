@@ -6,7 +6,7 @@
   "deskSlLatency": "{ms} ms",
   "deskSlDefault": "Domyślny",
   "deskSlTesting": "Sprawdzanie {host}…",
-  "deskSlSetupEpicboxOn": "Odbieraj przez Epicbox",
+  "deskSlSetupEpicboxOn": "Stary adres Epicbox",
   "deskSlHelpChoose": "Wybierz jeden albo wpisz, aby przefiltrować listę lub dodać serwer.",
   "deskSlNoNodeTitle": "Brak węzła",
   "deskSlNoNodeText": "Lista węzłów jest pusta. Dodaj węzeł, aby sprawdzać saldo i wysyłać.",

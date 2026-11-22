@@ -6,6 +6,7 @@ import 'package:epic_wallet/src/desktop/app/last_session_offer.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/report_problem.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_help.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
+import 'package:epic_wallet/src/ui/notices.dart' show slotNotices;
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/feedback.dart';
 import 'package:epic_wallet/src/last_session.dart';
@@ -13,7 +14,7 @@ import 'package:epic_wallet/src/log.dart';
 import 'package:epic_wallet/src/support_clean.dart';
 import 'package:epic_wallet/src/support_report.dart';
 import 'package:epic_wallet/src/ui/feedback_screen.dart';
-import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, englishStrings;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,6 +54,8 @@ class _Harness {
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: buildDeskTheme(Brightness.dark),
         home: Scaffold(body: home ?? Builder(builder: (c) => TextButton(onPressed: () => showReportProblemDialog(c), child: const Text('open')))),
       ),
@@ -112,7 +115,15 @@ void main() {
       ..log = (MemoryLogSink()..write(LogLevel.info, 'app', 'this session only'));
     await h.pump(
       tester,
-      home: Consumer(builder: (c, ref, _) => TextButton(onPressed: () => offerDeskLastSessionReport(c, ref), child: const Text('offer'))),
+      // The offer stays in Overview's slot: the cards of the notices that stay, as Overview draws them.
+      home: Consumer(
+        builder: (c, ref, _) => Column(
+          children: [
+            TextButton(onPressed: () => offerDeskLastSessionReport(c, ref), child: const Text('offer')),
+            for (final n in slotNotices(ref.watch(noticeProvider))) NoticeCard(notice: n, skin: deskNoticeSkin(c)),
+          ],
+        ),
+      ),
     );
     await tester.tap(find.text('offer'));
     await tester.pumpAndSettle();
@@ -122,7 +133,7 @@ void main() {
     await tester.tap(find.text('offer'));
     await tester.pumpAndSettle();
     expect(kept.offers, 1);
-    await tester.tap(find.descendant(of: find.byType(EToast), matching: find.text(_l.deskLastSessionSend)));
+    await tester.tap(find.descendant(of: find.byType(NoticeCard), matching: find.text(_l.deskLastSessionSend)));
     await settle(tester);
     expect(find.byType(ReportProblemDialog), findsOneWidget);
     expect(find.text(_l.deskLastSessionReportClosed), findsOneWidget);

@@ -12,15 +12,10 @@ import '../../epic1.dart' show Epic1Wallet;
 import '../../epicbox_mux.dart' show EpicboxMux;
 import '../../cancel_final.dart' show CancelResult;
 import '../../message_checks.dart' show MessageChecks;
-import '../../models.dart' show FinishedPayment, InvoiceEvent, QrSlateProgress, StoreMigrationProgress;
-import '../../devices/device_service.dart' show DeviceHost, ForwardedNotice;
-import '../../name_service/name_service_service.dart' show NameServiceHost;
-import '../../name_service/receipts.dart' show LinkPaymentRecords;
-import '../../name_service/name_service.dart' show NameServiceMembership, LinkOutcome, Payreq;
+import '../../models.dart' show FinishedPayment, QrSlateProgress, StoreMigrationProgress;
+import '../../devices/device_service.dart' show DeviceHost, ForwardKind, ForwardedNotice;
 import '../../pairing_api.dart';
-import '../../scan/scan_router.dart' show PaymentLink;
-import '../../trust/policy.dart' show PeerCompat;
-import '../../wallet_service.dart' show WalletError;
+import '../../wallet_service.dart' show WalletError, WalletSession;
 
 import 'backup_settings_desk.dart' show DeskBackupSettings;
 import 'http_address.dart';
@@ -52,11 +47,26 @@ abstract interface class DeskWalletApi {
 
   /// Opens the selected wallet; false on a wrong password. [remember] keeps the password on
   /// this computer for that wallet (`remember.dart`); off forgets one kept before.
+  ///
+  /// A wallet whose database is damaged does not open: the core set the file aside and kept
+  /// it, and this throws its [WalletError] ([WalletErrorKind.damagedDatabase] on the open that
+  /// finds it, [WalletErrorKind.damagedKept] on every one after) with the file in
+  /// [WalletError.setAside]. Only [startOver] opens it, and only on the user's yes.
   Future<bool> unlock(String password, {bool remember = false});
 
   /// Opens the selected wallet with the password remembered on this computer; false when
   /// none is kept, it expired, or it no longer opens the wallet (then it is forgotten).
+  /// A damaged database throws as in [unlock].
   Future<bool> unlockRemembered();
+
+  /// [unlock] with a new, empty database, after an unlock found the database damaged: the
+  /// set-aside file stays, and the balance is rechecked from the first block before the
+  /// wallet sends or receives. False on a wrong password, counted as [unlock]'s.
+  Future<bool> startOver(String password, {bool remember = false});
+
+  /// [startOver] with the remembered password, after [unlockRemembered] found the database
+  /// damaged.
+  Future<bool> startOverRemembered();
 
   /// The copy step of a first unlock after the update that encrypts the wallet's records:
   /// events while [unlock] or [unlockRemembered] copies, none otherwise. Broadcast.
@@ -87,16 +97,6 @@ abstract interface class DeskWalletApi {
   /// adds the open wallet's key to the book, and closed again. True when the book is open for
   /// the open wallet afterwards; false for a wrong password. The password is not kept.
   Future<bool> joinContactsBook(String walletId, String password);
-
-  /// A payment link's checks against the open wallet's network, pins and paid requests
-  /// ([openLink]): the refusal, or the link opened with its standing.
-  Future<LinkOutcome> openPaymentLink(PaymentLink link, {required NameServiceMembership membership, required int nowSeconds});
-
-  /// Records a payment made from a link: the listing pin and the request id.
-  Future<void> recordLinkPayment(Payreq request, int paidAt, {String? txId});
-
-  /// The records of payments made from links; [onChange] runs after one changes.
-  LinkPaymentRecords linkPaymentRecords({void Function()? onChange});
 
   /// Closes the open wallet. A send, finalize, split or consolidate under way finishes first
   /// ([busy]): the lock waits for it, never ends it mid-way.
@@ -302,10 +302,6 @@ abstract interface class DeskWalletApi {
   Future<void> resendTx(int id);
   Future<SendResult> send(SendRequest request);
 
-  /// The plain copy of the sealed file send [slateId] ("Send as plain instead", RFC 9.3): the
-  /// same payment, unsealed, written to the files folder. Returns its path. The contact's seal
-  /// becomes degraded.
-  Future<String> plainFile(String slateId);
   Future<ReceivedFile> receiveFile(String fileName);
 
   /// Signs a transaction file's [text] pasted into Send (slate JSON or a slatepack), as
@@ -336,6 +332,11 @@ abstract interface class DeskWalletApi {
   /// to this wallet (cancel_final.dart), which the result tells; with [spendBack] false (the
   /// free "Stop waiting") only cancelled.
   Future<CancelResult> cancelTx(int id, {bool spendBack = true});
+  /// The fee "Recover coins" costs for our send [id]; null when it cannot be told.
+  Future<int?> recoveryFee(int id);
+  /// Sends the coins of our send [id] back to this wallet (core `recoverTransaction`). The payment
+  /// shows the recovery's confirmations and is cancelled once it has them, unless it completes first.
+  Future<void> recoverTx(int id);
   /// Adds (empty id) or replaces [contact] and returns its id. Only stores: an address is never checked over the network.
   Future<String> saveContact(Contact contact);
   Future<void> deleteContact(String id);
@@ -555,22 +556,15 @@ abstract interface class DeskWalletApi {
   /// locked, with `epicbox.mux` off, or on a core without them.
   EpicboxMux? get mux;
 
-  /// What the wallet has learned about the software behind [address] (an Epicbox address), or
-  /// null when it knows nothing. Feeds the trust policy (`trust/policy.dart`).
-  Future<PeerCompat?> peerCompat(String address);
-
-  /// Drops what the wallet learned about Epicbox keys silent for [olderThan]; called on open.
-  Future<void> forgetPeers({required Duration olderThan});
-
   /// What linked devices (`devices/`) need from the open wallet: its pairing engine, outputs,
   /// history and the coins every send leaves out; null while locked. [online] says whether the
   /// channel may reach the servers now.
   DeviceHost? deviceHost({required bool Function() online});
 
-  /// What the name services (`name_service/`) need from the open wallet: its pairing engine, listing
-  /// keys and signature check; null while locked. [online] says whether the channel may reach
-  /// the servers now.
-  NameServiceHost? nameServiceHost({required bool Function() online});
+  /// The open wallet's session for ending the listings an earlier version made
+  /// (`listing_wind_down.dart`): the function answers null while the wallet reopens or once it
+  /// closed. Null while locked, and for a wallet with no core session.
+  WalletSession? Function()? listingSession();
 
   /// Where the wallet reads the book of linked devices from, or null for none: the history
   /// merges the other devices' payments ([mergeDeviceHistory]) and the balance and the outputs
@@ -579,9 +573,12 @@ abstract interface class DeskWalletApi {
 
   /// Where the wallet hands the notices that reached this device only, for the linked device
   /// (a payer's `posted` or `cancelled` report, a contact's request to pay); null for none.
-  set noticeForwarder(void Function(InvoiceEvent e)? forward);
+  set noticeForwarder(NoticeForwarder? forward);
 
   /// A notice the linked device passed on ([DeviceService.forwarded]): the lists are read
   /// again, a request to pay is announced.
   Future<void> applyForwarded(ForwardedNotice notice);
 }
+
+/// Passes a notice of [kind] for [slateId] on to the linked device ([DeskWalletApi.noticeForwarder]).
+typedef NoticeForwarder = void Function(ForwardKind kind, String slateId, String? kernel);

@@ -14,7 +14,6 @@ import 'phone_sheet.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'status_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,17 +36,14 @@ import '../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../server_list_file.dart' show operatorFor;
 import '../server_list_store.dart';
 import '../server_switch.dart';
-import '../net/tor_switch.dart' show TorSwitch;
 import '../net/lan_node_relay.dart' if (dart.library.js_interop) '../net/lan_node_relay_web.dart' show allowPlainHttpNode, needsPlainHttpConsent;
 import '../net/local_address.dart' show isLocalNodeUrl, NodeClass, nodeClassOf;
 import '../node/node_info_types.dart' show NodeInfo, NodeHead;
 import '../node/node_info_provider.dart' if (dart.library.js_interop) '../node/node_info_provider_web.dart' show nodeInfoProvider;
 import '../net/tor_net.dart' show isLoopbackUrl;
-import '../tor_build.dart';
 import '../tor_routes.dart' show TorRoute, torSkipsLocalNode;
 import 'address_view.dart' show HostText;
 import 'kit/kit_button.dart';
-import 'kit/kit_chip.dart';
 import 'kit/kit_icons.dart';
 import 'kit/kit_settings.dart' show KitTag;
 import 'pairing/pair_flow.dart' show confirmPairSheet;
@@ -116,15 +112,6 @@ const Key serverListCancelKey = ValueKey('server-list-cancel');
 /// The key of the line at the foot that answers an action, for tests.
 const Key serverListFootKey = ValueKey('server-list-foot');
 
-/// The key of "Reset to defaults", for tests.
-const Key serverListResetKey = ValueKey('server-list-reset');
-
-/// The key of a selection picker's note under the field, for tests.
-const Key serverListNoteKey = ValueKey('server-list-note');
-
-/// The key of a selection picker's "n of limit" badge, for tests.
-const Key serverListCountKey = ValueKey('server-list-count');
-
 /// The key of a row, by its value.
 Key serverListRowKey(String value) => ValueKey('server-list-row-$value');
 
@@ -180,16 +167,12 @@ class ServerListSheet extends ConsumerStatefulWidget {
     this.sheetController,
     this.afterSave = relaunchAfterSwitch,
     this.liveSwitch = switchServersLive,
-    this.selection,
     this.onClose = _closeSheet,
     this.switchTimeout = const Duration(seconds: 45),
   });
 
   final ServerKind kind;
 
-  /// The picker takes a set of servers instead of one ([RelaySelection]): a checkbox per row,
-  /// ticks apply at once, nothing switches. Null keeps the one-server picker.
-  final RelaySelection? selection;
   final ScrollController? scrollController;
 
   /// The sheet around it: grown to full height while the field has the keyboard, so the
@@ -258,24 +241,10 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
   /// The stable test id for this list's controls (`TrustIds`, lib/src/trust_ids.dart).
   TrustServerIds get _ids => _node ? TrustIds.nodeList : TrustIds.epicboxList;
 
-  /// The set ticked now in a selection picker; null in the one-server picker.
-  List<String>? _chosen;
-
-  RelaySelection? get _sel => widget.selection;
-
   @override
   void initState() {
     super.initState();
     _focus.addListener(_growForKeyboard);
-    _chosen = _sel == null ? null : [..._sel!.chosen];
-  }
-
-  @override
-  void didUpdateWidget(ServerListSheet old) {
-    super.didUpdateWidget(old);
-    final sel = _sel;
-    // The setting changed the set behind the picker's back: follow it.
-    if (sel != null && !listEquals(sel.chosen, old.selection?.chosen)) _chosen = [...sel.chosen];
   }
 
   void _growForKeyboard() {
@@ -310,12 +279,11 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
       _lineIsNote = note;
     });
     _lineTimer = Timer(
-      action != null
-          ? const Duration(seconds: 8)
-          : noticeDuration(
-              NoticeLevel.success,
-              accessible: MediaQuery.accessibleNavigationOf(context),
-            ),
+      noticeDuration(
+        NoticeLevel.success,
+        action: action != null,
+        accessible: MediaQuery.accessibleNavigationOf(context),
+      ),
       () {
         if (mounted) {
           setState(() {
@@ -325,14 +293,6 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
         }
       },
     );
-  }
-
-  void _clearLine() {
-    _lineTimer?.cancel();
-    setState(() {
-      _line = null;
-      _lineAction = null;
-    });
   }
 
   /// The value the field holds, as the list stores it, or null when it is not an address.
@@ -350,7 +310,6 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
   /// address changes.
   Future<void> _pick(String value, NetworkChoice choice) async {
     FocusManager.instance.primaryFocus?.unfocus();
-    if (_sel != null) return _tick(value);
     // One switch at a time: a tap while one runs is ignored (the rows are greyed meanwhile).
     if (_locked) return;
     if (_same(value, _current(choice))) {
@@ -452,15 +411,11 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
     if (!mounted) return;
     _field.clear();
     setState(() => _adding = false);
-    if (_sel != null) {
-      _addedInSelection(value);
-    } else {
-      _say(
-        l.slAdded(serverHost(value)),
-        action: () => _pick(value, choice),
-        actionLabel: l.slSwitch,
-      );
-    }
+    _say(
+      l.slAdded(serverHost(value)),
+      action: () => _pick(value, choice),
+      actionLabel: l.slSwitch,
+    );
     // The new row is the last: bring it into view once the store has written and the list
     // rebuilt with it (a frame or two later).
     Future<void>.delayed(const Duration(milliseconds: 150), () {
@@ -479,8 +434,8 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
   Future<void> _remove(_Entry e, NetworkChoice choice) async {
     if (_locked) return;
     final l = context.l10n;
-    if (_sel != null ? _isChosen(e.value) : _same(e.value, _current(choice))) {
-      _say(_sel != null ? l.slChosenUntick : l.slInUseSwitchFirst, note: true);
+    if (_same(e.value, _current(choice))) {
+      _say(l.slInUseSwitchFirst, note: true);
       return;
     }
     final notifier = ref.read(serverListProvider((widget.kind, choice.preset.chain)).notifier);
@@ -491,98 +446,6 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
       action: () async {
         await notifier.add(e.value, at: at);
         if (mounted) _say(l.slAdded(e.host));
-      },
-    );
-  }
-
-  // The selection mode.
-
-  bool _isChosen(String value) => _chosen!.any((c) => _same(c, value));
-
-  void _setChosen(List<String> next) {
-    setState(() => _chosen = next);
-    _sel!.onChanged(next);
-  }
-
-  /// The foot line of a server that joined the set: plain for a default, else what a
-  /// non-default means for who finds this wallet.
-  String _chosenLine(String value) {
-    final l = context.l10n;
-    final host = serverHost(value);
-    return _sel!.defaults.any((d) => _same(d, value)) ? l.slChosen(host) : l.slChosenNonDefault(host);
-  }
-
-  /// A tap on a row: ticks or unticks at once; the foot says what happened, with Undo, or why
-  /// not (the last one stays, the set is full).
-  void _tick(String value) {
-    final l = context.l10n;
-    final sel = _sel!;
-    final before = _chosen!;
-    final r = toggleSelection(widget.kind, before, value, sel.limit, torOn: TorSwitch.on);
-    switch (r.refusal) {
-      case SelectionRefusal.keepOne:
-        _say(l.slKeepOne, note: true);
-        return;
-      case SelectionRefusal.limit:
-        _say(l.slLimit(sel.limit), note: true);
-        return;
-      case SelectionRefusal.localAddress:
-        _say(l.slRefusedLocal, note: true);
-        return;
-      case SelectionRefusal.onionWithoutTor:
-        _say(torBuilt ? l.slRefusedOnion : l.slRefusedOnionNoTor, note: true);
-        return;
-      case null:
-        break;
-    }
-    final next = r.next!;
-    _setChosen(next);
-    _say(
-      next.length > before.length ? _chosenLine(value) : l.slUnchosen(serverHost(value)),
-      action: () {
-        _setChosen(before);
-        _clearLine();
-      },
-    );
-  }
-
-  /// A typed server was tested and listed: it joins the set while there is room, else the foot
-  /// says to untick one.
-  void _addedInSelection(String value) {
-    final l = context.l10n;
-    final sel = _sel!;
-    final before = _chosen!;
-    if (before.length >= sel.limit) {
-      _say(l.slAddedUntick(serverHost(value)), note: true);
-      return;
-    }
-    _setChosen([...before, value]);
-    _say(
-      sel.defaults.any((d) => _same(d, value)) ? l.slChosen(serverHost(value)) : l.slAddedNonDefault(serverHost(value)),
-      action: () {
-        _setChosen(before);
-        _clearLine();
-      },
-    );
-  }
-
-  /// "Reset to defaults": the set is the defaults again; one the user took out of the list comes
-  /// back with it.
-  Future<void> _resetToDefaults(NetworkChoice choice) async {
-    if (_locked) return;
-    final sel = _sel!;
-    final before = _chosen!;
-    final notifier = ref.read(serverListProvider((widget.kind, choice.preset.chain)).notifier);
-    for (final d in sel.defaults) {
-      await notifier.add(d);
-    }
-    if (!mounted) return;
-    _setChosen([...sel.defaults]);
-    _say(
-      context.l10n.slReset,
-      action: () {
-        _setChosen(before);
-        _clearLine();
       },
     );
   }
@@ -752,7 +615,7 @@ OutlineInputBorder _fieldBorder(Color color) =>
     final l = context.l10n;
     final t = context.tokens;
     final choice = ref.watch(networkChoiceProvider).value;
-    final title = _sel?.title ?? (_node ? l.serverNodeTitle : l.serverEpicboxTitle);
+    final title = _node ? l.serverNodeTitle : l.serverEpicboxTitle;
     final media = MediaQuery.of(context);
     final foot = math.max(media.padding.bottom, media.viewInsets.bottom);
     final line = _line;
@@ -769,7 +632,7 @@ OutlineInputBorder _fieldBorder(Color color) =>
                     child: Text(title, style: KitType.sheetTitle.copyWith(color: t.text)),
                   ),
                 ),
-                if (_sel == null) HelpButton(_node ? HelpId.node : HelpId.epicbox),
+                HelpButton(_node ? HelpId.node : HelpId.epicbox),
                 IconButton(
                   tooltip: l.commonClose,
                   icon: TrustId(TrustIds.commonClose, child: const Icon(KitIcons.close)),
@@ -810,9 +673,7 @@ OutlineInputBorder _fieldBorder(Color color) =>
     final t = context.tokens;
     final chain = choice.preset.chain;
     final listState = ref.watch(serverListProvider((widget.kind, chain))).value;
-    var all = listState == null ? const <_Entry>[] : _entries(choice, listState);
-    // A selection lists its defaults first; chosen rows keep their place.
-    if (_sel != null) all = selectionOrder(widget.kind, all, (e) => e.value, _sel!.defaults);
+    final all = listState == null ? const <_Entry>[] : _entries(choice, listState);
     final q = _text;
     final filtering = q.isNotEmpty;
     final shown = filtering
@@ -836,8 +697,8 @@ OutlineInputBorder _fieldBorder(Color color) =>
     final nodeLocal = _node && torSkipsLocalNode && isLoopbackUrl(Uri.parse(choice.nodeUrl));
     // The health is the server's; the wallet's own connection to it can be down while the
     // server is up. Then the row in use says so, with Retry, which restarts the listener.
-    final relayNotConnected = !_node && _sel == null && epicboxNotConnected(ref);
-    final relayBlocked = !_node && _sel == null && epicboxBlocked(ref);
+    final relayNotConnected = !_node && epicboxNotConnected(ref);
+    final relayBlocked = !_node && epicboxBlocked(ref);
 
     // The field's helper: what typing does now.
     final String? helper;
@@ -913,11 +774,8 @@ OutlineInputBorder _fieldBorder(Color color) =>
                   ),
           ),
         )),
-        if (_sel != null)
-          _SelectionNote(note: _sel!.note, count: _chosen!.length, limit: _sel!.limit)
         // The server in use: the node's facts, or the relay's address warning. Typing folds
         // them away so the matches sit by the field.
-        else
         AnimatedSize(
           duration: MediaQuery.disableAnimationsOf(context)
               ? Duration.zero
@@ -960,24 +818,17 @@ OutlineInputBorder _fieldBorder(Color color) =>
           key: serverListRowKey(e.value),
           kind: widget.kind,
           entry: e,
-          isDefault: _sel != null
-              ? _sel!.defaults.any((d) => _same(d, e.value))
-              : !_node && EpicboxRelay.parse(e.value) == EpicboxRelay.parse(shippedHostSettings.epicboxUse),
+          isDefault: !_node && EpicboxRelay.parse(e.value) == EpicboxRelay.parse(shippedHostSettings.epicboxUse),
           addedByYou: listState?.isAddedByUser(widget.kind, e.value) ?? false,
           connect: _switching != null && _same(e.value, _switching!)
               ? (_connected ? _Connect.connected : _Connect.connecting)
               : null,
           failed: _failed != null && _same(e.value, _failed!),
           // A switch runs: every other row is greyed and does nothing.
-          locked: _sel == null && _locked && !(_switching != null && _same(e.value, _switching!)),
-          current: _sel == null && _same(e.value, current),
-          selected: _sel != null ? _isChosen(e.value) : _same(e.value, current),
-          check: _sel == null && _same(e.value, current),
-          // A checkbox in the selection; the rest of the set dims once it is full.
-          ticked: _sel == null ? null : _isChosen(e.value),
-          dimmed: _sel != null && !_isChosen(e.value) && _chosen!.length >= _sel!.limit,
-          onTap: _sel == null && _locked ? null : () => _pick(e.value, choice),
-          onRemove: _sel == null && _locked ? null : () => _remove(e, choice),
+          locked: _locked && !(_switching != null && _same(e.value, _switching!)),
+          current: _same(e.value, current),
+          onTap: _locked ? null : () => _pick(e.value, choice),
+          onRemove: _locked ? null : () => _remove(e, choice),
         )),
         if (relayBlocked && _same(e.value, current))
           const Padding(
@@ -991,8 +842,6 @@ OutlineInputBorder _fieldBorder(Color color) =>
             onRetry: () => ref.read(listenerProvider.notifier).restart(),
           ),
       ],
-      if (_sel != null && !filtering && !sameServerSet(widget.kind, _chosen!, _sel!.defaults))
-        _ResetRow(onTap: _locked ? null : () => _resetToDefaults(choice)),
       _HealthCaption(status: dirStatus, preset: choice.preset),
     ];
     return LayoutBuilder(
@@ -1041,10 +890,6 @@ class _ServerRow extends StatelessWidget {
     this.failed = false,
     this.locked = false,
     required this.current,
-    required this.selected,
-    required this.check,
-    this.ticked,
-    this.dimmed = false,
     required this.onTap,
     required this.onRemove,
   });
@@ -1064,15 +909,9 @@ class _ServerRow extends StatelessWidget {
 
   /// Another switch is running: the row is greyed and a tap does nothing.
   final bool locked;
+
+  /// The server in use: selected, with a check.
   final bool current;
-  final bool selected;
-  final bool check;
-
-  /// In a selection picker: whether the row's checkbox is ticked. Null in the one-server picker.
-  final bool? ticked;
-
-  /// The row is not chosen and the set is full: shown lighter, a tap says why not.
-  final bool dimmed;
   final VoidCallback? onTap;
   final VoidCallback? onRemove;
 
@@ -1133,9 +972,8 @@ class _ServerRow extends StatelessWidget {
     final row = Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Semantics(
-      button: ticked == null,
-      selected: ticked == null ? selected : null,
-      checked: ticked,
+      button: true,
+      selected: current,
       label: label,
       child: Material(
         type: MaterialType.transparency,
@@ -1144,8 +982,8 @@ class _ServerRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(Kit.rGroup),
           child: Ink(
             decoration: BoxDecoration(
-              color: selected ? t.selected : t.group,
-              border: Border.all(color: selected ? t.selectedLine : t.hair),
+              color: current ? t.selected : t.group,
+              border: Border.all(color: current ? t.selectedLine : t.hair),
               borderRadius: BorderRadius.circular(Kit.rGroup),
             ),
             child: ConstrainedBox(
@@ -1197,24 +1035,16 @@ class _ServerRow extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (ticked != null)
-                      // The row is the control: the box only shows the state.
-                      ExcludeSemantics(
-                        child: IgnorePointer(
-                          child: Checkbox(value: ticked, onChanged: (_) {}),
-                        ),
-                      )
-                    else
-                      SizedBox(
-                        width: 20,
-                        child: check
-                            ? Icon(
-                                KitIcons.check,
-                                size: 20,
-                                color: state == NodeHealthState.healthy ? t.ok : t.dim,
-                              )
-                            : null,
-                      ),
+                    SizedBox(
+                      width: 20,
+                      child: current
+                          ? Icon(
+                              KitIcons.check,
+                              size: 20,
+                              color: state == NodeHealthState.healthy ? t.ok : t.dim,
+                            )
+                          : null,
+                    ),
                     // The server in use cannot go: switch first. Its icon shows so.
                     IconButton(
                       key: serverListRemoveKey(e.value),
@@ -1232,7 +1062,7 @@ class _ServerRow extends StatelessWidget {
         ),
       ),
     ));
-    return dimmed || locked ? Opacity(opacity: 0.55, child: row) : row;
+    return locked ? Opacity(opacity: 0.55, child: row) : row;
   }
 }
 
@@ -1321,63 +1151,6 @@ class _AddRow extends StatelessWidget {
   }
 }
 
-/// "Reset to defaults" at the end of a selection list, while the set differs from the defaults.
-class _ResetRow extends StatelessWidget {
-  const _ResetRow({required this.onTap});
-
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: KitButton(
-          key: serverListResetKey,
-          label: l.slResetDefaults,
-          kind: KitButtonKind.ghost,
-          small: true,
-          icon: Icons.restart_alt_rounded,
-          onPressed: onTap,
-        ),
-      ),
-    );
-  }
-}
-
-/// Under the field of a selection picker: its note ("Choose up to 3.") and how many are chosen
-/// of the most; the count reads in full once the set is full.
-class _SelectionNote extends StatelessWidget {
-  const _SelectionNote({required this.note, required this.count, required this.limit});
-
-  final String note;
-  final int count;
-  final int limit;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final t = context.tokens;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(note, key: serverListNoteKey, style: KitType.rowSub.copyWith(color: t.dim)),
-          ),
-          const SizedBox(width: 8),
-          Semantics(
-            liveRegion: true,
-            child: KitChip(l.slCount(count, limit), key: serverListCountKey, info: count >= limit),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// A row's second line: the facts joined by ` · `.
 class _Facts extends StatelessWidget {
   const _Facts({required this.facts, required this.style, this.tip});
@@ -1434,6 +1207,7 @@ class ServerTile extends StatelessWidget {
     required this.state,
     this.dimmed = false,
     this.busyDot,
+    this.pulse = false,
     this.size = 36,
   });
 
@@ -1445,6 +1219,9 @@ class ServerTile extends StatelessWidget {
 
   /// A colour for the dot while a switch runs, over the health.
   final Color? busyDot;
+
+  /// The dot breathes a few times ([ServerTileView.pulse]).
+  final bool pulse;
   final double size;
 
   @override
@@ -1457,6 +1234,7 @@ class ServerTile extends StatelessWidget {
       state: state,
       dimmed: dimmed,
       dotColor: busyDot,
+      pulse: pulse,
       size: size,
       radius: Kit.rButtonSmall,
       fontFamily: montserrat,

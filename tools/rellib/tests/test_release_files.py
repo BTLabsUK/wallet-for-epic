@@ -254,6 +254,26 @@ class GitHubReleaseTest(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         self.assertEqual(len(self.gh.writes()), n, out)
 
+    def test_product_names_the_release_and_the_signed_comment(self):
+        self.gh.tags.add("v26.10.25")
+        rc, out = self.publish()
+        self.assertEqual(rc, 0, out)
+        rel = next(r for r in self.gh.releases.values() if r["tag_name"] == "v26.10.25")
+        self.assertEqual(rel["name"], "Epic Cash 26.10.25")
+        self.gh.tags.add("v0.6.0")
+        lepic = os.path.join(self.tmp, "lepic")
+        os.makedirs(lepic)
+        with open(os.path.join(lepic, "lepic-0.6.0-x86_64-unknown-linux-musl"), "wb") as f:
+            f.write(b"lepic" * 100)
+        rc, out = self.tool("publish", "0.6.0", lepic, "--key", self.key, "--keyring", self.ring,
+                            "--notes", self.notes, "--product", "LEPIC")
+        self.assertEqual(rc, 0, out)
+        rel = next(r for r in self.gh.releases.values() if r["tag_name"] == "v0.6.0")
+        self.assertEqual(rel["name"], "LEPIC 0.6.0")
+        with open(os.path.join(lepic, "SHA256SUMS.sig")) as f:
+            self.assertIn("trusted comment: LEPIC 0.6.0 SHA256SUMS, BT Labs key ", f.read())
+        self.assertIn("lepic-x86_64-unknown-linux-musl", [a["name"] for a in rel["assets"]])
+
     def test_the_pipeline_step_publishes_a_copy_of_the_run_files(self):
         self.gh.tags.add("v26.10.25")
         p, sums = self.run_step()

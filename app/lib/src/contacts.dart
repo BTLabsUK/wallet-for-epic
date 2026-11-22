@@ -142,6 +142,18 @@ Contact? contactFor(Iterable<Contact> contacts, String? address) {
   return null;
 }
 
+/// The contact one of whose addresses has the key of [sender] (the part before `@`): a
+/// transport names a sender by key, and the relay checks the signature with the key, never
+/// the domain.
+Contact? contactForKey(Iterable<Contact> contacts, String sender) {
+  final key = sender.trim().split('@').first;
+  if (key.isEmpty) return null;
+  for (final contact in contacts) {
+    if (contact.addresses.any((a) => a.trim().split('@').first == key)) return contact;
+  }
+  return null;
+}
+
 /// [address] as saved and as a payment names it: a wallet URL with or without its
 /// `/v2/foreign` endpoint and trailing slash is the same wallet (a Link · HTTP row named the
 /// URL, not the contact).
@@ -192,7 +204,7 @@ String? checkRecipient(AppLocalizations l, WalletService service, String text) {
       return null;
     case RecipientKind.epic1:
       // The shape only: LEPIC's readLink is the real check (the editors and epic1 Send run it).
-      return epic1AddressOnly(recipient.address) ? l.epic1AddressAlone : null;
+      return null;
     case RecipientKind.epicbox:
       return service.validateEpicboxAddress(address: recipient.address)
           ? null

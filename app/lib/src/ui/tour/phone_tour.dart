@@ -7,8 +7,8 @@
 ///
 /// Screens mark what a step lights with [PhoneTourTarget] (`tour_target.dart`); the steps are
 /// in `tour_steps.dart`. [PhoneTourAnchor] wraps Home: once, after the first unlock when Home
-/// is idle, it offers the tour in a toast ("Show me", [PhoneTourController.offerIfUnseen]); the
-/// tour opens only on that tap. It shows the overlay over every screen the tour opens. Help › Show the tour again calls [startPhoneTour]. A step
+/// is idle, it offers the tour in a notice that stays in Home's slot (Start tour, Not now;
+/// [PhoneTourController.offerIfUnseen]); the tour opens only on Start tour. It shows the overlay over every screen the tour opens. Help › Show the tour again calls [startPhoneTour]. A step
 /// never switches a setting on.
 library;
 
@@ -30,8 +30,7 @@ import '../devices/linked_devices_screen.dart';
 import '../help_screen.dart';
 import '../history_screen.dart';
 import '../invoices_screen.dart';
-import '../kit/kit_icons.dart';
-import '../kit/kit_tokens.dart';
+import '../notices.dart' show NoticeAction, NoticeLevel, noticeProvider;
 import '../receive_screen.dart' show ReceiveTab, receiveTabProvider;
 import '../settings_sections.dart';
 import '../theme/tokens.dart';
@@ -44,8 +43,8 @@ export 'tour_target.dart';
 /// The visible card, for tests.
 const Key phoneTourCardKey = ValueKey('phone-tour-card');
 
-/// The close mark on the tour offer, for tests.
-const Key phoneTourOfferCloseKey = ValueKey('phone-tour-offer-close');
+/// The tag of the tour offer's notice in Home's slot.
+const String phoneTourOfferTag = 'tour-offer';
 
 /// Tests: the steps the overlay shows instead of [phoneTourSteps].
 @visibleForTesting
@@ -67,8 +66,8 @@ class PhoneTourState {
   final int start;
 }
 
-/// Whether the tour is open, and the seen flag ([AppSettings.phoneTourSeen]) it saves when it
-/// is offered: the offer comes once, never again after it was shown or skipped.
+/// Whether the tour is open, and the seen flag ([AppSettings.phoneTourSeen]): saved when the
+/// tour opens or the offer is answered with Not now or closed; never offered again after that.
 class PhoneTourController extends Notifier<PhoneTourState> {
   /// Set by the open overlay: one step back, or the end on the first step. System Back asks it.
   VoidCallback? back;
@@ -85,14 +84,12 @@ class PhoneTourController extends Notifier<PhoneTourState> {
     unawaited(ref.read(appSettingsProvider.notifier).markPhoneTourSeen());
   }
 
-  /// Whether the tour is to be offered now: unseen by the flag the settings hold. It is marked
-  /// seen at once, so the offer comes once; the tour itself opens only on the user's "Show me".
+  /// Whether the tour is to be offered now: unseen by the flag the settings hold. The offer
+  /// marks nothing: Start tour ([open]) saves it as seen, and so do Not now and the close mark.
   Future<bool> offerIfUnseen() async {
     if (state.open) return false;
     final settings = await ref.read(appSettingsProvider.future);
-    if (settings.phoneTourSeen || state.open) return false;
-    await ref.read(appSettingsProvider.notifier).markPhoneTourSeen();
-    return true;
+    return !settings.phoneTourSeen && !state.open;
   }
 
   void close() {
@@ -166,58 +163,25 @@ class _PhoneTourAnchorState extends ConsumerState<PhoneTourAnchor> {
     unawaited(_offer());
   }
 
-  /// Once, when the saved flag says unseen: a toast asks, with "Show me" and a close mark. It is
-  /// marked seen as it shows, so it never comes again; left alone it goes by itself. Help ›
-  /// Show the tour again opens the tour any time.
+  /// Once Home is idle after an unlock, when the saved flag says unseen: a notice that stays in
+  /// Home's slot asks, with Start tour and Not now. Start tour opens the tour; Not now or the
+  /// close mark saves it as seen. It never goes by itself; a lock takes it with the rest of the
+  /// board, and unanswered it is asked again after the next unlock. Help › Start tour opens the
+  /// tour any time.
   Future<void> _offer() async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null || !await _tour.offerIfUnseen() || !mounted) return;
+    if (!await _tour.offerIfUnseen() || !mounted) return;
     final l = context.l10n;
-    // The close mark is a quieter shade of the toast's own text colour, in both themes.
-    final ink = Theme.of(context).snackBarTheme.contentTextStyle?.color ?? context.tokens.text;
-    messenger.showSnackBar(
-      SnackBar(
-        duration: const Duration(seconds: 12),
-        // The close mark's target reaches the toast's edge; the words keep their 16. With the
-        // 44 tall buttons, 6 above and below make the toast's 56.
-        padding: const EdgeInsetsDirectional.only(start: 16, end: 4, top: (Kit.toastMin - Kit.hitMin) / 2, bottom: (Kit.toastMin - Kit.hitMin) / 2),
-        content: Row(
-          children: [
-            Expanded(
-              // The kit's toast type, over the theme's style so the fallback fonts (Thai, Chinese) stay.
-              child: Text(l.phoneTourOffer, style: Theme.of(context).textTheme.bodyMedium?.merge(KitType.toast).copyWith(color: ink)),
-            ),
-            trustId(
-              TrustIds.tourOfferShow,
-              TextButton(
-                // As the kit toast's button: 8 in at the sides, so the question keeps one line.
-                style: TextButton.styleFrom(
-                  textStyle: Theme.of(context).textTheme.labelLarge?.merge(KitType.toastAction),
-                  minimumSize: const Size(0, Kit.hitMin),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: () {
-                  messenger.hideCurrentSnackBar();
-                  _tour.open();
-                },
-                child: Text(l.phoneTourOfferShow),
-              ),
-            ),
-            trustId(
-              TrustIds.tourOfferClose,
-              IconButton(
-                key: phoneTourOfferCloseKey,
-                tooltip: l.commonClose,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: Kit.hitMin, minHeight: Kit.hitMin),
-                icon: Icon(KitIcons.close, size: 18, color: ink.withValues(alpha: 0.6)),
-                onPressed: () => messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.dismiss),
-              ),
-            ),
-          ],
-        ),
-      ),
+    final settings = ref.read(appSettingsProvider.notifier);
+    void seen() => unawaited(settings.markPhoneTourSeen());
+    ref.read(noticeProvider.notifier).show(
+      l.phoneTourOffer,
+      level: NoticeLevel.info,
+      persistent: true,
+      event: true,
+      tag: phoneTourOfferTag,
+      action: NoticeAction(l.phoneTourOfferShow, _tour.open),
+      secondary: NoticeAction(l.pairNotNow, seen),
+      onClose: seen,
     );
   }
 

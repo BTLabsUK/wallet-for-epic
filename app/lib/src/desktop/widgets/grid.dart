@@ -6,6 +6,33 @@ import 'package:flutter/widgets.dart';
 
 import '../theme/tokens.dart';
 
+/// The two columns of a page that pairs what it acts on with a side column (Receive and its
+/// other ways, Send and its Summary; docs/desktop-ui.md, Two-column pages): [main] on the left
+/// at 7 of 12, [side] on the right at 5 of 12, [Sp.col] apart. Both start on one line and
+/// keep their own height. The page caps its content at [Max.columns].
+class PageColumns extends StatelessWidget {
+  const PageColumns({super.key, required this.main, required this.side});
+
+  final Widget main;
+  final Widget side;
+
+  static const _mainFlex = 7;
+  static const _sideFlex = 5;
+
+  /// The side column's width in a row [width] wide.
+  static double sideWidth(double width) => (width - Sp.col) * _sideFlex / (_mainFlex + _sideFlex);
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(flex: _mainFlex, child: main),
+      SizedBox(width: Sp.col),
+      Expanded(flex: _sideFlex, child: side),
+    ],
+  );
+}
+
 /// Two panels side by side as one unit: [main] takes
 /// the width left over, [side] is [sideWidth] wide, [gap] apart ([Sp.col] by default). Both get
 /// the taller one's height, so they share their top and bottom edges.

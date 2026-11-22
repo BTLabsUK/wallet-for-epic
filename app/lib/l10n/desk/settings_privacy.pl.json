@@ -1,6 +1,6 @@
 {
   "deskSetPrivTor": "Tor",
-  "deskSetPrivUseStatus": "Używaj {site}",
+  "deskSetPrivUseStatus": "Używaj strony {site}",
   "deskSetPrivUseStatusHint": "Pokazuje, które węzły i serwery Epicbox są online, z publicznej listy na status.btlabs.uk.",
   "deskSetPrivTorAll": "Tor dla wszystkich połączeń",
   "deskSetPrivServerStatus": "Stan serwerów",

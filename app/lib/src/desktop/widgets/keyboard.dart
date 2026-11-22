@@ -34,6 +34,8 @@
 /// focus from the field.
 library;
 
+import 'package:flutter/material.dart' show MenuAnchor, MenuAnchorChildBuilder, MenuStyle;
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -119,11 +121,82 @@ class _EFormScope extends InheritedWidget {
 /// innermost one with an [onBack] wins; the app's Back (mouse, Alt+Left, Backspace) asks these
 /// before it changes the place. A no-op [onBack] holds Back on a step that must not be left
 /// that way (the wallet is being made, the phrase is on screen).
-/// The menus open now ([MenuAnchor]s report through [deskMenuOpened] and [deskMenuClosed]):
-/// while one is, Esc is the menu's, not Settings' way back.
+/// The menus open now (every desktop menu is a [DeskMenuAnchor]): while one is, Esc is the
+/// menu's, not Settings' way back, and a toast steps aside for it.
 final deskOpenMenus = ValueNotifier<int>(0);
-void deskMenuOpened() => deskOpenMenus.value++;
-void deskMenuClosed() => deskOpenMenus.value = deskOpenMenus.value > 0 ? deskOpenMenus.value - 1 : 0;
+
+/// The app's [MenuAnchor]: it counts in [deskOpenMenus] while its menu is open. A plain
+/// MenuAnchor reports no close when it goes with its menu open (its page left, the wallet
+/// locked): the count would stay up.
+class DeskMenuAnchor extends StatefulWidget {
+  const DeskMenuAnchor({
+    super.key,
+    this.controller,
+    this.consumeOutsideTap = false,
+    this.style,
+    this.alignmentOffset,
+    this.onOpen,
+    this.onClose,
+    required this.menuChildren,
+    this.builder,
+    this.child,
+  });
+
+  final MenuController? controller;
+  final bool consumeOutsideTap;
+  final MenuStyle? style;
+  final Offset? alignmentOffset;
+  final VoidCallback? onOpen;
+  final VoidCallback? onClose;
+  final List<Widget> menuChildren;
+  final MenuAnchorChildBuilder? builder;
+  final Widget? child;
+
+  @override
+  State<DeskMenuAnchor> createState() => _DeskMenuAnchorState();
+}
+
+class _DeskMenuAnchorState extends State<DeskMenuAnchor> {
+  bool _open = false;
+
+  static void _less() => deskOpenMenus.value = deskOpenMenus.value > 0 ? deskOpenMenus.value - 1 : 0;
+
+  void _opened() {
+    if (!_open) {
+      _open = true;
+      deskOpenMenus.value++;
+    }
+    widget.onOpen?.call();
+  }
+
+  void _closed() {
+    if (_open) {
+      _open = false;
+      _less();
+    }
+    widget.onClose?.call();
+  }
+
+  @override
+  void dispose() {
+    // The tree is locked while it goes: those who listen hear after the frame.
+    if (_open) SchedulerBinding.instance.addPostFrameCallback((_) => _less());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+    controller: widget.controller,
+    consumeOutsideTap: widget.consumeOutsideTap,
+    style: widget.style,
+    alignmentOffset: widget.alignmentOffset,
+    onOpen: _opened,
+    onClose: _closed,
+    menuChildren: widget.menuChildren,
+    builder: widget.builder,
+    child: widget.child,
+  );
+}
 
 class DeskStepBack extends StatefulWidget {
   const DeskStepBack({super.key, required this.onBack, required this.child});

@@ -357,24 +357,14 @@ final List<DeskShot> settingsShots = [
     route: DeskRoute.settingsAbout,
     prepare: (c, _) async => c.read(deskUpdateProvider.notifier).showShot(DeskUpdateState(DeskUpdatePhase.failed, reason: deskStrings.deskDataUpdStatus(503), checkedAt: DateTime.now())),
   ),
-  // The update strip above the page and the sidebar's slot: alone, over a problem notice, and
-  // after the strip was closed for this version (the slot stays).
-  DeskShot(id: '29d-slot-update', title: 'Update available: the strip and the sidebar slot', route: DeskRoute.overview, prepare: (c, _) async => _update(c, DeskUpdatePhase.available)),
+  // The update's card and the status bar's line: alone, and over a problem notice.
+  DeskShot(id: '29d-slot-update', title: 'Update available: the card and the status bar line', route: DeskRoute.overview, prepare: (c, _) async => _update(c, DeskUpdatePhase.available)),
   DeskShot(
     id: '29h-strip-update-stacked',
     title: 'Update available over a node problem',
     route: DeskRoute.overview,
     arg: OverviewShot.nodeDown,
     prepare: (c, _) async => _update(c, DeskUpdatePhase.available),
-  ),
-  DeskShot(
-    id: '29i-strip-update-hidden',
-    title: 'Update strip closed: only the sidebar slot',
-    route: DeskRoute.overview,
-    prepare: (c, _) async {
-      _update(c, DeskUpdatePhase.available);
-      c.read(settingsPrefsProvider.notifier).hideUpdateStrip(mockUpdateVersion);
-    },
   ),
   DeskShot(
     id: '29e-dlg-update-ready',

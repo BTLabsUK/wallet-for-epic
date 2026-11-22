@@ -141,12 +141,13 @@ void main() {
     await pump(tester, const SendArgs(recipient: anna, amount: '25', message: 'For rent', step: SendStep.review));
     expect(find.descendant(of: dialog, matching: find.text('Message')), findsOneWidget);
 
-    Tx tx({required bool incoming, bool bySender = true}) => Tx(
+    Tx tx({required bool incoming, bool bySender = true, TxState state = TxState.confirmed, bool undelivered = false, TxMethod method = TxMethod.epicbox}) => Tx(
       id: 7,
       slateId: 'rent',
       direction: incoming ? TxDirection.received : TxDirection.sent,
-      state: TxState.confirmed,
-      method: TxMethod.epicbox,
+      state: state,
+      undelivered: undelivered,
+      method: method,
       amount: 25 * nanoPerEpic,
       fee: 0,
       created: DateTime(2026, 10, 28, 9),
@@ -179,5 +180,16 @@ void main() {
     // An invoice: the receiver wrote it.
     await details(tx(incoming: false, bySender: false));
     expect(find.text('From the recipient'), findsOneWidget);
+
+    // Windows C5: a file send whose file was never written, cancelled, read "Sent to the
+    // recipient". A send no attempt delivered, or cancelled before the recipient signed, says
+    // nothing about where its message went.
+    await details(tx(incoming: false, state: TxState.cancelled, method: TxMethod.file));
+    expect(find.descendant(of: message, matching: find.text('For rent')), findsOneWidget);
+    expect(find.text('Sent to the recipient'), findsNothing);
+    await details(tx(incoming: false, state: TxState.waitingRecipient, undelivered: true));
+    expect(find.text('Sent to the recipient'), findsNothing);
+    await details(tx(incoming: false, state: TxState.waitingRecipient, method: TxMethod.file));
+    expect(find.text('Sent to the recipient'), findsOneWidget);
   });
 }

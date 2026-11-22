@@ -9,11 +9,11 @@
   "deskSetPhrasePanel": "ใส่รหัสผ่านเพื่อแสดงคำ",
   "deskSetPhraseShowWords": "แสดงวลีกู้คืน",
   "deskSetPhraseWordsLabel": "{count, plural, other{วลีกู้คืน {count} คำ}}",
-  "deskSetPhraseShowQr": "แสดงเป็นโค้ด",
+  "deskSetPhraseShowQr": "แสดงโค้ด QR",
   "deskSetPhraseHideWords": "ซ่อนวลีกู้คืน",
   "deskSetPhraseHidesIn": "ซ่อนใน {seconds} วินาที",
   "deskSetPhraseBackUp": "สำรองวลี",
   "deskSetPhraseBackUpText": "ใครมีคำเหล่านี้ก็เอาเหรียญไปได้ ตรวจดูว่าไม่มีใครเห็นหน้าจอ",
-  "deskSetPhraseCopyTitle": "คัดลอกวลีกู้คืน?",
-  "deskSetPhraseCopyText": "ใครมีคำเหล่านี้ก็นำเงินของคุณไปได้ เก็บสำเนาไว้ในที่ปลอดภัย"
+  "deskSetPhraseCopyTitle": "คัดลอกวลีกู้คืนไหม?",
+  "deskSetPhraseCopyText": "ใครมีคำเหล่านี้ก็เอาเหรียญไปได้ เก็บสำเนาไว้ในที่ปลอดภัย"
 }

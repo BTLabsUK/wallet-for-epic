@@ -44,6 +44,13 @@ class _SlowStatus extends MockDeskWallet {
   }
 }
 
+/// As the offer's Start tour: opens it when it is still to be offered. True when it opened.
+Future<bool> _openIfUnseen(DeskTourController tour) async {
+  if (!await tour.offerIfUnseen()) return false;
+  tour.open();
+  return true;
+}
+
 void main() {
   late Directory support;
   late MemorySecretStore secrets;
@@ -188,7 +195,7 @@ void main() {
       expect(c.read(deskTourProvider.notifier).seen, isFalse);
       // Seen since the start (another save of the flag): the store is asked before opening.
       await store.saveTourSeen();
-      expect(await c.read(deskTourProvider.notifier).openIfUnseen(), isFalse);
+      expect(await _openIfUnseen(c.read(deskTourProvider.notifier)), isFalse);
       expect(c.read(deskTourProvider).open, isFalse);
       expect(c.read(deskTourProvider).seen, isTrue);
     });
@@ -196,11 +203,11 @@ void main() {
     test('opens by itself when unseen and saves the flag at once', () async {
       final store = DeskStore(secrets);
       final c = await app(store);
-      expect(await c.read(deskTourProvider.notifier).openIfUnseen(), isTrue);
+      expect(await _openIfUnseen(c.read(deskTourProvider.notifier)), isTrue);
       await pumpEventQueue();
       expect((await store.settings()).tourSeen, isTrue);
       expect(c.read(deskProvider).settings.tourSeen, isTrue);
-      expect(await c.read(deskTourProvider.notifier).openIfUnseen(), isFalse);
+      expect(await _openIfUnseen(c.read(deskTourProvider.notifier)), isFalse);
     });
 
     test('closing an open tour saves it as seen, also when the save at opening was lost', () async {
@@ -227,7 +234,7 @@ void main() {
       await pumpEventQueue();
       final next = await app(store);
       expect(next.read(deskTourProvider).seen, isTrue);
-      expect(await next.read(deskTourProvider.notifier).openIfUnseen(), isFalse);
+      expect(await _openIfUnseen(next.read(deskTourProvider.notifier)), isFalse);
     });
   });
 }

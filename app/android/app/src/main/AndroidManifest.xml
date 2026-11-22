@@ -88,8 +88,7 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="epiccash"/>
             </intent-filter>
-            <!-- App Links: the link page's https payment link (/p#1/...) and invite (/pair#1/...)
-                 open the wallet when the site's /.well-known/assetlinks.json names it. This host
+            <!-- App Links: the link page's https invite (/pair#1/...) opens the wallet when the site's /.well-known/assetlinks.json names it. This host
                  is the one host the app names (tools/check-no-hosts.sh); the wallet reads the
                  fragment and never looks at the host. -->
             <intent-filter android:autoVerify="true">
@@ -98,7 +97,6 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https"/>
                 <data android:host="epiccash.btlabs.uk"/>
-                <data android:path="/p"/>
                 <data android:path="/pair"/>
             </intent-filter>
             <!-- Text shared to the wallet (a link or a message with one in it): the scan router reads it. -->

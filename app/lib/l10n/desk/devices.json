@@ -3,10 +3,6 @@
   "@deskDevPausedOffline": {
     "description": "Under the Pause sync switch while the app is in Offline mode."
   },
-  "deskDevPausedEpicboxOff": "Paused while Epicbox is off.",
-  "@deskDevPausedEpicboxOff": {
-    "description": "Under the Pause sync switch while Epicbox is switched off."
-  },
   "deskDevHeldAmount": "{amount} EPIC",
   "@deskDevHeldAmount": {
     "description": "Title of a held payment row in Settings > Linked devices. {amount} is the number.",
@@ -29,11 +25,11 @@
       }
     }
   },
-  "deskDevPasteLead": "Paste the code the other device shows.",
+  "deskDevPasteLead": "Paste the invite the other device shows.",
   "@deskDevPasteLead": {
     "description": "Link dialog, Paste code tab: what to paste."
   },
-  "deskDevMakingCode": "Making the code…",
+  "deskDevMakingCode": "Making the invite…",
   "@deskDevMakingCode": {
     "description": "Link dialog while the code is made."
   },

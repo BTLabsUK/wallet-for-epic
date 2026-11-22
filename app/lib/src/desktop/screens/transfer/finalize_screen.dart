@@ -15,11 +15,12 @@ import 'file_panels.dart';
 import '../scan/desk_scan.dart' show DeskPasted, DeskScanned;
 import 'finished_payment.dart' show FinishedNotPostedPanel;
 import 'qr_payment.dart';
+import 'tx_files_card.dart' show postedSlateIds;
 
 /// Argument of the Finalize route: [done] opens on the posted transaction, [error] on a
 /// refused file.
 class FinalizeArgs {
-  const FinalizeArgs({this.done = false, this.error, this.text, this.finishedTx});
+  const FinalizeArgs({this.done = false, this.error, this.text, this.file, this.finishedTx});
 
   final bool done;
 
@@ -29,6 +30,9 @@ class FinalizeArgs {
 
   /// An answer's text pasted into Send: finalized at once, as a chosen file is.
   final String? text;
+
+  /// A response file chosen on the Sign screen: finalized at once, as one chosen here is.
+  final String? file;
 }
 
 /// Why a response file was not finalized.
@@ -84,6 +88,9 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
   /// The payment finalized under Kill switch: finished, not posted ([FinishedNotPostedPanel]).
   Tx? _cold;
 
+  /// The response was finalized before: the wallet gave back a payment posted already.
+  bool _before = false;
+
   @override
   void initState() {
     super.initState();
@@ -95,7 +102,12 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
       _cold = a.finishedTx;
     }
     final text = a is FinalizeArgs ? a.text : null;
-    if (text != null) {
+    final file = a is FinalizeArgs ? a.file : null;
+    if (file != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_finalize((api) => api.finalizeFile(file)));
+      });
+    } else if (text != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_finalize((api) => api.finalizeText(text)));
       });
@@ -150,9 +162,15 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
       _detail = null;
       _request = null;
       _cold = null;
+      _before = false;
     });
+    final api = ref.read(deskApiProvider);
+    // The payments posted already, read before this finalize: a response finalized before comes
+    // back as one of them, and the panel says so instead of announcing a new post.
+    final posted = postedSlateIds(await api.transactions().then<List<Tx>?>((t) => t, onError: (_) => null));
+    if (!mounted) return;
     try {
-      final tx = await run(ref.read(deskApiProvider));
+      final tx = await run(api);
       if (!mounted) return;
       // Kill switch finalizes without a node: the payment is finished, a device that is online
       // posts it.
@@ -162,8 +180,9 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
         _done = true;
         _request = tx.isInvoice && tx.direction == TxDirection.received ? tx : null;
         _cold = cold ? tx : null;
+        _before = posted.contains(tx.slateId);
       });
-      if (!cold) showEToast(context, context.l10n.deskFinPosted, tone: ETone.ok);
+      if (!cold) showEToast(context, _before ? context.l10n.deskTfAlreadyPosted : context.l10n.deskFinPosted, tone: ETone.ok);
     } on DeskError catch (e) {
       if (mounted) {
         _detail = e;
@@ -201,8 +220,9 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
       if (_error != null)
         ENotice(
           title: _error!.title(l),
-          // A refused answer to a request says why in the request's words (DESIGN §3.4).
-          text: _error == FinalizeError.failed && _detail != null && _requestRefusal(_detail!) ? _detail!.text(l) : _error!.text(l),
+          // A refused answer to a request says why in the request's words (DESIGN §3.4), and
+          // so does a file the wallet refused for a reason it names.
+          text: _error == FinalizeError.failed && _detail != null && (_detail!.fileRefusalNamed || _requestRefusal(_detail!)) ? _detail!.text(l) : _error!.text(l),
           tone: ETone.risk,
           icon: EIcons.error,
           actions: [if (_error == FinalizeError.notPosted) EButton(label: l.deskFinTryAgain, icon: EIcons.refresh, size: EBtnSize.inline, onPressed: _busy ? null : _retry)],
@@ -223,10 +243,10 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
             )
           : _done
           ? ResultPanel(
-              title: l.deskFinPosted,
+              title: _before ? l.deskTfAlreadyPosted : l.deskFinPosted,
               text: _request == null
-                  ? l.deskFinPostedText
-                  : '${l.slateIncomingRequestAnswer(formatEpicL(l, _request!.amount))} ${l.deskFinPostedText}',
+                  ? (_before ? l.deskFinPostedBeforeText : l.deskFinPostedText)
+                  : '${l.slateIncomingRequestAnswer(formatEpicL(l, _request!.amount))} ${_before ? l.deskFinPostedBeforeText : l.deskFinPostedText}',
               actions: [
                 EButton.primary(label: l.deskFinAnother, icon: EIcons.fileUp, onPressed: () => setState(() => _done = false)),
                 EButton(label: l.deskFinViewActivity, onPressed: () => nav.go(DeskRoute.activity, _txId)),

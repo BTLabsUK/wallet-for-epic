@@ -25,6 +25,7 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   sendPulseMoves = false;
   paymentNetworkMoves = false;
   phoneTabsSlide = false;
+  mailboxRingPulses = false;
   hostSettings = testSettings();
   goldenFileComparator = _GoldenHint(goldenFileComparator);
   // A test that changes the settings (a pick, a switch) does not leak into the next one.

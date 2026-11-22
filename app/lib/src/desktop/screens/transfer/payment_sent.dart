@@ -10,23 +10,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../trust_ids.dart';
 import '../../../ui/epic1/epic1_sealed.dart' show epic1SealedKey;
 import '../../../ui/theme/brand.dart' show GlyphTile;
-import '../../../ui/theme/epic1_mark.dart' show Epic1Glyph, Epic1Text;
+import '../../../ui/theme/epic1_mark.dart' show Epic1Text;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import '../../widgets/pay_steps.dart' show PayFacts;
 import '../wallet/tx_display.dart' show deskShowsSealed, statusOf;
-
-/// A further action of the Payment sent modal: it closes the modal, then runs.
-typedef PaymentSentAction = ({Key key, String label, IconData icon, VoidCallback run});
 
 /// Opens the Payment sent modal over the page.
 ///
 /// [txId] finds the payment's row in the wallet's list (its slate does when [sent], the row as
 /// the send returned it, has one); [sent] stands in until the list has the row. [amount] is
 /// the amount as sent. [name] is the contact it went to; without one [address] is shown short.
-/// [method] and [methodIcon] say how it travelled. The mark is the epic1 glyph for an
-/// [epic1Link], else [mark] (the method's own glyph), else the tone's tick. [more] comes
-/// before View in Activity.
+/// [method] and [methodIcon] say how it travelled. The mark is the epic1 mark on a plain tile
+/// for an [epic1Link], else [mark] (the method's own glyph), else the tone's tick.
 Future<void> showPaymentSent(
   BuildContext context, {
   required int txId,
@@ -38,7 +34,6 @@ Future<void> showPaymentSent(
   IconData? methodIcon,
   IconData? mark,
   bool epic1Link = false,
-  PaymentSentAction? more,
 }) => showEDialog<void>(
   context,
   builder: (_) => _PaymentSent(
@@ -51,7 +46,6 @@ Future<void> showPaymentSent(
     methodIcon: methodIcon,
     mark: mark,
     epic1Link: epic1Link,
-    more: more,
   ),
 );
 
@@ -66,7 +60,6 @@ class _PaymentSent extends ConsumerWidget {
     required this.methodIcon,
     required this.mark,
     required this.epic1Link,
-    required this.more,
   });
 
   final int txId;
@@ -78,13 +71,14 @@ class _PaymentSent extends ConsumerWidget {
   final IconData? methodIcon;
   final IconData? mark;
   final bool epic1Link;
-  final PaymentSentAction? more;
 
-  /// The tile beside an address: the epic1 glyph or the method's.
-  Widget _tile(DeskColors c) => GlyphTile(
-    size: 36.u,
-    child: epic1Link ? Epic1Glyph(size: Ctl.icon, color: c.text) : Icon(methodIcon, size: Ctl.icon, color: c.accentText),
-  );
+  /// The tile beside an address: the epic1 mark or the method's glyph.
+  Widget _tile(DeskColors c) => epic1Link
+      ? Epic1Face(size: 36.u)
+      : GlyphTile(
+          size: 36.u,
+          child: Icon(methodIcon, size: Ctl.icon, color: c.accentText),
+        );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -100,7 +94,7 @@ class _PaymentSent extends ConsumerWidget {
       key: const ValueKey('payment-sent'),
       tone: ETone.ok,
       icon: mark,
-      iconWidget: epic1Link ? Epic1Glyph(size: Ctl.iconLg, color: modalTone(context, ETone.ok).$1) : null,
+      epic1Mark: epic1Link,
       title: l.deskPaySentTitle,
       description: l.deskPaySentBody,
       body: Column(
@@ -153,16 +147,6 @@ class _PaymentSent extends ConsumerWidget {
         ],
       ),
       actions: [
-        if (more case final more?)
-          EButton(
-            key: more.key,
-            label: more.label,
-            icon: more.icon,
-            onPressed: () {
-              close();
-              more.run();
-            },
-          ),
         EButton(
           key: const ValueKey('payment-sent-activity'),
           semanticsId: TrustIds.sendSentActivity,

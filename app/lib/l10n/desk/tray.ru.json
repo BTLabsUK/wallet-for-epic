@@ -3,5 +3,5 @@
   "deskTrayNode": "Узел: {state}",
   "deskTrayHeight": "высота {height}",
   "deskTrayEpicbox": "Epicbox: {state}",
-  "deskSetNodeBackgroundNoTray": "На этом рабочем столе нет области уведомлений, поэтому закрытие окна завершает приложение."
+  "deskSetNodeBackgroundNoTray": "В этой среде рабочего стола нет области уведомлений, поэтому при закрытии окна приложение завершает работу."
 }

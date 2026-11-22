@@ -3,10 +3,12 @@
 // redirect and a 4096-byte cap, only a 200 answer reaches the core, and every other outcome
 // leaves the claim as it was. When a check is due, and what is kept.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:epic_wallet/src/domain_check.dart';
 import 'package:epic_wallet/src/history/domain_check_book.dart';
+import 'package:epic_wallet/src/history/meta_store.dart' show Meta;
 import 'package:epic_wallet/src/models.dart';
 import 'package:epic_wallet/src/net/http.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -223,7 +225,62 @@ void main() {
       expect(back.verified, {'p1': 1792900000000});
       await log.markVerified('p1', null);
       expect(log.book.verified, isEmpty);
-      expect(() => DomainCheckBook.fromJson({'verified': {'p1': 'x'}}), throwsFormatException);
+      expect(DomainCheckBook.fromJson({'verified': {'p1': 'x'}}).verified, isEmpty);
+    });
+
+    test('reads back the checkout marks and the requester keys', () {
+      final key = 'ab' * 32;
+      final book = DomainCheckBook()
+        ..markCheckout('s1', const CheckoutMark(domain: 'shop.example'), key: key)
+        ..markCheckout('s2', const CheckoutMark())
+        ..markCheckout('s3', const CheckoutMark(domain: 'shop.example', refused: true, why: 'already_finalized'));
+      final back = DomainCheckBook.fromJson(jsonDecode(jsonEncode(book.toJson())));
+      expect(back.requesters, {'shop.example': key});
+      expect(back.checkouts, {
+        's1': const CheckoutMark(domain: 'shop.example'),
+        's2': const CheckoutMark(),
+        's3': const CheckoutMark(domain: 'shop.example', refused: true, why: 'already_finalized'),
+      });
+      expect(const CheckoutMark(refused: true).toJson(), {'end': 'refused'});
+    });
+
+    test('a bad entry is left out, the rest is read', () {
+      final json = {
+        'v': 1,
+        'checks': {
+          'p1': {'status': 'proven', 'checked_at': 1792900000000},
+          'p2': {'status': 'unknown-status', 'checked_at': 1},
+        },
+        'verified': {'p1': 1792900000000, 'p2': 'x'},
+        'requesters': {'shop.example': 'ab' * 32, 'bad.example': 7},
+        'checkouts': {
+          's1': {'d': 'shop.example'},
+          's2': {'end': 'paid'},
+          's3': 'not an object',
+        },
+      };
+      final book = DomainCheckBook.fromJson(json);
+      expect(book.checks.keys, ['p1']);
+      expect(book.verified, {'p1': 1792900000000});
+      expect(book.requesters, {'shop.example': 'ab' * 32});
+      expect(book.checkouts, {'s1': const CheckoutMark(domain: 'shop.example')});
+      // A part of the wrong shape is left out too.
+      expect(DomainCheckBook.fromJson({'checkouts': ['s1'], 'verified': {'p1': 1}}).verified, {'p1': 1});
+      expect(DomainCheckBook.fromJson('not an object').isEmpty, isTrue);
+    });
+
+    test('a bad entry does not stop the meta file', () {
+      final meta = Meta.fromJson({
+        'notes': {'s1': 'coffee'},
+        'domain_checks': {
+          'checkouts': {
+            's1': {'d': 'shop.example'},
+            's2': {'d': 42},
+          },
+        },
+      });
+      expect(meta.notes, {'s1': 'coffee'});
+      expect(meta.domainChecks.checkouts, {'s1': const CheckoutMark(domain: 'shop.example')});
     });
   });
 }

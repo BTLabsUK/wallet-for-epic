@@ -3,8 +3,8 @@
   "deskUpdDownload": "Pobierz {version}",
   "deskUpdOpensPage": "Otwiera stronę pobierania",
   "deskUpdDownloading": "Pobieranie: {percent} %",
-  "deskUpdRestart": "Uruchom ponownie i zaktualizuj",
-  "deskUpdReady": "{version} jest gotowa",
+  "deskUpdRestart": "Restartuj i zaktualizuj",
+  "deskUpdReady": "Wersja {version} jest gotowa",
   "deskUpdRestartHint": "Aplikacja zamknie się, zainstaluje aktualizację i otworzy ponownie.",
   "deskUpdFailed": "Nie udało się pobrać aktualizacji",
   "deskUpdTryAgain": "Spróbuj ponownie",
@@ -13,7 +13,7 @@
   "deskUpdErrDamaged": "Plik nie zgadza się z podpisanymi danymi aktualizacji.",
   "deskUpdErrStopped": "Pobieranie przerwane.",
   "deskUpdErrInstall": "Nie udało się podmienić aplikacji na nową wersję.",
-  "deskUpdUnfinished": "Aktualizacja nie została dokończona. Spróbuj ponownie.",
+  "deskUpdUnfinished": "Aktualizacja niedokończona. Spróbuj ponownie.",
   "deskUpdManual": "Ta kopia nie może sama instalować aktualizacji.",
   "deskUpdDownloadInstall": "Pobierz i zainstaluj",
   "deskUpdReadyTitle": "Uruchom ponownie, aby zaktualizować",
@@ -22,6 +22,5 @@
   "deskUpdLater": "Później",
   "deskUpdOpenDmg": "Otwórz obraz dysku",
   "deskUpdDmgHint": "Aplikacja zamknie się i otworzy się obraz dysku: przeciągnij BT Wallet do folderu Aplikacje i zastąp starą wersję. Epic Cash Desktop, jeśli tam jest, przenieś do Kosza.",
-  "deskUpdStripAct": "Aktualizuj",
-  "deskUpdStripHide": "Ukryj do następnej wersji"
+  "deskUpdStripAct": "Aktualizuj"
 }

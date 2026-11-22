@@ -15,7 +15,8 @@ import '../first_start.dart' show firstStartProvider;
 import '../relay_switch_providers.dart' show relaySwitchProvider;
 import '../net/http_types.dart' show NetError;
 import '../network.dart';
-import '../pairing_fake.dart' show FakePairing, fakePairingLink;
+import '../history/domain_check_book.dart' show DomainStatus;
+import '../pairing_fake.dart' show fakePairingLink;
 import '../phone_tor.dart';
 import '../relay_directory.dart';
 import '../wallet_service.dart';
@@ -475,13 +476,13 @@ PreviewSession _previewSession() {
     ..seedPaired(
       name: 'Northwind Exchange',
       peerProfile: 2,
-      caps: const PairingCaps(issuesInvoices: true, sharedInbox: true, sendsWithdrawals: true),
+      caps: const PairingCaps(issuesInvoices: true, sharedInbox: true),
       allowInvoices: true,
       paymentsAddress: biller,
       relay: 'relay.northwind.example',
     );
   // `?relaymove`: Tom moved to another relay (followed without a word, "Moved here on"), and
-  // the BT Labs Faucet asks to move (the Accept/Refuse sheet).
+  // a shop with a proven domain asks to move (the Accept/Refuse sheet).
   if (previewEpic1) {
     final annaPairing = session.pairing.records.firstWhere((r) => r.contactId == 'c1').id;
     session.transactionsValue = [
@@ -490,7 +491,7 @@ PreviewSession _previewSession() {
     ];
   }
   if (previewRelayMove) {
-    session.pairing.seedPaired(name: 'BT Labs Faucet', contactId: 'c7', peerEncKey: FakePairing.serviceKey, requestedRelay: 'relay.faucet.example');
+    session.pairing.seedPaired(name: 'Corner Shop', contactId: 'c7', peerDomain: 'shop.example', domainStatus: DomainStatus.proven, requestedRelay: 'relay.shop.example');
     final tom = session.pairing.records.firstWhere((r) => r.contactId == 'c6');
     unawaited(session.pairing.askRelayMove(tom.id, 'relay.tom.example'));
   }

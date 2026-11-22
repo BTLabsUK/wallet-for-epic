@@ -23,6 +23,11 @@ import 'net_block.dart' show OfflineNodeNote, watchOfflineUsesNode;
 import 'receive_screen.dart' show pasteSlate;
 import 'slate_file_screen.dart' show openSlateFile;
 
+/// Closes the file page too once the payment page it opened ends with Done: the flow is over.
+Future<void> _closeOnDone(BuildContext context, Future<bool> opened) async {
+  if (await opened && context.mounted) Navigator.of(context).pop();
+}
+
 /// The file page: pick a file, or paste its text.
 class FileOpenScreen extends ConsumerWidget {
   const FileOpenScreen({super.key});
@@ -67,7 +72,7 @@ class FileOpenScreen extends ConsumerWidget {
                         minHeight: 72,
                         chevron: true,
                         semanticsId: TrustIds.fileOpen,
-                        onTap: () => openSlateFile(context, ref),
+                        onTap: () => _closeOnDone(context, openSlateFile(context, ref)),
                       ),
                       KitRow(
                         title: l.phoneFilePasteText,
@@ -76,7 +81,7 @@ class FileOpenScreen extends ConsumerWidget {
                         minHeight: 72,
                         chevron: true,
                         semanticsId: TrustIds.filePaste,
-                        onTap: () => pasteSlate(context, ref),
+                        onTap: () => _closeOnDone(context, pasteSlate(context, ref)),
                       ),
                     ],
                   ),

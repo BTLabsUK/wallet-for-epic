@@ -118,10 +118,10 @@ void main() {
     expect(preview.name, 'Anna');
     final answer = await b.pairing.acceptInvite(token: preview.token, name: 'Ben');
     expect(answer.state, PairingState.pendingReply);
-    await a.pairing.collect(trigger: PairingCollectTrigger.open);
-    await b.pairing.collect(trigger: PairingCollectTrigger.pull);
+    await a.pairing.deliveryWake(open: true);
+    await b.pairing.deliveryWake();
     // Pairing v3: the inviter stays Waiting until it hears the invitee finished.
-    await a.pairing.collect(trigger: PairingCollectTrigger.open);
+    await a.pairing.deliveryWake(open: true);
     final aView = (await a.pairing.pairing(invite.id))!;
     final bView = (await b.pairing.pairing(answer.id))!;
     expect(aView.state, PairingState.paired);
@@ -247,8 +247,8 @@ void main() {
     expect((await anna.pairing.slateOf(tx.slateId!))?.pairingId, ids.aSide);
 
     for (var i = 0; i < 3 && chain.pushedCount() == 0; i++) {
-      await ben.pairing.collect(trigger: PairingCollectTrigger.pull);
-      await anna.pairing.collect(trigger: PairingCollectTrigger.foreground);
+      await ben.pairing.deliveryWake();
+      await anna.pairing.deliveryWake();
       await _settle();
     }
     expect(chain.pushedCount(), 1);
@@ -319,8 +319,8 @@ void main() {
     expect(await martas(), first.aSide);
     expect((await fred.pairing.pairingForContact('marta'))?.id, first.aSide);
 
-    await rob.pairing.collect(trigger: PairingCollectTrigger.pull);
-    await fred.pairing.collect(trigger: PairingCollectTrigger.pull);
+    await rob.pairing.deliveryWake();
+    await fred.pairing.deliveryWake();
     await _settle();
     expect([for (final e in told) if (e.kind == PairingEventKind.keysRestored) e.pairingId], [first.aSide]);
     // The engine keeps the folded pairing until its last message is out; it is never listed.
@@ -330,8 +330,8 @@ void main() {
     // It goes a collect later, with no event of the engine's: the lists are told to read again.
     told.clear();
     for (var i = 0; i < 3; i++) {
-      await rob.pairing.collect(trigger: PairingCollectTrigger.pull);
-      await fred.pairing.collect(trigger: PairingCollectTrigger.pull);
+      await rob.pairing.deliveryWake();
+      await fred.pairing.deliveryWake();
     }
     await _settle();
     expect(told.map((e) => e.kind), contains(PairingEventKind.contactUpdated));

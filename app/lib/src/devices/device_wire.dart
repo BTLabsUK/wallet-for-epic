@@ -64,7 +64,11 @@ enum NoticeType {
   /// The sender removed this device: the link ends on both.
   unlink,
 
-  /// The sender answered a payment: its slate id and the commitments of the sender's outputs.
+  /// The sender answered a payment: its slate id, the commitments of the sender's outputs and,
+  /// when the payer wrote one, the payer's message. The amount (atomic units, a string) is
+  /// optional: a sender before it leaves it out, and the payment shows here only once the
+  /// chain does. When the sender's answer ends without confirming, a `status` for the same
+  /// slate (cancelled, expired or failed) follows.
   recv,
 
   /// The sender is linked to another device already and refuses this link: its name and the
@@ -74,8 +78,7 @@ enum NoticeType {
 
   /// A notice sent to the wallet's address that reached the sender only (the relay hands a
   /// message to one device): a payer's `posted` or `cancelled` report, a contact's request to
-  /// pay, a request to pair (`pair`) and that it was answered there (`paired`), or a notice for
-  /// a slate the sender holds nothing of (`notice`, passed on as it came). The other device
+  /// pay, a request to pair (`pair`) and that it was answered there (`paired`). The other device
   /// applies what it can and shows the rest.
   fwd,
 
@@ -176,28 +179,11 @@ bool _sas(Object? v) => v is List && v.length == 4 && v.every((s) => _str(s, max
 bool _proof(Object? v) => v is String && RegExp(r'^[0-9a-f]{128}$').hasMatch(v);
 
 /// What a `fwd` notice carries: the payer of a payment the sender answered reports it posted
-/// (`kernel` set), cancelled or declined; a contact's request to pay arrived (`invoice`); a request to
-/// pair arrived (`pair`) or was answered on the sender (`paired`); a notice for a slate the
-/// sender holds nothing of (`notice`).
-const forwardKinds = {'posted', 'cancelled', 'declined', 'invoice', 'pair', 'paired', 'notice'};
-
-/// The longest notice LEPIC reads, as a `notice` forward carries it.
-const int forwardNoticeMaxLength = 8192;
-
-bool _requestId(Object? v) => v is String && RegExp(r'^[0-9a-f]{16}$').hasMatch(v);
+/// (`kernel` set), cancelled or declined; a contact's request to pay arrived (`invoice`).
+const forwardKinds = {'posted', 'cancelled', 'declined', 'invoice'};
 
 bool _fwd(Map<String, Object?> b) => switch (b['kind']) {
   'posted' || 'cancelled' || 'declined' || 'invoice' => _str(b['slateId'], max: 64) && _optStr(b['kernel'], max: 66),
-  'pair' =>
-    _requestId(b['requestId']) &&
-        _str(b['link'], max: 4096) &&
-        _str(b['from'], max: 256) &&
-        _str(b['name'], max: 256, empty: true) &&
-        _optStr(b['party'], max: 16) &&
-        b['received'] is int &&
-        b['expires'] is int,
-  'paired' => _requestId(b['requestId']),
-  'notice' => _str(b['sender'], max: 256) && _str(b['notice'], max: forwardNoticeMaxLength),
   _ => false,
 };
 
@@ -245,6 +231,12 @@ bool noticeBodyValid(NoticeType type, Map<String, Object?> b) => switch (type) {
   NoticeType.unlink => true,
   NoticeType.full => _str(b['linked'], max: deviceNameMaxLength),
   NoticeType.fwd => forwardKinds.contains(b['kind']) && _fwd(b),
-  NoticeType.recv => _str(b['slateId'], max: 64) && b['outputs'] is List && (b['outputs'] as List).length <= 16 && (b['outputs'] as List).every(_commit),
+  NoticeType.recv =>
+    _str(b['slateId'], max: 64) &&
+        b['outputs'] is List &&
+        (b['outputs'] as List).length <= 16 &&
+        (b['outputs'] as List).every(_commit) &&
+        _optStr(b['message'], max: 512) &&
+        _optAmount(b['amount']),
   NoticeType.snapshotRequest || NoticeType.snapshot => true,
 };

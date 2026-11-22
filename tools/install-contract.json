@@ -715,6 +715,26 @@
       ]
     },
     {
+      "id": "support.signed_files",
+      "platforms": [
+        "windows",
+        "linux",
+        "android"
+      ],
+      "what": "Where apps look for the signed btlabs.json (the BT Labs contact's addresses, onion links). Installed versions read one address compiled into their app-config.toml: 26.10.24 https://btlabs-epic.github.io/btlabs.json, 26.10.25 the GitLab raw copy (frozen at serial 6), 26.10.26 to 26.11.5 the GitHub raw copy. Builds after 26.11.5 read this list in order and use the first copy that verifies. Each installed version keeps reading its own address, so the GitHub raw copy must keep serving; a new source is added, never swapped.",
+      "value": "https://epiccash.btlabs.uk/api/v1/btlabs.json, https://raw.githubusercontent.com/BTLabsUK/btlabs-epic.github.io/main/btlabs.json",
+      "probes": [
+        {
+          "file": "app/assets/config/app-config.toml",
+          "contains": "\"https://epiccash.btlabs.uk/api/v1/btlabs.json\","
+        },
+        {
+          "file": "app/assets/config/app-config.toml",
+          "contains": "\"https://raw.githubusercontent.com/BTLabsUK/btlabs-epic.github.io/main/btlabs.json\","
+        }
+      ]
+    },
+    {
       "id": "updates.download_allow_list",
       "platforms": [
         "windows",
@@ -882,6 +902,14 @@
       "migration": "None needed: app-config.toml ships read-only with each build, so installed apps (26.10.24, 26.10.25) keep their own list and still read BT Labs' server first; only builds from this commit read the GitHub raw copy. Its answer is checked with the same keys and anti-rollback serial as every source; a source that is stale or gone counts as no information.",
       "migration_test": "app/test/settings_file/host_settings_test.dart",
       "approved_by": "the owner, 2026-11-02 (GitHub BTLabsUK is the only code home, no other host named; the URL swap itself to be confirmed at the 26.10.26 release)"
+    },
+    {
+      "date": "2026-11-20",
+      "items_sha256": "d095d661f59087fd802b6bb3b611f99625e196662f3c4b517c48e26910d67fa7",
+      "change": "support.signed_files: new item. [support] signed_file (one address, the GitHub raw copy) becomes signed_files, an ordered list: BT Labs' server https://epiccash.btlabs.uk/api/v1/btlabs.json first, then the GitHub raw copy. The first copy that verifies (signature, serial, expiry, revoked keys, as before) is used; a source that fails, times out or is refused moves on to the next, and the kept copy stays the fallback. No source names GitLab.",
+      "migration": "None needed: app-config.toml ships read-only with each build, so installed apps keep their own single address (26.10.26 to 26.11.5 read the GitHub raw copy, which keeps serving); only builds from this commit read the list. Every source is checked with the same keys and anti-rollback serial as the kept copy.",
+      "migration_test": "app/test/settings_file/host_settings_test.dart",
+      "approved_by": "the owner, 2026-11-20 (\"change to github, gitlab was only a temporary backup; we have a few places, btlabs-hosted and github, these 2 are enough\")"
     }
   ]
 }

@@ -5,7 +5,7 @@
   "phoneKitLeaves": "จะเหลือ {amount} หลังหักค่าธรรมเนียม {fee}",
   "phoneKitBack": "กลับ",
   "phoneKitDeleteDigit": "ลบตัวเลขล่าสุด",
-  "phoneKitPinDigits": "ป้อนแล้ว {count} จาก {total} หลัก",
+  "phoneKitPinDigits": "ใส่แล้ว {count} จาก {total} หลัก",
   "phoneKitSwapCurrency": "สลับสกุลเงิน",
   "phoneKitStepDone": "เสร็จแล้ว",
   "phoneKitStepNow": "กำลังดำเนินการ",

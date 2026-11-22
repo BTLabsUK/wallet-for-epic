@@ -15,8 +15,10 @@ void main() {
     test('the default copy has every key of settings.toml, all good, and nothing else', () {
       final doc = parseSettingsToml(_defaultText);
       for (final k in settingsKeys) {
-        // An optional key (the built-in node's ports) is in the file only while set.
-        expect(rawValue(doc, k.path), k.byDefault == null ? isNotNull : isNull, reason: k.path);
+        // An optional key (the built-in node's ports, the mailbox edits) is in the file only
+        // while set.
+        final set = k.byDefault == null;
+        expect(rawValue(doc, k.path), set ? isNotNull : isNull, reason: k.path);
       }
       final s = HostSettings.fromText(_defaultText, config: AppConfig.fromText(_configText));
       expect(s.localNodePortsSet, isFalse);
@@ -37,6 +39,9 @@ void main() {
       expect(c.torOnions.where((o) => !o.tls).single.onionPort, 80);
       expect(c.updateManifests, hasLength(3));
       expect(c.supportDonation, isNotNull);
+      expect(c.supportDonationEpic1, startsWith('epic1'));
+      expect(c.supportSignedFiles, ['https://epiccash.btlabs.uk/api/v1/btlabs.json', 'https://raw.githubusercontent.com/BTLabsUK/btlabs-epic.github.io/main/btlabs.json'],
+          reason: "BT Labs' server first, then the GitHub raw copy");
       expect(c.explorerBlock(3774693), endsWith('/3774693'));
       expect(c.explorerIndexed(3774693), endsWith('/blockchain_block/3774693'));
       expect(c.statusReach(3415), contains('port=3415'));
@@ -248,6 +253,21 @@ void main() {
     AppConfig without(List<String> keys) => AppConfig.fromText(testConfigWithout(keys));
 
     test('donation', () => expect(without(['donation']).supportDonation, isNull));
+    test('the epic1 donation address', () {
+      final c = without(['donation_epic1']);
+      expect(c.supportDonationEpic1, isNull);
+      expect(c.supportDonation, isNotNull);
+    });
+    test('an epic1 donation address that is not one stops the build', () {
+      final text = testConfigText().replaceFirst(RegExp(r'donation_epic1 = "epic1q'), 'donation_epic1 = "epic1x');
+      expect(text, isNot(testConfigText()));
+      expect(() => AppConfig.fromText(text), throwsStateError);
+    });
+    test('the signed files', () {
+      final c = AppConfig.fromText(testConfigText().replaceFirst(RegExp(r'signed_files = \[[^\]]*\]'), 'signed_files = []'));
+      expect(c.supportSignedFiles, isEmpty);
+      expect(AppConfig.fromText(testConfigText()).supportSignedFiles, hasLength(2));
+    });
     test('explorer', () {
       final c = without(['[explorer]']);
       expect([c.explorerBlock(1), c.explorerIndexed(1)], everyElement(isNull));

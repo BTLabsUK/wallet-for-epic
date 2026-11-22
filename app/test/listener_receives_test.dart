@@ -36,7 +36,7 @@ TxEntry _tx(
   transport: transport,
   cancellable: true,
   repostable: false,
-  releasable: false,
+  recoverable: false,
   flow: flow,
 );
 

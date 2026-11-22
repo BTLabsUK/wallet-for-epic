@@ -353,8 +353,8 @@ void main() {
         await h.payment(tester, TxStatus.awaitingRecipient);
         expect(_steps(tester, KitStepState.now), [_l.phoneProgWaitingAnswer]);
       }
-      // The one-day rule waits behind the expandable.
-      expect(find.textContaining('after 1 day'), findsNothing);
+      // The cancel rule waits behind the expandable.
+      expect(find.textContaining('after 7 days'), findsNothing);
     });
 
     testWidgets('a cancelled payment says so in one line', (tester) async {

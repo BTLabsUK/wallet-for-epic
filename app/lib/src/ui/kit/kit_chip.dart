@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../theme/fonts.dart' show tabularFigures;
 import '../theme/tokens.dart';
 import 'kit_support.dart';
 import 'kit_tokens.dart';
@@ -10,7 +11,7 @@ import 'kit_tokens.dart';
 /// A 28 px pill that names a state or a count ("+37.0 arriving", "Epicbox"). [info] is the blue
 /// tint, quiet the neutral fill.
 class KitChip extends StatelessWidget {
-  const KitChip(this.label, {super.key, this.icon, this.leading, this.iconSize = 15, this.info = false, this.large = false, this.bright = false, this.onTap, this.semanticsId, this.semanticsLabel});
+  const KitChip(this.label, {super.key, this.icon, this.leading, this.iconSize = 15, this.info = false, this.large = false, this.bright = false, this.tabular = false, this.onTap, this.semanticsId, this.semanticsLabel});
 
   final String label;
   final IconData? icon;
@@ -25,6 +26,9 @@ class KitChip extends StatelessWidget {
 
   /// The label in the text colour on the neutral fill (`chip q` with `color: var(--text)`).
   final bool bright;
+
+  /// Tabular digits, for a count that changes in place: the pill keeps its width.
+  final bool tabular;
   final VoidCallback? onTap;
   final String? semanticsId;
 
@@ -43,7 +47,11 @@ class KitChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (leading != null) ...[leading!, const SizedBox(width: 6)] else if (icon != null) ...[Icon(icon, size: large ? 14 : iconSize, color: color), const SizedBox(width: 6)],
-          Flexible(child: Text(label, style: KitType.chip.copyWith(color: color), maxLines: 1, overflow: TextOverflow.ellipsis)),
+          Flexible(
+            child: tabular
+                ? Text.rich(tabularFigures(label), style: KitType.chip.copyWith(color: color), maxLines: 1, overflow: TextOverflow.ellipsis)
+                : Text(label, style: KitType.chip.copyWith(color: color), maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
         ],
       ),
     );

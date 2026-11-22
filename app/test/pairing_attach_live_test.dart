@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Live: how fast a pairing finishes on both sides over a real Epicbox relay that offers mux/1,
-// through the app's own wiring of the contacts check (contact_check.dart, epicbox_mux.dart),
-// as the desktop shell and the phone's notices make it. Each run prints one JSON line with the
+// through the app's own wiring: the session's delivery started at the open, the payments
+// listener and a read of the payloads on the relay tick. Each run prints one JSON line with the
 // milliseconds from the invite to each step; the last line holds min, median and max.
 //
 //  - `bot`: the scanned side is a wallet as the Epic Tip Bot runs one (reads every 3 s, sends
@@ -19,7 +19,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:epic_wallet/src/boosts.dart';
-import 'package:epic_wallet/src/contact_check.dart';
 import 'package:epic_wallet/src/epicbox_mux.dart';
 import 'package:epic_wallet/src/lepic_wallet_service.dart';
 import 'package:epic_wallet/src/models.dart';
@@ -92,8 +91,8 @@ class _Marks {
   }
 }
 
-/// A wallet on the app's wiring: the push sessions, the contacts check and its live switch, the
-/// pairing events, as `shell.dart` makes them.
+/// A wallet on the app's wiring: the open that starts LEPIC's delivery, the payments listener,
+/// a read of the payloads on the relay tick, and the pairing events.
 class _AppSide {
   _AppSide(this.name, this.s, this.marks);
 
@@ -101,8 +100,7 @@ class _AppSide {
   final LepicWalletSession s;
   final _Marks marks;
   late final EpicboxMux mux;
-  late final MuxLive live;
-  late final ContactCheck check;
+  late final PollDriver names;
   StreamSubscription<ListenerEvent>? _listener;
   StreamSubscription<PairingEvent>? _events;
   Timer? _watch;
@@ -115,38 +113,30 @@ class _AppSide {
   /// Called once this side is paired (the other side's hello, a wallet's first message).
   Future<void> Function()? onPaired;
 
+  /// The read on the tick: the payloads LEPIC took.
+  Future<void> _sync() async {
+    if (_stopped) return;
+    if ((await s.pairing.payloads()).isNotEmpty) marks.mark('$name.hello_read');
+  }
+
   Future<void> start() async {
     mux = EpicboxMux.of(s, _policy)!;
     _listener = mux.startListener().listen((_) {});
-    await mux.startContacts();
-    live = MuxLive(relays: () => muxRelaysOf(pairings));
-    check = ContactCheck(
-      boosts: s.boosts,
-      collect: (trigger, {only}) async {
-        marks.note('$name collect ${trigger.name} only=$only live=${live.live}');
-        final n = await collectCounting(s.pairing, trigger, only: only);
-        marks.note('$name collect ${trigger.name} done: $n');
-        return n;
+    await s.opened();
+    await s.pairing.deliveryWake(open: true);
+    names = PollDriver(
+      s.boosts,
+      Poller.relays,
+      base: Duration(seconds: appConfig.number('epicbox.collect_every_s')),
+      tick: () async {
+        await _sync();
+        return true;
       },
-      // The name service's read: the payloads LEPIC took.
-      sync: (_) async {
-        if ((await s.pairing.payloads()).isNotEmpty) marks.mark('$name.hello_read');
-      },
-      inFlight: () => contactsInFlight(pairings),
-      idleChecks: appConfig.contactsIdleChecks,
-      inFlightEvery: appConfig.contactsInFlightCheck,
-      live: () => live.live,
-      paused: () => _stopped,
-    );
-    live
-      ..check = check
-      ..bind(mux);
-    check.start();
+    )..start();
     _events = s.pairing.events().listen((e) {
-      marks.note('$name event ${e.kind.name} live=${live.live} base=${check.nextFull.difference(DateTime.now()).inMilliseconds}');
-      // The shell: a pairing moved, then the lists read again.
-      check.pairingEvent();
-      unawaited(_refresh());
+      marks.note('$name event ${e.kind.name}');
+      // A pairing moved: a payload may have come with it.
+      unawaited(_sync());
     });
     // What LEPIC holds, read often: when this side became paired and when a payload came.
     _watch = Timer.periodic(const Duration(milliseconds: 20), (_) => unawaited(_look()));
@@ -158,12 +148,7 @@ class _AppSide {
     _looking = true;
     try {
       final records = await s.pairing.pairings();
-      // The pairings provider: the shell's live switch reads the relays of these.
-      if (records.length != pairings.length || records.any((r) => !pairings.any((p) => p.id == r.id && p.state == r.state))) {
-        pairings = records;
-        live.relaysChanged();
-        check.inFlightChanged();
-      }
+      pairings = records;
       if (records.any((r) => r.state == PairingState.paired || r.state == PairingState.verified)) {
         if (!marks.has('$name.paired')) {
           marks.mark('$name.paired');
@@ -174,19 +159,10 @@ class _AppSide {
       }
       if ((await s.pairing.payloads()).isNotEmpty) marks.mark('$name.hello_stored');
     } on Object {
-      // A read during a collect may fail; the next look reads again.
+      // A read may fail while the core writes; the next look reads again.
     } finally {
       _looking = false;
     }
-  }
-
-  Future<void> _refresh() async {
-    if (_stopped) return;
-    pairings = await s.pairing.pairings();
-    live
-      ..bind(mux)
-      ..relaysChanged();
-    check.inFlightChanged();
   }
 
   Future<void> stop() async {
@@ -194,16 +170,13 @@ class _AppSide {
     _watch?.cancel();
     _endHelloBoost?.call();
     await _events?.cancel();
-    check.stop();
-    live.dispose();
-    await mux.stopContacts();
+    names.stop();
     await s.stopListener();
     unawaited(_listener?.cancel());
-    mux.close();
   }
 }
 
-/// A wallet as the Tip Bot runs one: reads every 3 s, sends its hello once paired.
+/// A wallet as the Tip Bot runs one: wakes its delivery every 3 s, sends its hello once paired.
 class _BotSide {
   _BotSide(this.s, this.marks);
 
@@ -219,7 +192,7 @@ class _BotSide {
     if (_busy) return;
     _busy = true;
     try {
-      await s.pairing.collect(trigger: PairingCollectTrigger.foreground);
+      await s.pairing.deliveryWake();
       final r = id == null ? null : await s.pairing.pairing(id!);
       if (r != null && (r.state == PairingState.paired || r.state == PairingState.verified) && !marks.has('bot.paired')) {
         marks.mark('bot.paired');

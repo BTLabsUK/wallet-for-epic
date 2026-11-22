@@ -7,7 +7,7 @@
   "deskSetNodeRowSyncingPct": "Synchronisierung {percent}",
   "deskSetNodeRowStalled": "Stockt",
   "deskSetNodeRowFailed": "Fehlgeschlagen",
-  "deskSetNodeLocalInUse": "Lokaler Node in Verwendung",
+  "deskSetNodeLocalInUse": "Lokaler Node wird verwendet",
   "deskSetNodeLocalInUseText": "Er lädt die ganze Blockchain herunter. Benötigt 5 GB freien Speicher.",
   "deskSetNodeLocalNode": "Lokaler Node",
   "deskSetNodeGroupComputer": "Dieser Computer",

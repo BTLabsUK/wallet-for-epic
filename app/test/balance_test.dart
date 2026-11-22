@@ -4,6 +4,7 @@
 // still counts it as confirming (one of the disagreements; Send's re-estimate is another,
 // in send_test.dart).
 
+import 'package:epic_wallet/src/address_notice.dart' show newWalletNoticesSeen;
 import 'package:epic_wallet/src/amount.dart' show epicFor;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
@@ -95,8 +96,10 @@ Future<ProviderContainer> _pump(
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   const chain = Chain.mainnet;
+  // The address notices have been seen: one would lie over Home's chips.
   final store = MemorySecretStore()
-    ..values['wallet.${chain.name}.backedUp'] = '1';
+    ..values['wallet.${chain.name}.backedUp'] = '1'
+    ..values.addAll(newWalletNoticesSeen(chain.name, null));
   await tester.pumpWidget(
     ProviderScope(
       retry: (_, _) => null,
@@ -146,7 +149,7 @@ Future<void> _tab(WidgetTester tester, String label) async {
 /// The notice toast floats over the top and takes the touches there: close what shows.
 Future<void> _clearToast(WidgetTester tester) async {
   final container = ProviderScope.containerOf(tester.element(find.byType(MaterialApp).first));
-  for (var i = 0; i < 5 && container.read(noticeProvider) != null; i++) {
+  for (var i = 0; i < 5 && container.read(noticeProvider).latest != null; i++) {
     container.read(noticeProvider.notifier).dismiss();
     await tester.pumpAndSettle();
   }
@@ -210,7 +213,7 @@ void main() {
       transport: transport,
       cancellable: false,
       repostable: false,
-      releasable: false,
+      recoverable: false,
     );
     final summary = _summary(locked: 0.1, waiting: 0.082);
     final txs = [tx(TxKind.sent, 0.082)];

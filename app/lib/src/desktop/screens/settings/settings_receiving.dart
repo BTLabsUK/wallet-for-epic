@@ -230,7 +230,7 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
     if (!on) {
       final waiting = [
         for (final t in ref.read(deskProvider).txs ?? const <Tx>[])
-          if (t.method == TxMethod.epicbox && t.state == TxState.waitingRecipient && !t.incoming) t,
+          if (t.method == TxMethod.epicbox && t.state == TxState.waitingRecipient && !t.incoming && t.pairingId == null && t.epic1Via == null) t,
       ];
       if (waiting.isNotEmpty && !await confirmEpicboxOff(context, waiting)) return;
     }
@@ -263,8 +263,9 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
   /// hint, and its switch. Link · Tor starts Tor for its payments by itself (item 2).
   Widget _methodRow(MethodKind m, PaymentPrefs p, DeskSettings s, {required String anchor, TorPay? torPay}) {
     final l = context.l10n;
-    final name = MethodIcons.groupName(l, m);
-    final full = MethodIcons.fullName(l, m);
+    // The Epicbox switch governs the legacy (index-0) Epicbox address only: its own name.
+    final name = m == MethodKind.epicbox ? l.settingsLegacyEpicbox : MethodIcons.groupName(l, m);
+    final full = m == MethodKind.epicbox ? l.settingsLegacyEpicbox : MethodIcons.fullName(l, m);
     final hint = switch (m) {
       MethodKind.epicbox => l.deskSetTxEpicboxHint,
       MethodKind.linkHttp => DeskFeatures.tor ? l.deskSetTxDirectHint('${s.httpPort}') : l.deskNoTorSetTxDirectHint('${s.httpPort}'),
@@ -367,7 +368,9 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
   /// others by their short name (a segment is a tight place).
   String _startName(AppLocalizations l, MethodKind m) => switch (m) {
     MethodKind.linkHttp || MethodKind.linkTor => MethodIcons.familyName(l, MethodFamily.link),
-    // The phone's list and the short tier: Epicbox, Link, Direct · File.
+    // Mailbox delivery goes by the protocol's name (the stored value stays `epicbox`).
+    MethodKind.epicbox => l.relayNameEpicmail,
+    // The short tier: Direct · File.
     _ => MethodIcons.shortName(l, m),
   };
 
@@ -400,14 +403,7 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
         row(MethodKind.epicbox, anchor: SetId.epicbox),
         // epic1 is no route of a classic payment: its switch is no MethodKind, does not count for
         // the last method on and is not offered in Send starts on. Applies at once.
-        // Its printed links are its details: under the row, set in like a method's own rows.
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Epic1MethodRow(on: p.epic1, onChanged: (v) => _savePayments((x) => x.copyWith(epic1: v))),
-            if (p.epic1 && ref.watch(deskApiProvider).epic1 != null) const _MethodDetails(name: 'epic1', rows: [Epic1PrintedRow()]),
-          ],
-        ),
+        Epic1MethodRow(on: p.epic1, onChanged: (v) => _savePayments((x) => x.copyWith(epic1: v))),
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_familyRow(MethodFamily.link), row(MethodKind.linkHttp, anchor: SetId.http)]),
         if (DeskFeatures.tor) row(MethodKind.linkTor, anchor: SetId.torPay),
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_familyRow(MethodFamily.direct), row(MethodKind.directFile, anchor: SetId.file)]),
@@ -737,19 +733,6 @@ class _EpicboxServerPickerState extends ConsumerState<EpicboxServerPicker> {
     }
   }
 
-  /// Add's test: a WebSocket handshake with the relay, through Tor while the Tor switch covers
-  /// the app's connections, as the wallet's Epicbox connection goes. Null when it answered.
-  Future<String?> _test(String value) async {
-    final l = context.l10n;
-    final relay = EpicboxRelay.parse(value);
-    if (relay == null) return l.slNotAnAddress;
-    try {
-      return await ref.read(relayProbeProvider).reachable(relay) ? null : l.slRelayNoAnswer;
-    } on ProbeNotRun {
-      return DeskFeatures.tor ? l.deskSlTorWait : l.slRelayNoAnswer;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -773,8 +756,20 @@ class _EpicboxServerPickerState extends ConsumerState<EpicboxServerPicker> {
       openInitially: widget.openInitially,
       shot: widget.shot,
       onChoose: _switch,
-      onTest: _test,
+      onTest: (value) => _testRelay(ref, context.l10n, value),
     );
+  }
+}
+
+/// Add's test: a WebSocket handshake with the relay, through Tor while the Tor switch covers
+/// the app's connections, as the wallet's Epicbox connection goes. Null when it answered.
+Future<String?> _testRelay(WidgetRef ref, AppLocalizations l, String value) async {
+  final relay = EpicboxRelay.parse(value);
+  if (relay == null) return l.slNotAnAddress;
+  try {
+    return await ref.read(relayProbeProvider).reachable(relay) ? null : l.slRelayNoAnswer;
+  } on ProbeNotRun {
+    return DeskFeatures.tor ? l.deskSlTorWait : l.slRelayNoAnswer;
   }
 }
 

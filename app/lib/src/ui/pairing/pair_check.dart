@@ -6,17 +6,17 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../contact_label.dart';
 import '../../contacts.dart';
-import '../../name_service/name_service.dart';
-import '../../name_service/phone_name_service.dart';
-import '../../trust/policy.dart' show featureNameService, statedAutomated;
+import '../../trust/policy.dart' show statedAutomated;
 import '../../errors.dart';
 import '../../history/domain_check_book.dart' show DomainStatus;
+import '../../key_picture.dart';
 import '../../l10n.dart';
 import '../../pairing_providers.dart';
 import '../../providers.dart' show sessionProvider;
@@ -27,14 +27,17 @@ import '../contact_page.dart' show ContactPage;
 import '../contact_label_mark.dart' show ContactLabelGlyph, contactLabelName;
 import '../contact_label_picker.dart' show showContactLabelPicker;
 import '../contacts_screen.dart';
+import '../key_picture.dart';
 import '../kit/kit_button.dart';
+import '../kit/kit_icons.dart';
 import '../kit/kit_row.dart';
 import '../kit/kit_tokens.dart';
 import '../status_icons.dart';
 import '../theme/tokens.dart';
 import '../../trust_ids.dart';
 import 'pair_flow.dart';
-import 'name_service_parts.dart';
+import 'pair_peer.dart';
+import '../../payment_refusals.dart' show paymentRefusalsProvider;
 import 'add_to_contacts_button.dart';
 import 'pairing_notices.dart' show pairingWordsOnScreen;
 import 'pair_allow_row.dart';
@@ -49,6 +52,8 @@ const Key resultAllowKey = ValueKey('result-allow');
 const Key resultSaveNewKey = ValueKey('result-save-new');
 const Key resultLabelRowKey = ValueKey('result-label-row');
 const Key resultAddToNamedKey = ValueKey('result-add-to-named');
+const Key resultDomainKey = ValueKey('result-domain');
+const Key checkDomainRefusedKey = ValueKey('check-domain-refused');
 
 /// Asks before removing the pairing with [name]: Keep, or Remove in risk. Undoing it
 /// means pairing again.
@@ -129,12 +134,14 @@ const Key pairOtherAddressNewKey = ValueKey('pair-other-address-new');
 /// The words check of the pairing [pairingId]. [recheck] is the contact page's "Check the
 /// words" on a pairing already paired. Inside a [PairFlowStage] (the answered code's one screen)
 /// [onMatched] takes the match in place of the push of the result screen, and [onDomainVerified]
-/// hears that a proof of the contact's domain arrived while the words were shown.
+/// hears that a proof of the contact's domain arrived while the words were shown. [inviteKey]
+/// is the key the answered invite carried: its picture stands for the contact, as on the invite.
 class CheckWordsScreen extends ConsumerStatefulWidget {
-  const CheckWordsScreen({super.key, required this.pairingId, this.recheck = false, this.onMatched, this.onDomainVerified});
+  const CheckWordsScreen({super.key, required this.pairingId, this.recheck = false, this.inviteKey, this.onMatched, this.onDomainVerified});
 
   final String pairingId;
   final bool recheck;
+  final Uint8List? inviteKey;
   final void Function(PairingRecord record)? onMatched;
   final VoidCallback? onDomainVerified;
 
@@ -150,11 +157,6 @@ class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
   bool _answered = false;
   void Function()? _unboost;
   StreamSubscription<PairingEvent>? _events;
-
-  /// Where the name service's wait stands when the service has not said yet (its answer to
-  /// [NameService.beginHello]); null while asking.
-  HelloStep? _began;
-  NameService? _nameService;
   bool _onScreen(PairingEvent e) => e.pairingId == widget.pairingId;
 
   @override
@@ -178,25 +180,6 @@ class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
         Navigator.of(context).removeRoute(route);
       }
     });
-    // A pairing whose peer claims the name service feature waits for its hello before the words.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _beginNameService());
-  }
-
-  Future<void> _beginNameService() async {
-    final service = ref.read(nameServiceProvider);
-    if (service == null) return;
-    // Read afresh: the one who answered an invite learns the inviter's features from the confirm
-    // that opened this screen, and the listed records may still be from before it.
-    final PairingRecord? record;
-    try {
-      record = await ref.read(pairingApiProvider).pairing(widget.pairingId);
-    } on Object {
-      return;
-    }
-    if (!mounted || record == null || record.peerFeatures & featureNameService == 0) return;
-    _nameService = service;
-    final step = await service.beginHello(widget.pairingId);
-    if (mounted) setState(() => _began = step);
   }
 
   @override
@@ -204,31 +187,16 @@ class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
     _unboost?.call();
     _events?.cancel();
     pairingWordsOnScreen.remove(_onScreen);
-    // Leaving the screen stops the wait; the words step is what Back leaves the pairing at.
-    _nameService?.cancelHello(widget.pairingId);
     super.dispose();
   }
 
-  /// [viaCode]: the answer was given on the name service's code check (the words view answers
-  /// plainly, as when no hello comes): only that one pins or dismisses the service.
-  Future<void> _answer(PairingCheck check, {bool viaCode = false}) async {
+  Future<void> _answer(PairingCheck check) async {
     if (_busy) return;
     final l = context.l10n;
     setState(() => _busy = true);
     _answered = true;
     try {
       final record = await pairingCall(ref, (api) => api.checkWords(widget.pairingId, check));
-      // A plain answer ends the wait for a hello that has not come.
-      if (!viaCode) _nameService?.cancelHello(widget.pairingId);
-      final nameService = viaCode ? _nameService : null;
-      if (nameService != null) {
-        // The code was compared: the serviceKey is this contact's, or the name service is forgotten.
-        if (check == PairingCheck.match && record != null) {
-          await nameService.pin(widget.pairingId);
-        } else {
-          await nameService.dismiss(widget.pairingId);
-        }
-      }
       if (record != null && check == PairingCheck.match) await writeProvenAddress(ref, record);
       if (!mounted) return;
       if (check == PairingCheck.mismatch || record == null) {
@@ -236,12 +204,6 @@ class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
         ref.read(noticeProvider.notifier).show(l.pairEndedNotice, level: NoticeLevel.warning);
         Navigator.pop(context);
         return;
-      }
-      final entry = nameService?.book.byPairing(widget.pairingId);
-      if (entry != null && entry.pinned) {
-        // The Join sheet; Not now leaves a verified name service with Join on its page.
-        await showNameServiceJoinSheet(context, ref, serviceKey: entry.serviceKey, label: ref.read(pairingNameProvider(record.id)));
-        if (!mounted) return;
       }
       final onMatched = widget.onMatched;
       if (onMatched != null) {
@@ -259,7 +221,7 @@ class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
     }
   }
 
-  Future<void> _noMatch({bool viaCode = false}) async {
+  Future<void> _noMatch() async {
     final l = context.l10n;
     final stop = await confirmPairSheet(
       context,
@@ -273,7 +235,7 @@ class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
       actionId: TrustIds.pairflowCheckStop,
       cancelId: TrustIds.pairflowCheckStopBack,
     );
-    if (stop && mounted && !_left) await _answer(PairingCheck.mismatch, viaCode: viaCode);
+    if (stop && mounted && !_left) await _answer(PairingCheck.mismatch);
   }
 
   @override
@@ -292,41 +254,19 @@ class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
       return PairFlowPage(title: l.sasTitle, leadingId: TrustIds.pairflowCheckClose, children: const []);
     }
     final name = ref.watch(pairingNameProvider(record.id));
-    // The words come at once; a name service's hello, when it comes, upgrades the same screen to
-    // its code check.
-    final hello = _nameService == null ? null : ref.watch(phoneNameServices.view);
-    final onCode = _nameService != null && (hello?.steps[widget.pairingId] ?? _began) == HelloStep.check;
-    final serviceKey = onCode ? hello?.book.byPairing(record.id)?.serviceKey : null;
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    return AnimatedSwitcher(
-      duration: reduced ? Duration.zero : PairFlowStage.fade,
-      switchInCurve: Curves.easeOut,
-      switchOutCurve: Curves.easeIn,
-      layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
-      child: serviceKey != null
-          ? NameServiceCodeCheck(
-              key: const ValueKey('check-view-service'),
-              label: name,
-              serviceKey: serviceKey,
-              noPayments: ref.watch(paymentRefusalsProvider).refusesPayments(pairingId: record.id),
-              busy: _busy,
-              onMatch: () => _answer(PairingCheck.match, viaCode: true),
-              onNoMatch: () => _noMatch(viaCode: true),
-              matchKey: checkMatchKey,
-              noMatchKey: checkNoMatchKey,
-            )
-          : _wordsView(l, t, record, name),
-    );
+    return _wordsView(l, t, record, name);
   }
 
   Widget _wordsView(AppLocalizations l, WalletTokens t, PairingRecord record, String name) {
-    // A name service confirms by itself once this side matched: nothing to confirm on its page.
-    final service = statedAutomated(record.peerProfile) && record.peerFeatures & featureNameService == 0;
+    final service = statedAutomated(record.peerProfile);
     final lead = service ? l.sasLeadExchange(name) : l.sasLead(name);
     // The contact's domain is being asked to prove its wallet: a calm line, nothing waits on it.
     final domain = record.domainChecking ? record.peerDomain : null;
+    // The domain was read and does not prove the wallet: the words are the check, and the line says why.
+    final claimed = record.peerDomain;
+    final refused = record.domainStatus == DomainStatus.refused && claimed != null && claimed.isNotEmpty ? claimed : null;
+    final inviteKey = widget.inviteKey;
     return PairFlowPage(
-      key: const ValueKey('check-view-words'),
       title: l.sasTitle,
       leadingId: TrustIds.pairflowCheckClose,
       bottom: Column(
@@ -354,7 +294,7 @@ class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
         const PairGap(6),
         Row(
           children: [
-            PairAvatar(name: name),
+            if (inviteKey != null) KeyPictureView(picture: KeyPicture.of(inviteKey), size: 48, framed: true) else PairAvatar(name: name),
             const SizedBox(width: 12),
             Expanded(child: Text(name, style: KitType.sheetTitle.copyWith(color: t.text), maxLines: 2, overflow: TextOverflow.ellipsis)),
           ],
@@ -371,6 +311,29 @@ class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
           ],
         ),
         if (domain != null) ...[const PairGap(14), _DomainCheckingLine(domain: domain)],
+        if (domain == null && refused != null) ...[const PairGap(14), _DomainRefusedLine(domain: refused)],
+      ],
+    );
+  }
+}
+
+/// "{domain} does not confirm this wallet." under the words: the amber mark and a muted line.
+/// The domain's file was read and lists another key, so the words decide.
+class _DomainRefusedLine extends StatelessWidget {
+  const _DomainRefusedLine({required this.domain});
+
+  final String domain;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Row(
+      key: checkDomainRefusedKey,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        ExcludeSemantics(child: Icon(KitIcons.warning, size: 16, color: t.warn)),
+        const SizedBox(width: 8),
+        Flexible(child: Text(context.l10n.deskPairDomainRefused(domain), style: KitType.rowSub.copyWith(color: t.dim), maxLines: 2, overflow: TextOverflow.ellipsis)),
       ],
     );
   }
@@ -403,14 +366,16 @@ class _DomainCheckingLine extends StatelessWidget {
 /// After the check: Verified with the two switches, or Paired, not verified with Check now.
 /// A pairing not yet in the address book offers Save as a new contact or Add to a contact.
 ///
-/// [domain] is the domain whose proof ended this pairing Verified without the words: the line
-/// says so. Inside a [PairFlowStage] [onCheckNow] takes Check now in place of the push of the
-/// words.
+/// [domain] is the domain whose proof ended this pairing Verified without the words: the
+/// contact's block of the wait stays (its picture from [inviteKey], its name) and its status
+/// turns to "Verified by {domain}". Inside a [PairFlowStage] [onCheckNow] takes Check now in
+/// place of the push of the words.
 class PairingResultScreen extends ConsumerStatefulWidget {
-  const PairingResultScreen({super.key, required this.pairingId, this.domain, this.onCheckNow});
+  const PairingResultScreen({super.key, required this.pairingId, this.domain, this.inviteKey, this.onCheckNow});
 
   final String pairingId;
   final String? domain;
+  final Uint8List? inviteKey;
   final VoidCallback? onCheckNow;
 
   @override
@@ -505,6 +470,8 @@ class _PairingResultScreenState extends ConsumerState<PairingResultScreen> {
     }
     final name = ref.watch(pairingNameProvider(record.id));
     final verified = record.state == PairingState.verified;
+    // Verified by its domain, no words compared: the contact's block of the wait carries the result.
+    final byDomain = verified ? widget.domain : null;
     final contacts = ref.watch(contactsProvider).value ?? const <Contact>[];
     final who = ref.watch(pairingNameProvider(record.id));
     final saved = record.contactId != null && contacts.any((c) => c.id == record.contactId);
@@ -543,30 +510,41 @@ class _PairingResultScreenState extends ConsumerState<PairingResultScreen> {
               ],
             ),
       children: [
-        // Verified needs no line when no payments go through it: the badges below say it.
-        PairOutcome(
-          icon: verified ? EpicGlyphs.verified : EpicGlyphs.paired,
-          title: verified ? l.sasMatchedTitle(name) : l.sasSkippedTitle(name),
-          body: verified
-              ? (widget.domain != null ? l.deskPairDomainVerifiedBody(name, widget.domain!) : (noPayments ? null : l.sasMatchedBody(name)))
-              : l.sasSkippedBody(name),
-          good: verified,
-        ),
-        const PairGap(12),
-        // The result's badge is the big one: the same badge, scaled up.
-        Center(
-          child: SizedBox(
-            height: 30,
-            child: FittedBox(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [TrustBadge(record), if (noPayments) ...[const SizedBox(width: 6), const NoPaymentsBadge()]],
+        if (byDomain != null) ...[
+          // The wait's block, in place: the contact stays, its status is now the domain's word.
+          PairPeerBlock(
+            name: name,
+            inviteKey: widget.inviteKey,
+            statusKey: resultDomainKey,
+            mark: PairPeerMark.verified,
+            status: l.deskPairVerifiedByDomain(byDomain),
+            note: l.deskPairDomainVerifiedBody(name, byDomain),
+          ),
+          if (noPayments) ...[const PairGap(4), const Center(child: NoPaymentsBadge())],
+        ] else ...[
+          // Verified needs no line when no payments go through it: the badges below say it.
+          PairOutcome(
+            icon: verified ? EpicGlyphs.verified : EpicGlyphs.paired,
+            title: verified ? l.sasMatchedTitle(name) : l.sasSkippedTitle(name),
+            body: verified ? (noPayments ? null : l.sasMatchedBody(name)) : l.sasSkippedBody(name),
+            good: verified,
+          ),
+          const PairGap(12),
+          // The result's badge is the big one: the same badge, scaled up.
+          Center(
+            child: SizedBox(
+              height: 30,
+              child: FittedBox(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [TrustBadge(record), if (noPayments) ...[const SizedBox(width: 6), const NoPaymentsBadge()]],
+                ),
               ),
             ),
           ),
-        ),
+        ],
         // On the domain path no words were compared, so the peer's side of the check is not a question.
-        if (verified && widget.domain == null) ...[
+        if (verified && byDomain == null) ...[
           const PairGap(8),
           PairNote(
             statedAutomated(record.peerProfile)

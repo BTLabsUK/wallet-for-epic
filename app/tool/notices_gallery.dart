@@ -39,8 +39,6 @@ enum _State {
   never('Not checked yet'),
   failed('Failed'),
   clean('Connected, nothing new'),
-  read('Connected, 3 read'),
-  behind('Behind'),
   held('Held and problems');
 
   const _State(this.label);
@@ -53,17 +51,15 @@ enum _State {
       never => const MessageCheck(),
       failed => MessageCheck(failures: [CheckFailure(source: CheckSource.drain, since: now.subtract(const Duration(minutes: 11)), error: StateError('gallery'))], checkedAt: now.subtract(const Duration(minutes: 12))),
       clean => MessageCheck(checkedAt: now.subtract(const Duration(minutes: 2))),
-      read => MessageCheck(checkedAt: now.subtract(const Duration(seconds: 20)), outcome: const CheckOutcome(messages: 3)),
-      behind => MessageCheck(checkedAt: now.subtract(const Duration(minutes: 1)), outcome: const CheckOutcome(messages: 3, capped: 1)),
       held => MessageCheck(
           checkedAt: now.subtract(const Duration(hours: 3)),
-          outcome: const CheckOutcome(messages: 3, held: 2, rejected: 1, failed: 1, unreadable: 1, capped: 1),
+          outcome: const CheckOutcome(held: 2, rejected: 1, unreadable: 1),
         ),
     };
   }
 }
 
-final _digest = NoticeDigest({HeldKind.invoice: 2, HeldKind.withdrawal: 1});
+final _digest = NoticeDigest({HeldKind.invoice: 2, HeldKind.withdrawn: 1});
 
 class _Gallery extends StatefulWidget {
   const _Gallery();
@@ -283,7 +279,7 @@ class _PhoneDigestState extends ConsumerState<_PhoneDigest> {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    final shown = ref.watch(noticeProvider) != null;
+    final shown = ref.watch(noticeProvider).isNotEmpty;
     return ClipRRect(
       borderRadius: BorderRadius.circular(t.radius),
       child: Container(
@@ -427,7 +423,6 @@ class _DeskDigestBodyState extends State<_DeskDigestBody> {
       context,
       noticeDigestText(l, _digest),
       tone: ETone.info,
-      stay: true,
       items: [
         for (final item in noticeDigestItems(l, _digest))
           (label: item.text, run: () => setState(() => _went = 'Opens ${item.place.name}')),

@@ -5,6 +5,7 @@ v<version> with every file as an asset. Runs on our own machines, never on GitHu
 changes only what differs; --dry-run changes nothing.
 
   tools/release-files.py publish <version> <folder> [--dry-run] [--github-repo O/R] [--notes FILE]
+                                [--product NAME]
   tools/release-files.py github-update-json <update-v2.json> [--github-repo O/R] [--dry-run]
   tools/release-files.py github-put-file <tag> <file> --version V --listing-dir D [--signer | --sign-key K]
   tools/release-files.py verify <SHA256SUMS> [<SHA256SUMS.sig>] [--keyring K]
@@ -15,8 +16,8 @@ publish:
      *.payload.json or the SHA256SUMS files themselves) and signs it into SHA256SUMS.sig;
   2. creates or updates the GitHub Release of tag v<version> (the tag must already be on GitHub:
      tools/publish-github.sh puts it there; --ref creates it from a commit, for tests only) with
-     name "Epic Cash <version>" and the changelog as its notes, and uploads each file as an asset
-     named without "-<version>" and labelled with its full name, so
+     name "<product> <version>" (--product, default Epic Cash) and the changelog as its notes,
+     and uploads each file as an asset named without "-<version>" and labelled with its full name, so
      github.com/<owner>/<repo>/releases/latest/download/<name> always serves the newest one. The
      release is made the latest one (not a draft; a prerelease only for -rcN). An asset already
      there with the same SHA-256 is skipped; other bytes, or an asset that is not in the folder,
@@ -481,7 +482,7 @@ def cmd_publish(a) -> int:
         raise Fail(f"signing key {keyid} is not in the keyring {a.keyring}")
     label = keys[keyid].get("label", keyid)
     notes = notes_for(a.version, a.notes, minisign_pubkey(keys[keyid]["raw"], keyid, label))
-    say(f"Epic Cash {a.version}: {folder} → github.com/{a.github_repo} ({tag})")
+    say(f"{a.product} {a.version}: {folder} → github.com/{a.github_repo} ({tag})")
     files = release_files(folder, a.exclude)
     sums = {p.name: sha256_file(p) for p in files}
     stables = {stable_name(n, a.version): n for n in sums}
@@ -489,7 +490,7 @@ def cmd_publish(a) -> int:
         raise Fail("two files have the same name without the version")
     lines = {**sums, **{s: sums[n] for s, n in stables.items()}}  # both names, one hash
     sums_text = "".join(f"{lines[n]}  {n}\n" for n in sorted(lines))
-    trusted = f"Epic Cash {a.version} SHA256SUMS, BT Labs key {label}"
+    trusted = f"{a.product} {a.version} SHA256SUMS, BT Labs key {label}"
     if a.signer:
         sig_text = signer_minisign(signer, a.version, sums_text, trusted, a.dry_run)
     else:
@@ -514,7 +515,7 @@ def cmd_publish(a) -> int:
     say(sums_text.rstrip())
 
     say("GitHub release:")
-    github_release(gh, tag, a.ref, f"Epic Cash {a.version}", notes, gh_rel, gh_steps, sums_all)
+    github_release(gh, tag, a.ref, f"{a.product} {a.version}", notes, gh_rel, gh_steps, sums_all)
     if not a.dry_run:
         say("Check:")
         check_github(gh, tag, all_files, sums_all, a.version, sums_text, sig_text, keys)
@@ -779,6 +780,8 @@ def main(argv=None) -> int:
     p.add_argument("--tag", help="default v<version>")
     p.add_argument("--ref", help="create the tag from this commit (sandbox tests only)")
     p.add_argument("--notes", help="release description (default: the fastlane changelog)")
+    p.add_argument("--product", default="Epic Cash",
+                   help="the name before the version in the release title and the signed comment")
     p.add_argument("--exclude", action="append", default=[], help="file name glob to leave out")
     p.add_argument("--replace", action="store_true", help="swap a file uploaded with other bytes")
     p.add_argument("--replace-listing", action="store_true",

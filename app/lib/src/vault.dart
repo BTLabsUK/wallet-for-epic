@@ -13,7 +13,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'app_log.dart';
-import 'onion_notice.dart' show markOnionNoticeSeen;
+import 'address_notice.dart' show markNewWalletNoticesSeen;
 import 'pin_wrap.dart' show PinKeyLost;
 import 'secret_store.dart';
 import 'wallet_service.dart';
@@ -157,11 +157,11 @@ class WalletVault {
       await service.deleteWallet(config: config);
       rethrow;
     }
-    // Made on this version: the notice about the changed Tor address is not for it.
+    // Made on this version: the notices about changed addresses are not for it.
     try {
-      await markOnionNoticeSeen(store, chain: config.chain.name, walletId: config.walletId);
+      await markNewWalletNoticesSeen(store, chain: config.chain.name, walletId: config.walletId);
     } on Object catch (e) {
-      logWarn('vault', 'onion notice marker not saved: ${e.runtimeType}');
+      logWarn('vault', 'address notice markers not saved: ${e.runtimeType}');
     }
     final bio = useBiometrics && await _storeBiometricPin(config.chain, pin);
     return (session: created.session, biometrics: bio);
@@ -212,6 +212,17 @@ class WalletVault {
     return _pinCall(
       config,
       () => service.openWithPin(config: config, pin: pin, sealedPassword: sealed),
+    );
+  }
+
+  /// Opens the wallet with a new, empty database after an [unlock] found its database
+  /// damaged ([WalletService.startOverWithPin]); only on the user's yes. [PinRejected] and
+  /// the counting are [unlock]'s.
+  Future<WalletSession> startOver(WalletConfig config, String pin) async {
+    final sealed = await _sealed(config.chain);
+    return _pinCall(
+      config,
+      () => service.startOverWithPin(config: config, pin: pin, sealedPassword: sealed),
     );
   }
 
@@ -364,6 +375,17 @@ class WalletVault {
   Future<WalletSession> unlockWithBiometricPin(WalletConfig config, String pin) async {
     try {
       return await unlock(config, pin);
+    } on PinRejected {
+      await disableBiometrics(config.chain);
+      rethrow;
+    }
+  }
+
+  /// [startOver] with the [pin] read by [readBiometricPin]; a copy that no longer opens turns
+  /// biometrics off as in [unlockWithBiometricPin].
+  Future<WalletSession> startOverWithBiometricPin(WalletConfig config, String pin) async {
+    try {
+      return await startOver(config, pin);
     } on PinRejected {
       await disableBiometrics(config.chain);
       rethrow;

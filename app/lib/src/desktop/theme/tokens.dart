@@ -155,6 +155,8 @@ abstract final class Max {
   /// Payment steps laid across.
   static double get steps => _px(880);
 
+  /// The content of a two-column page ([PageColumns]: Receive, Send).
+  static double get columns => _px(1600);
 
   /// A form's fields (Send, Add contact, an invoice).
   static double get form => Ctl.narrow;

@@ -21,16 +21,16 @@
   "deskSetupBackToWallet": "กลับไปที่กระเป๋าเงิน",
   "deskSetupSave": "บันทึกการตั้งค่า",
   "deskSetupNodeServer": "เซิร์ฟเวอร์โหนด",
-  "deskSetupCheckingNodes": "กำลังตรวจโหนด…",
+  "deskSetupCheckingNodes": "กำลังตรวจสอบโหนด…",
   "deskSetupPickNode": "เลือกโหนด",
   "deskSetupRemoteNode": "โหนดระยะไกล",
   "deskSetupRemoteNodeText": "โหนดสาธารณะใดก็ได้ ใช้ได้ทันที",
-  "deskSetupLocalNodeText": "รันบนคอมพิวเตอร์นี้: เป็นส่วนตัว แต่ต้องใช้พื้นที่ดิสก์และการซิงก์ครั้งแรก",
-  "deskSetupEpicboxText": "เซิร์ฟเวอร์ Epicbox เก็บรายการไว้จนกว่ากระเป๋าเงินจะเปิด",
+  "deskSetupLocalNodeText": "ทำงานบนคอมพิวเตอร์เครื่องนี้: เป็นส่วนตัว แต่ต้องใช้พื้นที่ดิสก์และการซิงค์ครั้งแรก",
+  "deskSetupEpicboxText": "เซิร์ฟเวอร์ Epicbox เก็บการชำระเงินไว้จนกว่ากระเป๋าเงินจะเปิด",
   "deskSetupEpicboxServer": "เซิร์ฟเวอร์ Epicbox",
-  "deskSetupSaveStartsFallback": "บันทึก จะเริ่มโหนด และใช้ {node} แทนจนกว่าจะซิงก์เสร็จ",
-  "deskSetupSaveStarts": "บันทึก จะเริ่มโหนด การซิงก์ครั้งแรกใช้เวลาหลายชั่วโมง ระหว่างนั้นกระเป๋าเงินจะเปิดใช้ได้",
+  "deskSetupSaveStartsFallback": "บันทึก จะเริ่มโหนด และใช้ {node} แทนจนกว่าจะซิงค์เสร็จ",
+  "deskSetupSaveStarts": "บันทึก จะเริ่มโหนด การซิงค์ครั้งแรกใช้เวลาหลายชั่วโมง ระหว่างนั้นกระเป๋าเงินจะเปิดใช้ได้",
   "deskSetupSaveFailedTitle": "ไม่ได้บันทึกการตั้งค่า",
   "deskSetupSaveFailedText": "{reason} บันทึกอีกครั้ง หรือข้ามเพื่อใช้การตั้งค่าที่บันทึกไว้แล้ว",
-  "deskSetupResumeLead": "การตั้งค่าครั้งก่อนยังไม่เสร็จ กระเป๋าเงินอ่านบล็อกเชนและส่งธุรกรรมผ่านโหนด Epic"
+  "deskSetupResumeLead": "การตั้งค่าครั้งก่อนยังไม่เสร็จ กระเป๋าเงินอ่านบล็อกเชนและส่งผ่านโหนด Epic"
 }

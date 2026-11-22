@@ -33,19 +33,14 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:epic_wallet/src/connection_grace.dart' show connectionGraceLengthProvider;
-import 'package:epic_wallet/src/name_service/payment_refusals.dart' show PaymentRefusals, paymentRefusalsProvider;
-import 'package:epic_wallet/src/name_service/membership.dart' show nameServiceMembershipProvider;
-import 'package:epic_wallet/src/name_service/pins.dart' show LinkMemory, ListingPin, pinKey;
-import 'package:epic_wallet/src/scan/incoming_link.dart' show linkClockProvider;
-import '../test/name_service_vectors_support.dart' show callKey;
-import '../test/support/link_support.dart' show FakeMembership, LinkVectors, linkNow, vectorServiceKey;
+import 'package:epic_wallet/src/payment_refusals.dart' show paymentRefusalsProvider;
 import 'package:epic_wallet/src/settings_file/host_settings.dart';
 import 'package:epic_wallet/src/desktop/data/mock_hosts.dart';
 import 'package:epic_wallet/src/app.dart';
 import 'package:epic_wallet/src/mock_fixtures.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
-import 'package:epic_wallet/src/onion_notice.dart' show onionNoticeKey, onionNoticeSeen;
+import 'package:epic_wallet/src/address_notice.dart' show newWalletNoticesSeen;
 import 'package:epic_wallet/src/pairing_providers.dart' show pairingRefusalsProvider;
 import 'package:epic_wallet/src/phone_tor.dart';
 import 'package:epic_wallet/src/scan/incoming_link.dart' show incomingLinkProvider;
@@ -257,38 +252,6 @@ class _TourOffer extends RelaySwitchNotifier {
 }
 
 /// [floonetAddress] is valid on the other network only.
-class _LinkSession extends FakeWalletSession {
-  _LinkSession({super.summary, super.transactions});
-
-  LinkMemory? memory;
-
-  @override
-  LinkMemory linkMemory() => memory ?? const LinkMemory();
-}
-
-class _Refuses implements PaymentRefusals {
-  _Refuses(this.address);
-
-  final String address;
-
-  @override
-  bool refusesPayments({String? pairingId, String? address}) => address == this.address;
-
-  @override
-  String? refusedName({String? pairingId, String? address}) => refusesPayments(address: address) ? 'BT Labs Bot' : null;
-}
-
-/// The verifier answers from the signatures the name service vectors list.
-class _VectorService extends FakeWalletService {
-  _VectorService({super.existingWallets, super.session});
-
-  static final Set<String> listed = LinkVectors().listed;
-
-  @override
-  Future<bool> verifyListingSignature(String publicKeyText, String domain, Uint8List message, Uint8List der) async =>
-      listed.contains(callKey(publicKeyText, domain, message, der));
-}
-
 class _OtherChainService extends FakeWalletService {
   _OtherChainService({super.existingWallets, super.session});
 
@@ -314,10 +277,10 @@ class _Price implements PriceSource {
 /// The node tip [FakeWalletService.nodeTip] reports.
 final BigInt _tip = BigInt.from(mockTip);
 
-_LinkSession _session() {
+FakeWalletSession _session() {
   final now = DateTime.now();
   int ago(Duration d) => now.subtract(d).millisecondsSinceEpoch ~/ 1000;
-  final session = _LinkSession(
+  final session = FakeWalletSession(
     summary: WalletSummary(
       lastConfirmedHeight: _tip,
       minimumConfirmations: BigInt.from(defaultMinimumConfirmations),
@@ -517,10 +480,6 @@ class _Tour {
   /// Epicbox addresses starting with `f` are the other network's.
   bool otherChain = false;
 
-  /// Signed payment links: the verifier knows the vectors' signatures, the listing is a member.
-  bool vectorLinks = false;
-  String? refusedAddress;
-
   /// The core cannot pair (a pairing link then gets the "not here yet" sheet).
   bool pairingOff = false;
   bool relayBlocked = false;
@@ -555,7 +514,7 @@ class _Tour {
 
   /// The share sheet: what Share hands it, for the share card pictures.
   final slateFiles = FakeSlateFiles();
-  late final _LinkSession session = _session();
+  late final FakeWalletSession session = _session();
   late final FakeWalletService service;
 
   /// The camera of the QR scan screen: a placeholder picture, and the codes the shots hand it.
@@ -590,10 +549,10 @@ class _Tour {
     store.values['wallet.mainnet.pinSealed'] = fakeSealedPassword(_pin);
     store.values['wallet.mainnet.backedUp'] = '1';
     // A wallet made on this version: the one-time Tor address notice is already seen.
-    store.values[onionNoticeKey('mainnet', null)] = onionNoticeSeen;
+    store.values.addAll(newWalletNoticesSeen('mainnet', null));
     if (pairingOff) session.pairing.enabled = false;
     if (epic1) session.epic1Fake = FakeEpic1();
-    service = (vectorLinks ? _VectorService.new : otherChain ? _OtherChainService.new : FakeWalletService.new)(
+    service = (otherChain ? _OtherChainService.new : FakeWalletService.new)(
       existingWallets: {_mainnetDir},
       session: session,
     )..nodeTipValue = NodeTip(height: _tip, nodeVersion: mockNodeVersion);
@@ -611,14 +570,7 @@ class _Tour {
           overrides: [
             relayProbeProvider.overrideWithValue(FakeRelayProbe()),
             // The app's own refusals, as main.dart sets them: a card that takes no payments.
-            if (refusedAddress != null)
-              paymentRefusalsProvider.overrideWithValue(_Refuses(refusedAddress!))
-            else
-              paymentRefusalsProvider.overrideWith((ref) => ref.watch(pairingRefusalsProvider)),
-            if (vectorLinks) ...[
-              linkClockProvider.overrideWithValue(() => linkNow),
-              nameServiceMembershipProvider.overrideWithValue(FakeMembership(labels: {vectorServiceKey: 'Test Service'})),
-            ],
+            paymentRefusalsProvider.overrideWith((ref) => ref.watch(pairingRefusalsProvider)),
             if (relayOffer) relaySwitchProvider.overrideWith(_TourOffer.new),
             // The pictures show the notices at once, not after the connection grace (item 11).
             connectionGraceLengthProvider.overrideWithValue(Duration.zero),
@@ -1235,35 +1187,6 @@ void main() {
     await t.tester.pumpAndSettle();
     await t.shot('fm-pay-send-file-sent');
   });
-  _visit('fm-pay-send-changed-wallet', (t) async {
-    final request = LinkVectors().request('req-basic');
-    t.session.memory = LinkMemory(
-      pins: {
-        pinKey(request.card.serviceKey, request.card.handle): const ListingPin(
-          listingKey: '03aa8c2f48c588fa84ed97a219b9841579c04241c1cef99b69bb19bb5168011df6',
-          firstPaid: 1790000000,
-          lastPaid: 1790000000,
-        ),
-      },
-    );
-    await _deliverLink(t, LinkVectors().https('req-basic'));
-    for (var i = 0; i < 3 && find.textContaining('Send 2.5').evaluate().isEmpty; i++) {
-      final next = find.widgetWithText(FilledButton, t.l.commonContinue);
-      await t.tap(next.evaluate().isNotEmpty ? next : find.byKey(sendReviewButtonKey));
-    }
-    await t.tester.ensureVisible(find.textContaining('Send 2.5'));
-    await t.tester.pumpAndSettle();
-    await t.tester.tap(find.textContaining('Send 2.5'));
-    await t.frames();
-    await t.shot('fm-pay-send-changed-wallet');
-  }, setup: (t) => t.vectorLinks = true);
-  _visit('fm-pay-send-link-sheet', (t) async {
-    await _deliverLink(t, LinkVectors().https('req-basic'));
-    await t.shot('fm-pay-send-link-sheet');
-  }, setup: (t) {
-    t.vectorLinks = true;
-    t.refusedAddress = LinkVectors().request('req-basic').card.address;
-  });
   _visit('fm-pay-receive-request-qr', (t) async {
     await t.push(const InvoiceRequestScreen(asQr: true));
     for (final c in '12.5'.split('')) {
@@ -1277,15 +1200,6 @@ void main() {
     await t.tap(find.byKey(epic1AskAmountKey));
     await t.shot('fm-pay-receive-epic1-ask-amount');
   }, setup: (t) => t.epic1 = true);
-}
-
-Future<void> _deliverLink(_Tour t, String text) async {
-  final container = ProviderScope.containerOf(t.tester.element(find.byType(Navigator).first));
-  container.read(incomingLinkProvider.notifier).deliver(text);
-  await t.frames();
-  // Over an open Send the link waits behind a notice; Open takes it.
-  final open = find.text(t.l.commonOpen);
-  if (open.evaluate().isNotEmpty) await t.tap(open);
 }
 
 /// A wallet with nothing spendable: Send shows its empty state.

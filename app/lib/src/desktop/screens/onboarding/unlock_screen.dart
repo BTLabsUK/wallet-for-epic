@@ -15,6 +15,7 @@ import '../../../models.dart' show StoreMigrationProgress, WalletError, WalletEr
 import '../../widgets/kit.dart';
 import '../settings/prefs.dart' show settingsPrefsProvider;
 import '../settings/dialogs.dart' show RemoveMode, showRemoveWalletDialog;
+import 'damaged_database_dialog.dart';
 import 'onboarding_parts.dart';
 import '../../../settings_file/host_settings.dart' show appConfig;
 import 'reset_password_screen.dart' show ResetPasswordArg;
@@ -309,7 +310,23 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     final copying = api.storeMigration.listen(_onCopy);
     try {
       if (_id != null) await api.selectWallet(_id!);
-      ok = remembered ? await api.unlockRemembered() : await api.unlock(password, remember: _remember);
+      bool opened;
+      try {
+        opened = remembered ? await api.unlockRemembered() : await api.unlock(password, remember: _remember);
+      } on WalletError catch (e) {
+        if (e.kind != WalletErrorKind.damagedDatabase && e.kind != WalletErrorKind.damagedKept) rethrow;
+        // The database is set aside and kept; opening again never helps. A start over is the
+        // user's choice, with the password of this attempt.
+        if (!mounted) return;
+        final confirmed = await showDamagedDatabaseDialog(context, e.setAside);
+        if (!mounted) return;
+        if (!confirmed) {
+          _backToForm(error: context.l10n.errorDatabaseDamaged);
+          return;
+        }
+        opened = remembered ? await api.startOverRemembered() : await api.startOver(password, remember: _remember);
+      }
+      ok = opened;
     } on RememberUnavailable {
       // The OS store did not answer: the password stays remembered for the next start.
       if (mounted) _backToForm(error: context.l10n.deskOnbUnlockRememberedUnavailable);
@@ -376,6 +393,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
         onRetry: keyMissing != null ? () => ref.read(deskNavProvider.notifier).go(DeskRoute.resetPassword, ResetPasswordArg(keyMissing.id)) : _unlock,
         retryLabel: keyMissing != null ? l.deskOnbUnlockUsePhrase : null,
         topAnchored: true,
+        mesh: false,
       );
     }
     if (_stage != null) {
@@ -389,6 +407,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
         note: l.deskOnbUnlockNote,
         progress: fraction,
         topAnchored: true,
+        mesh: false,
       );
     }
     return _form(context);

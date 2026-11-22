@@ -24,7 +24,9 @@ enum KitRowSize {
 /// 15/500 [title], one [subtitle] line, and at the end a [value] (dim), a [trailing] widget (a
 /// [KitSwitch], an amount), a tick when [selected] or a chevron when [chevron]. A row with
 /// [onTap] reads as a button. The text keeps one line and ends in an ellipsis; the title
-/// wraps to a second line before it is cut, so a large text size never hides it.
+/// wraps to a second line before it is cut, so a large text size never hides it. At an
+/// enlarged text size a [value] too wide for its room at the end moves under the title, where
+/// it has the row's width and two lines.
 class KitRow extends StatelessWidget {
   const KitRow({
     super.key,
@@ -173,25 +175,39 @@ class KitRow extends StatelessWidget {
   /// has neither (Recheck balance, Delete wallet) while it waits.
   final bool? enabled;
 
+  /// The widest a [value] is at the end of the row.
+  static const double _valueRoom = 160;
+
+  /// Whether [text] on one line is wider than [room].
+  static bool _wider(String text, TextStyle style, TextScaler scaler, double room, TextDirection direction) {
+    final painter = TextPainter(text: TextSpan(text: text, style: style), textDirection: direction, textScaler: scaler, maxLines: 1)..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width > room;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
+    final valueStyle = KitType.rowValue.copyWith(color: valueColor ?? t.dim);
+    final scaler = MediaQuery.textScalerOf(context);
+    // The room at the end was drawn for the plain text size. A larger one that makes the value
+    // wider than it puts the value under the title; at the plain size a long value is cut.
+    final under = value != null && scaler.scale(100) > 100 && _wider(value!, valueStyle, scaler, _valueRoom - (valueIcon == null ? 0 : 20), Directionality.of(context));
+    Widget valueLine(int lines) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (valueIcon != null) ...[ExcludeSemantics(child: Icon(valueIcon, size: 14, color: valueColor ?? t.dim)), const SizedBox(width: 6)],
+        Flexible(
+          child: Text(value!, style: valueStyle, maxLines: lines, overflow: TextOverflow.ellipsis),
+        ),
+      ],
+    );
     final end = <Widget>[
-      if (value != null)
+      if (value != null && !under)
         Flexible(
           flex: 0,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 160),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (valueIcon != null) ...[ExcludeSemantics(child: Icon(valueIcon, size: 14, color: valueColor ?? t.dim)), const SizedBox(width: 6)],
-                Flexible(
-                  child: Text(value!, style: KitType.rowValue.copyWith(color: valueColor ?? t.dim), maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-              ],
-            ),
-          ),
+          child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: _valueRoom), child: valueLine(1)),
         ),
       ?trailing,
       if (selected) Icon(KitIcons.check, size: 22, color: t.accentText),
@@ -222,6 +238,7 @@ class KitRow extends StatelessWidget {
                           subtitleWidget ??
                           Text(subtitle!, style: (subtitleLines > 1 ? KitType.rowSubMulti : KitType.rowSub).copyWith(color: t.dim), maxLines: subtitleLines, overflow: TextOverflow.ellipsis),
                     ),
+                  if (under) Padding(padding: const EdgeInsets.only(top: 3), child: valueLine(2)),
                 ],
               ),
             ),

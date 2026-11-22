@@ -74,7 +74,6 @@ class InvButton extends StatelessWidget {
     RequestState.declined => (l.deskInvDeclined, ETone.warn),
     RequestState.expired => (l.deskInvExpired, ETone.neutral),
     RequestState.withdrawn => (l.deskInvWithdrawn, ETone.neutral),
-    RequestState.bounced => (l.deskInvReqBounced, ETone.warn),
     RequestState.cancelled => (l.deskInvPayCancelled, ETone.neutral),
   };
 }

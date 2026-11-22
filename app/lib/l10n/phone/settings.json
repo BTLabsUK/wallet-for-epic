@@ -101,11 +101,11 @@
   "@phoneSettingsSecurityHelp3": {
     "description": "Help sheet of Security, third paragraph."
   },
-  "phoneSettingsNetworkHelp": "Connection mode sets how much of the wallet's traffic is hidden and which servers it uses.",
+  "phoneSettingsNetworkHelp": "Connection mode sets how much of the wallet’s traffic is hidden and which servers it uses.",
   "@phoneSettingsNetworkHelp": {
     "description": "Help sheet of Network: one line about connection modes."
   },
-  "phoneSettingsWalletHelp1": "Export saves the wallet's data to a file you keep.",
+  "phoneSettingsWalletHelp1": "Export saves the wallet’s data to a file you keep.",
   "@phoneSettingsWalletHelp1": {
     "description": "Help sheet of This wallet, first paragraph."
   },
@@ -133,7 +133,7 @@
   "@phoneSettingsPaymentsHelp3": {
     "description": "Help sheet of Payments, third paragraph."
   },
-  "phoneSettingsEpicboxLine": "The usual way. The recipient’s wallet can be offline.",
+  "phoneSettingsEpicboxLine": "Reads and sends to legacy Epicbox addresses. Contacts, linked devices, epic1 links and pairing use mailboxes and keep working when this is off.",
   "@phoneSettingsEpicboxLine": {
     "description": "Line under the Epicbox row in Payments."
   },
@@ -355,7 +355,7 @@
   "@phoneSettingsHelpHelp1": {
     "description": "Help sheet of the Help page, first paragraph."
   },
-  "phoneSettingsHelpHelp2": "The guides can be shown in a language other than the app's. Pick it with the flag under the search.",
+  "phoneSettingsHelpHelp2": "The guides can be shown in a language other than the app’s. Pick it with the flag under the search.",
   "@phoneSettingsHelpHelp2": {
     "description": "Help sheet of the Help page, second paragraph."
   },

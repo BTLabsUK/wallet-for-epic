@@ -11,21 +11,23 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 
+import '../../advanced.dart' show NetworkMode;
 import '../../amount.dart';
+import '../../checkout_request.dart';
 import '../../epic1.dart';
-import '../../epic1_hosts.dart';
 import '../../errors.dart';
 import '../../l10n.dart';
 import '../../models.dart';
 import '../../providers.dart';
+import '../../settings.dart' show networkModeProvider;
 import '../../qr_slate.dart' show QrFrames;
 import '../../trust_ids.dart';
 import '../../utf8_limit.dart';
-import '../app_dialog.dart';
 import '../common.dart';
 import '../contacts_screen.dart' show LiveFieldError;
 import '../kit/kit_corner_marks.dart';
 import '../kit/kit_button.dart';
+import '../kit/kit_copy.dart';
 import '../kit/kit_group.dart';
 import '../kit/kit_headers.dart';
 import '../kit/kit_hero_amount.dart';
@@ -36,6 +38,7 @@ import '../kit/kit_tokens.dart';
 import '../pin.dart';
 import '../theme/logo_qr.dart';
 import '../theme/tokens.dart';
+import 'checkout_words.dart';
 import 'in_person_logic.dart';
 import 'in_person_online.dart';
 import 'in_person_scan.dart';
@@ -802,14 +805,13 @@ class InPersonCodeText extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          KitButton(
-            kind: KitButtonKind.quiet,
+          KitCopyButton(
+            text: () => text,
+            secret: true,
             small: true,
             expand: false,
-            icon: KitIcons.copy,
             label: l.commonCopy,
             semanticsId: TrustIds.txIpCopy,
-            onPressed: () => copySecretText(context, text, l.deskIpCopied),
           ),
         ],
       ),
@@ -819,15 +821,29 @@ class InPersonCodeText extends StatelessWidget {
 
 /// A scanned or pasted code read ([Epic1Wallet.inPersonRead]): its amount, fee and message,
 /// and Receive or Pay. Then the answer, its post, and the check code.
+///
+/// A checkout request (a link, or a code that names a domain or a shop's route: ADR 0068) is
+/// checked first ([verifyCheckout]) and reviewed as a payment request: Approve or Decline, and
+/// the shop completes the payment.
 class InPersonReviewScreen extends ConsumerStatefulWidget {
-  const InPersonReviewScreen({super.key, required this.code, required this.info});
+  const InPersonReviewScreen({super.key, required this.code, required this.info, this.source = CheckoutSource.scan});
 
   final Uint8List code;
   final InPersonCodeInfo info;
 
+  /// Where the code came from: a link opens only with a checked domain.
+  final CheckoutSource source;
+
   @override
   ConsumerState<InPersonReviewScreen> createState() => _InPersonReviewScreenState();
 }
+
+/// The keys of the checkout review, for tests.
+const Key checkoutApproveKey = ValueKey('checkout-approve');
+const Key checkoutKeyChangedKey = ValueKey('checkout-key-changed');
+const Key checkoutKeyChangedConfirmKey = ValueKey('checkout-key-changed-confirm');
+const Key checkoutCautionKey = ValueKey('checkout-caution');
+const Key checkoutCancelPaymentKey = ValueKey('checkout-cancel-payment');
 
 class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> {
   bool _busy = false;
@@ -835,10 +851,67 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> {
 
   bool get _receive => widget.info.stage == InPersonStage.send;
 
+  /// A checkout request: checked, then Approve or Decline.
+  late final bool _checkout =
+      widget.info.stage == InPersonStage.request && (widget.source == CheckoutSource.link || isCheckout(widget.info));
+
+  /// The verdict once the domain is checked; null meanwhile.
+  CheckoutOpen? _open;
+
+  /// Why the request is not opened, when it is not.
+  CheckoutRefused? _refused;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_checkout) unawaited(_verify());
+  }
+
+  Future<void> _verify() async {
+    final wallet = ref.read(epic1Provider);
+    if (wallet == null) return;
+    final verdict = await verifyCheckout(wallet, widget.code, widget.info, widget.source, fetch: ref.read(checkoutFetchProvider));
+    if (!mounted) return;
+    switch (verdict) {
+      case CheckoutOpen():
+        setState(() => _open = verdict);
+      case CheckoutRefused():
+        setState(() => _refused = verdict);
+    }
+  }
+
+  /// The one more confirm of a request signed with a new key.
+  Future<bool> _confirmNewKey(String domain) async {
+    final l = context.l10n;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.deskCoKeyChangedConfirm),
+        content: Text(l.deskCoKeyChangedConfirmBody(domain)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.deskCoDecline)),
+          FilledButton(
+            key: checkoutKeyChangedConfirmKey,
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.deskCoApprove),
+          ),
+        ],
+      ),
+    );
+    return sure ?? false;
+  }
+
   Future<void> _go() async {
     final wallet = ref.read(epic1Provider);
     if (wallet == null) return;
     final info = widget.info;
+    final open = _open;
+    if (_checkout) {
+      final domain = open?.domain;
+      if (open == null) return;
+      if (open.keyChanged && domain != null && !await _confirmNewKey(domain)) return;
+      if (!mounted) return;
+    }
     if (!_receive && !await inPersonSpendGate(context, ref, info.amount)) return;
     if (!mounted) return;
     setState(() {
@@ -853,18 +926,19 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> {
               amount: info.amount,
               minimumConfirmations: ref.read(countedConfirmationsProvider),
             );
+      if (open != null) await markCheckoutPaid(wallet, made.slateId, open);
       if (!mounted) return;
       final mailbox = made.mailbox ?? info.mailbox;
-      final online = mailbox != null && await askInPersonServer(context, mailbox);
-      if (!mounted) return;
+      final torOnly = ref.read(networkModeProvider) == NetworkMode.torOnly;
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          builder: (_) => InPersonAnsweredScreen(
-            title: inPersonReviewTitle(context, info.stage),
+          builder: (context) => InPersonAnsweredScreen(
+            title: _checkout ? context.l10n.deskCoTitle : inPersonReviewTitle(context, info.stage),
             answer: made,
-            mailbox: online ? mailbox : null,
+            mailbox: mailbox,
             cutoff: info.ttlCutoff,
             receive: _receive,
+            checkout: open == null ? null : InPersonCheckout(amount: info.amount, domain: open.domain, host: checkoutAnswerHost(info, torOnly: torOnly)),
           ),
         ),
       );
@@ -877,6 +951,7 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_checkout) return _buildCheckout(context);
     final l = context.l10n;
     final t = context.tokens;
     final info = widget.info;
@@ -927,41 +1002,165 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> {
       ],
     );
   }
+
+  /// The review of a checkout request: who asks, the facts, Approve or Decline.
+  Widget _buildCheckout(BuildContext context) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final info = widget.info;
+    final open = _open;
+    final fee = info.fee;
+    final message = info.message;
+    final error = _error;
+    final claimed = info.claim?.domain;
+    final tip = tipHeight(ref);
+    final expired = tip != null && tip > BigInt.zero && tip >= info.ttlCutoff;
+    // Expiry first: an expired request says so, whatever its domain check said.
+    final refused = _refused;
+    if (refused != null && !expired) {
+      return InPersonEndScreen(
+        title: l.deskCoTitle,
+        headline: l.deskCoNotOpened,
+        below: _CheckoutLine(checkoutRefusalWords(l, refused)),
+      );
+    }
+    final minutes = inPersonMinutesLeft(info.ttlCutoff, tip);
+    final torOnly = ref.watch(networkModeProvider) == NetworkMode.torOnly;
+    final host = checkoutAnswerHost(info, torOnly: torOnly);
+    final domain = open?.domain;
+    final facts = [
+      if (fee != null) KitKvRow(label: l.deskCoNetworkFee, value: epicExact(l, fee)),
+      if (message != null && message.isNotEmpty) KitKvRow(label: l.deskCoMessage, value: message),
+      if (minutes != null && !expired) KitKvRow(label: l.deskCoExpiresIn(minutes)),
+      if (host != null) KitKvRow(label: l.deskCoAnswerGoesTo(host)),
+    ];
+    final Widget? idle = _busy
+        ? SlotProgress(label: l.deskCoApprove)
+        : open == null && claimed != null
+        ? SlotProgress(label: l.deskCoChecking(claimed))
+        : null;
+    return _InPersonPage(
+      title: l.deskCoTitle,
+      idle: idle,
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          KitButton(
+            key: checkoutApproveKey,
+            label: l.deskCoApprove,
+            onPressed: _busy || open == null || expired ? null : _go,
+            semanticsId: TrustIds.txIpPay,
+          ),
+          const SizedBox(height: 8),
+          KitButton(
+            kind: KitButtonKind.quiet,
+            label: expired ? l.commonClose : l.deskCoDecline,
+            onPressed: _busy ? null : () => Navigator.of(context).maybePop(),
+            semanticsId: TrustIds.txIpDone,
+          ),
+        ],
+      ),
+      children: [
+        const SizedBox(height: 12),
+        _InPersonAmount(info.amount),
+        const SizedBox(height: 16),
+        if (open != null && domain != null) ...[
+          Semantics(
+            header: true,
+            child: Text(l.deskCoRequestedBy(domain), textAlign: TextAlign.center, style: KitType.sheetTitle.copyWith(color: t.text)),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              ExcludeSemantics(child: Icon(KitIcons.success, size: 16, color: t.ok)),
+              const SizedBox(width: 6),
+              Flexible(child: Text(l.deskCoDomainChecked, style: KitType.body.copyWith(color: t.ok))),
+            ],
+          ),
+        ] else if (open != null)
+          Semantics(
+            header: true,
+            child: Text(l.deskCoUnknownRequester, textAlign: TextAlign.center, style: KitType.sheetTitle.copyWith(color: t.text)),
+          )
+        else if (claimed != null)
+          Text(l.deskCoChecking(claimed), textAlign: TextAlign.center, style: KitType.body.copyWith(color: t.dim)),
+        if (expired) ...[
+          const SizedBox(height: 16),
+          InlineNotice(level: NoticeLevel.warning, text: l.deskCoExpired, liveRegion: true),
+        ] else if (open != null) ...[
+          if (open.keyChanged && domain != null) ...[
+            const SizedBox(height: 16),
+            InlineNotice(key: checkoutKeyChangedKey, level: NoticeLevel.warning, text: l.deskCoKeyChanged(domain), liveRegion: true),
+          ],
+          if (open.caution) ...[
+            const SizedBox(height: 16),
+            InlineNotice(key: checkoutCautionKey, level: NoticeLevel.warning, text: l.deskCoCaution, liveRegion: true),
+          ] else if (domain != null) ...[
+            const SizedBox(height: 12),
+            _CheckoutLine(l.deskCoApproveOnlyAt(domain), strong: true),
+          ],
+        ],
+        if (facts.isNotEmpty) ...[const SizedBox(height: 18), KitGroup(margin: EdgeInsets.zero, children: facts)],
+        if (error != null) ...[
+          const SizedBox(height: 16),
+          InlineNotice(level: NoticeLevel.error, text: describeError(l, error), liveRegion: true),
+        ],
+      ],
+    );
+  }
+}
+
+/// One centred line of a checkout screen; [strong] in the text colour, else dim.
+class _CheckoutLine extends StatelessWidget {
+  const _CheckoutLine(this.text, {this.strong = false});
+
+  final String text;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return Text(text, textAlign: TextAlign.center, style: KitType.body.copyWith(color: strong ? t.text : t.dim));
+  }
 }
 
 /// The title of the review of a code of [stage]: a send code is received, a request is paid.
 String inPersonReviewTitle(BuildContext context, InPersonStage stage) =>
     stage == InPersonStage.send ? context.l10n.deskIpReceiveTitle : context.l10n.deskIpPayRequestTitle;
 
-/// Whether the answer may go through [mailbox]: a server not in the list is asked about first.
-Future<bool> askInPersonServer(BuildContext context, Epic1Host mailbox) async {
-  if (epic1HostKnown(mailbox)) return true;
-  final l = context.l10n;
-  final use = await showAppDialog<bool>(
-    context,
-    builder: (context) => AppDialog(
-      title: l.deskIpUseServerAsk,
-      description: l.deskIpNotInList(mailbox.label),
-      icon: Icons.dns_outlined,
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.commonCancel)),
-        TrustId(
-          TrustIds.txIpUseserver,
-          child: FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l.deskIpUseServer)),
-        ),
-      ],
-    ),
-  );
-  if (use == true) unawaited(rememberEpic1Hosts([mailbox]));
-  return use == true;
+/// What the answer screen of an approved checkout request shows.
+class InPersonCheckout {
+  const InPersonCheckout({required this.amount, this.domain, this.host});
+
+  final BigInt amount;
+
+  /// The checked domain; null when the requester is unknown.
+  final String? domain;
+
+  /// The host the answer goes to.
+  final String? host;
 }
 
 /// After answering a code: the answer goes to the code's Epicbox server [mailbox] (the line
 /// "Sending the answer online…" meanwhile, no QR code), then the check code for the other phone
 /// to compare. Without a server, after a failed post or "Cancel online reply", the answer as a
 /// QR code and text for the other phone to scan or paste.
+///
+/// For a [checkout] the answer goes to the shop's routes too, and the shop completes the payment:
+/// "Approved" and the reference once a route took it; a refusal cancels the payment, and an
+/// answer that reached nobody offers to.
 class InPersonAnsweredScreen extends ConsumerStatefulWidget {
-  const InPersonAnsweredScreen({super.key, required this.title, required this.answer, this.mailbox, required this.cutoff, this.receive = false});
+  const InPersonAnsweredScreen({
+    super.key,
+    required this.title,
+    required this.answer,
+    this.mailbox,
+    required this.cutoff,
+    this.receive = false,
+    this.checkout,
+  });
 
   /// The answer is the receiver's (to a send code): its QR shows at once.
   final bool receive;
@@ -974,6 +1173,9 @@ class InPersonAnsweredScreen extends ConsumerStatefulWidget {
 
   /// The block height the code stops working at.
   final BigInt cutoff;
+
+  /// The approved checkout request this answers; null for a code between two phones.
+  final InPersonCheckout? checkout;
 
   @override
   ConsumerState<InPersonAnsweredScreen> createState() => _InPersonAnsweredScreenState();
@@ -988,10 +1190,32 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
     super.initState();
     final wallet = ref.read(epic1Provider);
     final mailbox = widget.mailbox;
-    if (wallet != null && mailbox != null) {
-      _post = InPersonAnswerPost(wallet: wallet, slateId: widget.answer.slateId, mailbox: mailbox, cutoff: widget.cutoff);
+    final checkout = widget.checkout;
+    if (wallet != null && (mailbox != null || checkout != null)) {
+      _post = InPersonAnswerPost(
+        wallet: wallet,
+        slateId: widget.answer.slateId,
+        mailbox: mailbox,
+        cutoff: widget.cutoff,
+        host: checkout?.host,
+        onRefused: checkout == null ? null : () => _cancelRefused(wallet),
+        onCancelPayment: checkout == null ? null : _cancelPayment,
+      );
       unawaited(_post!.post());
     }
+  }
+
+  /// The shop refused the answer: keep why, and cancel the payment so its coins are free.
+  Future<void> _cancelRefused(Epic1Wallet wallet) async {
+    await markCheckoutRefused(wallet, widget.answer.slateId, _post?.refusal?.reason);
+    await _cancelPayment();
+  }
+
+  /// Cancels the payment so its coins are free.
+  Future<void> _cancelPayment() async {
+    final session = ref.read(sessionProvider);
+    if (session == null) throw StateError('no wallet open');
+    await session.cancelTransaction(txId: widget.answer.txId);
   }
 
   @override
@@ -1007,10 +1231,12 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
   }
 
   Widget _build(BuildContext context) {
+    final checkout = widget.checkout;
+    final post = _post;
+    if (checkout != null && post != null) return _buildCheckout(context, checkout, post);
     final l = context.l10n;
     final t = context.tokens;
     final answer = widget.answer;
-    final post = _post;
     final step = post?.step;
     final failed = step == InPersonOnlineStep.failed;
     final checkCode = post?.checkCode;
@@ -1047,6 +1273,100 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
           InPersonQr(key: inPersonAnswerQrKey, open: widget.receive, parts: _parts, label: l.deskKitQrOf(l.deskIpAnswerOf)),
           const SizedBox(height: 16),
           InPersonCodeText(label: l.deskIpAnswerLabel, text: answer.armored),
+        ],
+      ],
+    );
+  }
+
+  /// A checkout's answer: sending, then approved with the reference, refused, or not sent with
+  /// Retry and Cancel payment (in Tor-only mode with a shop that cannot be reached, Cancel
+  /// payment alone). The shop cannot scan an answer, so none shows.
+  Widget _buildCheckout(BuildContext context, InPersonCheckout checkout, InPersonAnswerPost post) {
+    final l = context.l10n;
+    final domain = checkout.domain;
+    final refusal = post.refusal;
+    final checkCode = post.checkCode;
+    if (refusal != null) {
+      return InPersonEndScreen(
+        title: widget.title,
+        headline: l.deskCoRefusedTitle,
+        below: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _CheckoutLine(checkoutRouteRefusalWords(l, refusal.reason), strong: true),
+            if (post.cancelFailed) ...[
+              const SizedBox(height: 16),
+              InlineNotice(level: NoticeLevel.error, text: l.deskCoCancelFailed, liveRegion: true),
+            ],
+          ],
+        ),
+      );
+    }
+    if (checkCode != null) {
+      return InPersonEndScreen(
+        title: widget.title,
+        ok: true,
+        headline: domain == null ? l.deskCoApprovedUnknown : l.deskCoApproved(domain),
+        amount: checkout.amount,
+        below: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _CheckoutLine(l.deskCoReference(checkCode), strong: true),
+            const SizedBox(height: 12),
+            _CheckoutLine(l.deskCoShopCompletes),
+          ],
+        ),
+      );
+    }
+    if (post.paymentCancelled) {
+      return InPersonEndScreen(title: widget.title, headline: l.deskCoCancelled, amount: checkout.amount);
+    }
+    final failed = post.step == InPersonOnlineStep.failed;
+    final torOnly = failed && post.torOnlyUnreachable;
+    final close = KitButton(
+      kind: KitButtonKind.quiet,
+      label: l.commonClose,
+      onPressed: post.cancelling ? null : () => Navigator.pop(context),
+      semanticsId: TrustIds.txIpDone,
+    );
+    return _InPersonPage(
+      title: widget.title,
+      idle: failed ? null : SlotProgress(label: inPersonOnlineLineText(l, post)),
+      bottom: failed
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                KitButton(
+                  key: checkoutCancelPaymentKey,
+                  label: l.deskCoCancelPayment,
+                  kind: KitButtonKind.danger,
+                  busy: post.cancelling,
+                  onPressed: post.cancelling ? null : post.cancelPayment,
+                  semanticsId: TrustIds.payCancel,
+                ),
+                const SizedBox(height: 8),
+                close,
+              ],
+            )
+          : close,
+      children: [
+        const SizedBox(height: 12),
+        _InPersonAmount(checkout.amount),
+        const SizedBox(height: 16),
+        if (!failed) _CheckoutLine(inPersonOnlineLineText(l, post), strong: true),
+        if (failed) ...[
+          const SizedBox(height: 16),
+          InlineNotice(
+            level: NoticeLevel.warning,
+            text: torOnly ? l.deskCoTorOnly : l.deskIpPostFailed,
+            liveRegion: true,
+            actions: torOnly || post.cancelling ? const [] : [TextButton(onPressed: post.post, child: Text(l.commonRetry))],
+          ),
+        ],
+        if (post.cancelFailed) ...[
+          const SizedBox(height: 16),
+          InlineNotice(level: NoticeLevel.error, text: l.deskCoCancelFailed, liveRegion: true),
         ],
       ],
     );

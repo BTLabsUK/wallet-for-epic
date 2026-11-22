@@ -1,0 +1,242 @@
+{
+  "deskCoTitle": "Payment request",
+  "@deskCoTitle": {
+    "description": "Title of the review of a checkout request: a shop's request to pay one order, opened from a link, a scan or a file."
+  },
+  "deskCoRequestedBy": "Requested by {domain}",
+  "@deskCoRequestedBy": {
+    "description": "Line on the review naming the website that signed the request; domain is the full domain, e.g. shop.example.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deskCoUnknownRequester": "Requester unknown",
+  "@deskCoUnknownRequester": {
+    "description": "Line on the review when the request does not prove which website made it."
+  },
+  "deskCoDomainChecked": "Domain checked",
+  "@deskCoDomainChecked": {
+    "description": "Badge under the domain: the website's own file confirmed that it signed this request."
+  },
+  "deskCoApproveOnlyAt": "Approve only if you are paying at {domain} right now.",
+  "@deskCoApproveOnlyAt": {
+    "description": "Advice on the review of a request from a checked domain.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deskCoCaution": "This request does not prove which site made it. Approve only if you started this payment yourself.",
+  "@deskCoCaution": {
+    "description": "Caution on the review of a scanned or pasted request that names no website, or whose website could not be checked."
+  },
+  "deskCoAmount": "Amount",
+  "@deskCoAmount": {
+    "description": "Label of the amount the request asks for."
+  },
+  "deskCoNetworkFee": "Network fee",
+  "@deskCoNetworkFee": {
+    "description": "Label of the network fee the payer pays on top of the amount."
+  },
+  "deskCoMessage": "Message",
+  "@deskCoMessage": {
+    "description": "Label of the shop's message in the request."
+  },
+  "deskCoExpiresIn": "{count, plural, one{Expires in about {count} minute} other{Expires in about {count} minutes}}",
+  "@deskCoExpiresIn": {
+    "description": "How long the request can still be approved; count is minutes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskCoAnswerGoesTo": "Answer goes to {host}",
+  "@deskCoAnswerGoesTo": {
+    "description": "Where the approved answer is sent: the shop's own host or the mailbox server.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "deskCoShopCompletes": "The shop completes the payment. You can close the wallet now.",
+  "@deskCoShopCompletes": {
+    "description": "Shown after the shop took the answer: the shop's server finishes the payment, the payer has nothing more to do."
+  },
+  "deskCoApprove": "Approve",
+  "@deskCoApprove": {
+    "description": "Button that pays the request."
+  },
+  "deskCoDecline": "Decline",
+  "@deskCoDecline": {
+    "description": "Button that closes the request without paying."
+  },
+  "deskCoChecking": "Checking {domain}…",
+  "@deskCoChecking": {
+    "description": "Line with a spinner while the wallet fetches the website's file to check the request.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deskCoKeyChanged": "{domain} signed this request with a new key. A site may change its key, or someone may be pretending to be it.",
+  "@deskCoKeyChanged": {
+    "description": "Warning on the review when the domain signed earlier requests with another key.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deskCoKeyChangedConfirm": "Approve with the new key?",
+  "@deskCoKeyChangedConfirm": {
+    "description": "Title of the extra confirm when the domain's key changed."
+  },
+  "deskCoKeyChangedConfirmBody": "Approve only if you are paying at {domain} right now. The wallet then remembers the new key.",
+  "@deskCoKeyChangedConfirmBody": {
+    "description": "Text of the extra confirm when the domain's key changed.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deskCoExpired": "This request has expired. Nothing was paid.",
+  "@deskCoExpired": {
+    "description": "Shown when a request is opened after its time ran out."
+  },
+  "deskCoNotOpened": "Request not opened",
+  "@deskCoNotOpened": {
+    "description": "Title of the screen shown when the wallet refuses to open a payment request."
+  },
+  "deskCoWhyNoClaim": "A link must say which site made the request. This one does not. Nothing was paid.",
+  "@deskCoWhyNoClaim": {
+    "description": "Why a request from a link is not opened: it names no website."
+  },
+  "deskCoWhyNotChecked": "The wallet could not check {domain}. Nothing was paid. Try again, or ask the shop for a new link.",
+  "@deskCoWhyNotChecked": {
+    "description": "Why a request from a link is not opened: the website's file could not be fetched.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deskCoWhyFalseClaim": "{domain} did not confirm this request. Someone may be pretending to be the site. Nothing was paid.",
+  "@deskCoWhyFalseClaim": {
+    "description": "Why a request is not opened: the website's file does not confirm the signature.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deskCoWhyBadLink": "This link is not a payment request the wallet can read. Nothing was paid.",
+  "@deskCoWhyBadLink": {
+    "description": "Why an epiccash://invoice link is not opened: it is damaged or too long."
+  },
+  "deskCoApproved": "Approved. Waiting for {domain} to complete the payment.",
+  "@deskCoApproved": {
+    "description": "Shown after approving, once the shop took the answer.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deskCoApprovedUnknown": "Approved. Waiting for the shop to complete the payment.",
+  "@deskCoApprovedUnknown": {
+    "description": "Shown after approving a request with no checked domain, once the shop took the answer."
+  },
+  "deskCoReference": "Reference {code}",
+  "@deskCoReference": {
+    "description": "Short code of the payment that the shop's page can show too.",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "deskCoRefusedTitle": "Payment refused",
+  "@deskCoRefusedTitle": {
+    "description": "Title shown when the shop refused the answer."
+  },
+  "deskCoRefusedFinalized": "The shop already took another answer for this order. Your payment was cancelled. Nothing was paid.",
+  "@deskCoRefusedFinalized": {
+    "description": "The shop refused: the order was paid by another answer."
+  },
+  "deskCoRefusedExpired": "The request expired before the shop got the answer. Your payment was cancelled. Nothing was paid.",
+  "@deskCoRefusedExpired": {
+    "description": "The shop refused: the request had expired."
+  },
+  "deskCoRefusedSpent": "The coins of this payment were spent elsewhere. Your payment was cancelled. Nothing was paid.",
+  "@deskCoRefusedSpent": {
+    "description": "The shop refused: the payment's coins are already spent."
+  },
+  "deskCoRefusedBad": "The shop could not use this answer. Your payment was cancelled. Nothing was paid.",
+  "@deskCoRefusedBad": {
+    "description": "The shop refused: the answer was not valid for the order."
+  },
+  "deskCoRefusedCancelled": "The shop cancelled this request. Your payment was cancelled. Nothing was paid.",
+  "@deskCoRefusedCancelled": {
+    "description": "The shop refused: it had cancelled the request before the answer arrived."
+  },
+  "deskCoRefusedOther": "The shop refused the payment. Your payment was cancelled. Nothing was paid.",
+  "@deskCoRefusedOther": {
+    "description": "The shop refused for a reason the wallet does not know."
+  },
+  "deskCoCancelFailed": "The wallet could not cancel the payment. Cancel it in Activity to free your funds.",
+  "@deskCoCancelFailed": {
+    "description": "Shown under a refusal when cancelling the payment failed."
+  },
+  "deskCoCancelPayment": "Cancel payment",
+  "@deskCoCancelPayment": {
+    "description": "Button that cancels a payment whose answer did not reach the shop, so its funds are free again."
+  },
+  "deskCoCancelled": "Your payment was cancelled. Nothing was paid.",
+  "@deskCoCancelled": {
+    "description": "Shown after the payer cancelled a payment whose answer did not reach the shop."
+  },
+  "deskCoTorOnly": "The shop cannot be reached while the wallet uses Tor only. Cancel the payment to free your funds.",
+  "@deskCoTorOnly": {
+    "description": "Shown when the shop's only address can't be used because the wallet sends everything over Tor (the \"Tor only\" mode). Retry cannot help; the payer can cancel."
+  },
+  "deskCoPaymentTo": "Payment to {domain}",
+  "@deskCoPaymentTo": {
+    "description": "Activity row of a paid checkout request from a checked domain.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deskCoPaymentToUnknown": "Payment to unknown requester",
+  "@deskCoPaymentToUnknown": {
+    "description": "Activity row of a paid checkout request with no checked domain."
+  },
+  "deskCoStatusWaiting": "Waiting for the shop",
+  "@deskCoStatusWaiting": {
+    "description": "Status of a checkout payment until the shop completes it."
+  },
+  "deskCoStatusRefused": "Refused",
+  "@deskCoStatusRefused": {
+    "description": "Status of a checkout payment the shop refused."
+  },
+  "deskCoStatusExpired": "Expired",
+  "@deskCoStatusExpired": {
+    "description": "Status of a checkout payment the shop did not complete in time."
+  },
+  "deskCoExpiredDetail": "Expired. The shop did not complete the payment. Your funds are free to spend.",
+  "@deskCoExpiredDetail": {
+    "description": "Detail of a checkout payment that expired."
+  },
+  "deskCoRefusedDetail": "The shop refused this payment. Your funds are free to spend.",
+  "@deskCoRefusedDetail": {
+    "description": "Detail of a checkout payment the shop refused."
+  }
+}

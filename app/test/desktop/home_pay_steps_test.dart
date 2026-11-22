@@ -159,6 +159,26 @@ void main() {
       expect(payStepList(l, _sendToAlice)[1].sub, 'On Epicbox');
       // A file send waits for a response file.
       expect(payStepList(l, _fileSend)[1].sub, l.deskTxStepWaitingFile);
+      // Windows: a send no attempt delivered is still at its start; no one signed.
+      final undelivered = payStepList(
+        l,
+        Tx(
+          id: 9,
+          slateId: 'n6',
+          direction: TxDirection.sent,
+          state: TxState.waitingRecipient,
+          method: TxMethod.epicbox,
+          amount: _epic,
+          fee: 800000,
+          created: DateTime(2026, 10, 21),
+          counterparty: 'esAliceAddress@epicbox.example.org',
+          undelivered: true,
+        ),
+        name: 'Alice',
+      );
+      expect([for (final x in undelivered) x.state], [PayStepState.now, PayStepState.todo, PayStepState.todo, PayStepState.todo, PayStepState.todo]);
+      expect(undelivered[0].sub, l.deskTxStatusUndelivered);
+      expect(undelivered[1].sub, isNull);
       // Confirming: the count shows on the current step.
       final confirming = Tx(
         id: 4,

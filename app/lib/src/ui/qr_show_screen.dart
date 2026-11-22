@@ -976,7 +976,7 @@ class _HidesChip extends StatelessWidget {
       liveRegion: announce,
       label: announce ? l.qrSecondsLeft(qrLowSeconds) : null,
       excludeSemantics: announce,
-      child: KitChip(l.phoneQrHidesIn(secondsLeft), icon: KitIcons.clock, info: low),
+      child: KitChip(l.phoneQrHidesIn(secondsLeft), icon: KitIcons.clock, info: low, tabular: true),
     );
   }
 }

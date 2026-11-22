@@ -6,14 +6,14 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../advanced.dart' show NetworkModeRestricted;
 import '../../devices/device_model.dart';
 import '../../devices/device_service.dart';
 import '../../devices/invite_links_api.dart';
 import '../../devices/phone_devices.dart';
 import '../../l10n.dart';
 import '../../providers.dart';
-import '../../advanced.dart' show NetworkModeRestricted;
-import '../../settings.dart' show appSettingsProvider, networkModeProvider;
+import '../../settings.dart' show networkModeProvider;
 import '../app_dialog.dart';
 import '../badge.dart';
 import '../inline_button.dart';
@@ -66,12 +66,8 @@ List<String> phoneLinkServers(WidgetRef ref) {
   return ref.read(deviceServiceProvider)?.linkServers(defaults) ?? defaults;
 }
 
-/// Nothing goes over Epicbox now (the Epicbox switch off, Node only, Kill switch): the devices
-/// do not sync and none can be linked.
-final phoneDevicesEpicboxOffProvider = Provider<bool>((ref) {
-  final on = ref.watch(appSettingsProvider.select((s) => s.value?.payments.epicbox ?? true));
-  return ref.watch(networkModeProvider).restricted || !on;
-});
+/// Node only or Kill switch is on: mailboxes are off, so the devices do not sync.
+final phoneDevicesOfflineProvider = Provider<bool>((ref) => ref.watch(networkModeProvider).restricted);
 
 /// A name, typed in a dialog; null when cancelled.
 Future<String?> askDeviceName(BuildContext context, String initial) =>

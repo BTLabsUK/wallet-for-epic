@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /// The desktop's pairing state (RFC 0002): the open wallet's [PairingApi] through
-/// [DeskWalletApi.pairing], its records, the requests to its address, its events, and the
-/// name others see. The types are the core's, shared with the phone. Pairing is on for
-/// everyone: there is no switch.
+/// [DeskWalletApi.pairing], its records, its events, and the name others see. The types are
+/// the core's, shared with the phone. Pairing is on for everyone: there is no switch.
 library;
 
 import 'dart:async';
@@ -11,14 +10,13 @@ import 'dart:ui' show Locale;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../advanced.dart' show NetworkModeRestricted;
-import '../../contact_check.dart' show contactsInFlight;
 import '../../log.dart';
-import '../../name_service/payment_refusals.dart' show PairingRefusals, PaymentRefusals;
+import '../../payment_refusals.dart' show PairingRefusals, PaymentRefusals;
 import '../../notice_digest.dart' show NoticeDigest;
-import '../../models.dart' show PairRequest, PairingEndReason, PairingEvent, PairingEventKind, PairingRecord, PairingSlate, PairingState, contactPairingOf, epicboxKey;
+import '../../models.dart' show PairingEndReason, PairingEvent, PairingEventKind, PairingRecord, PairingSlate, PairingState, contactPairingOf;
 import '../../pairing_api.dart';
 import '../../l10n.dart' show AppLocalizations;
-import '../../pairing_providers.dart' show dismissStrangers, repostWaitingSends, requestPassOnProvider;
+import '../../pairing_providers.dart' show repostWaitingSends;
 import '../../pairing_text.dart' show pairingName, pairingStrings, unnamedPeerName;
 import '../../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../../trust/policy.dart';
@@ -46,19 +44,13 @@ final deskPairingApiProvider = Provider<PairingApi>((ref) {
 /// Whether this wallet pairs: Pair, the Pairing block and the trust badges show.
 final deskPairsProvider = Provider<bool>((ref) => ref.watch(deskPairingApiProvider).supported);
 
-/// What reaches the relays now: Offline, Epicbox off (by hand only), or online.
-enum DeskPairNet { online, offline, epicboxOff }
+/// What reaches the mailboxes now: offline by the network mode (by hand only), or online. The
+/// Epicbox switch does not reach them.
+enum DeskPairNet { online, offline }
 
 final deskPairNetProvider = Provider<DeskPairNet>((ref) {
-  final s = ref.watch(deskProvider.select((s) => s.settings));
-  if (s.advanced.networkMode.restricted) return DeskPairNet.offline;
-  return s.payments.epicbox ? DeskPairNet.online : DeskPairNet.epicboxOff;
-});
-
-/// The contacts something is in flight with, as the ids the foreground check reads
-/// ([contactsInFlight]): pairings in progress and contacts LEPIC marks as awaiting.
-final deskContactsInFlightProvider = Provider<List<String>>((ref) {
-  return contactsInFlight(ref.watch(deskPairingsProvider).value ?? const <PairingRecord>[]);
+  final restricted = ref.watch(deskProvider.select((s) => s.settings.advanced.networkMode.restricted));
+  return restricted ? DeskPairNet.offline : DeskPairNet.online;
 });
 
 /// Every pairing, newest first; reloads on every pairing event.
@@ -96,54 +88,6 @@ class DeskPairings extends AsyncNotifier<List<PairingRecord>> {
 /// [PairingRefusals] over the open wallet's pairings, for [paymentRefusalsProvider]; none while
 /// they load.
 final deskPairingRefusalsProvider = Provider<PaymentRefusals>((ref) => PairingRefusals(ref.watch(deskPairingsProvider).value ?? const []));
-
-/// The Epicbox keys of the desktop's address book, or null while it is unknown: not loaded
-/// yet ([contacts] null) or [closed] (the shared book has no key for this wallet yet).
-Set<String>? deskContactKeysOf(List<Contact>? contacts, {bool closed = false}) => closed || contacts == null
-    ? null
-    : {
-        for (final c in contacts)
-          if (c.epicbox case final a? when a.trim().isNotEmpty) epicboxKey(a),
-      };
-
-/// The requests to pair that came to this wallet's address, from contacts only, newest
-/// first; reloads on every pairing event and when the address book loads. Strangers' requests
-/// are dismissed ([dismissStrangers]) once the book is known: while it loads or is closed,
-/// every request is kept and none is listed.
-final deskPairRequestsProvider = AsyncNotifierProvider<DeskPairRequests, List<PairRequest>>(DeskPairRequests.new);
-
-class DeskPairRequests extends AsyncNotifier<List<PairRequest>> {
-  @override
-  Future<List<PairRequest>> build() async {
-    final api = ref.watch(deskPairingApiProvider);
-    if (!api.supported) return const [];
-    final sub = api.events().listen((_) => ref.invalidateSelf());
-    ref.onDispose(sub.cancel);
-    final keys = deskContactKeysOf(
-      ref.watch(deskProvider.select((s) => s.contacts)),
-      closed: ref.watch(deskProvider.select((s) => s.status?.contactsClosed ?? false)),
-    );
-    final all = await api.requests();
-    if (keys == null) return const [];
-    unawaited(dismissStrangers(api, keys, all, passOn: ref.read(requestPassOnProvider).run));
-    return requestsFromContacts(all, keys).reversed.toList();
-  }
-
-  Future<void> reload() async {
-    ref.invalidateSelf();
-    try {
-      await future;
-    } on Object {
-      // Disposed meanwhile: nothing to show it to.
-    }
-  }
-}
-
-/// The contact a request came from, by the key of its address, or null.
-Contact? deskContactOfRequest(Iterable<Contact> contacts, PairRequest r) {
-  final key = epicboxKey(r.fromAddress);
-  return contacts.where((c) => c.epicbox != null && epicboxKey(c.epicbox!) == key).firstOrNull;
-}
 
 /// The pairing the contact [contactId] uses ([contactPairingOf]), or null.
 final deskContactPairingProvider = Provider.family<PairingRecord?, String>(
@@ -240,8 +184,8 @@ final deskPairingNameProvider = Provider.family<String, String>((ref, id) {
   return deskPairingName(r, ref.watch(deskProvider.select((s) => s.contacts)), l: pairingStrings(locale));
 });
 
-/// The paired contact and purpose of the transaction with slate [slateId] (a withdrawal from
-/// an exchange, ...), or null; read again on every pairing event.
+/// The paired contact and purpose of the transaction with slate [slateId], or null; read
+/// again on every pairing event.
 final deskPairingSlateProvider = FutureProvider.autoDispose.family<PairingSlate?, String>((ref, slateId) async {
   final api = ref.watch(deskPairingApiProvider);
   if (!api.supported) return null;
@@ -309,12 +253,6 @@ final deskContactRelationshipProvider = Provider.family<Relationship, String>((r
   );
 });
 
-/// What the contact's Epicbox key has shown it can do (LEPIC's `peer_compat`), or null.
-final deskPeerCompatProvider = FutureProvider.autoDispose.family<PeerCompat?, String>((ref, address) async {
-  if (address.trim().isEmpty) return null;
-  return ref.watch(deskApiProvider).peerCompat(address);
-});
-
 /// The pairings whose wait is up in a dialog (the answerer's wait for the confirm): a
 /// confirmation for one of them, pasted or offered, leaves the next step to that dialog.
 final Set<String> deskPairingStepsOnScreen = {};
@@ -328,7 +266,6 @@ Future<T> deskPairingCall<T>(WidgetRef ref, Future<T> Function(PairingApi api) c
     rethrow;
   } finally {
     unawaited(ref.read(deskPairingsProvider.notifier).reload());
-    unawaited(ref.read(deskPairRequestsProvider.notifier).reload());
   }
 }
 

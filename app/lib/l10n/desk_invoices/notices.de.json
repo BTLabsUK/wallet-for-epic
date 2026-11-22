@@ -1,10 +1,15 @@
 {
   "deskInvNoticePaid": "{payer} hat {amount} EPIC bezahlt.",
-  "deskInvNoticeDeclined": "{payer} hat Ihre Rechnung abgelehnt.",
-  "deskInvNoticeIssuedExpired": "Eine von Ihnen ausgestellte Rechnung ist unbezahlt abgelaufen.",
+  "deskInvNoticeDeclined": "{payer} hat die Rechnung abgelehnt.",
+  "deskInvNoticeIssuedExpired": "Eine ausgestellte Rechnung ist unbezahlt abgelaufen.",
   "deskInvNoticeWithdrawn": "{service} hat eine Rechnung zurückgezogen, bevor Sie sie beantwortet haben.",
   "deskInvNoticeExpired": "Eine Rechnung ist abgelaufen, bevor Sie sie beantwortet haben.",
-  "deskInvNoticeUnknownPayment": "Eine Zahlung für eine Rechnung, die dieses Gerät nicht ausgestellt hat, ist eingetroffen. Sie bleibt einen Tag lang auf dem Server für Ihr anderes Gerät mit dieser Wallet: Öffnen Sie die Wallet dort, um sie abzuschließen.",
-  "deskInvNoticeUnknownAnswer": "Eine Antwort auf eine Zahlung, die dieses Gerät nicht gesendet hat, ist eingetroffen. Sie bleibt einen Tag lang auf dem Server für Ihr anderes Gerät mit dieser Wallet: Öffnen Sie die Wallet dort, um sie abzuschließen.",
-  "deskInvNoticeReceiveSuperseded": "Ihr anderes Gerät mit dieser Wallet hat eine Zahlung angenommen, die auch dieses Gerät empfangen hat. Tippen Sie auf „Guthaben neu prüfen“, um sie hier zu sehen."
+  "deskInvNoticeUnknownPayment": "Eine Zahlung für eine Rechnung, die dieses Gerät nicht ausgestellt hat, ist eingetroffen. Sie bleibt einen Tag auf dem Epicbox-Server: Öffnen Sie diese Wallet auf dem anderen Gerät, um sie abzuschließen.",
+  "deskInvNoticeUnknownAnswer": "Eine Antwort auf eine Zahlung, die dieses Gerät nicht gesendet hat, ist eingetroffen. Sie bleibt einen Tag auf dem Epicbox-Server: Öffnen Sie diese Wallet auf dem anderen Gerät, um sie abzuschließen.",
+  "deskInvNoticeReceiveSuperseded": "Ein anderes Gerät mit dieser Wallet hat eine Zahlung angenommen, die auch dieses Gerät gerade empfangen hat. Mit „Guthaben neu prüfen“ erscheint sie hier.",
+  "deskInvNoticeSendDeclined": "Der Empfänger hat eine Zahlung abgelehnt. Es wurde nichts bezahlt, und die Coins sind wieder verfügbar.",
+  "deskInvNoticePaymentRefused": "Eine eingehende Zahlung wurde abgewiesen: Diese Wallet hat zu viele Zahlungen, die noch auf den Abschluss durch die Absender warten. Sie kann erneut gesendet werden, sobald einige davon abgeschlossen sind.",
+  "deskInvNoticePaymentRefusedSender": "Eine eingehende Zahlung wurde abgewiesen: Zu viele Zahlungen desselben Absenders warten noch auf diesen Absender. Sie kann erneut gesendet werden, sobald einige davon abgeschlossen sind.",
+  "deskInvNoticePaymentRefusedFrom": "Eine Zahlung von {who} wurde abgewiesen: Diese Wallet hat zu viele Zahlungen, die noch auf den Abschluss durch die Absender warten. Sie kann erneut gesendet werden, sobald einige davon abgeschlossen sind.",
+  "deskInvNoticePaymentRefusedSenderFrom": "Eine Zahlung von {who} wurde abgewiesen: Zu viele Zahlungen dieses Absenders warten noch auf den Absender. Sie kann erneut gesendet werden, sobald einige davon abgeschlossen sind."
 }

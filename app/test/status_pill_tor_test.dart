@@ -127,4 +127,13 @@ void main() {
       const Size.square(KitStatusPill.modeMarkSize),
     );
   });
+
+  testWidgets('the largest text: the word stays inside the pill', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3.2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(_app(NetworkMode.standard));
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(_pill).height, Kit.pill);
+    expect(tester.getSize(find.text('Ready')).height, lessThanOrEqualTo(Kit.pill));
+  });
 }

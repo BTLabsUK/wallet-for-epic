@@ -64,8 +64,9 @@ class HomeChart extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(l.deskOvLast30, style: ts.small.copyWith(color: c.dim)),
-            Text('+${formatEpicL(l, d.inSum)} ${l.deskOvIn}', style: ts.mono(size: Fs.xs, color: c.ok)),
-            Text('−${formatEpicL(l, d.outSum)} ${l.deskOvOut}', style: ts.mono(size: Fs.xs, color: c.txSent)), // l10n-ok: the minus sign
+            // A sum of zero carries no sign.
+            Text('${d.inSum == 0 ? '' : '+'}${formatEpicL(l, d.inSum)} ${l.deskOvIn}', style: ts.mono(size: Fs.xs, color: c.ok)),
+            Text('${d.outSum == 0 ? '' : '−'}${formatEpicL(l, d.outSum)} ${l.deskOvOut}', style: ts.mono(size: Fs.xs, color: c.txSent)), // l10n-ok: the minus sign
           ],
         ),
         SizedBox(height: Sp.x3),

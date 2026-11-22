@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /// What the status places say about the wallet's message checks, on phone and desktop: one
 /// headline ("Checking messages", "Checked 2 min ago", what could not be reached), a folded
-/// summary of what the last check found ("3 read · 2 waiting · 1 to look at") and, unfolded,
+/// summary of what the last check found ("2 waiting · 1 to look at") and, unfolded,
 /// what could not be reached and why, with Retry, then one line per finding in three groups,
 /// each only when it is not zero. The widgets differ
 /// per platform; the words and the grouping are here.
@@ -16,9 +16,7 @@ import '../text_join.dart';
 enum CheckItemKind {
   unreachedPayments(CheckGroup.unreached),
   unreachedContacts(CheckGroup.unreached),
-  read(CheckGroup.read),
   held(CheckGroup.waiting),
-  more(CheckGroup.waiting),
   unreadable(CheckGroup.problems);
 
   const CheckItemKind(this.group);
@@ -27,11 +25,11 @@ enum CheckItemKind {
 }
 
 /// The groups of the details: what could not be reached (a failure the user hears about),
-/// what came in, what waits on the relay, what needs a look.
-enum CheckGroup { unreached, read, waiting, problems }
+/// what waits on the relay, what needs a look.
+enum CheckGroup { unreached, waiting, problems }
 
-/// One finding: its kind, how many (1 for [CheckItemKind.more], which has no count), the line
-/// and, for a problem, the quiet line under it that says why.
+/// One finding: its kind, how many, the line and, for a problem, the quiet line under it that
+/// says why.
 typedef CheckItem = ({CheckItemKind kind, int count, String text, String? why});
 
 /// How the headline reads: a check running, a failure the user hears about
@@ -84,16 +82,14 @@ MessageCheckView messageCheckView(AppLocalizations l, MessageCheck check) {
           CheckSource.drain => (kind: CheckItemKind.unreachedPayments, count: 1, text: l.msgCheckFailedWhatPayments, why: describeError(l, f.error)),
           CheckSource.collect => (kind: CheckItemKind.unreachedContacts, count: 1, text: l.msgCheckFailedWhatContacts, why: describeError(l, f.error)),
         },
-      if (o.messages > 0) (kind: CheckItemKind.read, count: o.messages, text: l.msgCheckItemRead(o.messages), why: null),
       if (o.held > 0) (kind: CheckItemKind.held, count: o.held, text: l.msgCheckItemHeld(o.held), why: null),
-      if (o.capped > 0) (kind: CheckItemKind.more, count: 1, text: l.msgCheckItemMore, why: null),
       if (o.unreadable > 0) (kind: CheckItemKind.unreadable, count: o.unreadable, text: l.msgCheckItemUnreadable(o.unreadable), why: l.msgCheckWhyUnreadableOpen),
     ],
   );
 }
 
 /// The headline for [view] at [now]: "Checking messages", what could not be reached and what
-/// may wait ("Can't reach Epicbox · payments may wait"), "Checked 2 min ago" (the age in
+/// may wait ("Cannot reach Epicbox · payments may wait"), "Checked 2 min ago" (the age in
 /// minutes, hours or days) or "Not checked yet".
 String messageCheckHeadline(AppLocalizations l, MessageCheckView view, DateTime now) => switch (view.head) {
   CheckHead.checking => l.msgChecking,
@@ -111,18 +107,15 @@ String messageCheckedAgo(AppLocalizations l, Duration since) {
   return l.msgCheckedDaysAgo(d.inDays);
 }
 
-/// The folded summary of [view]'s findings: "3 read · 2 waiting · 1 to look at", each part
+/// The folded summary of [view]'s findings: "2 waiting · 1 to look at", each part
 /// only when it is not zero; empty when nothing was found. Under a failed headline, when the
 /// last good check was ("Checked 2 h ago") leads, given [now].
 String messageCheckSummary(AppLocalizations l, MessageCheckView view, {DateTime? now}) {
-  final read = view.of(CheckGroup.read).fold(0, (a, i) => a + i.count);
   final held = view.items.where((i) => i.kind == CheckItemKind.held).fold(0, (a, i) => a + i.count);
-  final more = view.items.any((i) => i.kind == CheckItemKind.more);
   final problems = view.problems;
   return metaLine([
     if (view.head == CheckHead.failed && view.checkedAt != null && now != null) messageCheckedAgo(l, now.difference(view.checkedAt!)),
-    if (read > 0) l.msgCheckSumRead(read),
-    if (held > 0) l.msgCheckSumWaiting(held) else if (more) l.msgCheckSumMore,
+    if (held > 0) l.msgCheckSumWaiting(held),
     if (problems > 0) l.msgCheckSumProblems(problems),
   ], whole: true);
 }
@@ -130,7 +123,6 @@ String messageCheckSummary(AppLocalizations l, MessageCheckView view, {DateTime?
 /// The group's small heading.
 String checkGroupLabel(AppLocalizations l, CheckGroup group) => switch (group) {
   CheckGroup.unreached => l.msgCheckGroupFailed,
-  CheckGroup.read => l.msgCheckGroupRead,
   CheckGroup.waiting => l.msgCheckGroupWaiting,
   CheckGroup.problems => l.msgCheckGroupProblems,
 };

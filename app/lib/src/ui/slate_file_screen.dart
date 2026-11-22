@@ -25,6 +25,7 @@ import 'common.dart';
 import 'file_exchange_help.dart' show FileExchangeRole, showFileExchangeHelp;
 import 'file_flow_pages.dart';
 import 'kit/kit_button.dart';
+import 'kit/kit_copy.dart';
 import 'kit/kit_group.dart';
 import 'kit/kit_headers.dart';
 import 'kit/kit_hero_amount.dart';
@@ -112,6 +113,10 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
   /// What went wrong, worded when shown: the file is checked from [initState], before the
   /// screen's strings can be read.
   String Function(AppLocalizations l)? _error;
+
+  /// The file answers another payment than the one it was opened for: its amount and fee are
+  /// not this wallet's payment, so the page shows only the refusal.
+  bool _wrongPayment = false;
   bool _busy = false;
 
   /// The signed answer, once made, so it can be handed over again. A repeat carries the answer
@@ -259,6 +264,7 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
   Future<void> _read() async {
     SlateInfo? info;
     String Function(AppLocalizations l)? error;
+    var wrongPayment = false;
     if (await _epic1Gate()) return;
     if (!await _open()) {
       if (mounted) setState(() => _reading = false);
@@ -268,10 +274,17 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
       info = _sealedInfo ?? await ref.read(walletServiceProvider).inspectSlate(json: _file.json);
       final expected = widget.expectedSlateId;
       if (expected != null && info.slateId != expected) {
+        wrongPayment = true;
         error = (l) =>
             widget.scanned ? l.slateWrongPaymentQr : l.slateWrongPayment;
       } else if (info.stage == SlateStage.request || info.stage == SlateStage.requestAnswer) {
         error = await _requestProblem(info);
+      } else if (info.stage == SlateStage.response && await _sendCancelled(info.slateId)) {
+        error = (l) => l.slateRefusedCancelled;
+      } else if (info.stage == SlateStage.send && await _ownSend(info.slateId)) {
+        // Refused here as the Accept path would, before "Someone is paying you" shows.
+        error = widget.scanned ? (l) => l.errorInvalidSlate : (l) => l.slateRefusedAlready;
+        info = null; // no accept screen under the refusal
       }
     } catch (e) {
       error = e is WalletError
@@ -288,7 +301,43 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
       _reading = false;
       _info = info;
       _error = error;
+      _wrongPayment = wrongPayment;
     });
+  }
+
+  /// Whether the response answers a send this wallet cancelled: refused before Finish payment
+  /// is offered. A payment the list does not hold is left to finishing, which says why.
+  Future<bool> _sendCancelled(String slateId) async {
+    final session = ref.read(sessionProvider);
+    if (session == null || slateId.isEmpty) return false;
+    try {
+      final txs = await session.transactions(refresh: false);
+      return txs.any((t) => t.slateId == slateId && t.kind == TxKind.sentCancelled);
+    } on WalletError catch (_) {
+      return false;
+    }
+  }
+
+  /// Whether a payment file (S1) carries the id of a send this wallet made. LEPIC's one
+  /// exception, an S1 that is the send's own, delivered to an address and still open, is
+  /// kept: the tx record's transport tells how it went. A received row never counts (the same
+  /// S1 again is answered with the stored response). A lookup error is left to Accept.
+  Future<bool> _ownSend(String slateId) async {
+    final session = ref.read(sessionProvider);
+    if (session == null || slateId.isEmpty) return false;
+    try {
+      final txs = await session.transactions(refresh: false);
+      return txs.any((t) {
+        if (t.slateId != slateId || t.source != TxSource.wallet) return false;
+        if (t.kind == TxKind.sentCancelled) return true;
+        if (t.kind != TxKind.sent) return false;
+        final open = t.status == TxStatus.awaitingRecipient;
+        const delivered = {'epicbox', 'http', 'tor'};
+        return !(open && delivered.contains(t.transport));
+      });
+    } on WalletError catch (_) {
+      return false;
+    }
   }
 
   /// Why a payment request file, or the answer to one, cannot be acted on here; null when it
@@ -359,7 +408,8 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
     try {
       if (await action(session)) container.invalidate(homeProvider);
     } catch (error) {
-      if (mounted) setState(() => _error = (l) => describeError(l, error));
+      // A refused file says why where the wallet named the reason; a scanned code has no file.
+      if (mounted) setState(() => _error = (l) => (widget.scanned ? null : slateRefusalText(l, error)) ?? describeError(l, error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -765,15 +815,18 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
                 style: KitType.rowTitle.copyWith(fontSize: 20, color: t.text),
               ),
               const SizedBox(height: 14),
-              KitHeroAmount(amount: amount, unit: epicUnit),
-              const SizedBox(height: 10),
-              FileInfoLine(
-                info.stage == SlateStage.requestAnswer
-                    ? l.slateIncomingRequestAnswer(epicExact(l, info.amount))
-                    : l.slateIncomingResponse(epicExact(l, info.amount), epicExact(l, info.fee)),
-                bare: true,
-              ),
-              const SizedBox(height: 16),
+              // iOS: another payment's file does not name this wallet's payment.
+              if (!_wrongPayment) ...[
+                KitHeroAmount(amount: amount, unit: epicUnit),
+                const SizedBox(height: 10),
+                FileInfoLine(
+                  info.stage == SlateStage.requestAnswer
+                      ? l.slateIncomingRequestAnswer(epicExact(l, info.amount))
+                      : l.slateIncomingResponse(epicExact(l, info.amount), epicExact(l, info.fee)),
+                  bare: true,
+                ),
+                const SizedBox(height: 16),
+              ],
               if (message != null) ...[
                 KitGroup(
                   margin: EdgeInsets.zero,
@@ -1045,12 +1098,11 @@ class SlateFileButtons extends ConsumerWidget {
       done: l.slateSaved(name),
     );
     final copy = copyable || framed
-        ? KitButton(
-            icon: KitIcons.copy,
+        ? KitCopyButton(
+            text: () => json,
+            secret: true,
             label: framed ? l.phoneFileCopyText : l.slateCopyReply,
-            kind: KitButtonKind.quiet,
             semanticsId: TrustIds.fileCopy,
-            onPressed: () => copySecretText(context, json, l.slateCopied),
           )
         : null;
     final share = files.canShare

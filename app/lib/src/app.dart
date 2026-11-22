@@ -159,7 +159,7 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     if (!paused || context == null) return;
     ref
         .read(noticeProvider.notifier)
-        .show(context.l10n.scanResumedNotice, level: NoticeLevel.info);
+        .show(context.l10n.scanResumedNotice, level: NoticeLevel.info, event: true);
   }
 
   /// Payments that reached the payments address while the app was away are finalized on
@@ -188,8 +188,6 @@ class _WalletAppState extends ConsumerState<WalletApp> {
   /// listener reconnects too: its socket may be dead without the state saying so.
   void _wakeListener(bool longAway) {
     unawaited(ref.read(nodeRecheckProvider.notifier).recheck('resume'));
-    // The contacts' push sessions start again: the sockets may have gone with the background.
-    if (ref.read(sessionProvider) != null) unawaited(ref.read(epicboxMuxProvider)?.startContacts() ?? Future<void>.value());
     if (!ref.exists(listenerProvider)) return;
     unawaited(ref.read(listenerProvider.notifier).wake('resume', stale: longAway));
   }

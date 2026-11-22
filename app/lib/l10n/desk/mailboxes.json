@@ -1,0 +1,222 @@
+{
+  "deskMbTitle": "Mailboxes",
+  "@deskMbTitle": {
+    "description": "Title of the epic1 mailbox list: Settings row, section, sheet and Home notice action."
+  },
+  "deskMbHelpSem": "About mailboxes",
+  "@deskMbHelpSem": {
+    "description": "Screen reader label of the info button beside the Mailboxes title."
+  },
+  "deskMbFieldLabel": "Mailbox",
+  "@deskMbFieldLabel": {
+    "description": "Label of the field that filters the mailbox list or adds a mailbox."
+  },
+  "deskMbReadsAll": "This wallet reads every mailbox in the list.",
+  "@deskMbReadsAll": {
+    "description": "Line under the mailbox field."
+  },
+  "deskMbCount": "{n} of {limit} mailboxes",
+  "@deskMbCount": {
+    "description": "Foot line of the Mailboxes list, phone sheet and desktop Settings: how many mailboxes the list holds, of the most it may hold. {limit} is that maximum (16), so the noun follows it.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "deskMbProbeTls": "Secure connection",
+  "@deskMbProbeTls": {
+    "description": "Step of the test run before a mailbox is added: the TLS connection."
+  },
+  "deskMbProbeGreeting": "Epicmail greeting",
+  "@deskMbProbeGreeting": {
+    "description": "Step of the mailbox test: the server answers as an Epicmail mailbox."
+  },
+  "deskMbProbePush": "Push",
+  "@deskMbProbePush": {
+    "description": "Step of the mailbox test: the mailbox offers to tell the wallet when mail arrives."
+  },
+  "deskMbProbeOk": "OK",
+  "@deskMbProbeOk": {
+    "description": "Result of a mailbox test step: passed."
+  },
+  "deskMbProbeNoAnswer": "No answer",
+  "@deskMbProbeNoAnswer": {
+    "description": "Result of a mailbox test step: the server did not answer."
+  },
+  "deskMbProbeNotOffered": "Not offered",
+  "@deskMbProbeNotOffered": {
+    "description": "Result of the Push step: the mailbox does not offer push."
+  },
+  "deskMbProbeNotChecked": "Not checked",
+  "@deskMbProbeNotChecked": {
+    "description": "Result of a mailbox test step the test did not reach because an earlier one failed."
+  },
+  "deskMbProbeLine": "{step}: {result}",
+  "@deskMbProbeLine": {
+    "description": "One mailbox test step with its result on desktop, e.g. \"Push: Not offered\".",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      },
+      "result": {
+        "type": "String"
+      }
+    }
+  },
+  "deskMbProbeFailedTitle": "{host} did not pass the test",
+  "@deskMbProbeFailedTitle": {
+    "description": "Title of the test block when a mailbox failed a step.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "deskMbProbeFailedText": "It can still be added. Its state shows in the list.",
+  "@deskMbProbeFailedText": {
+    "description": "Text under a failed mailbox test."
+  },
+  "deskMbAddAnyway": "Add anyway",
+  "@deskMbAddAnyway": {
+    "description": "Button that adds a mailbox that failed the test."
+  },
+  "deskMbStateOk": "Connected · push on",
+  "@deskMbStateOk": {
+    "description": "Mailbox state: connected, the mailbox tells the wallet when mail arrives."
+  },
+  "deskMbStateNoPush": "Connected · no push",
+  "@deskMbStateNoPush": {
+    "description": "Mailbox state: connected, the wallet asks for mail now and then."
+  },
+  "deskMbStateNoMux": "No push · not used",
+  "@deskMbStateNoMux": {
+    "description": "Mailbox state: the mailbox answers but offers no push, so the wallet does not use it (nothing is sent to it or read from it). Shown as the row's state in the mailbox list."
+  },
+  "deskMbStateDown": "Not answering · {n, plural, one{1 failure} other{{n} failures}}",
+  "@deskMbStateDown": {
+    "description": "Mailbox state: failing, with the count of failures in a row.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "deskMbStateConnecting": "Connecting…",
+  "@deskMbStateConnecting": {
+    "description": "Mailbox state: not tried yet in this session."
+  },
+  "deskMbLastSuccess": "Last success {when}",
+  "@deskMbLastSuccess": {
+    "description": "Mailbox the user added: when the wallet last read it, e.g. \"2 h ago\".",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "deskMbLastSuccessBy": "{operator} · Last success {when}",
+  "@deskMbLastSuccessBy": {
+    "description": "Default mailbox: who runs it and when the wallet last read it.",
+    "placeholders": {
+      "operator": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "deskMbNoSuccessYet": "No success yet",
+  "@deskMbNoSuccessYet": {
+    "description": "Mailbox the wallet has not read yet."
+  },
+  "deskMbNotAnAddress": "Not a mailbox address. Use host or host:port.",
+  "@deskMbNotAnAddress": {
+    "description": "Refusal: the typed text is not a host."
+  },
+  "deskMbRefusedLocal": "Not added: other wallets cannot reach a mailbox at a local or private address.",
+  "@deskMbRefusedLocal": {
+    "description": "Refusal: the typed mailbox is on a local or private address."
+  },
+  "deskMbFull": "The list is full. Remove one first.",
+  "@deskMbFull": {
+    "description": "Refusal: the mailbox list has 16 entries."
+  },
+  "deskMbLastDefaultTitle": "Remove the last default mailbox?",
+  "@deskMbLastDefaultTitle": {
+    "description": "Question before removing the last default mailbox while added ones remain."
+  },
+  "deskMbLastDefaultText": "Without a default mailbox, only wallets that list one of this wallet’s mailboxes can pay it. Paying an epic1 link then asks for the recipient’s mailbox.",
+  "@deskMbLastDefaultText": {
+    "description": "Text of the question before removing the last default mailbox."
+  },
+  "deskMbNoneReachableTitle": "No mailbox can be reached",
+  "@deskMbNoneReachableTitle": {
+    "description": "Home notice title: every mailbox in the list is failing."
+  },
+  "deskMbNoneReachableText": "Payments and messages wait until one answers.",
+  "@deskMbNoneReachableText": {
+    "description": "Home notice text: every mailbox in the list is failing."
+  },
+  "deskMbHelp1": "A mailbox is a server that holds payments and messages until this wallet reads them.",
+  "@deskMbHelp1": {
+    "description": "Mailboxes help, paragraph 1."
+  },
+  "deskMbHelp2": "The wallet reads every mailbox in the list. Two wallets need one mailbox in common to reach each other.",
+  "@deskMbHelp2": {
+    "description": "Mailboxes help, paragraph 2."
+  },
+  "deskMbHelp3": "A mailbox that stops answering stays in the list. The other mailboxes carry the mail meanwhile.",
+  "@deskMbHelp3": {
+    "description": "Mailboxes help, paragraph 3."
+  },
+  "deskMbHelp4": "No push: the mailbox did not offer to tell the wallet when mail arrives. The wallet asks again later.",
+  "@deskMbHelp4": {
+    "description": "Mailboxes help, paragraph 4."
+  },
+  "deskMbHelp5": "The legacy Epicbox address has its own server setting.",
+  "@deskMbHelp5": {
+    "description": "Mailboxes help, paragraph 5."
+  },
+  "deskRecvNoMailbox": "No mailbox can be reached.",
+  "@deskRecvNoMailbox": {
+    "description": "Receive line under the epic1 address: every mailbox in the list is failing. A link \"Mailboxes\" follows."
+  },
+  "deskNsmTitle": "No shared mailbox",
+  "@deskNsmTitle": {
+    "description": "Title of the step shown when an epic1 payment found no default mailbox in the payer's list."
+  },
+  "deskNsmBody": "Nothing was sent. This wallet lists no default mailbox. Payer and recipient need one mailbox in common.",
+  "@deskNsmBody": {
+    "description": "Text of the no shared mailbox step."
+  },
+  "deskNsmFieldLabel": "Recipient’s mailbox",
+  "@deskNsmFieldLabel": {
+    "description": "Label of the field for the recipient's mailbox."
+  },
+  "deskNsmFieldHint": "host or host:port",
+  "@deskNsmFieldHint": {
+    "description": "Placeholder of the recipient's mailbox field."
+  },
+  "deskNsmFieldHelp": "It is added to this wallet’s mailbox list.",
+  "@deskNsmFieldHelp": {
+    "description": "Line under the recipient's mailbox field."
+  },
+  "deskNsmDefaults": "Default mailboxes",
+  "@deskNsmDefaults": {
+    "description": "Group of the default mailboxes; a press writes the host into the field."
+  },
+  "deskNsmAddAndPay": "Add and pay",
+  "@deskNsmAddAndPay": {
+    "description": "Button: add the mailbox, then pay again."
+  },
+  "deskNsmAddAnywayAndPay": "Add anyway and pay",
+  "@deskNsmAddAnywayAndPay": {
+    "description": "Button after a failed mailbox test: add it anyway, then pay again."
+  }
+}

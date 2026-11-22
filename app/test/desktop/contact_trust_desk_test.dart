@@ -12,7 +12,6 @@ import 'package:epic_wallet/src/desktop/screens/wallet/tx_detail.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings, localDayMonth;
-import 'package:epic_wallet/src/trust/policy.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,13 +66,12 @@ Future<void> _real(WidgetTester tester, [int ms = 400]) async {
   }
 }
 
-Future<Contact> _open(WidgetTester tester, Widget Function(Contact anna) screen, {PeerCompat? learned, DateTime? lastSealedIn}) async {
+Future<Contact> _open(WidgetTester tester, Widget Function(Contact anna) screen, {DateTime? lastSealedIn}) async {
   tester.view.physicalSize = const Size(1280, 1100);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   _mock = _Desk();
   final anna = (await _mock.contacts()).firstWhere((c) => c.id == 'c1');
-  if (learned != null) _mock.peerCompats[anna.epicbox!] = learned;
   if (lastSealedIn != null) {
     final r = (await _mock.pairing.pairings()).firstWhere((r) => r.id == mockAnnaPairing);
     _mock.pairing.seed(r.copyWith(lastSealedIn: lastSealedIn));
@@ -107,26 +105,15 @@ void main() {
   setUpAll(initializeDateFormatting);
 
   group('the contact line', () {
-    testWidgets('answered by another wallet app: a line, the badge stays', (tester) async {
-      final anna = await _open(
-        tester,
-        _contacts,
-        learned: PeerCompat(lastMarkedAt: _ago(const Duration(days: 40)), lastUnmarkedAt: _ago(const Duration(days: 1))),
-      );
-      expect(tester.widget<Text>(find.byKey(deskContactTrustLineKey)).data, _l.trustLineOtherApp(anna.name));
-      expect(find.text(_l.trustVerified), findsWidgets);
-      await _end(tester);
-    });
-
     testWidgets('not heard for 90 days: the date of the latest sign of life', (tester) async {
       final sealed = _ago(const Duration(days: 95));
-      final anna = await _open(tester, _contacts, learned: PeerCompat(lastMarkedAt: _ago(const Duration(days: 100))), lastSealedIn: sealed);
+      final anna = await _open(tester, _contacts, lastSealedIn: sealed);
       expect(tester.widget<Text>(find.byKey(deskContactTrustLineKey)).data, _l.trustLineNotHeard(anna.name, localDayMonth(_l, sealed)));
       await _end(tester);
     });
 
-    testWidgets('nothing learned, or a fresh key: no line', (tester) async {
-      await _open(tester, _contacts, learned: PeerCompat(lastMarkedAt: _ago(const Duration(days: 5))));
+    testWidgets('heard from 5 days ago: no line', (tester) async {
+      await _open(tester, _contacts, lastSealedIn: _ago(const Duration(days: 5)));
       expect(find.byKey(deskContactTrustLineKey), findsNothing);
       await _end(tester);
     });

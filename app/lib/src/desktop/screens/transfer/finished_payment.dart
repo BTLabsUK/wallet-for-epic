@@ -64,18 +64,7 @@ class FinishedPaymentActions extends ConsumerWidget {
             if (path != null && context.mounted) showEToast(context, l.finishedSaved(name), tone: ETone.ok);
           },
         ),
-        EButton(
-          key: const ValueKey('tx-finished-copy'),
-          label: l.commonCopy,
-          icon: EIcons.copy,
-          size: EBtnSize.sm,
-          onPressed: () async {
-            final t = await text();
-            if (t == null || !context.mounted) return;
-            await Clipboard.setData(ClipboardData(text: t));
-            if (context.mounted) showEToast(context, l.slateCopied, tone: ETone.ok);
-          },
-        ),
+        ECopyButton(key: const ValueKey('tx-finished-copy'), read: text, label: l.commonCopy, withLabel: true, kind: EBtnKind.secondary, size: EBtnSize.sm),
         EButton(
           key: const ValueKey('tx-finished-qr'),
           label: l.qrShow,
@@ -139,14 +128,6 @@ class _FinishedNotPostedPanelState extends ConsumerState<FinishedNotPostedPanel>
     }
   }
 
-  Future<void> _copy() async {
-    final l = context.l10n;
-    final text = await _text();
-    if (text == null || !mounted) return;
-    await Clipboard.setData(ClipboardData(text: text));
-    if (mounted) showEToast(context, l.slateCopied, tone: ETone.ok);
-  }
-
   Future<void> _showQr() async {
     final text = await _text();
     if (text == null || !mounted) return;
@@ -164,7 +145,7 @@ class _FinishedNotPostedPanelState extends ConsumerState<FinishedNotPostedPanel>
       body: _error == null ? null : Text(_error!, key: const ValueKey('finished-error'), style: context.ts.small.copyWith(color: c.dim)),
       actions: [
         EButton.primary(key: const ValueKey('finished-save'), label: l.finishedSaveFile, icon: EIcons.fileDown, busy: _busy, onPressed: _busy ? null : _save),
-        EButton(key: const ValueKey('finished-copy'), label: l.commonCopy, icon: EIcons.copy, onPressed: _busy ? null : _copy),
+        ECopyButton(key: const ValueKey('finished-copy'), read: _busy ? null : _text, label: l.commonCopy, withLabel: true, kind: EBtnKind.secondary, size: EBtnSize.md),
         EButton(key: const ValueKey('finished-qr'), label: l.qrShow, icon: EIcons.qr, onPressed: _busy ? null : _showQr),
         ...widget.actions,
       ],

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-/// The phone's pairing state (RFC 0002): the open wallet's [PairingApi], its records, the
-/// requests that came to its address, its events, and what the screens need around them.
-/// Empty while the wallet is locked or its core does not pair, so nothing pairing-related
-/// shows then. Pairing is on for everyone: there is no switch.
+/// The phone's pairing state (RFC 0002): the open wallet's [PairingApi], its records, its
+/// events, and what the screens need around them. Empty while the wallet is locked or its
+/// core does not pair, so nothing pairing-related shows then. Pairing is on for everyone: there is no switch.
 library;
 
 import 'dart:async';
@@ -10,10 +9,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'advanced.dart' show NetworkMode;
-import 'contact_check.dart' show contactsInFlight;
 import 'contacts.dart';
 import 'log.dart' show logWarn;
-import 'name_service/payment_refusals.dart' show PairingRefusals, PaymentRefusals;
+import 'payment_refusals.dart' show PairingRefusals, PaymentRefusals;
 import 'pairing_text.dart' show pairingName, pairingStrings, unnamedPeerName;
 import 'providers.dart';
 import 'settings.dart';
@@ -44,14 +42,14 @@ final pairingApiProvider = Provider<PairingApi>((ref) {
 /// Whether this wallet pairs: the screens show Pair, the Pairing block and the trust badges.
 final pairingSupportedProvider = Provider<bool>((ref) => ref.watch(pairingApiProvider).supported);
 
-/// What reaches the relays now, for pairing (RFC 8.7): online, off by the network mode (Node
-/// only, Kill switch: [PairNet.offline]), or Epicbox off. By hand works in all three.
-enum PairNet { online, offline, epicboxOff }
+/// What reaches the mailboxes now, for pairing (RFC 8.7): online, or off by the network mode
+/// (Node only, Kill switch: [PairNet.offline]). The Epicbox switch does not reach them. By hand
+/// works in both.
+enum PairNet { online, offline }
 
 final pairNetProvider = Provider<PairNet>((ref) {
-  if (ref.watch(networkModeProvider.select((m) => m == NetworkMode.nodeOnly || m == NetworkMode.killSwitch))) return PairNet.offline;
-  final epicbox = ref.watch(appSettingsProvider.select((s) => s.value?.payments.epicbox)) ?? true;
-  return epicbox ? PairNet.online : PairNet.epicboxOff;
+  final off = ref.watch(networkModeProvider.select((m) => m == NetworkMode.nodeOnly || m == NetworkMode.killSwitch));
+  return off ? PairNet.offline : PairNet.online;
 });
 
 /// Now, for countdowns. Tests and the tour override it.
@@ -93,98 +91,6 @@ class PairingsNotifier extends AsyncNotifier<List<PairingRecord>> {
 /// [PairingRefusals] over the open wallet's pairings, for [paymentRefusalsProvider]; none while
 /// they load.
 final pairingRefusalsProvider = Provider<PaymentRefusals>((ref) => PairingRefusals(ref.watch(pairingsProvider).value ?? const []));
-
-/// The requests to pair that came to this wallet's address, from contacts only, newest first;
-/// reloads on every pairing event and when the address book loads. A request from someone not
-/// in Contacts is dismissed ([dismissStrangers]) and never listed, but only once the book is
-/// known: while it loads or is closed, every request is kept and none is listed.
-final pairRequestsProvider = AsyncNotifierProvider<PairRequestsNotifier, List<PairRequest>>(PairRequestsNotifier.new);
-
-class PairRequestsNotifier extends AsyncNotifier<List<PairRequest>> {
-  @override
-  Future<List<PairRequest>> build() async {
-    final api = ref.watch(pairingApiProvider);
-    if (!api.supported) return const [];
-    final sub = api.events().listen((_) => ref.invalidateSelf());
-    ref.onDispose(sub.cancel);
-    final keys = phoneContactKeys(ref.watch(contactsProvider), closed: !(ref.watch(sessionProvider)?.contactsAvailable ?? true));
-    final all = await api.requests();
-    if (keys == null) return const [];
-    unawaited(dismissStrangers(api, keys, all, passOn: ref.read(requestPassOnProvider).run));
-    return requestsFromContacts(all, keys).reversed.toList();
-  }
-
-  Future<void> reload() async {
-    ref.invalidateSelf();
-    try {
-      await future;
-    } on Object {
-      // Disposed meanwhile (the screen closed): nothing to show it to.
-    }
-  }
-}
-
-/// The Epicbox keys of [contacts] that have an address.
-Set<String> contactKeysOf(Iterable<Contact> contacts) => {
-  for (final c in contacts)
-    if (c.epicbox case final a? when a.trim().isNotEmpty) epicboxKey(a),
-};
-
-/// The Epicbox keys of the phone's address book, or null while it is unknown: still loading,
-/// failed to load, or [closed] (the shared book has no key for this wallet yet).
-Set<String>? phoneContactKeys(AsyncValue<List<Contact>> contacts, {bool closed = false}) =>
-    closed || !contacts.hasValue ? null : contactKeysOf(contacts.value!);
-
-/// Whether the request that just arrived ([e]) is from a contact, by [contactKeys]; null keys
-/// (the book not known yet) count as no. Nothing is dismissed here: the requests list does that
-/// once the book is known ([dismissStrangers]), so a request that came before the book loaded
-/// is kept.
-bool requestFromContact(Set<String>? contactKeys, PairingEvent e) {
-  final sender = e.sender;
-  if (e.kind != PairingEventKind.requested || sender == null || e.requestId == null || contactKeys == null) return false;
-  return contactKeys.contains(epicboxKey(sender));
-}
-
-/// Dismisses the requests of [all] whose sender is not in Contacts ([contactKeys], the book
-/// known), as the plan has it: strangers never show. Each goes first to [passOn] (the linked
-/// device, whose address book may hold the sender), then is dismissed here.
-Future<void> dismissStrangers(
-  PairingApi api,
-  Set<String> contactKeys,
-  Iterable<PairRequest> all, {
-  Future<void> Function(PairRequest request)? passOn,
-}) async {
-  for (final r in all) {
-    if (contactKeys.contains(epicboxKey(r.fromAddress))) continue;
-    if (passOn != null) {
-      try {
-        await passOn(r);
-      } on Object {
-        // Not passed on: it is still dismissed here, as without a linked device.
-      }
-    }
-    try {
-      await api.dismissRequest(r.id);
-    } on Object {
-      // Gone already: nothing to hide.
-    }
-  }
-}
-
-/// Where a request this device is about to dismiss goes first: the linked device's service
-/// sets [run] while Linked devices is on (address books are per device, so the sender may be
-/// a contact there). Shared by the phone and the desktop.
-class RequestPassOn {
-  Future<void> Function(PairRequest request)? run;
-}
-
-final requestPassOnProvider = Provider<RequestPassOn>((ref) => RequestPassOn());
-
-/// The contact a request came from, by the key of its address, or null.
-Contact? contactOfRequest(Iterable<Contact> contacts, PairRequest r) {
-  final key = epicboxKey(r.fromAddress);
-  return contacts.where((c) => c.epicbox != null && epicboxKey(c.epicbox!) == key).firstOrNull;
-}
 
 /// The pairing the address-book contact [contactId] uses ([contactPairingOf]), or null.
 final contactPairingProvider = Provider.family<PairingRecord?, String>(
@@ -236,13 +142,6 @@ final pendingPairingsProvider = Provider<List<PairingRecord>>((ref) => [
 final contactPendingPairingProvider = Provider.family<PairingRecord?, String>(
   (ref, contactId) => ref.watch(pendingPairingsProvider).where((r) => r.contactId == contactId).firstOrNull,
 );
-
-/// The contacts something is in flight with, as the ids the foreground check reads
-/// ([contactsInFlight]): pairings in progress and contacts LEPIC marks as awaiting. Empty
-/// while the wallet is locked.
-final contactsInFlightProvider = Provider<List<String>>((ref) {
-  return contactsInFlight(ref.watch(pairingsProvider).value ?? const <PairingRecord>[]);
-});
 
 /// The pairing events of the open wallet, for the notices.
 final pairingEventsProvider = StreamProvider<PairingEvent>((ref) => ref.watch(pairingApiProvider).events());
@@ -364,19 +263,12 @@ final contactRelationshipProvider = Provider.family<Relationship, String>((ref, 
   );
 });
 
-/// What the contact's Epicbox key has shown it can do (LEPIC's `peer_compat`), or null.
-final contactPeerCompatProvider = FutureProvider.autoDispose.family<PeerCompat?, String>((ref, address) async {
-  if (ref.watch(sessionProvider) == null || address.trim().isEmpty) return null;
-  return ref.watch(walletServiceProvider).peerCompat(address);
-});
-
 /// Runs [call] on the open wallet's pairing, then reloads the records.
 Future<T> pairingCall<T>(WidgetRef ref, Future<T> Function(PairingApi api) call) async {
   try {
     return await call(ref.read(pairingApiProvider));
   } finally {
     unawaited(ref.read(pairingsProvider.notifier).reload());
-    unawaited(ref.read(pairRequestsProvider.notifier).reload());
   }
 }
 

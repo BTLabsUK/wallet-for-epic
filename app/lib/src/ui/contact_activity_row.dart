@@ -11,7 +11,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../amount.dart';
 import '../initials.dart' show nameInitials;
 import '../l10n.dart';
-import '../pairing_providers.dart' show PairNet, pairNetProvider;
 import '../settings.dart';
 import '../wallet_service.dart';
 import 'common.dart';
@@ -45,19 +44,18 @@ class ContactActivityRow extends ConsumerWidget {
     final cancelled = tx.status == TxStatus.cancelled;
     final open = paymentInProgress(tx, tip, target: target);
     final sealed = tx.sealed && !cancelled;
-    final paused = ref.watch(pairNetProvider) == PairNet.epicboxOff;
     // Two or more payments from the contact on their way: the count, as the frame says.
     final arriving = others.where((o) => !txAmount(o).outgoing && paymentInProgress(o, tip, target: target)).length;
     final String status;
     if (open && !outgoing && arriving > 1) {
       status = l.phoneContactsArriving(arriving);
     } else if (open) {
-      status = paymentRowWord(l, tx, tip, target: target, now: now, who: name, pairedWith: txPayeeName(ref, tx), paused: paused);
+      status = paymentRowWord(l, tx, tip, target: target, now: now, who: name, pairedWith: txMailboxName(ref, tx));
     } else if (tx.status == TxStatus.confirmed) {
       // A finished payment names who paid whom.
       status = outgoing ? l.phoneContactsYouPaid : l.phoneContactsPaidYou;
     } else {
-      status = txStatusLabel(l, tx, tip, target: target, now: now, paused: paused);
+      status = txStatusLabel(l, tx, tip, target: target, now: now);
     }
     final when = localTime(tx.timeUnix);
     // Under a minute: Now; the time of day for today, else the day (Yesterday, the weekday, the date).

@@ -203,22 +203,23 @@ void main() {
         }
       });
 
-      testWidgets('Send and its summary are one unit, $at', (tester) async {
+      testWidgets('Send and its summary start on one line, each at its own height, $at', (tester) async {
         await _pump(tester, size, scale, DeskRoute.send);
-        if (find.byType(PanelRow).evaluate().isEmpty) {
+        final summary = _rect(find.ancestor(of: find.text(_l.deskSendSummary), matching: find.byType(EPanel)).evaluate().first.renderObject! as RenderBox);
+        final panels = find.byType(EPanel).evaluate().map((e) => _rect(e.renderObject! as RenderBox)).toList();
+        if (find.byType(PageColumns).evaluate().isEmpty) {
           // Under Lay.xl of page the Summary goes below the form: one column, same edges.
-          final panels = find.byType(EPanel).evaluate().map((e) => _rect(e.renderObject! as RenderBox)).toList();
-          final summary = _rect(find.ancestor(of: find.text(_l.deskSendSummary), matching: find.byType(EPanel)).evaluate().first.renderObject! as RenderBox);
           expect(panels.first.left, moreOrLessEquals(summary.left, epsilon: 0.5));
           expect(panels.first.width, moreOrLessEquals(summary.width, epsilon: 0.5));
           expect(summary.top, greaterThan(panels.first.bottom));
         } else {
-          // The form has no header band (the address decides the method); only the Summary has one.
-          final row = tester.renderObject<RenderPanelRow>(find.byType(PanelRow));
-          final main = _rect(row.firstChild!);
-          final side = _rect(row.childAfter(row.firstChild!)!);
-          expect(main.top, moreOrLessEquals(side.top, epsilon: 0.5), reason: 'Send, $at: tops');
-          expect(main.bottom, moreOrLessEquals(side.bottom, epsilon: 0.5), reason: 'Send, $at: bottoms');
+          // The page's two columns (docs/desktop-ui.md): the form at 7 of 12, the Summary at 5.
+          final columns = _rect(find.byType(PageColumns).evaluate().first.renderObject! as RenderBox);
+          expect(summary.top, moreOrLessEquals(panels.first.top, epsilon: 0.5), reason: 'Send, $at: tops');
+          expect(summary.left, greaterThan(panels.first.right));
+          expect(summary.right, moreOrLessEquals(columns.right, epsilon: 0.5));
+          expect(summary.width, moreOrLessEquals(PageColumns.sideWidth(columns.width), epsilon: 0.5));
+          expect(summary.bottom, lessThanOrEqualTo(columns.bottom + 0.5), reason: 'Send, $at: the Summary keeps its own height');
         }
         expect(tester.takeException(), isNull);
         await _done(tester);

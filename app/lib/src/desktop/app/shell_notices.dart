@@ -1,38 +1,96 @@
 // SPDX-License-Identifier: Apache-2.0
-/// The shell's notice on Home's dock: the one a wallet from before the onion's own key sees
-/// about its changed Tor address (OK, never again for that wallet). The Epicbox server offer is
-/// a toast ([DeskRelayNotice], relay_offer.dart), not a card here.
+/// The notice a wallet from before an update sees once about an address it changed
+/// (address_notice.dart), as on the phone (`ui/home_screen.dart`): one per opening, the epic1
+/// one first, raised into Overview's slot ([noticeProvider]) and marked seen as it shows. It
+/// stays there until closed or its action. Not during the tour, and the Tor one only for a
+/// wallet that receives over Tor. The Epicbox server offer is a toast ([DeskRelayNotice],
+/// relay_offer.dart), not a card here.
 library;
 
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/desk_onion_notice.dart';
+import '../../address_notice.dart';
+import '../../ui/notices.dart';
+import '../data/desk_address_notice.dart';
+import '../../tor_routes.dart' show TorState;
+import '../data/net_mode_view.dart' show deskNetTor;
 import '../desk_l10n.dart';
 import '../widgets/kit.dart';
+import 'tour.dart' show deskTourProvider;
 
-/// Whether [DeskShellNotices] has anything to show (Home leaves out its slot otherwise).
-final deskShellNoticesShownProvider = Provider<bool>((ref) => ref.watch(deskOnionNoticeProvider).value ?? false);
+/// The address notice to show now, the epic1 one first; null when none is due. The Tor one
+/// waits while the wallet does not receive over Tor.
+final _dueProvider = Provider<AddressNotice?>((ref) {
+  for (final n in AddressNotice.values) {
+    if (!(ref.watch(deskAddressNoticeProvider(n)).value ?? false)) continue;
+    if (n == AddressNotice.onion) {
+      final st = ref.watch(deskProvider);
+      if (!st.settings.payments.linkTor && deskNetTor(st) == TorState.off) continue;
+    }
+    return n;
+  }
+  return null;
+});
 
-class DeskShellNotices extends ConsumerWidget {
+/// Whether this opening of the wallet raised its address notice: one per opening.
+final _raisedProvider = NotifierProvider<_Raised, bool>(_Raised.new);
+
+class _Raised extends Notifier<bool> {
+  @override
+  bool build() {
+    // Another wallet, or the same one opened again: a new opening.
+    ref.watch(deskProvider.select((s) => s.account?.id));
+    return false;
+  }
+
+  void mark() => state = true;
+}
+
+/// Raises the due address notice into the slot; draws nothing itself.
+class DeskShellNotices extends ConsumerStatefulWidget {
   const DeskShellNotices({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(deskShellNoticesShownProvider)) return const SizedBox.shrink();
-    return ENotice(
-      key: const ValueKey('onion-notice'),
-      icon: EIcons.info,
-      title: context.l10n.deskTorAddressChangedTitle,
-      actions: [
-        EButton(
-          key: const ValueKey('onion-notice-ok'),
-          label: context.l10n.commonOk,
-          kind: EBtnKind.ghost,
-          size: EBtnSize.inline,
-          onPressed: () => ref.read(deskOnionNoticeProvider.notifier).dismiss(),
-        ),
-      ],
-    );
+  ConsumerState<DeskShellNotices> createState() => _DeskShellNoticesState();
+}
+
+class _DeskShellNoticesState extends ConsumerState<DeskShellNotices> {
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(_dueProvider, (_, due) => _raise(due), fireImmediately: true);
+    ref.listenManual(deskTourProvider.select((t) => t.open), (_, _) => _raise(ref.read(_dueProvider)));
   }
+
+  void _raise(AddressNotice? due) {
+    if (due == null || ref.read(_raisedProvider) || ref.read(deskTourProvider).open) return;
+    ref.read(_raisedProvider.notifier).mark();
+    // After this frame: a provider is not changed while another one notifies.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(deskAddressNoticeProvider(due).notifier).dismiss());
+      final l = context.l10n;
+      final notices = ref.read(noticeProvider.notifier);
+      switch (due) {
+        case AddressNotice.epic1:
+          notices.show(
+            l.deskE1AddrChangedText,
+            title: l.deskE1AddrChangedPhTitle,
+            level: NoticeLevel.info,
+            persistent: true,
+            tag: epic1AddressNoticeTag,
+            action: NoticeAction(l.homeReceiveButton, () => ref.read(deskNavProvider.notifier).go(DeskRoute.receive)),
+            event: true,
+          );
+        case AddressNotice.onion:
+          notices.show(l.torAddressChangedTitle, level: NoticeLevel.info, persistent: true, tag: onionNoticeTag, event: true);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

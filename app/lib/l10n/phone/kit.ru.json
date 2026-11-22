@@ -9,6 +9,6 @@
   "phoneKitSwapCurrency": "Сменить валюту",
   "phoneKitStepDone": "Готово",
   "phoneKitStepNow": "В процессе",
-  "phoneKitStepLater": "Ещё не начато",
-  "phoneKitPickerSaveFailed": "Не сохранено. Попробуйте ещё раз."
+  "phoneKitStepLater": "Не начато",
+  "phoneKitPickerSaveFailed": "Не сохранено. Повторите."
 }

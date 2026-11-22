@@ -114,6 +114,7 @@ class _DeskRelayNoticeState extends ConsumerState<DeskRelayNotice> {
         action: (label: l.statusSwitch, run: () {
           if (mounted) confirmDeskRelaySwitch(context, ref);
         }),
+        event: true,
       );
       return;
     }

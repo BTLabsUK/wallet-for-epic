@@ -285,7 +285,7 @@ void main() {
       expect(find.byKey(const ValueKey('rx-net-blocked')), findsOneWidget);
       expect(find.text('Epicbox is off in Node only.'), findsWidgets);
       expect(find.text(_l.deskRecvEpicboxAddress), findsWidgets);
-      expect(find.textContaining('Turned off by the network mode'), findsWidgets);
+      expect(find.textContaining('Turned off by the connection mode'), findsWidgets);
       expect(find.byKey(tourKey('receive-files')), findsOneWidget);
       expect(find.byKey(const ValueKey('rx-files-offline-node')), findsOneWidget);
       expect(find.text(_l.netOfflineNodeHint), findsOneWidget);
@@ -478,10 +478,13 @@ void main() {
     });
 
     test('no step names a hidden part', () {
-      final hidden = RegExp('Link|Outputs|Technical|Logs|local node|kernel', caseSensitive: false);
+      final hidden = RegExp('Outputs|Technical|Logs|local node|kernel', caseSensitive: false);
+      // The Link method (http/https, Advanced) is a capitalised name; "a payment link" is the
+      // epic1 link everyone sees.
+      final linkMethod = RegExp(r'\bLink\b');
       for (final s in tourStepsFor(invoices: true)) {
         if (s.title == 'Advanced') continue;
-        expect(hidden.hasMatch(s.text), isFalse, reason: '${s.title}: ${s.text}');
+        expect(hidden.hasMatch(s.text) || linkMethod.hasMatch(s.text), isFalse, reason: '${s.title}: ${s.text}');
       }
     });
 

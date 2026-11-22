@@ -14,10 +14,11 @@ import 'package:epic_wallet/src/payment_prefs.dart';
 import 'package:epic_wallet/src/tor_build.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
+import 'package:epic_wallet/src/ui/kit/kit_icons.dart' show KitIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, englishStrings;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'advanced_on.dart';
@@ -66,7 +67,12 @@ Future<ProviderContainer> _pump(WidgetTester tester, Widget child, {MockDeskWall
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: MaterialApp(theme: buildDeskTheme(Brightness.dark), home: Scaffold(body: child)),
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: buildDeskTheme(Brightness.dark),
+        home: Scaffold(body: child),
+      ),
     ),
   );
   await tester.pump(const Duration(milliseconds: 600));
@@ -245,7 +251,7 @@ void main() {
     expect(find.text(_l.deskConErrAddressEmpty), findsOneWidget);
   });
 
-  testWidgets('a toast closes when the screen changes', (tester) async {
+  testWidgets('a notice stays when the screen changes and goes when its time is up', (tester) async {
     final container = await _pump(
       tester,
       Builder(builder: (c) => EButton(label: 'toast', onPressed: () => showEToast(c, 'Saved', tone: ETone.ok))),
@@ -256,17 +262,22 @@ void main() {
     expect(find.text('Saved'), findsOneWidget);
     container.read(deskNavProvider.notifier).go(DeskRoute.send);
     await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Saved'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Saved'), findsNothing);
   });
 
-  testWidgets('a toast shows its tone: tick only for done, alert for warn, error for risk', (tester) async {
-    for (final (tone, icon) in [(ETone.ok, EIcons.okCircle), (ETone.warn, EIcons.alert), (ETone.risk, EIcons.error)]) {
+  testWidgets('a notice shows its tone: tick only for done, alert for warn, error for risk', (tester) async {
+    for (final (tone, icon) in [(ETone.ok, KitIcons.check), (ETone.warn, KitIcons.warning), (ETone.risk, KitIcons.error)]) {
       await _pump(tester, Builder(builder: (c) => EButton(label: 'toast', onPressed: () => showEToast(c, 'T', tone: tone))), refresh: false);
       await tester.tap(find.text('toast'));
       await tester.pump(const Duration(milliseconds: 300));
-      final toast = find.byType(EToast);
+      // A plain confirmation is the quiet line; a warning and an error are cards.
+      final toast = tone == ETone.ok ? find.byKey(noticeQuietKey) : find.byType(NoticeCard);
       expect(find.descendant(of: toast, matching: find.byIcon(icon)), findsOneWidget, reason: '$tone');
-      if (tone != ETone.ok) expect(find.descendant(of: toast, matching: find.byIcon(EIcons.okCircle)), findsNothing);
+      if (tone == ETone.ok) expect(find.byType(NoticeCard), findsNothing);
+      if (tone != ETone.ok) expect(find.descendant(of: toast, matching: find.byIcon(KitIcons.check)), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 30));
     }

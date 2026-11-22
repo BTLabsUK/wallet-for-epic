@@ -9,11 +9,11 @@
   "deskSetPhrasePanel": "输入密码以显示这些单词",
   "deskSetPhraseShowWords": "显示助记词",
   "deskSetPhraseWordsLabel": "{count, plural, other{助记词，{count} 个单词}}",
-  "deskSetPhraseShowQr": "显示为二维码",
+  "deskSetPhraseShowQr": "显示二维码",
   "deskSetPhraseHideWords": "隐藏助记词",
   "deskSetPhraseHidesIn": "{seconds} 秒后隐藏",
   "deskSetPhraseBackUp": "备份助记词",
-  "deskSetPhraseBackUpText": "任何拿到这些单词的人都能拿走你的币。请确认没有人能看到屏幕。",
+  "deskSetPhraseBackUpText": "任何拿到这些单词的人都能拿走这些币。请确认没有人能看到屏幕。",
   "deskSetPhraseCopyTitle": "复制助记词？",
-  "deskSetPhraseCopyText": "任何拿到这些单词的人都能转走你的资金。请把复制的内容保存在安全的地方。"
+  "deskSetPhraseCopyText": "任何拿到这些单词的人都能拿走这些币。请把复制的内容保存在安全的地方。"
 }

@@ -1,8 +1,6 @@
 /// The app's trust policy: which conveniences may be sent to or shown for a peer.
 ///
-/// Two axes, never one scale. [PeerCompat] is what the wallet software behind an Epicbox key has
-/// shown it can do (learned by LEPIC from messages the user's own actions caused).
-/// [Relationship] is what the user has with a contact. Every function here takes both facts it
+/// [Relationship] is what the user has with a contact. Every function here takes the facts it
 /// needs and a clock, so it is pure.
 ///
 /// Bits never relax a security check: a feature bit only decides whether a convenience is sent
@@ -20,7 +18,9 @@ const int featureStatusNotices = 1 << 3;
 /// Bit 4 (linked-device forwarding) is reserved and never claimed: both linked devices run the
 /// same release, so forwarding needs no capability check.
 const int featureLinkedDevicesReserved = 1 << 4;
-const int featureNameService = 1 << 5;
+/// Bit 5 was claimed up to 26.11.5 by wallets that could be listed at a paired service. It is
+/// reserved and never claimed or read now.
+const int featureListingReserved = 1 << 5;
 
 /// Profile registry (u32, only grows; a bit is never reused): what a contact's card says about
 /// its owner (card tag `0x80`, docs/design/peer-profile.md 3.3). A bit only takes an offer away
@@ -35,13 +35,9 @@ bool statedNoPayments(int profile) => profile & profileNoPayments != 0;
 bool statedAutomated(int profile) => profile & profileAutomated != 0;
 
 /// The host bits (4 and 5) this build claims to other LEPIC wallets: one constant of the build,
-/// the same for every user, never a setting (LEPIC's `WalletConfig.host_features`). Bit 4 stays
-/// unclaimed (above); bit 5 says this wallet can pair with a name service.
-const int appHostFeatures = featureNameService;
-
-/// A key counts as LEPIC for payments-address traffic only while its last marked message is
-/// this young; an unasked send also needs no unmarked message this young.
-const Duration compatWindow = Duration(days: 30);
+/// the same for every user, never a setting (LEPIC's `WalletConfig.host_features`). Neither is
+/// claimed (above).
+const int appHostFeatures = 0;
 
 /// A mailbox send with no answer for this long offers "Cancel and send to their public Epicbox address".
 const Duration mailboxUnansweredAfter = Duration(hours: 24);
@@ -51,35 +47,6 @@ const Duration mailboxGoneAfter = Duration(days: 7);
 
 /// A paired contact not heard from for this long shows "Not heard from … since".
 const Duration notHeardAfter = Duration(days: 90);
-
-/// What LEPIC knows about one Epicbox key (LEPIC's `peer_compat`).
-class PeerCompat {
-  const PeerCompat({
-    this.lastMarkedAt,
-    this.lastUnmarkedAt,
-    this.claimed = 0,
-    this.works = 0,
-    this.featuresAt,
-  });
-
-  /// Last authenticated message from the key that carried the marker, or an accepted notice.
-  final DateTime? lastMarkedAt;
-
-  /// Last Epicbox slate from the key without the marker.
-  final DateTime? lastUnmarkedAt;
-
-  /// The `f` of the latest marked message (1 for a marker without `f`).
-  final int claimed;
-
-  /// Bits that actually worked with this key.
-  final int works;
-
-  /// When [claimed] was last written; null means an older build that never sent `f`.
-  final DateTime? featuresAt;
-
-  bool claims(int feature) => claimed & feature == feature;
-  bool worked(int feature) => works & feature == feature;
-}
 
 enum RelationshipKind { none, contact, paired, verified, keysChanged, ended }
 
@@ -122,7 +89,7 @@ class Relationship {
 }
 
 /// The contact line the page shows, if any.
-enum ContactLineKind { none, answeredByOtherApp, notHeardSince }
+enum ContactLineKind { none, notHeardSince }
 
 class ContactLine {
   const ContactLine(this.kind, [this.since]);
@@ -136,37 +103,6 @@ class ContactLine {
 
 /// Where an unanswered mailbox send stands.
 enum MailboxSendStage { waiting, notAnswered, neverPickedUp }
-
-bool _within(DateTime? at, Duration window, DateTime now) =>
-    at != null && now.difference(at) <= window;
-
-/// LEPIC by the stored dates: the last marked message is newer than the last unmarked one.
-bool isLepicKey(PeerCompat? c) {
-  final marked = c?.lastMarkedAt;
-  if (marked == null) return false;
-  final unmarked = c!.lastUnmarkedAt;
-  return unmarked == null || marked.isAfter(unmarked);
-}
-
-/// "Proven" for anything sent to the key's payments address: LEPIC, and marked within 30 days.
-/// An unmarked slate from the key turns it off again at once (the downgrade).
-bool isProven(PeerCompat? c, DateTime now) =>
-    isLepicKey(c) && _within(c!.lastMarkedAt, compatWindow, now);
-
-/// Fresh, for unasked sends: proven, and no unmarked message within 30 days.
-bool isFresh(PeerCompat? c, DateTime now) =>
-    isProven(c, now) && !_within(c!.lastUnmarkedAt, compatWindow, now);
-
-/// May a pair request (the unasked message) go to the contact: fresh, bit 1 claimed, and the
-/// contact is a plain contact or an ended pairing.
-bool mayPairRequest(PeerCompat? c, Relationship r, DateTime now) =>
-    isFresh(c, now) &&
-    c!.claims(featurePairRequests) &&
-    (r.kind == RelationshipKind.contact || r.kind == RelationshipKind.ended);
-
-/// May the contact page offer Pair (the way-1 form): as [mayPairRequest] but a plain contact only.
-bool mayOfferPair(PeerCompat? c, Relationship r, DateTime now) =>
-    r.kind == RelationshipKind.contact && mayPairRequest(c, r, now);
 
 /// How an unanswered mailbox send stands, by the time since it was sent.
 MailboxSendStage mailboxSendStage(DateTime sentAt, DateTime now) {
@@ -185,7 +121,7 @@ bool mayCancelAndSendByEpicbox(Relationship r, DateTime sentAt, DateTime now) =>
     mailboxSendStage(sentAt, now) != MailboxSendStage.waiting;
 
 /// Why Send starts on the public address for a paired contact, in the order they are checked.
-enum PlainReason { none, otherApp, notHeard, unanswered, notAnswering, relayDown }
+enum PlainReason { none, notHeard, unanswered, notAnswering, relayDown }
 
 /// Where Send stands on the paired address for a contact: not offered at all, on, or offered but
 /// starting on the public address for [reason]. [since] is the date of [PlainReason.notHeard]
@@ -215,7 +151,6 @@ MailboxDefault mailboxDefault({
   required Relationship r,
   required bool opensSealed,
   required bool online,
-  PeerCompat? compat,
   required DateTime now,
   DateTime? lastSealedIn,
   DateTime? unansweredSince,
@@ -224,10 +159,8 @@ MailboxDefault mailboxDefault({
   bool relayShared = false,
 }) {
   if (!r.isPaired || !opensSealed || !online) return const MailboxDefault.hidden();
-  final line = contactLine(compat, r, now, lastSealedIn: lastSealedIn);
+  final line = contactLine(r, now, lastSealedIn: lastSealedIn);
   switch (line.kind) {
-    case ContactLineKind.answeredByOtherApp:
-      return const MailboxDefault.off(PlainReason.otherApp);
     case ContactLineKind.notHeardSince:
       return MailboxDefault.off(PlainReason.notHeard, line.since);
     case ContactLineKind.none:
@@ -261,38 +194,16 @@ DateTime? mailboxUnansweredSince(Iterable<TxEntry> txs, String pairingId, DateTi
           DateTime.fromMillisecondsSinceEpoch(t.createdAtUnix * 1000, isUtc: true),
     ], lastSealedIn, now);
 
-/// The key's last Epicbox slate came without the marker, after its last marked one.
-bool answeredByOtherApp(PeerCompat? c) {
-  final unmarked = c?.lastUnmarkedAt;
-  if (unmarked == null) return false;
-  final marked = c!.lastMarkedAt;
-  return marked == null || unmarked.isAfter(marked);
-}
-
 /// The line for the contact page. [lastSealedIn] is when a sealed envelope from the contact
-/// last opened. "Answered by another wallet app" shows for contacts, paired and verified, and
-/// wins over "Not heard from" when both apply; the latter needs a paired or verified contact and
-/// 90 days since the latest sign of life.
+/// last opened. "Not heard from" needs a paired or verified contact and 90 days since then.
 ContactLine contactLine(
-  PeerCompat? c,
   Relationship r,
   DateTime now, {
   DateTime? lastSealedIn,
 }) {
-  final inRange = r.kind == RelationshipKind.contact || r.isPaired;
-  if (!inRange || statedAutomated(r.peerProfile)) return const ContactLine.none();
-  if (answeredByOtherApp(c)) {
-    return const ContactLine(ContactLineKind.answeredByOtherApp);
-  }
-  if (!r.isPaired) return const ContactLine.none();
-  final marked = c?.lastMarkedAt;
-  final latest = marked == null
-      ? lastSealedIn
-      : (lastSealedIn != null && lastSealedIn.isAfter(marked)
-            ? lastSealedIn
-            : marked);
-  if (latest != null && now.difference(latest) > notHeardAfter) {
-    return ContactLine(ContactLineKind.notHeardSince, latest);
+  if (!r.isPaired || statedAutomated(r.peerProfile)) return const ContactLine.none();
+  if (lastSealedIn != null && now.difference(lastSealedIn) > notHeardAfter) {
+    return ContactLine(ContactLineKind.notHeardSince, lastSealedIn);
   }
   return const ContactLine.none();
 }

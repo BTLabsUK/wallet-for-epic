@@ -21,6 +21,7 @@ import '../trust_ids.dart';
 import 'common.dart';
 import 'help_screen.dart';
 import 'kit/kit_button.dart';
+import 'kit/kit_copy.dart';
 import 'kit/kit_corner_marks.dart';
 import 'kit/kit_headers.dart';
 import 'kit/kit_help_sheet.dart';
@@ -75,7 +76,7 @@ class RequestCodePage extends ConsumerWidget {
     this.lead,
     this.actions = const [],
     this.busy = false,
-    this.textNotice,
+    this.asText = false,
   });
 
   final BigInt amount;
@@ -94,8 +95,8 @@ class RequestCodePage extends ConsumerWidget {
   final bool busy;
 
   /// Set when [json] is a plain link, not a request file: Copy and Share hand over the text
-  /// and Copy confirms with this notice.
-  final String? textNotice;
+  /// (copied as plain text; a request file is copied as a secret).
+  final bool asText;
 
   Future<void> _hand(BuildContext context, WidgetRef ref, Future<bool> Function(SlateFiles files) action) async {
     final files = ref.read(slateFilesProvider);
@@ -114,7 +115,6 @@ class RequestCodePage extends ConsumerWidget {
     final l = context.l10n;
     final t = context.tokens;
     final files = ref.watch(slateFilesProvider);
-    final asText = textNotice != null;
     final price = ref.watch(priceProvider).value;
     final currency = ref.watch(appSettingsProvider.select((s) => s.value?.fiatCurrency)) ?? 'usd';
     final figure = epicExact(l, amount);
@@ -162,13 +162,7 @@ class RequestCodePage extends ConsumerWidget {
                         Row(
                           children: [
                             Expanded(
-                              child: KitButton(
-                                label: l.commonCopy,
-                                kind: KitButtonKind.quiet,
-                                icon: KitIcons.copy,
-                                semanticsId: TrustIds.receiveCodeCopy,
-                                onPressed: () => asText ? copyText(context, json, textNotice!) : copySecretText(context, json, l.slateCopied),
-                              ),
+                              child: KitCopyButton(text: () => json, secret: !asText, label: l.commonCopy, semanticsId: TrustIds.receiveCodeCopy),
                             ),
                             if (asText ? files.canShareText : files.canShare) ...[
                               const SizedBox(width: 10),

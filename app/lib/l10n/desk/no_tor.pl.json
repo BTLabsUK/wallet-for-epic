@@ -1,5 +1,5 @@
 {
-  "deskNoTorSetTxDirectHint": "Płać i dostawaj zapłatę prosto z portfela do portfela pod adresem internetowym (http://host:{port}), bez serwera pośrodku. Działa tylko, gdy oba portfele są otwarte. Dodaje Link · HTTP do Wyślij, a jego adres do Odbierz. Wszystkie portfele.",
+  "deskNoTorSetTxDirectHint": "Płatności z portfela do portfela pod adresem internetowym (http://host:{port}), bez serwera pośrodku. Oba portfele muszą być otwarte. Dodaje Link · HTTP do Wyślij, a jego adres do Odbierz. Wszystkie portfele.",
   "deskNoTorTxDetailsFromBad": "Użyj adresu Epicbox lub http(s).",
   "deskNoTorSetSynNetMode": "offline, kill switch, tylko węzeł, vpn, ip, prywatność, tryb samolotowy",
   "deskNoTorSetSearchTryWords": "hasło,prywatność,fraza,kopia,opłata,węzeł,blokada"

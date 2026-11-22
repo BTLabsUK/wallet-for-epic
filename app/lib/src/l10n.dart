@@ -12,6 +12,7 @@ import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
 import 'package:intl/intl.dart';
 
 import '../l10n/app_localizations.dart';
+import 'models.dart' show RecoveryState, TxDelivery, TxRecovery;
 import 'network.dart' show chainShownName;
 import 'wallet_service.dart' show Chain;
 
@@ -198,3 +199,20 @@ String messageHint(AppLocalizations l, {required bool incoming, required bool by
       (false, false) => l.txDetailsMessageHintFromRecipient,
       (true, false) => l.txDetailsMessageHintToSender,
     };
+
+/// The line on a payment whose coins are being recovered; null when no recovery runs or it is done
+/// (the payment then shows as cancelled).
+String? recoveryLine(AppLocalizations l, TxRecovery? r) => switch (r?.state) {
+  RecoveryState.uncertain || RecoveryState.posted => l.txDetailsRecoveryWaiting,
+  RecoveryState.confirming => l.txDetailsRecoveryConfirming(r!.confirmations, r.needed),
+  RecoveryState.failed => l.txDetailsRecoveryFailed,
+  RecoveryState.done || null => null,
+};
+
+/// The value of a payment's Delivery row.
+String deliveryWord(AppLocalizations l, TxDelivery d) => switch (d) {
+  TxDelivery.waiting => l.txDeliveryWaiting,
+  TxDelivery.sent => l.txStatusSent,
+  TxDelivery.uncertain => l.txDeliveryUncertain,
+  TxDelivery.failed => l.txStatusNotDelivered,
+};

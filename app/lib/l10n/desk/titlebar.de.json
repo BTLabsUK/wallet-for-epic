@@ -13,7 +13,7 @@
   "deskBarRestore": "Wiederherstellen",
   "deskBarClose": "Schließen",
   "deskBarSendRunningTitle": "Eine Zahlung wird gesendet",
-  "deskBarSendRunningBody": "Jetzt zu schließen ließe offen, wie die Zahlung ausgeht. Die Wallet kann sich selbst schließen, sobald das Senden abgeschlossen ist.",
+  "deskBarSendRunningBody": "Jetzt zu schließen ließe offen, wie die Zahlung ausgeht. Die Wallet kann sich selbst schließen, sobald die Zahlung gesendet ist.",
   "deskBarKeepOpen": "Offen lassen",
   "deskBarCloseAfterSend": "Nach dem Senden schließen",
   "deskBarClosesAfterSend": "Schließt nach dem Senden",
@@ -26,6 +26,5 @@
   "deskBarKeySearch": "Feld auf Start; in den Einstellungen deren Suche",
   "deskBarKeySearchHere": "Suchen, in den Einstellungen",
   "deskBarCopyBuild": "Build-Info kopieren",
-  "deskBarBuildCopied": "Build-Info kopiert",
   "deskBarKeyMenu": "App-Menü öffnen"
 }

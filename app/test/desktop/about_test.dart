@@ -5,7 +5,6 @@ import 'package:epic_wallet/src/tor_build.dart';
 import 'package:epic_wallet/src/desktop/data/desk_update.dart';
 import 'package:epic_wallet/src/desktop/data/files.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_about.dart';
-import 'package:epic_wallet/src/desktop/screens/settings/settings_frame.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/ui/settings_screen.dart' show projectRepoUrl;
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
@@ -250,7 +249,7 @@ void main() {
     expect(isDeskUpdatePage('https://example.com/get'), isFalse);
   });
 
-  testWidgets('copyLink tries once more when the clipboard refuses', (tester) async {
+  testWidgets('eCopyText tries once more when the clipboard refuses', (tester) async {
     var refusals = 1;
     final copied = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -260,10 +259,10 @@ void main() {
       return null;
     });
     addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
-    expect(await tester.runAsync(() => copyLink('https://t.me/EpicCash')), isTrue);
+    expect(await tester.runAsync(() => eCopyText('https://t.me/EpicCash')), isTrue);
     expect(copied, ['https://t.me/EpicCash']);
     refusals = 2;
-    expect(await tester.runAsync(() => copyLink(hostSettings.linkWebsite!)), isFalse);
+    expect(await tester.runAsync(() => eCopyText(hostSettings.linkWebsite!)), isFalse);
   });
 
   test('the desktop keeps the last manifest across restarts: an older one is refused', () async {

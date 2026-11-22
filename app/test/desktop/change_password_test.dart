@@ -13,7 +13,7 @@ import 'package:epic_wallet/src/password_estimate.dart';
 import 'package:epic_wallet/src/secret_store_api.dart';
 import 'package:epic_wallet/src/wallet_registry.dart' show WalletRegistry;
 import 'package:epic_wallet/src/wallet_service.dart' as core;
-import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, englishStrings;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -165,6 +165,8 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: buildDeskTheme(Brightness.dark),
             home: Scaffold(
               body: Builder(builder: (c) => TextButton(onPressed: () => showChangePasswordDialog(c), child: const Text('open'))),
@@ -249,7 +251,8 @@ void main() {
       await settle(tester);
       expect(find.byType(ChangePasswordDialog), findsOneWidget);
       expect(find.descendant(of: find.widgetWithText(EField, 'Current password'), matching: find.text('Wrong password')), findsOneWidget);
-      expect(find.byType(EToast), findsNothing);
+      expect(find.byType(NoticeCard), findsNothing);
+      expect(find.byKey(noticeQuietKey), findsNothing);
       expect(await tester.runAsync(() => mock.isRemembered('')), isTrue);
       // Typing again clears it.
       await type(tester, 'Current password', 'right password');

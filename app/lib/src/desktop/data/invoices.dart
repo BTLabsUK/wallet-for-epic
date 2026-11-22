@@ -68,15 +68,12 @@ enum RequestState {
   /// This wallet withdrew it.
   withdrawn,
 
-  /// The payer's wallet cannot pay invoices and sent it back (a stock epic-wallet).
-  bounced,
-
   /// Paid but never posted, then cancelled here: it will not
   /// arrive.
   cancelled;
 
   /// Ended without a payment: nothing arrives.
-  bool get endedUnpaid => this == declined || this == expired || this == withdrawn || this == bounced || this == cancelled;
+  bool get endedUnpaid => this == declined || this == expired || this == withdrawn || this == cancelled;
 
   /// The payer's money is on its way or here.
   bool get paidOut => this == paid || this == confirming || this == completed || this == notPosted;
@@ -466,9 +463,6 @@ enum InvoiceNoticeKind {
   /// An issued invoice ran out of time unpaid.
   issuedExpired,
 
-  /// The payer's wallet sent an issued invoice back: it cannot pay invoices.
-  bounced,
-
   /// A service withdrew an invoice before the user answered it.
   withdrawn,
 
@@ -489,6 +483,17 @@ enum InvoiceNoticeKind {
 
   /// Another install on the same phrase completed a payment this one was receiving too.
   receiveSuperseded,
+
+  /// The recipient declined a payment this wallet sent; the wallet erased it and released its
+  /// coins, so no row says it.
+  sendDeclined,
+
+  /// This wallet refused a payment sent to it: too many received payments still wait for their
+  /// senders. Nothing was stored.
+  paymentRefused,
+
+  /// As [paymentRefused], by the limit on payments of one sender.
+  paymentRefusedSender,
 }
 
 @immutable

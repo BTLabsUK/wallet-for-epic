@@ -68,6 +68,8 @@ class KitStatusPill extends StatelessWidget {
       ),
     );
     final id = semanticsId;
+    // The pill is 32 high whatever the text size: its words grow to 1.8 times, the most a line fits.
+    final sized = MediaQuery.withClampedTextScaling(maxScaleFactor: 1.8, child: pill);
     // As a button the pill is 48 dp tall to touch (Android's guideline); the pill drawn is 32.
     // widthFactor 1: the box is as wide as the pill, so a row can put it at its end.
     Widget out = Semantics(
@@ -75,7 +77,7 @@ class KitStatusPill extends StatelessWidget {
       button: onTap != null,
       excludeSemantics: true,
       onTap: onTap,
-      child: onTap == null ? pill : SizedBox(height: Kit.touchMin, child: Center(widthFactor: 1, child: pill)),
+      child: onTap == null ? sized : SizedBox(height: Kit.touchMin, child: Center(widthFactor: 1, child: sized)),
     );
     if (onTap != null) out = GestureDetector(behavior: HitTestBehavior.opaque, excludeFromSemantics: true, onTap: onTap, child: out);
     return id == null ? out : kitId(id, out);

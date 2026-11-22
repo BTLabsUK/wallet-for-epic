@@ -12,7 +12,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../epic1.dart';
-import '../../../epic1_hosts.dart';
 import '../../../l10n.dart' show LocalizedFormatException;
 import '../../../models.dart' show WalletError, WalletErrorKind, slateMessageMaxBytes;
 import '../../../qr_slate.dart' show QrFrames;
@@ -548,14 +547,11 @@ class _DeskInPersonReviewDialogState extends ConsumerState<DeskInPersonReviewDia
   String? _passwordError;
   InPersonAnswerMade? _answer;
 
-  /// The answer going to its code's server; null without a server or once declined.
+  /// The answer going to its code's server; null without a server.
   InPersonAnswerPost? _online;
 
-  /// The answer is shown, not posted: the code names no server, or the server was declined.
+  /// The answer is shown, not posted: the code names no server.
   bool _noPost = false;
-
-  /// The server is not in the list: asks before posting.
-  bool _ask = false;
   List<String> _parts = const [];
 
   bool get _pay => widget.info.stage == InPersonStage.request;
@@ -600,8 +596,6 @@ class _DeskInPersonReviewDialogState extends ConsumerState<DeskInPersonReviewDia
       final mailbox = made.mailbox ?? widget.info.mailbox;
       if (mailbox == null) {
         setState(() => _noPost = true);
-      } else if (!epic1HostKnown(mailbox)) {
-        setState(() => _ask = true);
       } else {
         _start(mailbox);
       }
@@ -619,37 +613,14 @@ class _DeskInPersonReviewDialogState extends ConsumerState<DeskInPersonReviewDia
     if (answer == null || wallet == null) return;
     final post = InPersonAnswerPost(wallet: wallet, slateId: answer.slateId, mailbox: mailbox, cutoff: widget.info.ttlCutoff)
       ..addListener(_changed);
-    setState(() {
-      _ask = false;
-      _online = post;
-    });
+    setState(() => _online = post);
     unawaited(post.post());
   }
 
   @override
   Widget build(BuildContext context) {
-    final l = context.l10n;
     final title = deskInPersonReviewTitle(context, widget.info.stage);
     final answer = _answer;
-    if (answer != null && _ask) {
-      final host = (answer.mailbox ?? widget.info.mailbox)!;
-      return EDialog(
-        title: l.deskIpUseServerAsk,
-        tone: ETone.warn,
-        description: l.deskIpNotInList(host.label),
-        dismissible: false,
-        actions: [
-          EButton(label: l.commonCancel, onPressed: () => setState(() {
-            _ask = false;
-            _noPost = true;
-          })),
-          EButton.primary(semanticsId: TrustIds.txIpUseserver, label: l.deskIpUseServer, onPressed: () {
-            unawaited(rememberEpic1Hosts([host]));
-            _start(host);
-          }),
-        ],
-      );
-    }
     if (answer != null && (_noPost || _online != null)) return _answered(context, title, answer, _online);
     return _review(context, title);
   }

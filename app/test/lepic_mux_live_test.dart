@@ -2,9 +2,9 @@
 // Live: push sessions (mux/1) through the app's LEPIC adapter and its mux policy
 // (epicbox_mux.dart) on the real library, with LEPIC's mock chain and a real Epicbox relay that
 // offers mux/1. Two wallets name that relay; one pays the other, then they pair and pay through
-// the contact's mailbox, which the receiver collects when the relay says mail was queued. Each
-// part prints one JSON line: the time from the send to the receive, and the receiver's session
-// counters.
+// the contact's mailbox, which LEPIC's own delivery reads with no call from the app. Each part
+// prints one JSON line: the time from the send to the receive, and the receiver's session
+// counters where the app's mux has them.
 //
 // Needs LEPIC's mock build of the Linux library (the shipped one has no mock chain;
 // MockChain::new refuses), made from the pinned clone into a folder of your own:
@@ -62,9 +62,9 @@ class _MemoryStore implements lepic.SecretStore {
 bool _loopback(String host) => host == 'localhost' || host.startsWith('127.');
 
 /// Waits up to [within] for [ready]; false when it did not come.
-Future<bool> _until(bool Function() ready, {Duration within = const Duration(seconds: 20)}) async {
+Future<bool> _until(FutureOr<bool> Function() ready, {Duration within = const Duration(seconds: 20)}) async {
   final end = DateTime.now().add(within);
-  while (!ready()) {
+  while (!await ready()) {
     if (DateTime.now().isAfter(end)) return false;
     await Future<void>.delayed(const Duration(milliseconds: 20));
   }
@@ -161,36 +161,27 @@ void main() {
     // The app ends a listener with stopListener; cancelling the subscription alone waits for it.
     await b.stopListener();
     unawaited(sub.cancel());
-    mux.close();
   }, skip: _skip);
 
-  test('a payment through a contact\'s mailbox is collected when the relay says mail was queued', () async {
+  test('a payment through a contact\'s mailbox reaches the receiver by LEPIC\'s delivery', () async {
     final a = await wallet(funded: 10);
     final b = await wallet();
-    final mux = EpicboxMux.of(b, _policy)!;
-    final listener = mux.startListener().listen((_) {});
+    // An open starts the session's delivery, which reads the contacts on push sessions.
+    await a.opened();
+    await b.opened();
 
-    // Pair: A invites, B answers, both collect.
+    // Pair: A invites, B answers, each reads its mail now.
     final invite = await a.pairing.standingCode(name: 'Anna');
     final preview = await b.pairing.openInvite(invite.inviteLink!);
     final answer = await b.pairing.acceptInvite(token: preview.token, name: 'Ben');
-    await a.pairing.collect(trigger: PairingCollectTrigger.open);
-    await b.pairing.collect(trigger: PairingCollectTrigger.pull);
-    await a.pairing.collect(trigger: PairingCollectTrigger.open);
+    await a.pairing.deliveryWake(open: true);
+    await b.pairing.deliveryWake();
+    await a.pairing.deliveryWake(open: true);
     expect((await a.pairing.pairing(invite.id))!.state, PairingState.paired);
     expect((await a.pairing.checkWords(invite.id, PairingCheck.match))!.state, PairingState.verified);
     expect((await b.pairing.checkWords(answer.id, PairingCheck.match))!.state, PairingState.verified);
 
-    // B's contacts go through push sessions; a collect opens the session of its group.
-    await mux.startContacts();
-    var pushed = 0;
-    final mail = mux.mail.listen((_) => pushed++);
-    await b.pairing.collect(trigger: PairingCollectTrigger.open);
-    final group = mux.contactsGroup!;
-    final relays = muxRelaysOf(await b.pairing.pairings());
-    expect(await _until(() => mux.liveFor(relays)), isTrue, reason: 'B\'s contacts attached on $relays in $group');
-
-    final before = b.pairing.messagesCollected;
+    expect(await b.transactions(refresh: false), isEmpty);
     final started = Stopwatch()..start();
     await a.pairing.sendViaMailbox(
       id: invite.id,
@@ -198,16 +189,8 @@ void main() {
       minimumConfirmations: BigInt.one,
       message: 'rent',
     );
-    expect(await _until(() => pushed > 0), isTrue, reason: 'the relay said mail was queued');
-    final queuedMs = started.elapsedMilliseconds;
-    await b.pairing.collect(trigger: PairingCollectTrigger.push);
-    expect(b.pairing.messagesCollected, greaterThan(before), reason: 'the push collect took the payment');
-    final ms = started.elapsedMilliseconds;
-    _line({'part': 'contact_mailbox', 'send_to_mail_queued_ms': queuedMs, 'send_to_collected_ms': ms, ...counters(mux)});
-    await mail.cancel();
-    await mux.stopContacts();
-    await b.stopListener();
-    unawaited(listener.cancel());
-    mux.close();
+    final got = await _until(() async => (await b.transactions(refresh: false)).isNotEmpty);
+    expect(got, isTrue, reason: 'B took the payment with no wake from the app');
+    _line({'part': 'contact_mailbox', 'send_to_received_ms': started.elapsedMilliseconds});
   }, skip: _skip);
 }

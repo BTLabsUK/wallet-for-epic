@@ -14,7 +14,6 @@ import '../../data/invoice_state.dart';
 import '../../data/pairing_state.dart';
 import '../../widgets/kit.dart';
 import 'invoice_parts.dart';
-import '../../../ui/theme/protocol.dart' show CornerTicksPainter;
 import 'invoices_screen.dart' show InvoicesScreen;
 import 'pay_dialogs.dart';
 import 'pay_tab.dart' show PayAmount;
@@ -285,7 +284,7 @@ class InvoiceReview extends ConsumerWidget {
         if (pane) ...[
           // The pane: the amount ticked as the page's object, what to do right under it, then
           // what the sender wrote and the details.
-          CustomPaint(foregroundPainter: CornerTicksPainter(c.tick, length: 14.u, width: 1.5), child: amountPanel),
+          EPageObject(child: amountPanel),
           SizedBox(height: Sp.x4),
           buttons,
           SizedBox(height: Sp.x5),

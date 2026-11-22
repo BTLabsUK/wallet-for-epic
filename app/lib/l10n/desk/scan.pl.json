@@ -11,8 +11,8 @@
   "deskScanBusy": "Kamery używa inna aplikacja.",
   "deskScanFailed": "Kamera się nie uruchomiła.",
   "deskScanNoPicture": "Kamera nie przesyła obrazu.",
-  "deskScanDark": "Obraz z kamery jest czarny. Może jej osłona jest zamknięta.",
+  "deskScanDark": "Obraz z kamery jest czarny. Osłona może być zamknięta.",
   "deskScanUnplugged": "Kamera została odłączona.",
   "deskScanReaderFailed": "Czytnik QR się nie uruchomił.",
-  "deskScanNoCamera": "Nie znaleziono kamery. Wklej kod zamiast tego."
+  "deskScanNoCamera": "Nie znaleziono kamery. Zamiast tego wklej kod."
 }

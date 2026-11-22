@@ -174,14 +174,12 @@ class _Details extends StatelessWidget {
   static Color _tone(BuildContext context, CheckGroup g) => switch (g) {
     CheckGroup.unreached => context.tokens.risk,
     CheckGroup.problems => context.tokens.warn,
-    CheckGroup.read || CheckGroup.waiting => context.tokens.dim,
+    CheckGroup.waiting => context.tokens.dim,
   };
 
   static IconData _icon(CheckItemKind kind) => switch (kind) {
     CheckItemKind.unreachedPayments || CheckItemKind.unreachedContacts => Icons.cloud_off_outlined,
-    CheckItemKind.read => Icons.mark_email_read_outlined,
     CheckItemKind.held => Icons.hourglass_empty,
-    CheckItemKind.more => Icons.more_horiz,
     CheckItemKind.unreadable => Icons.visibility_off_outlined,
   };
 

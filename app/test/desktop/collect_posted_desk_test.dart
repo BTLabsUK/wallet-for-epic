@@ -68,6 +68,7 @@ class _Wallet with NoBoosts implements lepic.EpicWallet {
   @override
   Future<List<lepic.TransactionDetails>> transactions() async => [
     lepic.TransactionDetails(
+      receivedAtEpic1: false,
       relayCancellable: false,
       txId: 7,
       direction: lepic.TxDirection.outgoing,
@@ -81,7 +82,7 @@ class _Wallet with NoBoosts implements lepic.EpicWallet {
       fee: BigInt.from(7000),
       createdAtMs: 1792920000000,
       kernelExcess: status == lepic.TxStatus.sent ? null : '08aa',
-      releasable: false,
+      recoverable: false,
       undelivered: false,
       messages: const [],
       flow: lepic.TxFlow.payment,
@@ -135,19 +136,11 @@ class _Wallet with NoBoosts implements lepic.EpicWallet {
   Future<List<lepic.QuarantinedMessageView>> contactQuarantine() async => const [];
 
   @override
-  Future<lepic.ContactCollectReport> contactsCollect({
-    required lepic.CollectTrigger trigger,
-    required lepic.ContactRelayMode relayMode,
-    List<String>? only,
-  }) async => const lepic.ContactCollectReport(capped: 0, kept: 0, refused: 0, timedOut: 0, notReached: 0, quarantined: 0, quarantineDropped: 0, buffered: 0, mailboxes: 0, messages: 0, paired: 0, unreachable: [], delivered: 0, failed: [], ended: []);
-
-  @override
-  Future<lepic.OutboxReport> contactsOutboxDeliver({required lepic.ContactRelayMode relayMode}) async =>
-      const lepic.OutboxReport(delivered: 0, failed: 0, stuck: 0);
+  Future<void> deliveryWake({required bool open}) async {}
 
   @override
   Future<lepic.InboxReport> drainEpicbox() async =>
-      const lepic.InboxReport(buffered: 0, received: 0, finalized: 0, repeated: 0, rejected: 0, held: 0, notices: 0, bounced: 0, dropped: 0);
+      const lepic.InboxReport(buffered: 0, received: 0, finalized: 0, repeated: 0, rejected: 0, held: 0, notices: 0, dropped: 0);
 
   @override
   Future<lepic.InvoiceSweep> sweepInvoices({BigInt? expirySecs}) async =>

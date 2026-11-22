@@ -65,6 +65,9 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
   /// The copy step of a first unlock after the update, while it runs; null otherwise.
   StoreMigrationProgress? _copy;
 
+  /// The damaged-database question is open: the unlock waits for the answer, and no check runs.
+  bool _asking = false;
+
   /// The user's choice between the PIN and the passphrase field, over the stored mode. Only a
   /// wallet that ever had a passphrase is offered it: if the app stopped between the new
   /// sealed text and the recorded mode, the field would otherwise not fit the secret.
@@ -139,17 +142,22 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
       return;
     }
     final String found = pin;
-    await _attempt((vault, config) => vault.unlockWithBiometricPin(config, found));
+    await _attempt(
+      (vault, config) => vault.unlockWithBiometricPin(config, found),
+      (vault, config) => vault.startOverWithBiometricPin(config, found),
+    );
   }
 
   Future<void> _unlockWithPin(String pin) async {
-    await _attempt((vault, config) => vault.unlock(config, pin));
+    await _attempt((vault, config) => vault.unlock(config, pin), (vault, config) => vault.startOver(config, pin));
   }
 
-  /// Runs one unlock; [open] answers null when the biometric prompt was dismissed.
+  /// Runs one unlock; [open] answers null when the biometric prompt was dismissed. An [open]
+  /// that finds the wallet database damaged asks ([_DamagedSheet]), and only a yes runs
+  /// [startOver], which carries the same PIN as [open] and nothing else keeps it.
   Future<void> _attempt(
-    Future<WalletSession?> Function(WalletVault vault, WalletConfig config)
-    open,
+    Future<WalletSession?> Function(WalletVault vault, WalletConfig config) open,
+    Future<WalletSession> Function(WalletVault vault, WalletConfig config) startOver,
   ) async {
     final config = ref.read(walletConfigProvider);
     if (config == null || _busy) return;
@@ -168,17 +176,38 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
       if (mounted) setState(() => _copy = p.finished ? null : p);
     });
     try {
-      var rebuilt = false;
+      var startedOver = false;
       WalletSession? session;
       try {
         session = await open(vault, config);
       } on WalletError catch (e) {
-        if (e.kind != WalletErrorKind.damagedDatabase) rethrow;
-        // The core set the damaged database aside; opening again rebuilds it from the phrase,
-        // and the restore scan then brings the funds back (restore_scan.dart).
-        logWarn('unlock', 'wallet database damaged: opening a rebuilt one');
-        rebuilt = true;
-        session = await open(vault, config);
+        if (e.kind != WalletErrorKind.damagedDatabase && e.kind != WalletErrorKind.damagedKept) rethrow;
+        // The core set the damaged database aside and kept it; no open works until a start
+        // over, and that is the user's choice.
+        logWarn('unlock', 'wallet database damaged: set aside and kept');
+        if (!mounted) return;
+        setState(() {
+          _checkAt = null;
+          _asking = true;
+        });
+        final confirmed = await showKitSheet<bool>(context: context, builder: (_) => _DamagedSheet(setAside: e.setAside));
+        if (!mounted) return;
+        setState(() => _asking = false);
+        if (confirmed != true) {
+          // Still locked; the next unlock asks again.
+          _pin.clear();
+          setState(() {
+            _digits = '';
+            _error = l.errorDatabaseDamaged;
+          });
+          return;
+        }
+        final again = await pinCheckTime(ref);
+        if (mounted) setState(() => _checkAt = again);
+        // A new, empty database: the restore scan brings the coins back (restore_scan.dart).
+        session = await startOver(vault, config);
+        startedOver = true;
+        logWarn('unlock', 'wallet opened with a new database; the damaged one is kept');
       }
       if (session == null) {
         // Dismissed, or the copy is gone after a new enrollment.
@@ -191,7 +220,7 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
         // Nothing to do about it and the wallet works the same: the log has it.
         logWarn('unlock', 'records are stored without the extra encryption layer');
       }
-      if (rebuilt) {
+      if (startedOver) {
         ref
             .read(noticeProvider.notifier)
             .show(l.unlockDatabaseRebuilt, level: NoticeLevel.warning, persistent: true);
@@ -230,6 +259,7 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
+          _asking = false;
           _checkAt = null;
           _copy = null;
         });
@@ -318,7 +348,7 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
     ];
     // One slot for the check's bar or the message: nothing around it moves whether a check
     // runs, failed or has not started.
-    final Widget? progress = _busy
+    final Widget? progress = _busy && !_asking
         ? (_copy != null
               ? StoreCopyLine(progress: _copy!)
               : Column(mainAxisSize: MainAxisSize.min, children: [
@@ -329,38 +359,46 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
                   if (checkAt != null) ...[const SizedBox(height: 8), PinWaitNote(until: checkAt)],
                 ]))
         : null;
-    final message = _pinError ?? _error;
+    // Forgot PIN and the switch wait with the keys while a check runs, and look no different
+    // unless it lasts ([PinBusyDim]); Forgot PIN sits right above the keys.
     final footer = <Widget>[
+      // Quiet, over Forgot: the way out when the stored mode and the secret disagree.
+      if (canSwitch)
+        PinBusyDim(
+          busy: _busy,
+          child: KitButton(
+            label: passphrase ? l.passphraseUsePinInstead : l.passphraseUsePassphraseInstead,
+            kind: KitButtonKind.ghost,
+            small: true,
+            expand: false,
+            onPressed: () {
+              if (!_busy) _switchMode(!passphrase);
+            },
+            semanticsId: TrustIds.unlockSwitchMode,
+          ),
+        ),
       // A healthy wallet the Keystore holds back is not one to delete.
       if (_keyRefused)
         KitButton(label: l.unlockTryAgain, onPressed: _busy || _reading ? null : _tryAgain, semanticsId: TrustIds.unlockRetry)
       else
         // The frame draws Forgot PIN in gold (`color: var(--gold)`); the ghost takes its text from
         // the dim token, so it reads the gold one here.
-        Theme(
-          data: Theme.of(context).copyWith(extensions: [t.copyWith(dim: t.accentText)]),
-          child: KitButton(
-            label: passphrase ? l.passphraseForgot : l.pinForgot,
-            kind: KitButtonKind.ghost,
-            onPressed: _busy ? null : () => _forgotPin(),
-            semanticsId: TrustIds.unlockForgot,
-            tall: true,
+        PinBusyDim(
+          busy: _busy,
+          child: Theme(
+            data: Theme.of(context).copyWith(extensions: [t.copyWith(dim: t.accentText)]),
+            child: KitButton(
+              label: passphrase ? l.passphraseForgot : l.pinForgot,
+              kind: KitButtonKind.ghost,
+              onPressed: () {
+                if (!_busy) _forgotPin();
+              },
+              semanticsId: TrustIds.unlockForgot,
+              tall: true,
+            ),
           ),
         ),
-      // Quiet, under Forgot: the way out when the stored mode and the secret disagree.
-      if (canSwitch)
-        KitButton(
-          label: passphrase ? l.passphraseUsePinInstead : l.passphraseUsePassphraseInstead,
-          kind: KitButtonKind.ghost,
-          small: true,
-          expand: false,
-          onPressed: _busy ? null : () => _switchMode(!passphrase),
-          semanticsId: TrustIds.unlockSwitchMode,
-        ),
     ];
-    // The page keeps no side padding of its own: the keys stand 28 from the sides (the pad's own inset), as in
-    // the frame, and everything else takes the gutter.
-    Widget gutter(Widget w) => Padding(padding: const EdgeInsets.symmetric(horizontal: Kit.gutter), child: w);
     final Widget content = passphrase
         ? Padding(
             padding: const EdgeInsets.symmetric(horizontal: Kit.gutter),
@@ -388,35 +426,29 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
                   ),
                 ),
               ),
-              ...footer,
+              ...footer.reversed,
             ],
           ))
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: PinPad(
-                  key: const ValueKey('unlock-pin'),
-                  fill: true,
-                  topGap: 40 - 9,
-                  top: top,
-                  digits: _digits,
-                  enabled: !_busy && !_keyRefused,
-                  error: message != null,
-                  onChanged: (v) => setState(() {
-                    _digits = v;
-                    // A new try clears the last answer.
-                    if (v.isNotEmpty) _pinError = null;
-                  }),
-                  onCompleted: _unlockWithPin,
-                  onBiometrics: _biometrics && !_busy && !_reading ? _unlockWithBiometrics : null,
-                  below: gutter(PinMessage(message, child: progress)),
-                ),
-              ),
-              // The frame leaves 20 between the keys and the ghost's text line (the ghost is 48 here).
-              const SizedBox(height: 16),
-              for (final w in footer) gutter(w),
-            ],
+        // The one pad ([PinPad]): the tile, the title, the dots and the message each have
+        // their room, the keys are fixed at the foot, so a wrong PIN or a check moves nothing.
+        : PinPad(
+            key: const ValueKey('unlock-pin'),
+            brand: true,
+            title: title,
+            digits: _digits,
+            enabled: !_busy && !_keyRefused,
+            message: _pinError ?? _error,
+            notice: widget.stranded ? l.unlockStranded : null,
+            messageChild: progress,
+            onChanged: (v) => setState(() {
+              _digits = v;
+              // A new try clears the last answer.
+              if (v.isNotEmpty) _pinError = null;
+            }),
+            onCompleted: _unlockWithPin,
+            biometrics: _biometrics,
+            onBiometrics: _biometrics && !_busy && !_reading ? _unlockWithBiometrics : null,
+            above: footer,
           );
     return SlotScaffold(
       body: SafeArea(
@@ -424,7 +456,8 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
             child: Padding(
-              padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom > 0 ? 0 : 12),
+              // The pad brings its own foot ([PinPad.foot]).
+              padding: EdgeInsets.only(bottom: !passphrase || MediaQuery.paddingOf(context).bottom > 0 ? 0 : 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -509,6 +542,53 @@ class _ForgotSheetState extends State<_ForgotSheet> {
             child: KitCheckRow(label: l.pinResetConfirm, value: _understood, onChanged: (v) => setState(() => _understood = v), semanticsId: TrustIds.unlockResetCheck),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Asks before a start over: the wallet database could not be read and the core set it aside
+/// as [setAside]. Pops true for Start over; Cancel and a dismissal leave the wallet locked.
+class _DamagedSheet extends StatelessWidget {
+  const _DamagedSheet({required this.setAside});
+
+  /// The path of the kept file; the sheet shows its name.
+  final String? setAside;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final t = context.tokens;
+    final text = KitType.body.copyWith(color: t.dim, fontSize: 14, height: 1.45);
+    final file = setAside?.split(RegExp(r'[/\\]')).last ?? '';
+    return KitSheet(
+      title: l.deskErrDbDamaged,
+      primaryLabel: l.dbDamagedStartOver,
+      onPrimary: () => Navigator.pop(context, true),
+      secondaryLabel: l.commonCancel,
+      onSecondary: () => Navigator.pop(context, false),
+      titleGap: 10,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l.dbDamagedWhat, style: text),
+            if (file.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              // The mono block of a text to copy (pairing_parts.dart); a long name wraps.
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: t.fill, borderRadius: BorderRadius.circular(Kit.rButtonSmall)),
+                child: SelectableText(file, style: KitType.rowSub.copyWith(fontFamily: t.monoFamily, color: t.text, height: 1.45)),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Text(l.dbDamagedStartOverText, style: text),
+            const SizedBox(height: 12),
+            Text(l.dbDamagedNotInNew, style: text),
+          ],
+        ),
       ),
     );
   }

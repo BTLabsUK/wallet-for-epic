@@ -134,7 +134,7 @@ class _RelayDownNoticesState extends ConsumerState<RelayDownNotices> {
       },
     );
     final l = context.l10n;
-    // Compact: a title, one line and Switch; it hides by itself, and swiping it away is Not now.
+    // Compact: a title, one line and Switch; it hides by itself, and closing it is Not now.
     notices.show(
       l.statusRelayDownShort(offer.name),
       title: l.statusRelayDownTitle,
@@ -144,6 +144,7 @@ class _RelayDownNoticesState extends ConsumerState<RelayDownNotices> {
         if (mounted) acceptRelaySwitch(context, ref);
       }),
       onClose: () => ref.read(relaySwitchProvider.notifier).keepWaiting(),
+      event: true,
     );
   }
 

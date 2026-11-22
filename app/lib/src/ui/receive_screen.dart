@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app_log.dart';
 import '../connection_state.dart';
 import '../dev_networks.dart';
+import '../epic1.dart' show shortMiddle;
 import '../errors.dart';
 import '../l10n.dart';
 import '../epicmail_mark.dart';
@@ -29,8 +30,9 @@ import 'common.dart';
 import 'in_person/in_person_entry.dart' show openScannedInPerson;
 import 'help_screen.dart';
 import 'invoice_request_screen.dart' show InvoiceRequestScreen;
-import '../relay_switch_providers.dart' show relaySwitchResultProvider;
+import '../relay_switch_providers.dart' show RelaySwitchResult, relaySwitchResultProvider;
 import 'kit/kit_button.dart';
+import 'kit/kit_copy.dart';
 import 'kit/kit_corner_marks.dart';
 import 'kit/kit_group.dart';
 import 'kit/kit_headers.dart';
@@ -59,6 +61,7 @@ import 'theme/protocol.dart';
 import 'theme/tokens.dart';
 import 'tour/tour_target.dart';
 import 'kit/kit_qr_glyph.dart';
+import 'epic1/epic1_receive.dart';
 
 /// The ways Receive used to offer as tabs. The phone has one screen now, with the other ways
 /// in a sheet; the choice stays so that places that point at a way (relay-down, the tour, the
@@ -110,11 +113,12 @@ class ReceiveScreen extends StatelessWidget {
   }
 }
 
-/// Receiving: one screen. The epicbox address as a QR code and in words, with Copy and Share
-/// and a line saying the wallet is listening; Ask for an amount (when the wallet handles
-/// invoices) and Other ways to receive (a sheet: in person, with a file, Tor address). A
-/// payment arriving opens its steps in a sheet over the screen. With epic1 on, Other ways to
-/// receive also offers the epic1 link.
+/// Receiving: one screen. With epic1 on, the epic1 address as a QR code and in words, with Copy
+/// link and Share of its payment link; Ask for an amount turns that link into a request link in
+/// place, and Clear turns it back. The Legacy Epicbox address, while on, sits in one row under
+/// it. Then Issue an invoice (when the wallet handles invoices) and Other ways to receive (a
+/// sheet: in person, with a file, Tor address). A payment arriving opens its steps in a sheet
+/// over the screen.
 class ReceiveView extends ConsumerStatefulWidget {
   const ReceiveView({super.key});
 
@@ -125,6 +129,18 @@ class ReceiveView extends ConsumerStatefulWidget {
 class _ReceiveViewState extends ConsumerState<ReceiveView> {
   /// The payment whose sheet was opened last, so one payment opens one sheet.
   String? _announced;
+
+  /// Show as a code was pressed on the classic address: it takes the epic1 code's place until
+  /// pressed again. A reopened Receive starts on epic1.
+  bool _classic = false;
+
+  /// The request link shown in place of the payment link, until Clear or the screen is left.
+  Epic1Request? _request;
+
+  Future<void> _ask() async {
+    final asked = await askEpic1Amount(context, current: _request);
+    if (asked != null && mounted) setState(() => _request = asked);
+  }
 
   @override
   void initState() {
@@ -165,11 +181,55 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
       inPerson: payments.directQr && offersQrPayment(ref),
       file: true,
       tor: torAvailable,
-      epic1: ref.watch(epic1OnProvider),
     );
     final value = noServer ? null : address.value;
+    final legacy = payments.epicbox ? value : null;
+    final made = ref.watch(epic1OnProvider) ? ref.watch(epic1PublicProvider).value : null;
     final Widget top;
-    if (!payments.epicbox) {
+    if (made != null && !(_classic && legacy != null)) {
+      final request = _request;
+      final link = request?.link ?? made;
+      top = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PhoneTourTarget(
+            id: 'tour-receive-address',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ReceiveQr(
+                  address: link.qr,
+                  semanticsLabel: request == null ? l.receiveEpic1QrLabel : l.deskRecvRequestQrLabel,
+                  logo: QrLogo.epic1,
+                ),
+                if (request != null) ...[
+                  const SizedBox(height: 12),
+                  Epic1RequestStrip(request: request, onClear: () => setState(() => _request = null)),
+                ],
+                const SizedBox(height: 18),
+                ReceiveAddressBlock(
+                  address: made.address,
+                  label: l.receiveEpic1Label,
+                  cardKey: receiveEpic1AddressKey,
+                  link: link.link,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (offline) _EpicboxOffByMode(mode: ref.watch(networkModeProvider)) else const Epic1ListeningLine(),
+          if (legacy != null) ...[
+            const SizedBox(height: 16),
+            _OtherCodeRow(
+              address: legacy,
+              label: relayMove != null ? l.payNewAddress : l.deskSlSetupEpicboxOn,
+              relayMove: relayMove,
+              onShow: () => setState(() => _classic = true),
+            ),
+          ],
+        ],
+      );
+    } else if (!payments.epicbox) {
       top = const SizedBox.shrink();
     } else if (noServer) {
       top = EmptyState(
@@ -179,6 +239,8 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
         action: FilledButton.tonal(onPressed: () => showEpicboxPicker(context), child: Text(l.slRelayField)),
       );
     } else if (value != null) {
+      // Show as a code on the Legacy Epicbox row puts it here; the epic1 address goes in the
+      // row under it until pressed again.
       top = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -191,6 +253,7 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
                 // Frame: the address 32 under the QR, in 40-wide side padding.
                 const SizedBox(height: 18),
                 ReceiveAddressBlock(
+                  key: ValueKey(value),
                   address: value,
                   label: relayMove != null ? l.payNewAddress : l.receiveAddressLabel,
                   cardKey: receiveAddressKey,
@@ -199,6 +262,10 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
             ),
           ),
           if (relayMove != null) ...[const SizedBox(height: 8), NewAddressLines(result: relayMove)],
+          if (made != null) ...[
+            const SizedBox(height: 16),
+            _OtherCodeRow(address: made.address, label: l.receiveEpic1Label, onShow: () => setState(() => _classic = false)),
+          ],
           const SizedBox(height: 16),
           if (offline) _EpicboxOffByMode(mode: ref.watch(networkModeProvider)) else const _EpicboxLine(),
         ],
@@ -209,8 +276,28 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
       top = const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: LinearProgressIndicator());
     }
     final rows = [
+      if (made != null) ...[
+        KitRow(
+          key: epic1AskAmountKey,
+          leading: KitIconWell(KitIcons.invoice, color: context.tokens.accentText),
+          title: l.phoneRecvAsk,
+          subtitle: l.phoneRecvAskLineLink,
+          chevron: true,
+          semanticsId: TrustIds.receiveAsk,
+          onTap: _ask,
+        ),
+        if (invoices)
+          KitRow(
+            leading: KitIconWell(KitIcons.invoice, color: context.tokens.accentText),
+            title: l.deskInvIssueAction,
+            subtitle: l.deskRecvInvoiceLine,
+            chevron: true,
+            key: receiveRequestKey,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const InvoiceRequestScreen())),
+          ),
+      ]
       // Without invoices the row still asks for an amount: the address with it, as a code.
-      if (invoices || (payments.epicbox && value != null))
+      else if (invoices || (payments.epicbox && value != null))
         KitRow(
           leading: KitIconWell(KitIcons.invoice, color: context.tokens.accentText),
           title: l.phoneRecvAsk,
@@ -224,7 +311,7 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
         KitRow(
           leading: KitIconWell.child(KitQrGlyph(color: context.tokens.accentText)),
           title: l.phoneRecvOther,
-          subtitle: ways.epic1 ? l.deskE1PhOtherLine : l.phoneRecvOtherLine,
+          subtitle: l.phoneRecvOtherLine,
           chevron: true,
           semanticsId: TrustIds.receiveOther,
           onTap: () => showOtherWays(context, ways: ways),
@@ -306,6 +393,72 @@ class ReceiveQr extends StatelessWidget {
 /// The key of the address, which copies on a tap, for tests.
 const Key receiveAddressKey = ValueKey('receive-address');
 
+/// The key of the epic1 address in Receive's main block, for tests.
+const Key receiveEpic1AddressKey = ValueKey('receive-epic1-address');
+
+/// The keys of the row under Receive's main block (the other address) and of its Show as a
+/// code, for tests.
+const Key receiveOtherCodeKey = ValueKey('receive-other-code');
+const Key receiveShowCodeKey = ValueKey('receive-show-code');
+
+/// The address Receive does not show as a code, in one row: what it is, the address cut in the
+/// middle, Copy and Show as a code, which swaps it with the code above.
+class _OtherCodeRow extends StatelessWidget {
+  const _OtherCodeRow({required this.address, required this.label, required this.onShow, this.relayMove});
+
+  final String address;
+  final String label;
+  final VoidCallback onShow;
+
+  /// The Epicbox address moved to another server: the row carries its badge and lines.
+  final RelaySwitchResult? relayMove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final t = context.tokens;
+    return Container(
+      key: receiveOtherCodeKey,
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: t.fill, borderRadius: BorderRadius.circular(Kit.rGroup)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (relayMove != null) ...[const SizedBox(height: 4), const NewAddressBadge(), const SizedBox(height: 6)],
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  label: label,
+                  value: address,
+                  excludeSemantics: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(label, style: KitType.rowSub.copyWith(color: t.dim)),
+                      const SizedBox(height: 2),
+                      Text(shortMiddle(address, keep: 24), maxLines: 1, overflow: TextOverflow.clip, style: KitType.address.copyWith(fontSize: 13, height: 1.3, color: t.text)),
+                    ],
+                  ),
+                ),
+              ),
+              KitCopyIconButton(text: () => address, label: l.commonCopy, color: t.accentText, bare: true),
+            ],
+          ),
+          if (relayMove case final move?) ...[const SizedBox(height: 4), NewAddressLines(result: move)],
+          // Under the address, so a narrow phone or large text never squeezes it. A ghost has no
+          // fill: it moves out by its own side padding, so its label starts on the address's line.
+          Transform.translate(
+            offset: Offset(Directionality.of(context) == TextDirection.rtl ? 20 : -20, 0),
+            child: KitButton(key: receiveShowCodeKey, label: l.deskKitQrShow, kind: KitButtonKind.ghost, tall: true, expand: false, onPressed: onShow),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// The key of the onion address on the Tor page, for tests.
 const Key receiveTorAddressKey = ValueKey('receive-tor-address');
 
@@ -328,7 +481,7 @@ class ReceiveAddressBlock extends ConsumerStatefulWidget {
     required this.address,
     required this.label,
     required this.cardKey,
-    this.copied,
+    this.link,
   });
 
   final String address;
@@ -337,8 +490,9 @@ class ReceiveAddressBlock extends ConsumerStatefulWidget {
   /// The key of the address's tap target, for tests.
   final Key cardKey;
 
-  /// The notice after a copy; the address-copied line by default.
-  final String? copied;
+  /// The epic1 link of [address]: the buttons copy and share it, and a press on the address
+  /// copies the address alone.
+  final String? link;
 
   @override
   ConsumerState<ReceiveAddressBlock> createState() => _ReceiveAddressBlockState();
@@ -347,13 +501,18 @@ class ReceiveAddressBlock extends ConsumerStatefulWidget {
 class _ReceiveAddressBlockState extends ConsumerState<ReceiveAddressBlock> {
   bool _sharing = false;
 
-  void _copy() => copyText(context, widget.address, widget.copied ?? context.l10n.receiveAddressCopied);
-
   Future<void> _share() async {
     if (_sharing) return;
     setState(() => _sharing = true);
     try {
-      await shareAddress(context, ref, address: widget.address, chain: ref.read(walletConfigProvider)?.chain);
+      final link = widget.link;
+      await shareAddress(
+        context,
+        ref,
+        address: link ?? widget.address,
+        chain: ref.read(walletConfigProvider)?.chain,
+        logo: link == null ? QrLogo.bt : QrLogo.epic1,
+      );
     } finally {
       if (mounted) setState(() => _sharing = false);
     }
@@ -370,31 +529,47 @@ class _ReceiveAddressBlockState extends ConsumerState<ReceiveAddressBlock> {
         Padding(
           // Frame: the address sits in 40-wide side padding; the buttons take the gutter.
           padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Semantics(
-            key: widget.cardKey,
-            container: true,
-            button: true,
-            label: widget.label,
-            value: widget.address,
-            onTapHint: l.commonCopy,
-            onTap: _copy,
-            excludeSemantics: true,
-            child: InkWell(
-              onTap: _copy,
-              borderRadius: BorderRadius.circular(Kit.rButtonSmall),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: Kit.hitTarget),
-                child: Center(
-                  // Selectable for a long press; a tap copies. The server on its own line, shrunk
-                  // rather than broken inside its name on a narrow phone at a large text size.
-                  child: MarkedAddress(
-                    widget.address,
-                    center: true,
-                    selectable: true,
-                    flat: true,
-                    // Frame .addr: mono 14 on 1.55; its glyph pitch measures 7.87 px (the line breaks after 39 characters).
-                    style: const TextStyle(fontSize: 14, height: 1.55, letterSpacing: -0.55),
-                    onTap: _copy,
+          // A tap copies the address alone; Copied shows in its place for a moment.
+          child: KitCopy(
+            text: () => widget.address,
+            builder: (context, copied, copy) => Semantics(
+              key: widget.cardKey,
+              container: true,
+              liveRegion: true,
+              button: true,
+              label: widget.label,
+              value: copied ? l.scanCopied : widget.address,
+              onTapHint: widget.link == null ? l.commonCopy : l.deskRecvCopyEpic1,
+              onTap: copy,
+              excludeSemantics: true,
+              child: InkWell(
+                onTap: copy,
+                borderRadius: BorderRadius.circular(Kit.rButtonSmall),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: Kit.hitTarget),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // Selectable for a long press; a tap copies. The server on its own line, shrunk
+                      // rather than broken inside its name on a narrow phone at a large text size.
+                      // Unseen while Copied shows, keeping its room.
+                      Visibility(
+                        visible: !copied,
+                        maintainSize: true,
+                        maintainAnimation: true,
+                        maintainState: true,
+                        child: MarkedAddress(
+                          widget.address,
+                          center: true,
+                          selectable: true,
+                          flat: true,
+                          // Frame .addr: mono 14 on 1.55; its glyph pitch measures 7.87 px (the line breaks after 39 characters).
+                          style: const TextStyle(fontSize: 14, height: 1.55, letterSpacing: -0.55),
+                          onTap: copy,
+                        ),
+                      ),
+                      if (copied) const KitCopiedMark(copied: true, idle: SizedBox.shrink(), size: 18),
+                    ],
                   ),
                 ),
               ),
@@ -405,19 +580,15 @@ class _ReceiveAddressBlockState extends ConsumerState<ReceiveAddressBlock> {
         Row(
           children: [
             Expanded(
-              child: KitButton(
-                label: l.commonCopy,
-                kind: KitButtonKind.quiet,
-                icon: KitIcons.copy,
-                semanticsId: TrustIds.receiveCopy,
-                onPressed: _copy,
-              ),
+              child: widget.link == null
+                  ? KitCopyButton(text: () => widget.address, label: l.commonCopy, semanticsId: TrustIds.receiveCopy)
+                  : KitCopyButton(key: epic1CopyLinkKey, text: () => widget.link, label: l.deskE1PhCopyLink, semanticsId: TrustIds.receiveCopy),
             ),
             if (canShare) ...[
               const SizedBox(width: 10),
               Expanded(
                 child: KitButton(
-                  key: receiveShareKey,
+                  key: widget.link == null ? receiveShareKey : epic1ShareLinkKey,
                   label: l.commonShare,
                   icon: KitIcons.share,
                   semanticsId: TrustIds.receiveShare,
@@ -590,24 +761,25 @@ const Key receiveQrRequestKey = ValueKey('receive-qr-request');
 const Key receiveRequestKey = ValueKey('receive-request');
 
 /// Reads payment text from the clipboard and opens it in [SlateFileScreen], as a file would
-/// be. Says so in a notice when the clipboard holds nothing that can be one.
-Future<void> pasteSlate(BuildContext context, WidgetRef ref) async {
+/// be. Says so in a notice when the clipboard holds nothing that can be one. True when that
+/// page ended with Done.
+Future<bool> pasteSlate(BuildContext context, WidgetRef ref) async {
   final notice = ref.read(noticeProvider.notifier);
   final l = context.l10n;
   final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
   if (text == null || text.isEmpty) {
     notice.show(l.receivePasteEmpty, level: NoticeLevel.info);
-    return;
+    return false;
   }
   final String json;
   try {
     json = decodeSlateFile(utf8.encode(text));
   } on FormatException catch (error) {
     notice.show(describeError(l, error), level: NoticeLevel.error);
-    return;
+    return false;
   }
-  if (!context.mounted) return;
-  await Navigator.of(context).push<bool>(
+  if (!context.mounted) return false;
+  final done = await Navigator.of(context).push<bool>(
     MaterialPageRoute<bool>(
       builder: (_) => SlateFileScreen(
         file: SlateFile(name: pastedSlateName, json: json),
@@ -615,6 +787,7 @@ Future<void> pasteSlate(BuildContext context, WidgetRef ref) async {
       ),
     ),
   );
+  return done ?? false;
 }
 
 /// Reads an animated payment QR with the camera and opens what it carried in

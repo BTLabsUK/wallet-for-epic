@@ -5,6 +5,7 @@ library;
 
 import 'network.dart';
 import 'public_servers.dart';
+import 'services/service_rules.dart' show serviceRules;
 import 'settings_file/host_settings.dart';
 
 /// [relay] is one the app lists: the settings file's relays (the shipped ones too), the one in
@@ -18,6 +19,11 @@ bool isKnownRelay(EpicboxRelay relay, {Iterable<EpicboxRelay> extra = const []})
       [s.epicboxUse, s.epicboxDefault].map(EpicboxRelay.parse).any((r) => r != null && same(r)) ||
       extra.any(same);
 }
+
+/// [relay] is in no list ([isKnownRelay]) and no service file names it: Send warns that the
+/// address may be mistyped. A service's relay is known by name only: it joins no list.
+bool isUnknownRelay(EpicboxRelay relay, {Iterable<EpicboxRelay> extra = const []}) =>
+    !isKnownRelay(relay, extra: extra) && !serviceRules.names(relay.host);
 
 /// The relay of an `<key>@<relay>[:port]` address, or null when it has none.
 EpicboxRelay? recipientRelay(String address) {

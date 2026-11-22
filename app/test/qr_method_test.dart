@@ -21,6 +21,7 @@ import 'package:epic_wallet/src/ui/handshake.dart';
 import 'package:epic_wallet/src/ui/net_block.dart' show offlineNodeNoteKey;
 import 'package:epic_wallet/src/ui/qr_camera.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart';
+import 'package:epic_wallet/src/ui/kit/kit_hero_amount.dart';
 import 'package:epic_wallet/src/ui/qr_scan_screen.dart';
 import 'package:epic_wallet/src/ui/qr_show_screen.dart';
 import 'package:epic_wallet/src/ui/receive_screen.dart';
@@ -591,6 +592,10 @@ void main() {
           ),
           findsOneWidget,
         );
+        // iOS: the page does not name this wallet's payment with the other one's amount.
+        final page = find.byType(SlateFileScreen);
+        expect(find.descendant(of: page, matching: find.byType(KitHeroAmount)), findsNothing);
+        expect(find.descendant(of: page, matching: find.textContaining('fee')), findsNothing);
       },
     );
 

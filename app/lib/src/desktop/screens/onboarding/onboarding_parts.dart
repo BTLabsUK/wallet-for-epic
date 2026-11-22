@@ -534,6 +534,7 @@ class ProgressView extends StatelessWidget {
     this.progress,
     this.progressText,
     this.topAnchored = false,
+    this.mesh = true,
   });
 
   final String title;
@@ -541,6 +542,9 @@ class ProgressView extends StatelessWidget {
 
   /// The tile at the height of the form it follows ([EHeroScreen.topAnchored]): Unlock's.
   final bool topAnchored;
+
+  /// The first-run ground ([EBackdrop.mesh]), as the form this follows has; off after Unlock.
+  final bool mesh;
 
   /// A bar under the running stage, 0..1, with [progressText] under it; null for none.
   final double? progress;
@@ -569,7 +573,8 @@ class ProgressView extends StatelessWidget {
     return DeskStepBack(
       onBack: (failure != null ? onBack : null) ?? () {},
       child: EHeroScreen(
-                topAnchored: topAnchored,
+        topAnchored: topAnchored,
+        mesh: mesh,
         // The card a form became: blue while it works, red when it failed.
         child: EModalCard(
           width: Max.auth,

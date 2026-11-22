@@ -140,7 +140,7 @@ class NodeCard extends StatelessWidget {
         if (where != null && !i.latencyFromMonitor) l.deskKitLatencyMeasured(where),
       ]);
     } else if (limited) {
-      sourceLine = i.directoryReachedAt == null ? null : l.deskKitSiteLastReached(hhmm(i.directoryReachedAt!));
+      sourceLine = i.directoryReachedAt == null ? null : l.deskKitSiteLastReached(hhmm(i.directoryReachedAt!), statusSiteHost);
     } else {
       sourceLine = null;
     }

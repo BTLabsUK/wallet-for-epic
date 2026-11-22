@@ -347,6 +347,14 @@ class _ServersWallet implements lepic.EpicWallet {
   final List<lepic.WalletConfig> switched = [];
   lepic.WalletError? refusal;
 
+  /// The wallet is open: the session asks before it touches the delivery loop.
+  @override
+  bool get isDisposed => false;
+
+  /// The session listens from its open on; no event comes.
+  @override
+  Stream<lepic.WalletEvent> events() => const Stream.empty();
+
   @override
   Future<void> setServers({required lepic.WalletConfig config}) async {
     final error = refusal;

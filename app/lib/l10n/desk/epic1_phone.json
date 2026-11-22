@@ -3,76 +3,9 @@
   "@deskE1PhSetLine": {
     "description": "Phone Settings › Payments: the one line under the epic1 payment method, what it pays with (no full stop, like the other methods' lines)."
   },
-  "deskE1PhOtherLine": "An epic1 link, in person, or with a file",
-  "@deskE1PhOtherLine": {
-    "description": "Phone Receive: the line under the Other ways to receive row while epic1 is on (the same line as without it, with the epic1 link named first)."
-  },
-  "deskE1PhPrinted": "Printed links",
-  "@deskE1PhPrinted": {
-    "description": "Settings row: the payment link codes made for printing."
-  },
-  "deskE1PhPrintedCount": "{n} of {max}",
-  "@deskE1PhPrintedCount": {
-    "description": "How many printed codes are in use, of the most there can be.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "max": {
-        "type": "int"
-      }
-    }
-  },
-  "deskE1PhPrintedEmpty": "No printed links.",
-  "@deskE1PhPrintedEmpty": {
-    "description": "Printed codes page with none made."
-  },
-  "deskE1PhPrintedCode": "Link {n}",
-  "@deskE1PhPrintedCode": {
-    "description": "A printed payment code in the list, numbered from 1.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "deskE1PhPrintedMade": "Made {date}",
-  "@deskE1PhPrintedMade": {
-    "description": "When a printed code was made.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "deskE1PhPrintedUsed": "Paid",
-  "@deskE1PhPrintedUsed": {
-    "description": "Badge on a printed code that has received a payment."
-  },
-  "deskE1PhRetired": "Link {n} retired.",
-  "@deskE1PhRetired": {
-    "description": "Notice after retiring a printed code.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "deskE1PhLinkTitle": "epic1 link",
-  "@deskE1PhLinkTitle": {
-    "description": "Receive: title of the card with the wallet's payment link."
-  },
-  "deskE1PhLinkQrLabel": "QR code of the epic1 link",
-  "@deskE1PhLinkQrLabel": {
-    "description": "Screen reader label of the link's QR code."
-  },
   "deskE1PhCopyLink": "Copy link",
   "@deskE1PhCopyLink": {
     "description": "Button that copies the epic1 link."
-  },
-  "deskE1PhLinkCopied": "Link copied.",
-  "@deskE1PhLinkCopied": {
-    "description": "Notice after copying the epic1 link."
   },
   "deskE1PhAmount": "Amount",
   "@deskE1PhAmount": {
@@ -103,39 +36,9 @@
   "@deskE1PhSettings": {
     "description": "Button that opens Settings › Transactions."
   },
-  "deskE1PhLanTitle": "Use a local network server?",
-  "@deskE1PhLanTitle": {
-    "description": "Dialog before making a link on an Epicbox server on the local network."
-  },
-  "deskE1PhLanBody": "{host} is on the local network. Only wallets on this network can pay links made with it.",
-  "@deskE1PhLanBody": {
-    "description": "Body of the local network server dialog.",
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "deskE1PhPayInPerson": "Pay in person",
   "@deskE1PhPayInPerson": {
     "description": "Send: button under the field that pays a phone next to this one."
-  },
-  "deskE1PhUnknownTitle": "Send through this server?",
-  "@deskE1PhUnknownTitle": {
-    "description": "Dialog when the link's server is not in the server list."
-  },
-  "deskE1PhUnknownBody": "{host} is not in the server list.",
-  "@deskE1PhUnknownBody": {
-    "description": "Body of the unknown server dialog.",
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "deskE1PhUseServer": "Use server",
-  "@deskE1PhUseServer": {
-    "description": "Confirm button of the unknown server dialog."
   },
   "deskE1PhReview": "Review",
   "@deskE1PhReview": {
@@ -144,10 +47,6 @@
   "deskE1PhTo": "To",
   "@deskE1PhTo": {
     "description": "Review row: the epic1 address paid."
-  },
-  "deskE1PhServer": "Server",
-  "@deskE1PhServer": {
-    "description": "Review row: the server the payment goes through."
   },
   "deskE1PhNote": "Message",
   "@deskE1PhNote": {
@@ -160,19 +59,6 @@
   "deskE1PhWaiting": "Waiting for the recipient",
   "@deskE1PhWaiting": {
     "description": "Send: the payment is on the server and waits for the recipient's wallet."
-  },
-  "deskE1PhNotTaken": "{host} did not take the payment.",
-  "@deskE1PhNotTaken": {
-    "description": "Send: the server refused the payment; another can be tried.",
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "deskE1PhTryNext": "Try next server",
-  "@deskE1PhTryNext": {
-    "description": "Button that posts the payment to the link's next server."
   },
   "deskE1PhCancelUnlock": "Cancel and unlock",
   "@deskE1PhCancelUnlock": {

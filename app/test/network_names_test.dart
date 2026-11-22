@@ -43,13 +43,4 @@ void main() {
     expect(historyFileName(Chain.floonet, day, 'wfeh'), 'epic-wallet-data-test-20261109.wfeh');
     expect(deskPaymentsFileName('mainnet', day), 'epic-payments-20261109.csv');
   });
-
-  test('the link refusal names the network in plain words, in every language', () {
-    for (final locale in AppLocalizations.supportedLocales) {
-      final l = lookupAppLocalizations(locale);
-      for (final s in [l.linkMadeForMainnet, l.linkMadeForFloonet]) {
-        expect(s, isNot(contains(_protocol)), reason: '$locale: $s');
-      }
-    }
-  });
 }

@@ -1,6 +1,6 @@
 {
   "deskSetPhraseNotCopied": "Nie skopiowano",
-  "deskSetPhraseClipboardRefused": "Schowek odrzucił tekst.",
+  "deskSetPhraseClipboardRefused": "Schowek nie przyjął tekstu.",
   "deskSetPhraseCopied": "Skopiowano frazę",
   "deskSetPhraseCleared": "Schowek zostanie wyczyszczony za 60 s.",
   "deskSetPhraseEnterPassword": "Wpisz hasło.",
@@ -9,11 +9,11 @@
   "deskSetPhrasePanel": "Wpisz hasło, aby pokazać słowa",
   "deskSetPhraseShowWords": "Pokaż frazę odzyskiwania",
   "deskSetPhraseWordsLabel": "{count, plural, one{Fraza odzyskiwania, {count} słowo} few{Fraza odzyskiwania, {count} słowa} many{Fraza odzyskiwania, {count} słów} other{Fraza odzyskiwania, {count} słowa}}",
-  "deskSetPhraseShowQr": "Pokaż jako kod",
+  "deskSetPhraseShowQr": "Pokaż kod QR",
   "deskSetPhraseHideWords": "Ukryj frazę odzyskiwania",
   "deskSetPhraseHidesIn": "Ukryje się za {seconds} s",
   "deskSetPhraseBackUp": "Zabezpiecz frazę",
   "deskSetPhraseBackUpText": "Każdy, kto zna te słowa, może zabrać monety. Upewnij się, że nikt nie widzi ekranu.",
   "deskSetPhraseCopyTitle": "Skopiować frazę odzyskiwania?",
-  "deskSetPhraseCopyText": "Każdy, kto ma te słowa, może zabrać twoje środki. Przechowuj kopię w bezpiecznym miejscu."
+  "deskSetPhraseCopyText": "Każdy, kto zna te słowa, może zabrać monety. Przechowuj kopię w bezpiecznym miejscu."
 }

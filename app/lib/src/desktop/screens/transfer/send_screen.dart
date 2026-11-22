@@ -41,7 +41,7 @@ import '../../app/desk_failover.dart' show deskNodeHealthProvider;
 import '../../app/shell.dart' show outputsShown;
 import '../../app/tour.dart';
 import '../../desk_l10n.dart';
-import '../../data/pairing_state.dart' show DeskPairNet, deskContactPairingProvider, deskPairNetProvider, deskPairingByIdProvider, deskPairingNameProvider, deskPairsProvider;
+import '../../data/pairing_state.dart' show deskContactPairingProvider, deskPairingByIdProvider, deskPairingNameProvider, deskPairsProvider;
 import '../../widgets/kit.dart';
 import '../scan/desk_scan.dart';
 import '../scan/desk_scan_text.dart';
@@ -58,22 +58,19 @@ import 'send_advanced.dart';
 import '../settings/prefs.dart' show SettingsJump, settingsPrefsProvider;
 import '../settings/settings_advanced.dart' show advancedHas, AdvancedFeature, confirmNetworkModeSwitch;
 import '../../data/method_names.dart' show methodKindOf, relayListedAsEpicmail;
-import '../../../name_service/name_service.dart' show NameServiceTrust, LinkOpened, LinkOutcome, LinkRefused, nameServiceMembershipProvider, paymentRefusalsProvider;
-import '../../../l10n.dart' show localDay;
-import '../../../scan/incoming_link.dart' show linkClockProvider;
+import '../../../payment_refusals.dart' show paymentRefusalsProvider;
 import '../../../scan/scan_router.dart';
-import '../../../ui/link_send.dart' show amountEdited, linkRefusalText;
-import '../wallet/contacts_screen.dart' show ContactsArgs;
-import 'link_trust.dart';
 import 'payment_sent.dart';
 import '../../../scan/scan_text.dart';
 import 'send_code.dart';
 import '../../../epic1.dart' show looksLikeEpic1Link, looksLikeEpictx;
-import '../../../recipient.dart' show epic1Shaped, epic1Unwrap;
+import '../../../checkout_request.dart' show CheckoutSource, looksLikeInvoiceLink;
+import '../in_person/in_person_entry.dart' show openDeskInvoiceLink;
+import '../../../recipient.dart' show RecipientKind, epic1Bare, epic1Shaped, epic1Unwrap;
+import '../../../ui/method_names.dart' show recipientMethodWord;
 import '../epic1/epic1_files.dart' show openDeskEpictx, showEpic1OffStop;
 import '../epic1/send_link.dart' show Epic1SendPage;
 import 'send_summary_rows.dart';
-import '../../../ui/theme/protocol.dart' show CornerTicksPainter;
 
 /// Where the Send page is, so the tour reaches every state without taps.
 enum SendStep { form, errors, review, sending, done, fileReady, failed }
@@ -162,7 +159,6 @@ class _Draft {
     this.code,
     this.pairingId,
     this.sealFor,
-    this.queued = false,
     this.confirmations = defaultMinimumConfirmations,
     this.route,
     this.torStarts = false,
@@ -185,8 +181,6 @@ class _Draft {
   /// A file sealed for this pairing (RFC 9.2): only that contact's wallet opens it.
   final String? sealFor;
 
-  /// Epicbox is off: the payment waits in the outbox until it is on again.
-  final bool queued;
   final String? to;
   final String? contactName;
   final int amount;
@@ -273,6 +267,9 @@ final _sendKeeperProvider = Provider<_SendKeeper>((ref) {
   return _SendKeeper();
 });
 
+/// The OS folder picker for a file send's file (the app sets it; tests pass their own).
+Future<String?> Function() deskPickSendFolder = () async => null;
+
 /// Send: the classic form is the start. An epic1 link (a desktop link, [SendArgs.code], a link
 /// typed in To) opens the epic1 page while epic1 is on; a contact with only an epic1 link pays
 /// that link there. The paired send goes native by itself.
@@ -290,8 +287,12 @@ class SendScreen extends ConsumerWidget {
         return Epic1SendPage(key: ValueKey(text), code: epic1Unwrap(text.trim()), amount: a is SendArgs ? a.amount : null);
       }
       final picked = a is Contact ? a : (a is SendArgs ? a.contact : null);
-      if (picked != null && !(a is SendArgs && a.pairingTo != null)) {
-        if (contactEpic1Link(ref, picked) case final link?) return Epic1SendPage(key: ValueKey(link), code: link, amount: a is SendArgs ? a.amount : null);
+      // A contact is paid by its epic1 link first; a way picked instead (an address handed in,
+      // a pairing) opens the classic form.
+      if (picked != null && !(a is SendArgs && (a.pairingTo != null || a.recipient != null))) {
+        if (contactEpic1Link(ref, picked) case final link?) {
+          return Epic1SendPage(key: ValueKey(link), code: link, amount: a is SendArgs ? a.amount : null, contact: picked);
+        }
       }
     }
     return _ClassicSend(arg: arg);
@@ -318,9 +319,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   String? _fileFor;
   // Plain chosen for a contact the file would be sealed for.
   bool _filePlain = false;
-  // The plain copy of a sealed file, once Send as plain instead wrote it.
-  String? _plainFile;
-  bool _plainBusy = false;
   bool _submitted = false;
   // To's error shows once the field is left, Enter pressed, an address pasted or Review
   // pressed; typing hides it again.
@@ -369,6 +367,10 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   /// The failed payment may exist (waiting in Activity): no Review again.
   bool _failureInActivity = false;
 
+  /// A file send wrote no file: the notice offers another folder, kept in [_folder].
+  bool _failureChooseFolder = false;
+  String? _folder;
+
   // The code the form was filled from, whether its banner shows, and the reason a pasted code
   // stays in To instead (a bad or other-network address, a QR Payment part, a pairing link).
   SendCode? _code;
@@ -381,7 +383,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
 
   /// The pairing of a contact with no address, when the wallet pairs; null otherwise.
   String? _pairingOf(Contact c) {
-    if (c.addresses.isNotEmpty || !ref.read(deskPairsProvider)) return null;
+    if (c.methodKinds.isNotEmpty || !ref.read(deskPairsProvider)) return null;
     return ref.read(deskContactPairingProvider(c.id))?.id;
   }
 
@@ -448,9 +450,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   /// The contact picked, when it is still in the list.
   Contact? _picked(DeskState st) => _contactId == null ? null : st.contacts?.where((c) => c.id == _contactId).firstOrNull;
 
-  /// A mailbox payment made now waits in the outbox: Epicbox is off (LEPIC queues it).
-  bool _queues() => _viaPairing && ref.read(deskPairNetProvider) == DeskPairNet.epicboxOff;
-
   // Read in initState: dispose writes the draft and may not use ref.
   late final _SendKeeper _keeper;
   late final String? _wallet;
@@ -476,7 +475,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     if (_file) _fileFor = contact?.id;
     if (contact != null && _pairingTo == null) {
       _contactId = contact.id;
-      _to.text = _bestAddress(contact, st0);
+      _to.text = args.recipient ?? _bestAddress(contact, st0);
     } else {
       _to.text = args.recipient ?? '';
       // A recipient handed in (a link, the tour) is read as a paste.
@@ -731,7 +730,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     return way != null && !torGoes(way);
   }
 
-  bool _canSend(DeskState st) => _netBlock(st) == NetBlock.none && _hold(st) == null && _nodeBlock(st) == null && !_epicboxBlocked(st) && !_torHeld(st) && _result is! SendDone;
+  bool _canSend(DeskState st) => _netBlock(st) == NetBlock.none && _hold(st) == null && _nodeBlock(st) == null && !_epicboxBlocked(st) && !_torHeld(st);
 
   OutputPrefs get _prefs => ref.read(deskOutputPrefsProvider).value ?? const OutputPrefs();
 
@@ -1031,7 +1030,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         _failedViaPairing = false;
         if (_leaveCode()) amount = true;
       }
-      if (_result is SendDone) _result = null;
       _failure = null;
     });
     if (amount) unawaited(_loadFee());
@@ -1153,6 +1151,14 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       unawaited(showDeskLinkDevice(context, pasted: text));
       return true;
     }
+    // A checkout request link opens its review: opened or pasted, only with a checked domain;
+    // read from a QR code, with the caution when the domain cannot be checked.
+    if (looksLikeInvoiceLink(text)) {
+      setState(() => _to.text = _lastTo);
+      final source = origin == CodeOrigin.qr ? CheckoutSource.scan : CheckoutSource.link;
+      unawaited(openDeskInvoiceLink(context, text.trim(), source: source));
+      return true;
+    }
     final code = deskClassify(ref.read(deskApiProvider), text);
     final pasted = origin != CodeOrigin.link;
     // Pasted: To keeps the text, the reason under it, for reading and editing.
@@ -1229,11 +1235,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         dialog(EIcons.qr, l.scanNotEpicTitle, l.scanBadAddress, t);
       // An `epic:` code refused as a whole (a part twice, too many parts, too long) says so
       // at once, not only at Review.
-      // A payment link is checked first (it takes a signature check): the refusal, the
-      // question "paid before", or the form filled; a newer paste drops this answer.
-      case PaymentLink():
-        setState(() => _to.text = _lastTo);
-        unawaited(_openLink(code, origin));
       case UnknownCode() when pasted && looksLikeCode(text):
         fieldError((l) => l.scanNotEpicBody);
       case UnknownCode() when pasted:
@@ -1243,75 +1244,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         dialog(EIcons.qr, l.scanNotEpicTitle, l.scanNotEpicBody, t);
     }
     return true;
-  }
-
-  /// The link a paste or a scan opened last; an answer for an older one is dropped.
-  int _linkSeq = 0;
-
-  /// The payment link the form was filled from, and the code it filled (the link is current only
-  /// while that code is: another code or To moving off it takes the link with it).
-  LinkOpened? _link;
-  SendCode? _linkCode;
-
-  LinkOpened? get _linkNow => _linkCode != null && identical(_linkCode, _codeNow) ? _link : null;
-
-  /// A payment link: the checks of the open wallet, then a refusal (under To when pasted, else
-  /// in a dialog), "You paid this request on ‹date›" with Pay again, or To and Amount filled.
-  Future<void> _openLink(PaymentLink link, CodeOrigin origin) async {
-    final seq = ++_linkSeq;
-    final LinkOutcome outcome;
-    try {
-      outcome = await ref.read(deskApiProvider).openPaymentLink(
-        link,
-        membership: ref.read(nameServiceMembershipProvider),
-        nowSeconds: ref.read(linkClockProvider)().millisecondsSinceEpoch ~/ 1000,
-      );
-    } on Object catch (e) {
-      if (mounted && seq == _linkSeq) showEToast(context, deskErrorText(e, context.l10n), tone: ETone.risk);
-      return;
-    }
-    if (!mounted || seq != _linkSeq) return;
-    final l = context.l10n;
-    switch (outcome) {
-      case LinkRefused():
-        final reason = linkRefusalText(l, outcome);
-        if (origin == CodeOrigin.link) {
-          showLinkRefusal(context, reason);
-        } else {
-          setState(() {
-            _to.text = link.text.trim();
-            _lastTo = _to.text;
-            _codeError = (_) => reason;
-            _code = null;
-            _toTouched = false;
-            _contactId = null;
-            _suggestOff = true;
-          });
-        }
-      case LinkOpened(:final request) when ref.read(paymentRefusalsProvider).refusesPayments(address: request.card.address):
-        showLinkNoPayments(context, ref.read(paymentRefusalsProvider).refusedName(address: request.card.address) ?? '');
-      case LinkOpened(:final standing):
-        if (standing.paidBefore != null && !await askPayAgain(context, localDay(l, standing.paidBefore!.toLocal()))) return;
-        if (!mounted || seq != _linkSeq) return;
-        _fillFromLink(outcome, origin);
-    }
-  }
-
-  /// To from the listing, Amount from the request (a zero amount leaves it to the payer); the
-  /// method follows the address, Epicbox. The trust line sits under To, in place of the banner.
-  void _fillFromLink(LinkOpened link, CodeOrigin origin) {
-    final l = context.l10n;
-    final to = link.request.card.address;
-    final asked = link.request.amount;
-    final code = SendCode(origin: origin, address: to, amount: asked > BigInt.zero ? asked.toInt() : null);
-    _fill(to, code, () {
-      if (asked > BigInt.zero) _amount.text = localDecimal(l, shared.formatEpic(asked));
-    });
-    setState(() {
-      _codeBanner = false;
-      _link = link;
-      _linkCode = code;
-    });
   }
 
   /// A transaction text: signed as if its file had been chosen, or finalized when it answers
@@ -1422,7 +1354,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       _toTouched = false;
       _amountEdited = false;
       _suggestOff = true;
-      if (_result is SendDone) _result = null;
       _failure = null;
       final st = ref.read(deskProvider);
       _contactId = _contactOf(st.contacts)?.id;
@@ -1447,6 +1378,12 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   }
 
   void _use(Contact c) {
+    // A contact with an epic1 link is paid by it first, on the epic1 page.
+    if (contactEpic1Link(ref, c, watch: false) != null) {
+      final amount = _amount.text.trim();
+      ref.read(deskNavProvider.notifier).go(DeskRoute.send, SendArgs(contact: c, amount: amount.isEmpty ? null : amount));
+      return;
+    }
     // A contact with no address is paid through its pairing.
     if (_pairingOf(c) case final id?) {
       setState(() {
@@ -1460,7 +1397,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         _codeError = null;
         _suggestOff = true;
         _failure = null;
-        if (_result is SendDone) _result = null;
       });
       return;
     }
@@ -1592,6 +1528,14 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   ///: longer text is refused here instead of being cut without a word.
   bool get _messageTooLong => utf8Length(_message.text.trim()) > slateMessageMaxBytes;
 
+  /// Another folder for the file the files folder could not take, then the review again.
+  Future<void> _chooseFolder() async {
+    final folder = await deskPickSendFolder();
+    if (folder == null || folder.isEmpty || !mounted) return;
+    _folder = folder;
+    await _review();
+  }
+
   Future<void> _review() async {
     final st = ref.read(deskProvider);
     if (!_canSend(st) || _reviewing) return;
@@ -1629,6 +1573,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
           setState(() {
             _failure = (l) => deskErrorText(e, l);
             _failureInActivity = false;
+            _failureChooseFolder = false;
           });
         }
         return;
@@ -1652,14 +1597,13 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     final contacts = st.contacts;
     final n = _amountNano;
     final code = _method == TxMethod.file ? null : _codeNow;
-    final link = _method == TxMethod.file ? null : _linkNow;
     // The relay in the address, when the app knows no such server: the public list, the
-    // monitor's, and the one this wallet is on.
+    // monitor's, the one this wallet is on, and a known service's.
     final addressRelay = _method == TxMethod.epicbox ? recipientRelay(_read.address) : null;
     final own = st.status?.epicbox;
     final unknownRelay =
         addressRelay != null &&
-            !isKnownRelay(
+            isUnknownRelay(
               addressRelay,
               extra: [
                 for (final b in st.epicboxes ?? const <EpicboxServer>[]) EpicboxRelay(host: b.domain, port: b.port),
@@ -1681,7 +1625,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
             : (_file && _fileFor != null ? contacts?.where((c) => c.id == _fileFor).firstOrNull?.name : _contactOf(contacts)?.name),
         pairingId: pairingId,
         sealFor: _method == TxMethod.file ? _sealFor : null,
-        queued: _queues(),
         amount: n,
         fee: plan?.estimate.fee ?? _fee ?? 0,
         message: _message.text.trim(),
@@ -1700,9 +1643,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       );
     }
 
-    // A listing that points to another wallet than when it was paid asks once more.
-    if (link != null && link.standing.trust == NameServiceTrust.changedWallet && !await confirmChangedWalletDesk(context, link)) return;
-    if (!mounted) return;
     final draft = draftOf(_plan);
     // Plain HTTP to another computer goes through without asking; the wallet needs the flag.
     // The review is the consent: the wallet needs the flag for plain http to another device.
@@ -1747,31 +1687,27 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
             options: draft.options ?? (draft.sendAll ? const SendOptions(strategy: SelectionStrategy.all) : null),
             pairingId: draft.pairingId,
             sealFor: draft.sealFor,
+            folder: draft.method == TxMethod.file ? _folder : null,
           ),
         ),
       ),
     );
     if (!mounted || res == null) return;
-    // Out now, not waiting in the outbox for Epicbox.
-    final sent = res is SendDone && !draft.queued;
     setState(() {
       switch (res) {
         case final SendFailed failed:
           _failure = failed.text;
           _failureInActivity = failed.inActivity;
+          _failureChooseFolder = failed.chooseFolder;
           // Through the pairing of an address in To: the notice offers the public address.
           _failedViaPairing = draft.pairingId != null && _pairingTo == null;
           _result = null;
         default:
           _failure = null;
-          // A payment that went out shows in the modal over the emptied form; a queued one and a
-          // written file keep their page.
-          _result = sent ? null : res;
-          _plainFile = null;
+          // A payment that went out shows in the modal over the emptied form; a written file
+          // keeps its page.
+          _result = res is SendDone ? null : res;
           if (res is SendDone) {
-            if (link != null) unawaited(api.recordLinkPayment(link.request, ref.read(linkClockProvider)().millisecondsSinceEpoch ~/ 1000, txId: res.tx.slateId));
-            _paidLink = sent ? null : link;
-            _queuedFor = sent ? null : draft.contactName;
             _to.clear();
             _amount.clear();
             _message.clear();
@@ -1786,13 +1722,12 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
           }
       }
     });
-    if (res is SendDone && sent) unawaited(_showSent(res.tx, name: draft.contactName, to: draft.to, route: draft.route, link: link));
+    if (res is SendDone) unawaited(_showSent(res.tx, name: draft.contactName, to: draft.to, route: draft.route));
   }
 
   /// The Payment sent modal for [tx], which went to [name] or to the address [to], by the
-  /// method of [route] (Epicbox for a pairing's mailbox, which has none). A payment made from a
-  /// [link] offers its payee as a contact.
-  Future<void> _showSent(Tx tx, {String? name, String? to, RecipientInput? route, LinkOpened? link}) {
+  /// method of [route] (Epicbox for a pairing's mailbox, which has none).
+  Future<void> _showSent(Tx tx, {String? name, String? to, RecipientInput? route}) {
     final l = context.l10n;
     final st = ref.read(deskProvider);
     final epicmail = tx.method == TxMethod.epicbox && relayListedAsEpicmail(st.epicboxes, _relayOf(st, route));
@@ -1806,7 +1741,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       method: epicmail ? l.relayNameEpicmail : (route == null ? l.methodEpicbox : sendMethodName(l, route)),
       methodIcon: route == null ? EIcons.epicbox : _RouteLine.iconOf(route),
       mark: tx.method == TxMethod.epicbox ? EIcons.epicbox : null,
-      more: link == null ? null : (key: const ValueKey('send-link-save-contact'), label: l.sendSaveContact, icon: EIcons.contacts, run: () => _saveContact(link)),
     );
   }
 
@@ -1818,10 +1752,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     return own == null ? null : EpicboxRelay(host: own.domain, port: own.port);
   }
 
-  /// Contacts, adding the payee of the link [paid]: the address and the listed name filled.
-  void _saveContact(LinkOpened paid) =>
-      ref.read(deskNavProvider.notifier).go(DeskRoute.contacts, ContactsArgs(adding: true, address: paid.request.card.address, name: paid.payeeLabel));
-
   /// After a failed send through the pairing: the same payment to the contact's public
   /// Epicbox address, through the review again.
   Future<void> _sendPublicFallback() async {
@@ -1832,12 +1762,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     });
     await _review();
   }
-
-  /// The link the last, queued send paid, for Save as contact on its card.
-  LinkOpened? _paidLink;
-
-  /// The last send was a mailbox payment queued while Epicbox is off: to whom, for its notice.
-  String? _queuedFor;
 
   /// Clear in To, on the contact's card or the pairing's (Send keeps its draft, so a
   /// filled recipient always has a way out): the recipient goes with what followed from it,
@@ -1856,7 +1780,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   }
 
   void _reset() => setState(() {
-    _paidLink = null;
     _result = null;
     _failure = null;
     _code = null;
@@ -1867,7 +1790,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     _file = false;
     _fileFor = null;
     _filePlain = false;
-    _plainFile = null;
     _to.clear();
     _amount.clear();
     _message.clear();
@@ -1899,19 +1821,20 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         // Two columns need Lay.xl inside the page's padding; below that the summary falls under
         // the form, so Total and Review stay in a bar pinned to the bottom.
         final narrow = outer.maxWidth - 2 * Sp.x8 < Lay.xl;
-        final form = res is! SendFileReady && res is! SendDone;
+        final form = res is! SendFileReady;
         return DeskStepBack(
           onBack: res is! SendFileReady && (_to.text.isNotEmpty || _amount.text.isNotEmpty || _message.text.isNotEmpty) ? () {} : null,
           child: EPage(
             title: context.l10n.deskSendTitle,
             footer: narrow && form ? _reviewBar(st) : null,
             titleTrailing: res is SendFileReady || _netBlock(st).byMode || !DeskFeatures.tor ? null : TorChip(_torWay(st)),
-            width: EPageWidth.mid,
+            // Two columns (docs/desktop-ui.md, Two-column pages): the form, then the Summary.
+            width: EPageWidth.full,
             child: res is SendFileReady
                 ? _fileReady(res, nav)
-                : res is SendDone
-                ? _queued(res, nav)
-                : LayoutBuilder(
+                : ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: Max.columns),
+                  child: LayoutBuilder(
                     builder: (context, box) {
                       final wide = box.maxWidth >= Lay.xl;
                       // Tab: the notices' actions, the form's fields, then Review send; Enter in Amount reviews.
@@ -1933,13 +1856,14 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
                                   ),
                                 ),
                               // Form and Summary are one unit.
-                              if (!wide) ...[form, SizedBox(height: Sp.col), summary] else PanelRow(main: form, side: summary, sideWidth: Ctl.sideSm),
+                              if (!wide) ...[form, SizedBox(height: Sp.col), summary] else PageColumns(main: form, side: summary),
                             ],
                           ),
                         ),
                       );
                     },
                   ),
+                ),
           ),
         );
       },
@@ -1981,36 +1905,10 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     );
   }
 
-  /// A mailbox payment queued while Epicbox is off: nothing has gone out yet, so the page keeps
-  /// its result card, with the way to a new send and to Activity.
-  Widget _queued(SendDone r, DeskNav nav) {
-    final l = context.l10n;
-    final paid = _paidLink;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: Max.form),
-      child: ResultPanel(
-        key: const ValueKey('send-queued'),
-        // Queued, not sent yet: the waiting tile, never the done check.
-        glyph: const ResultGlyph.waiting(),
-        title: l.sendQueuedHeadline,
-        text: l.sendQueuedBody(_queuedFor!),
-        body: EMoney(r.tx.amount, size: Fs.lg, color: context.dc.txSent),
-        // The one result card: gold = this screen's next action, outlined = Activity.
-        actions: [
-          EButton.primary(semanticsId: TrustIds.sendAnother, label: l.deskSendNewSend, icon: EIcons.send, onPressed: _reset),
-          EButton(label: l.deskSendViewTx, onPressed: () => nav.go(DeskRoute.activity, r.tx.id)),
-          // A payment from a link: its payee as a contact.
-          if (paid != null) EButton(key: const ValueKey('send-link-save-contact'), label: l.sendSaveContact, icon: EIcons.contacts, onPressed: () => _saveContact(paid)),
-        ],
-      ),
-    );
-  }
-
-  /// The file written: "Sealed for Anna" for a sealed one, with Send as plain instead, which
-  /// asks first and writes the plain copy of the same payment (RFC 9.3).
+  /// The file written: "Sealed for Anna" for a sealed one.
   Widget _fileReady(SendFileReady r, DeskNav nav) {
     final l = context.l10n;
-    final sealedFor = _plainFile == null ? r.sealedFor : null;
+    final sealedFor = r.sealedFor;
     final name = sealedFor == null ? null : ref.watch(deskPairingNameProvider(sealedFor));
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: Max.form),
@@ -2018,44 +1916,17 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         key: ValueKey(name == null ? 'send-file-ready' : 'send-file-sealed'),
         title: name == null ? l.deskSendFileReadyTitle : l.sendSealedTitle(name),
         text: name == null ? l.deskSendFileReadyText : l.sendSealedBody(name),
-        body: FileChip(_plainFile ?? r.fileName),
+        body: FileChip(r.fileName),
         actions: [
           EButton.primary(label: l.deskSendFinalize, icon: EIcons.fileUp, onPressed: () => nav.go(DeskRoute.finalize)),
           EButton(label: l.deskSendViewTx, onPressed: () => nav.go(DeskRoute.activity, r.tx.id)),
           EButton(label: l.deskSendNewSend, onPressed: _reset),
           // A sealed file stays a file: only a plain one shows as a QR code.
-          if (name == null && deskQrShowsFile(_plainFile ?? r.fileName))
-            DeskShowQrButton(key: const ValueKey('send-file-qr'), kind: DeskQrKind.payment, path: _plainFile ?? r.fileName, onScanReply: () => _scanReply(nav)),
-          if (name != null) EButton.ghost(key: const ValueKey('send-file-as-plain'), label: l.sendAsPlain, busy: _plainBusy, onPressed: _plainBusy ? null : () => _asPlain(r)),
+          if (name == null && deskQrShowsFile(r.fileName))
+            DeskShowQrButton(key: const ValueKey('send-file-qr'), kind: DeskQrKind.payment, path: r.fileName, onScanReply: () => _scanReply(nav)),
         ],
       ),
     );
-  }
-
-  Future<void> _asPlain(SendFileReady r) async {
-    final l = context.l10n;
-    final ok = await showEDialog<bool>(
-      context,
-      builder: (ctx) => EDialog(
-        title: l.sendAsPlainTitle,
-        description: l.sendAsPlainBody,
-        icon: EIcons.file,
-        actions: [
-          EButton(label: l.sendKeepSealed, onPressed: () => Navigator.of(ctx).pop(false)),
-          EButton.primary(key: const ValueKey('send-file-plain-confirm'), label: l.sendPlain, onPressed: () => Navigator.of(ctx).pop(true)),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    setState(() => _plainBusy = true);
-    try {
-      final path = await ref.read(deskApiProvider).plainFile(r.tx.slateId);
-      if (mounted) setState(() => _plainFile = path);
-    } on Object catch (e) {
-      if (mounted) showEToast(context, deskErrorText(e, l), tone: ETone.risk);
-    } finally {
-      if (mounted) setState(() => _plainBusy = false);
-    }
   }
 
   /// The file form's optional For: a contact; for a paired one whose wallet opens sealed files,
@@ -2204,7 +2075,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         icon: EIcons.lanOff,
         actions: [
           EButton(key: const ValueKey('send-hold-fix'), label: sendHoldAction(l, h), size: EBtnSize.inline, busy: _holdBusy, onPressed: _holdBusy ? null : () => _fixHold(h)),
-          if (!_file) _payByFile(),
+          if (!_file && !_toService) _payByFile(),
         ],
       );
     }
@@ -2297,13 +2168,14 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     if (_epicboxBlocked(st)) {
       return ENotice(
         title: l.deskSendEpicboxOff,
-        text: l.deskSendEpicboxOffTab(MethodIcons.shortName(l, MethodKind.directFile)),
+        // A known service takes no file: its notice names no other way.
+        text: _toService ? null : l.deskSendEpicboxOffTab(MethodIcons.shortName(l, MethodKind.directFile)),
         tone: ETone.warn,
         icon: EIcons.antenna,
         actions: [
           if (eb == ServiceHealth.off)
             EButton(label: l.deskSendEpicboxTurnOn, icon: EIcons.epicbox, size: EBtnSize.inline, busy: _starting, onPressed: _starting ? null : _startEpicbox),
-          _payByFile(),
+          if (!_toService) _payByFile(),
         ],
       );
     }
@@ -2329,6 +2201,8 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
               // The payment may be waiting already: a second review could pay twice.
               if (_failureInActivity)
                 EButton(label: l.deskFinViewActivity, size: EBtnSize.inline, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.activity))
+              else if (_failureChooseFolder)
+                EButton(key: const ValueKey('send-choose-folder'), label: l.deskOnbWelcomeChooseFolder, icon: EIcons.folder, size: EBtnSize.inline, onPressed: _chooseFolder)
               else ...[
                 EButton(label: l.deskSendReviewAgain, size: EBtnSize.inline, onPressed: _review),
                 if (_failedViaPairing && _mailboxOffer(st) != null)
@@ -2362,8 +2236,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     final missing = file ? null : _noteWarning(l, code);
     final minimum = code?.minimum;
     final amountHelp = switch (code?.amount) {
-      // A link's request: only an edited amount says so.
-      _ when _linkNow != null => amountEdited(_linkNow!, _parsed == null ? null : BigInt.from(_parsed!)) ? l.linkAmountEdited : null,
       null => null,
       final asked when asked == _parsed => l.sendAmountFromCode,
       final asked => l.sendAmountCodeAsked(epicTextL(l, asked)),
@@ -2378,7 +2250,8 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        card([
+        // Whom it goes to is the page's object: the ticked card that leads the main column.
+        EPageObject(child: card([
         if (file) ...[
           _FileLine(onBack: _leaveFile),
           SizedBox(height: Sp.x5),
@@ -2389,7 +2262,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
             child: _PairingCard(
               pairing: pairing,
               name: pairingName,
-              paused: ref.watch(deskPairNetProvider) == DeskPairNet.epicboxOff,
               onCheck: () => unawaited(showDeskCheckWords(context, ref, pairing.id, recheck: true)),
               onClear: _clearRecipient,
             ),
@@ -2448,13 +2320,8 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
                     child: CodeBanner(code: _code!, onDismiss: () => setState(() => _codeBanner = false)),
                   ),
           ),
-          // A payment link's trust line: who listed the payee, with the listing code.
-          if (_linkNow case final link?) ...[
-            SizedBox(height: Sp.x3),
-            DeskLinkTrust(link: link),
-          ],
         ],
-        ]),
+        ])),
         gap,
         card([
         EField(
@@ -2565,6 +2432,10 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
 
   /// Pay with a file: the quiet way to the file form, under an empty To and in the notices of
   /// a connection that does not go.
+  /// The address in To is on a known service's relay: a service such as an exchange takes no
+  /// payment file, so none is offered beside its notices.
+  bool get _toService => takesNoFile(_read.address);
+
   Widget _payByFile() => EButton.ghost(key: const ValueKey('send-pay-file'), semanticsId: TrustIds.txSendPayfile, label: context.l10n.sendPayByFile, icon: EIcons.file, size: EBtnSize.inline, onPressed: _openFile);
 
   /// Under To: a transaction text's notice, the method line ("Sends to" while typing), then the one notice that holds it (the mode, Tor, a wallet that did not
@@ -2598,7 +2469,10 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     if (_methodOf(r) == null || _onionNoTor) return out;
     final hold = _hold(st);
     final mode = deskNetMode(st);
-    final others = picked == null ? const <String>[] : picked.addresses;
+    final epic1Link = picked == null ? null : contactEpic1Link(ref, picked);
+    final others = picked == null
+        ? const <String>[]
+        : [for (final a in picked.addresses) if (a != picked.epic1 || epic1Link != null) a];
     add(_RouteLine(
       key: ValueKey('send-route-${r.kind.name}'),
       to: r,
@@ -2607,13 +2481,13 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       torStarts: hold == null && _torStarts(st),
       change: others.length < 2
           ? null
-          : _AddressMenu(
+          : DeskAddressMenu(
               name: picked!.name,
               addresses: others,
               current: _to.text,
               read: _readOf,
               held: (x) => _heldOf(x, st),
-              onPick: (a) => _useAddress(picked, a),
+              onPick: (a) => a == epic1Link ? _use(picked) : _useAddress(picked, a),
             ),
     ));
     if (!_toTouched && picked == null && r.address != _to.text.trim()) {
@@ -2679,7 +2553,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
           EButton(key: const ValueKey('send-hold-fix'), label: sendHoldAction(l, hold), size: EBtnSize.inline, busy: _holdBusy || _torBusy, onPressed: _holdBusy || _torBusy ? null : () => _fixHold(hold)),
         ],
       ));
-      if (hold.offersDirect) {
+      if (hold.offersDirect && !_toService) {
         add(
           Wrap(
             key: const ValueKey('send-without-connection'),
@@ -2719,7 +2593,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         tone: ETone.warn,
         actions: [
           if (reach == ReachResult.noAnswer) EButton(key: const ValueKey('send-reach-retry'), label: l.sendReachTryAgain, icon: EIcons.refresh, size: EBtnSize.inline, onPressed: _retryReach),
-          _payByFile(),
+          if (!_toService) _payByFile(),
         ],
       ));
     } else if (reach == null && _reachSlow && _reachAsked.contains(r.address)) {
@@ -2754,7 +2628,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     final gate = _gate(st);
     // The line under Review, and whether it names a block: then Review is off until it clears.
     final (hint, blocker) = switch (null) {
-      _ when res is SendDone => (l.deskSendHintQueued, true),
       // The address in To is held by the mode or Tor: the notice's sentence, once more here.
       _ when _hold(st) != null => (sendHoldText(l, _hold(st)!), true),
       // The network mode first, as the banner: Offline does not poll a node that is not local,
@@ -2813,10 +2686,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       // The button keeps its name while it is off; the reason is the line under it, and the
       // short one its tip.
       reviewTip: blocker ? switch (_torWay(st)) { TorWay.wait => l.deskSendReviewWaitTor, TorWay.blocked => l.deskSendReviewTorOff, _ => null } : null,
-      reviewLabel: switch (_torWay(st)) {
-        _ when _viaPairing && ref.watch(deskPairNetProvider) == DeskPairNet.epicboxOff => l.sendQueue,
-        _ => l.deskSendReview,
-      },
+      reviewLabel: l.deskSendReview,
       reviewing: _reviewing,
       onReview: _canSend(st) && !_reviewing && !blocker && !gate.holds ? _review : null,
       review: review,
@@ -2922,9 +2792,7 @@ class SendSummaryPanel extends StatelessWidget {
     // The summary's one row ([SummaryLine]); a zero reads as "—", nothing to show yet.
     Widget line(String label, int? v, {bool strong = false, bool risk = false, bool loading = false}) =>
         SummaryLine(label: label, value: v == 0 ? null : v, strong: strong, risk: risk, loading: loading);
-    return CustomPaint(
-      foregroundPainter: CornerTicksPainter(c.tick, length: 14.u, width: 1.5),
-      child: EPanel(
+    return EPanel(
         title: l.deskSendSummary,
         titleTrailing: titleTrailing,
         padding: EdgeInsets.all(Sp.panel),
@@ -2993,7 +2861,6 @@ class SendSummaryPanel extends StatelessWidget {
             Semantics(liveRegion: true, child: Text(hint, style: ts.small, textAlign: TextAlign.center)),
           ],
         ),
-      ),
     );
   }
 }
@@ -3092,11 +2959,36 @@ class _RouteLine extends StatelessWidget {
   }
 }
 
+/// [DeskAddressMenu] for [contact] outside the classic form (the epic1 page): its addresses read
+/// and held as the form reads and holds them now.
+class DeskContactAddressMenu extends ConsumerWidget {
+  const DeskContactAddressMenu({super.key, required this.contact, required this.current, required this.onPick});
+
+  final Contact contact;
+  final String current;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final st = ref.watch(deskProvider);
+    final relay = ref.watch(hostSettingsProvider).epicboxUse;
+    return DeskAddressMenu(
+      name: contact.name,
+      addresses: contact.addresses,
+      current: current,
+      read: (t) => readRecipient(t, defaultRelay: relay, listenPort: appConfig.httpListenPort),
+      held: (r) => sendHoldFor(r, mode: deskNetMode(st), torOn: deskNetTor(st) != TorState.off),
+      onPick: onPick,
+    );
+  }
+}
+
 /// Change on the method line: a menu of the contact's addresses, the method and the short
 /// address each, the one in use checked; one the mode holds is greyed with the reason and
-/// cannot be chosen. Arrows move, Enter picks, Esc closes.
-class _AddressMenu extends StatelessWidget {
-  const _AddressMenu({required this.name, required this.addresses, required this.current, required this.read, required this.held, required this.onPick});
+/// cannot be chosen. The contact's epic1 link is named as the epic1 method. Arrows move, Enter
+/// picks, Esc closes. The epic1 page shows it under To for the contact's other ways.
+class DeskAddressMenu extends StatelessWidget {
+  const DeskAddressMenu({super.key, required this.name, required this.addresses, required this.current, required this.read, required this.held, required this.onPick});
 
   final String name;
   final List<String> addresses;
@@ -3113,10 +3005,8 @@ class _AddressMenu extends StatelessWidget {
     // The menu's right edge on Change's, so it stays inside the form's column (never over the
     // Summary): a fixed width, placed from the button's bottom end.
     final width = 340.u;
-    return MenuAnchor(
+    return DeskMenuAnchor(
       consumeOutsideTap: true,
-      onOpen: deskMenuOpened,
-      onClose: deskMenuClosed,
       style: MenuStyle(
         alignment: AlignmentDirectional.bottomEnd,
         minimumSize: WidgetStatePropertyAll(Size(width, 0)),
@@ -3131,9 +3021,10 @@ class _AddressMenu extends StatelessWidget {
         for (final a in addresses)
           Builder(builder: (context) {
             final r = read(a);
-            final hold = held(r);
+            final link = !r.isAddress && epic1Shaped(a);
+            final hold = link ? null : held(r);
             final on = a == current;
-            final kind = r.isAddress ? sendMethodName(l, r) : a;
+            final kind = link ? recipientMethodWord(l, RecipientKind.epic1) : (r.isAddress ? sendMethodName(l, r) : a);
             return Semantics(
               checked: on,
               inMutuallyExclusiveGroup: true,
@@ -3146,14 +3037,14 @@ class _AddressMenu extends StatelessWidget {
                   shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(6.u))),
                   backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.hovered) || s.contains(WidgetState.focused) ? c.s3 : null),
                 ),
-                leadingIcon: Icon(_RouteLine.iconOf(r), size: Ctl.iconSm, color: hold == null ? c.dim : c.faint),
+                leadingIcon: Icon(link ? EIcons.link : _RouteLine.iconOf(r), size: Ctl.iconSm, color: hold == null ? c.dim : c.faint),
                 trailingIcon: on ? Icon(EIcons.check, size: Ctl.iconSm, color: c.ok) : SizedBox(width: Ctl.iconSm),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(kind, style: ts.strong.copyWith(color: hold == null ? null : c.faint)),
-                    Text(shortAddress(r.isAddress ? r.address : a, compact: true), style: ts.mono(size: Fs.xs, color: hold == null ? c.dim : c.faint)),
+                    Text(shortAddress(link ? epic1Bare(a) : (r.isAddress ? r.address : a), compact: true), style: ts.mono(size: Fs.xs, color: hold == null ? c.dim : c.faint)),
                     if (hold != null) Text(sendHoldReason(l, hold), style: ts.small.copyWith(color: c.faint, fontStyle: FontStyle.italic)),
                   ],
                 ),
@@ -3248,13 +3139,10 @@ class _FileLine extends StatelessWidget {
 /// Anna's pairing", Clear; under it the mailbox the payment goes through, as a readout, or why
 /// it cannot take one (keys changed, a wallet that does not open sealed messages).
 class _PairingCard extends StatelessWidget {
-  const _PairingCard({required this.pairing, required this.name, required this.paused, required this.onCheck, required this.onClear});
+  const _PairingCard({required this.pairing, required this.name, required this.onCheck, required this.onClear});
 
   final PairingRecord pairing;
   final String name;
-
-  /// Epicbox is off: the payment waits in the outbox.
-  final bool paused;
 
   /// Check the words, when the contact's keys changed.
   final VoidCallback onCheck;
@@ -3303,7 +3191,7 @@ class _PairingCard extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x3),
             child: Row(
               children: [
-                Icon(!ok ? EIcons.alert : (paused ? Icons.pause : EIcons.lock), size: Ctl.iconSm, color: !ok || paused ? c.warn : c.dim),
+                Icon(!ok ? EIcons.alert : EIcons.lock, size: Ctl.iconSm, color: !ok ? c.warn : c.dim),
                 SizedBox(width: Sp.x3),
                 Expanded(
                   child: ok
@@ -3311,7 +3199,7 @@ class _PairingCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(l.sendRoutePaired, style: ts.body),
-                            Text(paused ? l.contactPausedEpicboxOff : sendRoutePairedLineOf(l, pairing), style: ts.small),
+                            Text(sendRoutePairedLineOf(l, pairing), style: ts.small),
                           ],
                         )
                       : Text(
@@ -3566,6 +3454,24 @@ class _ReviewDialogState extends State<_ReviewDialog> {
             ENotice(key: const ValueKey('send-review-below-minimum'), tone: ETone.warn, title: l.sendBelowMinimumTitle, text: l.sendBelowMinimum(epicTextL(l, minimum))),
             SizedBox(height: Sp.x3),
           ],
+          // Windows: under the facts, a long review hid this one under the password field.
+          if (d.unknownRelay case final unknown? when !_busy) ...[
+            ENotice(
+              key: const ValueKey('send-review-relay-unknown'),
+              tone: ETone.warn,
+              title: l.deskSendRelayUnknownTitle,
+              text: l.deskSendRelayUnknownText(unknown.label),
+            ),
+            SizedBox(height: Sp.x3),
+          ],
+          if (_feeWas != null && !_busy) ...[
+            ENotice(
+              tone: ETone.warn,
+              title: l.deskSendFeeChangedTitle,
+              text: keepNumbersWithUnits(l.deskSendFeeChangedText(formatEpicL(l, d.fee, decimals: exactDecimals), formatEpicL(l, _feeWas!, decimals: exactDecimals))),
+            ),
+            SizedBox(height: Sp.x3),
+          ],
           if (code != null) ...[
             Row(children: [EBadge(originText(l, code.origin), key: const ValueKey('send-review-origin'), icon: codeOriginIcon(code.origin))]),
             SizedBox(height: Sp.x3),
@@ -3649,26 +3555,6 @@ class _ReviewDialogState extends State<_ReviewDialog> {
             if (DeskFeatures.dandelion && d.method != TxMethod.file) (l.deskSendFactPrivacy, Text(d.dandelion ? l.deskSendDandelionOn : l.deskSendDandelionOff, style: ts.body)),
             if (d.message.isNotEmpty) (l.deskSendFactMessage, Text(d.message, style: ts.body)),
           ], labelWidth: 100.u),
-          if (d.queued && !_busy) ...[
-            SizedBox(height: Sp.x4),
-            ENotice(key: const ValueKey('send-review-queued'), tone: ETone.info, title: l.sendQueuedEpicboxOff),
-          ],
-          if (d.unknownRelay case final unknown? when !_busy) ...[
-            SizedBox(height: Sp.x4),
-            ENotice(
-              tone: ETone.warn,
-              title: l.deskSendRelayUnknownTitle,
-              text: l.deskSendRelayUnknownText(unknown.label),
-            ),
-          ],
-          if (_feeWas != null && !_busy) ...[
-            SizedBox(height: Sp.x4),
-            ENotice(
-              tone: ETone.warn,
-              title: l.deskSendFeeChangedTitle,
-              text: keepNumbersWithUnits(l.deskSendFeeChangedText(formatEpicL(l, d.fee, decimals: exactDecimals), formatEpicL(l, _feeWas!, decimals: exactDecimals))),
-            ),
-          ],
           // The Send button turns while it runs; the line beside it stays still (one spinner).
           if (_busy) ...[
             SizedBox(height: Sp.x4),
@@ -3711,7 +3597,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
           : null,
       actions: [
         EButton(label: l.deskSendBack, onPressed: _busy ? null : () => Navigator.of(context).pop()),
-        EButton.primary(semanticsId: TrustIds.sendConfirm, label: _busy ? l.deskSendSending : (d.queued ? l.sendQueue : keepNumbersWithUnits(l.deskSendConfirm(formatEpicL(l, d.amount, decimals: exactDecimals)))), icon: EIcons.send, busy: _busy, onPressed: _ready ? _go : null),
+        EButton.primary(semanticsId: TrustIds.sendConfirm, label: _busy ? l.deskSendSending : keepNumbersWithUnits(l.deskSendConfirm(formatEpicL(l, d.amount, decimals: exactDecimals))), icon: EIcons.send, busy: _busy, onPressed: _ready ? _go : null),
       ],
     );
   }

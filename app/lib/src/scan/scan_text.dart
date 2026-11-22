@@ -44,6 +44,10 @@ String? noteWarning(AppLocalizations l, String address, String message, {require
 bool noteExpected(String address, {required bool codeNote}) =>
     codeNote || (matchService(address, serviceRules)?.hints.isNotEmpty ?? false);
 
+/// Whether [address] is on the relay of a service the app knows (a service file names it). A
+/// service such as an exchange takes no payment file, so Send offers none for it.
+bool takesNoFile(String address) => matchService(address, serviceRules) != null;
+
 /// The translated string of a service file's hint id.
 String serviceHintText(AppLocalizations l, ServiceHint hint) => switch (hint) {
   ServiceHint.exchangeCheckNote => l.serviceHintExchangeCheckNote,

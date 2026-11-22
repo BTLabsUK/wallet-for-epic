@@ -787,7 +787,7 @@ void main() {
       expect(
         find.text(
           'The recipient’s wallet was not reached. The amount stays locked until '
-          'cancelled, or for up to 1 day.',
+          'cancelled, or for up to 7 days.',
         ),
         findsOneWidget,
       );
@@ -1066,7 +1066,7 @@ void main() {
       await h.session.saveContact(contact: Contact(id: '', name: 'Alice', address: _bob, note: null));
       h.container.invalidate(contactsProvider);
       await tester.pumpAndSettle();
-      expect(find.text('Epicbox is off in the payment settings. Alice has only an Epicbox address.'), findsOneWidget);
+      expect(find.text('Legacy Epicbox address is off in the payment settings. Alice has only an Epicbox address.'), findsOneWidget);
       expect(h.session.epicboxSends, isEmpty);
     });
 
@@ -1196,7 +1196,7 @@ void main() {
       await scrollToTop(tester);
     }
 
-    testWidgets('a file to a paired contact is sealed for it; Send as plain instead asks first', (tester) async {
+    testWidgets('a file to a paired contact is sealed for it', (tester) async {
       final h = _Harness();
       pairBob(h);
       await h.pump(tester, advanced: offline);
@@ -1207,18 +1207,6 @@ void main() {
       expect(find.text(l.sendSealedBody('Bob')), findsOneWidget);
       expect(find.text(sealedFileName(h.session.sendSlate.slateId)), findsOneWidget);
       expect(h.session.pairing.calls, contains('seal'));
-
-      await _tap(tester, find.byKey(sendAsPlainKey));
-      expect(find.text(l.sendAsPlainTitle), findsOneWidget);
-      expect(find.text(l.sendAsPlainBody), findsOneWidget);
-      await _tap(tester, find.text(l.sendKeepSealed));
-      expect(find.text(l.sendSealedTitle('Bob'), skipOffstage: false), findsOneWidget, reason: 'kept sealed');
-
-      await _tap(tester, find.byKey(sendAsPlainKey));
-      await _tap(tester, find.byKey(sendAsPlainConfirmKey));
-      expect(find.text(l.sendSealedTitle('Bob'), skipOffstage: false), findsNothing);
-      expect(find.text(l.phoneFileSendHint, skipOffstage: false), findsOneWidget);
-      expect((await h.session.pairing.pairing('p-bob'))!.seal, SealMode.degraded);
     });
 
     testWidgets('after a plain file: Seal this file? with Sealed preselected; Plain makes it plain', (tester) async {

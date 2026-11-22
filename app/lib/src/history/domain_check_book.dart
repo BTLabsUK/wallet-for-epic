@@ -52,37 +52,76 @@ class DomainCheckRec {
   int get hashCode => Object.hash(status, checkedAt, reason, attestation);
 }
 
-/// The last check of each contact, by pairing id, and the pairings a domain proof ended
-/// Verified. The meta file holds it under one key, `domain_checks`, with its version; a file
-/// without the key has nothing recorded. Written only when not empty, and not part of a history
-/// file.
+/// A checkout request this wallet paid: the shop's [domain] when it was checked (null: the
+/// requester is unknown), and, once a shop route refused the answer and the payment was
+/// cancelled, [refused] with the shop's reason ([why], null when it gave none).
+class CheckoutMark {
+  const CheckoutMark({this.domain, this.refused = false, this.why});
+
+  factory CheckoutMark.fromJson(Object? json) {
+    if (json is! Map) throw const FormatException('checkout');
+    final domain = json['d'], end = json['end'], why = json['why'];
+    if ((domain != null && domain is! String) || (end != null && end != 'refused') || (why != null && why is! String)) {
+      throw const FormatException('checkout');
+    }
+    return CheckoutMark(domain: domain as String?, refused: end == 'refused', why: why as String?);
+  }
+
+  final String? domain;
+  final bool refused;
+  final String? why;
+
+  Map<String, Object?> toJson() => {
+    if (domain != null) 'd': domain,
+    if (refused) 'end': 'refused',
+    if (why != null) 'why': why,
+  };
+
+  @override
+  bool operator ==(Object other) => other is CheckoutMark && other.domain == domain && other.refused == refused && other.why == why;
+
+  @override
+  int get hashCode => Object.hash(domain, refused, why);
+}
+
+/// The last check of each contact, by pairing id, the pairings a domain proof ended Verified,
+/// the key each shop domain signed its checkout requests with ([requesters]) and the checkout
+/// requests this wallet paid ([checkouts]). The meta file holds it under one key,
+/// `domain_checks`, with its version; a file without the key has nothing recorded. Written only
+/// when not empty, and not part of a history file.
 class DomainCheckBook {
-  DomainCheckBook({Map<String, DomainCheckRec>? checks, Map<String, int>? verified}) : checks = {...?checks}, verified = {...?verified};
+  DomainCheckBook({Map<String, DomainCheckRec>? checks, Map<String, int>? verified, Map<String, String>? requesters, Map<String, CheckoutMark>? checkouts})
+    : checks = {...?checks},
+      verified = {...?verified},
+      requesters = {...?requesters},
+      checkouts = {...?checkouts};
 
   /// The version [toJson] writes. A later one is read as far as it goes.
   static const int version = 1;
 
+  /// Reads the book as far as it goes: an entry, or a part, this wallet cannot read is left out,
+  /// so one bad entry costs only itself and never the meta file. Each entry is a hint (a check
+  /// runs again, a mark only labels a row, a requester key only warns).
   factory DomainCheckBook.fromJson(Object? json) {
-    if (json == null) return DomainCheckBook();
-    if (json is! Map) throw const FormatException('domain_checks');
-    final list = switch (json['checks']) {
-      null => const <String, Object?>{},
-      final Map<Object?, Object?> m => m,
-      _ => throw const FormatException('domain_checks checks'),
+    if (json is! Map) return DomainCheckBook();
+    Map<String, V> part<V>(String key, V? Function(Object? value) read) => {
+      if (json[key] case final Map<Object?, Object?> m)
+        for (final e in m.entries)
+          if ((e.key, read(e.value)) case (final String id, final V value)) id: value,
     };
-    final verified = switch (json['verified']) {
-      null => const <String, Object?>{},
-      final Map<Object?, Object?> m => m,
-      _ => throw const FormatException('domain_checks verified'),
-    };
+    T? orNull<T>(T Function() read) {
+      try {
+        return read();
+      } on FormatException {
+        return null;
+      }
+    }
+
     return DomainCheckBook(
-      checks: {
-        for (final e in list.entries) e.key is String ? e.key as String : throw const FormatException('domain_checks id'): DomainCheckRec.fromJson(e.value),
-      },
-      verified: {
-        for (final e in verified.entries)
-          (e.key is String ? e.key as String : throw const FormatException('domain_checks verified')): e.value is int ? e.value as int : throw const FormatException('domain_checks verified'),
-      },
+      checks: part('checks', (v) => orNull(() => DomainCheckRec.fromJson(v))),
+      verified: part('verified', (v) => v is int ? v : null),
+      requesters: part('requesters', (v) => v is String ? v : null),
+      checkouts: part('checkouts', (v) => orNull(() => CheckoutMark.fromJson(v))),
     );
   }
 
@@ -93,13 +132,29 @@ class DomainCheckBook {
   /// words, by pairing id: when (Unix ms). Words checked later take a pairing out.
   final Map<String, int> verified;
 
-  bool get isEmpty => checks.isEmpty && verified.isEmpty;
+  /// The key (64 hex digits) each checked shop domain last signed a request this wallet paid
+  /// with, by domain: a request signed with another key is shown with a warning.
+  final Map<String, String> requesters;
+
+  /// The checkout requests this wallet paid, by slate id.
+  final Map<String, CheckoutMark> checkouts;
+
+  bool get isEmpty => checks.isEmpty && verified.isEmpty && requesters.isEmpty && checkouts.isEmpty;
 
   Map<String, Object?> toJson() => {
     'v': version,
     if (checks.isNotEmpty) 'checks': {for (final e in checks.entries) e.key: e.value.toJson()},
     if (verified.isNotEmpty) 'verified': {...verified},
+    if (requesters.isNotEmpty) 'requesters': {...requesters},
+    if (checkouts.isNotEmpty) 'checkouts': {for (final e in checkouts.entries) e.key: e.value.toJson()},
   };
+
+  /// [DomainCheckLog.markCheckout] on this book.
+  void markCheckout(String slateId, CheckoutMark mark, {String? key}) {
+    checkouts[slateId] = mark;
+    final domain = mark.domain;
+    if (domain != null && key != null) requesters[domain] = key;
+  }
 
   /// Adds what [other] holds and this lacks.
   void addAll(DomainCheckBook other) {
@@ -108,6 +163,12 @@ class DomainCheckBook {
     }
     for (final e in other.verified.entries) {
       verified.putIfAbsent(e.key, () => e.value);
+    }
+    for (final e in other.requesters.entries) {
+      requesters.putIfAbsent(e.key, () => e.value);
+    }
+    for (final e in other.checkouts.entries) {
+      checkouts.putIfAbsent(e.key, () => e.value);
     }
   }
 }
@@ -122,6 +183,10 @@ abstract class DomainCheckLog {
 
   /// Keeps that a domain proof ended [id]'s pairing Verified at [at] (Unix ms); null forgets it.
   Future<void> markVerified(String id, int? at);
+
+  /// Keeps the checkout request [slateId] this wallet paid, and the key its checked [domain]
+  /// signed it with when [key] is given.
+  Future<void> markCheckout(String slateId, CheckoutMark mark, {String? key});
 }
 
 class MemoryDomainCheckLog implements DomainCheckLog {
@@ -135,4 +200,7 @@ class MemoryDomainCheckLog implements DomainCheckLog {
 
   @override
   Future<void> markVerified(String id, int? at) async => at == null ? book.verified.remove(id) : book.verified[id] = at;
+
+  @override
+  Future<void> markCheckout(String slateId, CheckoutMark mark, {String? key}) async => book.markCheckout(slateId, mark, key: key);
 }

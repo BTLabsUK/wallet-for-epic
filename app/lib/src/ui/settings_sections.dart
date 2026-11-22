@@ -17,6 +17,7 @@ import '../announcements/announcements_service.dart' show announcementsOffered;
 import '../settings_file/host_settings.dart' show hostSettings;
 import '../dev_networks.dart';
 import '../l10n.dart';
+import '../mailboxes.dart' show mailboxListProvider;
 import '../network.dart';
 import '../network_gate.dart';
 import '../payment_prefs.dart';
@@ -52,10 +53,12 @@ import 'outputs_screen.dart';
 import 'pin.dart';
 import 'restore_screen.dart' show RestoreScreen;
 import 'scan_start.dart';
+import 'mailboxes_sheet.dart' show showMailboxesSheet;
 import 'server_picker.dart' show showEpicboxPicker, showNodePicker;
 import 'settings_history.dart';
 import 'settings_invoices.dart';
 import 'settings_pin.dart';
+import 'kit/kit_copy.dart';
 import 'kit/kit_group.dart';
 import 'kit/kit_icons.dart';
 import 'kit/kit_row.dart';
@@ -165,6 +168,9 @@ const Key settingsServersKey = ValueKey('settings-servers');
 /// wallet is open, the plain rows otherwise.
 const Key settingsNodeKey = netStatusNodeKey;
 const Key settingsEpicboxKey = netStatusEpicboxKey;
+
+/// The key of the Extra Epicbox servers row on the Network & privacy page, for tests.
+const Key settingsRelaysKey = ValueKey('settings-relays');
 
 /// The key of the Node failover switch on the Network & privacy page, for tests.
 const Key advNodeFailoverKey = ValueKey('adv-nodeFailover');
@@ -666,10 +672,18 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
       onChanged: _settings.setNodeFailover,
       semanticsId: TrustIds.networkFailover,
     );
+    final relays = KitRow(
+      key: settingsRelaysKey,
+      size: KitRowSize.settings,
+      title: l.deskMbTitle,
+      value: '${ref.watch(mailboxListProvider).length}',
+      chevron: true,
+      onTap: () => showMailboxesSheet(context),
+    );
     return [
       KitGroupLabel(l.netPageServers, key: settingsServersKey, top: 0),
       if (walletOpen)
-        PhoneTourTarget(id: 'tour-privacy-servers', child: NetworkStatusCard(showTor: false, extraRows: [failover]))
+        PhoneTourTarget(id: 'tour-privacy-servers', child: NetworkStatusCard(showTor: false, extraRows: [relays, failover]))
       else
         KitGroup(
           dividerInset: Kit.dividerInsetPlain,
@@ -703,6 +717,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
               semanticsId: TrustIds.networkNode,
               onTap: () => showNodePicker(context),
             ),
+            relays,
             failover,
           ],
         ),
@@ -956,7 +971,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     // The row is the name and one line; what the method does is in the page's help sheet.
     Widget methodRow(MethodKind m) {
       final (String title, String? line) = switch (m) {
-        MethodKind.epicbox => (MethodIcons.groupName(l, m), l.phoneSettingsEpicboxLine),
+        MethodKind.epicbox => (l.settingsLegacyEpicbox, l.phoneSettingsEpicboxLine),
         MethodKind.directQr => (l.phoneSettingsInPerson, l.phoneSettingsInPersonLine),
         MethodKind.directFile => (l.phoneSettingsWithFile, l.phoneSettingsWithFileLine),
         MethodKind.linkTor => (l.phoneSettingsTorAddress, l.phoneSettingsTorAddressLine),
@@ -1296,13 +1311,16 @@ class LinkTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    return KitRow(
-      size: KitRowSize.settings,
-      minHeight: minHeight,
-      title: title,
-      trailing: Icon(KitIcons.external, size: 16, color: context.tokens.dim, semanticLabel: l.settingsCopyLink),
-      semanticsId: id,
-      onTap: () => copyText(context, url, l.settingsLinkCopied),
+    return KitCopy(
+      text: () => url,
+      builder: (context, copied, copy) => KitRow(
+        size: KitRowSize.settings,
+        minHeight: minHeight,
+        title: title,
+        trailing: KitCopiedMark(copied: copied, idle: Icon(KitIcons.external, size: 16, color: context.tokens.dim, semanticLabel: l.settingsCopyLink)),
+        semanticsId: id,
+        onTap: copy,
+      ),
     );
   }
 }

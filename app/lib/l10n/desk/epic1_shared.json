@@ -1,19 +1,7 @@
 {
-  "deskE1ErrCannotPay": "This link names no server this wallet can reach.",
+  "deskE1ErrCannotPay": "This link names no mailbox this wallet can reach.",
   "@deskE1ErrCannotPay": {
-    "description": "An epic1 payment link lists no message server this wallet can reach."
-  },
-  "deskE1ErrNoMoreRelays": "Every server in the link was tried.",
-  "@deskE1ErrNoMoreRelays": {
-    "description": "An epic1 payment: every message server listed in the link was tried and none worked."
-  },
-  "deskE1ErrPrintedFull": "All 32 printed links are in use. Retire one first.",
-  "@deskE1ErrPrintedFull": {
-    "description": "The wallet has made its 32 printed payment codes; one must be retired before making another."
-  },
-  "deskE1ErrOwnRelayLocal": "This wallet’s Epicbox server runs on this device only. Pick another server to make links.",
-  "@deskE1ErrOwnRelayLocal": {
-    "description": "Payment links need a message server others can reach; the user's server runs on this device only."
+    "description": "An epic1 payment link lists no mailbox this wallet can reach."
   },
   "deskE1ErrMessageInvalid": "Message too long or has unsupported characters.",
   "@deskE1ErrMessageInvalid": {
@@ -27,6 +15,10 @@
   "@deskE1ErrWrongNetwork": {
     "description": "The payment link belongs to another Epic Cash network."
   },
+  "deskE1ErrOlderVersion": "Made by an older version of the app and no longer readable. Use the legacy Epicbox address, or an epic1 address or link from the updated app.",
+  "@deskE1ErrOlderVersion": {
+    "description": "Error (desktop and phone): an epic1 address or link made by an older version of the app, in a format this version no longer reads. The recipient's legacy Epicbox address (the one with an @) still works, and so does an epic1 address or link from the updated app."
+  },
   "deskE1ErrCodeExpired": "This code has expired.",
   "@deskE1ErrCodeExpired": {
     "description": "An epic1 or in-person payment code is no longer valid."
@@ -35,7 +27,7 @@
   "@deskE1ErrNotLink": {
     "description": "Inline error: the pasted text is not an epic1 payment link. 'epic1' is a product name; keep it."
   },
-  "deskE1ErrRelayInvalid": "Not a server address. Use host or host:port.",
+  "deskE1ErrRelayInvalid": "Not a mailbox address. Use host or host:port.",
   "@deskE1ErrRelayInvalid": {
     "description": "Inline error under a server address field. 'host' and 'host:port' show the expected form; translate 'host' and 'port' if your language has usual words."
   },
@@ -59,23 +51,6 @@
   "@deskE1ShowNewCode": {
     "description": "Button: make and show a fresh in-person payment code."
   },
-  "deskE1RetireAsk": "Retire link {n}? Payments to it stop arriving.",
-  "@deskE1RetireAsk": {
-    "description": "Confirm dialog for retiring printed payment code number {n}.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "deskE1Retire": "Retire",
-  "@deskE1Retire": {
-    "description": "Button: retire a printed payment code."
-  },
-  "deskE1Keep": "Keep",
-  "@deskE1Keep": {
-    "description": "Button: keep the printed payment code (cancel retiring)."
-  },
   "deskE1Sealed": "Sealed with epic1",
   "@deskE1Sealed": {
     "description": "Badge on a payment that was sealed (only the two wallets in it can read it): to or from a paired contact, or through an epic1 link. \"epic1\" is a name: keep it as is, never translate."
@@ -96,5 +71,58 @@
   "deskE1ErrNotInPerson": "Not a code this wallet can pay or check.",
   "@deskE1ErrNotInPerson": {
     "description": "A scanned animated code is neither an in-person code this wallet can pay nor an answer to one of its own codes (altered, or meant for another device)."
+  },
+  "deskE1FromLink": "From the link",
+  "@deskE1FromLink": {
+    "description": "Helper under the Amount or Message field of Send when the value came from the epic1 link and the payer has not changed it."
+  },
+  "deskE1SendLinkAsks": "The link asks {amount}",
+  "@deskE1SendLinkAsks": {
+    "description": "Helper under Send's Amount field when the payer changed the amount the epic1 link asks. {amount} is the link's amount with its unit (\"5 EPIC\").",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "deskE1PaymentLink": "Payment link",
+  "@deskE1PaymentLink": {
+    "description": "Kind of an epic1 link that carries only the address, no amount or message: shown under the recipient on Send and as a QR caption on Receive."
+  },
+  "deskE1RequestLink": "Request link",
+  "@deskE1RequestLink": {
+    "description": "Kind of an epic1 link that carries an amount or a message the payer is asked to pay: shown under the recipient on Send and as a QR caption on Receive."
+  },
+  "deskRecvRequestQrLabel": "QR code of the request link",
+  "@deskRecvRequestQrLabel": {
+    "description": "Screen reader name of Receive's QR code while it carries a request link (the epic1 address with an amount or a message)."
+  },
+  "deskRecvInvoiceLine": "To a paired contact",
+  "@deskRecvInvoiceLine": {
+    "description": "Line under \"Issue an invoice\" on the phone's Receive: invoices go to a paired contact."
+  },
+  "deskRecvAskHelper": "Fills in the payer’s Send screen. The payer can change both.",
+  "@deskRecvAskHelper": {
+    "description": "Helper under the Amount and Message fields of \"Ask for an amount\" on Receive: the request link fills them in on the payer's Send screen, and the payer may change them."
+  },
+  "deskRecvClearRequestSem": "Clear amount and message",
+  "@deskRecvClearRequestSem": {
+    "description": "Screen reader label of Clear on Receive's request strip: the request link goes back to the plain payment link."
+  },
+  "deskRecvQrPayment": "payment link",
+  "@deskRecvQrPayment": {
+    "description": "What desktop Receive's QR code is of, lower case where the language allows; it goes in \"QR code: {title}\". The plain epic1 payment link."
+  },
+  "deskRecvQrRequest": "request link",
+  "@deskRecvQrRequest": {
+    "description": "What desktop Receive's QR code is of, lower case where the language allows; it goes in \"QR code: {title}\". The epic1 link with an amount or a message."
+  },
+  "deskE1AddrChangedPhTitle": "epic1 address changed",
+  "@deskE1AddrChangedPhTitle": {
+    "description": "Phone Home notice title, shown once to a wallet from before the update: its epic1 address changed."
+  },
+  "deskE1AddrChangedText": "Links and codes shared before this update no longer work. Share the address again.",
+  "@deskE1AddrChangedText": {
+    "description": "Text of the one-time Home notice about the changed epic1 address, phone and desktop."
   }
 }

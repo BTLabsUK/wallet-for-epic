@@ -142,9 +142,9 @@ class EBadge extends StatelessWidget {
   /// The kind of an address: the method's glyph ([MethodIcons], the one icon per method) and
   /// its short name ("Epicbox", "HTTP", "Tor"). A fact, so neutral. [compact] shows the glyph
   /// alone with the full name ("Link · Tor") in its tooltip and semantics: for a list row,
-  /// where the name repeats on every line.
-  EBadge.kind(RecipientKind kind, {super.key, required AppLocalizations l, bool compact = false, String? tooltip})
-    : label = compact ? null : MethodIcons.recipientShortName(l, kind),
+  /// where the name repeats on every line. [label] replaces the short name.
+  EBadge.kind(RecipientKind kind, {super.key, required AppLocalizations l, bool compact = false, String? tooltip, String? label})
+    : label = compact ? null : label ?? MethodIcons.recipientShortName(l, kind),
       icon = MethodIcons.ofRecipient(kind),
       tone = BadgeTone.neutral,
       busy = false,

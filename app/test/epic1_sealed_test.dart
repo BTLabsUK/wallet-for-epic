@@ -145,7 +145,22 @@ void main() {
       expect(mark.clearStart, mark.clearEnd);
       expect(Epic1Art.clearSpace, moreOrLessEquals(20 * 0.73 / 49, epsilon: 1e-9));
 
-      for (final (text, size) in [('epic1 payments', 13.0), ('epic:epic1qabc', 16.0), ('epic1-Links', 16.0), ('Payments', 16.0)]) {
+      // A compound noun keeps the wordmark (German): the hyphen and the noun follow it.
+      for (final text in ['epic1-Links und Epicbox', 'Die epic1-Adresse', 'epic1-Übertragung']) {
+        await tester.pumpWidget(_app(Epic1Text(text, style: const TextStyle(fontSize: 16))));
+        await tester.pumpAndSettle();
+        expect(find.byType(Epic1Mark), findsOneWidget, reason: text);
+        expect(find.bySemanticsLabel(text), findsOneWidget, reason: text);
+      }
+
+      for (final (text, size) in [
+        ('epic1 payments', 13.0),
+        ('epic:epic1qabc', 16.0),
+        ('epic1-abc', 16.0),
+        ('epic1-', 16.0),
+        ('pre-epic1', 16.0),
+        ('Payments', 16.0),
+      ]) {
         await tester.pumpWidget(_app(Epic1Text(text, style: TextStyle(fontSize: size))));
         await tester.pumpAndSettle();
         expect(find.byType(Epic1Mark), findsNothing, reason: '$text at $size');

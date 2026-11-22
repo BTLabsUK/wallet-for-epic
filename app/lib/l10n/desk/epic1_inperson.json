@@ -48,7 +48,7 @@
   "@deskIpWaiting": {
     "description": "Status while an in-person code waits for the other phone's answer."
   },
-  "deskIpCheckPayer": "Does the payer's phone show {code}?",
+  "deskIpCheckPayer": "Does the payer’s phone show {code}?",
   "@deskIpCheckPayer": {
     "description": "Check question after the payer answered a request code; code is four digits.",
     "placeholders": {
@@ -122,34 +122,13 @@
   "@deskIpAnswerOf": {
     "description": "What the QR code shows, lower case; used inside 'Show QR code of the {title}'."
   },
-  "deskIpUseServerAsk": "Send through this server?",
-  "@deskIpUseServerAsk": {
-    "description": "Title: the code names a message server that is not in the wallet's server list."
-  },
-  "deskIpNotInList": "{host} is not in the server list.",
-  "@deskIpNotInList": {
-    "description": "Text under 'Send through this server?'; host is a server address.",
-    "placeholders": {
-      "host": {
-        "type": "String"
-      }
-    }
-  },
-  "deskIpUseServer": "Use server",
-  "@deskIpUseServer": {
-    "description": "Button: send through the server named by the code."
-  },
   "deskIpScanTitle": "Scan code",
   "@deskIpScanTitle": {
     "description": "Title of the camera screen that reads an in-person code or answer."
   },
-  "deskIpScanAim": "Point the camera at the other phone's code.",
+  "deskIpScanAim": "Point the camera at the other phone’s code.",
   "@deskIpScanAim": {
     "description": "Line on the camera screen before anything is read."
-  },
-  "deskIpCopied": "Copied",
-  "@deskIpCopied": {
-    "description": "Notice after the code or answer text was copied."
   },
   "deskIpPostFailed": "The answer did not go through. Try again.",
   "@deskIpPostFailed": {
@@ -221,11 +200,11 @@
   "@deskIpStepCancelled": {
     "description": "Online answer step: the user cancelled the online reply."
   },
-  "deskIpOnlineCancel": "Cancel online reply",
+  "deskIpOnlineCancel": "Cancel online answer",
   "@deskIpOnlineCancel": {
     "description": "Button: stop sending or waiting online; the answer then goes by scan or paste."
   },
-  "deskIpOnlineCancelCode": "Then scan or paste the other phone's answer.",
+  "deskIpOnlineCancelCode": "Then scan or paste the other phone’s answer.",
   "@deskIpOnlineCancelCode": {
     "description": "Line under Cancel online reply on the side that shows the code."
   },

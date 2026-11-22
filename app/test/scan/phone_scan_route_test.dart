@@ -40,6 +40,7 @@ import 'package:epic_wallet/src/ui/kit/kit_tab_bar.dart' show kitScanButtonKey;
 import '../support/shell_where.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart' show KitButton;
 import 'package:epic_wallet/src/ui/kit/kit_chip.dart' show KitChip;
+import 'package:epic_wallet/src/ui/kit/kit_copy.dart' show kitCopiedFor;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -303,7 +304,6 @@ void main() {
       expect(_field(tester, sendAmountFieldKey), '1.5');
       // A normal send: no Invoice card, no "Message from the recipient" card, no name line.
       expect(find.byKey(sendRequestBannerKey), findsNothing);
-      expect(find.text(_l.sendRequestTitle), findsNothing);
       expect(find.text('Invoice'), findsNothing);
       expect(find.text(_l.payeeNoteLabel), findsNothing);
       expect(find.text('Anna'), findsNothing);
@@ -549,7 +549,15 @@ void main() {
       expect(find.text(_l.qrScanAgain), findsOneWidget);
       await _tap(tester, find.byKey(scanResultCopyKey));
       expect(h.copied, [text]);
-      expect(find.byKey(scanResultSheetKey), findsNothing);
+      // The sheet stays, its Copy says Copied in place.
+      expect(find.byKey(scanResultSheetKey), findsOneWidget);
+      Finder word(String w) => find.descendant(of: find.byKey(scanResultCopyKey), matching: find.text(w));
+      expect(word(_l.scanCopied), findsOneWidget);
+      expect(word(_l.commonCopy), findsNothing);
+      await tester.pump(kitCopiedFor);
+      await tester.pumpAndSettle();
+      expect(word(_l.commonCopy), findsOneWidget);
+      expect(word(_l.scanCopied), findsNothing);
       expect(_tab(tester), ShellWhere.home);
     });
 
@@ -643,6 +651,9 @@ void main() {
     testWidgets('Send › Scan of the inviter\'s QR opens the invite', (tester) async {
       final h = answered();
       await h.pump(tester);
+      // The notice toast floats over the top and takes the touches there.
+      h.container.read(noticeProvider.notifier).dismiss();
+      await tester.pumpAndSettle();
       await _tap(tester, find.widgetWithText(KitButton, _l.homeSendButton));
       h.scanner.codes.add(pageLink(h));
       // The notice toast floats over the top and takes the touches there.
@@ -815,6 +826,9 @@ void main() {
     testWidgets('pasted over the address field', (tester) async {
       final h = _Harness();
       await h.pump(tester);
+      // The notice toast floats over the top and takes the touches there.
+      h.container.read(noticeProvider.notifier).dismiss();
+      await tester.pumpAndSettle();
       await _tap(tester, find.widgetWithText(KitButton, _l.homeSendButton));
       await tester.enterText(find.byKey(sendRecipientFieldKey), deposit);
       await tester.pumpAndSettle();
@@ -869,12 +883,14 @@ void main() {
 
   group('Send field paste', () {
     Future<void> paste(WidgetTester tester, _Harness h, String text) async {
+      // The notice toast floats over the top and takes the touches there.
+      h.container.read(noticeProvider.notifier).dismiss();
+      await tester.pumpAndSettle();
       await _tap(
         tester,
         find.widgetWithText(KitButton, _l.homeSendButton),
       );
       h.clipboard = text;
-      // The notice toast floats over the top and takes the touches there.
       h.container.read(noticeProvider.notifier).dismiss();
       await tester.pumpAndSettle();
       await _tap(tester, find.text(_l.commonPaste));

@@ -18,11 +18,15 @@ enum KitDirection { out, incoming, pending, outLive, incomingLive }
 /// 18). Shows [initials] in gold, or [icon]. [neutral] makes the figure dim, for a thing that
 /// is not a person. A [direction] adds the 19 px badge at the bottom-right corner.
 class KitAvatar extends StatelessWidget {
-  const KitAvatar({super.key, this.initials, this.icon, this.large = false, this.small = false, this.neutral = false, this.direction, this.semanticsLabel, this.initialsSize, this.iconSize, this.size})
-    : assert(initials != null || icon != null);
+  const KitAvatar({super.key, this.initials, this.icon, this.child, this.large = false, this.small = false, this.neutral = false, this.direction, this.semanticsLabel, this.initialsSize, this.iconSize, this.size})
+    : assert(initials != null || icon != null || child != null);
 
   final String? initials;
   final IconData? icon;
+
+  /// A mark drawn in place of the initials or the icon (a method's own mark: epic1). It takes
+  /// the avatar's ink from the [IconTheme] around it.
+  final Widget? child;
 
   /// The 54 px strip size.
   final bool large;
@@ -54,7 +58,9 @@ class KitAvatar extends StatelessWidget {
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: t.raised, borderRadius: BorderRadius.circular(radius)),
-      child: initials != null
+      child: child != null
+          ? IconTheme.merge(data: IconThemeData(color: ink), child: child!)
+          : initials != null
           ? Text(
               initials!,
               style: KitType.initials.copyWith(color: ink, fontSize: initialsSize ?? (custom != null ? custom * 0.33 : (small ? 10 : (large ? 18 : 13)))),

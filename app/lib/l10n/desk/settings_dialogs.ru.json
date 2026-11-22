@@ -6,10 +6,10 @@
   "deskSetDlgPwWrong": "Неверный пароль",
   "deskSetDlgPwNew": "Новый пароль",
   "deskSetDlgPwRepeat": "Повторите новый пароль",
-  "deskSetDlgRemoveToastList": "{name} удалён из списка",
-  "deskSetDlgRemoveToastDeleted": "{name} удалён",
+  "deskSetDlgRemoveToastList": "Кошелёк {name} убран из списка",
+  "deskSetDlgRemoveToastDeleted": "Кошелёк {name} удалён",
   "deskSetDlgRemoveFilesKept": "Файлы сохранены.",
-  "deskSetDlgRemoveTitle": "Убрать {name}?",
+  "deskSetDlgRemoveTitle": "Убрать кошелёк {name}?",
   "deskSetDlgRemoveWhat": "Что убрать",
   "deskSetDlgRemoveFromList": "Убрать из списка",
   "deskSetDlgRemoveFromListHint": "Файлы останутся в {folder}; «Добавить кошелёк» вернёт его.",
@@ -27,5 +27,5 @@
   "deskSetDlgRemoving": "Удаление…",
   "deskSetDlgWalletLocked": "Кошелёк заблокирован",
   "deskSetDlgDeleteTitle": "Удалить этот кошелёк?",
-  "deskSetDlgDeleteDesc": "Удаляет кошелёк и его seed с этого компьютера. Восстановить его можно только по фразе восстановления; без неё монеты потеряны."
+  "deskSetDlgDeleteDesc": "Удаляет кошелёк и его сид с этого компьютера. Восстановить его можно только по фразе восстановления; без неё монеты потеряны."
 }

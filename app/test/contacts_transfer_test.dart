@@ -109,7 +109,7 @@ class _Harness {
     container = ProviderScope.containerOf(tester.element(find.byType(Navigator).first));
   }
 
-  String? get notice => container.read(noticeProvider)?.text;
+  String? get notice => container.read(noticeProvider).latest?.text;
 }
 
 Future<void> _menu(WidgetTester tester, Key item) async {

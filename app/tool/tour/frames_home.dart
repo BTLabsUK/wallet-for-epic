@@ -94,7 +94,7 @@ final Map<String, void Function(FakeWalletSession s)> _homeSeeds = {
   'fr-Contact-Tom': _seedTomPage,
   'fr-Contacts': (s) {
     _seedNorthwindAsk(s);
-    s.pairing.seedPaired(id: 'p-tom', name: 'Tom', contactId: 'f-tom', paymentsAddress: _fTom, nativeSlates: true);
+    s.pairing.seedPaired(id: 'p-tom', name: 'Tom', contactId: 'f-tom', paymentsAddress: _fTom);
     s.transactionsValue = [
       _fTx(11, out: false, amount: 37.0, at: _at(0, 18, 13), who: _fAnna, status: TxStatus.awaitingConfirmation),
       _fTx(13, out: false, amount: 12.0, at: _at(0, 14, 20), who: _fAnna, status: TxStatus.awaitingConfirmation, pending: true),
@@ -123,7 +123,7 @@ void _seedNewWallet(FakeWalletSession s) {
 
 /// Tom is paired and sealed: a lunch he paid, a sent payment, and 12.5 still waiting on his wallet.
 void _seedTomPage(FakeWalletSession s) {
-  s.pairing.seedPaired(id: 'p-tom', name: 'Tom', contactId: 'f-tom', paymentsAddress: _fTom, nativeSlates: true);
+  s.pairing.seedPaired(id: 'p-tom', name: 'Tom', contactId: 'f-tom', paymentsAddress: _fTom);
   s.transactionsValue = [
     _fTx(21, out: true, amount: 12.5, at: _at(0, 18, 12), who: _fTom, note: 'Tickets', label: 'Tickets', sealed: true, status: TxStatus.awaitingRecipient),
     _fTx(22, out: true, amount: 25.0, at: _at(10, 12, 0), who: _fTom, sealed: true),

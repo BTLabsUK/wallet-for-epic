@@ -14,8 +14,8 @@ import '../l10n.dart';
 import '../settings_file/host_settings.dart' show hostSettings;
 import '../trust_ids.dart';
 import '../updater.dart';
-import 'common.dart' show copyText;
 import 'kit/kit_brand_tile.dart';
+import 'kit/kit_copy.dart';
 import 'kit/kit_group.dart';
 import 'kit/kit_row.dart';
 import 'kit/kit_sheet.dart';
@@ -88,18 +88,30 @@ class AboutPhoneBody extends ConsumerWidget {
           dividerInset: Kit.dividerInsetPlain,
           children: [
             if (notes != null || releases != null)
-              KitRow(
-                size: KitRowSize.settings,
-                minHeight: 54,
-                title: l.phoneAboutWhatsNew,
-                // Notes open in a sheet; the release page is copied, as every link here. The frame
-                // ends the row in a chevron either way.
-                chevron: true,
-                semanticsId: TrustIds.aboutWhatsNew,
-                onTap: () => notes != null
-                    ? _showNotes(context, l.phoneAboutNotesTitle(installed ?? ''), notes)
-                    : copyText(context, releases!, l.settingsLinkCopied),
-              ),
+              // Notes open in a sheet; the release page is copied, as every link here, and the row
+              // says Copied for a moment. The frame ends the row in a chevron either way.
+              if (notes != null)
+                KitRow(
+                  size: KitRowSize.settings,
+                  minHeight: 54,
+                  title: l.phoneAboutWhatsNew,
+                  chevron: true,
+                  semanticsId: TrustIds.aboutWhatsNew,
+                  onTap: () => _showNotes(context, l.phoneAboutNotesTitle(installed ?? ''), notes),
+                )
+              else
+                KitCopy(
+                  text: () => releases,
+                  builder: (context, copied, copy) => KitRow(
+                    size: KitRowSize.settings,
+                    minHeight: 54,
+                    title: l.phoneAboutWhatsNew,
+                    trailing: copied ? const KitCopiedMark(copied: true, idle: SizedBox.shrink()) : null,
+                    chevron: true,
+                    semanticsId: TrustIds.aboutWhatsNew,
+                    onTap: copy,
+                  ),
+                ),
             // The full texts are a web page: the row is an external link, as the others here.
             if (hostSettings.linkLicences case final url?)
               LinkTile(key: settingsLicencesKey, title: l.settingsLicences, url: url, id: TrustIds.aboutLicences, minHeight: 54),

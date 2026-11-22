@@ -36,6 +36,7 @@ import 'common.dart';
 import 'contacts_screen.dart';
 import 'invoices_screen.dart';
 import 'net_block.dart';
+import 'pairing/pair_check.dart' show CheckWordsScreen;
 import 'kit/kit_amount.dart';
 import 'kit/kit_avatar.dart';
 import 'kit/kit_button.dart';
@@ -80,9 +81,11 @@ const String _qrRow = '\u0000qr';
 const String _linkRow = '\u0000link';
 
 /// The wallet's Epicbox address when a request can go out as a code of it with an amount: a
-/// plain send to the address with the amount filled in. Null with Epicbox off or no relay.
+/// plain send to the address with the amount filled in. Null with Epicbox off or no relay, and
+/// with epic1 on: Receive's "Ask for an amount" makes that request then.
 String? requestLinkAddress(WidgetRef ref, {bool listen = true}) {
   T get<T>(ProviderListenable<T> p) => listen ? ref.watch(p) : ref.read(p);
+  if (get(epic1OnProvider)) return null;
   final payments =
       get(appSettingsProvider.select((s) => s.value?.payments)) ??
       (get(phonePaymentsProvider) ? PaymentPrefs.phoneDefaults : PaymentPrefs.defaults);
@@ -346,7 +349,14 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
       unawaited(navigator.pushReplacement(MaterialPageRoute<void>(builder: (_) => const InvoicesScreen(segment: InvoicesSegment.sent))));
     } catch (error) {
       logWarn('invoices', 'payment request failed: ${describeError(englishStrings, error)}');
-      notices.show(describeError(l, error), level: NoticeLevel.error);
+      // The contact's words were not checked: the notice offers the check.
+      final check = pairingFailureOf(error) == PairingFailure.notVerified
+          ? NoticeAction(
+              l.noticeCheckWords,
+              () => navigator.push(MaterialPageRoute<void>(builder: (_) => CheckWordsScreen(pairingId: to, recheck: true))),
+            )
+          : null;
+      notices.show(describeError(l, error), level: NoticeLevel.error, action: check);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -684,7 +694,7 @@ class RequestLinkScreen extends StatelessWidget {
       message: message,
       json: link,
       fileName: '',
-      textNotice: l.phoneRecvLinkCopied,
+      asText: true,
       lead: l.phoneRecvLinkLead(epicExact(l, amount)),
       status: const SizedBox.shrink(),
       onDone: () => Navigator.of(context).maybePop(),
@@ -789,11 +799,6 @@ class _IssuedInvoiceBlockState extends ConsumerState<IssuedInvoiceBlock> {
         Icons.timer_off_outlined,
         t.dim,
         l.issuedDetailsExpired,
-      ),
-      IssuedInvoiceState.bounced => (
-        Icons.reply,
-        t.warn,
-        l.issuedDetailsBounced,
       ),
     };
 

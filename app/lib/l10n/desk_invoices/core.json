@@ -84,10 +84,6 @@
   "@deskInvWithdrawn": {
     "description": "State: the request was withdrawn by the one who sent it."
   },
-  "deskInvReqBounced": "Sent back",
-  "@deskInvReqBounced": {
-    "description": "State of a request you sent: the payer's wallet cannot pay requests and returned it."
-  },
   "deskInvPayWaiting": "To pay",
   "@deskInvPayWaiting": {
     "description": "State of an invoice you received: waiting for your answer."

@@ -8,7 +8,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # YY.MM.patch, and the build number derived from it (YY*1000000 + MM*10000 + patch*100 +
 # rebuild), which Android uses as versionCode. Set it only with `tools/version.sh set`, at release
 # time; `tools/version.sh check` fails when anything else disagrees with it.
-version: 26.11.5+26110500
+version: 26.11.6+26110600
 
 environment:
   sdk: ^3.13.4
@@ -108,6 +108,12 @@ dependencies:
   # Desktop system notifications for an arriving payment (Windows toast, macOS, Linux D-Bus); local only, no network or tracking.
   flutter_local_notifications: 23.0.2
 
+# The Windows part of flutter_local_notifications 23.0.2 (4.0.1), vendored with our patch so a
+# failed toast call cannot end the app (packages/flutter_local_notifications_windows/README.md).
+dependency_overrides:
+  flutter_local_notifications_windows:
+    path: packages/flutter_local_notifications_windows
+
 dev_dependencies:
   fake_async: ^1.3.3
   # flutter_svg's own parser, warnings as errors, over every pairing picture
@@ -183,7 +189,7 @@ flutter:
     - linux/icons/hicolor/64x64/apps/epic-cash-desktop.png
   fonts:
     # The phone's body face (KitType, the phone theme): Inter 4.1, OFL, Latin and Cyrillic subsets
-    # (tool/fonts_subset.py inter). tnum and cv11 are on in the styles (ui/theme/fonts.dart).
+    # (tool/fonts_subset.py inter). cv11 is on in the styles, tnum where a number changes in place (ui/theme/fonts.dart).
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter-Regular.ttf

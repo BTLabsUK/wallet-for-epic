@@ -222,6 +222,40 @@ void main() {
     expect(old.toJson().keys, isNot(anyOf(contains('invoice_index'), contains('service_labels'))));
   });
 
+  test('the listing pins, paid request ids and link payments of an older install open and are not written again', () async {
+    // As 26.11.x wrote them for a wallet that paid from a payment link.
+    metaFile().writeAsStringSync(
+      jsonEncode({
+        'version': 1,
+        'notes': {'l:1': 'x'},
+        'name_service_pins': {
+          '02ab:49d3': {'listing_key': '03cd', 'first_paid': 1799000000, 'last_paid': 1799000500},
+        },
+        'paid_requests': {'a1b2': 1799000500},
+        'link_payments': {
+          'slate-1': {
+            'reqid': 'a1b2',
+            'dkey': '02ab',
+            'label': 'Shop',
+            'amount': '250000000',
+            'address': 'es1@relay',
+            'paid_at': 1799000500,
+            'told': [1],
+          },
+        },
+      }),
+    );
+    final store = await MetaStore.open(dir.path);
+    expect(store.snapshot.notes['l:1'], 'x');
+    expect(corruptCopies(), isEmpty, reason: 'the old fields are not damage');
+    await store.update((m) => m.notes['l:2'] = 'y');
+    final written = jsonDecode(metaFile().readAsStringSync()) as Map<String, Object?>;
+    for (final k in ['name_service_pins', 'paid_requests', 'link_payments']) {
+      expect(written.containsKey(k), isFalse, reason: k);
+    }
+    expect((written['notes'] as Map)['l:1'], 'x');
+  });
+
   test('every field the old core writes survives a rewrite', () async {
     final text = jsonEncode({
       'version': 1,

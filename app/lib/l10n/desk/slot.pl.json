@@ -8,13 +8,13 @@
   "deskSlotPaymentOut": "Płatność w drodze",
   "deskSlotPaymentIn": "Płatność nadchodzi",
   "deskSlotPaymentsOut": "Płatności w drodze",
-  "deskSlotPaymentsMoving": "Płatności w toku",
+  "deskSlotPaymentsMoving": "Potwierdzanie płatności",
   "deskSlotOf": "{done} z {needed}",
   "deskSlotWaitingBlock": "czeka na blok",
   "deskSlotNodeStarting": "Uruchamianie węzła lokalnego",
   "deskSlotNodeSyncing": "Synchronizacja węzła lokalnego",
-  "deskSlotOpenRecheck": "Otwórz Sprawdź saldo",
-  "deskSlotOpenSend": "Otwórz Wyślij",
+  "deskSlotOpenRecheck": "Otwórz stronę Sprawdź saldo",
+  "deskSlotOpenSend": "Otwórz stronę Wyślij",
   "deskSlotOpenActivity": "Otwórz w Aktywności",
-  "deskSlotNotPosted": "Płatności nie ma w sieci"
+  "deskSlotNotPosted": "Płatność nieopublikowana"
 }

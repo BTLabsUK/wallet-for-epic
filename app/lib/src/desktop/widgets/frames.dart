@@ -4,10 +4,12 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 
 import '../desk_l10n.dart';
 import '../../ui/theme/brand.dart' show EpicMark;
+import '../../ui/theme/lattice.dart' show HexMeshPainter, latticeCellDesktop, meshAlpha, meshFocusDesktop, meshReachDesktop;
 import '../../ui/theme/protocol.dart' show CornerTicksPainter, GridFieldPainter;
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
 import 'dialogs.dart' show EKeyHint;
+import 'grid.dart' show PageColumns;
 import 'buttons.dart';
 import 'keyboard.dart';
 import 'modal.dart';
@@ -32,6 +34,7 @@ class EPage extends StatelessWidget {
     this.width = EPageWidth.mid,
     this.scroll = true,
     this.titleTrailing,
+    this.sideHead,
     this.footer,
     this.fill,
     this.header = true,
@@ -51,6 +54,11 @@ class EPage extends StatelessWidget {
 
   /// Right after the title, e.g. a state chip.
   final Widget? titleTrailing;
+
+  /// The head of a two-column page's side column ([PageColumns], content capped at
+  /// [Max.columns]): it sits in the top bar over that column, level with the title, so both
+  /// columns' cards start on one line.
+  final Widget? sideHead;
   final Widget child;
   final List<Widget> actions;
   final VoidCallback? onBack;
@@ -61,10 +69,21 @@ class EPage extends StatelessWidget {
   Widget build(BuildContext context) {
     // The gutter follows the page's own width, not the window's: a page beside the Settings
     // column is narrower than its window.
-    return LayoutBuilder(builder: (context, box) => _page(context, MediaQuery.sizeOf(context).width < Bp.phone ? Sp.x4 : (box.maxWidth < Lay.xl ? Sp.x6 : Sp.x8)));
+    return LayoutBuilder(builder: (context, box) => _page(context, gutter(context, box.maxWidth), box.maxWidth));
   }
 
-  Widget _page(BuildContext context, double pad) {
+  /// The page's side gutter in a place [maxWidth] wide.
+  static double gutter(BuildContext context, double maxWidth) => MediaQuery.sizeOf(context).width < Bp.phone ? Sp.x4 : (maxWidth < Lay.xl ? Sp.x6 : Sp.x8);
+
+  /// The width the content of a page gets in a place [maxWidth] wide.
+  static double contentWidth(BuildContext context, double maxWidth) => maxWidth - 2 * gutter(context, maxWidth);
+
+  Widget _page(BuildContext context, double pad, double pageWidth) {
+    // The side column's place in the top bar: its width, and the room from its left edge to
+    // the content's right edge.
+    final inner = pageWidth - 2 * pad;
+    final sideW = PageColumns.sideWidth(inner.clamp(0, Max.columns));
+    final sideRoom = inner - inner.clamp(0, Max.columns) + sideW;
     final maxW = switch (width) {
       EPageWidth.narrow => Ctl.narrow,
       EPageWidth.mid => Ctl.mid,
@@ -104,6 +123,14 @@ class EPage extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (sideHead != null)
+                  SizedBox(
+                    width: sideRoom,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: SizedBox(width: sideW, child: sideHead),
+                    ),
+                  ),
                 for (final a in actions) ...[SizedBox(width: Sp.x2), a],
               ],
             ),
@@ -171,9 +198,12 @@ class _BackButton extends StatelessWidget {
 /// The full-window backdrop of the screens that open the app: a pool of accent light at the
 /// top and a measurement grid fading out.
 class EHeroScreen extends StatelessWidget {
-  const EHeroScreen({super.key, required this.child, this.topAnchored = false});
+  const EHeroScreen({super.key, required this.child, this.topAnchored = false, this.mesh = false});
 
   final Widget child;
+
+  /// The first-run ground ([EBackdrop.mesh]).
+  final bool mesh;
 
   /// The content starts at one height from the top whatever its length, instead of being
   /// centred: for a screen whose states differ in height (Unlock's form, its missing-folder
@@ -194,6 +224,7 @@ class EHeroScreen extends StatelessWidget {
     // Centred (or anchored) in the room the screen has, above the status bar; a screen
     // taller than that scrolls.
     return EBackdrop(
+      mesh: mesh,
       child: LayoutBuilder(
         builder: (context, box) => SingleChildScrollView(
           child: ConstrainedBox(
@@ -209,9 +240,13 @@ class EHeroScreen extends StatelessWidget {
 /// The ground of the screens before a wallet is open: a pool of accent light at the top and a
 /// measurement grid fading out, under [child].
 class EBackdrop extends StatelessWidget {
-  const EBackdrop({super.key, required this.child});
+  const EBackdrop({super.key, required this.child, this.mesh = false});
 
   final Widget child;
+
+  /// The first-run ground: the faint hex mesh on the right of the window in place of the
+  /// grid. Welcome and the steps that follow it (create, restore, import, their progress).
+  final bool mesh;
 
   @override
   Widget build(BuildContext context) {
@@ -231,16 +266,28 @@ class EBackdrop extends StatelessWidget {
               ),
             ),
           ),
-          Positioned.fill(
-            child: ShaderMask(
-              shaderCallback: (r) => const RadialGradient(
-                center: Alignment(0, -0.6),
-                radius: 0.8,
-                colors: [Colors.white, Colors.transparent],
-              ).createShader(r),
-              child: CustomPaint(painter: _Grid(c.grid.withValues(alpha: c.grid.a * 1.4))),
+          if (mesh)
+            Positioned.fill(
+              child: CustomPaint(
+                painter: HexMeshPainter(
+                  color: c.text.withValues(alpha: meshAlpha(dark: Theme.of(context).brightness == Brightness.dark)),
+                  cell: latticeCellDesktop.u,
+                  focus: meshFocusDesktop,
+                  reach: meshReachDesktop,
+                ),
+              ),
+            )
+          else
+            Positioned.fill(
+              child: ShaderMask(
+                shaderCallback: (r) => const RadialGradient(
+                  center: Alignment(0, -0.6),
+                  radius: 0.8,
+                  colors: [Colors.white, Colors.transparent],
+                ).createShader(r),
+                child: CustomPaint(painter: _Grid(c.grid.withValues(alpha: c.grid.a * 1.4))),
+              ),
             ),
-          ),
           Positioned.fill(child: child),
         ],
       ),
@@ -523,6 +570,7 @@ class EOnbFrame extends StatelessWidget {
       },
     );
     final page = EBackdrop(
+      mesh: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [bar, Expanded(child: stage)],

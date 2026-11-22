@@ -1,13 +1,14 @@
 {
-  "deskTfOpenTitle": "Otwórz pliki transakcji",
-  "deskTfOpenText": "Wybierz jeden plik lub kilka. Portfel odczyta każdy z nich i podpisze go, sfinalizuje lub wyśle do sieci.",
-  "deskTfPickTitle": "Pliki transakcji",
+  "deskTfOpenTitle": "Otwórz pliki płatności",
+  "deskTfOpenText": "Wybierz jeden plik lub kilka. Portfel odczyta każdy z nich i podpisze go, dokończy lub opublikuje.",
+  "deskTfPickTitle": "Pliki płatności",
   "deskTfResults": "Otwarte pliki",
   "deskTfWorking": "Przetwarzanie…",
   "deskTfSigned": "Podpisano. Odpowiedź zapisano w {path}",
-  "deskTfAlreadyPosted": "Już wysłana do sieci",
+  "deskTfAlreadyPosted": "Już opublikowana",
   "deskTfInvoice": "Faktura na {amount}. Sprawdź ją, aby zapłacić.",
   "deskTfReview": "Sprawdź",
   "deskTfCreate": "Utwórz plik płatności",
-  "deskTfDropHint": "Możesz też upuścić je tutaj."
+  "deskTfDropHint": "Albo upuść pliki tutaj.",
+  "deskTfSignedBefore": "Podpisano już wcześniej. Odpowiedź zapisano ponownie w {path}"
 }

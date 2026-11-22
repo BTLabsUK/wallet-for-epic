@@ -54,13 +54,15 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
 
 void main() {
   phraseCopyOnboarding();
-  testWidgets('Receive: one copy icon in the address box; it copies and says so', (tester) async {
+  testWidgets('Receive: one copy icon in the address box, one in the Legacy Epicbox row; each copies and says so', (tester) async {
     _fakeClipboard(tester);
     await _pump(tester, const ReceiveScreen());
+    // The epic1 address is the page's code; the Epicbox address is one row among the other ways.
     final panel = find.byKey(const ValueKey('rx-panel-epicbox'));
-    final copy = find.descendant(of: panel, matching: find.byType(ECopyButton));
-    expect(copy, findsOneWidget);
+    expect(find.descendant(of: panel, matching: find.byType(ECopyButton)), findsOneWidget);
     expect(find.descendant(of: find.byType(EAddress).first, matching: find.byType(ECopyButton)), findsOneWidget);
+    final copy = find.descendant(of: find.byKey(const ValueKey('rx-other-code')), matching: find.byType(ECopyButton));
+    expect(copy, findsOneWidget);
     await tester.tap(copy);
     await tester.pump();
     expect(_clip, isNotNull);
