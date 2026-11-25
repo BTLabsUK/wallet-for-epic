@@ -368,6 +368,46 @@ void main() {
       expect(seen.single?.kernelExcess, '08ab');
     });
 
+    test("a shop's post of a payment with no reply record is recorded; an unknown slate is not", () async {
+      // Paid from a checkout request: LEPIC stores the payment, the app keeps no reply record.
+      wallet.stored.add(
+        lepic.TransactionDetails(
+          receivedAtEpic1: false,
+          relayCancellable: false,
+          txId: 9,
+          direction: lepic.TxDirection.outgoing,
+          status: lepic.TxStatus.received,
+          slateId: 'inv-1',
+          amountCredited: BigInt.zero,
+          amountDebited: BigInt.from(501),
+          fee: BigInt.one,
+          createdAtMs: 1790000000000,
+          recoverable: false,
+          undelivered: false,
+          messages: const [],
+          flow: lepic.TxFlow.invoice,
+          origin: lepic.TxOrigin.wallet,
+          outputCommits: const [],
+          spentCommits: const [],
+          unverified: false,
+          coinbase: false,
+        ),
+      );
+      final history = WalletHistory.memory();
+      final s = LepicWalletSession(wallet, history: history);
+      final events = <InvoiceEvent>[];
+      final sub = s.invoiceEvents().listen(events.add);
+      wallet.eventSink.add(_event(lepic.WalletEventKind.invoicePosted, txId: 9, kernelExcess: '08ab'));
+      wallet.eventSink.add(_event(lepic.WalletEventKind.invoicePosted, slateId: 'other', kernelExcess: '08cd'));
+      await _settle();
+      await sub.cancel();
+      expect(events.map((e) => e.slateId), ['inv-1', 'other']);
+      expect(history.paidInvoiceRecord('inv-1')?.status, InvoiceStatus.posted);
+      expect(history.paidInvoiceRecord('inv-1')?.kernelExcess, '08ab');
+      expect(history.paidInvoiceRecord('other'), isNull);
+      s.dispose();
+    });
+
     test('a stuck answer marks the paid invoice, a delivered one clears it', () async {
       final s = LepicWalletSession(
         wallet..park('inv-1', BigInt.from(500)),

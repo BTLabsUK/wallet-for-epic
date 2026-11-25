@@ -21,6 +21,80 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "OpenBrowser") {
       OpenBrowser.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SendWait") {
+      SendWait.register(with: registrar)
+    }
+  }
+}
+
+/// A sent payment waits for the recipient's answer (`epic_wallet/send_wait`,
+/// lib/src/send_wait.dart): while it does, going to the background asks iOS for a background
+/// task (`beginBackgroundTask`, about 30 seconds), so the wallet's collect loop keeps running
+/// and an answer that comes meanwhile finishes the payment. The task ends when Dart says
+/// nothing waits, when the app comes back, or when iOS's time runs out.
+final class SendWait: NSObject, FlutterPlugin {
+  private var waiting = false
+  private var task: UIBackgroundTaskIdentifier = .invalid
+  private var startedAt: Date?
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "epic_wallet/send_wait", binaryMessenger: registrar.messenger())
+    let plugin = SendWait()
+    registrar.addMethodCallDelegate(plugin, channel: channel)
+    let center = NotificationCenter.default
+    center.addObserver(
+      plugin, selector: #selector(didEnterBackground),
+      name: UIApplication.didEnterBackgroundNotification, object: nil)
+    center.addObserver(
+      plugin, selector: #selector(willEnterForeground),
+      name: UIApplication.willEnterForegroundNotification, object: nil)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "prepare":
+      // Nothing to ask for on iOS.
+      result(nil)
+    case "setWaiting":
+      let args = call.arguments as? [String: Any]
+      waiting = args?["waiting"] as? Bool ?? false
+      if !waiting {
+        end("nothing waits")
+      } else if UIApplication.shared.applicationState == .background {
+        begin()
+      }
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  @objc private func didEnterBackground() {
+    if waiting { begin() }
+  }
+
+  @objc private func willEnterForeground() {
+    end("in front")
+  }
+
+  private func begin() {
+    guard task == .invalid else { return }
+    startedAt = Date()
+    task = UIApplication.shared.beginBackgroundTask(withName: "SendWait") { [weak self] in
+      self?.end("expired")
+    }
+    let left = UIApplication.shared.backgroundTimeRemaining
+    NSLog("SendWait: background task started, %.0f s left", left > 1e6 ? -1 : left)
+  }
+
+  private func end(_ why: String) {
+    guard task != .invalid else { return }
+    let held = startedAt.map { Date().timeIntervalSince($0) } ?? 0
+    NSLog("SendWait: background task ended (%@) after %.1f s", why, held)
+    UIApplication.shared.endBackgroundTask(task)
+    task = .invalid
+    startedAt = nil
   }
 }
 

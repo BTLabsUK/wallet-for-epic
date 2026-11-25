@@ -25,8 +25,8 @@
 #   UPDATE_KEYRING    keyring to verify against (default ~/code/btlabs-public/keys/btlabs-keyring.json)
 #   UPDATE_SIGN_TOOL  btlabs_sign.py (default ~/code/btlabs-public/tool/btlabs_sign.py)
 #   PUSH_GITHUB       the push tool (default tools/push-github.sh; tests replace it)
-#   GITHUB_UPDATE_JSON 1: also put update-v2.json on the latest GitHub Release (release.toml
-#                     publish.github sets it; default 0). Through tools/release-files.py
+#   GITHUB_UPDATE_JSON 1: also put update-v2.json on the latest GitHub Release (publish-manifests
+#                     and tools/rel resign always set it; default 0). Through tools/release-files.py
 #                     github-update-json, gh logged in as btlabs-uk in GH_CONFIG_DIR
 #                     (default ~/.config/gh-btlabs). A GitHub failure is a warning only.
 #   UPDATE_SKIP_SERVER 1: leave the download server alone (a rollback has switched it already; the

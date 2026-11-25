@@ -311,6 +311,21 @@ void main() {
     });
   });
 
+  test('Ask for PIN on payments: on by default, kept per network, removed with the wallet', () async {
+    final store = MemorySecretStore();
+    final v = WalletVault(store: store, biometrics: MemoryBiometricStore(), service: FakeWalletService());
+    expect(await v.paymentsAskPin(Chain.mainnet), isTrue);
+    await v.setPaymentsAskPin(Chain.mainnet, false);
+    expect(await v.paymentsAskPin(Chain.mainnet), isFalse);
+    expect(await v.paymentsAskPin(Chain.floonet), isTrue, reason: 'the other network\'s wallet still asks');
+    await v.setPaymentsAskPin(Chain.mainnet, true);
+    expect(await v.paymentsAskPin(Chain.mainnet), isTrue);
+    expect(store.values.keys.where((k) => k.contains('payNoPin')), isEmpty, reason: 'on is the absence of the flag');
+    await v.setPaymentsAskPin(Chain.mainnet, false);
+    await v.forget(Chain.mainnet);
+    expect(await v.paymentsAskPin(Chain.mainnet), isTrue);
+  });
+
   group('passphrase rules', () {
     test('a passphrase is long, not only digits, and not padded', () {
       expect(isValidPassphrase('correct horse'), isTrue);

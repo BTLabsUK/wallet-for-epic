@@ -3,6 +3,10 @@
   "@deskConTitle": {
     "description": "Title of the Contacts page: saved people and shops with their addresses."
   },
+  "deskConBtLabsNote": "BT Labs, the makers of this wallet.",
+  "@deskConBtLabsNote": {
+    "description": "Note shown on the built-in BT Labs contact (Contacts list, contact details, Home contacts card)."
+  },
   "deskConLoading": "Loading contacts",
   "@deskConLoading": {
     "description": "Line with a spinner on Contacts while the list loads."

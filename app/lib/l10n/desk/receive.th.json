@@ -38,5 +38,6 @@
   "deskRecvSignTitle": "ลงนามไฟล์ชำระเงิน",
   "deskRecvOpen": "เปิด",
   "deskRecvFinalizeTitle": "ทำให้เสร็จด้วยไฟล์ตอบกลับ",
-  "deskRecvSwitchLabel": "{title}, การรับ"
+  "deskRecvSwitchLabel": "{title}, การรับ",
+  "deskRecvCodeSwitch": "ที่อยู่ที่แสดง"
 }

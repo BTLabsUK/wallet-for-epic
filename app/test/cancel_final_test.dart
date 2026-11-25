@@ -642,11 +642,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
     });
 
-    testWidgets('a cancelled one reads Cancelled, final or not', (tester) async {
+    testWidgets('a cancelled one says the coins are back, final or not', (tester) async {
       await pump(tester, tx(cancelled: true, isFinal: true));
-      expect(find.text(_l.deskTxNowCancelled), findsOneWidget);
+      expect(find.text(_l.deskTxNowCancelledSend), findsOneWidget);
       await pump(tester, tx(cancelled: true, isFinal: false));
-      expect(find.text(_l.deskTxNowCancelled), findsOneWidget);
+      expect(find.text(_l.deskTxNowCancelledSend), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 1));
     });

@@ -25,7 +25,7 @@
   "phoneActNeedsYou": "Ждёт вас",
   "phoneActInProgress": "В процессе",
   "phoneActSealed": "Запечатан",
-  "phoneActCancelledNothing": "Отменён, ничего не отправлено",
+  "phoneActCancelledNothing": "Отменён · монеты возвращены",
   "phoneActReview": "Проверить",
   "phoneActInvoiceFor": "Счёт на {amount}",
   "phoneActEmptyTitle": "Платежей пока нет",
@@ -56,6 +56,9 @@
   "phonePayReceivedThrough": "Способ получения",
   "phonePayTotal": "Всего с комиссией",
   "phonePayBlock": "Блок",
+  "phoneTxCancelsAtBlock": "Отменится на блоке",
+  "phoneTxCoinsUsed": "Списано с баланса",
+  "phoneTxReturnedToBalance": "Вернулось на баланс",
   "phonePayId": "ID платежа",
   "phonePayCoins": "Использовано монет",
   "phonePayOutputsOne": "1 выход",
@@ -88,6 +91,6 @@
   "phoneProgArrived": "Получено",
   "phoneProgFinishesByItself": "Завершится само. Можно закрыть этот экран.",
   "phoneProgReadyToSpend": "Можно тратить",
-  "phoneTxCancelledByUser": "Ничего не оплачено, монеты снова можно тратить. Если платёж уже пришёл, кошелёк получателя может ещё показывать его как ожидающий.",
+  "phoneTxCancelledByUser": "Монеты вернулись на баланс. Ничего не оплачено.",
   "phoneTxCancelledIncoming": "Если отправитель опубликует платёж позже, он всё равно поступит."
 }

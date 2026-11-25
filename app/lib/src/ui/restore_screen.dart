@@ -29,6 +29,7 @@ import 'kit/kit_help_sheet.dart';
 import 'kit/kit_icons.dart';
 import 'kit/kit_progress_ring.dart';
 import 'kit/kit_tokens.dart';
+import 'first_run_screen.dart' show FirstRunScreen;
 import 'launch_screen.dart';
 import 'pin.dart';
 import 'scan_screen.dart' show offersQrScan, qrScannerProvider;
@@ -39,6 +40,8 @@ import 'wallet_delete.dart';
 import 'work_status.dart';
 import 'theme/tokens.dart';
 import 'devices/device_parts.dart' show LinkDeviceOffer;
+import 'devices/link_device_screen.dart' show LinkDeviceScreen;
+import 'devices/linked_devices_screen.dart' show LinkedDevicesScreen;
 
 export '../start_month.dart' show mainnetHeightForDate, mainnetFirstDay, mainnetBlockOneUnix, blockSeconds, restoreMarginBlocks;
 
@@ -51,7 +54,12 @@ const Key restoreScanKey = ValueKey('restore-scan-qr');
 
 /// Restores a wallet from its recovery phrase, protects it with a PIN, then scans the chain.
 class RestoreScreen extends ConsumerStatefulWidget {
-  const RestoreScreen({super.key, this.replace = false});
+  const RestoreScreen({super.key, this.replace = false, this.link = false});
+
+  /// "Link to another device" at first setup: the phrase of the wallet on the other device. Once
+  /// the wallet is made there is no scan and no import offer: Home, with Linked devices and the
+  /// link step over it.
+  final bool link;
 
   /// Settings › Restore from a phrase: the open wallet is replaced. The phrase comes first;
   /// once it checks out, the delete warning and the PIN confirm, and the wallet is deleted and
@@ -298,12 +306,25 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
       }
       await ref.read(sessionProvider.notifier).open(session);
       if (!mounted) return;
+      if (widget.link) return _openLinkStep();
       await _scan();
     } catch (error) {
       if (mounted) setState(() => _error = describeError(l, error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Link mode, the wallet made: Home (where the restore's scan goes on by itself), Linked
+  /// devices over it and the link step over that. Every way out of the link step lands on
+  /// Linked devices.
+  void _openLinkStep() {
+    _release();
+    final navigator = Navigator.of(context);
+    goHome(context);
+    navigator
+      ..push(MaterialPageRoute<void>(builder: (_) => const LinkedDevicesScreen()))
+      ..push(MaterialPageRoute<void>(builder: (_) => const LinkDeviceScreen(firstSetup: true, openCamera: false)));
   }
 
   /// Back, from the AppBar or the system: never while a step is under way, and never back to
@@ -317,8 +338,9 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     if (widget.replace && !_replaced) {
       Navigator.of(context).pop();
     } else {
+      // In link mode that is the intro of "Link to another device", over the choice.
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const LaunchScreen()),
+        MaterialPageRoute<void>(builder: (_) => widget.link ? const FirstRunScreen(openLinkIntro: true) : const LaunchScreen()),
       );
     }
   }
@@ -442,7 +464,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     final t = context.tokens;
     return Column(
       children: [
-        KitFlowHeader(title: l.phoneRestoreTitle, back: true, onLeading: _back, onHelp: _phraseHelp, leadingId: TrustIds.restoreBack, helpId: TrustIds.restoreHelp),
+        KitFlowHeader(title: widget.link ? l.restorePhraseLabel : l.phoneRestoreTitle, back: true, onLeading: _back, onHelp: _phraseHelp, leadingId: TrustIds.restoreBack, helpId: TrustIds.restoreHelp),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.only(bottom: Kit.gutter),
@@ -452,6 +474,12 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
                 Padding(
                   padding: const EdgeInsets.fromLTRB(Kit.gutter + 4, 8, Kit.gutter + 4, 0),
                   child: Text(l.restoreReplaceLead, style: KitType.rowSub.copyWith(color: t.dim)),
+                ),
+              // From first setup's link: what the phrase is, where the other device shows it.
+              if (widget.link)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(Kit.gutter + 4, 8, Kit.gutter + 4, 0),
+                  child: Text(l.linkSetupPhraseLead, style: KitType.rowSub.copyWith(color: t.dim)),
                 ),
               KitGroupLabel(l.restorePhraseLabel, top: 22),
               Padding(padding: const EdgeInsets.symmetric(horizontal: Kit.gutter), child: _phraseBox(context)),
@@ -591,7 +619,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
                   ),
                 )
               // A failure starts the PIN over (the error is its key).
-              : PinSetupView(key: ValueKey(_error), onDone: _restore),
+              : PinSetupView(key: ValueKey(_error), onDone: _restore, chooseHint: widget.link ? l.phoneLinkSetupPinNote : null),
         ),
       ],
     );

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-/// Settings › Linked devices (This wallet group, Experimental): the devices that hold this
-/// wallet (the link's servers under the linked one), how to link one, a pause switch and the
+/// Settings › Linked devices (This wallet group, Experiment): the devices that hold this
+/// wallet, how to link one, a pause switch and the
 /// coins another device's payment holds here. Removing a device stops the sync; it does not
 /// protect the money.
 library;
@@ -13,11 +13,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../devices/device_model.dart';
 import '../../../devices/device_providers.dart' show DeviceView;
 import '../../../devices/device_service.dart';
+import '../../../help/help_content.dart' show HelpId;
+import '../../../help/help_devices.dart' show deviceHelpTopics;
+import '../../../help/help_devices_example.dart' show linkExampleTopic;
 import '../../../trust_ids.dart';
 import '../../data/devices_state.dart';
 import '../../data/pairing_state.dart' show DeskPairNet, deskPairNetProvider;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
+import 'help_pairing.dart' show HelpAt;
+import 'help_topics.dart' show deskHelpLanguage;
 import 'setting_ids.dart';
 import '../devices/link_flow.dart';
 import 'settings_frame.dart' show SettingsFrame;
@@ -31,6 +36,8 @@ const Key devicesRenameFieldKey = ValueKey('dev-rename-field');
 const Key devicesRenameSaveKey = ValueKey('dev-rename-save');
 const Key devicesRemoveConfirmKey = ValueKey('dev-remove-confirm');
 const Key devicesReleaseConfirmKey = ValueKey('dev-release-confirm');
+const Key devicesHelpHowKey = ValueKey('dev-help-how');
+const Key devicesHelpExampleKey = ValueKey('dev-help-example');
 
 class SettingsDevicesScreen extends StatelessWidget {
   const SettingsDevicesScreen({super.key, this.arg});
@@ -84,10 +91,69 @@ class DevicesSettingsBlock extends ConsumerWidget {
             SizedBox(height: Sp.x4),
           ],
           _DevicesGroup(view: view, service: service),
-          _SyncGroup(view: view, service: service, net: net),
+          // Pause has nothing to stop with no device linked. It stays while a removal waits for
+          // the channel or the switch is on, so a pause never holds a removal with no way off.
+          if (view.book.linked != null || view.book.removing.isNotEmpty || view.book.paused) _SyncGroup(view: view, service: service, net: net),
           if (view.held.isNotEmpty) _HeldGroup(view: view, service: service),
+          const _HelpGroup(),
         ],
       ],
+    );
+  }
+}
+
+/// Help at the page's end: how linking works, and the savings and spending example, each
+/// opening its entry in Settings › Help.
+class _HelpGroup extends ConsumerWidget {
+  const _HelpGroup();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final lang = deskHelpLanguage(ref);
+    final how = deviceHelpTopics(lang).firstWhere((t) => t.id == HelpId.linkedDevices);
+    void open(String id) => ref.read(deskNavProvider.notifier).go(DeskRoute.settingsHelp, HelpAt.topic(id));
+    return ESetGroup(
+      title: context.l10n.helpTitle,
+      rows: [
+        _HelpRow(key: devicesHelpHowKey, icon: EIcons.book, title: how.title, onTap: () => open(HelpId.linkedDevices)),
+        _HelpRow(key: devicesHelpExampleKey, icon: EIcons.devices, title: linkExampleTopic(lang).title, onTap: () => open(HelpId.linkExample)),
+      ],
+    );
+  }
+}
+
+class _HelpRow extends StatelessWidget {
+  const _HelpRow({super.key, required this.icon, required this.title, required this.onTap});
+
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    return Semantics(
+      button: true,
+      label: title,
+      excludeSemantics: true,
+      child: EInkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: 56.u),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: Sp.x5, vertical: Sp.x3),
+            child: Row(
+              children: [
+                Icon(icon, size: 20.u, color: c.dim),
+                SizedBox(width: Sp.x4),
+                Expanded(child: Text(title, style: context.ts.strong, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                SizedBox(width: Sp.x3),
+                Icon(EIcons.chevronRight, size: 16.u, color: c.dim),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -112,7 +178,6 @@ class _DevicesGroup extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
-    final ts = context.ts;
     final book = view.book;
     final now = ref.watch(deskDeviceClockProvider)();
     // This device, then the linked one: Link a device until one is, then that device with
@@ -174,14 +239,14 @@ class _DevicesGroup extends ConsumerWidget {
                 leading: deskDeviceIcon(d.kind),
                 title: d.name,
                 text: deviceSeen(l, d.lastSeen, now),
-                // The one-device rule and the servers live behind ⓘ.
-                hint: '${l.devicesOneOnly}\n\n${l.devicesServers}: ${metaLine(d.servers.isEmpty ? book.servers : d.servers)}',
+                // The one-device rule and the money note live behind ⓘ. The servers stay out: the
+                // linking copy keeps to what a user sees and does.
+                hint: [
+                  l.devicesOneOnly,
+                  l.devicesMoneyNote,
+                ].join('\n\n'),
                 hintTitle: l.devicesAbout,
                 hintIcon: EIcons.devices,
-                // Its servers under it: the link's channel, as a caption.
-                below: d.servers.isEmpty
-                    ? null
-                    : Text(metaLine(d.servers), style: ts.mono(size: Fs.xs).copyWith(color: context.dc.faint), overflow: TextOverflow.ellipsis),
                 control: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -198,12 +263,12 @@ class _DevicesGroup extends ConsumerWidget {
                   ],
                 ),
               ),
-            // Under the linked device: an app to update, then the money note once.
+            // Under the linked device: an app to update, then what linking does.
             if (book.linked case final d?) ...[
               if (d.otherVersion != null) ESetRow(key: devicesUpdateOtherKey, leading: EIcons.alert, text: l.devicesUpdateOther(d.name)),
-              ESetRow(key: const ValueKey('dev-money-note'), text: l.devicesMoneyNote),
+              ESetRow(key: const ValueKey('dev-linked-line'), text: l.devicesLinkedLine),
             ] else ...[
-              ESetRow(key: const ValueKey('dev-none'), text: l.devicesEmpty),
+              ESetRow(key: const ValueKey('dev-none'), text: l.devicesEmptyLine),
             ],
           ],
         ),
@@ -286,6 +351,7 @@ class _SyncGroup extends StatelessWidget {
           anchor: SetId.pauseSync,
           title: l.devicesPause,
           text: rests ?? l.devicesPauseHint,
+          hint: l.devicesPauseInfo,
           control: ESwitch(value: view.book.paused, semanticLabel: l.devicesPause, onChanged: (v) => unawaited(service.setPaused(v))),
         ),
       ],

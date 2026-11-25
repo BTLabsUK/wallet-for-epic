@@ -30,5 +30,6 @@
   "phoneRecvCodeLead": "Zeigen Sie diesen Code oder teilen Sie ihn. Wer ihn öffnet, wird um {amount} gebeten.",
   "phoneRecvWaitingPaid": "Wartet auf Zahlung",
   "phoneRecvViewPayment": "Zahlung ansehen",
-  "phoneRecvArrivalFrom": "von {name}"
+  "phoneRecvArrivalFrom": "von {name}",
+  "phoneRecvOtherCodeLine": "Ihren QR-Code anzeigen"
 }

@@ -182,6 +182,8 @@ class _PhoneTourAnchorState extends ConsumerState<PhoneTourAnchor> {
       action: NoticeAction(l.phoneTourOfferShow, _tour.open),
       secondary: NoticeAction(l.pairNotNow, seen),
       onClose: seen,
+      // Up until answered: it follows a language switch.
+      words: (l) => (text: l.phoneTourOffer, title: null, action: l.phoneTourOfferShow, secondary: l.pairNotNow),
     );
   }
 

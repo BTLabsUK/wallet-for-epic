@@ -635,16 +635,23 @@ class AppLocalizationsZh extends AppLocalizations {
       '这笔付款未能及时进入网络，已被取消。再次发送前，请确认接收方没有收到。';
 
   @override
-  String get txDetailsCancelledUnanswered =>
-      '接收方未及时回复，因此钱包已将其取消。没有支付任何款项，这些币已恢复可用。';
+  String get txDetailsCancelledUnanswered => '这些币已退回余额。接收方未及时回复。';
 
   @override
-  String get txDetailsCancelledLateAnswer =>
-      '接收方在期限过后才回复，因此钱包取消了这笔付款，而没有完成它。没有支付任何款项，这些币已恢复可用。';
+  String get txDetailsCancelledLateAnswer => '这些币已退回余额。接收方在期限过后才回复。';
 
   @override
-  String get txDetailsCancelledRefused =>
-      '节点在每次广播时都拒绝了它，直到过期，因此钱包已将其取消。这些币已恢复可用。';
+  String get txDetailsCancelledRefused => '这些币已退回余额。网络在付款过期前未接受它。';
+
+  @override
+  String get txDetailsReorgReopened => '正在重新确认：最近的一个区块被替换了。';
+
+  @override
+  String get txDetailsReorgRecent => '仍在途中。网络替换了最近的一个区块。';
+
+  @override
+  String get txDetailsCancelledReorged =>
+      '未发送：网络替换了最近的一个区块，这笔付款的币没有回来。你的余额已更正。';
 
   @override
   String get txDetailsDelivery => '送达';
@@ -662,8 +669,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get txDetailsNextTry => '下次尝试的区块';
 
   @override
-  String get txDetailsCancelledUndelivered =>
-      '这笔付款无法送达接收方，因此钱包已立即将其取消。没有发送任何内容，这些币已恢复可用。';
+  String get txDetailsCancelledUndelivered => '这些币已退回余额。这笔付款无法送达。';
 
   @override
   String get txDetailsCancelledIncoming => '已取消。如果发送方之后广播这笔付款，它仍会到账。';
@@ -689,37 +695,37 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String txDetailsCancelsAtBlock(String height) {
-    return '如果在区块 $height 前未完成，将自动取消。';
+    return '如果在区块 $height 前未被接受，将会取消，币会退回余额。';
   }
 
   @override
-  String txDetailsCancelsAtBlockInMinutes(String height, int minutes) {
+  String txDetailsCancelsAtBlockInMinutes(int minutes) {
     String _temp0 = intl.Intl.pluralLogic(
       minutes,
       locale: localeName,
       other: '$minutes 分钟',
     );
-    return '如果在区块 $height 前未完成，将自动取消（约 $_temp0后）。';
+    return '如果约 $_temp0内未被接受，将会取消，币会退回余额。';
   }
 
   @override
-  String txDetailsCancelsAtBlockInHours(String height, int hours) {
+  String txDetailsCancelsAtBlockInHours(int hours) {
     String _temp0 = intl.Intl.pluralLogic(
       hours,
       locale: localeName,
       other: '$hours 小时',
     );
-    return '如果在区块 $height 前未完成，将自动取消（约 $_temp0后）。';
+    return '如果约 $_temp0内未被接受，将会取消，币会退回余额。';
   }
 
   @override
-  String txDetailsCancelsAtBlockInDays(String height, int days) {
+  String txDetailsCancelsAtBlockInDays(int days) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
       other: '$days 天',
     );
-    return '如果在区块 $height 前未完成，将自动取消（约 $_temp0后）。';
+    return '如果约 $_temp0内未被接受，将会取消，币会退回余额。';
   }
 
   @override
@@ -1097,7 +1103,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeBalanceSpendableNow => '现在可用';
 
   @override
-  String get balanceWalletHelp => '现在可用的金额，加上仍在确认中的付款和找零，以及为关联设备保留的币。';
+  String get balanceWalletHelp => '现在可用的金额，加上仍在确认中的付款和找零，以及为关联设备的付款预留的钱。';
 
   @override
   String get balanceSpendableNowHelp => '现在可以发送的金额。其余部分确认后即可使用。';
@@ -2198,6 +2204,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get scanQrHint => '将摄像头对准接收方的二维码。';
+
+  @override
+  String get devicesScanHint => '将摄像头对准你另一台设备上的二维码。';
 
   @override
   String get scanPhraseFoundQr => '此二维码包含助记词。请妥善保密。';
@@ -3323,7 +3332,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tourPhoneInvoicesText => '支付别人发来的账单，或向别人请求付款。用标签页在两者之间切换。';
 
   @override
-  String get tourPhoneDevicesText => '在第二台设备上使用此钱包：每台设备显示另一台的付款。实验功能。';
+  String get tourPhoneDevicesText => '在两台设备上使用此钱包。用任一台付款；两台都显示每一笔付款。实验功能。';
 
   @override
   String get tourPhoneNetworkText => '连接模式（包括“仅 Tor”）以及钱包使用的服务器。点一个服务器即可更改。';
@@ -4642,7 +4651,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskInvPayerCancelled => '付款已取消';
 
   @override
-  String get deskInvPayerCancelledText => '这些币已解锁。';
+  String get deskInvPayerCancelledText => '币已退回余额。';
 
   @override
   String get deskInvPayerDeclined => '账单已拒绝。未支付任何款项。';
@@ -4801,6 +4810,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get receiveDirectMeanwhile => '在此期间，请分享 Epicbox 地址。';
+
+  @override
+  String get receiveDirectMeanwhileEpic1 => '在此期间，请分享 epic1 地址。';
+
+  @override
+  String get walletDefaultName => '钱包';
+
+  @override
+  String walletDefaultNameNumbered(int number) {
+    return '钱包 $number';
+  }
 
   @override
   String get netStatusOverTor => '经由 Tor';
@@ -11020,7 +11040,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskInvNoticeReceiveSuperseded =>
-      '使用此钱包的另一台设备接收了一笔本设备也在接收的付款。重新核对余额即可在这里看到它。';
+      '使用此钱包的另一台设备收到了一笔本设备也在接收的付款。重新核对余额即可在这里看到它。';
 
   @override
   String deskHistConflictLeadOldWallet(int n) {
@@ -14093,7 +14113,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get errorInputsSpentElsewhere =>
-      '节点显示这些币已被花掉，而此钱包没有花它们。很可能是另一个使用同一助记词的钱包花掉的。';
+      '节点显示这些币已被花掉，而此设备没有花它们。很可能是另一台装有此钱包的设备花掉的。';
+
+  @override
+  String get errorInputsReorged => '网络中最近的一个区块被替换了。你的付款会在再次确认后完成，通常只需几分钟。';
 
   @override
   String get errorSlateTooLarge => '一笔交易的输出过多。请在“输出”页面用“合并”将它们合并，然后再发送。';
@@ -14126,42 +14149,41 @@ class AppLocalizationsZh extends AppLocalizations {
   String get slReset => '已恢复默认。';
 
   @override
-  String get txSentFromOtherWallet => '从另一台设备发送';
+  String get txSentFromOtherWallet => '从另一台设备付款';
 
   @override
   String txSpokenSentFromOtherWallet(String amount) {
-    return '从另一台设备发送，$amount';
+    return '从另一台设备付款，$amount';
   }
 
   @override
-  String get txDetailsOtherWallet => '由持有此钱包助记词的另一台设备发送。只知道金额。';
+  String get txDetailsOtherWallet => '从使用此助记词的另一台设备付款。金额已含手续费。';
 
   @override
-  String get txSentFromOtherWalletUnverified => '从另一台设备发送 · 未验证';
+  String get txSentFromOtherWalletUnverified => '从另一台设备付款 · 未验证';
 
   @override
   String get txDetailsUnverified => '未核实：目前只有节点报告了这笔付款。用“重新核对余额”来确认。';
 
   @override
-  String get txDetailsNotKnown => '未知';
+  String get txDetailsFeeInAmount => '已包含在金额中';
 
   @override
-  String get txReceivedByOtherWallet => '由另一台设备收到';
+  String get txReceivedByOtherWallet => '在另一台设备上收到';
 
   @override
   String txSpokenReceivedByOtherWallet(String amount) {
-    return '由另一台设备收到，$amount';
+    return '在另一台设备上收到，$amount';
   }
 
   @override
-  String get txDetailsOtherWalletIn => '由持有此钱包助记词的另一台设备收到。只知道金额。';
+  String get txDetailsOtherWalletIn => '在使用此助记词的另一台设备上收到。';
 
   @override
   String get expLinkedDevices => '关联设备';
 
   @override
-  String get expLinkedDevicesHint =>
-      '此钱包在两台设备上使用：每台显示另一台的付款，并保留另一台正在花费的币。实验性功能。';
+  String get expLinkedDevicesHint => '此钱包在两台设备上使用：每台显示另一台的付款。实验性功能。';
 
   @override
   String get devicesThisPhone => '手机';
@@ -14212,7 +14234,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get devicesOthers => '关联设备';
 
   @override
-  String get devicesEmpty => '先在另一台设备上恢复此钱包，然后在这里关联两台设备。';
+  String get devicesEmpty => '在另一台设备上用同一个助记词设置此钱包，然后在这里关联两台设备。';
+
+  @override
+  String get devicesEmptyLine =>
+      '要在第二台设备上使用此钱包，请在那里用同一个助记词设置它，然后在此关联两台设备。之后两台设备都会显示每一笔付款。';
 
   @override
   String get devicesLink => '关联设备';
@@ -14221,28 +14247,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get devicesServers => '服务器';
 
   @override
-  String get devicesPause => '暂停同步';
+  String get devicesPause => '暂停共享';
 
   @override
-  String get devicesPauseHint => '暂停期间，消息会在服务器上保留最多 7 天。“仅节点”和“紧急断网”也会暂停同步。';
+  String get devicesPauseHint => '暂停期间，一台设备上的新付款不会显示在另一台上。“仅节点”和“紧急断网”也会暂停。';
 
   @override
-  String get devicesHeld => '保留的币';
+  String get devicesPauseInfo => '暂停期间的付款，会在共享重新开启后显示在另一台设备上，前提是在 7 天之内。';
+
+  @override
+  String get devicesHeld => '预留';
 
   @override
   String devicesHeldBy(String name) {
-    return '被 $name 的付款保留';
+    return '用于 $name 上的付款';
   }
 
   @override
   String get devicesRelease => '释放';
 
   @override
-  String get devicesReleaseTitle => '释放这些币？';
+  String get txDeviceRelease => '释放';
+
+  @override
+  String get devicesReleaseTitle => '释放这笔金额？';
 
   @override
   String devicesReleaseBody(String name) {
-    return '$name 可能仍在完成这笔付款。如果是这样，你用这些币进行的付款会失败。这只影响本设备。';
+    return '$name 可能仍会完成这笔付款。若是这样，在此用这笔钱进行的付款会失败；不会损失任何东西。这只影响本设备。';
   }
 
   @override
@@ -14264,7 +14296,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String devicesRemoveBody(String name) {
-    return '$name 将不再收到此钱包的消息；它在这里保留的币会被释放。它仍可用助记词花费：如果它可能落入他人之手，请把这些币转到新钱包。';
+    return '此设备与 $name 将停止共享付款。$name 上仍有此钱包，并能用它付款。如果它丢失或落入他人之手，请把钱转到新钱包。';
   }
 
   @override
@@ -14274,20 +14306,26 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String devicesRemovedBy(String name) {
-    return '$name 移除了此设备。';
+    return '$name 移除了与此设备的关联。';
   }
 
   @override
   String get devicesRemoving => '正在移除… 本设备联网后会通知另一台设备。';
 
   @override
-  String get devicesMoneyNote => '关联会在两台设备之间共享付款信息。它不能保护这些币：任何持有助记词的设备都能花费它们。';
+  String get devicesMoneyNote => '关联不会把此钱包限制在这两台设备上：任何持有助记词的设备都能用它付款。';
+
+  @override
+  String get devicesLinkedLine => '在一台设备上发起的付款会显示在另一台上。';
 
   @override
   String get devicesUnsupported => '此版本暂不能关联设备。';
 
   @override
-  String get linkLead => '用于另一台设备上的此钱包。请先在那里用助记词恢复它。';
+  String get linkLead => '在另一台设备上打开“设置 › 关联设备”，选择“关联设备”。';
+
+  @override
+  String get linkShowLead => '在另一台设备上打开“设置 › 关联设备”，选择“关联设备”，然后扫描此二维码。';
 
   @override
   String get linkShow => '显示二维码';
@@ -14349,13 +14387,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linkFailOwn => '此邀请来自本设备。请在另一台设备上扫描。';
 
   @override
-  String get linkFailOtherWallet => '该设备持有另一个钱包。关联需要同一个助记词。';
+  String get linkFailOtherWallet => '两台设备打开的是不同的钱包。两台都需要同一个钱包，且助记词相同。';
 
   @override
-  String get linkFailOtherWalletCode => '此邀请来自另一个钱包。关联需要相同的助记词。';
+  String get linkFailOtherWalletCode => '此邀请来自另一个钱包。两台设备都需要同一个钱包，且助记词相同。';
 
   @override
-  String get linkFailTooMany => '已关联了一台设备。';
+  String get linkFailTooMany => '已关联了一台设备。请先移除它。';
 
   @override
   String get linkFailUnreachable => '无法联系另一台设备。';
@@ -14366,24 +14404,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String txDeviceMadeOn(String device) {
-    return '在 $device 上发起。详情来自该设备；金额和确认数来自区块链。';
-  }
-
-  @override
-  String get txDeviceHeld => '在区块链显示这笔付款或另一台设备结束它之前，这些币会在这台电脑上保留。';
-
-  @override
   String sendHeldByDevice(String amount, String name) {
-    return '$amount EPIC 被“$name”正在进行的一笔付款保留。';
+    return '$name 正在进行一笔付款，$amount EPIC 被保留。';
   }
 
   @override
-  String get offerLinkRestore => '也在另一台设备上使用此钱包？关联它们即可看到彼此的付款。';
+  String get offerLinkRestore => '也在另一台设备上使用此钱包？关联两台设备，让两台都显示每一笔付款。';
 
   @override
-  String get offerLinkOtherWallet =>
-      '在另一台设备上用此钱包发起的？关联那台设备即可看到付给了谁，并让两台设备保持同步。';
+  String get offerLinkOtherWallet => '在你的另一台设备上发起的？关联两台设备，让两台都显示每一笔付款及其详情。';
 
   @override
   String devicesReleasedRow(String name) {
@@ -14419,7 +14448,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskDevTheOther => '另一台设备';
 
   @override
-  String get deskDevOfferReceived => '另一台设备上也有此钱包？关联它即可看到是谁发来这笔付款，并让两台设备保持同步。';
+  String get deskDevOfferReceived => '在你的另一台设备上收到的？关联两台设备，让两台都显示每一笔付款及其详情。';
 
   @override
   String devicesEndCancelled(String name) {
@@ -14438,73 +14467,65 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String devicesEndLineCancelled(String name) {
-    return '$name 取消了这笔付款。这些币已释放。';
+    return '$name 取消了这笔付款。没有付出任何款项；这笔金额可再次使用。';
   }
 
   @override
   String devicesEndLineExpired(String name) {
-    return '$name 未能及时完成这笔付款。这些币已释放。';
+    return '$name 未能及时完成这笔付款。这笔金额可再次使用。';
   }
 
   @override
   String devicesWhyNotDelivered(String name) {
-    return '$name 无法将其送达接收方。这些币已释放。';
+    return '$name 无法将其送达接收方。这笔金额可再次使用。';
   }
 
   @override
-  String get devicesWhyRefused => '接收方的服务器拒绝了它。这些币已释放。';
+  String get devicesWhyRefused => '它未能送达接收方。这笔金额可再次使用。';
 
   @override
-  String get devicesWhyInputsSpent => '这些币此前已被花费。';
+  String get devicesWhyInputsSpent => '它所用的钱此前已在另一笔付款中花掉。';
 
   @override
   String devicesWhyOther(String name) {
-    return '$name 无法完成这笔付款。这些币已释放。';
+    return '$name 无法完成这笔付款。这笔金额可再次使用。';
   }
 
   @override
   String devicesStatusInfo(String name) {
-    return '此状态来自 $name。最终状态以区块链为准。';
+    return '此状态来自 $name。以网络确认的为准。';
   }
 
   @override
   String get syncHelpOtherDevice => '另一台设备';
 
   @override
-  String get syncHelpServer => '服务器';
+  String get syncHelpServer => '互联网';
 
   @override
-  String get syncHelpChain => '区块链';
+  String get syncHelpChain => '网络';
 
   @override
-  String get syncHelpStep1 => '本设备开始一笔付款。';
+  String get syncHelpStep1 => '在本设备上发起一笔付款。';
 
   @override
-  String syncHelpStep2(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '加密消息送到两个服务器。只有设备能读取。',
-      one: '加密消息经服务器送出。只有设备能读取。',
-    );
-    return '$_temp0';
-  }
+  String get syncHelpStep2 => '它以加密方式发送到另一台设备。只有这两台设备能读取。';
 
   @override
-  String get syncHelpStep3 => '另一台设备保留这些币，并列出这笔付款。';
+  String get syncHelpStep3 => '另一台设备显示这笔付款。';
 
   @override
-  String get syncHelpStep4 => '区块链确认。最终状态由区块链决定。';
+  String get syncHelpStep4 => '网络确认这笔付款。两台设备都显示为已确认。';
 
   @override
   String get syncHelpDiagram =>
-      '同步的工作方式：这部手机开始一笔付款；加密消息经服务器送到另一台设备，它保留相同的币；网络确认这笔付款。';
+      '关联设备的工作方式：在本设备上发起的付款以加密方式发送到另一台设备；另一台设备显示它；网络确认它。';
 
   @override
   String get syncHelpStatus => '实时状态';
 
   @override
-  String get syncHelpPaused => '同步已暂停';
+  String get syncHelpPaused => '共享已暂停';
 
   @override
   String get deskSetAdvConfirmations => '确认数';
@@ -14804,13 +14825,31 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String txMovedToDevice(String device) {
+    return '已转到 $device';
+  }
+
+  @override
+  String txMovedFromDevice(String device) {
+    return '从 $device 转入';
+  }
+
+  @override
+  String txMovedWithinDevice(String device) {
+    return '在 $device 内转移';
+  }
+
+  @override
+  String get txMovedAmount => '转移金额';
+
+  @override
   String txSpokenReceivedOnDevice(String device, String amount) {
     return '在 $device 上收到，$amount';
   }
 
   @override
   String txDetailsDeviceIn(String device) {
-    return '与本钱包关联的 $device 收到了这些币。';
+    return '$device 收到了这笔付款。';
   }
 
   @override
@@ -14820,7 +14859,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String txDetailsDeviceReports(String device) {
-    return '与本钱包关联的 $device 报告了这笔付款。网络确认后才会在这里计入。';
+    return '$device 正在接收这笔付款。网络确认后才会计入余额。';
   }
 
   @override
@@ -15269,6 +15308,76 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String passwordCharacterCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个字符',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passwordCrackUnderMinute => '破解不到 1 分钟';
+
+  @override
+  String passwordCrackMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '破解约需 $count 分钟',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '破解约需 $count 小时',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '破解约需 $count 天',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '破解约需 $count 个月',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackYears(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '破解约需 $countString 年',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passwordCrackOverThousandYears => '破解需 1,000 年以上';
+
+  @override
   String get passphraseUsePinInstead => '改用 PIN';
 
   @override
@@ -15324,7 +15433,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSlotNotPosted => '付款未广播';
 
   @override
-  String get txOtherWalletMore => '另一个钱包的付款';
+  String get txOtherWalletMore => '不是你的设备？';
 
   @override
   String get finalizeNotPostedHelp => '在“紧急断网”下付款';
@@ -15374,7 +15483,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String txDeviceStatusHeld(String device) {
-    return '在 $device 上发起。币在此保留，直到链上出现该付款。';
+    return '$device 正在进行这笔付款。这笔金额在此预留，直到付款完成。';
   }
 
   @override
@@ -15735,7 +15844,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String linkLinkingSame(String name) {
-    return '$name 显示相同的四张图片。';
+    return '$name 显示相同的四张图片。无需点按。';
   }
 
   @override
@@ -15758,7 +15867,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String linkReplaceBody(String name) {
-    return '一台新设备请求关联。$name 将不再收到此钱包的消息；它在这里保留的币会被释放。';
+    return '一台新设备请求关联。只能关联一台，因此 $name 将被移除。';
   }
 
   @override
@@ -15771,7 +15880,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String devicesUpdateOther(String name) {
-    return '请更新 $name，以保持此钱包同步。';
+    return '请更新 $name 上的应用，让两台设备继续显示每一笔付款。';
   }
 
   @override
@@ -15783,7 +15892,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get devicesAbout => '关于关联设备';
 
   @override
-  String get offerLinkThird => '第三台设备持有此钱包。只能关联两台。';
+  String offerLinkThird(String name) {
+    return '$name 没有这笔付款的记录。第三台设备持有此钱包。只能关联两台。';
+  }
 
   @override
   String devicesForwardedInvoice(String name) {
@@ -16266,7 +16377,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetGrpLinkedDevice => '关联设备';
 
   @override
-  String get deskSetGrpSync => '同步';
+  String get deskSetGrpSync => '共享';
 
   @override
   String get deskSetGrpConnection => '连接';
@@ -16472,20 +16583,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetSynDeviceName => '设备名称, 重命名';
 
   @override
-  String get deskSetRowLinkDeviceHint => '此钱包在两台设备上：每台显示另一台的付款。';
+  String get deskSetRowLinkDeviceHint => '在两台设备上使用此钱包。用任一台付款；两台都显示每一笔付款。';
 
   @override
-  String get deskSetRowLinkDeviceInfo =>
-      '可以关联一台设备。已关联的设备会共享各自正在花费哪些币，所以每台通常会选不同的币。如果两台花了同一个币，一笔付款会成功，另一笔会失败。';
+  String get deskSetRowLinkDeviceInfo => '两台设备需要同一个钱包，用同一个助记词设置。可以关联另外一台设备。';
 
   @override
   String get deskSetSynLinkDevice => '关联设备, 配对手机, 第二台设备, 手机, 同步, 移动端, 多设备';
 
   @override
-  String get deskSetRowPauseSyncHint => '暂停期间，消息在服务器上等待。';
+  String get deskSetRowPauseSyncHint => '新付款暂时不会显示在另一台设备上。';
 
   @override
-  String get deskSetSynPauseSync => '同步, 暂停, 关联';
+  String get deskSetSynPauseSync => '同步, 暂停, 关联, 共享';
 
   @override
   String get deskSetSynTheme => '深色模式, 浅色模式, 颜色, 夜间, dark mode';
@@ -18235,10 +18345,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneSettingsDevicesEmpty => '没有已关联的设备';
 
   @override
-  String get phoneSettingsDevicesEmptyLine =>
-      '在另一台设备上恢复此钱包，然后在此关联两台设备。在其中一台上的付款会显示在另一台上。';
-
-  @override
   String get phoneSettingsLinkDevice => '关联设备';
 
   @override
@@ -18334,7 +18440,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneActSealed => '已密封';
 
   @override
-  String get phoneActCancelledNothing => '已取消，未发送任何内容';
+  String get phoneActCancelledNothing => '已取消 · 币已退回';
 
   @override
   String get phoneActReview => '查看';
@@ -19164,8 +19270,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneKitPickerSaveFailed => '未保存。请重试。';
 
   @override
-  String get phoneTxCancelledByUser =>
-      '没有支付任何款项，这些币已恢复可用。如果付款已经到达，接收方的钱包可能仍显示为等待中。';
+  String get phoneTxCancelledByUser => '这些币已退回余额。没有支付任何款项。';
 
   @override
   String get phoneTxCancelledIncoming => '如果发送方之后广播这笔付款，它仍会到账。';
@@ -19368,44 +19473,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneBackupReminderAction => '立即备份';
 
   @override
-  String phoneChangeWaitingFor(String amount, String name) {
-    return '$amount 确认中 · 等待 $name';
-  }
-
-  @override
-  String phoneChangeWaitingReply(String amount) {
-    return '$amount 确认中 · 等待回复';
-  }
-
-  @override
-  String phoneChangeWaitingReplies(String amount, int count) {
-    return '$amount 确认中 · 等待 $count 个回复';
-  }
-
-  @override
-  String phoneChangeAbout(String amount, int minutes) {
-    return '$amount 确认中 · 约 $minutes 分钟';
-  }
-
-  @override
-  String phoneChangeNextIn(String amount, int minutes) {
-    return '$amount 确认中 · 最早约 $minutes 分钟后可用';
-  }
-
-  @override
-  String get phoneChangeRowReply => '等待接收方接受';
-
-  @override
-  String phoneChangeRowBlock(int minutes) {
-    return '等待区块 · 约 $minutes 分钟';
-  }
-
-  @override
-  String phoneChangeRowConfirming(int minutes, int count, int target) {
-    return '约 $minutes 分钟 · $count/$target 个确认';
-  }
-
-  @override
   String get phoneBalanceAvailableNow => '当前可用';
 
   @override
@@ -19413,7 +19480,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String phoneBalanceChangeNote(int target) {
-    return '一笔付款会花掉整枚币。剩余部分会退回，在 $target 个确认后可用，即付款进入区块后约 $target 分钟。若付款被取消，全部金额会退回。';
+    return '一笔付款会用掉整枚币。剩余部分在付款进入区块并获得 $target 个确认后（约 $target 分钟）退回余额。若付款被取消，全部金额都会退回。';
   }
 
   @override
@@ -19901,7 +19968,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get deskInvNoticeSendDeclined => '接收方拒绝了一笔付款。没有支付任何款项，这些币已恢复可用。';
+  String get deskInvNoticeSendDeclined => '币已退回余额。接收方拒绝了这笔付款。';
 
   @override
   String get deskInvNoticePaymentRefused =>
@@ -20077,7 +20144,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskCoPaymentToUnknown => '付款给未知请求方';
 
   @override
+  String get txCheckoutMethod => '商店';
+
+  @override
   String get deskCoStatusWaiting => '等待商店';
+
+  @override
+  String get deskCoStatusPosted => '已由商店广播';
+
+  @override
+  String deskCoPosted(String domain) {
+    return '$domain 已广播这笔付款。正在等待进入区块。';
+  }
+
+  @override
+  String get deskCoPostedUnknown => '商店已广播这笔付款。正在等待进入区块。';
 
   @override
   String get deskCoStatusRefused => '已拒绝';
@@ -20086,10 +20167,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskCoStatusExpired => '已过期';
 
   @override
-  String get deskCoExpiredDetail => '已过期。商店没有完成付款。你的资金可以正常使用。';
+  String get deskCoExpiredDetail => '币已退回余额。商店没有及时完成付款。';
 
   @override
-  String get deskCoRefusedDetail => '商店拒绝了这笔付款。你的资金可以正常使用。';
+  String get deskCoRefusedDetail => '币已退回余额。商店拒绝了这笔付款。';
 
   @override
   String get deskCoCancelPayment => '取消付款';
@@ -20102,4 +20183,264 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskCoRefusedCancelled => '商店已取消此请求。你的付款已取消。未付款。';
+
+  @override
+  String get phoneHomeShowPrice => '显示 1 EPIC 的价格';
+
+  @override
+  String get phoneHomeShowValue => '显示余额价值';
+
+  @override
+  String get deskConBtLabsNote => 'BT Labs，本钱包的开发者。';
+
+  @override
+  String get deskOvEmptyHintEpic1 => '分享 epic1 地址，接收第一笔 EPIC。';
+
+  @override
+  String deskKitPasswordShow(String keys) {
+    return '显示密码（$keys）';
+  }
+
+  @override
+  String deskKitPasswordHide(String keys) {
+    return '隐藏密码（$keys）';
+  }
+
+  @override
+  String get deskRecvCodeSwitch => '显示的地址';
+
+  @override
+  String get phoneRecvOtherCodeLine => '显示其二维码';
+
+  @override
+  String get deskSetAcctPayPassword => '付款时要求输入密码';
+
+  @override
+  String get deskSetAcctPayPasswordHint => '每次发送或付款前。仅限此钱包。';
+
+  @override
+  String get deskSetAcctPayOffTitle => '不输入密码即可付款？';
+
+  @override
+  String get deskSetAcctPayOffBody => '钱包解锁时，任何使用这台电脑的人都能发送你的 EPIC。解锁仍需输入密码。';
+
+  @override
+  String get deskSetAcctPayOffKeep => '继续要求';
+
+  @override
+  String get deskSetAcctPayOffConfirm => '关闭';
+
+  @override
+  String get phoneSettingsPayPin => '付款时要求输入 PIN 码';
+
+  @override
+  String get phoneSettingsPayPassphrase => '付款时要求输入密码短语';
+
+  @override
+  String get phoneSettingsPayPinLine => '每次发送或付款前';
+
+  @override
+  String get phoneSettingsPayOffTitle => '不输入 PIN 码即可付款？';
+
+  @override
+  String get phoneSettingsPayOffTitlePassphrase => '不输入密码短语即可付款？';
+
+  @override
+  String get phoneSettingsPayOffBody =>
+      '钱包解锁时，任何拿着这部手机的人都能发送你的 EPIC。解锁仍需输入 PIN 码。';
+
+  @override
+  String get phoneSettingsPayOffBodyPassphrase =>
+      '钱包解锁时，任何拿着这部手机的人都能发送你的 EPIC。解锁仍需输入密码短语。';
+
+  @override
+  String get phoneSettingsPayOffKeep => '继续要求';
+
+  @override
+  String get phoneSettingsPayOffConfirm => '关闭';
+
+  @override
+  String get phoneSettingsPayOffPinReason => '输入 PIN 码，付款时将不再要求输入。';
+
+  @override
+  String get phoneSettingsPayOffPassphraseReason => '输入密码短语，付款时将不再要求输入。';
+
+  @override
+  String get deskSetSynPayPassword => 'pin, 密码, 确认, 发送, 付款, 批准, 免密';
+
+  @override
+  String deskInvPayerApproveTextNoPassword(String total) {
+    return '$total EPIC 将离开此钱包。';
+  }
+
+  @override
+  String get linkSetupTitle => '关联到另一台设备';
+
+  @override
+  String get linkSetupSub => '在这里也使用另一台设备上的钱包';
+
+  @override
+  String get linkSetupLead => '在两台设备上使用同一个钱包，比如一部手机和一台电脑。用任一台付款。两台都显示每笔付款。';
+
+  @override
+  String get linkSetupLimit => '关联适用于两台设备：这一台和另一台。';
+
+  @override
+  String get linkSetupStepsTitle => '步骤';
+
+  @override
+  String get linkSetupStepPhrase => '输入另一台设备上钱包的助记词';
+
+  @override
+  String get linkSetupStepLink => '用二维码连接两台设备';
+
+  @override
+  String get linkSetupPhraseLead => '这是同一个钱包，所以用同一组助记词打开。另一台设备在设置中显示助记词。';
+
+  @override
+  String get linkSetupLater => '稍后关联';
+
+  @override
+  String devicesLinkedTo(String name) {
+    return '已关联 $name';
+  }
+
+  @override
+  String get devicesExampleDrawing => '电脑上有储蓄和日常开销。手机上只有日常开销。日常开销在两台设备间关联。';
+
+  @override
+  String get devicesExampleDesktop => '电脑';
+
+  @override
+  String get devicesExamplePhone => '手机';
+
+  @override
+  String get devicesExampleSavings => '储蓄';
+
+  @override
+  String get devicesExampleSpending => '日常开销';
+
+  @override
+  String get devicesExampleNotLinked => '未关联';
+
+  @override
+  String get devicesExampleNotHere => '这里没有储蓄';
+
+  @override
+  String get devicesExampleLinked => '已关联';
+
+  @override
+  String get deskLinkSetupStepPassword => '为这台电脑设置密码';
+
+  @override
+  String get deskLinkSetupPasswordLead => '它在这台电脑上解锁这个钱包。';
+
+  @override
+  String get deskLinkSetupStepLink => '关联';
+
+  @override
+  String get phoneLinkSetupStepPin => '为这部手机设置 PIN';
+
+  @override
+  String get phoneLinkSetupPinNote => '它在这部手机上解锁这个钱包。';
+
+  @override
+  String get sendWaitNotificationTitle => '正在等待付款回复';
+
+  @override
+  String get sendWaitNotificationText => '接收方钱包回复后，付款即完成。';
+
+  @override
+  String get sendWaitNotificationChannel => '等待回复的付款';
+
+  @override
+  String get sendWaitingKeepOpen => '正在等待接收方钱包。请保持应用打开，直到对方确认。';
+
+  @override
+  String get txDetailsCheckingAnswer => '正在检查接收方的回复…';
+
+  @override
+  String get txDetailsAnswerCame => '接收方钱包已回复。付款正在进行，因此无法取消。';
+
+  @override
+  String get deskErrInputsReorged => '网络中最近的一个区块被替换了。你的付款会在再次确认后完成，通常只需几分钟。';
+
+  @override
+  String phoneChangeInMinutes(int minutes) {
+    return '约 $minutes 分钟后可用';
+  }
+
+  @override
+  String phoneChangeAmountInMinutes(String amount, int minutes) {
+    return '$amount 约 $minutes 分钟后可用';
+  }
+
+  @override
+  String phoneChangeAfterAnswerFrom(String name) {
+    return '$name 回复后可用';
+  }
+
+  @override
+  String phoneChangeAmountAfterAnswerFrom(String amount, String name) {
+    return '$amount 在 $name 回复后可用';
+  }
+
+  @override
+  String get phoneChangeAfterAnswer => '收到回复后可用';
+
+  @override
+  String phoneChangeAmountAfterAnswer(String amount) {
+    return '$amount 在收到回复后可用';
+  }
+
+  @override
+  String phoneChangeAfterAnswers(int count) {
+    return '收到 $count 个回复后可用';
+  }
+
+  @override
+  String phoneChangeAmountAfterAnswers(String amount, int count) {
+    return '$amount 在收到 $count 个回复后可用';
+  }
+
+  @override
+  String get phoneTxCancelsAtBlock => '取消于区块';
+
+  @override
+  String get phoneTxCoinsUsed => '从余额扣除';
+
+  @override
+  String get phoneTxReturnedToBalance => '退回余额';
+
+  @override
+  String deskOvAvailableIn(String amount, int minutes) {
+    return '$amount 约 $minutes 分钟后可用';
+  }
+
+  @override
+  String deskOvAvailableAfterAnswer(String amount) {
+    return '$amount 收到回复后可用';
+  }
+
+  @override
+  String deskSendAvailableIn(String amount, int minutes) {
+    return '$amount EPIC 约 $minutes 分钟后可以发送。';
+  }
+
+  @override
+  String deskSendAvailableInHidden(int minutes) {
+    return '部分余额约 $minutes 分钟后可以发送。';
+  }
+
+  @override
+  String get deskTxFactCoinsUsed => '从余额扣除';
+
+  @override
+  String get deskTxFactReturned => '退回余额';
+
+  @override
+  String get deskTxNowCancelledSend => '币已退回余额。未支付任何款项。';
+
+  @override
+  String get deskTxStatusCancelledReturned => '已取消 · 币已退回';
 }

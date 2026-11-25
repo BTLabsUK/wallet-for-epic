@@ -221,6 +221,15 @@
       }
     }
   },
+  "deskInvPayerApproveTextNoPassword": "{total} EPIC leaves this wallet.",
+  "@deskInvPayerApproveTextNoPassword": {
+    "description": "Text of the approve dialog when Ask for password on payments is off for this wallet. total is the formatted amount plus fee.",
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "deskInvPayerPassword": "Wallet password",
   "@deskInvPayerPassword": {
     "description": "Label of the password field in the approve dialog."
@@ -309,7 +318,7 @@
   "@deskInvPayerCancelled": {
     "description": "Toast after a payment was cancelled."
   },
-  "deskInvPayerCancelledText": "The coins are unlocked.",
+  "deskInvPayerCancelledText": "The coins are back in the balance.",
   "@deskInvPayerCancelledText": {
     "description": "Toast text after a payment was cancelled."
   },

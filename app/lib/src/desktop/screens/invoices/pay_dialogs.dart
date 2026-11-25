@@ -90,7 +90,8 @@ class _ApproveDialogState extends ConsumerState<_ApproveDialog> {
     // Disabled on the first tap: a second tap (or Enter) cannot pay twice.
     if (_busy || _final != null) return;
     final l = context.l10n;
-    if (_password.text.isEmpty) {
+    final asks = ref.read(deskAsksPayPasswordProvider);
+    if (asks && _password.text.isEmpty) {
       setState(() => _fieldError = l.deskInvPayerEnterPassword);
       return;
     }
@@ -106,7 +107,7 @@ class _ApproveDialogState extends ConsumerState<_ApproveDialog> {
       _problem = null;
     });
     try {
-      final paid = await ref.read(deskInvoicesProvider.notifier).pay(widget.invoice.slateId, amount: widget.invoice.amount, password: _password.text);
+      final paid = await ref.read(deskInvoicesProvider.notifier).pay(widget.invoice.slateId, amount: widget.invoice.amount, password: asks ? _password.text : null);
       if (mounted) Navigator.of(context).pop(paid);
     } on InvoiceError catch (e) {
       if (!mounted) return;
@@ -154,7 +155,7 @@ class _ApproveDialogState extends ConsumerState<_ApproveDialog> {
     final done = reason != null;
     return EDialog(
       title: l.deskInvPayerApproveTitle(formatEpicL(l, i.amount), formatEpicL(l, i.fee), i.label),
-      description: l.deskInvPayerApproveText(formatEpicL(l, i.total)),
+      description: (ref.watch(deskAsksPayPasswordProvider) ? l.deskInvPayerApproveText : l.deskInvPayerApproveTextNoPassword)(formatEpicL(l, i.total)),
       icon: EIcons.invoice,
       tone: ETone.gold,
       dismissible: !_busy,
@@ -164,7 +165,7 @@ class _ApproveDialogState extends ConsumerState<_ApproveDialog> {
         children: [
           if (done)
             ENotice(tone: ETone.warn, title: reason)
-          else
+          else if (ref.watch(deskAsksPayPasswordProvider))
             EField(
               label: l.deskInvPayerPassword,
               error: _fieldError,
@@ -412,7 +413,8 @@ class _ApproveFileDialogState extends ConsumerState<_ApproveFileDialog> {
     // Disabled on the first tap: a second tap (or Enter) cannot pay twice.
     if (_busy || _final != null) return;
     final l = context.l10n;
-    if (_password.text.isEmpty) {
+    final asks = ref.read(deskAsksPayPasswordProvider);
+    if (asks && _password.text.isEmpty) {
       setState(() => _fieldError = l.deskInvPayerEnterPassword);
       return;
     }
@@ -428,7 +430,7 @@ class _ApproveFileDialogState extends ConsumerState<_ApproveFileDialog> {
       _problem = null;
     });
     try {
-      final saved = await ref.read(deskInvoicesProvider.notifier).payFile(widget.file, _password.text);
+      final saved = await ref.read(deskInvoicesProvider.notifier).payFile(widget.file, asks ? _password.text : null);
       if (mounted) Navigator.of(context).pop(saved);
     } on InvoiceError catch (e) {
       if (!mounted) return;
@@ -475,7 +477,7 @@ class _ApproveFileDialogState extends ConsumerState<_ApproveFileDialog> {
     final done = reason != null;
     return EDialog(
       title: l.reqApproveSaveAnswer,
-      description: l.deskInvPayerApproveText(formatEpicL(l, f.feeKnown ? f.total : f.amount)),
+      description: (ref.watch(deskAsksPayPasswordProvider) ? l.deskInvPayerApproveText : l.deskInvPayerApproveTextNoPassword)(formatEpicL(l, f.feeKnown ? f.total : f.amount)),
       icon: EIcons.invoice,
       tone: ETone.gold,
       dismissible: !_busy,
@@ -485,7 +487,7 @@ class _ApproveFileDialogState extends ConsumerState<_ApproveFileDialog> {
         children: [
           if (done)
             ENotice(tone: ETone.warn, title: reason)
-          else
+          else if (ref.watch(deskAsksPayPasswordProvider))
             EField(
               label: l.deskInvPayerPassword,
               error: _fieldError,

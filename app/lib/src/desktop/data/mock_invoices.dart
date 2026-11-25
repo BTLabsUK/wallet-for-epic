@@ -236,7 +236,7 @@ class InvoiceProto {
     _setReq(slateId, (r) => r.state == RequestState.notPosted ? r.copyWith(state: RequestState.confirming, confirmations: 0) : r);
   }
 
-  IncomingInvoice pay(String slateId, int amount, String password) {
+  IncomingInvoice pay(String slateId, int amount, String? password) {
     final i = toPay.firstWhere((x) => x.slateId == slateId, orElse: () => throw const InvoiceError(InvoiceProblem.invalid, 'No such invoice'));
     if (password == 'wrong') throw const InvoiceError(InvoiceProblem.wrongPassword, 'Wrong password');
     if (i.state != PayState.waiting) throw const InvoiceError(InvoiceProblem.alreadyAnswered, 'This invoice was already answered.');

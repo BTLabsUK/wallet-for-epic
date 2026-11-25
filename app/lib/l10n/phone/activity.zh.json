@@ -25,7 +25,7 @@
   "phoneActNeedsYou": "等你处理",
   "phoneActInProgress": "进行中",
   "phoneActSealed": "已密封",
-  "phoneActCancelledNothing": "已取消，未发送任何内容",
+  "phoneActCancelledNothing": "已取消 · 币已退回",
   "phoneActReview": "查看",
   "phoneActInvoiceFor": "{amount} 的账单",
   "phoneActEmptyTitle": "暂无付款",
@@ -56,6 +56,9 @@
   "phonePayReceivedThrough": "接收方式",
   "phonePayTotal": "含费用合计",
   "phonePayBlock": "区块",
+  "phoneTxCancelsAtBlock": "取消于区块",
+  "phoneTxCoinsUsed": "从余额扣除",
+  "phoneTxReturnedToBalance": "退回余额",
   "phonePayId": "付款编号",
   "phonePayCoins": "使用的币",
   "phonePayOutputsOne": "1 个输出",
@@ -88,6 +91,6 @@
   "phoneProgArrived": "已到账",
   "phoneProgFinishesByItself": "会自动完成。你可以离开此页面。",
   "phoneProgReadyToSpend": "可以花费",
-  "phoneTxCancelledByUser": "没有支付任何款项，这些币已恢复可用。如果付款已经到达，接收方的钱包可能仍显示为等待中。",
+  "phoneTxCancelledByUser": "这些币已退回余额。没有支付任何款项。",
   "phoneTxCancelledIncoming": "如果发送方之后广播这笔付款，它仍会到账。"
 }

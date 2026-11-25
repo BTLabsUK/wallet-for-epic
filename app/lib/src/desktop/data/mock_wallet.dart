@@ -157,6 +157,11 @@ class MockDeskWallet implements DeskWalletApi {
     if (otherWalletRows) ...[
       Tx(id: 107, slateId: '', direction: TxDirection.sent, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(35.4), fee: 0, created: _ago(hours: 20), confirmations: 14, height: 3767681, otherWallet: true, confirmedAt: _ago(hours: 20)),
       Tx(id: 108, slateId: '', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(6.2), fee: 0, created: _ago(days: 2, hours: 3), confirmations: 410, height: 3767141, otherWallet: true, confirmedAt: _ago(days: 2, hours: 3)),
+      // A spend the linked device said is none of its own: a third install made it.
+      Tx(id: 109, slateId: '', direction: TxDirection.sent, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(2.5), fee: 0, created: _ago(days: 3), confirmations: 900, height: 3766600, otherWallet: true, thirdInstall: true, confirmedAt: _ago(days: 3)),
+      // Another device's spend with its leftover folded in (foldOtherWalletChange): the amount is
+      // what left, fee included; More details shows the coins used and what came back.
+      Tx(id: 110, slateId: '', direction: TxDirection.sent, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(1000.008), credited: _epic(29345.53), fee: 0, created: _ago(hours: 5), confirmations: 300, height: 3764676, otherWallet: true, confirmedAt: _ago(hours: 5)),
     ],
     Tx(id: 39, slateId: 'b7e2c1d4-8f3a-4e21-9c7b-5a1d2e3f4a5b', direction: TxDirection.received, state: TxState.confirming, method: TxMethod.epicbox, amount: _epic(25), fee: 0, created: _ago(minutes: 18), confirmations: _lunchConfirmations, counterparty: _contacts[0].address, contactName: 'Anna Kowalska', message: 'Lunch, thanks', height: 3764971, sealed: _previewEpic1),
     Tx(id: 38, slateId: 'a1f9e8d7-6c5b-4a39-8271-605f4e3d2c1b', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: _epic(12.5), fee: _epic(0.007), cancellable: true, created: _ago(hours: 3), counterparty: 'a1f9e8d7.tx'),
@@ -1557,9 +1562,9 @@ class MockDeskWallet implements DeskWalletApi {
       RegExp(r'"sta"\s*:\s*"I1"').hasMatch(text) ? _mockRequest('pasted') : null; // l10n-ok
 
   @override
-  Future<ReceivedFile> payRequestFile(RequestFile file, {required String password}) async {
+  Future<ReceivedFile> payRequestFile(RequestFile file, {required String? password}) async {
     await _wait(1.5);
-    if (password == 'wrong') throw const InvoiceError(InvoiceProblem.wrongPassword, 'Wrong password'); // l10n-ok
+    if (password == 'wrong' || password == null && _settings.askPayPassword) throw const InvoiceError(InvoiceProblem.wrongPassword, 'Wrong password'); // l10n-ok
     if (!_paidRequests.add(file.slateId)) throw const InvoiceError(InvoiceProblem.alreadyAnswered, 'This request is already paid.'); // l10n-ok
     final tx = Tx(id: _nextId++, slateId: file.slateId, direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: file.amount, fee: file.fee, cancellable: true, created: DateTime.now(), flow: TxFlow.invoice);
     _txs.insert(0, tx);
@@ -1588,8 +1593,9 @@ class MockDeskWallet implements DeskWalletApi {
   }
 
   @override
-  Future<IncomingInvoice> payInvoice(String slateId, {required int amount, required String password}) async {
+  Future<IncomingInvoice> payInvoice(String slateId, {required int amount, required String? password}) async {
     await _wait(2);
+    if (password == null && _settings.askPayPassword) throw const InvoiceError(InvoiceProblem.wrongPassword, 'Wrong password'); // l10n-ok
     final paid = proto.pay(slateId, amount, password);
     proto._changed();
     return paid;

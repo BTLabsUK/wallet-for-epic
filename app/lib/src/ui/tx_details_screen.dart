@@ -23,6 +23,7 @@ import '../epicmail_mark.dart';
 import '../relay_software.dart' show addressRelayIsEpicmail, ownRelay;
 import '../pairing_providers.dart' show pairingByIdProvider, pairingSlateProvider;
 import '../send_preflight.dart' show recipientRelay;
+import '../send_wait.dart' show answerMayWait, sendWaitProvider;
 import '../settings.dart';
 import '../settings_file/host_settings.dart' show hostSettings;
 import '../wallet_service.dart';
@@ -103,6 +104,7 @@ String _cancelledBecause(AppLocalizations l, CancelReason reason) =>
       // Answered but never mined: it may have left this device.
       CancelReason.expiryNotMined => l.txDetailsCancelledNotOnChain,
       CancelReason.expiryRefused => l.txDetailsCancelledRefused,
+      CancelReason.expiryReorged => l.txDetailsCancelledReorged,
       CancelReason.lateAnswer => l.txDetailsCancelledLateAnswer,
       CancelReason.failed => l.txDetailsCancelledUndelivered,
       CancelReason.recovered => l.txDetailsCancelledRecovered,
@@ -183,6 +185,8 @@ String txExplanation(
         when now != null && invoicePaymentStalled(tx, now) =>
       l.txDetailsStalledBody,
     // A checkout payment: the shop's server completes it.
+    TxPhase.waitingRecipient when tx.checkout?.posted ?? false =>
+      tx.checkout!.domain == null ? l.deskCoPostedUnknown : l.deskCoPosted(tx.checkout!.domain!),
     TxPhase.waitingRecipient when tx.checkout != null =>
       tx.checkout!.domain == null ? l.deskCoApprovedUnknown : l.deskCoApproved(tx.checkout!.domain!),
     TxPhase.waitingRecipient when tooLong != null => l.txDetailsWaitingTooLong(
@@ -288,7 +292,8 @@ String? ttlLine(AppLocalizations l, TxEntry tx, BigInt? tip) {
 }
 
 /// The sentence for a pending payment that cancels itself at block [cutoff]; [tip] is the
-/// chain's height, null while unknown. The desktop detail says it too.
+/// chain's height, null while unknown. With the tip known it says how long, and the block is in
+/// More details. The desktop detail says it too.
 String ttlLineAt(AppLocalizations l, BigInt cutoff, BigInt? tip) {
   final block = groupDigits(l, cutoff);
   if (tip == null) return l.txDetailsCancelsAtBlock(block);
@@ -296,9 +301,9 @@ String ttlLineAt(AppLocalizations l, BigInt cutoff, BigInt? tip) {
   if (left <= 0) return l.txDetailsExpiredAtBlock(block);
   final (:unit, :count) = _roughDuration(left * _minutesPerBlock);
   return switch (unit) {
-    _DurationUnit.minutes => l.txDetailsCancelsAtBlockInMinutes(block, count),
-    _DurationUnit.hours => l.txDetailsCancelsAtBlockInHours(block, count),
-    _DurationUnit.days => l.txDetailsCancelsAtBlockInDays(block, count),
+    _DurationUnit.minutes => l.txDetailsCancelsAtBlockInMinutes(count),
+    _DurationUnit.hours => l.txDetailsCancelsAtBlockInHours(count),
+    _DurationUnit.days => l.txDetailsCancelsAtBlockInDays(count),
   };
 }
 
@@ -311,6 +316,9 @@ const Key txDetailsTechnicalKey = ValueKey('tx-details-technical');
 /// The receive's Cancel, once its hold is over, and the line that stands in for it before.
 const Key txDetailsCancelReceiveKey = ValueKey('tx-details-cancel-receive');
 const Key txDetailsCancelHoldKey = ValueKey('tx-details-cancel-hold');
+
+/// The line shown while the mailbox is read for the recipient's answer, before Cancel.
+const Key txDetailsCheckingAnswerKey = ValueKey('tx-details-checking-answer');
 
 /// The line under the actions that says where a recovery of the send stands.
 const Key txDetailsRecoveryKey = ValueKey('tx-details-recovery');
@@ -347,6 +355,50 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
   }
 
   bool _busy = false;
+
+  /// The mailbox read for the recipient's answer before Cancel is offered on a waiting Epicbox
+  /// send (send_wait.dart): running, and done for this visit.
+  bool _collecting = false;
+  bool _collected = false;
+
+  /// Reads the mailbox once for the answer to [tx] and waits for it. True when [tx] still
+  /// waits afterwards, so a cancel may go ahead; false when the answer came (the payment goes
+  /// through, a notice says so) or the row is gone.
+  Future<bool> _collectFirst(TxEntry tx) async {
+    if (!answerMayWait(tx)) return true;
+    setState(() => _collecting = true);
+    try {
+      await ref.read(sendWaitProvider.notifier).collect('cancel');
+      if (!mounted) return false;
+      final now = await ref.read(homeProvider.future);
+      final fresh = now.transactions.where((t) => t.key == tx.key).firstOrNull;
+      if (!mounted) return false;
+      if (fresh != null && answerMayWait(fresh)) return true;
+      _showMessage(context.l10n.txDetailsAnswerCame, level: NoticeLevel.info);
+      return false;
+    } catch (_) {
+      // The read failed: the cancel is as before.
+      return mounted;
+    } finally {
+      if (mounted) {
+        setState(() {
+          _collecting = false;
+          _collected = true;
+        });
+      }
+    }
+  }
+
+  /// At the first build of a waiting Epicbox send: the read before Cancel shows.
+  void _collectOnOpen(TxEntry tx) {
+    if (_collected || _collecting || !answerMayWait(tx)) return;
+    _collecting = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      _collecting = false;
+      await _collectFirst(tx);
+    });
+  }
 
   /// Recover coins is asking (its fee, then the dialog) or running.
   bool _recoverAsking = false;
@@ -599,6 +651,8 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
       choice = confirmed ? CancelChoice.cancelForSure : CancelChoice.keep;
     }
     if (!choice.cancels || !mounted) return;
+    // Their answer may have come while the dialog was open: read the mailbox once more.
+    if (!await _collectFirst(tx) || !mounted) return;
     final session = ref.read(sessionProvider);
     if (session == null) return;
     setState(() => _busy = true);
@@ -650,6 +704,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
   /// stay in the history, so the details close on the list.
   Future<void> _resendByEpicbox(TxEntry tx, String name, String address) async {
     if (!await confirmCancelAndSendByEpicbox(context, name) || !mounted) return;
+    if (!await _collectFirst(tx) || !mounted) return;
     final session = ref.read(sessionProvider);
     if (session == null) return;
     final minimum = ref.read(countedConfirmationsProvider);
@@ -684,7 +739,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     if (tx == null) {
       return SlotScaffold(
         idle: home.isLoading ? SlotProgress(label: l.txDetailsLoading) : null,
-        centered: !home.isLoading,
+        // The body centres its own line: Expanded needs a bounded height, not a scroll.
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -801,7 +856,10 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     // An incoming payment this wallet signed: for receiveCancelHold after, and while its sender
     // reports it posted, Cancel stays away and one line says why (incomingCancelOf).
     final incoming = incomingCancelOf(tx, now: now);
-    final cancel = cancellable && incoming.offered && !_onNetwork;
+    // A waiting Epicbox send: Cancel comes after one read of the mailbox for their answer.
+    _collectOnOpen(tx);
+    final checking = cancellable && answerMayWait(tx) && (!_collected || _collecting);
+    final cancel = cancellable && incoming.offered && !_onNetwork && !checking;
     final cancelHeld = cancellable && !incoming.offered;
     // A cancelled payment the other side could have finished: whether its coins were spent
     // again, from the outputs (null while they load).
@@ -1074,11 +1132,13 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
       // Not on the network: the node's words and when the wallet posts it again.
       if (tx.nodePost?.reason case final r? when stuck) KitKvRow(key: txNodeReplyKey, label: l.txDetailsNodeReply, value: r),
       if (tx.nodePost?.nextHeight case final h? when stuck) KitKvRow(key: txNextTryKey, label: l.txDetailsNextTry, value: groupDigits(l, h), mono: true),
+      // What went from one side of the wallet to the other.
+      if (tx.move case final m?) KitKvRow(label: l.txMovedAmount, value: shownEpic(l, m.amount, hidden: hidden, exact: true), mono: true),
       if (fee != null && outgoing)
         KitKvRow(label: l.phonePayFee, value: shownEpic(l, fee, hidden: hidden, exact: true), mono: true)
       else if (tx.origin == TxOrigin.otherWallet && outgoing)
-        // The other wallet paid it; this wallet only saw the coins leave.
-        KitKvRow(label: l.phonePayFee, value: l.txDetailsNotKnown),
+        // The other device paid it; the amount this wallet saw leave includes it.
+        KitKvRow(label: l.phonePayFee, value: l.txDetailsFeeInAmount),
       KitKvRow(
         key: txDetailsMoreKey,
         label: l.phonePayMore,
@@ -1112,7 +1172,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
       // The other device's coins held here: let them go.
       if (hold != null)
         KitButton(
-          label: l.devicesRelease,
+          label: l.txDeviceRelease,
           icon: Icons.lock_open,
           kind: KitButtonKind.quiet,
           onPressed: _busy
@@ -1144,6 +1204,8 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
             semanticsId: TrustIds.payCancel,
           ),
         ),
+      if (checking)
+        CancelNote(key: txDetailsCheckingAnswerKey, text: l.txDetailsCheckingAnswer, anchor: HelpAnchor.sending),
       // Inside the hold, or while the sender reports it posted: no button, the line says when
       // Cancel comes (receiveCancelHold).
       if (cancelHeld)
@@ -1217,6 +1279,11 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                         ),
                         SizedBox(height: statusGap),
                         statusArea,
+                        if (txReorgNote(l, tx) case final note?)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(Kit.gutter + 4, 10, Kit.gutter + 4, 0),
+                            child: Text(note, key: const ValueKey('tx-reorg-note'), style: KitType.rowSub.copyWith(color: t.dim)),
+                          ),
                         if (ttl != null)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(Kit.gutter + 4, 10, Kit.gutter + 4, 0),
@@ -1244,7 +1311,10 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                         // The end of the details of a row another wallet made: the quiet "link this
                         // device" offer goes here (Linked devices).
                         if (tx.origin == TxOrigin.otherWallet && tx.deviceName == null)
-                          const Padding(padding: EdgeInsets.fromLTRB(Kit.gutter, 12, Kit.gutter, 0), child: SentFromOtherWalletOffer()),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(Kit.gutter, 12, Kit.gutter, 0),
+                            child: SentFromOtherWalletOffer(thirdInstall: tx.thirdInstall),
+                          ),
                       ],
                     ),
                   ),
@@ -1419,8 +1489,10 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
 
 /// How [tx] travelled, for the route chip and its explanation: an epic1 payment by its link or
 /// in person, else by the transport it used; a payment through a pairing went by Epicbox. Null
-/// when nothing says (a restored row, a mining reward).
+/// when nothing says (a restored row, a mining reward) and for a shop's checkout request, whose
+/// shop names the payment.
 Via? paymentVia(TxEntry tx) => switch (tx.epic1Via) {
+  _ when tx.checkout != null => null,
   Epic1Via.inPerson => Via.inPerson,
   Epic1Via.link => Via.link,
   null => viaOfTransport(tx.transport) ?? (tx.pairingId != null ? Via.epicbox : null),
@@ -1912,8 +1984,15 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
                 valueWidget: EpicmailName(style: KitType.body.copyWith(color: t.text, height: 1.3), size: 16, textAlign: TextAlign.end),
               )
             : KitKvRow(label: outgoing ? l.phonePaySentThrough : l.phonePayReceivedThrough, value: _routeName(l, via)),
-      if (fee != null && outgoing)
+      // A move left only its fee: no total.
+      if (fee != null && outgoing && tx.move == null)
         KitKvRow(label: l.phonePayTotal, value: shownEpic(l, amount + fee, hidden: hidden, exact: true), mono: true),
+      // Another device's payment with its leftover folded in: the headline is the net, these
+      // two rows are what it took and what came back.
+      if (tx.origin == TxOrigin.otherWallet && outgoing && tx.amountCredited > BigInt.zero) ...[
+        KitKvRow(label: l.phoneTxCoinsUsed, value: shownEpic(l, tx.amountDebited, hidden: hidden, exact: true), mono: true),
+        KitKvRow(label: l.phoneTxReturnedToBalance, value: shownEpic(l, tx.amountCredited, hidden: hidden, exact: true), mono: true),
+      ],
       // A finished payment shows its date in the status row above.
       if (tx.status != TxStatus.confirmed)
         KitKvRow(label: l.txDetailsDate, value: formatDateTime(l, localTime(blockTime ?? tx.timeUnix))),
@@ -1937,6 +2016,8 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
               : null,
         ),
       if (tx.blockHeight case final height?) KitKvRow(label: l.phonePayBlock, value: groupDigits(l, height), mono: true),
+      if (tx.ttlCutoffHeight case final cutoff? when isPending(tx))
+        KitKvRow(label: l.phoneTxCancelsAtBlock, value: groupDigits(l, cutoff), mono: true),
       if (slate != null)
         _copyKv(
           l.phonePayId,
@@ -1972,7 +2053,8 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
             singleOutput ? l.txDetailsOutputCommitment : l.txDetailsOutputCommitmentNumbered(i + 1),
             commit,
           ),
-        if (tx.ttlCutoffHeight case final cutoff?) KitKvRow(label: l.txDetailsExpiryHeight, value: groupDigits(l, cutoff), mono: true),
+        if (tx.ttlCutoffHeight case final cutoff? when !isPending(tx))
+          KitKvRow(label: l.txDetailsExpiryHeight, value: groupDigits(l, cutoff), mono: true),
         if (tx.id case final id?) KitKvRow(label: l.txDetailsLocalId, value: '$id', mono: true),
       ],
     ];
@@ -2092,7 +2174,8 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
                   commit,
                 ),
               if (more) ...[
-                if (tx.ttlCutoffHeight case final cutoff?) KitKvRow(label: l.txDetailsExpiryHeight, value: groupDigits(l, cutoff), mono: true),
+                if (tx.ttlCutoffHeight case final cutoff? when !isPending(tx))
+                  KitKvRow(label: l.txDetailsExpiryHeight, value: groupDigits(l, cutoff), mono: true),
                 if (tx.id case final id?) KitKvRow(label: l.txDetailsLocalId, value: '$id', mono: true),
               ],
               if (!technical && !more)

@@ -836,10 +836,12 @@ void main() {
       lepic.ExpiredReason? expiredReason,
       lepic.DeliveryView? delivery,
       lepic.NodePostView? post,
+      lepic.ChainReplaced? chainReplaced,
     }) => lepic.TransactionDetails(
       receivedAtEpic1: false,
       relayCancellable: false,
       expiredReason: expiredReason,
+      chainReplaced: chainReplaced,
       delivery: delivery,
       post: post,
       txId: 7,
@@ -929,7 +931,17 @@ void main() {
       expect(reason(lepic.ExpiredReason.noAnswer), CancelReason.expiry);
       expect(reason(lepic.ExpiredReason.notMined), CancelReason.expiryNotMined);
       expect(reason(lepic.ExpiredReason.rejectedByNode), CancelReason.expiryRefused);
+      expect(reason(lepic.ExpiredReason.inputsReorged), CancelReason.expiryReorged);
       expect(reason(null), CancelReason.expiry);
+    });
+
+    test('a chain reorganisation that touched a payment is carried over', () {
+      TxChainReplaced? replaced(lepic.ChainReplaced? why) =>
+          lepicTxEntry(details(status: lepic.TxStatus.posted, chainReplaced: why)).chainReplaced;
+      expect(replaced(lepic.ChainReplaced.inputsReplaced), TxChainReplaced.inputsReplaced);
+      expect(replaced(lepic.ChainReplaced.reopened), TxChainReplaced.reopened);
+      expect(replaced(lepic.ChainReplaced.recent), TxChainReplaced.recent);
+      expect(replaced(null), isNull);
     });
 
     test('the delivery of a send\'s message', () {

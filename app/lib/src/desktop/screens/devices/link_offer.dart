@@ -21,7 +21,7 @@ const Key deskLinkOfferKey = ValueKey('desk-link-offer');
 const Key deskLinkOfferButtonKey = ValueKey('desk-link-offer-button');
 
 class DeskLinkOffer extends ConsumerWidget {
-  const DeskLinkOffer({super.key, required this.text, this.inDialog = false});
+  const DeskLinkOffer({super.key, required this.text, this.inDialog = false, this.thirdInstall});
 
   /// The line: why linking helps here.
   final String text;
@@ -29,20 +29,27 @@ class DeskLinkOffer extends ConsumerWidget {
   /// The offer sits in a dialog: it closes before the link dialog opens.
   final bool inDialog;
 
+  /// For the details of a payment another install made: whether the linked device said it is
+  /// none of its payments. Null elsewhere.
+  final bool? thirdInstall;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(deskLinkedDevicesOnProvider)) return const SizedBox.shrink();
     final l = context.l10n;
     final ts = context.ts;
-    // With a device linked already, a third device holds this wallet: the line says so.
-    final linked = ref.watch(deskDevices.devices).isNotEmpty;
+    // With a device linked, only a payment the linked device disowned shows the offer, saying
+    // a third device holds this wallet. The end of a restore offers nothing then.
+    final devices = ref.watch(deskDevices.devices);
+    final linked = devices.isNotEmpty;
+    if (linked && thirdInstall != true) return const SizedBox.shrink();
     return Padding(
       key: deskLinkOfferKey,
       padding: EdgeInsets.only(top: Sp.x3),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(linked ? l.offerLinkThird : text, style: ts.small),
+          Text(linked ? l.offerLinkThird(devices.first.name) : text, style: ts.small),
           SizedBox(height: Sp.x2),
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -68,7 +75,7 @@ class DeskLinkOffer extends ConsumerWidget {
                   if (host != null) unawaited(showDeskLinkDevice(host));
                 },
               ),
-              EBadge(l.advExperimental),
+              EBadge(l.deskSetFrameExperiment),
             ],
           ),
         ],

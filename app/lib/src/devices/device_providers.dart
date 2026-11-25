@@ -67,8 +67,9 @@ class DeviceViewNotifier extends Notifier<DeviceView?> {
   }
 }
 
-/// [rows] with the linked devices' payments of [view] merged in ([mergeDeviceHistory]).
-List<TxEntry> withDeviceHistory(List<TxEntry> rows, DeviceView? view) => view == null ? rows : mergeDeviceHistory(rows, view.book);
+/// [rows] with the linked devices' payments of [view] merged in ([mergeDeviceHistory]), and the
+/// wallet's payments to itself as one row each ([foldMoves]).
+List<TxEntry> withDeviceHistory(List<TxEntry> rows, DeviceView? view) => view == null ? foldMoves(rows) : mergeDeviceHistory(rows, view.book);
 
 /// The value of the coins each device holds here: device id → sum of the held outputs' values
 /// among [outputs] (for "x EPIC is held by a payment `<device>` is making.").

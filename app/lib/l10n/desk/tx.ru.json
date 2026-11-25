@@ -98,5 +98,9 @@
   "deskTxLess": "Меньше",
   "deskTxNowConfirmedBlock": "{confirmations, plural, one{Подтверждено, {confirmations} подтверждение · блок {block}.} few{Подтверждено, {confirmations} подтверждения · блок {block}.} many{Подтверждено, {confirmations} подтверждений · блок {block}.} other{Подтверждено, {confirmations} подтверждения · блок {block}.}}",
   "deskTxCancelOutgoingViaBody": "{amount} EPIC {via}. Пока ничего не оплачено: отмена бесплатна и надёжна.",
-  "deskTxCancelNotPostedViaBody": "{amount} EPIC {via}. Этот платёж ещё может пройти позже."
+  "deskTxCancelNotPostedViaBody": "{amount} EPIC {via}. Этот платёж ещё может пройти позже.",
+  "deskTxFactCoinsUsed": "Списано с баланса",
+  "deskTxFactReturned": "Вернулось на баланс",
+  "deskTxNowCancelledSend": "Монеты вернулись на баланс. Ничего не оплачено.",
+  "deskTxStatusCancelledReturned": "Отменён · монеты вернулись"
 }

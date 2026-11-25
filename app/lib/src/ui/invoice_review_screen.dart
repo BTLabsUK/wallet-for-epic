@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /// One invoice, approved or declined, and the invoice part of a paid payment's details.
 /// The one caller of `payInvoice` in the app: Approve asks for the PIN (or its biometric
-/// copy) first, every time.
+/// copy) first, unless Settings › Security turned the payment PIN off for this wallet.
 library;
 
 import 'dart:async';
@@ -42,13 +42,18 @@ import '../trust/policy.dart' show statedAutomated;
 import 'slate_file_screen.dart' show SlateFileResult;
 import 'theme/protocol.dart';
 import 'theme/tokens.dart';
+import 'payment_pin.dart';
 
-/// Asks for the PIN of the open wallet (or its biometric copy) before an invoice is paid.
-/// True once it checked out; false when the user cancelled.
+/// Asks for the PIN of the open wallet (or its biometric copy) before an invoice is paid;
+/// skipped when the wallet pays without the PIN ([skipsPaymentPin]). True once it checked
+/// out; false when the user cancelled.
 Future<bool> _invoiceGate(BuildContext context, WidgetRef ref) async {
   final session = ref.read(sessionProvider);
   final config = ref.read(walletConfigProvider);
   if (session == null || config == null) return false;
+  // Ask for PIN on payments off: Approve was the confirm step.
+  if (await skipsPaymentPin(ref)) return true;
+  if (!context.mounted) return false;
   final vault = ref.read(vaultProvider);
   final approved = await showPinSheet(
     context,
@@ -484,9 +489,9 @@ const Key requestQrShowAnswerKey = ValueKey('request-qr-show-answer');
 
 /// A payment request opened from a file (DESIGN §3.3). The file is untrusted: nothing says
 /// who made it, so a warn card says so, unless a paired contact sealed it ([pairingId]); its
-/// message is cleaned plain text. Approve asks for the PIN, pays exactly the amount shown
-/// ([WalletSession.payRequestFile], which LEPIC checks against the signed one) and shows the
-/// answer file. Not now closes; nothing is paid, stored or sent.
+/// message is cleaned plain text. Approve asks for the PIN (unless it is off), pays exactly the
+/// amount shown ([WalletSession.payRequestFile], which LEPIC checks against the signed one) and
+/// shows the answer file. Not now closes; nothing is paid, stored or sent.
 class RequestFileReviewScreen extends ConsumerStatefulWidget {
   const RequestFileReviewScreen({
     super.key,

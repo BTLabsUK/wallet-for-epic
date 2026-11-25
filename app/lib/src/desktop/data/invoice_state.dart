@@ -106,11 +106,11 @@ class DeskInvoices extends Notifier<InvoiceBook?> {
 
   Future<IssuedRequest> request(PaymentRequestDraft draft) => _then('request', () => _api.requestPayment(draft));
   Future<RequestFileMade> requestFile(int amount, String? message) => _then('requestFile', () => _api.requestFile(amount: amount, message: message));
-  Future<ReceivedFile> payFile(RequestFile file, String password) => _then('payRequestFile', () => _api.payRequestFile(file, password: password));
+  Future<ReceivedFile> payFile(RequestFile file, String? password) => _then('payRequestFile', () => _api.payRequestFile(file, password: password));
   Future<void> withdraw(String slateId) => _then('withdraw', () => _api.withdrawRequest(slateId));
   Future<void> repost(String slateId) => _then('repost', () => _api.repostRequest(slateId));
   Future<void> cancelRequestPayment(String slateId) => _then('cancelRequestPayment', () => _api.cancelRequestPayment(slateId));
-  Future<IncomingInvoice> pay(String slateId, {required int amount, required String password}) =>
+  Future<IncomingInvoice> pay(String slateId, {required int amount, required String? password}) =>
       _then('pay', () => ref.read(deskSendingProvider.notifier).during(() => _api.payInvoice(slateId, amount: amount, password: password)));
   Future<IncomingInvoice> retry(String slateId) => _then('retry', () => _api.retryInvoiceReply(slateId));
   Future<void> decline(String slateId) => _then('decline', () => _api.declineInvoice(slateId));

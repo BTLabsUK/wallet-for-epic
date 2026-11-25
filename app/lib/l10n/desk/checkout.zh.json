@@ -42,6 +42,9 @@
   "deskCoStatusWaiting": "等待商店",
   "deskCoStatusRefused": "已拒绝",
   "deskCoStatusExpired": "已过期",
-  "deskCoExpiredDetail": "已过期。商店没有完成付款。你的资金可以正常使用。",
-  "deskCoRefusedDetail": "商店拒绝了这笔付款。你的资金可以正常使用。"
+  "deskCoExpiredDetail": "币已退回余额。商店没有及时完成付款。",
+  "deskCoRefusedDetail": "币已退回余额。商店拒绝了这笔付款。",
+  "deskCoStatusPosted": "已由商店广播",
+  "deskCoPosted": "{domain} 已广播这笔付款。正在等待进入区块。",
+  "deskCoPostedUnknown": "商店已广播这笔付款。正在等待进入区块。"
 }

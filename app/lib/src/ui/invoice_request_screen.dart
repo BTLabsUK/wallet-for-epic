@@ -554,7 +554,7 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
                         // Frame: the line 14 under the figure, 22 high, in a 44 tap target.
                         if (fiat != null) ...[
                           const SizedBox(height: 3),
-                          KitFiatSwap(text: fiat, onSwap: price == null ? null : _swap),
+                          KitFiatSwap(text: fiat, onSwap: price == null ? null : _swap, swapTo: _fiatEntry ? epicUnit : currency.toUpperCase()),
                         ],
                         // The chip sits in a 48 tap target: 13 to the frame's chip top, less the 7 it adds.
                         SizedBox(height: _note.isEmpty ? 3 : 6),

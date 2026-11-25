@@ -58,14 +58,15 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
     HelpTopic(
       'start',
       'EPIC empfangen',
-      'Öffnen Sie Empfangen, kopieren Sie die Epicbox-Adresse und geben Sie sie dem Absender. Die Zahlung kommt von selbst an.',
+      'Öffnen Sie Empfangen, kopieren Sie die epic1-Adresse und geben Sie sie dem Absender. Die Zahlung kommt von selbst an.',
       [
-        HelpBlock.p('Die Epicbox-Adresse ist ein langer Code, der auf **@** und den Namen des Epicbox-Servers endet, zum Beispiel **…@${hostSettings.epicboxUse}**. Sie kann gefahrlos weitergegeben werden: Andere brauchen sie zum Bezahlen, und niemand kann damit etwas wegnehmen.'),
-        const HelpBlock.ol(['Öffnen Sie [[Empfangen|Receive]].', 'Kopieren Sie die Adresse und senden Sie sie dem Zahler, oder drücken Sie **QR-Code anzeigen**, damit der Zahler sie scannt.', 'Die Zahlung erscheint von selbst unter Aktivität.']),
+        const HelpBlock.p('Die epic1-Adresse ist der Code, den Empfangen zuerst zeigt; sie beginnt mit **epic1**. Sie kann gefahrlos weitergegeben werden: Andere brauchen sie zum Bezahlen, und niemand kann damit etwas wegnehmen.'),
+        const HelpBlock.ol(['Öffnen Sie [[Empfangen|Receive]].', 'Kopieren Sie die epic1-Adresse und senden Sie sie dem Zahler, oder lassen Sie den Zahler ihren QR-Code scannen.', 'Die Zahlung erscheint von selbst unter Aktivität.']),
         if (phone)
-          const HelpBlock.p('Empfangen funktioniert, solange die App geöffnet und der Node synchronisiert ist. Eine Zahlung, die bei geschlossener App gesendet wird, wartet auf dem Epicbox-Server, wie in einem Schließfach, und kommt beim nächsten Entsperren an.')
+          const HelpBlock.p('Empfangen funktioniert, solange die App geöffnet und der Node synchronisiert ist. Eine Zahlung, die bei geschlossener App gesendet wird, wartet in einem Postfach, einem Server wie ein Postschließfach, und kommt beim nächsten Entsperren an.')
         else
-          const HelpBlock.p('Der Empfang startet nach dem Entsperren von selbst, sobald der Node synchronisiert ist. Ist die Wallet beim Bezahlen geschlossen, hält der Epicbox-Server die Zahlung bereit, und die Wallet holt sie beim nächsten Entsperren ab.'),
+          const HelpBlock.p('Der Empfang startet nach dem Entsperren von selbst, sobald der Node synchronisiert ist. Ist die Wallet beim Bezahlen geschlossen, hält ein Postfach-Server die Zahlung bereit, und die Wallet holt sie beim nächsten Entsperren ab.'),
+        HelpBlock.p('Die **Alte Epicbox-Adresse** ist für Zahler, deren Wallet nicht an eine epic1-Adresse zahlen kann. Sie ist ein langer Code, der auf **@** und den Namen des Epicbox-Servers endet, zum Beispiel **…@${hostSettings.epicboxUse}**. ${phone ? 'Empfangen zeigt sie in der Zeile unter der epic1-Adresse' : 'Empfangen zeigt sie unter **Weitere Empfangswege**'}, solange ihr Schalter an ist (siehe „Zahlungsmethoden und Zahlungsvorgaben“). Ist epic1 aus, zeigt Empfangen stattdessen die Epicbox-Adresse.'),
         HelpBlock.p('Eine neue Zahlung zeigt **Wartet auf Absender**, bis die Wallet des Absenders sie abschließt, dann **Wird bestätigt**. Ab der $confirmations. Bestätigung ist sie verfügbar.'),
         if (!phone) ...[
           HelpBlock.p('**Weitere Empfangswege**, neben der Adresse, enthält Link. Mit Link zahlt die Wallet des Absenders direkt an diese Wallet, ohne Server dazwischen, aber nur, solange diese Wallet geöffnet ist. **Einstellungen** dort öffnet $payPlace.'),
@@ -80,17 +81,18 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
     HelpTopic(
       'start',
       'An jemanden senden',
-      'Öffnen Sie Senden, fügen Sie die Epicbox-Adresse des Empfängers ein, geben Sie den Betrag ein, prüfen Sie die Gebühr und senden Sie.',
+      'Öffnen Sie Senden, fügen Sie die epic1-Adresse des Empfängers ein, geben Sie den Betrag ein, prüfen Sie die Gebühr und senden Sie.',
       [
         HelpBlock.ol(['Öffnen Sie [[Senden|Send]] und fügen Sie die Adresse des Empfängers ein oder wählen Sie einen Kontakt.', 'Geben Sie den Betrag ein. Die Gebühr wird vor dem Senden angezeigt.', phone ? 'Tippen Sie auf **Weiter**, kontrollieren Sie alles und tippen Sie dann auf **… EPIC senden**.' : 'Drücken Sie **Prüfen**. **Prüfen und senden** zeigt die Zahlung: Geben Sie das Wallet-Passwort ein und drücken Sie dann **… EPIC senden**.']),
-        const HelpBlock.p('Ein gekoppelter Kontakt hat unter Senden zwei Optionen, erklärt unter „Zahlungen nach dem Koppeln“; eine Zahlung mit der gekoppelten Option wird versiegelt. Jeder andere Kontakt erhält die Zahlung an seiner öffentlichen Epicbox-Adresse.'),
-        const HelpBlock.p('Jetzt muss die Wallet des Empfängers antworten (siehe „Warum braucht eine Zahlung beide Wallets?“). Über Epicbox muss der Empfänger nicht gerade online sein: Die Zahlung wartet, bis seine Wallet geöffnet wird. Bis dahin sind die verwendeten Coins gesperrt, damit sie nicht doppelt ausgegeben werden.'),
+        const HelpBlock.p('Die epic1-Adresse des Empfängers beginnt mit **epic1**; der Empfänger findet sie unter Empfangen an erster Stelle. Ein Empfänger, dessen Wallet nicht an eine epic1-Adresse bezahlt werden kann, gibt stattdessen eine **Alte Epicbox-Adresse** weiter: einen langen Code, der auf **@** und den Namen eines Epicbox-Servers endet. Zum Senden an sie muss der Schalter Alte Epicbox-Adresse an sein (siehe „Zahlungsmethoden und Zahlungsvorgaben“).'),
+        const HelpBlock.p('Ein gekoppelter Kontakt hat unter Senden zwei Optionen, erklärt unter „Zahlungen nach dem Koppeln“; eine Zahlung mit der gekoppelten Option wird versiegelt. Jeder andere Kontakt erhält die Zahlung an der für ihn gespeicherten epic1- oder Epicbox-Adresse.'),
+        const HelpBlock.p('Jetzt muss die Wallet des Empfängers antworten (siehe „Warum braucht eine Zahlung beide Wallets?“). Der Empfänger muss nicht gerade online sein: Eine Zahlung an eine epic1-Adresse wartet in einem Postfach, eine an eine Epicbox-Adresse auf dem Epicbox-Server, bis seine Wallet geöffnet wird. Bis dahin sind die verwendeten Coins gesperrt, damit sie nicht doppelt ausgegeben werden.'),
         HelpBlock.p('Kommt die Antwort zurück, schließt die Wallet die Zahlung ab und überträgt sie von selbst ins Netzwerk. Ab der $confirmations. Bestätigung ist sie endgültig.'),
         HelpBlock.p('**Keine Antwort?** Der Status zeigt **Wartet auf Empfänger**. Bitten Sie den Empfänger, die Wallet zu öffnen. Kommt die Antwort nie, stornieren Sie die Zahlung unter $cancelPlace, um die Coins freizugeben. Eine Zahlung, die niemand beantwortet, wird nach etwa einem Tag von selbst storniert.'),
         if (phone)
-          HelpBlock.p('Zum Senden braucht es einen synchronisierten Node. Eine Epicbox-Adresse braucht außerdem einen antwortenden Epicbox-Server; eine Link-Adresse (${tor ? 'http oder .onion' : 'http'}) braucht eine geöffnete und in diesem Moment erreichbare Wallet des Empfängers.')
+          HelpBlock.p('Zum Senden braucht es einen synchronisierten Node. Eine epic1-Adresse braucht außerdem einen antwortenden Postfach-Server, eine alte Epicbox-Adresse den Epicbox-Server; eine Link-Adresse (${tor ? 'http oder .onion' : 'http'}) braucht eine geöffnete und in diesem Moment erreichbare Wallet des Empfängers.')
         else
-          HelpBlock.p('Zum Senden braucht es einen synchronisierten Node. Eine Epicbox-Adresse braucht außerdem eingeschalteten Empfang über Epicbox; eine Link-Adresse (${tor ? 'http oder .onion' : 'http'}) braucht eine geöffnete und in diesem Moment erreichbare Wallet des Empfängers.'),
+          HelpBlock.p('Zum Senden braucht es einen synchronisierten Node. Eine epic1-Adresse braucht außerdem einen antwortenden Postfach-Server, eine alte Epicbox-Adresse eingeschalteten Empfang über Epicbox; eine Link-Adresse (${tor ? 'http oder .onion' : 'http'}) braucht eine geöffnete und in diesem Moment erreichbare Wallet des Empfängers.'),
       ],
       id: HelpId.send,
     ),
@@ -137,10 +139,11 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
     HelpTopic(
         'start',
         'So sieht eine Adresse aus',
-        tor ? 'Eine Epicbox-Adresse beginnt mit es und endet auf @ und einen Servernamen. Eine Link-Adresse ist eine Web-Adresse oder endet auf .onion.' : 'Eine Epicbox-Adresse beginnt mit es und endet auf @ und einen Servernamen. Eine Link-Adresse ist eine Web-Adresse.',
+        tor ? 'Eine epic1-Adresse beginnt mit epic1. Eine alte Epicbox-Adresse beginnt mit es und endet auf @ und einen Servernamen. Eine Link-Adresse ist eine Web-Adresse oder endet auf .onion.' : 'Eine epic1-Adresse beginnt mit epic1. Eine alte Epicbox-Adresse beginnt mit es und endet auf @ und einen Servernamen. Eine Link-Adresse ist eine Web-Adresse.',
         [
           HelpBlock.ul([
-            '**Epicbox**: etwa 52 Zeichen, beginnend mit **es**, dann **@** und der Server, zum Beispiel **esXXXX…XXXX@${hostSettings.epicboxUse}**. Die Standardmethode; der Empfänger darf offline sein.',
+            '**epic1**: beginnt mit **epic1**; die Adresse, die Empfangen zuerst zeigt. Die Standardmethode; der Empfänger darf offline sein.',
+            '**Alte Epicbox-Adresse**: etwa 52 Zeichen, beginnend mit **es**, dann **@** und der Server, zum Beispiel **esXXXX…XXXX@${hostSettings.epicboxUse}**. Für eine Wallet, die nicht an eine epic1-Adresse bezahlt werden kann; der Empfänger darf offline sein.',
             if (tor)
               '**Link · HTTP** und **Link · Tor**: die eigene Wallet des Empfängers, gerade geöffnet. Eine Web-Adresse wie **http://host:${appConfig.httpListenPort}** läuft über Link · HTTP; eine Tor-Adresse aus 56 Zeichen, die auf **.onion** endet, über Link · Tor, also über Tor.'
             else
@@ -180,8 +183,8 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       'Keine Adressen und keine Beträge: nur Coin-Datensätze, die das Netzwerk prüfen kann, ohne zu sehen, wer oder wie viel.',
       [
         const HelpBlock.p('Bei vielen anderen Blockchains kann jeder eine Adresse nachschlagen und ihr Guthaben und ihren Verlauf sehen. Epic Cash ist anders:'),
-        HelpBlock.ul(['**Keine Adressen auf der Blockchain.** Die Epicbox-Adresse sagt dem Epicbox-Server nur, wohin Nachrichten zugestellt werden. Sie wird nie in die Blockchain geschrieben.', '**Keine Beträge auf der Blockchain.** Beträge sind kryptografisch verborgen, und das Netzwerk kann trotzdem prüfen, dass keine Coins aus dem Nichts entstanden sind.', '**Nachrichten und Notizen bleiben außerhalb der Blockchain.** Eine Nachricht zu einer Zahlung geht nur an die andere Wallet. Notizen, Kontakte und Wallet-Namen bleiben auf $device.']),
-        HelpBlock.p('Was nicht verborgen ist: Der Node und der Epicbox-Server sehen die IP-Adresse der Wallet, und ein öffentlicher Node kann sehen, nach welchen Outputs die Wallet fragt. ${tor ? 'Mit **Nur Tor** verbindet sich die Wallet über Tor mit dem Node und dem Epicbox-Server. ' : ''}Ein VPN verbirgt die IP-Adresse.'),
+        HelpBlock.ul(['**Keine Adressen auf der Blockchain.** Eine epic1- oder Epicbox-Adresse sagt einem Server nur, wohin Nachrichten zugestellt werden. Sie wird nie in die Blockchain geschrieben.', '**Keine Beträge auf der Blockchain.** Beträge sind kryptografisch verborgen, und das Netzwerk kann trotzdem prüfen, dass keine Coins aus dem Nichts entstanden sind.', '**Nachrichten und Notizen bleiben außerhalb der Blockchain.** Eine Nachricht zu einer Zahlung geht nur an die andere Wallet. Notizen, Kontakte und Wallet-Namen bleiben auf $device.']),
+        HelpBlock.p('Was nicht verborgen ist: Der Node, die Postfach-Server und der Epicbox-Server sehen die IP-Adresse der Wallet, und ein öffentlicher Node kann sehen, nach welchen Outputs die Wallet fragt. ${tor ? 'Mit **Nur Tor** verbindet sich die Wallet mit ihnen allen über Tor. ' : ''}Ein VPN verbirgt die IP-Adresse.'),
       ],
       id: HelpId.privacy,
     ),
@@ -499,13 +502,15 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
     ),
     const HelpTopic(
       'trouble',
-      'Zahlungen einer anderen Wallet',
-      'Zahlungen, die diese Wallet nicht selbst gemacht oder empfangen hat: Dieselbe Wiederherstellungsphrase wird in einer anderen Wallet verwendet.',
+      'Zahlungen von einem anderen Gerät',
+      'Eine Zahlung, die dieses Gerät nicht selbst gemacht oder empfangen hat: Ein anderes Gerät hat diese Wallet.',
       [
-        HelpBlock.p('Eine Zeile **Von einem anderen Gerät gesendet** oder **Von einem anderen Gerät empfangen** ist eine Zahlung einer anderen Wallet, die dieselbe Wiederherstellungsphrase verwendet. Die Blockchain zeigt diese Coins als ausgegeben oder empfangen, deshalb führt diese Wallet sie auf.'),
-        HelpBlock.p('Der Betrag ist, was diese Wallet nach Abzug des zurückgekommenen Wechselgelds verlassen hat, oder was angekommen ist. Die Gegenseite und die Gebühr sind hier nicht bekannt.'),
-        HelpBlock.p('**Wenn keine andere Wallet diese Phrase nutzt**, fragen Sie zuerst einen anderen Node: Wechseln Sie den Node und nutzen Sie „Guthaben neu prüfen“. Ein Node, der Coins in seinen Antworten auslässt, kann sie ausgegeben aussehen lassen. Zeigt er sie weiter als ausgegeben, kennt vielleicht jemand anderes die Wiederherstellungsphrase: Bringen Sie die EPIC in eine neue Wallet mit neuer Phrase.'),
-        HelpBlock.p('**Ein Versand, der mit „Der Node zeigt diese Coins schon als ausgegeben, und diese Wallet hat sie nicht ausgegeben. Wahrscheinlich hat das eine andere Wallet mit derselben Wiederherstellungsphrase getan.“ scheitert**, wurde freigegeben. Die Wallet aktualisiert sich; senden Sie erneut, wenn das Guthaben stimmt.'),
+        HelpBlock.p('Eine Zeile **Von einem anderen Gerät gesendet** oder **Auf einem anderen Gerät empfangen** ist eine Zahlung, die auf einem anderen Gerät mit dieser Wallet gemacht oder empfangen wurde, zum Beispiel auf einem Telefon oder einem zweiten Computer, auf dem diese Wallet wiederhergestellt wurde. Dieses Gerät führt sie auf, weil das Netzwerk die Coins als ausgegeben oder empfangen zeigt.'),
+        HelpBlock.p('Hier ist nur der Betrag bekannt. Bei einer gesendeten Zahlung enthält der Betrag die Gebühr. Wer bezahlt wurde, weiß nur das Gerät, das sie gesendet hat. Verknüpfen Sie die beiden Geräte, damit jedes die Zahlungen des anderen mit ihren Details sieht: siehe „So funktionieren verknüpfte Geräte“.'),
+        HelpBlock.p('**Hat kein anderes Gerät diese Wallet?** Prüfen Sie zuerst mit einem anderen Node: Wechseln Sie den Node und nutzen Sie „Guthaben neu prüfen“. Ein Node, der Coins in seinen Antworten auslässt, kann sie ausgegeben aussehen lassen. Erscheint die Zahlung weiterhin, kennt vielleicht jemand anderes die Wiederherstellungsphrase: Bringen Sie die EPIC in eine neue Wallet mit neuer Wiederherstellungsphrase.'),
+        HelpBlock.h('Für Fortgeschrittene', anchor: ''),
+        HelpBlock.p('Die Wallet findet diese Zahlungen, indem sie ihre Coins mit der Blockchain abgleicht. Der Betrag ist, was diese Wallet nach Abzug des zurückgekommenen Wechselgelds verlassen hat, oder was angekommen ist.'),
+        HelpBlock.p('**Ein Versand, der mit „Der Node zeigt diese Coins schon als ausgegeben, und dieses Gerät hat sie nicht ausgegeben. Wahrscheinlich hat das ein anderes Gerät mit dieser Wallet getan.“ scheitert**, wurde freigegeben. Die Wallet aktualisiert sich; senden Sie erneut, wenn das Guthaben stimmt.'),
       ],
       id: HelpId.otherWallet,
     ),
@@ -574,6 +579,6 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       ],
       id: HelpId.settingsFile,
     ),
-    ...deviceHelpTopics('de', phone: phone),
+    ...deviceHelpTopics('de'),
   ];
 }

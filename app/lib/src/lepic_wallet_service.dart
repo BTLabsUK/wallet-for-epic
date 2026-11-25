@@ -233,6 +233,7 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.walletBusy => WalletErrorKind.walletBusy,
     lepic.WalletErrorKind.paymentExpired => WalletErrorKind.paymentExpired,
     lepic.WalletErrorKind.inputsSpentElsewhere => WalletErrorKind.inputsSpentElsewhere,
+    lepic.WalletErrorKind.inputsReorged => WalletErrorKind.inputsReorged,
     lepic.WalletErrorKind.inputsSpentByOwnTransaction => WalletErrorKind.inputsSpentByOwnPayment,
     lepic.WalletErrorKind.peerInputsSpent => WalletErrorKind.peerInputsSpent,
     // The relay refused a send or an answer: the other party cancelled it there, and LEPIC
@@ -921,7 +922,9 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool pos
         ? switch (d.expiredReason) {
             lepic.ExpiredReason.notMined => CancelReason.expiryNotMined,
             lepic.ExpiredReason.rejectedByNode => CancelReason.expiryRefused,
-            lepic.ExpiredReason.noAnswer || null => CancelReason.expiry,
+            lepic.ExpiredReason.inputsReorged => CancelReason.expiryReorged,
+            // An orphaned block reward: no reason of its own here yet.
+            lepic.ExpiredReason.noAnswer || lepic.ExpiredReason.orphaned || null => CancelReason.expiry,
           }
         : null,
     statusDetail: imported == null ? null : importedDetail(d, imported),
@@ -932,6 +935,12 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool pos
     foundDuring: switch (d.found?.during) {
       lepic.FoundDuring.restore => TxFoundDuring.restore,
       lepic.FoundDuring.rescan => TxFoundDuring.rescan,
+      null => null,
+    },
+    chainReplaced: switch (d.chainReplaced) {
+      lepic.ChainReplaced.inputsReplaced => TxChainReplaced.inputsReplaced,
+      lepic.ChainReplaced.reopened => TxChainReplaced.reopened,
+      lepic.ChainReplaced.recent => TxChainReplaced.recent,
       null => null,
     },
     datedByBlock: d.found?.datedByBlock ?? true,
@@ -3300,11 +3309,20 @@ class LepicWalletSession
     try {
       switch (event.kind) {
         case InvoiceEventKind.posted:
-          await _history.setPaidInvoiceStatus(
+          final moved = await _history.setPaidInvoiceStatus(
             event.slateId,
             InvoiceStatus.posted,
             kernelExcess: event.kernelExcess,
           );
+          // A payment answered without a contact's reply record (a shop's checkout request,
+          // another in-person request): LEPIC saw the issuer's post in the node pool.
+          if (!moved && await _paidInvoice(event.slateId) != null) {
+            await _history.putPaidInvoice(
+              event.slateId,
+              InvoiceStatus.posted,
+              kernelExcess: event.kernelExcess,
+            );
+          }
         case InvoiceEventKind.withdrawn:
           // Only an invoice this wallet was asked to pay counts: a waiting one, or one it paid.
           final waiting = _waitingSlates.remove(event.slateId);
@@ -3964,6 +3982,7 @@ class _LepicEpic1 implements Epic1Wallet {
         // The whole list: a payee's mailbox the user adds at NoSharedMailbox is on it.
         mailboxes: const [],
         relayMode: lepicRelayMode(),
+        requireProof: false,
       ),
     );
     await _s._markEpic1(paid.slateId, Epic1Via.link);
@@ -5354,6 +5373,10 @@ class _LepicPairing implements PairingApi {
       _ => null,
     };
     if (kind == null || _events.isClosed) return;
+    // A linked device's pairing (the private class) is no contact: the link flow and the
+    // device service show its news. As a contact notice it offered a words check with no
+    // contact behind it.
+    if (id != null && (_privateLinks.containsKey(id) || (await _w.privatePairings()).any((c) => c.contactId == id))) return;
     // The relay's contact: the event names the relay, the app the contact whose it is.
     var contact = id;
     if (contact == null && e.relay != null) {

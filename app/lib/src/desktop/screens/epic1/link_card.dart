@@ -17,6 +17,7 @@ import '../../data/desk_errors.dart' show deskErrorText;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import '../in_person/in_person_entry.dart' show openDeskRequestInPerson;
+import '../transfer/receive_card.dart';
 
 /// A request link and what it asks.
 typedef _Request = ({Epic1LinkMade link, BigInt? amount, String? message});
@@ -25,7 +26,7 @@ typedef _Request = ({Epic1LinkMade link, BigInt? amount, String? message});
 /// payments can arrive, the link, and Copy link, Ask for an amount and, with [onInvoice], Issue
 /// an invoice.
 class Epic1ReceivePanel extends StatefulWidget {
-  const Epic1ReceivePanel({super.key, required this.made, required this.line, this.onInvoice, this.onMailboxes});
+  const Epic1ReceivePanel({super.key, required this.made, required this.line, this.onInvoice, this.onMailboxes, this.switcher});
 
   /// The payment link: the public address as a link.
   final Epic1LinkMade made;
@@ -36,6 +37,9 @@ class Epic1ReceivePanel extends StatefulWidget {
 
   /// Opens the mailbox list: set while no mailbox can be reached, a link after the line.
   final VoidCallback? onMailboxes;
+
+  /// The switch to the Epicbox address, in the card's head, while that address is on too.
+  final Widget? switcher;
 
   @override
   State<Epic1ReceivePanel> createState() => _Epic1ReceivePanelState();
@@ -57,22 +61,6 @@ class _Epic1ReceivePanelState extends State<Epic1ReceivePanel> {
     final request = _request;
     final link = request?.link ?? widget.made;
     final line = widget.line;
-    final head = Row(
-      children: [
-        Epic1Glyph(size: 20.u, columns: 5, color: c.dim),
-        SizedBox(width: Sp.x2p5),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Semantics(header: true, child: Text(l.receiveEpic1Label, style: ts.h3)),
-              SizedBox(height: Sp.x1),
-              Text(l.deskRecvEpicboxIntro, style: ts.small),
-            ],
-          ),
-        ),
-      ],
-    );
     final qr = EQrReveal(
       key: ValueKey('e1-qr-${link.link}'),
       address: link.link,
@@ -145,24 +133,13 @@ class _Epic1ReceivePanelState extends State<Epic1ReceivePanel> {
       ],
     );
     // The address is the page's object: the ticked card that leads the main column.
-    return EPageObject(
-      child: EPanel(
-        key: const ValueKey('e1-receive-panel'),
-        padding: EdgeInsets.all(Sp.x6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            head,
-            SizedBox(height: Sp.x5),
-            LayoutBuilder(
-              // The code beside the words from a width that leaves them a column of their own.
-              builder: (context, box) => box.maxWidth < 560.u
-                  ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Align(alignment: Alignment.centerLeft, child: qr), SizedBox(height: Sp.x5), info])
-                  : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [qr, SizedBox(width: Sp.x6), Expanded(child: info)]),
-            ),
-          ],
-        ),
-      ),
+    return ReceiveCodeCard(
+      panelKey: const ValueKey('e1-receive-panel'),
+      icon: Epic1Glyph(size: 20.u, columns: 5, color: c.dim),
+      title: l.receiveEpic1Label,
+      switcher: widget.switcher,
+      qr: qr,
+      info: info,
     );
   }
 }

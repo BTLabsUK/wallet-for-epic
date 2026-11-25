@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../desk_l10n.dart';
 import '../../data/files.dart' show deskOpenFolderProvider;
 import '../../data/desk_errors.dart' show deskErrorText;
+import '../../data/linked_mark.dart';
 import '../../widgets/kit.dart';
 import 'setting_ids.dart';
 import '../onboarding/import_warning.dart';
@@ -111,6 +112,7 @@ class _SettingsWalletsScreenState extends ConsumerState<SettingsWalletsScreen> {
                                       Text(w.name, style: ts.strong, overflow: TextOverflow.ellipsis),
                                       if (w.network != 'mainnet' && DeskFeatures.testNetworks) EBadge(w.network, tone: ETone.warn),
                                       if (w.current) EBadge(l.deskSetWalletsOpenNow, tone: ETone.ok),
+                                      _LinkedBadge(w),
                                       if (w.missing) EBadge(l.deskSetWalletsFolderMissing, tone: ETone.risk),
                                     ],
                                   ),
@@ -152,8 +154,13 @@ class _SettingsWalletsScreenState extends ConsumerState<SettingsWalletsScreen> {
                 LayoutBuilder(
                   builder: (context, box) {
                     // In a row the title block is two lines tall, so the subtitles align.
-                    // Three short cards across from Lay.md, else one column (never two and a lone one).
-                    final perRow = box.maxWidth >= Lay.md ? 3 : 1;
+                    // Four cards: all across from Lay.xl, two by two from Lay.md, else one column
+                    // (never a lone card in a row).
+                    final perRow = box.maxWidth >= Lay.xl
+                        ? 4
+                        : box.maxWidth >= Lay.md
+                        ? 2
+                        : 1;
                     final row = perRow > 1;
                     final cards = [
                       SetAnchor(id: SetId.createWallet, child: EChoiceCard(
@@ -180,6 +187,16 @@ class _SettingsWalletsScreenState extends ConsumerState<SettingsWalletsScreen> {
                         selected: false,
                         onTap: () => nav.go(DeskRoute.restore),
                       )),
+                      // Same wallet on another device: the intro, then the phrase.
+                      EChoiceCard(
+                        key: const ValueKey('wallets-add-link'),
+                        titleLines: row ? 2 : null,
+                        title: l.linkSetupTitle,
+                        description: l.linkSetupSub,
+                        icon: EIcons.devices,
+                        selected: false,
+                        onTap: () => nav.go(DeskRoute.linkIntro),
+                      ),
                     ];
                     if (!row) {
                       return Column(children: [for (final w in cards) Padding(padding: EdgeInsets.only(bottom: Sp.x3), child: w)]);
@@ -212,3 +229,21 @@ class _SettingsWalletsScreenState extends ConsumerState<SettingsWalletsScreen> {
 
 /// The wallet list's first row carries the list's anchor (search lands at the list).
 Widget _anchorFirst(bool first, Widget row) => first ? SetAnchor(id: SetId.walletRows, child: row) : row;
+
+/// The gold "Linked to {name}" badge of a wallet linked to another device; nothing otherwise.
+/// A long name ends in an ellipsis.
+class _LinkedBadge extends ConsumerWidget {
+  const _LinkedBadge(this.wallet);
+
+  final WalletEntry wallet;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final name = ref.watch(linkedMarkProvider((id: wallet.id, network: wallet.network))).value;
+    if (name == null || name.isEmpty) return const SizedBox.shrink();
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: 260.u),
+      child: EBadge(context.l10n.devicesLinkedTo(name), icon: EIcons.devices, tone: ETone.gold, wrap: false),
+    );
+  }
+}

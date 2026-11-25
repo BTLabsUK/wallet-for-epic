@@ -74,6 +74,7 @@ import 'tour/tour_target.dart';
 import 'wallet_delete.dart';
 import '../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../settings_file/status_site.dart' show statusSiteConfigured, statusSiteHost;
+import 'payment_pin.dart';
 
 export 'wallet_delete.dart' show sharedFilesCleanupProvider;
 export 'settings_rows.dart' show SettingsHeader, SettingsSubHeader, NavChevron, RadioRow;
@@ -378,6 +379,42 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     ref.invalidate(biometricsProvider);
   }
 
+  /// Ask for PIN on payments. Off warns that anyone holding the unlocked phone can send, then
+  /// asks the PIN once (not biometrics: the switch guards money). On needs neither.
+  Future<void> _setPaymentsAskPin(bool ask) async {
+    final config = ref.read(walletConfigProvider);
+    final session = ref.read(sessionProvider);
+    if (config == null || session == null) return;
+    final vault = ref.read(vaultProvider);
+    if (!ask) {
+      final l = context.l10n;
+      final passphrase = usesPassphrase(ref);
+      final sure = await confirmAppDialog(
+        context,
+        title: passphrase ? l.phoneSettingsPayOffTitlePassphrase : l.phoneSettingsPayOffTitle,
+        icon: Icons.warning_amber_outlined,
+        tone: DialogTone.warn,
+        description: passphrase ? l.phoneSettingsPayOffBodyPassphrase : l.phoneSettingsPayOffBody,
+        cancelLabel: l.phoneSettingsPayOffKeep,
+        confirmLabel: l.phoneSettingsPayOffConfirm,
+        risk: true,
+      );
+      if (!sure || !mounted) return;
+      final checked = await askPin(
+        context,
+        reason: passphrase ? l.phoneSettingsPayOffPassphraseReason : l.phoneSettingsPayOffPinReason,
+        allowBiometrics: false,
+        action: (pin) async {
+          await vault.checkPin(session, config, pin);
+          return true;
+        },
+      );
+      if (checked != true || !mounted) return;
+    }
+    await vault.setPaymentsAskPin(config.chain, ask);
+    ref.invalidate(paymentsAskPinProvider);
+  }
+
   Future<void> _showPhrase() async {
     final done = await Navigator.of(context)
         .push<bool>(MaterialPageRoute(builder: (_) => const BackupScreen()));
@@ -567,6 +604,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     final backedUp = ref.watch(backedUpProvider).value ?? true;
     final t = context.tokens;
     final minutes = s.autoLockMinutes;
+    final passphrase = ref.watch(usesPassphraseProvider).value ?? false;
     return [
       KitGroup(
         dividerInset: Kit.dividerInsetPlain,
@@ -618,7 +656,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
               size: KitRowSize.list,
               title: l.phoneSettingsPassphrase,
               subtitle: l.phoneSettingsPassphraseLine,
-              value: (ref.watch(usesPassphraseProvider).value ?? false) ? l.netStatusOn : l.netStatusOff,
+              value: passphrase ? l.netStatusOn : l.netStatusOff,
               chevron: true,
               semanticsId: TrustIds.securityPassphrase,
               onTap: () => _push(const ChangePinScreen(passphrase: true)),
@@ -626,6 +664,21 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         ],
       ),
       if (minutes != null) KitFootnote(l.phoneSettingsAutoLockFootnote(autoLockDuration(l, minutes))),
+      if (!previewNoLock) ...[
+        KitGroupLabel(l.phoneSettingsPayments),
+        KitGroup(
+          dividerInset: Kit.dividerInsetPlain,
+          children: [
+            KitRow.toggle(
+              title: passphrase ? l.phoneSettingsPayPassphrase : l.phoneSettingsPayPin,
+              subtitle: l.phoneSettingsPayPinLine,
+              value: ref.watch(paymentsAskPinProvider).value ?? true,
+              onChanged: _setPaymentsAskPin,
+              semanticsId: TrustIds.securityPaymentsPin,
+            ),
+          ],
+        ),
+      ],
       if (!previewNoLock) ...[
         const SizedBox(height: 22),
         KitGroup(

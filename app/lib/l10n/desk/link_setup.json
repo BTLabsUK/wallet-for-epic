@@ -1,0 +1,14 @@
+{
+  "deskLinkSetupStepPassword": "Choose a password for this computer",
+  "@deskLinkSetupStepPassword": {
+    "description": "Step 2 on the desktop's Link to another device intro screen."
+  },
+  "deskLinkSetupPasswordLead": "It unlocks this wallet on this computer.",
+  "@deskLinkSetupPasswordLead": {
+    "description": "Lead of the password step while linking to another device at first setup."
+  },
+  "deskLinkSetupStepLink": "Link",
+  "@deskLinkSetupStepLink": {
+    "description": "Third step of the step rail when linking to another device at first setup (after Recovery phrase and Password). A noun or short verb."
+  }
+}

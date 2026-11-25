@@ -55,6 +55,10 @@ String seedEpic1Id(String seedId) => '$seedId-epic1';
 /// `donation_epic1` of `app-config.toml`. Null when `donation` is left out: then the contact
 /// shows nowhere, and the signed file cannot add one. Without `donation_epic1` the contact
 /// has no epic1 address, and the signed file cannot add one either.
+/// The note the BT Labs contact is seeded with, stored in English as contact data (the seed
+/// edit check compares against it). Shown through `contactNoteText` (contact_note_text.dart) in the app's language.
+const btLabsSeedNote = 'BT Labs, the makers of this wallet.';
+
 SeedContact? get btLabsContact {
   final bundled = hostSettings.supportDonation;
   if (bundled == null) return null;
@@ -64,7 +68,7 @@ SeedContact? get btLabsContact {
     name: 'BT Labs',
     address: _signedDonation ?? bundled,
     epic1: bundledEpic1 == null ? null : _signedEpic1 ?? bundledEpic1,
-    note: 'BT Labs, the makers of this wallet.',
+    note: btLabsSeedNote,
   );
 }
 

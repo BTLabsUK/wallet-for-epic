@@ -319,8 +319,9 @@ abstract interface class DeskWalletApi {
 
   /// Pays the payment request [file] after checking [password] (the only caller is its
   /// Review's Approve) for its own amount, and writes the answer beside the file, or in the
-  /// app's files folder. Throws an [InvoiceError] as [payInvoice] does.
-  Future<ReceivedFile> payRequestFile(RequestFile file, {required String password});
+  /// app's files folder. Throws an [InvoiceError] as [payInvoice] does. [password] null only
+  /// with Ask for password on payments off ([DeskSettings.askPayPassword]); refused otherwise.
+  Future<ReceivedFile> payRequestFile(RequestFile file, {required String? password});
 
   /// A transaction file's [text] pasted into Send is an answer to one of this wallet's sends
   /// (the response to finalize), not a send to sign. False when it cannot be read.
@@ -524,7 +525,8 @@ abstract interface class DeskWalletApi {
   /// Pays a waiting invoice: checks [password], signs for the invoice's own [amount] and sends
   /// the reply to the contact's mailbox. The only caller is Review's Approve. A reply
   /// that did not reach the relay comes back as [PayState.notDelivered], stored and locked.
-  Future<IncomingInvoice> payInvoice(String slateId, {required int amount, required String password});
+  /// [password] null only with Ask for password on payments off; refused otherwise.
+  Future<IncomingInvoice> payInvoice(String slateId, {required int amount, required String? password});
 
   /// Sends the stored reply of a [PayState.notDelivered] payment again; signs nothing.
   Future<IncomingInvoice> retryInvoiceReply(String slateId);

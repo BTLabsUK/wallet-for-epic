@@ -124,6 +124,7 @@ const Map<String, AdvancedFeature> helpTopicFeature = {
   HelpId.linkedDevices: AdvancedFeature.linkedDevices,
   HelpId.lostDevice: AdvancedFeature.linkedDevices,
   HelpId.heldCoins: AdvancedFeature.linkedDevices,
+  HelpId.linkExample: AdvancedFeature.linkedDevices,
 };
 
 /// [topics] without those of a feature [prefs] keeps hidden.
@@ -173,6 +174,7 @@ abstract final class HelpId {
   static const linkedDevices = 'linked-devices';
   static const lostDevice = 'lost-device';
   static const heldCoins = 'held-coins';
+  static const linkExample = 'link-example';
   static const localNode = 'local-node';
   static const nodeFit = 'node-fit';
   static const passphrase = 'passphrase';
@@ -243,14 +245,15 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
     HelpTopic(
       'start',
       'Receive EPIC',
-      'Open Receive, copy the Epicbox address and give it to the sender. The payment arrives by itself.',
+      'Open Receive, copy the epic1 address and give it to the sender. The payment arrives by itself.',
       [
-        HelpBlock.p('The Epicbox address is a long code that ends in **@** and the name of the Epicbox server, for example **…@${hostSettings.epicboxUse}**. It is safe to share: people need it to pay, and nobody can take anything with it.'),
-        const HelpBlock.ol(['Open [[Receive]].', 'Copy the address and send it to the payer, or press **Show QR code** for the payer to scan.', 'The payment shows up in Activity on its own.']),
+        const HelpBlock.p('The epic1 address is the code shown first on Receive; it starts with **epic1**. It is safe to share: people need it to pay, and nobody can take anything with it.'),
+        const HelpBlock.ol(['Open [[Receive]].', 'Copy the epic1 address and send it to the payer, or let the payer scan its QR code.', 'The payment shows up in Activity on its own.']),
         if (phone)
-          const HelpBlock.p('Receiving works while the app is open and the node is synced. A payment sent while the app is closed waits on the Epicbox server, like a post-office box, and arrives at the next unlock.')
+          const HelpBlock.p('Receiving works while the app is open and the node is synced. A payment sent while the app is closed waits in a mailbox, a server like a post-office box, and arrives at the next unlock.')
         else
-          const HelpBlock.p('Receiving starts by itself after unlock, once the node is synced. If the wallet is closed when someone pays, the Epicbox server holds the payment, and the wallet collects it at the next unlock.'),
+          const HelpBlock.p('Receiving starts by itself after unlock, once the node is synced. If the wallet is closed when someone pays, a mailbox server holds the payment, and the wallet collects it at the next unlock.'),
+        HelpBlock.p('The **Legacy Epicbox address** is for a payer whose wallet cannot pay an epic1 address. It is a long code that ends in **@** and the name of the Epicbox server, for example **…@${hostSettings.epicboxUse}**. ${phone ? 'Receive shows it in the row under the epic1 address' : 'Receive shows it under **Other ways to receive**'} while its switch is on (see “Payment methods and send defaults”). With epic1 off, Receive shows the Epicbox address instead.'),
         HelpBlock.p('A new payment shows **Waiting for sender** until the sender’s wallet finishes it, then **Confirming**. After $confirmations confirmations it can be spent.'),
         if (!phone) ...[
           HelpBlock.p('**Other ways to receive**, beside the address, holds Link. With Link, the sender’s wallet pays this wallet straight, with no server between them, but only while this wallet is open. **Settings** there opens $payPlace.'),
@@ -265,17 +268,18 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
     HelpTopic(
       'start',
       'Send to someone',
-      'Open Send, paste the recipient’s Epicbox address, enter the amount, check the fee and send.',
+      'Open Send, paste the recipient’s epic1 address, enter the amount, check the fee and send.',
       [
         HelpBlock.ol(['Open [[Send]] and paste the recipient’s address, or pick a contact.', 'Enter the amount. The fee is shown before sending.', phone ? 'Tap **Continue**, check, then **Send … EPIC**.' : 'Press **Review**. **Check and send** shows the payment: enter the wallet password, then press **Send … EPIC**.']),
-        const HelpBlock.p('A paired contact has two options on Send, explained in “Payments after pairing”; a payment to the paired option is sealed. Any other contact is paid at the public Epicbox address.'),
-        const HelpBlock.p('Now the recipient’s wallet has to answer (see “Why does a payment need both wallets?”). Over Epicbox the recipient need not be online: the payment waits until the recipient’s wallet opens. Meanwhile the coins it uses are locked, so they cannot be spent twice.'),
+        const HelpBlock.p('The recipient’s epic1 address starts with **epic1**; the recipient finds it first on Receive. A recipient whose wallet cannot be paid at an epic1 address gives a **Legacy Epicbox address** instead: a long code that ends in **@** and the name of an Epicbox server. Sending to it needs the Legacy Epicbox address switch on (see “Payment methods and send defaults”).'),
+        const HelpBlock.p('A paired contact has two options on Send, explained in “Payments after pairing”; a payment to the paired option is sealed. Any other contact is paid at the epic1 or Epicbox address saved for it.'),
+        const HelpBlock.p('Now the recipient’s wallet has to answer (see “Why does a payment need both wallets?”). The recipient need not be online: a payment to an epic1 address waits in a mailbox, and one to an Epicbox address on the Epicbox server, until the recipient’s wallet opens. Meanwhile the coins it uses are locked, so they cannot be spent twice.'),
         HelpBlock.p('When the answer comes back, the wallet finishes the payment and posts it to the network by itself. It is final after $confirmations confirmations.'),
         HelpBlock.p('**No answer?** The status says **Waiting for recipient**. Ask the recipient to open the wallet. If the answer never comes, cancel the payment in $cancelPlace to unlock the coins. A payment nobody answers cancels by itself after about a day.'),
         if (phone)
-          HelpBlock.p('Sending needs a synced node. An Epicbox address also needs the Epicbox server to answer; a Link address (${tor ? 'http or .onion' : 'http'}) needs the recipient’s wallet open and reachable at that moment.')
+          HelpBlock.p('Sending needs a synced node. An epic1 address also needs a mailbox server to answer, and a Legacy Epicbox address the Epicbox server; a Link address (${tor ? 'http or .onion' : 'http'}) needs the recipient’s wallet open and reachable at that moment.')
         else
-          HelpBlock.p('Sending needs a synced node. An Epicbox address also needs Epicbox receiving to be on; a Link address (${tor ? 'http or .onion' : 'http'}) needs the recipient’s wallet open and reachable at that moment.'),
+          HelpBlock.p('Sending needs a synced node. An epic1 address also needs a mailbox server to answer, and a Legacy Epicbox address needs Epicbox receiving to be on; a Link address (${tor ? 'http or .onion' : 'http'}) needs the recipient’s wallet open and reachable at that moment.'),
       ],
       id: HelpId.send,
     ),
@@ -323,11 +327,12 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         'start',
         'What an address looks like',
         tor
-            ? 'An Epicbox address starts with es and ends in @ and a server name. A Link address is a web address or ends in .onion.'
-            : 'An Epicbox address starts with es and ends in @ and a server name. A Link address is a web address.',
+            ? 'An epic1 address starts with epic1. A Legacy Epicbox address starts with es and ends in @ and a server name. A Link address is a web address or ends in .onion.'
+            : 'An epic1 address starts with epic1. A Legacy Epicbox address starts with es and ends in @ and a server name. A Link address is a web address.',
         [
           HelpBlock.ul([
-            '**Epicbox**: about 52 characters starting with **es**, then **@** and the server, for example **esXXXX…XXXX@${hostSettings.epicboxUse}**. The default; the recipient can be offline.',
+            '**epic1**: starts with **epic1**; it is the address shown first on Receive. The default; the recipient can be offline.',
+            '**Legacy Epicbox**: about 52 characters starting with **es**, then **@** and the server, for example **esXXXX…XXXX@${hostSettings.epicboxUse}**. For a wallet that cannot be paid at an epic1 address; the recipient can be offline.',
             if (tor)
               '**Link · HTTP** and **Link · Tor**: the recipient’s own wallet, open right now. A web address such as **http://host:${appConfig.httpListenPort}** goes by Link · HTTP; a Tor address of 56 characters ending in **.onion** goes by Link · Tor, over Tor.'
             else
@@ -367,8 +372,8 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       'No addresses and no amounts: only coin records the network can check without seeing who or how much.',
       [
         const HelpBlock.p('On many other chains anyone can look up an address and see its balance and history. Epic Cash is different:'),
-        HelpBlock.ul(['**No addresses on the chain.** The Epicbox address only tells the Epicbox server where to deliver messages. It is never written on the chain.', '**No amounts on the chain.** Amounts are hidden with cryptography, and the network can still check that no coins were created out of nothing.', '**Messages and notes stay off the chain.** A message added to a payment goes only to the other wallet. Notes, contacts and wallet names stay on $device.']),
-        HelpBlock.p('What is not hidden: the node and the Epicbox server see the wallet’s IP address, and a public node can see which outputs the wallet asks about. ${tor ? 'With **Tor only**, the wallet connects to the node and the Epicbox server through Tor. ' : ''}A VPN hides the IP address.'),
+        HelpBlock.ul(['**No addresses on the chain.** An epic1 or Epicbox address only tells a server where to deliver messages. It is never written on the chain.', '**No amounts on the chain.** Amounts are hidden with cryptography, and the network can still check that no coins were created out of nothing.', '**Messages and notes stay off the chain.** A message added to a payment goes only to the other wallet. Notes, contacts and wallet names stay on $device.']),
+        HelpBlock.p('What is not hidden: the node, the mailbox servers and the Epicbox server see the wallet’s IP address, and a public node can see which outputs the wallet asks about. ${tor ? 'With **Tor only**, the wallet connects to all of them through Tor. ' : ''}A VPN hides the IP address.'),
       ],
       id: HelpId.privacy,
     ),
@@ -686,13 +691,15 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
     ),
     const HelpTopic(
       'trouble',
-      'Payments by another wallet',
-      'Payments this wallet did not make or receive itself: the same recovery phrase is in use in another wallet.',
+      'Payments from another device',
+      'A payment this device did not make or receive itself: another device has this wallet.',
       [
-        HelpBlock.p('A row called **Sent from another device** or **Received by another device** is a payment of another wallet that uses the same recovery phrase. The chain shows these coins spent or received, so this wallet lists it.'),
-        HelpBlock.p('The amount is what left this wallet after the change that came back, or what arrived. The other side and the fee are not known here.'),
-        HelpBlock.p('**If no other wallet uses this phrase**, ask another node first: switch to another node and use Recheck balance. A node that leaves coins out of its answers can make them look spent. If they still show spent, someone else may have the recovery phrase: move the EPIC to a new wallet with a new phrase.'),
-        HelpBlock.p('**A payment that fails with “The node shows these coins already spent, and this wallet did not spend them. Most likely another wallet with the same recovery phrase did.”** is released. The wallet refreshes; send again once the balance is right.'),
+        HelpBlock.p('A row called **Sent from another device** or **Received on another device** is a payment made or received on another device that has this wallet, such as this wallet restored on a phone or a second computer. This device lists it because the network shows the coins spent or received.'),
+        HelpBlock.p('Only the amount is known here. For a payment sent, the amount includes the fee. Who was paid is known only to the device that sent it. Link the two devices to see each other’s payments with their details: see “How linked devices work”.'),
+        HelpBlock.p('**No other device has this wallet?** Check with another node first: switch to another node and use Recheck balance. A node that leaves coins out of its answers can make them look spent. If the payment still shows, someone else may have the recovery phrase: move the EPIC to a new wallet with a new recovery phrase.'),
+        HelpBlock.h('For advanced users', anchor: ''),
+        HelpBlock.p('The wallet finds these payments by checking its coins against the chain. The amount is what left this wallet after the change that came back, or what arrived.'),
+        HelpBlock.p('**A payment that fails with “The node shows these coins already spent, and this device did not spend them. Most likely another device with this wallet did.”** is released. The wallet refreshes; send again once the balance is right.'),
       ],
       id: HelpId.otherWallet,
     ),
@@ -761,7 +768,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       ],
       id: HelpId.settingsFile,
     ),
-    ...deviceHelpTopics('en', phone: phone),
+    ...deviceHelpTopics('en'),
   ];
 }
 

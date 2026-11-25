@@ -704,6 +704,13 @@ class DeskController extends Notifier<DeskState> {
 
 final deskProvider = NotifierProvider<DeskController, DeskState>(DeskController.new);
 
+/// Payments ask the wallet password: Settings › Security › Ask for password on payments, the
+/// open wallet's own, on by default. Off, Send, epic1 links, in-person codes and checkout,
+/// and invoice and request payments keep their review and confirm steps without the field.
+final deskAsksPayPasswordProvider = Provider<bool>(
+  (ref) => ref.watch(deskProvider.select((s) => s.account == null || s.settings.askPayPassword)),
+);
+
 /// epic1 is on: the open wallet has epic1 and its switch in Settings › Payments is on
 /// ([PaymentPrefs.epic1], on by default). Send, Home, Scan and Import pay and open epic1 links,
 /// in-person codes and epic1 files beside the classic ones; Receive offers an epic1 link among

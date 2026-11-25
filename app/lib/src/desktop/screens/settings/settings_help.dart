@@ -15,6 +15,8 @@ import 'help_pairing.dart';
 import 'help_places.dart';
 import 'help_sync.dart';
 import '../../../ui/help/network_modes_diagram.dart';
+import '../../../ui/devices/link_example.dart';
+import '../../../help/help_devices_example.dart' show linkExamplePlace;
 import 'help_topics.dart';
 import 'node_fit_check.dart' show NodeFitStart, showNodeFitCheck;
 import 'prefs.dart' show settingsPrefsProvider;
@@ -538,6 +540,7 @@ class _TopicState extends ConsumerState<_Topic> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (t.devices) ...[const DeskSyncDiagram(), SizedBox(height: Sp.x4)],
+                      if (t.id == HelpId.linkExample) ...[const LinkExampleDiagram(), SizedBox(height: Sp.x4)],
                       // Network modes: the picture of what each mode lets out, at the wallet's own mode.
                       if (t.id == HelpId.modes) ...[
                         Consumer(
@@ -549,6 +552,8 @@ class _TopicState extends ConsumerState<_Topic> {
                         SizedBox(height: Sp.x6),
                       ],
                       for (final b in t.body) _Block(key: b.anchor.isNotEmpty && b.anchor == widget.anchor ? widget.anchorKey : null, block: b, words: widget.words, style: answer),
+                      // The example ends on the page it is about.
+                      if (t.id == HelpId.linkExample) _Block(block: HelpBlock.p(linkExamplePlace(deskHelpLanguage(ref))), words: widget.words, style: answer),
                       if (t.devices) ...[SizedBox(height: Sp.x2), const DeskSyncStatus()],
                       if (t.handshake) ...[SizedBox(height: Sp.x2), const HelpHandshake()],
                       // The local node's fit check, as Settings › Node shows it on picking the node.

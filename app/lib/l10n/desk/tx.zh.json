@@ -98,5 +98,9 @@
   "deskTxLess": "收起",
   "deskTxNowConfirmedBlock": "{confirmations, plural, other{已确认，{confirmations} 个确认 · 区块 {block}。}}",
   "deskTxCancelOutgoingViaBody": "{amount} EPIC，{via}。尚未支付任何款项：取消免费且一定成功。",
-  "deskTxCancelNotPostedViaBody": "{amount} EPIC，{via}。这笔付款之后仍可能完成。"
+  "deskTxCancelNotPostedViaBody": "{amount} EPIC，{via}。这笔付款之后仍可能完成。",
+  "deskTxFactCoinsUsed": "从余额扣除",
+  "deskTxFactReturned": "退回余额",
+  "deskTxNowCancelledSend": "币已退回余额。未支付任何款项。",
+  "deskTxStatusCancelledReturned": "已取消 · 币已退回"
 }

@@ -45,11 +45,11 @@
   "@deskInvNoticeUnknownAnswer": {
     "description": "Warning notice (desktop and phone): the answer to a send this install does not know arrived; LEPIC leaves it on the relay for a day for another install on the same recovery phrase, which may have made the send. Unverified: names no sender."
   },
-  "deskInvNoticeReceiveSuperseded": "Another device with this wallet took a payment this device was also receiving. Recheck balance to see it here.",
+  "deskInvNoticeReceiveSuperseded": "Another device with this wallet received a payment this device was also receiving. Recheck balance to see it here.",
   "@deskInvNoticeReceiveSuperseded": {
     "description": "Notice (desktop and phone): another install on the same recovery phrase answered the same incoming payment and the sender completed that one, so this install's copy of the receive ended. 'Recheck balance' is the name of the rescan action in Settings."
   },
-  "deskInvNoticeSendDeclined": "The recipient declined a payment. Nothing was paid, and the coins are spendable again.",
+  "deskInvNoticeSendDeclined": "The coins are back in the balance. The recipient declined the payment.",
   "@deskInvNoticeSendDeclined": {
     "description": "Warning notice (desktop and phone): the recipient declined a payment this wallet sent. The wallet has removed the payment and released its coins, so nothing in Activity shows it."
   },

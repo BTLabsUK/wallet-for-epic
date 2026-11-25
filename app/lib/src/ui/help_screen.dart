@@ -20,6 +20,7 @@ import '../tor_build.dart';
 import '../trust_ids.dart';
 import 'common.dart';
 import 'feedback_screen.dart';
+import 'devices/link_example.dart';
 import 'devices/linked_devices_screen.dart' show LinkedDevicesScreen;
 import 'devices/sync_help_phone.dart';
 import 'handshake.dart';
@@ -637,6 +638,7 @@ class _HelpTopicScreenState extends State<HelpTopicScreen> {
                         Divider(height: 1, color: t.line),
                         const SizedBox(height: 16),
                         if (topic.devices) ...[const PhoneSyncDiagram(), const SizedBox(height: 20)],
+                        if (topic.id == HelpId.linkExample) ...[const LinkExampleDiagram(), const SizedBox(height: 20)],
                         // Network modes: the picture of what each mode lets out, at the wallet's own mode.
                         if (topic.id == HelpId.modes) ...[
                           Consumer(builder: (context, ref, _) => NetworkModesDiagram(initial: ref.watch(networkModeProvider))),
@@ -817,7 +819,9 @@ enum HelpPhonePlace { receive, send, activity, outputs, contacts, invoices, sett
 const _settingsPlaces = <String, (HelpPhonePlace, Set<String>)>{
   'Security': (HelpPhonePlace.security, {'Back up recovery phrase'}),
   'Network & privacy': (HelpPhonePlace.privacyNetwork, {'Tor only', 'Node', 'Epicbox'}),
-  'This wallet': (HelpPhonePlace.wallet, {'Export wallet data', 'Recheck balance', 'Invoices', 'Linked devices'}),
+  'This wallet': (HelpPhonePlace.wallet, {'Export wallet data', 'Recheck balance', 'Invoices'}),
+  // Linked devices is a row of the Settings page itself, below Network & privacy (item 10).
+  'Linked devices': (HelpPhonePlace.linkedDevices, <String>{}),
   'Transactions': (HelpPhonePlace.transactions, {'Send defaults'}),
   'Appearance': (HelpPhonePlace.display, <String>{}),
   'About': (HelpPhonePlace.about, <String>{}),
@@ -843,8 +847,6 @@ HelpPhonePlace? helpPlaceDestination(String place) {
     final page = _settingsPlaces[parts[1]];
     if (page == null || parts.length > 3) return null;
     if (parts.length == 3 && !page.$2.contains(parts[2])) return null;
-    // Linked devices is a hub row of its own on the phone (item 10), not a row of This wallet.
-    if (parts.length == 3 && parts[2] == 'Linked devices') return HelpPhonePlace.linkedDevices;
     return page.$1;
   }
   final screen = _screenPlaces[root];

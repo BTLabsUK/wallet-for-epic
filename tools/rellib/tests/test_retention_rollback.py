@@ -173,7 +173,7 @@ class RollbackTest(Base):
         from rellib.config import Pipeline, load_scope
         pipe = Pipeline.load(os.path.join(REPO, "release/pipeline.toml"))
         ctx = {"host": Lenient({}, "host"), "path": Lenient({}, "path"), "node": "", "epicbox": "", "rel": REPO}
-        for bad_github, want in ((False, "0"), (True, "1")):
+        for bad_github, want in ((False, "1"), (True, "1")):  # GitHub's latest copy is replaced either way
             root = os.path.join(self.tmp, f"gh-{bad_github}")
             os.makedirs(root)
             for v, gh in (("26.10.23", False), ("26.10.24", bad_github)):

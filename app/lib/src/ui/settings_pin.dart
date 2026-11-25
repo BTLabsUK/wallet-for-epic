@@ -388,7 +388,7 @@ class _PassphraseHintState extends ConsumerState<_PassphraseHint> {
     final estimator = ref.read(_estimatorProvider).value;
     final text = widget.controller.text;
     if (!mounted || estimator == null || text.isEmpty) return;
-    setState(() => _time = estimator.crackTime(text));
+    setState(() => _time = crackTimeText(context.l10n, estimator.crackTime(text)));
     _announceTimer = Timer(_PassphraseHint.announceDelay - _PassphraseHint.estimateDelay, () {
       if (mounted && _time != null && _time != _announced) setState(() => _announced = _time!);
     });
@@ -405,7 +405,7 @@ class _PassphraseHintState extends ConsumerState<_PassphraseHint> {
     final small = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final line = _count == 0
         ? l.passphraseRules(minPassphraseLength)
-        : metaLine([characterCount(_count), ?_time]);
+        : metaLine([characterCount(l, _count), ?_time]);
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: 12),
       // At least a touch target high, so the info icon fits; a long rule wraps.

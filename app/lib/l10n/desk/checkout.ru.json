@@ -42,6 +42,9 @@
   "deskCoStatusWaiting": "Ждёт магазин",
   "deskCoStatusRefused": "Отклонено",
   "deskCoStatusExpired": "Истёк срок",
-  "deskCoExpiredDetail": "Срок истёк. Магазин не завершил оплату. Ваши средства снова доступны.",
-  "deskCoRefusedDetail": "Магазин отклонил эту оплату. Ваши средства снова доступны."
+  "deskCoExpiredDetail": "Монеты вернулись на баланс. Магазин не завершил оплату вовремя.",
+  "deskCoRefusedDetail": "Монеты вернулись на баланс. Магазин отклонил оплату.",
+  "deskCoStatusPosted": "Опубликован магазином",
+  "deskCoPosted": "{domain} опубликовал платёж. Ждём, когда он попадёт в блок.",
+  "deskCoPostedUnknown": "Магазин опубликовал платёж. Ждём, когда он попадёт в блок."
 }

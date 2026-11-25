@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import '../contact_note_text.dart' show contactNoteText;
 import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -828,7 +829,7 @@ class _ContactRow extends ConsumerWidget {
     final t = context.tokens;
     final l = context.l10n;
     final dim = KitType.rowSub.copyWith(color: t.dim);
-    final note = contact.note?.trim();
+    final note = contact.note == null ? null : contactNoteText(l, contact.note!).trim();
     final pairing = ref.watch(pairingSupportedProvider) ? ref.watch(contactPairingProvider(contact.id)) : null;
     // A request sent to this contact, or its code answered: Waiting until it is paired.
     final pending = pairing == null && ref.watch(pairingSupportedProvider) ? ref.watch(contactPendingPairingProvider(contact.id)) : null;

@@ -701,15 +701,27 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get txDetailsCancelledUnanswered =>
-      'Odbiorca nie odpowiedział na czas, więc portfel anulował płatność. Nic nie zostało zapłacone, a monety są znów dostępne.';
+      'Monety wróciły do salda. Odbiorca nie odpowiedział na czas.';
 
   @override
   String get txDetailsCancelledLateAnswer =>
-      'Odbiorca odpowiedział po terminie, więc portfel anulował płatność, zamiast ją dokończyć. Nic nie zostało zapłacone, a monety są znów dostępne.';
+      'Monety wróciły do salda. Odbiorca odpowiedział po terminie.';
 
   @override
   String get txDetailsCancelledRefused =>
-      'Węzeł nie przyjął jej przy żadnej publikacji, aż wygasła, więc portfel ją anulował. Monety są znów dostępne.';
+      'Monety wróciły do salda. Sieć nie przyjęła płatności przed jej wygaśnięciem.';
+
+  @override
+  String get txDetailsReorgReopened =>
+      'Ponowne potwierdzanie: niedawny blok został zastąpiony.';
+
+  @override
+  String get txDetailsReorgRecent =>
+      'Nadal w drodze. Sieć zastąpiła niedawny blok.';
+
+  @override
+  String get txDetailsCancelledReorged =>
+      'Nie wysłano: sieć zastąpiła niedawny blok, a monety tej płatności nie wróciły. Twoje saldo zostało skorygowane.';
 
   @override
   String get txDetailsDelivery => 'Doręczenie';
@@ -728,7 +740,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get txDetailsCancelledUndelivered =>
-      'Nie udało się dostarczyć płatności do odbiorcy, więc portfel od razu ją anulował. Nic nie zostało wysłane, a monety są znów dostępne.';
+      'Monety wróciły do salda. Nie udało się dostarczyć płatności.';
 
   @override
   String get txDetailsCancelledIncoming =>
@@ -758,46 +770,46 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String txDetailsCancelsAtBlock(String height) {
-    return 'Zostanie automatycznie anulowana, jeśli nie zakończy się do bloku $height.';
+    return 'Jeśli płatność nie zostanie przyjęta do bloku $height, zostanie anulowana, a monety wrócą do salda.';
   }
 
   @override
-  String txDetailsCancelsAtBlockInMinutes(String height, int minutes) {
+  String txDetailsCancelsAtBlockInMinutes(int minutes) {
     String _temp0 = intl.Intl.pluralLogic(
       minutes,
       locale: localeName,
       other: '$minutes minuty',
       many: '$minutes minut',
-      few: '$minutes minuty',
-      one: '$minutes minutę',
+      few: '$minutes minut',
+      one: '$minutes minuty',
     );
-    return 'Zostanie automatycznie anulowana, jeśli nie zakończy się do bloku $height (za około $_temp0).';
+    return 'Jeśli płatność nie zostanie przyjęta w ciągu ok. $_temp0, zostanie anulowana, a monety wrócą do salda.';
   }
 
   @override
-  String txDetailsCancelsAtBlockInHours(String height, int hours) {
+  String txDetailsCancelsAtBlockInHours(int hours) {
     String _temp0 = intl.Intl.pluralLogic(
       hours,
       locale: localeName,
       other: '$hours godziny',
       many: '$hours godzin',
-      few: '$hours godziny',
-      one: '$hours godzinę',
+      few: '$hours godzin',
+      one: '$hours godziny',
     );
-    return 'Zostanie automatycznie anulowana, jeśli nie zakończy się do bloku $height (za około $_temp0).';
+    return 'Jeśli płatność nie zostanie przyjęta w ciągu ok. $_temp0, zostanie anulowana, a monety wrócą do salda.';
   }
 
   @override
-  String txDetailsCancelsAtBlockInDays(String height, int days) {
+  String txDetailsCancelsAtBlockInDays(int days) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
       other: '$days dnia',
       many: '$days dni',
       few: '$days dni',
-      one: '$days dzień',
+      one: '$days dnia',
     );
-    return 'Zostanie automatycznie anulowana, jeśli nie zakończy się do bloku $height (za około $_temp0).';
+    return 'Jeśli płatność nie zostanie przyjęta w ciągu ok. $_temp0, zostanie anulowana, a monety wrócą do salda.';
   }
 
   @override
@@ -1202,7 +1214,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get balanceWalletHelp =>
-      'Do wydania teraz oraz płatności i reszta, które wciąż się potwierdzają, a także monety zarezerwowane dla połączonego urządzenia.';
+      'Do wydania teraz oraz płatności i reszta, które wciąż się potwierdzają, a także pieniądze odłożone na płatności połączonego urządzenia.';
 
   @override
   String get balanceSpendableNowHelp =>
@@ -2427,6 +2439,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get scanQrHint => 'Skieruj aparat na kod QR odbiorcy.';
 
   @override
+  String get devicesScanHint =>
+      'Skieruj aparat na kod QR na drugim urządzeniu.';
+
+  @override
   String get scanPhraseFoundQr =>
       'Ten kod QR zawiera frazę odzyskiwania. Zachowaj ją w tajemnicy.';
 
@@ -3642,7 +3658,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get tourPhoneDevicesText =>
-      'Ten portfel na drugim urządzeniu: każde pokazuje płatności drugiego. Eksperyment.';
+      'Używaj tego portfela na dwóch urządzeniach. Płać z dowolnego z nich; oba pokazują każdą płatność. Eksperyment.';
 
   @override
   String get tourPhoneNetworkText =>
@@ -5068,7 +5084,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskInvPayerCancelled => 'Płatność anulowana';
 
   @override
-  String get deskInvPayerCancelledText => 'Monety są odblokowane.';
+  String get deskInvPayerCancelledText => 'Monety wróciły do salda.';
 
   @override
   String get deskInvPayerDeclined => 'Faktura odrzucona. Nic nie zapłacono.';
@@ -5240,6 +5256,18 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get receiveDirectMeanwhile =>
       'Do tego czasu udostępnij adres Epicbox.';
+
+  @override
+  String get receiveDirectMeanwhileEpic1 =>
+      'Do tego czasu udostępnij adres epic1.';
+
+  @override
+  String get walletDefaultName => 'Portfel';
+
+  @override
+  String walletDefaultNameNumbered(int number) {
+    return 'Portfel $number';
+  }
 
   @override
   String get netStatusOverTor => 'przez Tor';
@@ -12062,7 +12090,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskInvNoticeReceiveSuperseded =>
-      'Inne urządzenie z tym portfelem przyjęło płatność, którą odbierało też to urządzenie. Użyj „Sprawdź saldo”, aby zobaczyć ją tutaj.';
+      'Inne urządzenie z tym portfelem odebrało płatność, którą odbierało też to urządzenie. Użyj „Sprawdź saldo”, aby zobaczyć ją tutaj.';
 
   @override
   String deskHistConflictLeadOldWallet(int n) {
@@ -15424,7 +15452,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get errorInputsSpentElsewhere =>
-      'Węzeł pokazuje te monety jako już wydane, a ten portfel ich nie wydał. Najpewniej zrobił to inny portfel z tą samą frazą odzyskiwania.';
+      'Węzeł pokazuje te monety jako już wydane, a to urządzenie ich nie wydało. Najpewniej zrobiło to inne urządzenie z tym portfelem.';
+
+  @override
+  String get errorInputsReorged =>
+      'Niedawny blok w sieci został zastąpiony. Twoja płatność zostanie zrealizowana, gdy zostanie ponownie potwierdzona, zwykle w ciągu kilku minut.';
 
   @override
   String get errorSlateTooLarge =>
@@ -15459,27 +15491,27 @@ class AppLocalizationsPl extends AppLocalizations {
   String get slReset => 'Przywrócono domyślne.';
 
   @override
-  String get txSentFromOtherWallet => 'Wysłano z innego urządzenia';
+  String get txSentFromOtherWallet => 'Zapłacono z innego urządzenia';
 
   @override
   String txSpokenSentFromOtherWallet(String amount) {
-    return 'Wysłano z innego urządzenia, $amount';
+    return 'Zapłacono z innego urządzenia, $amount';
   }
 
   @override
   String get txDetailsOtherWallet =>
-      'Wysłano z innego urządzenia z frazą odzyskiwania tego portfela. Znana jest tylko kwota.';
+      'Zapłacono z innego urządzenia z tą frazą odzyskiwania. Kwota zawiera opłatę.';
 
   @override
   String get txSentFromOtherWalletUnverified =>
-      'Wysłano z innego urządzenia · niezweryfikowane';
+      'Zapłacono z innego urządzenia · niezweryfikowane';
 
   @override
   String get txDetailsUnverified =>
       'Niezweryfikowane: na razie zgłasza to tylko węzeł. Użyj funkcji Sprawdź saldo, aby to potwierdzić.';
 
   @override
-  String get txDetailsNotKnown => 'Nieznana';
+  String get txDetailsFeeInAmount => 'Wliczona w kwotę';
 
   @override
   String get txReceivedByOtherWallet => 'Odebrano na innym urządzeniu';
@@ -15491,14 +15523,14 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get txDetailsOtherWalletIn =>
-      'Odebrano na innym urządzeniu z frazą odzyskiwania tego portfela. Znana jest tylko kwota.';
+      'Odebrano na innym urządzeniu z tą frazą odzyskiwania.';
 
   @override
   String get expLinkedDevices => 'Połączone urządzenia';
 
   @override
   String get expLinkedDevicesHint =>
-      'Ten portfel na dwóch urządzeniach: każde pokazuje płatności drugiego i wstrzymuje monety, które drugie właśnie wydaje. Funkcja eksperymentalna.';
+      'Ten portfel na dwóch urządzeniach: każde pokazuje płatności drugiego. Funkcja eksperymentalna.';
 
   @override
   String get devicesThisPhone => 'Telefon';
@@ -15559,7 +15591,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get devicesEmpty =>
-      'Przywróć ten portfel na innym urządzeniu, a potem połącz oba tutaj.';
+      'Skonfiguruj ten portfel na innym urządzeniu z tą samą frazą odzyskiwania, a potem połącz oba tutaj.';
+
+  @override
+  String get devicesEmptyLine =>
+      'Aby używać tego portfela na drugim urządzeniu, skonfiguruj go tam z tą samą frazą odzyskiwania, a potem połącz oba tutaj. Wtedy oba pokazują każdą płatność.';
 
   @override
   String get devicesLink => 'Połącz urządzenie';
@@ -15568,29 +15604,36 @@ class AppLocalizationsPl extends AppLocalizations {
   String get devicesServers => 'Serwery';
 
   @override
-  String get devicesPause => 'Wstrzymaj synchronizację';
+  String get devicesPause => 'Wstrzymaj udostępnianie';
 
   @override
   String get devicesPauseHint =>
-      'Podczas wstrzymania komunikaty czekają na serwerach do 7 dni. Tryb Tylko węzeł i Wyłącznik awaryjny też ją wstrzymują.';
+      'Podczas wstrzymania nowe płatności z jednego urządzenia nie pokazują się na drugim. Tryb Tylko węzeł i Wyłącznik awaryjny też je wstrzymują.';
 
   @override
-  String get devicesHeld => 'Wstrzymane monety';
+  String get devicesPauseInfo =>
+      'Płatności wykonane podczas wstrzymania pokażą się na drugim urządzeniu po wznowieniu udostępniania, jeśli nastąpi to w ciągu 7 dni.';
+
+  @override
+  String get devicesHeld => 'Odłożone';
 
   @override
   String devicesHeldBy(String name) {
-    return 'Wstrzymane przez płatność urządzenia $name';
+    return 'Na płatność z urządzenia $name';
   }
 
   @override
   String get devicesRelease => 'Zwolnij';
 
   @override
-  String get devicesReleaseTitle => 'Zwolnić te monety?';
+  String get txDeviceRelease => 'Zwolnij';
+
+  @override
+  String get devicesReleaseTitle => 'Zwolnić tę kwotę?';
 
   @override
   String devicesReleaseBody(String name) {
-    return 'Urządzenie $name może jeszcze kończyć tę płatność. Jeśli ją dokończy, płatność wykonana tymi monetami się nie powiedzie. Dotyczy to tylko tego urządzenia.';
+    return 'Urządzenie $name może jeszcze dokończyć tę płatność. Wtedy płatność wykonana tutaj tymi pieniędzmi się nie powiedzie; nic nie przepada. Dotyczy to tylko tego urządzenia.';
   }
 
   @override
@@ -15612,7 +15655,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String devicesRemoveBody(String name) {
-    return 'Urządzenie $name przestaje dostawać komunikaty tego portfela; monety, które tu wstrzymuje, zostają zwolnione. Z frazą odzyskiwania nadal może wydawać: jeśli może być w cudzych rękach, przenieś monety do nowego portfela.';
+    return 'To urządzenie i urządzenie $name przestają dzielić się płatnościami. Urządzenie $name nadal ma portfel i może z niego płacić. Jeśli zaginęło lub jest w cudzych rękach, przenieś pieniądze do nowego portfela.';
   }
 
   @override
@@ -15622,7 +15665,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String devicesRemovedBy(String name) {
-    return 'Urządzenie $name usunęło to urządzenie.';
+    return 'Urządzenie $name usunęło połączenie z tym urządzeniem.';
   }
 
   @override
@@ -15631,7 +15674,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get devicesMoneyNote =>
-      'Połączenie udostępnia płatności obu urządzeniom. Nie chroni monet: każde urządzenie, które ma frazę odzyskiwania, może je wydać.';
+      'Połączenie nie ogranicza portfela do tych dwóch urządzeń: każde urządzenie z frazą odzyskiwania może z niego płacić.';
+
+  @override
+  String get devicesLinkedLine =>
+      'Płatności wykonane na jednym urządzeniu widać na drugim.';
 
   @override
   String get devicesUnsupported =>
@@ -15639,7 +15686,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get linkLead =>
-      'Dla tego portfela na innym urządzeniu. Najpierw przywróć go tam z frazy odzyskiwania.';
+      'Na drugim urządzeniu otwórz „Ustawienia › Połączone urządzenia” i wybierz „Połącz urządzenie”.';
+
+  @override
+  String get linkShowLead =>
+      'Na drugim urządzeniu otwórz „Ustawienia › Połączone urządzenia”, wybierz „Połącz urządzenie” i zeskanuj ten kod QR.';
 
   @override
   String get linkShow => 'Pokaż kod QR';
@@ -15706,14 +15757,15 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get linkFailOtherWallet =>
-      'Na tym urządzeniu jest inny portfel. Łączenie wymaga tej samej frazy odzyskiwania.';
+      'Na obu urządzeniach są otwarte różne portfele. Oba potrzebują tego samego portfela, z tą samą frazą odzyskiwania.';
 
   @override
   String get linkFailOtherWalletCode =>
-      'To zaproszenie pochodzi z innego portfela. Łączenie wymaga tej samej frazy odzyskiwania.';
+      'To zaproszenie pochodzi z innego portfela. Oba urządzenia potrzebują tego samego portfela, z tą samą frazą odzyskiwania.';
 
   @override
-  String get linkFailTooMany => 'Jedno urządzenie jest już połączone.';
+  String get linkFailTooMany =>
+      'Jedno urządzenie jest już połączone. Najpierw je usuń.';
 
   @override
   String get linkFailUnreachable =>
@@ -15725,26 +15777,17 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String txDeviceMadeOn(String device) {
-    return 'Utworzona na urządzeniu $device. Szczegóły pochodzą z tamtego urządzenia; kwota i potwierdzenia z łańcucha.';
-  }
-
-  @override
-  String get txDeviceHeld =>
-      'Jej monety są wstrzymane na tym komputerze, dopóki łańcuch nie pokaże płatności albo drugie urządzenie jej nie zakończy.';
-
-  @override
   String sendHeldByDevice(String amount, String name) {
-    return '$amount EPIC jest wstrzymane przez płatność, którą wykonuje „$name”.';
+    return '$amount EPIC jest wstrzymane, gdy urządzenie $name wykonuje płatność.';
   }
 
   @override
   String get offerLinkRestore =>
-      'Ten portfel jest też na innym urządzeniu? Połącz je, aby każde widziało płatności drugiego.';
+      'Ten portfel jest też na innym urządzeniu? Połącz oba, aby oba pokazywały każdą płatność.';
 
   @override
   String get offerLinkOtherWallet =>
-      'Wykonana na innym urządzeniu z tym portfelem? Połącz tamto urządzenie, aby widzieć, komu zapłacono, i mieć na obu ten sam stan.';
+      'Wykonana na Twoim drugim urządzeniu? Połącz oba, aby oba pokazywały każdą płatność wraz ze szczegółami.';
 
   @override
   String devicesReleasedRow(String name) {
@@ -15783,7 +15826,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskDevOfferReceived =>
-      'Inne urządzenie z tym portfelem? Połącz je, aby widzieć, kto wysłał tę płatność, i mieć na obu ten sam stan.';
+      'Odebrana na Twoim drugim urządzeniu? Połącz oba, aby oba pokazywały każdą płatność wraz ze szczegółami.';
 
   @override
   String devicesEndCancelled(String name) {
@@ -15802,78 +15845,69 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String devicesEndLineCancelled(String name) {
-    return 'Urządzenie $name anulowało tę płatność. Jej monety są znów wolne.';
+    return 'Urządzenie $name anulowało tę płatność. Nic nie zapłacono; kwotę można znów wydać.';
   }
 
   @override
   String devicesEndLineExpired(String name) {
-    return 'Urządzenie $name nie dokończyło tej płatności na czas. Jej monety są znów wolne.';
+    return 'Urządzenie $name nie dokończyło tej płatności na czas. Kwotę można znów wydać.';
   }
 
   @override
   String devicesWhyNotDelivered(String name) {
-    return 'Urządzenie $name nie mogło dostarczyć jej odbiorcy. Jej monety są znów wolne.';
+    return 'Urządzenie $name nie mogło jej dostarczyć odbiorcy. Kwotę można znów wydać.';
   }
 
   @override
   String get devicesWhyRefused =>
-      'Serwer odbiorcy jej nie przyjął. Jej monety są znów wolne.';
+      'Nie dotarła do odbiorcy. Kwotę można znów wydać.';
 
   @override
-  String get devicesWhyInputsSpent => 'Jej monety zostały już wydane.';
+  String get devicesWhyInputsSpent =>
+      'Pieniądze, których użyła, zostały wcześniej wydane w innej płatności.';
 
   @override
   String devicesWhyOther(String name) {
-    return 'Urządzenie $name nie mogło jej dokończyć. Jej monety są znów wolne.';
+    return 'Urządzenie $name nie mogło jej dokończyć. Kwotę można znów wydać.';
   }
 
   @override
   String devicesStatusInfo(String name) {
-    return 'Ten status pochodzi z urządzenia $name. Ostateczny stan określa łańcuch.';
+    return 'Ten status pochodzi z urządzenia $name. Ostateczne jest to, co potwierdzi sieć.';
   }
 
   @override
   String get syncHelpOtherDevice => 'Drugie urządzenie';
 
   @override
-  String get syncHelpServer => 'Serwer';
+  String get syncHelpServer => 'Internet';
 
   @override
-  String get syncHelpChain => 'Łańcuch';
+  String get syncHelpChain => 'Sieć';
 
   @override
-  String get syncHelpStep1 => 'To urządzenie zaczyna płatność.';
+  String get syncHelpStep1 => 'Na tym urządzeniu zostaje wykonana płatność.';
 
   @override
-  String syncHelpStep2(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Zaszyfrowany komunikat idzie do obu serwerów. Odczytać go mogą tylko urządzenia.',
-      many: 'Zaszyfrowany komunikat idzie do obu serwerów. Odczytać go mogą tylko urządzenia.',
-      few: 'Zaszyfrowany komunikat idzie do obu serwerów. Odczytać go mogą tylko urządzenia.',
-      one: 'Zaszyfrowany komunikat idzie przez serwer. Odczytać go mogą tylko urządzenia.',
-    );
-    return '$_temp0';
-  }
+  String get syncHelpStep2 =>
+      'Trafia zaszyfrowana na drugie urządzenie. Odczytać ją mogą tylko te dwa urządzenia.';
 
   @override
-  String get syncHelpStep3 =>
-      'Drugie urządzenie wstrzymuje te monety i pokazuje płatność.';
+  String get syncHelpStep3 => 'Drugie urządzenie ją pokazuje.';
 
   @override
   String get syncHelpStep4 =>
-      'Łańcuch potwierdza. To on decyduje o ostatecznym stanie.';
+      'Sieć ją potwierdza. Oba urządzenia pokazują ją jako potwierdzoną.';
 
   @override
   String get syncHelpDiagram =>
-      'Jak działa synchronizacja: ten telefon zaczyna płatność; zaszyfrowany komunikat idzie przez serwer do drugiego urządzenia, które wstrzymuje te same monety; sieć ją potwierdza.';
+      'Jak działają połączone urządzenia: płatność wykonana na tym urządzeniu trafia zaszyfrowana na drugie urządzenie; drugie urządzenie ją pokazuje; sieć ją potwierdza.';
 
   @override
   String get syncHelpStatus => 'Stan na żywo';
 
   @override
-  String get syncHelpPaused => 'Synchronizacja wstrzymana';
+  String get syncHelpPaused => 'Udostępnianie wstrzymane';
 
   @override
   String get deskSetAdvConfirmations => 'Potwierdzenia';
@@ -16194,13 +16228,31 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String txMovedToDevice(String device) {
+    return 'Przeniesiono na: $device';
+  }
+
+  @override
+  String txMovedFromDevice(String device) {
+    return 'Przeniesiono z: $device';
+  }
+
+  @override
+  String txMovedWithinDevice(String device) {
+    return 'Przeniesiono w obrębie: $device';
+  }
+
+  @override
+  String get txMovedAmount => 'Przeniesiono';
+
+  @override
   String txSpokenReceivedOnDevice(String device, String amount) {
     return 'Odebrano na: $device, $amount';
   }
 
   @override
   String txDetailsDeviceIn(String device) {
-    return 'Urządzenie $device, połączone z tym portfelem, odebrało te monety.';
+    return 'Urządzenie $device odebrało tę płatność.';
   }
 
   @override
@@ -16210,7 +16262,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String txDetailsDeviceReports(String device) {
-    return 'Urządzenie $device, połączone z tym portfelem, zgłasza tę płatność. Zostanie tu policzona, gdy sieć ją potwierdzi.';
+    return 'Urządzenie $device odbiera tę płatność. Zostanie wliczona do salda, gdy sieć ją potwierdzi.';
   }
 
   @override
@@ -16709,6 +16761,94 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String passwordCharacterCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count znaku',
+      many: '$count znaków',
+      few: '$count znaki',
+      one: '$count znak',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passwordCrackUnderMinute => 'poniżej minuty do złamania';
+
+  @override
+  String passwordCrackMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'około $count minuty do złamania',
+      many: 'około $count minut do złamania',
+      few: 'około $count minut do złamania',
+      one: 'około $count minuty do złamania',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'około $count godziny do złamania',
+      many: 'około $count godzin do złamania',
+      few: 'około $count godzin do złamania',
+      one: 'około $count godziny do złamania',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'około $count dnia do złamania',
+      many: 'około $count dni do złamania',
+      few: 'około $count dni do złamania',
+      one: 'około $count dnia do złamania',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'około $count miesiąca do złamania',
+      many: 'około $count miesięcy do złamania',
+      few: 'około $count miesięcy do złamania',
+      one: 'około $count miesiąca do złamania',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackYears(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'około $countString roku do złamania',
+      many: 'około $countString lat do złamania',
+      few: 'około $countString lat do złamania',
+      one: 'około $countString roku do złamania',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passwordCrackOverThousandYears => 'ponad 1000 lat do złamania';
+
+  @override
   String get passphraseUsePinInstead => 'Użyj PIN-u';
 
   @override
@@ -16768,7 +16908,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskSlotNotPosted => 'Płatność nieopublikowana';
 
   @override
-  String get txOtherWalletMore => 'Płatności z innego portfela';
+  String get txOtherWalletMore => 'To nie Twoje urządzenie?';
 
   @override
   String get finalizeNotPostedHelp => 'Płacenie z Wyłącznika awaryjnego';
@@ -16821,7 +16961,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String txDeviceStatusHeld(String device) {
-    return 'Utworzona na urządzeniu $device. Monety są wstrzymane tutaj, dopóki łańcuch jej nie pokaże.';
+    return 'Urządzenie $device wykonuje tę płatność. Kwota jest tu odłożona, dopóki nie zostanie zrealizowana.';
   }
 
   @override
@@ -17195,7 +17335,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String linkLinkingSame(String name) {
-    return 'Urządzenie $name pokazuje te same cztery.';
+    return 'Urządzenie $name pokazuje te same cztery obrazki. Nic nie trzeba wybierać.';
   }
 
   @override
@@ -17219,7 +17359,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String linkReplaceBody(String name) {
-    return 'Nowe urządzenie prosi o połączenie. Urządzenie $name przestaje dostawać komunikaty tego portfela; monety, które tu wstrzymuje, zostają zwolnione.';
+    return 'Nowe urządzenie prosi o połączenie. Połączone może być tylko jedno, więc urządzenie $name zostałoby usunięte.';
   }
 
   @override
@@ -17232,7 +17372,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String devicesUpdateOther(String name) {
-    return 'Zaktualizuj urządzenie $name, aby ten portfel pozostał zsynchronizowany.';
+    return 'Zaktualizuj aplikację na urządzeniu $name, aby oba urządzenia nadal pokazywały każdą płatność.';
   }
 
   @override
@@ -17244,8 +17384,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get devicesAbout => 'O połączonym urządzeniu';
 
   @override
-  String get offerLinkThird =>
-      'Trzecie urządzenie ma ten portfel. Połączyć można dwa.';
+  String offerLinkThird(String name) {
+    return 'Urządzenie $name nie ma zapisu tej płatności. Trzecie urządzenie ma ten portfel. Połączyć można tylko dwa.';
+  }
 
   @override
   String devicesForwardedInvoice(String name) {
@@ -17754,7 +17895,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskSetGrpLinkedDevice => 'Połączone urządzenie';
 
   @override
-  String get deskSetGrpSync => 'Synchronizacja';
+  String get deskSetGrpSync => 'Udostępnianie';
 
   @override
   String get deskSetGrpConnection => 'Połączenie';
@@ -17996,11 +18137,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSetRowLinkDeviceHint =>
-      'Ten portfel na dwóch urządzeniach: każde pokazuje płatności drugiego.';
+      'Używaj tego portfela na dwóch urządzeniach. Płać z dowolnego z nich; oba pokazują każdą płatność.';
 
   @override
   String get deskSetRowLinkDeviceInfo =>
-      'Można połączyć jedno urządzenie. Połączone urządzenia przekazują sobie, które monety wydają, więc każde zwykle wybiera inne monety. Jeśli oba wydadzą tę samą monetę, jedna płatność przechodzi, a druga się nie udaje.';
+      'Oba urządzenia potrzebują tego samego portfela, skonfigurowanego z tą samą frazą odzyskiwania. Można połączyć jedno inne urządzenie.';
 
   @override
   String get deskSetSynLinkDevice =>
@@ -18008,10 +18149,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskSetRowPauseSyncHint =>
-      'Powiadomienia czekają na serwerach podczas pauzy.';
+      'Nowe płatności na razie nie pokazują się na drugim urządzeniu.';
 
   @override
-  String get deskSetSynPauseSync => 'synchronizacja, sync, pauza, połączone';
+  String get deskSetSynPauseSync =>
+      'synchronizacja, sync, pauza, połączone, udostępnianie';
 
   @override
   String get deskSetSynTheme =>
@@ -19896,10 +20038,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get phoneSettingsDevicesEmpty => 'Brak połączonych urządzeń';
 
   @override
-  String get phoneSettingsDevicesEmptyLine =>
-      'Przywróć ten portfel na drugim urządzeniu, a potem połącz oba tutaj. Płatności z jednego pokazują się na drugim.';
-
-  @override
   String get phoneSettingsLinkDevice => 'Połącz urządzenie';
 
   @override
@@ -20003,7 +20141,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get phoneActSealed => 'Zapieczętowana';
 
   @override
-  String get phoneActCancelledNothing => 'Anulowano, nic nie wysłano';
+  String get phoneActCancelledNothing => 'Anulowano · monety wróciły';
 
   @override
   String get phoneActReview => 'Sprawdź';
@@ -20887,7 +21025,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get phoneTxCancelledByUser =>
-      'Nic nie zapłacono, a monety znów można wydać. Jeśli płatność już dotarła, portfel odbiorcy może nadal pokazywać ją jako oczekującą.';
+      'Monety wróciły do salda. Nic nie zostało zapłacone.';
 
   @override
   String get phoneTxCancelledIncoming =>
@@ -21104,44 +21242,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get phoneBackupReminderAction => 'Zapisz teraz';
 
   @override
-  String phoneChangeWaitingFor(String amount, String name) {
-    return '$amount potwierdza się · czeka na odbiorcę: $name';
-  }
-
-  @override
-  String phoneChangeWaitingReply(String amount) {
-    return '$amount potwierdza się · czeka na odpowiedź';
-  }
-
-  @override
-  String phoneChangeWaitingReplies(String amount, int count) {
-    return '$amount potwierdza się · czeka na $count odpowiedzi';
-  }
-
-  @override
-  String phoneChangeAbout(String amount, int minutes) {
-    return '$amount potwierdza się · ok. $minutes min';
-  }
-
-  @override
-  String phoneChangeNextIn(String amount, int minutes) {
-    return '$amount potwierdza się · następne za $minutes min';
-  }
-
-  @override
-  String get phoneChangeRowReply => 'czeka na przyjęcie przez odbiorcę';
-
-  @override
-  String phoneChangeRowBlock(int minutes) {
-    return 'czeka na blok · ok. $minutes min';
-  }
-
-  @override
-  String phoneChangeRowConfirming(int minutes, int count, int target) {
-    return 'ok. $minutes min · $count z $target potwierdzeń';
-  }
-
-  @override
   String get phoneBalanceAvailableNow => 'Dostępne teraz';
 
   @override
@@ -21149,7 +21249,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String phoneBalanceChangeNote(int target) {
-    return 'Płatność wydaje całe monety. Reszta wraca i można ją wydać po $target potwierdzeniach, ok. $target min po tym, jak płatność trafi do bloku. Jeśli płatność zostanie anulowana, wraca cała kwota.';
+    return 'Płatność zużywa całe monety. Reszta wraca do salda po $target potwierdzeniach od chwili, gdy płatność trafi do bloku, czyli po ok. $target min. Jeśli płatność zostanie anulowana, wraca cała kwota.';
   }
 
   @override
@@ -21665,7 +21765,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskInvNoticeSendDeclined =>
-      'Odbiorca odrzucił płatność. Nic nie zostało zapłacone, a monety są znów dostępne.';
+      'Monety wróciły do salda. Odbiorca odrzucił płatność.';
 
   @override
   String get deskInvNoticePaymentRefused =>
@@ -21856,7 +21956,22 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskCoPaymentToUnknown => 'Płatność dla nieznanego nadawcy prośby';
 
   @override
+  String get txCheckoutMethod => 'Sklep';
+
+  @override
   String get deskCoStatusWaiting => 'Czeka na sklep';
+
+  @override
+  String get deskCoStatusPosted => 'Opublikowana przez sklep';
+
+  @override
+  String deskCoPosted(String domain) {
+    return 'Płatność opublikowana przez $domain. Czekamy, aż trafi do bloku.';
+  }
+
+  @override
+  String get deskCoPostedUnknown =>
+      'Płatność opublikowana przez sklep. Czekamy, aż trafi do bloku.';
 
   @override
   String get deskCoStatusRefused => 'Odrzucona';
@@ -21866,11 +21981,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskCoExpiredDetail =>
-      'Wygasła. Sklep nie dokończył płatności. Twoje środki są wolne.';
+      'Monety wróciły do salda. Sklep nie dokończył płatności na czas.';
 
   @override
   String get deskCoRefusedDetail =>
-      'Sklep odrzucił tę płatność. Twoje środki są wolne.';
+      'Monety wróciły do salda. Sklep odrzucił płatność.';
 
   @override
   String get deskCoCancelPayment => 'Anuluj płatność';
@@ -21886,4 +22001,282 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get deskCoRefusedCancelled =>
       'Sklep anulował tę prośbę. Twoja płatność została anulowana. Nic nie zostało zapłacone.';
+
+  @override
+  String get phoneHomeShowPrice => 'Pokaż cenę 1 EPIC';
+
+  @override
+  String get phoneHomeShowValue => 'Pokaż wartość salda';
+
+  @override
+  String get deskConBtLabsNote => 'BT Labs, twórcy tego portfela.';
+
+  @override
+  String get deskOvEmptyHintEpic1 =>
+      'Udostępnij adres epic1, aby odebrać pierwsze EPIC.';
+
+  @override
+  String deskKitPasswordShow(String keys) {
+    return 'Pokaż hasło ($keys)';
+  }
+
+  @override
+  String deskKitPasswordHide(String keys) {
+    return 'Ukryj hasło ($keys)';
+  }
+
+  @override
+  String get deskRecvCodeSwitch => 'Pokazywany adres';
+
+  @override
+  String get phoneRecvOtherCodeLine => 'Pokaż jego kod QR';
+
+  @override
+  String get deskSetAcctPayPassword => 'Pytaj o hasło przy płatnościach';
+
+  @override
+  String get deskSetAcctPayPasswordHint =>
+      'Przed każdym wysłaniem i płatnością. Tylko ten portfel.';
+
+  @override
+  String get deskSetAcctPayOffTitle => 'Płacić bez hasła?';
+
+  @override
+  String get deskSetAcctPayOffBody =>
+      'Każdy przy tym komputerze, gdy portfel jest odblokowany, może wysłać Twoje EPIC. Odblokowanie nadal wymaga hasła.';
+
+  @override
+  String get deskSetAcctPayOffKeep => 'Nadal pytaj';
+
+  @override
+  String get deskSetAcctPayOffConfirm => 'Wyłącz';
+
+  @override
+  String get phoneSettingsPayPin => 'Pytaj o PIN przy płatnościach';
+
+  @override
+  String get phoneSettingsPayPassphrase => 'Pytaj o hasło przy płatnościach';
+
+  @override
+  String get phoneSettingsPayPinLine => 'Przed każdym wysłaniem i płatnością';
+
+  @override
+  String get phoneSettingsPayOffTitle => 'Płacić bez PIN-u?';
+
+  @override
+  String get phoneSettingsPayOffTitlePassphrase => 'Płacić bez hasła?';
+
+  @override
+  String get phoneSettingsPayOffBody =>
+      'Każdy, kto trzyma ten telefon, gdy portfel jest odblokowany, może wysłać Twoje EPIC. Odblokowanie nadal wymaga PIN-u.';
+
+  @override
+  String get phoneSettingsPayOffBodyPassphrase =>
+      'Każdy, kto trzyma ten telefon, gdy portfel jest odblokowany, może wysłać Twoje EPIC. Odblokowanie nadal wymaga hasła.';
+
+  @override
+  String get phoneSettingsPayOffKeep => 'Nadal pytaj';
+
+  @override
+  String get phoneSettingsPayOffConfirm => 'Wyłącz';
+
+  @override
+  String get phoneSettingsPayOffPinReason =>
+      'Wpisz PIN, aby przestać o niego pytać przy płatnościach.';
+
+  @override
+  String get phoneSettingsPayOffPassphraseReason =>
+      'Wpisz hasło, aby przestać o nie pytać przy płatnościach.';
+
+  @override
+  String get deskSetSynPayPassword =>
+      'pin, hasło, potwierdź, wyślij, zapłać, zatwierdź, bez hasła';
+
+  @override
+  String deskInvPayerApproveTextNoPassword(String total) {
+    return '$total EPIC opuszcza ten portfel.';
+  }
+
+  @override
+  String get linkSetupTitle => 'Połącz z innym urządzeniem';
+
+  @override
+  String get linkSetupSub => 'Używaj tu także portfela z innego urządzenia';
+
+  @override
+  String get linkSetupLead =>
+      'Używaj tego samego portfela na dwóch urządzeniach, na przykład na telefonie i komputerze. Płać z każdego z nich. Oba pokazują każdą płatność.';
+
+  @override
+  String get linkSetupLimit =>
+      'Połączenie działa dla dwóch urządzeń: tego i jednego innego.';
+
+  @override
+  String get linkSetupStepsTitle => 'Kroki';
+
+  @override
+  String get linkSetupStepPhrase =>
+      'Wpisz frazę odzyskiwania portfela z drugiego urządzenia';
+
+  @override
+  String get linkSetupStepLink => 'Połącz oba urządzenia kodem QR';
+
+  @override
+  String get linkSetupPhraseLead =>
+      'To ten sam portfel, więc otwiera go ta sama fraza odzyskiwania. Drugie urządzenie pokazuje frazę w Ustawieniach.';
+
+  @override
+  String get linkSetupLater => 'Połącz później';
+
+  @override
+  String devicesLinkedTo(String name) {
+    return 'Połączony z: $name';
+  }
+
+  @override
+  String get devicesExampleDrawing =>
+      'Komputer ma Oszczędności i Wydatki. Telefon ma tylko Wydatki. Wydatki są połączone między nimi.';
+
+  @override
+  String get devicesExampleDesktop => 'Komputer';
+
+  @override
+  String get devicesExamplePhone => 'Telefon';
+
+  @override
+  String get devicesExampleSavings => 'Oszczędności';
+
+  @override
+  String get devicesExampleSpending => 'Wydatki';
+
+  @override
+  String get devicesExampleNotLinked => 'Nie połączono';
+
+  @override
+  String get devicesExampleNotHere => 'Oszczędności tu nie ma';
+
+  @override
+  String get devicesExampleLinked => 'Połączony';
+
+  @override
+  String get deskLinkSetupStepPassword => 'Wybierz hasło dla tego komputera';
+
+  @override
+  String get deskLinkSetupPasswordLead =>
+      'Odblokowuje ten portfel na tym komputerze.';
+
+  @override
+  String get deskLinkSetupStepLink => 'Połączenie';
+
+  @override
+  String get phoneLinkSetupStepPin => 'Wybierz PIN dla tego telefonu';
+
+  @override
+  String get phoneLinkSetupPinNote =>
+      'Odblokowuje ten portfel na tym telefonie.';
+
+  @override
+  String get sendWaitNotificationTitle => 'Czekam na odpowiedź do płatności';
+
+  @override
+  String get sendWaitNotificationText =>
+      'Płatność zakończy się, gdy portfel odbiorcy odpowie.';
+
+  @override
+  String get sendWaitNotificationChannel => 'Płatności czekające na odpowiedź';
+
+  @override
+  String get sendWaitingKeepOpen =>
+      'Czekam na portfel odbiorcy. Nie zamykaj aplikacji, dopóki nie potwierdzi.';
+
+  @override
+  String get txDetailsCheckingAnswer => 'Sprawdzam, czy odbiorca odpowiedział…';
+
+  @override
+  String get txDetailsAnswerCame =>
+      'Portfel odbiorcy odpowiedział. Płatność jest realizowana, więc nie można jej anulować.';
+
+  @override
+  String get deskErrInputsReorged =>
+      'Niedawny blok w sieci został zastąpiony. Twoja płatność zostanie zrealizowana, gdy zostanie ponownie potwierdzona, zwykle w ciągu kilku minut.';
+
+  @override
+  String phoneChangeInMinutes(int minutes) {
+    return 'Dostępne za ok. $minutes min';
+  }
+
+  @override
+  String phoneChangeAmountInMinutes(String amount, int minutes) {
+    return '$amount dostępne za ok. $minutes min';
+  }
+
+  @override
+  String phoneChangeAfterAnswerFrom(String name) {
+    return 'Dostępne po odpowiedzi od $name';
+  }
+
+  @override
+  String phoneChangeAmountAfterAnswerFrom(String amount, String name) {
+    return '$amount dostępne po odpowiedzi od $name';
+  }
+
+  @override
+  String get phoneChangeAfterAnswer => 'Dostępne po odpowiedzi';
+
+  @override
+  String phoneChangeAmountAfterAnswer(String amount) {
+    return '$amount dostępne po odpowiedzi';
+  }
+
+  @override
+  String phoneChangeAfterAnswers(int count) {
+    return 'Dostępne po $count odpowiedziach';
+  }
+
+  @override
+  String phoneChangeAmountAfterAnswers(String amount, int count) {
+    return '$amount dostępne po $count odpowiedziach';
+  }
+
+  @override
+  String get phoneTxCancelsAtBlock => 'Anulowanie w bloku';
+
+  @override
+  String get phoneTxCoinsUsed => 'Pobrano z salda';
+
+  @override
+  String get phoneTxReturnedToBalance => 'Wróciło do salda';
+
+  @override
+  String deskOvAvailableIn(String amount, int minutes) {
+    return '$amount do wydania za ok. $minutes min';
+  }
+
+  @override
+  String deskOvAvailableAfterAnswer(String amount) {
+    return '$amount do wydania po odpowiedzi';
+  }
+
+  @override
+  String deskSendAvailableIn(String amount, int minutes) {
+    return '$amount EPIC będzie można wysłać za ok. $minutes min.';
+  }
+
+  @override
+  String deskSendAvailableInHidden(int minutes) {
+    return 'Część salda będzie można wysłać za ok. $minutes min.';
+  }
+
+  @override
+  String get deskTxFactCoinsUsed => 'Pobrano z salda';
+
+  @override
+  String get deskTxFactReturned => 'Wróciło do salda';
+
+  @override
+  String get deskTxNowCancelledSend =>
+      'Monety wróciły do salda. Nic nie zostało zapłacone.';
+
+  @override
+  String get deskTxStatusCancelledReturned => 'Anulowana · monety wróciły';
 }

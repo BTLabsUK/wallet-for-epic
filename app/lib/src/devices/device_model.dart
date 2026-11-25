@@ -9,12 +9,15 @@ library;
 
 import 'dart:math';
 
-import '../models.dart' show DeviceEnding;
+import '../models.dart' show DeviceEnding, Epic1Via;
 import '../settings_file/host_settings.dart';
 
 /// The most devices one wallet links, this one included: this device and one linked device.
 /// Links are pairwise, so a third device would not hear the other's payments.
 const int maxLinkedDevices = 2;
+
+/// The most coins [DeviceBook.asked] and [DeviceBook.disowned] keep each.
+const int maxAskedCoins = 256;
 
 /// A device's short code: the first four characters of its id, upper case. It tells two
 /// devices of one kind apart in their default names.
@@ -300,6 +303,7 @@ class HeldPayment {
     this.why,
     this.change = const [],
     this.minedHeight,
+    this.epic1Via,
   });
 
   final String deviceId;
@@ -340,6 +344,10 @@ class HeldPayment {
 
   /// The block its [kernel] is in, as this device's lookup found it: the payment is on chain.
   final int? minedHeight;
+
+  /// How it went by epic1, as its `send` notice said: LEPIC lists an epic1 payment as a file
+  /// exchange, and only this tells the row it was an epic1 link. Null for any other payment.
+  final Epic1Via? epic1Via;
 
   /// Its coins went into another payment of the device, or another kernel spent them while its
   /// own is not on chain ([reason] [replacedReason]): it ended there, and a chain row of those
@@ -390,6 +398,7 @@ class HeldPayment {
     why: why ?? this.why,
     change: change,
     minedHeight: minedHeight ?? this.minedHeight,
+    epic1Via: epic1Via,
   );
 
   Map<String, Object?> toJson() => {
@@ -415,6 +424,7 @@ class HeldPayment {
     // Written only when known, so a record without them keeps the shape 26.10.24 wrote.
     if (change.isNotEmpty) 'change': change,
     if (minedHeight != null) 'mined': minedHeight,
+    if (epic1Via != null) 'epic1': epic1Via!.name,
   };
 
   static HeldPayment? fromJson(Object? j) {
@@ -443,6 +453,7 @@ class HeldPayment {
       why: j['why'] as String?,
       change: [for (final c in (j['change'] as List? ?? const [])) '$c'],
       minedHeight: (j['mined'] as num?)?.toInt(),
+      epic1Via: Epic1Via.values.asNameMap()[j['epic1']],
     );
   }
 }
@@ -505,6 +516,8 @@ class DeviceBook {
     this.theirReceives = const {},
     this.theirMessages = const {},
     this.heard = const {},
+    this.asked = const [],
+    this.disowned = const [],
   });
 
   /// A fresh book: a new random device id, [name] as this device's name. With [withCode] the
@@ -560,6 +573,16 @@ class DeviceBook {
   /// heard. Each shows as a pending row until the chain shows its outputs or it ends.
   final Map<String, HeardReceive> heard;
 
+  /// Coins of rows the chain check found that no notice explains (a spend or a receive of this
+  /// wallet another device made), which the linked device was asked about (`whose`): each
+  /// once. The newest [maxAskedCoins].
+  final List<String> asked;
+
+  /// Of [asked], the coins the linked device answered are not its own (`notMine`): a row of
+  /// them was made by neither device, so by a third install of the wallet. The newest
+  /// [maxAskedCoins].
+  final List<String> disowned;
+
   /// The one linked device, or null ([maxLinkedDevices]).
   LinkedDevice? get linked => devices.firstOrNull;
 
@@ -594,6 +617,8 @@ class DeviceBook {
     Map<String, List<String>>? theirReceives,
     Map<String, String>? theirMessages,
     Map<String, HeardReceive>? heard,
+    List<String>? asked,
+    List<String>? disowned,
   }) => DeviceBook(
     deviceId: deviceId,
     deviceName: deviceName ?? this.deviceName,
@@ -610,6 +635,8 @@ class DeviceBook {
     theirReceives: theirReceives ?? this.theirReceives,
     theirMessages: theirMessages ?? this.theirMessages,
     heard: heard ?? this.heard,
+    asked: asked ?? this.asked,
+    disowned: disowned ?? this.disowned,
   );
 
   /// [device] put in place of the one with its id, or added.
@@ -637,6 +664,8 @@ class DeviceBook {
     'theirReceives': theirReceives,
     'theirMessages': theirMessages,
     'heard': {for (final e in heard.entries) e.key: e.value.toJson()},
+    'asked': asked,
+    'disowned': disowned,
   };
 
   static DeviceBook? fromJson(Object? j) {
@@ -677,6 +706,8 @@ class DeviceBook {
           for (final e in m.entries)
             '${e.key}': ?HeardReceive.fromJson(e.value),
       },
+      asked: [for (final c in (j['asked'] is List ? j['asked'] as List : const [])) if (c is String) c],
+      disowned: [for (final c in (j['disowned'] is List ? j['disowned'] as List : const [])) if (c is String) c],
     );
   }
 }

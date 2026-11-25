@@ -156,5 +156,9 @@
         "example": "Bob"
       }
     }
+  },
+  "phoneRecvOtherCodeLine": "Show its QR code",
+  "@phoneRecvOtherCodeLine": {
+    "description": "Line under the other address (epic1 address or Legacy Epicbox address) in the Other ways to receive sheet. A tap shows that address as the QR code on Receive. An action: imperative."
   }
 }

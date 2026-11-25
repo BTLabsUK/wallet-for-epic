@@ -16,6 +16,8 @@ import 'package:zxcvbnm/src/matching.dart';
 import 'package:zxcvbnm/src/options.dart';
 import 'package:zxcvbnm/src/scoring.dart';
 
+import '../l10n/app_localizations.dart';
+
 /// Guesses a second an offline attacker gets against a stolen wallet file.
 ///
 /// LEPIC seals the seed with Argon2id v0x13, m = 64 MiB, t = 3, p = 1
@@ -78,33 +80,69 @@ class PasswordEstimator {
     return mostGuessableMatchSequence(used, matches).guesses;
   }
 
-  /// The time line for [password], e.g. "about 300 years to crack".
-  String crackTime(String password) => crackTimeText(guesses(password) / attackerGuessesPerSecond);
+  /// The time for [password], e.g. about 300 years; [crackTimeText] words it.
+  CrackTime crackTime(String password) => crackTimeOf(guesses(password) / attackerGuessesPerSecond);
 }
 
-/// "1 character", "14 characters".
-String characterCount(int n) => n == 1 ? '1 character' : '$n characters';
+/// "1 character", "14 characters", in the app's language.
+String characterCount(AppLocalizations l, int n) => l.passwordCharacterCount(n);
+
+/// The units a crack time is shown in.
+enum CrackUnit { minute, hour, day, month, year }
+
+/// A crack time as shown: under a minute ([unit] null), about [count] [unit]s, or more than
+/// 1,000 years ([over]).
+final class CrackTime {
+  const CrackTime.underMinute() : unit = null, count = 0, over = false;
+  const CrackTime.about(this.count, CrackUnit this.unit) : over = false;
+  const CrackTime.overThousandYears() : unit = CrackUnit.year, count = 1000, over = true;
+
+  final CrackUnit? unit;
+  final int count;
+  final bool over;
+
+  @override
+  bool operator ==(Object other) => other is CrackTime && other.unit == unit && other.count == count && other.over == over;
+
+  @override
+  int get hashCode => Object.hash(unit, count, over);
+
+  @override
+  String toString() => over ? 'CrackTime(>1000 years)' : unit == null ? 'CrackTime(<1 minute)' : 'CrackTime($count ${unit!.name})';
+}
+
+/// [t] in words: "under a minute to crack", "about 300 years to crack".
+String crackTimeText(AppLocalizations l, CrackTime t) {
+  if (t.over) return l.passwordCrackOverThousandYears;
+  return switch (t.unit) {
+    null => l.passwordCrackUnderMinute,
+    CrackUnit.minute => l.passwordCrackMinutes(t.count),
+    CrackUnit.hour => l.passwordCrackHours(t.count),
+    CrackUnit.day => l.passwordCrackDays(t.count),
+    CrackUnit.month => l.passwordCrackMonths(t.count),
+    CrackUnit.year => l.passwordCrackYears(t.count),
+  };
+}
 
 const double _minute = 60, _hour = 3600, _day = 86400, _month = 2629800, _year = 31557600;
 
 /// The displayed time for [seconds] of guessing: under a minute, about N minutes, hours, days,
-/// months or years (one significant figure), or more than 1,000 years. Rounding up to the next
-/// unit's size moves to that unit: 59.6 minutes reads "about 1 hour".
-String crackTimeText(double seconds) {
-  if (seconds.isNaN || seconds < _minute) return 'under a minute to crack';
-  if (seconds >= 1000 * _year) return 'more than 1,000 years to crack';
-  const units = [(_minute, 'minute', 60), (_hour, 'hour', 24), (_day, 'day', 30), (_month, 'month', 12), (_year, 'year', 0)];
+/// months or years (one significant figure, at most 1,000), or more than 1,000 years. Rounding
+/// up to the next unit's size moves to that unit: 59.6 minutes reads "about 1 hour".
+CrackTime crackTimeOf(double seconds) {
+  if (seconds.isNaN || seconds < _minute) return const CrackTime.underMinute();
+  if (seconds >= 1000 * _year) return const CrackTime.overThousandYears();
+  const units = [(_minute, CrackUnit.minute, 60), (_hour, CrackUnit.hour, 24), (_day, CrackUnit.day, 30), (_month, CrackUnit.month, 12), (_year, CrackUnit.year, 0)];
   for (var i = 0; i < units.length; i++) {
-    final (size, name, next) = units[i];
+    final (size, unit, next) = units[i];
     final nextSize = i + 1 < units.length ? units[i + 1].$1 : double.infinity;
     if (seconds >= nextSize) continue;
     final value = seconds / size;
     final n = _roughly(value);
-    if (next > 0 && (n >= next || value.round() >= next)) return 'about 1 ${units[i + 1].$2} to crack';
-    final shown = n >= 1000 ? '1,000' : '$n';
-    return 'about $shown ${n == 1 ? name : '${name}s'} to crack';
+    if (next > 0 && (n >= next || value.round() >= next)) return CrackTime.about(1, units[i + 1].$2);
+    return CrackTime.about(math.min(n, 1000), unit);
   }
-  return 'more than 1,000 years to crack';
+  return const CrackTime.overThousandYears();
 }
 
 /// One significant figure: 7, 30, 300. The estimate is no more precise than that.

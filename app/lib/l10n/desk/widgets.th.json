@@ -113,5 +113,7 @@
   "deskHttpLocalTitle": "เครือข่ายภายใน",
   "deskHttpLocalSwitch": "รับบนเครือข่ายภายใน",
   "deskHttpPublicTitle": "อินเทอร์เน็ต",
-  "deskHttpPublicNote": "สำหรับกระเป๋าเงินบนอินเทอร์เน็ต เราเตอร์ต้องส่งต่อพอร์ต {port} มาที่คอมพิวเตอร์เครื่องนี้"
+  "deskHttpPublicNote": "สำหรับกระเป๋าเงินบนอินเทอร์เน็ต เราเตอร์ต้องส่งต่อพอร์ต {port} มาที่คอมพิวเตอร์เครื่องนี้",
+  "deskKitPasswordShow": "แสดงรหัสผ่าน ({keys})",
+  "deskKitPasswordHide": "ซ่อนรหัสผ่าน ({keys})"
 }

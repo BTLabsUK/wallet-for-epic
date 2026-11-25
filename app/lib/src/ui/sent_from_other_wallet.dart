@@ -10,8 +10,11 @@ import '../l10n.dart';
 import 'devices/device_parts.dart';
 
 class SentFromOtherWalletOffer extends StatelessWidget {
-  const SentFromOtherWalletOffer({super.key});
+  const SentFromOtherWalletOffer({super.key, this.thirdInstall = false});
+
+  /// The linked device said the payment is none of its own ([TxEntry.thirdInstall]).
+  final bool thirdInstall;
 
   @override
-  Widget build(BuildContext context) => LinkDeviceOffer(text: context.l10n.offerLinkOtherWallet);
+  Widget build(BuildContext context) => LinkDeviceOffer(text: context.l10n.offerLinkOtherWallet, thirdInstall: thirdInstall);
 }

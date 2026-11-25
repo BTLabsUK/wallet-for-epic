@@ -1116,7 +1116,7 @@ void main() {
       expect(h.session.epicboxSends.single.amount, epic(39.992));
     });
 
-    testWidgets('Max explains when nothing is spendable, and what is on hold', (
+    testWidgets('Max is off when nothing is spendable, and the line says what is on hold', (
       tester,
     ) async {
       final h = _Harness();
@@ -1126,7 +1126,7 @@ void main() {
       expect(_available('0.0'), findsOneWidget);
       expect(find.text('+10.0\u00a0EPIC coming in'), findsOneWidget);
       await _tap(tester, find.text('Max'));
-      expect(find.textContaining('Not enough spendable EPIC'), findsOneWidget);
+      expect(_fieldText(tester, 'Amount (EPIC)'), '');
     });
 
     testWidgets('two taps on Continue and on Send make one payment', (

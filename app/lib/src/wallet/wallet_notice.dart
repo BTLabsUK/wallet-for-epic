@@ -276,6 +276,10 @@ class WalletNoticeHandler {
           logInfo('notice', 'a send is reported declined');
           await host.relist();
           if (await _cancelDeclined(n.slateId)) await host.relist();
+        case WalletNoticeKind.invoicePosted:
+          // The payee posted a payment this wallet answered (a shop's checkout request too):
+          // its row reads posted at once.
+          await host.relist();
         case WalletNoticeKind.recoveryChanged || WalletNoticeKind.deliveryChanged:
           await host.relist();
         case _:

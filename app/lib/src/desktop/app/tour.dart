@@ -273,6 +273,8 @@ Future<bool> offerDeskTour(BuildContext context) async {
     action: (label: l.deskSetHelpTourStart, run: tour.open),
     secondary: (label: l.deskAppNotNow, run: seen),
     onClose: seen,
+    // Up until answered: it follows a language switch.
+    words: (l) => (text: l.phoneTourOffer, title: null, action: l.deskSetHelpTourStart, secondary: l.deskAppNotNow),
   );
   return true;
 }

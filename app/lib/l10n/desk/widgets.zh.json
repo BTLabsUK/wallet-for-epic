@@ -113,5 +113,7 @@
   "deskHttpLocalTitle": "本地网络",
   "deskHttpLocalSwitch": "在本地网络接收",
   "deskHttpPublicTitle": "互联网",
-  "deskHttpPublicNote": "供互联网上的钱包使用。路由器需将端口 {port} 转发到这台电脑。"
+  "deskHttpPublicNote": "供互联网上的钱包使用。路由器需将端口 {port} 转发到这台电脑。",
+  "deskKitPasswordShow": "显示密码（{keys}）",
+  "deskKitPasswordHide": "隐藏密码（{keys}）"
 }

@@ -193,7 +193,7 @@ class PhoneTxRow extends ConsumerWidget {
           PhoneProgressMark(fraction: fraction),
           const SizedBox(width: 6),
           Flexible(
-            child: Text(status, maxLines: 1, overflow: TextOverflow.ellipsis, style: mono.copyWith(color: t.info)),
+            child: Text(status, maxLines: 2, overflow: TextOverflow.ellipsis, style: mono.copyWith(color: t.info)),
           ),
         ],
       );
@@ -208,11 +208,11 @@ class PhoneTxRow extends ConsumerWidget {
       sub = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // One text: the date and time first, so the ellipsis cuts the detail, not the time.
+          // One text, the date and time first; a long detail wraps to a second line.
           Flexible(
             child: Text(
               (!(sealed && !cancelled) && detail != null && detail.isNotEmpty) ? '$time · $detail' : time,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: mono.copyWith(color: t.dim),
             ),
@@ -289,8 +289,9 @@ class PhoneTxRow extends ConsumerWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        height: 26,
+                      // 26 tall for one line; a long title takes a second line rather than being cut.
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 26),
                         child: TxLabelEditor(
                           tx: tx,
                           style: KitType.rowTitle.copyWith(color: t.text),
@@ -309,7 +310,7 @@ class PhoneTxRow extends ConsumerWidget {
                                             ? ShortAddressText(counterparty, ownServer: own, style: KitType.address.copyWith(fontSize: 14))
                                             : Text(
                                                 title,
-                                                maxLines: 1,
+                                                maxLines: 2,
                                                 overflow: TextOverflow.ellipsis,
                                                 style: KitType.rowTitle.copyWith(color: cancelled ? t.dim : t.text),
                                               ),

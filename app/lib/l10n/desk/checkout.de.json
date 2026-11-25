@@ -42,6 +42,9 @@
   "deskCoStatusWaiting": "Wartet auf den Shop",
   "deskCoStatusRefused": "Abgelehnt",
   "deskCoStatusExpired": "Abgelaufen",
-  "deskCoExpiredDetail": "Abgelaufen. Der Shop hat die Zahlung nicht abgeschlossen. Ihr Guthaben ist frei verfügbar.",
-  "deskCoRefusedDetail": "Der Shop hat diese Zahlung abgelehnt. Ihr Guthaben ist frei verfügbar."
+  "deskCoExpiredDetail": "Die Coins sind wieder im Guthaben. Der Shop hat die Zahlung nicht rechtzeitig abgeschlossen.",
+  "deskCoRefusedDetail": "Die Coins sind wieder im Guthaben. Der Shop hat die Zahlung abgelehnt.",
+  "deskCoStatusPosted": "Vom Shop übertragen",
+  "deskCoPosted": "{domain} hat die Zahlung übertragen. Warten, bis sie in einen Block aufgenommen wird.",
+  "deskCoPostedUnknown": "Der Shop hat die Zahlung übertragen. Warten, bis sie in einen Block aufgenommen wird."
 }

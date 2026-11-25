@@ -7,7 +7,8 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../devices/device_ending.dart' show deviceEndingLabel;
 import '../../../l10n.dart' show localClock, localDay, localDayMonth;
-import '../../../models.dart' show DeviceEnding, Epic1Via;
+import '../../../models.dart' show DeviceEnding, Epic1Via, TxChainReplaced;
+import '../../../ui/common.dart' show moveTitle;
 import '../../../ui/via.dart';
 import '../../../ui/theme/epic1_mark.dart' show Epic1Glyph;
 import '../../../ui/epic1/epic1_sealed.dart' show Epic1SealedBadge;
@@ -26,6 +27,7 @@ export '../../data/method_names.dart' show methodLabel;
 /// Who the other side is: the contact's name, else a shortened address or the file name, else
 /// what kind of transaction it was (an epic1 exchange by its method: epic1 link, In person).
 String whoOf(AppLocalizations l, Tx t) {
+  if (t.move case final m?) return moveTitle(l, m);
   // A payment another linked device made: the row says where it came from.
   if (t.deviceName != null) return l.txSentFromDevice(t.deviceName!);
   if (t.contactName != null) return t.contactName!;
@@ -58,6 +60,8 @@ String whoOf(AppLocalizations l, Tx t) {
 /// wallet, a mining reward, another device, a scan find, a history backup).
 Via? viaOf(Tx t) {
   if (t.contactName != null || t.toSelf || t.coinbase || t.otherWallet || t.deviceName != null) return null;
+  // A shop's checkout request names its side: the shop's domain, or the unknown requester.
+  if (t.checkout != null) return null;
   final cp = t.counterparty;
   if (t.epic1Via != null && cp == null) return t.epic1Via == Epic1Via.inPerson ? Via.inPerson : Via.link;
   if (t.foundByScan && cp == null) return null;
@@ -189,6 +193,8 @@ bool whoIsAddress(Tx t) => t.deviceName == null && t.contactName == null && !t.t
 /// rewards, scan finds).
 String? methodOf(AppLocalizations l, Tx t) => t.coinbase || t.otherWallet || t.foundByScan
     ? null
+    : t.checkout != null
+    ? l.txCheckoutMethod
     : t.epic1Via != null
     ? MethodIcons.epic1Name(l, t.epic1Via!)
     : methodShortLabel(l, t.method);
@@ -200,10 +206,12 @@ String? restoredMethodOf(AppLocalizations l, Tx t, {bool short = false}) {
   return short ? methodShortLabel(l, t.method) : methodLabel(l, t.method);
 }
 
-/// How it travelled, in the details' words: through a pairing's [mailbox] Epicbox, an epic1
-/// exchange by its name, else the transport's method.
+/// How it travelled, in the details' words: through a pairing's [mailbox] Epicbox, a shop's
+/// checkout, an epic1 exchange by its name, else the transport's method.
 String methodLabelOf(AppLocalizations l, Tx t, {bool mailbox = false}) => mailbox
     ? methodLabel(l, TxMethod.epicbox)
+    : t.checkout != null
+    ? l.txCheckoutMethod
     : t.epic1Via != null
     ? MethodIcons.epic1Name(l, t.epic1Via!)
     : methodLabel(l, t.method);
@@ -232,9 +240,22 @@ Widget deskDeviceStatusInfo(AppLocalizations l, Tx t) {
   );
 }
 
-/// The state in words, with a tone for its colour.
+/// The line a chain reorganisation adds under an open payment's status ([Tx.chainReplaced]);
+/// null when it touched none or the payment has ended.
+String? deskReorgNote(AppLocalizations l, Tx t) {
+  if (t.state == TxState.cancelled || t.state == TxState.confirmed) return null;
+  return switch (t.chainReplaced) {
+    TxChainReplaced.inputsReplaced => l.deskErrInputsReorged,
+    TxChainReplaced.reopened => l.txDetailsReorgReopened,
+    TxChainReplaced.recent => l.txDetailsReorgRecent,
+    null => null,
+  };
+}
+
+/// The state in words, with a tone for its colour. A linked device's payment that failed there
+/// is a warning; one cancelled, expired or released is grey, as any cancelled payment.
 (String, ETone) statusOf(AppLocalizations l, Tx t) => t.deviceEnding != null
-    ? (deviceEndingLabel(l, t.deviceEnding!, t.deviceName ?? ''), t.deviceEnding == DeviceEnding.failed ? ETone.risk : ETone.warn)
+    ? (deviceEndingLabel(l, t.deviceEnding!, t.deviceName ?? ''), t.deviceEnding == DeviceEnding.failed ? ETone.warn : ETone.neutral)
     : t.fromBackup
     ? (l.deskTxFromBackup, ETone.neutral)
     : t.immature
@@ -244,6 +265,7 @@ Widget deskDeviceStatusInfo(AppLocalizations l, Tx t) {
         TxState.waitingRecipient when t.reportedOn => (l.historySectionPending, ETone.info),
         TxState.waitingRecipient when t.undelivered => (l.deskTxStatusUndelivered, ETone.warn),
         // A checkout payment: the shop completes it, refuses it, or lets it expire.
+        TxState.waitingRecipient when t.checkout?.posted ?? false => (l.deskCoStatusPosted, ETone.info),
         TxState.waitingRecipient when t.checkout != null => (l.deskCoStatusWaiting, ETone.info),
         TxState.cancelled when t.checkout?.refused ?? false => (l.deskCoStatusRefused, ETone.neutral),
         TxState.cancelled when t.checkout != null && isExpiryCancel(t.cancelReason) => (l.deskCoStatusExpired, ETone.neutral),
@@ -270,6 +292,7 @@ Widget deskDeviceStatusInfo(AppLocalizations l, Tx t) {
         TxState.confirming when NetGate.killSwitch => (l.lastKnownConfirming(l.deskTxStatusConfirming(t.confirmations, t.confirmationsNeeded)), ETone.info),
         TxState.confirming => (l.deskTxStatusConfirming(t.confirmations, t.confirmationsNeeded), ETone.info),
         TxState.confirmed => (t.incoming ? l.deskTxReceived : l.deskTxSent, ETone.ok),
+        TxState.cancelled when !t.incoming => (l.deskTxStatusCancelledReturned, ETone.neutral),
         TxState.cancelled => (l.deskTxStatusCancelled, ETone.neutral),
       };
 
@@ -471,7 +494,7 @@ class TxAmount extends StatelessWidget {
     // A request not paid yet is not money: neutral, no sign, "Requested".
     final asked = txAsked(tx);
     final color = off ? c.txCancelled : (asked ? c.text : (tx.incoming ? c.txReceived : c.txSent));
-    final line = asked && tx.state == TxState.waitingRecipient ? context.l10n.deskInvUnpaid : sub ?? (showFee && !tx.incoming && tx.fee > 0 ? context.l10n.deskTxFee(formatEpicL(context.l10n, tx.fee)) : null);
+    final line = asked && tx.state == TxState.waitingRecipient ? context.l10n.deskInvUnpaid : sub ?? (showFee && !tx.incoming && tx.fee > 0 && tx.move == null ? context.l10n.deskTxFee(formatEpicL(context.l10n, tx.fee)) : null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,

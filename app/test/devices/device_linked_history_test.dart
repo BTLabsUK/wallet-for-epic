@@ -191,7 +191,7 @@ void main() {
   });
 
   group('receives of the linked device', () {
-    test('one its recv notice named reads Received on it, an unknown one Received by another device', () {
+    test('one its recv notice named reads Received on it, an unknown one Received on another device', () {
       final book = _book([_hold().copyWithChange([cm(20)])], theirReceives: {'r-1': [cm(30)]});
       final rows = mergeDeviceHistory([_received('l:theirs', 30, BigInt.from(7)), _received('l:unknown', 31, BigInt.from(9))], book);
       expect(rows.singleWhere((r) => r.key == 'l:theirs').deviceName, 'Mobile P7');

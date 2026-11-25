@@ -22,10 +22,12 @@ import '../../data/pairing_state.dart' show deskInvoicesShownProvider, deskPairs
 import '../../widgets/kit.dart';
 import '../../widgets/pay_steps.dart' show DeskPaymentSteps;
 import '../../widgets/tor_chip.dart';
-import '../invoices/invoice_parts.dart' show InvButton, InvW;
 import 'epicbox_notice.dart';
 import 'tx_files_card.dart' show TxFilesCard;
 import '../epic1/link_card.dart';
+import 'receive_card.dart';
+import '../../../payment_prefs.dart' show ReceiveCode;
+import '../../../ui/theme/epic1_mark.dart' show Epic1Glyph;
 import '../settings/settings_mailboxes.dart' show deskMailboxListProvider;
 import '../../../mailboxes.dart' show noMailboxReachable;
 import '../../../ui/network_mode_text.dart' show networkModeName, statusOffByModeWord;
@@ -77,9 +79,9 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
   /// address with it in the code, as a link to copy.
   bool _askOpen = false;
 
-  /// Show as a code was pressed on the Epicbox address: it takes the epic1 code's place until
-  /// pressed again. A reopened Receive starts on epic1.
-  bool _classic = false;
+  /// The tour's shot of the Epicbox code ([RxQr.epicbox]): shown without changing the kept
+  /// choice, until one is made here.
+  bool _shotEpicbox = false;
 
   final _askAmount = TextEditingController();
   final _askNote = TextEditingController();
@@ -110,23 +112,11 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     return EpicUri.build(addr, amount: BigInt.from(amount), note: _askNote.text.trim());
   }
 
-  Widget _askBlock(String? addr) {
+  /// Ask for an amount's fields, open in the Epicbox card: the amount, the note, and what the
+  /// code holds once the amount is valid.
+  Widget _askFields(String addr) {
     final l = context.l10n;
     final ts = context.ts;
-    if (addr == null || addr.isEmpty) return const SizedBox.shrink();
-    if (!_askOpen) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: EButton(
-          key: const ValueKey('rx-ask-open'),
-          label: l.deskRecvAskOpen,
-          icon: EIcons.request,
-          size: EBtnSize.sm,
-          onPressed: () => setState(() => _askOpen = true),
-        ),
-      );
-    }
-    final link = _askLink(addr);
     final bad = _askAmount.text.trim().isNotEmpty && _askValue == null;
     return Column(
       key: const ValueKey('rx-ask'),
@@ -159,31 +149,32 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
             onChanged: (_) => setState(() {}),
           ),
         ),
-        SizedBox(height: Sp.x3),
-        if (link != null) ...[
-          Text(l.deskRecvAskHint, key: const ValueKey('rx-ask-hint'), style: ts.small),
+        if (_askLink(addr) != null) ...[
           SizedBox(height: Sp.x3),
+          Text(l.deskRecvAskHint, key: const ValueKey('rx-ask-hint'), style: ts.small),
         ],
-        Wrap(
-          spacing: Sp.x3,
-          runSpacing: Sp.x2,
-          children: [
-            ECopyButton(key: const ValueKey('rx-ask-copy'), text: link, label: l.deskRecvAskCopy, withLabel: true, kind: EBtnKind.secondary, size: EBtnSize.sm),
-            EButton.ghost(
-              key: const ValueKey('rx-ask-close'),
-              label: l.deskRecvAskClose,
-              size: EBtnSize.sm,
-              onPressed: () => setState(() {
-                _askOpen = false;
-                _askAmount.clear();
-                _askNote.clear();
-              }),
-            ),
-          ],
-        ),
       ],
     );
   }
+
+  void _closeAsk() {
+    _askOpen = false;
+    _askAmount.clear();
+    _askNote.clear();
+  }
+
+  /// Puts [code]'s address in the main card and keeps the choice (the `receiveCode` setting):
+  /// the next Receive, and the next launch, open on it.
+  void _showCode(ReceiveCode code) {
+    setState(() {
+      _shotEpicbox = false;
+      // An asked amount belongs to the Epicbox code: it goes with it.
+      if (code != ReceiveCode.epicbox) _closeAsk();
+    });
+    final settings = ref.read(deskProvider).settings;
+    if (settings.receiveCode != code) unawaited(ref.read(deskProvider.notifier).saveSettings(settings.copyWith(receiveCode: code)));
+  }
+
   final Map<TxMethod, GlobalKey> _panels = {for (final m in TxMethod.values) m: GlobalKey()};
 
   @override
@@ -191,6 +182,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     super.initState();
     final a = widget.arg;
     _args = a is ReceiveArgs ? a : null;
+    _shotEpicbox = _args?.qr == RxQr.epicbox;
     final api = ref.read(deskApiProvider);
     if (DeskFeatures.tor) {
       unawaited(
@@ -313,22 +305,27 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     final l = context.l10n;
     // The Epicbox switch off (Settings › Transactions): no address to hand out; a notice says
     // where it is turned on and that senders' payments wait at the relay meanwhile.
-    // With epic1 on, its address panel is the page's main code and the Epicbox address a
-    // compact panel among the other ways; Show as a code swaps today's Epicbox panel back in.
+    // With epic1 on, one address is the page's main card and the other a compact card that
+    // leads the other ways: the epic1 address unless the Epicbox one was chosen (the kept
+    // `receiveCode`). The main card's switch and the compact card's Show QR code swap them.
     final e1Made = ref.watch(deskEpic1OnProvider) ? ref.watch(deskEpic1PublicProvider).value : null;
     final legacy = st.settings.payments.epicbox;
-    final e1Main = e1Made != null && !(_classic && legacy);
+    final both = e1Made != null && legacy;
+    final code = _shotEpicbox ? ReceiveCode.epicbox : st.settings.receiveCode;
+    final e1Main = e1Made != null && !(code == ReceiveCode.epicbox && legacy);
+    final switcher = both ? ReceiveCodeSwitch(value: e1Main ? ReceiveCode.epic1 : ReceiveCode.epicbox, onChanged: _showCode) : null;
     final epicbox = TourTarget(
       id: 'receive-epicbox',
       child: e1Main
           ? Epic1ReceivePanel(
               made: e1Made,
               line: _epic1Line(st, status),
-              onMailboxes: _noMailbox ? () => ref.read(settingsPrefsProvider.notifier).jumpTo(SettingsJump.mailboxes) : null,
+              onMailboxes: _noMailbox ? _openMailboxes : null,
               onInvoice: _invoicesOn ? _issueInvoice : null,
+              switcher: switcher,
             )
           : legacy
-          ? _epicboxPanel(st, status, e1: e1Made?.address)
+          ? _epicboxPanel(st, status, epic1On: e1Made != null, switcher: switcher)
           : _epicboxOffNotice(nav),
     );
     // Settings › Transactions: Link · Tor's panel while its switch is on: it starts tor for payments
@@ -346,14 +343,16 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     final files = st.settings.payments.directFile || st.pendingFiles > 0
         ? TourTarget(id: 'receive-files', child: TxFilesCard(offlineNode: deskOfflineUsesNode(st)))
         : null;
+    // The side column keeps its cards and their order whichever address leads the page: the
+    // address not shown first, then the rest.
     final others = [
-      if (e1Main && legacy) _legacyPanel(st, status),
+      if (both) e1Main ? _legacyPanel(st, status) : _epic1Panel(e1Made.address, _epic1Line(st, status)),
       if (e1Made != null) const Epic1OtherWays(),
-      if (e1Main) ?files,
+      if (e1Made != null) ?files,
       if (torPanel) _torPanel(st, status),
       if (httpPanel) _httpPanel(st, status),
     ];
-    final mainFiles = e1Main ? null : files;
+    final mainFiles = e1Made != null ? null : files;
     final arriving = _arriving(st);
     Widget head({required bool inBar}) => ESectionHead(
       l.deskRecvOtherWays,
@@ -492,44 +491,36 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     );
   }
 
-  /// The address Receive does not show as a code, in one row under the shown one: what it is,
-  /// the address cut in the middle, Copy and Show QR code, which swaps the two. The label and
-  /// the address share the room the buttons leave (the label at most three fifths of it, the
-  /// address the rest), so the row fits at any width and text size and the buttons end at the
-  /// card's right edge, as the card's switch and the other cards' buttons.
+  /// The address Receive does not show as a code, in one row of its card among the other
+  /// ways: the address cut in the middle, Copy and Show QR code, which puts it in the main
+  /// card. The address takes the room the buttons leave, so the row fits at any width and text
+  /// size and the buttons end at the card's right edge.
   Widget _otherCode(String other, {required bool epic1}) {
     final l = context.l10n;
-    final ts = context.ts;
     return Row(
       key: const ValueKey('rx-other-code'),
       children: [
+        // Read out whole; the Epicbox address keeps its test id wherever it sits.
         Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) => Row(
-              children: [
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: math.max(0, box.maxWidth - Sp.x3) * 0.6),
-                  child: Text(epic1 ? l.receiveEpic1Label : l.deskRecvEpicboxAddress, style: ts.small, maxLines: 1, overflow: TextOverflow.ellipsis),
-                ),
-                SizedBox(width: math.min(Sp.x3, box.maxWidth)),
-                // Read out whole; the Epicbox address keeps its test id wherever it sits.
-                Expanded(
-                  child: TrustId(
-                    epic1 ? null : TrustIds.receiveAddress,
-                    child: Semantics(
-                      label: other,
-                      excludeSemantics: true,
-                      child: Text(shortMiddle(other, keep: 28), style: ts.mono(size: Fs.sm), maxLines: 1, overflow: TextOverflow.clip),
-                    ),
-                  ),
-                ),
-              ],
+          child: TrustId(
+            epic1 ? null : TrustIds.receiveAddress,
+            child: Semantics(
+              label: other,
+              excludeSemantics: true,
+              child: Text(shortMiddle(other, keep: 28), style: context.ts.mono(size: Fs.sm), maxLines: 1, overflow: TextOverflow.clip),
             ),
           ),
         ),
+        SizedBox(width: Sp.x2),
         ECopyButton(text: other, label: epic1 ? l.deskRecvCopyEpic1 : l.deskRecvCopyEpicbox),
         SizedBox(width: Sp.x2),
-        EButton(key: const ValueKey('rx-show-code'), label: l.deskKitQrShow, icon: EIcons.qr, size: EBtnSize.sm, onPressed: () => setState(() => _classic = !_classic)),
+        EButton(
+          key: const ValueKey('rx-show-code'),
+          label: l.deskKitQrShow,
+          icon: EIcons.qr,
+          size: EBtnSize.sm,
+          onPressed: () => _showCode(epic1 ? ReceiveCode.epic1 : ReceiveCode.epicbox),
+        ),
       ],
     );
   }
@@ -560,8 +551,44 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
 
   void _issueInvoice() => ref.read(deskNavProvider.notifier).go(DeskRoute.invoiceIssue);
 
-  /// The Legacy Epicbox address beside the epic1 panel: its switch, the address in one row
-  /// with Show as a code, and its state.
+  void _openMailboxes() => ref.read(settingsPrefsProvider.notifier).jumpTo(SettingsJump.mailboxes);
+
+  /// The epic1 address beside the Epicbox card, in the Legacy Epicbox card's place and shape:
+  /// the address in one row with Show QR code, and whether payments can arrive.
+  Widget _epic1Panel(String address, MethodLine? line) {
+    final l = context.l10n;
+    return _MethodPanel(
+      method: TxMethod.epicbox,
+      id: 'epic1',
+      icon: Epic1Glyph(size: 20.u, columns: 5, color: context.dc.dim),
+      title: l.receiveEpic1Label,
+      state: line?.state ?? EState.off,
+      switchOn: true,
+      busy: false,
+      onSwitch: null,
+      showSwitch: false,
+      grown: true,
+      small: const SizedBox.shrink(),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _otherCode(address, epic1: true),
+          SizedBox(height: Sp.x3),
+          if (line == null)
+            const Align(alignment: Alignment.centerLeft, child: ESpinner())
+          else
+            EStateLine(
+              line,
+              key: const ValueKey('e1-state'),
+              trailing: _noMailbox ? EButton.ghost(key: const ValueKey('e1-mailboxes'), label: l.deskMbTitle, size: EBtnSize.inline, onPressed: _openMailboxes) : null,
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// The Legacy Epicbox address beside the epic1 card: its switch, the address in one row
+  /// with Show QR code, and its state.
   Widget _legacyPanel(DeskState st, ServiceStatus? status) {
     const m = TxMethod.epicbox;
     final l = context.l10n;
@@ -611,9 +638,11 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     );
   }
 
-  /// Today's Epicbox panel: epic1 off, or its address swapped in by Show as a code. [e1] is the
-  /// epic1 address while epic1 is on, in one row under the code to swap back.
-  Widget _epicboxPanel(DeskState st, ServiceStatus? status, {String? e1}) {
+  /// The Epicbox address as the page's main card, in the epic1 card's shape: with epic1 off,
+  /// or chosen over the epic1 address ([switcher] then leads back). The code left, then the
+  /// address, its state with the Receiving switch, and Copy address, Ask for an amount and
+  /// Issue an invoice.
+  Widget _epicboxPanel(DeskState st, ServiceStatus? status, {required bool epic1On, Widget? switcher}) {
     const m = TxMethod.epicbox;
     final ts = context.ts;
     final l = context.l10n;
@@ -629,6 +658,10 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
         : null;
     // The Epicbox list of the settings file is empty: no server, so no address and no line.
     final noServer = ref.read(hostSettingsProvider).epicboxServers.isEmpty;
+    final title = epic1On ? l.deskSlSetupEpicboxOn : l.deskRecvEpicboxAddress;
+    final busy = _busy.contains(m) || status == null;
+    final onSwitch = status == null || net != NetBlock.none ? null : (bool v) => _toggle(m, v);
+    final shown = !noServer && addr != null && addr.isNotEmpty;
     final Widget addressBox = noServer
         ? _noEpicboxNotice()
         : addr == null
@@ -639,46 +672,60 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
             opacity: on ? 1 : 0.6,
             child: EAddress(addr, large: true, copyLabel: l.deskRecvCopyEpicbox, semanticsId: TrustIds.receiveAddress),
           );
+    final link = shown ? _askLink(addr) : null;
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l.deskRecvEpicboxIntro, style: ts.bodyDim),
-        SizedBox(height: Sp.x4),
         addressBox,
-        if (e1 != null && !noServer && addr != null && addr.isNotEmpty) ...[SizedBox(height: Sp.x3), _otherCode(e1, epic1: true)],
         if (!noServer) ...[
           SizedBox(height: Sp.x2),
           Text(l.deskRecvCheckSix, style: ts.caption),
           SizedBox(height: Sp.x4),
-          if (line == null) const Align(alignment: Alignment.centerLeft, child: ESpinner()) else EStateLine(line, key: const ValueKey('rx-state-epicbox')),
-          if (health == ServiceHealth.down) ...[SizedBox(height: Sp.x3), EpicboxDownNotice(sentence: false, status: status)],
-          // An asked amount goes in the Epicbox code; the epic1 panel asks for its own.
-          SizedBox(height: Sp.x4),
-          _askBlock(addr),
-        ],
-        if (_invoicesOn) ...[
-          SizedBox(height: Sp.x5),
-          Wrap(
-            spacing: Sp.x3,
-            runSpacing: Sp.x2,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          // The address's state and the switch that sets it, on one line.
+          Row(
             children: [
-              InvButton(
-                label: context.l10n.deskInvIssueAction,
-                icon: EIcons.request,
-                width: InvW.lg,
-                onPressed: _issueInvoice,
+              Expanded(
+                child: line == null ? const Align(alignment: Alignment.centerLeft, child: ESpinner()) : EStateLine(line, key: const ValueKey('rx-state-epicbox')),
               ),
-              Text(context.l10n.deskInvSetReceiveHint, style: ts.small),
+              SizedBox(width: Sp.x3),
+              ExcludeSemantics(child: Text(l.deskRecvReceiving, style: ts.small)),
+              SizedBox(width: Sp.x2),
+              SizedBox(
+                width: 40.u,
+                height: 24.u,
+                child: busy
+                    ? Center(child: ESpinner(size: 18.u))
+                    : ESwitch(key: ValueKey('rx-switch-${m.name}'), value: on, onChanged: onSwitch, semanticLabel: l.deskRecvSwitchLabel(title)),
+              ),
+            ],
+          ),
+          if (health == ServiceHealth.down) ...[SizedBox(height: Sp.x3), EpicboxDownNotice(sentence: false, status: status)],
+        ],
+        // An asked amount goes in the Epicbox code; the epic1 card asks for its own.
+        if (shown && _askOpen) ...[SizedBox(height: Sp.x5), _askFields(addr)],
+        if (shown || _invoicesOn) ...[
+          SizedBox(height: shown && _askOpen ? Sp.x4 : Sp.x5),
+          Wrap(
+            spacing: Sp.x2,
+            runSpacing: Sp.x2,
+            children: [
+              if (shown && _askOpen) ...[
+                ECopyButton(key: const ValueKey('rx-ask-copy'), text: link, label: l.deskRecvAskCopy, withLabel: true, kind: EBtnKind.primary, size: EBtnSize.md),
+                EButton.ghost(key: const ValueKey('rx-ask-close'), label: l.deskRecvAskClose, size: EBtnSize.md, onPressed: () => setState(_closeAsk)),
+              ] else if (shown) ...[
+                ECopyButton(key: const ValueKey('rx-copy-address'), text: addr, label: l.deskTxCopyAddress, withLabel: true, kind: EBtnKind.primary, size: EBtnSize.md),
+                EButton.ghost(key: const ValueKey('rx-ask-open'), label: l.deskRecvAskOpen, icon: EIcons.coins, size: EBtnSize.md, onPressed: () => setState(() => _askOpen = true)),
+              ],
+              if (_invoicesOn) EButton.ghost(label: l.deskInvIssueAction, icon: EIcons.request, size: EBtnSize.md, onPressed: _issueInvoice),
             ],
           ),
         ],
       ],
     );
-    final qr = addr == null || addr.isEmpty
+    final qr = !shown
         ? SizedBox(width: 184.u, height: 184.u)
         : EQrReveal(
-            address: _askLink(addr) ?? addr,
+            address: link ?? addr,
             form: QrRevealForm.covered,
             title: l.deskRecvEpicboxAddress,
             tag: tag,
@@ -686,21 +733,14 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
             // Shown from the start: no blur, no Show QR (item 17).
             fixed: true,
           );
-    return _MethodPanel(
+    return ReceiveCodeCard(
       key: _panels[m],
-      method: m,
-      title: l.deskRecvEpicboxAddress,
-      state: line?.state ?? EState.off,
-      switchOn: on,
-      busy: _busy.contains(m) || status == null,
-      onSwitch: status == null || net != NetBlock.none ? null : (v) => _toggle(m, v),
-      grown: true,
-      small: const SizedBox.shrink(),
-      body: LayoutBuilder(
-        builder: (context, box) => box.maxWidth < Lay.lg
-            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [info, SizedBox(height: Sp.x5), Align(alignment: Alignment.centerLeft, child: qr)])
-            : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: info), SizedBox(width: Sp.x6), qr]),
-      ),
+      panelKey: ValueKey('rx-panel-${m.name}'),
+      icon: EMethodIcon(m, line?.state ?? EState.off, size: 20.u),
+      title: title,
+      switcher: switcher,
+      qr: qr,
+      info: info,
     );
   }
 
@@ -867,7 +907,15 @@ class _MethodPanel extends StatelessWidget {
     required this.small,
     required this.body,
     this.showSwitch = true,
+    this.icon,
+    this.id,
   });
+
+  /// In the method's icon's place: the epic1 mark on the epic1 address's card.
+  final Widget? icon;
+
+  /// The card's name in its test keys; the method's when null.
+  final String? id;
 
   /// False for Direct over Tor: the one Tor switch is in Settings › Privacy.
   final bool showSwitch;
@@ -886,37 +934,42 @@ class _MethodPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final ts = context.ts;
     return EPanel(
-      key: ValueKey('rx-panel-${method.name}'),
+      key: ValueKey('rx-panel-${id ?? method.name}'),
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(Sp.panel, Sp.panel, Sp.panel, 0),
-            child: Row(
-              children: [
-                EMethodIcon(method, state, size: 20.u),
-                SizedBox(width: Sp.x2p5),
-                Expanded(
-                  child: Semantics(header: true, child: Text(title, style: ts.h3, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                ),
-                if (showSwitch) ...[
-                  ExcludeSemantics(child: Text(context.l10n.deskRecvReceiving, style: ts.body)),
-                  SizedBox(width: Sp.x3),
-                  SizedBox(
-                    width: 40.u,
-                    height: 24.u,
-                    child: busy
-                        ? Center(child: ESpinner(size: 18.u))
-                        : ESwitch(
-                            key: ValueKey('rx-switch-${method.name}'),
-                            value: switchOn,
-                            onChanged: onSwitch,
-                            semanticLabel: context.l10n.deskRecvSwitchLabel(title),
-                          ),
+            // As tall as the switch with or without one, so the cards below keep their place
+            // whichever card leads the column.
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: 24.u),
+              child: Row(
+                children: [
+                  icon ?? EMethodIcon(method, state, size: 20.u),
+                  SizedBox(width: Sp.x2p5),
+                  Expanded(
+                    child: Semantics(header: true, child: Text(title, style: ts.h3, maxLines: 1, overflow: TextOverflow.ellipsis)),
                   ),
+                  if (showSwitch) ...[
+                    ExcludeSemantics(child: Text(context.l10n.deskRecvReceiving, style: ts.body)),
+                    SizedBox(width: Sp.x3),
+                    SizedBox(
+                      width: 40.u,
+                      height: 24.u,
+                      child: busy
+                          ? Center(child: ESpinner(size: 18.u))
+                          : ESwitch(
+                              key: ValueKey('rx-switch-${method.name}'),
+                              value: switchOn,
+                              onChanged: onSwitch,
+                              semanticLabel: context.l10n.deskRecvSwitchLabel(title),
+                            ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           if (method != TxMethod.epicbox)

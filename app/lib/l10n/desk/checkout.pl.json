@@ -42,6 +42,9 @@
   "deskCoStatusWaiting": "Czeka na sklep",
   "deskCoStatusRefused": "Odrzucona",
   "deskCoStatusExpired": "Wygasła",
-  "deskCoExpiredDetail": "Wygasła. Sklep nie dokończył płatności. Twoje środki są wolne.",
-  "deskCoRefusedDetail": "Sklep odrzucił tę płatność. Twoje środki są wolne."
+  "deskCoExpiredDetail": "Monety wróciły do salda. Sklep nie dokończył płatności na czas.",
+  "deskCoRefusedDetail": "Monety wróciły do salda. Sklep odrzucił płatność.",
+  "deskCoStatusPosted": "Opublikowana przez sklep",
+  "deskCoPosted": "Płatność opublikowana przez {domain}. Czekamy, aż trafi do bloku.",
+  "deskCoPostedUnknown": "Płatność opublikowana przez sklep. Czekamy, aż trafi do bloku."
 }

@@ -158,16 +158,17 @@ Future<UnlockAdded> addedWallet(DeskWalletApi api, Set<String> before, String fa
   return UnlockAdded(fallback, notice: notice, password: handoff);
 }
 
-/// The name an unnamed wallet gets: "Wallet", or "Wallet 2", "Wallet 3"… (the lowest free
-/// number) when a listed wallet has the plain one (the list the app holds; none on a first run).
-String defaultWalletName(WidgetRef ref) {
+/// The name an unnamed wallet gets, in the app's language: "Wallet", or "Wallet 2", "Wallet 3"…
+/// (the lowest free number) when a listed wallet has the plain one (the list the app holds; none
+/// on a first run). It is stored as typed; wallets named before keep their names.
+String defaultWalletName(WidgetRef ref, AppLocalizations l) {
   final names = {for (final w in ref.read(deskProvider).wallets ?? const <WalletEntry>[]) w.name};
-  if (!names.contains('Wallet')) return 'Wallet'; // l10n-ok: the stored default name
+  if (!names.contains(l.walletDefaultName)) return l.walletDefaultName;
   var n = 2;
-  while (names.contains('Wallet $n')) { // l10n-ok: the stored default name
+  while (names.contains(l.walletDefaultNameNumbered(n))) {
     n++;
   }
-  return 'Wallet $n'; // l10n-ok: the stored default name
+  return l.walletDefaultNameNumbered(n);
 }
 
 /// The wallet's name as the step's title, with a pen: [fallback] ("Wallet") until one is

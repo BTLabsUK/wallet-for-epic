@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-/// "Other ways to receive" (Receive-4): the sheet that lists In person, With a file and, where
-/// the app has Tor, the Tor address, and the page each of them opens. Each page is today's card
-/// for that way, in the redesign's parts.
+/// "Other ways to receive" (Receive-4): the sheet that lists the address Receive does not show
+/// as its code (a tap swaps the two), In person, With a file and, where the app has Tor, the Tor
+/// address, and the page each of them opens. Each page is today's card for that way, in the
+/// redesign's parts.
 library;
 
 import 'package:flutter/material.dart';
@@ -33,24 +34,32 @@ import 'network_mode_text.dart';
 import 'receive_screen.dart';
 import 'request_qr_screen.dart' show openQrRequest;
 import 'settings_screen.dart';
+import 'theme/epic1_mark.dart' show Epic1Glyph;
 import 'theme/tokens.dart';
 import 'tor_ui.dart';
 import 'kit/kit_qr_glyph.dart';
 
 /// Which of the other ways are offered, from the settings and the device.
 class OtherWays {
-  const OtherWays({required this.inPerson, required this.file, required this.tor});
+  const OtherWays({this.code, required this.inPerson, required this.file, required this.tor});
 
+  /// The address Receive could show as its code instead of the one it shows; null while only
+  /// one of the two is on.
+  final ReceiveCode? code;
   final bool inPerson;
   final bool file;
   final bool tor;
 
-  bool get any => inPerson || file || tor;
+  bool get any => code != null || inPerson || file || tor;
 }
 
-/// Opens the sheet of [ways].
-Future<void> showOtherWays(BuildContext context, {required OtherWays ways}) =>
-    showKitSheet<void>(context: context, builder: (_) => _OtherWaysSheet(ways: ways));
+/// The key of the sheet's row of the other address, for tests.
+const Key receiveOtherCodeRowKey = ValueKey('receive-other-code-row');
+
+/// Opens the sheet of [ways]. [onCode] takes the address its first row was tapped for, after
+/// the sheet closed.
+Future<void> showOtherWays(BuildContext context, {required OtherWays ways, ValueChanged<ReceiveCode>? onCode}) =>
+    showKitSheet<void>(context: context, builder: (_) => _OtherWaysSheet(ways: ways, onCode: onCode));
 
 void _open(BuildContext sheetContext, Widget page) {
   final navigator = Navigator.of(sheetContext);
@@ -59,9 +68,10 @@ void _open(BuildContext sheetContext, Widget page) {
 }
 
 class _OtherWaysSheet extends ConsumerWidget {
-  const _OtherWaysSheet({required this.ways});
+  const _OtherWaysSheet({required this.ways, this.onCode});
 
   final OtherWays ways;
+  final ValueChanged<ReceiveCode>? onCode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -92,6 +102,23 @@ class _OtherWaysSheet extends ConsumerWidget {
             KitGroup(
               onSheet: true,
               children: [
+                // No chevron: it opens no page, the code on Receive changes.
+                if (ways.code case final code?)
+                  KitRow(
+                    key: receiveOtherCodeRowKey,
+                    size: KitRowSize.sheet,
+                    minHeight: 72,
+                    leading: code == ReceiveCode.epic1
+                        ? KitIconWell.child(Epic1Glyph(size: 20, columns: 5, color: t.accentText))
+                        : KitIconWell(MethodIcons.of(MethodKind.epicbox), color: t.accentText),
+                    title: code == ReceiveCode.epic1 ? l.receiveEpic1Label : l.deskSlSetupEpicboxOn,
+                    subtitle: l.phoneRecvOtherCodeLine,
+                    semanticsId: TrustIds.receiveOtherCode,
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      onCode?.call(code);
+                    },
+                  ),
                 if (ways.inPerson)
                   KitRow(
                     size: KitRowSize.sheet,
@@ -233,6 +260,7 @@ class ReceiveTorPage extends ConsumerWidget {
     final offline = offlineBlock.byMode;
     final offlineNote = NetBlockNote(offlineBlock, line: l.receiveLinkOffMode(networkModeName(l, ref.watch(networkModeProvider))));
     final dim = KitType.body.copyWith(color: t.dim);
+    final epic1 = ref.watch(epic1OnProvider);
     final List<Widget> body;
     if (!payments.linkTor) {
       // Link · Tor off: the reason and its Turn on.
@@ -253,9 +281,10 @@ class ReceiveTorPage extends ConsumerWidget {
       // Offline either.
       body = [
         Text(l.receiveDirectNeedsTor, textAlign: TextAlign.center, style: KitType.body.copyWith(color: t.text)),
-        if (payments.epicbox && !offline) ...[
+        // The address to share meanwhile: epic1 when it is on, else the legacy Epicbox one.
+        if ((epic1 || payments.epicbox) && !offline) ...[
           const SizedBox(height: 6),
-          Text(l.receiveDirectMeanwhile, textAlign: TextAlign.center, style: KitType.rowSub.copyWith(color: t.dim)),
+          Text(epic1 ? l.receiveDirectMeanwhileEpic1 : l.receiveDirectMeanwhile, textAlign: TextAlign.center, style: KitType.rowSub.copyWith(color: t.dim)),
         ],
         if (!offline) ...[
           const SizedBox(height: 16),

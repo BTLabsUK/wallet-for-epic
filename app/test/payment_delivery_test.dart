@@ -215,6 +215,7 @@ void main() {
       (CancelReason.expiry, _l.txDetailsCancelledUnanswered),
       (CancelReason.expiryNotMined, _l.txDetailsCancelledNotOnChain),
       (CancelReason.expiryRefused, _l.txDetailsCancelledRefused),
+      (CancelReason.expiryReorged, _l.txDetailsCancelledReorged),
     ]) {
       testWidgets('an expired send says why: ${reason.name}', (tester) async {
         await _desk(

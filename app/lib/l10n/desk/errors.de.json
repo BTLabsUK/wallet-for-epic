@@ -136,6 +136,7 @@
   "deskErrRelayNoAnswer": "{relay} hat nicht geantwortet.",
   "deskErrRelayRefused": "{relay} hat sie abgewiesen.",
   "deskErrInputsSpentElsewhere": "Der Node zeigt diese Coins schon als ausgegeben, und diese Wallet hat sie nicht ausgegeben. Wahrscheinlich hat das eine andere Wallet mit derselben Wiederherstellungsphrase getan.",
+  "deskErrInputsReorged": "Ein aktueller Block im Netzwerk wurde ersetzt. Ihre Zahlung wird abgeschlossen, sobald sie erneut bestätigt ist, meist innerhalb weniger Minuten.",
   "deskErrMacKeychain": "macOS hat der App nicht erlaubt, ihre gespeicherten Daten im Schlüsselbund zu lesen. Beenden Sie BT Wallet und öffnen Sie es erneut; falls macOS fragt, geben Sie das Anmeldepasswort des Mac ein und wählen Sie „Immer erlauben“.",
   "deskErrKeyMissing": "Die Dateien von {name} sind auf diesem Computer, aber der Schlüssel, der sie öffnet, fehlt im sicheren Speicher (auf einem Mac im Schlüsselbund). Geben Sie die Wiederherstellungsphrase der Wallet ein, um sie wieder zu öffnen; der Verlauf bleibt erhalten."
 }

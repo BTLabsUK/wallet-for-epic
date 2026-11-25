@@ -73,7 +73,7 @@ void main() {
     test('the phone and the desktop share the structure and most of the words', () {
       final phone = helpTopics(3, platform: HelpPlatform.phone);
       final desk = helpTopics(3, platform: HelpPlatform.desktop);
-      expect(desk, hasLength(32));
+      expect(desk, hasLength(33));
       // The phone adds "What an address looks like" (and its own QR and passphrase topics)
       // and keeps every desktop id but the desktop-only Home, status bar, folder cleanup, local node
       // and its fit check.
@@ -140,6 +140,21 @@ void main() {
       expect(noTor.body.firstWhere((b) => b.kind == HelpBlockKind.ul).items, hasLength(3));
     });
 
+    test('the other device topics give the plain answer first and the details under For advanced users', () {
+      for (final platform in HelpPlatform.values) {
+        final topics = helpTopics(3, platform: platform);
+        final other = topics.firstWhere((t) => t.id == HelpId.otherWallet);
+        expect(other.title, 'Payments from another device');
+        expect([for (final b in other.body) if (b.kind == HelpBlockKind.h) b.text], ['For advanced users']);
+        expect(other.bodyText, contains('Received on another device'));
+        expect(other.bodyText, isNot(contains('Received by another device')));
+        final linked = topics.firstWhere((t) => t.id == HelpId.linkedDevices);
+        expect([for (final b in linked.body) if (b.kind == HelpBlockKind.h) b.text], ['What changes', 'For advanced users', 'Security', 'Limits']);
+        expect(linked.body[1].kind, HelpBlockKind.ol, reason: 'the steps come right after the first paragraph');
+        expect(linked.bodyText, isNot(contains('under the device')));
+      }
+    });
+
     test('search matches every word, in any field', () {
       final topics = helpTopics(3, platform: HelpPlatform.phone);
       expect(helpQueryWords('  Locked  CHANGE '), ['locked', 'change']);
@@ -187,7 +202,7 @@ void main() {
       await tester.tap(find.text(trouble));
       await tester.pumpAndSettle();
       await _see(tester, find.text(trouble));
-      await tester.scrollUntilVisible(find.text('Payments by another wallet'), 300, scrollable: _list.last);
+      await tester.scrollUntilVisible(find.text('Payments from another device'), 300, scrollable: _list.last);
     });
 
     testWidgets('search narrows the list and marks the words; no match says so', (tester) async {

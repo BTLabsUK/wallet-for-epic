@@ -91,12 +91,20 @@ class WalletVault {
     required this.biometrics,
     required this.service,
     LegacyFiles? legacyFiles,
-  }) : _legacyFiles = legacyFiles ?? setAsideLegacyWalletFiles;
+    Future<void> Function()? beforeOpen,
+  }) : _legacyFiles = legacyFiles ?? setAsideLegacyWalletFiles,
+       // A named parameter cannot be private.
+       // ignore: prefer_initializing_formals
+       _beforeOpen = beforeOpen;
 
   final SecretStore store;
   final BiometricStore biometrics;
   final WalletService service;
   final LegacyFiles _legacyFiles;
+
+  /// Runs before any open or create: closes a session still held after the lock, so two never
+  /// hold the same wallet files.
+  final Future<void> Function()? _beforeOpen;
 
   String _key(Chain chain, String name) => 'wallet.${chain.name}.$name';
 
@@ -141,6 +149,7 @@ class WalletVault {
         message: 'a wallet or its sealed text exists',
       );
     }
+    await _beforeOpen?.call();
     // Flags of an earlier wallet on this chain would describe the new one.
     await _clearFlags(config.chain);
     final created = await service.createWithPin(
@@ -209,6 +218,7 @@ class WalletVault {
   /// Opens the wallet with [pin]. Throws [PinRejected] for a wrong PIN.
   Future<WalletSession> unlock(WalletConfig config, String pin) async {
     final sealed = await _sealed(config.chain);
+    await _beforeOpen?.call();
     return _pinCall(
       config,
       () => service.openWithPin(config: config, pin: pin, sealedPassword: sealed),
@@ -220,6 +230,7 @@ class WalletVault {
   /// the counting are [unlock]'s.
   Future<WalletSession> startOver(WalletConfig config, String pin) async {
     final sealed = await _sealed(config.chain);
+    await _beforeOpen?.call();
     return _pinCall(
       config,
       () => service.startOverWithPin(config: config, pin: pin, sealedPassword: sealed),
@@ -392,6 +403,17 @@ class WalletVault {
     }
   }
 
+  /// Whether payments of [chain]'s wallet ask the PIN (Settings › Security). On unless the
+  /// user turned it off: the warning and one PIN check come first ([setPaymentsAskPin]).
+  Future<bool> paymentsAskPin(Chain chain) async =>
+      await store.read(_key(chain, 'payNoPin')) != '1';
+
+  /// Turns the PIN on payments of [chain]'s wallet on or off. Unlocking, the recovery phrase,
+  /// a new PIN and deleting the wallet ask it either way.
+  Future<void> setPaymentsAskPin(Chain chain, bool ask) => ask
+      ? store.delete(_key(chain, 'payNoPin'))
+      : store.write(_key(chain, 'payNoPin'), '1');
+
   Future<bool> isBackedUp(Chain chain) async =>
       await store.read(_key(chain, 'backedUp')) == '1';
 
@@ -411,6 +433,7 @@ class WalletVault {
       'backedUp',
       'pinPassphrase',
       'pinPassphraseEver',
+      'payNoPin',
       'backupCardDismissed', // home's former recovery phrase card, still on older installs
       'backupNoticeAt', // when the recovery phrase reminder was closed (home_slot.dart)
     ]) {

@@ -331,6 +331,18 @@ void main() {
     });
   });
 
+  test('an incoming payment a reorganisation reopened is confirming, not waiting for its sender', () {
+    final reopened = fakeTx(
+      slateId: 'reopened',
+      kind: TxKind.received,
+      status: TxStatus.awaitingConfirmation,
+      chainReplaced: TxChainReplaced.reopened,
+    );
+    expect(txPhase(reopened, _tip), TxPhase.confirming);
+    final plain = fakeTx(slateId: 'plain', kind: TxKind.received, status: TxStatus.awaitingConfirmation);
+    expect(txPhase(plain, _tip), TxPhase.waitingSender);
+  });
+
   group('waiting', () {
     // Waiting shows in the status line (the hourglass), not on the tile: a moving fragment on a
     // static square read as a glitch. The tile is the hairline and nothing turns.

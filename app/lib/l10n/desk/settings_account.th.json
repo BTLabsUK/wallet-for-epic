@@ -23,6 +23,12 @@
   "deskSetAcctFolderNotFound": "ไม่พบโฟลเดอร์",
   "deskSetAcctCopyPath": "คัดลอกพาธ: {title}",
   "deskSetAcctAutoLockHint": "ล็อกกระเป๋าเงินเมื่อไม่มีการกดแป้นหรือขยับเมาส์ตามเวลานี้ ถ้าเลือก ไม่ล็อก จะล็อกได้ด้วย ล็อกกระเป๋าเงิน เท่านั้น ทุกกระเป๋าเงิน",
+  "deskSetAcctPayPassword": "ถามรหัสผ่านเมื่อชำระเงิน",
+  "deskSetAcctPayPasswordHint": "ก่อนการส่งหรือชำระเงินทุกครั้ง เฉพาะกระเป๋าเงินนี้",
+  "deskSetAcctPayOffTitle": "ชำระเงินโดยไม่ใช้รหัสผ่าน?",
+  "deskSetAcctPayOffBody": "ใครก็ตามที่ใช้คอมพิวเตอร์เครื่องนี้ขณะกระเป๋าเงินปลดล็อกอยู่ สามารถส่ง EPIC ของคุณได้ การปลดล็อกยังต้องใช้รหัสผ่านเหมือนเดิม",
+  "deskSetAcctPayOffKeep": "ถามต่อไป",
+  "deskSetAcctPayOffConfirm": "ปิด",
   "deskSetAcctBackup": "สำรองข้อมูล",
   "deskSetAcctBalance": "ยอดคงเหลือ",
   "deskSetAcctRemove": "ลบ"

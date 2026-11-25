@@ -209,7 +209,11 @@
   },
   "deskOvEmptyHint": "Share the Epicbox address to receive the first EPIC.",
   "@deskOvEmptyHint": {
-    "description": "Text under the balance of an empty wallet."
+    "description": "Text under the balance of an empty wallet while epic1 is off (Settings › Transactions): the legacy Epicbox address is the one to share."
+  },
+  "deskOvEmptyHintEpic1": "Share the epic1 address to receive the first EPIC.",
+  "@deskOvEmptyHintEpic1": {
+    "description": "Text under the balance of an empty wallet: the epic1 address (shown first on Receive) is the one to share."
   },
   "deskOvFiatNote": "  whole balance",
   "@deskOvFiatNote": {
@@ -472,6 +476,30 @@
       "name": {
         "type": "String",
         "example": "Tom"
+      }
+    }
+  },
+  "deskOvAvailableIn": "{amount} available in about {minutes} min",
+  "@deskOvAvailableIn": {
+    "description": "Line under Overview's big balance: the change of this wallet's own sends (in a block, or finalized and on its way to one), spendable again in about this many minutes. Never call it confirming. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522 EPIC"
+      },
+      "minutes": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "deskOvAvailableAfterAnswer": "{amount} available after the answer",
+  "@deskOvAvailableAfterAnswer": {
+    "description": "Line under Overview's big balance: the change of this wallet's own sends that wait for the recipient's answer; spendable again once the payment completes. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522 EPIC"
       }
     }
   }

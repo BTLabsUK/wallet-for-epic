@@ -38,5 +38,6 @@
   "deskRecvSignTitle": "Podpisz plik płatności",
   "deskRecvOpen": "Otwórz",
   "deskRecvFinalizeTitle": "Sfinalizuj plik odpowiedzi",
-  "deskRecvSwitchLabel": "{title}, odbieranie"
+  "deskRecvSwitchLabel": "{title}, odbieranie",
+  "deskRecvCodeSwitch": "Pokazywany adres"
 }

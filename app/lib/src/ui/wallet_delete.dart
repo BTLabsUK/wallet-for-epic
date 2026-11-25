@@ -12,6 +12,7 @@ import '../errors.dart';
 import '../l10n.dart';
 import '../providers.dart';
 import '../restore_scan.dart';
+import '../send_wait.dart' show sendWaitProvider;
 import '../settings.dart';
 import '../slate_files.dart';
 import '../wallet_service.dart';
@@ -38,6 +39,8 @@ Future<void> deleteWalletEverywhere(
   bool stopScan = false,
   void Function(DeleteStep step)? onStep,
 }) async {
+  // A session the lock handed on (send_wait.dart) holds the wallet's files: closed first.
+  await ref.read(sendWaitProvider.notifier).release('delete');
   final restoreScan = ref.read(restoreScanProvider.notifier);
   // Held until the wallet is gone, so the stopped restore scan does not start again.
   restoreScan.hold();

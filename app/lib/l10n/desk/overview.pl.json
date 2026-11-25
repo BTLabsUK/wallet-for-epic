@@ -77,5 +77,8 @@
   "deskHomeFee": "Opłata {fee} · Saldo po: {after}",
   "deskHomeMessage": "Wiadomość: {text}",
   "deskHomeRequestsOff": "Faktury są wyłączone.",
-  "deskHomeNotPayer": "{name} nie ma sparowanego portfela, do którego można wysłać prośbę. Prośba otworzy się bez płacącego."
+  "deskHomeNotPayer": "{name} nie ma sparowanego portfela, do którego można wysłać prośbę. Prośba otworzy się bez płacącego.",
+  "deskOvEmptyHintEpic1": "Udostępnij adres epic1, aby odebrać pierwsze EPIC.",
+  "deskOvAvailableIn": "{amount} do wydania za ok. {minutes} min",
+  "deskOvAvailableAfterAnswer": "{amount} do wydania po odpowiedzi"
 }

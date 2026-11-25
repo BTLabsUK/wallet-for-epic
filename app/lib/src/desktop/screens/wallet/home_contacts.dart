@@ -3,6 +3,7 @@
 /// payment. Nothing while there are no contacts: their own page says how to add one.
 library;
 
+import '../../../contact_note_text.dart' show contactNoteText;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -68,7 +69,7 @@ class HomeContacts extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(x.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts.strong),
-                              if ((x.note ?? '').isNotEmpty) Text(x.note!, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts.small),
+                              if ((x.note ?? '').isNotEmpty) Text(contactNoteText(l, x.note!), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts.small),
                             ],
                           ),
                         ),

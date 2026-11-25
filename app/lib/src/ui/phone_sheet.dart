@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'package:flutter/material.dart';
 
+import '../l10n.dart';
 import 'phone_motion.dart';
 import 'kit/kit_sheet.dart' show KitGrabber;
 import 'kit/kit_tokens.dart' show Kit;
@@ -11,7 +12,8 @@ import 'notices.dart' show NoticeScope;
 /// half under it. `useSafeArea` only keeps the top inset. With the keyboard open the inset is
 /// already zero, and a sheet that pads for the keyboard itself keeps doing so. [showDragHandle]
 /// draws the redesign's [KitGrabber] (`.sheet` 10 + `.grab` 5 + 16) instead of Material's 48 band.
-/// A notice raised by what the user does in the sheet shows over it ([NoticeScope]).
+/// A notice raised by what the user does in the sheet shows over it ([NoticeScope]). A screen
+/// reader names the dimmed background Close.
 Future<T?> showPhoneSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -30,6 +32,9 @@ Future<T?> showPhoneSheet<T>({
   showDragHandle: false,
   sheetAnimationStyle: phoneSheetAnimation(),
   isDismissible: isDismissible,
+  // What a screen reader says on the dimmed background, which closes the sheet: Close, as on
+  // the desktop's dialogs (Material's own is the English "Scrim").
+  barrierLabel: context.l10n.commonClose,
   enableDrag: enableDrag,
   backgroundColor: backgroundColor,
   shape: shape,

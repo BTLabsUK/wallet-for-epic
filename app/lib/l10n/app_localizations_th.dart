@@ -658,15 +658,27 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get txDetailsCancelledUnanswered =>
-      'ผู้รับไม่ตอบภายในเวลาที่กำหนด กระเป๋าเงินจึงยกเลิก ไม่มีการชำระเงิน และเหรียญกลับมาใช้ได้แล้ว';
+      'เหรียญกลับเข้ายอดคงเหลือแล้ว ผู้รับไม่ตอบภายในเวลาที่กำหนด';
 
   @override
   String get txDetailsCancelledLateAnswer =>
-      'ผู้รับตอบหลังครบกำหนดเวลา กระเป๋าเงินจึงยกเลิกแทนการทำรายการให้เสร็จ ไม่มีการชำระเงิน และเหรียญกลับมาใช้ได้แล้ว';
+      'เหรียญกลับเข้ายอดคงเหลือแล้ว ผู้รับตอบหลังครบกำหนดเวลา';
 
   @override
   String get txDetailsCancelledRefused =>
-      'โหนดปฏิเสธทุกครั้งที่ส่งเข้าเครือข่ายจนหมดอายุ กระเป๋าเงินจึงยกเลิก เหรียญกลับมาใช้ได้แล้ว';
+      'เหรียญกลับเข้ายอดคงเหลือแล้ว เครือข่ายไม่รับการชำระเงินก่อนหมดอายุ';
+
+  @override
+  String get txDetailsReorgReopened =>
+      'กำลังยืนยันอีกครั้ง: บล็อกล่าสุดถูกแทนที่';
+
+  @override
+  String get txDetailsReorgRecent =>
+      'ยังอยู่ระหว่างทาง เครือข่ายแทนที่บล็อกล่าสุด';
+
+  @override
+  String get txDetailsCancelledReorged =>
+      'ไม่ได้ส่ง: เครือข่ายแทนที่บล็อกล่าสุด และเหรียญของการชำระเงินนี้ไม่กลับมา ยอดคงเหลือของคุณได้รับการแก้ไขแล้ว';
 
   @override
   String get txDetailsDelivery => 'การนำส่ง';
@@ -685,7 +697,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get txDetailsCancelledUndelivered =>
-      'ส่งถึงผู้รับไม่ได้ กระเป๋าเงินจึงยกเลิกทันที ไม่ได้ส่งสิ่งใด และเหรียญกลับมาใช้ได้แล้ว';
+      'เหรียญกลับเข้ายอดคงเหลือแล้ว ส่งการชำระเงินไม่สำเร็จ';
 
   @override
   String get txDetailsCancelledIncoming =>
@@ -715,37 +727,37 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String txDetailsCancelsAtBlock(String height) {
-    return 'ยกเลิกอัตโนมัติถ้าไม่สำเร็จภายในบล็อก $height';
+    return 'หากไม่ได้รับการยอมรับภายในบล็อก $height จะถูกยกเลิกและเหรียญจะกลับเข้ายอดคงเหลือ';
   }
 
   @override
-  String txDetailsCancelsAtBlockInMinutes(String height, int minutes) {
+  String txDetailsCancelsAtBlockInMinutes(int minutes) {
     String _temp0 = intl.Intl.pluralLogic(
       minutes,
       locale: localeName,
       other: '$minutes นาที',
     );
-    return 'ยกเลิกอัตโนมัติถ้าไม่สำเร็จภายในบล็อก $height (อีกประมาณ $_temp0)';
+    return 'หากไม่ได้รับการยอมรับภายในประมาณ $_temp0 จะถูกยกเลิกและเหรียญจะกลับเข้ายอดคงเหลือ';
   }
 
   @override
-  String txDetailsCancelsAtBlockInHours(String height, int hours) {
+  String txDetailsCancelsAtBlockInHours(int hours) {
     String _temp0 = intl.Intl.pluralLogic(
       hours,
       locale: localeName,
       other: '$hours ชั่วโมง',
     );
-    return 'ยกเลิกอัตโนมัติถ้าไม่สำเร็จภายในบล็อก $height (อีกประมาณ $_temp0)';
+    return 'หากไม่ได้รับการยอมรับภายในประมาณ $_temp0 จะถูกยกเลิกและเหรียญจะกลับเข้ายอดคงเหลือ';
   }
 
   @override
-  String txDetailsCancelsAtBlockInDays(String height, int days) {
+  String txDetailsCancelsAtBlockInDays(int days) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
       other: '$days วัน',
     );
-    return 'ยกเลิกอัตโนมัติถ้าไม่สำเร็จภายในบล็อก $height (อีกประมาณ $_temp0)';
+    return 'หากไม่ได้รับการยอมรับภายในประมาณ $_temp0 จะถูกยกเลิกและเหรียญจะกลับเข้ายอดคงเหลือ';
   }
 
   @override
@@ -1139,7 +1151,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get balanceWalletHelp =>
-      'ยอดที่ใช้ได้ตอนนี้ รวมกับการชำระเงินและเงินทอนที่กำลังยืนยัน และเหรียญที่พักไว้ให้อุปกรณ์ที่เชื่อมโยง';
+      'ยอดที่ใช้ได้ตอนนี้ รวมกับการชำระเงินและเงินทอนที่กำลังยืนยัน และเงินที่พักไว้สำหรับการชำระเงินของอุปกรณ์ที่เชื่อมโยง';
 
   @override
   String get balanceSpendableNowHelp =>
@@ -2291,6 +2303,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get scanQrHint => 'หันกล้องไปที่โค้ด QR ของผู้รับ';
+
+  @override
+  String get devicesScanHint =>
+      'หันกล้องไปที่โค้ด QR บนอุปกรณ์อีกเครื่องของคุณ';
 
   @override
   String get scanPhraseFoundQr => 'โค้ด QR นี้มีวลีกู้คืน เก็บไว้เป็นความลับ';
@@ -3467,7 +3483,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get tourPhoneDevicesText =>
-      'กระเป๋าเงินนี้บนอุปกรณ์เครื่องที่สอง: แต่ละเครื่องแสดงการชำระเงินของอีกเครื่อง เป็นการทดลอง';
+      'ใช้กระเป๋าเงินนี้บนสองอุปกรณ์ จ่ายจากเครื่องไหนก็ได้ ทั้งสองเครื่องแสดงทุกการชำระเงิน เป็นการทดลอง';
 
   @override
   String get tourPhoneNetworkText =>
@@ -4823,7 +4839,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskInvPayerCancelled => 'ยกเลิกการชำระเงินแล้ว';
 
   @override
-  String get deskInvPayerCancelledText => 'ปลดล็อกเหรียญแล้ว';
+  String get deskInvPayerCancelledText => 'เหรียญกลับเข้ายอดคงเหลือแล้ว';
 
   @override
   String get deskInvPayerDeclined => 'ปฏิเสธใบแจ้งหนี้แล้ว ไม่มีการชำระเงิน';
@@ -4990,6 +5006,17 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get receiveDirectMeanwhile => 'ระหว่างนี้ให้แชร์ที่อยู่ Epicbox';
+
+  @override
+  String get receiveDirectMeanwhileEpic1 => 'ระหว่างนี้ให้แชร์ที่อยู่ epic1';
+
+  @override
+  String get walletDefaultName => 'กระเป๋าเงิน';
+
+  @override
+  String walletDefaultNameNumbered(int number) {
+    return 'กระเป๋าเงิน $number';
+  }
 
   @override
   String get netStatusOverTor => 'ผ่าน Tor';
@@ -11418,7 +11445,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskInvNoticeReceiveSuperseded =>
-      'อุปกรณ์อีกเครื่องที่ใช้กระเป๋าเงินนี้รับการชำระเงินที่อุปกรณ์นี้กำลังรับอยู่ด้วยไปแล้ว ใช้ ตรวจยอดใหม่ เพื่อดูที่นี่';
+      'อุปกรณ์อีกเครื่องที่ใช้กระเป๋าเงินนี้ได้รับการชำระเงินที่อุปกรณ์นี้กำลังรับอยู่ด้วยแล้ว ใช้ ตรวจยอดใหม่ เพื่อดูที่นี่';
 
   @override
   String deskHistConflictLeadOldWallet(int n) {
@@ -14605,7 +14632,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get errorInputsSpentElsewhere =>
-      'โหนดแสดงว่าเหรียญเหล่านี้ถูกใช้ไปแล้ว และกระเป๋าเงินนี้ไม่ได้ใช้ เป็นไปได้มากว่ากระเป๋าเงินอื่นที่ใช้วลีกู้คืนเดียวกันใช้ไป';
+      'โหนดแสดงว่าเหรียญเหล่านี้ถูกใช้ไปแล้ว และอุปกรณ์นี้ไม่ได้ใช้ เป็นไปได้มากว่าอุปกรณ์อื่นที่มีกระเป๋าเงินนี้ใช้ไป';
+
+  @override
+  String get errorInputsReorged =>
+      'บล็อกล่าสุดในเครือข่ายถูกแทนที่ การชำระเงินของคุณจะสำเร็จเมื่อได้รับการยืนยันอีกครั้ง โดยปกติภายในไม่กี่นาที';
 
   @override
   String get errorSlateTooLarge =>
@@ -14640,46 +14671,45 @@ class AppLocalizationsTh extends AppLocalizations {
   String get slReset => 'คืนค่าเริ่มต้นแล้ว';
 
   @override
-  String get txSentFromOtherWallet => 'ส่งจากอุปกรณ์อื่น';
+  String get txSentFromOtherWallet => 'ชำระจากอุปกรณ์อื่น';
 
   @override
   String txSpokenSentFromOtherWallet(String amount) {
-    return 'ส่งจากอุปกรณ์อื่น $amount';
+    return 'ชำระจากอุปกรณ์อื่น $amount';
   }
 
   @override
   String get txDetailsOtherWallet =>
-      'ส่งจากอุปกรณ์อื่นที่มีวลีกู้คืนของกระเป๋าเงินนี้ ทราบเพียงจำนวน';
+      'ชำระจากอุปกรณ์อื่นที่ใช้วลีกู้คืนนี้ จำนวนนี้รวมค่าธรรมเนียมแล้ว';
 
   @override
   String get txSentFromOtherWalletUnverified =>
-      'ส่งจากอุปกรณ์อื่น · ยังไม่ตรวจสอบ';
+      'ชำระจากอุปกรณ์อื่น · ยังไม่ตรวจสอบ';
 
   @override
   String get txDetailsUnverified =>
       'ยังไม่ตรวจสอบ: ตอนนี้มีเพียงโหนดที่รายงานเรื่องนี้ ใช้ ตรวจยอดใหม่ เพื่อยืนยัน';
 
   @override
-  String get txDetailsNotKnown => 'ไม่ทราบ';
+  String get txDetailsFeeInAmount => 'รวมอยู่ในจำนวนแล้ว';
 
   @override
-  String get txReceivedByOtherWallet => 'รับโดยอุปกรณ์อื่น';
+  String get txReceivedByOtherWallet => 'รับบนอุปกรณ์อื่น';
 
   @override
   String txSpokenReceivedByOtherWallet(String amount) {
-    return 'รับโดยอุปกรณ์อื่น $amount';
+    return 'รับบนอุปกรณ์อื่น $amount';
   }
 
   @override
-  String get txDetailsOtherWalletIn =>
-      'รับโดยอุปกรณ์อื่นที่มีวลีกู้คืนของกระเป๋าเงินนี้ ทราบเพียงจำนวน';
+  String get txDetailsOtherWalletIn => 'ได้รับบนอุปกรณ์อื่นที่ใช้วลีกู้คืนนี้';
 
   @override
   String get expLinkedDevices => 'อุปกรณ์ที่เชื่อมโยง';
 
   @override
   String get expLinkedDevicesHint =>
-      'กระเป๋าเงินนี้บนสองอุปกรณ์: แต่ละเครื่องแสดงการชำระเงินของอีกเครื่อง และพักเหรียญที่อีกเครื่องกำลังใช้ ฟีเจอร์ทดลอง';
+      'กระเป๋าเงินนี้บนสองอุปกรณ์: แต่ละเครื่องแสดงการชำระเงินของอีกเครื่อง ฟีเจอร์ทดลอง';
 
   @override
   String get devicesThisPhone => 'โทรศัพท์';
@@ -14731,7 +14761,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get devicesEmpty =>
-      'กู้คืนกระเป๋าเงินนี้บนอุปกรณ์อีกเครื่อง แล้วเชื่อมโยงทั้งสองที่นี่';
+      'ตั้งค่ากระเป๋าเงินนี้บนอุปกรณ์อีกเครื่องด้วยวลีกู้คืนเดียวกัน แล้วเชื่อมโยงทั้งสองที่นี่';
+
+  @override
+  String get devicesEmptyLine =>
+      'หากต้องการใช้กระเป๋าเงินนี้บนอุปกรณ์เครื่องที่สอง ให้ตั้งค่าที่นั่นด้วยวลีกู้คืนเดียวกัน แล้วเชื่อมโยงทั้งสองเครื่องที่นี่ จากนั้นทั้งสองเครื่องจะแสดงทุกการชำระเงิน';
 
   @override
   String get devicesLink => 'เชื่อมโยงอุปกรณ์';
@@ -14740,29 +14774,36 @@ class AppLocalizationsTh extends AppLocalizations {
   String get devicesServers => 'เซิร์ฟเวอร์';
 
   @override
-  String get devicesPause => 'หยุดซิงค์ชั่วคราว';
+  String get devicesPause => 'หยุดแชร์ชั่วคราว';
 
   @override
   String get devicesPauseHint =>
-      'ระหว่างหยุดชั่วคราว ข้อความจะรอบนเซิร์ฟเวอร์ได้นานถึง 7 วัน โหมดโหนดเท่านั้นและโหมดสวิตช์ฉุกเฉินก็หยุดเช่นกัน';
+      'ระหว่างหยุดชั่วคราว การชำระเงินใหม่จากเครื่องหนึ่งจะไม่แสดงบนอีกเครื่อง โหมดโหนดเท่านั้นและโหมดสวิตช์ฉุกเฉินก็หยุดเช่นกัน';
 
   @override
-  String get devicesHeld => 'เหรียญที่ถูกพักไว้';
+  String get devicesPauseInfo =>
+      'การชำระเงินที่ทำระหว่างหยุดชั่วคราวจะแสดงบนอีกเครื่องเมื่อเปิดแชร์อีกครั้ง หากเปิดภายใน 7 วัน';
+
+  @override
+  String get devicesHeld => 'พักไว้';
 
   @override
   String devicesHeldBy(String name) {
-    return 'ถูกพักไว้โดยการชำระเงินของ $name';
+    return 'สำหรับการชำระเงินบน $name';
   }
 
   @override
   String get devicesRelease => 'ปล่อย';
 
   @override
-  String get devicesReleaseTitle => 'ปล่อยเหรียญเหล่านี้ไหม?';
+  String get txDeviceRelease => 'ปล่อย';
+
+  @override
+  String get devicesReleaseTitle => 'ปล่อยจำนวนนี้ไหม?';
 
   @override
   String devicesReleaseBody(String name) {
-    return '$name อาจยังทำการชำระเงินนี้ให้เสร็จอยู่ ถ้าทำเสร็จ การชำระเงินที่คุณใช้เหรียญเหล่านี้จะไม่สำเร็จ มีผลกับอุปกรณ์นี้เท่านั้น';
+    return '$name อาจยังทำการชำระเงินนี้ให้เสร็จ ถ้าเป็นอย่างนั้น การชำระเงินที่ทำที่นี่ด้วยเงินนี้จะไม่สำเร็จ แต่ไม่มีอะไรสูญหาย มีผลกับอุปกรณ์นี้เท่านั้น';
   }
 
   @override
@@ -14784,7 +14825,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String devicesRemoveBody(String name) {
-    return '$name จะไม่ได้รับข้อความของกระเป๋าเงินนี้อีก เหรียญที่อุปกรณ์นั้นพักไว้ที่นี่จะถูกปล่อย อุปกรณ์นั้นยังใช้จ่ายด้วยวลีกู้คืนได้: ถ้าอาจอยู่ในมือคนอื่น ให้ย้ายเหรียญไปยังกระเป๋าเงินใหม่';
+    return 'อุปกรณ์นี้และ $name จะหยุดแชร์การชำระเงิน $name ยังมีกระเป๋าเงินและจ่ายเงินจากกระเป๋าเงินได้ ถ้าอุปกรณ์นั้นหายหรืออยู่ในมือคนอื่น ให้ย้ายเงินไปยังกระเป๋าเงินใหม่';
   }
 
   @override
@@ -14794,7 +14835,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String devicesRemovedBy(String name) {
-    return '$name นำอุปกรณ์นี้ออกแล้ว';
+    return '$name นำการเชื่อมโยงกับอุปกรณ์นี้ออกแล้ว';
   }
 
   @override
@@ -14803,14 +14844,22 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get devicesMoneyNote =>
-      'การเชื่อมโยงจะแชร์การชำระเงินระหว่างอุปกรณ์ทั้งสอง แต่ไม่ได้ปกป้องเหรียญ อุปกรณ์ใดที่มีวลีกู้คืนก็ใช้เหรียญได้';
+      'การเชื่อมโยงไม่ได้จำกัดกระเป๋าเงินไว้เฉพาะสองอุปกรณ์นี้ อุปกรณ์ใดที่มีวลีกู้คืนก็จ่ายเงินจากกระเป๋าเงินนี้ได้';
+
+  @override
+  String get devicesLinkedLine =>
+      'การชำระเงินที่ทำบนอุปกรณ์หนึ่งจะแสดงบนอีกเครื่อง';
 
   @override
   String get devicesUnsupported => 'เวอร์ชันนี้ยังเชื่อมโยงอุปกรณ์ไม่ได้';
 
   @override
   String get linkLead =>
-      'สำหรับกระเป๋าเงินนี้บนอุปกรณ์อีกเครื่อง กู้คืนที่นั่นจากวลีกู้คืนก่อน';
+      'บนอุปกรณ์อีกเครื่อง เปิด “การตั้งค่า › อุปกรณ์ที่เชื่อมโยง” แล้วเลือก “เชื่อมโยงอุปกรณ์”';
+
+  @override
+  String get linkShowLead =>
+      'บนอุปกรณ์อีกเครื่อง เปิด “การตั้งค่า › อุปกรณ์ที่เชื่อมโยง” เลือก “เชื่อมโยงอุปกรณ์” แล้วสแกนโค้ด QR นี้';
 
   @override
   String get linkShow => 'แสดงโค้ด QR';
@@ -14873,14 +14922,14 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get linkFailOtherWallet =>
-      'อุปกรณ์นี้มีกระเป๋าเงินอื่น การเชื่อมโยงต้องใช้วลีกู้คืนเดียวกัน';
+      'อุปกรณ์ทั้งสองเปิดกระเป๋าเงินคนละใบอยู่ ทั้งสองเครื่องต้องใช้กระเป๋าเงินเดียวกันที่มีวลีกู้คืนเดียวกัน';
 
   @override
   String get linkFailOtherWalletCode =>
-      'คำเชิญนี้มาจากกระเป๋าเงินอื่น การเชื่อมโยงต้องใช้วลีกู้คืนเดียวกัน';
+      'คำเชิญนี้มาจากกระเป๋าเงินอื่น ทั้งสองอุปกรณ์ต้องใช้กระเป๋าเงินเดียวกันที่มีวลีกู้คืนเดียวกัน';
 
   @override
-  String get linkFailTooMany => 'มีอุปกรณ์เชื่อมโยงอยู่แล้ว';
+  String get linkFailTooMany => 'มีอุปกรณ์เชื่อมโยงอยู่แล้ว นำออกก่อน';
 
   @override
   String get linkFailUnreachable => 'เข้าถึงอุปกรณ์อีกเครื่องไม่ได้';
@@ -14891,26 +14940,17 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String txDeviceMadeOn(String device) {
-    return 'ทำบน $device รายละเอียดมาจากอุปกรณ์นั้น ส่วนจำนวนและการยืนยันมาจากบล็อกเชน';
-  }
-
-  @override
-  String get txDeviceHeld =>
-      'เหรียญของรายการนี้ถูกพักไว้บนคอมพิวเตอร์เครื่องนี้จนกว่าบล็อกเชนจะแสดงการชำระเงิน หรืออุปกรณ์อีกเครื่องจะยุติรายการ';
-
-  @override
   String sendHeldByDevice(String amount, String name) {
-    return '$amount EPIC ถูกพักไว้โดยการชำระเงินที่ “$name” กำลังทำ';
+    return '$amount EPIC ถูกพักไว้ระหว่างที่ $name ทำการชำระเงิน';
   }
 
   @override
   String get offerLinkRestore =>
-      'ใช้กระเป๋าเงินนี้บนอุปกรณ์อื่นด้วยไหม? เชื่อมโยงเพื่อเห็นการชำระเงินของกันและกัน';
+      'ใช้กระเป๋าเงินนี้บนอุปกรณ์อื่นด้วยไหม? เชื่อมโยงทั้งสองเครื่องเพื่อให้ทั้งสองแสดงทุกการชำระเงิน';
 
   @override
   String get offerLinkOtherWallet =>
-      'ทำบนอุปกรณ์อื่นที่มีกระเป๋าเงินนี้ไหม? เชื่อมโยงอุปกรณ์นั้นเพื่อดูว่าจ่ายให้ใคร และให้ทั้งสองเครื่องตรงกัน';
+      'ทำบนอุปกรณ์อีกเครื่องของคุณไหม? เชื่อมโยงทั้งสองเครื่องเพื่อให้ทั้งสองแสดงทุกการชำระเงินพร้อมรายละเอียด';
 
   @override
   String devicesReleasedRow(String name) {
@@ -14947,7 +14987,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskDevOfferReceived =>
-      'มีอุปกรณ์อื่นที่ใช้กระเป๋าเงินนี้ไหม? เชื่อมโยงเพื่อดูว่าใครส่งการชำระเงินนี้ และให้ทั้งสองเครื่องตรงกัน';
+      'รับบนอุปกรณ์อีกเครื่องของคุณไหม? เชื่อมโยงทั้งสองเครื่องเพื่อให้ทั้งสองแสดงทุกการชำระเงินพร้อมรายละเอียด';
 
   @override
   String devicesEndCancelled(String name) {
@@ -14966,76 +15006,68 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String devicesEndLineCancelled(String name) {
-    return '$name ยกเลิกการชำระเงินนี้ เหรียญของรายการกลับมาใช้ได้อีกครั้ง';
+    return '$name ยกเลิกการชำระเงินนี้ ไม่มีการจ่ายเงิน จำนวนนี้กลับมาใช้ได้อีกครั้ง';
   }
 
   @override
   String devicesEndLineExpired(String name) {
-    return '$name ทำการชำระเงินนี้ไม่เสร็จทันเวลา เหรียญของรายการกลับมาใช้ได้อีกครั้ง';
+    return '$name ทำการชำระเงินนี้ไม่เสร็จทันเวลา จำนวนนี้กลับมาใช้ได้อีกครั้ง';
   }
 
   @override
   String devicesWhyNotDelivered(String name) {
-    return '$name นำส่งรายการนี้ถึงผู้รับไม่ได้ เหรียญของรายการกลับมาใช้ได้อีกครั้ง';
+    return '$name นำส่งรายการนี้ถึงผู้รับไม่ได้ จำนวนนี้กลับมาใช้ได้อีกครั้ง';
   }
 
   @override
   String get devicesWhyRefused =>
-      'เซิร์ฟเวอร์ของผู้รับปฏิเสธรายการนี้ เหรียญของรายการกลับมาใช้ได้อีกครั้ง';
+      'รายการนี้ไปไม่ถึงผู้รับ จำนวนนี้กลับมาใช้ได้อีกครั้ง';
 
   @override
-  String get devicesWhyInputsSpent => 'เหรียญของรายการนี้ถูกใช้ไปแล้ว';
+  String get devicesWhyInputsSpent =>
+      'เงินที่รายการนี้ใช้ถูกใช้ไปในการชำระเงินอื่นก่อนแล้ว';
 
   @override
   String devicesWhyOther(String name) {
-    return '$name ทำรายการนี้ไม่สำเร็จ เหรียญของรายการกลับมาใช้ได้อีกครั้ง';
+    return '$name ทำรายการนี้ไม่สำเร็จ จำนวนนี้กลับมาใช้ได้อีกครั้ง';
   }
 
   @override
   String devicesStatusInfo(String name) {
-    return 'สถานะนี้มาจาก $name บล็อกเชนเป็นผู้ตัดสินสถานะสุดท้าย';
+    return 'สถานะนี้มาจาก $name สิ่งที่เครือข่ายยืนยันคือผลสุดท้าย';
   }
 
   @override
   String get syncHelpOtherDevice => 'อุปกรณ์อีกเครื่อง';
 
   @override
-  String get syncHelpServer => 'เซิร์ฟเวอร์';
+  String get syncHelpServer => 'อินเทอร์เน็ต';
 
   @override
-  String get syncHelpChain => 'บล็อกเชน';
+  String get syncHelpChain => 'เครือข่าย';
 
   @override
-  String get syncHelpStep1 => 'อุปกรณ์นี้เริ่มการชำระเงิน';
+  String get syncHelpStep1 => 'มีการชำระเงินบนอุปกรณ์นี้';
 
   @override
-  String syncHelpStep2(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'ข้อความที่เข้ารหัสส่งไปยังเซิร์ฟเวอร์ทั้งสอง มีเพียงอุปกรณ์เท่านั้นที่อ่านได้',
-      one: 'ข้อความที่เข้ารหัสส่งผ่านเซิร์ฟเวอร์ มีเพียงอุปกรณ์เท่านั้นที่อ่านได้',
-    );
-    return '$_temp0';
-  }
+  String get syncHelpStep2 =>
+      'การชำระเงินนั้นส่งไปยังอีกเครื่องแบบเข้ารหัส มีเพียงสองอุปกรณ์นี้เท่านั้นที่อ่านได้';
 
   @override
-  String get syncHelpStep3 =>
-      'อุปกรณ์อีกเครื่องพักเหรียญเหล่านั้นไว้และแสดงการชำระเงิน';
+  String get syncHelpStep3 => 'อีกเครื่องแสดงการชำระเงินนั้น';
 
   @override
-  String get syncHelpStep4 =>
-      'บล็อกเชนยืนยัน บล็อกเชนเป็นผู้ตัดสินสถานะสุดท้าย';
+  String get syncHelpStep4 => 'เครือข่ายยืนยัน ทั้งสองเครื่องแสดงว่ายืนยันแล้ว';
 
   @override
   String get syncHelpDiagram =>
-      'การซิงค์ทำงานอย่างไร: โทรศัพท์เครื่องนี้เริ่มการชำระเงิน ข้อความที่เข้ารหัสส่งผ่านเซิร์ฟเวอร์ไปยังอุปกรณ์อีกเครื่องซึ่งพักเหรียญเดียวกันไว้ แล้วเครือข่ายยืนยัน';
+      'อุปกรณ์ที่เชื่อมโยงทำงานอย่างไร: การชำระเงินที่ทำบนอุปกรณ์นี้ส่งไปยังอีกเครื่องแบบเข้ารหัส อีกเครื่องแสดงการชำระเงินนั้น แล้วเครือข่ายยืนยัน';
 
   @override
   String get syncHelpStatus => 'สถานะปัจจุบัน';
 
   @override
-  String get syncHelpPaused => 'การซิงค์หยุดชั่วคราว';
+  String get syncHelpPaused => 'หยุดแชร์ชั่วคราว';
 
   @override
   String get deskSetAdvConfirmations => 'การยืนยัน';
@@ -15343,13 +15375,31 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String txMovedToDevice(String device) {
+    return 'ย้ายไปยัง $device';
+  }
+
+  @override
+  String txMovedFromDevice(String device) {
+    return 'ย้ายจาก $device';
+  }
+
+  @override
+  String txMovedWithinDevice(String device) {
+    return 'ย้ายภายใน $device';
+  }
+
+  @override
+  String get txMovedAmount => 'ย้ายแล้ว';
+
+  @override
   String txSpokenReceivedOnDevice(String device, String amount) {
     return 'รับบน $device $amount';
   }
 
   @override
   String txDetailsDeviceIn(String device) {
-    return '$device ซึ่งเชื่อมโยงกับกระเป๋าเงินนี้ ได้รับเหรียญเหล่านี้';
+    return '$device ได้รับการชำระเงินนี้';
   }
 
   @override
@@ -15359,7 +15409,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String txDetailsDeviceReports(String device) {
-    return '$device ซึ่งเชื่อมโยงกับกระเป๋าเงินนี้ แจ้งการชำระเงินนี้ จะนับที่นี่เมื่อเครือข่ายยืนยัน';
+    return '$device กำลังรับการชำระเงินนี้ จะนับรวมในยอดเมื่อเครือข่ายยืนยัน';
   }
 
   @override
@@ -15838,6 +15888,76 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
+  String passwordCharacterCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ตัวอักษร',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passwordCrackUnderMinute => 'ใช้เวลาเจาะไม่ถึงหนึ่งนาที';
+
+  @override
+  String passwordCrackMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ใช้เวลาเจาะประมาณ $count นาที',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ใช้เวลาเจาะประมาณ $count ชั่วโมง',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ใช้เวลาเจาะประมาณ $count วัน',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ใช้เวลาเจาะประมาณ $count เดือน',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackYears(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ใช้เวลาเจาะประมาณ $countString ปี',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passwordCrackOverThousandYears => 'ใช้เวลาเจาะมากกว่า 1,000 ปี';
+
+  @override
   String get passphraseUsePinInstead => 'ใช้ PIN แทน';
 
   @override
@@ -15896,7 +16016,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSlotNotPosted => 'การชำระเงินไม่อยู่ในเครือข่าย';
 
   @override
-  String get txOtherWalletMore => 'การชำระเงินของกระเป๋าเงินอื่น';
+  String get txOtherWalletMore => 'ไม่ใช่อุปกรณ์ของคุณ?';
 
   @override
   String get finalizeNotPostedHelp => 'จ่ายจากโหมดสวิตช์ฉุกเฉิน';
@@ -15946,7 +16066,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String txDeviceStatusHeld(String device) {
-    return 'ทำบน $device เหรียญถูกพักไว้ที่นี่จนกว่าบล็อกเชนจะแสดงรายการ';
+    return '$device กำลังทำการชำระเงินนี้ จำนวนนี้ถูกพักไว้ที่นี่จนกว่าจะเสร็จสิ้น';
   }
 
   @override
@@ -16314,7 +16434,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String linkLinkingSame(String name) {
-    return '$name แสดงภาพสี่ภาพเดียวกัน';
+    return '$name แสดงภาพสี่ภาพเดียวกัน ไม่ต้องแตะอะไร';
   }
 
   @override
@@ -16338,7 +16458,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String linkReplaceBody(String name) {
-    return 'อุปกรณ์ใหม่ขอเชื่อมโยง $name จะไม่ได้รับข้อความของกระเป๋าเงินนี้อีก เหรียญที่อุปกรณ์นั้นพักไว้ที่นี่จะถูกปล่อย';
+    return 'อุปกรณ์ใหม่ขอเชื่อมโยง เชื่อมโยงได้เพียงเครื่องเดียว $name จึงจะถูกนำออก';
   }
 
   @override
@@ -16351,7 +16471,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String devicesUpdateOther(String name) {
-    return 'อัปเดต $name เพื่อให้กระเป๋าเงินนี้ซิงค์ต่อไป';
+    return 'อัปเดตแอปบน $name เพื่อให้ทั้งสองเครื่องแสดงทุกการชำระเงินต่อไป';
   }
 
   @override
@@ -16363,8 +16483,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get devicesAbout => 'เกี่ยวกับอุปกรณ์ที่เชื่อมโยง';
 
   @override
-  String get offerLinkThird =>
-      'อุปกรณ์เครื่องที่สามมีกระเป๋าเงินนี้ เชื่อมโยงได้สองเครื่อง';
+  String offerLinkThird(String name) {
+    return '$name ไม่มีบันทึกการชำระเงินนี้ อุปกรณ์เครื่องที่สามมีกระเป๋าเงินนี้ เชื่อมโยงได้เพียงสองเครื่อง';
+  }
 
   @override
   String devicesForwardedInvoice(String name) {
@@ -16859,7 +16980,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetGrpLinkedDevice => 'อุปกรณ์ที่เชื่อมโยง';
 
   @override
-  String get deskSetGrpSync => 'ซิงค์';
+  String get deskSetGrpSync => 'การแชร์';
 
   @override
   String get deskSetGrpConnection => 'การเชื่อมต่อ';
@@ -17097,11 +17218,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetRowLinkDeviceHint =>
-      'กระเป๋าเงินนี้บนสองอุปกรณ์: แต่ละเครื่องแสดงการชำระเงินของอีกเครื่อง';
+      'ใช้กระเป๋าเงินนี้บนสองอุปกรณ์ จ่ายจากเครื่องไหนก็ได้ ทั้งสองเครื่องแสดงทุกการชำระเงิน';
 
   @override
   String get deskSetRowLinkDeviceInfo =>
-      'เชื่อมโยงได้หนึ่งอุปกรณ์ อุปกรณ์ที่เชื่อมโยงจะแจ้งกันว่ากำลังใช้เหรียญใด แต่ละเครื่องจึงมักเลือกเหรียญต่างกัน หากทั้งสองใช้เหรียญเดียวกัน การชำระเงินหนึ่งรายการจะสำเร็จ และอีกรายการจะไม่สำเร็จ';
+      'ทั้งสองอุปกรณ์ต้องมีกระเป๋าเงินเดียวกันที่ตั้งค่าด้วยวลีกู้คืนเดียวกัน เชื่อมโยงอุปกรณ์อื่นได้หนึ่งเครื่อง';
 
   @override
   String get deskSetSynLinkDevice =>
@@ -17109,10 +17230,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetRowPauseSyncHint =>
-      'ขณะหยุดชั่วคราว ข้อความจะรออยู่บนเซิร์ฟเวอร์';
+      'การชำระเงินใหม่จะยังไม่แสดงบนอีกเครื่อง';
 
   @override
-  String get deskSetSynPauseSync => 'ซิงค์, หยุดชั่วคราว, เชื่อมโยง';
+  String get deskSetSynPauseSync => 'ซิงค์, หยุดชั่วคราว, เชื่อมโยง, แชร์';
 
   @override
   String get deskSetSynTheme => 'โหมดมืด, โหมดสว่าง, สี, กลางคืน, dark mode';
@@ -18952,10 +19073,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get phoneSettingsDevicesEmpty => 'ยังไม่มีอุปกรณ์ที่เชื่อมโยง';
 
   @override
-  String get phoneSettingsDevicesEmptyLine =>
-      'กู้คืนกระเป๋าเงินนี้บนอุปกรณ์เครื่องอื่น แล้วเชื่อมโยงทั้งสองเครื่องที่นี่ การชำระเงินที่ทำบนเครื่องหนึ่งจะแสดงบนอีกเครื่อง';
-
-  @override
   String get phoneSettingsLinkDevice => 'เชื่อมโยงอุปกรณ์';
 
   @override
@@ -19054,7 +19171,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get phoneActSealed => 'ปิดผนึก';
 
   @override
-  String get phoneActCancelledNothing => 'ยกเลิกแล้ว ไม่ได้ส่งสิ่งใด';
+  String get phoneActCancelledNothing => 'ยกเลิกแล้ว · เหรียญกลับคืนแล้ว';
 
   @override
   String get phoneActReview => 'ตรวจสอบ';
@@ -19925,7 +20042,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get phoneTxCancelledByUser =>
-      'ไม่มีการชำระเงิน และเหรียญกลับมาใช้ได้อีกครั้ง หากการชำระเงินมาถึงแล้ว กระเป๋าเงินของผู้รับอาจยังแสดงว่ากำลังรอ';
+      'เหรียญกลับเข้ายอดคงเหลือแล้ว ไม่มีการชำระเงิน';
 
   @override
   String get phoneTxCancelledIncoming =>
@@ -20141,44 +20258,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get phoneBackupReminderAction => 'สำรองตอนนี้';
 
   @override
-  String phoneChangeWaitingFor(String amount, String name) {
-    return '$amount กำลังยืนยัน · รอ $name';
-  }
-
-  @override
-  String phoneChangeWaitingReply(String amount) {
-    return '$amount กำลังยืนยัน · รอคำตอบ';
-  }
-
-  @override
-  String phoneChangeWaitingReplies(String amount, int count) {
-    return '$amount กำลังยืนยัน · รอคำตอบ $count รายการ';
-  }
-
-  @override
-  String phoneChangeAbout(String amount, int minutes) {
-    return '$amount กำลังยืนยัน · ประมาณ $minutes นาที';
-  }
-
-  @override
-  String phoneChangeNextIn(String amount, int minutes) {
-    return '$amount กำลังยืนยัน · รายการถัดไปในอีก $minutes นาที';
-  }
-
-  @override
-  String get phoneChangeRowReply => 'รอผู้รับยอมรับ';
-
-  @override
-  String phoneChangeRowBlock(int minutes) {
-    return 'รอบล็อก · ประมาณ $minutes นาที';
-  }
-
-  @override
-  String phoneChangeRowConfirming(int minutes, int count, int target) {
-    return 'ประมาณ $minutes นาที · ยืนยันแล้ว $count จาก $target';
-  }
-
-  @override
   String get phoneBalanceAvailableNow => 'ใช้ได้ตอนนี้';
 
   @override
@@ -20186,7 +20265,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String phoneBalanceChangeNote(int target) {
-    return 'การชำระเงินใช้เหรียญทั้งเหรียญ ส่วนที่เหลือจะกลับมาและใช้ได้หลังยืนยัน $target ครั้ง ประมาณ $target นาทีหลังจากการชำระเงินอยู่ในบล็อก หากการชำระเงินถูกยกเลิก จำนวนทั้งหมดจะกลับมา';
+    return 'การชำระเงินใช้เหรียญทั้งเหรียญ ส่วนที่เหลือจะกลับเข้ายอดคงเหลือหลังยืนยัน $target ครั้งนับจากที่การชำระเงินอยู่ในบล็อก ประมาณ $target นาที หากการชำระเงินถูกยกเลิก จำนวนทั้งหมดจะกลับมา';
   }
 
   @override
@@ -20699,7 +20778,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskInvNoticeSendDeclined =>
-      'ผู้รับปฏิเสธการชำระเงิน ไม่มีการชำระเงิน และเหรียญกลับมาใช้ได้อีกครั้ง';
+      'เหรียญกลับเข้ายอดคงเหลือแล้ว ผู้รับปฏิเสธการชำระเงิน';
 
   @override
   String get deskInvNoticePaymentRefused =>
@@ -20887,7 +20966,22 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskCoPaymentToUnknown => 'ชำระเงินให้ผู้ขอที่ไม่รู้จัก';
 
   @override
+  String get txCheckoutMethod => 'ร้านค้า';
+
+  @override
   String get deskCoStatusWaiting => 'รอร้านค้า';
+
+  @override
+  String get deskCoStatusPosted => 'ร้านค้าส่งเข้าเครือข่ายแล้ว';
+
+  @override
+  String deskCoPosted(String domain) {
+    return '$domain ส่งการชำระเงินเข้าเครือข่ายแล้ว กำลังรอให้เข้าบล็อก';
+  }
+
+  @override
+  String get deskCoPostedUnknown =>
+      'ร้านค้าส่งการชำระเงินเข้าเครือข่ายแล้ว กำลังรอให้เข้าบล็อก';
 
   @override
   String get deskCoStatusRefused => 'ถูกปฏิเสธ';
@@ -20897,11 +20991,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskCoExpiredDetail =>
-      'หมดอายุ ร้านค้าไม่ได้ชำระเงินให้เสร็จ ยอดเงินของคุณใช้ได้ตามปกติ';
+      'เหรียญกลับเข้ายอดคงเหลือแล้ว ร้านค้าไม่ได้ชำระเงินให้เสร็จทันเวลา';
 
   @override
   String get deskCoRefusedDetail =>
-      'ร้านค้าปฏิเสธการชำระเงินนี้ ยอดเงินของคุณใช้ได้ตามปกติ';
+      'เหรียญกลับเข้ายอดคงเหลือแล้ว ร้านค้าปฏิเสธการชำระเงิน';
 
   @override
   String get deskCoCancelPayment => 'ยกเลิกการชำระเงิน';
@@ -20916,4 +21010,283 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get deskCoRefusedCancelled =>
       'ร้านค้ายกเลิกคำขอนี้แล้ว การชำระเงินของคุณถูกยกเลิก ไม่มีการชำระเงิน';
+
+  @override
+  String get phoneHomeShowPrice => 'แสดงราคา 1 EPIC';
+
+  @override
+  String get phoneHomeShowValue => 'แสดงมูลค่ายอดคงเหลือ';
+
+  @override
+  String get deskConBtLabsNote => 'BT Labs ผู้สร้างกระเป๋าเงินนี้';
+
+  @override
+  String get deskOvEmptyHintEpic1 => 'แชร์ที่อยู่ epic1 เพื่อรับ EPIC ครั้งแรก';
+
+  @override
+  String deskKitPasswordShow(String keys) {
+    return 'แสดงรหัสผ่าน ($keys)';
+  }
+
+  @override
+  String deskKitPasswordHide(String keys) {
+    return 'ซ่อนรหัสผ่าน ($keys)';
+  }
+
+  @override
+  String get deskRecvCodeSwitch => 'ที่อยู่ที่แสดง';
+
+  @override
+  String get phoneRecvOtherCodeLine => 'แสดงโค้ด QR ของที่อยู่นี้';
+
+  @override
+  String get deskSetAcctPayPassword => 'ถามรหัสผ่านเมื่อชำระเงิน';
+
+  @override
+  String get deskSetAcctPayPasswordHint =>
+      'ก่อนการส่งหรือชำระเงินทุกครั้ง เฉพาะกระเป๋าเงินนี้';
+
+  @override
+  String get deskSetAcctPayOffTitle => 'ชำระเงินโดยไม่ใช้รหัสผ่าน?';
+
+  @override
+  String get deskSetAcctPayOffBody =>
+      'ใครก็ตามที่ใช้คอมพิวเตอร์เครื่องนี้ขณะกระเป๋าเงินปลดล็อกอยู่ สามารถส่ง EPIC ของคุณได้ การปลดล็อกยังต้องใช้รหัสผ่านเหมือนเดิม';
+
+  @override
+  String get deskSetAcctPayOffKeep => 'ถามต่อไป';
+
+  @override
+  String get deskSetAcctPayOffConfirm => 'ปิด';
+
+  @override
+  String get phoneSettingsPayPin => 'ถาม PIN เมื่อชำระเงิน';
+
+  @override
+  String get phoneSettingsPayPassphrase => 'ถามวลีรหัสผ่านเมื่อชำระเงิน';
+
+  @override
+  String get phoneSettingsPayPinLine => 'ก่อนการส่งหรือชำระเงินทุกครั้ง';
+
+  @override
+  String get phoneSettingsPayOffTitle => 'ชำระเงินโดยไม่ใช้ PIN?';
+
+  @override
+  String get phoneSettingsPayOffTitlePassphrase =>
+      'ชำระเงินโดยไม่ใช้วลีรหัสผ่าน?';
+
+  @override
+  String get phoneSettingsPayOffBody =>
+      'ใครก็ตามที่ถือโทรศัพท์เครื่องนี้ขณะกระเป๋าเงินปลดล็อกอยู่ สามารถส่ง EPIC ของคุณได้ การปลดล็อกยังต้องใช้ PIN เหมือนเดิม';
+
+  @override
+  String get phoneSettingsPayOffBodyPassphrase =>
+      'ใครก็ตามที่ถือโทรศัพท์เครื่องนี้ขณะกระเป๋าเงินปลดล็อกอยู่ สามารถส่ง EPIC ของคุณได้ การปลดล็อกยังต้องใช้วลีรหัสผ่านเหมือนเดิม';
+
+  @override
+  String get phoneSettingsPayOffKeep => 'ถามต่อไป';
+
+  @override
+  String get phoneSettingsPayOffConfirm => 'ปิด';
+
+  @override
+  String get phoneSettingsPayOffPinReason =>
+      'ใส่ PIN เพื่อเลิกถาม PIN เมื่อชำระเงิน';
+
+  @override
+  String get phoneSettingsPayOffPassphraseReason =>
+      'ใส่วลีรหัสผ่านเพื่อเลิกถามวลีรหัสผ่านเมื่อชำระเงิน';
+
+  @override
+  String get deskSetSynPayPassword =>
+      'pin, รหัสผ่าน, ยืนยัน, ส่ง, ชำระ, อนุมัติ, ไม่ใช้รหัสผ่าน';
+
+  @override
+  String deskInvPayerApproveTextNoPassword(String total) {
+    return '$total EPIC จะออกจากกระเป๋าเงินนี้';
+  }
+
+  @override
+  String get linkSetupTitle => 'เชื่อมโยงกับอุปกรณ์อื่น';
+
+  @override
+  String get linkSetupSub => 'ใช้กระเป๋าเงินจากอุปกรณ์อื่นที่นี่ด้วย';
+
+  @override
+  String get linkSetupLead =>
+      'ใช้กระเป๋าเงินเดียวกันบนสองอุปกรณ์ เช่น โทรศัพท์และคอมพิวเตอร์ จ่ายจากเครื่องไหนก็ได้ ทั้งสองแสดงทุกการชำระเงิน';
+
+  @override
+  String get linkSetupLimit =>
+      'การเชื่อมโยงใช้ได้กับสองอุปกรณ์: เครื่องนี้และอีกหนึ่งเครื่อง';
+
+  @override
+  String get linkSetupStepsTitle => 'ขั้นตอน';
+
+  @override
+  String get linkSetupStepPhrase =>
+      'ป้อนวลีกู้คืนของกระเป๋าเงินบนอุปกรณ์อีกเครื่อง';
+
+  @override
+  String get linkSetupStepLink => 'เชื่อมสองอุปกรณ์ด้วยโค้ด QR';
+
+  @override
+  String get linkSetupPhraseLead =>
+      'เป็นกระเป๋าเงินเดียวกัน จึงเปิดด้วยวลีกู้คืนเดียวกัน อุปกรณ์อีกเครื่องแสดงวลีนี้ในการตั้งค่า';
+
+  @override
+  String get linkSetupLater => 'เชื่อมโยงภายหลัง';
+
+  @override
+  String devicesLinkedTo(String name) {
+    return 'เชื่อมโยงกับ $name';
+  }
+
+  @override
+  String get devicesExampleDrawing =>
+      'คอมพิวเตอร์มีเงินออมและเงินใช้จ่าย โทรศัพท์มีเฉพาะเงินใช้จ่าย เงินใช้จ่ายเชื่อมโยงกันระหว่างสองเครื่อง';
+
+  @override
+  String get devicesExampleDesktop => 'คอมพิวเตอร์';
+
+  @override
+  String get devicesExamplePhone => 'โทรศัพท์';
+
+  @override
+  String get devicesExampleSavings => 'เงินออม';
+
+  @override
+  String get devicesExampleSpending => 'เงินใช้จ่าย';
+
+  @override
+  String get devicesExampleNotLinked => 'ไม่ได้เชื่อมโยง';
+
+  @override
+  String get devicesExampleNotHere => 'ไม่มีเงินออมที่นี่';
+
+  @override
+  String get devicesExampleLinked => 'เชื่อมโยงแล้ว';
+
+  @override
+  String get deskLinkSetupStepPassword =>
+      'เลือกรหัสผ่านสำหรับคอมพิวเตอร์เครื่องนี้';
+
+  @override
+  String get deskLinkSetupPasswordLead =>
+      'ใช้ปลดล็อกกระเป๋าเงินนี้บนคอมพิวเตอร์เครื่องนี้';
+
+  @override
+  String get deskLinkSetupStepLink => 'เชื่อมโยง';
+
+  @override
+  String get phoneLinkSetupStepPin => 'เลือก PIN สำหรับโทรศัพท์เครื่องนี้';
+
+  @override
+  String get phoneLinkSetupPinNote =>
+      'ใช้ปลดล็อกกระเป๋าเงินนี้บนโทรศัพท์เครื่องนี้';
+
+  @override
+  String get sendWaitNotificationTitle => 'กำลังรอคำตอบการชำระเงิน';
+
+  @override
+  String get sendWaitNotificationText =>
+      'การชำระเงินจะเสร็จสิ้นเมื่อกระเป๋าเงินของผู้รับตอบกลับ';
+
+  @override
+  String get sendWaitNotificationChannel => 'การชำระเงินที่รอคำตอบ';
+
+  @override
+  String get sendWaitingKeepOpen =>
+      'กำลังรอกระเป๋าเงินของผู้รับ เปิดแอปไว้จนกว่าจะยืนยัน';
+
+  @override
+  String get txDetailsCheckingAnswer => 'กำลังตรวจสอบคำตอบของผู้รับ…';
+
+  @override
+  String get txDetailsAnswerCame =>
+      'กระเป๋าเงินของผู้รับตอบกลับแล้ว การชำระเงินกำลังดำเนินการ จึงยกเลิกไม่ได้';
+
+  @override
+  String get deskErrInputsReorged =>
+      'บล็อกล่าสุดในเครือข่ายถูกแทนที่ การชำระเงินของคุณจะสำเร็จเมื่อได้รับการยืนยันอีกครั้ง โดยปกติภายในไม่กี่นาที';
+
+  @override
+  String phoneChangeInMinutes(int minutes) {
+    return 'ใช้ได้ในอีกประมาณ $minutes นาที';
+  }
+
+  @override
+  String phoneChangeAmountInMinutes(String amount, int minutes) {
+    return '$amount ใช้ได้ในอีกประมาณ $minutes นาที';
+  }
+
+  @override
+  String phoneChangeAfterAnswerFrom(String name) {
+    return 'ใช้ได้หลังจาก $name ตอบกลับ';
+  }
+
+  @override
+  String phoneChangeAmountAfterAnswerFrom(String amount, String name) {
+    return '$amount ใช้ได้หลังจาก $name ตอบกลับ';
+  }
+
+  @override
+  String get phoneChangeAfterAnswer => 'ใช้ได้หลังจากได้รับคำตอบ';
+
+  @override
+  String phoneChangeAmountAfterAnswer(String amount) {
+    return '$amount ใช้ได้หลังจากได้รับคำตอบ';
+  }
+
+  @override
+  String phoneChangeAfterAnswers(int count) {
+    return 'ใช้ได้หลังจากได้รับคำตอบ $count รายการ';
+  }
+
+  @override
+  String phoneChangeAmountAfterAnswers(String amount, int count) {
+    return '$amount ใช้ได้หลังจากได้รับคำตอบ $count รายการ';
+  }
+
+  @override
+  String get phoneTxCancelsAtBlock => 'ยกเลิกที่บล็อก';
+
+  @override
+  String get phoneTxCoinsUsed => 'หักจากยอดคงเหลือ';
+
+  @override
+  String get phoneTxReturnedToBalance => 'กลับเข้ายอดคงเหลือ';
+
+  @override
+  String deskOvAvailableIn(String amount, int minutes) {
+    return '$amount ใช้ได้ในอีกประมาณ $minutes นาที';
+  }
+
+  @override
+  String deskOvAvailableAfterAnswer(String amount) {
+    return '$amount ใช้ได้หลังได้รับคำตอบ';
+  }
+
+  @override
+  String deskSendAvailableIn(String amount, int minutes) {
+    return 'ส่ง $amount EPIC ได้ในอีกประมาณ $minutes นาที';
+  }
+
+  @override
+  String deskSendAvailableInHidden(int minutes) {
+    return 'ส่งยอดคงเหลือบางส่วนได้ในอีกประมาณ $minutes นาที';
+  }
+
+  @override
+  String get deskTxFactCoinsUsed => 'หักจากยอดคงเหลือ';
+
+  @override
+  String get deskTxFactReturned => 'คืนเข้ายอดคงเหลือ';
+
+  @override
+  String get deskTxNowCancelledSend =>
+      'เหรียญกลับเข้ายอดคงเหลือแล้ว ไม่มีการชำระเงิน';
+
+  @override
+  String get deskTxStatusCancelledReturned => 'ยกเลิกแล้ว · คืนเหรียญแล้ว';
 }

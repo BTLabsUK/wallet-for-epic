@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_task.dart';
+import '../checkout_request.dart' show waitsForShop;
 import '../contacts.dart' show contactNameFor, contactsProvider;
 import '../l10n.dart';
 import '../btlabs_onions.dart';
@@ -418,6 +419,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final back = _tip.failures >= 2;
       if (back) ref.read(stallRetryProvider).nodeBack();
       if (tip.height > shown || back) {
+        _autoRefresh();
+      } else if (home.value?.transactions.any(waitsForShop) ?? false) {
+        // A shop finalizes and posts the payment: the refresh looks for it in the node's pool.
         _autoRefresh();
       } else if (home.value?.transactions.any((t) => postingNow(t, ref.read(clockProvider)(), ref.read(blockWatchProvider))) ?? false) {
         // Being posted: read the list again, so "Not on the network" does not wait for a block.

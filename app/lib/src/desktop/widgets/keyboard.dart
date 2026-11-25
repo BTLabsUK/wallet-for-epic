@@ -6,7 +6,7 @@
 /// back. Secondary controls are never stops: eye, copy, QR, clear and paste icons, icons
 /// inside a field, a dialog's close icon, Back buttons and the page's back arrow. They stay
 /// reachable by mouse, by screen reader (each keeps its semantics tap) and by a shortcut where
-/// one matters (Alt+F8, Ctrl+Shift+P off Windows, shows or hides a password; Esc closes; Alt+Left goes back). Pages that
+/// one matters (Alt+F8 on Windows, Ctrl+Shift+P on Linux, ⇧⌘P on macOS, shows or hides a password; Esc closes; Alt+Left goes back). Pages that
 /// are not forms (lists, toolbars, the bars) keep their buttons as stops. Dialogs keep the
 /// focus inside them. The shell's bars and page are separate groups, so the focus finishes
 /// the page before it moves to a bar.

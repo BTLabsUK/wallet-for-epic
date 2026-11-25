@@ -23,6 +23,17 @@ import 'tor_build.dart';
 
 export 'payment_method.dart';
 
+/// Which address Receive shows as its main code while both are on: the epic1 address, or the
+/// Legacy Epicbox one. The choice is kept (the phone's `app.receive_code`, the desktop's
+/// `receiveCode`); with one of the two off, Receive shows the other and the choice stays.
+enum ReceiveCode {
+  epic1,
+  epicbox;
+
+  /// The stored name's choice; anything else, or nothing stored, is [epic1].
+  static ReceiveCode parse(Object? name) => name == 'epicbox' ? epicbox : epic1;
+}
+
 class PaymentPrefs {
   const PaymentPrefs({
     this.epicbox = true,

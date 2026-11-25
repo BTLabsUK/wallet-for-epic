@@ -64,5 +64,6 @@
   "deskConJoinDesc": "Geben Sie das Passwort einer anderen Wallet ein, die das Adressbuch nutzt.",
   "deskConJoinWallet": "Wallet",
   "deskConJoinPassword": "Passwort",
-  "deskConJoinDone": "Adressbuch geöffnet"
+  "deskConJoinDone": "Adressbuch geöffnet",
+  "deskConBtLabsNote": "BT Labs, Entwickler dieser Wallet."
 }

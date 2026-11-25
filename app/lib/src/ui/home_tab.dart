@@ -28,6 +28,7 @@ import 'home_screen.dart' show homeCardGap;
 import 'home_change.dart';
 import 'home_slot.dart';
 import 'home_status.dart' show showConnectionsSheet;
+import 'home_value_line.dart';
 import 'net_view.dart';
 import 'network_mode_text.dart' show networkModeName;
 import 'kit/kit_button.dart';
@@ -43,7 +44,7 @@ import 'kit/kit_tokens.dart';
 import 'phone_tx_row.dart';
 import 'restore_card.dart';
 import 'restore_screen.dart' show ScanProgressView;
-import 'shell_header.dart' show balanceSheetKey, comingIn, fiatValueKey;
+import 'shell_header.dart' show balanceSheetKey, comingIn;
 import 'status.dart';
 import 'theme/brand.dart';
 import 'theme/tokens.dart';
@@ -211,12 +212,12 @@ class _HomeHeader extends ConsumerWidget {
 }
 
 /// The balance block: the caption with the eye, the figure (what can be spent now) with its
-/// unit, the fiat line, the chips for money on its way (the change of open sends in one
-/// confirming chip, [openChange]), and Send and Receive. A tap on the figure opens the balance
-/// sheet. With no balance yet a placeholder holds the figure's place; with no connection the
-/// last known figure shows and the caption says so. A [fresh] wallet with nothing in it has
-/// nothing to send: Receive is the gold button there, and Send takes it back with the first
-/// payment.
+/// unit, the value line ([HomeValueLine]: a tap swaps it to the price of one EPIC), the chips
+/// for money on its way (the change of open sends in one confirming chip, [openChange]), and
+/// Send and Receive. A tap on the figure opens the balance sheet. With no balance yet a
+/// placeholder holds the figure's place; with no connection the last known figure shows and the
+/// caption says so. A [fresh] wallet with nothing in it has nothing to send: Receive is the gold
+/// button there, and Send takes it back with the first payment.
 class _Balance extends ConsumerWidget {
   const _Balance({required this.summary, required this.transactions, required this.fresh});
 
@@ -237,9 +238,10 @@ class _Balance extends ConsumerWidget {
     final target = confirmationsTargetOf(ref);
     final sends = openChange(transactions, tipHeight(ref), target: target, nameOf: (tx) => txPartyName(ref, tx));
     final change = changeSum(sends);
-    // Home shows what can be spent now; the change of open sends is in the confirming chip.
-    final figure = summary?.spendable;
-    final fiat = figure == null ? null : phoneFiat(l, figure, display, approx: true);
+    // With change on its way back, Home shows the balance with it and the chip says when it is
+    // back; else what can be spent now.
+    final figure = summary == null ? null : summary.spendable + change;
+    final free = summary?.spendable ?? BigInt.zero;
     final arriving = summary == null ? BigInt.zero : _clampZero(comingIn(summary) - changeInBlock(sends));
     final inSends = change > BigInt.zero ? BigInt.zero : summary?.locked ?? BigInt.zero;
     final receiveFirst = fresh && figure == BigInt.zero && change == BigInt.zero;
@@ -255,6 +257,8 @@ class _Balance extends ConsumerWidget {
     final eye = Tip(
       hidden ? l.homeShowBalances : l.homeHideBalances,
       above: true,
+      // The button says the same words itself: a screen reader reads them once.
+      excludeFromSemantics: true,
       child: kitId(
         TrustIds.homeEye,
         KitPress(
@@ -277,7 +281,11 @@ class _Balance extends ConsumerWidget {
         if (summary != null) const SizedBox(width: 28),
         Flexible(
           child: Text(
-            lastKnown ? l.phoneHomeBalanceLastKnown : l.phoneKitAvailable,
+            lastKnown
+                ? l.phoneHomeBalanceLastKnown
+                : change > BigInt.zero
+                ? l.homeWalletBalance
+                : l.phoneKitAvailable,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: KitType.rowSub.copyWith(color: t.dim),
@@ -294,11 +302,11 @@ class _Balance extends ConsumerWidget {
         kitId(
           TrustIds.homeChange,
           KitChip(
-            changeChipText(l, sends, epicFor(l, change, unit: false)),
+            changeWhen(l, sends, amount: free > BigInt.zero ? epicFor(l, change, unit: false) : null),
             leading: PhoneProgressMark(fraction: changeFraction(sends, target), size: 13),
             info: true,
             onTap: openSheet,
-            semanticsLabel: changeChipText(l, sends, epicText(l, change)),
+            semanticsLabel: changeWhen(l, sends, amount: free > BigInt.zero ? epicText(l, change) : null),
           ),
         ),
       if (!hidden && arriving > BigInt.zero)
@@ -339,18 +347,12 @@ class _Balance extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(padding: const EdgeInsets.only(top: 8), child: figureWidget),
-                  if (fiat != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        fiat,
-                        key: fiatValueKey,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KitType.body.copyWith(color: t.dim, height: 1.3),
-                      ),
-                    ),
+                  // The value line, 8 under the figure. Its tap target reaches past the line, so it
+                  // stands in this column itself and the gap is a box of its own.
+                  if (figure != null && display.price != null) ...[
+                    const SizedBox(height: 8),
+                    HomeValueLine(balance: figure, display: display),
+                  ],
                   // `.chips`: 12 below the fiat, 28 tall, 18 above the buttons. The chips' target is
                   // 48 tall, so 10 comes off each side and the spacing is what is left.
                   if (chips.isNotEmpty)
@@ -440,36 +442,42 @@ class _Figure extends StatelessWidget {
         onTap: onTap,
         child: kitId(
           TrustIds.homeBalance,
-          Padding(
-            padding: EdgeInsets.zero,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(text: whole),
-                        if (fraction.isNotEmpty)
-                          TextSpan(
-                            text: fraction,
-                            style: TextStyle(color: t.text.withValues(alpha: KitType.homeBalanceFraction)),
-                          ),
-                      ],
+          // A long figure shrinks; the button keeps 48 dp of height for a finger.
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: whole),
+                          if (fraction.isNotEmpty)
+                            TextSpan(
+                              text: fraction,
+                              style: TextStyle(color: t.text.withValues(alpha: KitType.homeBalanceFraction)),
+                            ),
+                        ],
+                      ),
+                      key: homeFigureKey,
+                      maxLines: 1,
+                      softWrap: false,
+                      textScaler: TextScaler.noScaling,
+                      style: base,
                     ),
-                    key: homeFigureKey,
-                    maxLines: 1,
-                    softWrap: false,
-                    textScaler: TextScaler.noScaling,
-                    style: base,
-                  ),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(start: 8, top: 6),
-                    child: Text(epicUnit, textScaler: TextScaler.noScaling, style: KitType.unit.copyWith(color: t.accentText)),
-                  ),
-                ],
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 8, top: 6),
+                      child: Text(epicUnit, textScaler: TextScaler.noScaling, style: KitType.unit.copyWith(color: t.accentText)),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -479,8 +487,8 @@ class _Figure extends StatelessWidget {
   }
 }
 
-/// The balance sheet: what can be spent now; the change of open sends, confirming, with a row
-/// for each send and what it waits for; the other balances that are not zero (payments
+/// The balance sheet: what can be spent now; the change of open sends in one row that says
+/// when it is back ([changeWhen]); the other balances that are not zero (payments
 /// arriving, offered, mining rewards, coins a send holds when it has no change); and the total
 /// of the rows, payments only offered left out. While change is confirming, a note says why.
 class BalanceSheet extends StatelessWidget {
@@ -530,26 +538,14 @@ class BalanceSheet extends StatelessWidget {
             onSheet: true,
             children: [
               row(l.phoneBalanceAvailableNow, summary.spendable),
-              if (change > BigInt.zero) ...[
+              if (change > BigInt.zero)
                 KitRow(
-                  title: l.homeBalanceConfirming,
+                  title: changeWhen(l, sends),
                   titleColor: t.info,
                   leading: PhoneProgressMark(fraction: changeFraction(sends, target), size: 14),
                   value: shown(change),
                   size: KitRowSize.list,
                 ),
-                for (final c in sends)
-                  KitRow(
-                    leading: const SizedBox(width: 14),
-                    title: txTitle(l, c.tx, contactName: c.who),
-                    subtitleWidget: Text(
-                      changeRowHint(l, c, target),
-                      style: KitType.rowSub.copyWith(color: t.info),
-                    ),
-                    value: shown(c.change),
-                    size: KitRowSize.list,
-                  ),
-              ],
               if (arriving > BigInt.zero) row(l.phoneBalanceArriving, arriving, help: l.balanceConfirmingHelp),
               if (offered > BigInt.zero) row(l.homeBalanceNotOnChain, offered, help: l.balanceNotOnChainHelp),
               if (held > BigInt.zero) row(l.homeBalanceLocked, held, help: l.balanceLockedHelp),
@@ -560,7 +556,8 @@ class BalanceSheet extends StatelessWidget {
           ),
           if (change > BigInt.zero)
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+              // Lined up with the group's text, as a group label is.
+              padding: const EdgeInsets.fromLTRB(Kit.gutter + 4, 12, Kit.gutter + 4, 0),
               child: Text(l.phoneBalanceChangeNote(target), style: KitType.rowSub.copyWith(color: t.dim)),
             ),
         ],

@@ -30,7 +30,7 @@ import 'package:epic_wallet/src/ui/in_person/in_person_screens.dart' show InPers
 import 'package:epic_wallet/src/ui/kit/kit_button.dart' show KitButton;
 import 'package:epic_wallet/src/ui/kit/kit_row.dart' show KitSwitch;
 import 'package:epic_wallet/src/ui/mailboxes_sheet.dart';
-import 'package:epic_wallet/src/ui/receive_other.dart' show ReceiveInPersonPage;
+import 'package:epic_wallet/src/ui/receive_other.dart' show ReceiveInPersonPage, receiveOtherCodeRowKey;
 import 'package:epic_wallet/src/ui/receive_screen.dart';
 import 'package:epic_wallet/src/ui/scan_route.dart' show openEpic1Text;
 import 'package:epic_wallet/src/ui/scan_screen.dart' show FakeQrScanner, qrScannerProvider;
@@ -91,6 +91,16 @@ class _NoPrice implements PriceSource {
   Future<double?> price(String currency) async => null;
 }
 
+/// One EPIC at [value] in any currency.
+class _Price implements PriceSource {
+  const _Price(this.value);
+
+  final double value;
+
+  @override
+  Future<double?> price(String currency) async => value;
+}
+
 class _NoRelays implements RelayDirectory {
   @override
   Future<List<RelayStatus>> relays(String chain) async => const [];
@@ -141,9 +151,12 @@ Future<ProviderContainer> _pump(
   FakeWalletService? service,
   bool epic1 = true,
   PaymentPrefs? payments,
+  String? receiveCode,
+  double? price,
   List<Override> extra = const [],
 }) async {
   final store = sendPinStore()..values['app.network'] = 'mainnet';
+  if (receiveCode != null) store.values['app.receive_code'] = receiveCode;
   if (!epic1) store.values['app.payment_prefs'] = PaymentPrefs.defaults.copyWith(epic1: false).encode();
   if (payments != null) store.values['app.payment_prefs'] = payments.encode();
   allowPinCheck(session, service);
@@ -161,7 +174,7 @@ Future<ProviderContainer> _pump(
         relayProbeProvider.overrideWithValue(FakeRelayProbe()),
         slateFilesProvider.overrideWithValue(FakeSlateFiles()),
         qrScannerProvider.overrideWithValue(FakeQrScanner(supported: false)),
-        priceSourceProvider.overrideWithValue(_NoPrice()),
+        priceSourceProvider.overrideWithValue(price == null ? _NoPrice() : _Price(price)),
         backedUpProvider.overrideWith((ref) async => true),
         sessionProvider.overrideWith(() => _Open(session)),
         walletConfigProvider.overrideWith(_Config.new),
@@ -183,6 +196,9 @@ Future<ProviderContainer> _pump(
 
 /// The secret store [_pump] gave the app: where the payment settings are kept.
 String? _storedPayments(ProviderContainer c) => (c.read(secretStoreProvider) as dynamic).values['app.payment_prefs'] as String?;
+
+/// The address Receive was last left on, as that store holds it; null before any choice.
+String? _storedCode(ProviderContainer c) => (c.read(secretStoreProvider) as dynamic).values['app.receive_code'] as String?;
 
 const _settings = SettingsSectionScreen(section: SettingsSection.transactions);
 
@@ -278,7 +294,7 @@ void main() {
       expect(_key(receiveEpic1AddressKey), findsOneWidget);
       expect(_key(receiveAddressKey), findsNothing);
       expect(find.bySemanticsLabel(_l.receiveEpic1QrLabel), findsOneWidget);
-      // One code on screen: the Legacy Epicbox address is a row with Copy and Show as a code.
+      // One code on screen: the Legacy Epicbox address is a row with Copy and Show QR code.
       expect(find.byType(ReceiveQr), findsOneWidget);
       expect(find.descendant(of: _key(receiveOtherCodeKey), matching: find.text(_l.deskSlSetupEpicboxOn)), findsOneWidget);
       expect(_key(epic1CopyLinkKey), findsOneWidget);
@@ -368,24 +384,84 @@ void main() {
       expect(_key(epic1RequestStripKey), findsNothing);
     });
 
-    testWidgets('Show as a code swaps the two addresses in place; a reopened Receive starts on epic1', (tester) async {
+    testWidgets('Show QR code swaps the two addresses in place, both ways; a reopened Receive keeps the choice', (tester) async {
       final session = _session();
-      await _pump(tester, session, receive);
+      var c = await _pump(tester, session, receive);
+      expect(_storedCode(c), isNull);
+      final code = tester.getTopLeft(find.byType(ReceiveQr));
+      final row = tester.getTopLeft(_key(receiveOtherCodeKey));
       await _tap(tester, _key(receiveShowCodeKey));
       expect(_key(receiveAddressKey), findsOneWidget);
       expect(_key(receiveEpic1AddressKey), findsNothing);
       expect(find.byType(ReceiveQr), findsOneWidget);
       expect(find.bySemanticsLabel(_l.receiveEpic1QrLabel), findsNothing);
       expect(find.descendant(of: _key(receiveOtherCodeKey), matching: find.text(_l.receiveEpic1Label)), findsOneWidget);
-      await _tap(tester, _key(receiveShowCodeKey));
-      expect(_key(receiveEpic1AddressKey), findsOneWidget);
+      // The same layout: the code where it was, the other address's row still under the address.
+      expect(tester.getTopLeft(find.byType(ReceiveQr)), code);
+      expect(tester.getTopLeft(_key(receiveOtherCodeKey)).dx, row.dx);
+      expect(tester.getTopLeft(_key(receiveOtherCodeKey)).dy, greaterThan(tester.getBottomLeft(_key(receiveAddressKey)).dy));
+      expect(_storedCode(c), 'epicbox');
+
+      // A reopened Receive, as after a restart: the store's value decides.
+      await tester.pumpWidget(const SizedBox());
+      c = await _pump(tester, session, receive, receiveCode: 'epicbox');
+      expect(_key(receiveAddressKey), findsOneWidget);
+      expect(_key(receiveEpic1AddressKey), findsNothing);
 
       await _tap(tester, _key(receiveShowCodeKey));
-      expect(_key(receiveAddressKey), findsOneWidget);
-      await tester.pumpWidget(const SizedBox());
-      await _pump(tester, session, receive);
       expect(_key(receiveEpic1AddressKey), findsOneWidget);
       expect(_key(receiveAddressKey), findsNothing);
+      expect(_storedCode(c), 'epic1');
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, session, receive, receiveCode: 'epic1');
+      expect(_key(receiveEpic1AddressKey), findsOneWidget);
+    });
+
+    testWidgets('Other ways to receive leads with the address not shown; a tap swaps the code and keeps the choice', (tester) async {
+      final session = _session();
+      final c = await _pump(tester, session, receive);
+      await _tap(tester, find.text(_l.phoneRecvOther));
+      expect(find.descendant(of: _key(receiveOtherCodeRowKey), matching: find.text(_l.deskSlSetupEpicboxOn)), findsOneWidget);
+      expect(find.descendant(of: _key(receiveOtherCodeRowKey), matching: find.text(_l.phoneRecvOtherCodeLine)), findsOneWidget);
+      await _tap(tester, _key(receiveOtherCodeRowKey));
+      expect(_key(receiveOtherCodeRowKey), findsNothing);
+      expect(_key(receiveAddressKey), findsOneWidget);
+      expect(_key(receiveEpic1AddressKey), findsNothing);
+      expect(_storedCode(c), 'epicbox');
+
+      await _tap(tester, find.text(_l.phoneRecvOther));
+      expect(find.descendant(of: _key(receiveOtherCodeRowKey), matching: find.text(_l.receiveEpic1Label)), findsOneWidget);
+      await _tap(tester, _key(receiveOtherCodeRowKey));
+      expect(_key(receiveEpic1AddressKey), findsOneWidget);
+      expect(_key(receiveAddressKey), findsNothing);
+      expect(_storedCode(c), 'epic1');
+    });
+
+    testWidgets('a kept Epicbox choice with the Legacy Epicbox address off: the epic1 address, and the choice waits', (tester) async {
+      final c = await _pump(tester, _session(), receive, payments: PaymentPrefs.defaults.copyWith(epicbox: false), receiveCode: 'epicbox');
+      expect(_key(receiveEpic1AddressKey), findsOneWidget);
+      expect(_key(receiveOtherCodeKey), findsNothing);
+      expect(_storedCode(c), 'epicbox');
+      await _tap(tester, find.text(_l.phoneRecvOther));
+      expect(_key(receiveOtherCodeRowKey), findsNothing);
+    });
+
+    testWidgets('an asked amount shows the epic1 code; choosing the Epicbox address clears it', (tester) async {
+      final session = _session();
+      final c = await _pump(tester, session, receive, receiveCode: 'epicbox');
+      expect(_key(receiveAddressKey), findsOneWidget);
+      // Asked from the Epicbox view: the request is an epic1 link, so its code takes the place.
+      await _tap(tester, _key(epic1AskAmountKey));
+      await tester.enterText(_key(epic1AmountFieldKey), '1');
+      await tester.pumpAndSettle();
+      await _tap(tester, _key(epic1MakeLinkKey));
+      expect(_key(epic1RequestStripKey), findsOneWidget);
+      expect(_key(receiveEpic1AddressKey), findsOneWidget);
+      expect(_key(receiveAddressKey), findsNothing);
+      await _tap(tester, _key(receiveShowCodeKey));
+      expect(_key(receiveAddressKey), findsOneWidget);
+      expect(_key(epic1RequestStripKey), findsNothing);
+      expect(_storedCode(c), 'epicbox');
     });
 
     testWidgets('a moved Epicbox address says so in its row under epic1, and above its code', (tester) async {
@@ -535,6 +611,30 @@ void main() {
       await _frames(tester);
       expect(session.epic1Fake.paid.single, (amount: BigInt.from(300000000), message: 'Quest two'));
       expect(_key(epic1WaitingKey), findsOneWidget);
+    });
+
+    testWidgets('epic1 on: the review shows the amount in USD; its pill switches the field, keeping the amount', (tester) async {
+      final session = _session();
+      await _pump(tester, session, send(), price: 0.5);
+      await tester.enterText(_key(sendRecipientFieldKey), _link);
+      await _frames(tester);
+      expect(find.textContaining(r'$1.25'), findsOneWidget);
+      // The pill names the unit a tap gives; the link's amount stays, now in USD.
+      await _tapFrames(tester, find.text('USD'));
+      expect(tester.widget<TextField>(_key(epic1ReviewAmountKey)).controller!.text, '1.25');
+      expect(find.text(_l.deskE1FromLink), findsOneWidget);
+      expect(find.text('EPIC'), findsOneWidget);
+      // Back to EPIC: the exact amount, not one rounded through the fiat figure.
+      await _tapFrames(tester, find.text('EPIC'));
+      expect(tester.widget<TextField>(_key(epic1ReviewAmountKey)).controller!.text, '2.5');
+      // A typed USD amount is paid in EPIC at the price.
+      await _tapFrames(tester, find.text('USD'));
+      await tester.enterText(_key(epic1ReviewAmountKey), '3');
+      await _frames(tester);
+      await _tapFrames(tester, _key(epic1SendButtonKey));
+      await answerPin(tester, settle: false);
+      await _frames(tester);
+      expect(session.epic1Fake.paid.single.amount, BigInt.from(600000000));
     });
 
     for (final bare in ['epic1qlink0000000000000000000000000000', 'EPIC:EPIC1QLINK0000000000000000000000000000']) {

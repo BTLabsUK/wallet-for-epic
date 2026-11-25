@@ -1096,20 +1096,38 @@ abstract class AppLocalizations {
   /// Payment details: a sent payment the recipient never answered within its limit (7 days, 10,080 blocks; a day for a send made by an older version), so the wallet cancelled it by itself.
   ///
   /// In en, this message translates to:
-  /// **'The recipient did not answer in time, so the wallet cancelled it. Nothing was paid, and the coins are spendable again.'**
+  /// **'The coins are back in the balance. The recipient did not answer in time.'**
   String get txDetailsCancelledUnanswered;
 
   /// Payment details, why a send is cancelled: the answer came too late.
   ///
   /// In en, this message translates to:
-  /// **'The recipient answered after the time limit, so the wallet cancelled it instead of finishing it. Nothing was paid, and the coins are spendable again.'**
+  /// **'The coins are back in the balance. The recipient answered after the time limit.'**
   String get txDetailsCancelledLateAnswer;
 
   /// Payment details, why a send is cancelled: the node refused every post of it until its expiry.
   ///
   /// In en, this message translates to:
-  /// **'The node refused it each time it was posted, until it expired, so the wallet cancelled it. The coins are spendable again.'**
+  /// **'The coins are back in the balance. The network did not accept the payment before it expired.'**
   String get txDetailsCancelledRefused;
+
+  /// Payment details, line under the status: a payment that was confirmed lost its confirmation because the network replaced its block. It is confirming again.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming again: a recent block was replaced.'**
+  String get txDetailsReorgReopened;
+
+  /// Payment details, line under the status of an incoming payment that is still unconfirmed: the network replaced a recent block, so it may take a few blocks more.
+  ///
+  /// In en, this message translates to:
+  /// **'Still on its way. The network replaced a recent block.'**
+  String get txDetailsReorgRecent;
+
+  /// Payment details, why a send is cancelled: a chain reorganisation took its coins and they did not come back before the wait ended. The core corrected the balance.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent: the network replaced a recent block and the coins for this payment did not come back. Your balance has been corrected.'**
+  String get txDetailsCancelledReorged;
 
   /// Payment details, row label: where the message of a payment to the recipient stands (waiting, sent, may not have arrived, not delivered).
   ///
@@ -1144,7 +1162,7 @@ abstract class AppLocalizations {
   /// Payment details, why a send is cancelled: it never reached the recipient.
   ///
   /// In en, this message translates to:
-  /// **'It could not be delivered to the recipient, so the wallet cancelled it at once. Nothing was sent, and the coins are spendable again.'**
+  /// **'The coins are back in the balance. The payment could not be delivered.'**
   String get txDetailsCancelledUndelivered;
 
   /// Payment details, status explanation of a cancelled receive. 'Posts' means the sender publishes it to the network; the wallet keeps looking for it with no end date, so it still arrives whenever that happens.
@@ -1192,26 +1210,26 @@ abstract class AppLocalizations {
   /// Payment details, small line under the status of a pending payment, shown when the current block height is not known.
   ///
   /// In en, this message translates to:
-  /// **'Cancels automatically if not completed by block {height}.'**
+  /// **'If it is not accepted by block {height}, it cancels and the coins return to the balance.'**
   String txDetailsCancelsAtBlock(String height);
 
-  /// Payment details, small line under the status of a pending payment; minutes is a rough estimate of the time until that block.
+  /// Details of a payment that waits: if it is not accepted within about this long, it cancels by itself and its coins return to the balance. The block number is in More details.
   ///
   /// In en, this message translates to:
-  /// **'Cancels automatically if not completed by block {height} (in about {minutes, plural, =1{1 minute} other{{minutes} minutes}}).'**
-  String txDetailsCancelsAtBlockInMinutes(String height, int minutes);
+  /// **'If it is not accepted within about {minutes, plural, =1{1 minute} other{{minutes} minutes}}, it cancels and the coins return to the balance.'**
+  String txDetailsCancelsAtBlockInMinutes(int minutes);
 
   /// As txDetailsCancelsAtBlockInMinutes, in hours.
   ///
   /// In en, this message translates to:
-  /// **'Cancels automatically if not completed by block {height} (in about {hours, plural, =1{1 hour} other{{hours} hours}}).'**
-  String txDetailsCancelsAtBlockInHours(String height, int hours);
+  /// **'If it is not accepted within about {hours, plural, =1{1 hour} other{{hours} hours}}, it cancels and the coins return to the balance.'**
+  String txDetailsCancelsAtBlockInHours(int hours);
 
   /// As txDetailsCancelsAtBlockInMinutes, in days.
   ///
   /// In en, this message translates to:
-  /// **'Cancels automatically if not completed by block {height} (in about {days, plural, =1{1 day} other{{days} days}}).'**
-  String txDetailsCancelsAtBlockInDays(String height, int days);
+  /// **'If it is not accepted within about {days, plural, =1{1 day} other{{days} days}}, it cancels and the coins return to the balance.'**
+  String txDetailsCancelsAtBlockInDays(int days);
 
   /// Payment details, small line under the status of a pending payment whose limit has passed.
   ///
@@ -1888,7 +1906,7 @@ abstract class AppLocalizations {
   /// Explanation under Balance in the balance sheet: what the big figure counts.
   ///
   /// In en, this message translates to:
-  /// **'Spendable now, plus payments and change still confirming, and coins held for a linked device.'**
+  /// **'Spendable now, plus payments and change still confirming, and money set aside for the linked device’s payments.'**
   String get balanceWalletHelp;
 
   /// Explanation under Spendable now in the balance sheet.
@@ -3702,6 +3720,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Point the camera at the recipient’s QR code.'**
   String get scanQrHint;
+
+  /// Over the camera picture when scanning the other device's QR code to link the two.
+  ///
+  /// In en, this message translates to:
+  /// **'Point the camera at the QR code on your other device.'**
+  String get devicesScanHint;
 
   /// Sheet text after a scan that read a recovery phrase QR; the words are never shown.
   ///
@@ -5674,7 +5698,7 @@ abstract class AppLocalizations {
   /// Text of the tour card for the Linked devices screen; one or two short sentences. Linked devices is an experiment.
   ///
   /// In en, this message translates to:
-  /// **'This wallet on a second device: each shows the other’s payments. An experiment.'**
+  /// **'Use this wallet on two devices. Pay from either one; both show every payment. An experiment.'**
   String get tourPhoneDevicesText;
 
   /// Text of the tour card for Settings › Network & privacy (first-unlock tour); one or two short sentences.
@@ -7807,7 +7831,7 @@ abstract class AppLocalizations {
   /// Toast text after a payment was cancelled.
   ///
   /// In en, this message translates to:
-  /// **'The coins are unlocked.'**
+  /// **'The coins are back in the balance.'**
   String get deskInvPayerCancelledText;
 
   /// Toast after the user declined an invoice; it leaves To pay at once.
@@ -8079,6 +8103,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Meanwhile, share the Epicbox address.'**
   String get receiveDirectMeanwhile;
+
+  /// Phone, Receive › Link · Tor: caption under 'Link receiving needs Tor.' while epic1 is on. The epic1 address is the code shown first on Receive.
+  ///
+  /// In en, this message translates to:
+  /// **'Meanwhile, share the epic1 address.'**
+  String get receiveDirectMeanwhileEpic1;
+
+  /// Desktop: the name a new wallet gets when none is typed (create and restore). It is stored as the wallet's name and shown in the window header and the wallet list.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet'**
+  String get walletDefaultName;
+
+  /// Desktop: the name a new wallet gets when none is typed and a wallet already has the name walletDefaultName. number is 2, 3, … (the lowest free one).
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet {number}'**
+  String walletDefaultNameNumbered(int number);
 
   /// Status card: read out after a service whose connection goes through Tor.
   ///
@@ -11876,7 +11918,7 @@ abstract class AppLocalizations {
   /// **'As of block {block}'**
   String deskOvAsOfBlock(String block);
 
-  /// Text under the balance of an empty wallet.
+  /// Text under the balance of an empty wallet while epic1 is off (Settings › Transactions): the legacy Epicbox address is the one to share.
   ///
   /// In en, this message translates to:
   /// **'Share the Epicbox address to receive the first EPIC.'**
@@ -18280,7 +18322,7 @@ abstract class AppLocalizations {
   /// Notice (desktop and phone): another install on the same recovery phrase answered the same incoming payment and the sender completed that one, so this install's copy of the receive ended. 'Recheck balance' is the name of the rescan action in Settings.
   ///
   /// In en, this message translates to:
-  /// **'Another device with this wallet took a payment this device was also receiving. Recheck balance to see it here.'**
+  /// **'Another device with this wallet received a payment this device was also receiving. Recheck balance to see it here.'**
   String get deskInvNoticeReceiveSuperseded;
 
   /// Description of the Details differ dialog when the old wallet's history (epic-wallet) has other values than ones the user typed; n payments.
@@ -23056,8 +23098,14 @@ abstract class AppLocalizations {
   /// Error for the core's InputsSpentElsewhere: posting a send failed because the chain shows its coins already spent by another wallet using the same recovery phrase. The send is released and a refresh follows.
   ///
   /// In en, this message translates to:
-  /// **'The node shows these coins already spent, and this wallet did not spend them. Most likely another wallet with the same recovery phrase did.'**
+  /// **'The node shows these coins already spent, and this device did not spend them. Most likely another device with this wallet did.'**
   String get errorInputsSpentElsewhere;
+
+  /// Error for the core's InputsReorged: a send, finalize or invoice payment was refused because a chain reorganisation (a recent block replaced on the network) took its coins. The send stays open and the core posts it again by itself, so the text says it will go through once confirmed again.
+  ///
+  /// In en, this message translates to:
+  /// **'A recent block was replaced on the network. Your payment will go through once it’s confirmed again, usually within minutes.'**
+  String get errorInputsReorged;
 
   /// Error for the core's SlateTooLarge: the transaction would carry more outputs than fit in one transaction. Points to the Consolidate button on the Outputs screen (same words as outputsConsolidateButton and outputsTitle).
   ///
@@ -23116,25 +23164,25 @@ abstract class AppLocalizations {
   /// Title of a history row for coins of this wallet that another wallet using the same recovery phrase spent: this wallet has no record of the payment, only that the coins left.
   ///
   /// In en, this message translates to:
-  /// **'Sent from another device'**
+  /// **'Paid from another device'**
   String get txSentFromOtherWallet;
 
   /// Screen-reader text of a history row sent from another wallet. {amount} is the amount that left.
   ///
   /// In en, this message translates to:
-  /// **'Sent from another device, {amount}'**
+  /// **'Paid from another device, {amount}'**
   String txSpokenSentFromOtherWallet(String amount);
 
   /// Details of a row sent from another wallet: what it is and what is not known about it.
   ///
   /// In en, this message translates to:
-  /// **'Sent from another device with this wallet’s recovery phrase. Only the amount is known.'**
+  /// **'Paid from another device with this recovery phrase. The amount includes the fee.'**
   String get txDetailsOtherWallet;
 
   /// Title of a history row sent from another wallet while only the node's answers show it (no completed scan has covered its blocks yet).
   ///
   /// In en, this message translates to:
-  /// **'Sent from another device · unverified'**
+  /// **'Paid from another device · unverified'**
   String get txSentFromOtherWalletUnverified;
 
   /// Details line of a row sent from another wallet that no completed scan has checked yet: only the node reports it. Recheck balance is the name of the action in Settings.
@@ -23143,28 +23191,28 @@ abstract class AppLocalizations {
   /// **'Unverified: so far only the node reports this. Recheck balance to confirm it.'**
   String get txDetailsUnverified;
 
-  /// Value of a details row (the fee) that this wallet cannot know.
+  /// Value of the fee row of a payment another device with this wallet sent: its fee is part of the amount shown.
   ///
   /// In en, this message translates to:
-  /// **'Not known'**
-  String get txDetailsNotKnown;
+  /// **'Included in the amount'**
+  String get txDetailsFeeInAmount;
 
   /// Title of a history row for coins that another wallet using the same recovery phrase received: this wallet has no record of the payment, only that the coins arrived.
   ///
   /// In en, this message translates to:
-  /// **'Received by another device'**
+  /// **'Received on another device'**
   String get txReceivedByOtherWallet;
 
   /// Screen-reader text of a history row received by another wallet. {amount} is the amount that arrived.
   ///
   /// In en, this message translates to:
-  /// **'Received by another device, {amount}'**
+  /// **'Received on another device, {amount}'**
   String txSpokenReceivedByOtherWallet(String amount);
 
   /// Details of a row received by another wallet: what it is and what is not known about it.
   ///
   /// In en, this message translates to:
-  /// **'Received by another device with this wallet’s recovery phrase. Only the amount is known.'**
+  /// **'Received on another device with this recovery phrase.'**
   String get txDetailsOtherWalletIn;
 
   /// Settings › Advanced › Experimental: the switch for linked devices (this wallet on two or more of the user's own devices). Also the page and hub row name.
@@ -23176,7 +23224,7 @@ abstract class AppLocalizations {
   /// The info text of the Linked devices switch.
   ///
   /// In en, this message translates to:
-  /// **'This wallet on two devices: each shows the other’s payments and holds the coins the other is spending. Experimental.'**
+  /// **'This wallet on two devices: each shows the other’s payments. Experimental.'**
   String get expLinkedDevicesHint;
 
   /// The name this phone has for linked devices until the user renames it. Shown on the user's other devices.
@@ -23236,8 +23284,14 @@ abstract class AppLocalizations {
   /// Linked devices page with no device linked.
   ///
   /// In en, this message translates to:
-  /// **'Restore this wallet on another device, then link the two here.'**
+  /// **'Set up this wallet on another device with the same recovery phrase, then link the two here.'**
   String get devicesEmpty;
+
+  /// Text under the title of the empty Linked devices page, phone and desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'To use this wallet on a second device, set it up there with the same recovery phrase, then link the two here. Both then show every payment.'**
+  String get devicesEmptyLine;
 
   /// Button: start linking another device. Also the title of that flow.
   ///
@@ -23251,28 +23305,34 @@ abstract class AppLocalizations {
   /// **'Servers'**
   String get devicesServers;
 
-  /// Switch on the Linked devices page: stop reading and sending notices for now.
+  /// Switch on the Linked devices page: stop showing new payments on the other device for now.
   ///
   /// In en, this message translates to:
-  /// **'Pause sync'**
+  /// **'Pause sharing'**
   String get devicesPause;
 
-  /// Info text of the Pause sync switch.
+  /// Info text of the Pause sharing switch.
   ///
   /// In en, this message translates to:
-  /// **'While paused, notices wait on the servers for up to 7 days. Node only and Kill switch pause it too.'**
+  /// **'While paused, new payments made on one device do not show on the other. Node only and Kill switch pause it too.'**
   String get devicesPauseHint;
 
-  /// Linked devices page: the heading over coins another device is spending.
+  /// Info text of the Pause sharing switch (behind its info mark, and in the Linked devices help on the phone).
   ///
   /// In en, this message translates to:
-  /// **'Held coins'**
+  /// **'Payments made while paused show on the other device once sharing is back on, if that is within 7 days.'**
+  String get devicesPauseInfo;
+
+  /// Linked devices page: the heading over money set aside for another device's payments.
+  ///
+  /// In en, this message translates to:
+  /// **'Set aside'**
   String get devicesHeld;
 
-  /// On an output and in the held list: another device's payment is spending this coin.
+  /// On an output and in the set-aside list: another device's payment is using this money.
   ///
   /// In en, this message translates to:
-  /// **'Held by {name}’s payment'**
+  /// **'For a payment on {name}'**
   String devicesHeldBy(String name);
 
   /// Button: free coins another device holds, on this device only.
@@ -23281,16 +23341,22 @@ abstract class AppLocalizations {
   /// **'Release'**
   String get devicesRelease;
 
-  /// Title of the confirm before releasing held coins by hand.
+  /// Button on the details of a payment a linked device is making: make the money set aside for it spendable again, on this device only.
   ///
   /// In en, this message translates to:
-  /// **'Release these coins?'**
+  /// **'Release'**
+  String get txDeviceRelease;
+
+  /// Title of the confirm before releasing set-aside money by hand.
+  ///
+  /// In en, this message translates to:
+  /// **'Release this amount?'**
   String get devicesReleaseTitle;
 
-  /// Body of the confirm before releasing held coins by hand.
+  /// Body of the confirm before releasing set-aside money by hand.
   ///
   /// In en, this message translates to:
-  /// **'{name} may still be finishing this payment. If it does, a payment you make with these coins will fail. This affects only this device.'**
+  /// **'{name} may still finish this payment. Then a payment made here with this money fails; nothing is lost. This affects only this device.'**
   String devicesReleaseBody(String name);
 
   /// Notice after releasing held coins by hand.
@@ -23326,7 +23392,7 @@ abstract class AppLocalizations {
   /// Body of the confirm before removing a linked device. Must say plainly that removing does not protect the money.
   ///
   /// In en, this message translates to:
-  /// **'{name} stops getting this wallet’s notices; coins it holds here are released. It can still spend with the recovery phrase: if it may be in someone else’s hands, move the coins to a new wallet.'**
+  /// **'This device and {name} stop sharing payments. {name} still has the wallet and can pay from it. If it is lost or in someone else’s hands, move the money to a new wallet.'**
   String devicesRemoveBody(String name);
 
   /// Notice after removing a linked device.
@@ -23338,7 +23404,7 @@ abstract class AppLocalizations {
   /// Linked devices page: another device removed this one from the link.
   ///
   /// In en, this message translates to:
-  /// **'{name} removed this device.'**
+  /// **'{name} removed the link to this device.'**
   String devicesRemovedBy(String name);
 
   /// Linked devices row: this device removed the other one while offline; the notice goes when it is next online. Remove on the row again forgets the device here at once.
@@ -23350,8 +23416,14 @@ abstract class AppLocalizations {
   /// Footnote of the Linked devices page.
   ///
   /// In en, this message translates to:
-  /// **'Linking shares payments between the two devices. It does not protect the coins: any device that holds the recovery phrase can spend them.'**
+  /// **'Linking does not limit the wallet to these two devices: any device with the recovery phrase can pay from it.'**
   String get devicesMoneyNote;
+
+  /// Line on the Linked devices page under the linked device: what linking does.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments made on one device show on the other.'**
+  String get devicesLinkedLine;
 
   /// Linked devices page and link flow when this build's wallet core cannot link devices yet.
   ///
@@ -23362,8 +23434,14 @@ abstract class AppLocalizations {
   /// First step of Link a device.
   ///
   /// In en, this message translates to:
-  /// **'For this wallet on another device. Restore it there from the recovery phrase first.'**
+  /// **'On the other device, open Settings › Linked devices and choose Link a device.'**
   String get linkLead;
+
+  /// Link a device, Show QR code step, phone and desktop: what the other device does with the code. Linked devices and Link a device are the page and button names there.
+  ///
+  /// In en, this message translates to:
+  /// **'On the other device, open Settings › Linked devices, choose Link a device and scan this QR code.'**
+  String get linkShowLead;
 
   /// Link a device (desktop), a tab: this computer shows the QR of its invite.
   ///
@@ -23464,19 +23542,19 @@ abstract class AppLocalizations {
   /// Link failure: the other device holds a different wallet.
   ///
   /// In en, this message translates to:
-  /// **'This device holds another wallet. Linking needs the same recovery phrase.'**
+  /// **'The two devices have different wallets open. Both need the same wallet, with the same recovery phrase.'**
   String get linkFailOtherWallet;
 
   /// Link failed: the invite was made by another wallet (its fingerprint is not this wallet’s); refused before answering.
   ///
   /// In en, this message translates to:
-  /// **'This invite is from a different wallet. Linking needs the same recovery phrase.'**
+  /// **'This invite is from a different wallet. Both devices need the same wallet, with the same recovery phrase.'**
   String get linkFailOtherWalletCode;
 
   /// Link failure: a device is linked already (only one can be).
   ///
   /// In en, this message translates to:
-  /// **'A device is linked already.'**
+  /// **'A device is linked already. Remove it first.'**
   String get linkFailTooMany;
 
   /// Link failure: no server answered.
@@ -23491,34 +23569,22 @@ abstract class AppLocalizations {
   /// **'Sent from {device}'**
   String txSentFromDevice(String device);
 
-  /// Details of a payment another linked device made.
+  /// Send: part of the balance is held by a payment another linked device is making; {name} is that device’s name.
   ///
   /// In en, this message translates to:
-  /// **'Made on {device}. Its details come from that device; the amount and confirmations come from the chain.'**
-  String txDeviceMadeOn(String device);
-
-  /// Details of a pending payment another linked device is making.
-  ///
-  /// In en, this message translates to:
-  /// **'Its coins are held on this computer until the chain shows the payment or the other device ends it.'**
-  String get txDeviceHeld;
-
-  /// Send: part of the balance is held by a payment another linked device is making; {name} is that device’s name, in quotes.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} EPIC is held by a payment ‘{name}’ is making.'**
+  /// **'{amount} EPIC is held while {name} makes a payment.'**
   String sendHeldByDevice(String amount, String name);
 
   /// Quiet offer at the end of a restore.
   ///
   /// In en, this message translates to:
-  /// **'Using this wallet on another device too? Link them to see each other’s payments.'**
+  /// **'Using this wallet on another device too? Link the two so both show every payment.'**
   String get offerLinkRestore;
 
   /// Quiet offer at the end of the details of a payment another wallet on the same phrase made.
   ///
   /// In en, this message translates to:
-  /// **'Made on another device with this wallet? Link that device to see who was paid and keep both in step.'**
+  /// **'Made on your other device? Link the two so both show every payment, with its details.'**
   String get offerLinkOtherWallet;
 
   /// Status line of a history row: this device released coins another linked device's payment held; that device may still send the payment.
@@ -23527,7 +23593,7 @@ abstract class AppLocalizations {
   /// **'Released here · {name} may still send it'**
   String devicesReleasedRow(String name);
 
-  /// Under the Pause sync switch while the app is in Offline mode.
+  /// Under the Pause sharing switch while the app is in Offline mode.
   ///
   /// In en, this message translates to:
   /// **'Paused while Offline is on.'**
@@ -23578,7 +23644,7 @@ abstract class AppLocalizations {
   /// Quiet line at the end of the details of a payment received by another wallet.
   ///
   /// In en, this message translates to:
-  /// **'Another device with this wallet? Link it to see who sent this payment and keep both in step.'**
+  /// **'Received on your other device? Link the two so both show every payment, with its details.'**
   String get deskDevOfferReceived;
 
   /// Status of a linked device's payment that device cancelled.
@@ -23602,43 +23668,43 @@ abstract class AppLocalizations {
   /// Details line of a payment the other device cancelled.
   ///
   /// In en, this message translates to:
-  /// **'{name} cancelled this payment. Its coins are free again.'**
+  /// **'{name} cancelled this payment. Nothing was paid; the amount can be spent again.'**
   String devicesEndLineCancelled(String name);
 
   /// Details line of a payment that ran out of time.
   ///
   /// In en, this message translates to:
-  /// **'{name} did not finish this payment in time. Its coins are free again.'**
+  /// **'{name} did not finish this payment in time. The amount can be spent again.'**
   String devicesEndLineExpired(String name);
 
   /// Details line of a payment that failed because it never reached the recipient.
   ///
   /// In en, this message translates to:
-  /// **'{name} could not deliver it to the recipient. Its coins are free again.'**
+  /// **'{name} could not deliver it to the recipient. The amount can be spent again.'**
   String devicesWhyNotDelivered(String name);
 
   /// Details line of a payment the recipient's server refused.
   ///
   /// In en, this message translates to:
-  /// **'The recipient’s server refused it. Its coins are free again.'**
+  /// **'It could not reach the recipient. The amount can be spent again.'**
   String get devicesWhyRefused;
 
-  /// Details line of a payment that failed because its coins had been spent already.
+  /// Details line of a payment that failed because its money had been spent already.
   ///
   /// In en, this message translates to:
-  /// **'Its coins had been spent already.'**
+  /// **'The money it used was spent in another payment first.'**
   String get devicesWhyInputsSpent;
 
   /// Details line of a payment that failed for no reason the other device named.
   ///
   /// In en, this message translates to:
-  /// **'{name} could not complete it. Its coins are free again.'**
+  /// **'{name} could not complete it. The amount can be spent again.'**
   String devicesWhyOther(String name);
 
   /// The explanation behind the info mark on a row or details whose status comes from another linked device's notice.
   ///
   /// In en, this message translates to:
-  /// **'This status comes from {name}. The chain decides the final state.'**
+  /// **'This status comes from {name}. What the network confirms is final.'**
   String devicesStatusInfo(String name);
 
   /// Label over the other device in the sync picture of Help › How linked devices work.
@@ -23647,46 +23713,46 @@ abstract class AppLocalizations {
   /// **'Other device'**
   String get syncHelpOtherDevice;
 
-  /// Label over the one server in the sync picture (plural: devicesServers).
+  /// Label over the middle of the sync picture, between the two devices.
   ///
   /// In en, this message translates to:
-  /// **'Server'**
+  /// **'Internet'**
   String get syncHelpServer;
 
-  /// Label of the chain under the sync picture.
+  /// Label of the network under the sync picture: the word the app uses for the Epic network.
   ///
   /// In en, this message translates to:
-  /// **'Chain'**
+  /// **'Network'**
   String get syncHelpChain;
 
   /// Sync picture, step 1 caption.
   ///
   /// In en, this message translates to:
-  /// **'This device starts a payment.'**
+  /// **'A payment is made on this device.'**
   String get syncHelpStep1;
 
-  /// Sync picture, step 2 caption; count is the number of servers the link uses (1 or 2).
+  /// Sync picture, step 2 caption.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{An encrypted notice goes over the server. Only the devices can read it.} other{An encrypted notice goes to both servers. Only the devices can read it.}}'**
-  String syncHelpStep2(int count);
+  /// **'It goes to the other device, encrypted. Only the two devices can read it.'**
+  String get syncHelpStep2;
 
   /// Sync picture, step 3 caption.
   ///
   /// In en, this message translates to:
-  /// **'The other device holds those coins and lists the payment.'**
+  /// **'The other device shows it.'**
   String get syncHelpStep3;
 
   /// Sync picture, step 4 caption.
   ///
   /// In en, this message translates to:
-  /// **'The chain confirms. The chain decides the final state.'**
+  /// **'The network confirms it. Both devices show it as confirmed.'**
   String get syncHelpStep4;
 
   /// Screen reader description of the sync picture.
   ///
   /// In en, this message translates to:
-  /// **'How syncing works: this phone starts a payment; an encrypted notice goes over the server to the other device, which holds the same coins; the network confirms it.'**
+  /// **'How linked devices work: a payment made on this device goes to the other device, encrypted; the other device shows it; the network confirms it.'**
   String get syncHelpDiagram;
 
   /// Title of the status panel under Help › How linked devices work.
@@ -23695,10 +23761,10 @@ abstract class AppLocalizations {
   /// **'Live status'**
   String get syncHelpStatus;
 
-  /// Status panel: the Pause sync switch is on.
+  /// Status panel: the Pause sharing switch is on.
   ///
   /// In en, this message translates to:
-  /// **'Sync paused'**
+  /// **'Sharing paused'**
   String get syncHelpPaused;
 
   /// Settings › Advanced row: how many confirmations a received output needs before it can be spent. 1 to 3 words.
@@ -24109,6 +24175,30 @@ abstract class AppLocalizations {
   /// **'Received on {device}'**
   String txReceivedOnDevice(String device);
 
+  /// Title of a history row for a payment from this wallet to itself that this device paid and the linked device collected. {device} is the linked device's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to {device}'**
+  String txMovedToDevice(String device);
+
+  /// Title of a history row for a payment from this wallet to itself that the linked device paid and this device collected. {device} is the linked device's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved from {device}'**
+  String txMovedFromDevice(String device);
+
+  /// Title of a history row for a payment from this wallet to itself that the linked device both paid and collected. {device} is the linked device's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved within {device}'**
+  String txMovedWithinDevice(String device);
+
+  /// Label in a payment's details: the amount that went from one side of the wallet to the other (the wallet is short only the fee).
+  ///
+  /// In en, this message translates to:
+  /// **'Moved'**
+  String get txMovedAmount;
+
   /// Screen-reader text of a history row received on the linked device. {device} is its name, {amount} the amount.
   ///
   /// In en, this message translates to:
@@ -24118,7 +24208,7 @@ abstract class AppLocalizations {
   /// Details status line of a row the linked device received. {device} is its name.
   ///
   /// In en, this message translates to:
-  /// **'{device}, linked to this wallet, received these coins.'**
+  /// **'{device} received this payment.'**
   String txDetailsDeviceIn(String device);
 
   /// Title of a history row for a payment the linked device reports it received, before this device sees it on the chain. Pending, not received yet. {device} is the device's name.
@@ -24130,7 +24220,7 @@ abstract class AppLocalizations {
   /// Details status line of a payment the linked device reports it received, before this device sees it on the chain. {device} is its name.
   ///
   /// In en, this message translates to:
-  /// **'{device}, linked to this wallet, reports this payment. It counts here once the network confirms it.'**
+  /// **'{device} is receiving this payment. It counts in the balance once the network confirms it.'**
   String txDetailsDeviceReports(String device);
 
   /// Local node step/dialog: title of the collapsed fold under the bundled node choice that holds the port fields. One word.
@@ -24889,6 +24979,54 @@ abstract class AppLocalizations {
   /// **'{count, plural, other{At least {count} characters and not only digits.}}'**
   String passphraseRules(int count);
 
+  /// Password and passphrase hints (phone and desktop): how many characters were typed, e.g. '14 characters'. Followed by ' · ' and the time to crack.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 character} other{{count} characters}}'**
+  String passwordCharacterCount(int count);
+
+  /// Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. Lowercase: it follows '10 characters · '.
+  ///
+  /// In en, this message translates to:
+  /// **'under a minute to crack'**
+  String get passwordCrackUnderMinute;
+
+  /// Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. count is 1 to 50.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{about 1 minute to crack} other{about {count} minutes to crack}}'**
+  String passwordCrackMinutes(int count);
+
+  /// Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. count is 1 to 20.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{about 1 hour to crack} other{about {count} hours to crack}}'**
+  String passwordCrackHours(int count);
+
+  /// Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. count is 1 to 20.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{about 1 day to crack} other{about {count} days to crack}}'**
+  String passwordCrackDays(int count);
+
+  /// Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. count is 1 to 10.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{about 1 month to crack} other{about {count} months to crack}}'**
+  String passwordCrackMonths(int count);
+
+  /// Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. count is 1 to 1000, rounded to one significant figure (7, 30, 300, 1000).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{about 1 year to crack} other{about {count} years to crack}}'**
+  String passwordCrackYears(int count);
+
+  /// Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. The longest time shown.
+  ///
+  /// In en, this message translates to:
+  /// **'more than 1,000 years to crack'**
+  String get passwordCrackOverThousandYears;
+
   /// Small link on the unlock screen that swaps the passphrase field for the 6-digit PIN field. Shown only to wallets that ever had a passphrase.
   ///
   /// In en, this message translates to:
@@ -24985,10 +25123,10 @@ abstract class AppLocalizations {
   /// **'Payment not posted'**
   String get deskSlotNotPosted;
 
-  /// Link under the detail line of a payment made or received by another wallet with the same recovery phrase; opens Help, topic 'Payments by another wallet' (use that topic's title).
+  /// Link under the detail line of a payment made or received by another device with the same recovery phrase; opens the Help topic about payments by another device.
   ///
   /// In en, this message translates to:
-  /// **'Payments by another wallet'**
+  /// **'Not your device?'**
   String get txOtherWalletMore;
 
   /// Link under the 'finished, not posted' notice; opens Help, Network modes, at the heading 'Paying from Kill switch' (use that heading).
@@ -25045,10 +25183,10 @@ abstract class AppLocalizations {
   /// **'Made on {device}.'**
   String txDeviceStatusMadeOn(String device);
 
-  /// Status card line while the other device's payment holds coins on this one.
+  /// Status card line while the other device's payment has money set aside on this one.
   ///
   /// In en, this message translates to:
-  /// **'Made on {device}. Coins held here until the chain shows it.'**
+  /// **'{device} is making this payment. The amount is set aside here until it is done.'**
   String txDeviceStatusHeld(String device);
 
   /// Switch on the first onboarding screen (Tor builds only): Connection mode › Tor only from the first connection. Off by default.
@@ -25642,7 +25780,7 @@ abstract class AppLocalizations {
   /// Caption under the four pictures while linking: the other device shows the same pictures. {name} is the other device.
   ///
   /// In en, this message translates to:
-  /// **'{name} shows the same four.'**
+  /// **'{name} shows the same four pictures. Nothing to tap.'**
   String linkLinkingSame(String name);
 
   /// Link failed: the device whose code this one scanned, or that scanned this one’s code, is linked to another device already. {name} is that device.
@@ -25672,7 +25810,7 @@ abstract class AppLocalizations {
   /// Body of the Replace dialog. {name} is the device linked now.
   ///
   /// In en, this message translates to:
-  /// **'A new device asked to link. {name} stops getting this wallet’s notices; coins it holds here are released.'**
+  /// **'A new device asked to link. Only one can be linked, so {name} would be removed.'**
   String linkReplaceBody(String name);
 
   /// The confirming button of the Replace dialog.
@@ -25690,7 +25828,7 @@ abstract class AppLocalizations {
   /// Line under the linked device when its notices are of another wire version and cannot be read. {name} is the linked device.
   ///
   /// In en, this message translates to:
-  /// **'Update {name} to keep this wallet in sync.'**
+  /// **'Update the app on {name} so both devices keep showing every payment.'**
   String devicesUpdateOther(String name);
 
   /// Line under the linked device while Node only or Kill switch is on: mailboxes are off, so the devices do not sync. {name} is the linked device.
@@ -25705,11 +25843,11 @@ abstract class AppLocalizations {
   /// **'About the linked device'**
   String get devicesAbout;
 
-  /// In place of the link offer while a device is linked already: the payment came from a third device on the same recovery phrase.
+  /// In place of the link offer while a device is linked already: the linked device {name} said the payment is none of its own, so a third device on the same recovery phrase made it. Shown for sent and received payments.
   ///
   /// In en, this message translates to:
-  /// **'A third device has this wallet. Two can be linked.'**
-  String get offerLinkThird;
+  /// **'{name} has no record of this payment. A third device has this wallet. Only two can be linked.'**
+  String offerLinkThird(String name);
 
   /// Notice when a contact’s request to pay arrived on the linked device {name}; it can be paid only there.
   ///
@@ -26485,10 +26623,10 @@ abstract class AppLocalizations {
   /// **'Linked device'**
   String get deskSetGrpLinkedDevice;
 
-  /// Settings: heading of the “Sync” group of rows (on its page and over search results).
+  /// Settings: heading of the “Sharing” group of rows (on its page and over search results).
   ///
   /// In en, this message translates to:
-  /// **'Sync'**
+  /// **'Sharing'**
   String get deskSetGrpSync;
 
   /// Settings: heading of the “Connection” group of rows (on its page and over search results).
@@ -26896,13 +27034,13 @@ abstract class AppLocalizations {
   /// Settings row “Link a device”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
   ///
   /// In en, this message translates to:
-  /// **'This wallet on two devices: each shows the other’s payments.'**
+  /// **'Use this wallet on two devices. Pay from either one; both show every payment.'**
   String get deskSetRowLinkDeviceHint;
 
   /// Settings row “Link a device”: the longer explanation behind its ⓘ (searched too).
   ///
   /// In en, this message translates to:
-  /// **'One device can be linked. Linked devices share which coins they are spending, so each normally picks different coins. If both spend the same coin, one payment goes through and the other fails.'**
+  /// **'Both devices need the same wallet, set up with the same recovery phrase. One other device can be linked.'**
   String get deskSetRowLinkDeviceInfo;
 
   /// Settings search: other words that find the “Link a device” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
@@ -26911,16 +27049,16 @@ abstract class AppLocalizations {
   /// **'link device, pair phone, second device, phone, sync, mobile, multi device'**
   String get deskSetSynLinkDevice;
 
-  /// Settings row “Pause sync”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
+  /// Settings row “Pause sharing”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
   ///
   /// In en, this message translates to:
-  /// **'Notices wait on the servers while paused.'**
+  /// **'For now, new payments do not show on the other device.'**
   String get deskSetRowPauseSyncHint;
 
-  /// Settings search: other words that find the “Pause sync” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  /// Settings search: other words that find the “Pause sharing” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
   ///
   /// In en, this message translates to:
-  /// **'sync, pause, linked'**
+  /// **'sync, pause, linked, sharing'**
   String get deskSetSynPauseSync;
 
   /// Settings search: other words that find the “Theme” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
@@ -30079,12 +30217,6 @@ abstract class AppLocalizations {
   /// **'No devices linked'**
   String get phoneSettingsDevicesEmpty;
 
-  /// Text under the title of the empty state of Linked devices.
-  ///
-  /// In en, this message translates to:
-  /// **'Restore this wallet on the other device, then link the two here. Payments made on one show on the other.'**
-  String get phoneSettingsDevicesEmptyLine;
-
   /// Button on Linked devices: start linking another device.
   ///
   /// In en, this message translates to:
@@ -30250,7 +30382,7 @@ abstract class AppLocalizations {
   /// Second line of an Activity row for a payment the user cancelled before any coins moved.
   ///
   /// In en, this message translates to:
-  /// **'Cancelled, nothing was sent'**
+  /// **'Cancelled · coins returned'**
   String get phoneActCancelledNothing;
 
   /// Button on the Needs you card of Activity that opens an invoice. A verb.
@@ -31744,7 +31876,7 @@ abstract class AppLocalizations {
   /// Payment details of a cancelled send, under the Cancelled chip: no repeated word.
   ///
   /// In en, this message translates to:
-  /// **'Nothing was paid, and the coins are spendable again. If it already arrived, the recipient’s wallet may still show it as waiting.'**
+  /// **'The coins are back in the balance. Nothing was paid.'**
   String get phoneTxCancelledByUser;
 
   /// Payment details of a cancelled receive, under the Cancelled chip: no repeated word.
@@ -32113,54 +32245,6 @@ abstract class AppLocalizations {
   /// **'Back up now'**
   String get phoneBackupReminderAction;
 
-  /// Info chip under Home's balance: the change of a send comes back once it confirms; the send waits for the named contact to accept. 'confirming' is the word of the balance sheet's Confirming row. Keep short.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} confirming · waiting for {name}'**
-  String phoneChangeWaitingFor(String amount, String name);
-
-  /// Info chip under Home's balance: as phoneChangeWaitingFor, for a send to an address with no contact name.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} confirming · waiting for answer'**
-  String phoneChangeWaitingReply(String amount);
-
-  /// Info chip under Home's balance: the change of several sends, none accepted yet. count is 2 or more.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} confirming · waiting for {count} answers'**
-  String phoneChangeWaitingReplies(String amount, int count);
-
-  /// Info chip under Home's balance: the change of one send can be spent in about this many minutes. 'min' is minutes, abbreviated.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} confirming · about {minutes} min'**
-  String phoneChangeAbout(String amount, int minutes);
-
-  /// Info chip under Home's balance: the change of several sends; the soonest can be spent in about this many minutes.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} confirming · next in {minutes} min'**
-  String phoneChangeNextIn(String amount, int minutes);
-
-  /// Balance sheet, under a send's name in the Confirming part: the other side has not accepted the send yet.
-  ///
-  /// In en, this message translates to:
-  /// **'waiting for the recipient to accept'**
-  String get phoneChangeRowReply;
-
-  /// Balance sheet, under a send's name: the payment is posted and waits for a block; its change can be spent in about this many minutes.
-  ///
-  /// In en, this message translates to:
-  /// **'waiting for a block · about {minutes} min'**
-  String phoneChangeRowBlock(int minutes);
-
-  /// Balance sheet, under a send's name: the payment is in a block; its change can be spent in about this many minutes. count of target confirmations so far.
-  ///
-  /// In en, this message translates to:
-  /// **'about {minutes} min · {count} of {target} confirmations'**
-  String phoneChangeRowConfirming(int minutes, int count, int target);
-
   /// Balance sheet: first row, the amount that can be spent now (the figure on Home).
   ///
   /// In en, this message translates to:
@@ -32176,7 +32260,7 @@ abstract class AppLocalizations {
   /// Balance sheet: note under the rows while a send's change is confirming. target is the confirmations setting; one block is about a minute.
   ///
   /// In en, this message translates to:
-  /// **'A payment spends whole coins. The rest comes back and can be spent after {target} confirmations, about {target} min after the payment is in a block. If a payment is cancelled, the full amount comes back.'**
+  /// **'A payment uses whole coins. What is left over returns to the balance {target} confirmations after the payment is in a block, about {target} min. If a payment is cancelled, the full amount returns.'**
   String phoneBalanceChangeNote(int target);
 
   /// Button on Receive that opens the amount fields; the code then holds the Epicbox address with an amount.
@@ -32998,7 +33082,7 @@ abstract class AppLocalizations {
   /// Warning notice (desktop and phone): the recipient declined a payment this wallet sent. The wallet has removed the payment and released its coins, so nothing in Activity shows it.
   ///
   /// In en, this message translates to:
-  /// **'The recipient declined a payment. Nothing was paid, and the coins are spendable again.'**
+  /// **'The coins are back in the balance. The recipient declined the payment.'**
   String get deskInvNoticeSendDeclined;
 
   /// Warning notice (desktop and phone): this wallet refused a payment sent to it, because this wallet holds too many received payments that senders have not finished yet. Nothing was stored. The sender can send it again later.
@@ -33265,11 +33349,35 @@ abstract class AppLocalizations {
   /// **'Payment to unknown requester'**
   String get deskCoPaymentToUnknown;
 
+  /// Method name of a payment to a shop's checkout request (paid from the shop's link or QR code), after the status in Activity rows and in payment details, where other payments say 'In person' or 'epic1 link'. One short word.
+  ///
+  /// In en, this message translates to:
+  /// **'Shop'**
+  String get txCheckoutMethod;
+
   /// Status of a checkout payment until the shop completes it.
   ///
   /// In en, this message translates to:
   /// **'Waiting for the shop'**
   String get deskCoStatusWaiting;
+
+  /// Status of a checkout payment once the shop's wallet has sent it to the network and before it is in a block. The network holds it; not confirmed yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Posted by the shop'**
+  String get deskCoStatusPosted;
+
+  /// Payment details line once the shop (named by its checked web domain) has sent the payment to the network, before the first block.
+  ///
+  /// In en, this message translates to:
+  /// **'{domain} posted the payment. Waiting for it to go into a block.'**
+  String deskCoPosted(String domain);
+
+  /// Payment details line once a shop with no checked domain has sent the payment to the network, before the first block.
+  ///
+  /// In en, this message translates to:
+  /// **'The shop posted the payment. Waiting for it to go into a block.'**
+  String get deskCoPostedUnknown;
 
   /// Status of a checkout payment the shop refused.
   ///
@@ -33286,13 +33394,13 @@ abstract class AppLocalizations {
   /// Detail of a checkout payment that expired.
   ///
   /// In en, this message translates to:
-  /// **'Expired. The shop did not complete the payment. Your funds are free to spend.'**
+  /// **'The coins are back in the balance. The shop did not complete the payment in time.'**
   String get deskCoExpiredDetail;
 
   /// Detail of a checkout payment the shop refused.
   ///
   /// In en, this message translates to:
-  /// **'The shop refused this payment. Your funds are free to spend.'**
+  /// **'The coins are back in the balance. The shop refused the payment.'**
   String get deskCoRefusedDetail;
 
   /// Button that cancels a payment whose answer did not reach the shop, so its funds are free again.
@@ -33318,6 +33426,462 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The shop cancelled this request. Your payment was cancelled. Nothing was paid.'**
   String get deskCoRefusedCancelled;
+
+  /// Screen reader hint of the value line under Home's balance while it reads '≈ $1,327.13': a tap swaps the line to the price of one EPIC ('1 EPIC = $1.03'). Starts with a verb, no full stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the price of 1 EPIC'**
+  String get phoneHomeShowPrice;
+
+  /// Screen reader hint of the value line under Home's balance while it shows the price of one EPIC ('1 EPIC = $1.03'): a tap swaps the line back to the value of the balance ('≈ $1,327.13'). Starts with a verb, no full stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the value of the balance'**
+  String get phoneHomeShowValue;
+
+  /// Note shown on the built-in BT Labs contact (Contacts list, contact details, Home contacts card).
+  ///
+  /// In en, this message translates to:
+  /// **'BT Labs, the makers of this wallet.'**
+  String get deskConBtLabsNote;
+
+  /// Text under the balance of an empty wallet: the epic1 address (shown first on Receive) is the one to share.
+  ///
+  /// In en, this message translates to:
+  /// **'Share the epic1 address to receive the first EPIC.'**
+  String get deskOvEmptyHintEpic1;
+
+  /// Tooltip and screen-reader label of the eye button in a password field while the password is hidden. {keys} is the shortcut: Alt+F8 on Windows, ⇧⌘P on macOS, Ctrl+Shift+P on Linux.
+  ///
+  /// In en, this message translates to:
+  /// **'Show password ({keys})'**
+  String deskKitPasswordShow(String keys);
+
+  /// Tooltip and screen-reader label of the eye button in a password field while the password is shown. {keys} is the shortcut: Alt+F8 on Windows, ⇧⌘P on macOS, Ctrl+Shift+P on Linux.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password ({keys})'**
+  String deskKitPasswordHide(String keys);
+
+  /// Screen reader name of the epic1 / Epicbox switch in the head of Receive's main card: which address the card shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Address shown'**
+  String get deskRecvCodeSwitch;
+
+  /// Line under the other address (epic1 address or Legacy Epicbox address) in the Other ways to receive sheet. A tap shows that address as the QR code on Receive. An action: imperative.
+  ///
+  /// In en, this message translates to:
+  /// **'Show its QR code'**
+  String get phoneRecvOtherCodeLine;
+
+  /// Settings › Security: switch row title. On (the default), sends and invoice payments ask the wallet password.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for password on payments'**
+  String get deskSetAcctPayPassword;
+
+  /// Settings › Security: hint under the Ask for password on payments row.
+  ///
+  /// In en, this message translates to:
+  /// **'Before each send or payment. This wallet only.'**
+  String get deskSetAcctPayPasswordHint;
+
+  /// Title of the warning dialog when Ask for password on payments is turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay without the password?'**
+  String get deskSetAcctPayOffTitle;
+
+  /// Body of the warning dialog when Ask for password on payments is turned off. Below it is the password field.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone at this computer while the wallet is unlocked can send your EPIC. Unlocking still asks for the password.'**
+  String get deskSetAcctPayOffBody;
+
+  /// Cancel button of the warning dialog: the switch stays on.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep asking'**
+  String get deskSetAcctPayOffKeep;
+
+  /// Confirm button of the warning dialog: payments stop asking the password.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get deskSetAcctPayOffConfirm;
+
+  /// Switch in Security, Payments group: whether sends and invoice payments ask the PIN.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for PIN on payments'**
+  String get phoneSettingsPayPin;
+
+  /// The same switch when the wallet unlocks with a passphrase in place of the PIN.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for passphrase on payments'**
+  String get phoneSettingsPayPassphrase;
+
+  /// Line under the Ask for PIN on payments switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Before each send or payment'**
+  String get phoneSettingsPayPinLine;
+
+  /// Title of the warning shown when the Ask for PIN on payments switch is turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay without the PIN?'**
+  String get phoneSettingsPayOffTitle;
+
+  /// The same title when the wallet uses a passphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay without the passphrase?'**
+  String get phoneSettingsPayOffTitlePassphrase;
+
+  /// Body of the warning when the Ask for PIN on payments switch is turned off.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone holding this phone while the wallet is unlocked can send your EPIC. Unlocking still asks for the PIN.'**
+  String get phoneSettingsPayOffBody;
+
+  /// The same body when the wallet uses a passphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone holding this phone while the wallet is unlocked can send your EPIC. Unlocking still asks for the passphrase.'**
+  String get phoneSettingsPayOffBodyPassphrase;
+
+  /// Cancel button of the warning: the switch stays on.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep asking'**
+  String get phoneSettingsPayOffKeep;
+
+  /// Confirm button of the warning: payments stop asking the PIN.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off'**
+  String get phoneSettingsPayOffConfirm;
+
+  /// Reason on the PIN sheet after the warning is confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the PIN to stop asking for it on payments.'**
+  String get phoneSettingsPayOffPinReason;
+
+  /// The same reason when the wallet uses a passphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the passphrase to stop asking for it on payments.'**
+  String get phoneSettingsPayOffPassphraseReason;
+
+  /// Settings search: other words that find the “Ask for password on payments” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'pin, password, confirm, send, pay, approve, without password'**
+  String get deskSetSynPayPassword;
+
+  /// Text of the approve dialog when Ask for password on payments is off for this wallet. total is the formatted amount plus fee.
+  ///
+  /// In en, this message translates to:
+  /// **'{total} EPIC leaves this wallet.'**
+  String deskInvPayerApproveTextNoPassword(String total);
+
+  /// Third option on the first-run Welcome (phone and desktop) and Add a wallet (desktop); also the title of the screen it opens. Sets up this device with a wallet that is on another device, then links the two.
+  ///
+  /// In en, this message translates to:
+  /// **'Link to another device'**
+  String get linkSetupTitle;
+
+  /// Second line of the Link to another device option on Welcome and Add a wallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a wallet from another device here too'**
+  String get linkSetupSub;
+
+  /// Lead of the Link to another device intro screen at first setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the same wallet on two devices, such as a phone and a computer. Pay from either one. Both show every payment.'**
+  String get linkSetupLead;
+
+  /// Info line on the Link to another device intro screen: the two-device limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Linking works for two devices: this one and one other.'**
+  String get linkSetupLimit;
+
+  /// Section title above the numbered steps on the Link to another device intro screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps'**
+  String get linkSetupStepsTitle;
+
+  /// Step 1 on the Link to another device intro screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the recovery phrase of the wallet on the other device'**
+  String get linkSetupStepPhrase;
+
+  /// Step 3 on the Link to another device intro screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect the two devices with a QR code'**
+  String get linkSetupStepLink;
+
+  /// Lead of the recovery phrase step when linking to another device at first setup: why the phrase is needed and where to find it.
+  ///
+  /// In en, this message translates to:
+  /// **'It is the same wallet, so it opens with the same recovery phrase. The other device shows the phrase in Settings.'**
+  String get linkSetupPhraseLead;
+
+  /// Button on the link step at first setup, in place of Cancel. Leaves the wallet open and not linked; linking stays in Settings > Linked devices.
+  ///
+  /// In en, this message translates to:
+  /// **'Link later'**
+  String get linkSetupLater;
+
+  /// Mark on a wallet linked to another device, in the desktop wallet list and wallet switcher. {name} is the other device's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked to {name}'**
+  String devicesLinkedTo(String name);
+
+  /// Screen reader text of the drawing in the Help entry Example: savings and spending.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop holds Savings and Spending. Phone holds Spending only. Spending is linked between the two.'**
+  String get devicesExampleDrawing;
+
+  /// Drawing in the Help entry Example: savings and spending: the name of the computer.
+  ///
+  /// In en, this message translates to:
+  /// **'Desktop'**
+  String get devicesExampleDesktop;
+
+  /// Drawing in the Help entry Example: savings and spending: the name of the phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get devicesExamplePhone;
+
+  /// Drawing in the Help entry Example: savings and spending: the name of the wallet kept on the computer only.
+  ///
+  /// In en, this message translates to:
+  /// **'Savings'**
+  String get devicesExampleSavings;
+
+  /// Drawing in the Help entry Example: savings and spending: the name of the wallet on both devices.
+  ///
+  /// In en, this message translates to:
+  /// **'Spending'**
+  String get devicesExampleSpending;
+
+  /// Drawing in the Help entry Example: savings and spending: under the Savings wallet, which is on one device only.
+  ///
+  /// In en, this message translates to:
+  /// **'Not linked'**
+  String get devicesExampleNotLinked;
+
+  /// Drawing in the Help entry Example: savings and spending: the empty place on the phone where Savings would be.
+  ///
+  /// In en, this message translates to:
+  /// **'Savings is not here'**
+  String get devicesExampleNotHere;
+
+  /// Drawing in the Help entry Example: savings and spending: the label on the line that joins the Spending wallet on the two devices.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked'**
+  String get devicesExampleLinked;
+
+  /// Step 2 on the desktop's Link to another device intro screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a password for this computer'**
+  String get deskLinkSetupStepPassword;
+
+  /// Lead of the password step while linking to another device at first setup.
+  ///
+  /// In en, this message translates to:
+  /// **'It unlocks this wallet on this computer.'**
+  String get deskLinkSetupPasswordLead;
+
+  /// Third step of the step rail when linking to another device at first setup (after Recovery phrase and Password). A noun or short verb.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get deskLinkSetupStepLink;
+
+  /// Step 2 on the phone's Link to another device intro screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a PIN for this phone'**
+  String get phoneLinkSetupStepPin;
+
+  /// Note under the PIN dots when choosing a PIN while linking to another device at first setup.
+  ///
+  /// In en, this message translates to:
+  /// **'It unlocks this wallet on this phone.'**
+  String get phoneLinkSetupPinNote;
+
+  /// Android notification title while the app stays running in the background after an Epicbox send, until the recipient's wallet answers and the payment is finished.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for payment answer'**
+  String get sendWaitNotificationTitle;
+
+  /// Body of the sendWaitNotificationTitle notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Your payment finishes when the recipient\'s wallet answers.'**
+  String get sendWaitNotificationText;
+
+  /// Name of the Android notification channel for the sendWaitNotificationTitle notification, shown in the system's notification settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Payments waiting for an answer'**
+  String get sendWaitNotificationChannel;
+
+  /// Send tracker, under the steps, while an Epicbox send was delivered to the relay and the recipient's wallet has not answered yet. The payment finishes only when this app collects the answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the recipient\'s wallet. Keep the app open until it confirms.'**
+  String get sendWaitingKeepOpen;
+
+  /// Payment details of a waiting Epicbox send: shown in place of Cancel while the app reads the relay for the recipient's answer. Cancel shows after it.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking for the recipient\'s answer…'**
+  String get txDetailsCheckingAnswer;
+
+  /// Notice after Cancel on a waiting Epicbox send when the recipient's answer was found on the relay: the app finishes the payment instead of cancelling.
+  ///
+  /// In en, this message translates to:
+  /// **'The recipient\'s wallet answered. The payment is going through, so it can\'t be cancelled.'**
+  String get txDetailsAnswerCame;
+
+  /// Error for the core's InputsReorged on the desktop: a send, finalize or invoice payment was refused because a chain reorganisation took its coins. The send stays open and the core posts it again by itself.
+  ///
+  /// In en, this message translates to:
+  /// **'A recent block was replaced on the network. Your payment will go through once it’s confirmed again, usually within minutes.'**
+  String get deskErrInputsReorged;
+
+  /// Info chip under Home's balance and the balance sheet's row: the coins a payment left over are back in the balance, and can be spent, in about this many minutes. Shown when nothing else can be spent; the balance figure already includes them. 'min' is minutes, abbreviated. Keep short.
+  ///
+  /// In en, this message translates to:
+  /// **'Available in about {minutes} min'**
+  String phoneChangeInMinutes(int minutes);
+
+  /// Info chip under Home's balance: as phoneChangeInMinutes, when something else can be spent now, so the amount coming back is named. Keep short.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} available in about {minutes} min'**
+  String phoneChangeAmountInMinutes(String amount, int minutes);
+
+  /// Info chip under Home's balance and the balance sheet's row: the coins a payment left over are back in the balance once the named contact answers the payment. Keep short.
+  ///
+  /// In en, this message translates to:
+  /// **'Available after {name} answers'**
+  String phoneChangeAfterAnswerFrom(String name);
+
+  /// Info chip under Home's balance: as phoneChangeAfterAnswerFrom, when something else can be spent now.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} available after {name} answers'**
+  String phoneChangeAmountAfterAnswerFrom(String amount, String name);
+
+  /// Info chip under Home's balance and the balance sheet's row: as phoneChangeAfterAnswerFrom, for a payment to an address with no contact name.
+  ///
+  /// In en, this message translates to:
+  /// **'Available after the answer'**
+  String get phoneChangeAfterAnswer;
+
+  /// Info chip under Home's balance: as phoneChangeAfterAnswer, when something else can be spent now.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} available after the answer'**
+  String phoneChangeAmountAfterAnswer(String amount);
+
+  /// Info chip under Home's balance and the balance sheet's row: several payments wait for an answer; their leftover coins are back in the balance after those answers. count is 2 or more.
+  ///
+  /// In en, this message translates to:
+  /// **'Available after {count} answers'**
+  String phoneChangeAfterAnswers(int count);
+
+  /// Info chip under Home's balance: as phoneChangeAfterAnswers, when something else can be spent now.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} available after {count} answers'**
+  String phoneChangeAmountAfterAnswers(String amount, int count);
+
+  /// Row label in a payment's More details: the block at which a payment that waits cancels by itself if it is not accepted. The value is the block number.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancels at block'**
+  String get phoneTxCancelsAtBlock;
+
+  /// Row label in More details of a payment made from another device with the same recovery phrase: the full value of the coins the payment took from this balance, fee and leftover included. Pairs with phoneTxReturnedToBalance. Not 'Coins used': that label already opens the list of coins below it.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken from the balance'**
+  String get phoneTxCoinsUsed;
+
+  /// Row label in More details of a payment made from another device: the leftover of the coins it used, back in this wallet's balance.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned to the balance'**
+  String get phoneTxReturnedToBalance;
+
+  /// Line under Overview's big balance: the change of this wallet's own sends (in a block, or finalized and on its way to one), spendable again in about this many minutes. Never call it confirming. amount is the EPIC amount with its unit, or dots when amounts are hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} available in about {minutes} min'**
+  String deskOvAvailableIn(String amount, int minutes);
+
+  /// Line under Overview's big balance: the change of this wallet's own sends that wait for the recipient's answer; spendable again once the payment completes. amount is the EPIC amount with its unit, or dots when amounts are hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} available after the answer'**
+  String deskOvAvailableAfterAnswer(String amount);
+
+  /// Note under Send's amount field: the change of this wallet's own sends, spendable again in about this many minutes. {amount} is in EPIC.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} EPIC can be sent in about {minutes} min.'**
+  String deskSendAvailableIn(String amount, int minutes);
+
+  /// deskSendAvailableIn while amounts are hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Part of the balance can be sent in about {minutes} min.'**
+  String deskSendAvailableInHidden(int minutes);
+
+  /// More details of a payment made on another device with the same recovery phrase: label of the coins it spent (the amount, its fee and what came back).
+  ///
+  /// In en, this message translates to:
+  /// **'Taken from the balance'**
+  String get deskTxFactCoinsUsed;
+
+  /// More details of a payment made on another device with the same recovery phrase: label of the coins that came back to this wallet's balance.
+  ///
+  /// In en, this message translates to:
+  /// **'Returned to the balance'**
+  String get deskTxFactReturned;
+
+  /// Status line on the transaction detail for a cancelled send of this wallet.
+  ///
+  /// In en, this message translates to:
+  /// **'The coins are back in the balance. Nothing was paid.'**
+  String get deskTxNowCancelledSend;
+
+  /// Activity status of a cancelled send of this wallet: the coins are back in the balance. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled · coins returned'**
+  String get deskTxStatusCancelledReturned;
 }
 
 class _AppLocalizationsDelegate

@@ -113,5 +113,7 @@
   "deskHttpLocalTitle": "Локальная сеть",
   "deskHttpLocalSwitch": "Получать в локальной сети",
   "deskHttpPublicTitle": "Интернет",
-  "deskHttpPublicNote": "Для кошельков в интернете. Роутер должен перенаправлять порт {port} на этот компьютер."
+  "deskHttpPublicNote": "Для кошельков в интернете. Роутер должен перенаправлять порт {port} на этот компьютер.",
+  "deskKitPasswordShow": "Показать пароль ({keys})",
+  "deskKitPasswordHide": "Скрыть пароль ({keys})"
 }

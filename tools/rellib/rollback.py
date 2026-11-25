@@ -63,14 +63,9 @@ def make_run(state_root, pipeline, hosts, repo, bad, good, test, base_ctx):
                previous_dir=info["previous"]["dir"], previous_version=bad["version"], previous_ref="")
     full = build_graph(pipeline, info["scope"], ctx)
     keep = ("publish-downloads", "publish-page", "publish-manifests", "verify-live")
+    # publish-manifests puts update-v2.json on GitHub's latest release whatever the switch: the
+    # rollback replaces the bad release's copy there too.
     steps = [s for s in full if s.base in keep]
-    # The bad release may have put its update-v2.json on GitHub: the rollback replaces it there
-    # too, even when the good release was published without the switch.
-    bad_scope = Run(bad["run"]).info.get("scope", {}) if os.path.isdir(bad["run"]) else {}
-    github = any(sc.get("publish", {}).get("github") for sc in (bad_scope, info["scope"]))
-    for s in steps:
-        if s.base == "publish-manifests" and github:
-            s.env = dict(s.env, GITHUB_UPDATE_JSON="1")
     resign = Step(id="rollback-resign", base="rollback-resign", kind="builtin", title="Re-sign the previous release (higher serial)",
                   host="signer", lane="local", platforms=[])
     gate = Step(id="rollback-gate", base="rollback-gate", kind="gate", title="Rollback gate", host="local", lane="local",

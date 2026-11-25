@@ -98,5 +98,9 @@
   "deskTxLess": "Weniger",
   "deskTxNowConfirmedBlock": "{confirmations, plural, one{Bestätigt, {confirmations} Bestätigung · Block {block}.} other{Bestätigt, {confirmations} Bestätigungen · Block {block}.}}",
   "deskTxCancelOutgoingViaBody": "{amount} EPIC {via}. Noch wurde nichts bezahlt: Stornieren ist kostenlos und sicher.",
-  "deskTxCancelNotPostedViaBody": "{amount} EPIC {via}. Diese Zahlung könnte später noch ausgeführt werden."
+  "deskTxCancelNotPostedViaBody": "{amount} EPIC {via}. Diese Zahlung könnte später noch ausgeführt werden.",
+  "deskTxFactCoinsUsed": "Aus dem Guthaben genommen",
+  "deskTxFactReturned": "Zurück ins Guthaben",
+  "deskTxNowCancelledSend": "Die Coins sind wieder im Guthaben. Es wurde nichts bezahlt.",
+  "deskTxStatusCancelledReturned": "Storniert · Coins zurück"
 }

@@ -12,10 +12,14 @@ import '../theme/tokens.dart';
 /// mounted while closing (the size transition needs it) and is [Offstage] once fully closed,
 /// so it takes no focus and no semantics, and its own animations stop ([TickerMode]).
 class ExpandFade extends StatefulWidget {
-  const ExpandFade({super.key, required this.open, required this.child});
+  const ExpandFade({super.key, required this.open, required this.child, this.reveal = false});
 
   final bool open;
   final Widget child;
+
+  /// Once open, scrolls the enclosing scroll views just enough to show the whole panel: a
+  /// choice that opens under the fold of a card's scroll area is otherwise never seen.
+  final bool reveal;
 
   @override
   State<ExpandFade> createState() => _ExpandFadeState();
@@ -50,11 +54,28 @@ class _ExpandFadeState extends State<ExpandFade> with SingleTickerProviderStateM
     if (old.open == widget.open) return;
     if (MediaQuery.disableAnimationsOf(context)) {
       _c.value = widget.open ? 1 : 0;
+      if (widget.open && widget.reveal) _revealAfterLayout(instant: true);
     } else if (widget.open) {
-      _c.forward();
+      final opening = _c.forward();
+      if (widget.reveal) opening.then((_) => _revealAfterLayout(instant: false));
     } else {
       _c.reverse();
     }
+  }
+
+  /// After the frame that lays the panel out at its full height: the controller completes
+  /// before that layout, and a measure then falls short by the last step of the animation.
+  void _revealAfterLayout({required bool instant}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.open) return;
+      Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        duration: instant ? Duration.zero : Dur.base,
+        curve: Motion.easeOut,
+      );
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   /// The folded content stays laid out (Offstage), so its text would still answer a drag over

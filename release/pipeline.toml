@@ -533,8 +533,10 @@ host = "signer"
 when = ["publish.manifests"]
 needs = ["publish-downloads", "publish-page", "publish-source", "publish-github-release"]
 run = "tools/publish-update-json.sh {manifests}/update.json {manifests}/update-v2.json"
-# publish.github on: update-v2.json also onto the latest GitHub Release (never a gate).
-env = { GITHUB_UPDATE_JSON = "{github}" }
+# update-v2.json also onto GitHub's latest release, always: the apps read it there. With
+# publish.github on that is this version's release; off (the app repo held), the previous one's.
+# Never a gate; verify-live reads it back.
+env = { GITHUB_UPDATE_JSON = "1" }
 scratch = "scratch_manifests"
 
 [step.verify-live]

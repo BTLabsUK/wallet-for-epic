@@ -21,6 +21,9 @@ enum DeskRoute {
   unlock(bare: true),
   importWallets(bare: true),
 
+  /// Link to another device, before the restore: what it is and the steps (`link_intro_screen.dart`).
+  linkIntro(bare: true),
+
   /// Forgot password: the wallet's phrase sets a new one ([ResetPasswordArg]).
   resetPassword(bare: true),
 

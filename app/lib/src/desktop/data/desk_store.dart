@@ -89,6 +89,19 @@ class DeskStore {
   Future<void> saveOutputPrefs(String? walletId, OutputPrefs p) =>
       writeJson(outputsKeyOf(walletId), {'strategy': p.strategy.name, 'smartOutputs': p.smartOutputs});
 
+  /// Ask for password on payments (Settings › Security), per wallet: on unless this wallet
+  /// turned it off. The first wallet (null) has [payPasswordKey].
+  static const payPasswordKey = 'desk.paypw';
+  static String payPasswordKeyOf(String? walletId) => walletId == null ? payPasswordKey : '$payPasswordKey.$walletId';
+
+  Future<bool> askPayPassword(String? walletId) async {
+    final j = await readJson(payPasswordKeyOf(walletId));
+    return !(j is Map<String, dynamic> && j['ask'] == false);
+  }
+
+  Future<void> saveAskPayPassword(String? walletId, bool ask) =>
+      ask ? delete(payPasswordKeyOf(walletId)) : writeJson(payPasswordKeyOf(walletId), {'ask': false});
+
   /// Start with the wallet for Epicbox and Tor, per wallet. The first wallet (null)
   /// has [autostartKey], an added one its own key.
   static const autostartKey = 'desk.autostart';
@@ -294,6 +307,8 @@ Map<String, Object?> deskSettingsToJson(DeskSettings s) => {
   'payments': s.payments.toJson(),
   if (s.pairingSeenAs.isNotEmpty) 'pairingSeenAs': s.pairingSeenAs,
   if (s.pairingClipSeen.isNotEmpty) 'pairingClipSeen': s.pairingClipSeen,
+  // Written once the Epicbox code was chosen on Receive; no key reads as epic1.
+  if (s.receiveCode != ReceiveCode.epic1) 'receiveCode': s.receiveCode.name,
 };
 
 /// Each value of the wrong type falls back to its default, so bad saved data cannot block
@@ -318,6 +333,7 @@ DeskSettings deskSettingsFromJson(Map<String, dynamic> j) {
   return DeskSettings(
     pairingSeenAs: seenAs is String ? seenAs.trim() : d.pairingSeenAs,
     pairingClipSeen: clipSeen is String ? clipSeen : d.pairingClipSeen,
+    receiveCode: ReceiveCode.parse(j['receiveCode']),
     theme: ThemeChoice.values.where((t) => t.name == j['theme']).firstOrNull ?? d.theme,
     scale: scale is int && deskScales.contains(scale) ? scale : d.scale,
     language: language is String && appLanguages.any((a) => a.code == language) ? language : null,

@@ -5,6 +5,7 @@
 /// keys-changed and relay notices, and Remove pairing. Replaces the contact sheet.
 library;
 
+import '../contact_note_text.dart' show contactNoteText;
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -706,7 +707,7 @@ class _ContactPageState extends ConsumerState<ContactPage> {
                             ContactTrustLine(contactId: contact.id, name: contact.name),
                             if (contact.note?.trim() case final note? when note.isNotEmpty) ...[
                               PairSection(l.contactsNoteHeading),
-                              Text(note, style: KitType.body.copyWith(color: context.tokens.text)),
+                              Text(contactNoteText(l, note), style: KitType.body.copyWith(color: context.tokens.text)),
                             ],
                           ],
                         ),

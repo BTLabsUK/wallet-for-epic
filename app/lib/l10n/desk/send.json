@@ -815,5 +815,29 @@
   "deskSendPickKeyTake": "Take the chosen one",
   "@deskSendPickKeyTake": {
     "description": "Contact picker (not Send) key strip: what Enter does."
+  },
+  "deskSendAvailableIn": "{amount} EPIC can be sent in about {minutes} min.",
+  "@deskSendAvailableIn": {
+    "description": "Note under Send's amount field: the change of this wallet's own sends, spendable again in about this many minutes. {amount} is in EPIC.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522"
+      },
+      "minutes": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "deskSendAvailableInHidden": "Part of the balance can be sent in about {minutes} min.",
+  "@deskSendAvailableInHidden": {
+    "description": "deskSendAvailableIn while amounts are hidden.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "5"
+      }
+    }
   }
 }

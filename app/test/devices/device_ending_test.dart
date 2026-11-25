@@ -23,11 +23,11 @@ void main() {
     expect(deviceEndingLabel(l, DeviceEnding.failed, 'Phone'), 'Failed on Phone');
     expect(deviceEndingLabel(l, DeviceEnding.expired, 'Phone'), 'Expired on Phone');
     expect(deviceEndingLine(l, DeviceEnding.releasedHere, 'Phone', null), isNull);
-    expect(deviceEndingLine(l, DeviceEnding.cancelled, 'Phone', null), 'Phone cancelled this payment. Its coins are free again.');
+    expect(deviceEndingLine(l, DeviceEnding.cancelled, 'Phone', null), 'Phone cancelled this payment. Nothing was paid; the amount can be spent again.');
     expect(deviceEndingLine(l, DeviceEnding.expired, 'Phone', null), contains('in time'));
     expect(deviceEndingLine(l, DeviceEnding.failed, 'Phone', 'notDelivered'), contains('could not deliver'));
-    expect(deviceEndingLine(l, DeviceEnding.failed, 'Phone', 'refused'), contains('refused'));
-    expect(deviceEndingLine(l, DeviceEnding.failed, 'Phone', 'inputsSpent'), contains('spent already'));
+    expect(deviceEndingLine(l, DeviceEnding.failed, 'Phone', 'refused'), contains('could not reach'));
+    expect(deviceEndingLine(l, DeviceEnding.failed, 'Phone', 'inputsSpent'), contains('spent in another payment'));
     expect(deviceEndingLine(l, DeviceEnding.failed, 'Phone', 'other'), contains('could not complete'));
     expect(deviceEndingLine(l, DeviceEnding.failed, 'Phone', 'never heard of'), contains('could not complete'));
   });

@@ -289,6 +289,17 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
   /// The refused PIN's six dots are drawn while the dots shake.
   bool _ghost = false;
 
+  /// What the keys sent that has not come back as [PinPad.digits] yet: a second press that
+  /// lands before the caller builds again (two in one frame, a busy frame) adds to the first
+  /// instead of replacing it, so no digit is lost.
+  String? _sent;
+
+  /// Runs for a beat after the last digit: a full PIN taken at once for the next step keeps
+  /// its six dots drawn that long, so the sixth digit is seen, while the keys stay live.
+  Timer? _fullBeat;
+
+  String get _typed => _sent ?? widget.digits;
+
   @override
   void initState() {
     super.initState();
@@ -301,6 +312,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(PinPad oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _sent = null;
     if (widget.digits.length == pinLength) {
       _wasFull = true;
     } else if (widget.digits.isNotEmpty) {
@@ -319,20 +331,41 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
 
   @override
   void dispose() {
+    _fullBeat?.cancel();
     _shake.dispose();
     super.dispose();
   }
 
   void _digit(String d) {
-    if (!widget.enabled || widget.digits.length >= pinLength) return;
-    final next = widget.digits + d;
-    widget.onChanged(next);
-    if (next.length == pinLength) widget.onCompleted(next);
+    final typed = _typed;
+    if (!widget.enabled || typed.length >= pinLength) return;
+    final next = typed + d;
+    _send(next);
+    if (next.length == pinLength) {
+      _fullBeat?.cancel();
+      _fullBeat = Timer(const Duration(milliseconds: 160), () {
+        if (mounted) setState(() {});
+      });
+      widget.onCompleted(next);
+    }
   }
 
   void _delete() {
-    if (!widget.enabled || widget.digits.isEmpty) return;
-    widget.onChanged(widget.digits.substring(0, widget.digits.length - 1));
+    final typed = _typed;
+    if (!widget.enabled || typed.isEmpty) return;
+    _send(typed.substring(0, typed.length - 1));
+  }
+
+  void _send(String digits) {
+    _sent = digits;
+    widget.onChanged(digits);
+  }
+
+  /// The dots drawn filled: the refused PIN's while they shake, a full PIN's for its beat.
+  int? get _drawn {
+    if (_ghost) return pinLength;
+    final beat = _fullBeat?.isActive ?? false;
+    return beat && widget.digits.isEmpty && widget.message == null ? pinLength : null;
   }
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
@@ -459,7 +492,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
         },
         child: TrustId(
           TrustIds.pinField,
-          child: KitPinDots(filled: widget.digits.length, drawn: _ghost ? pinLength : null, error: widget.message != null),
+          child: KitPinDots(filled: widget.digits.length, drawn: _drawn, error: widget.message != null),
         ),
       ),
     );
@@ -518,7 +551,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
           onDigit: _digit,
           onDelete: _delete,
           onDeleteLong: () {
-            if (widget.enabled && widget.digits.isNotEmpty) widget.onChanged('');
+            if (widget.enabled && _typed.isNotEmpty) _send('');
           },
           onBiometrics: widget.onBiometrics,
           keepBiometrics: widget.biometrics,
@@ -648,6 +681,7 @@ class PinSetupView extends ConsumerStatefulWidget {
     this.save,
     this.askBiometrics = true,
     this.chooseTitle,
+    this.chooseHint,
     this.currentTitle,
     this.checkCurrent,
   }) : assert((onDone == null) != (save == null)),
@@ -664,6 +698,10 @@ class PinSetupView extends ConsumerStatefulWidget {
 
   /// Replaces "Choose a 6-digit PIN".
   final String? chooseTitle;
+
+  /// Replaces the line under the dots on the choose step ("It unlocks the wallet and approves
+  /// payments.").
+  final String? chooseHint;
 
   /// The title of the step that asks the current PIN (with [checkCurrent]).
   final String? currentTitle;
@@ -689,9 +727,6 @@ class _PinSetupViewState extends ConsumerState<PinSetupView> {
   /// A check or the save runs: the dots stay full, the keys wait.
   bool _busy = false;
 
-  /// The beat on the full dots before the repeat step.
-  bool _beat = false;
-
   _PinStep get _first => widget.checkCurrent == null ? _PinStep.choose : _PinStep.current;
 
   @override
@@ -716,22 +751,14 @@ class _PinSetupViewState extends ConsumerState<PinSetupView> {
     });
   }
 
-  void _chosenPin(String pin) {
-    // A beat on the full dots before the next step, so the sixth digit is seen.
-    setState(() {
-      _chosen = pin;
-      _message = null;
-      _beat = true;
-    });
-    Future<void>.delayed(const Duration(milliseconds: 160), () {
-      if (!mounted) return;
-      setState(() {
-        _digits = '';
-        _beat = false;
-        _step = _PinStep.confirm;
-      });
-    });
-  }
+  /// The repeat step starts at once, so a digit typed straight after the sixth counts; the pad
+  /// keeps the six dots drawn for a beat ([PinPad]), so the sixth digit is seen.
+  void _chosenPin(String pin) => setState(() {
+    _chosen = pin;
+    _message = null;
+    _digits = '';
+    _step = _PinStep.confirm;
+  });
 
   Future<void> _confirmed(String pin) async {
     if (pin != _chosen) {
@@ -787,10 +814,10 @@ class _PinSetupViewState extends ConsumerState<PinSetupView> {
         _PinStep.confirm => l.pinConfirmTitle,
       },
       titles: [?currentTitle, chooseTitle, l.pinConfirmTitle],
-      hint: l.phonePinChooseHint,
+      hint: widget.chooseHint ?? l.phonePinChooseHint,
       hintShown: _step == _PinStep.choose,
       digits: _asking ? _chosen : _digits,
-      enabled: !_asking && !_busy && !_beat,
+      enabled: !_asking && !_busy,
       onChanged: (v) => setState(() {
         _digits = v;
         // A new try clears the last answer.

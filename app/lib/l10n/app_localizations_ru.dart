@@ -696,15 +696,27 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get txDetailsCancelledUnanswered =>
-      'Получатель не ответил вовремя, поэтому кошелёк отменил платёж. Ничего не оплачено, монеты снова можно тратить.';
+      'Монеты вернулись на баланс. Получатель не ответил вовремя.';
 
   @override
   String get txDetailsCancelledLateAnswer =>
-      'Получатель ответил после истечения срока, поэтому кошелёк отменил платёж вместо завершения. Ничего не оплачено, монеты снова можно тратить.';
+      'Монеты вернулись на баланс. Получатель ответил после истечения срока.';
 
   @override
   String get txDetailsCancelledRefused =>
-      'Узел не принимал платёж при каждой публикации, пока не истёк срок, поэтому кошелёк отменил его. Монеты снова можно тратить.';
+      'Монеты вернулись на баланс. Сеть не приняла платёж до истечения срока.';
+
+  @override
+  String get txDetailsReorgReopened =>
+      'Повторное подтверждение: недавний блок был заменён.';
+
+  @override
+  String get txDetailsReorgRecent =>
+      'Всё ещё в пути. Сеть заменила недавний блок.';
+
+  @override
+  String get txDetailsCancelledReorged =>
+      'Не отправлено: сеть заменила недавний блок, и монеты для этого платежа не вернулись. Ваш баланс исправлен.';
 
   @override
   String get txDetailsDelivery => 'Доставка';
@@ -723,7 +735,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get txDetailsCancelledUndelivered =>
-      'Платёж не удалось доставить получателю, поэтому кошелёк сразу отменил его. Ничего не отправлено, монеты снова можно тратить.';
+      'Монеты вернулись на баланс. Платёж не удалось доставить.';
 
   @override
   String get txDetailsCancelledIncoming =>
@@ -753,11 +765,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String txDetailsCancelsAtBlock(String height) {
-    return 'Автоматически отменится, если не завершится к блоку $height.';
+    return 'Если платёж не будет принят к блоку $height, он отменится и монеты вернутся на баланс.';
   }
 
   @override
-  String txDetailsCancelsAtBlockInMinutes(String height, int minutes) {
+  String txDetailsCancelsAtBlockInMinutes(int minutes) {
     String _temp0 = intl.Intl.pluralLogic(
       minutes,
       locale: localeName,
@@ -766,11 +778,11 @@ class AppLocalizationsRu extends AppLocalizations {
       few: '$minutes минуты',
       one: '$minutes минуту',
     );
-    return 'Автоматически отменится, если не завершится к блоку $height (примерно через $_temp0).';
+    return 'Если платёж не будет принят примерно за $_temp0, он отменится и монеты вернутся на баланс.';
   }
 
   @override
-  String txDetailsCancelsAtBlockInHours(String height, int hours) {
+  String txDetailsCancelsAtBlockInHours(int hours) {
     String _temp0 = intl.Intl.pluralLogic(
       hours,
       locale: localeName,
@@ -779,11 +791,11 @@ class AppLocalizationsRu extends AppLocalizations {
       few: '$hours часа',
       one: '$hours час',
     );
-    return 'Автоматически отменится, если не завершится к блоку $height (примерно через $_temp0).';
+    return 'Если платёж не будет принят примерно за $_temp0, он отменится и монеты вернутся на баланс.';
   }
 
   @override
-  String txDetailsCancelsAtBlockInDays(String height, int days) {
+  String txDetailsCancelsAtBlockInDays(int days) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
@@ -792,7 +804,7 @@ class AppLocalizationsRu extends AppLocalizations {
       few: '$days дня',
       one: '$days день',
     );
-    return 'Автоматически отменится, если не завершится к блоку $height (примерно через $_temp0).';
+    return 'Если платёж не будет принят примерно за $_temp0, он отменится и монеты вернутся на баланс.';
   }
 
   @override
@@ -1196,7 +1208,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get balanceWalletHelp =>
-      'Доступно сейчас, плюс платежи и сдача, которые ещё подтверждаются, и монеты, зарезервированные для связанного устройства.';
+      'Доступно сейчас, плюс платежи и сдача, которые ещё подтверждаются, и деньги, отложенные для платежей связанного устройства.';
 
   @override
   String get balanceSpendableNowHelp =>
@@ -2408,6 +2420,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scanQrHint => 'Наведите камеру на QR-код получателя.';
+
+  @override
+  String get devicesScanHint =>
+      'Наведите камеру на QR-код на другом устройстве.';
 
   @override
   String get scanPhraseFoundQr =>
@@ -3629,7 +3645,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tourPhoneDevicesText =>
-      'Этот кошелёк на втором устройстве: каждое показывает платежи другого. Экспериментальная функция.';
+      'Пользуйтесь этим кошельком на двух устройствах. Платите с любого; оба показывают все платежи. Экспериментальная функция.';
 
   @override
   String get tourPhoneNetworkText =>
@@ -5054,7 +5070,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskInvPayerCancelled => 'Платёж отменён';
 
   @override
-  String get deskInvPayerCancelledText => 'Монеты разблокированы.';
+  String get deskInvPayerCancelledText => 'Монеты вернулись на баланс.';
 
   @override
   String get deskInvPayerDeclined => 'Счёт отклонён. Ничего не оплачено.';
@@ -5225,6 +5241,17 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get receiveDirectMeanwhile => 'А пока поделитесь адресом Epicbox.';
+
+  @override
+  String get receiveDirectMeanwhileEpic1 => 'А пока поделитесь адресом epic1.';
+
+  @override
+  String get walletDefaultName => 'Кошелёк';
+
+  @override
+  String walletDefaultNameNumbered(int number) {
+    return 'Кошелёк $number';
+  }
 
   @override
   String get netStatusOverTor => 'через Tor';
@@ -12037,7 +12064,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskInvNoticeReceiveSuperseded =>
-      'Другое устройство с этим кошельком приняло платёж, который получало и это устройство. Запустите «Сверку баланса», чтобы увидеть его здесь.';
+      'Другое устройство с этим кошельком получило платёж, который получало и это устройство. Запустите «Сверку баланса», чтобы увидеть его здесь.';
 
   @override
   String deskHistConflictLeadOldWallet(int n) {
@@ -15408,7 +15435,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get errorInputsSpentElsewhere =>
-      'Узел показывает эти монеты уже потраченными, а этот кошелёк их не тратил. Скорее всего, это сделал другой кошелёк с той же фразой восстановления.';
+      'Узел показывает эти монеты уже потраченными, а это устройство их не тратило. Скорее всего, это сделало другое устройство с этим кошельком.';
+
+  @override
+  String get errorInputsReorged =>
+      'Недавний блок в сети был заменён. Ваш платёж пройдёт, когда его снова подтвердят, обычно в течение нескольких минут.';
 
   @override
   String get errorSlateTooLarge =>
@@ -15443,27 +15474,27 @@ class AppLocalizationsRu extends AppLocalizations {
   String get slReset => 'Возвращён выбор по умолчанию.';
 
   @override
-  String get txSentFromOtherWallet => 'Отправлено с другого устройства';
+  String get txSentFromOtherWallet => 'Оплачено с другого устройства';
 
   @override
   String txSpokenSentFromOtherWallet(String amount) {
-    return 'Отправлено с другого устройства, $amount';
+    return 'Оплачено с другого устройства, $amount';
   }
 
   @override
   String get txDetailsOtherWallet =>
-      'Отправлено с другого устройства с фразой восстановления этого кошелька. Известна только сумма.';
+      'Оплачено с другого устройства с этой фразой восстановления. Сумма включает комиссию.';
 
   @override
   String get txSentFromOtherWalletUnverified =>
-      'Отправлено с другого устройства · не проверено';
+      'Оплачено с другого устройства · не проверено';
 
   @override
   String get txDetailsUnverified =>
       'Не проверено: пока об этом сообщает только узел. Чтобы подтвердить, выполните сверку баланса.';
 
   @override
-  String get txDetailsNotKnown => 'Неизвестно';
+  String get txDetailsFeeInAmount => 'Включена в сумму';
 
   @override
   String get txReceivedByOtherWallet => 'Получено на другом устройстве';
@@ -15475,14 +15506,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get txDetailsOtherWalletIn =>
-      'Получено на другом устройстве с фразой восстановления этого кошелька. Известна только сумма.';
+      'Получено на другом устройстве с этой фразой восстановления.';
 
   @override
   String get expLinkedDevices => 'Связанные устройства';
 
   @override
   String get expLinkedDevicesHint =>
-      'Этот кошелёк на двух устройствах: каждое показывает платежи другого и удерживает монеты, которые другое сейчас тратит. Экспериментально.';
+      'Этот кошелёк на двух устройствах: каждое показывает платежи другого. Экспериментально.';
 
   @override
   String get devicesThisPhone => 'Телефон';
@@ -15543,7 +15574,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get devicesEmpty =>
-      'Восстановите этот кошелёк на другом устройстве, затем свяжите их здесь.';
+      'Настройте этот кошелёк на другом устройстве с той же фразой восстановления, затем свяжите их здесь.';
+
+  @override
+  String get devicesEmptyLine =>
+      'Чтобы пользоваться этим кошельком на втором устройстве, настройте его там с той же фразой восстановления, затем свяжите их здесь. После этого оба показывают все платежи.';
 
   @override
   String get devicesLink => 'Связать устройство';
@@ -15552,29 +15587,36 @@ class AppLocalizationsRu extends AppLocalizations {
   String get devicesServers => 'Серверы';
 
   @override
-  String get devicesPause => 'Пауза синхронизации';
+  String get devicesPause => 'Пауза обмена';
 
   @override
   String get devicesPauseHint =>
-      'На паузе сообщения ждут на серверах до 7 дней. «Только узел» и «Аварийное отключение» тоже ставят на паузу.';
+      'На паузе новые платежи с одного устройства не появляются на другом. «Только узел» и «Аварийное отключение» тоже ставят на паузу.';
 
   @override
-  String get devicesHeld => 'Удержанные монеты';
+  String get devicesPauseInfo =>
+      'Платежи, сделанные во время паузы, появятся на другом устройстве, когда обмен снова включится, если это произойдёт в течение 7 дней.';
+
+  @override
+  String get devicesHeld => 'Отложено';
 
   @override
   String devicesHeldBy(String name) {
-    return 'Удержано платежом устройства $name';
+    return 'Для платежа на устройстве $name';
   }
 
   @override
   String get devicesRelease => 'Освободить';
 
   @override
-  String get devicesReleaseTitle => 'Освободить эти монеты?';
+  String get txDeviceRelease => 'Освободить';
+
+  @override
+  String get devicesReleaseTitle => 'Освободить эту сумму?';
 
   @override
   String devicesReleaseBody(String name) {
-    return 'Устройство $name, возможно, ещё завершает этот платёж. Если оно его завершит, ваш платёж этими монетами не пройдёт. Это касается только этого устройства.';
+    return 'Устройство $name, возможно, ещё завершит этот платёж. Тогда платёж, сделанный здесь этими деньгами, не пройдёт; ничего не потеряется. Это касается только этого устройства.';
   }
 
   @override
@@ -15596,7 +15638,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String devicesRemoveBody(String name) {
-    return 'Устройство $name перестанет получать сообщения этого кошелька; монеты, которые оно здесь удерживает, освободятся. С фразой восстановления оно по-прежнему может тратить: если устройство могло попасть в чужие руки, переведите монеты в новый кошелёк.';
+    return 'Это устройство и устройство $name перестанут обмениваться платежами. На устройстве $name кошелёк остаётся, и с него можно платить. Если устройство потеряно или в чужих руках, переведите деньги в новый кошелёк.';
   }
 
   @override
@@ -15606,7 +15648,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String devicesRemovedBy(String name) {
-    return 'Устройство $name удалило это устройство.';
+    return 'Устройство $name удалило связь с этим устройством.';
   }
 
   @override
@@ -15615,7 +15657,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get devicesMoneyNote =>
-      'Связь делает платежи общими для двух устройств. Она не защищает монеты: любое устройство с фразой восстановления может их потратить.';
+      'Связь не ограничивает кошелёк этими двумя устройствами: любое устройство с фразой восстановления может платить из него.';
+
+  @override
+  String get devicesLinkedLine =>
+      'Платежи, созданные на одном устройстве, видны на другом.';
 
   @override
   String get devicesUnsupported =>
@@ -15623,7 +15669,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get linkLead =>
-      'Для этого кошелька на другом устройстве. Сначала восстановите его там по фразе восстановления.';
+      'На другом устройстве откройте «Настройки › Связанные устройства» и выберите «Связать устройство».';
+
+  @override
+  String get linkShowLead =>
+      'На другом устройстве откройте «Настройки › Связанные устройства», выберите «Связать устройство» и отсканируйте этот QR-код.';
 
   @override
   String get linkShow => 'Показать QR-код';
@@ -15690,14 +15740,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get linkFailOtherWallet =>
-      'На этом устройстве другой кошелёк. Для связи нужна та же фраза восстановления.';
+      'На двух устройствах открыты разные кошельки. На обоих нужен один и тот же кошелёк с той же фразой восстановления.';
 
   @override
   String get linkFailOtherWalletCode =>
-      'Это приглашение от другого кошелька. Для связи нужна та же фраза восстановления.';
+      'Это приглашение от другого кошелька. На обоих устройствах нужен один и тот же кошелёк с той же фразой восстановления.';
 
   @override
-  String get linkFailTooMany => 'Одно устройство уже связано.';
+  String get linkFailTooMany =>
+      'Одно устройство уже связано. Сначала удалите его.';
 
   @override
   String get linkFailUnreachable =>
@@ -15709,26 +15760,17 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String txDeviceMadeOn(String device) {
-    return 'Создан на устройстве $device. Сведения о нём пришли с того устройства; сумма и подтверждения — из блокчейна.';
-  }
-
-  @override
-  String get txDeviceHeld =>
-      'Его монеты удерживаются на этом компьютере, пока блокчейн не покажет платёж или другое устройство его не завершит.';
-
-  @override
   String sendHeldByDevice(String amount, String name) {
-    return '$amount EPIC удерживается платежом, который выполняет устройство «$name».';
+    return '$amount EPIC удерживается, пока устройство $name выполняет платёж.';
   }
 
   @override
   String get offerLinkRestore =>
-      'Этот кошелёк есть и на другом устройстве? Свяжите их, чтобы видеть платежи друг друга.';
+      'Этот кошелёк есть и на другом устройстве? Свяжите их, чтобы оба показывали все платежи.';
 
   @override
   String get offerLinkOtherWallet =>
-      'Платёж создан на другом устройстве с этим кошельком? Свяжите то устройство, чтобы видеть, кому заплачено, и синхронизировать оба.';
+      'Платёж создан на вашем другом устройстве? Свяжите оба, чтобы оба показывали все платежи с подробностями.';
 
   @override
   String devicesReleasedRow(String name) {
@@ -15766,7 +15808,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskDevOfferReceived =>
-      'Есть другое устройство с этим кошельком? Свяжите его, чтобы видеть, кто отправил этот платёж, и синхронизировать оба устройства.';
+      'Платёж получен на вашем другом устройстве? Свяжите оба, чтобы оба показывали все платежи с подробностями.';
 
   @override
   String devicesEndCancelled(String name) {
@@ -15785,78 +15827,69 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String devicesEndLineCancelled(String name) {
-    return 'Устройство $name отменило этот платёж. Его монеты снова свободны.';
+    return 'Устройство $name отменило этот платёж. Ничего не оплачено; сумму снова можно тратить.';
   }
 
   @override
   String devicesEndLineExpired(String name) {
-    return 'Устройство $name не завершило этот платёж вовремя. Его монеты снова свободны.';
+    return 'Устройство $name не завершило этот платёж вовремя. Сумму снова можно тратить.';
   }
 
   @override
   String devicesWhyNotDelivered(String name) {
-    return 'Устройство $name не смогло доставить платёж получателю. Его монеты снова свободны.';
+    return 'Устройство $name не смогло доставить платёж получателю. Сумму снова можно тратить.';
   }
 
   @override
   String get devicesWhyRefused =>
-      'Сервер получателя его не принял. Его монеты снова свободны.';
+      'Он не дошёл до получателя. Сумму снова можно тратить.';
 
   @override
-  String get devicesWhyInputsSpent => 'Его монеты уже были потрачены.';
+  String get devicesWhyInputsSpent =>
+      'Деньги, которые он использовал, раньше были потрачены в другом платеже.';
 
   @override
   String devicesWhyOther(String name) {
-    return 'Устройство $name не смогло завершить платёж. Его монеты снова свободны.';
+    return 'Устройство $name не смогло завершить платёж. Сумму снова можно тратить.';
   }
 
   @override
   String devicesStatusInfo(String name) {
-    return 'Этот статус сообщило устройство $name. Окончательное состояние определяет блокчейн.';
+    return 'Этот статус сообщило устройство $name. Окончательно то, что подтверждает сеть.';
   }
 
   @override
   String get syncHelpOtherDevice => 'Другое устройство';
 
   @override
-  String get syncHelpServer => 'Сервер';
+  String get syncHelpServer => 'Интернет';
 
   @override
-  String get syncHelpChain => 'Блокчейн';
+  String get syncHelpChain => 'Сеть';
 
   @override
-  String get syncHelpStep1 => 'Это устройство начинает платёж.';
+  String get syncHelpStep1 => 'На этом устройстве делается платёж.';
 
   @override
-  String syncHelpStep2(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Зашифрованное сообщение идёт на оба сервера. Прочитать его могут только устройства.',
-      many: 'Зашифрованное сообщение идёт на оба сервера. Прочитать его могут только устройства.',
-      few: 'Зашифрованное сообщение идёт на оба сервера. Прочитать его могут только устройства.',
-      one: 'Зашифрованное сообщение идёт через сервер. Прочитать его могут только устройства.',
-    );
-    return '$_temp0';
-  }
+  String get syncHelpStep2 =>
+      'Он уходит на другое устройство в зашифрованном виде. Прочитать его могут только эти два устройства.';
 
   @override
-  String get syncHelpStep3 =>
-      'Другое устройство удерживает эти монеты и показывает платёж.';
+  String get syncHelpStep3 => 'Другое устройство показывает его.';
 
   @override
   String get syncHelpStep4 =>
-      'Блокчейн подтверждает. Окончательное состояние определяет блокчейн.';
+      'Сеть подтверждает его. Оба устройства показывают его как подтверждённый.';
 
   @override
   String get syncHelpDiagram =>
-      'Как работает синхронизация: этот телефон начинает платёж; зашифрованное сообщение идёт через сервер на другое устройство, которое удерживает те же монеты; сеть подтверждает платёж.';
+      'Как работают связанные устройства: платёж, сделанный на этом устройстве, уходит на другое устройство в зашифрованном виде; другое устройство показывает его; сеть подтверждает его.';
 
   @override
   String get syncHelpStatus => 'Текущее состояние';
 
   @override
-  String get syncHelpPaused => 'Синхронизация на паузе';
+  String get syncHelpPaused => 'Обмен на паузе';
 
   @override
   String get deskSetAdvConfirmations => 'Подтверждения';
@@ -16178,13 +16211,31 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String txMovedToDevice(String device) {
+    return 'Перемещено на устройство $device';
+  }
+
+  @override
+  String txMovedFromDevice(String device) {
+    return 'Перемещено с устройства $device';
+  }
+
+  @override
+  String txMovedWithinDevice(String device) {
+    return 'Перемещено внутри устройства $device';
+  }
+
+  @override
+  String get txMovedAmount => 'Перемещено';
+
+  @override
   String txSpokenReceivedOnDevice(String device, String amount) {
     return 'Получено на устройстве $device, $amount';
   }
 
   @override
   String txDetailsDeviceIn(String device) {
-    return 'Эти монеты получило устройство $device, связанное с этим кошельком.';
+    return 'Этот платёж получило устройство $device.';
   }
 
   @override
@@ -16194,7 +16245,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String txDetailsDeviceReports(String device) {
-    return 'Устройство $device, связанное с этим кошельком, сообщает об этом платеже. Он будет учтён здесь, когда сеть его подтвердит.';
+    return 'Устройство $device получает этот платёж. Он войдёт в баланс, когда сеть его подтвердит.';
   }
 
   @override
@@ -16690,6 +16741,94 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String passwordCharacterCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count символа',
+      many: '$count символов',
+      few: '$count символа',
+      one: '$count символ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passwordCrackUnderMinute => 'взлом меньше чем за минуту';
+
+  @override
+  String passwordCrackMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'взлом примерно за $count минуты',
+      many: 'взлом примерно за $count минут',
+      few: 'взлом примерно за $count минуты',
+      one: 'взлом примерно за $count минуту',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'взлом примерно за $count часа',
+      many: 'взлом примерно за $count часов',
+      few: 'взлом примерно за $count часа',
+      one: 'взлом примерно за $count час',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'взлом примерно за $count дня',
+      many: 'взлом примерно за $count дней',
+      few: 'взлом примерно за $count дня',
+      one: 'взлом примерно за $count день',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'взлом примерно за $count месяца',
+      many: 'взлом примерно за $count месяцев',
+      few: 'взлом примерно за $count месяца',
+      one: 'взлом примерно за $count месяц',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackYears(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'взлом примерно за $countString года',
+      many: 'взлом примерно за $countString лет',
+      few: 'взлом примерно за $countString года',
+      one: 'взлом примерно за $countString год',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passwordCrackOverThousandYears => 'взлом дольше 1000 лет';
+
+  @override
   String get passphraseUsePinInstead => 'Ввести PIN-код';
 
   @override
@@ -16750,7 +16889,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSlotNotPosted => 'Платёж не опубликован';
 
   @override
-  String get txOtherWalletMore => 'Платежи другого кошелька';
+  String get txOtherWalletMore => 'Не ваше устройство?';
 
   @override
   String get finalizeNotPostedHelp => 'Оплата при «Аварийном отключении»';
@@ -16803,7 +16942,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String txDeviceStatusHeld(String device) {
-    return 'Создан на устройстве $device. Монеты удерживаются здесь, пока платёж не появится в блокчейне.';
+    return 'Устройство $device выполняет этот платёж. Сумма отложена здесь, пока он не пройдёт.';
   }
 
   @override
@@ -17179,7 +17318,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String linkLinkingSame(String name) {
-    return 'Устройство $name показывает те же четыре картинки.';
+    return 'Устройство $name показывает те же четыре картинки. Нажимать ничего не нужно.';
   }
 
   @override
@@ -17203,7 +17342,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String linkReplaceBody(String name) {
-    return 'Новое устройство просит связать его. Устройство $name перестанет получать сообщения этого кошелька; монеты, которые оно здесь удерживает, освободятся.';
+    return 'Новое устройство просит связать его. Связано может быть только одно, поэтому устройство $name будет удалено.';
   }
 
   @override
@@ -17216,7 +17355,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String devicesUpdateOther(String name) {
-    return 'Обновите приложение на устройстве $name, чтобы этот кошелёк оставался синхронизированным.';
+    return 'Обновите приложение на устройстве $name, чтобы оба устройства по-прежнему показывали все платежи.';
   }
 
   @override
@@ -17228,8 +17367,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get devicesAbout => 'О связанном устройстве';
 
   @override
-  String get offerLinkThird =>
-      'Этот кошелёк есть на третьем устройстве. Связать можно два.';
+  String offerLinkThird(String name) {
+    return 'На устройстве $name нет записи об этом платеже. Этот кошелёк есть на третьем устройстве. Связать можно только два.';
+  }
 
   @override
   String devicesForwardedInvoice(String name) {
@@ -17736,7 +17876,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSetGrpLinkedDevice => 'Связанное устройство';
 
   @override
-  String get deskSetGrpSync => 'Синхронизация';
+  String get deskSetGrpSync => 'Обмен';
 
   @override
   String get deskSetGrpConnection => 'Подключение';
@@ -17980,11 +18120,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetRowLinkDeviceHint =>
-      'Этот кошелёк на двух устройствах: каждое показывает платежи другого.';
+      'Пользуйтесь этим кошельком на двух устройствах. Платите с любого; оба показывают все платежи.';
 
   @override
   String get deskSetRowLinkDeviceInfo =>
-      'Можно связать одно устройство. Связанные устройства сообщают друг другу, какие монеты тратят, поэтому обычно каждое выбирает разные монеты. Если оба потратят одну и ту же монету, один платёж пройдёт, а другой нет.';
+      'На обоих устройствах нужен один и тот же кошелёк, настроенный по той же фразе восстановления. Связать можно одно другое устройство.';
 
   @override
   String get deskSetSynLinkDevice =>
@@ -17992,10 +18132,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetRowPauseSyncHint =>
-      'Пока синхронизация на паузе, сообщения ждут на серверах.';
+      'Новые платежи пока не появляются на другом устройстве.';
 
   @override
-  String get deskSetSynPauseSync => 'синхронизация, пауза, связанные';
+  String get deskSetSynPauseSync => 'синхронизация, пауза, связанные, обмен';
 
   @override
   String get deskSetSynTheme =>
@@ -19883,10 +20023,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get phoneSettingsDevicesEmpty => 'Нет связанных устройств';
 
   @override
-  String get phoneSettingsDevicesEmptyLine =>
-      'Восстановите этот кошелёк на другом устройстве, затем свяжите их здесь. Платежи, сделанные на одном, появятся на другом.';
-
-  @override
   String get phoneSettingsLinkDevice => 'Связать устройство';
 
   @override
@@ -19987,7 +20123,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get phoneActSealed => 'Запечатан';
 
   @override
-  String get phoneActCancelledNothing => 'Отменён, ничего не отправлено';
+  String get phoneActCancelledNothing => 'Отменён · монеты возвращены';
 
   @override
   String get phoneActReview => 'Проверить';
@@ -20873,7 +21009,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneTxCancelledByUser =>
-      'Ничего не оплачено, монеты снова можно тратить. Если платёж уже пришёл, кошелёк получателя может ещё показывать его как ожидающий.';
+      'Монеты вернулись на баланс. Ничего не оплачено.';
 
   @override
   String get phoneTxCancelledIncoming =>
@@ -21090,44 +21226,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get phoneBackupReminderAction => 'Сохранить сейчас';
 
   @override
-  String phoneChangeWaitingFor(String amount, String name) {
-    return '$amount подтверждается · ждёт ответа: $name';
-  }
-
-  @override
-  String phoneChangeWaitingReply(String amount) {
-    return '$amount подтверждается · ждёт ответа';
-  }
-
-  @override
-  String phoneChangeWaitingReplies(String amount, int count) {
-    return '$amount подтверждается · ждёт ответов: $count';
-  }
-
-  @override
-  String phoneChangeAbout(String amount, int minutes) {
-    return '$amount подтверждается · около $minutes мин';
-  }
-
-  @override
-  String phoneChangeNextIn(String amount, int minutes) {
-    return '$amount подтверждается · первая часть через $minutes мин';
-  }
-
-  @override
-  String get phoneChangeRowReply => 'ждёт, когда получатель примет';
-
-  @override
-  String phoneChangeRowBlock(int minutes) {
-    return 'ждёт блока · около $minutes мин';
-  }
-
-  @override
-  String phoneChangeRowConfirming(int minutes, int count, int target) {
-    return 'около $minutes мин · $count из $target подтверждений';
-  }
-
-  @override
   String get phoneBalanceAvailableNow => 'Доступно сейчас';
 
   @override
@@ -21135,7 +21233,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String phoneBalanceChangeNote(int target) {
-    return 'Платёж тратит монеты целиком. Остаток возвращается, и его можно потратить, когда подтверждений станет $target: примерно через $target мин после попадания платежа в блок. Если платёж отменить, вернётся вся сумма.';
+    return 'Платёж использует монеты целиком. Остаток вернётся на баланс, когда после попадания платежа в блок подтверждений станет $target: примерно через $target мин. Если платёж отменён, вернётся вся сумма.';
   }
 
   @override
@@ -21652,7 +21750,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskInvNoticeSendDeclined =>
-      'Получатель отклонил платёж. Ничего не оплачено, монеты снова можно тратить.';
+      'Монеты вернулись на баланс. Получатель отклонил платёж.';
 
   @override
   String get deskInvNoticePaymentRefused =>
@@ -21844,7 +21942,22 @@ class AppLocalizationsRu extends AppLocalizations {
       'Оплата неизвестному отправителю запроса';
 
   @override
+  String get txCheckoutMethod => 'Магазин';
+
+  @override
   String get deskCoStatusWaiting => 'Ждёт магазин';
+
+  @override
+  String get deskCoStatusPosted => 'Опубликован магазином';
+
+  @override
+  String deskCoPosted(String domain) {
+    return '$domain опубликовал платёж. Ждём, когда он попадёт в блок.';
+  }
+
+  @override
+  String get deskCoPostedUnknown =>
+      'Магазин опубликовал платёж. Ждём, когда он попадёт в блок.';
 
   @override
   String get deskCoStatusRefused => 'Отклонено';
@@ -21854,11 +21967,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskCoExpiredDetail =>
-      'Срок истёк. Магазин не завершил оплату. Ваши средства снова доступны.';
+      'Монеты вернулись на баланс. Магазин не завершил оплату вовремя.';
 
   @override
   String get deskCoRefusedDetail =>
-      'Магазин отклонил эту оплату. Ваши средства снова доступны.';
+      'Монеты вернулись на баланс. Магазин отклонил оплату.';
 
   @override
   String get deskCoCancelPayment => 'Отменить платёж';
@@ -21873,4 +21986,281 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get deskCoRefusedCancelled =>
       'Магазин отменил этот запрос. Ваша оплата отменена. Ничего не оплачено.';
+
+  @override
+  String get phoneHomeShowPrice => 'Показать цену 1 EPIC';
+
+  @override
+  String get phoneHomeShowValue => 'Показать стоимость баланса';
+
+  @override
+  String get deskConBtLabsNote => 'BT Labs, создатели этого кошелька.';
+
+  @override
+  String get deskOvEmptyHintEpic1 =>
+      'Поделитесь адресом epic1, чтобы получить первые EPIC.';
+
+  @override
+  String deskKitPasswordShow(String keys) {
+    return 'Показать пароль ($keys)';
+  }
+
+  @override
+  String deskKitPasswordHide(String keys) {
+    return 'Скрыть пароль ($keys)';
+  }
+
+  @override
+  String get deskRecvCodeSwitch => 'Показанный адрес';
+
+  @override
+  String get phoneRecvOtherCodeLine => 'Показать его QR-код';
+
+  @override
+  String get deskSetAcctPayPassword => 'Запрашивать пароль при платежах';
+
+  @override
+  String get deskSetAcctPayPasswordHint =>
+      'Перед каждой отправкой и оплатой. Только этот кошелёк.';
+
+  @override
+  String get deskSetAcctPayOffTitle => 'Платить без пароля?';
+
+  @override
+  String get deskSetAcctPayOffBody =>
+      'Любой за этим компьютером, пока кошелёк разблокирован, сможет отправить ваши EPIC. Для разблокировки пароль по-прежнему нужен.';
+
+  @override
+  String get deskSetAcctPayOffKeep => 'Оставить запрос';
+
+  @override
+  String get deskSetAcctPayOffConfirm => 'Отключить';
+
+  @override
+  String get phoneSettingsPayPin => 'Запрашивать PIN-код при платежах';
+
+  @override
+  String get phoneSettingsPayPassphrase => 'Запрашивать пароль при платежах';
+
+  @override
+  String get phoneSettingsPayPinLine => 'Перед каждой отправкой и оплатой';
+
+  @override
+  String get phoneSettingsPayOffTitle => 'Платить без PIN-кода?';
+
+  @override
+  String get phoneSettingsPayOffTitlePassphrase => 'Платить без пароля?';
+
+  @override
+  String get phoneSettingsPayOffBody =>
+      'Любой, у кого в руках этот телефон с разблокированным кошельком, сможет отправить ваши EPIC. Для разблокировки PIN-код по-прежнему нужен.';
+
+  @override
+  String get phoneSettingsPayOffBodyPassphrase =>
+      'Любой, у кого в руках этот телефон с разблокированным кошельком, сможет отправить ваши EPIC. Для разблокировки пароль по-прежнему нужен.';
+
+  @override
+  String get phoneSettingsPayOffKeep => 'Оставить запрос';
+
+  @override
+  String get phoneSettingsPayOffConfirm => 'Отключить';
+
+  @override
+  String get phoneSettingsPayOffPinReason =>
+      'Введите PIN-код, чтобы больше не запрашивать его при платежах.';
+
+  @override
+  String get phoneSettingsPayOffPassphraseReason =>
+      'Введите пароль, чтобы больше не запрашивать его при платежах.';
+
+  @override
+  String get deskSetSynPayPassword =>
+      'пин, пароль, подтвердить, отправить, оплатить, одобрить, без пароля';
+
+  @override
+  String deskInvPayerApproveTextNoPassword(String total) {
+    return 'Из этого кошелька уйдёт $total EPIC.';
+  }
+
+  @override
+  String get linkSetupTitle => 'Связать с другим устройством';
+
+  @override
+  String get linkSetupSub => 'Использовать здесь кошелёк с другого устройства';
+
+  @override
+  String get linkSetupLead =>
+      'Один и тот же кошелёк на двух устройствах, например на телефоне и компьютере. Платите с любого из них. Оба показывают каждый платёж.';
+
+  @override
+  String get linkSetupLimit => 'Связать можно два устройства: это и ещё одно.';
+
+  @override
+  String get linkSetupStepsTitle => 'Шаги';
+
+  @override
+  String get linkSetupStepPhrase =>
+      'Ввести фразу восстановления кошелька с другого устройства';
+
+  @override
+  String get linkSetupStepLink => 'Соединить два устройства по QR-коду';
+
+  @override
+  String get linkSetupPhraseLead =>
+      'Это тот же кошелёк, поэтому он открывается той же фразой восстановления. Другое устройство показывает фразу в Настройках.';
+
+  @override
+  String get linkSetupLater => 'Связать позже';
+
+  @override
+  String devicesLinkedTo(String name) {
+    return 'Связан с: $name';
+  }
+
+  @override
+  String get devicesExampleDrawing =>
+      'На компьютере кошельки «Сбережения» и «Расходы». На телефоне только «Расходы». «Расходы» связаны между ними.';
+
+  @override
+  String get devicesExampleDesktop => 'Компьютер';
+
+  @override
+  String get devicesExamplePhone => 'Телефон';
+
+  @override
+  String get devicesExampleSavings => 'Сбережения';
+
+  @override
+  String get devicesExampleSpending => 'Расходы';
+
+  @override
+  String get devicesExampleNotLinked => 'Не связан';
+
+  @override
+  String get devicesExampleNotHere => '«Сбережений» здесь нет';
+
+  @override
+  String get devicesExampleLinked => 'Связан';
+
+  @override
+  String get deskLinkSetupStepPassword => 'Выбрать пароль для этого компьютера';
+
+  @override
+  String get deskLinkSetupPasswordLead =>
+      'Он открывает этот кошелёк на этом компьютере.';
+
+  @override
+  String get deskLinkSetupStepLink => 'Связь';
+
+  @override
+  String get phoneLinkSetupStepPin => 'Выбрать PIN для этого телефона';
+
+  @override
+  String get phoneLinkSetupPinNote =>
+      'Он открывает этот кошелёк на этом телефоне.';
+
+  @override
+  String get sendWaitNotificationTitle => 'Ожидание ответа по платежу';
+
+  @override
+  String get sendWaitNotificationText =>
+      'Платёж завершится, когда кошелёк получателя ответит.';
+
+  @override
+  String get sendWaitNotificationChannel => 'Платежи в ожидании ответа';
+
+  @override
+  String get sendWaitingKeepOpen =>
+      'Ожидание кошелька получателя. Не закрывайте приложение, пока он не подтвердит.';
+
+  @override
+  String get txDetailsCheckingAnswer => 'Проверка ответа получателя…';
+
+  @override
+  String get txDetailsAnswerCame =>
+      'Кошелёк получателя ответил. Платёж проводится, поэтому его нельзя отменить.';
+
+  @override
+  String get deskErrInputsReorged =>
+      'Недавний блок в сети был заменён. Ваш платёж пройдёт, когда его снова подтвердят, обычно в течение нескольких минут.';
+
+  @override
+  String phoneChangeInMinutes(int minutes) {
+    return 'Доступно примерно через $minutes мин';
+  }
+
+  @override
+  String phoneChangeAmountInMinutes(String amount, int minutes) {
+    return '$amount будут доступны примерно через $minutes мин';
+  }
+
+  @override
+  String phoneChangeAfterAnswerFrom(String name) {
+    return 'Доступно после ответа от $name';
+  }
+
+  @override
+  String phoneChangeAmountAfterAnswerFrom(String amount, String name) {
+    return '$amount будут доступны после ответа от $name';
+  }
+
+  @override
+  String get phoneChangeAfterAnswer => 'Доступно после ответа';
+
+  @override
+  String phoneChangeAmountAfterAnswer(String amount) {
+    return '$amount будут доступны после ответа';
+  }
+
+  @override
+  String phoneChangeAfterAnswers(int count) {
+    return 'Доступно после ответов: $count';
+  }
+
+  @override
+  String phoneChangeAmountAfterAnswers(String amount, int count) {
+    return '$amount будут доступны после ответов: $count';
+  }
+
+  @override
+  String get phoneTxCancelsAtBlock => 'Отменится на блоке';
+
+  @override
+  String get phoneTxCoinsUsed => 'Списано с баланса';
+
+  @override
+  String get phoneTxReturnedToBalance => 'Вернулось на баланс';
+
+  @override
+  String deskOvAvailableIn(String amount, int minutes) {
+    return '$amount доступно примерно через $minutes мин';
+  }
+
+  @override
+  String deskOvAvailableAfterAnswer(String amount) {
+    return '$amount доступно после ответа';
+  }
+
+  @override
+  String deskSendAvailableIn(String amount, int minutes) {
+    return '$amount EPIC можно будет отправить примерно через $minutes мин.';
+  }
+
+  @override
+  String deskSendAvailableInHidden(int minutes) {
+    return 'Часть баланса можно будет отправить примерно через $minutes мин.';
+  }
+
+  @override
+  String get deskTxFactCoinsUsed => 'Списано с баланса';
+
+  @override
+  String get deskTxFactReturned => 'Вернулось на баланс';
+
+  @override
+  String get deskTxNowCancelledSend =>
+      'Монеты вернулись на баланс. Ничего не оплачено.';
+
+  @override
+  String get deskTxStatusCancelledReturned => 'Отменён · монеты вернулись';
 }

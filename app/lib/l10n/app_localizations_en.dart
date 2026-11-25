@@ -672,15 +672,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsCancelledUnanswered =>
-      'The recipient did not answer in time, so the wallet cancelled it. Nothing was paid, and the coins are spendable again.';
+      'The coins are back in the balance. The recipient did not answer in time.';
 
   @override
   String get txDetailsCancelledLateAnswer =>
-      'The recipient answered after the time limit, so the wallet cancelled it instead of finishing it. Nothing was paid, and the coins are spendable again.';
+      'The coins are back in the balance. The recipient answered after the time limit.';
 
   @override
   String get txDetailsCancelledRefused =>
-      'The node refused it each time it was posted, until it expired, so the wallet cancelled it. The coins are spendable again.';
+      'The coins are back in the balance. The network did not accept the payment before it expired.';
+
+  @override
+  String get txDetailsReorgReopened =>
+      'Confirming again: a recent block was replaced.';
+
+  @override
+  String get txDetailsReorgRecent =>
+      'Still on its way. The network replaced a recent block.';
+
+  @override
+  String get txDetailsCancelledReorged =>
+      'Not sent: the network replaced a recent block and the coins for this payment did not come back. Your balance has been corrected.';
 
   @override
   String get txDetailsDelivery => 'Delivery';
@@ -699,7 +711,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsCancelledUndelivered =>
-      'It could not be delivered to the recipient, so the wallet cancelled it at once. Nothing was sent, and the coins are spendable again.';
+      'The coins are back in the balance. The payment could not be delivered.';
 
   @override
   String get txDetailsCancelledIncoming =>
@@ -729,40 +741,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String txDetailsCancelsAtBlock(String height) {
-    return 'Cancels automatically if not completed by block $height.';
+    return 'If it is not accepted by block $height, it cancels and the coins return to the balance.';
   }
 
   @override
-  String txDetailsCancelsAtBlockInMinutes(String height, int minutes) {
+  String txDetailsCancelsAtBlockInMinutes(int minutes) {
     String _temp0 = intl.Intl.pluralLogic(
       minutes,
       locale: localeName,
       other: '$minutes minutes',
       one: '1 minute',
     );
-    return 'Cancels automatically if not completed by block $height (in about $_temp0).';
+    return 'If it is not accepted within about $_temp0, it cancels and the coins return to the balance.';
   }
 
   @override
-  String txDetailsCancelsAtBlockInHours(String height, int hours) {
+  String txDetailsCancelsAtBlockInHours(int hours) {
     String _temp0 = intl.Intl.pluralLogic(
       hours,
       locale: localeName,
       other: '$hours hours',
       one: '1 hour',
     );
-    return 'Cancels automatically if not completed by block $height (in about $_temp0).';
+    return 'If it is not accepted within about $_temp0, it cancels and the coins return to the balance.';
   }
 
   @override
-  String txDetailsCancelsAtBlockInDays(String height, int days) {
+  String txDetailsCancelsAtBlockInDays(int days) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
       other: '$days days',
       one: '1 day',
     );
-    return 'Cancels automatically if not completed by block $height (in about $_temp0).';
+    return 'If it is not accepted within about $_temp0, it cancels and the coins return to the balance.';
   }
 
   @override
@@ -1157,7 +1169,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get balanceWalletHelp =>
-      'Spendable now, plus payments and change still confirming, and coins held for a linked device.';
+      'Spendable now, plus payments and change still confirming, and money set aside for the linked device’s payments.';
 
   @override
   String get balanceSpendableNowHelp =>
@@ -2332,6 +2344,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanQrHint => 'Point the camera at the recipient’s QR code.';
+
+  @override
+  String get devicesScanHint =>
+      'Point the camera at the QR code on your other device.';
 
   @override
   String get scanPhraseFoundQr =>
@@ -3527,7 +3543,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourPhoneDevicesText =>
-      'This wallet on a second device: each shows the other’s payments. An experiment.';
+      'Use this wallet on two devices. Pay from either one; both show every payment. An experiment.';
 
   @override
   String get tourPhoneNetworkText =>
@@ -4912,7 +4928,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskInvPayerCancelled => 'Payment cancelled';
 
   @override
-  String get deskInvPayerCancelledText => 'The coins are unlocked.';
+  String get deskInvPayerCancelledText => 'The coins are back in the balance.';
 
   @override
   String get deskInvPayerDeclined => 'Invoice declined. Nothing was paid.';
@@ -5081,6 +5097,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get receiveDirectMeanwhile => 'Meanwhile, share the Epicbox address.';
+
+  @override
+  String get receiveDirectMeanwhileEpic1 =>
+      'Meanwhile, share the epic1 address.';
+
+  @override
+  String get walletDefaultName => 'Wallet';
+
+  @override
+  String walletDefaultNameNumbered(int number) {
+    return 'Wallet $number';
+  }
 
   @override
   String get netStatusOverTor => 'over Tor';
@@ -11644,7 +11672,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskInvNoticeReceiveSuperseded =>
-      'Another device with this wallet took a payment this device was also receiving. Recheck balance to see it here.';
+      'Another device with this wallet received a payment this device was also receiving. Recheck balance to see it here.';
 
   @override
   String deskHistConflictLeadOldWallet(int n) {
@@ -14894,7 +14922,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorInputsSpentElsewhere =>
-      'The node shows these coins already spent, and this wallet did not spend them. Most likely another wallet with the same recovery phrase did.';
+      'The node shows these coins already spent, and this device did not spend them. Most likely another device with this wallet did.';
+
+  @override
+  String get errorInputsReorged =>
+      'A recent block was replaced on the network. Your payment will go through once it’s confirmed again, usually within minutes.';
 
   @override
   String get errorSlateTooLarge =>
@@ -14930,46 +14962,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slReset => 'Reset to defaults.';
 
   @override
-  String get txSentFromOtherWallet => 'Sent from another device';
+  String get txSentFromOtherWallet => 'Paid from another device';
 
   @override
   String txSpokenSentFromOtherWallet(String amount) {
-    return 'Sent from another device, $amount';
+    return 'Paid from another device, $amount';
   }
 
   @override
   String get txDetailsOtherWallet =>
-      'Sent from another device with this wallet’s recovery phrase. Only the amount is known.';
+      'Paid from another device with this recovery phrase. The amount includes the fee.';
 
   @override
   String get txSentFromOtherWalletUnverified =>
-      'Sent from another device · unverified';
+      'Paid from another device · unverified';
 
   @override
   String get txDetailsUnverified =>
       'Unverified: so far only the node reports this. Recheck balance to confirm it.';
 
   @override
-  String get txDetailsNotKnown => 'Not known';
+  String get txDetailsFeeInAmount => 'Included in the amount';
 
   @override
-  String get txReceivedByOtherWallet => 'Received by another device';
+  String get txReceivedByOtherWallet => 'Received on another device';
 
   @override
   String txSpokenReceivedByOtherWallet(String amount) {
-    return 'Received by another device, $amount';
+    return 'Received on another device, $amount';
   }
 
   @override
   String get txDetailsOtherWalletIn =>
-      'Received by another device with this wallet’s recovery phrase. Only the amount is known.';
+      'Received on another device with this recovery phrase.';
 
   @override
   String get expLinkedDevices => 'Linked devices';
 
   @override
   String get expLinkedDevicesHint =>
-      'This wallet on two devices: each shows the other’s payments and holds the coins the other is spending. Experimental.';
+      'This wallet on two devices: each shows the other’s payments. Experimental.';
 
   @override
   String get devicesThisPhone => 'Phone';
@@ -15024,7 +15056,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicesEmpty =>
-      'Restore this wallet on another device, then link the two here.';
+      'Set up this wallet on another device with the same recovery phrase, then link the two here.';
+
+  @override
+  String get devicesEmptyLine =>
+      'To use this wallet on a second device, set it up there with the same recovery phrase, then link the two here. Both then show every payment.';
 
   @override
   String get devicesLink => 'Link a device';
@@ -15033,29 +15069,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get devicesServers => 'Servers';
 
   @override
-  String get devicesPause => 'Pause sync';
+  String get devicesPause => 'Pause sharing';
 
   @override
   String get devicesPauseHint =>
-      'While paused, notices wait on the servers for up to 7 days. Node only and Kill switch pause it too.';
+      'While paused, new payments made on one device do not show on the other. Node only and Kill switch pause it too.';
 
   @override
-  String get devicesHeld => 'Held coins';
+  String get devicesPauseInfo =>
+      'Payments made while paused show on the other device once sharing is back on, if that is within 7 days.';
+
+  @override
+  String get devicesHeld => 'Set aside';
 
   @override
   String devicesHeldBy(String name) {
-    return 'Held by $name’s payment';
+    return 'For a payment on $name';
   }
 
   @override
   String get devicesRelease => 'Release';
 
   @override
-  String get devicesReleaseTitle => 'Release these coins?';
+  String get txDeviceRelease => 'Release';
+
+  @override
+  String get devicesReleaseTitle => 'Release this amount?';
 
   @override
   String devicesReleaseBody(String name) {
-    return '$name may still be finishing this payment. If it does, a payment you make with these coins will fail. This affects only this device.';
+    return '$name may still finish this payment. Then a payment made here with this money fails; nothing is lost. This affects only this device.';
   }
 
   @override
@@ -15077,7 +15120,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String devicesRemoveBody(String name) {
-    return '$name stops getting this wallet’s notices; coins it holds here are released. It can still spend with the recovery phrase: if it may be in someone else’s hands, move the coins to a new wallet.';
+    return 'This device and $name stop sharing payments. $name still has the wallet and can pay from it. If it is lost or in someone else’s hands, move the money to a new wallet.';
   }
 
   @override
@@ -15087,7 +15130,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String devicesRemovedBy(String name) {
-    return '$name removed this device.';
+    return '$name removed the link to this device.';
   }
 
   @override
@@ -15096,14 +15139,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicesMoneyNote =>
-      'Linking shares payments between the two devices. It does not protect the coins: any device that holds the recovery phrase can spend them.';
+      'Linking does not limit the wallet to these two devices: any device with the recovery phrase can pay from it.';
+
+  @override
+  String get devicesLinkedLine =>
+      'Payments made on one device show on the other.';
 
   @override
   String get devicesUnsupported => 'This version cannot link devices yet.';
 
   @override
   String get linkLead =>
-      'For this wallet on another device. Restore it there from the recovery phrase first.';
+      'On the other device, open Settings › Linked devices and choose Link a device.';
+
+  @override
+  String get linkShowLead =>
+      'On the other device, open Settings › Linked devices, choose Link a device and scan this QR code.';
 
   @override
   String get linkShow => 'Show QR code';
@@ -15168,14 +15219,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get linkFailOtherWallet =>
-      'This device holds another wallet. Linking needs the same recovery phrase.';
+      'The two devices have different wallets open. Both need the same wallet, with the same recovery phrase.';
 
   @override
   String get linkFailOtherWalletCode =>
-      'This invite is from a different wallet. Linking needs the same recovery phrase.';
+      'This invite is from a different wallet. Both devices need the same wallet, with the same recovery phrase.';
 
   @override
-  String get linkFailTooMany => 'A device is linked already.';
+  String get linkFailTooMany => 'A device is linked already. Remove it first.';
 
   @override
   String get linkFailUnreachable => 'The other device could not be reached.';
@@ -15186,26 +15237,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String txDeviceMadeOn(String device) {
-    return 'Made on $device. Its details come from that device; the amount and confirmations come from the chain.';
-  }
-
-  @override
-  String get txDeviceHeld =>
-      'Its coins are held on this computer until the chain shows the payment or the other device ends it.';
-
-  @override
   String sendHeldByDevice(String amount, String name) {
-    return '$amount EPIC is held by a payment ‘$name’ is making.';
+    return '$amount EPIC is held while $name makes a payment.';
   }
 
   @override
   String get offerLinkRestore =>
-      'Using this wallet on another device too? Link them to see each other’s payments.';
+      'Using this wallet on another device too? Link the two so both show every payment.';
 
   @override
   String get offerLinkOtherWallet =>
-      'Made on another device with this wallet? Link that device to see who was paid and keep both in step.';
+      'Made on your other device? Link the two so both show every payment, with its details.';
 
   @override
   String devicesReleasedRow(String name) {
@@ -15242,7 +15284,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskDevOfferReceived =>
-      'Another device with this wallet? Link it to see who sent this payment and keep both in step.';
+      'Received on your other device? Link the two so both show every payment, with its details.';
 
   @override
   String devicesEndCancelled(String name) {
@@ -15261,76 +15303,69 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String devicesEndLineCancelled(String name) {
-    return '$name cancelled this payment. Its coins are free again.';
+    return '$name cancelled this payment. Nothing was paid; the amount can be spent again.';
   }
 
   @override
   String devicesEndLineExpired(String name) {
-    return '$name did not finish this payment in time. Its coins are free again.';
+    return '$name did not finish this payment in time. The amount can be spent again.';
   }
 
   @override
   String devicesWhyNotDelivered(String name) {
-    return '$name could not deliver it to the recipient. Its coins are free again.';
+    return '$name could not deliver it to the recipient. The amount can be spent again.';
   }
 
   @override
   String get devicesWhyRefused =>
-      'The recipient’s server refused it. Its coins are free again.';
+      'It could not reach the recipient. The amount can be spent again.';
 
   @override
-  String get devicesWhyInputsSpent => 'Its coins had been spent already.';
+  String get devicesWhyInputsSpent =>
+      'The money it used was spent in another payment first.';
 
   @override
   String devicesWhyOther(String name) {
-    return '$name could not complete it. Its coins are free again.';
+    return '$name could not complete it. The amount can be spent again.';
   }
 
   @override
   String devicesStatusInfo(String name) {
-    return 'This status comes from $name. The chain decides the final state.';
+    return 'This status comes from $name. What the network confirms is final.';
   }
 
   @override
   String get syncHelpOtherDevice => 'Other device';
 
   @override
-  String get syncHelpServer => 'Server';
+  String get syncHelpServer => 'Internet';
 
   @override
-  String get syncHelpChain => 'Chain';
+  String get syncHelpChain => 'Network';
 
   @override
-  String get syncHelpStep1 => 'This device starts a payment.';
+  String get syncHelpStep1 => 'A payment is made on this device.';
 
   @override
-  String syncHelpStep2(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'An encrypted notice goes to both servers. Only the devices can read it.',
-      one: 'An encrypted notice goes over the server. Only the devices can read it.',
-    );
-    return '$_temp0';
-  }
+  String get syncHelpStep2 =>
+      'It goes to the other device, encrypted. Only the two devices can read it.';
 
   @override
-  String get syncHelpStep3 =>
-      'The other device holds those coins and lists the payment.';
+  String get syncHelpStep3 => 'The other device shows it.';
 
   @override
   String get syncHelpStep4 =>
-      'The chain confirms. The chain decides the final state.';
+      'The network confirms it. Both devices show it as confirmed.';
 
   @override
   String get syncHelpDiagram =>
-      'How syncing works: this phone starts a payment; an encrypted notice goes over the server to the other device, which holds the same coins; the network confirms it.';
+      'How linked devices work: a payment made on this device goes to the other device, encrypted; the other device shows it; the network confirms it.';
 
   @override
   String get syncHelpStatus => 'Live status';
 
   @override
-  String get syncHelpPaused => 'Sync paused';
+  String get syncHelpPaused => 'Sharing paused';
 
   @override
   String get deskSetAdvConfirmations => 'Confirmations';
@@ -15641,13 +15676,31 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String txMovedToDevice(String device) {
+    return 'Moved to $device';
+  }
+
+  @override
+  String txMovedFromDevice(String device) {
+    return 'Moved from $device';
+  }
+
+  @override
+  String txMovedWithinDevice(String device) {
+    return 'Moved within $device';
+  }
+
+  @override
+  String get txMovedAmount => 'Moved';
+
+  @override
   String txSpokenReceivedOnDevice(String device, String amount) {
     return 'Received on $device, $amount';
   }
 
   @override
   String txDetailsDeviceIn(String device) {
-    return '$device, linked to this wallet, received these coins.';
+    return '$device received this payment.';
   }
 
   @override
@@ -15657,7 +15710,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String txDetailsDeviceReports(String device) {
-    return '$device, linked to this wallet, reports this payment. It counts here once the network confirms it.';
+    return '$device is receiving this payment. It counts in the balance once the network confirms it.';
   }
 
   @override
@@ -16140,6 +16193,82 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String passwordCharacterCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count characters',
+      one: '1 character',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passwordCrackUnderMinute => 'under a minute to crack';
+
+  @override
+  String passwordCrackMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'about $count minutes to crack',
+      one: 'about 1 minute to crack',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'about $count hours to crack',
+      one: 'about 1 hour to crack',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'about $count days to crack',
+      one: 'about 1 day to crack',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'about $count months to crack',
+      one: 'about 1 month to crack',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordCrackYears(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'about $countString years to crack',
+      one: 'about 1 year to crack',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passwordCrackOverThousandYears => 'more than 1,000 years to crack';
+
+  @override
   String get passphraseUsePinInstead => 'Use PIN instead';
 
   @override
@@ -16200,7 +16329,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSlotNotPosted => 'Payment not posted';
 
   @override
-  String get txOtherWalletMore => 'Payments by another wallet';
+  String get txOtherWalletMore => 'Not your device?';
 
   @override
   String get finalizeNotPostedHelp => 'Paying from Kill switch';
@@ -16251,7 +16380,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String txDeviceStatusHeld(String device) {
-    return 'Made on $device. Coins held here until the chain shows it.';
+    return '$device is making this payment. The amount is set aside here until it is done.';
   }
 
   @override
@@ -16624,7 +16753,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String linkLinkingSame(String name) {
-    return '$name shows the same four.';
+    return '$name shows the same four pictures. Nothing to tap.';
   }
 
   @override
@@ -16648,7 +16777,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String linkReplaceBody(String name) {
-    return 'A new device asked to link. $name stops getting this wallet’s notices; coins it holds here are released.';
+    return 'A new device asked to link. Only one can be linked, so $name would be removed.';
   }
 
   @override
@@ -16661,7 +16790,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String devicesUpdateOther(String name) {
-    return 'Update $name to keep this wallet in sync.';
+    return 'Update the app on $name so both devices keep showing every payment.';
   }
 
   @override
@@ -16673,8 +16802,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get devicesAbout => 'About the linked device';
 
   @override
-  String get offerLinkThird =>
-      'A third device has this wallet. Two can be linked.';
+  String offerLinkThird(String name) {
+    return '$name has no record of this payment. A third device has this wallet. Only two can be linked.';
+  }
 
   @override
   String devicesForwardedInvoice(String name) {
@@ -17172,7 +17302,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSetGrpLinkedDevice => 'Linked device';
 
   @override
-  String get deskSetGrpSync => 'Sync';
+  String get deskSetGrpSync => 'Sharing';
 
   @override
   String get deskSetGrpConnection => 'Connection';
@@ -17408,11 +17538,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetRowLinkDeviceHint =>
-      'This wallet on two devices: each shows the other’s payments.';
+      'Use this wallet on two devices. Pay from either one; both show every payment.';
 
   @override
   String get deskSetRowLinkDeviceInfo =>
-      'One device can be linked. Linked devices share which coins they are spending, so each normally picks different coins. If both spend the same coin, one payment goes through and the other fails.';
+      'Both devices need the same wallet, set up with the same recovery phrase. One other device can be linked.';
 
   @override
   String get deskSetSynLinkDevice =>
@@ -17420,10 +17550,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetRowPauseSyncHint =>
-      'Notices wait on the servers while paused.';
+      'For now, new payments do not show on the other device.';
 
   @override
-  String get deskSetSynPauseSync => 'sync, pause, linked';
+  String get deskSetSynPauseSync => 'sync, pause, linked, sharing';
 
   @override
   String get deskSetSynTheme => 'dark mode, light mode, colour, color, night';
@@ -19282,10 +19412,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneSettingsDevicesEmpty => 'No devices linked';
 
   @override
-  String get phoneSettingsDevicesEmptyLine =>
-      'Restore this wallet on the other device, then link the two here. Payments made on one show on the other.';
-
-  @override
   String get phoneSettingsLinkDevice => 'Link a device';
 
   @override
@@ -19389,7 +19515,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneActSealed => 'Sealed';
 
   @override
-  String get phoneActCancelledNothing => 'Cancelled, nothing was sent';
+  String get phoneActCancelledNothing => 'Cancelled · coins returned';
 
   @override
   String get phoneActReview => 'Review';
@@ -20269,7 +20395,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneTxCancelledByUser =>
-      'Nothing was paid, and the coins are spendable again. If it already arrived, the recipient’s wallet may still show it as waiting.';
+      'The coins are back in the balance. Nothing was paid.';
 
   @override
   String get phoneTxCancelledIncoming =>
@@ -20485,44 +20611,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneBackupReminderAction => 'Back up now';
 
   @override
-  String phoneChangeWaitingFor(String amount, String name) {
-    return '$amount confirming · waiting for $name';
-  }
-
-  @override
-  String phoneChangeWaitingReply(String amount) {
-    return '$amount confirming · waiting for answer';
-  }
-
-  @override
-  String phoneChangeWaitingReplies(String amount, int count) {
-    return '$amount confirming · waiting for $count answers';
-  }
-
-  @override
-  String phoneChangeAbout(String amount, int minutes) {
-    return '$amount confirming · about $minutes min';
-  }
-
-  @override
-  String phoneChangeNextIn(String amount, int minutes) {
-    return '$amount confirming · next in $minutes min';
-  }
-
-  @override
-  String get phoneChangeRowReply => 'waiting for the recipient to accept';
-
-  @override
-  String phoneChangeRowBlock(int minutes) {
-    return 'waiting for a block · about $minutes min';
-  }
-
-  @override
-  String phoneChangeRowConfirming(int minutes, int count, int target) {
-    return 'about $minutes min · $count of $target confirmations';
-  }
-
-  @override
   String get phoneBalanceAvailableNow => 'Available now';
 
   @override
@@ -20530,7 +20618,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String phoneBalanceChangeNote(int target) {
-    return 'A payment spends whole coins. The rest comes back and can be spent after $target confirmations, about $target min after the payment is in a block. If a payment is cancelled, the full amount comes back.';
+    return 'A payment uses whole coins. What is left over returns to the balance $target confirmations after the payment is in a block, about $target min. If a payment is cancelled, the full amount returns.';
   }
 
   @override
@@ -21044,7 +21132,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskInvNoticeSendDeclined =>
-      'The recipient declined a payment. Nothing was paid, and the coins are spendable again.';
+      'The coins are back in the balance. The recipient declined the payment.';
 
   @override
   String get deskInvNoticePaymentRefused =>
@@ -21233,7 +21321,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskCoPaymentToUnknown => 'Payment to unknown requester';
 
   @override
+  String get txCheckoutMethod => 'Shop';
+
+  @override
   String get deskCoStatusWaiting => 'Waiting for the shop';
+
+  @override
+  String get deskCoStatusPosted => 'Posted by the shop';
+
+  @override
+  String deskCoPosted(String domain) {
+    return '$domain posted the payment. Waiting for it to go into a block.';
+  }
+
+  @override
+  String get deskCoPostedUnknown =>
+      'The shop posted the payment. Waiting for it to go into a block.';
 
   @override
   String get deskCoStatusRefused => 'Refused';
@@ -21243,11 +21346,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskCoExpiredDetail =>
-      'Expired. The shop did not complete the payment. Your funds are free to spend.';
+      'The coins are back in the balance. The shop did not complete the payment in time.';
 
   @override
   String get deskCoRefusedDetail =>
-      'The shop refused this payment. Your funds are free to spend.';
+      'The coins are back in the balance. The shop refused the payment.';
 
   @override
   String get deskCoCancelPayment => 'Cancel payment';
@@ -21262,4 +21365,282 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deskCoRefusedCancelled =>
       'The shop cancelled this request. Your payment was cancelled. Nothing was paid.';
+
+  @override
+  String get phoneHomeShowPrice => 'Show the price of 1 EPIC';
+
+  @override
+  String get phoneHomeShowValue => 'Show the value of the balance';
+
+  @override
+  String get deskConBtLabsNote => 'BT Labs, the makers of this wallet.';
+
+  @override
+  String get deskOvEmptyHintEpic1 =>
+      'Share the epic1 address to receive the first EPIC.';
+
+  @override
+  String deskKitPasswordShow(String keys) {
+    return 'Show password ($keys)';
+  }
+
+  @override
+  String deskKitPasswordHide(String keys) {
+    return 'Hide password ($keys)';
+  }
+
+  @override
+  String get deskRecvCodeSwitch => 'Address shown';
+
+  @override
+  String get phoneRecvOtherCodeLine => 'Show its QR code';
+
+  @override
+  String get deskSetAcctPayPassword => 'Ask for password on payments';
+
+  @override
+  String get deskSetAcctPayPasswordHint =>
+      'Before each send or payment. This wallet only.';
+
+  @override
+  String get deskSetAcctPayOffTitle => 'Pay without the password?';
+
+  @override
+  String get deskSetAcctPayOffBody =>
+      'Anyone at this computer while the wallet is unlocked can send your EPIC. Unlocking still asks for the password.';
+
+  @override
+  String get deskSetAcctPayOffKeep => 'Keep asking';
+
+  @override
+  String get deskSetAcctPayOffConfirm => 'Turn off';
+
+  @override
+  String get phoneSettingsPayPin => 'Ask for PIN on payments';
+
+  @override
+  String get phoneSettingsPayPassphrase => 'Ask for passphrase on payments';
+
+  @override
+  String get phoneSettingsPayPinLine => 'Before each send or payment';
+
+  @override
+  String get phoneSettingsPayOffTitle => 'Pay without the PIN?';
+
+  @override
+  String get phoneSettingsPayOffTitlePassphrase =>
+      'Pay without the passphrase?';
+
+  @override
+  String get phoneSettingsPayOffBody =>
+      'Anyone holding this phone while the wallet is unlocked can send your EPIC. Unlocking still asks for the PIN.';
+
+  @override
+  String get phoneSettingsPayOffBodyPassphrase =>
+      'Anyone holding this phone while the wallet is unlocked can send your EPIC. Unlocking still asks for the passphrase.';
+
+  @override
+  String get phoneSettingsPayOffKeep => 'Keep asking';
+
+  @override
+  String get phoneSettingsPayOffConfirm => 'Turn off';
+
+  @override
+  String get phoneSettingsPayOffPinReason =>
+      'Enter the PIN to stop asking for it on payments.';
+
+  @override
+  String get phoneSettingsPayOffPassphraseReason =>
+      'Enter the passphrase to stop asking for it on payments.';
+
+  @override
+  String get deskSetSynPayPassword =>
+      'pin, password, confirm, send, pay, approve, without password';
+
+  @override
+  String deskInvPayerApproveTextNoPassword(String total) {
+    return '$total EPIC leaves this wallet.';
+  }
+
+  @override
+  String get linkSetupTitle => 'Link to another device';
+
+  @override
+  String get linkSetupSub => 'Use a wallet from another device here too';
+
+  @override
+  String get linkSetupLead =>
+      'Use the same wallet on two devices, such as a phone and a computer. Pay from either one. Both show every payment.';
+
+  @override
+  String get linkSetupLimit =>
+      'Linking works for two devices: this one and one other.';
+
+  @override
+  String get linkSetupStepsTitle => 'Steps';
+
+  @override
+  String get linkSetupStepPhrase =>
+      'Enter the recovery phrase of the wallet on the other device';
+
+  @override
+  String get linkSetupStepLink => 'Connect the two devices with a QR code';
+
+  @override
+  String get linkSetupPhraseLead =>
+      'It is the same wallet, so it opens with the same recovery phrase. The other device shows the phrase in Settings.';
+
+  @override
+  String get linkSetupLater => 'Link later';
+
+  @override
+  String devicesLinkedTo(String name) {
+    return 'Linked to $name';
+  }
+
+  @override
+  String get devicesExampleDrawing =>
+      'Desktop holds Savings and Spending. Phone holds Spending only. Spending is linked between the two.';
+
+  @override
+  String get devicesExampleDesktop => 'Desktop';
+
+  @override
+  String get devicesExamplePhone => 'Phone';
+
+  @override
+  String get devicesExampleSavings => 'Savings';
+
+  @override
+  String get devicesExampleSpending => 'Spending';
+
+  @override
+  String get devicesExampleNotLinked => 'Not linked';
+
+  @override
+  String get devicesExampleNotHere => 'Savings is not here';
+
+  @override
+  String get devicesExampleLinked => 'Linked';
+
+  @override
+  String get deskLinkSetupStepPassword => 'Choose a password for this computer';
+
+  @override
+  String get deskLinkSetupPasswordLead =>
+      'It unlocks this wallet on this computer.';
+
+  @override
+  String get deskLinkSetupStepLink => 'Link';
+
+  @override
+  String get phoneLinkSetupStepPin => 'Choose a PIN for this phone';
+
+  @override
+  String get phoneLinkSetupPinNote => 'It unlocks this wallet on this phone.';
+
+  @override
+  String get sendWaitNotificationTitle => 'Waiting for payment answer';
+
+  @override
+  String get sendWaitNotificationText =>
+      'Your payment finishes when the recipient\'s wallet answers.';
+
+  @override
+  String get sendWaitNotificationChannel => 'Payments waiting for an answer';
+
+  @override
+  String get sendWaitingKeepOpen =>
+      'Waiting for the recipient\'s wallet. Keep the app open until it confirms.';
+
+  @override
+  String get txDetailsCheckingAnswer => 'Checking for the recipient\'s answer…';
+
+  @override
+  String get txDetailsAnswerCame =>
+      'The recipient\'s wallet answered. The payment is going through, so it can\'t be cancelled.';
+
+  @override
+  String get deskErrInputsReorged =>
+      'A recent block was replaced on the network. Your payment will go through once it’s confirmed again, usually within minutes.';
+
+  @override
+  String phoneChangeInMinutes(int minutes) {
+    return 'Available in about $minutes min';
+  }
+
+  @override
+  String phoneChangeAmountInMinutes(String amount, int minutes) {
+    return '$amount available in about $minutes min';
+  }
+
+  @override
+  String phoneChangeAfterAnswerFrom(String name) {
+    return 'Available after $name answers';
+  }
+
+  @override
+  String phoneChangeAmountAfterAnswerFrom(String amount, String name) {
+    return '$amount available after $name answers';
+  }
+
+  @override
+  String get phoneChangeAfterAnswer => 'Available after the answer';
+
+  @override
+  String phoneChangeAmountAfterAnswer(String amount) {
+    return '$amount available after the answer';
+  }
+
+  @override
+  String phoneChangeAfterAnswers(int count) {
+    return 'Available after $count answers';
+  }
+
+  @override
+  String phoneChangeAmountAfterAnswers(String amount, int count) {
+    return '$amount available after $count answers';
+  }
+
+  @override
+  String get phoneTxCancelsAtBlock => 'Cancels at block';
+
+  @override
+  String get phoneTxCoinsUsed => 'Taken from the balance';
+
+  @override
+  String get phoneTxReturnedToBalance => 'Returned to the balance';
+
+  @override
+  String deskOvAvailableIn(String amount, int minutes) {
+    return '$amount available in about $minutes min';
+  }
+
+  @override
+  String deskOvAvailableAfterAnswer(String amount) {
+    return '$amount available after the answer';
+  }
+
+  @override
+  String deskSendAvailableIn(String amount, int minutes) {
+    return '$amount EPIC can be sent in about $minutes min.';
+  }
+
+  @override
+  String deskSendAvailableInHidden(int minutes) {
+    return 'Part of the balance can be sent in about $minutes min.';
+  }
+
+  @override
+  String get deskTxFactCoinsUsed => 'Taken from the balance';
+
+  @override
+  String get deskTxFactReturned => 'Returned to the balance';
+
+  @override
+  String get deskTxNowCancelledSend =>
+      'The coins are back in the balance. Nothing was paid.';
+
+  @override
+  String get deskTxStatusCancelledReturned => 'Cancelled · coins returned';
 }

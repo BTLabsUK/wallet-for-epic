@@ -27,6 +27,7 @@ import 'theme/tokens.dart';
 import 'tx_details_screen.dart';
 import 'devices/device_tx_details.dart' show heldByLine;
 import 'settings_rows.dart' show NavChevron;
+import 'payment_pin.dart';
 
 /// Which outputs the list shows. [immature] has no segment of its own: Home's tile opens it.
 enum OutputsFilter { all, spendable, confirming, locked, immature }
@@ -888,7 +889,8 @@ mixin _SelfSend<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     }
   }
 
-  /// Asks for the PIN, then runs [post]; true once it posted.
+  /// Asks for the PIN (unless the wallet pays without it), then runs [post]; true once it
+  /// posted.
   Future<bool> gate(
     String reason,
     Future<void> Function(WalletSession s, BigInt conf) post,
@@ -897,14 +899,18 @@ mixin _SelfSend<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     final config = ref.read(walletConfigProvider);
     if (session == null || config == null) return false;
     final vault = ref.read(vaultProvider);
-    final ok = await askPin(
-      context,
-      reason: reason,
-      action: (pin) async {
-        await vault.checkPin(session, config, pin);
-        return true;
-      },
-    );
+    // Ask for PIN on payments off: the sheet's button was the confirm step.
+    final skip = await skipsPaymentPin(ref);
+    if (!mounted) return false;
+    final ok = skip ||
+        await askPin(
+          context,
+          reason: reason,
+          action: (pin) async {
+            await vault.checkPin(session, config, pin);
+            return true;
+          },
+        ) == true;
     if (ok != true || !mounted) return false;
     setState(() {
       posting = true;

@@ -1,8 +1,8 @@
-// The change of the wallet's open sends, for Home's confirming chip and the balance sheet.
+// The change of the wallet's open sends, for Home's chip and the balance sheet.
 //
 // A send spends whole coins: what is left over comes back as change, and LEPIC counts it as
-// spendable only after the confirmations the balance counts with. Until then Home shows it in
-// one chip, "994.992 confirming · waiting for Tom", and the balance sheet lists each send.
+// spendable only after the confirmations the balance counts with. Until then Home counts it in
+// the balance and one chip says when it is back, "Available in about 7 min".
 
 import '../l10n.dart';
 import '../models.dart';
@@ -96,35 +96,40 @@ String chipName(String name, {int max = 12}) {
   return '$cut…';
 }
 
-/// The chip's words for [sends] (not empty), with [amount] already shown: what a single send
-/// waits for, else the soonest time, else how many replies are awaited.
-String changeChipText(AppLocalizations l, List<OpenChange> sends, String amount) {
-  final timed = sends.where((c) => c.minutes != null).toList();
-  if (timed.isEmpty) {
-    if (sends.length > 1) return l.phoneChangeWaitingReplies(amount, sends.length);
-    final who = sends.single.who?.trim();
-    return who == null || who.isEmpty
-        ? l.phoneChangeWaitingReply(amount)
-        : l.phoneChangeWaitingFor(amount, chipName(who));
+/// The send of [sends] (not empty) whose change comes back last: one waiting for an answer
+/// while any does, else the one with the most minutes left. [openChange] sorts it last.
+OpenChange latestChange(List<OpenChange> sends) => sends.last;
+
+/// When the change of [sends] (not empty) is back in the balance, for Home's chip and the
+/// balance sheet's row: after the answers still awaited, else in about the minutes of the
+/// latest send. With [amount] the words start with it, for a chip beside a figure that holds
+/// more than the change.
+String changeWhen(AppLocalizations l, List<OpenChange> sends, {String? amount}) {
+  final waiting = sends.where((c) => c.wait == ChangeWait.reply).toList();
+  if (waiting.length > 1) {
+    return amount == null
+        ? l.phoneChangeAfterAnswers(waiting.length)
+        : l.phoneChangeAmountAfterAnswers(amount, waiting.length);
   }
-  final soonest = timed.first.minutes!;
-  return sends.length == 1 ? l.phoneChangeAbout(amount, soonest) : l.phoneChangeNextIn(amount, soonest);
+  if (waiting.length == 1) {
+    final who = waiting.single.who?.trim();
+    if (who == null || who.isEmpty) {
+      return amount == null ? l.phoneChangeAfterAnswer : l.phoneChangeAmountAfterAnswer(amount);
+    }
+    final name = chipName(who);
+    return amount == null ? l.phoneChangeAfterAnswerFrom(name) : l.phoneChangeAmountAfterAnswerFrom(amount, name);
+  }
+  final minutes = latestChange(sends).minutes!;
+  return amount == null ? l.phoneChangeInMinutes(minutes) : l.phoneChangeAmountInMinutes(amount, minutes);
 }
 
-/// How far the soonest of [sends] is, for the chip's ring: null (an hourglass) while every send
-/// waits for a reply, a short arc while the soonest waits for a block.
+/// How far the latest of [sends] is ([latestChange]), for the ring: null (an hourglass) while
+/// a send waits for an answer, a short arc while the latest waits for a block.
 double? changeFraction(List<OpenChange> sends, int target) {
-  final first = sends.first;
-  return switch (first.wait) {
+  final last = latestChange(sends);
+  return switch (last.wait) {
     ChangeWait.reply => null,
     ChangeWait.block => 0.1,
-    ChangeWait.confirming => target <= 0 ? 1 : (first.confirmations / target).clamp(0.1, 1.0),
+    ChangeWait.confirming => target <= 0 ? 1 : (last.confirmations / target).clamp(0.1, 1.0),
   };
 }
-
-/// A send's line in the balance sheet: what it waits for and when.
-String changeRowHint(AppLocalizations l, OpenChange c, int target) => switch (c.wait) {
-  ChangeWait.reply => l.phoneChangeRowReply,
-  ChangeWait.block => l.phoneChangeRowBlock(c.minutes!),
-  ChangeWait.confirming => l.phoneChangeRowConfirming(c.minutes!, c.confirmations, target),
-};

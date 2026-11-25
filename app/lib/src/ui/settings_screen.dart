@@ -308,6 +308,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       (l.settingsAutoLock, SettingsSection.security),
       (l.settingsChangePin, SettingsSection.security),
       (l.phoneSettingsPassphrase, SettingsSection.security),
+      (l.phoneSettingsPayPin, SettingsSection.security),
       (l.phoneSettingsLockNow, SettingsSection.security),
       (MethodIcons.groupName(l, MethodKind.epicbox), SettingsSection.transactions),
       (l.phoneSettingsInPerson, SettingsSection.transactions),

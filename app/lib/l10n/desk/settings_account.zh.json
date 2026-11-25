@@ -23,6 +23,12 @@
   "deskSetAcctFolderNotFound": "未找到文件夹",
   "deskSetAcctCopyPath": "复制路径：{title}",
   "deskSetAcctAutoLockHint": "在这段时间内没有按键或移动鼠标时锁定钱包。选“从不”时，只能用“锁定钱包”锁定。所有钱包。",
+  "deskSetAcctPayPassword": "付款时要求输入密码",
+  "deskSetAcctPayPasswordHint": "每次发送或付款前。仅限此钱包。",
+  "deskSetAcctPayOffTitle": "不输入密码即可付款？",
+  "deskSetAcctPayOffBody": "钱包解锁时，任何使用这台电脑的人都能发送你的 EPIC。解锁仍需输入密码。",
+  "deskSetAcctPayOffKeep": "继续要求",
+  "deskSetAcctPayOffConfirm": "关闭",
   "deskSetAcctBackup": "备份",
   "deskSetAcctBalance": "余额",
   "deskSetAcctRemove": "移除"

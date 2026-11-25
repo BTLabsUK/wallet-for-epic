@@ -7,7 +7,8 @@
 # Usage: tools/dist-check.sh <web|play|fdroid> <file.apk|file.aab>
 #
 #   every   no Firebase (removed in 26.10.20): not in the manifest, the dex strings or the
-#           resources; no notification permission. Nothing of Google Play services, ML Kit,
+#           resources. The notification permission only with the send-wait service (its one
+#           notification, "Waiting for payment answer", lib/src/send_wait.dart). Nothing of Google Play services, ML Kit,
 #           Google's data transport or Play Core (removed in 26.10.24, the free QR scanner in
 #           every build): not in the manifest, the dex strings or META-INF, and no ML Kit
 #           library.
@@ -62,13 +63,14 @@ firebase_config='google_app_id|gcm_defaultSenderId|google_api_key'
 proprietary='com[./]google[./](android[./]gms|mlkit|android[./]datatransport|android[./]play[./]core)|play-services-|barhopper|libmlkit'
 
 echo "$(basename "$file") as WFE_DIST=$dist"
-# Every build: no Firebase, no notifications.
+# Every build: no Firebase; no notifications but the send-wait one.
 hits="$(grep -oiE "$firebase" <<<"$manifest" | sort -u | tr '\n' ' ' || true)"
 [[ -z "$hits" ]] && r=0 || r=1; check "manifest names no Firebase ${hits:+($hits)}" "$r"
 hits="$(dex_hits "$firebase")"
 [[ -z "$hits" ]] && r=0 || r=1; check "dex strings name no Firebase ${hits:+($hits)}" "$r"
 has "$firebase_config" "$resources" && r=1 || r=0; check "no Firebase config in the resources" "$r"
-has 'android\.permission\.POST_NOTIFICATIONS' "$manifest" && r=1 || r=0; check "no notification permission" "$r"
+{ ! has 'android\.permission\.POST_NOTIFICATIONS' "$manifest" || has 'SendWaitService' "$manifest"; } && r=0 || r=1
+check "notification permission only for the send-wait service" "$r"
 has 'com\.google\.android\.gms\.permission\.AD_ID' "$manifest" && r=1 || r=0; check "no advertising ID permission" "$r"
 
 case "$dist" in

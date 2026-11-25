@@ -12,6 +12,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n.dart' show AppLocalizations;
 import '../../ui/notices.dart';
 import '../../ui/theme/tokens.dart' show jetBrainsMono;
 import '../app/title_bar.dart' show deskModalWatchProvider;
@@ -202,6 +203,7 @@ void showEToast(
   String? tag,
   bool event = false,
   VoidCallback? onClose,
+  NoticeWords Function(AppLocalizations l)? words,
 }) {
   final NoticeNotifier notices;
   try {
@@ -225,6 +227,7 @@ void showEToast(
     onClose: onClose,
     scope: event ? null : NoticeScope.of(context, notices),
     event: event,
+    words: words,
   );
 }
 

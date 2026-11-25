@@ -3,11 +3,13 @@
 // Direct · File Transfer, in each language. HTTP and Tor are Link's transport and never a method on their own.
 // The CSV's `method` column names them in English; the desktop's mapper is in
 // test/desktop/method_names_test.dart.
+import 'package:epic_wallet/src/checkout_request.dart' show waitsForShop;
+import 'package:epic_wallet/src/history/domain_check_book.dart';
 import 'package:epic_wallet/src/history/export.dart';
 import 'package:epic_wallet/src/history/wallet_history.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/recipient.dart';
-import 'package:epic_wallet/src/ui/common.dart' show txRowMethod, txTitle;
+import 'package:epic_wallet/src/ui/common.dart' show txRowMethod, txStatusLabel, txTitle;
 import 'package:epic_wallet/src/ui/method_icons.dart';
 import 'package:epic_wallet/src/ui/method_names.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -142,6 +144,45 @@ void main() {
       final rows = history.transactions([row(), row(slate: 's-2'), row(slate: 's-3')]);
       expect({for (final t in rows) t.slateId: t.epic1Via}, {'s-1': Epic1Via.link, 's-2': Epic1Via.inPerson, 's-3': null});
       expect(history.meta.toJson()['epic1_payments'], {'s-1': 'link', 's-2': 'in_person'});
+    });
+  });
+
+  group('a payment answered from a shop\'s checkout request', () {
+    TxEntry row({CheckoutMark? mark = const CheckoutMark(domain: 'shop.example'), bool undelivered = false, BigInt? block}) => fakeTx(
+      key: 's:co',
+      id: 1,
+      slateId: 'co',
+      kind: TxKind.sent,
+      status: TxStatus.awaitingRecipient,
+      createdAtUnix: 1790000000,
+      blockHeight: block,
+      amountDebited: BigInt.from(100000000),
+      transport: 'file',
+      epic1Via: Epic1Via.inPerson,
+      flow: TxFlow.invoice,
+      undelivered: undelivered,
+      checkout: mark,
+    );
+
+    test('reads Shop, never In person', () {
+      expect(txRowMethod(_l, row()), _l.txCheckoutMethod);
+      expect(txRowMethod(_l, row(mark: null)), isNot(_l.txCheckoutMethod));
+    });
+
+    test('reads posted once the shop posted it, unless the answer never reached the shop', () {
+      final posted = const CheckoutMark(domain: 'shop.example').asPosted();
+      expect(txStatusLabel(_l, row(mark: posted), BigInt.from(10)), _l.deskCoStatusPosted);
+      expect(txStatusLabel(_l, row(), BigInt.from(10)), isNot(_l.deskCoStatusPosted));
+      expect(txStatusLabel(_l, row(mark: posted, undelivered: true), BigInt.from(10)), isNot(_l.deskCoStatusPosted));
+    });
+
+    test('waits for its shop only while the shop could still post it', () {
+      expect(waitsForShop(row()), isTrue);
+      expect(waitsForShop(row(mark: const CheckoutMark(domain: 'shop.example').asPosted())), isFalse);
+      expect(waitsForShop(row(mark: const CheckoutMark(domain: 'shop.example', refused: true))), isFalse);
+      expect(waitsForShop(row(undelivered: true)), isFalse);
+      expect(waitsForShop(row(block: BigInt.from(12))), isFalse);
+      expect(waitsForShop(row(mark: null)), isFalse);
     });
   });
 }

@@ -151,5 +151,7 @@
   "deskSendPickChoose": "Wybierz",
   "deskSendPickKeyMove": "Wybór",
   "deskSendPickKeySend": "Wyślij do wybranego",
-  "deskSendPickKeyTake": "Użyj wybranego"
+  "deskSendPickKeyTake": "Użyj wybranego",
+  "deskSendAvailableIn": "{amount} EPIC będzie można wysłać za ok. {minutes} min.",
+  "deskSendAvailableInHidden": "Część salda będzie można wysłać za ok. {minutes} min."
 }

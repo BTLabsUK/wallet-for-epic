@@ -171,7 +171,7 @@
   "@phoneActSealed": {
     "description": "Second line of an Activity row for a payment sealed with epic1. One word."
   },
-  "phoneActCancelledNothing": "Cancelled, nothing was sent",
+  "phoneActCancelledNothing": "Cancelled · coins returned",
   "@phoneActCancelledNothing": {
     "description": "Second line of an Activity row for a payment the user cancelled before any coins moved."
   },
@@ -319,6 +319,18 @@
   "@phonePayBlock": {
     "description": "Row label in the details sheet: the block that holds the payment."
   },
+  "phoneTxCancelsAtBlock": "Cancels at block",
+  "@phoneTxCancelsAtBlock": {
+    "description": "Row label in a payment's More details: the block at which a payment that waits cancels by itself if it is not accepted. The value is the block number."
+  },
+  "phoneTxCoinsUsed": "Taken from the balance",
+  "@phoneTxCoinsUsed": {
+    "description": "Row label in More details of a payment made from another device with the same recovery phrase: the full value of the coins the payment took from this balance, fee and leftover included. Pairs with phoneTxReturnedToBalance. Not 'Coins used': that label already opens the list of coins below it."
+  },
+  "phoneTxReturnedToBalance": "Returned to the balance",
+  "@phoneTxReturnedToBalance": {
+    "description": "Row label in More details of a payment made from another device: the leftover of the coins it used, back in this wallet's balance."
+  },
   "phonePayId": "Payment ID",
   "@phonePayId": {
     "description": "Row label in the details sheet: the payment's identifier."
@@ -456,7 +468,7 @@
       }
     }
   },
-  "phoneTxCancelledByUser": "Nothing was paid, and the coins are spendable again. If it already arrived, the recipient’s wallet may still show it as waiting.",
+  "phoneTxCancelledByUser": "The coins are back in the balance. Nothing was paid.",
   "@phoneTxCancelledByUser": {
     "description": "Payment details of a cancelled send, under the Cancelled chip: no repeated word."
   },

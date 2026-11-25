@@ -394,6 +394,25 @@ class GitHubReleaseTest(unittest.TestCase):
         self.assertEqual(self.gh.blobs[assets[0]["id"]], pathlib.Path(self.envelope(2)).read_bytes())
         self.assertEqual([r for r in self.gh.releases.values() if r["tag_name"] == "v26.10.24"][0]["assets"], [])
 
+    def test_put_refuses_the_latest_release(self):
+        # 26.11.6: the app repo's GitHub was held, so v26.11.5 stayed the latest release; presign
+        # put 26.11.5's rollback spare (a serial above live 26.11.6) on it and every app that read
+        # releases/latest/download/update-v2.json kept 26.11.5.
+        old = self.gh.add_release("v26.10.24", latest=False)
+        latest = self.gh.add_release("v26.10.25")
+        rc, out = self.tool("github-update-json", self.envelope(1))
+        self.assertEqual(rc, 0, out)
+        n = len(self.gh.writes())
+        rc, out = self.tool("github-put", "v26.10.25", self.envelope(5))
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("v26.10.25 is GitHub's latest release", out)
+        self.assertEqual(len(self.gh.writes()), n)
+        asset = [a for a in latest["assets"] if a["name"] == "update-v2.json"][0]
+        self.assertEqual(self.gh.blobs[asset["id"]], pathlib.Path(self.envelope(1)).read_bytes())
+        rc, out = self.tool("github-put", "v26.10.24", self.envelope(5))
+        self.assertEqual(rc, 0, out)
+        self.assertEqual([a["name"] for a in old["assets"]], ["update-v2.json"])
+
     def publish_update_json(self, **env):
         # publish-update-json.sh rewrites the site history with git-filter-repo; like
         # tools/publish/test-incremental.sh, skip where it is not installed.
@@ -459,6 +478,31 @@ class GitHubReleaseTest(unittest.TestCase):
         self.assertIn("warning: update-v2.json not on the GitHub release", out)
         self.assertIn("scp", calls)
         self.assertIn("push-github btlabs-epic.github.io", calls)
+
+    def test_github_off_still_puts_the_manifest_on_the_latest_release(self):
+        # The app repo held (publish.github off): no release of this version, the previous one stays
+        # GitHub's latest with its older update-v2.json, which the apps read. publish-manifests
+        # replaces it, so verify-live finds the live manifest there.
+        from test_scope_graph import graph
+        _, steps = graph(sets=["publish.github=false"])
+        by = {x.id: x for x in steps}
+        self.assertNotIn("publish-github-release", by)
+        env = by["publish-manifests"].env
+        prev = self.gh.add_release("v26.10.24")
+        old = pathlib.Path(self.envelope(3)).read_bytes()
+        a = {"id": self.gh.next_id, "name": "update-v2.json", "label": None, "size": len(old),
+             "digest": "sha256:" + hashlib.sha256(old).hexdigest()}
+        self.gh.next_id += 1
+        self.gh.blobs[a["id"]] = old
+        prev["assets"].append(a)
+        rc, out, _ = self.publish_update_json(GITHUB_UPDATE_JSON=env["GITHUB_UPDATE_JSON"])
+        self.assertEqual(rc, 0, out)
+        live = pathlib.Path(self.tmp, "pub", "update-v2.json").read_bytes()
+        assets = [x for x in prev["assets"] if x["name"] == "update-v2.json"]
+        self.assertEqual(len(assets), 1)
+        self.assertEqual(self.gh.blobs[assets[0]["id"]], live)
+        self.assertNotEqual(live, old)
+        self.assertIn(f"{self.gh.base}/web/{REPO_NAME}/releases/latest/download/update-v2.json: ok", out)
 
 
 if __name__ == "__main__":

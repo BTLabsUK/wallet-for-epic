@@ -390,7 +390,7 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   Future<RequestFile?> readRequestText(String text) => _r('readRequestText', () => _m.readRequestText(text));
   @override
-  Future<ReceivedFile> payRequestFile(RequestFile file, {required String password}) => _r('payRequestFile', () => _m.payRequestFile(file, password: password));
+  Future<ReceivedFile> payRequestFile(RequestFile file, {required String? password}) => _r('payRequestFile', () => _m.payRequestFile(file, password: password));
   @override
   Future<void> withdrawRequest(String slateId) => _r('withdrawRequest', () => _m.withdrawRequest(slateId));
   @override
@@ -398,7 +398,7 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   Future<void> repostRequest(String slateId) => _r('repostRequest', () => _m.repostRequest(slateId));
   @override
-  Future<IncomingInvoice> payInvoice(String slateId, {required int amount, required String password}) =>
+  Future<IncomingInvoice> payInvoice(String slateId, {required int amount, required String? password}) =>
       _r('payInvoice', () => _m.payInvoice(slateId, amount: amount, password: password));
   @override
   Future<IncomingInvoice> retryInvoiceReply(String slateId) => _r('retryInvoiceReply', () => _m.retryInvoiceReply(slateId));

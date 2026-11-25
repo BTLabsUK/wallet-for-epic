@@ -64,17 +64,19 @@ final List<DeskShot> deviceShots = [
   // Help › How linked devices work: the sync picture over the body, the live status panel under it
   // with the linked phone and the servers.
   DeskShot(id: '30h-settings-help-linked-devices', title: 'Help › How linked devices work: the sync picture, the body, the live status', route: DeskRoute.settingsHelp, arg: HelpAt.topic(HelpId.linkedDevices), height: 1700, prepare: (c, _) => _linked(c)),
-  const DeskShot(id: '44a-devices-none', title: 'Settings › This wallet › Linked devices, none linked', route: DeskRoute.settingsDevices),
-  DeskShot(id: '44b-devices-linked', title: 'Settings › This wallet › Linked devices, a phone and a held payment', route: DeskRoute.settingsDevices, height: 1100, prepare: (c, _) => _linkedHeld(c)),
+  const DeskShot(id: '44a-devices-none', title: 'Settings › Linked devices, none linked', route: DeskRoute.settingsDevices),
+  DeskShot(id: '44b-devices-linked', title: 'Settings › Linked devices, a phone and a held payment', route: DeskRoute.settingsDevices, height: 1100, prepare: (c, _) => _linkedHeld(c)),
   DeskShot(
     id: '44b-devices-linked-2474',
-    title: 'Settings › This wallet › Linked devices at 2474x1338',
+    title: 'Settings › Linked devices at 2474x1338',
     route: DeskRoute.settingsDevices,
     width: 2474,
     height: 1338,
     prepare: (c, _) => _linkedHeld(c),
   ),
   DeskShot(id: '44d-link-show', title: 'Link a device, the code', route: DeskRoute.settingsDevices, dialog: (ctx) => showDeskLinkDevice(ctx)),
+  // The first setup of a linked wallet: Link later takes the place of Cancel.
+  DeskShot(id: '44d2-link-first-setup', title: 'Link to another device, first setup: the code with Link later', route: DeskRoute.overview, dialog: (ctx) => showDeskLinkDevice(ctx, firstSetup: true)),
   DeskShot(id: '44e-link-paste', title: 'Link a device, paste a code', route: DeskRoute.settingsDevices, dialog: (ctx) => showDeskLinkDevice(ctx, paste: true)),
   DeskShot(id: '44f-link-linking', title: 'Link a device, the four pictures while linking', route: DeskRoute.settingsDevices, prepare: (c, _) => _linking(c), dialog: (ctx) => showDeskLinkDevice(ctx)),
   DeskShot(
@@ -109,4 +111,5 @@ final List<DeskShot> deviceShots = [
   DeskShot(id: '44n-history-offer', title: 'History offer after a restore, with the link offer', route: DeskRoute.overview, dialog: (ctx) => showEDialog<void>(ctx, builder: (_) => const HistoryImportOfferDialog())),
   const DeskShot(id: '44o-other-wallet-offer', title: 'Sent from another wallet, the details end with the link offer', route: DeskRoute.activity, arg: 107),
   const DeskShot(id: '44p-other-wallet-offer-in', title: 'Received by another wallet, the details end with the link offer', route: DeskRoute.activity, arg: 108),
+  DeskShot(id: '44q-other-wallet-third', title: 'A phone linked: a payment it disowned names it and a third device', route: DeskRoute.activity, arg: 109, prepare: (c, _) => _linked(c)),
 ];

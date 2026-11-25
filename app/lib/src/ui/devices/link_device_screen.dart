@@ -42,9 +42,10 @@ const Key linkRetryKey = ValueKey('link-retry');
 const Key linkPasteAnotherKey = ValueKey('link-paste-another');
 const Key linkConfirmKey = ValueKey('link-confirm');
 const Key linkCopyKey = ValueKey('link-copy');
+const Key linkLaterKey = ValueKey('link-later');
 
 class LinkDeviceScreen extends ConsumerStatefulWidget {
-  const LinkDeviceScreen({super.key, this.code, this.openCamera = true, this.confirm = false});
+  const LinkDeviceScreen({super.key, this.code, this.openCamera = true, this.confirm = false, this.firstSetup = false});
 
   /// A device invite from a scan or a paste elsewhere: answered at once, or, with [confirm]
   /// (it came in as a link), once the user chose to.
@@ -52,6 +53,11 @@ class LinkDeviceScreen extends ConsumerStatefulWidget {
 
   /// The invite came in as a link: ask before answering it. A link never links by itself.
   final bool confirm;
+
+  /// Opened by itself over Linked devices after a restore at first setup ("Link to another
+  /// device"): the start step offers Link later, and a Cancel while waiting returns to the start
+  /// step. Every way out lands on Linked devices with the wallet open, not linked.
+  final bool firstSetup;
 
   /// Opens the camera first (where the phone scans); the tour and tests start on the choices.
   final bool openCamera;
@@ -126,7 +132,7 @@ class _LinkDeviceScreenState extends ConsumerState<LinkDeviceScreen> {
   String _invite(String text) => parseInvite(text)?.invite ?? text;
 
   Future<void> _scan() async {
-    final text = await ref.read(qrScannerProvider).scanCode(context);
+    final text = await ref.read(qrScannerProvider).scanCode(context, hint: context.l10n.devicesScanHint);
     if (text == null || !mounted) return;
     await _run((s) => s.startScanned(_invite(text)));
   }
@@ -140,7 +146,8 @@ class _LinkDeviceScreenState extends ConsumerState<LinkDeviceScreen> {
 
   Future<void> _cancel() async {
     await _service?.cancelLink();
-    if (mounted) await Navigator.of(context).maybePop();
+    // At first setup the way back is the start step, where Link later leaves.
+    if (mounted && !widget.firstSetup) await Navigator.of(context).maybePop();
   }
 
   /// "Linked" closes by itself after [linkDoneShown].
@@ -290,7 +297,15 @@ class _LinkDeviceScreenState extends ConsumerState<LinkDeviceScreen> {
           ),
         ],
       ],
-      bottom: null,
+      bottom: widget.firstSetup
+          ? KitButton(
+              key: linkLaterKey,
+              label: l.linkSetupLater,
+              kind: KitButtonKind.ghost,
+              semanticsId: TrustIds.linkdevCancel,
+              onPressed: () => Navigator.of(context).maybePop(),
+            )
+          : null,
     );
   }
 
@@ -301,6 +316,8 @@ class _LinkDeviceScreenState extends ConsumerState<LinkDeviceScreen> {
     final until = flow.expiresAt;
     return (
       children: [
+        // What the other device does, as the start step's lead: dim, under the title. The QR's own 18 of room sits below it.
+        PairNote(l.linkShowLead),
         const PairGap(8),
         PairQr(data: code, label: l.linkPasteLabel),
         const PairGap(Kit.gutter),

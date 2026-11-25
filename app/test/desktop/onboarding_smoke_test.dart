@@ -10,6 +10,7 @@ import 'package:epic_wallet/src/desktop/screens/onboarding/shots.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/create_screen.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/damaged_database_dialog.dart' show damagedPathShown;
 import 'package:epic_wallet/src/desktop/screens/onboarding/import_wallets_screen.dart';
+import 'package:epic_wallet/src/desktop/screens/onboarding/link_intro_screen.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/onboarding_parts.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/restore_screen.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/setup_screen.dart';
@@ -18,7 +19,7 @@ import 'package:epic_wallet/src/desktop/screens/onboarding/welcome_screen.dart';
 import 'package:epic_wallet/src/desktop/app/routes.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, englishStrings, lookupAppLocalizations;
 
 final _l = englishStrings;
 
@@ -29,6 +30,7 @@ Widget _screen(DeskRoute r, Object? a) => switch (r) {
   DeskRoute.setup => SetupScreen(arg: a),
   DeskRoute.unlock => UnlockScreen(arg: a),
   DeskRoute.importWallets => ImportWalletsScreen(arg: a),
+  DeskRoute.linkIntro => LinkIntroScreen(arg: a),
   _ => throw ArgumentError(r),
 };
 
@@ -42,7 +44,7 @@ class _FirstRun extends MockDeskWallet {
 
 /// Pumps [child] at desktop size; returns the provider container. [firstRun]: no wallet yet.
 /// [api]: the wallet behind the screens instead of the default mock.
-Future<ProviderContainer> _pump(WidgetTester tester, Widget child, {bool firstRun = false, MockDeskWallet? api}) async {
+Future<ProviderContainer> _pump(WidgetTester tester, Widget child, {bool firstRun = false, MockDeskWallet? api, Locale? locale}) async {
   tester.view.physicalSize = const Size(1280, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -55,7 +57,13 @@ Future<ProviderContainer> _pump(WidgetTester tester, Widget child, {bool firstRu
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: MaterialApp(theme: buildDeskTheme(Brightness.dark), home: Scaffold(body: child)),
+      child: MaterialApp(
+        theme: buildDeskTheme(Brightness.dark),
+        locale: locale,
+        localizationsDelegates: locale == null ? null : AppLocalizations.localizationsDelegates,
+        supportedLocales: locale == null ? const [Locale('en')] : AppLocalizations.supportedLocales,
+        home: Scaffold(body: child),
+      ),
     ),
   );
   await tester.pump(const Duration(seconds: 1));
@@ -358,6 +366,21 @@ void flows() {
     final nav = container.read(deskNavProvider);
     expect(nav.route, DeskRoute.setup);
     expect((nav.arg as SetupFirstRun).added.name, 'Savings');
+    await _end(tester);
+  });
+
+  testWidgets('create in Polish: an unnamed wallet is stored with the Polish default name', (tester) async {
+    final pl = lookupAppLocalizations(const Locale('pl'));
+    final api = _FirstRun();
+    await _pump(tester, const CreateScreen(), api: api, locale: const Locale('pl'));
+    expect(find.text(pl.walletDefaultName), findsOneWidget);
+    await tester.enterText(_field(0), 'longpassword');
+    await tester.enterText(_field(1), 'longpassword');
+    await tester.pump();
+    await tester.tap(find.text(pl.deskOnbCreateTitle).last);
+    await _wait(tester, 4000);
+    final all = (await tester.runAsync(api.wallets))!;
+    expect(all.map((w) => w.name), [pl.walletDefaultName]);
     await _end(tester);
   });
 

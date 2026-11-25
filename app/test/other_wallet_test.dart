@@ -2,6 +2,8 @@
 // The chain check on the phone: coins another wallet on this recovery phrase spent or received.
 // The history row names it, the details say what it is and what is not known, the row after
 // that is a spot for the Linked devices offer; a failed post says why.
+import 'package:epic_wallet/src/devices/device_model.dart' show LinkedDevice;
+import 'package:epic_wallet/src/devices/phone_devices.dart' show linkedDevicesOnProvider, phoneDevices;
 import 'package:epic_wallet/src/errors.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/providers.dart';
@@ -31,7 +33,9 @@ class _OpenSession extends SessionNotifier {
   WalletSession? build() => session;
 }
 
-List<TxEntry> _rows() => [
+/// A send and a receive by another wallet. Far apart they are two payments; [near], the
+/// receive is the send's leftover and the history folds it into the send.
+List<TxEntry> _rows({bool near = false}) => [
   fakeTx(
     id: 1,
     kind: TxKind.sent,
@@ -49,12 +53,12 @@ List<TxEntry> _rows() => [
     origin: TxOrigin.otherWallet,
     createdAtUnix: 1789990000,
     amountCredited: epic(6.2),
-    blockHeight: _tip - BigInt.from(30),
+    blockHeight: _tip - BigInt.from(near ? 30 : 2000),
     blockTimeUnix: 1789990000,
   ),
 ];
 
-Future<void> _pump(WidgetTester tester, Widget home) async {
+Future<void> _pump(WidgetTester tester, Widget home, {bool near = false}) async {
   tester.view.physicalSize = const Size(1080, 3000);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -70,7 +74,7 @@ Future<void> _pump(WidgetTester tester, Widget home) async {
       locked: BigInt.zero,
       validatedWithNode: true,
     ),
-    transactions: _rows(),
+    transactions: _rows(near: near),
   );
   final store = MemorySecretStore()..values['wallet.mainnet.backedUp'] = '1';
   final service = FakeWalletService(session: session);
@@ -105,13 +109,13 @@ void main() {
     expect(find.textContaining('6.2'), findsWidgets);
   });
 
-  testWidgets('a sent row\'s details: what it is, no recipient, no known fee, the offer spot at the end', (tester) async {
+  testWidgets('a sent row\'s details: what it is, no recipient, the fee in the amount, the offer spot at the end', (tester) async {
     await _pump(tester, const TxDetailsScreen(txKey: 'l:1'));
     expect(find.text(_l.txSentFromOtherWallet), findsWidgets);
     expect(find.text(_l.txDetailsOtherWallet), findsOneWidget);
     expect(find.text(_l.txDetailsSentTo), findsNothing);
     expect(find.text(_l.phonePayFee), findsOneWidget);
-    expect(find.text(_l.txDetailsNotKnown), findsOneWidget);
+    expect(find.text(_l.txDetailsFeeInAmount), findsOneWidget);
     expect(find.byType(SentFromOtherWalletOffer), findsOneWidget);
   });
 
@@ -124,17 +128,52 @@ void main() {
     expect(find.byType(SentFromOtherWalletOffer), findsOneWidget);
   });
 
+  testWidgets('a leftover folded into its send: one row, and its old details say it is gone', (tester) async {
+    await _pump(tester, const HistoryScreen(), near: true);
+    expect(find.text(_l.txSentFromOtherWallet), findsOneWidget);
+    expect(find.text(_l.txReceivedByOtherWallet), findsNothing);
+    await _pump(tester, const TxDetailsScreen(txKey: 'l:2'), near: true);
+    expect(find.text(_l.txDetailsGone), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a device linked: a payment it disowned names it and a third device, with the Experiment tag', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          linkedDevicesOnProvider.overrideWithValue(true),
+          phoneDevices.devices.overrideWithValue([LinkedDevice(deviceId: 'b' * 32, name: 'Desktop P7', pairings: const {'s': 'p'}, linkedAt: DateTime.utc(2026))]),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: SentFromOtherWalletOffer(thirdInstall: true)),
+        ),
+      ),
+    );
+    await tester.pump();
+    final line = _l.offerLinkThird('Desktop P7');
+    expect(line, contains('Desktop P7'));
+    expect(find.text(line), findsOneWidget);
+    expect(find.text(_l.settingsExperimentTag), findsOneWidget);
+  });
+
   test('the spoken rows and the error text', () {
     final l = lookupAppLocalizations(const Locale('en'));
     final sent = _rows()[0], received = _rows()[1];
     expect(txTitle(l, sent), _l.txSentFromOtherWallet);
     expect(txTitle(l, received), _l.txReceivedByOtherWallet);
     String say(TxEntry tx) => txSpokenLabel(l, tx, who: null, date: 'Today', status: 'Completed', hidden: false);
-    expect(say(sent), startsWith('Sent from another device'));
-    expect(say(received), startsWith('Received by another device'));
+    expect(say(sent), startsWith('Paid from another device'));
+    expect(say(received), startsWith('Received on another device'));
     expect(
       describeError(l, const WalletError(kind: WalletErrorKind.inputsSpentElsewhere, message: 'spent')),
       _l.errorInputsSpentElsewhere,
+    );
+    expect(
+      describeError(l, const WalletError(kind: WalletErrorKind.inputsReorged, message: 'reorged')),
+      _l.errorInputsReorged,
     );
   });
 
@@ -153,7 +192,7 @@ void main() {
     );
     expect(txTitle(l, row(sent: true)), _l.txSentFromOtherWalletUnverified);
     expect(txExplanation(l, row(sent: true), _tip), endsWith('Recheck balance to confirm it.'));
-    expect(txTitle(l, row(sent: true, unverified: false)), 'Sent from another device');
+    expect(txTitle(l, row(sent: true, unverified: false)), 'Paid from another device');
     expect(txExplanation(l, row(sent: true, unverified: false), _tip), isNot(contains('Unverified')));
     expect(txTitle(l, row(sent: false)), isNot(contains('unverified')));
   });

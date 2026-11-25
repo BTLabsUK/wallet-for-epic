@@ -204,6 +204,8 @@ class WalletBalance extends ConsumerWidget {
     final eye = Tip(
       hidden ? l.homeShowBalances : l.homeHideBalances,
       above: true,
+      // The button says the same words itself: a screen reader reads them once.
+      excludeFromSemantics: true,
       child: IconButton(
         iconSize: statusGlyph,
         color: t.dim,

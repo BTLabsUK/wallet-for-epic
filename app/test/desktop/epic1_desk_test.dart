@@ -16,7 +16,7 @@ import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/epic1.dart' show FakeEpic1, MailboxHealth, MailboxProbe, mailboxKey, mailboxMax;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/models.dart' show Epic1Via, WalletError, WalletErrorKind;
-import 'package:epic_wallet/src/payment_prefs.dart' show PaymentPrefs;
+import 'package:epic_wallet/src/payment_prefs.dart' show PaymentPrefs, ReceiveCode;
 import 'package:epic_wallet/src/settings_file/host_settings.dart' show HostSettings, hostSettings;
 import 'package:epic_wallet/src/ui/epic1/epic1_sealed.dart' show epic1SealedKey;
 import 'package:epic_wallet/src/ui/theme/epic1_mark.dart' show Epic1Text;
@@ -279,21 +279,36 @@ void main() {
       expect(find.byKey(const ValueKey('e1-link-asks')), findsNothing);
     });
 
-    testWidgets('Show as a code puts the Epicbox page in; a reopened Receive starts on epic1', (tester) async {
+    // The swap itself, both controls and the layout: test/desktop/receive_code_test.dart.
+    testWidgets('Show QR code puts the Epicbox address in the card; a reopened Receive keeps it, and the way back', (tester) async {
       await openReceive(tester);
+      expect(find.descendant(of: find.byKey(const ValueKey('rx-panel-epicbox')), matching: find.byKey(const ValueKey('rx-show-code'))), findsOneWidget);
       await _tap(tester, 'rx-show-code');
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await _settle(tester);
       expect(find.byKey(const ValueKey('rx-qr-image-epicbox')), findsOneWidget);
       expect(find.byKey(const ValueKey('e1-receive-panel')), findsNothing);
       expect(find.byKey(const ValueKey('rx-ask-open')), findsOneWidget);
-      expect(find.descendant(of: find.byKey(const ValueKey('rx-other-code')), matching: find.text(_l.receiveEpic1Label)), findsOneWidget);
+      // The other ways stay: the epic1 address leads them, In person after it.
+      expect(find.descendant(of: find.byKey(const ValueKey('rx-panel-epic1')), matching: find.text(_l.receiveEpic1Label)), findsOneWidget);
+      expect(find.byKey(const ValueKey('e1-other-ways')), findsOneWidget);
+      expect(_container.read(deskProvider).settings.receiveCode, ReceiveCode.epicbox);
 
+      // Another tab and back: a new page, the same address.
       _container.read(deskNavProvider.notifier).reset(DeskRoute.send);
       await _settle(tester);
       _container.read(deskNavProvider.notifier).reset(DeskRoute.receive);
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
       await _settle(tester);
+      expect(find.byKey(const ValueKey('rx-qr-image-epicbox')), findsOneWidget);
+      expect(find.byKey(const ValueKey('e1-receive-panel')), findsNothing);
+
+      await _tap(tester, 'rx-show-code');
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await _settle(tester);
       expect(find.byKey(const ValueKey('e1-receive-panel')), findsOneWidget);
       expect(find.byKey(const ValueKey('rx-qr-image-epicbox')), findsNothing);
+      expect(_container.read(deskProvider).settings.receiveCode, ReceiveCode.epic1);
     });
 
     testWidgets('off: no epic1 panel, the classic page as it was', (tester) async {
@@ -457,7 +472,7 @@ void main() {
     testWidgets('a cancelled payment keeps its card, and the modal says so', (tester) async {
       await _pay(tester);
       await _become(tester, TxState.cancelled);
-      expect(_now(_l.deskTxStatusCancelled), findsOneWidget);
+      expect(_now(_l.deskTxStatusCancelledReturned), findsOneWidget);
       await _tap(tester, 'payment-sent-done');
       expect(find.byKey(const ValueKey('e1-cancelled')), findsOneWidget);
       await _tap(tester, 'e1-done');

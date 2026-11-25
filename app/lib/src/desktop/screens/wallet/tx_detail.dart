@@ -133,7 +133,11 @@ class _TxDetailState extends ConsumerState<TxDetail> {
   /// The More link is open: the technical rows show for this view only.
   bool _more = false;
 
-  String _now(AppLocalizations l, Tx t) => t.fromBackup
+  // A linked device's payment that has not ended there: held here while it goes through, or
+  // where it was made. One that ended reads as its ending, below.
+  String _now(AppLocalizations l, Tx t) => t.deviceName != null && t.deviceEnding == null
+      ? (t.pending && t.height == null ? l.txDeviceStatusHeld(t.deviceName!) : l.txDeviceStatusMadeOn(t.deviceName!))
+      : t.fromBackup
       ? l.deskTxNowBackup
       : t.otherWallet
       ? (t.incoming
@@ -152,6 +156,8 @@ class _TxDetailState extends ConsumerState<TxDetail> {
           // The sender's word: the wallet clears it by itself (sender_cancel.dart).
           TxState.waitingRecipient when t.incoming && t.senderCancelled => l.txDetailsSenderCancelledWaiting,
           // A checkout payment: the shop's server completes it.
+          TxState.waitingRecipient when t.checkout?.posted ?? false =>
+            t.checkout!.domain == null ? l.deskCoPostedUnknown : l.deskCoPosted(t.checkout!.domain!),
           TxState.waitingRecipient when t.checkout != null =>
             t.checkout!.domain == null ? l.deskCoApprovedUnknown : l.deskCoApproved(t.checkout!.domain!),
           // Past its watch window and still in no block: why, in one calm line.
@@ -182,6 +188,9 @@ class _TxDetailState extends ConsumerState<TxDetail> {
           TxState.cancelled when t.cancelReason == CancelReason.expiry => l.txDetailsCancelledUnanswered,
           TxState.cancelled when t.cancelReason == CancelReason.expiryNotMined => l.txDetailsCancelledNotOnChain,
           TxState.cancelled when t.cancelReason == CancelReason.expiryRefused => l.txDetailsCancelledRefused,
+          TxState.cancelled when t.cancelReason == CancelReason.expiryReorged => l.txDetailsCancelledReorged,
+          // A send of this wallet: where the coins are is what matters.
+          TxState.cancelled when !t.incoming => l.deskTxNowCancelledSend,
           TxState.cancelled => l.deskTxNowCancelled,
         };
 
@@ -203,6 +212,12 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     );
     final single = t.outputCommits.length == 1;
     return EFacts(labelWidth: 132.u, [
+      // Another device's payment: the coins it used and what came back. The amount above is
+      // what left, fee included.
+      if (!t.incoming && t.otherWallet && t.credited > 0) ...[
+        (l.deskTxFactCoinsUsed, EMoney(t.amount + t.fee + t.credited, key: const ValueKey('tx-coins-used'), surface: AmountSurface.exact)),
+        (l.deskTxFactReturned, EMoney(t.credited, key: const ValueKey('tx-coins-returned'), surface: AmountSurface.exact)),
+      ],
       if (t.height case final h?) (l.txDetailsBlockHeight, mono(groupDigits(l, h))),
       if (t.slateId.isNotEmpty) (l.txDetailsSlateId, copyable(t.slateId, l.txDetailsSlateIdCopy)),
       if (t.kernel case final k? when k.trim().isNotEmpty) (l.txDetailsKernel, copyable(k, l.txDetailsKernelCopy)),
@@ -602,14 +617,29 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                         SizedBox(height: Sp.x1),
                       ],
                       if (deskShowsSealed(ref, t)) ...[const Epic1SealedBadge(), SizedBox(height: Sp.x1)],
-                      Text(
-                        resendOffer != null
-                            ? (resendOffer.gone ? l.mailboxNotPickedUp : l.mailboxNotAnswered)
-                            : mailboxName != null && !t.incoming && t.state == TxState.waitingRecipient && !t.undelivered
-                            ? l.deskTxStatusWaitingFor(mailboxName)
-                            : _now(l, t),
-                        style: ts.body,
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              resendOffer != null
+                                  ? (resendOffer.gone ? l.mailboxNotPickedUp : l.mailboxNotAnswered)
+                                  : mailboxName != null && !t.incoming && t.state == TxState.waitingRecipient && !t.undelivered
+                                  ? l.deskTxStatusWaitingFor(mailboxName)
+                                  : _now(l, t),
+                              key: const ValueKey('tx-status-line'),
+                              style: ts.body,
+                            ),
+                          ),
+                          // The linked device's word, not yet the chain's: where it comes from.
+                          if (t.deviceName != null && deskStatusFromDevice(t)) deskDeviceStatusInfo(l, t),
+                        ],
                       ),
+                      // A block the network replaced touched it: the same line as the phone's.
+                      if (deskReorgNote(l, t) case final note?) ...[
+                        SizedBox(height: Sp.x1),
+                        Text(note, key: const ValueKey('tx-reorg-note'), style: ts.small),
+                      ],
                       // A payment still open with an expiry: when it cancels by itself, as the phone says it.
                       if (ttl != null) ...[
                         SizedBox(height: Sp.x1),
@@ -652,8 +682,9 @@ class _TxDetailState extends ConsumerState<TxDetail> {
           actions,
           SizedBox(height: Sp.x2),
         ],
-        // An invoice-flow transaction: the invoice behind it, in the Invoices page's words.
-        if (t.isInvoice) TxInvoiceBlock(tx: t),
+        // An invoice-flow transaction: the invoice behind it, in the Invoices page's words. A
+        // checkout payment has its own lines above and no contact to answer again.
+        if (t.isInvoice && t.checkout == null) TxInvoiceBlock(tx: t),
         // An invoice has no status card, so its seal goes under the invoice.
         if (t.isInvoice && deskShowsSealed(ref, t)) ...[
           SizedBox(height: Sp.x2),
@@ -752,10 +783,14 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                   ? const EpicmailName()
                   : Text(methodLabelOf(l, t, mailbox: mailboxName != null)),
             ),
-          (l.deskTxFactAmount, EMoney(t.amount, surface: AmountSurface.exact)),
-          // The other wallet paid the fee: this wallet only saw the coins leave.
-          if (!t.incoming && t.otherWallet) (l.deskTxFactFee, Text(l.txDetailsNotKnown))
-            else if (!t.incoming) ...[(l.deskTxFactFee, EMoney(t.fee, surface: AmountSurface.exact)), (l.deskTxFactTotal, EMoney(total, weight: FontWeight.w600, surface: AmountSurface.exact))],
+          // A move: what went from one side of the wallet to the other, and its fee (no total).
+          if (t.move case final m?) ...[(l.txMovedAmount, EMoney(m.amount.toInt(), surface: AmountSurface.exact)), (l.deskTxFactFee, EMoney(t.fee, surface: AmountSurface.exact))]
+          else ...[
+            (l.deskTxFactAmount, EMoney(t.amount, surface: AmountSurface.exact)),
+            // The other device paid the fee; the amount this wallet saw leave includes it.
+            if (!t.incoming && t.otherWallet) (l.deskTxFactFee, Text(l.txDetailsFeeInAmount))
+              else if (!t.incoming) ...[(l.deskTxFactFee, EMoney(t.fee, surface: AmountSurface.exact)), (l.deskTxFactTotal, EMoney(total, weight: FontWeight.w600, surface: AmountSurface.exact))],
+          ],
           if (t.delivery case final d? when t.pending) (l.txDetailsDelivery, Text(deliveryWord(l, d), key: deskTxDeliveryKey)),
           if (t.nodePost?.reason case final r? when t.notPosted) (l.txDetailsNodeReply, Text(r, key: deskTxNodeReplyKey)),
           if (t.nodePost?.nextHeight case final h? when t.notPosted) (l.txDetailsNextTry, Text(groupDigits(l, h), key: deskTxNextTryKey, style: ts.mono(size: Fs.xs))),
@@ -786,19 +821,6 @@ class _TxDetailState extends ConsumerState<TxDetail> {
             ),
         ]),
         if (_typed(t)) ...[SizedBox(height: Sp.x2), ManualTag(t, t.manualFields.firstWhere((f) => f != ManualField.label))],
-        // A payment another linked device made: where its details come from, and why its coins
-        // are held here while it is under way.
-        if (t.deviceName != null) ...[
-          SizedBox(height: Sp.x3),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: Text(l.txDeviceMadeOn(t.deviceName!), key: const ValueKey('tx-device-note'), style: ts.small)),
-              if (deskStatusFromDevice(t)) deskDeviceStatusInfo(l, t),
-            ],
-          ),
-          if (t.pending) Padding(padding: EdgeInsets.only(top: Sp.x1), child: Text(l.txDeviceHeld, style: ts.small)),
-        ],
         // The phone's explorer row: above the fold, once the payment is confirmed.
         if (_explorerUrl(t) case final url?) ...[
           SizedBox(height: Sp.x3),
@@ -837,7 +859,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         ],
         // The end of the details of a row another wallet made: the quiet "link this device" offer
         // goes here (Linked devices).
-        if (t.otherWallet && t.receivedOn == null) DeskSentFromOtherWalletOffer(incoming: t.incoming),
+        if (t.otherWallet && t.receivedOn == null) DeskSentFromOtherWalletOffer(incoming: t.incoming, thirdInstall: t.thirdInstall),
       ],
     );
     return widget.frame?.call(details, actions) ?? details;

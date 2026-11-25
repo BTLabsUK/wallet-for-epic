@@ -90,6 +90,7 @@ class _SettingsSecurityScreenState extends ConsumerState<SettingsSecurityScreen>
                 ),
               ),
               _AutoLockRow(open: widget.arg == SecurityShot.autoLockOpen),
+              if (!deskNoLock && ref.watch(deskProvider.select((d) => d.account != null))) const _PayPasswordRow(),
               if (!deskNoLock) ESetRow(
                 anchor: SetId.password,
                 title: l.deskSetDlgPassword,
@@ -147,6 +148,123 @@ class _AutoLockRow extends ConsumerWidget {
             m == _never ? s.copyWith(autoLockOn: false) : s.copyWith(autoLockOn: true, autoLockMinutes: m),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Ask for password on payments, this wallet only. On by default. Off, Send, the Epic 1.0 review,
+/// in person, checkout and invoice or request payment skip the password field while the wallet is
+/// unlocked; their review or approve step stays. Unlock, the recovery phrase, Change password,
+/// exports and Remove wallet still ask. Turning it off warns and asks the password once; turning
+/// it back on asks nothing.
+class _PayPasswordRow extends ConsumerWidget {
+  const _PayPasswordRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final asks = ref.watch(deskProvider.select((d) => d.settings.askPayPassword));
+    Future<void> changed(bool ask) async {
+      if (!ask && await showEDialog<bool>(context, builder: (_) => const _PayOffDialog()) != true) return;
+      final n = ref.read(deskProvider.notifier);
+      await n.saveSettings(ref.read(deskProvider).settings.copyWith(askPayPassword: ask));
+    }
+
+    return ESetRow(
+      anchor: SetId.payPassword,
+      title: l.deskSetAcctPayPassword,
+      hint: l.deskSetAcctPayPasswordHint,
+      control: ERowControl(child: ESwitch(value: asks, semanticLabel: l.deskSetAcctPayPassword, onChanged: changed)),
+    );
+  }
+}
+
+/// The warning before payments stop asking: anyone at the unlocked computer can send. The
+/// password is asked once here; true when it was right and the user chose Turn off.
+class _PayOffDialog extends ConsumerStatefulWidget {
+  const _PayOffDialog();
+
+  @override
+  ConsumerState<_PayOffDialog> createState() => _PayOffDialogState();
+}
+
+class _PayOffDialogState extends ConsumerState<_PayOffDialog> {
+  final _password = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _confirm() async {
+    if (_busy) return;
+    final l = context.l10n;
+    if (_password.text.isEmpty) {
+      setState(() => _error = l.deskInvPayerEnterPassword);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    bool ok;
+    try {
+      ok = await ref.read(deskApiProvider).checkPassword(_password.text);
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = deskErrorText(e, l);
+      });
+      return;
+    }
+    if (!mounted) return;
+    if (ok) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() {
+        _busy = false;
+        _error = l.deskSetDlgPwWrong;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return PopScope(
+      canPop: !_busy,
+      child: EDialog(
+        title: l.deskSetAcctPayOffTitle,
+        description: l.deskSetAcctPayOffBody,
+        icon: EIcons.alert,
+        tone: ETone.warn,
+        dismissible: !_busy,
+        body: EForm(
+          onSubmit: _busy ? null : _confirm,
+          child: EField(
+            label: l.deskInvPayerPassword,
+            error: _error,
+            reserveError: true,
+            child: EPasswordInput(
+              controller: _password,
+              autofocus: true,
+              invalid: _error != null,
+              semanticLabel: l.deskInvPayerPassword,
+              onChanged: (_) {
+                if (_error != null) setState(() => _error = null);
+              },
+            ),
+          ),
+        ),
+        actions: [
+          EButton(label: l.deskSetAcctPayOffKeep, tabStop: false, onPressed: _busy ? null : () => Navigator.of(context).pop(false)),
+          EButton(kind: EBtnKind.danger, label: l.deskSetAcctPayOffConfirm, busy: _busy, onPressed: _confirm),
+        ],
       ),
     );
   }

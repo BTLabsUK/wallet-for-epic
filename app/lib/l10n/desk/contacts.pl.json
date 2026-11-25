@@ -64,5 +64,6 @@
   "deskConJoinDesc": "Wpisz hasło innego portfela, który korzysta z książki adresowej.",
   "deskConJoinWallet": "Portfel",
   "deskConJoinPassword": "Hasło",
-  "deskConJoinDone": "Książka adresowa otwarta"
+  "deskConJoinDone": "Książka adresowa otwarta",
+  "deskConBtLabsNote": "BT Labs, twórcy tego portfela."
 }

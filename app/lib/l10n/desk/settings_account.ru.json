@@ -23,6 +23,12 @@
   "deskSetAcctFolderNotFound": "Папка не найдена",
   "deskSetAcctCopyPath": "Копировать путь: {title}",
   "deskSetAcctAutoLockHint": "Блокирует кошелёк, если столько времени не нажимали клавиши и не двигали мышь. Если выбрано «Никогда», кошелёк блокируется только кнопкой «Заблокировать кошелёк». Все кошельки.",
+  "deskSetAcctPayPassword": "Запрашивать пароль при платежах",
+  "deskSetAcctPayPasswordHint": "Перед каждой отправкой и оплатой. Только этот кошелёк.",
+  "deskSetAcctPayOffTitle": "Платить без пароля?",
+  "deskSetAcctPayOffBody": "Любой за этим компьютером, пока кошелёк разблокирован, сможет отправить ваши EPIC. Для разблокировки пароль по-прежнему нужен.",
+  "deskSetAcctPayOffKeep": "Оставить запрос",
+  "deskSetAcctPayOffConfirm": "Отключить",
   "deskSetAcctBackup": "Резервная копия",
   "deskSetAcctBalance": "Баланс",
   "deskSetAcctRemove": "Удаление"

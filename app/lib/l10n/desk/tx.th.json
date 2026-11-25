@@ -98,5 +98,9 @@
   "deskTxLess": "ย่อ",
   "deskTxNowConfirmedBlock": "{confirmations, plural, other{ยืนยันแล้ว {confirmations} ครั้ง · บล็อก {block}}}",
   "deskTxCancelOutgoingViaBody": "{amount} EPIC {via} ยังไม่มีการชำระเงิน การยกเลิกไม่มีค่าธรรมเนียมและมีผลแน่นอน",
-  "deskTxCancelNotPostedViaBody": "{amount} EPIC {via} การชำระเงินนี้ยังอาจสำเร็จได้ในภายหลัง"
+  "deskTxCancelNotPostedViaBody": "{amount} EPIC {via} การชำระเงินนี้ยังอาจสำเร็จได้ในภายหลัง",
+  "deskTxFactCoinsUsed": "หักจากยอดคงเหลือ",
+  "deskTxFactReturned": "คืนเข้ายอดคงเหลือ",
+  "deskTxNowCancelledSend": "เหรียญกลับเข้ายอดคงเหลือแล้ว ไม่มีการชำระเงิน",
+  "deskTxStatusCancelledReturned": "ยกเลิกแล้ว · คืนเหรียญแล้ว"
 }

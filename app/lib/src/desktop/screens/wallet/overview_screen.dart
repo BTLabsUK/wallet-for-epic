@@ -38,6 +38,9 @@ import 'home_contacts.dart';
 import 'home_chart.dart';
 import 'home_field.dart';
 import 'restore_scan_panel.dart';
+import '../../data/devices_state.dart' show deskDeviceServiceProvider;
+import '../onboarding/link_intro_screen.dart' show linkSetupProvider;
+import '../devices/link_flow.dart' show showDeskLinkDevice;
 import '../scan/desk_scan.dart' show DeskScanButton;
 import '../scan/desk_scan_route.dart';
 import '../../../ui/via.dart';
@@ -80,6 +83,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
 
   /// The history import offer was asked on this Overview.
   bool _importOffered = false;
+  bool _linkOffered = false;
 
   /// Asks the node now, as 6.1.6's refresh does; says so when it could not.
   Future<void> _refresh() async {
@@ -210,9 +214,26 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
 
     // A restored wallet's first unlock asks once about its history backup, after the
     // first-run tour, never over it, and after the scan it owes: the offer says the balance
-    // is back.
+    // is back, so it waits for the refresh that follows the scan (no sync running, one
+    // finished since the unlock) and the balance it read.
     final tour = ref.watch(deskTourProvider);
-    if (shot == null && restore == null && !_importOffered && tour.seen && !tour.open && (ref.watch(historyBackupProvider).value?.importOffer ?? false)) {
+    // The wallet restored for linking is open: the link dialog opens by itself, once, after the
+    // tour. Link later leaves the wallet open and not linked.
+    final linkFor = ref.watch(linkSetupProvider);
+    final linkNow = shot == null && linkFor != null && s.account != null && (linkFor.isEmpty || linkFor == s.account!.id) && tour.seen && !tour.open;
+    if (linkNow && !_linkOffered) {
+      _linkOffered = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        // Kept until the dialog is gone, so nothing else offers itself over it.
+        if (ref.read(deskDeviceServiceProvider) != null) await showDeskLinkDevice(context, firstSetup: true);
+        if (!mounted) return;
+        _linkOffered = false;
+        ref.read(linkSetupProvider.notifier).clear();
+      });
+    }
+    final balanceRead = s.balance != null && s.status != null && s.status!.syncProgress == null && !s.status!.scanning && s.status!.lastUpdate != null;
+    if (shot == null && restore == null && balanceRead && !_importOffered && linkFor == null && tour.seen && !tour.open && (ref.watch(historyBackupProvider).value?.importOffer ?? false)) {
       _importOffered = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(showHistoryImportOffer(context, ref));
@@ -533,6 +554,13 @@ class _BalancePanel extends ConsumerWidget {
     // The change of this wallet's own sends is in Locked in sends already: never awaiting anyone.
     final own = b == null ? 0 : ownChangeOffChain(txs).clamp(0, b.awaitingFinalization);
     final posted = b == null ? 0 : reported.clamp(0, b.awaitingFinalization - own);
+    // That change is the user's, on its way back: named by when it can be spent, never as
+    // confirming and never as set aside for a send. Only coins paid to this wallet confirm.
+    final back = ownChangeBack(txs);
+    final backOff = back.offChain.clamp(0, own);
+    final backWaiting = back.waiting.clamp(0, own - backOff);
+    final backInBlock = b == null ? 0 : back.inBlock.clamp(0, b.awaitingConfirmation);
+    final backTimed = backOff + backInBlock;
     // The value in the chosen currency and what one EPIC costs, between the figure and its trace.
     final fiat = price == null || b == null
         ? null
@@ -558,13 +586,19 @@ class _BalancePanel extends ConsumerWidget {
         : _BigAmount(nano: b.figure(own), hidden: hidden, dim: updating, under: fiat);
     // The parts of the balance that are not zero, in the phone's order, then the total
     // when it is more than the figure above. One precision for all of them.
+    String sum(int nano) => hidden ? '••••••' : epicTextL(l, nano);
+    final soon = <(Key, String)>[
+      if (backTimed > 0) (const ValueKey('overview-back-timed'), l.deskOvAvailableIn(sum(backTimed), back.minutes ?? 1)),
+      if (backWaiting > 0) (const ValueKey('overview-back-waiting'), l.deskOvAvailableAfterAnswer(sum(backWaiting))),
+    ];
     final parts = <(String, int)>[
       if (b != null) ...[
-        if (b.awaitingConfirmation > 0) (l.deskPayTileConfirming, b.awaitingConfirmation),
+        if (b.awaitingConfirmation - backInBlock > 0) (l.deskPayTileConfirming, b.awaitingConfirmation - backInBlock),
         if (b.immature > 0) (l.deskPayTileMining, b.immature),
         if (b.awaitingFinalization - own - posted > 0) (l.deskPayTileAwaiting, b.awaitingFinalization - own - posted),
         if (posted > 0) (l.deskTxStatusSenderPosted, posted),
-        if (b.locked > 0) (l.deskPayTileLocked, b.locked),
+        // The coins a send takes, its amount and fee: the change in the same inputs is above.
+        if (b.locked - own > 0) (l.deskPayTileLocked, b.locked - own),
         if (b.total != b.figure(own)) (l.deskOvBreakTotal, b.total),
       ],
     ];
@@ -611,12 +645,13 @@ class _BalancePanel extends ConsumerWidget {
               SizedBox(height: Sp.x1p5),
               // What Send can use, when a send's change or a payment is still confirming, then
               // the parts of the balance.
-              if (b != null && (parts.isNotEmpty || b.spendable != b.figure(own)))
+              if (b != null && (parts.isNotEmpty || soon.isNotEmpty || b.spendable != b.figure(own)))
                 Wrap(
                   spacing: Sp.x3p5,
                   runSpacing: Sp.x1,
                   children: [
                     Text(l.deskOvSpendableNow(hidden ? '••••••' : epicTextL(l, b.spendable)), key: const ValueKey('overview-spendable-now'), style: ts.small),
+                    for (final (key, text) in soon) Text(text, key: key, style: ts.small.copyWith(color: updating ? c.dim : c.info)),
                     for (final (label, nano) in parts)
                       Row(
                         key: ValueKey('overview-part-$label'),
@@ -630,7 +665,7 @@ class _BalancePanel extends ConsumerWidget {
                       ),
                   ],
                 ),
-              if (empty) Text(l.deskOvEmptyHint, style: ts.small),
+              if (empty) Text(ref.watch(deskEpic1OnProvider) ? l.deskOvEmptyHintEpic1 : l.deskOvEmptyHint, style: ts.small),
             ],
           );
           // Two by two beside the balance; one row under it in a narrow window, two by two

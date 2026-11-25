@@ -37,8 +37,8 @@ abstract interface class QrScanner {
 extension ScanCode on QrScanner {
   /// A scan for a code (an address, a payment, a link). A recovery phrase never comes back:
   /// a sheet says what it was, without the words, and the scan returns null.
-  Future<String?> scanCode(BuildContext context) async {
-    final text = await scan(context);
+  Future<String?> scanCode(BuildContext context, {String? hint}) async {
+    final text = await scan(context, hint: hint);
     if (text == null || !looksLikeRecoveryPhrase(text)) return text;
     if (context.mounted) await showRecoveryPhraseFound(context, pasted: false);
     return null;

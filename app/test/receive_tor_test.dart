@@ -359,7 +359,7 @@ void main() {
       await h.torTab(tester);
       expect(find.text(_l.receiveDirectNeedsTor), findsOneWidget);
       expect(
-        find.text(_l.receiveDirectMeanwhile),
+        find.text(_l.receiveDirectMeanwhileEpic1),
         findsOneWidget,
       );
       expect(find.byKey(receiveTurnOnTorKey), findsOneWidget);

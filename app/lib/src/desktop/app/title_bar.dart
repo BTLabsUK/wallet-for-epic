@@ -28,6 +28,7 @@ import '../../app_info.dart';
 
 import '../../trust_ids.dart';
 import '../data/desk_update.dart' show deskAppVersion;
+import '../data/linked_mark.dart';
 import '../data/invoice_state.dart' show deskInvoiceBadgeProvider;
 import '../../ui/theme/brand.dart' show EpicMark;
 import '../../ui/widest.dart';
@@ -464,9 +465,10 @@ Widget _menuItem(
   required String label,
   String? keys,
   Widget? trailing,
+  String? sub,
   VoidCallback? onPressed,
   String Function()? copy,
-}) => _MenuRow(key: key, icon: icon, leading: leading, label: label, keys: keys, trailing: trailing, onPressed: onPressed, copy: copy);
+}) => _MenuRow(key: key, icon: icon, leading: leading, label: label, keys: keys, trailing: trailing, sub: sub, onPressed: onPressed, copy: copy);
 
 /// A [MenuItemButton] that screen readers see as a button. On desktop Flutter leaves the button
 /// flag off a menu item (only the web build sets it), so Windows UIA read a row as plain text
@@ -474,13 +476,16 @@ Widget _menuItem(
 /// tap closes the menu as a click does. A row with [copy] copies its text and stays open: its
 /// glyph and label say Copied for a moment (as [ECopyButton] does), heard by screen readers.
 class _MenuRow extends StatefulWidget {
-  const _MenuRow({super.key, this.icon, this.leading, required this.label, this.keys, this.trailing, this.onPressed, this.copy});
+  const _MenuRow({super.key, this.icon, this.leading, required this.label, this.keys, this.trailing, this.sub, this.onPressed, this.copy});
 
   final IconData? icon;
   final Widget? leading;
   final String label;
   final String? keys;
   final Widget? trailing;
+
+  /// A second line under the label with a devices glyph ("Linked to Phone"); one line, cut with an ellipsis.
+  final String? sub;
   final VoidCallback? onPressed;
 
   /// The text the row copies, made at the press.
@@ -551,7 +556,27 @@ class _MenuRowState extends State<_MenuRow> {
     final label = copied == null ? widget.label : (copied ? l.deskKitCopied : l.deskKitNotCopied);
     final style = ts.body.copyWith(color: onPressed == null ? c.faint : c.text);
     // A copy row keeps the width of its widest label, so the menu does not narrow.
-    final text = copy == null
+    final sub = widget.sub;
+    final text = sub != null
+        ? ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 280.u),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(EIcons.devices, size: 12.u, color: c.accent),
+                    SizedBox(width: Sp.x1),
+                    Flexible(child: Text(sub, style: ts.caption.copyWith(color: c.faint), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  ],
+                ),
+              ],
+            ),
+          )
+        : copy == null
         ? Text(label, style: style)
         : Widest(
             room: [Text(widget.label, style: style), Text(l.deskKitCopied, style: style), Text(l.deskKitNotCopied, style: style)],
@@ -564,7 +589,7 @@ class _MenuRowState extends State<_MenuRow> {
       enabled: onPressed != null,
       focusable: onPressed != null,
       focused: _focused,
-      label: label,
+      label: sub == null ? label : '$label, $sub',
       hint: keys,
       onTap: onPressed == null ? null : () => _activate(context),
       onFocus: onPressed == null ? null : _focus.requestFocus,
@@ -865,6 +890,17 @@ class _WalletChip extends ConsumerWidget {
     final locking = ref.watch(deskLockingProvider);
     final name = account?.id != null || (label ?? '').isEmpty ? (account?.name ?? '') : label!;
     final current = wallets.where((w) => w.current).firstOrNull?.id ?? account?.id;
+    final accountId = account?.id;
+    final linkedName = accountId == null ? null : ref.watch(linkedMarkProvider((id: accountId, network: account!.network))).value;
+    final linked = linkedName == null || linkedName.isEmpty ? null : l.devicesLinkedTo(linkedName);
+    // Read here, in the build, so the open menu follows a link made or removed.
+    final marks = <String, String?>{
+      for (final w in wallets)
+        w.id: switch (ref.watch(linkedMarkProvider((id: w.id, network: w.network))).value) {
+          final n? when n.isNotEmpty => l.devicesLinkedTo(n),
+          _ => null,
+        },
+    };
     final chip = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -881,6 +917,10 @@ class _WalletChip extends ConsumerWidget {
             ),
           ),
         ),
+        if (linked != null) ...[
+          SizedBox(width: Sp.x1p5),
+          ETip.value(linked, child: Semantics(label: linked, child: ExcludeSemantics(child: Icon(EIcons.devices, key: const ValueKey('bar-wallet-linked'), size: 14.u, color: c.accent)))),
+        ],
         SizedBox(width: Sp.x2),
         Icon(EIcons.chevronDown, size: Ctl.iconSm, color: c.faint),
       ],
@@ -897,6 +937,7 @@ class _WalletChip extends ConsumerWidget {
             context,
             leading: EAvatar(w.id == current ? name : w.name, size: 24.u),
             label: w.id == current ? name : w.name,
+            sub: marks[w.id],
             trailing: w.id == current
                 ? Icon(EIcons.check, size: 17.u, color: c.ok)
                 : w.network != 'mainnet' && DeskFeatures.testNetworks
@@ -911,7 +952,7 @@ class _WalletChip extends ConsumerWidget {
       ],
       builder: (context, m, open) => DeskBarButton(
         key: const ValueKey('bar-wallet'),
-        label: l.deskShellOpenWalletSettingsNamed(name),
+        label: linked == null ? l.deskShellOpenWalletSettingsNamed(name) : '${l.deskShellOpenWalletSettingsNamed(name)}, $linked',
         tooltip: l.deskShellSwitchWallet,
         open: open,
         padding: EdgeInsetsDirectional.only(start: 5.u, end: Sp.x2),

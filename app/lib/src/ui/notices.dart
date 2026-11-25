@@ -105,6 +105,10 @@ enum NoticeTier {
 }
 
 /// A button on a notice. Pressing it also closes the notice.
+/// A notice's words in the app's language now: the card asks for them as it draws, so a notice
+/// on screen follows a language switch. Null fields keep the notice's own.
+typedef NoticeWords = ({String text, String? title, String? action, String? secondary});
+
 class NoticeAction {
   const NoticeAction(this.label, this.onPressed);
 
@@ -132,7 +136,12 @@ class Notice {
     this.scope,
     this.announce = false,
     this.passing = false,
+    this.words,
   });
+
+  /// The words in the app's language, read as the card draws (a notice that stays across a
+  /// language switch, as the tour offer). Null: [text], [title] and the labels as given.
+  final NoticeWords Function(AppLocalizations l)? words;
 
   /// Distinct per notice, so a card animates when another one takes its place.
   final int id;
@@ -221,6 +230,7 @@ class Notice {
     items: items,
     icon: icon,
     announce: announce,
+    words: words,
   );
 
   /// The card that passes for this notice, which stays.
@@ -239,6 +249,7 @@ class Notice {
     icon: icon,
     announce: announce,
     passing: true,
+    words: words,
   );
 }
 
@@ -448,6 +459,7 @@ class NoticeNotifier extends Notifier<NoticeBoard> {
     Object? scope,
     bool event = false,
     bool announce = false,
+    NoticeWords Function(AppLocalizations l)? words,
   }) {
     // What stays is Home's, whatever is open.
     scope = persistent ? null : scope ?? (event ? null : _openScope());
@@ -468,6 +480,7 @@ class NoticeNotifier extends Notifier<NoticeBoard> {
       icon: icon,
       scope: scope,
       announce: persistent && announce,
+      words: words,
     );
     final probe = make(-1);
     Notice? old;
@@ -980,8 +993,10 @@ class _NoticeCardState extends ConsumerState<NoticeCard> {
     // Under a finger the buttons are 48 dp tall, so the card's own padding is the rest of its 54.
     final inner = skin.touch ? 7.0 : 0.0;
     final stays = notice.tier == NoticeTier.slot;
-    final title = notice.title ?? notice.text;
-    final detail = notice.title == null ? null : notice.text;
+    final w = notice.words?.call(l);
+    final text = w?.text ?? notice.text, title0 = w == null ? notice.title : w.title;
+    final title = title0 ?? text;
+    final detail = title0 == null ? null : text;
     // Words alone are the whole report: they get more room than a title over its text.
     final lines = detail == null ? noticeWordsMaxLines : (stays ? noticeStayMaxLines : noticeMaxLines);
     final progress = notice.progress;
@@ -1062,8 +1077,8 @@ class _NoticeCardState extends ConsumerState<NoticeCard> {
             _holding();
           },
         ),
-      if (secondary != null) _NoticeButton(label: secondary.label, skin: skin, quiet: true, onPressed: () => _run(secondary)),
-      if (action != null) _NoticeButton(label: action.label, skin: skin, onPressed: () => _run(action)),
+      if (secondary != null) _NoticeButton(label: w?.secondary ?? secondary.label, skin: skin, quiet: true, onPressed: () => _run(secondary)),
+      if (action != null) _NoticeButton(label: w?.action ?? action.label, skin: skin, onPressed: () => _run(action)),
     ];
     final actions = buttons.isEmpty
         ? null

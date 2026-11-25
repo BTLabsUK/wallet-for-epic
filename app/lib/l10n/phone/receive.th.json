@@ -30,5 +30,6 @@
   "phoneRecvCodeLead": "แสดงโค้ดนี้หรือแชร์ ใครเปิดจะถูกขอ {amount}",
   "phoneRecvWaitingPaid": "รอการชำระเงิน",
   "phoneRecvViewPayment": "ดูการชำระเงิน",
-  "phoneRecvArrivalFrom": "จาก {name}"
+  "phoneRecvArrivalFrom": "จาก {name}",
+  "phoneRecvOtherCodeLine": "แสดงโค้ด QR ของที่อยู่นี้"
 }

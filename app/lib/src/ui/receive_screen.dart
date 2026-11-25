@@ -116,9 +116,11 @@ class ReceiveScreen extends StatelessWidget {
 /// Receiving: one screen. With epic1 on, the epic1 address as a QR code and in words, with Copy
 /// link and Share of its payment link; Ask for an amount turns that link into a request link in
 /// place, and Clear turns it back. The Legacy Epicbox address, while on, sits in one row under
-/// it. Then Issue an invoice (when the wallet handles invoices) and Other ways to receive (a
-/// sheet: in person, with a file, Tor address). A payment arriving opens its steps in a sheet
-/// over the screen.
+/// it; Show QR code on that row, or the address's row in Other ways to receive, swaps the two
+/// in the same layout, and the choice is kept (`AppSettings.receiveCode`). Then Issue an invoice
+/// (when the wallet handles invoices) and Other ways to receive (a sheet: the other address, in
+/// person, with a file, Tor address). A payment arriving opens its steps in a sheet over the
+/// screen.
 class ReceiveView extends ConsumerStatefulWidget {
   const ReceiveView({super.key});
 
@@ -130,12 +132,16 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
   /// The payment whose sheet was opened last, so one payment opens one sheet.
   String? _announced;
 
-  /// Show as a code was pressed on the classic address: it takes the epic1 code's place until
-  /// pressed again. A reopened Receive starts on epic1.
-  bool _classic = false;
-
   /// The request link shown in place of the payment link, until Clear or the screen is left.
+  /// It is an epic1 link: while it is shown the epic1 code is, whichever address is chosen.
   Epic1Request? _request;
+
+  /// Puts [code]'s address in the QR code and keeps the choice for the next Receive. An asked
+  /// amount belongs to the epic1 code: it goes when the Epicbox one is chosen.
+  void _showCode(ReceiveCode code) {
+    if (code == ReceiveCode.epicbox && _request != null) setState(() => _request = null);
+    ref.read(appSettingsProvider.notifier).setReceiveCode(code);
+  }
 
   Future<void> _ask() async {
     final asked = await askEpic1Amount(context, current: _request);
@@ -177,16 +183,22 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
     // Requests go to paired contacts or into a file, both through pairing (RFC 0002).
     final invoices = ref.watch(invoicesShownProvider) && ref.watch(pairingSupportedProvider);
     final relayMove = ref.watch(relaySwitchResultProvider);
+    final value = noServer ? null : address.value;
+    final legacy = payments.epicbox ? value : null;
+    final made = ref.watch(epic1OnProvider) ? ref.watch(epic1PublicProvider).value : null;
+    // The Epicbox code only while it is the one chosen, its address is there and no amount is
+    // asked on the epic1 link.
+    final chosen = ref.watch(appSettingsProvider.select((s) => s.value?.receiveCode)) ?? ReceiveCode.epic1;
+    final epic1Shown = made != null && !(chosen == ReceiveCode.epicbox && legacy != null && _request == null);
     final ways = OtherWays(
+      // The address that is not the code, while both are on.
+      code: made == null || legacy == null ? null : (epic1Shown ? ReceiveCode.epicbox : ReceiveCode.epic1),
       inPerson: payments.directQr && offersQrPayment(ref),
       file: true,
       tor: torAvailable,
     );
-    final value = noServer ? null : address.value;
-    final legacy = payments.epicbox ? value : null;
-    final made = ref.watch(epic1OnProvider) ? ref.watch(epic1PublicProvider).value : null;
     final Widget top;
-    if (made != null && !(_classic && legacy != null)) {
+    if (made != null && epic1Shown) {
       final request = _request;
       final link = request?.link ?? made;
       top = Column(
@@ -224,7 +236,7 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
               address: legacy,
               label: relayMove != null ? l.payNewAddress : l.deskSlSetupEpicboxOn,
               relayMove: relayMove,
-              onShow: () => setState(() => _classic = true),
+              onShow: () => _showCode(ReceiveCode.epicbox),
             ),
           ],
         ],
@@ -239,8 +251,8 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
         action: FilledButton.tonal(onPressed: () => showEpicboxPicker(context), child: Text(l.slRelayField)),
       );
     } else if (value != null) {
-      // Show as a code on the Legacy Epicbox row puts it here; the epic1 address goes in the
-      // row under it until pressed again.
+      // The Epicbox address as the code, in the epic1 block's layout: with both on, the epic1
+      // address takes the row under the state line.
       top = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -262,12 +274,12 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
             ),
           ),
           if (relayMove != null) ...[const SizedBox(height: 8), NewAddressLines(result: relayMove)],
-          if (made != null) ...[
-            const SizedBox(height: 16),
-            _OtherCodeRow(address: made.address, label: l.receiveEpic1Label, onShow: () => setState(() => _classic = false)),
-          ],
           const SizedBox(height: 16),
           if (offline) _EpicboxOffByMode(mode: ref.watch(networkModeProvider)) else const _EpicboxLine(),
+          if (made != null) ...[
+            const SizedBox(height: 16),
+            _OtherCodeRow(address: made.address, label: l.receiveEpic1Label, onShow: () => _showCode(ReceiveCode.epic1)),
+          ],
         ],
       );
     } else if (address.hasError) {
@@ -314,7 +326,7 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
           subtitle: l.phoneRecvOtherLine,
           chevron: true,
           semanticsId: TrustIds.receiveOther,
-          onTap: () => showOtherWays(context, ways: ways),
+          onTap: () => showOtherWays(context, ways: ways, onCode: _showCode),
         ),
     ];
     return SafeArea(
@@ -396,13 +408,13 @@ const Key receiveAddressKey = ValueKey('receive-address');
 /// The key of the epic1 address in Receive's main block, for tests.
 const Key receiveEpic1AddressKey = ValueKey('receive-epic1-address');
 
-/// The keys of the row under Receive's main block (the other address) and of its Show as a
+/// The keys of the row under Receive's main block (the other address) and of its Show QR
 /// code, for tests.
 const Key receiveOtherCodeKey = ValueKey('receive-other-code');
 const Key receiveShowCodeKey = ValueKey('receive-show-code');
 
 /// The address Receive does not show as a code, in one row: what it is, the address cut in the
-/// middle, Copy and Show as a code, which swaps it with the code above.
+/// middle, Copy and Show QR code, which swaps it with the code above and keeps the choice.
 class _OtherCodeRow extends StatelessWidget {
   const _OtherCodeRow({required this.address, required this.label, required this.onShow, this.relayMove});
 

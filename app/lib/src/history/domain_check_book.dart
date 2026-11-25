@@ -56,7 +56,7 @@ class DomainCheckRec {
 /// requester is unknown), and, once a shop route refused the answer and the payment was
 /// cancelled, [refused] with the shop's reason ([why], null when it gave none).
 class CheckoutMark {
-  const CheckoutMark({this.domain, this.refused = false, this.why});
+  const CheckoutMark({this.domain, this.refused = false, this.why, this.posted = false});
 
   factory CheckoutMark.fromJson(Object? json) {
     if (json is! Map) throw const FormatException('checkout');
@@ -71,6 +71,13 @@ class CheckoutMark {
   final bool refused;
   final String? why;
 
+  /// The shop posted the payment: the node pool held it (LEPIC's `invoicePosted`). Read from
+  /// the paid-invoice record when history merges, never stored with the mark.
+  final bool posted;
+
+  /// This mark with [posted] set.
+  CheckoutMark asPosted() => CheckoutMark(domain: domain, refused: refused, why: why, posted: true);
+
   Map<String, Object?> toJson() => {
     if (domain != null) 'd': domain,
     if (refused) 'end': 'refused',
@@ -78,10 +85,10 @@ class CheckoutMark {
   };
 
   @override
-  bool operator ==(Object other) => other is CheckoutMark && other.domain == domain && other.refused == refused && other.why == why;
+  bool operator ==(Object other) => other is CheckoutMark && other.domain == domain && other.refused == refused && other.why == why && other.posted == posted;
 
   @override
-  int get hashCode => Object.hash(domain, refused, why);
+  int get hashCode => Object.hash(domain, refused, why, posted);
 }
 
 /// The last check of each contact, by pairing id, the pairings a domain proof ended Verified,

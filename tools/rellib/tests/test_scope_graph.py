@@ -265,7 +265,8 @@ class GraphTest(unittest.TestCase):
         by = {x.id: x for x in steps}
         self.assertFalse(s["publish"]["github"])
         self.assertNotIn("publish-github-release", by)
-        self.assertEqual(by["publish-manifests"].env["GITHUB_UPDATE_JSON"], "0")
+        # The apps read update-v2.json on GitHub's latest release: it is replaced even when off.
+        self.assertEqual(by["publish-manifests"].env["GITHUB_UPDATE_JSON"], "1")
         self.assertEqual(by["publish-page"].env["REL_GITHUB"], "0")
         self.assertNotIn("publish-github-release", by["publish-manifests"].needs)
         s, steps = graph()

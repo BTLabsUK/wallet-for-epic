@@ -25,7 +25,7 @@
   "phoneActNeedsYou": "Czeka na ciebie",
   "phoneActInProgress": "W toku",
   "phoneActSealed": "Zapieczętowana",
-  "phoneActCancelledNothing": "Anulowano, nic nie wysłano",
+  "phoneActCancelledNothing": "Anulowano · monety wróciły",
   "phoneActReview": "Sprawdź",
   "phoneActInvoiceFor": "Faktura na {amount}",
   "phoneActEmptyTitle": "Brak płatności",
@@ -56,6 +56,9 @@
   "phonePayReceivedThrough": "Sposób odbioru",
   "phonePayTotal": "Razem z opłatą",
   "phonePayBlock": "Blok",
+  "phoneTxCancelsAtBlock": "Anulowanie w bloku",
+  "phoneTxCoinsUsed": "Pobrano z salda",
+  "phoneTxReturnedToBalance": "Wróciło do salda",
   "phonePayId": "ID płatności",
   "phonePayCoins": "Użyte monety",
   "phonePayOutputsOne": "1 wyjście",
@@ -88,6 +91,6 @@
   "phoneProgArrived": "Dotarła",
   "phoneProgFinishesByItself": "Zakończy się samo. Możesz opuścić ten ekran.",
   "phoneProgReadyToSpend": "Gotowe do wydania",
-  "phoneTxCancelledByUser": "Nic nie zapłacono, a monety znów można wydać. Jeśli płatność już dotarła, portfel odbiorcy może nadal pokazywać ją jako oczekującą.",
+  "phoneTxCancelledByUser": "Monety wróciły do salda. Nic nie zostało zapłacone.",
   "phoneTxCancelledIncoming": "Jeśli nadawca opublikuje płatność później, i tak dotrze."
 }

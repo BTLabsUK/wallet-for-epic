@@ -672,6 +672,10 @@
   "@deskErrInputsSpentElsewhere": {
     "description": "Error when posting a send fails because the chain shows its coins already spent by another wallet using the same recovery phrase. The send is released and a refresh follows."
   },
+  "deskErrInputsReorged": "A recent block was replaced on the network. Your payment will go through once it’s confirmed again, usually within minutes.",
+  "@deskErrInputsReorged": {
+    "description": "Error for the core's InputsReorged on the desktop: a send, finalize or invoice payment was refused because a chain reorganisation took its coins. The send stays open and the core posts it again by itself."
+  },
   "deskErrMacKeychain": "macOS did not let the app read its saved data in the keychain. Quit BT Wallet and open it again; if macOS asks, enter the Mac’s login password and choose Always Allow.",
   "@deskErrMacKeychain": {
     "description": "Error when macOS refused the app access to its keychain items (wrong or locked login keychain, access denied, or a new unsigned build not yet allowed). macOS, BT Wallet and the button name 'Always Allow' (as macOS shows it in each language) are names."

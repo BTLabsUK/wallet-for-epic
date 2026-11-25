@@ -151,5 +151,7 @@
   "deskSendPickChoose": "Выбрать",
   "deskSendPickKeyMove": "Выбор",
   "deskSendPickKeySend": "Отправить выбранному",
-  "deskSendPickKeyTake": "Взять выбранный"
+  "deskSendPickKeyTake": "Взять выбранный",
+  "deskSendAvailableIn": "{amount} EPIC можно будет отправить примерно через {minutes} мин.",
+  "deskSendAvailableInHidden": "Часть баланса можно будет отправить примерно через {minutes} мин."
 }

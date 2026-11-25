@@ -8,6 +8,7 @@ import 'package:epic_wallet/src/desktop/data/desk_store.dart';
 import 'package:epic_wallet/src/desktop/data/desk_update.dart' show deskAppVersion;
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
+import 'package:epic_wallet/src/payment_prefs.dart' show ReceiveCode;
 import 'package:epic_wallet/src/secret_store_api.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -114,6 +115,15 @@ void main() {
       final secrets = MemorySecretStore()..values[DeskStore.settingsKey] = 'not json';
       await deskSettleFirstRunTour(DeskStore(secrets));
       expect(secrets.values[DeskStore.settingsKey], 'not json');
+    });
+
+    test('the address Receive shows: epic1 unless Epicbox was saved, and no key while it is epic1', () {
+      expect(deskSettingsFromJson({'theme': 'dark'}).receiveCode, ReceiveCode.epic1);
+      expect(deskSettingsFromJson({'receiveCode': 7}).receiveCode, ReceiveCode.epic1);
+      expect(deskSettingsToJson(const DeskSettings()).containsKey('receiveCode'), isFalse);
+      final saved = deskSettingsToJson(const DeskSettings(receiveCode: ReceiveCode.epicbox));
+      expect(saved['receiveCode'], 'epicbox');
+      expect(deskSettingsFromJson(saved).receiveCode, ReceiveCode.epicbox);
     });
 
     test('a saved value of the wrong type falls back to unseen', () {

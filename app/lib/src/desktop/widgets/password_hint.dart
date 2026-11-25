@@ -96,7 +96,7 @@ class _PasswordHintState extends ConsumerState<PasswordHint> {
     final estimator = ref.read(passwordEstimatorProvider).value;
     final text = widget.controller.text;
     if (!mounted || estimator == null || text.isEmpty) return;
-    setState(() => _time = estimator.crackTime(text));
+    setState(() => _time = crackTimeText(context.l10n, estimator.crackTime(text)));
     _announceTimer = Timer(PasswordHint.announceDelay - PasswordHint.estimateDelay, () {
       if (mounted && _time != null && _time != _announced) setState(() => _announced = _time!);
     });
@@ -110,7 +110,7 @@ class _PasswordHintState extends ConsumerState<PasswordHint> {
     });
     final c = context.dc;
     final error = widget.error;
-    final line = error ?? (_count == 0 ? context.l10n.deskKitPasswordRule(widget.minLength) : metaLine([characterCount(_count), ?_time]));
+    final line = error ?? (_count == 0 ? context.l10n.deskKitPasswordRule(widget.minLength) : metaLine([characterCount(context.l10n, _count), ?_time]));
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: Ctl.inline),
       child: Row(

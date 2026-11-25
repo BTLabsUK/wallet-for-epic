@@ -27,6 +27,24 @@
   "@deskKitHiddenAmount": {
     "description": "Screen-reader label of an amount that is hidden behind dots (privacy mode)."
   },
+  "deskKitPasswordShow": "Show password ({keys})",
+  "@deskKitPasswordShow": {
+    "description": "Tooltip and screen-reader label of the eye button in a password field while the password is hidden. {keys} is the shortcut: Alt+F8 on Windows, ⇧⌘P on macOS, Ctrl+Shift+P on Linux.",
+    "placeholders": {
+      "keys": {
+        "type": "String"
+      }
+    }
+  },
+  "deskKitPasswordHide": "Hide password ({keys})",
+  "@deskKitPasswordHide": {
+    "description": "Tooltip and screen-reader label of the eye button in a password field while the password is shown. {keys} is the shortcut: Alt+F8 on Windows, ⇧⌘P on macOS, Ctrl+Shift+P on Linux.",
+    "placeholders": {
+      "keys": {
+        "type": "String"
+      }
+    }
+  },
   "deskKitChooseFile": "Choose file",
   "@deskKitChooseFile": {
     "description": "Button of a file drop zone: opens a file picker. Short."

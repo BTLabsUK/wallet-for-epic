@@ -328,7 +328,7 @@ void main() {
       await b.sync();
       var d = b.service.book.devices.single;
       expect(d.name, 'Desktop');
-      expect(d.otherVersion, 3, reason: 'the screen says "Update Desktop to keep this wallet in sync"');
+      expect(d.otherVersion, 3, reason: 'the screen says "Update the app on Desktop so both devices keep showing every payment"');
       // An older app writes version 1: the same line.
       _inject(a, b, _env(a, seq + 2, 'rename', {'name': 'Older'}, v: 1));
       await b.sync();

@@ -41,7 +41,7 @@ import '../scan/scan_router.dart' show cleanUntrustedText;
 import '../wallet_service.dart' show WalletSession;
 import 'device_link_code.dart';
 import 'device_locks.dart';
-import 'device_history.dart' show answersTakenThere;
+import 'device_history.dart' show answersTakenThere, mergeDeviceHistory;
 import 'device_model.dart';
 import 'device_store.dart';
 import 'device_wire.dart';
@@ -521,6 +521,7 @@ class DeviceService {
       // While paused the others hear nothing; once it is off they hear where each payment is.
       if (!book.paused) await _announce();
       await _sweep();
+      if (reach) await _askWhose();
       await _dropAnswersTakenThere();
       await _endHeardPastAge();
     } on Object catch (e) {
@@ -635,6 +636,8 @@ class DeviceService {
     NoticeType.unlink: _onUnlink,
     NoticeType.recv: _onRecv,
     NoticeType.fwd: _onForward,
+    NoticeType.whose: _onWhose,
+    NoticeType.notMine: _onNotMine,
     // A `full` belongs to a link in the making ([_receiveLink]); from a linked device it says
     // nothing new.
     NoticeType.full: _reserved,
@@ -749,11 +752,21 @@ class DeviceService {
   Future<void> _onSend(LinkedDevice from, Notice n) async {
     final slateId = n.body['slateId'] as String;
     if (book.holds.any((h) => h.deviceId == from.deviceId && h.slateId == slateId)) return;
+    // Coins of this wallet: held or free here, or spent already. A notice can come after the
+    // chain check saw its coins go (late, or the answer to a `whose`): the payment is still the
+    // device's, and its row takes the chain's spend.
     final value = {
       for (final o in await host.outputs())
-        if (o.status == WalletOutputStatus.unspent || o.status == WalletOutputStatus.locked) o.commitment: o.value,
+        if (o.status == WalletOutputStatus.unspent || o.status == WalletOutputStatus.locked || o.status == WalletOutputStatus.spent)
+          o.commitment: o.value,
     };
-    final hold = holdFromSend(deviceId: from.deviceId, deviceName: from.name, body: n.body, own: value.keys.toSet(), now: _clock());
+    final hold = holdFromSend(
+      deviceId: from.deviceId,
+      deviceName: from.name,
+      body: n.body,
+      own: {...value.keys, ...await _spent()},
+      now: _clock(),
+    );
     if (hold == null) {
       _drop('send notice for coins this wallet does not hold');
       return;
@@ -1138,26 +1151,7 @@ class DeviceService {
             if (o.status == WalletOutputStatus.locked && o.txId == r.id) o.commitment,
         ];
         if (inputs.isEmpty) continue;
-        // Its change: the other device folds it into this payment's row once the chain shows it.
-        final change = r.outputCommits.isNotEmpty
-            ? r.outputCommits
-            : [
-                for (final o in outs)
-                  if (o.status == WalletOutputStatus.unconfirmed && o.txId == r.id) o.commitment,
-              ];
-        await _broadcast(NoticeType.send, {
-          'slateId': slateId,
-          'txId': r.id,
-          'inputs': inputs,
-          'amount': '${r.amountDebited - r.amountCredited - (r.fee ?? BigInt.zero)}',
-          'fee': r.fee?.toString(),
-          'counterparty': r.counterparty,
-          'method': r.transport,
-          'message': r.messages.where((m) => m.role == SlateRole.sender).firstOrNull?.text,
-          'cutoffHeight': r.ttlCutoffHeight?.toInt(),
-          'createdAt': r.createdAtUnix,
-          if (change.isNotEmpty) 'change': change.take(maxNoticeChange).toList(),
-        });
+        await _broadcast(NoticeType.send, _sendBody(r, inputs, outs));
         announced[slateId] = AnnouncedState.sent;
         if (state.$1 != AnnouncedState.sent) {
           await _broadcast(NoticeType.status, {'slateId': slateId, 'state': state.$2, 'kernel': r.kernelExcess, 'why': ?_whyOf(r)});
@@ -1177,6 +1171,121 @@ class DeviceService {
     if (!_sameMap(announced, book.announced)) await _put(book.copyWith(announced: announced));
   }
 
+  /// The body of the `send` notice of this device's own send [r] from [inputs]. [outs] are this
+  /// wallet's outputs, where its change is when the row does not name it.
+  static Map<String, Object?> _sendBody(TxEntry r, List<String> inputs, List<WalletOutput> outs) {
+    // Its change: the other device folds it into this payment's row once the chain shows it.
+    final change = r.outputCommits.isNotEmpty
+        ? r.outputCommits
+        : [
+            for (final o in outs)
+              if ((o.status == WalletOutputStatus.unconfirmed || o.status == WalletOutputStatus.unspent) && o.txId == r.id) o.commitment,
+          ];
+    return {
+      'slateId': r.slateId,
+      'txId': r.id,
+      'inputs': inputs,
+      'amount': '${r.amountDebited - r.amountCredited - (r.fee ?? BigInt.zero)}',
+      'fee': r.fee?.toString(),
+      'counterparty': r.counterparty,
+      'method': r.transport,
+      // LEPIC lists an epic1 payment as a file exchange: this says it went by epic1. An app
+      // that does not know the key ignores it.
+      if (r.epic1Via != null) 'epic1': r.epic1Via!.name,
+      'message': r.messages.where((m) => m.role == SlateRole.sender).firstOrNull?.text,
+      'cutoffHeight': r.ttlCutoffHeight?.toInt(),
+      'createdAt': r.createdAtUnix,
+      if (change.isNotEmpty) 'change': change.take(maxNoticeChange).toList(),
+    };
+  }
+
+  // Rows no notice explains. The chain check finds coins of this wallet that another install
+  // spent or received. While a device is linked, that is almost always the linked device: its
+  // notice was lost, came before this device had the coins, or was never sent (the app closed
+  // before it told, the payment confirmed while the link was paused). So this device asks it
+  // (`whose`, each coin once), and the device answers with the payment's notice, which puts the
+  // row under its name with its amount and fee, or says the coins are not its own (`notMine`).
+  // Only then does the row read as a third install's ([DeviceBook.disowned]).
+
+  Future<void> _askWhose() async {
+    final linked = book.linked;
+    if (linked == null) return;
+    final asked = book.asked.toSet();
+    final coins = <String>[];
+    for (final r in mergeDeviceHistory(await host.transactions(), book)) {
+      if (r.origin != TxOrigin.otherWallet || r.deviceName != null) continue;
+      final own = r.spentCommits.isNotEmpty ? r.spentCommits : r.outputCommits;
+      // One coin is enough to name the payment: the device answers for the whole of it.
+      if (own.isEmpty || own.any(asked.contains)) continue;
+      coins.add(own.first);
+      if (coins.length == maxWhoseCoins) break;
+    }
+    if (coins.isEmpty) return;
+    await _send(linked.deviceId, NoticeType.whose, {'coins': coins});
+    await _put(book.copyWith(asked: _newest([...book.asked, ...coins])));
+  }
+
+  // The linked device asks about rows its chain check found: this device answers for its own
+  // payments with the notice it would have sent then, confirmed or not, and names the rest.
+  Future<void> _onWhose(LinkedDevice from, Notice n) async {
+    final coins = [for (final c in n.body['coins'] as List) c as String];
+    final outs = await host.outputs();
+    final rows = await host.transactions();
+    final txOf = {for (final o in outs) if (o.txId != null) o.commitment: o.txId!};
+    final told = <int>{};
+    final notMine = <String>[];
+    // Coins this device's own chain check put in another install's row: only those it can
+    // disown. One it has not seen move yet, it says nothing about.
+    final others = {
+      for (final r in rows)
+        if (r.origin == TxOrigin.otherWallet) ...[...r.spentCommits, ...r.outputCommits],
+    };
+    for (final c in coins) {
+      final id = txOf[c];
+      final r = rows.where((r) => id != null && r.id == id && r.origin == TxOrigin.thisWallet && r.slateId != null).firstOrNull;
+      if (r == null) {
+        if (others.contains(c)) notMine.add(c);
+        continue;
+      }
+      if (!told.add(r.id!)) continue;
+      if (r.kind == TxKind.sent) {
+        final inputs = [
+          for (final o in outs)
+            if ((o.status == WalletOutputStatus.spent || o.status == WalletOutputStatus.locked) && o.txId == r.id) o.commitment,
+        ];
+        // A payment of its own all the same: never disowned.
+        if (inputs.isEmpty) continue;
+        await _send(from.deviceId, NoticeType.send, _sendBody(r, inputs, outs));
+        if (r.kernelExcess != null) {
+          await _send(from.deviceId, NoticeType.status, {'slateId': r.slateId, 'state': 'posted', 'kernel': r.kernelExcess});
+        }
+      } else if (r.kind == TxKind.received) {
+        final mine = r.outputCommits.isNotEmpty ? r.outputCommits : [for (final o in outs) if (o.txId == r.id) o.commitment];
+        await _send(from.deviceId, NoticeType.recv, {
+          'slateId': r.slateId,
+          'outputs': mine.take(16).toList(),
+          // No amount: the asking device has the row from its chain check, not a pending one.
+          'message': ?messageBy(r.messages, SlateRole.sender),
+        });
+      }
+    }
+    if (notMine.isNotEmpty) await _send(from.deviceId, NoticeType.notMine, {'coins': notMine});
+  }
+
+  Future<void> _onNotMine(LinkedDevice from, Notice n) async {
+    if (from.deviceId != book.linked?.deviceId) return;
+    final asked = book.asked.toSet();
+    final coins = [for (final c in n.body['coins'] as List) if (asked.contains(c)) c as String];
+    if (coins.isEmpty) return;
+    _book = book.copyWith(disowned: _newest([...book.disowned.where((c) => !coins.contains(c)), ...coins]));
+  }
+
+  /// [coins] without repeats, the newest [maxAskedCoins] kept.
+  static List<String> _newest(List<String> coins) {
+    final kept = coins.reversed.toSet().take(maxAskedCoins).toList();
+    return kept.reversed.toList();
+  }
+
   static bool _sameMap(Map<String, AnnouncedState> a, Map<String, AnnouncedState> b) =>
       a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
 
@@ -1184,7 +1293,7 @@ class DeviceService {
   static (AnnouncedState, String) _stateOf(TxEntry r) {
     if (r.kind == TxKind.sentCancelled || r.status == TxStatus.cancelled) {
       return (AnnouncedState.ended, switch (r.cancelReason) {
-        CancelReason.expiry || CancelReason.expiryNotMined || CancelReason.expiryRefused || CancelReason.lateAnswer => 'expired',
+        CancelReason.expiry || CancelReason.expiryNotMined || CancelReason.expiryRefused || CancelReason.expiryReorged || CancelReason.lateAnswer => 'expired',
         CancelReason.failed => 'failed',
         CancelReason.release || CancelReason.recovered => 'released',
         _ => 'cancelled',
@@ -1198,7 +1307,7 @@ class DeviceService {
 
   /// How this device's receive [r] ended without confirming, as told to the others.
   static String _receiveEndOf(TxEntry r) => switch (r.cancelReason) {
-    CancelReason.expiry || CancelReason.expiryNotMined || CancelReason.expiryRefused || CancelReason.lateAnswer => 'expired',
+    CancelReason.expiry || CancelReason.expiryNotMined || CancelReason.expiryRefused || CancelReason.expiryReorged || CancelReason.lateAnswer => 'expired',
     CancelReason.failed => 'failed',
     _ => 'cancelled',
   };

@@ -42,6 +42,9 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
 
   /// The name typed into the title; null keeps the default "Wallet N".
   String? _name;
+
+  /// The name the wallet was created with: the typed one, else the default in the app's language.
+  String _created = '';
   String _stage = 'create';
   String? _failure;
 
@@ -91,9 +94,10 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
       _failure = null;
       _diskFull = false;
     });
+    _created = _name ?? defaultWalletName(ref, context.l10n);
     try {
       _before = {for (final w in await api.wallets()) w.id};
-      final phrase = await api.createWallet(name: _name ?? '', password: _password.text);
+      final phrase = await api.createWallet(name: _created, password: _password.text);
       if (!mounted) return;
       setState(() => _stage = 'save');
       setState(() {
@@ -120,7 +124,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
       await ref.read(deskProvider.notifier).lock();
       if (!mounted) return;
     }
-    final added = await addedWallet(ref.read(deskApiProvider), _before, _name ?? defaultWalletName(ref), password: _password.text);
+    final added = await addedWallet(ref.read(deskApiProvider), _before, _created, password: _password.text);
     if (!mounted) return;
     await afterWalletAdded(ref, added, second: _before.isNotEmpty);
   }
@@ -161,8 +165,8 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
           child: EOnbFrame(
             sideTitle: l.deskOnbCreateSide,
             steps: rail,
-            title: _name ?? defaultWalletName(ref),
-            heading: WalletNameTitle(place: 'create', name: _name, fallback: defaultWalletName(ref), onChanged: (v) => setState(() => _name = v)),
+            title: _name ?? defaultWalletName(ref, context.l10n),
+            heading: WalletNameTitle(place: 'create', name: _name, fallback: defaultWalletName(ref, context.l10n), onChanged: (v) => setState(() => _name = v)),
             lead: l.deskOnbCreateLead,
             onBack: () => nav.back(),
             icon: EIcons.lock,

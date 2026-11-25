@@ -18,6 +18,7 @@ import '../scan/desk_scan.dart';
 import 'onboarding_parts.dart';
 import '../../../phrase_problem.dart';
 import 'phrase_grid.dart';
+import 'link_intro_screen.dart' show linkSetupProvider;
 import 'reset_password_screen.dart' show ResetPasswordArg;
 import 'same_wallet_dialog.dart';
 import 'setup_screen.dart' show afterWalletAdded;
@@ -34,9 +35,18 @@ class RestoreSample {
   final bool typing;
 }
 
+/// Restore as the first part of linking to another device: the same steps, worded for it (a
+/// three-step rail ending in Link, a lead on the phrase), and the wallet it restores opens the
+/// link dialog once it is open. [step] starts the tour at a step.
+class RestoreLink {
+  const RestoreLink({this.step = RestoreStep.words});
+
+  final RestoreStep step;
+}
+
 /// Restore: the phrase, then name and password, then the wallet is restored and Unlock opens
 /// with it. [arg] is a [RestoreStep] (`wordsFilled` starts with a pasted phrase that has one
-/// word out of the list) or a [RestoreSample].
+/// word out of the list), a [RestoreSample] or a [RestoreLink].
 class RestoreScreen extends ConsumerStatefulWidget {
   const RestoreScreen({super.key, this.arg});
 
@@ -61,7 +71,14 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
   /// Made in initState: the network comes from the flow, and dispose must not read it.
   late final ScanStartController _scanStart;
   late final PhraseEntry _entry;
-  late RestoreStep _step = widget.arg is RestoreStep ? widget.arg as RestoreStep : RestoreStep.words;
+  late RestoreStep _step = switch (widget.arg) {
+    final RestoreStep s => s,
+    final RestoreLink l => l.step,
+    _ => RestoreStep.words,
+  };
+
+  /// Restoring for linking to another device (from the link intro).
+  bool get _link => widget.arg is RestoreLink;
   RestoreSample? get _sampleArg => widget.arg is RestoreSample ? widget.arg as RestoreSample : null;
   bool _locking = false;
   String? _failure;
@@ -165,11 +182,12 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
       _failure = null;
       _locking = open;
     });
+    final name = _name ?? defaultWalletName(ref, context.l10n);
     try {
       final api = ref.read(deskApiProvider);
       final before = {for (final w in await api.wallets()) w.id};
       await api.restoreWallet(
-        name: _name ?? '',
+        name: name,
         password: _password.text,
         phrase: _entry.phrase,
         startHeight: _scanStart.start,
@@ -180,8 +198,9 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
         await ref.read(deskProvider.notifier).lock();
         if (!mounted) return;
       }
-      final added = await addedWallet(api, before, _name ?? defaultWalletName(ref), notice: context.l10n.deskOnbRestoreDone, password: _password.text);
+      final added = await addedWallet(api, before, name, notice: context.l10n.deskOnbRestoreDone, password: _password.text);
       if (!mounted) return;
+      if (_link) ref.read(linkSetupProvider.notifier).mark(added.id);
       await afterWalletAdded(ref, added, second: before.isNotEmpty, restored: true);
     } catch (e) {
       // The type, and for a refused DPAPI its code; never the password or the phrase.
@@ -233,10 +252,10 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
           onBack: () => setState(() => _step = RestoreStep.words),
           child: EOnbFrame(
             sideTitle: l.deskOnbRestoreSide,
-            steps: railOf([l.deskOnbStepPhrase, l.deskOnbStepPassword], 1),
-            title: _name ?? defaultWalletName(ref),
-            heading: WalletNameTitle(place: 'restore', name: _name, fallback: defaultWalletName(ref), onChanged: (v) => setState(() => _name = v)),
-            lead: l.deskOnbRestorePasswordLead,
+            steps: _rail(l, 1),
+            title: _name ?? defaultWalletName(ref, context.l10n),
+            heading: WalletNameTitle(place: 'restore', name: _name, fallback: defaultWalletName(ref, context.l10n), onChanged: (v) => setState(() => _name = v)),
+            lead: _link ? l.deskLinkSetupPasswordLead : l.deskOnbRestorePasswordLead,
             onBack: () => setState(() => _step = RestoreStep.words),
             icon: EIcons.lock,
             enter: l.deskOnbKeyNextRestore,
@@ -272,6 +291,13 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
     }
   }
 
+  /// The track: two steps, three when linking (the third is the link dialog that follows).
+  List<ERailStep> _rail(AppLocalizations l, int at) => railOf([
+    l.deskOnbStepPhrase,
+    l.deskOnbStepPassword,
+    if (_link) l.deskLinkSetupStepLink,
+  ], at);
+
   Widget _wordsStep(BuildContext context, DeskNav nav) {
     final ts = context.ts;
     final c = context.dc;
@@ -294,9 +320,9 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
     };
     return EOnbFrame(
       sideTitle: l.deskOnbRestoreSide,
-      steps: railOf([l.deskOnbStepPhrase, l.deskOnbStepPassword], 0),
+      steps: _rail(l, 0),
       title: l.deskOnbStepPhrase,
-      lead: l.deskOnbRestoreWordsLead,
+      lead: _link ? l.linkSetupPhraseLead : l.deskOnbRestoreWordsLead,
       onBack: () => nav.back(),
       width: EOnbFrame.wide,
       actions: [
@@ -311,6 +337,11 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // The link's lead says why the phrase; how to fill the boxes is this line.
+          if (_link) ...[
+            Text(l.deskOnbRestoreWordsLead, key: const ValueKey('restore-link-sub'), style: ts.small),
+            SizedBox(height: Sp.x3),
+          ],
           // How many words are in, and the ways to fill the boxes other than typing.
           Wrap(
             alignment: WrapAlignment.spaceBetween,

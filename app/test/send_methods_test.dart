@@ -773,6 +773,35 @@ void main() {
       expect(find.textContaining(_l.commonCancel), findsNothing);
     });
 
+    testWidgets('delivered: blocks that came without it say so', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, payments: _directOn);
+      await h.toReview(tester, _https);
+      await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
+      expect(find.text(_l.phoneProgInNetwork), findsOneWidget);
+      // Finalized and posted a day ago, at the block before the tip; blocks came since.
+      final txs = h.session.transactionsValue;
+      final i = txs.indexWhere((t) => t.kind == TxKind.sent);
+      final t = txs[i];
+      txs[i] = fakeTx(
+        id: t.id,
+        slateId: t.slateId,
+        kind: TxKind.sent,
+        status: TxStatus.awaitingConfirmation,
+        createdAtUnix: t.createdAtUnix,
+        amountDebited: t.amountDebited,
+        fee: t.fee,
+        counterparty: t.counterparty,
+        kernelExcess: '08aa',
+      );
+      final tip = _summary().lastConfirmedHeight;
+      h.container.read(blockWatchProvider).saw(txs, tip - BigInt.one, now: DateTime.now().subtract(const Duration(days: 1)));
+      unawaited(h.container.read(homeProvider.notifier).reload());
+      await _settle(tester);
+      expect(find.text(_l.phoneProgNotInBlock), findsOneWidget);
+      expect(find.text(_l.phoneProgInNetwork), findsNothing);
+    });
+
     testWidgets('not reached: on hold, Try again delivers it again', (
       tester,
     ) async {
@@ -1132,7 +1161,7 @@ void main() {
       expect(find.text(_l.phoneRecvOther), findsOneWidget);
       await openWay(tester, _l.phoneSettingsTorAddress);
       expect(find.text(_l.receiveDirectNeedsTor), findsOneWidget);
-      expect(find.text(_l.receiveDirectMeanwhile), findsOneWidget);
+      expect(find.text(_l.receiveDirectMeanwhileEpic1), findsOneWidget);
       expect(find.byKey(receiveTorAddressKey), findsNothing);
       await _tap(tester, find.byKey(receiveTurnOnTorKey));
       // Epicbox moves onto Tor: the core ends the old listener, as LEPIC's does.

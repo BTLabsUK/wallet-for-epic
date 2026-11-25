@@ -19,8 +19,11 @@
 ///
 /// Coins the linked device received reach this wallet as a chain-check row too. That row reads
 /// "Received on `<device>`" only when the device said so: an output its `recv` notice named.
-/// Anything else that is no payment's change reads "Received by another device": a third
-/// install on the same phrase may have received it. A payment both devices answered (one
+/// Anything else that is no payment's change reads "Received on another device".
+///
+/// A row no notice explains is asked about ([DeviceService]): the linked device answers with
+/// its notice, and the row joins its payment, or says the coins are none of its payments. Only
+/// then is the row a third install's ([TxEntry.thirdInstall]); until then nothing says so. A payment both devices answered (one
 /// address, one relay) shows once: this device's own answer is left out once the chain shows
 /// the linked device's ([answersTakenThere]).
 ///
@@ -41,8 +44,9 @@ String deviceRowKey(HeldPayment h) => 'd:${h.deviceId}:${h.slateId}';
 /// [rows] (this wallet's history, newest first) with the linked devices' payments of [book]
 /// merged in, newest first.
 List<TxEntry> mergeDeviceHistory(List<TxEntry> rows, DeviceBook book) {
-  if (book.holds.isEmpty && book.devices.isEmpty && book.theirReceives.isEmpty) return rows;
+  if (book.holds.isEmpty && book.devices.isEmpty && book.theirReceives.isEmpty) return foldMoves(rows);
   final taken = answersTakenThere(rows, book).toSet();
+  final disowned = book.disowned.toSet();
   final linked = book.linked;
   // Each output the linked device received → the slate it answered.
   final theirOutputs = {
@@ -91,6 +95,10 @@ List<TxEntry> mergeDeviceHistory(List<TxEntry> rows, DeviceBook book) {
         continue;
       }
     }
+    if (linked != null && r.origin == TxOrigin.otherWallet && _disowned(r, disowned)) {
+      out.add(r.withThirdInstall());
+      continue;
+    }
     out.add(r);
   }
   for (final h in shown) {
@@ -99,7 +107,9 @@ List<TxEntry> mergeDeviceHistory(List<TxEntry> rows, DeviceBook book) {
   if (linked != null && book.heard.isNotEmpty) {
     // One row per payment: none while this wallet's own rows have it, by its slate or its
     // outputs.
-    final slates = {for (final r in rows) ?r.slateId};
+    // This wallet's own send of the same slate is no answer: its own epic1 link, paid here and
+    // collected there ([foldMoves]).
+    final slates = {for (final r in rows) if (!_outgoingKind(r)) ?r.slateId};
     final outputs = {for (final r in rows) ...r.outputCommits};
     for (final e in book.heard.entries) {
       final heard = e.value;
@@ -109,9 +119,125 @@ List<TxEntry> mergeDeviceHistory(List<TxEntry> rows, DeviceBook book) {
       out.add(heardRow(heard, theirs, linked.name, message: book.theirMessages[e.key]));
     }
   }
-  out.sort((a, b) => b.timeUnix.compareTo(a.timeUnix));
-  return out;
+  final moved = foldMoves(out, slateOfOutput: theirOutputs);
+  moved.sort((a, b) => b.timeUnix.compareTo(a.timeUnix));
+  return moved;
 }
+
+bool _outgoingKind(TxEntry r) => r.kind == TxKind.sent || r.kind == TxKind.sentCancelled;
+
+/// [rows] with each payment from this wallet to itself as one row: its own epic1 link, paid by
+/// one device and collected by the same or the linked one. Both sides carry the payment's slate:
+/// - the paying side: this device's send, or the linked device's ([deviceRow]);
+/// - the collecting side: this device's receive, or a row of the outputs the linked device's
+///   `recv` named ([slateOfOutput]: output → slate), on chain or heard of.
+/// The paying side's row stays, with the collected coins folded in, so the row moves only the
+/// fee ([TxMove]). A send that ended, a receive that ended and a split or consolidation (one
+/// row of LEPIC's own, transport `self`) stay as they are.
+List<TxEntry> foldMoves(List<TxEntry> rows, {Map<String, String> slateOfOutput = const {}}) {
+  String? slateOf(TxEntry r) => r.slateId ?? r.outputCommits.map((o) => slateOfOutput[o]).nonNulls.firstOrNull;
+  final paying = <String, TxEntry>{};
+  final collecting = <String, List<TxEntry>>{};
+  for (final r in rows) {
+    if (r.transport == 'self' || r.flow != TxFlow.payment || r.move != null) continue;
+    if (r.kind == TxKind.sent && (r.origin == TxOrigin.thisWallet || r.origin == TxOrigin.linkedDevice)) {
+      final slate = r.slateId;
+      if (slate != null) paying[slate] = r;
+    } else if (r.kind == TxKind.received &&
+        (r.origin == TxOrigin.thisWallet || (r.origin == TxOrigin.otherWallet && r.deviceName != null && r.spentCommits.isEmpty))) {
+      if (slateOf(r) case final slate?) (collecting[slate] ??= []).add(r);
+    }
+  }
+  final folded = Set<TxEntry>.identity();
+  final into = Map<TxEntry, TxEntry>.identity();
+  for (final MapEntry(key: slate, value: pay) in paying.entries) {
+    final sides = collecting[slate];
+    if (sides == null) continue;
+    final amount = sides.fold(BigInt.zero, (sum, r) => sum + r.amountCredited);
+    final outputs = [...pay.outputCommits];
+    for (final r in sides) {
+      for (final o in r.outputCommits) {
+        if (!outputs.contains(o)) outputs.add(o);
+      }
+    }
+    // The side that collected it: this device, else the linked device that said so.
+    final to = sides.where((r) => r.origin == TxOrigin.thisWallet).isNotEmpty ? null : sides.first.deviceName;
+    final from = pay.origin == TxOrigin.linkedDevice ? pay.deviceName : null;
+    into[pay] = pay.withMove(TxMove(amount: amount, from: from, to: to), credited: pay.amountCredited + amount, outputs: outputs);
+    folded.addAll(sides);
+  }
+  if (into.isEmpty) return foldOtherWalletChange(rows);
+  return foldOtherWalletChange([
+    for (final r in rows)
+      if (!folded.contains(r)) into[r] ?? r,
+  ]);
+}
+
+/// Blocks between the leftover of another wallet's spend and the block the refresh that took
+/// the spend saw: a leftover found that far below a spend is taken for its change.
+const otherWalletChangeBlocks = 60;
+
+/// Seconds between the two rows' records that also make a leftover the spend's change.
+const otherWalletChangeSeconds = 900;
+
+/// [rows] with each spend by another wallet with this recovery phrase as one row with its
+/// change: a "received by another wallet" row the chain check recorded before the refresh that
+/// took the spend saw the coins go, which LEPIC then left out of the spend's change. A receive
+/// row is the change of the nearest spend at or above its block when it is no linked device's,
+/// spends nothing, lies at most [otherWalletChangeBlocks] below the spend or was recorded within
+/// [otherWalletChangeSeconds] of it, and the spend with it still sent more than it got back. The
+/// spend's row keeps its key and shows what left the wallet; the receive's row goes.
+List<TxEntry> foldOtherWalletChange(List<TxEntry> rows) {
+  bool other(TxEntry r) => r.origin == TxOrigin.otherWallet && r.move == null && r.flow == TxFlow.payment;
+  final spends = [
+    for (final r in rows)
+      if (other(r) && r.kind == TxKind.sent && r.deviceName == null && r.blockHeight != null) r,
+  ];
+  if (spends.isEmpty) return rows;
+  final leftovers = [
+    for (final r in rows)
+      if (other(r) && r.kind == TxKind.received && r.deviceName == null && r.spentCommits.isEmpty && r.blockHeight != null) r,
+  ];
+  if (leftovers.isEmpty) return rows;
+  // Lowest spend first: a leftover goes to the nearest spend at or above its block.
+  spends.sort((a, b) => a.blockHeight!.compareTo(b.blockHeight!));
+  final change = Map<TxEntry, List<TxEntry>>.identity();
+  for (final r in leftovers) {
+    final at = r.blockHeight!;
+    for (final s in spends) {
+      final spentAt = s.blockHeight!;
+      if (spentAt < at || s.spentCommits.any(r.outputCommits.contains)) continue;
+      final near = spentAt - at <= BigInt.from(otherWalletChangeBlocks) ||
+          (s.createdAtUnix - r.createdAtUnix).abs() <= otherWalletChangeSeconds;
+      if (near) (change[s] ??= []).add(r);
+      break;
+    }
+  }
+  final folded = Set<TxEntry>.identity();
+  final into = Map<TxEntry, TxEntry>.identity();
+  for (final MapEntry(key: s, value: sides) in change.entries) {
+    final back = sides.fold(s.amountCredited, (sum, r) => sum + r.amountCredited);
+    if (back >= s.amountDebited) continue;
+    final outputs = [...s.outputCommits];
+    for (final r in sides) {
+      for (final o in r.outputCommits) {
+        if (!outputs.contains(o)) outputs.add(o);
+      }
+    }
+    into[s] = s.withReturned(credited: back, outputs: outputs);
+    folded.addAll(sides);
+  }
+  if (into.isEmpty) return rows;
+  return [
+    for (final r in rows)
+      if (!folded.contains(r)) into[r] ?? r,
+  ];
+}
+
+/// Whether the linked device said the coins of [r], a row the chain check found, are none of its
+/// payments ([DeviceBook.disowned]): the coins it spent, or for a receive, the ones it made.
+bool _disowned(TxEntry r, Set<String> disowned) =>
+    disowned.isNotEmpty && (r.spentCommits.isNotEmpty ? r.spentCommits : r.outputCommits).any(disowned.contains);
 
 /// Whether [r], an output of this wallet the chain check found, is the change of [h], whose
 /// spend the chain check listed as [spend] (or not yet): its notice named it, it has [h]'s
@@ -234,6 +360,7 @@ TxEntry deviceRow(HeldPayment h, String name, {TxEntry? chain, List<TxEntry> cha
     deviceEnding: ending,
     deviceWhy: ending == DeviceEnding.failed ? h.why : null,
     transport: h.method,
+    epic1Via: h.epic1Via,
     note: chain?.note,
     label: chain?.label,
     manualFields: chain?.manualFields ?? const {},

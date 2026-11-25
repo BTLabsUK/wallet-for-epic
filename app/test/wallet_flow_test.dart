@@ -792,8 +792,8 @@ void main() {
       await _pumpApp(tester, service, _Device(sealedMainnet: true));
       await _unlockToHome(tester);
 
-      // The figure is what can be spent now: 12.5.
-      expect(tester.widget<Text>(find.byKey(homeFigureKey)).textSpan!.toPlainText(), '12.5');
+      // The figure is the balance: 12.5 to spend now and the send's 3.992 change.
+      expect(tester.widget<Text>(find.byKey(homeFigureKey)).textSpan!.toPlainText(), '16.492');
       final handle = tester.ensureSemantics();
       await tester.pump();
       // Offline shows once it lasts (walletStatusProvider); the connections sheet names it.
@@ -808,14 +808,14 @@ void main() {
       // The chips under the figure name what is arriving and the change of the open send,
       // and the balance sheet lists every part.
       expect(find.text('+1.5 arriving'), findsOneWidget);
-      expect(find.text(_l.phoneChangeWaitingReply('3.992')), findsOneWidget);
+      expect(find.text(_l.phoneChangeAmountAfterAnswer('3.992')), findsOneWidget);
       expect(find.textContaining('in sends'), findsNothing);
       await _clearNotices(tester);
       await tester.tap(find.byKey(homeFigureKey));
       await tester.pumpAndSettle();
       for (final (label, value) in [
         (_l.phoneBalanceAvailableNow, '12.5'),
-        (_l.homeBalanceConfirming, '3.992'),
+        (_l.phoneChangeAfterAnswer, '3.992'),
         (_l.phoneBalanceArriving, '1.0'),
         (_l.homeBalanceImmature, '0.5'),
         (_l.balanceTotal, '17.992'),
@@ -1201,7 +1201,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Received 3.0\u00a0EPIC from zz…'), findsNothing);
-      expect(tester.widget<Text>(find.byKey(homeFigureKey)).textSpan!.toPlainText(), '0.0');
+      // Nothing spendable; the open send's change on its way back still counts.
+      expect(tester.widget<Text>(find.byKey(homeFigureKey)).textSpan!.toPlainText(), '3.992');
 
       await _clearNotices(tester);
       await _lock(tester);

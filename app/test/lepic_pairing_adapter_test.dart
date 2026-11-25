@@ -92,6 +92,10 @@ class _PairingWallet implements lepic.EpicWallet {
   @override
   Future<List<lepic.Epic1AnswerView>> epic1Answers() async => const [];
 
+  /// No linked device: every contact event is a contact's.
+  @override
+  Future<List<lepic.ContactView>> privatePairings() async => const [];
+
   @override
   void lock() {}
 

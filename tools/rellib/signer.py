@@ -2,8 +2,8 @@
 """The release signer (tools/signer, btsign) as tools/rel sees it.
 
 One setting names it: `endpoint` under [host.signer] of release-hosts.toml. Set, every signature
-of a release is made there after the owner's code in Telegram (docs/RELEASING.md, "Signer"): the
-Android files (step sign-android) and, on the same code, the manifests and the downloads'
+of a release is made there, approved as below (docs/RELEASING.md, "Signer"): the
+Android files (step sign-android) and, on the same approval, the manifests and the downloads'
 SHA256SUMS (step manifests: the follow-up sign-android's request declares, CONTINUE_FILE), a
 rollback's manifests. Unset, the old path: the keys on this machine (host.signer's signing_key
 and android_key_properties), and sign-android only checks the builds signed themselves.

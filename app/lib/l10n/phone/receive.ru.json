@@ -30,5 +30,6 @@
   "phoneRecvCodeLead": "Покажите этот код или поделитесь им. Кто его откроет, увидит запрос на {amount}.",
   "phoneRecvWaitingPaid": "Ожидает оплаты",
   "phoneRecvViewPayment": "Открыть платёж",
-  "phoneRecvArrivalFrom": "от: {name}"
+  "phoneRecvArrivalFrom": "от: {name}",
+  "phoneRecvOtherCodeLine": "Показать его QR-код"
 }

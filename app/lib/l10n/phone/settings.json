@@ -31,6 +31,50 @@
   "@phoneSettingsBiometricsLine": {
     "description": "Line under the Biometrics row."
   },
+  "phoneSettingsPayPin": "Ask for PIN on payments",
+  "@phoneSettingsPayPin": {
+    "description": "Switch in Security, Payments group: whether sends and invoice payments ask the PIN."
+  },
+  "phoneSettingsPayPassphrase": "Ask for passphrase on payments",
+  "@phoneSettingsPayPassphrase": {
+    "description": "The same switch when the wallet unlocks with a passphrase in place of the PIN."
+  },
+  "phoneSettingsPayPinLine": "Before each send or payment",
+  "@phoneSettingsPayPinLine": {
+    "description": "Line under the Ask for PIN on payments switch."
+  },
+  "phoneSettingsPayOffTitle": "Pay without the PIN?",
+  "@phoneSettingsPayOffTitle": {
+    "description": "Title of the warning shown when the Ask for PIN on payments switch is turned off."
+  },
+  "phoneSettingsPayOffTitlePassphrase": "Pay without the passphrase?",
+  "@phoneSettingsPayOffTitlePassphrase": {
+    "description": "The same title when the wallet uses a passphrase."
+  },
+  "phoneSettingsPayOffBody": "Anyone holding this phone while the wallet is unlocked can send your EPIC. Unlocking still asks for the PIN.",
+  "@phoneSettingsPayOffBody": {
+    "description": "Body of the warning when the Ask for PIN on payments switch is turned off."
+  },
+  "phoneSettingsPayOffBodyPassphrase": "Anyone holding this phone while the wallet is unlocked can send your EPIC. Unlocking still asks for the passphrase.",
+  "@phoneSettingsPayOffBodyPassphrase": {
+    "description": "The same body when the wallet uses a passphrase."
+  },
+  "phoneSettingsPayOffKeep": "Keep asking",
+  "@phoneSettingsPayOffKeep": {
+    "description": "Cancel button of the warning: the switch stays on."
+  },
+  "phoneSettingsPayOffConfirm": "Turn off",
+  "@phoneSettingsPayOffConfirm": {
+    "description": "Confirm button of the warning: payments stop asking the PIN."
+  },
+  "phoneSettingsPayOffPinReason": "Enter the PIN to stop asking for it on payments.",
+  "@phoneSettingsPayOffPinReason": {
+    "description": "Reason on the PIN sheet after the warning is confirmed."
+  },
+  "phoneSettingsPayOffPassphraseReason": "Enter the passphrase to stop asking for it on payments.",
+  "@phoneSettingsPayOffPassphraseReason": {
+    "description": "The same reason when the wallet uses a passphrase."
+  },
   "phoneSettingsPinWord": "PIN",
   "@phoneSettingsPinWord": {
     "description": "Word on the Settings hub line when the wallet unlocks with the PIN."
@@ -362,10 +406,6 @@
   "phoneSettingsDevicesEmpty": "No devices linked",
   "@phoneSettingsDevicesEmpty": {
     "description": "Title of the empty state of Linked devices."
-  },
-  "phoneSettingsDevicesEmptyLine": "Restore this wallet on the other device, then link the two here. Payments made on one show on the other.",
-  "@phoneSettingsDevicesEmptyLine": {
-    "description": "Text under the title of the empty state of Linked devices."
   },
   "phoneSettingsLinkDevice": "Link a device",
   "@phoneSettingsLinkDevice": {

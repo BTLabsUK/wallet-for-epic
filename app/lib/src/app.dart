@@ -16,6 +16,7 @@ import 'relay_switch_providers.dart' show relayDrainWatchProvider, relaySwitchPr
 import 'providers.dart';
 import 'restore_scan.dart';
 import 'secret_store.dart' show PlatformBiometricStore;
+import 'send_wait.dart' show sendWaitProvider;
 import 'settings_file/host_settings.dart' show appConfig;
 import 'settings.dart';
 import 'ui/settings_file_notices.dart';
@@ -83,6 +84,10 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     // Alive for the app's life: BT Labs' signed announcements, fetched on schedule while the
     // switch in Settings › Advanced is on (announcements/announcements_service.dart).
     ref.listenManual(announcementsProvider, (_, _) {});
+    // Alive for the app's life: a send waiting for its answer keeps the app running in the
+    // background and is collected on return (send_wait.dart). The away auto-lock still locks
+    // on time; it hands the session to the send wait, which collects until the payment ends.
+    ref.listenManual(sendWaitProvider, (_, _) {});
   }
 
   @override
@@ -240,7 +245,10 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     final context = _navigator.currentContext;
     if (context == null || ref.read(sessionProvider) == null) return;
     logInfo('session', away ? 'auto-lock in background' : 'auto-lock');
-    lockWallet(context, ref, reason: LockReason.timeout);
+    // Locked in the background while a send waits: the wallet locks as always, and its
+    // session goes on collecting the answer until the payment is finalized and posted.
+    final wait = ref.read(sendWaitProvider.notifier);
+    lockWallet(context, ref, reason: LockReason.timeout, handOff: away ? wait.hold : null);
   }
 
   @override

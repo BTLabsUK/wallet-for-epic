@@ -20,7 +20,7 @@ import 'work_status.dart';
 const String _previewPin = '000000';
 
 /// Where the first-start picker sends a fresh install: the PIN of a new wallet, or the phrase.
-enum FirstRunStart { create, restore }
+enum FirstRunStart { create, restore, link }
 
 /// Decides where the app starts: PIN unlock, or first run when no wallet opens with a PIN
 /// (also over an install of 1.2.x or older, which stays in place, [WalletVault.prepare]).
@@ -76,6 +76,7 @@ class _LaunchScreenState extends ConsumerState<LaunchScreen> {
       VaultStage.empty => switch (widget.start) {
         FirstRunStart.create => const FirstRunScreen(startCreating: true),
         FirstRunStart.restore => const RestoreScreen(),
+        FirstRunStart.link => const RestoreScreen(link: true),
         null => const FirstRunScreen(),
       },
       VaultStage.stranded => const PinUnlockScreen(stranded: true),

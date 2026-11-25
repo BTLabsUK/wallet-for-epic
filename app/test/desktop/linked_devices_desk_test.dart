@@ -11,6 +11,7 @@ import 'package:epic_wallet/src/desktop/data/desk_store.dart';
 import 'package:epic_wallet/src/desktop/data/devices_state.dart';
 import 'package:epic_wallet/src/desktop/data/mock_devices.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
+import 'package:epic_wallet/src/desktop/app/desk_app.dart' show DeskTextScaler;
 import 'package:epic_wallet/src/desktop/screens/devices/link_flow.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_devices.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_frame.dart' show SettingsColumn;
@@ -26,6 +27,7 @@ import 'package:epic_wallet/src/devices/invite_links_api.dart' show InviteKind, 
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/models.dart' show CancelReason, Chain, DeviceEnding;
 import 'package:epic_wallet/src/network_gate.dart' show NetGate;
+import 'package:epic_wallet/src/ui/more_below.dart' show MoreBelowScrollBehavior;
 import 'package:epic_wallet/src/ui/pairing/pairing_parts.dart' show WordTiles;
 import 'package:epic_wallet/src/providers.dart' show secretStoreProvider;
 import 'package:epic_wallet/src/secret_store_api.dart';
@@ -34,10 +36,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../pair_shot_fonts.dart';
+
 final _l = englishStrings;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // Real fonts: the link dialog's fit at 1280x800 is measured with the app's text widths.
+  setUpAll(loadShotFonts);
   late MockDeskWallet wallet;
   late ProviderContainer container;
 
@@ -71,7 +77,16 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(theme: buildDeskTheme(Brightness.dark), home: Scaffold(body: screen)),
+        // As the app: its text scale and the fade at a scrolled edge, so a fit here is a fit there.
+        child: MaterialApp(
+          theme: buildDeskTheme(Brightness.dark),
+          scrollBehavior: const MoreBelowScrollBehavior(),
+          builder: (context, child) {
+            final mq = MediaQuery.of(context);
+            return MediaQuery(data: mq.copyWith(textScaler: DeskTextScaler(mq.textScaler, deskScale)), child: child!);
+          },
+          home: Scaffold(body: screen),
+        ),
       ),
     );
     await settle(tester);
@@ -96,9 +111,10 @@ void main() {
     expect(find.byKey(const ValueKey('dev-this')), findsOneWidget);
     // This computer's default name carries its short code, so two computers are told apart.
     expect(find.textContaining(RegExp(r'^Desktop [0-9A-F]{4}$')), findsOneWidget);
-    expect(find.text('Restore this wallet on another device, then link the two here.'), findsOneWidget);
-    expect(find.byKey(devicesHeldKey), findsNothing, reason: 'no empty Held coins group');
+    expect(find.text(_l.devicesEmptyLine), findsOneWidget);
+    expect(find.byKey(devicesHeldKey), findsNothing, reason: 'no empty Set aside group');
     expect(tester.widget<EButton>(find.byKey(devicesLinkKey)).onPressed, isNotNull);
+    expect(find.byKey(devicesPauseKey), findsNothing, reason: 'nothing linked, nothing to pause');
     await end(tester);
   });
 
@@ -121,12 +137,25 @@ void main() {
     final desk = await show(tester, const DevicesSettingsBlock());
     final phone = (await tester.runAsync(() => MockPhone.create(wallet)))!;
 
+    // A 1280x800 window: the lead, the QR, Copy and the waiting line fit without scrolling.
+    tester.view.physicalSize = const Size(1280, 800);
     await tester.tap(find.byKey(devicesLinkKey));
     await settle(tester);
     expect(desk.link?.phase, LinkPhase.waiting);
+    expect(find.text(_l.linkShowLead), findsOneWidget);
     expect(find.byKey(deskLinkCodeKey), findsOneWidget);
     expect(find.text(_l.linkWaiting), findsOneWidget);
     expect(find.byKey(deskLinkCancelKey), findsOneWidget);
+    final scroller = find.ancestor(of: find.text(_l.linkWaiting), matching: find.byType(Scrollable)).first;
+    // Nothing below: the body does not scroll, so no fade covers the waiting line or the expiry.
+    final extent = tester.state<ScrollableState>(scroller).position.maxScrollExtent;
+    expect(extent, 0, reason: 'the show step scrolls by $extent px at 1280x800');
+    final body = tester.getRect(scroller);
+    final expires = find.textContaining('Invite works');
+    for (final f in [find.text(_l.linkShowLead), find.byKey(deskLinkCopyKey), find.text(_l.linkWaiting), if (expires.evaluate().isNotEmpty) expires]) {
+      final r = tester.getRect(f);
+      expect(r.top >= body.top && r.bottom <= body.bottom, isTrue, reason: '$f is in view: $r within $body');
+    }
 
     // The phone answers; this computer reads its channel: paired, its hello out, the pictures.
     await tester.runAsync(() => phone.scan(desk, rounds: 0));
@@ -135,7 +164,7 @@ void main() {
     expect(desk.link?.phase, LinkPhase.linking);
     expect(find.byType(WordTiles), findsOneWidget);
     expect(find.text('Linking with Phone…'), findsOneWidget);
-    expect(find.text('Phone shows the same four.'), findsOneWidget);
+    expect(find.text('Phone shows the same four pictures. Nothing to tap.'), findsOneWidget);
     expect(find.byKey(deskLinkCancelKey), findsOneWidget, reason: 'Cancel is the only button');
     expect(desk.book.devices, isEmpty, reason: "nothing is linked until the phone's hello came");
 
@@ -190,17 +219,20 @@ void main() {
     await end(tester);
   });
 
-  testWidgets('one device linked: no Link a device, the device with its servers under it, Remove, and the money note once', (tester) async {
+  testWidgets('one device linked: no Link a device, the device with no servers caption, Remove, and the linked line once', (tester) async {
     final desk = await show(tester, const DevicesSettingsBlock());
     final phone = await linkedPhone(tester, desk);
     await settle(tester);
     expect(find.byKey(devicesLinkKey), findsNothing);
     expect(find.byKey(ValueKey('dev-remove-${phone.service.book.deviceId}')), findsOneWidget);
-    expect(find.text(mockBox), findsOneWidget, reason: 'the servers as a caption under the device');
+    expect(find.text(mockBox), findsNothing, reason: 'the servers sit behind the info hint');
     expect(find.text('One device can be linked. Remove it to link another.'), findsNothing, reason: 'behind the info hint');
-    expect(find.text('Linking shares payments between the two devices. It does not protect the coins: any device that holds the recovery phrase can spend them.'), findsOneWidget);
+    expect(find.text(_l.devicesMoneyNote), findsNothing, reason: 'behind the info hint');
+    expect(find.byKey(const ValueKey('dev-linked-line')), findsOneWidget);
+    expect(find.text(_l.devicesLinkedLine), findsOneWidget);
     expect(find.byKey(const ValueKey('dev-none')), findsNothing);
     expect(find.byKey(devicesUpdateOtherKey), findsNothing);
+    expect(find.byKey(devicesPauseKey), findsOneWidget);
     await end(tester);
   });
 
@@ -271,7 +303,7 @@ void main() {
     expect(find.text('Replace Phone?'), findsOneWidget);
     await tester.tap(find.byKey(deskLinkReplaceKey));
     await settle(tester);
-    expect(find.text('A new device asked to link. Phone stops getting this wallet’s notices; coins it holds here are released.'), findsOneWidget);
+    expect(find.text('A new device asked to link. Only one can be linked, so Phone would be removed.'), findsOneWidget);
     await tester.tap(find.byKey(deskLinkReplaceConfirmKey));
     await settle(tester);
     await tester.runAsync(() => phone.rounds(desk));
@@ -296,7 +328,7 @@ void main() {
     await settle(tester);
     expect(desk.link?.phase, LinkPhase.failed);
     expect(desk.link?.failure, LinkFailure.otherWalletCode);
-    expect(find.text('This invite is from a different wallet. Linking needs the same recovery phrase.'), findsOneWidget);
+    expect(find.text('This invite is from a different wallet. Both devices need the same wallet, with the same recovery phrase.'), findsOneWidget);
     await tester.runAsync(() => phone.rounds(desk));
     expect(phone.service.link?.phase, LinkPhase.waiting);
     expect(desk.book.devices, isEmpty);
@@ -348,7 +380,7 @@ void main() {
     await settle(tester);
     expect(desk.book.devices.single.otherVersion, 3);
     expect(find.byKey(devicesUpdateOtherKey), findsOneWidget);
-    expect(find.text('Update Phone to keep this wallet in sync.'), findsOneWidget);
+    expect(find.text('Update the app on Phone so both devices keep showing every payment.'), findsOneWidget);
     await end(tester);
   });
 
@@ -382,21 +414,22 @@ void main() {
 
     // Settings lists it, with Release; the confirm says it may still be finishing.
     expect(find.byKey(devicesHeldKey), findsOneWidget);
-    expect(find.text("Held by Phone’s payment"), findsOneWidget);
+    expect(find.text("For a payment on Phone"), findsOneWidget);
     await tester.tap(find.text('Release'));
     await settle(tester);
-    expect(find.text('Release these coins?'), findsOneWidget);
-    expect(find.textContaining('may still be finishing this payment'), findsOneWidget);
+    expect(find.text('Release this amount?'), findsOneWidget);
+    expect(find.textContaining('may still finish this payment'), findsOneWidget);
     await tester.tap(find.byKey(devicesReleaseConfirmKey));
     await settle(tester);
     expect(desk.book.holds.single.state, HoldState.byHand);
-    expect(find.byKey(devicesHeldKey), findsNothing, reason: 'the empty Held coins group is hidden');
+    expect(find.byKey(devicesHeldKey), findsNothing, reason: 'the empty Set aside group is hidden');
 
     // Released here: the coin is spendable again, and the row reads that the phone may still send it.
     final freed = (await tester.runAsync(wallet.balance))!;
     expect(freed.spendable, before.spendable);
     final row = (await tester.runAsync(wallet.transactions))!.singleWhere((t) => t.deviceName != null);
     expect(row.deviceEnding, DeviceEnding.releasedHere);
+    expect(statusOf(englishStrings, row).$2, ETone.neutral, reason: 'released here is neutral, no warning');
     await end(tester);
   });
 
@@ -415,12 +448,12 @@ void main() {
     expect(row.deviceEnding, DeviceEnding.failed);
     expect(row.deviceWhy, 'notDelivered');
     final l = englishStrings;
-    expect(statusOf(l, row).$1, 'Failed on Phone');
+    expect(statusOf(l, row), ('Failed on Phone', ETone.warn), reason: 'a failure is the one ending in warn');
     expect(deviceEndingLine(l, row.deviceEnding!, 'Phone', row.deviceWhy), contains('could not deliver'));
     await end(tester);
   });
 
-  testWidgets('removing a device asks first and says it does not protect the coins', (tester) async {
+  testWidgets('removing a device asks first and says the device can still spend', (tester) async {
     final desk = await show(tester, const DevicesSettingsBlock());
     final phone = await linkedPhone(tester, desk);
     await settle(tester);
@@ -428,7 +461,7 @@ void main() {
     await tester.tap(find.byKey(ValueKey('dev-remove-${desk.book.devices.single.deviceId}')));
     await settle(tester);
     expect(find.text('Remove Phone?'), findsOneWidget);
-    expect(find.textContaining('stops getting this wallet’s notices'), findsOneWidget);
+    expect(find.textContaining('Phone still has the wallet and can pay from it'), findsOneWidget);
     await tester.tap(find.byKey(devicesRemoveConfirmKey));
     await settle(tester);
     expect(desk.book.devices, isEmpty);

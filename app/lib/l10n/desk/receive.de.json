@@ -38,5 +38,6 @@
   "deskRecvSignTitle": "Zahlungsdatei signieren",
   "deskRecvOpen": "Öffnen",
   "deskRecvFinalizeTitle": "Antwortdatei abschließen",
-  "deskRecvSwitchLabel": "{title}, Empfang"
+  "deskRecvSwitchLabel": "{title}, Empfang",
+  "deskRecvCodeSwitch": "Angezeigte Adresse"
 }

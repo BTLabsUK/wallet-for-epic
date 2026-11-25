@@ -85,6 +85,14 @@
   "@phoneHomeBalanceSheetHint": {
     "description": "Spoken name of Home's balance, which opens the sheet with every part of the balance"
   },
+  "phoneHomeShowPrice": "Show the price of 1 EPIC",
+  "@phoneHomeShowPrice": {
+    "description": "Screen reader hint of the value line under Home's balance while it reads '≈ $1,327.13': a tap swaps the line to the price of one EPIC ('1 EPIC = $1.03'). Starts with a verb, no full stop."
+  },
+  "phoneHomeShowValue": "Show the value of the balance",
+  "@phoneHomeShowValue": {
+    "description": "Screen reader hint of the value line under Home's balance while it shows the price of one EPIC ('1 EPIC = $1.03'): a tap swaps the line back to the value of the balance ('≈ $1,327.13'). Starts with a verb, no full stop."
+  },
   "phoneHomeFirstPayment": "First payment",
   "@phoneHomeFirstPayment": {
     "description": "Empty Home, under the Recent heading: the title of the first, still empty row of the payment list. Names what will stand there. Two or three words, no full stop."
@@ -109,13 +117,47 @@
   "@phoneBackupReminderAction": {
     "description": "Gold link under the text of the recovery phrase reminder card on Home: opens the back-up. Two or three words."
   },
-  "phoneChangeWaitingFor": "{amount} confirming · waiting for {name}",
-  "@phoneChangeWaitingFor": {
-    "description": "Info chip under Home's balance: the change of a send comes back once it confirms; the send waits for the named contact to accept. 'confirming' is the word of the balance sheet's Confirming row. Keep short.",
+  "phoneChangeInMinutes": "Available in about {minutes} min",
+  "@phoneChangeInMinutes": {
+    "description": "Info chip under Home's balance and the balance sheet's row: the coins a payment left over are back in the balance, and can be spent, in about this many minutes. Shown when nothing else can be spent; the balance figure already includes them. 'min' is minutes, abbreviated. Keep short.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "phoneChangeAmountInMinutes": "{amount} available in about {minutes} min",
+  "@phoneChangeAmountInMinutes": {
+    "description": "Info chip under Home's balance: as phoneChangeInMinutes, when something else can be spent now, so the amount coming back is named. Keep short.",
     "placeholders": {
       "amount": {
         "type": "String",
-        "example": "994.992"
+        "example": "29,095.522"
+      },
+      "minutes": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "phoneChangeAfterAnswerFrom": "Available after {name} answers",
+  "@phoneChangeAfterAnswerFrom": {
+    "description": "Info chip under Home's balance and the balance sheet's row: the coins a payment left over are back in the balance once the named contact answers the payment. Keep short.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Tom"
+      }
+    }
+  },
+  "phoneChangeAmountAfterAnswerFrom": "{amount} available after {name} answers",
+  "@phoneChangeAmountAfterAnswerFrom": {
+    "description": "Info chip under Home's balance: as phoneChangeAfterAnswerFrom, when something else can be spent now.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522"
       },
       "name": {
         "type": "String",
@@ -123,87 +165,41 @@
       }
     }
   },
-  "phoneChangeWaitingReply": "{amount} confirming · waiting for answer",
-  "@phoneChangeWaitingReply": {
-    "description": "Info chip under Home's balance: as phoneChangeWaitingFor, for a send to an address with no contact name.",
+  "phoneChangeAfterAnswer": "Available after the answer",
+  "@phoneChangeAfterAnswer": {
+    "description": "Info chip under Home's balance and the balance sheet's row: as phoneChangeAfterAnswerFrom, for a payment to an address with no contact name."
+  },
+  "phoneChangeAmountAfterAnswer": "{amount} available after the answer",
+  "@phoneChangeAmountAfterAnswer": {
+    "description": "Info chip under Home's balance: as phoneChangeAfterAnswer, when something else can be spent now.",
     "placeholders": {
       "amount": {
         "type": "String",
-        "example": "994.992"
+        "example": "29,095.522"
       }
     }
   },
-  "phoneChangeWaitingReplies": "{amount} confirming · waiting for {count} answers",
-  "@phoneChangeWaitingReplies": {
-    "description": "Info chip under Home's balance: the change of several sends, none accepted yet. count is 2 or more.",
+  "phoneChangeAfterAnswers": "Available after {count} answers",
+  "@phoneChangeAfterAnswers": {
+    "description": "Info chip under Home's balance and the balance sheet's row: several payments wait for an answer; their leftover coins are back in the balance after those answers. count is 2 or more.",
     "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "1,152.492"
-      },
       "count": {
         "type": "int",
         "example": "2"
       }
     }
   },
-  "phoneChangeAbout": "{amount} confirming · about {minutes} min",
-  "@phoneChangeAbout": {
-    "description": "Info chip under Home's balance: the change of one send can be spent in about this many minutes. 'min' is minutes, abbreviated.",
+  "phoneChangeAmountAfterAnswers": "{amount} available after {count} answers",
+  "@phoneChangeAmountAfterAnswers": {
+    "description": "Info chip under Home's balance: as phoneChangeAfterAnswers, when something else can be spent now.",
     "placeholders": {
       "amount": {
         "type": "String",
-        "example": "994.992"
-      },
-      "minutes": {
-        "type": "int",
-        "example": "7"
-      }
-    }
-  },
-  "phoneChangeNextIn": "{amount} confirming · next in {minutes} min",
-  "@phoneChangeNextIn": {
-    "description": "Info chip under Home's balance: the change of several sends; the soonest can be spent in about this many minutes.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "1,152.492"
-      },
-      "minutes": {
-        "type": "int",
-        "example": "3"
-      }
-    }
-  },
-  "phoneChangeRowReply": "waiting for the recipient to accept",
-  "@phoneChangeRowReply": {
-    "description": "Balance sheet, under a send's name in the Confirming part: the other side has not accepted the send yet."
-  },
-  "phoneChangeRowBlock": "waiting for a block · about {minutes} min",
-  "@phoneChangeRowBlock": {
-    "description": "Balance sheet, under a send's name: the payment is posted and waits for a block; its change can be spent in about this many minutes.",
-    "placeholders": {
-      "minutes": {
-        "type": "int",
-        "example": "7"
-      }
-    }
-  },
-  "phoneChangeRowConfirming": "about {minutes} min · {count} of {target} confirmations",
-  "@phoneChangeRowConfirming": {
-    "description": "Balance sheet, under a send's name: the payment is in a block; its change can be spent in about this many minutes. count of target confirmations so far.",
-    "placeholders": {
-      "minutes": {
-        "type": "int",
-        "example": "3"
+        "example": "29,095.522"
       },
       "count": {
         "type": "int",
-        "example": "3"
-      },
-      "target": {
-        "type": "int",
-        "example": "6"
+        "example": "2"
       }
     }
   },
@@ -215,7 +211,7 @@
   "@phoneBalanceArriving": {
     "description": "Balance sheet: payments to this wallet that are in a block and confirming."
   },
-  "phoneBalanceChangeNote": "A payment spends whole coins. The rest comes back and can be spent after {target} confirmations, about {target} min after the payment is in a block. If a payment is cancelled, the full amount comes back.",
+  "phoneBalanceChangeNote": "A payment uses whole coins. What is left over returns to the balance {target} confirmations after the payment is in a block, about {target} min. If a payment is cancelled, the full amount returns.",
   "@phoneBalanceChangeNote": {
     "description": "Balance sheet: note under the rows while a send's change is confirming. target is the confirmations setting; one block is about a minute.",
     "placeholders": {

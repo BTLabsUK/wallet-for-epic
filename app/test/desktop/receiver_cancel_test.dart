@@ -247,7 +247,7 @@ void main() {
       await _pump(tester, _tx(incoming: true, state: TxState.cancelled), _Desk());
       expect(find.text(_l.txDetailsCancelledIncoming), findsOneWidget);
       await _pump(tester, _tx(incoming: false, state: TxState.cancelled), _Desk());
-      expect(find.text(_l.deskTxNowCancelled), findsWidgets);
+      expect(find.text(_l.deskTxNowCancelledSend), findsOneWidget);
       expect(find.textContaining('still arrives'), findsNothing);
     });
   });

@@ -128,7 +128,9 @@ void main() {
             await typePin(tester, '123');
             await tester.pumpAndSettle();
             expect(_frame(tester), at);
-            await tester.longPress(find.descendant(of: pinPad, matching: find.bySemanticsLabel(l.phoneKitDeleteDigit)));
+            final hold = await tester.startGesture(tester.getCenter(find.descendant(of: pinPad, matching: find.bySemanticsLabel(l.phoneKitDeleteDigit))));
+            await tester.pump(KitKeypad.holdDelay);
+            await hold.up();
             await tester.pumpAndSettle();
             expect(tester.widget<KitPinDots>(find.byType(KitPinDots)).filled, 0);
             expect(_frame(tester), at);
@@ -136,6 +138,7 @@ void main() {
             // The repeat step: another title, the hint gone, a button in the message's room.
             await typePin(tester, '123456');
             expect(_frame(tester), at, reason: 'the beat on the full dots');
+            expect(tester.widget<KitPinDots>(find.byType(KitPinDots)).drawn, pinLength, reason: 'the beat on the full dots');
             await tester.pump(const Duration(milliseconds: 200));
             await tester.pumpAndSettle();
             expect(find.text(l.pinConfirmTitle), findsOneWidget);

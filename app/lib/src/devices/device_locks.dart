@@ -25,7 +25,7 @@ library;
 
 import 'dart:math' show max, min;
 
-import '../models.dart' show KernelLocation;
+import '../models.dart' show Epic1Via, KernelLocation;
 import '../scan/scan_router.dart' show cleanUntrustedText;
 import 'device_model.dart';
 
@@ -122,6 +122,7 @@ HeldPayment? holdFromSend({
     cutoffHeight: body['cutoffHeight'] as int?,
     createdAt: created == null ? null : DateTime.fromMillisecondsSinceEpoch(created * 1000),
     change: change,
+    epic1Via: Epic1Via.values.asNameMap()[body['epic1']],
   );
 }
 

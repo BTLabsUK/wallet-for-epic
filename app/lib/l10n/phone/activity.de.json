@@ -25,7 +25,7 @@
   "phoneActNeedsYou": "Wartet auf Sie",
   "phoneActInProgress": "In Arbeit",
   "phoneActSealed": "Versiegelt",
-  "phoneActCancelledNothing": "Storniert, es wurde nichts gesendet",
+  "phoneActCancelledNothing": "Storniert · Coins zurück",
   "phoneActReview": "Prüfen",
   "phoneActInvoiceFor": "Rechnung über {amount}",
   "phoneActEmptyTitle": "Noch keine Zahlungen",
@@ -56,6 +56,9 @@
   "phonePayReceivedThrough": "Empfangen über",
   "phonePayTotal": "Gesamt mit Gebühr",
   "phonePayBlock": "Block",
+  "phoneTxCancelsAtBlock": "Storniert bei Block",
+  "phoneTxCoinsUsed": "Aus dem Guthaben genommen",
+  "phoneTxReturnedToBalance": "Zurück ins Guthaben",
   "phonePayId": "Zahlungs-ID",
   "phonePayCoins": "Verwendete Coins",
   "phonePayOutputsOne": "1 Output",
@@ -88,6 +91,6 @@
   "phoneProgArrived": "Angekommen",
   "phoneProgFinishesByItself": "Die Zahlung wird von selbst abgeschlossen. Sie können diesen Bildschirm verlassen.",
   "phoneProgReadyToSpend": "Verfügbar",
-  "phoneTxCancelledByUser": "Es wurde nichts bezahlt, und die Coins sind wieder verfügbar. Falls sie schon angekommen ist, zeigt die Wallet des Empfängers sie vielleicht noch als wartend an.",
+  "phoneTxCancelledByUser": "Die Coins sind wieder im Guthaben. Es wurde nichts bezahlt.",
   "phoneTxCancelledIncoming": "Überträgt der Absender sie später, trifft sie trotzdem ein."
 }

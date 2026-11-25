@@ -294,18 +294,20 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
   }
 
   /// The review over the form: to whom, the amount, the message, the fee and the total. Send
-  /// asks the wallet's password first, as every send does.
+  /// asks the wallet's password first, as every send does, unless Ask for password on
+  /// payments is off.
   Future<void> _openReview() async {
     final info = _info!;
     final message = _message.text.trim();
     final api = ref.read(deskApiProvider);
+    final asks = ref.read(deskAsksPayPasswordProvider);
     final send = await showEDialog<bool>(
       context,
       builder: (ctx) {
         final l = ctx.l10n;
         final nano = parseEpicIn(l, _amount.text.trim());
         return _E1Review(
-          checkPassword: api.checkPassword,
+          checkPassword: asks ? api.checkPassword : null,
           facts: EFacts([
             (
               l.deskE1To,
@@ -838,12 +840,13 @@ class _BlocksPainter extends CustomPainter {
 }
 
 /// The epic1 review: [facts], then the wallet's password; Send closes it with true once the
-/// password is right, Back with false.
+/// password is right, Back with false. With [checkPassword] null (Ask for password on
+/// payments off) there is no password field and Send closes it with true at once.
 class _E1Review extends StatefulWidget {
   const _E1Review({required this.facts, required this.checkPassword});
 
   final Widget facts;
-  final Future<bool> Function(String password) checkPassword;
+  final Future<bool> Function(String password)? checkPassword;
 
   @override
   State<_E1Review> createState() => _E1ReviewState();
@@ -854,7 +857,8 @@ class _E1ReviewState extends State<_E1Review> {
   bool _busy = false;
   String? _wrong;
 
-  bool get _ready => !_busy && _password.text.isNotEmpty;
+  bool get _asks => widget.checkPassword != null;
+  bool get _ready => !_busy && (!_asks || _password.text.isNotEmpty);
 
   @override
   void dispose() {
@@ -865,10 +869,15 @@ class _E1ReviewState extends State<_E1Review> {
 
   Future<void> _go() async {
     if (!_ready) return;
+    final check = widget.checkPassword;
+    if (check == null) {
+      Navigator.of(context).pop(true);
+      return;
+    }
     setState(() => _busy = true);
     bool ok;
     try {
-      ok = await widget.checkPassword(_password.text);
+      ok = await check(_password.text);
     } on Object catch (e) {
       logWarn('desk', 'epic1 send password check ended with ${e.runtimeType}');
       ok = false;
@@ -895,7 +904,7 @@ class _E1ReviewState extends State<_E1Review> {
       epic1Mark: true,
       body: widget.facts,
       // Enter in the password sends once it is filled.
-      foot: EForm(
+      foot: !_asks ? null : EForm(
         onSubmit: _ready ? _go : null,
         child: EField(
           label: l.deskSendPassword,

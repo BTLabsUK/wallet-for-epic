@@ -96,6 +96,8 @@ String describeError(AppLocalizations l, Object error) {
       WalletErrorKind.wrongKey => l.errorStoreWrongKey,
       // Another wallet with this phrase spent the coins; the send is released and a refresh follows.
       WalletErrorKind.inputsSpentElsewhere => l.errorInputsSpentElsewhere,
+      // A reorganisation took the coins: the send stays open and LEPIC posts it again by itself.
+      WalletErrorKind.inputsReorged => l.errorInputsReorged,
       // A late post of a cancelled payment whose coins were moved: the node only says "internal
       // error", LEPIC tells which coins were gone (a spend back refused is CancelResult.alreadyPaid).
       WalletErrorKind.inputsSpentByOwnPayment ||

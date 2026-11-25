@@ -83,7 +83,7 @@ void main() {
       expect(helpPlaceDestination('Settings › Security › Back up recovery phrase'), HelpPhonePlace.security);
       expect(helpPlaceDestination('Settings › Network & privacy › Tor only'), HelpPhonePlace.privacyNetwork);
       expect(helpPlaceDestination('Settings › This wallet › Recheck balance'), HelpPhonePlace.wallet);
-      expect(helpPlaceDestination('Settings › This wallet › Linked devices'), HelpPhonePlace.linkedDevices);
+      expect(helpPlaceDestination('Settings › Linked devices'), HelpPhonePlace.linkedDevices);
       expect(helpPlaceDestination('Settings › Appearance'), HelpPhonePlace.display);
       expect(helpPlaceDestination('Settings › About'), HelpPhonePlace.about);
       expect(helpPlaceDestination('Settings'), HelpPhonePlace.settings);
@@ -98,6 +98,8 @@ void main() {
         'Settings › Security › Nothing',
         'Settings › Network & privacy › Tor › More',
         'Settings › Privacy & network',
+        // Linked devices is a row of Settings itself, not of This wallet.
+        'Settings › This wallet › Linked devices',
         'Receive › Transaction files › Sign a transaction file',
         'Restore from a recovery phrase',
         'Empfangen',

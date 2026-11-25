@@ -82,6 +82,16 @@ enum NoticeType {
   /// applies what it can and shows the rest.
   fwd,
 
+  /// The chain check of the sender found rows that no notice explains: coins of this wallet
+  /// spent, or received, by another install. `coins` names their commitments (up to
+  /// [maxWhoseCoins]). The device that made the payment answers with its `send` (or `recv`)
+  /// notice, even for a payment the chain confirmed already; otherwise with `notMine`.
+  whose,
+
+  /// The answer to a `whose` for the `coins` that are none of the sender's payments: a third
+  /// install of the wallet spent or received them.
+  notMine,
+
   // Reserved for a later version: read for their order, not acted on.
   snapshotRequest,
   snapshot,
@@ -214,6 +224,7 @@ bool noticeBodyValid(NoticeType type, Map<String, Object?> b) => switch (type) {
         _optAmount(b['fee']) &&
         _optStr(b['counterparty']) &&
         _optStr(b['method'], max: 16) &&
+        _optStr(b['epic1'], max: 16) &&
         _optStr(b['message'], max: 512) &&
         _optInt(b['cutoffHeight']) &&
         _optInt(b['createdAt']),
@@ -238,5 +249,11 @@ bool noticeBodyValid(NoticeType type, Map<String, Object?> b) => switch (type) {
         (b['outputs'] as List).every(_commit) &&
         _optStr(b['message'], max: 512) &&
         _optAmount(b['amount']),
+  NoticeType.whose || NoticeType.notMine => _coins(b['coins']),
   NoticeType.snapshotRequest || NoticeType.snapshot => true,
 };
+
+/// The most coins a `whose` or `notMine` notice names.
+const int maxWhoseCoins = 16;
+
+bool _coins(Object? v) => v is List && v.isNotEmpty && v.length <= maxWhoseCoins && v.every(_commit);

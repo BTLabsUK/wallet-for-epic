@@ -52,6 +52,7 @@ import '../initials.dart';
 import '../payment_refusals.dart' show paymentRefusalsProvider;
 import '../l10n.dart';
 import '../tor_build.dart';
+import '../watch_mode.dart' show BlockWait;
 import '../network.dart';
 import '../network_gate.dart';
 import '../payment_prefs.dart';
@@ -81,12 +82,13 @@ import '../utf8_limit.dart';
 import '../wallet_service.dart';
 import '../wallet/stored_send.dart';
 import '../devices/device_providers.dart' show heldValueByDevice;
-import '../devices/phone_devices.dart' show deviceServiceProvider, phoneDevices;
+import '../devices/phone_devices.dart' show deviceServiceProvider, phoneDevices, watchHistory;
 import 'centered_body.dart';
 import '../address_field.dart';
 import '../address_format.dart' show addressSpan;
 import 'address_view.dart';
 import 'common.dart';
+import 'home_change.dart' show changeSum, changeWhen, openChange;
 import 'contacts_screen.dart';
 import 'file_exchange_help.dart';
 import 'handshake.dart';
@@ -119,6 +121,8 @@ import '../settings_file/host_settings.dart' show appConfig, hostSettings;
 import 'settings_rows.dart' show RadioRow;
 import 'inline_button.dart';
 import 'kit/kit_qr_glyph.dart';
+import 'payment_pin.dart';
+import '../send_wait.dart' show awaitsAnswer, sendWaitProvider;
 
 export '../utf8_limit.dart';
 
@@ -1554,12 +1558,16 @@ class _SendViewState extends ConsumerState<SendView> {
   /// True while the PIN sheet asks: the review sheet and its dim hide under it (Start-5).
   bool _pinShowing = false;
 
-  /// Every send asks the PIN right before money moves (the desktop asks the password). True
-  /// once it checked out; false when the user cancelled or the wallet is gone.
+  /// Every send asks the PIN right before money moves (the desktop asks the password), unless
+  /// the wallet pays without the PIN ([skipsPaymentPin]). True once it checked out; false when
+  /// the user cancelled or the wallet is gone.
   Future<bool> _pinGate(String reason) async {
     final session = ref.read(sessionProvider);
     final config = ref.read(walletConfigProvider);
     if (session == null || config == null) return false;
+    // Ask for PIN on payments off: the review sheet was the confirm step.
+    if (await skipsPaymentPin(ref)) return mounted;
+    if (!mounted) return false;
     final vault = ref.read(vaultProvider);
     // Start-5: the PIN sheet stands alone over the dimmed amount; the review sheet steps aside.
     setState(() => _pinShowing = true);
@@ -1704,6 +1712,7 @@ class _SendViewState extends ConsumerState<SendView> {
       }
       container.invalidate(homeProvider);
       container.read(trackedSendProvider.notifier).track(tx.key);
+      container.read(sendWaitProvider.notifier).sent(tx);
       if (mounted) {
         _closeChecks();
         setState(() {
@@ -3740,7 +3749,15 @@ class _SendViewState extends ConsumerState<SendView> {
             ));
     final l = context.l10n;
     final t = context.tokens;
-    final summary = ref.watch(homeProvider).value?.summary;
+    final home = ref.watch(homeProvider).value;
+    final summary = home?.summary;
+    // The change of earlier sends on its way back: when it can be sent, as Home's chip says.
+    final sends = openChange(
+      watchHistory(ref, home?.transactions ?? const <TxEntry>[]),
+      tipHeight(ref),
+      target: confirmationsTargetOf(ref),
+      nameOf: (tx) => txPartyName(ref, tx),
+    );
     final price = ref.watch(priceProvider).value;
     final currency = ref.watch(appSettingsProvider).value?.fiatCurrency ?? 'usd';
     final amount = _parsedAmount;
@@ -3763,7 +3780,9 @@ class _SendViewState extends ConsumerState<SendView> {
     ];
     final minimum = file ? null : _activeRequest?.minimum;
     final held = [
-      if (summary != null && summary.spendable == BigInt.zero) ...[
+      if (sends.isNotEmpty)
+        changeWhen(l, sends, amount: epicText(l, changeSum(sends)))
+      else if (summary != null && summary.spendable == BigInt.zero) ...[
         if (summary.locked > BigInt.zero) l.balanceLineOnHold(epicText(l, summary.locked)),
         if (comingIn(summary) > BigInt.zero) l.balanceLineComingIn(epicText(l, comingIn(summary))),
       ],
@@ -3775,7 +3794,7 @@ class _SendViewState extends ConsumerState<SendView> {
     } else if (gate.notEnough && summary != null) {
       final need = (estimate != null && estimate.amount == amount ? estimate.amount + estimate.fee : amount) ?? BigInt.zero;
       final over = need - summary.spendable;
-      status = over > BigInt.zero
+      status = over > BigInt.zero && summary.spendable > BigInt.zero
           ? KitAfterLine(
               line: l.phoneSendOver(KitAfterLine.first),
               figures: [epicFor(l, over, unit: false)],
@@ -3821,6 +3840,8 @@ class _SendViewState extends ConsumerState<SendView> {
             point: _point(l),
             swapReachBelow: Kit.hitTarget - 14 - 18,
             onSwap: price != null || _fiatEntry ? _toggleUnit : null,
+            // The unit a tap gives, as the field's unit button did before the keypad page.
+            swapTo: _fiatEntry ? epicUnit : currency.toUpperCase(),
             swapId: file ? null : TrustIds.sendSwap,
             semanticsId: file ? null : TrustIds.sendAmount,
           ),
@@ -3858,7 +3879,7 @@ class _SendViewState extends ConsumerState<SendView> {
           available: epicFor(l, summary.spendable, unit: false),
           over: gate.notEnough,
           maxOn: _maxUsed,
-          onMax: _busy ? null : _max,
+          onMax: _busy || summary.spendable == BigInt.zero ? null : _max,
           maxId: TrustIds.sendMax,
           margin: EdgeInsets.zero,
         ),
@@ -4511,14 +4532,18 @@ class _SendViewState extends ConsumerState<SendView> {
     final waiting = track == SendTrack.waitingRecipient;
     // The payment's own steps; the wallet waited on is the current step's line.
     final fee = live.fee ?? sent.tx.fee ?? BigInt.zero;
+    final now = ref.read(clockProvider)();
+    // Blocks that came without it read as such here too, as on the details page.
+    final wait = tip == null ? BlockWait.none : ref.read(blockWatchProvider).waitOf(live, now: now, tip: tip);
     final progress = paymentProgress(
       l,
       live,
       tip,
-      now: ref.read(clockProvider)(),
+      now: now,
       who: name,
       target: target,
       reserved: epicText(l, sent.amount + fee),
+      wait: wait,
       killSwitch: NetGate.killSwitch,
     );
     final unknown = name == null;
@@ -4531,6 +4556,9 @@ class _SendViewState extends ConsumerState<SendView> {
         confirmations == 0;
     final declined = track == SendTrack.cancelled && receiverDeclined(live);
     final cancelled = track == SendTrack.cancelled;
+    // An Epicbox send waits for their wallet's answer through the relay: the app must still
+    // be running to take it (send_wait.dart).
+    final keepOpen = waiting && awaitsAnswer(live, now);
     final noteText = _noteText;
     _header(context, '', onClose: _done);
     return [
@@ -4564,6 +4592,13 @@ class _SendViewState extends ConsumerState<SendView> {
         Semantics(
           liveRegion: true,
           child: Text(l.sendDeliveredWaitingBlock, style: KitType.rowTitle.copyWith(color: t.text)),
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (keepOpen) ...[
+        Semantics(
+          liveRegion: true,
+          child: Text(l.sendWaitingKeepOpen, style: KitType.rowTitle.copyWith(color: t.text)),
         ),
         const SizedBox(height: 12),
       ],

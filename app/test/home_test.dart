@@ -34,6 +34,7 @@ import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/ui/backup_screen.dart' show BackupScreen;
 import 'package:epic_wallet/src/ui/receive_screen.dart';
 import 'package:epic_wallet/src/ui/home_screen.dart';
+import 'package:epic_wallet/src/ui/home_value_line.dart' show HomeValueLine;
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/send_screen.dart';
 import 'package:epic_wallet/src/ui/settings_history.dart';
@@ -59,7 +60,7 @@ import 'support/shell_where.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderViewportBase;
 import 'package:flutter/services.dart';
-import 'package:flutter/semantics.dart' show SemanticsData;
+import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -739,7 +740,7 @@ void main() {
       );
     });
 
-    test('the expiry line counts down to the TTL height', () {
+    test('the expiry line counts down to the TTL height, the block left to More details', () {
       final tx = fakeTx(
         kind: TxKind.sent,
         status: TxStatus.awaitingRecipient,
@@ -747,8 +748,8 @@ void main() {
       );
       expect(
         ttlLine(englishStrings, tx, _tip),
-        'Cancels automatically if not completed by block 2,500,120 '
-        '(in about 2 hours).',
+        'If it is not accepted within about 2 hours, it cancels and the coins '
+        'return to the balance.',
       );
       expect(
         ttlLine(englishStrings, tx, _tip + BigInt.from(200)),
@@ -865,8 +866,8 @@ void main() {
       final h = _Harness(price: 0.5);
       await h.pump(tester);
 
-      expect(_figure(tester), '12.5');
-      expect(find.text('≈\u00a0\$6.25'), findsOneWidget);
+      expect(_figure(tester), '13.492');
+      expect(find.text('≈\u00a0\$6.75'), findsOneWidget);
       expect((await _statusWord(tester, nodeStatusKey)), 'Node, Synced');
       expect((await _statusWord(tester, epicboxStatusKey)), 'Epicbox, Connecting');
       // The height is only in the tooltip.
@@ -932,13 +933,13 @@ void main() {
 
       await _tap(tester, find.byTooltip(_l.homeHideBalances));
       expect(_figure(tester), hiddenAmount);
-      expect(find.text('≈\u00a0\$6.25'), findsNothing);
+      expect(find.text('≈\u00a0\$6.75'), findsNothing);
       expect(find.text('+5.0\u00a0EPIC'), findsNothing);
       expect(find.text(hiddenAmount), findsWidgets);
       expect(h.store.values['app.hide_balances'], 'true');
 
       await _tap(tester, find.byTooltip(_l.homeShowBalances));
-      expect(_figure(tester), '12.5');
+      expect(_figure(tester), '13.492');
     });
 
     testWidgets('no fiat line when prices are off or unknown', (tester) async {
@@ -952,17 +953,171 @@ void main() {
     testWidgets('the price refreshes every five minutes', (tester) async {
       final h = _Harness(price: 0.5);
       await h.pump(tester);
-      expect(find.text('≈\u00a0\$6.25'), findsOneWidget);
+      expect(find.text('≈\u00a0\$6.75'), findsOneWidget);
       h.prices.value = 1;
       await tester.pump(priceRefreshInterval);
       await tester.pumpAndSettle();
-      expect(find.text('≈\u00a0\$12.50'), findsOneWidget);
+      expect(find.text('≈\u00a0\$13.49'), findsOneWidget);
       // A failed fetch keeps the last price.
       h.prices.value = null;
       await tester.pump(priceRefreshInterval);
       await tester.pumpAndSettle();
-      expect(find.text('≈\u00a0\$12.50'), findsOneWidget);
+      expect(find.text('≈\u00a0\$13.49'), findsOneWidget);
       expect(h.prices.calls, 3);
+    });
+
+    group('the value line', () {
+      const value = '≈ \$6.75';
+      const price = '1 EPIC = \$0.50';
+      final line = find.byKey(fiatValueKey);
+      String shown(WidgetTester tester) => tester.widget<Text>(line).data!;
+      Finder send() => find.widgetWithText(KitButton, _l.homeSendButton);
+
+      testWidgets('a tap swaps the value for the price and back, and nothing around it moves', (tester) async {
+        final h = _Harness(price: 0.5);
+        await h.pump(tester);
+        expect(shown(tester), value);
+        expect(find.byIcon(KitIcons.swap), findsOneWidget);
+        final figureAt = tester.getRect(find.byKey(homeFigureKey));
+        final sendAt = tester.getRect(send());
+        final lineAt = tester.getRect(line);
+
+        await tester.tapAt(tester.getCenter(line));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        // Half way: the value leaves, the price arrives, and the block has not moved.
+        expect(find.text(value), findsOneWidget);
+        expect(find.text(price), findsOneWidget);
+        expect(tester.getRect(find.byKey(homeFigureKey)), figureAt);
+        expect(tester.getRect(send()), sendAt);
+        await tester.pumpAndSettle();
+        expect(shown(tester), price);
+        expect(find.text(value), findsNothing);
+        // The price stands where the value stood: same line, same centre.
+        expect(tester.getRect(line).top, lineAt.top);
+        expect(tester.getRect(line).bottom, lineAt.bottom);
+        expect(tester.getCenter(line).dx, closeTo(lineAt.center.dx, 0.01));
+        expect(tester.getRect(find.byKey(homeFigureKey)), figureAt);
+        expect(tester.getRect(send()), sendAt);
+
+        await tester.tapAt(tester.getCenter(line));
+        await tester.pumpAndSettle();
+        expect(shown(tester), value);
+        expect(find.text(price), findsNothing);
+        expect(tester.getRect(line), lineAt);
+        expect(tester.getRect(send()), sendAt);
+      });
+
+      testWidgets('a tap in the middle of a swap turns it round', (tester) async {
+        final h = _Harness(price: 0.5);
+        await h.pump(tester);
+        await tester.tapAt(tester.getCenter(line));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 40));
+        await tester.tapAt(tester.getCenter(line));
+        await tester.pumpAndSettle();
+        expect(shown(tester), value);
+        expect(find.text(price), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('under a finger the line dims, and no tint is drawn over the figure', (tester) async {
+        final h = _Harness(price: 0.5);
+        await h.pump(tester);
+        final inLine = find.byType(HomeValueLine);
+        double dim() => tester.widget<AnimatedOpacity>(find.descendant(of: inLine, matching: find.byType(AnimatedOpacity))).opacity;
+        expect(dim(), 1);
+        final finger = await tester.startGesture(tester.getCenter(line));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(dim(), 0.5);
+        expect(shown(tester), value);
+        final ink = tester.widget<InkWell>(find.descendant(of: inLine, matching: find.byType(InkWell)));
+        expect(ink.splashFactory, NoSplash.splashFactory);
+        expect(ink.highlightColor, Colors.transparent);
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(dim(), 1);
+        expect(shown(tester), price);
+      });
+
+      testWidgets('with reduced motion the swap is at once', (tester) async {
+        final h = _Harness(price: 0.5, still: true);
+        await h.pump(tester);
+        await tester.tapAt(tester.getCenter(line));
+        await tester.pump();
+        expect(shown(tester), price);
+        expect(find.text(value), findsNothing);
+      });
+
+      testWidgets('its tap target is 48 tall around the line, and the figure keeps the rest', (tester) async {
+        final h = _Harness(price: 0.5);
+        await h.pump(tester);
+        // 10 above the text is past the line's own box and inside the target.
+        await tester.tapAt(tester.getRect(line).topCenter - const Offset(0, 10));
+        await tester.pumpAndSettle();
+        expect(shown(tester), price);
+        expect(find.byKey(balanceSheetKey), findsNothing);
+        // 20 above it is the figure's: the balance sheet opens and the line stays.
+        await tester.tapAt(tester.getRect(line).topCenter - const Offset(0, 20));
+        await tester.pumpAndSettle();
+        expect(find.byKey(balanceSheetKey), findsOneWidget);
+        expect(shown(tester), price);
+      });
+
+      testWidgets('a screen reader hears what the line shows and what a tap does', (tester) async {
+        final handle = tester.ensureSemantics();
+        final h = _Harness(price: 0.5);
+        await h.pump(tester, const HomeScreen(), 1, const Size(1080, 2340));
+        var node = tester.getSemantics(find.bySemanticsLabel(value));
+        var data = node.getSemanticsData();
+        expect(data.hint, _l.phoneHomeShowPrice);
+        expect(data.flagsCollection.isButton, isTrue);
+        expect(data.hasAction(SemanticsAction.tap), isTrue);
+        expect(node.rect.height, greaterThanOrEqualTo(48));
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+
+        node.owner!.performAction(node.id, SemanticsAction.tap);
+        await tester.pumpAndSettle();
+        expect(shown(tester), price);
+        node = tester.getSemantics(find.bySemanticsLabel(price));
+        data = node.getSemanticsData();
+        expect(data.hint, _l.phoneHomeShowValue);
+        expect(data.flagsCollection.isButton, isTrue);
+        handle.dispose();
+      });
+
+      testWidgets('hidden amounts: the price alone, as plain text', (tester) async {
+        final handle = tester.ensureSemantics();
+        final h = _Harness(price: 0.5);
+        h.store.values['app.hide_balances'] = 'true';
+        await h.pump(tester);
+        expect(shown(tester), price);
+        expect(find.byIcon(KitIcons.swap), findsNothing);
+        final data = tester.getSemantics(find.bySemanticsLabel(price)).getSemanticsData();
+        expect(data.flagsCollection.isButton, isFalse);
+        expect(data.hasAction(SemanticsAction.tap), isFalse);
+        // Nothing to swap: a tap leaves the line as it is.
+        await tester.tapAt(tester.getCenter(line));
+        await tester.pumpAndSettle();
+        expect(shown(tester), price);
+        expect(find.byKey(balanceSheetKey), findsNothing);
+
+        // Amounts back: the value again, with its mark.
+        await _tap(tester, find.byTooltip(_l.homeShowBalances));
+        expect(shown(tester), value);
+        expect(find.byIcon(KitIcons.swap), findsOneWidget);
+        handle.dispose();
+      });
+
+      testWidgets('no line without a price', (tester) async {
+        final h = _Harness(price: 0.5);
+        h.store.values['app.show_fiat'] = 'false';
+        await h.pump(tester);
+        expect(line, findsNothing);
+        expect(find.byIcon(KitIcons.swap), findsNothing);
+        expect(find.textContaining('EPIC ='), findsNothing);
+      });
     });
 
     testWidgets('refreshes by itself every minute, also under another screen', (
@@ -977,12 +1132,12 @@ void main() {
       await tester.pump(autoRefreshInterval);
       await tester.pumpAndSettle();
       await _back(tester);
-      expect(_figure(tester), '20.0');
+      expect(_figure(tester), '20.992');
 
       h.session.summaryValue = _summary(spendable: epic(30));
       await tester.pump(autoRefreshInterval);
       await tester.pumpAndSettle();
-      expect(_figure(tester), '30.0');
+      expect(_figure(tester), '30.992');
     });
 
     // Home leaves Confirming x/3 when a direct send or an Epicbox receive completes, without a
@@ -1475,8 +1630,12 @@ void main() {
       expect(find.text(_l.phoneProgWaitingAnswerNamed('Bob')), findsOneWidget);
       // The network step shows once the payment is on the network.
       expect(find.text(_l.phoneProgNetwork), findsNothing);
-      expect(find.textContaining('by block 2,500,120'), findsOneWidget);
+      // The line says the time left; the block it cancels at is in More details.
+      expect(find.textContaining('it cancels and the coins return to the balance'), findsOneWidget);
+      expect(find.textContaining('2,500,120'), findsNothing);
       await _openMore(tester);
+      expect(find.text(_l.phoneTxCancelsAtBlock), findsOneWidget);
+      expect(find.text('2,500,120'), findsOneWidget);
       expect(find.text(_l.txDetailsSentTo), findsOneWidget);
       expect(find.text(_l.txDetailsAddToContacts), findsNothing);
       await _tap(tester, find.text(_l.commonDone));
@@ -2014,7 +2173,7 @@ void main() {
       // Syncing shows once it lasts (walletStatusProvider).
       await tester.pump(statusSettle);
       // Local figures while the refresh against the node runs, with its progress.
-      expect(_figure(tester), '12.5');
+      expect(_figure(tester), '13.492');
       expect((await _statusWord(tester, nodeStatusKey)), 'Node, Syncing 40%');
       // The line along the app bar's foot is drawn as far as the sync has come, and no
       // other progress shows.
@@ -2025,7 +2184,7 @@ void main() {
 
       session.gate.complete();
       await tester.pumpAndSettle();
-      expect(_figure(tester), '20.0');
+      expect(_figure(tester), '20.992');
       expect(find.textContaining('Syncing'), findsNothing);
       expect(_syncLine(tester), isNull);
       expect(session.refreshCalls, 1);
@@ -2043,7 +2202,7 @@ void main() {
       await h.pump(tester);
       session.gate.complete();
       await tester.pumpAndSettle();
-      expect(_figure(tester), '12.5');
+      expect(_figure(tester), '13.492');
       expect(find.byType(ErrorText), findsOneWidget);
       expect(find.textContaining('Syncing'), findsNothing);
     });
@@ -2803,7 +2962,7 @@ void main() {
       final h = _Harness();
       h.session.summaryValue = _summary(spendable: epic(1234.5678));
       await h.pump(tester);
-      expect(_figure(tester), '1,234.5678');
+      expect(_figure(tester), '1,235.5598');
     });
   });
 
@@ -3145,13 +3304,12 @@ void main() {
       // Unanswered and expired: nothing left the device.
       expect(
         txExplanation(englishStrings, cancelledSend(cutoff: _tip), _tip),
-        startsWith('The recipient did not answer in time'),
+        endsWith('The recipient did not answer in time.'),
       );
       // Cancelled by the user.
       expect(
         txExplanation(englishStrings, cancelledSend(), _tip),
-        'Nothing was paid, and the coins are spendable again. If it already '
-        'arrived, the recipient’s wallet may still show it as waiting.',
+        'The coins are back in the balance. Nothing was paid.',
       );
     });
 
@@ -3235,14 +3393,12 @@ void main() {
       String say(TxEntry tx) => txExplanation(englishStrings, tx, _tip);
       expect(
         say(cancelled(CancelReason.user)),
-        'Nothing was paid, and the coins are spendable again. If it already '
-        'arrived, the recipient’s wallet may still show it as waiting.',
+        'The coins are back in the balance. Nothing was paid.',
       );
       // The user cancelled on day 2; from day 14 the old rule would blame the limit.
       expect(
         say(cancelled(CancelReason.user, cutoff: _tip - BigInt.one)),
-        'Nothing was paid, and the coins are spendable again. If it already '
-        'arrived, the recipient’s wallet may still show it as waiting.',
+        'The coins are back in the balance. Nothing was paid.',
       );
       // Released after a refusal, then past the limit: still a release.
       expect(
@@ -3262,31 +3418,30 @@ void main() {
       );
       expect(
         say(cancelled(CancelReason.expiryRefused, finalizedAt: _at(_now))),
-        startsWith('The node refused it each time it was posted'),
+        endsWith('The network did not accept the payment before it expired.'),
       );
       expect(
         say(cancelled(CancelReason.expiry, finalizedAt: _at(_now))),
-        startsWith('The recipient did not answer in time'),
+        endsWith('The recipient did not answer in time.'),
       );
       expect(
         say(cancelled(CancelReason.expiry)),
-        startsWith('The recipient did not answer in time'),
+        endsWith('The recipient did not answer in time.'),
       );
       expect(
         say(cancelled(CancelReason.lateAnswer, cutoff: _tip - BigInt.one)),
-        startsWith('The recipient answered after the time limit'),
+        endsWith('The recipient answered after the time limit.'),
       );
       expect(
         say(cancelled(CancelReason.failed)),
-        'It could not be delivered to the recipient, so the wallet cancelled '
-        'it at once. Nothing was sent, and the coins are spendable again.',
+        'The coins are back in the balance. The payment could not be delivered.',
       );
       // No recorded reason: the old rule.
       expect(
         say(cancelled(null, cutoff: _tip - BigInt.one)),
-        startsWith('The recipient did not answer in time'),
+        endsWith('The recipient did not answer in time.'),
       );
-      expect(say(cancelled(null)), startsWith('Nothing was paid'));
+      expect(say(cancelled(null)), endsWith('Nothing was paid.'));
       // a cancelled send may have reached the recipient, so it never says
       // nothing was sent.
       for (final r in [
@@ -3914,7 +4069,7 @@ void main() {
       expect(
         tip,
         'Balance: 12.5\u00a0EPIC\n'
-        'Spendable now, plus payments and change still confirming, and coins held for a linked device.\n\n'
+        'Spendable now, plus payments and change still confirming, and money set aside for the linked device’s payments.\n\n'
         'Total: 14.5\u00a0EPIC\nEverything in this wallet, spendable or not.\n\n'
         'Locked by a payment in progress: 2.0\u00a0EPIC\n'
         'Held for a payment you started; the change comes back when it '
@@ -4118,7 +4273,8 @@ void main() {
             final h = _Harness(
               price: mode == 'no fiat' ? null : 0.5,
               still: true,
-              session: FakeWalletSession(summary: summaryOf(matrix.first), transactions: _transactions()),
+              // No open send: the figure is the amount alone, with no change counted in.
+              session: FakeWalletSession(summary: summaryOf(matrix.first), transactions: _transactions().skip(1).toList()),
             );
             if (mode == 'hidden') h.store.values['app.hide_balances'] = 'true';
             await h.pump(tester, const HomeScreen(), scale, Size(width * 3, 2340));
@@ -4133,7 +4289,11 @@ void main() {
               expect(figure.textSpan!.toPlainText(), shown, reason: why);
               expect(figure.maxLines, 1, reason: why);
               expect(tester.getRect(find.byKey(homeFigureKey)).right, lessThanOrEqualTo(width + 0.5), reason: why);
-              expect(find.byKey(fiatValueKey), mode == 'fiat' ? findsOneWidget : findsNothing, reason: why);
+              // With amounts hidden the line stays and shows the price of one EPIC.
+              expect(find.byKey(fiatValueKey), mode == 'no fiat' ? findsNothing : findsOneWidget, reason: why);
+              if (mode == 'hidden') {
+                expect(tester.widget<Text>(find.byKey(fiatValueKey)).data, '1\u00a0EPIC = \$0.50', reason: why);
+              }
               for (final flow in [_l.homeSendButton, _l.homeReceiveButton]) {
                 await _tab(tester, flow);
                 expect(tester.takeException(), isNull, reason: '$why, $flow');

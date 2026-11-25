@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-/// Settings › Wallet › Linked devices (phone): this device, the linked one (last seen, its
-/// servers under it), Link a device, the pause switch, and the coins the other device holds
-/// here with Release. Removing a device stops sync; it does not protect the money.
+/// Settings › Wallet › Linked devices (phone): this device, the linked one (last seen), Link a
+/// device, the pause switch, and the coins the other device holds here with Release. The help
+/// mark holds the rest: one device only, that linking does not protect the money, and what a
+/// pause does.
 library;
 
 import 'dart:math' as math;
@@ -12,10 +13,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../devices/device_model.dart';
 import '../../devices/phone_devices.dart';
 import '../../help/help_content.dart' show HelpId;
+import '../../help/help_devices.dart' show deviceHelpTopics;
+import '../../help/help_devices_example.dart' show linkExampleTopic;
 import '../../l10n.dart';
 import '../../settings.dart' show clockProvider;
 import '../../trust_ids.dart';
 import '../common.dart';
+import '../help_language_switch.dart' show phoneHelpLanguage;
 import '../help_screen.dart' show openHelp;
 import '../kit/kit_button.dart';
 import '../kit/kit_group.dart';
@@ -38,6 +42,8 @@ const Key devicesUpdateOtherKey = ValueKey('devices-update-other');
 const Key devicesOfflineKey = ValueKey('devices-offline');
 const Key devicesRenameKey = ValueKey('devices-rename');
 const Key devicesRemoveKey = ValueKey('devices-remove');
+const Key devicesHelpHowKey = ValueKey('devices-help-how');
+const Key devicesHelpExampleKey = ValueKey('devices-help-example');
 ValueKey<String> deviceRowKey(String id) => ValueKey('device-$id');
 ValueKey<String> heldRowKey(String slateId) => ValueKey('held-$slateId');
 
@@ -84,7 +90,11 @@ class LinkedDevicesScreen extends ConsumerWidget {
                   onHelp: () => showKitHelp(
                     context,
                     title: l.expLinkedDevices,
-                    lines: [l.devicesOneOnly, l.devicesPauseHint],
+                    lines: [
+                      l.devicesOneOnly,
+                      l.devicesMoneyNote,
+                      l.devicesPauseInfo,
+                    ],
                     sheetId: TrustIds.settingsHelpSheet,
                     moreId: TrustIds.settingsHelpMore,
                     onMore: () => openHelp(context, HelpId.linkedDevices),
@@ -114,8 +124,9 @@ class LinkedDevicesScreen extends ConsumerWidget {
                             ),
                             Padding(
                               padding: const EdgeInsets.fromLTRB(40, 10, 40, 24),
-                              child: Text(l.phoneSettingsDevicesEmptyLine, style: KitType.body.copyWith(color: t.dim), textAlign: TextAlign.center),
+                              child: Text(l.devicesEmptyLine, style: KitType.body.copyWith(color: t.dim), textAlign: TextAlign.center),
                             ),
+                            _helpRows(context, ref, top: 30),
                           ],
                         ),
                       ),
@@ -152,14 +163,14 @@ class LinkedDevicesScreen extends ConsumerWidget {
                           KitGroup(children: [for (final d in view.book.removing) _RemovingRow(device: d)]),
                         ],
                         // One device can be linked: that device with its lines (Epicbox off, an
-                        // app to update), Rename and Remove, and the money note once, under it.
+                        // app to update), Rename and Remove, and what linking does, under it.
                         if (linked != null) ...[
                           KitGroupLabel(l.devicesOthers),
                           PhoneTourTarget(
                             id: 'tour-devices-link',
                             child: KitGroup(
                               children: [
-                                _DeviceRow(device: linked, now: now, servers: view.book.servers),
+                                _DeviceRow(device: linked, now: now),
                                 _DeviceActions(device: linked),
                               ],
                             ),
@@ -169,7 +180,7 @@ class LinkedDevicesScreen extends ConsumerWidget {
                           // The other device writes another wire version: nothing from it is read
                           // until it is updated.
                           if (linked.otherVersion != null) KitFootnote(l.devicesUpdateOther(linked.name), key: devicesUpdateOtherKey, color: t.warn),
-                          KitFootnote(l.devicesMoneyNote),
+                          KitFootnote(l.devicesLinkedLine),
                         ],
                         const SizedBox(height: Kit.groupGap),
                         KitGroup(
@@ -187,6 +198,7 @@ class LinkedDevicesScreen extends ConsumerWidget {
                           KitGroupLabel(l.devicesHeld),
                           KitGroup(children: [for (final h in view.held) _HeldRow(hold: h, name: view.nameOf(h.deviceId))]),
                         ],
+                        _helpRows(context, ref),
                       ],
                     ),
                   ),
@@ -209,6 +221,41 @@ class LinkedDevicesScreen extends ConsumerWidget {
     );
   }
 
+  /// Help at the page's end: how linking works, and the savings and spending example.
+  Widget _helpRows(BuildContext context, WidgetRef ref, {double top = 18}) {
+    final t = context.tokens;
+    final lang = phoneHelpLanguage(ref, context);
+    final how = deviceHelpTopics(lang).firstWhere((x) => x.id == HelpId.linkedDevices);
+    // Full width also in the empty page's centred column.
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          KitGroupLabel(context.l10n.helpTitle, top: top),
+          KitGroup(
+            children: [
+              KitRow(
+                key: devicesHelpHowKey,
+                leading: KitIconWell(Icons.menu_book_outlined, color: t.accent),
+                title: how.title,
+                chevron: true,
+                onTap: () => openHelp(context, HelpId.linkedDevices),
+              ),
+              KitRow(
+                key: devicesHelpExampleKey,
+                leading: KitIconWell(Icons.devices_outlined, color: t.accent),
+                title: linkExampleTopic(lang).title,
+                chevron: true,
+                onTap: () => openHelp(context, HelpId.linkExample),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _removedBy(BuildContext context, WidgetRef ref, String name) => Padding(
     padding: const EdgeInsets.fromLTRB(Kit.gutter, 0, Kit.gutter, 12),
     child: PairEdgeNotice(
@@ -220,25 +267,21 @@ class LinkedDevicesScreen extends ConsumerWidget {
 }
 
 class _DeviceRow extends StatelessWidget {
-  const _DeviceRow({required this.device, required this.now, required this.servers});
+  const _DeviceRow({required this.device, required this.now});
 
   final LinkedDevice device;
   final DateTime now;
-
-  /// The link's servers: the caption under the device.
-  final List<String> servers;
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final t = context.tokens;
-    final list = metaLine(device.servers.isEmpty ? servers : device.servers, whole: true);
+    // When it was last seen.
     return KitRow(
       key: deviceRowKey(device.deviceId),
       leading: KitIconWell(deviceIcon(device.kind), color: t.accent),
       title: device.name,
-      // Its servers under it: the link's channel, as a caption.
-      subtitle: list.isEmpty ? deviceSeenLine(l, device.lastSeen, now) : l.settingsStateJoin(deviceSeenLine(l, device.lastSeen, now), list),
+      subtitle: deviceSeenLine(l, device.lastSeen, now),
       subtitleLines: 2,
     );
   }

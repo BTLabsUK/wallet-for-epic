@@ -222,6 +222,7 @@ abstract final class TrustIds {
   static const securityAutoLock = 'g4.security.autoLock';
   static const securityChangePin = 'g4.security.changePin';
   static const securityPassphrase = 'g4.security.passphrase';
+  static const securityPaymentsPin = 'g4.security.paymentsPin';
   static const networkEpicbox = 'g4.network.epicbox';
   static const networkNode = 'g4.network.node';
   static const networkFailover = 'g4.network.failover';
@@ -499,6 +500,7 @@ abstract final class TrustIds {
   static const receiveAsk = 'g4.receive.ask';
   static const receiveOther = 'g4.receive.other';
   static const receiveOtherSheet = 'g4.receive.other-sheet';
+  static const receiveOtherCode = 'g4.receive.other-code';
   static const receiveOtherInPerson = 'g4.receive.other-in-person';
   static const receiveOtherFile = 'g4.receive.other-file';
   static const receiveOtherTor = 'g4.receive.other-tor';
@@ -549,6 +551,7 @@ abstract final class TrustIds {
   static const fileCancel = 'g4.file.cancel';
   static const pairflowInviteNameRow = 'g4.pairflow.invite_name_row';
   static const homeChange = 'g4.home.change';
+  static const homeValue = 'g4.home.value';
   static const advancedAnnouncements = 'g4.advanced.announcements';
   static String restoreWordAt(Object value) => 'g4.restore.word.$value';
   static String restoreMonthAt(Object value) => 'g4.restore.month.$value';
@@ -782,6 +785,7 @@ abstract final class TrustIds {
     'g4.security.autoLock',
     'g4.security.changePin',
     'g4.security.passphrase',
+    'g4.security.paymentsPin',
     'g4.network.epicbox',
     'g4.network.node',
     'g4.network.failover',
@@ -1059,6 +1063,7 @@ abstract final class TrustIds {
     'g4.receive.ask',
     'g4.receive.other',
     'g4.receive.other-sheet',
+    'g4.receive.other-code',
     'g4.receive.other-in-person',
     'g4.receive.other-file',
     'g4.receive.other-tor',
@@ -1109,6 +1114,7 @@ abstract final class TrustIds {
     'g4.file.cancel',
     'g4.pairflow.invite_name_row',
     'g4.home.change',
+    'g4.home.value',
     'g4.advanced.announcements',
   ];
 }

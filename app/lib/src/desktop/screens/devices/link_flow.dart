@@ -37,8 +37,8 @@ const Key deskLinkReplaceConfirmKey = ValueKey('desk-link-replace-confirm');
 
 /// Opens the link dialog. With [pasted], a device code that came in as text (Send's field, the
 /// Pair page) is answered at once; else this computer shows its own code.
-Future<void> showDeskLinkDevice(BuildContext context, {String? pasted, bool paste = false, bool confirm = false}) =>
-    showEDialog<void>(context, dismissible: false, builder: (_) => DeskLinkDialog(pasted: pasted, paste: paste, confirm: confirm));
+Future<void> showDeskLinkDevice(BuildContext context, {String? pasted, bool paste = false, bool confirm = false, bool firstSetup = false}) =>
+    showEDialog<void>(context, dismissible: false, builder: (_) => DeskLinkDialog(pasted: pasted, paste: paste, confirm: confirm, firstSetup: firstSetup));
 
 /// Registers the handler of an incoming device invite (an `epiccash://device-link/…` or
 /// `https://…/link#…` link the system opened): the link dialog with its confirm step. A link
@@ -51,7 +51,7 @@ void unregisterDeskDeviceInviteHandler() => unregisterInviteHandler(InviteKind.d
 Future<void> _openDeskDeviceInvite(BuildContext context, InviteLink link) => showDeskLinkDevice(context, pasted: link.invite, confirm: true);
 
 class DeskLinkDialog extends ConsumerStatefulWidget {
-  const DeskLinkDialog({super.key, this.pasted, this.paste = false, this.confirm = false});
+  const DeskLinkDialog({super.key, this.pasted, this.paste = false, this.confirm = false, this.firstSetup = false});
 
   final String? pasted;
 
@@ -60,6 +60,10 @@ class DeskLinkDialog extends ConsumerStatefulWidget {
 
   /// Opens on the Paste code tab (a computer links another computer).
   final bool paste;
+
+  /// Opened by itself once the wallet restored for linking is open: Link later takes the place
+  /// of Cancel, until the other device is being waited for or the link is under way.
+  final bool firstSetup;
 
   @override
   ConsumerState<DeskLinkDialog> createState() => _DeskLinkDialogState();
@@ -177,7 +181,7 @@ class _DeskLinkDialogState extends ConsumerState<DeskLinkDialog> {
   }
 
   Future<void> _scanIn() async {
-    final r = await deskScanQr(context, title: context.l10n.scanQrTitle, hint: context.l10n.scanQrHint);
+    final r = await deskScanQr(context, title: context.l10n.scanQrTitle, hint: context.l10n.devicesScanHint);
     final text = r?.scanText;
     if (text == null || text.isEmpty || !mounted) return;
     setState(() {
@@ -333,8 +337,11 @@ class _DeskLinkDialogState extends ConsumerState<DeskLinkDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(child: Semantics(label: l.linkPasteLabel, image: true, child: EQr(code, size: 312.u, epic1: true, label: l.linkPasteLabel, copyText: code))),
-        SizedBox(height: Sp.x4),
+        Text(l.linkShowLead, style: ts.bodyDim),
+        SizedBox(height: Sp.x3),
+        // 216 u, as other desktop QRs: the lead, Copy, the waiting line and the expiry fit a 1280x800 window unscrolled.
+        Center(child: Semantics(label: l.linkPasteLabel, image: true, child: EQr(code, size: 216.u, epic1: true, label: l.linkPasteLabel, copyText: code))),
+        SizedBox(height: Sp.x3),
         Container(
           padding: EdgeInsets.symmetric(horizontal: Sp.x3, vertical: Sp.x2),
           decoration: context.dc.well,
@@ -423,8 +430,17 @@ class _DeskLinkDialogState extends ConsumerState<DeskLinkDialog> {
           ),
       ];
     }
+    // A first setup leaves with Link later, the wallet open and not linked. With the other device
+    // asked for (a code scanned) or the link under way, leaving is a Cancel of that link.
+    final later = widget.firstSetup && phase != LinkPhase.linking && !(phase == LinkPhase.waiting && link!.role == LinkRole.scans);
     return [
-      EButton(key: deskLinkCancelKey, semanticsId: TrustIds.linkCancel, label: l.commonCancel, size: EBtnSize.sm, onPressed: _close),
+      EButton(
+        key: deskLinkCancelKey,
+        semanticsId: TrustIds.linkCancel,
+        label: later ? l.linkSetupLater : l.commonCancel,
+        size: EBtnSize.sm,
+        onPressed: _close,
+      ),
       if (link == null && (_tab == _Tab.paste || _confirming))
         EButton.primary(key: deskLinkGoKey, semanticsId: TrustIds.linkGo, label: l.linkGo, size: EBtnSize.sm, busy: _busy, onPressed: _answer),
     ];

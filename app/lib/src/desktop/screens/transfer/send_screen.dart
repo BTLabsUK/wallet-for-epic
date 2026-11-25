@@ -1650,8 +1650,10 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     // The mode or Tor changed since Review was enabled: the hold's notice says what to do.
     if (_hold(ref.read(deskProvider)) != null) return;
     final notifier = ref.read(deskProvider.notifier);
-    // Every send asks the wallet's password, also when it was opened with the remembered one.
+    // Every send asks the wallet's password, also when it was opened with the remembered one,
+    // unless Ask for password on payments is off: Review stays the confirm step.
     final api = ref.read(deskApiProvider);
+    final asks = ref.read(deskAsksPayPasswordProvider);
     final res = await showEDialog<SendResult>(
       context,
       dismissible: false,
@@ -1659,7 +1661,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         draft: draft,
         epicmail: draft.method == TxMethod.epicbox && relayListedAsEpicmail(ref.read(deskProvider).epicboxes, _relayOf(ref.read(deskProvider), draft.route)),
         startBusy: startBusy,
-        checkPassword: api.checkPassword,
+        checkPassword: asks ? api.checkPassword : null,
         // The core chooses the inputs again when it sends: an output that finished confirming
         // (or was locked) since this estimate changes them and the fee. The review
         // estimates once more first and shows what the send will pay.
@@ -2223,6 +2225,17 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     final ts = context.ts;
     final c = context.dc;
     final spendable = st.balance?.spendable;
+    // As Overview: own change in a block or on its way to one is named by when it can be sent;
+    // what confirms beyond it was paid to this wallet.
+    final txs = st.txs ?? const <Tx>[];
+    final back = ownChangeBack(txs);
+    final waitingFin = st.balance?.awaitingFinalization ?? 0;
+    final awaitingConf = st.balance?.awaitingConfirmation ?? 0;
+    final backInBlock = back.inBlock.clamp(0, awaitingConf);
+    final own = ownChangeOffChain(txs).clamp(0, waitingFin);
+    final backTimed = back.offChain.clamp(0, own) + backInBlock;
+    final backWaiting = back.waiting.clamp(0, own - back.offChain.clamp(0, own));
+    final confirming = awaitingConf - backInBlock;
     final picked = _picked(st);
     final file = _file;
     final code = file ? null : _codeNow;
@@ -2351,7 +2364,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
               children: [
                 Text(epicUnit, style: ts.small.copyWith(color: c.dim)),
                 SizedBox(width: Sp.x2),
-                EButton(semanticsId: TrustIds.sendMax, label: l.deskSendAllButton, size: EBtnSize.inline, busy: _allBusy, onPressed: spendable == null || _allBusy ? null : _sendAll),
+                EButton(semanticsId: TrustIds.sendMax, label: l.deskSendAllButton, size: EBtnSize.inline, busy: _allBusy, onPressed: spendable == null || spendable <= 0 || _allBusy ? null : _sendAll),
               ],
             ),
           ),
@@ -2360,9 +2373,27 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
           SizedBox(height: Sp.x3),
           ENotice(key: const ValueKey('send-below-minimum'), tone: ETone.warn, title: l.sendBelowMinimumTitle, text: l.sendBelowMinimum(epicTextL(l, minimum))),
         ],
-        if ((st.balance?.awaitingConfirmation ?? 0) > 0) ...[
+        // The change of this wallet's own sends comes back by itself: when, not "confirming".
+        // Only coins paid to this wallet confirm.
+        if (backTimed > 0) ...[
           SizedBox(height: Sp.x2),
-          Text(st.settings.hideAmounts ? l.deskSendConfirmingHidden : l.deskSendConfirming(formatEpicL(l, st.balance!.awaitingConfirmation)), style: ts.small),
+          Text(
+            st.settings.hideAmounts ? l.deskSendAvailableInHidden(back.minutes ?? 1) : l.deskSendAvailableIn(formatEpicL(l, backTimed), back.minutes ?? 1),
+            key: const ValueKey('send-back-timed'),
+            style: ts.small,
+          ),
+        ],
+        if (backWaiting > 0) ...[
+          SizedBox(height: Sp.x2),
+          Text(
+            l.deskOvAvailableAfterAnswer(st.settings.hideAmounts ? '••••••' : epicTextL(l, backWaiting)),
+            key: const ValueKey('send-back-waiting'),
+            style: ts.small,
+          ),
+        ],
+        if (confirming > 0) ...[
+          SizedBox(height: Sp.x2),
+          Text(st.settings.hideAmounts ? l.deskSendConfirmingHidden : l.deskSendConfirming(formatEpicL(l, confirming)), style: ts.small),
         ],
         ]),
         gap,

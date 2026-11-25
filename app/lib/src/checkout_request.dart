@@ -27,7 +27,7 @@ import 'domain_check.dart' show DomainFetch, domainFetchTimeout, domainFileMaxBy
 import 'epic1.dart';
 import 'history/domain_check_book.dart';
 import 'log.dart';
-import 'models.dart' show CancelReason;
+import 'models.dart' show CancelReason, TxEntry, TxStatus;
 import 'net/http.dart';
 
 /// The longest invoice link the app opens, as LEPIC reads it.
@@ -212,4 +212,12 @@ String? checkoutAnswerHost(InPersonCodeInfo info, {bool torOnly = false}) {
 /// Whether a payment cancelled for [reason] ran out of time: for a checkout, the shop did not
 /// complete it before the request expired.
 bool isExpiryCancel(CancelReason? reason) =>
-    reason == CancelReason.expiry || reason == CancelReason.expiryNotMined || reason == CancelReason.expiryRefused;
+    reason == CancelReason.expiry || reason == CancelReason.expiryNotMined || reason == CancelReason.expiryRefused || reason == CancelReason.expiryReorged;
+
+/// Whether [tx] is a checkout payment the shop has not posted yet, as far as this wallet saw:
+/// the refresh then looks for it in the node's pool between blocks. An answer the shop never
+/// got cannot be posted, so it does not count.
+bool waitsForShop(TxEntry tx) {
+  final mark = tx.checkout;
+  return mark != null && !mark.posted && !mark.refused && !tx.undelivered && tx.status == TxStatus.awaitingRecipient && tx.blockHeight == null;
+}

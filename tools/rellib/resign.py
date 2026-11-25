@@ -166,11 +166,12 @@ class Resign:
             for name, path in files.items():
                 shutil.copyfile(path, os.path.join(self.live_dir, name))
             return
+        # GitHub's latest release too, as publish-manifests does: the apps read it there.
         self._run([os.path.join(self.repo, "tools/publish-update-json.sh"), files["update.json"], files["update-v2.json"]],
-                  "tools/publish-update-json.sh", cwd=self.repo, timeout=900)
+                  "tools/publish-update-json.sh", cwd=self.repo, timeout=900, env=dict(os.environ, GITHUB_UPDATE_JSON="1"))
 
-    def _run(self, cmd, what, cwd=None, timeout=300):
-        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+    def _run(self, cmd, what, cwd=None, timeout=300, env=None):
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env)
         out = (p.stdout + p.stderr).strip()
         if out:
             self.say(out[-3000:])

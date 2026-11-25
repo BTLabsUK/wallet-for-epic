@@ -585,5 +585,21 @@
         "example": "via file"
       }
     }
+  },
+  "deskTxFactCoinsUsed": "Taken from the balance",
+  "@deskTxFactCoinsUsed": {
+    "description": "More details of a payment made on another device with the same recovery phrase: label of the coins it spent (the amount, its fee and what came back)."
+  },
+  "deskTxFactReturned": "Returned to the balance",
+  "@deskTxFactReturned": {
+    "description": "More details of a payment made on another device with the same recovery phrase: label of the coins that came back to this wallet's balance."
+  },
+  "deskTxNowCancelledSend": "The coins are back in the balance. Nothing was paid.",
+  "@deskTxNowCancelledSend": {
+    "description": "Status line on the transaction detail for a cancelled send of this wallet."
+  },
+  "deskTxStatusCancelledReturned": "Cancelled · coins returned",
+  "@deskTxStatusCancelledReturned": {
+    "description": "Activity status of a cancelled send of this wallet: the coins are back in the balance. Short."
   }
 }

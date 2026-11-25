@@ -457,8 +457,8 @@ class _ESearchState extends State<ESearch> {
   }
 }
 
-/// A password field with a show/hide toggle. The eye is not a Tab stop; Alt+F8 (Ctrl+Shift+P off
-/// Windows) in the field shows or hides the password.
+/// A password field with a show/hide toggle. The eye is not a Tab stop; Alt+F8 (Ctrl+Shift+P on Linux,
+/// ⇧⌘P on macOS) in the field shows or hides the password.
 class EPasswordInput extends StatefulWidget {
   const EPasswordInput({
     super.key,
@@ -508,14 +508,18 @@ class _EPasswordInputState extends State<EPasswordInput> {
 
   void _toggle() => setState(() => _show = !_show);
 
-  /// Alt+F8 is the Windows sign-in key; GNOME takes it (resize window), so other systems use
-  /// Ctrl+Shift+P.
+  /// Alt+F8 is the Windows sign-in key; GNOME takes it (resize window), so Linux uses
+  /// Ctrl+Shift+P and macOS ⇧⌘P.
   static bool get _windows => defaultTargetPlatform == TargetPlatform.windows;
+  static bool get _mac => defaultTargetPlatform == TargetPlatform.macOS;
+  static String get _keys => _windows ? 'Alt+F8' : _mac ? '⇧⌘P' : 'Ctrl+Shift+P'; // l10n-ok: key names
 
   @override
   Widget build(BuildContext context) => widget._hidden ? const SizedBox.shrink() : CallbackShortcuts(
     bindings: {
-      _windows ? const SingleActivator(LogicalKeyboardKey.f8, alt: true) : const SingleActivator(LogicalKeyboardKey.keyP, control: true, shift: true): _toggle,
+      _windows
+          ? const SingleActivator(LogicalKeyboardKey.f8, alt: true)
+          : SingleActivator(LogicalKeyboardKey.keyP, control: !_mac, meta: _mac, shift: true): _toggle,
     },
     child: EInput(
       controller: widget.controller,
@@ -531,7 +535,7 @@ class _EPasswordInputState extends State<EPasswordInput> {
       textInputAction: widget.textInputAction,
       trailing: EIconButton(
         icon: _show ? EIcons.eyeOff : EIcons.eye,
-        label: '${_show ? 'Hide' : 'Show'} (${_windows ? 'Alt+F8' : 'Ctrl+Shift+P'})',
+        label: _show ? context.l10n.deskKitPasswordHide(_keys) : context.l10n.deskKitPasswordShow(_keys),
         tabStop: false,
         onPressed: _toggle,
       ),

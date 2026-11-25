@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import '../../../contact_note_text.dart' show contactNoteText;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -672,7 +673,7 @@ class _ContactRowState extends ConsumerState<_ContactRow> {
                     name: x.name,
                     address: x.address.isEmpty ? (e1On ? (x.epic1 ?? '') : '') : x.address,
                     addresses: e1On ? x.addresses : [?x.epicbox, ?x.http, ?x.tor],
-                    note: x.note,
+                    note: x.note == null ? null : contactNoteText(context.l10n, x.note!),
                     nameTrailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -942,7 +943,7 @@ class _ContactDetail extends ConsumerWidget {
           ),
         ],
         if (!noPayments) ...addressesCard,
-        if (x.note != null) ...[SizedBox(height: Sp.x5), Text(l.deskConNote, style: ts.label), SizedBox(height: Sp.x1), Text(x.note!, style: ts.body)],
+        if (x.note != null) ...[SizedBox(height: Sp.x5), Text(l.deskConNote, style: ts.label), SizedBox(height: Sp.x1), Text(contactNoteText(l, x.note!), style: ts.body)],
         // Pairing (RFC 0002): trust, Seal payments, Allow invoices, the relay, Remove pairing.
         if (pairPage) ...[SizedBox(height: Sp.x6), DeskPairingBlock(contact: x, pairing: pairing, pending: ref.watch(deskContactPendingProvider(x.id)))],
         // The compatibility line (trust policy): one sentence, never a badge.

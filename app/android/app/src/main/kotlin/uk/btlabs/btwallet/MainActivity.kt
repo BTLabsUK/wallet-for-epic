@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package uk.btlabs.btwallet
 
+import android.Manifest
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
@@ -21,6 +23,9 @@ private const val MAX_LINK_CHARS = 8192
 /** ClipDescription.EXTRA_IS_SENSITIVE (API 33), by value so older SDK levels compile. */
 private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
 
+/** The notification permission request (SendWaitService's notification). */
+private const val NOTIFY_REQUEST = 4102
+
 class MainActivity : FlutterFragmentActivity() {
     private var updater: AppUpdater? = null
     private var incomingChannel: MethodChannel? = null
@@ -37,6 +42,13 @@ class MainActivity : FlutterFragmentActivity() {
 
     /** The activity was recreated from saved state: its intent was handled before. */
     private var restored = false
+
+    /**
+     * A sent payment waits for its answer (lib/src/send_wait.dart): leaving the front starts
+     * SendWaitService, with these words for its notification.
+     */
+    private var sendWaiting = false
+    private var sendWaitArgs: Map<*, *>? = null
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         restored = savedInstanceState != null
@@ -118,6 +130,31 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                 } else {
                     result.notImplemented()
+                }
+            }
+        // A sent payment waits for the recipient's answer: keep the app running in the
+        // background while it does (SendWaitService.kt, lib/src/send_wait.dart).
+        MethodChannel(messenger, "epic_wallet/send_wait")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "prepare" -> {
+                        askNotificationsOnce()
+                        result.success(null)
+                    }
+                    "setWaiting" -> {
+                        val args = call.arguments as? Map<*, *>
+                        sendWaiting = args?.get("waiting") == true
+                        sendWaitArgs = args
+                        if (!sendWaiting) {
+                            SendWaitService.stop(this)
+                        } else if (!isResumedNow()) {
+                            // Dart heard of the send after the app left the front: Android 12+
+                            // refuses this start, older versions take it.
+                            startSendWait()
+                        }
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
                 }
             }
         // Back on Home: the app goes to the background, as Android 12+ does for a launcher's
@@ -233,6 +270,8 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onPause() {
         coverForRecents(true)
         clearExpiredClip(force = false)
+        // Still visible here, so Android allows the foreground service's start.
+        if (sendWaiting) startSendWait()
         super.onPause()
     }
 
@@ -240,6 +279,42 @@ class MainActivity : FlutterFragmentActivity() {
         super.onResume()
         coverForRecents(false)
         clearExpiredClip(force = false)
+        // In front again: the app runs anyway, the notification goes.
+        if (SendWaitService.running) SendWaitService.stop(this)
+    }
+
+    private fun isResumedNow(): Boolean =
+        lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+
+    /** Without the notification permission no service: the app keeps the time Android gives it. */
+    private fun startSendWait() {
+        if (!canNotify()) return
+        val args = sendWaitArgs
+        SendWaitService.start(
+            this,
+            args?.get("title") as? String,
+            args?.get("text") as? String,
+            args?.get("channel") as? String,
+            (args?.get("capMs") as? Number)?.toLong(),
+        )
+    }
+
+    private fun canNotify(): Boolean {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return false
+        val manager = getSystemService(NotificationManager::class.java) ?: return false
+        return manager.areNotificationsEnabled()
+    }
+
+    /** Android 13+: asks for the notification permission the first time a send waits, only once. */
+    private fun askNotificationsOnce() {
+        if (Build.VERSION.SDK_INT < 33) return
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val prefs = getSharedPreferences("wfe_send_wait", MODE_PRIVATE)
+        if (prefs.getBoolean("asked", false)) return
+        prefs.edit().putBoolean("asked", true).apply()
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFY_REQUEST)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -464,6 +539,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        // The Flutter engine goes with the activity: nothing would collect any more.
+        if (isFinishing) SendWaitService.stop(this)
         updater?.detach()
         updater = null
         networkWatch?.dispose()

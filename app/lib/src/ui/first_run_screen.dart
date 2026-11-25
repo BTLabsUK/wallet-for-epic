@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ import '../settings.dart';
 import '../tor_build.dart';
 import '../trust_ids.dart';
 import 'common.dart';
+import 'devices/link_setup_intro.dart';
 import 'help_screen.dart' show openHelp;
 import 'kit/kit_brand_tile.dart';
 import 'kit/kit_button.dart';
@@ -38,6 +40,9 @@ const Key firstRunCreateKey = ValueKey('first-run-create');
 
 /// The first-run screen's "Restore from a phrase" button, for tests and the tour.
 const Key firstRunRestoreKey = ValueKey('first-run-restore');
+
+/// The first-run screen's "Link to another device" card, for tests and the tour.
+const Key firstRunLinkKey = ValueKey('first-run-link');
 
 /// The first-run screen's "Tor only" row, for tests and the tour.
 const Key firstRunTorOnlyKey = ValueKey('first-run-tor-only');
@@ -131,7 +136,7 @@ class _ChoiceCard extends StatelessWidget {
     required this.title,
     required this.sub,
     required this.onTap,
-    required this.id,
+    this.id,
     this.primary = false,
   });
 
@@ -140,7 +145,8 @@ class _ChoiceCard extends StatelessWidget {
   final String title;
   final String sub;
   final VoidCallback? onTap;
-  final String id;
+  /// The card's stable test id; none for a card that has none yet.
+  final String? id;
   final bool primary;
 
   static TextStyle get titleStyle => KitType.button.copyWith(height: 1.25);
@@ -252,11 +258,15 @@ class _WelcomeBrand extends StatelessWidget {
 }
 
 class FirstRunScreen extends ConsumerStatefulWidget {
-  const FirstRunScreen({super.key, this.startCreating = false});
+  const FirstRunScreen({super.key, this.startCreating = false, this.openLinkIntro = false});
 
   /// From a screen that stands in for the choice: the PIN step at once, and its Back returns
   /// there.
   final bool startCreating;
+
+  /// Back from the restore in link mode: the intro of "Link to another device" over the
+  /// choice, whose Back shows the three cards.
+  final bool openLinkIntro;
 
   @override
   ConsumerState<FirstRunScreen> createState() => _FirstRunScreenState();
@@ -279,6 +289,11 @@ class _FirstRunScreenState extends ConsumerState<FirstRunScreen> {
   void initState() {
     super.initState();
     _creating = widget.startCreating;
+    if (widget.openLinkIntro) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_openLinkIntro());
+      });
+    }
   }
 
   @override
@@ -299,7 +314,15 @@ class _FirstRunScreenState extends ConsumerState<FirstRunScreen> {
     }
   }
 
-  Future<void> _go({required bool restore}) async {
+  /// "Link to another device": the intro first; its Continue goes on as Restore does, to the
+  /// phrase in link mode.
+  Future<void> _openLinkIntro() async {
+    if (_busy) return;
+    final go = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(builder: (_) => const LinkSetupIntro()));
+    if (go == true && mounted) await _go(restore: true, link: true);
+  }
+
+  Future<void> _go({required bool restore, bool link = false}) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
@@ -308,9 +331,9 @@ class _FirstRunScreenState extends ConsumerState<FirstRunScreen> {
       // A fresh install comes here from the launch before a wallet config is chosen (nothing
       // connects until the first step is answered): the launch chooses it, then opens the step.
       if (ref.read(walletConfigProvider) == null) {
-        _leave(LaunchScreen(start: restore ? FirstRunStart.restore : FirstRunStart.create));
+        _leave(LaunchScreen(start: link ? FirstRunStart.link : (restore ? FirstRunStart.restore : FirstRunStart.create)));
       } else if (restore) {
-        _leave(const RestoreScreen());
+        _leave(RestoreScreen(link: link));
       } else {
         setState(() => _creating = true);
       }
@@ -444,6 +467,7 @@ class _FirstRunScreenState extends ConsumerState<FirstRunScreen> {
       block = high(l.firstRunTitle, titleStyle, width - 8);
       block += 6 + high(l.phoneWelcomeBody, bodyStyle, width - 8) + _titleGap;
       block += card(l.firstRunCreate, l.deskOnbWelcomeCreateSub) + 10 + card(l.firstRunRestore, l.deskOnbWelcomeRestoreSub);
+      block += 10 + card(l.linkSetupTitle, l.linkSetupSub);
       if (torOffered) {
         // The row: [_torGap] above, the two lines 3 apart beside the switch, 52 at the least.
         final lines = width - 4 - 14 - Kit.switchWidth;
@@ -517,6 +541,15 @@ class _FirstRunScreenState extends ConsumerState<FirstRunScreen> {
                   sub: l.deskOnbWelcomeRestoreSub,
                   onTap: _busy ? null : () => _go(restore: true),
                   id: TrustIds.welcomeRestore,
+                ),
+                const SizedBox(height: 10),
+                _ChoiceCard(
+                  key: firstRunLinkKey,
+                  icon: KitIcons.devices,
+                  iconSize: 20,
+                  title: l.linkSetupTitle,
+                  sub: l.linkSetupSub,
+                  onTap: _busy ? null : _openLinkIntro,
                 ),
                 if (torOffered) ...[
                   const SizedBox(height: _torGap),

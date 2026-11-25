@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The merge of LEPIC's rows with the archive. Ported from the tests in
 // app/rust/src/core/history.rs; live rows are TxEntry values as lepicTxEntry makes them.
+import 'package:epic_wallet/src/history/domain_check_book.dart';
 import 'package:epic_wallet/src/history/merge.dart';
 import 'package:epic_wallet/src/history/meta_store.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -329,5 +330,21 @@ void main() {
     expect(merged, hasLength(2000));
     expect(merged.where((m) => m.note != null), hasLength(1000));
     expect(watch.elapsedMilliseconds, lessThan(1000));
+  });
+
+  test('a checkout payment reads posted once its paid-invoice record is', () {
+    final meta = Meta(
+      paidInvoices: {'s1': PaidInvoiceRec(status: InvoiceStatus.posted)},
+      domainChecks: DomainCheckBook(checkouts: {
+        's1': const CheckoutMark(domain: 'shop.example'),
+        's2': const CheckoutMark(domain: 'shop.example'),
+      }),
+    );
+    final rows = mergeHistory([
+      live(1, slateId: 's1', kind: TxKind.sent, status: TxStatus.awaitingRecipient),
+      live(2, slateId: 's2', kind: TxKind.sent, status: TxStatus.awaitingRecipient),
+    ], meta);
+    expect(byId(rows, 1).checkout?.posted, isTrue);
+    expect(byId(rows, 2).checkout?.posted, isFalse);
   });
 }

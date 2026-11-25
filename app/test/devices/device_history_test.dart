@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // The other devices' payments in history: a pending row from the notice, merged with the chain
 // check's "another wallet" row once spent, never shown twice; freed coins show nothing.
+import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart' show deskTx;
+import 'package:epic_wallet/src/desktop/data/models.dart' show TxState;
 import 'package:epic_wallet/src/devices/device_history.dart';
+import 'package:epic_wallet/src/devices/device_locks.dart';
 import 'package:epic_wallet/src/devices/device_model.dart';
+import 'package:epic_wallet/src/devices/device_wire.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -157,5 +161,29 @@ void main() {
     final book = DeviceBook(deviceId: 'a' * 32, deviceName: 'Phone', holds: [_hold('s1', [1], state: HoldState.spent).copyWith()]);
     final named = DeviceBook.fromJson({...book.toJson(), 'holds': [{...book.holds.single.toJson(), 'name': 'Old laptop'}]})!;
     expect(mergeDeviceHistory(const [], named).single.deviceName, 'Old laptop');
+  });
+
+  test('an epic1 link payment of the device reads as epic1, not as a file exchange', () {
+    // LEPIC lists an epic1 payment as a file exchange with no address: the notice says epic1.
+    final body = <String, Object?>{
+      'slateId': 'e1',
+      'inputs': [_c(1)],
+      'amount': '400000000',
+      'fee': '800000',
+      'method': 'file',
+      'epic1': 'link',
+    };
+    expect(noticeBodyValid(NoticeType.send, body), isTrue);
+    final held = holdFromSend(deviceId: _desk, deviceName: 'Desktop', body: body, own: {_c(1)}, now: DateTime.utc(2026, 11, 24))!;
+    final kept = HeldPayment.fromJson(held.toJson())!;
+    expect(kept.epic1Via, Epic1Via.link);
+    final row = mergeDeviceHistory(const [], _book([kept])).single;
+    expect(row.epic1Via, Epic1Via.link);
+    final tx = deskTx(row, tip: 1000, minConf: 10, fallbackId: -1);
+    expect(tx.byFile, isFalse);
+    expect(tx.state, TxState.waitingRecipient);
+    // An older notice, no key: as before.
+    final plain = holdFromSend(deviceId: _desk, deviceName: 'Desktop', body: {...body}..remove('epic1'), own: {_c(1)}, now: DateTime.utc(2026, 11, 24))!;
+    expect(plain.epic1Via, isNull);
   });
 }

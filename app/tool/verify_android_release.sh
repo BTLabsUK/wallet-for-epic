@@ -133,8 +133,9 @@ for apk in "$out_dir"/bt-wallet-$version-*.apk "$out_dir"/emulator/bt-wallet-$ve
   check "no Firebase config" $r
   # com.google.firebase.components was ML Kit's plumbing (no build has ML Kit since 26.10.24;
   # dist-check refuses it): only Firebase's app, messaging or a push service counts here.
-  grep -iE 'firebase|com\.google\.android\.c2dm|POST_NOTIFICATIONS' <<<"$manifest" | grep -qviE 'com\.google\.firebase\.components' && r=1 || r=0
-  check "no Firebase or notification entries in the manifest" $r
+  # POST_NOTIFICATIONS is the send-wait service's one notification (lib/src/send_wait.dart).
+  grep -iE 'firebase|com\.google\.android\.c2dm' <<<"$manifest" | grep -qviE 'com\.google\.firebase\.components' && r=1 || r=0
+  check "no Firebase or push entries in the manifest" $r
   dex="$(mktemp -d)"
   unzip -q "$apk" 'classes*.dex' -d "$dex"
   LC_ALL=C grep -aqiE 'com/google/firebase/(messaging|iid|installations|FirebaseApp)|firebase-messaging' "$dex"/classes*.dex && r=1 || r=0

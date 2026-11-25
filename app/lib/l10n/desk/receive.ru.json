@@ -38,5 +38,6 @@
   "deskRecvSignTitle": "Подписать файл платежа",
   "deskRecvOpen": "Открыть",
   "deskRecvFinalizeTitle": "Завершить по файлу ответа",
-  "deskRecvSwitchLabel": "{title}, приём"
+  "deskRecvSwitchLabel": "{title}, приём",
+  "deskRecvCodeSwitch": "Показанный адрес"
 }

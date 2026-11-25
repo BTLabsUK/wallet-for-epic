@@ -105,6 +105,30 @@
   "@deskSetAcctAutoLockHint": {
     "description": "Settings › Account › Security: the hint of the Auto-lock row (a minutes choice and an on/off switch)."
   },
+  "deskSetAcctPayPassword": "Ask for password on payments",
+  "@deskSetAcctPayPassword": {
+    "description": "Settings › Security: switch row title. On (the default), sends and invoice payments ask the wallet password."
+  },
+  "deskSetAcctPayPasswordHint": "Before each send or payment. This wallet only.",
+  "@deskSetAcctPayPasswordHint": {
+    "description": "Settings › Security: hint under the Ask for password on payments row."
+  },
+  "deskSetAcctPayOffTitle": "Pay without the password?",
+  "@deskSetAcctPayOffTitle": {
+    "description": "Title of the warning dialog when Ask for password on payments is turned off."
+  },
+  "deskSetAcctPayOffBody": "Anyone at this computer while the wallet is unlocked can send your EPIC. Unlocking still asks for the password.",
+  "@deskSetAcctPayOffBody": {
+    "description": "Body of the warning dialog when Ask for password on payments is turned off. Below it is the password field."
+  },
+  "deskSetAcctPayOffKeep": "Keep asking",
+  "@deskSetAcctPayOffKeep": {
+    "description": "Cancel button of the warning dialog: the switch stays on."
+  },
+  "deskSetAcctPayOffConfirm": "Turn off",
+  "@deskSetAcctPayOffConfirm": {
+    "description": "Confirm button of the warning dialog: payments stop asking the password."
+  },
   "deskSetAcctBackup": "Backup",
   "@deskSetAcctBackup": {
     "description": "Wallet settings: heading of the export and import rows."

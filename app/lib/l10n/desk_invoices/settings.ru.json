@@ -2,6 +2,5 @@
   "deskInvSetTitle": "Счета",
   "deskInvSetExpiry": "Срок оплаты",
   "deskInvSetExpiryHint": "Как долго можно оплатить выставленный счёт и как долго полученный счёт ждёт ответа. Не больше 48 часов.",
-  "deskInvSetHours": "{hours} ч",
-  "deskInvSetReceiveHint": "Попросите сопряжённый контакт заплатить вам или сохраните счёт в файл."
+  "deskInvSetHours": "{hours} ч"
 }

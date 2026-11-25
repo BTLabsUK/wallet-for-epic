@@ -58,14 +58,15 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
     HelpTopic(
       'start',
       '接收 EPIC',
-      '打开“接收”，复制 Epicbox 地址并发给付款方。付款会自动到账。',
+      '打开“接收”，复制 epic1 地址并发给付款方。付款会自动到账。',
       [
-        HelpBlock.p('Epicbox 地址是一串长代码，以 **@** 和 Epicbox 服务器名称结尾，例如 **…@${hostSettings.epicboxUse}**。它可以放心分享：别人需要它来付款，但无法用它拿走任何东西。'),
-        const HelpBlock.ol(['打开[[接收|Receive]]。', '复制地址发给付款方，或点 **显示二维码** 让付款方扫描。', '付款会自动出现在“活动”中。']),
+        const HelpBlock.p('epic1 地址是“接收”最先显示的代码，以 **epic1** 开头。它可以放心分享：别人需要它来付款，但无法用它拿走任何东西。'),
+        const HelpBlock.ol(['打开[[接收|Receive]]。', '复制 epic1 地址发给付款方，或让付款方扫描它的二维码。', '付款会自动出现在“活动”中。']),
         if (phone)
-          const HelpBlock.p('应用打开且节点已同步时才能接收。应用关闭期间发来的付款会像放在邮政信箱里一样在 Epicbox 服务器上等待，并在下次解锁时到账。')
+          const HelpBlock.p('应用打开且节点已同步时才能接收。应用关闭期间发来的付款会在信箱中等待（信箱是一种服务器，就像邮政信箱），并在下次解锁时到账。')
         else
-          const HelpBlock.p('解锁后，节点同步完成即自动开始接收。如果有人付款时钱包未打开，Epicbox 服务器会保存这笔付款，钱包在下次解锁时取回。'),
+          const HelpBlock.p('解锁后，节点同步完成即自动开始接收。如果有人付款时钱包未打开，信箱服务器会保存这笔付款，钱包在下次解锁时取回。'),
+        HelpBlock.p('**旧版 Epicbox 地址** 用于钱包无法向 epic1 地址付款的付款方。它是一串长代码，以 **@** 和 Epicbox 服务器名称结尾，例如 **…@${hostSettings.epicboxUse}**。${phone ? '“接收”在 epic1 地址下方一行显示它' : '“接收”在 **其他接收方式** 下显示它'}，前提是它的开关已打开（见“付款方式与发送默认设置”）。关闭 epic1 后，“接收”会改为显示 Epicbox 地址。'),
         HelpBlock.p('新付款在发送方钱包完成它之前显示 **等待发送方**，之后显示 **确认中**。经过 $confirmations 个确认后即可花费。'),
         if (!phone) ...[
           HelpBlock.p('地址旁边的**其他接收方式**包含链接方式。通过链接，发送方的钱包直接向这个钱包付款，中间没有服务器，但只在这个钱包打开时可用。那里的**设置**会打开$payPlace。'),
@@ -80,17 +81,18 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
     HelpTopic(
       'start',
       '向他人发送',
-      '打开“发送”，粘贴接收方的 Epicbox 地址，输入金额，核对手续费后发送。',
+      '打开“发送”，粘贴接收方的 epic1 地址，输入金额，核对手续费后发送。',
       [
         HelpBlock.ol(['打开[[发送|Send]]，粘贴接收方的地址，或选择一个联系人。', '输入金额。发送前会显示手续费。', phone ? '点 **继续**，检查无误后点 **发送 … EPIC**。' : '点 **确认**。**确认并发送** 会显示这笔付款：输入钱包密码，然后点 **发送 … EPIC**。']),
-        const HelpBlock.p('已配对的联系人在“发送”中有两个选项，详见“配对后的付款”；用配对选项付款会被密封。其他联系人则按公开 Epicbox 地址收款。'),
-        const HelpBlock.p('此时需要接收方的钱包回复（见“为什么一笔付款需要双方钱包？”）。通过 Epicbox 时，接收方不必在线：付款会一直等到接收方的钱包打开。在此期间，所用的币会被锁定，因此无法被花费两次。'),
+        const HelpBlock.p('接收方的 epic1 地址以 **epic1** 开头，接收方在“接收”中最先看到它。如果接收方的钱包无法通过 epic1 地址收款，接收方会改为提供 **旧版 Epicbox 地址**：一串长代码，以 **@** 和 Epicbox 服务器名称结尾。向它发送需要打开“旧版 Epicbox 地址”开关（见“付款方式与发送默认设置”）。'),
+        const HelpBlock.p('已配对的联系人在“发送”中有两个选项，详见“配对后的付款”；用配对选项付款会被密封。其他联系人则按为其保存的 epic1 或 Epicbox 地址收款。'),
+        const HelpBlock.p('此时需要接收方的钱包回复（见“为什么一笔付款需要双方钱包？”）。接收方不必在线：发往 epic1 地址的付款在信箱中等待，发往 Epicbox 地址的付款在 Epicbox 服务器上等待，直到接收方的钱包打开。在此期间，所用的币会被锁定，因此无法被花费两次。'),
         HelpBlock.p('收到回复后，钱包会自动完成付款并广播到网络。经过 $confirmations 个确认后付款即为最终。'),
         HelpBlock.p('**没有回复？** 状态会显示 **等待接收方**。请接收方打开钱包。如果一直没有回复，请在 $cancelPlace 取消付款以解锁币。无人回复的付款会在大约一天后自动取消。'),
         if (phone)
-          HelpBlock.p('发送需要已同步的节点。Epicbox 地址还需要 Epicbox 服务器有响应；链接地址（${tor ? 'http 或 .onion' : 'http'}）需要接收方的钱包在那一刻处于打开且可访问的状态。')
+          HelpBlock.p('发送需要已同步的节点。epic1 地址还需要信箱服务器有响应，旧版 Epicbox 地址则需要 Epicbox 服务器有响应；链接地址（${tor ? 'http 或 .onion' : 'http'}）需要接收方的钱包在那一刻处于打开且可访问的状态。')
         else
-          HelpBlock.p('发送需要已同步的节点。Epicbox 地址还需要开启 Epicbox 接收；链接地址（${tor ? 'http 或 .onion' : 'http'}）需要接收方的钱包在那一刻处于打开且可访问的状态。'),
+          HelpBlock.p('发送需要已同步的节点。epic1 地址还需要信箱服务器有响应，旧版 Epicbox 地址则需要开启 Epicbox 接收；链接地址（${tor ? 'http 或 .onion' : 'http'}）需要接收方的钱包在那一刻处于打开且可访问的状态。'),
       ],
       id: HelpId.send,
     ),
@@ -137,10 +139,11 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
     HelpTopic(
         'start',
         '地址是什么样的',
-        tor ? 'Epicbox 地址以 es 开头，以 @ 和服务器名称结尾。链接地址是网址，或以 .onion 结尾。' : 'Epicbox 地址以 es 开头，以 @ 和服务器名称结尾。链接地址是网址。',
+        tor ? 'epic1 地址以 epic1 开头。旧版 Epicbox 地址以 es 开头，以 @ 和服务器名称结尾。链接地址是网址，或以 .onion 结尾。' : 'epic1 地址以 epic1 开头。旧版 Epicbox 地址以 es 开头，以 @ 和服务器名称结尾。链接地址是网址。',
         [
           HelpBlock.ul([
-            '**Epicbox**：约 52 个字符，以 **es** 开头，然后是 **@** 和服务器，例如 **esXXXX…XXXX@${hostSettings.epicboxUse}**。默认方式；接收方可以不在线。',
+            '**epic1**：以 **epic1** 开头，是“接收”最先显示的地址。默认方式；接收方可以不在线。',
+            '**旧版 Epicbox 地址**：约 52 个字符，以 **es** 开头，然后是 **@** 和服务器，例如 **esXXXX…XXXX@${hostSettings.epicboxUse}**。用于无法通过 epic1 地址收款的钱包；接收方可以不在线。',
             if (tor)
               '**链接 · HTTP** 和 **链接 · Tor**：接收方自己的钱包，且此刻处于打开状态。**http://host:${appConfig.httpListenPort}** 这样的网址走“链接 · HTTP”；以 **.onion** 结尾、共 56 个字符的 Tor 地址走“链接 · Tor”，经由 Tor 发送。'
             else
@@ -180,8 +183,8 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
       '没有地址，也没有金额：只有网络能够验证、却看不出是谁和多少的币记录。',
       [
         const HelpBlock.p('在许多区块链上，任何人都能查到一个地址，看到它的余额和历史。Epic Cash 不同：'),
-        HelpBlock.ul(['**区块链上没有地址。** Epicbox 地址只告诉 Epicbox 服务器把消息送到哪里，从不写入区块链。', '**区块链上没有金额。** 金额通过密码学隐藏，网络仍能验证没有凭空造出币。', '**留言和备注不上链。** 付款附带的留言只发给对方钱包。备注、联系人和钱包名称保存在$device上。']),
-        HelpBlock.p('没有隐藏的是：节点和 Epicbox 服务器能看到钱包的 IP 地址，公共节点能看到钱包查询了哪些输出。${tor ? '选择 **仅 Tor** 时，钱包经由 Tor 连接节点和 Epicbox 服务器。' : ''}VPN 可以隐藏 IP 地址。'),
+        HelpBlock.ul(['**区块链上没有地址。** epic1 或 Epicbox 地址只告诉服务器把消息送到哪里，从不写入区块链。', '**区块链上没有金额。** 金额通过密码学隐藏，网络仍能验证没有凭空造出币。', '**留言和备注不上链。** 付款附带的留言只发给对方钱包。备注、联系人和钱包名称保存在$device上。']),
+        HelpBlock.p('没有隐藏的是：节点、信箱服务器和 Epicbox 服务器能看到钱包的 IP 地址，公共节点能看到钱包查询了哪些输出。${tor ? '选择 **仅 Tor** 时，钱包与它们的连接都经由 Tor。' : ''}VPN 可以隐藏 IP 地址。'),
       ],
       id: HelpId.privacy,
     ),
@@ -499,13 +502,15 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
     ),
     const HelpTopic(
       'trouble',
-      '另一个钱包的付款',
-      '本钱包自己没有发出或收到的付款：同一助记词正在另一个钱包中使用。',
+      '来自另一台设备的付款',
+      '本设备没有自己发出或收到的付款：另一台设备上有这个钱包。',
       [
-        HelpBlock.p('标有**从另一台设备发送**或**由另一台设备收到**的一行，是使用相同助记词的另一个钱包的付款。区块链显示这些币已被花掉或收到，所以本钱包列出了它。'),
-        HelpBlock.p('金额是离开本钱包的数额（已扣除退回的找零），或收到的数额。这里不知道对方和手续费。'),
-        HelpBlock.p('**如果没有其他钱包使用这个助记词**，请先换一个节点核对：切换到另一个节点并使用“重新核对余额”。节点在响应中漏掉某些币时，会让它们看起来已被花掉。如果仍显示已花掉，可能有别人知道助记词：请把 EPIC 转到使用新助记词的新钱包。'),
-        HelpBlock.p('**发送失败并提示“节点显示这些币已被花掉，而本钱包没有花它们。很可能是另一个使用同一助记词的钱包花掉的。”**时，该付款已被释放。钱包会刷新；余额正确后再发送。'),
+        HelpBlock.p('标有**从另一台设备发送**或**在另一台设备上收到**的一行，是在另一台装有此钱包的设备上发出或收到的付款，例如在手机或第二台电脑上恢复的这个钱包。网络显示这些币已被花掉或收到，所以本设备列出了它。'),
+        HelpBlock.p('这里只知道金额。对于发出的付款，金额包含手续费。付给了谁，只有发出付款的设备知道。关联这两台设备，即可互相看到对方付款的详情：见“关联设备的工作方式”。'),
+        HelpBlock.p('**没有其他设备装有这个钱包？**请先换一个节点核对：切换到另一个节点并使用“重新核对余额”。节点在响应中漏掉某些币时，会让它们看起来已被花掉。如果这笔付款仍然显示，可能有别人知道助记词：请把 EPIC 转到使用新助记词的新钱包。'),
+        HelpBlock.h('面向高级用户', anchor: ''),
+        HelpBlock.p('钱包通过把自己的币与区块链核对来找到这些付款。金额是离开本钱包的数额（已扣除退回的找零），或收到的数额。'),
+        HelpBlock.p('**发送失败并提示“节点显示这些币已被花掉，而此设备没有花它们。很可能是另一台装有此钱包的设备花掉的。”**时，该付款已被释放。钱包会刷新；余额正确后再发送。'),
       ],
       id: HelpId.otherWallet,
     ),
@@ -569,6 +574,6 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
         ]),
       ],
     ], id: HelpId.settingsFile),
-    ...deviceHelpTopics('zh', phone: phone),
+    ...deviceHelpTopics('zh'),
   ];
 }

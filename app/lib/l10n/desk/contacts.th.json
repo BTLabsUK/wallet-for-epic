@@ -64,5 +64,6 @@
   "deskConJoinDesc": "ใส่รหัสผ่านของกระเป๋าเงินอื่นที่ใช้สมุดที่อยู่นี้",
   "deskConJoinWallet": "กระเป๋าเงิน",
   "deskConJoinPassword": "รหัสผ่าน",
-  "deskConJoinDone": "เปิดสมุดที่อยู่แล้ว"
+  "deskConJoinDone": "เปิดสมุดที่อยู่แล้ว",
+  "deskConBtLabsNote": "BT Labs ผู้สร้างกระเป๋าเงินนี้"
 }

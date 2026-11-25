@@ -230,9 +230,9 @@
   "@deskSetGrpLinkedDevice": {
     "description": "Settings: heading of the “Linked device” group of rows (on its page and over search results)."
   },
-  "deskSetGrpSync": "Sync",
+  "deskSetGrpSync": "Sharing",
   "@deskSetGrpSync": {
-    "description": "Settings: heading of the “Sync” group of rows (on its page and over search results)."
+    "description": "Settings: heading of the “Sharing” group of rows (on its page and over search results)."
   },
   "deskSetGrpConnection": "Connection",
   "@deskSetGrpConnection": {
@@ -378,6 +378,10 @@
   "@deskSetSynAutolock": {
     "description": "Settings search: other words that find the “Auto-lock” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
   },
+  "deskSetSynPayPassword": "pin, password, confirm, send, pay, approve, without password",
+  "@deskSetSynPayPassword": {
+    "description": "Settings search: other words that find the “Ask for password on payments” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
+  },
   "deskSetRowEpicboxHint": "Pay and get paid through an Epicbox server. Most payments go this way. All wallets.",
   "@deskSetRowEpicboxHint": {
     "description": "Settings row “Epicbox”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
@@ -502,11 +506,11 @@
   "@deskSetSynDeviceName": {
     "description": "Settings search: other words that find the “This device” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
   },
-  "deskSetRowLinkDeviceHint": "This wallet on two devices: each shows the other’s payments.",
+  "deskSetRowLinkDeviceHint": "Use this wallet on two devices. Pay from either one; both show every payment.",
   "@deskSetRowLinkDeviceHint": {
     "description": "Settings row “Link a device”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
   },
-  "deskSetRowLinkDeviceInfo": "One device can be linked. Linked devices share which coins they are spending, so each normally picks different coins. If both spend the same coin, one payment goes through and the other fails.",
+  "deskSetRowLinkDeviceInfo": "Both devices need the same wallet, set up with the same recovery phrase. One other device can be linked.",
   "@deskSetRowLinkDeviceInfo": {
     "description": "Settings row “Link a device”: the longer explanation behind its ⓘ (searched too)."
   },
@@ -514,13 +518,13 @@
   "@deskSetSynLinkDevice": {
     "description": "Settings search: other words that find the “Link a device” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
   },
-  "deskSetRowPauseSyncHint": "Notices wait on the servers while paused.",
+  "deskSetRowPauseSyncHint": "For now, new payments do not show on the other device.",
   "@deskSetRowPauseSyncHint": {
-    "description": "Settings row “Pause sync”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
+    "description": "Settings row “Pause sharing”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
   },
-  "deskSetSynPauseSync": "sync, pause, linked",
+  "deskSetSynPauseSync": "sync, pause, linked, sharing",
   "@deskSetSynPauseSync": {
-    "description": "Settings search: other words that find the “Pause sync” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
+    "description": "Settings search: other words that find the “Pause sharing” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
   },
   "deskSetSynTheme": "dark mode, light mode, colour, color, night",
   "@deskSetSynTheme": {

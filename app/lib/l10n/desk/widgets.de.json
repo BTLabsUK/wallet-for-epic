@@ -113,5 +113,7 @@
   "deskHttpLocalTitle": "Lokales Netzwerk",
   "deskHttpLocalSwitch": "Im lokalen Netzwerk empfangen",
   "deskHttpPublicTitle": "Internet",
-  "deskHttpPublicNote": "Für Wallets im Internet. Der Router muss Port {port} an diesen Computer weiterleiten."
+  "deskHttpPublicNote": "Für Wallets im Internet. Der Router muss Port {port} an diesen Computer weiterleiten.",
+  "deskKitPasswordShow": "Passwort anzeigen ({keys})",
+  "deskKitPasswordHide": "Passwort verbergen ({keys})"
 }

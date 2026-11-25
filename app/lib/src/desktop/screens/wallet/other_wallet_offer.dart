@@ -10,12 +10,15 @@ import '../../desk_l10n.dart';
 import '../devices/link_offer.dart';
 
 class DeskSentFromOtherWalletOffer extends StatelessWidget {
-  const DeskSentFromOtherWalletOffer({super.key, this.incoming = false});
+  const DeskSentFromOtherWalletOffer({super.key, this.incoming = false, this.thirdInstall = false});
 
   /// The row is a payment another wallet received, not one it sent.
   final bool incoming;
 
+  /// The linked device said the payment is none of its own ([Tx.thirdInstall]).
+  final bool thirdInstall;
+
   @override
   Widget build(BuildContext context) =>
-      DeskLinkOffer(text: incoming ? context.l10n.deskDevOfferReceived : context.l10n.offerLinkOtherWallet);
+      DeskLinkOffer(text: incoming ? context.l10n.deskDevOfferReceived : context.l10n.offerLinkOtherWallet, thirdInstall: thirdInstall);
 }

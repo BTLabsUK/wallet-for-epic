@@ -42,7 +42,9 @@ String deskInPersonReviewTitle(BuildContext context, InPersonStage stage) =>
     stage == InPersonStage.send ? context.l10n.deskIpReceiveTitle : context.l10n.deskIpPayRequestTitle;
 
 /// Checks the wallet password before [password] spends; the error to show, or null.
+/// With Ask for password on payments off for this wallet, no check and no error.
 Future<String?> deskInPersonPasswordError(WidgetRef ref, AppLocalizations l, String password) async {
+  if (!ref.read(deskAsksPayPasswordProvider)) return null;
   if (password.isEmpty) return l.deskInvPayerEnterPassword;
   if (!await ref.read(deskApiProvider).checkPassword(password)) return l.deskInvPayerWrongPassword;
   return null;
@@ -290,7 +292,7 @@ class _DeskInPersonCodeDialogState extends ConsumerState<DeskInPersonCodeDialog>
           ],
         ],
       ),
-      foot: !_send
+      foot: !_send || !ref.watch(deskAsksPayPasswordProvider)
           ? null
           : EField(
               label: l.deskInvPayerPassword,
@@ -652,7 +654,7 @@ class _DeskInPersonReviewDialogState extends ConsumerState<DeskInPersonReviewDia
           ],
         ],
       ),
-      foot: !_pay
+      foot: !_pay || !ref.watch(deskAsksPayPasswordProvider)
           ? null
           : EField(
               label: l.deskInvPayerPassword,

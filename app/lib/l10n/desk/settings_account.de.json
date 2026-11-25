@@ -23,6 +23,12 @@
   "deskSetAcctFolderNotFound": "Ordner nicht gefunden",
   "deskSetAcctCopyPath": "Pfad kopieren: {title}",
   "deskSetAcctAutoLockHint": "Sperrt die Wallet nach dieser Zeit ohne Tastendruck oder Mausbewegung. Bei „Nie“ sperrt nur „Wallet sperren“. Alle Wallets.",
+  "deskSetAcctPayPassword": "Passwort bei Zahlungen abfragen",
+  "deskSetAcctPayPasswordHint": "Vor jedem Senden und jeder Zahlung. Nur diese Wallet.",
+  "deskSetAcctPayOffTitle": "Ohne Passwort bezahlen?",
+  "deskSetAcctPayOffBody": "Wer bei entsperrter Wallet an diesem Computer sitzt, kann Ihre EPIC senden. Zum Entsperren wird weiterhin das Passwort abgefragt.",
+  "deskSetAcctPayOffKeep": "Weiter abfragen",
+  "deskSetAcctPayOffConfirm": "Ausschalten",
   "deskSetAcctBackup": "Sicherung",
   "deskSetAcctBalance": "Guthaben",
   "deskSetAcctRemove": "Entfernen"

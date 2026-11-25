@@ -98,5 +98,9 @@
   "deskTxLess": "Mniej",
   "deskTxNowConfirmedBlock": "{confirmations, plural, one{Potwierdzona, {confirmations} potwierdzenie · blok {block}.} few{Potwierdzona, {confirmations} potwierdzenia · blok {block}.} many{Potwierdzona, {confirmations} potwierdzeń · blok {block}.} other{Potwierdzona, {confirmations} potwierdzenia · blok {block}.}}",
   "deskTxCancelOutgoingViaBody": "{amount} EPIC {via}. Nic jeszcze nie zapłacono: anulowanie jest bezpłatne i pewne.",
-  "deskTxCancelNotPostedViaBody": "{amount} EPIC {via}. Ta płatność wciąż może przejść później."
+  "deskTxCancelNotPostedViaBody": "{amount} EPIC {via}. Ta płatność wciąż może przejść później.",
+  "deskTxFactCoinsUsed": "Pobrano z salda",
+  "deskTxFactReturned": "Wróciło do salda",
+  "deskTxNowCancelledSend": "Monety wróciły do salda. Nic nie zostało zapłacone.",
+  "deskTxStatusCancelledReturned": "Anulowana · monety wróciły"
 }

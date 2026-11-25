@@ -95,6 +95,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       hasWallets ? go() : _enter(go);
     });
     void toRestore() => nav.go(DeskRoute.restore);
+    void toLink() => nav.go(DeskRoute.linkIntro);
     final create = _Door(
       key: const ValueKey('door-create'),
       semanticsId: TrustIds.welcomeCreate,
@@ -112,6 +113,14 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       text: l.deskOnbWelcomeRestoreSub,
       icon: EIcons.refresh,
       onTap: hasWallets ? toRestore : () => _enter(toRestore),
+    );
+    // Third of four: the wallet from another device comes by its phrase, like Restore, then links.
+    final link = _Door(
+      key: const ValueKey('door-link'),
+      title: l.linkSetupTitle,
+      text: l.linkSetupSub,
+      icon: EIcons.devices,
+      onTap: hasWallets ? toLink : () => _enter(toLink),
     );
     final import = _Door(
       key: const ValueKey('door-import'),
@@ -151,6 +160,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
               create,
               SizedBox(height: gap),
               restore,
+              SizedBox(height: gap),
+              link,
               SizedBox(height: gap),
               import,
               if (flow.testNet) ...[
@@ -211,6 +222,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
         create,
         SizedBox(height: gap),
         restore,
+        SizedBox(height: gap),
+        link,
         SizedBox(height: gap),
         import,
         // Niche, so under the doors and quiet.
@@ -379,9 +392,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
 /// A way in: a card with its glyph on a tile, the title, one line, an arrow. The [main] one
 /// (Create) is larger, wears the brand's tint and holds the only gold tile.
 class _Door extends StatefulWidget {
-  const _Door({super.key, required this.semanticsId, required this.title, required this.text, required this.icon, required this.onTap, this.main = false});
+  const _Door({super.key, this.semanticsId, required this.title, required this.text, required this.icon, required this.onTap, this.main = false});
 
-  final String semanticsId;
+  /// The stable test id; none for a door the driver tests do not use.
+  final String? semanticsId;
   final String title;
   final String text;
   final IconData icon;

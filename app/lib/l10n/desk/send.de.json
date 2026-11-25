@@ -151,5 +151,7 @@
   "deskSendPickChoose": "Wählen",
   "deskSendPickKeyMove": "Auswählen",
   "deskSendPickKeySend": "An die Auswahl senden",
-  "deskSendPickKeyTake": "Auswahl übernehmen"
+  "deskSendPickKeyTake": "Auswahl übernehmen",
+  "deskSendAvailableIn": "{amount} EPIC können in ca. {minutes} Min. gesendet werden.",
+  "deskSendAvailableInHidden": "Ein Teil des Guthabens kann in ca. {minutes} Min. gesendet werden."
 }

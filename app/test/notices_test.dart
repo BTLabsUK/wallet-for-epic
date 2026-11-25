@@ -1272,4 +1272,34 @@ void main() {
       await _closeDialog(tester);
     });
   });
+
+  testWidgets('a notice built from words follows a language switch', (tester) async {
+    Widget app(Locale locale) => ProviderScope(
+      child: MaterialApp(
+        locale: locale,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: buildWalletTheme(protocolLight, Brightness.light),
+        home: const _Home(),
+      ),
+    );
+    await tester.pumpWidget(app(const Locale('en')));
+    final c = ProviderScope.containerOf(tester.element(find.byType(_Home)));
+    c.notices.show(
+      _l.phoneTourOffer,
+      level: NoticeLevel.info,
+      persistent: true,
+      words: (l) => (text: l.phoneTourOffer, title: null, action: l.phoneTourOfferShow, secondary: l.pairNotNow),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(_l.phoneTourOffer), findsOneWidget);
+    final pl = lookupAppLocalizations(const Locale('pl'));
+    expect(pl.phoneTourOffer, isNot(_l.phoneTourOffer));
+    await tester.pumpWidget(app(const Locale('pl')));
+    await tester.pumpAndSettle();
+    expect(find.text(pl.phoneTourOffer), findsOneWidget);
+    expect(find.text(_l.phoneTourOffer), findsNothing);
+    c.notices.clear();
+    await tester.pumpAndSettle();
+  });
 }

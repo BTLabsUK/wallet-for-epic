@@ -154,26 +154,36 @@ Future<void> _openDeviceInvite(BuildContext context, InviteLink link) =>
 Future<void> openLinkDevice(BuildContext context, WidgetRef ref, {String? code}) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LinkDeviceScreen(code: code)));
 
-/// The quiet offer: one line and Link a device, with the Experimental badge. Shown where the
+/// The quiet offer: one line and Link a device, with the Experiment badge. Shown where the
 /// problem linking solves shows (the end of a restore, a payment from another device), and only
 /// while Linked devices is on (it is unless the user turned it off). With a device linked
-/// already, a third device holds this wallet: the line says so, with the way to Linked devices.
+/// already, a payment's offer shows only for one the linked device said is none of its own
+/// ([thirdInstall]): a third device holds this wallet, and the line says so, with the way to
+/// Linked devices.
 class LinkDeviceOffer extends ConsumerWidget {
-  const LinkDeviceOffer({super.key, required this.text});
+  const LinkDeviceOffer({super.key, required this.text, this.thirdInstall});
 
   final String text;
+
+  /// For the details of a payment another install made: whether the linked device said it is
+  /// none of its payments. Null elsewhere.
+  final bool? thirdInstall;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final t = context.tokens;
     if (!ref.watch(linkedDevicesOnProvider)) return const SizedBox.shrink();
-    final linked = ref.watch(phoneDevices.devices).isNotEmpty;
+    final devices = ref.watch(phoneDevices.devices);
+    final linked = devices.isNotEmpty;
+    // With a device linked, only a payment the linked device disowned shows the offer: the end of
+    // a restore, or a payment it has not answered for yet, offers nothing.
+    if (linked && thirdInstall != true) return const SizedBox.shrink();
     return Column(
       key: const ValueKey('link-device-offer'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(linked ? l.offerLinkThird : text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: t.dim)),
+        Text(linked ? l.offerLinkThird(devices.first.name) : text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: t.dim)),
         const SizedBox(height: 6),
         Wrap(
           spacing: 8,
@@ -187,7 +197,7 @@ class LinkDeviceOffer extends ConsumerWidget {
                   ? Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LinkedDevicesScreen()))
                   : openLinkDevice(context, ref),
             ),
-            EBadge(l.advExperimental),
+            EBadge(l.settingsExperimentTag),
           ],
         ),
       ],

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The status-bar icon of the "Waiting for payment answer" notification (SendWaitService.kt):
+     the mark of ic_launcher_monochrome.xml, cropped to its shape. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <group android:translateX="-34" android:translateY="-34.6">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M46.833,42.907L54.001,38.768L61.17,42.907L61.17,46.334L54.001,42.195L46.833,46.334z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M38.893,42.424L46.261,46.678L47.819,51.004L40.451,46.75z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M69.109,42.424L61.741,46.678L60.183,51.004L67.552,46.75z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M48.261,51.506L54.001,54.82L59.742,51.506L58.184,55.832L54.001,58.247L49.818,55.832z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M35.694,48.821L43.748,53.471L45.306,57.798L37.252,53.147z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M72.308,48.821L64.254,53.471L62.697,57.798L70.75,53.147z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M45.348,58.246L49.803,60.818L54.001,58.394L58.2,60.818L62.655,58.246L61.097,62.572L58.2,64.245L54.001,61.822L49.803,64.245L46.905,62.572z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M49.974,64.7L54.001,67.025L58.028,64.7L56.47,69.027L54.001,70.452L51.532,69.027z" />
+    </group>
+</vector>

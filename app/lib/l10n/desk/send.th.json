@@ -151,5 +151,7 @@
   "deskSendPickChoose": "เลือก",
   "deskSendPickKeyMove": "เลือก",
   "deskSendPickKeySend": "ส่งถึงรายการที่เลือก",
-  "deskSendPickKeyTake": "ใช้รายการที่เลือก"
+  "deskSendPickKeyTake": "ใช้รายการที่เลือก",
+  "deskSendAvailableIn": "ส่ง {amount} EPIC ได้ในอีกประมาณ {minutes} นาที",
+  "deskSendAvailableInHidden": "ส่งยอดคงเหลือบางส่วนได้ในอีกประมาณ {minutes} นาที"
 }

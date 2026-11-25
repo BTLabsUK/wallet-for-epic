@@ -31,6 +31,10 @@ enum CancelReason {
   /// The node refused every post of it until its cutoff. Its coins are spendable again.
   expiryRefused,
 
+  /// A chain reorganisation took its inputs and they did not come back within the wait. Its
+  /// coins are spendable again and LEPIC corrected the balance.
+  expiryReorged,
+
   /// The recipient's answer came at or too near the 14-day limit, so it was cancelled
   /// instead of finished.
   lateAnswer,
@@ -1555,8 +1559,24 @@ enum DeviceEnding {
   expired,
 }
 
-/// The amount a transaction moved, excluding the fee, and whether it left the wallet.
+/// A payment from this wallet to itself, both sides one row: who paid and who collected it.
+class TxMove {
+  const TxMove({required this.amount, this.from, this.to});
+
+  /// What went from one side to the other. The wallet is short only the fee.
+  final BigInt amount;
+
+  /// The linked device that paid it; null when this device did.
+  final String? from;
+
+  /// The linked device that collected it; null when this device did.
+  final String? to;
+}
+
+/// The amount a transaction moved, excluding the fee, and whether it left the wallet. A move
+/// between the wallet's own sides ([TxEntry.move]) left only its fee.
 ({BigInt amount, bool outgoing}) txAmount(TxEntry tx) {
+  if (tx.move != null) return (amount: tx.fee ?? BigInt.zero, outgoing: true);
   final net = tx.amountCredited - tx.amountDebited;
   if (!net.isNegative) return (amount: net, outgoing: false);
   final sent = -net - (tx.fee ?? BigInt.zero);
@@ -1616,6 +1636,15 @@ class TxEntry {
 
   /// The linked device that made this send, for a row of [TxOrigin.linkedDevice]; null else.
   final String? deviceName;
+
+  /// For a row of [TxOrigin.otherWallet] while a device is linked: the linked device said these
+  /// coins are none of its payments, so a third install of the wallet spent or received them.
+  /// False while it has not said so: such a row is most likely the linked device's.
+  final bool thirdInstall;
+
+  /// A payment from this wallet to itself shown as one row ([foldMoves]): its own epic1 link
+  /// paid and collected, by this device or the linked one. Null for any other row.
+  final TxMove? move;
 
   /// A mining reward's output lock height, read from the output once known; null for other
   /// kinds, and until the output is read. Spendable from the block at this height on.
@@ -1699,6 +1728,10 @@ class TxEntry {
   /// For a row a scan found with no record ([TxSource.restored]): which scan, when LEPIC says.
   /// Null for other rows and for entries stored before LEPIC recorded it.
   final TxFoundDuring? foundDuring;
+
+  /// Live state, never stored in the history file: a chain reorganisation touched this
+  /// transaction ([TxChainReplaced]). Null for an ended one and when LEPIC reports none.
+  final TxChainReplaced? chainReplaced;
 
   /// False when [timeUnix] is the time of the scan, not of the output's block (LEPIC could
   /// not read the block header). True for every other row.
@@ -1785,6 +1818,8 @@ class TxEntry {
     required this.outputCommits,
     this.counterparty,
     this.deviceName,
+    this.thirdInstall = false,
+    this.move,
     this.rewardLockHeight,
     this.deviceEnding,
     this.deviceWhy,
@@ -1807,6 +1842,7 @@ class TxEntry {
     this.cancelReason,
     this.flow = TxFlow.payment,
     this.foundDuring,
+    this.chainReplaced,
     this.datedByBlock = true,
     this.senderReportedPostedAtUnix,
     this.senderReportedCancelledAtUnix,
@@ -1846,6 +1882,8 @@ class TxEntry {
     outputCommits: outputCommits,
     counterparty: counterparty,
     deviceName: name,
+    thirdInstall: thirdInstall,
+    move: move,
     rewardLockHeight: rewardLockHeight,
     deviceEnding: deviceEnding,
     deviceWhy: deviceWhy,
@@ -1868,6 +1906,7 @@ class TxEntry {
     cancelReason: cancelReason,
     flow: flow,
     foundDuring: foundDuring,
+    chainReplaced: chainReplaced,
     datedByBlock: datedByBlock,
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
@@ -1906,6 +1945,8 @@ class TxEntry {
     outputCommits: outputCommits,
     counterparty: counterparty,
     deviceName: deviceName,
+    thirdInstall: thirdInstall,
+    move: move,
     rewardLockHeight: rewardLockHeight,
     deviceEnding: deviceEnding,
     deviceWhy: deviceWhy,
@@ -1928,12 +1969,148 @@ class TxEntry {
     cancelReason: cancelReason,
     flow: flow,
     foundDuring: foundDuring,
+    chainReplaced: chainReplaced,
     datedByBlock: datedByBlock,
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
     receiverDeclinedAtUnix: receiverDeclinedAtUnix,
     unansweredAtUnix: unansweredAtUnix,
     pairingId: pairing,
+    origin: origin,
+    spentCommits: spentCommits,
+    unverified: unverified,
+    epic1Via: epic1Via,
+    checkout: checkout,
+    sentPlain: sentPlain,
+    delivery: delivery,
+    nodePost: nodePost,
+  );
+
+  /// This row as one a third install of the wallet made ([thirdInstall]).
+  TxEntry withThirdInstall() => TxEntry(
+    key: key,
+    id: id,
+    slateId: slateId,
+    kind: kind,
+    status: status,
+    source: source,
+    createdAtUnix: createdAtUnix,
+    timeUnix: timeUnix,
+    confirmed: confirmed,
+    blockHeight: blockHeight,
+    blockTimeUnix: blockTimeUnix,
+    amountCredited: amountCredited,
+    amountDebited: amountDebited,
+    fee: fee,
+    numInputs: numInputs,
+    numOutputs: numOutputs,
+    kernelExcess: kernelExcess,
+    outputCommits: outputCommits,
+    counterparty: counterparty,
+    deviceName: deviceName,
+    thirdInstall: true,
+    move: move,
+    rewardLockHeight: rewardLockHeight,
+    deviceEnding: deviceEnding,
+    deviceWhy: deviceWhy,
+    transport: transport,
+    note: note,
+    label: label,
+    manualFields: manualFields,
+    manualEditedAtUnix: manualEditedAtUnix,
+    messages: messages,
+    ttlCutoffHeight: ttlCutoffHeight,
+    cancellable: cancellable,
+    repostable: repostable,
+    undelivered: undelivered,
+    posting: posting,
+    statusDetail: statusDetail,
+    recoverable: recoverable,
+    recovery: recovery,
+    relayCancellable: relayCancellable,
+    finalizedAtUnix: finalizedAtUnix,
+    cancelReason: cancelReason,
+    flow: flow,
+    foundDuring: foundDuring,
+    chainReplaced: chainReplaced,
+    datedByBlock: datedByBlock,
+    senderReportedPostedAtUnix: senderReportedPostedAtUnix,
+    senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
+    receiverDeclinedAtUnix: receiverDeclinedAtUnix,
+    unansweredAtUnix: unansweredAtUnix,
+    pairingId: pairingId,
+    origin: origin,
+    spentCommits: spentCommits,
+    unverified: unverified,
+    epic1Via: epic1Via,
+    checkout: checkout,
+    sentPlain: sentPlain,
+    delivery: delivery,
+    nodePost: nodePost,
+  );
+
+  /// This row as [to], a payment from this wallet to itself: its other side's [credited] and
+  /// [outputs] folded in, so it moves only the fee ([foldMoves]).
+  TxEntry withMove(TxMove to, {required BigInt credited, required List<String> outputs}) =>
+      _withCoins(move: to, credited: credited, outputs: outputs, thirdInstall: false);
+
+  /// This spend by another wallet with the coins it left over, [credited] in all, folded in
+  /// ([foldOtherWalletChange]): the row then shows what left the wallet.
+  TxEntry withReturned({required BigInt credited, required List<String> outputs}) =>
+      _withCoins(move: move, credited: credited, outputs: outputs, thirdInstall: thirdInstall);
+
+  TxEntry _withCoins({required TxMove? move, required BigInt credited, required List<String> outputs, required bool thirdInstall}) => TxEntry(
+    key: key,
+    id: id,
+    slateId: slateId,
+    kind: kind,
+    status: status,
+    source: source,
+    createdAtUnix: createdAtUnix,
+    timeUnix: timeUnix,
+    confirmed: confirmed,
+    blockHeight: blockHeight,
+    blockTimeUnix: blockTimeUnix,
+    amountCredited: credited,
+    amountDebited: amountDebited,
+    fee: fee,
+    numInputs: numInputs,
+    numOutputs: numOutputs,
+    kernelExcess: kernelExcess,
+    outputCommits: outputs,
+    counterparty: counterparty,
+    deviceName: deviceName,
+    thirdInstall: thirdInstall,
+    move: move,
+    rewardLockHeight: rewardLockHeight,
+    deviceEnding: deviceEnding,
+    deviceWhy: deviceWhy,
+    transport: transport,
+    note: note,
+    label: label,
+    manualFields: manualFields,
+    manualEditedAtUnix: manualEditedAtUnix,
+    messages: messages,
+    ttlCutoffHeight: ttlCutoffHeight,
+    cancellable: cancellable,
+    repostable: repostable,
+    undelivered: undelivered,
+    posting: posting,
+    statusDetail: statusDetail,
+    recoverable: recoverable,
+    recovery: recovery,
+    relayCancellable: relayCancellable,
+    finalizedAtUnix: finalizedAtUnix,
+    cancelReason: cancelReason,
+    flow: flow,
+    foundDuring: foundDuring,
+    chainReplaced: chainReplaced,
+    datedByBlock: datedByBlock,
+    senderReportedPostedAtUnix: senderReportedPostedAtUnix,
+    senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
+    receiverDeclinedAtUnix: receiverDeclinedAtUnix,
+    unansweredAtUnix: unansweredAtUnix,
+    pairingId: pairingId,
     origin: origin,
     spentCommits: spentCommits,
     unverified: unverified,
@@ -1966,6 +2143,8 @@ class TxEntry {
     outputCommits: outputCommits,
     counterparty: counterparty,
     deviceName: deviceName,
+    thirdInstall: thirdInstall,
+    move: move,
     rewardLockHeight: height,
     deviceEnding: deviceEnding,
     deviceWhy: deviceWhy,
@@ -1988,6 +2167,7 @@ class TxEntry {
     cancelReason: cancelReason,
     flow: flow,
     foundDuring: foundDuring,
+    chainReplaced: chainReplaced,
     datedByBlock: datedByBlock,
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
@@ -2040,6 +2220,7 @@ class TxEntry {
       outputCommits.hashCode ^
       counterparty.hashCode ^
       deviceName.hashCode ^
+      thirdInstall.hashCode ^
       rewardLockHeight.hashCode ^
       deviceEnding.hashCode ^
       deviceWhy.hashCode ^
@@ -2062,6 +2243,7 @@ class TxEntry {
       cancelReason.hashCode ^
       flow.hashCode ^
       foundDuring.hashCode ^
+      chainReplaced.hashCode ^
       datedByBlock.hashCode ^
       senderReportedPostedAtUnix.hashCode ^
       senderReportedCancelledAtUnix.hashCode ^
@@ -2102,6 +2284,7 @@ class TxEntry {
           outputCommits == other.outputCommits &&
           counterparty == other.counterparty &&
           deviceName == other.deviceName &&
+          thirdInstall == other.thirdInstall &&
           rewardLockHeight == other.rewardLockHeight &&
           deviceEnding == other.deviceEnding &&
           deviceWhy == other.deviceWhy &&
@@ -2125,6 +2308,7 @@ class TxEntry {
           cancelReason == other.cancelReason &&
           flow == other.flow &&
           foundDuring == other.foundDuring &&
+          chainReplaced == other.chainReplaced &&
           datedByBlock == other.datedByBlock &&
           senderReportedPostedAtUnix == other.senderReportedPostedAtUnix &&
           senderReportedCancelledAtUnix == other.senderReportedCancelledAtUnix &&
@@ -2294,6 +2478,18 @@ IncomingCancel incomingCancelAt({
     senderReportsPosted: senderReportsPosted,
     senderCancelled: senderCancelled,
   );
+}
+
+/// How a chain reorganisation touched a transaction (LEPIC `ChainReplaced`).
+enum TxChainReplaced {
+  /// An open send waiting for inputs a reorganisation took. LEPIC posts it again by itself.
+  inputsReplaced,
+
+  /// Confirmed until its block was replaced; open again, with no confirmed height.
+  reopened,
+
+  /// An open incoming payment while the wallet saw a block replaced in the last 60 blocks.
+  recent,
 }
 
 /// Which scan found an output with no record (LEPIC `FoundDuring`).
@@ -2614,6 +2810,10 @@ enum WalletErrorKind {
   /// Posting a send failed because the chain shows its inputs already spent: another wallet
   /// using the same recovery phrase spent them. The send is released; a refresh follows.
   inputsSpentElsewhere,
+
+  /// A send, finalize or invoice payment was refused because a chain reorganisation took its
+  /// inputs. The send stays open and LEPIC posts it again by itself.
+  inputsReorged,
 
   /// Posting failed because another payment of this wallet that is on chain already spent its
   /// coins: a cancelled payment that went through after all (a spend back refused), or a spend

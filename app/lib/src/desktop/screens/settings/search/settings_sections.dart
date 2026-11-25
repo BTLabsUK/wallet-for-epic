@@ -150,13 +150,22 @@ String settingsSectionLabel(AppLocalizations l, DeskRoute route) => switch (rout
   _ => l.deskSetFrameTitle,
 };
 
-/// A navigation group's heading; the wallet's group is headed by the open wallet's name.
+/// A navigation group's heading; the wallet's group is headed by the open wallet's name. A
+/// name the app gave itself in English ("Wallet", "Wallet 2", as it stored them before the
+/// default name was translated) reads in the window's language; any other name stays as stored.
 String settingsNavLabel(AppLocalizations l, SetNav nav, {String? walletName}) => switch (nav) {
-  SetNav.wallet => walletName ?? l.deskSetSecWallet,
+  SetNav.wallet => walletName == null || _englishDefault(walletName) ? _defaultName(l, walletName) : walletName,
   SetNav.app => l.deskSetNavApp,
   SetNav.computer => l.deskSetNavComputer,
   SetNav.help => l.deskSetFrameHelp,
 };
+
+bool _englishDefault(String name) => RegExp(r'^(|Main wallet|Wallet|Wallet \d+)$').hasMatch(name.trim()); // l10n-ok: the stored names
+
+String _defaultName(AppLocalizations l, String? name) {
+  final n = RegExp(r'^Wallet (\d+)$').firstMatch(name?.trim() ?? '')?.group(1); // l10n-ok: the stored name
+  return n == null ? l.deskSetSecWallet : '${l.deskSetSecWallet} $n';
+}
 
 /// Where a jump to [route] lands in [v] (review 14). A section a switch hides falls back to
 /// the first shown entry of its navigation group (else Wallet), with a [notice] that says what

@@ -323,7 +323,7 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
           ],
         ],
       ),
-      foot: open == null
+      foot: open == null || !ref.watch(deskAsksPayPasswordProvider)
           ? null
           : EField(
               label: l.deskInvPayerPassword,

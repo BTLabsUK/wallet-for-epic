@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import 'package:epic_wallet/l10n/app_localizations.dart';
 import 'package:epic_wallet/src/ui/motion_switches.dart';
 import 'package:epic_wallet/src/ui/phone_motion.dart';
 import 'package:epic_wallet/src/ui/phone_sheet.dart';
@@ -162,6 +163,9 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: _theme(TargetPlatform.android),
+          // The sheet names its dimmed background in the app's language.
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Builder(
             builder: (c) {
               ctx = c;

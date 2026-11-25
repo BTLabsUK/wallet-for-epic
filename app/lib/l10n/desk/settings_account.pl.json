@@ -23,6 +23,12 @@
   "deskSetAcctFolderNotFound": "Nie znaleziono folderu",
   "deskSetAcctCopyPath": "Kopiuj ścieżkę: {title}",
   "deskSetAcctAutoLockHint": "Blokuje portfel po tym czasie bez naciśnięcia klawisza lub ruchu myszy. Przy „Nigdy” portfel blokuje tylko „Zablokuj portfel”. Wszystkie portfele.",
+  "deskSetAcctPayPassword": "Pytaj o hasło przy płatnościach",
+  "deskSetAcctPayPasswordHint": "Przed każdym wysłaniem i płatnością. Tylko ten portfel.",
+  "deskSetAcctPayOffTitle": "Płacić bez hasła?",
+  "deskSetAcctPayOffBody": "Każdy przy tym komputerze, gdy portfel jest odblokowany, może wysłać Twoje EPIC. Odblokowanie nadal wymaga hasła.",
+  "deskSetAcctPayOffKeep": "Nadal pytaj",
+  "deskSetAcctPayOffConfirm": "Wyłącz",
   "deskSetAcctBackup": "Kopia zapasowa",
   "deskSetAcctBalance": "Saldo",
   "deskSetAcctRemove": "Usuwanie"

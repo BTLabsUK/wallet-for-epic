@@ -25,6 +25,7 @@ import '../../trust_ids.dart';
 import '../../utf8_limit.dart';
 import '../common.dart';
 import '../contacts_screen.dart' show LiveFieldError;
+import '../fiat_amount_field.dart';
 import '../kit/kit_corner_marks.dart';
 import '../kit/kit_button.dart';
 import '../kit/kit_copy.dart';
@@ -42,6 +43,7 @@ import 'checkout_words.dart';
 import 'in_person_logic.dart';
 import 'in_person_online.dart';
 import 'in_person_scan.dart';
+import '../payment_pin.dart';
 
 /// The keys of the in-person screens, for tests.
 const Key inPersonAmountKey = ValueKey('in-person-amount');
@@ -51,12 +53,15 @@ const Key inPersonAnswerQrKey = ValueKey('in-person-answer-qr');
 const Key inPersonCodeTextKey = ValueKey('in-person-code-text');
 const Key inPersonCheckKey = ValueKey('in-person-check');
 
-/// Asks the PIN of the open wallet (or its biometric copy) before [amount] is spent. True once
-/// it checked out.
+/// Asks the PIN of the open wallet (or its biometric copy) before [amount] is spent, unless
+/// the wallet pays without the PIN ([skipsPaymentPin]). True once it checked out.
 Future<bool> inPersonSpendGate(BuildContext context, WidgetRef ref, BigInt amount) async {
   final session = ref.read(sessionProvider);
   final config = ref.read(walletConfigProvider);
   if (session == null || config == null) return false;
+  // Ask for PIN on payments off: the tap that made the code or paid was the confirm step.
+  if (await skipsPaymentPin(ref)) return true;
+  if (!context.mounted) return false;
   final vault = ref.read(vaultProvider);
   final l = context.l10n;
   final shown = epicExact(l, amount);
@@ -170,7 +175,7 @@ class InPersonFormScreen extends ConsumerStatefulWidget {
   ConsumerState<InPersonFormScreen> createState() => _InPersonFormScreenState();
 }
 
-class _InPersonFormScreenState extends ConsumerState<InPersonFormScreen> {
+class _InPersonFormScreenState extends ConsumerState<InPersonFormScreen> with FiatAmountField<InPersonFormScreen> {
   final _amount = TextEditingController();
   final _message = TextEditingController();
   String? _amountError;
@@ -184,16 +189,41 @@ class _InPersonFormScreenState extends ConsumerState<InPersonFormScreen> {
     super.dispose();
   }
 
+  /// The field's amount in atomic EPIC (the exact one kept over a unit switch); throws a
+  /// [FormatException] for one that cannot be read.
+  BigInt _read() =>
+      keptAmount ??
+      (fiatEntry
+          ? fiatTextToAtomic(_amount.text)
+          : parseEpic(
+              normalizeAmountText(
+                _amount.text,
+                unit: 'epic',
+                groupSeparator: NumberFormat.decimalPattern(context.l10n.localeName).symbols.GROUP_SEP,
+              ),
+            ));
+
+  @override
+  TextEditingController get amountController => _amount;
+
+  @override
+  BigInt? get typedAmount {
+    if (_amount.text.trim().isEmpty) return null;
+    try {
+      final amount = _read();
+      return amount == BigInt.zero ? null : amount;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
+  void fiatEntryChanged() => setState(() => _amountError = null);
+
   BigInt? _parse() {
     final l = context.l10n;
     try {
-      final amount = parseEpic(
-        normalizeAmountText(
-          _amount.text,
-          unit: 'epic',
-          groupSeparator: NumberFormat.decimalPattern(l.localeName).symbols.GROUP_SEP,
-        ),
-      );
+      final amount = _read();
       if (amount <= BigInt.zero) {
         setState(() => _amountError = l.sendAmountZero);
         return null;
@@ -251,14 +281,18 @@ class _InPersonFormScreenState extends ConsumerState<InPersonFormScreen> {
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           textInputAction: TextInputAction.next,
-          onChanged: (_) {
-            if (_amountError != null) setState(() => _amountError = null);
-          },
+          // The fiat line follows every keystroke.
+          onChanged: (_) => setState(() {
+            keptAmount = null;
+            _amountError = null;
+          }),
           decoration: InputDecoration(
-            labelText: l.sendAmountLabel(epicUnit),
+            labelText: l.sendAmountLabel(watchAmountUnit()),
             error: amountError == null ? null : LiveFieldError(amountError),
           ),
         ),
+        // "≈ $12.40 [⇅ USD]": the amount in the other unit, and the switch, as on Send's keypad.
+        ?watchFiatLine(context),
         const SizedBox(height: 16),
         TextField(
           key: inPersonMessageKey,

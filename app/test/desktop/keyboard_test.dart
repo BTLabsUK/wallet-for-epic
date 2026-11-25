@@ -638,9 +638,10 @@ void main() {
     });
   });
 
-  for (final (platform, key, shift, ctrl, alt, hint) in [
-    (TargetPlatform.windows, LogicalKeyboardKey.f8, false, false, true, 'Alt+F8'),
-    (TargetPlatform.linux, LogicalKeyboardKey.keyP, true, true, false, 'Ctrl+Shift+P'),
+  for (final (platform, key, shift, ctrl, alt, meta, hint) in [
+    (TargetPlatform.windows, LogicalKeyboardKey.f8, false, false, true, false, 'Alt+F8'),
+    (TargetPlatform.linux, LogicalKeyboardKey.keyP, true, true, false, false, 'Ctrl+Shift+P'),
+    (TargetPlatform.macOS, LogicalKeyboardKey.keyP, true, false, false, true, '⇧⌘P'),
   ]) {
     testWidgets('${platform.name}: $hint in a password field shows and hides it; the eye tooltip names it', (tester) async {
       debugDefaultTargetPlatformOverride = platform;
@@ -649,9 +650,11 @@ void main() {
         await tester.tap(find.byType(EditableText));
         await tester.pump();
         bool obscured() => tester.widget<EditableText>(find.byType(EditableText)).obscureText;
-        expect(find.byWidgetPredicate((w) => w is EIconButton && w.label == 'Show ($hint)'), findsOneWidget);
+        bool eye(String label) => find.byWidgetPredicate((w) => w is EIconButton && w.label == label).evaluate().length == 1;
+        expect(eye(_l.deskKitPasswordShow(hint)), isTrue);
         expect(obscured(), isTrue);
         Future<void> press() async {
+          if (meta) await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
           if (ctrl) await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
           if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
           if (alt) await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
@@ -659,11 +662,13 @@ void main() {
           if (alt) await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
           if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
           if (ctrl) await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+          if (meta) await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
           await tester.pump();
         }
 
         await press();
         expect(obscured(), isFalse);
+        expect(eye(_l.deskKitPasswordHide(hint)), isTrue);
         await press();
         expect(obscured(), isTrue);
       } finally {

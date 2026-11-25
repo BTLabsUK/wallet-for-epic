@@ -5,6 +5,7 @@ import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/state.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/restore_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
+import 'package:epic_wallet/src/desktop/widgets/motion.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/start_month.dart' show defaultStartMonth;
 import 'package:epic_wallet/src/ui/scan_start.dart';
@@ -17,8 +18,8 @@ final _l = englishStrings;
 
 const _v12 = 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about';
 
-Future<MockDeskWallet> _pump(WidgetTester tester) async {
-  tester.view.physicalSize = const Size(1280, 900);
+Future<MockDeskWallet> _pump(WidgetTester tester, {Size size = const Size(1280, 900)}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final api = MockDeskWallet(delay: Duration.zero);
@@ -48,6 +49,12 @@ Future<void> _toAccount(WidgetTester tester) async {
   await _wait(tester);
   expect(find.byKey(const ValueKey('wallet-name-title')), findsOneWidget);
 }
+
+/// The card body's scroll: the first vertical one (each word field scrolls sideways inside it).
+ScrollPosition _body(WidgetTester tester) => tester
+    .stateList<ScrollableState>(find.byType(Scrollable))
+    .firstWhere((s) => s.position.axis == Axis.vertical)
+    .position;
 
 Future<void> _restore(WidgetTester tester) async {
   await tester.enterText(find.byType(EditableText).at(0), 'password-1234');
@@ -90,6 +97,43 @@ void main() {
     expect(find.byKey(ScanStart.changeKey), findsOneWidget, reason: 'the way back to a month');
     await _restore(tester);
     expect(api.restoreStartHeight, isNull);
+    await _end(tester);
+  });
+
+  // The window the app opens in on a 1400x950 screen: the card body is short, the start line
+  // sits at its fold.
+  const small = Size(1120, 760);
+
+  testWidgets('the password step opens at the top of its card, wherever the phrase step was', (tester) async {
+    // Short enough that both steps' bodies scroll.
+    await _pump(tester, size: const Size(1120, 620));
+    await tester.enterText(find.byType(EditableText).first, _v12);
+    await _wait(tester);
+    final words = _body(tester);
+    words.jumpTo(words.maxScrollExtent);
+    await tester.pump();
+    expect(words.pixels, greaterThan(0), reason: 'the phrase step scrolls at this size');
+    await tester.tap(find.text(_l.commonContinue));
+    await _wait(tester);
+    expect(find.byKey(const ValueKey('wallet-name-title')), findsOneWidget);
+    expect(_body(tester).maxScrollExtent, greaterThan(0), reason: 'room to keep an old offset');
+    expect(_body(tester).pixels, 0);
+    await _end(tester);
+  });
+
+  testWidgets('Change the start opens its choice into view', (tester) async {
+    await _pump(tester, size: small);
+    await _toAccount(tester);
+    final change = find.byKey(ScanStart.changeKey);
+    await tester.ensureVisible(change);
+    await tester.pump();
+    await tester.tap(change);
+    // The panel opens, then the card scrolls to it.
+    await _wait(tester, 1200);
+    final panel = find.ancestor(of: find.byKey(ScanStart.byKey), matching: find.byType(ExpandFade));
+    expect(panel, findsOneWidget);
+    final view = tester.getRect(find.ancestor(of: change, matching: find.byType(Scrollable)).first);
+    expect(tester.getRect(panel).bottom, lessThanOrEqualTo(view.bottom + 0.5));
     await _end(tester);
   });
 }

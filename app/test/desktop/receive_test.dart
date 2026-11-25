@@ -100,7 +100,7 @@ void main() {
     await _classic(tester);
     expect(find.byKey(const ValueKey('rx-qr-image-epicbox')), findsOneWidget);
     expect(find.byKey(const ValueKey('rx-qr-epicbox')), findsNothing);
-    // The one "Show as a code" is the row's under the address, which swaps epic1 back in.
+    // The one Show QR code is the epic1 address's among the other ways, which swaps epic1 back in.
     expect(find.text(_l.deskKitQrShow), findsOneWidget);
     expect(find.text(_l.deskKitQrHide), findsNothing);
     expect(find.text('QR code: Epicbox address'), findsOneWidget);

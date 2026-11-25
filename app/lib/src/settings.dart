@@ -148,6 +148,7 @@ class AppSettings {
     this.splitChange = true,
     this.hiddenTips = const {},
     this.phoneTourSeen = false,
+    this.receiveCode = ReceiveCode.epic1,
   });
 
   final ThemeMode themeMode;
@@ -212,6 +213,10 @@ class AppSettings {
   /// The first-unlock tour was shown (or skipped) once; it does not open by itself again.
   final bool phoneTourSeen;
 
+  /// The address Receive shows as its code while both are on: the one shown last, epic1 until
+  /// one is chosen.
+  final ReceiveCode receiveCode;
+
   /// Whether any guide is hidden, so Show tips again can be off when there is nothing to show.
   bool get tipsHidden => hiddenTips.isNotEmpty;
 
@@ -234,6 +239,7 @@ class AppSettings {
     bool? splitChange,
     Set<String>? hiddenTips,
     bool? phoneTourSeen,
+    ReceiveCode? receiveCode,
   }) => AppSettings(
     themeMode: themeMode ?? this.themeMode,
     fiatCurrency: fiatCurrency ?? this.fiatCurrency,
@@ -258,6 +264,7 @@ class AppSettings {
     splitChange: splitChange ?? this.splitChange,
     hiddenTips: hiddenTips ?? this.hiddenTips,
     phoneTourSeen: phoneTourSeen ?? this.phoneTourSeen,
+    receiveCode: receiveCode ?? this.receiveCode,
   );
 }
 
@@ -299,6 +306,7 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
   static const String _splitChangeKey = 'app.split_change';
   static const String tipsHiddenKey = 'app.tips_hidden';
   static const String phoneTourSeenKey = 'app.phone_tour_seen';
+  static const String receiveCodeKey = 'app.receive_code';
   static String _exportedKey(Chain chain) =>
       'app.history_exported.${chain.name}';
   static String _dismissedKey(Chain chain) =>
@@ -343,6 +351,7 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
     final splitChange = await store.read(_splitChangeKey);
     final tips = await store.read(tipsHiddenKey);
     final tourSeen = await store.read(phoneTourSeenKey);
+    final receiveCode = await store.read(receiveCodeKey);
     Future<Map<String, int>> perChain(String Function(Chain) key) async => {
       for (final chain in Chain.values)
         chain.name: ?int.tryParse(await store.read(key(chain)) ?? ''),
@@ -415,6 +424,7 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
           : splitChange == 'true',
       hiddenTips: _tipIds(tips),
       phoneTourSeen: tourSeen == 'true',
+      receiveCode: ReceiveCode.parse(receiveCode),
     );
     // The network mode and the Epicbox switch reach the runtime here (network_gate.dart);
     // main.dart set the mode at launch.
@@ -541,6 +551,14 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
     final store = ref.read(secretStoreProvider);
     await store.write(phoneTourSeenKey, 'true');
     state = AsyncData((await _current()).copyWith(phoneTourSeen: true));
+  }
+
+  /// Receive's code was switched to [code]: kept, so the next Receive opens on it. Written
+  /// first, like [markPhoneTourSeen].
+  Future<void> setReceiveCode(ReceiveCode code) async {
+    final store = ref.read(secretStoreProvider);
+    await store.write(receiveCodeKey, code.name);
+    state = AsyncData((await _current()).copyWith(receiveCode: code));
   }
 
   /// Advanced › Node failover (`node_failover.dart`).

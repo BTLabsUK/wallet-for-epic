@@ -38,5 +38,6 @@
   "deskRecvSignTitle": "签署付款文件",
   "deskRecvOpen": "打开",
   "deskRecvFinalizeTitle": "完成回复文件",
-  "deskRecvSwitchLabel": "{title}，接收"
+  "deskRecvSwitchLabel": "{title}，接收",
+  "deskRecvCodeSwitch": "显示的地址"
 }

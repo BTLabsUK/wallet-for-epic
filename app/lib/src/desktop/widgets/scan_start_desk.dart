@@ -52,6 +52,9 @@ Widget deskScanStart(BuildContext context, ScanStart s) {
       if (s.picks)
         ExpandFade(
           open: c.open,
+          // The restore card's form scrolls, and the line sits at its fold: the choice opens
+          // into view.
+          reveal: true,
           child: Padding(
             padding: EdgeInsets.only(top: Sp.x2, bottom: Sp.x1),
             child: Column(

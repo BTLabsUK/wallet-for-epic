@@ -4,6 +4,7 @@ signature checks, G5 publish, G6 read back), the source checkout, cleanup, and t
 publish target (a folder in the run that stands in for the server, page, GitHub and manifests).
 
 Every gate fails closed: what it cannot check counts as failed, never as passed."""
+import base64
 import pathlib
 import datetime as dt
 import importlib.util
@@ -735,6 +736,47 @@ def publish_gate(engine, step, say):
 
 # ---- G6 read back -------------------------------------------------------------------------------
 
+# raw.githubusercontent.com caches main for a few minutes: a source still on the older manifest is
+# read again before it counts as a failure.
+SOURCE_TRIES = 11
+SOURCE_WAIT_S = 30
+
+
+def source_problems(urls, live_envelope, say, fetch_url=None, tries=None, wait_s=None):
+    """Every address the apps read (app-config.toml [updates] manifests, GitHub's latest release
+    included) must decode to the live version at the live serial or above. An app keeps the copy
+    with the highest serial and refuses a lower one afterwards, so one source with another
+    version, or an older serial, is what installs act on (26.11.6: the GitHub copy said 26.11.5
+    with a higher serial, and every app stayed on 26.11.5)."""
+    fetch_url = fetch_url or fetch
+    tries = SOURCE_TRIES if tries is None else tries
+    wait_s = SOURCE_WAIT_S if wait_s is None else wait_s
+    live = payload_of(live_envelope)
+    want_v, want_s = live.get("versionName"), live.get("serial")
+    problems = []
+    for url in urls:
+        for attempt in range(max(1, tries)):
+            try:
+                got = json.loads(base64.b64decode(json.loads(fetch_url(url))["payload"]))
+                v, s = got.get("versionName"), got.get("serial")
+                bad = None
+                if v != want_v:
+                    bad = f"serves {v} (serial {s}), the live release is {want_v} (serial {want_s})"
+                elif not isinstance(s, int) or s < want_s:
+                    bad = f"serves {v} at serial {s}, below the live serial {want_s}"
+            except Exception as e:
+                bad = f"unreadable ({e})"
+            if bad is None:
+                say(f"ok {url}: {v} serial {s}")
+                break
+            if attempt + 1 < tries:
+                say(f"{url}: {bad}; reading again in {wait_s}s (caches)")
+                time.sleep(wait_s)
+        if bad is not None:
+            problems.append(f"{url}: {bad}")
+    return problems
+
+
 def verify_live(engine, step, say):
     run, info = engine.run, engine.info
     if engine.dry:
@@ -785,6 +827,7 @@ def verify_live(engine, step, say):
                     problems.append(f"{url}: {'differs' if len(got) == 64 else got}")
                 else:
                     say(f"ok {url}")
+            problems += source_problems(new["manifests"], os.path.join(run.path, "manifests", "update-v2.json"), say)
     if problems:
         for p in problems:
             say("FAIL", p)

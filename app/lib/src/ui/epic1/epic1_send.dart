@@ -20,6 +20,7 @@ import '../../recipient.dart' show RecipientKind, epic1AsLink;
 import '../../settings.dart' show clockProvider;
 import '../../settings_file/host_settings.dart' show hostSettings;
 import '../common.dart';
+import '../fiat_amount_field.dart';
 import '../pin.dart' show showPinSheet, usesPassphrase;
 import '../kit/kit_chip.dart';
 import '../kit/kit_ground.dart' show KitGround;
@@ -39,6 +40,7 @@ import '../theme/tokens.dart';
 import '../tip.dart';
 import '../tx_details_screen.dart' show TxDetailsScreen;
 import 'epic1_no_shared.dart' show showNoSharedMailboxSheet;
+import '../payment_pin.dart';
 
 /// Keys for tests and the screenshot tour.
 const Key epic1FieldSettingsKey = ValueKey('epic1-field-settings');
@@ -107,7 +109,7 @@ class Epic1LinkSendScreen extends ConsumerStatefulWidget {
   ConsumerState<Epic1LinkSendScreen> createState() => _Epic1LinkSendScreenState();
 }
 
-class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> {
+class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> with FiatAmountField<Epic1LinkSendScreen> {
   _Stage _stage = _Stage.reading;
   Epic1LinkInfo? _info;
   Epic1Payment? _payment;
@@ -151,15 +153,26 @@ class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> {
     }
   }
 
-  /// The amount in the field, or null while it is empty, zero or not a number.
+  /// The amount in the field, in EPIC or the display currency, or null while it is empty, zero
+  /// or not a number. After a unit switch, the exact amount from before it.
   BigInt? get _parsed {
+    if (keptAmount != null) return keptAmount;
     try {
-      final a = parseEpic(_amount.text);
+      final a = fiatEntry ? fiatTextToAtomic(_amount.text) : parseEpic(_amount.text);
       return a == BigInt.zero ? null : a;
     } catch (_) {
       return null;
     }
   }
+
+  @override
+  TextEditingController get amountController => _amount;
+
+  @override
+  BigInt? get typedAmount => _parsed;
+
+  @override
+  void fiatEntryChanged() => _amountChanged();
 
   /// A new amount: its error goes, and the fee is estimated again once typing stops.
   void _amountChanged() {
@@ -183,12 +196,16 @@ class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> {
     }
   }
 
-  /// Every send asks the PIN right before money moves, as the classic Send does.
+  /// Every send asks the PIN right before money moves, as the classic Send does, unless the
+  /// wallet pays without the PIN ([skipsPaymentPin]).
   Future<bool> _pinGate(BigInt amount) async {
     final l = context.l10n;
     final session = ref.read(sessionProvider);
     final config = ref.read(walletConfigProvider);
     if (session == null || config == null) return false;
+    // Ask for PIN on payments off: Review was the confirm step.
+    if (await skipsPaymentPin(ref)) return mounted;
+    if (!mounted) return false;
     final vault = ref.read(vaultProvider);
     final text = epicText(l, amount);
     final ok = await showPinSheet<bool>(
@@ -434,6 +451,7 @@ class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> {
     final amount = _parsed;
     final linkMessage = info.message ?? '';
     final estimate = _estimate;
+    final fiat = watchFiatLine(context);
     return [
       const SizedBox(height: 6),
       _facts(context, info.address, sealed: true, rows: [if (widget.others.isNotEmpty) _wayRow(context)]),
@@ -447,13 +465,17 @@ class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> {
         enableSuggestions: false,
         decoration: InputDecoration(
           labelText: l.deskE1PhAmount,
-          suffixText: epicUnit,
+          suffixText: watchAmountUnit(),
           helperText: asked == null ? null : (amount == asked ? l.deskE1FromLink : l.deskE1SendLinkAsks(epicText(l, asked))),
           errorText: _amountError,
         ),
-        onChanged: (_) => _amountChanged(),
+        onChanged: (_) {
+          keptAmount = null;
+          _amountChanged();
+        },
       ),
-      const SizedBox(height: 14),
+      // "≈ $12.40 [⇅ USD]": the amount in the other unit, and the switch, as on Send's keypad.
+      if (fiat != null) fiat else const SizedBox(height: 14),
       TextField(
         key: epic1ReviewMessageKey,
         controller: _message,

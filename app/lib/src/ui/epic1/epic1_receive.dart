@@ -19,6 +19,7 @@ import '../mailboxes_sheet.dart' show showMailboxesSheet;
 import '../../relay_software.dart' show ownRelayIsEpicmail;
 import '../../providers.dart';
 import '../../models.dart' show WalletError, WalletErrorKind;
+import '../fiat_amount_field.dart';
 import '../kit/kit_button.dart';
 import '../kit/kit_chip.dart';
 import '../kit/kit_sheet.dart';
@@ -153,7 +154,7 @@ class _AskAmountSheet extends ConsumerStatefulWidget {
   ConsumerState<_AskAmountSheet> createState() => _AskAmountSheetState();
 }
 
-class _AskAmountSheetState extends ConsumerState<_AskAmountSheet> {
+class _AskAmountSheetState extends ConsumerState<_AskAmountSheet> with FiatAmountField<_AskAmountSheet> {
   late final _amount = TextEditingController(text: widget.current?.amount == null ? '' : formatEpic(widget.current!.amount!));
   late final _message = TextEditingController(text: widget.current?.message ?? '');
   String? _amountError;
@@ -161,6 +162,27 @@ class _AskAmountSheetState extends ConsumerState<_AskAmountSheet> {
   bool _busy = false;
 
   bool get _given => _amount.text.trim().isNotEmpty || _message.text.trim().isNotEmpty;
+
+  /// The field's amount in atomic EPIC (the exact one kept over a unit switch); throws a
+  /// [FormatException] for one that cannot be read.
+  BigInt _read() => keptAmount ?? (fiatEntry ? fiatTextToAtomic(_amount.text) : parseEpic(_amount.text));
+
+  @override
+  TextEditingController get amountController => _amount;
+
+  @override
+  BigInt? get typedAmount {
+    if (_amount.text.trim().isEmpty) return null;
+    try {
+      final amount = _read();
+      return amount == BigInt.zero ? null : amount;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
+  void fiatEntryChanged() => setState(() => _amountError = null);
 
   @override
   void dispose() {
@@ -176,7 +198,7 @@ class _AskAmountSheetState extends ConsumerState<_AskAmountSheet> {
     BigInt? amount;
     if (_amount.text.trim().isNotEmpty) {
       try {
-        amount = parseEpic(_amount.text);
+        amount = _read();
         if (amount == BigInt.zero) throw AmountFormatException(AmountProblem.malformed, (l) => l.amountEnterExample, _amount.text);
       } catch (e) {
         setState(() => _amountError = describeError(l, e));
@@ -225,9 +247,14 @@ class _AskAmountSheetState extends ConsumerState<_AskAmountSheet> {
                 autofocus: true,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-                decoration: InputDecoration(labelText: l.deskE1PhAmount, suffixText: epicUnit, errorText: _amountError),
-                onChanged: (_) => setState(() => _amountError = null),
+                decoration: InputDecoration(labelText: l.deskE1PhAmount, suffixText: watchAmountUnit(), errorText: _amountError),
+                onChanged: (_) => setState(() {
+                  keptAmount = null;
+                  _amountError = null;
+                }),
               ),
+              // "≈ $12.40 [⇅ USD]": the amount in the other unit, and the switch, as on Send's keypad.
+              ?watchFiatLine(context),
               const SizedBox(height: 12),
               TextField(
                 key: epic1MessageFieldKey,

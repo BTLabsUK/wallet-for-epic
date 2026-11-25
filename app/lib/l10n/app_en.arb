@@ -764,17 +764,29 @@
   "@txDetailsCancelledNotOnChain": {
     "description": "Payment details, why a send is cancelled: it was finished but never reached the network, and was cancelled."
   },
-  "txDetailsCancelledUnanswered": "The recipient did not answer in time, so the wallet cancelled it. Nothing was paid, and the coins are spendable again.",
+  "txDetailsCancelledUnanswered": "The coins are back in the balance. The recipient did not answer in time.",
   "@txDetailsCancelledUnanswered": {
     "description": "Payment details: a sent payment the recipient never answered within its limit (7 days, 10,080 blocks; a day for a send made by an older version), so the wallet cancelled it by itself."
   },
-  "txDetailsCancelledLateAnswer": "The recipient answered after the time limit, so the wallet cancelled it instead of finishing it. Nothing was paid, and the coins are spendable again.",
+  "txDetailsCancelledLateAnswer": "The coins are back in the balance. The recipient answered after the time limit.",
   "@txDetailsCancelledLateAnswer": {
     "description": "Payment details, why a send is cancelled: the answer came too late."
   },
-  "txDetailsCancelledRefused": "The node refused it each time it was posted, until it expired, so the wallet cancelled it. The coins are spendable again.",
+  "txDetailsCancelledRefused": "The coins are back in the balance. The network did not accept the payment before it expired.",
   "@txDetailsCancelledRefused": {
     "description": "Payment details, why a send is cancelled: the node refused every post of it until its expiry."
+  },
+  "txDetailsReorgReopened": "Confirming again: a recent block was replaced.",
+  "@txDetailsReorgReopened": {
+    "description": "Payment details, line under the status: a payment that was confirmed lost its confirmation because the network replaced its block. It is confirming again."
+  },
+  "txDetailsReorgRecent": "Still on its way. The network replaced a recent block.",
+  "@txDetailsReorgRecent": {
+    "description": "Payment details, line under the status of an incoming payment that is still unconfirmed: the network replaced a recent block, so it may take a few blocks more."
+  },
+  "txDetailsCancelledReorged": "Not sent: the network replaced a recent block and the coins for this payment did not come back. Your balance has been corrected.",
+  "@txDetailsCancelledReorged": {
+    "description": "Payment details, why a send is cancelled: a chain reorganisation took its coins and they did not come back before the wait ended. The core corrected the balance."
   },
   "txDetailsDelivery": "Delivery",
   "@txDetailsDelivery": {
@@ -796,7 +808,7 @@
   "@txDetailsNextTry": {
     "description": "Payment details, row label of a finished payment the network has not taken: the block height from which the wallet posts it again by itself. The value is the height."
   },
-  "txDetailsCancelledUndelivered": "It could not be delivered to the recipient, so the wallet cancelled it at once. Nothing was sent, and the coins are spendable again.",
+  "txDetailsCancelledUndelivered": "The coins are back in the balance. The payment could not be delivered.",
   "@txDetailsCancelledUndelivered": {
     "description": "Payment details, why a send is cancelled: it never reached the recipient."
   },
@@ -828,7 +840,7 @@
   "@txDetailsFromBackup": {
     "description": "Payment details, status explanation of an unfinished payment imported from a history backup file."
   },
-  "txDetailsCancelsAtBlock": "Cancels automatically if not completed by block {height}.",
+  "txDetailsCancelsAtBlock": "If it is not accepted by block {height}, it cancels and the coins return to the balance.",
   "@txDetailsCancelsAtBlock": {
     "description": "Payment details, small line under the status of a pending payment, shown when the current block height is not known.",
     "placeholders": {
@@ -838,40 +850,28 @@
       }
     }
   },
-  "txDetailsCancelsAtBlockInMinutes": "Cancels automatically if not completed by block {height} (in about {minutes, plural, =1{1 minute} other{{minutes} minutes}}).",
+  "txDetailsCancelsAtBlockInMinutes": "If it is not accepted within about {minutes, plural, =1{1 minute} other{{minutes} minutes}}, it cancels and the coins return to the balance.",
   "@txDetailsCancelsAtBlockInMinutes": {
-    "description": "Payment details, small line under the status of a pending payment; minutes is a rough estimate of the time until that block.",
+    "description": "Details of a payment that waits: if it is not accepted within about this long, it cancels by itself and its coins return to the balance. The block number is in More details.",
     "placeholders": {
-      "height": {
-        "type": "String",
-        "example": "2,520,000"
-      },
       "minutes": {
         "type": "int"
       }
     }
   },
-  "txDetailsCancelsAtBlockInHours": "Cancels automatically if not completed by block {height} (in about {hours, plural, =1{1 hour} other{{hours} hours}}).",
+  "txDetailsCancelsAtBlockInHours": "If it is not accepted within about {hours, plural, =1{1 hour} other{{hours} hours}}, it cancels and the coins return to the balance.",
   "@txDetailsCancelsAtBlockInHours": {
     "description": "As txDetailsCancelsAtBlockInMinutes, in hours.",
     "placeholders": {
-      "height": {
-        "type": "String",
-        "example": "2,520,000"
-      },
       "hours": {
         "type": "int"
       }
     }
   },
-  "txDetailsCancelsAtBlockInDays": "Cancels automatically if not completed by block {height} (in about {days, plural, =1{1 day} other{{days} days}}).",
+  "txDetailsCancelsAtBlockInDays": "If it is not accepted within about {days, plural, =1{1 day} other{{days} days}}, it cancels and the coins return to the balance.",
   "@txDetailsCancelsAtBlockInDays": {
     "description": "As txDetailsCancelsAtBlockInMinutes, in days.",
     "placeholders": {
-      "height": {
-        "type": "String",
-        "example": "2,520,000"
-      },
       "days": {
         "type": "int"
       }
@@ -1397,7 +1397,7 @@
   "@homeBalanceSpendableNow": {
     "description": "Row of the balance sheet, shown when it differs from the balance: what Send can use now."
   },
-  "balanceWalletHelp": "Spendable now, plus payments and change still confirming, and coins held for a linked device.",
+  "balanceWalletHelp": "Spendable now, plus payments and change still confirming, and money set aside for the linked device’s payments.",
   "@balanceWalletHelp": {
     "description": "Explanation under Balance in the balance sheet: what the big figure counts."
   },
@@ -2922,6 +2922,10 @@
   "scanQrHint": "Point the camera at the recipient’s QR code.",
   "@scanQrHint": {
     "description": "Shown over the camera picture."
+  },
+  "devicesScanHint": "Point the camera at the QR code on your other device.",
+  "@devicesScanHint": {
+    "description": "Over the camera picture when scanning the other device's QR code to link the two."
   },
   "scanPhraseFoundQr": "This QR code holds a recovery phrase. Keep it private.",
   "@scanPhraseFoundQr": {
@@ -4492,7 +4496,7 @@
   "@tourPhoneInvoicesText": {
     "description": "Text of the tour card for the Invoices screen; one or two short sentences."
   },
-  "tourPhoneDevicesText": "This wallet on a second device: each shows the other’s payments. An experiment.",
+  "tourPhoneDevicesText": "Use this wallet on two devices. Pay from either one; both show every payment. An experiment.",
   "@tourPhoneDevicesText": {
     "description": "Text of the tour card for the Linked devices screen; one or two short sentences. Linked devices is an experiment."
   },
@@ -6339,7 +6343,7 @@
   "@deskInvPayerCancelled": {
     "description": "Toast after a payment was cancelled."
   },
-  "deskInvPayerCancelledText": "The coins are unlocked.",
+  "deskInvPayerCancelledText": "The coins are back in the balance.",
   "@deskInvPayerCancelledText": {
     "description": "Toast text after a payment was cancelled."
   },
@@ -6565,6 +6569,23 @@
   "receiveDirectMeanwhile": "Meanwhile, share the Epicbox address.",
   "@receiveDirectMeanwhile": {
     "description": "Caption under 'Link receiving needs Tor.'"
+  },
+  "receiveDirectMeanwhileEpic1": "Meanwhile, share the epic1 address.",
+  "@receiveDirectMeanwhileEpic1": {
+    "description": "Phone, Receive › Link · Tor: caption under 'Link receiving needs Tor.' while epic1 is on. The epic1 address is the code shown first on Receive."
+  },
+  "walletDefaultName": "Wallet",
+  "@walletDefaultName": {
+    "description": "Desktop: the name a new wallet gets when none is typed (create and restore). It is stored as the wallet's name and shown in the window header and the wallet list."
+  },
+  "walletDefaultNameNumbered": "Wallet {number}",
+  "@walletDefaultNameNumbered": {
+    "description": "Desktop: the name a new wallet gets when none is typed and a wallet already has the name walletDefaultName. number is 2, 3, … (the lowest free one).",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
   },
   "netStatusOverTor": "over Tor",
   "@netStatusOverTor": {
@@ -9826,7 +9847,7 @@
   },
   "deskOvEmptyHint": "Share the Epicbox address to receive the first EPIC.",
   "@deskOvEmptyHint": {
-    "description": "Text under the balance of an empty wallet."
+    "description": "Text under the balance of an empty wallet while epic1 is off (Settings › Transactions): the legacy Epicbox address is the one to share."
   },
   "deskOvFiatNote": "  whole balance",
   "@deskOvFiatNote": {
@@ -15471,7 +15492,7 @@
       }
     }
   },
-  "deskInvNoticeReceiveSuperseded": "Another device with this wallet took a payment this device was also receiving. Recheck balance to see it here.",
+  "deskInvNoticeReceiveSuperseded": "Another device with this wallet received a payment this device was also receiving. Recheck balance to see it here.",
   "@deskInvNoticeReceiveSuperseded": {
     "description": "Notice (desktop and phone): another install on the same recovery phrase answered the same incoming payment and the sender completed that one, so this install's copy of the receive ended. 'Recheck balance' is the name of the rescan action in Settings."
   },
@@ -19915,9 +19936,13 @@
   "@deskNoTorTxDetailsFromBad": {
     "description": "Payment details dialog, the From field's error in the build without Tor."
   },
-  "errorInputsSpentElsewhere": "The node shows these coins already spent, and this wallet did not spend them. Most likely another wallet with the same recovery phrase did.",
+  "errorInputsSpentElsewhere": "The node shows these coins already spent, and this device did not spend them. Most likely another device with this wallet did.",
   "@errorInputsSpentElsewhere": {
     "description": "Error for the core's InputsSpentElsewhere: posting a send failed because the chain shows its coins already spent by another wallet using the same recovery phrase. The send is released and a refresh follows."
+  },
+  "errorInputsReorged": "A recent block was replaced on the network. Your payment will go through once it’s confirmed again, usually within minutes.",
+  "@errorInputsReorged": {
+    "description": "Error for the core's InputsReorged: a send, finalize or invoice payment was refused because a chain reorganisation (a recent block replaced on the network) took its coins. The send stays open and the core posts it again by itself, so the text says it will go through once confirmed again."
   },
   "errorSlateTooLarge": "Too many outputs for one transaction. Combine them with Consolidate on the Outputs screen, then send again.",
   "@errorSlateTooLarge": {
@@ -19963,11 +19988,11 @@
   "@slReset": {
     "description": "Foot line after the chosen set was reset to the defaults."
   },
-  "txSentFromOtherWallet": "Sent from another device",
+  "txSentFromOtherWallet": "Paid from another device",
   "@txSentFromOtherWallet": {
     "description": "Title of a history row for coins of this wallet that another wallet using the same recovery phrase spent: this wallet has no record of the payment, only that the coins left."
   },
-  "txSpokenSentFromOtherWallet": "Sent from another device, {amount}",
+  "txSpokenSentFromOtherWallet": "Paid from another device, {amount}",
   "@txSpokenSentFromOtherWallet": {
     "description": "Screen-reader text of a history row sent from another wallet. {amount} is the amount that left.",
     "placeholders": {
@@ -19977,11 +20002,11 @@
       }
     }
   },
-  "txDetailsOtherWallet": "Sent from another device with this wallet’s recovery phrase. Only the amount is known.",
+  "txDetailsOtherWallet": "Paid from another device with this recovery phrase. The amount includes the fee.",
   "@txDetailsOtherWallet": {
     "description": "Details of a row sent from another wallet: what it is and what is not known about it."
   },
-  "txSentFromOtherWalletUnverified": "Sent from another device · unverified",
+  "txSentFromOtherWalletUnverified": "Paid from another device · unverified",
   "@txSentFromOtherWalletUnverified": {
     "description": "Title of a history row sent from another wallet while only the node's answers show it (no completed scan has covered its blocks yet)."
   },
@@ -19989,15 +20014,15 @@
   "@txDetailsUnverified": {
     "description": "Details line of a row sent from another wallet that no completed scan has checked yet: only the node reports it. Recheck balance is the name of the action in Settings."
   },
-  "txDetailsNotKnown": "Not known",
-  "@txDetailsNotKnown": {
-    "description": "Value of a details row (the fee) that this wallet cannot know."
+  "txDetailsFeeInAmount": "Included in the amount",
+  "@txDetailsFeeInAmount": {
+    "description": "Value of the fee row of a payment another device with this wallet sent: its fee is part of the amount shown."
   },
-  "txReceivedByOtherWallet": "Received by another device",
+  "txReceivedByOtherWallet": "Received on another device",
   "@txReceivedByOtherWallet": {
     "description": "Title of a history row for coins that another wallet using the same recovery phrase received: this wallet has no record of the payment, only that the coins arrived."
   },
-  "txSpokenReceivedByOtherWallet": "Received by another device, {amount}",
+  "txSpokenReceivedByOtherWallet": "Received on another device, {amount}",
   "@txSpokenReceivedByOtherWallet": {
     "description": "Screen-reader text of a history row received by another wallet. {amount} is the amount that arrived.",
     "placeholders": {
@@ -20007,7 +20032,7 @@
       }
     }
   },
-  "txDetailsOtherWalletIn": "Received by another device with this wallet’s recovery phrase. Only the amount is known.",
+  "txDetailsOtherWalletIn": "Received on another device with this recovery phrase.",
   "@txDetailsOtherWalletIn": {
     "description": "Details of a row received by another wallet: what it is and what is not known about it."
   },
@@ -20015,7 +20040,7 @@
   "@expLinkedDevices": {
     "description": "Settings › Advanced › Experimental: the switch for linked devices (this wallet on two or more of the user's own devices). Also the page and hub row name."
   },
-  "expLinkedDevicesHint": "This wallet on two devices: each shows the other’s payments and holds the coins the other is spending. Experimental.",
+  "expLinkedDevicesHint": "This wallet on two devices: each shows the other’s payments. Experimental.",
   "@expLinkedDevicesHint": {
     "description": "The info text of the Linked devices switch."
   },
@@ -20070,9 +20095,13 @@
   "@devicesOthers": {
     "description": "Linked devices page: the heading over the other devices."
   },
-  "devicesEmpty": "Restore this wallet on another device, then link the two here.",
+  "devicesEmpty": "Set up this wallet on another device with the same recovery phrase, then link the two here.",
   "@devicesEmpty": {
     "description": "Linked devices page with no device linked."
+  },
+  "devicesEmptyLine": "To use this wallet on a second device, set it up there with the same recovery phrase, then link the two here. Both then show every payment.",
+  "@devicesEmptyLine": {
+    "description": "Text under the title of the empty Linked devices page, phone and desktop."
   },
   "devicesLink": "Link a device",
   "@devicesLink": {
@@ -20082,21 +20111,25 @@
   "@devicesServers": {
     "description": "Linked devices page: the row with the servers the devices' notices go through."
   },
-  "devicesPause": "Pause sync",
+  "devicesPause": "Pause sharing",
   "@devicesPause": {
-    "description": "Switch on the Linked devices page: stop reading and sending notices for now."
+    "description": "Switch on the Linked devices page: stop showing new payments on the other device for now."
   },
-  "devicesPauseHint": "While paused, notices wait on the servers for up to 7 days. Node only and Kill switch pause it too.",
+  "devicesPauseHint": "While paused, new payments made on one device do not show on the other. Node only and Kill switch pause it too.",
   "@devicesPauseHint": {
-    "description": "Info text of the Pause sync switch."
+    "description": "Info text of the Pause sharing switch."
   },
-  "devicesHeld": "Held coins",
+  "devicesPauseInfo": "Payments made while paused show on the other device once sharing is back on, if that is within 7 days.",
+  "@devicesPauseInfo": {
+    "description": "Info text of the Pause sharing switch (behind its info mark, and in the Linked devices help on the phone)."
+  },
+  "devicesHeld": "Set aside",
   "@devicesHeld": {
-    "description": "Linked devices page: the heading over coins another device is spending."
+    "description": "Linked devices page: the heading over money set aside for another device's payments."
   },
-  "devicesHeldBy": "Held by {name}’s payment",
+  "devicesHeldBy": "For a payment on {name}",
   "@devicesHeldBy": {
-    "description": "On an output and in the held list: another device's payment is spending this coin.",
+    "description": "On an output and in the set-aside list: another device's payment is using this money.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -20107,13 +20140,17 @@
   "@devicesRelease": {
     "description": "Button: free coins another device holds, on this device only."
   },
-  "devicesReleaseTitle": "Release these coins?",
-  "@devicesReleaseTitle": {
-    "description": "Title of the confirm before releasing held coins by hand."
+  "txDeviceRelease": "Release",
+  "@txDeviceRelease": {
+    "description": "Button on the details of a payment a linked device is making: make the money set aside for it spendable again, on this device only."
   },
-  "devicesReleaseBody": "{name} may still be finishing this payment. If it does, a payment you make with these coins will fail. This affects only this device.",
+  "devicesReleaseTitle": "Release this amount?",
+  "@devicesReleaseTitle": {
+    "description": "Title of the confirm before releasing set-aside money by hand."
+  },
+  "devicesReleaseBody": "{name} may still finish this payment. Then a payment made here with this money fails; nothing is lost. This affects only this device.",
   "@devicesReleaseBody": {
-    "description": "Body of the confirm before releasing held coins by hand.",
+    "description": "Body of the confirm before releasing set-aside money by hand.",
     "placeholders": {
       "name": {
         "type": "String"
@@ -20145,7 +20182,7 @@
       }
     }
   },
-  "devicesRemoveBody": "{name} stops getting this wallet’s notices; coins it holds here are released. It can still spend with the recovery phrase: if it may be in someone else’s hands, move the coins to a new wallet.",
+  "devicesRemoveBody": "This device and {name} stop sharing payments. {name} still has the wallet and can pay from it. If it is lost or in someone else’s hands, move the money to a new wallet.",
   "@devicesRemoveBody": {
     "description": "Body of the confirm before removing a linked device. Must say plainly that removing does not protect the money.",
     "placeholders": {
@@ -20163,7 +20200,7 @@
       }
     }
   },
-  "devicesRemovedBy": "{name} removed this device.",
+  "devicesRemovedBy": "{name} removed the link to this device.",
   "@devicesRemovedBy": {
     "description": "Linked devices page: another device removed this one from the link.",
     "placeholders": {
@@ -20176,17 +20213,25 @@
   "@devicesRemoving": {
     "description": "Linked devices row: this device removed the other one while offline; the notice goes when it is next online. Remove on the row again forgets the device here at once."
   },
-  "devicesMoneyNote": "Linking shares payments between the two devices. It does not protect the coins: any device that holds the recovery phrase can spend them.",
+  "devicesMoneyNote": "Linking does not limit the wallet to these two devices: any device with the recovery phrase can pay from it.",
   "@devicesMoneyNote": {
     "description": "Footnote of the Linked devices page."
+  },
+  "devicesLinkedLine": "Payments made on one device show on the other.",
+  "@devicesLinkedLine": {
+    "description": "Line on the Linked devices page under the linked device: what linking does."
   },
   "devicesUnsupported": "This version cannot link devices yet.",
   "@devicesUnsupported": {
     "description": "Linked devices page and link flow when this build's wallet core cannot link devices yet."
   },
-  "linkLead": "For this wallet on another device. Restore it there from the recovery phrase first.",
+  "linkLead": "On the other device, open Settings › Linked devices and choose Link a device.",
   "@linkLead": {
     "description": "First step of Link a device."
+  },
+  "linkShowLead": "On the other device, open Settings › Linked devices, choose Link a device and scan this QR code.",
+  "@linkShowLead": {
+    "description": "Link a device, Show QR code step, phone and desktop: what the other device does with the code. Linked devices and Link a device are the page and button names there."
   },
   "linkShow": "Show QR code",
   "@linkShow": {
@@ -20267,15 +20312,15 @@
   "@linkFailOwn": {
     "description": "Link failed: the invite scanned or pasted is this device’s own."
   },
-  "linkFailOtherWallet": "This device holds another wallet. Linking needs the same recovery phrase.",
+  "linkFailOtherWallet": "The two devices have different wallets open. Both need the same wallet, with the same recovery phrase.",
   "@linkFailOtherWallet": {
     "description": "Link failure: the other device holds a different wallet."
   },
-  "linkFailOtherWalletCode": "This invite is from a different wallet. Linking needs the same recovery phrase.",
+  "linkFailOtherWalletCode": "This invite is from a different wallet. Both devices need the same wallet, with the same recovery phrase.",
   "@linkFailOtherWalletCode": {
     "description": "Link failed: the invite was made by another wallet (its fingerprint is not this wallet’s); refused before answering."
   },
-  "linkFailTooMany": "A device is linked already.",
+  "linkFailTooMany": "A device is linked already. Remove it first.",
   "@linkFailTooMany": {
     "description": "Link failure: a device is linked already (only one can be)."
   },
@@ -20292,22 +20337,9 @@
       }
     }
   },
-  "txDeviceMadeOn": "Made on {device}. Its details come from that device; the amount and confirmations come from the chain.",
-  "@txDeviceMadeOn": {
-    "description": "Details of a payment another linked device made.",
-    "placeholders": {
-      "device": {
-        "type": "String"
-      }
-    }
-  },
-  "txDeviceHeld": "Its coins are held on this computer until the chain shows the payment or the other device ends it.",
-  "@txDeviceHeld": {
-    "description": "Details of a pending payment another linked device is making."
-  },
-  "sendHeldByDevice": "{amount} EPIC is held by a payment ‘{name}’ is making.",
+  "sendHeldByDevice": "{amount} EPIC is held while {name} makes a payment.",
   "@sendHeldByDevice": {
-    "description": "Send: part of the balance is held by a payment another linked device is making; {name} is that device’s name, in quotes.",
+    "description": "Send: part of the balance is held by a payment another linked device is making; {name} is that device’s name.",
     "placeholders": {
       "amount": {
         "type": "String"
@@ -20317,11 +20349,11 @@
       }
     }
   },
-  "offerLinkRestore": "Using this wallet on another device too? Link them to see each other’s payments.",
+  "offerLinkRestore": "Using this wallet on another device too? Link the two so both show every payment.",
   "@offerLinkRestore": {
     "description": "Quiet offer at the end of a restore."
   },
-  "offerLinkOtherWallet": "Made on another device with this wallet? Link that device to see who was paid and keep both in step.",
+  "offerLinkOtherWallet": "Made on your other device? Link the two so both show every payment, with its details.",
   "@offerLinkOtherWallet": {
     "description": "Quiet offer at the end of the details of a payment another wallet on the same phrase made."
   },
@@ -20336,7 +20368,7 @@
   },
   "deskDevPausedOffline": "Paused while Offline is on.",
   "@deskDevPausedOffline": {
-    "description": "Under the Pause sync switch while the app is in Offline mode."
+    "description": "Under the Pause sharing switch while the app is in Offline mode."
   },
   "deskDevHeldAmount": "{amount} EPIC",
   "@deskDevHeldAmount": {
@@ -20376,7 +20408,7 @@
   "@deskDevTheOther": {
     "description": "The other device in the link dialog when it has not told its name yet."
   },
-  "deskDevOfferReceived": "Another device with this wallet? Link it to see who sent this payment and keep both in step.",
+  "deskDevOfferReceived": "Received on your other device? Link the two so both show every payment, with its details.",
   "@deskDevOfferReceived": {
     "description": "Quiet line at the end of the details of a payment received by another wallet."
   },
@@ -20407,7 +20439,7 @@
       }
     }
   },
-  "devicesEndLineCancelled": "{name} cancelled this payment. Its coins are free again.",
+  "devicesEndLineCancelled": "{name} cancelled this payment. Nothing was paid; the amount can be spent again.",
   "@devicesEndLineCancelled": {
     "description": "Details line of a payment the other device cancelled.",
     "placeholders": {
@@ -20416,7 +20448,7 @@
       }
     }
   },
-  "devicesEndLineExpired": "{name} did not finish this payment in time. Its coins are free again.",
+  "devicesEndLineExpired": "{name} did not finish this payment in time. The amount can be spent again.",
   "@devicesEndLineExpired": {
     "description": "Details line of a payment that ran out of time.",
     "placeholders": {
@@ -20425,7 +20457,7 @@
       }
     }
   },
-  "devicesWhyNotDelivered": "{name} could not deliver it to the recipient. Its coins are free again.",
+  "devicesWhyNotDelivered": "{name} could not deliver it to the recipient. The amount can be spent again.",
   "@devicesWhyNotDelivered": {
     "description": "Details line of a payment that failed because it never reached the recipient.",
     "placeholders": {
@@ -20434,15 +20466,15 @@
       }
     }
   },
-  "devicesWhyRefused": "The recipient’s server refused it. Its coins are free again.",
+  "devicesWhyRefused": "It could not reach the recipient. The amount can be spent again.",
   "@devicesWhyRefused": {
     "description": "Details line of a payment the recipient's server refused."
   },
-  "devicesWhyInputsSpent": "Its coins had been spent already.",
+  "devicesWhyInputsSpent": "The money it used was spent in another payment first.",
   "@devicesWhyInputsSpent": {
-    "description": "Details line of a payment that failed because its coins had been spent already."
+    "description": "Details line of a payment that failed because its money had been spent already."
   },
-  "devicesWhyOther": "{name} could not complete it. Its coins are free again.",
+  "devicesWhyOther": "{name} could not complete it. The amount can be spent again.",
   "@devicesWhyOther": {
     "description": "Details line of a payment that failed for no reason the other device named.",
     "placeholders": {
@@ -20451,7 +20483,7 @@
       }
     }
   },
-  "devicesStatusInfo": "This status comes from {name}. The chain decides the final state.",
+  "devicesStatusInfo": "This status comes from {name}. What the network confirms is final.",
   "@devicesStatusInfo": {
     "description": "The explanation behind the info mark on a row or details whose status comes from another linked device's notice.",
     "placeholders": {
@@ -20464,36 +20496,31 @@
   "@syncHelpOtherDevice": {
     "description": "Label over the other device in the sync picture of Help › How linked devices work."
   },
-  "syncHelpServer": "Server",
+  "syncHelpServer": "Internet",
   "@syncHelpServer": {
-    "description": "Label over the one server in the sync picture (plural: devicesServers)."
+    "description": "Label over the middle of the sync picture, between the two devices."
   },
-  "syncHelpChain": "Chain",
+  "syncHelpChain": "Network",
   "@syncHelpChain": {
-    "description": "Label of the chain under the sync picture."
+    "description": "Label of the network under the sync picture: the word the app uses for the Epic network."
   },
-  "syncHelpStep1": "This device starts a payment.",
+  "syncHelpStep1": "A payment is made on this device.",
   "@syncHelpStep1": {
     "description": "Sync picture, step 1 caption."
   },
-  "syncHelpStep2": "{count, plural, one{An encrypted notice goes over the server. Only the devices can read it.} other{An encrypted notice goes to both servers. Only the devices can read it.}}",
+  "syncHelpStep2": "It goes to the other device, encrypted. Only the two devices can read it.",
   "@syncHelpStep2": {
-    "description": "Sync picture, step 2 caption; count is the number of servers the link uses (1 or 2).",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
+    "description": "Sync picture, step 2 caption."
   },
-  "syncHelpStep3": "The other device holds those coins and lists the payment.",
+  "syncHelpStep3": "The other device shows it.",
   "@syncHelpStep3": {
     "description": "Sync picture, step 3 caption."
   },
-  "syncHelpStep4": "The chain confirms. The chain decides the final state.",
+  "syncHelpStep4": "The network confirms it. Both devices show it as confirmed.",
   "@syncHelpStep4": {
     "description": "Sync picture, step 4 caption."
   },
-  "syncHelpDiagram": "How syncing works: this phone starts a payment; an encrypted notice goes over the server to the other device, which holds the same coins; the network confirms it.",
+  "syncHelpDiagram": "How linked devices work: a payment made on this device goes to the other device, encrypted; the other device shows it; the network confirms it.",
   "@syncHelpDiagram": {
     "description": "Screen reader description of the sync picture."
   },
@@ -20501,9 +20528,9 @@
   "@syncHelpStatus": {
     "description": "Title of the status panel under Help › How linked devices work."
   },
-  "syncHelpPaused": "Sync paused",
+  "syncHelpPaused": "Sharing paused",
   "@syncHelpPaused": {
-    "description": "Status panel: the Pause sync switch is on."
+    "description": "Status panel: the Pause sharing switch is on."
   },
   "deskSetAdvConfirmations": "Confirmations",
   "@deskSetAdvConfirmations": {
@@ -21035,6 +21062,40 @@
       }
     }
   },
+  "txMovedToDevice": "Moved to {device}",
+  "@txMovedToDevice": {
+    "description": "Title of a history row for a payment from this wallet to itself that this device paid and the linked device collected. {device} is the linked device's name.",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "Phone"
+      }
+    }
+  },
+  "txMovedFromDevice": "Moved from {device}",
+  "@txMovedFromDevice": {
+    "description": "Title of a history row for a payment from this wallet to itself that the linked device paid and this device collected. {device} is the linked device's name.",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "Phone"
+      }
+    }
+  },
+  "txMovedWithinDevice": "Moved within {device}",
+  "@txMovedWithinDevice": {
+    "description": "Title of a history row for a payment from this wallet to itself that the linked device both paid and collected. {device} is the linked device's name.",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "Phone"
+      }
+    }
+  },
+  "txMovedAmount": "Moved",
+  "@txMovedAmount": {
+    "description": "Label in a payment's details: the amount that went from one side of the wallet to the other (the wallet is short only the fee)."
+  },
   "txSpokenReceivedOnDevice": "Received on {device}, {amount}",
   "@txSpokenReceivedOnDevice": {
     "description": "Screen-reader text of a history row received on the linked device. {device} is its name, {amount} the amount.",
@@ -21049,7 +21110,7 @@
       }
     }
   },
-  "txDetailsDeviceIn": "{device}, linked to this wallet, received these coins.",
+  "txDetailsDeviceIn": "{device} received this payment.",
   "@txDetailsDeviceIn": {
     "description": "Details status line of a row the linked device received. {device} is its name.",
     "placeholders": {
@@ -21069,7 +21130,7 @@
       }
     }
   },
-  "txDetailsDeviceReports": "{device}, linked to this wallet, reports this payment. It counts here once the network confirms it.",
+  "txDetailsDeviceReports": "{device} is receiving this payment. It counts in the balance once the network confirms it.",
   "@txDetailsDeviceReports": {
     "description": "Details status line of a payment the linked device reports it received, before this device sees it on the chain. {device} is its name.",
     "placeholders": {
@@ -21727,6 +21788,69 @@
       }
     }
   },
+  "passwordCharacterCount": "{count, plural, =1{1 character} other{{count} characters}}",
+  "@passwordCharacterCount": {
+    "description": "Password and passphrase hints (phone and desktop): how many characters were typed, e.g. '14 characters'. Followed by ' · ' and the time to crack.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "passwordCrackUnderMinute": "under a minute to crack",
+  "@passwordCrackUnderMinute": {
+    "description": "Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. Lowercase: it follows '10 characters · '."
+  },
+  "passwordCrackMinutes": "{count, plural, =1{about 1 minute to crack} other{about {count} minutes to crack}}",
+  "@passwordCrackMinutes": {
+    "description": "Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. count is 1 to 50.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "passwordCrackHours": "{count, plural, =1{about 1 hour to crack} other{about {count} hours to crack}}",
+  "@passwordCrackHours": {
+    "description": "Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. count is 1 to 20.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "passwordCrackDays": "{count, plural, =1{about 1 day to crack} other{about {count} days to crack}}",
+  "@passwordCrackDays": {
+    "description": "Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. count is 1 to 20.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "passwordCrackMonths": "{count, plural, =1{about 1 month to crack} other{about {count} months to crack}}",
+  "@passwordCrackMonths": {
+    "description": "Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. count is 1 to 10.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "passwordCrackYears": "{count, plural, =1{about 1 year to crack} other{about {count} years to crack}}",
+  "@passwordCrackYears": {
+    "description": "Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. count is 1 to 1000, rounded to one significant figure (7, 30, 300, 1000).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "passwordCrackOverThousandYears": "more than 1,000 years to crack",
+  "@passwordCrackOverThousandYears": {
+    "description": "Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. The longest time shown."
+  },
   "passphraseUsePinInstead": "Use PIN instead",
   "@passphraseUsePinInstead": {
     "description": "Small link on the unlock screen that swaps the passphrase field for the 6-digit PIN field. Shown only to wallets that ever had a passphrase."
@@ -21809,9 +21933,9 @@
   "@deskSlotNotPosted": {
     "description": "Sidebar slot line: a payment this wallet sent that the node refused. The line under it is the Post again button's text."
   },
-  "txOtherWalletMore": "Payments by another wallet",
+  "txOtherWalletMore": "Not your device?",
   "@txOtherWalletMore": {
-    "description": "Link under the detail line of a payment made or received by another wallet with the same recovery phrase; opens Help, topic 'Payments by another wallet' (use that topic's title)."
+    "description": "Link under the detail line of a payment made or received by another device with the same recovery phrase; opens the Help topic about payments by another device."
   },
   "finalizeNotPostedHelp": "Paying from Kill switch",
   "@finalizeNotPostedHelp": {
@@ -21873,9 +21997,9 @@
       }
     }
   },
-  "txDeviceStatusHeld": "Made on {device}. Coins held here until the chain shows it.",
+  "txDeviceStatusHeld": "{device} is making this payment. The amount is set aside here until it is done.",
   "@txDeviceStatusHeld": {
-    "description": "Status card line while the other device's payment holds coins on this one.",
+    "description": "Status card line while the other device's payment has money set aside on this one.",
     "placeholders": {
       "device": {
         "type": "String"
@@ -22439,7 +22563,7 @@
       }
     }
   },
-  "linkLinkingSame": "{name} shows the same four.",
+  "linkLinkingSame": "{name} shows the same four pictures. Nothing to tap.",
   "@linkLinkingSame": {
     "description": "Caption under the four pictures while linking: the other device shows the same pictures. {name} is the other device.",
     "placeholders": {
@@ -22483,7 +22607,7 @@
       }
     }
   },
-  "linkReplaceBody": "A new device asked to link. {name} stops getting this wallet’s notices; coins it holds here are released.",
+  "linkReplaceBody": "A new device asked to link. Only one can be linked, so {name} would be removed.",
   "@linkReplaceBody": {
     "description": "Body of the Replace dialog. {name} is the device linked now.",
     "placeholders": {
@@ -22507,7 +22631,7 @@
       }
     }
   },
-  "devicesUpdateOther": "Update {name} to keep this wallet in sync.",
+  "devicesUpdateOther": "Update the app on {name} so both devices keep showing every payment.",
   "@devicesUpdateOther": {
     "description": "Line under the linked device when its notices are of another wire version and cannot be read. {name} is the linked device.",
     "placeholders": {
@@ -22531,9 +22655,15 @@
   "@devicesAbout": {
     "description": "Label of the info button on the linked device’s row; it opens the one-device rule and the servers."
   },
-  "offerLinkThird": "A third device has this wallet. Two can be linked.",
+  "offerLinkThird": "{name} has no record of this payment. A third device has this wallet. Only two can be linked.",
   "@offerLinkThird": {
-    "description": "In place of the link offer while a device is linked already: the payment came from a third device on the same recovery phrase."
+    "description": "In place of the link offer while a device is linked already: the linked device {name} said the payment is none of its own, so a third device on the same recovery phrase made it. Shown for sent and received payments.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Desktop"
+      }
+    }
   },
   "devicesForwardedInvoice": "{name} received a request to pay. Pay it there.",
   "@devicesForwardedInvoice": {
@@ -23239,9 +23369,9 @@
   "@deskSetGrpLinkedDevice": {
     "description": "Settings: heading of the “Linked device” group of rows (on its page and over search results)."
   },
-  "deskSetGrpSync": "Sync",
+  "deskSetGrpSync": "Sharing",
   "@deskSetGrpSync": {
-    "description": "Settings: heading of the “Sync” group of rows (on its page and over search results)."
+    "description": "Settings: heading of the “Sharing” group of rows (on its page and over search results)."
   },
   "deskSetGrpConnection": "Connection",
   "@deskSetGrpConnection": {
@@ -23511,11 +23641,11 @@
   "@deskSetSynDeviceName": {
     "description": "Settings search: other words that find the “This device” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
   },
-  "deskSetRowLinkDeviceHint": "This wallet on two devices: each shows the other’s payments.",
+  "deskSetRowLinkDeviceHint": "Use this wallet on two devices. Pay from either one; both show every payment.",
   "@deskSetRowLinkDeviceHint": {
     "description": "Settings row “Link a device”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
   },
-  "deskSetRowLinkDeviceInfo": "One device can be linked. Linked devices share which coins they are spending, so each normally picks different coins. If both spend the same coin, one payment goes through and the other fails.",
+  "deskSetRowLinkDeviceInfo": "Both devices need the same wallet, set up with the same recovery phrase. One other device can be linked.",
   "@deskSetRowLinkDeviceInfo": {
     "description": "Settings row “Link a device”: the longer explanation behind its ⓘ (searched too)."
   },
@@ -23523,13 +23653,13 @@
   "@deskSetSynLinkDevice": {
     "description": "Settings search: other words that find the “Link a device” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
   },
-  "deskSetRowPauseSyncHint": "Notices wait on the servers while paused.",
+  "deskSetRowPauseSyncHint": "For now, new payments do not show on the other device.",
   "@deskSetRowPauseSyncHint": {
-    "description": "Settings row “Pause sync”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
+    "description": "Settings row “Pause sharing”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
   },
-  "deskSetSynPauseSync": "sync, pause, linked",
+  "deskSetSynPauseSync": "sync, pause, linked, sharing",
   "@deskSetSynPauseSync": {
-    "description": "Settings search: other words that find the “Pause sync” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
+    "description": "Settings search: other words that find the “Pause sharing” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
   },
   "deskSetSynTheme": "dark mode, light mode, colour, color, night",
   "@deskSetSynTheme": {
@@ -26032,10 +26162,6 @@
   "@phoneSettingsDevicesEmpty": {
     "description": "Title of the empty state of Linked devices."
   },
-  "phoneSettingsDevicesEmptyLine": "Restore this wallet on the other device, then link the two here. Payments made on one show on the other.",
-  "@phoneSettingsDevicesEmptyLine": {
-    "description": "Text under the title of the empty state of Linked devices."
-  },
   "phoneSettingsLinkDevice": "Link a device",
   "@phoneSettingsLinkDevice": {
     "description": "Button on Linked devices: start linking another device."
@@ -26186,7 +26312,7 @@
   "@phoneActSealed": {
     "description": "Second line of an Activity row for a payment sealed with epic1. One word."
   },
-  "phoneActCancelledNothing": "Cancelled, nothing was sent",
+  "phoneActCancelledNothing": "Cancelled · coins returned",
   "@phoneActCancelledNothing": {
     "description": "Second line of an Activity row for a payment the user cancelled before any coins moved."
   },
@@ -27372,7 +27498,7 @@
   "@phoneKitPickerSaveFailed": {
     "description": "Line in a picker sheet when saving the tapped choice failed; the sheet stays open."
   },
-  "phoneTxCancelledByUser": "Nothing was paid, and the coins are spendable again. If it already arrived, the recipient’s wallet may still show it as waiting.",
+  "phoneTxCancelledByUser": "The coins are back in the balance. Nothing was paid.",
   "@phoneTxCancelledByUser": {
     "description": "Payment details of a cancelled send, under the Cancelled chip: no repeated word."
   },
@@ -27668,104 +27794,6 @@
   "@phoneBackupReminderAction": {
     "description": "Gold link under the text of the recovery phrase reminder card on Home: opens the back-up. Two or three words."
   },
-  "phoneChangeWaitingFor": "{amount} confirming · waiting for {name}",
-  "@phoneChangeWaitingFor": {
-    "description": "Info chip under Home's balance: the change of a send comes back once it confirms; the send waits for the named contact to accept. 'confirming' is the word of the balance sheet's Confirming row. Keep short.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "994.992"
-      },
-      "name": {
-        "type": "String",
-        "example": "Tom"
-      }
-    }
-  },
-  "phoneChangeWaitingReply": "{amount} confirming · waiting for answer",
-  "@phoneChangeWaitingReply": {
-    "description": "Info chip under Home's balance: as phoneChangeWaitingFor, for a send to an address with no contact name.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "994.992"
-      }
-    }
-  },
-  "phoneChangeWaitingReplies": "{amount} confirming · waiting for {count} answers",
-  "@phoneChangeWaitingReplies": {
-    "description": "Info chip under Home's balance: the change of several sends, none accepted yet. count is 2 or more.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "1,152.492"
-      },
-      "count": {
-        "type": "int",
-        "example": "2"
-      }
-    }
-  },
-  "phoneChangeAbout": "{amount} confirming · about {minutes} min",
-  "@phoneChangeAbout": {
-    "description": "Info chip under Home's balance: the change of one send can be spent in about this many minutes. 'min' is minutes, abbreviated.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "994.992"
-      },
-      "minutes": {
-        "type": "int",
-        "example": "7"
-      }
-    }
-  },
-  "phoneChangeNextIn": "{amount} confirming · next in {minutes} min",
-  "@phoneChangeNextIn": {
-    "description": "Info chip under Home's balance: the change of several sends; the soonest can be spent in about this many minutes.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "1,152.492"
-      },
-      "minutes": {
-        "type": "int",
-        "example": "3"
-      }
-    }
-  },
-  "phoneChangeRowReply": "waiting for the recipient to accept",
-  "@phoneChangeRowReply": {
-    "description": "Balance sheet, under a send's name in the Confirming part: the other side has not accepted the send yet."
-  },
-  "phoneChangeRowBlock": "waiting for a block · about {minutes} min",
-  "@phoneChangeRowBlock": {
-    "description": "Balance sheet, under a send's name: the payment is posted and waits for a block; its change can be spent in about this many minutes.",
-    "placeholders": {
-      "minutes": {
-        "type": "int",
-        "example": "7"
-      }
-    }
-  },
-  "phoneChangeRowConfirming": "about {minutes} min · {count} of {target} confirmations",
-  "@phoneChangeRowConfirming": {
-    "description": "Balance sheet, under a send's name: the payment is in a block; its change can be spent in about this many minutes. count of target confirmations so far.",
-    "placeholders": {
-      "minutes": {
-        "type": "int",
-        "example": "3"
-      },
-      "count": {
-        "type": "int",
-        "example": "3"
-      },
-      "target": {
-        "type": "int",
-        "example": "6"
-      }
-    }
-  },
   "phoneBalanceAvailableNow": "Available now",
   "@phoneBalanceAvailableNow": {
     "description": "Balance sheet: first row, the amount that can be spent now (the figure on Home)."
@@ -27774,7 +27802,7 @@
   "@phoneBalanceArriving": {
     "description": "Balance sheet: payments to this wallet that are in a block and confirming."
   },
-  "phoneBalanceChangeNote": "A payment spends whole coins. The rest comes back and can be spent after {target} confirmations, about {target} min after the payment is in a block. If a payment is cancelled, the full amount comes back.",
+  "phoneBalanceChangeNote": "A payment uses whole coins. What is left over returns to the balance {target} confirmations after the payment is in a block, about {target} min. If a payment is cancelled, the full amount returns.",
   "@phoneBalanceChangeNote": {
     "description": "Balance sheet: note under the rows while a send's change is confirming. target is the confirmations setting; one block is about a minute.",
     "placeholders": {
@@ -28538,7 +28566,7 @@
       }
     }
   },
-  "deskInvNoticeSendDeclined": "The recipient declined a payment. Nothing was paid, and the coins are spendable again.",
+  "deskInvNoticeSendDeclined": "The coins are back in the balance. The recipient declined the payment.",
   "@deskInvNoticeSendDeclined": {
     "description": "Warning notice (desktop and phone): the recipient declined a payment this wallet sent. The wallet has removed the payment and released its coins, so nothing in Activity shows it."
   },
@@ -28806,9 +28834,30 @@
   "@deskCoPaymentToUnknown": {
     "description": "Activity row of a paid checkout request with no checked domain."
   },
+  "txCheckoutMethod": "Shop",
+  "@txCheckoutMethod": {
+    "description": "Method name of a payment to a shop's checkout request (paid from the shop's link or QR code), after the status in Activity rows and in payment details, where other payments say 'In person' or 'epic1 link'. One short word."
+  },
   "deskCoStatusWaiting": "Waiting for the shop",
   "@deskCoStatusWaiting": {
     "description": "Status of a checkout payment until the shop completes it."
+  },
+  "deskCoStatusPosted": "Posted by the shop",
+  "@deskCoStatusPosted": {
+    "description": "Status of a checkout payment once the shop's wallet has sent it to the network and before it is in a block. The network holds it; not confirmed yet."
+  },
+  "deskCoPosted": "{domain} posted the payment. Waiting for it to go into a block.",
+  "@deskCoPosted": {
+    "description": "Payment details line once the shop (named by its checked web domain) has sent the payment to the network, before the first block.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deskCoPostedUnknown": "The shop posted the payment. Waiting for it to go into a block.",
+  "@deskCoPostedUnknown": {
+    "description": "Payment details line once a shop with no checked domain has sent the payment to the network, before the first block."
   },
   "deskCoStatusRefused": "Refused",
   "@deskCoStatusRefused": {
@@ -28818,11 +28867,11 @@
   "@deskCoStatusExpired": {
     "description": "Status of a checkout payment the shop did not complete in time."
   },
-  "deskCoExpiredDetail": "Expired. The shop did not complete the payment. Your funds are free to spend.",
+  "deskCoExpiredDetail": "The coins are back in the balance. The shop did not complete the payment in time.",
   "@deskCoExpiredDetail": {
     "description": "Detail of a checkout payment that expired."
   },
-  "deskCoRefusedDetail": "The shop refused this payment. Your funds are free to spend.",
+  "deskCoRefusedDetail": "The coins are back in the balance. The shop refused the payment.",
   "@deskCoRefusedDetail": {
     "description": "Detail of a checkout payment the shop refused."
   },
@@ -28841,5 +28890,415 @@
   "deskCoRefusedCancelled": "The shop cancelled this request. Your payment was cancelled. Nothing was paid.",
   "@deskCoRefusedCancelled": {
     "description": "The shop refused: it had cancelled the request before the answer arrived."
+  },
+  "phoneHomeShowPrice": "Show the price of 1 EPIC",
+  "@phoneHomeShowPrice": {
+    "description": "Screen reader hint of the value line under Home's balance while it reads '≈ $1,327.13': a tap swaps the line to the price of one EPIC ('1 EPIC = $1.03'). Starts with a verb, no full stop."
+  },
+  "phoneHomeShowValue": "Show the value of the balance",
+  "@phoneHomeShowValue": {
+    "description": "Screen reader hint of the value line under Home's balance while it shows the price of one EPIC ('1 EPIC = $1.03'): a tap swaps the line back to the value of the balance ('≈ $1,327.13'). Starts with a verb, no full stop."
+  },
+  "deskConBtLabsNote": "BT Labs, the makers of this wallet.",
+  "@deskConBtLabsNote": {
+    "description": "Note shown on the built-in BT Labs contact (Contacts list, contact details, Home contacts card)."
+  },
+  "deskOvEmptyHintEpic1": "Share the epic1 address to receive the first EPIC.",
+  "@deskOvEmptyHintEpic1": {
+    "description": "Text under the balance of an empty wallet: the epic1 address (shown first on Receive) is the one to share."
+  },
+  "deskKitPasswordShow": "Show password ({keys})",
+  "@deskKitPasswordShow": {
+    "description": "Tooltip and screen-reader label of the eye button in a password field while the password is hidden. {keys} is the shortcut: Alt+F8 on Windows, ⇧⌘P on macOS, Ctrl+Shift+P on Linux.",
+    "placeholders": {
+      "keys": {
+        "type": "String"
+      }
+    }
+  },
+  "deskKitPasswordHide": "Hide password ({keys})",
+  "@deskKitPasswordHide": {
+    "description": "Tooltip and screen-reader label of the eye button in a password field while the password is shown. {keys} is the shortcut: Alt+F8 on Windows, ⇧⌘P on macOS, Ctrl+Shift+P on Linux.",
+    "placeholders": {
+      "keys": {
+        "type": "String"
+      }
+    }
+  },
+  "deskRecvCodeSwitch": "Address shown",
+  "@deskRecvCodeSwitch": {
+    "description": "Screen reader name of the epic1 / Epicbox switch in the head of Receive's main card: which address the card shows."
+  },
+  "phoneRecvOtherCodeLine": "Show its QR code",
+  "@phoneRecvOtherCodeLine": {
+    "description": "Line under the other address (epic1 address or Legacy Epicbox address) in the Other ways to receive sheet. A tap shows that address as the QR code on Receive. An action: imperative."
+  },
+  "deskSetAcctPayPassword": "Ask for password on payments",
+  "@deskSetAcctPayPassword": {
+    "description": "Settings › Security: switch row title. On (the default), sends and invoice payments ask the wallet password."
+  },
+  "deskSetAcctPayPasswordHint": "Before each send or payment. This wallet only.",
+  "@deskSetAcctPayPasswordHint": {
+    "description": "Settings › Security: hint under the Ask for password on payments row."
+  },
+  "deskSetAcctPayOffTitle": "Pay without the password?",
+  "@deskSetAcctPayOffTitle": {
+    "description": "Title of the warning dialog when Ask for password on payments is turned off."
+  },
+  "deskSetAcctPayOffBody": "Anyone at this computer while the wallet is unlocked can send your EPIC. Unlocking still asks for the password.",
+  "@deskSetAcctPayOffBody": {
+    "description": "Body of the warning dialog when Ask for password on payments is turned off. Below it is the password field."
+  },
+  "deskSetAcctPayOffKeep": "Keep asking",
+  "@deskSetAcctPayOffKeep": {
+    "description": "Cancel button of the warning dialog: the switch stays on."
+  },
+  "deskSetAcctPayOffConfirm": "Turn off",
+  "@deskSetAcctPayOffConfirm": {
+    "description": "Confirm button of the warning dialog: payments stop asking the password."
+  },
+  "phoneSettingsPayPin": "Ask for PIN on payments",
+  "@phoneSettingsPayPin": {
+    "description": "Switch in Security, Payments group: whether sends and invoice payments ask the PIN."
+  },
+  "phoneSettingsPayPassphrase": "Ask for passphrase on payments",
+  "@phoneSettingsPayPassphrase": {
+    "description": "The same switch when the wallet unlocks with a passphrase in place of the PIN."
+  },
+  "phoneSettingsPayPinLine": "Before each send or payment",
+  "@phoneSettingsPayPinLine": {
+    "description": "Line under the Ask for PIN on payments switch."
+  },
+  "phoneSettingsPayOffTitle": "Pay without the PIN?",
+  "@phoneSettingsPayOffTitle": {
+    "description": "Title of the warning shown when the Ask for PIN on payments switch is turned off."
+  },
+  "phoneSettingsPayOffTitlePassphrase": "Pay without the passphrase?",
+  "@phoneSettingsPayOffTitlePassphrase": {
+    "description": "The same title when the wallet uses a passphrase."
+  },
+  "phoneSettingsPayOffBody": "Anyone holding this phone while the wallet is unlocked can send your EPIC. Unlocking still asks for the PIN.",
+  "@phoneSettingsPayOffBody": {
+    "description": "Body of the warning when the Ask for PIN on payments switch is turned off."
+  },
+  "phoneSettingsPayOffBodyPassphrase": "Anyone holding this phone while the wallet is unlocked can send your EPIC. Unlocking still asks for the passphrase.",
+  "@phoneSettingsPayOffBodyPassphrase": {
+    "description": "The same body when the wallet uses a passphrase."
+  },
+  "phoneSettingsPayOffKeep": "Keep asking",
+  "@phoneSettingsPayOffKeep": {
+    "description": "Cancel button of the warning: the switch stays on."
+  },
+  "phoneSettingsPayOffConfirm": "Turn off",
+  "@phoneSettingsPayOffConfirm": {
+    "description": "Confirm button of the warning: payments stop asking the PIN."
+  },
+  "phoneSettingsPayOffPinReason": "Enter the PIN to stop asking for it on payments.",
+  "@phoneSettingsPayOffPinReason": {
+    "description": "Reason on the PIN sheet after the warning is confirmed."
+  },
+  "phoneSettingsPayOffPassphraseReason": "Enter the passphrase to stop asking for it on payments.",
+  "@phoneSettingsPayOffPassphraseReason": {
+    "description": "The same reason when the wallet uses a passphrase."
+  },
+  "deskSetSynPayPassword": "pin, password, confirm, send, pay, approve, without password",
+  "@deskSetSynPayPassword": {
+    "description": "Settings search: other words that find the “Ask for password on payments” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
+  },
+  "deskInvPayerApproveTextNoPassword": "{total} EPIC leaves this wallet.",
+  "@deskInvPayerApproveTextNoPassword": {
+    "description": "Text of the approve dialog when Ask for password on payments is off for this wallet. total is the formatted amount plus fee.",
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "linkSetupTitle": "Link to another device",
+  "@linkSetupTitle": {
+    "description": "Third option on the first-run Welcome (phone and desktop) and Add a wallet (desktop); also the title of the screen it opens. Sets up this device with a wallet that is on another device, then links the two."
+  },
+  "linkSetupSub": "Use a wallet from another device here too",
+  "@linkSetupSub": {
+    "description": "Second line of the Link to another device option on Welcome and Add a wallet."
+  },
+  "linkSetupLead": "Use the same wallet on two devices, such as a phone and a computer. Pay from either one. Both show every payment.",
+  "@linkSetupLead": {
+    "description": "Lead of the Link to another device intro screen at first setup."
+  },
+  "linkSetupLimit": "Linking works for two devices: this one and one other.",
+  "@linkSetupLimit": {
+    "description": "Info line on the Link to another device intro screen: the two-device limit."
+  },
+  "linkSetupStepsTitle": "Steps",
+  "@linkSetupStepsTitle": {
+    "description": "Section title above the numbered steps on the Link to another device intro screen."
+  },
+  "linkSetupStepPhrase": "Enter the recovery phrase of the wallet on the other device",
+  "@linkSetupStepPhrase": {
+    "description": "Step 1 on the Link to another device intro screen."
+  },
+  "linkSetupStepLink": "Connect the two devices with a QR code",
+  "@linkSetupStepLink": {
+    "description": "Step 3 on the Link to another device intro screen."
+  },
+  "linkSetupPhraseLead": "It is the same wallet, so it opens with the same recovery phrase. The other device shows the phrase in Settings.",
+  "@linkSetupPhraseLead": {
+    "description": "Lead of the recovery phrase step when linking to another device at first setup: why the phrase is needed and where to find it."
+  },
+  "linkSetupLater": "Link later",
+  "@linkSetupLater": {
+    "description": "Button on the link step at first setup, in place of Cancel. Leaves the wallet open and not linked; linking stays in Settings > Linked devices."
+  },
+  "devicesLinkedTo": "Linked to {name}",
+  "@devicesLinkedTo": {
+    "description": "Mark on a wallet linked to another device, in the desktop wallet list and wallet switcher. {name} is the other device's name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesExampleDrawing": "Desktop holds Savings and Spending. Phone holds Spending only. Spending is linked between the two.",
+  "@devicesExampleDrawing": {
+    "description": "Screen reader text of the drawing in the Help entry Example: savings and spending."
+  },
+  "devicesExampleDesktop": "Desktop",
+  "@devicesExampleDesktop": {
+    "description": "Drawing in the Help entry Example: savings and spending: the name of the computer."
+  },
+  "devicesExamplePhone": "Phone",
+  "@devicesExamplePhone": {
+    "description": "Drawing in the Help entry Example: savings and spending: the name of the phone."
+  },
+  "devicesExampleSavings": "Savings",
+  "@devicesExampleSavings": {
+    "description": "Drawing in the Help entry Example: savings and spending: the name of the wallet kept on the computer only."
+  },
+  "devicesExampleSpending": "Spending",
+  "@devicesExampleSpending": {
+    "description": "Drawing in the Help entry Example: savings and spending: the name of the wallet on both devices."
+  },
+  "devicesExampleNotLinked": "Not linked",
+  "@devicesExampleNotLinked": {
+    "description": "Drawing in the Help entry Example: savings and spending: under the Savings wallet, which is on one device only."
+  },
+  "devicesExampleNotHere": "Savings is not here",
+  "@devicesExampleNotHere": {
+    "description": "Drawing in the Help entry Example: savings and spending: the empty place on the phone where Savings would be."
+  },
+  "devicesExampleLinked": "Linked",
+  "@devicesExampleLinked": {
+    "description": "Drawing in the Help entry Example: savings and spending: the label on the line that joins the Spending wallet on the two devices."
+  },
+  "deskLinkSetupStepPassword": "Choose a password for this computer",
+  "@deskLinkSetupStepPassword": {
+    "description": "Step 2 on the desktop's Link to another device intro screen."
+  },
+  "deskLinkSetupPasswordLead": "It unlocks this wallet on this computer.",
+  "@deskLinkSetupPasswordLead": {
+    "description": "Lead of the password step while linking to another device at first setup."
+  },
+  "deskLinkSetupStepLink": "Link",
+  "@deskLinkSetupStepLink": {
+    "description": "Third step of the step rail when linking to another device at first setup (after Recovery phrase and Password). A noun or short verb."
+  },
+  "phoneLinkSetupStepPin": "Choose a PIN for this phone",
+  "@phoneLinkSetupStepPin": {
+    "description": "Step 2 on the phone's Link to another device intro screen."
+  },
+  "phoneLinkSetupPinNote": "It unlocks this wallet on this phone.",
+  "@phoneLinkSetupPinNote": {
+    "description": "Note under the PIN dots when choosing a PIN while linking to another device at first setup."
+  },
+  "sendWaitNotificationTitle": "Waiting for payment answer",
+  "@sendWaitNotificationTitle": {
+    "description": "Android notification title while the app stays running in the background after an Epicbox send, until the recipient's wallet answers and the payment is finished."
+  },
+  "sendWaitNotificationText": "Your payment finishes when the recipient's wallet answers.",
+  "@sendWaitNotificationText": {
+    "description": "Body of the sendWaitNotificationTitle notification."
+  },
+  "sendWaitNotificationChannel": "Payments waiting for an answer",
+  "@sendWaitNotificationChannel": {
+    "description": "Name of the Android notification channel for the sendWaitNotificationTitle notification, shown in the system's notification settings."
+  },
+  "sendWaitingKeepOpen": "Waiting for the recipient's wallet. Keep the app open until it confirms.",
+  "@sendWaitingKeepOpen": {
+    "description": "Send tracker, under the steps, while an Epicbox send was delivered to the relay and the recipient's wallet has not answered yet. The payment finishes only when this app collects the answer."
+  },
+  "txDetailsCheckingAnswer": "Checking for the recipient's answer…",
+  "@txDetailsCheckingAnswer": {
+    "description": "Payment details of a waiting Epicbox send: shown in place of Cancel while the app reads the relay for the recipient's answer. Cancel shows after it."
+  },
+  "txDetailsAnswerCame": "The recipient's wallet answered. The payment is going through, so it can't be cancelled.",
+  "@txDetailsAnswerCame": {
+    "description": "Notice after Cancel on a waiting Epicbox send when the recipient's answer was found on the relay: the app finishes the payment instead of cancelling."
+  },
+  "deskErrInputsReorged": "A recent block was replaced on the network. Your payment will go through once it’s confirmed again, usually within minutes.",
+  "@deskErrInputsReorged": {
+    "description": "Error for the core's InputsReorged on the desktop: a send, finalize or invoice payment was refused because a chain reorganisation took its coins. The send stays open and the core posts it again by itself."
+  },
+  "phoneChangeInMinutes": "Available in about {minutes} min",
+  "@phoneChangeInMinutes": {
+    "description": "Info chip under Home's balance and the balance sheet's row: the coins a payment left over are back in the balance, and can be spent, in about this many minutes. Shown when nothing else can be spent; the balance figure already includes them. 'min' is minutes, abbreviated. Keep short.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "phoneChangeAmountInMinutes": "{amount} available in about {minutes} min",
+  "@phoneChangeAmountInMinutes": {
+    "description": "Info chip under Home's balance: as phoneChangeInMinutes, when something else can be spent now, so the amount coming back is named. Keep short.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522"
+      },
+      "minutes": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "phoneChangeAfterAnswerFrom": "Available after {name} answers",
+  "@phoneChangeAfterAnswerFrom": {
+    "description": "Info chip under Home's balance and the balance sheet's row: the coins a payment left over are back in the balance once the named contact answers the payment. Keep short.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Tom"
+      }
+    }
+  },
+  "phoneChangeAmountAfterAnswerFrom": "{amount} available after {name} answers",
+  "@phoneChangeAmountAfterAnswerFrom": {
+    "description": "Info chip under Home's balance: as phoneChangeAfterAnswerFrom, when something else can be spent now.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522"
+      },
+      "name": {
+        "type": "String",
+        "example": "Tom"
+      }
+    }
+  },
+  "phoneChangeAfterAnswer": "Available after the answer",
+  "@phoneChangeAfterAnswer": {
+    "description": "Info chip under Home's balance and the balance sheet's row: as phoneChangeAfterAnswerFrom, for a payment to an address with no contact name."
+  },
+  "phoneChangeAmountAfterAnswer": "{amount} available after the answer",
+  "@phoneChangeAmountAfterAnswer": {
+    "description": "Info chip under Home's balance: as phoneChangeAfterAnswer, when something else can be spent now.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522"
+      }
+    }
+  },
+  "phoneChangeAfterAnswers": "Available after {count} answers",
+  "@phoneChangeAfterAnswers": {
+    "description": "Info chip under Home's balance and the balance sheet's row: several payments wait for an answer; their leftover coins are back in the balance after those answers. count is 2 or more.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "phoneChangeAmountAfterAnswers": "{amount} available after {count} answers",
+  "@phoneChangeAmountAfterAnswers": {
+    "description": "Info chip under Home's balance: as phoneChangeAfterAnswers, when something else can be spent now.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522"
+      },
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "phoneTxCancelsAtBlock": "Cancels at block",
+  "@phoneTxCancelsAtBlock": {
+    "description": "Row label in a payment's More details: the block at which a payment that waits cancels by itself if it is not accepted. The value is the block number."
+  },
+  "phoneTxCoinsUsed": "Taken from the balance",
+  "@phoneTxCoinsUsed": {
+    "description": "Row label in More details of a payment made from another device with the same recovery phrase: the full value of the coins the payment took from this balance, fee and leftover included. Pairs with phoneTxReturnedToBalance. Not 'Coins used': that label already opens the list of coins below it."
+  },
+  "phoneTxReturnedToBalance": "Returned to the balance",
+  "@phoneTxReturnedToBalance": {
+    "description": "Row label in More details of a payment made from another device: the leftover of the coins it used, back in this wallet's balance."
+  },
+  "deskOvAvailableIn": "{amount} available in about {minutes} min",
+  "@deskOvAvailableIn": {
+    "description": "Line under Overview's big balance: the change of this wallet's own sends (in a block, or finalized and on its way to one), spendable again in about this many minutes. Never call it confirming. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522 EPIC"
+      },
+      "minutes": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "deskOvAvailableAfterAnswer": "{amount} available after the answer",
+  "@deskOvAvailableAfterAnswer": {
+    "description": "Line under Overview's big balance: the change of this wallet's own sends that wait for the recipient's answer; spendable again once the payment completes. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522 EPIC"
+      }
+    }
+  },
+  "deskSendAvailableIn": "{amount} EPIC can be sent in about {minutes} min.",
+  "@deskSendAvailableIn": {
+    "description": "Note under Send's amount field: the change of this wallet's own sends, spendable again in about this many minutes. {amount} is in EPIC.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522"
+      },
+      "minutes": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "deskSendAvailableInHidden": "Part of the balance can be sent in about {minutes} min.",
+  "@deskSendAvailableInHidden": {
+    "description": "deskSendAvailableIn while amounts are hidden.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "deskTxFactCoinsUsed": "Taken from the balance",
+  "@deskTxFactCoinsUsed": {
+    "description": "More details of a payment made on another device with the same recovery phrase: label of the coins it spent (the amount, its fee and what came back)."
+  },
+  "deskTxFactReturned": "Returned to the balance",
+  "@deskTxFactReturned": {
+    "description": "More details of a payment made on another device with the same recovery phrase: label of the coins that came back to this wallet's balance."
+  },
+  "deskTxNowCancelledSend": "The coins are back in the balance. Nothing was paid.",
+  "@deskTxNowCancelledSend": {
+    "description": "Status line on the transaction detail for a cancelled send of this wallet."
+  },
+  "deskTxStatusCancelledReturned": "Cancelled · coins returned",
+  "@deskTxStatusCancelledReturned": {
+    "description": "Activity status of a cancelled send of this wallet: the coins are back in the balance. Short."
   }
 }

@@ -22,6 +22,8 @@ final _l = englishStrings;
 /// Patterns only, no word lists: quick to build, and estimates the same way.
 final _estimator = PasswordEstimator(const {});
 
+String _text(CrackTime t) => crackTimeText(_l, t);
+
 Future<ProviderContainer> _pump(WidgetTester tester, Widget child, {bool lists = true}) async {
   tester.view.physicalSize = const Size(1280, 800);
   tester.view.devicePixelRatio = 1;
@@ -96,7 +98,7 @@ void main() {
     await _type(tester, find.byType(TextField), 'x8F!q2Lm#9Rt');
     expect(_line(tester), startsWith('12 characters\u00A0· under a minute'), reason: 'the last time stays until the new one');
     await tester.pump(const Duration(milliseconds: 150));
-    expect(_line(tester), '12 characters\u00A0· ${_estimator.crackTime('x8F!q2Lm#9Rt')}');
+    expect(_line(tester), '12 characters\u00A0· ${_text(_estimator.crackTime('x8F!q2Lm#9Rt'))}');
     expect(_line(tester), isNot(contains('under a minute')));
 
     await _type(tester, find.byType(TextField), '');
@@ -127,7 +129,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(_announced(tester), 'under a minute to crack');
     }
-    final time = _estimator.crackTime(strong);
+    final time = _text(_estimator.crackTime(strong));
     expect(_line(tester), '12 characters\u00A0· $time');
     await tester.pump(const Duration(seconds: 1));
     expect(_announced(tester), time);
@@ -163,7 +165,7 @@ void main() {
       expect(_line(tester), '8 characters or more', reason: 'the rule at rest');
       await _type(tester, field, 'Password1!');
       await tester.pump(const Duration(milliseconds: 200));
-      expect(_line(tester), '10 characters\u00A0· ${_estimator.crackTime('Password1!')}');
+      expect(_line(tester), '10 characters\u00A0· ${_text(_estimator.crackTime('Password1!'))}');
       // The hint sits under the field it rates.
       expect(tester.getTopLeft(find.byType(PasswordHint)).dy, greaterThan(tester.getBottomLeft(field).dy));
     }

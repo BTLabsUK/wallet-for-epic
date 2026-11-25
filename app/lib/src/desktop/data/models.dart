@@ -4,12 +4,14 @@
 /// LEPIC adapter will map `WalletService` and `models.dart` onto them later.
 library;
 
+import 'dart:math' show max;
+
 import '../../advanced.dart';
 import '../../amount.dart' show AmountFormatException, AmountProblem, AmountSurface, cutEpic, displayDecimals, epicFor, exactDecimals, exactEpic, normalizeAmountText;
 import '../../amount.dart' as shared show parseEpic;
 import '../../contact_label.dart';
 import '../../history/domain_check_book.dart' show CheckoutMark;
-import '../../models.dart' show CancelReason, DeviceEnding, Epic1Via, TxDelivery, TxNodePost, TxRecovery;
+import '../../models.dart' show CancelReason, DeviceEnding, TxChainReplaced, Epic1Via, TxDelivery, TxMove, TxNodePost, TxRecovery;
 import '../../payment_prefs.dart';
 import 'package:flutter/foundation.dart';
 import '../../settings_file/host_settings.dart' show appConfig;
@@ -315,11 +317,13 @@ class Tx {
     this.lockHeight,
     this.otherWallet = false,
     this.unverified = false,
+    this.thirdInstall = false,
     this.epic1Via,
     this.checkout,
     this.sealed = false,
     this.foundByScan = false,
     this.foundDuring,
+    this.chainReplaced,
     this.datedByBlock = true,
     this.fromBackup = false,
     this.cancellable = false,
@@ -355,6 +359,7 @@ class Tx {
     this.deviceWhy,
     this.receivedOn,
     this.reportedOn = false,
+    this.move,
   });
 
   final int id;
@@ -376,6 +381,10 @@ class Tx {
   /// (a payment its `recv` notice named); the row reads "Received on `<device>`". The change of
   /// its sends is part of their rows, never a receive.
   final String? receivedOn;
+
+  /// A payment from this wallet to itself, both sides in this row ([TxMove]): it moved only the
+  /// fee. Null for any other row.
+  final TxMove? move;
 
   /// A [receivedOn] receive the device reports and this install has not seen on the chain yet
   /// (`isReportedReceive`): the row reads "Receiving on `<device>`", pending.
@@ -451,6 +460,10 @@ class Tx {
   /// it and this wallet has no record. Confirmed, no counterparty, and for a send no fee known.
   final bool otherWallet;
 
+  /// An [otherWallet] row the linked device said is none of its payments: a third install of
+  /// the wallet made it. False with no device linked, and while the linked device has not said.
+  final bool thirdInstall;
+
   /// An [otherWallet] send only the node's answers show so far (no completed scan has covered
   /// its blocks yet); LEPIC clears it after the next one.
   final bool unverified;
@@ -467,14 +480,18 @@ class Tx {
   /// `TxEntry.sealed`): the "Sealed with epic1" mark.
   final bool sealed;
 
-  /// Sent or received as a slate file: [TxMethod.file] and no epic1 exchange.
-  bool get byFile => method == TxMethod.file && epic1Via == null;
+  /// Sent or received as a slate file here: [TxMethod.file], no epic1 exchange, and not a
+  /// linked device's payment (its file, and its Finalize, are on that device).
+  bool get byFile => method == TxMethod.file && epic1Via == null && deviceName == null;
 
   /// A received output a scan found with no transaction record (another copy of the seed).
   final bool foundByScan;
 
   /// For [foundByScan]: which scan found it; null when the core did not record that.
   final FoundDuring? foundDuring;
+
+  /// Live state: a chain reorganisation touched this payment; null when none did.
+  final TxChainReplaced? chainReplaced;
 
   /// False when [created] is the time of the scan: the block's time could not be read.
   final bool datedByBlock;
@@ -609,11 +626,13 @@ class Tx {
       coinbase: coinbase,
       otherWallet: otherWallet,
       unverified: unverified,
+      thirdInstall: thirdInstall,
       epic1Via: epic1Via,
       checkout: checkout,
       sealed: sealed,
       foundByScan: foundByScan,
       foundDuring: foundDuring,
+      chainReplaced: chainReplaced,
       datedByBlock: datedByBlock,
       fromBackup: fromBackup,
       cancellable: cancellable,
@@ -649,6 +668,7 @@ class Tx {
       deviceWhy: deviceWhy,
       receivedOn: receivedOn,
       reportedOn: reportedOn,
+      move: move,
     );
   }
 
@@ -682,11 +702,13 @@ class Tx {
     lockHeight: lockHeight,
     otherWallet: otherWallet,
     unverified: unverified,
+    thirdInstall: thirdInstall,
     epic1Via: epic1Via,
     checkout: checkout,
     sealed: sealed,
     foundByScan: foundByScan,
     foundDuring: foundDuring,
+    chainReplaced: chainReplaced,
     datedByBlock: datedByBlock,
     fromBackup: fromBackup,
     cancellable: cancellable,
@@ -722,6 +744,7 @@ class Tx {
     deviceWhy: deviceWhy,
     receivedOn: receivedOn,
     reportedOn: reportedOn,
+    move: move,
   );
 
   /// A mining reward in a block the chain has not reached [lockHeight] for.
@@ -748,6 +771,33 @@ class Tx {
 int ownChangeOffChain(Iterable<Tx> txs) => txs
     .where((t) => t.height == null && t.state != TxState.cancelled && !t.coinbase && (!t.incoming || t.toSelf))
     .fold(0, (sum, t) => sum + t.credited);
+
+/// This wallet's own change on its way back to [Balance.spendable], by where its send is:
+/// [waiting] for the recipient's answer (no time known), [offChain] finalized and not in a
+/// block, [inBlock] in a block and confirming. [minutes] is the longest wait of the timed ones
+/// (a block a minute: the confirmations still needed, plus one for a send not in a block yet);
+/// null when none is timed. Overview and Send name these as available soon, never as
+/// confirming: only coins someone paid this wallet confirm.
+({int waiting, int offChain, int inBlock, int? minutes}) ownChangeBack(Iterable<Tx> txs) {
+  var waiting = 0, offChain = 0, inBlock = 0;
+  int? minutes;
+  for (final t in txs) {
+    if (t.credited <= 0 || t.coinbase || (t.incoming && !t.toSelf)) continue;
+    if (t.state != TxState.waitingRecipient && t.state != TxState.posted && t.state != TxState.confirming) continue;
+    if (t.height == null && t.state == TxState.waitingRecipient) {
+      waiting += t.credited;
+      continue;
+    }
+    final left = t.height == null ? t.confirmationsNeeded + 1 : t.confirmationsNeeded - t.confirmations;
+    if (t.height == null) {
+      offChain += t.credited;
+    } else {
+      inBlock += t.credited;
+    }
+    minutes = max(minutes ?? 1, max(1, left));
+  }
+  return (waiting: waiting, offChain: offChain, inBlock: inBlock, minutes: minutes);
+}
 
 /// Which scan found an output with no record: the one after a restore, or a later one.
 enum FoundDuring { restore, rescan }
@@ -1448,6 +1498,7 @@ class DeskSettings {
     this.torAutostart = false,
     this.autoLockMinutes = autoLockDefault,
     this.autoLockOn = true,
+    this.askPayPassword = true,
     this.internetGuideSeen = false,
     this.tourSeen = false,
     this.importWarningSeen = false,
@@ -1456,9 +1507,14 @@ class DeskSettings {
     this.payments = PaymentPrefs.defaults,
     this.pairingSeenAs = '',
     this.pairingClipSeen = '',
+    this.receiveCode = ReceiveCode.epic1,
   }) : httpPortChosen = httpPort;
 
   final ThemeChoice theme;
+
+  /// The address Receive shows as its main code while epic1 and Epicbox are both on: the one
+  /// last chosen there, epic1 until then.
+  final ReceiveCode receiveCode;
 
   /// The name other wallets see when this one pairs ("They will see you as"), as the phone
   /// keeps it; empty until the user gave one.
@@ -1520,6 +1576,11 @@ class DeskSettings {
   /// Auto-lock is on; off, the wallet locks only by Lock wallet or quitting.
   final bool autoLockOn;
 
+  /// Settings › Security › Ask for password on payments: sends, invoice and request payments
+  /// and in-person payments ask the wallet password. The open wallet's own (`DeskStore`
+  /// `desk.paypw`), on unless turned off; not in the app-wide settings or the settings backup.
+  final bool askPayPassword;
+
   /// The Receive from the internet guide was shown once: From the internet then switches
   /// straight away; the guide stays behind the (?) next to it. App-wide.
   final bool internetGuideSeen;
@@ -1558,6 +1619,7 @@ class DeskSettings {
     bool? torAutostart,
     int? autoLockMinutes,
     bool? autoLockOn,
+    bool? askPayPassword,
     bool? internetGuideSeen,
     bool? tourSeen,
     bool? importWarningSeen,
@@ -1566,6 +1628,7 @@ class DeskSettings {
     PaymentPrefs? payments,
     String? pairingSeenAs,
     String? pairingClipSeen,
+    ReceiveCode? receiveCode,
   }) => DeskSettings(
     theme: theme ?? this.theme,
     scale: scale ?? this.scale,
@@ -1583,6 +1646,7 @@ class DeskSettings {
     torAutostart: torAutostart ?? this.torAutostart,
     autoLockMinutes: autoLockMinutes ?? this.autoLockMinutes,
     autoLockOn: autoLockOn ?? this.autoLockOn,
+    askPayPassword: askPayPassword ?? this.askPayPassword,
     internetGuideSeen: internetGuideSeen ?? this.internetGuideSeen,
     tourSeen: tourSeen ?? this.tourSeen,
     importWarningSeen: importWarningSeen ?? this.importWarningSeen,
@@ -1591,6 +1655,7 @@ class DeskSettings {
     advanced: advanced ?? this.advanced,
     pairingSeenAs: pairingSeenAs ?? this.pairingSeenAs,
     pairingClipSeen: pairingClipSeen ?? this.pairingClipSeen,
+    receiveCode: receiveCode ?? this.receiveCode,
   );
 }
 

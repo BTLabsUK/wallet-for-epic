@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderShiftedBox, BoxParentData;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 
 import '../desk_l10n.dart';
@@ -217,23 +220,78 @@ class EHeroScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pad = isShortWindow(context) ? Sp.x4 : Sp.x8;
-    final body = Padding(
-      padding: topAnchored ? EdgeInsets.fromLTRB(pad, topInset(context), pad, pad) : EdgeInsets.all(pad),
-      child: child,
-    );
     // Centred (or anchored) in the room the screen has, above the status bar; a screen
     // taller than that scrolls.
     return EBackdrop(
       mesh: mesh,
       child: LayoutBuilder(
         builder: (context, box) => SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: box.maxHeight),
-            child: Align(alignment: topAnchored ? Alignment.topCenter : Alignment.center, child: body),
-          ),
+          child: topAnchored
+              ? _TopInset(
+                  top: topInset(context),
+                  min: Sp.x4,
+                  bottom: pad,
+                  room: box.maxHeight,
+                  child: Padding(padding: EdgeInsets.symmetric(horizontal: pad), child: child),
+                )
+              : ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: Align(child: Padding(padding: EdgeInsets.all(pad), child: child)),
+                ),
         ),
       ),
     );
+  }
+}
+
+/// [child] centred across and [top] from the top, in at least [room] of height: the inset gives
+/// way, down to [min], where the child and [bottom] would not fit under it, so a window just
+/// tall enough for the content shows all of it without a scroll (Unlock's form at 1120 x 760).
+class _TopInset extends SingleChildRenderObjectWidget {
+  const _TopInset({required this.top, required this.min, required this.bottom, required this.room, required super.child});
+
+  final double top;
+  final double min;
+  final double bottom;
+  final double room;
+
+  @override
+  _RenderTopInset createRenderObject(BuildContext context) => _RenderTopInset(top, min, bottom, room);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderTopInset renderObject) => renderObject.set(top, min, bottom, room);
+}
+
+class _RenderTopInset extends RenderShiftedBox {
+  _RenderTopInset(this._top, this._min, this._bottom, this._room) : super(null);
+
+  double _top;
+  double _min;
+  double _bottom;
+  double _room;
+
+  void set(double top, double min, double bottom, double room) {
+    if (top == _top && min == _min && bottom == _bottom && room == _room) return;
+    _top = top;
+    _min = min;
+    _bottom = bottom;
+    _room = room;
+    markNeedsLayout();
+  }
+
+  @override
+  void performLayout() {
+    final c = constraints;
+    final kid = child;
+    if (kid == null) {
+      size = c.constrain(Size(c.maxWidth, _room));
+      return;
+    }
+    kid.layout(BoxConstraints(maxWidth: c.maxWidth), parentUsesSize: true);
+    final h = kid.size.height;
+    final top = math.min(_top, math.max(math.min(_min, _top), _room - h - _bottom));
+    (kid.parentData! as BoxParentData).offset = Offset((c.maxWidth - kid.size.width) / 2, top);
+    size = c.constrain(Size(c.maxWidth, math.max(_room, top + h + _bottom)));
   }
 }
 
@@ -499,6 +557,9 @@ class EOnbFrame extends StatelessWidget {
     final current = steps.indexWhere((s) => s.current);
     final back = onBack == null ? null : EButton(key: const ValueKey('onb-back'), label: backLabel ?? l.deskSetupBack, tabStop: false, onPressed: onBack);
     Widget card({required bool bounded, required Widget body, bool scrolls = false}) => EModalCard(
+      // A card per step: the next step's form opens at its top, not at the scroll offset the
+      // last step's card was left at (the restore's word boxes, scrolled to the 24th).
+      key: ValueKey<int>(current),
       width: width ?? Max.auth,
       icon: icon,
       title: title,

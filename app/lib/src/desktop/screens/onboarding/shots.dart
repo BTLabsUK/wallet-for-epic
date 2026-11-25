@@ -79,6 +79,9 @@ final List<DeskShot> onboardingShots = [
       const WalletEntry(id: '5a1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f', name: 'Savings', folder: '~/.epic_cash_desktop/wallets/5a1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f', network: 'mainnet'),
     ),
   ),
+  // Link to another device: the intro, then Restore worded for it (three-step rail).
+  const DeskShot(id: '09k-link-intro', title: 'Link to another device: the intro', route: DeskRoute.linkIntro),
+  const DeskShot(id: '09k2-link-restore-phrase', title: 'Link to another device: the recovery phrase', route: DeskRoute.restore, arg: RestoreLink()),
   const DeskShot(id: '03c-restore-password', title: 'Restore: password', route: DeskRoute.restore, arg: RestoreStep.account),
   DeskShot(
     id: '03c2-restore-start-open',

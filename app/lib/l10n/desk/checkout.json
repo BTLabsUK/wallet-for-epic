@@ -223,6 +223,23 @@
   "@deskCoStatusWaiting": {
     "description": "Status of a checkout payment until the shop completes it."
   },
+  "deskCoStatusPosted": "Posted by the shop",
+  "@deskCoStatusPosted": {
+    "description": "Status of a checkout payment once the shop's wallet has sent it to the network and before it is in a block. The network holds it; not confirmed yet."
+  },
+  "deskCoPosted": "{domain} posted the payment. Waiting for it to go into a block.",
+  "@deskCoPosted": {
+    "description": "Payment details line once the shop (named by its checked web domain) has sent the payment to the network, before the first block.",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "deskCoPostedUnknown": "The shop posted the payment. Waiting for it to go into a block.",
+  "@deskCoPostedUnknown": {
+    "description": "Payment details line once a shop with no checked domain has sent the payment to the network, before the first block."
+  },
   "deskCoStatusRefused": "Refused",
   "@deskCoStatusRefused": {
     "description": "Status of a checkout payment the shop refused."
@@ -231,11 +248,11 @@
   "@deskCoStatusExpired": {
     "description": "Status of a checkout payment the shop did not complete in time."
   },
-  "deskCoExpiredDetail": "Expired. The shop did not complete the payment. Your funds are free to spend.",
+  "deskCoExpiredDetail": "The coins are back in the balance. The shop did not complete the payment in time.",
   "@deskCoExpiredDetail": {
     "description": "Detail of a checkout payment that expired."
   },
-  "deskCoRefusedDetail": "The shop refused this payment. Your funds are free to spend.",
+  "deskCoRefusedDetail": "The coins are back in the balance. The shop refused the payment.",
   "@deskCoRefusedDetail": {
     "description": "Detail of a checkout payment the shop refused."
   }

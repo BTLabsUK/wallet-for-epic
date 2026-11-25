@@ -518,6 +518,32 @@ void main() {
       expect(tx.incoming, isFalse, reason: 'an invoice paid is money going out');
     });
 
+    test('pay without a password: refused while the wallet asks; with Ask off it pays, and Ask off outlives a lock', () async {
+      lepicWallet.park('inv-1', 12000);
+      await wallet.invoices();
+      expect((await wallet.settings()).askPayPassword, isTrue, reason: 'on by default');
+      await expectLater(
+        wallet.payInvoice('inv-1', amount: 12000, password: null),
+        throwsA(isA<InvoiceError>().having((e) => e.problem, 'problem', InvoiceProblem.wrongPassword)),
+      );
+      expect(lepicWallet.paid, isEmpty);
+      await wallet.saveSettings((await wallet.settings()).copyWith(askPayPassword: false));
+      await wallet.lock();
+      expect(await wallet.unlock(_password), isTrue);
+      await _settle();
+      expect((await wallet.settings()).askPayPassword, isFalse, reason: 'kept for this wallet across a lock');
+      await wallet.invoices();
+      await wallet.payInvoice('inv-1', amount: 12000, password: null);
+      expect(lepicWallet.paid, ['inv-1']);
+      await wallet.saveSettings((await wallet.settings()).copyWith(askPayPassword: true));
+      lepicWallet.park('inv-2', 5000);
+      await wallet.invoices();
+      await expectLater(
+        wallet.payInvoice('inv-2', amount: 5000, password: null),
+        throwsA(isA<InvoiceError>().having((e) => e.problem, 'problem', InvoiceProblem.wrongPassword)),
+      );
+    });
+
     test('a decline withdraws the issued invoice and tells', () async {
       lepicWallet.stored.add(_tx(txId: 5, slateId: 'req-1', direction: lepic.TxDirection.incoming, status: lepic.TxStatus.received, counterparty: _payer, credited: BigInt.from(7000)));
       final notices = <InvoiceNotice>[];

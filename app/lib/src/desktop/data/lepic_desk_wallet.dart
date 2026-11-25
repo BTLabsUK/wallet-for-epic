@@ -32,13 +32,14 @@ import '../../address_format.dart' show shortAddress;
 import '../../advanced.dart' show NetworkMode;
 import '../../btlabs_keys.dart' show btlabsKeyring;
 import '../../first_run_servers.dart' show firstRunServersSettled;
-import '../../devices/device_history.dart' show mergeDeviceHistory;
+import '../../devices/device_history.dart' show foldMoves, mergeDeviceHistory;
 import '../../devices/device_model.dart' show DeviceBook;
 import '../../devices/device_service.dart' show DeviceHost, ForwardKind, ForwardedNotice, SessionDeviceHost;
 import '../../devices/device_store.dart' show DeviceStore;
 import '../../btlabs_onions.dart';
 import '../../btlabs_public.dart';
 import '../../builtin_node.dart';
+import '../../checkout_request.dart' show waitsForShop;
 import '../../legacy/gui_contacts.dart' show AddressChecks;
 import '../../legacy/gui_rules.dart' show cleanGuiLabel;
 import '../../legacy_gui_profile.dart' as gui;
@@ -850,6 +851,7 @@ class LepicDeskWallet implements DeskWalletApi {
           await _store.delete(DeskStore.torKeyOf(entry.walletId));
           await _store.delete(DeskStore.outputsKeyOf(entry.walletId));
           await _store.delete(DeskStore.autostartKeyOf(entry.walletId));
+          await _store.delete(DeskStore.payPasswordKeyOf(entry.walletId));
           // Its linked devices, keyed as devices_state.dart keys them: by the list's id.
           await DeviceStore(_secrets, chain: _preset.chain == core.Chain.floonet ? core.Chain.floonet : core.Chain.mainnet, walletId: id).clear();
           await _removeWalletTxt(config.dataDir, legacy: entry.isLegacy);
@@ -1104,6 +1106,7 @@ class LepicDeskWallet implements DeskWalletApi {
       tor: false,
       epicboxAutostart: autostart.epicbox,
       torAutostart: _torFeature && torSwitch,
+      askPayPassword: await _store.askPayPassword(entry.walletId),
     );
     _torSaved = torSwitch;
     // Tor starts with startAutostart, after the first node check and sync: those wait for it
@@ -1264,6 +1267,7 @@ class LepicDeskWallet implements DeskWalletApi {
     _config = null;
     _summary = null;
     _entries = null;
+    _lastUpdate = null;
     _stall = StallRetry();
     _senderCancel = SenderCancelRelease();
     _cancels = CancelFinal();
@@ -2249,6 +2253,9 @@ class LepicDeskWallet implements DeskWalletApi {
       }
       // A new block: confirmations move, payments may have landed.
       if (grew && _summary != null) {
+        unawaited(sync());
+      } else if (_summary != null && (_entries ?? const <core.TxEntry>[]).any(waitsForShop)) {
+        // A shop finalizes and posts the payment: the refresh looks for it in the node's pool.
         unawaited(sync());
       } else if ((_entries ?? const <core.TxEntry>[]).any((e) => postingNow(e, DateTime.now(), _blockWaits))) {
         // Being posted: read the list again, so "Not on the network" does not wait for a block.
@@ -3277,9 +3284,9 @@ class LepicDeskWallet implements DeskWalletApi {
   /// The only call that pays a request file: its Review's Approve, after the password, which
   /// is checked here first. LEPIC refuses an amount other than the one signed into it.
   @override
-  Future<ReceivedFile> payRequestFile(RequestFile file, {required String password}) => _running(() async {
+  Future<ReceivedFile> payRequestFile(RequestFile file, {required String? password}) => _running(() async {
     final session = _open;
-    if (!await checkPassword(password)) throw const InvoiceError(InvoiceProblem.wrongPassword, 'Wrong password'); // l10n-ok
+    if (!await _payPasswordOk(password)) throw const InvoiceError(InvoiceProblem.wrongPassword, 'Wrong password'); // l10n-ok
     final core.PaidRequestFile paid;
     try {
       paid = await session.payRequestFile(slateJson: file.json, amount: BigInt.from(file.amount));
@@ -3690,6 +3697,9 @@ class LepicDeskWallet implements DeskWalletApi {
     }
     if (_session != null && (settings.epicboxAutostart != old.epicboxAutostart || settings.torAutostart != old.torAutostart)) {
       await _store.saveAutostart(_openEntry?.walletId, AutostartPrefs(epicbox: settings.epicboxAutostart, tor: settings.torAutostart));
+    }
+    if (_session != null && settings.askPayPassword != old.askPayPassword) {
+      await _store.saveAskPayPassword(_openEntry?.walletId, settings.askPayPassword);
     }
     if (settings.torAutostart != old.torAutostart) await _store.saveTorSwitch(settings.torAutostart);
     _torSaved = settings.torAutostart;
@@ -5474,7 +5484,8 @@ class LepicDeskWallet implements DeskWalletApi {
     for (final e in entries) {
       final slateId = e.slateId;
       final outgoing = e.kind == core.TxKind.sent || e.kind == core.TxKind.sentCancelled;
-      if (e.flow != core.TxFlow.invoice || !outgoing || slateId == null) continue;
+      // A checkout payment is the shop's, not a contact's invoice: Activity shows it.
+      if (e.flow != core.TxFlow.invoice || !outgoing || slateId == null || e.checkout != null) continue;
       final record = await session.paidInvoice(slateId: slateId);
       if (record == null) continue;
       final tx = deskTx(e, tip: _tip, minConf: minConf, fallbackId: -1);
@@ -5663,12 +5674,17 @@ class LepicDeskWallet implements DeskWalletApi {
     _ => invoiceError(e),
   };
 
+  /// A payment's [password]: checked when given. None passes only while the open wallet's Ask
+  /// for password on payments is off.
+  Future<bool> _payPasswordOk(String? password) async =>
+      password == null ? !_settings.askPayPassword : await checkPassword(password);
+
   /// The only call that pays an invoice: Review's Approve, after the password, which is
   /// checked here first. [amount] is the invoice's own; LEPIC refuses any other.
   @override
-  Future<IncomingInvoice> payInvoice(String slateId, {required int amount, required String password}) => _running(() async {
+  Future<IncomingInvoice> payInvoice(String slateId, {required int amount, required String? password}) => _running(() async {
     final session = _open;
-    if (!await checkPassword(password)) throw const InvoiceError(InvoiceProblem.wrongPassword, 'Wrong password'); // l10n-ok
+    if (!await _payPasswordOk(password)) throw const InvoiceError(InvoiceProblem.wrongPassword, 'Wrong password'); // l10n-ok
     final waiting = _waitingSeen[slateId];
     final core.PaidInvoice paid;
     try {
@@ -5808,7 +5824,7 @@ class LepicDeskWallet implements DeskWalletApi {
   /// the rows keep their fallback ids.
   List<core.TxEntry> _withDevices(List<core.TxEntry> entries) {
     final book = _deviceBook?.call();
-    return book == null ? entries : mergeDeviceHistory(entries, book);
+    return book == null ? foldMoves(entries) : mergeDeviceHistory(entries, book);
   }
 
   /// The coins other devices hold here: commitment → the device's name.
@@ -6001,6 +6017,9 @@ Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int 
     // A request nobody paid yet is not on its way to the chain: it waits for the payer, as the
     // mock keeps it (read "posted" in its technical details).
     core.TxStatus.awaitingConfirmation when e.awaitingPayer => TxState.waitingRecipient,
+    // Confirmed until a reorganisation replaced its block: open again, waiting for a block, never
+    // for its sender.
+    core.TxStatus.awaitingConfirmation when e.chainReplaced == core.TxChainReplaced.reopened => TxState.confirming,
     // One a history backup brought back still open: never paid as far as anyone here knows,
     // so an asked amount, not a payment on its way.
     core.TxStatus.awaitingConfirmation when e.isRequest && height == null && e.source != core.TxSource.wallet =>
@@ -6027,7 +6046,12 @@ Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int 
     _ when to.startsWith('http') => TxMethod.http,
     _ => TxMethod.epicbox,
   };
-  final amount = sent ? e.amountDebited.toInt() - e.amountCredited.toInt() - fee : e.amountCredited.toInt() - e.amountDebited.toInt();
+  // A move between the wallet's own sides left only its fee.
+  final amount = e.move != null
+      ? fee
+      : sent
+      ? e.amountDebited.toInt() - e.amountCredited.toInt() - fee
+      : e.amountCredited.toInt() - e.amountDebited.toInt();
   return Tx(
     id: e.id ?? fallbackId,
     slateId: e.slateId ?? '',
@@ -6054,6 +6078,7 @@ Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int 
     lockHeight: e.kind == core.TxKind.coinbase ? lockHeight : null,
     otherWallet: e.origin == core.TxOrigin.otherWallet,
     unverified: e.unverified,
+    thirdInstall: e.thirdInstall,
     epic1Via: e.epic1Via,
     checkout: e.checkout,
     sealed: e.sealed,
@@ -6063,6 +6088,7 @@ Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int 
       core.TxFoundDuring.rescan => FoundDuring.rescan,
       null => null,
     },
+    chainReplaced: e.chainReplaced,
     datedByBlock: e.datedByBlock,
     fromBackup: e.source == core.TxSource.imported,
     cancellable: e.cancellable && !e.isRequest,
@@ -6095,6 +6121,7 @@ Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int 
     deviceEnding: e.origin == core.TxOrigin.linkedDevice ? e.deviceEnding : null,
     deviceWhy: e.origin == core.TxOrigin.linkedDevice ? e.deviceWhy : null,
     receivedOn: e.origin == core.TxOrigin.otherWallet ? e.deviceName : null,
+    move: e.move,
     reportedOn: core.isReportedReceive(e),
   );
 }

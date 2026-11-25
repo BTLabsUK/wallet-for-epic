@@ -64,9 +64,9 @@ Future<void> _end(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('a waiting send names the block it cancels at and the time left', (tester) async {
+  testWidgets('a waiting send says the time left before it cancels', (tester) async {
     await _pump(tester, _send(TxState.waitingRecipient, expiryHeight: mockTip + 10080));
-    expect(tester.widget<Text>(find.byKey(_ttl)).data, _l.txDetailsCancelsAtBlockInDays('3,775,055', 7));
+    expect(tester.widget<Text>(find.byKey(_ttl)).data, _l.txDetailsCancelsAtBlockInDays(7));
     await _end(tester);
   });
 

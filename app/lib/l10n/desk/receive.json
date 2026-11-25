@@ -176,5 +176,9 @@
         "example": "Epicbox address"
       }
     }
+  },
+  "deskRecvCodeSwitch": "Address shown",
+  "@deskRecvCodeSwitch": {
+    "description": "Screen reader name of the epic1 / Epicbox switch in the head of Receive's main card: which address the card shows."
   }
 }

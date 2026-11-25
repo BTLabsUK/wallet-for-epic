@@ -107,6 +107,12 @@ void main() {
     expect(release.owed, isFalse);
   });
 
+  test("a payee's post of a payment this wallet answered reads the list again", () async {
+    final host = _Host();
+    await _handler(host).handle(_event(InvoiceEventKind.posted));
+    expect(host.calls, ['relist', 'present']);
+  });
+
   test('a notice the handler has nothing to run for is only shown', () async {
     final host = _Host();
     await _handler(host).handle(_event(InvoiceEventKind.receiveSuperseded));

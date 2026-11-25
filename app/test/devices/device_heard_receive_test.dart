@@ -101,7 +101,7 @@ void main() {
     final l = englishStrings;
     expect(txHeading(l, pending), 'Receiving on Desktop');
     expect(txStatusLabel(l, pending, BigInt.from(1000), target: 10), 'Pending');
-    expect(txExplanation(l, pending, BigInt.from(1000), target: 10), startsWith('Desktop, linked to this wallet, reports this payment.'));
+    expect(txExplanation(l, pending, BigInt.from(1000), target: 10), startsWith('Desktop is receiving this payment.'));
     final desk = deskTx(pending, tip: 1000, minConf: 10, fallbackId: -1);
     expect(whoOf(l, desk), 'Receiving on Desktop');
     expect(statusOf(l, desk).$1, 'Pending');

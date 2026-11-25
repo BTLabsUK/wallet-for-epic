@@ -151,5 +151,7 @@
   "deskSendPickChoose": "选择",
   "deskSendPickKeyMove": "选择",
   "deskSendPickKeySend": "发送给所选联系人",
-  "deskSendPickKeyTake": "使用所选联系人"
+  "deskSendPickKeyTake": "使用所选联系人",
+  "deskSendAvailableIn": "{amount} EPIC 约 {minutes} 分钟后可以发送。",
+  "deskSendAvailableInHidden": "部分余额约 {minutes} 分钟后可以发送。"
 }

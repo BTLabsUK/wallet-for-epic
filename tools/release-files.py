@@ -617,10 +617,19 @@ def put_update_json(gh: GitHub, rel: dict, data: bytes, floor: int | None) -> st
 
 
 def cmd_github_put(a) -> int:
-    """A pre-signed update-v2.json onto the release of a tag (the previous release, at publish)."""
+    """A pre-signed update-v2.json onto the release of a tag (the previous release, at publish).
+    Refused on GitHub's latest release: the apps read its update-v2.json, and a spare there (a
+    serial above the live one) would win over the live manifest (26.11.6: the app repo's GitHub
+    was held, v26.11.5 stayed the latest, and every app kept 26.11.5). That asset changes only
+    with the live manifest (github-update-json) or a switch (github-switch)."""
     data = Path(a.file).read_bytes()
     gh = GitHub(a.github_repo, a.dry_run)
-    say(put_update_json(gh, find_release(gh, a.tag), data, None))
+    rel = find_release(gh, a.tag)
+    latest = gh.call("GET", "/releases/latest", ok404=True)
+    if latest is not None and latest.get("id") == rel.get("id"):
+        raise Fail(f"{a.tag} is GitHub's latest release: the apps read its update-v2.json, so a "
+                   "spare there would replace the live manifest; left as is")
+    say(put_update_json(gh, rel, data, None))
     return 0
 
 

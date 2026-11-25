@@ -189,7 +189,7 @@ class _SyncDiagramState extends State<SyncDiagram> with SingleTickerProviderStat
     final l = _strings(context);
     final s = SyncHelpStyle.of(context);
     final servers = widget.servers.clamp(1, 2);
-    final captions = [l.syncHelpStep1, l.syncHelpStep2(servers), l.syncHelpStep3, l.syncHelpStep4];
+    final captions = [l.syncHelpStep1, l.syncHelpStep2, l.syncHelpStep3, l.syncHelpStep4];
     final still = MediaQuery.disableAnimationsOf(context);
     return Align(
       alignment: Alignment.centerLeft,
@@ -243,7 +243,7 @@ class _Frame extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: Text(l.devicesThisDevice, textAlign: TextAlign.center, style: label, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                Expanded(child: Text(servers == 1 ? l.syncHelpServer : l.devicesServers, textAlign: TextAlign.center, style: label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                Expanded(child: Text(l.syncHelpServer, textAlign: TextAlign.center, style: label, maxLines: 1, overflow: TextOverflow.ellipsis)),
                 Expanded(child: Text(l.syncHelpOtherDevice, textAlign: TextAlign.center, style: label, maxLines: 1, overflow: TextOverflow.ellipsis)),
               ],
             ),

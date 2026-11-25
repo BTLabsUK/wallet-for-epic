@@ -303,12 +303,12 @@ void main() {
 
     });
 
-    testWidgets('a send from the only coin: the figure is 0, the change confirms in a chip', (
+    testWidgets('a send from the only coin: the figure is the balance, a chip says when', (
       tester,
     ) async {
       // 1 sent from one coin of 100 with a 0.008 fee, posted, not in a block yet: LEPIC
       // locks the 100 and holds the 98.992 change outside Total until it is mined. Home shows
-      // what can be spent (0) and the change in one chip with its time: a block, then the 3
+      // the balance with the change (98.992) and a chip with its time: a block, then the 3
       // confirmations this summary counts.
       final session = FakeWalletSession(
         summary: _summary(locked: 100, waiting: 98.992),
@@ -326,8 +326,9 @@ void main() {
         ],
       );
       await _pump(tester, session, width: 360);
-      expect(_figure(tester), '0.0');
-      final chip = l.phoneChangeAbout('98.992', 4);
+      expect(_figure(tester), '98.992');
+      expect(find.text(l.homeWalletBalance), findsOneWidget);
+      final chip = l.phoneChangeInMinutes(4);
       expect(find.text(chip), findsOneWidget);
       expect(find.textContaining('in sends'), findsNothing);
       await _clearToast(tester);
@@ -335,7 +336,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(balanceSheetKey), findsOneWidget);
       expect(_sheetText(tester, l.phoneBalanceAvailableNow), findsOneWidget);
-      expect(_sheetText(tester, l.phoneChangeRowBlock(4)), findsOneWidget);
+      expect(_sheetValue(tester, l.phoneChangeInMinutes(4)), '98.992 EPIC');
       expect(_sheetText(tester, l.homeBalanceLocked), findsNothing);
       expect(_sheetValue(tester, l.balanceTotal), '98.992\u00a0EPIC');
     });
@@ -450,8 +451,8 @@ void main() {
       );
       session.contactsValue.add(Contact(id: 'c1', name: 'Tom', address: tom));
       await _pump(tester, session, width: 360);
-      expect(_figure(tester), '284.7321');
-      expect(find.text(l.phoneChangeWaitingFor('994.992', 'Tom')), findsOneWidget);
+      expect(_figure(tester), '1,279.7241');
+      expect(find.text(l.phoneChangeAmountAfterAnswerFrom('994.992', 'Tom')), findsOneWidget);
       // The coins the send spent are not shown again as "in sends".
       expect(find.textContaining('in sends'), findsNothing);
 
@@ -459,7 +460,7 @@ void main() {
       session.transactionsValue = [send(1, 994.992, to: tom, status: TxStatus.awaitingConfirmation)];
       await tester.pump(autoRefreshInterval);
       await tester.pumpAndSettle();
-      expect(find.text(l.phoneChangeAbout('994.992', 4)), findsOneWidget);
+      expect(find.text(l.phoneChangeAmountInMinutes('994.992', 4)), findsOneWidget);
 
       // In the tip's block: 1 of 3 confirmations, 2 left.
       session.transactionsValue = [
@@ -468,7 +469,7 @@ void main() {
       session.summaryValue = _summary(spendable: 284.7321, confirming: 994.992);
       await tester.pump(autoRefreshInterval);
       await tester.pumpAndSettle();
-      expect(find.text(l.phoneChangeAbout('994.992', 2)), findsOneWidget);
+      expect(find.text(l.phoneChangeAmountInMinutes('994.992', 2)), findsOneWidget);
       // Counted once: the confirming change is not "arriving" as well.
       expect(find.textContaining('arriving'), findsNothing);
 
@@ -480,10 +481,11 @@ void main() {
       await tester.pump(autoRefreshInterval);
       await tester.pumpAndSettle();
       expect(_figure(tester), '1,279.7241');
-      expect(find.textContaining('confirming'), findsNothing);
+      expect(find.textContaining('available'), findsNothing);
+      expect(find.text(l.phoneKitAvailable), findsOneWidget);
     });
 
-    testWidgets('two sends: the soonest time; a tap lists each send in the sheet', (
+    testWidgets('two sends: the latest one; a tap shows one row for the change in the sheet', (
       tester,
     ) async {
       final session = FakeWalletSession(
@@ -495,8 +497,9 @@ void main() {
       );
       session.contactsValue.add(Contact(id: 'c1', name: 'Tom', address: tom));
       await _pump(tester, session, width: 360);
-      expect(_figure(tester), '10.0');
-      final chip = l.phoneChangeNextIn('113.5', 2);
+      expect(_figure(tester), '123.5');
+      // Tom's send waits for his answer: the latest of the two.
+      final chip = l.phoneChangeAmountAfterAnswerFrom('113.5', 'Tom');
       expect(find.text(chip), findsOneWidget);
       expect(find.textContaining('arriving'), findsNothing);
       await _clearToast(tester);
@@ -504,16 +507,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(balanceSheetKey), findsOneWidget);
       expect(_sheetValue(tester, l.phoneBalanceAvailableNow), '10.0 EPIC');
-      expect(_sheetValue(tester, l.homeBalanceConfirming), '113.5 EPIC');
-      // The soonest first: Sam's in a block, then Tom's waiting for his reply.
-      final hints = [l.phoneChangeRowConfirming(2, 1, 3), l.phoneChangeRowReply];
-      for (final hint in hints) {
-        expect(_sheetText(tester, hint), findsOneWidget, reason: hint);
-      }
-      expect(
-        tester.getTopLeft(_sheetText(tester, hints[0])).dy,
-        lessThan(tester.getTopLeft(_sheetText(tester, hints[1])).dy),
-      );
+      // One row for both sends' change, no row per send.
+      expect(_sheetValue(tester, l.phoneChangeAfterAnswerFrom('Tom')), '113.5 EPIC');
+      expect(_sheetText(tester, l.homeBalanceConfirming), findsNothing);
       // The coins the sends spent are gone; nothing is left on hold.
       expect(_sheetText(tester, l.homeBalanceLocked), findsNothing);
       expect(_sheetValue(tester, l.balanceTotal), '123.5 EPIC');
@@ -523,13 +519,13 @@ void main() {
       expect(find.byKey(balanceSheetKey), findsNothing);
     });
 
-    testWidgets('two sends with no answer: waiting for 2 replies', (tester) async {
+    testWidgets('two sends with no answer: available after 2 answers', (tester) async {
       final session = FakeWalletSession(
         summary: _summary(spendable: 1, locked: 30, waiting: 25),
         transactions: [send(1, 10, to: tom), send(2, 15)],
       );
       await _pump(tester, session, width: 360);
-      expect(find.text(l.phoneChangeWaitingReplies('25.0', 2)), findsOneWidget);
+      expect(find.text(l.phoneChangeAmountAfterAnswers('25.0', 2)), findsOneWidget);
     });
 
     testWidgets('the time follows the Confirmations setting', (tester) async {
@@ -538,7 +534,7 @@ void main() {
         transactions: [send(1, 25, status: TxStatus.awaitingConfirmation)],
       );
       await _pump(tester, session, width: 360);
-      expect(find.text(l.phoneChangeAbout('25.0', 11)), findsOneWidget);
+      expect(find.text(l.phoneChangeAmountInMinutes('25.0', 11)), findsOneWidget);
     });
 
     test('openChange: what each send waits for and when', () {
@@ -564,8 +560,12 @@ void main() {
       ]);
       expect(changeSum(sends), epic(6));
       expect(changeInBlock(sends), epic(3));
-      // With no name the chip waits for "reply".
-      expect(changeChipText(l, sends.sublist(2), '1.0'), l.phoneChangeWaitingReply('1.0'));
+      // With no name the chip waits for "the answer".
+      expect(changeWhen(l, sends.sublist(2), amount: '1.0'), l.phoneChangeAmountAfterAnswer('1.0'));
+      // Several timed sends: the latest, and the ring shows that one.
+      expect(changeWhen(l, sends.sublist(0, 2)), l.phoneChangeInMinutes(11));
+      expect(changeFraction(sends.sublist(0, 2), 10), 0.1);
+      expect(changeFraction(sends.sublist(0, 1), 10), 0.1);
     });
 
     test('chipName cuts a long name at a word', () {

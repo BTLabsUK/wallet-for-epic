@@ -392,7 +392,7 @@ void main() {
           _say('A epic1LinkRead $tag: address ${_short(read.address)} amount ${read.amount} message "${read.message}" httpHost ${read.httpHost}');
           _check('read shows what the link asks', read.address == link.address && (asked ? read.amount == _pay : read.amount == null));
           await _funds(aw);
-          final paid = await aw.epic1Pay(link: link.link, amount: asked ? null : _pay, minimumConfirmations: conf, message: 'epictx pay $tag', mailboxes: const [], relayMode: lepic.ContactRelayMode.online);
+          final paid = await aw.epic1Pay(link: link.link, amount: asked ? null : _pay, minimumConfirmations: conf, message: 'epictx pay $tag', mailboxes: const [], relayMode: lepic.ContactRelayMode.online, requireProof: false);
           _say('A epic1Pay $tag: tx ${paid.txId} slate ${_short(paid.slateId)} attempts ${paid.attempts.length} posted transport ${paid.posted}');
           _check('payment posted to a relay', paid.posted != null);
           // B takes it at the link mailbox, answers; A collects the answer and finalizes.

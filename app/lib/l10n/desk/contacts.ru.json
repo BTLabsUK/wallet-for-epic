@@ -64,5 +64,6 @@
   "deskConJoinDesc": "Введите пароль другого кошелька, который использует адресную книгу.",
   "deskConJoinWallet": "Кошелёк",
   "deskConJoinPassword": "Пароль",
-  "deskConJoinDone": "Адресная книга открыта"
+  "deskConJoinDone": "Адресная книга открыта",
+  "deskConBtLabsNote": "BT Labs, создатели этого кошелька."
 }

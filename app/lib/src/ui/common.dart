@@ -104,15 +104,17 @@ const bool previewNoLock = bool.fromEnvironment('WFE_WEB_FAKE');
 
 /// Closes the wallet and returns to the unlock screen. [reason] is manual unless the auto-lock
 /// locks it ([LockReason.timeout]), which lets the unlock screen start biometrics itself.
+/// [handOff] as [SessionNotifier.lock].
 void lockWallet(
   BuildContext context,
   WidgetRef ref, {
   LockReason reason = LockReason.manual,
+  bool Function(WalletSession session)? handOff,
 }) {
   ref.read(lockReasonProvider.notifier).set(reason);
   // Nothing of the open wallet stays over the unlock screen: a card's View would open its rows.
   ref.read(noticeProvider.notifier).clear();
-  ref.read(sessionProvider.notifier).lock();
+  ref.read(sessionProvider.notifier).lock(handOff: handOff);
   Navigator.of(context).pushAndRemoveUntil(
     MaterialPageRoute<void>(builder: (_) => const LaunchScreen()),
     (_) => false,
@@ -547,6 +549,15 @@ String txHeading(AppLocalizations l, TxEntry tx, {String? contactName}) =>
     contactName ??
     _directionNoun(l, tx);
 
+/// A payment from the wallet to itself, by the sides it went between: this device or a linked
+/// device by name.
+String moveTitle(AppLocalizations l, TxMove m) => switch ((m.from, m.to)) {
+  (null, null) => l.deskTxThisWallet,
+  (null, final to?) => l.txMovedToDevice(to),
+  (final from?, null) => l.txMovedFromDevice(from),
+  (final from?, final to?) => from == to ? l.txMovedWithinDevice(from) : l.txMovedToDevice(to),
+};
+
 /// Titles that describe where a payment came from rather than who: mining and a chain scan
 /// (which knows no sender, unless the user typed one).
 String? _specialTitle(
@@ -554,6 +565,7 @@ String? _specialTitle(
   TxEntry tx, {
   required bool hasCounterparty,
 }) {
+  if (tx.move case final m?) return moveTitle(l, m);
   if (tx.origin == TxOrigin.linkedDevice) return l.txSentFromDevice(tx.deviceName ?? '');
   if (tx.kind == TxKind.coinbase) return l.txMiningReward;
   // A shop's checkout request: the checked domain, or that the requester is unknown.
@@ -639,6 +651,18 @@ enum TxPhase {
   fromBackup,
 }
 
+/// The line a chain reorganisation adds under a payment's status ([TxEntry.chainReplaced]), or
+/// null when it touched none or the payment has ended.
+String? txReorgNote(AppLocalizations l, TxEntry tx) {
+  if (tx.status == TxStatus.cancelled || tx.status == TxStatus.confirmed) return null;
+  return switch (tx.chainReplaced) {
+    TxChainReplaced.inputsReplaced => l.errorInputsReorged,
+    TxChainReplaced.reopened => l.txDetailsReorgReopened,
+    TxChainReplaced.recent => l.txDetailsReorgRecent,
+    null => null,
+  };
+}
+
 TxPhase txPhase(TxEntry tx, BigInt? tip, {int? target}) {
   if (isFromBackupUnknown(tx)) return TxPhase.fromBackup;
   final n = txConfirmations(tx, tip);
@@ -647,6 +671,9 @@ TxPhase txPhase(TxEntry tx, BigInt? tip, {int? target}) {
     TxStatus.cancelled => TxPhase.cancelled,
     TxStatus.awaitingRecipient => TxPhase.waitingRecipient,
     TxStatus.awaitingConfirmation when tx.awaitingPayer => TxPhase.waitingPayer,
+    // Confirmed until a reorganisation replaced its block: open again, waiting for a block, not
+    // for the sender.
+    TxStatus.awaitingConfirmation when tx.chainReplaced == TxChainReplaced.reopened => TxPhase.confirming,
     // A paid request has arrived: it waits only for the chain.
     TxStatus.awaitingConfirmation when tx.isRequest => TxPhase.confirming,
     TxStatus.awaitingConfirmation
@@ -698,6 +725,7 @@ String txStatusLabel(
   // sender's wait.
   _ when isReportedReceive(tx) => l.historySectionPending,
   // A checkout payment: the shop completes it, refuses it, or lets it expire.
+  TxPhase.waitingRecipient when (tx.checkout?.posted ?? false) && !tx.undelivered => l.deskCoStatusPosted,
   TxPhase.waitingRecipient when tx.checkout != null && !tx.undelivered => l.deskCoStatusWaiting,
   TxPhase.cancelled when tx.checkout?.refused ?? false => l.deskCoStatusRefused,
   TxPhase.cancelled when tx.checkout != null && isExpiryCancel(tx.cancelReason) => l.deskCoStatusExpired,
@@ -746,6 +774,10 @@ String txStatusLabel(
   TxPhase.fromBackup => l.txStatusFromBackup,
 };
 
+/// A linked device's payment that failed there: the one ending in the warning colour; one
+/// cancelled, expired or released is grey, as any cancelled payment (the desktop's statusOf).
+bool deviceFailed(TxEntry tx) => tx.origin == TxOrigin.linkedDevice && tx.deviceEnding == DeviceEnding.failed;
+
 /// The mark before a status word: a check for a completed payment, the timelapse glyph while
 /// confirming, an hourglass while waiting for the other side, an empty ring otherwise.
 (IconData, Color) txStatusMark(BuildContext context, TxPhase phase) {
@@ -775,6 +807,8 @@ String? txRowMethod(AppLocalizations l, TxEntry tx, {String? mailbox}) {
     return null;
   }
   if (mailbox != null) return MethodIcons.shortName(l, MethodKind.epicbox);
+  // A shop's checkout request is answered as an in-person code is, but it is the shop's.
+  if (tx.checkout != null) return l.txCheckoutMethod;
   if (tx.epic1Via case final via?) return MethodIcons.epic1Name(l, via);
   final kind = methodKindOfTransport(tx.transport);
   return kind == null ? null : MethodIcons.shortName(l, kind);
@@ -811,7 +845,8 @@ class TxStatusLine extends ConsumerWidget {
     final (markIcon, mark) = txStatusMark(context, phase);
     // Finished under Kill switch waits for another device: the hourglass, as for any wait.
     final icon = isPostElsewhere(tx) ? Icons.hourglass_empty : markIcon;
-    final color = reported ? t.info : mark;
+    final failed = deviceFailed(tx);
+    final color = reported ? t.info : (failed ? t.warn : mark);
     // Under way (confirming, or waiting for the other side) is the in-progress blue on the
     // words too, as the detail's dot.
     final inProgress = reported ||
@@ -858,7 +893,7 @@ class TxStatusLine extends ConsumerWidget {
                     who: txPartyName(ref, tx),
                     pairedWith: mailbox,
                   ),
-                  style: inProgress ? base?.copyWith(color: t.info) : base,
+                  style: inProgress ? base?.copyWith(color: t.info) : (failed ? base?.copyWith(color: t.warn) : base),
                 ),
                 if (method != null) TextSpan(text: method, style: base),
                 if (aside != null) TextSpan(text: aside, style: base),
@@ -1111,6 +1146,8 @@ class TxStatusChip extends ConsumerWidget {
       TxPhase.waitingSender ||
       TxPhase.waitingPayer => BadgeTone.info,
       TxPhase.confirming || TxPhase.maturing => BadgeTone.info,
+      // Failed on the linked device that made it: a warning.
+      TxPhase.cancelled when deviceFailed(tx) => BadgeTone.warn,
       // Cancelled is over, not wrong: the same neutral badge as a completed payment.
       TxPhase.completed || TxPhase.fromBackup || TxPhase.cancelled => BadgeTone.neutral,
     };
@@ -1605,7 +1642,7 @@ Path txEdgePath(Rect rect, double radius, double start, double extent) {
 
 /// How [tx] travelled, for rows with no name and no address; null when that is not known.
 Via? _spokenVia(TxEntry tx) {
-  if (tx.counterparty != null) return null;
+  if (tx.counterparty != null || tx.checkout != null) return null;
   return switch (tx.epic1Via) {
     Epic1Via.inPerson => Via.inPerson,
     Epic1Via.link => Via.link,
@@ -1632,7 +1669,10 @@ String txSpokenLabel(
       : epicText(l, txAmount(tx).amount);
   final out = _outgoingKind(tx);
   final String what;
-  if (tx.kind == TxKind.coinbase) {
+  if (tx.move case final m?) {
+    // The title it shows, then what it cost: the fee.
+    what = '${moveTitle(l, m)}, $amount';
+  } else if (tx.kind == TxKind.coinbase) {
     what = l.txSpokenMiningReward(amount);
   } else if (tx.origin == TxOrigin.otherWallet) {
     what = out

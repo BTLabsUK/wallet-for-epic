@@ -85,6 +85,7 @@ String deskErrorText(Object error, [AppLocalizations? l]) {
     WalletErrorKind.restoreScanRequired => l.deskErrRestoreScanRequired,
     WalletErrorKind.wrongKey => l.errorStoreWrongKey,
     WalletErrorKind.inputsSpentElsewhere => l.deskErrInputsSpentElsewhere,
+    WalletErrorKind.inputsReorged => l.deskErrInputsReorged,
     WalletErrorKind.inputsSpentByOwnPayment || WalletErrorKind.peerInputsSpent => l.errorPaymentCancelledCoinsMoved,
     WalletErrorKind.cancelledOnRelay => l.errorCancelledOnRelay,
     WalletErrorKind.phraseMismatch => l.deskOnbForgotOtherWallet(l.deskOnbUnlockThisWallet),

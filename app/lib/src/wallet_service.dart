@@ -3873,6 +3873,7 @@ TxEntry fakeTx({
   bool sentPlain = false,
   TxDelivery? delivery,
   TxNodePost? nodePost,
+  TxChainReplaced? chainReplaced,
 }) {
   final resolvedStatus =
       status ??
@@ -3936,6 +3937,7 @@ TxEntry fakeTx({
     sentPlain: sentPlain,
     delivery: delivery,
     nodePost: nodePost,
+    chainReplaced: chainReplaced,
   );
 }
 
@@ -3996,6 +3998,7 @@ TxEntry copyTx(
   cancelReason: tx.cancelReason,
   flow: tx.flow,
   foundDuring: tx.foundDuring,
+  chainReplaced: tx.chainReplaced,
   datedByBlock: tx.datedByBlock,
   senderReportedPostedAtUnix:
       senderReportedPostedAtUnix ?? tx.senderReportedPostedAtUnix,

@@ -62,6 +62,7 @@ String cancelReasonName(CancelReason c) => switch (c) {
   CancelReason.expiry => 'expiry',
   CancelReason.expiryNotMined => 'expiry_not_mined',
   CancelReason.expiryRefused => 'expiry_refused',
+  CancelReason.expiryReorged => 'expiry_reorged',
   CancelReason.lateAnswer => 'late_answer',
   CancelReason.failed => 'failed',
   CancelReason.recovered => 'recovered',
@@ -73,6 +74,7 @@ CancelReason? cancelReasonFrom(String? s) => switch (s) {
   'expiry' => CancelReason.expiry,
   'expiry_not_mined' => CancelReason.expiryNotMined,
   'expiry_refused' => CancelReason.expiryRefused,
+  'expiry_reorged' => CancelReason.expiryReorged,
   'late_answer' => CancelReason.lateAnswer,
   'failed' => CancelReason.failed,
   'recovered' => CancelReason.recovered,
@@ -289,6 +291,8 @@ MergedTx _fromLive(TxEntry e, Meta meta) {
   // The saved mark first: it alone tells a payment taken in person from a link's.
   if (e.slateId != null) m.epic1Via = Epic1Via.fromStored(meta.epic1Payments[e.slateId]) ?? m.epic1Via;
   if (e.slateId != null) m.checkout = meta.domainChecks.checkouts[e.slateId] ?? m.checkout;
+  // The shop's post, once the node pool held it: shown until the first block.
+  if (m.checkout != null && e.slateId != null && meta.paidInvoices[e.slateId]?.status == InvoiceStatus.posted) m.checkout = m.checkout!.asPosted();
   if (e.slateId != null && meta.plainResends.contains(e.slateId)) m.sentPlain = true;
   final ann = e.slateId == null ? null : meta.annotations[e.slateId];
   if (ann != null) {

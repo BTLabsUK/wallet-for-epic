@@ -32,7 +32,9 @@
 library;
 
 import 'dart:convert';
+import 'dart:ui' show Locale;
 
+import '../l10n/app_localizations.dart';
 import 'advanced.dart';
 import 'l10n.dart' show appLanguages;
 import 'models.dart' show SelectionStrategy;
@@ -134,11 +136,22 @@ const Map<BackupPlatform, Set<AdvancedFeature>> platformOnlyFeatures = {
 /// The longest invoice expiry the desktop keeps (its `maxInvoiceExpiry`), in seconds.
 const int maxBackupInvoiceExpirySecs = 48 * 3600;
 
-/// A desktop wallet name the app gave itself ("Main wallet", "Wallet", "Wallet 1", "Wallet 2"…): a
-/// file's name replaces it without asking.
+/// A desktop wallet name the app gave itself ("Main wallet", "Wallet", "Wallet 1", "Wallet 2"…,
+/// or the default name in one of the app's languages, "Portfel 2"): a file's name replaces it
+/// without asking.
 bool isDefaultWalletName(String name) {
   final t = name.trim();
-  return t.isEmpty || t == 'Main wallet' || t == 'Wallet' || RegExp(r'^Wallet \d+$').hasMatch(t); // l10n-ok: the names the app stores
+  if (t.isEmpty || t == 'Main wallet' || t == 'Wallet' || RegExp(r'^Wallet \d+$').hasMatch(t)) return true; // l10n-ok: the names the app stores
+  for (final lang in appLanguages) {
+    final l = lookupAppLocalizations(Locale(lang.code));
+    if (t == l.walletDefaultName) return true;
+    final numbered = l.walletDefaultNameNumbered(0).split('0');
+    if (numbered.length == 2 && t.startsWith(numbered[0]) && t.endsWith(numbered[1]) &&
+        RegExp(r'^\d+$').hasMatch(t.substring(numbered[0].length, t.length - numbered[1].length))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /// A server list from the map, in its order: entries that are no server address of [kind] are

@@ -7,12 +7,13 @@ import '../../l10n.dart';
 import '../tip.dart';
 import '../theme/tokens.dart';
 import 'kit_icons.dart';
+import 'kit_fiat_swap.dart' show KitSwapPill;
 import 'kit_support.dart';
 import 'kit_tokens.dart';
 
 /// The amount being typed (wallet.css `.big`): the figure at 68 (50 when it is longer than
 /// [_longFrom] characters) with the EPIC [unit] after it in gold, 13 (12 when long) and 10 (6)
-/// from the top of the line, and under it one fiat line with the swap chevrons. The figure
+/// from the top of the line, and under it one fiat line with the swap pill ("⇅ USD"). The figure
 /// groups its whole part by thousands (display only). A [placeholder] figure ("0") shows in faint. With [dimFraction]
 /// the digits from [point] on are drawn at 42 %, as Max shows an exact figure.
 class KitAmountDisplay extends StatelessWidget {
@@ -27,6 +28,7 @@ class KitAmountDisplay extends StatelessWidget {
     this.dimFraction = false,
     this.point = '.',
     this.swapReachBelow = 8,
+    this.swapTo,
   });
 
   final String amount;
@@ -35,6 +37,10 @@ class KitAmountDisplay extends StatelessWidget {
   /// The other currency ("≈ $25.82"); hidden when null.
   final String? fiat;
   final VoidCallback? onSwap;
+
+  /// The unit a tap switches to ("USD", "EPIC"), shown in a gold-outlined pill after the fiat
+  /// line so the switch reads as a control; without it the dim chevrons alone.
+  final String? swapTo;
 
   /// A figure longer than this is drawn in the smaller size.
   static const int _longFrom = 8;
@@ -144,7 +150,10 @@ class KitAmountDisplay extends StatelessWidget {
                             child: Text(fiat!, maxLines: 1, style: KitType.rowSub.copyWith(color: t.dim, fontSize: 15, height: 1.2)),
                           ),
                         ),
-                        if (onSwap != null) ...[const SizedBox(width: 6), Icon(KitIcons.swap, size: 15, color: t.dim)],
+                        if (onSwap != null && swapTo != null) ...[
+                          const SizedBox(width: 10),
+                          KitSwapPill(swapTo!),
+                        ] else if (onSwap != null) ...[const SizedBox(width: 6), Icon(KitIcons.swap, size: 15, color: t.dim)],
                       ],
                     ),
                   ),
@@ -235,6 +244,7 @@ class KitAvailableBar extends StatelessWidget {
                       container: true,
                       button: true,
                       toggled: maxOn,
+                      enabled: onMax != null,
                       label: l.sendMax,
                       excludeSemantics: true,
                       onTap: onMax,
@@ -262,7 +272,7 @@ class KitAvailableBar extends StatelessWidget {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           if (maxOn) ...[Icon(KitIcons.check, size: 14, color: t.accentInk), const SizedBox(width: 5)],
-                                          Text(l.sendMax, style: KitType.buttonSmall.copyWith(color: maxOn ? t.accentInk : t.accentText)),
+                                          Text(l.sendMax, style: KitType.buttonSmall.copyWith(color: maxOn ? t.accentInk : onMax == null ? t.dim : t.accentText)),
                                         ],
                                       ),
                                     ),

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // A send in flight on Overview: 0.1 in one output, 0.01 sent with a 0.008 fee, not in a block
 // yet. The core locks the 0.1 and counts the 0.082 change as awaiting finalization, outside
-// Total: the change is the wallet's own, never money awaiting someone.
+// Total: the change is the wallet's own, never money awaiting someone. Overview names it by
+// when it can be spent; Set aside keeps only what the send takes.
 // Send and Receive look alike.
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/overview_screen.dart';
@@ -17,7 +18,7 @@ final _l = englishStrings;
 
 const _change = 8200000;
 
-Tx _send({int? height, TxState state = TxState.posted}) => Tx(
+Tx _send({int? height, TxState state = TxState.posted, int confirmations = 0}) => Tx(
   id: 1,
   slateId: 'a1',
   direction: TxDirection.sent,
@@ -27,6 +28,7 @@ Tx _send({int? height, TxState state = TxState.posted}) => Tx(
   fee: 800000,
   created: DateTime(2026, 10, 27),
   height: height,
+  confirmations: confirmations,
   credited: _change,
 );
 
@@ -47,11 +49,22 @@ void main() {
     expect(ownChangeOffChain([_send(state: TxState.cancelled)]), 0);
     final received = Tx(id: 2, slateId: 'b', direction: TxDirection.received, state: TxState.waitingRecipient, method: TxMethod.epicbox, amount: 5, fee: 0, created: DateTime(2026), credited: 5);
     expect(ownChangeOffChain([received]), 0);
+    // Back in the balance: waiting for the answer, posted (6 confirmations after the next
+    // block), or in a block (what is left of the 6); the longest wait counts.
+    final waiting = ownChangeBack([_send(state: TxState.waitingRecipient)]);
+    expect((waiting.waiting, waiting.offChain, waiting.inBlock, waiting.minutes), (_change, 0, 0, null));
+    final posted = ownChangeBack([_send()]);
+    expect((posted.waiting, posted.offChain, posted.inBlock, posted.minutes), (0, _change, 0, 7));
+    final both = ownChangeBack([_send(height: 10, state: TxState.confirming, confirmations: 2), _send()]);
+    expect((both.offChain, both.inBlock, both.minutes), (_change, _change, 7));
+    final late = ownChangeBack([_send(height: 10, state: TxState.confirming, confirmations: 9)]);
+    expect(late.minutes, 1);
+    expect(ownChangeBack([_send(state: TxState.cancelled), received]).minutes, isNull);
     const b = Balance(spendable: 0, awaitingConfirmation: 0, locked: 10000000, awaitingFinalization: _change);
     expect(b.total, b.spendable + b.awaitingConfirmation + b.locked, reason: 'no double count, nothing missing');
   });
 
-  testWidgets('Home: Waiting for sender leaves the change out, Locked and Total keep the 0.1; Send is the main action', (tester) async {
+  testWidgets('Home: the change comes back in minutes, Set aside keeps what the send takes, Total the 0.1; Send is the main action', (tester) async {
     final container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(_Wallet())]);
     addTearDown(container.dispose);
     tester.view.physicalSize = const Size(1400, 1000);
@@ -72,7 +85,9 @@ void main() {
     int cell(String label) => tester.widget<FitMoney>(find.descendant(of: part(label), matching: find.byType(FitMoney))).nano;
 
     expect(part(_l.deskPayTileAwaiting), findsNothing, reason: 'the change is the wallet\'s own: nothing waits for a sender');
-    expect(cell(_l.deskPayTileLocked), 10000000);
+    expect(cell(_l.deskPayTileLocked), 1800000, reason: 'the amount and its fee; the change is named apart');
+    expect(tester.widget<Text>(find.byKey(const ValueKey('overview-back-timed'))).data, _l.deskOvAvailableIn(epicTextL(_l, _change), 7));
+    expect(part(_l.deskPayTileConfirming), findsNothing, reason: 'only coins paid to this wallet confirm');
     expect(cell(_l.deskOvBreakTotal), 10000000);
     final send = tester.widget<EButton>(find.widgetWithText(EButton, 'Send'));
     final receive = tester.widget<EButton>(find.widgetWithText(EButton, 'Receive'));

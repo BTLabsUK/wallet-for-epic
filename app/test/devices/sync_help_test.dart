@@ -61,13 +61,12 @@ SyncServerState _oneDown(String server) => server == _s1 ? SyncServerState.answe
 
 void main() {
   group('the picture', () {
-    testWidgets('animates: the caption follows the steps, with the servers the link uses', (tester) async {
+    testWidgets('animates: the caption follows the steps', (tester) async {
       await _pump(tester, const SyncDiagram(thisIsPhone: true));
       expect(find.byKey(syncHelpStillKey), findsNothing);
       expect(_caption(tester), _l.syncHelpStep1);
       await tester.pump(syncHelpStepDuration);
-      expect(_caption(tester), _l.syncHelpStep2(2));
-      expect(_caption(tester), contains('both servers'));
+      expect(_caption(tester), _l.syncHelpStep2);
       await tester.pump(syncHelpStepDuration);
       expect(_caption(tester), _l.syncHelpStep3);
       await tester.pump(syncHelpStepDuration);
@@ -78,7 +77,7 @@ void main() {
       expect(tester.binding.transientCallbackCount, greaterThan(0), reason: 'the loop runs');
       await _pump(tester, const SyncDiagram(thisIsPhone: true, servers: 1));
       await tester.pump(syncHelpStepDuration);
-      expect(_caption(tester), contains('over the server.'));
+      expect(_caption(tester), _l.syncHelpStep2, reason: 'one caption for one server or two');
     });
 
     testWidgets('a tap pauses the loop and names what the tap does', (tester) async {
@@ -98,7 +97,7 @@ void main() {
       expect(find.byKey(syncHelpStillKey), findsOneWidget);
       expect(find.byKey(syncHelpCaptionKey), findsNothing);
       expect(find.byKey(syncHelpAnimationKey), findsNothing);
-      for (final step in [_l.syncHelpStep1, _l.syncHelpStep2(2), _l.syncHelpStep3, _l.syncHelpStep4]) {
+      for (final step in [_l.syncHelpStep1, _l.syncHelpStep2, _l.syncHelpStep3, _l.syncHelpStep4]) {
         expect(find.text(step), findsOneWidget);
       }
       expect(find.text('1'), findsOneWidget);

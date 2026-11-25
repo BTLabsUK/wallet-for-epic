@@ -1,7 +1,7 @@
 {
   "deskDevPausedOffline": "Paused while Offline is on.",
   "@deskDevPausedOffline": {
-    "description": "Under the Pause sync switch while the app is in Offline mode."
+    "description": "Under the Pause sharing switch while the app is in Offline mode."
   },
   "deskDevHeldAmount": "{amount} EPIC",
   "@deskDevHeldAmount": {
@@ -41,7 +41,7 @@
   "@deskDevTheOther": {
     "description": "The other device in the link dialog when it has not told its name yet."
   },
-  "deskDevOfferReceived": "Another device with this wallet? Link it to see who sent this payment and keep both in step.",
+  "deskDevOfferReceived": "Received on your other device? Link the two so both show every payment, with its details.",
   "@deskDevOfferReceived": {
     "description": "Quiet line at the end of the details of a payment received by another wallet."
   }

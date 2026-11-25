@@ -152,6 +152,7 @@ void main() {
       expect(isExpiryCancel(CancelReason.expiry), isTrue);
       expect(isExpiryCancel(CancelReason.expiryNotMined), isTrue);
       expect(isExpiryCancel(CancelReason.expiryRefused), isTrue);
+      expect(isExpiryCancel(CancelReason.expiryReorged), isTrue);
       expect(isExpiryCancel(null), isFalse);
     });
   });

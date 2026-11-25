@@ -113,5 +113,7 @@
   "deskHttpLocalTitle": "Sieć lokalna",
   "deskHttpLocalSwitch": "Odbieraj w sieci lokalnej",
   "deskHttpPublicTitle": "Internet",
-  "deskHttpPublicNote": "Dla portfeli w internecie. Router musi przekierować port {port} na ten komputer."
+  "deskHttpPublicNote": "Dla portfeli w internecie. Router musi przekierować port {port} na ten komputer.",
+  "deskKitPasswordShow": "Pokaż hasło ({keys})",
+  "deskKitPasswordHide": "Ukryj hasło ({keys})"
 }

@@ -45,6 +45,7 @@ import 'pairing_providers.dart' show invoiceSessionProvider;
 import 'devices/device_service.dart' show DeviceSyncTrigger, ForwardKind;
 import 'wallet/wallet_notice.dart';
 import 'devices/phone_devices.dart' show deviceServiceProvider;
+import 'send_wait.dart' show SendWaitNotifier, sendWaitProvider;
 
 final BigInt minimumConfirmations = BigInt.from(defaultMinimumConfirmations);
 
@@ -92,6 +93,8 @@ final vaultProvider = Provider<WalletVault>(
     biometrics: ref.watch(biometricStoreProvider),
     service: ref.watch(walletServiceProvider),
     legacyFiles: backend.legacyWalletFiles,
+    // A session the lock handed on (send_wait.dart) is closed before another opens.
+    beforeOpen: () => ref.read(sendWaitProvider.notifier).release('open'),
   ),
 );
 
@@ -269,14 +272,19 @@ class SessionNotifier extends Notifier<WalletSession?> {
     state = session;
   }
 
-  /// Disposes the open wallet, which also frees its chain for another network.
-  void lock() {
+  /// Disposes the open wallet, which also frees its chain for another network. A [handOff]
+  /// that answers true takes the session over instead and disposes it itself: the auto-lock
+  /// in the background while a send waits for its answer ([SendWaitNotifier.hold]).
+  void lock({bool Function(WalletSession session)? handOff}) {
     final previous = state;
+    // Asked while the session is still open: what takes it over goes away with the lock.
+    final handedOff = previous != null && (handOff?.call(previous) ?? false);
     state = null;
     // A recovery phrase copied in this session leaves the clipboard with it.
     unawaited(clearCopiedPhrase());
-    if (previous != null) logInfo('session', 'wallet locked');
-    previous?.dispose();
+    if (previous == null) return;
+    logInfo('session', 'wallet locked');
+    if (!handedOff) previous.dispose();
   }
 }
 
@@ -1729,7 +1737,9 @@ final paymentsDrainProvider =
     );
 
 class PaymentsDrainNotifier extends Notifier<PaymentsDrainReport?> {
-  bool _running = false;
+  /// The drain under way, so a caller that must wait for one (the collect before Cancel,
+  /// send_wait.dart) waits for it rather than for nothing.
+  Future<void>? _running;
 
   @override
   PaymentsDrainReport? build() {
@@ -1752,12 +1762,15 @@ class PaymentsDrainNotifier extends Notifier<PaymentsDrainReport?> {
     await drain();
   }
 
-  /// One drain, unless one is running. Failures are logged; the next resume tries again.
-  Future<void> drain() async {
-    if (!ref.mounted || _running) return;
+  /// One drain, or the one already running. Failures are logged; the next resume tries again.
+  Future<void> drain() {
+    if (!ref.mounted) return Future.value();
+    return _running ??= _drain().whenComplete(() => _running = null);
+  }
+
+  Future<void> _drain() async {
     final session = ref.read(sessionProvider);
     if (session == null || ref.read(invoiceSessionProvider) != session || NetGate.restricted) return;
-    _running = true;
     try {
       final report = await session.drainPayments();
       if (!ref.mounted || ref.read(sessionProvider) != session) return;
@@ -1770,8 +1783,6 @@ class PaymentsDrainNotifier extends Notifier<PaymentsDrainReport?> {
         'invoices',
         'payments drain failed: ${describeError(englishStrings, error)}',
       );
-    } finally {
-      _running = false;
     }
   }
 }

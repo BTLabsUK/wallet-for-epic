@@ -64,5 +64,6 @@
   "deskConJoinDesc": "输入使用该通讯录的其他钱包的密码。",
   "deskConJoinWallet": "钱包",
   "deskConJoinPassword": "密码",
-  "deskConJoinDone": "通讯录已打开"
+  "deskConJoinDone": "通讯录已打开",
+  "deskConBtLabsNote": "BT Labs，本钱包的开发者。"
 }

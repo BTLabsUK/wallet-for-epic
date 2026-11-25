@@ -354,6 +354,10 @@ void main() {
       expect(isDefaultWalletName('Wallet'), isTrue);
       expect(isDefaultWalletName('Wallet 12'), isTrue);
       expect(isDefaultWalletName('Wallet twelve'), isFalse);
+      expect(isDefaultWalletName('Portfel'), isTrue);
+      expect(isDefaultWalletName('Portfel 3'), isTrue);
+      expect(isDefaultWalletName('钱包 2'), isTrue);
+      expect(isDefaultWalletName('Portfel domowy'), isFalse);
     });
   });
 }
