@@ -75,8 +75,9 @@ class _NoPrice implements PriceSource {
 
 /// Records the text of every notice that shows.
 final class _NoticeLog extends ProviderObserver {
-  _NoticeLog(this.texts);
+  _NoticeLog(this.texts, this.titles);
   final List<String> texts;
+  final List<String?> titles;
   int? _last;
 
   void _add(NoticeBoard board) {
@@ -84,6 +85,7 @@ final class _NoticeLog extends ProviderObserver {
     if (n == null || n.id == _last) return;
     _last = n.id;
     texts.add(n.text);
+    titles.add(n.title);
   }
 
   @override
@@ -151,6 +153,9 @@ class _Harness {
   /// Every notice text that showed, in order: a toast leaves by itself while Home settles.
   final List<String> notices = [];
 
+  /// The title of each of [notices], null where it had none.
+  final List<String?> noticeTitles = [];
+
   ProviderContainer container(WidgetTester tester) =>
       ProviderScope.containerOf(tester.element(find.byType(Navigator).first));
 
@@ -168,7 +173,7 @@ class _Harness {
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
-        observers: [_NoticeLog(notices)],
+        observers: [_NoticeLog(notices, noticeTitles)],
         overrides: [
           walletServiceProvider.overrideWithValue(service),
           secretStoreProvider.overrideWithValue(store),
@@ -425,6 +430,26 @@ void main() {
         _l.deskInvNoticePaymentRefusedFrom(shortAddress(key, relay: false)),
         _l.deskInvNoticePaymentRefusedSenderFrom('Shop'),
       ]);
+    });
+
+    testWidgets('a declined send shows the note of the recipient under a title, and the plain words without one', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, const Scaffold(body: InvoicesEntry(visible: false)));
+      void declined(String slateId, {String? note}) =>
+          h.session.invoiceEventsController.add(InvoiceEvent(kind: InvoiceEventKind.paymentDeclined, slateId: slateId, declinedNote: note));
+      // A note of blanks and control characters is no note.
+      declined('d1', note: ' \u0007 ');
+      await tester.pumpAndSettle();
+      declined('d2', note: 'Order 1042 is 1.0 EPIC');
+      await tester.pumpAndSettle();
+      declined('d3');
+      await tester.pumpAndSettle();
+      expect(h.notices, [
+        _l.deskInvNoticeSendDeclined,
+        _l.deskInvNoticeSendDeclinedNote('Order 1042 is 1.0 EPIC'),
+        _l.deskInvNoticeSendDeclined,
+      ]);
+      expect(h.noticeTitles, [null, _l.deskInvNoticeSendDeclinedTitle, null]);
     });
 
     testWidgets('shows an empty state per segment, each with its next step', (

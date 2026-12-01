@@ -125,7 +125,7 @@ void main() {
       await _real(tester);
       expect(find.text(_l.reqFromFileTitle), findsOneWidget);
       expect(find.byKey(deskRequestFileWarnKey), findsOneWidget);
-      expect(find.text(_l.reqFileMessageLabel), findsOneWidget);
+      expect(find.text(_l.invoiceOrderIdLabel), findsOneWidget);
       expect(find.text('Invoice 2026-118, two bags of beans'), findsOneWidget);
       await tester.ensureVisible(find.byKey(deskRequestFileApproveKey));
       await tester.tap(find.byKey(deskRequestFileApproveKey));

@@ -509,6 +509,18 @@ class WalletHistory {
     });
   }
 
+  /// Saves [rate] against the payments [slateIds] ([Meta.paymentRates]); keeps a rate already
+  /// there.
+  Future<void> recordRates(Iterable<String> slateIds, PaymentRate rate) async {
+    final add = {for (final id in slateIds) if (!meta.paymentRates.containsKey(id)) id};
+    if (add.isEmpty) return;
+    await _store.update((m) {
+      for (final id in add) {
+        m.paymentRates.putIfAbsent(id, () => rate);
+      }
+    });
+  }
+
   /// The contacts' relay moves, over this wallet's meta file ([Meta.relayMoves]).
   MoveLog relayMoveLog() => MetaMoveLog(_store);
 

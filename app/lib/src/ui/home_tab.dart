@@ -103,7 +103,7 @@ class HomeTab extends ConsumerWidget {
                     // Pull to refresh works on a short list too.
                     physics: const AlwaysScrollableScrollPhysics(),
                     slivers: [
-                      SliverToBoxAdapter(child: _Balance(summary: data?.summary, transactions: transactions, fresh: fresh)),
+                      SliverToBoxAdapter(child: _Balance(summary: data?.summary, transactions: transactions)),
                       SliverPadding(
                         padding: const EdgeInsets.only(bottom: 16),
                         sliver: SliverList.list(
@@ -214,18 +214,14 @@ class _HomeHeader extends ConsumerWidget {
 /// The balance block: the caption with the eye, the figure (what can be spent now) with its
 /// unit, the value line ([HomeValueLine]: a tap swaps it to the price of one EPIC), the chips
 /// for money on its way (the change of open sends in one confirming chip, [openChange]), and
-/// Send and Receive. A tap on the figure opens the balance sheet. With no balance yet a
-/// placeholder holds the figure's place; with no connection the last known figure shows and the
-/// caption says so. A [fresh] wallet with nothing in it has nothing to send: Receive is the gold
-/// button there, and Send takes it back with the first payment.
+/// Send and Receive, two equal quiet buttons: neither is more urgent than the other. A tap on the
+/// figure opens the balance sheet. With no balance yet a placeholder holds the figure's place;
+/// with no connection the last known figure shows and the caption says so.
 class _Balance extends ConsumerWidget {
-  const _Balance({required this.summary, required this.transactions, required this.fresh});
+  const _Balance({required this.summary, required this.transactions});
 
   final WalletSummary? summary;
   final List<TxEntry> transactions;
-
-  /// No payment yet and nothing being searched for (see [HomeTab]).
-  final bool fresh;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -244,7 +240,6 @@ class _Balance extends ConsumerWidget {
     final free = summary?.spendable ?? BigInt.zero;
     final arriving = summary == null ? BigInt.zero : _clampZero(comingIn(summary) - changeInBlock(sends));
     final inSends = change > BigInt.zero ? BigInt.zero : summary?.locked ?? BigInt.zero;
-    final receiveFirst = fresh && figure == BigInt.zero && change == BigInt.zero;
     void openSheet() {
       final s = summary;
       if (s == null) return;
@@ -367,7 +362,7 @@ class _Balance extends ConsumerWidget {
                         child: KitButton(
                           label: l.homeSendButton,
                           icon: KitIcons.send,
-                          kind: receiveFirst ? KitButtonKind.quiet : KitButtonKind.gold,
+                          kind: KitButtonKind.quiet,
                           onPressed: () => showShellFlow(context, ShellFlow.send),
                           semanticsId: TrustIds.tabSend,
                         ),
@@ -377,7 +372,7 @@ class _Balance extends ConsumerWidget {
                         child: KitButton(
                           label: l.homeReceiveButton,
                           icon: KitIcons.receive,
-                          kind: receiveFirst ? KitButtonKind.gold : KitButtonKind.quiet,
+                          kind: KitButtonKind.quiet,
                           onPressed: () => showShellFlow(context, ShellFlow.receive),
                           semanticsId: TrustIds.tabReceive,
                         ),
@@ -442,11 +437,10 @@ class _Figure extends StatelessWidget {
         onTap: onTap,
         child: kitId(
           TrustIds.homeBalance,
-          // A long figure shrinks; the button keeps 48 dp of height for a finger.
+          // A long figure shrinks about the centre; the button keeps 48 dp of height for a finger.
           ConstrainedBox(
             constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
             child: Align(
-              alignment: AlignmentDirectional.centerStart,
               widthFactor: 1,
               heightFactor: 1,
               child: FittedBox(

@@ -725,6 +725,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'The recipient declined this payment. It was cancelled; the balance has not changed.';
 
   @override
+  String txDetailsReceiverNote(String note) {
+    return 'Recipient\'s note: “$note”';
+  }
+
+  @override
+  String get invoiceOrderIdLabel => 'Order / Payment ID';
+
+  @override
   String get txStatusSenderCancelled => 'Cancelled by the sender';
 
   @override
@@ -1391,11 +1399,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String invoiceReviewAsks(String service) {
     return '$service asks you to pay';
-  }
-
-  @override
-  String invoiceReviewMessageLabel(String name) {
-    return 'Message from $name';
   }
 
   @override
@@ -11920,6 +11923,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only coins from this point on are found. An earlier start finds older coins and takes longer.';
 
   @override
+  String get scanStartTip =>
+      'A newer wallet scans faster from the month it was created.';
+
+  @override
   String get slNodeField => 'Node address';
 
   @override
@@ -14025,9 +14032,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Nothing says who made this invoice. Pay it only if you expected it from someone you know.';
 
   @override
-  String get reqFileMessageLabel => 'Message in the file';
-
-  @override
   String get reqApproveSaveAnswer => 'Approve and save response';
 
   @override
@@ -14256,9 +14260,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get reqFromQrWarn =>
       'Not from a paired contact. Nothing in the code says who made it: pay only the person or shop in front of you, and check the amount.';
-
-  @override
-  String get reqQrMessageLabel => 'Message in the code';
 
   @override
   String get reqApproveShowAnswer => 'Approve and show answer';
@@ -21201,9 +21202,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskCoNetworkFee => 'Network fee';
 
   @override
-  String get deskCoMessage => 'Message';
-
-  @override
   String deskCoExpiresIn(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -21643,4 +21641,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskTxStatusCancelledReturned => 'Cancelled · coins returned';
+
+  @override
+  String get deskInvNoticeSendDeclinedTitle =>
+      'Payment declined by the recipient';
+
+  @override
+  String deskInvNoticeSendDeclinedNote(String note) {
+    return 'Recipient\'s note: “$note”. The coins are back in the balance.';
+  }
 }

@@ -681,6 +681,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get txDetailsReceiverDeclined => '接收方已拒绝这笔付款。它已被取消，余额没有变化。';
 
   @override
+  String txDetailsReceiverNote(String note) {
+    return '接收方备注：“$note”';
+  }
+
+  @override
+  String get invoiceOrderIdLabel => '订单号 / 付款 ID';
+
+  @override
   String get txStatusSenderCancelled => '已被发送方取消';
 
   @override
@@ -1315,11 +1323,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String invoiceReviewAsks(String service) {
     return '$service 请你付款';
-  }
-
-  @override
-  String invoiceReviewMessageLabel(String name) {
-    return '$name 的留言';
   }
 
   @override
@@ -11278,6 +11281,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scanStartInfo => '只会找到从此点开始的币。更早的起点能找到更早的币，但耗时更长。';
 
   @override
+  String get scanStartTip => '较新的钱包从创建当月开始扫描会更快。';
+
+  @override
   String get slNodeField => '节点地址';
 
   @override
@@ -13265,9 +13271,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reqFromFileWarn => '无法得知此账单是谁发出的。只有在你预期收到来自熟人的账单时才付款。';
 
   @override
-  String get reqFileMessageLabel => '文件中的留言';
-
-  @override
   String get reqApproveSaveAnswer => '批准并保存回复';
 
   @override
@@ -13479,9 +13482,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get reqFromQrWarn =>
       '不是来自已配对的联系人。二维码中没有任何信息说明是谁发出的：只向你面前的人或店铺付款，并核对金额。';
-
-  @override
-  String get reqQrMessageLabel => '二维码中的留言';
 
   @override
   String get reqApproveShowAnswer => '批准并显示回复';
@@ -20035,9 +20035,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskCoNetworkFee => '网络手续费';
 
   @override
-  String get deskCoMessage => '留言';
-
-  @override
   String deskCoExpiresIn(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -20443,4 +20440,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskTxStatusCancelledReturned => '已取消 · 币已退回';
+
+  @override
+  String get deskInvNoticeSendDeclinedTitle => '接收方拒绝了这笔付款';
+
+  @override
+  String deskInvNoticeSendDeclinedNote(String note) {
+    return '接收方备注：“$note”。币已退回余额。';
+  }
 }

@@ -15,6 +15,17 @@ final List<(String, _Start, _Visit)> _framesActivity = [
     },
   ),
   (
+    'fr-Activity-Pending',
+    _Start.home,
+    (t) async {
+      await _clearToasts(t);
+      await t.tap(find.descendant(of: find.byType(KitTabBar), matching: find.text(t.l.historyTitle)));
+      await t.tap(find.descendant(of: find.byType(KitSegmented<HistoryFilter>), matching: find.text(t.l.historyFilterPending)));
+      await _clearToasts(t);
+      await t.shot('fr-Activity-Pending');
+    },
+  ),
+  (
     'fr-Payment-1-Waiting',
     _Start.home,
     (t) async {
@@ -93,6 +104,7 @@ void _activityList(FakeWalletSession s) {
 /// Per-frame data on top of the base wallet (frame_data.dart), by visit name.
 final Map<String, void Function(FakeWalletSession s)> _activitySeeds = {
   'fr-Activity': _activityList,
+  'fr-Activity-Pending': _activityList,
   'fr-Payment-1-Waiting': _payWaiting,
   'fr-Payment-2-Done': _payDone,
   'fr-Payment-3-Details': _payDone,

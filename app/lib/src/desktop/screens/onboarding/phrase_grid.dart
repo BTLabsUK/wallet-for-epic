@@ -241,6 +241,7 @@ class PhraseEntry extends ChangeNotifier {
   /// Tells listeners the focus moved between fields (see [typingLast]).
   void focusMoved() {
     _moving = null;
+    _leaving = false;
     _notify();
   }
 
@@ -250,8 +251,19 @@ class PhraseEntry extends ChangeNotifier {
   /// The field a key event that reached field [i] is for. Fast typing brings the events of
   /// several keys in one key message, and the framework hands all of them to the field that had
   /// the focus when it arrived, also the keys after a Space that moved on: those are for the
-  /// field the focus is moving to.
-  int fieldFor(int i) => _moving ?? i;
+  /// field the focus is moving to. Null while the last field is done and the focus leaves the
+  /// grid ([leave]): those keys are dropped, as they are once it has left, so none joins its word.
+  int? fieldFor(int i) => _leaving ? null : (_moving ?? i);
+
+  /// Whether the last field's word is done and the focus is leaving the grid ([leave]).
+  bool _leaving = false;
+
+  /// Field [i], the last one, is done (Space, Comma, Tab or Enter): the focus leaves the grid.
+  void leave(int i) {
+    _moving = null;
+    _leaving = true;
+    focus[i].unfocus();
+  }
 
   /// Checks field [i] against the list (blur or commit).
   void validate(int i) {
@@ -302,6 +314,7 @@ class PhraseEntry extends ChangeNotifier {
 
   void focusField(int i) {
     if (i < 0 || i >= max) return;
+    _leaving = false;
     _moving = focus[i].hasFocus ? null : i;
     focus[i].requestFocus();
     final c = controllers[i];
@@ -417,6 +430,7 @@ class _PhraseGridState extends State<PhraseGrid> {
   KeyEventResult _key(int at, KeyEvent event) {
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final i = entry.fieldFor(at);
+    if (i == null) return KeyEventResult.handled;
     final key = event.logicalKey;
     final c = entry.controllers[i];
     if (key == LogicalKeyboardKey.space || key == LogicalKeyboardKey.comma) {
@@ -493,7 +507,7 @@ class _PhraseGridState extends State<PhraseGrid> {
     if (i + 1 < PhraseEntry.max) {
       entry.focusField(i + 1);
     } else {
-      entry.focus[i].unfocus();
+      entry.leave(i);
     }
   }
 

@@ -529,30 +529,31 @@ class DeskController extends Notifier<DeskState> {
 
   /// The Link · HTTP switch (Settings › Transactions; Receive's Try again): the one switch
   /// for HTTP receiving, saved as `payments.linkHttp` (the listener runs now and at unlock
-  /// while it is on) and the listener started or stopped with it.
+  /// while it is on) and the listener started or stopped with it. Saved in the settings file
+  /// too, as every setting is ([saveSettings]): the wallet opens with the file's switch at the
+  /// next launch.
   Future<void> setHttp(bool on) async {
     final was = state.settings;
-    final s = was.copyWith(
-      payments: was.payments.copyWith(linkHttp: on),
-      directHttp: on,
-      httpAutostart: on,
+    await saveSettings(
+      was.copyWith(
+        payments: was.payments.copyWith(linkHttp: on),
+        directHttp: on,
+        httpAutostart: on,
+      ),
     );
-    state = state.copyWith(settings: s);
-    await _serially(() => api.saveSettings(state.settings));
     try {
       await api.setHttpListening(on);
     } on Object {
       // Refused (Offline on a node that is not local): the switch shows it stayed off.
       // Only the HTTP fields go back; a setting saved meanwhile stays.
       final now = state.settings;
-      state = state.copyWith(
-        settings: now.copyWith(
+      await saveSettings(
+        now.copyWith(
           payments: now.payments.copyWith(linkHttp: was.payments.linkHttp),
           directHttp: was.directHttp,
           httpAutostart: was.httpAutostart,
         ),
       );
-      await _serially(() => api.saveSettings(state.settings));
       rethrow;
     }
     final status = await api.status();

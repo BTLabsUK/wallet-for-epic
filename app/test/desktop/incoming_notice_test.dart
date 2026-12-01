@@ -134,6 +134,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the notice of a payment on its way goes once the payment is confirmed', (tester) async {
+    final (c, api, _) = await open(tester, inFront: true);
+    c.read(deskNavProvider.notifier).go(DeskRoute.overview);
+    await settle(tester);
+    final text = await arrive(tester, api);
+    await slide(tester);
+    expect(find.text(text), findsOneWidget);
+    expect(api.confirmIncoming(), isTrue);
+    await tester.runAsync(() => c.read(deskProvider.notifier).refresh());
+    await settle(tester);
+    expect(find.text(text), findsNothing);
+    expect(c.read(noticeProvider).staying, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a declined send shows beside a payment that arrived, survives a change of screen, and is read', (tester) async {
     final semantics = tester.ensureSemantics();
     final (c, api, _) = await open(tester, inFront: true);
@@ -160,6 +175,25 @@ void main() {
     await slide(tester);
     expect(find.text(declined), findsNothing);
     semantics.dispose();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a declined send with the note of the recipient shows it under a title', (tester) async {
+    final (_, api, _) = await open(tester, inFront: true);
+    expect(api.declineSend(note: 'Order 1042 is 1.0 EPIC'), isTrue);
+    await settle(tester);
+    expect(find.text(_l.deskInvNoticeSendDeclinedTitle), findsOneWidget);
+    expect(find.text(_l.deskInvNoticeSendDeclinedNote('Order 1042 is 1.0 EPIC')), findsOneWidget);
+    expect(find.text(_l.deskInvNoticeSendDeclined), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a declined send with a note of blanks shows the plain words, without a title', (tester) async {
+    final (_, api, _) = await open(tester, inFront: true);
+    expect(api.declineSend(note: '  '), isTrue);
+    await settle(tester);
+    expect(find.text(_l.deskInvNoticeSendDeclined), findsOneWidget);
+    expect(find.text(_l.deskInvNoticeSendDeclinedTitle), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

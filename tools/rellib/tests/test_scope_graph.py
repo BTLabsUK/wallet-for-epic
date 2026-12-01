@@ -137,12 +137,12 @@ class GraphTest(unittest.TestCase):
                                                          "testbuild-", "flow-", "create-", "lane-"))])
         self.assertEqual(by["trust-manifest"].title, "G4 manifest signature checks")
         self.assertEqual(by["trust-manifest"].needs, ["manifests"])
-        self.assertEqual(by["publish-gate"].needs, ["artefacts", "trust-manifest"])
+        self.assertEqual(by["publish-gate"].needs, ["artefacts", "trust-manifest", "screens-diff"])
         # Without manifests G4 is out of the graph and the gate waits for G3 alone.
         s, steps = graph(no_variant="notor", sets=["publish.manifests=false"])
         by = {x.id: x for x in steps}
         self.assertNotIn("trust-manifest", by)
-        self.assertEqual(by["publish-gate"].needs, ["artefacts"])
+        self.assertEqual(by["publish-gate"].needs, ["artefacts", "screens-diff"])
 
     def test_heavy_lanes(self):
         s, steps = graph()

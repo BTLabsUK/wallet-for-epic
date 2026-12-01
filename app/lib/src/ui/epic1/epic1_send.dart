@@ -454,7 +454,14 @@ class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> with 
     final fiat = watchFiatLine(context);
     return [
       const SizedBox(height: 6),
-      _facts(context, info.address, sealed: true, rows: [if (widget.others.isNotEmpty) _wayRow(context)]),
+      _facts(
+        context,
+        info.address,
+        sealed: true,
+        rows: [
+          if (widget.others.isNotEmpty) _wayRow(context),
+        ],
+      ),
       const SizedBox(height: 18),
       TextField(
         key: epic1ReviewAmountKey,

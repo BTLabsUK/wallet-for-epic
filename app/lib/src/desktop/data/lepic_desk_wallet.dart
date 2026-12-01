@@ -5313,7 +5313,9 @@ class LepicDeskWallet implements DeskWalletApi {
       // The wallet erased the send, so no row is left to say it. Only the wallet that made the
       // send says so; its linked device reads the list.
       case WalletNoticeKind.paymentDeclined:
-        if (n.source == NoticeSource.counterparty) _notify(InvoiceNotice(InvoiceNoticeKind.sendDeclined, slateId: n.slateId));
+        if (n.source == NoticeSource.counterparty) {
+          _notify(InvoiceNotice(InvoiceNoticeKind.sendDeclined, slateId: n.slateId, note: n.declinedNote));
+        }
         return;
       // Nothing was stored, so no row says it. The session tells each slate once.
       // The sender by name when the transport names one: the contact, else the short address.
@@ -6110,6 +6112,7 @@ Tx deskTx(core.TxEntry e, {required int tip, required int minConf, required int 
     senderPosted: core.senderReportsPosted(e, now: now ?? DateTime.now()),
     senderCancelled: core.senderCancelled(e),
     receiverDeclined: core.receiverDeclined(e),
+    receiverDeclinedNote: e.receiverDeclinedNote,
     unanswered: core.sendUnanswered(e),
     cancelReason: e.cancelReason,
     delivery: e.delivery,

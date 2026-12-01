@@ -130,6 +130,7 @@ class WalletNotice {
     this.kernelExcess,
     this.receiptCap,
     this.sender,
+    this.declinedNote,
   });
 
   final WalletNoticeKind kind;
@@ -153,6 +154,10 @@ class WalletNotice {
   /// For [WalletNoticeKind.paymentRefused]: the sender's address or key, when the transport
   /// names one.
   final String? sender;
+
+  /// For [WalletNoticeKind.paymentDeclined]: the receiver's note with its refusal, when it gave
+  /// one. Untrusted text, raw: the platform cleans it to one plain line.
+  final String? declinedNote;
 
   NoticeTone get tone => noticeTone(kind, certainty);
 
@@ -180,6 +185,7 @@ class WalletNotice {
     kernelExcess: e.kernelExcess,
     receiptCap: e.receiptCap,
     sender: e.sender,
+    declinedNote: e.declinedNote,
   );
 
   /// What the linked device passed on, as if it had reached this device.

@@ -36,9 +36,9 @@ import 'tour/tour_target.dart';
 
 enum HistoryFilter { all, sent, received, pending, cancelled }
 
-/// The filters the segmented control offers, in the frame's order. Pending and Cancelled stay
-/// as values (Home opens Activity on Pending); a cancelled payment stays in the list, greyed.
-const _segmentFilters = [HistoryFilter.all, HistoryFilter.received, HistoryFilter.sent];
+/// The filters the segmented control offers, in the frame's order. Pending finds an open
+/// payment to cancel; Cancelled stays a value only, as a cancelled payment stays in the list, greyed.
+const _segmentFilters = [HistoryFilter.all, HistoryFilter.received, HistoryFilter.sent, HistoryFilter.pending];
 
 /// The filter's chip label.
 String historyFilterLabel(AppLocalizations l, HistoryFilter filter) =>

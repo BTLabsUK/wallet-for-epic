@@ -64,7 +64,7 @@ RUNNER = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 
 # A follow-up run (--follow-up) skips these: the same commit's screens were checked and published
 # by the run it follows.
-FOLLOW_UP_SKIP = ("screens", "screens-publish")
+FOLLOW_UP_SKIP = ("screens", "screens-diff", "screens-publish")
 # The base run's files a follow-up does not carry: it writes its own.
 CARRY_NOT = ("SHA256SUMS", "SHA256SUMS.sig", "provenance.json", "sbom.cdx.json")
 

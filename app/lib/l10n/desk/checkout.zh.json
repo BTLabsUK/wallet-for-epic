@@ -7,7 +7,6 @@
   "deskCoCaution": "此请求无法证明是哪个网站发出的。仅当这笔付款是你自己发起的时才批准。",
   "deskCoAmount": "金额",
   "deskCoNetworkFee": "网络手续费",
-  "deskCoMessage": "留言",
   "deskCoExpiresIn": "{count, plural, other{约 {count} 分钟后过期}}",
   "deskCoAnswerGoesTo": "回复将发送到 {host}",
   "deskCoShopCompletes": "商店会完成这笔付款。你现在可以关闭钱包。",

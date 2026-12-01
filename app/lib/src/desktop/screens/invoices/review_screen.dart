@@ -135,7 +135,7 @@ class InvoiceReview extends ConsumerWidget {
     final messagePanel = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l.invoiceReviewMessageLabel(i.label), style: ts.label),
+        Text(l.invoiceOrderIdLabel, style: ts.label),
         SizedBox(height: Sp.x2),
         _MessageBox(message),
         SizedBox(height: Sp.x1),
@@ -377,7 +377,7 @@ class RequestFileReview extends ConsumerWidget {
     final messagePanel = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(l.reqFileMessageLabel, style: ts.label),
+        Text(l.invoiceOrderIdLabel, style: ts.label),
         SizedBox(height: Sp.x2),
         _MessageBox(message),
       ],

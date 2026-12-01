@@ -730,6 +730,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Empfänger hat diese Zahlung abgelehnt. Sie wurde storniert; das Guthaben hat sich nicht geändert.';
 
   @override
+  String txDetailsReceiverNote(String note) {
+    return 'Notiz des Empfängers: „$note“';
+  }
+
+  @override
+  String get invoiceOrderIdLabel => 'Bestell- / Zahlungs-ID';
+
+  @override
   String get txStatusSenderCancelled => 'Vom Absender storniert';
 
   @override
@@ -1406,11 +1414,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String invoiceReviewAsks(String service) {
     return '$service bittet Sie um Zahlung';
-  }
-
-  @override
-  String invoiceReviewMessageLabel(String name) {
-    return 'Nachricht von $name';
   }
 
   @override
@@ -12050,6 +12053,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Gefunden werden nur Coins ab diesem Punkt. Ein früherer Start findet ältere Coins und dauert länger.';
 
   @override
+  String get scanStartTip =>
+      'Eine neuere Wallet wird ab ihrem Erstellungsmonat schneller gescannt.';
+
+  @override
   String get slNodeField => 'Node-Adresse';
 
   @override
@@ -14181,9 +14188,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nichts zeigt, wer diese Rechnung erstellt hat. Zahlen Sie nur, wenn Sie sie von jemandem erwartet haben, den Sie kennen.';
 
   @override
-  String get reqFileMessageLabel => 'Nachricht in der Datei';
-
-  @override
   String get reqApproveSaveAnswer => 'Zustimmen und Antwort speichern';
 
   @override
@@ -14413,9 +14417,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get reqFromQrWarn =>
       'Nicht von einem gekoppelten Kontakt. Nichts im Code zeigt, wer ihn erstellt hat: Zahlen Sie nur an die Person oder das Geschäft vor Ihnen, und prüfen Sie den Betrag.';
-
-  @override
-  String get reqQrMessageLabel => 'Nachricht im Code';
 
   @override
   String get reqApproveShowAnswer => 'Zustimmen und Antwort zeigen';
@@ -21454,9 +21455,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get deskCoNetworkFee => 'Netzwerkgebühr';
 
   @override
-  String get deskCoMessage => 'Nachricht';
-
-  @override
   String deskCoExpiresIn(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -21902,4 +21900,13 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deskTxStatusCancelledReturned => 'Storniert · Coins zurück';
+
+  @override
+  String get deskInvNoticeSendDeclinedTitle =>
+      'Zahlung vom Empfänger abgelehnt';
+
+  @override
+  String deskInvNoticeSendDeclinedNote(String note) {
+    return 'Notiz des Empfängers: „$note“. Die Coins sind wieder im Guthaben.';
+  }
 }

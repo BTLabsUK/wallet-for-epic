@@ -7,7 +7,6 @@
   "deskCoCaution": "คำขอนี้ไม่ได้พิสูจน์ว่าเว็บไซต์ใดสร้างขึ้น อนุมัติเฉพาะเมื่อคุณเริ่มการชำระเงินนี้เอง",
   "deskCoAmount": "จำนวน",
   "deskCoNetworkFee": "ค่าธรรมเนียมเครือข่าย",
-  "deskCoMessage": "ข้อความ",
   "deskCoExpiresIn": "{count, plural, other{หมดอายุในอีกประมาณ {count} นาที}}",
   "deskCoAnswerGoesTo": "คำตอบจะส่งไปที่ {host}",
   "deskCoShopCompletes": "ร้านค้าจะดำเนินการชำระเงินให้เสร็จ คุณปิดวอลเล็ตได้แล้ว",

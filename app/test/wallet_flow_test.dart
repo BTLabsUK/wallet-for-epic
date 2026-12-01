@@ -4,7 +4,7 @@ import 'dart:async';
 import 'package:epic_wallet/src/errors.dart';
 import 'package:epic_wallet/src/settings.dart' show autoLockHoldProvider;
 import 'package:epic_wallet/src/ui/restore_card.dart';
-import 'package:epic_wallet/src/ui/restore_screen.dart' show restoreRetryKey, restoreScanKey, restoreStopKey;
+import 'package:epic_wallet/src/ui/restore_screen.dart' show normalizePhrase, restoreRetryKey, restoreScanKey, restoreStopKey;
 import 'package:epic_wallet/src/ui/scan_screen.dart' show FakeQrScanner, qrScannerProvider;
 import 'package:epic_wallet/src/ui/scan_start.dart' show ScanStart;
 import 'package:epic_wallet/l10n/app_localizations.dart';
@@ -499,6 +499,30 @@ void main() {
       expect(find.text(_l.restoreScanNoPhrase), findsNothing);
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.controller!.text, service.phrase);
+      await _tapText(tester, _l.commonContinue);
+      expect(pinPad, findsOneWidget);
+    });
+
+    // The tester's report was of the desktop grid; the phone has one box, which takes a pasted
+    // phrase whatever separates its words.
+    testWidgets('a phrase pasted with spaces, newlines or a trailing space goes on to the PIN', (tester) async {
+      final service = FakeWalletService();
+      final words = service.phrase.split(' ');
+      for (final n in [24, 12]) {
+        final phrase = words.take(n).join(' ');
+        for (final (i, pasted) in [
+          words.take(n).join('   '),
+          words.take(n).join('\n'),
+          words.take(n).join('\r\n'),
+          '$phrase ',
+          '\t$phrase\n',
+        ].indexed) {
+          expect(normalizePhrase(pasted), phrase, reason: '$n words, case ${i + 1}');
+        }
+      }
+      await _pumpApp(tester, service, _Device());
+      await _tapText(tester, _l.firstRunRestore);
+      await _enter(tester, _l.restorePhraseLabel, '${words.join('\n')} ');
       await _tapText(tester, _l.commonContinue);
       expect(pinPad, findsOneWidget);
     });
@@ -1106,9 +1130,7 @@ void main() {
       await _openSettings(tester);
       await _tap(tester, find.byKey(settingsGroupKey(SettingsSection.wallet)));
       await _tapText(tester, 'Recheck balance');
-      // From the start: the info beside the start line holds it.
-      await _tap(tester, find.byKey(ScanStart.infoKey));
-      await _tapText(tester, _l.restoreScanFromStart);
+      // From the start, the default.
       await _tapText(tester, 'Recheck');
       expect(service.session.scanCalls, 1);
       await _clearNotices(tester);
@@ -1136,9 +1158,7 @@ void main() {
       await _openSettings(tester);
       await _tap(tester, find.byKey(settingsGroupKey(SettingsSection.wallet)));
       await _tapText(tester, 'Recheck balance');
-      // From the start: the info beside the start line holds it.
-      await _tap(tester, find.byKey(ScanStart.infoKey));
-      await _tapText(tester, _l.restoreScanFromStart);
+      // From the start, the default.
       await _tapText(tester, 'Recheck');
       await tester.state<NavigatorState>(find.byType(Navigator).first).maybePop();
       await tester.pumpAndSettle();

@@ -14,6 +14,9 @@ import 'package:epic_wallet/src/desktop/screens/settings/shots.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/shots.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/shots.dart';
 import 'package:epic_wallet/src/desktop/widgets/fields.dart' show EInput;
+import 'package:epic_wallet/src/desktop/widgets/start_date.dart' show EStartMonthField, EStartMonthPicker;
+import 'package:epic_wallet/src/start_month.dart' show StartMonth;
+import 'package:epic_wallet/src/ui/month_picker.dart' show StartMonthPicker;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/price.dart';
@@ -291,6 +294,16 @@ void main() {
     testWidgets('Restore\u2019s start opened, then by height; the info popover', (tester) async {
       Future<void> open({bool height = false, bool info = false}) async {
         await _openDesk(tester, _shots['03c-restore-password']!);
+        // Scan from the start is in the info only while a month is the start: one is picked first.
+        if (info) {
+          for (final key in [ScanStart.changeKey, EStartMonthField.fieldKey, EStartMonthPicker.monthKey(const StartMonth(2019, 11))]) {
+            await tester.ensureVisible(find.byKey(key));
+            await tester.pump();
+            await tester.tap(find.byKey(key));
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 600));
+          }
+        }
         // The step's card scrolls inside itself: the start row is brought into view first.
         await tester.ensureVisible(find.byKey(info ? ScanStart.infoKey : ScanStart.changeKey));
         await tester.pump();
@@ -401,7 +414,12 @@ void main() {
 
         if (start) await tap(find.byKey(ScanStart.changeKey));
         if (height) await tap(find.text(englishStrings.phoneRestoreUseHeight));
-        if (info) await tap(find.byKey(ScanStart.infoKey));
+        if (info) {
+          // Scan from the start is in the info only while a month is the start: one is picked first.
+          await tap(find.byKey(ScanStart.changeKey));
+          await tap(find.byKey(StartMonthPicker.monthKey(const StartMonth(2019, 11))));
+          await tap(find.byKey(ScanStart.infoKey));
+        }
       }
 
       await _same(tester, open, () => _closePhone(tester), [

@@ -142,6 +142,8 @@ class MergedTx {
       senderReportedPostedAtUnix = e.senderReportedPostedAtUnix,
       senderReportedCancelledAtUnix = e.senderReportedCancelledAtUnix,
       receiverDeclinedAtUnix = e.receiverDeclinedAtUnix,
+      receiverDeclinedNote = e.receiverDeclinedNote,
+      fiatRate = e.fiatRate,
       unansweredAtUnix = e.unansweredAtUnix,
       pairingId = e.pairingId,
       origin = e.origin,
@@ -199,7 +201,11 @@ class MergedTx {
   int? senderReportedPostedAtUnix;
   int? senderReportedCancelledAtUnix;
   int? receiverDeclinedAtUnix;
+  String? receiverDeclinedNote;
   int? unansweredAtUnix;
+
+  /// From [Meta.paymentRates]: never exported.
+  PaymentRate? fiatRate;
 
   /// From the live row, never stored or exported: whose spend it is, and the inputs LEPIC saw
   /// spent.
@@ -272,6 +278,8 @@ class MergedTx {
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
     receiverDeclinedAtUnix: receiverDeclinedAtUnix,
+    receiverDeclinedNote: receiverDeclinedNote,
+    fiatRate: fiatRate,
     unansweredAtUnix: unansweredAtUnix,
     pairingId: pairingId,
     origin: origin,
@@ -294,6 +302,7 @@ MergedTx _fromLive(TxEntry e, Meta meta) {
   // The shop's post, once the node pool held it: shown until the first block.
   if (m.checkout != null && e.slateId != null && meta.paidInvoices[e.slateId]?.status == InvoiceStatus.posted) m.checkout = m.checkout!.asPosted();
   if (e.slateId != null && meta.plainResends.contains(e.slateId)) m.sentPlain = true;
+  if (e.slateId != null) m.fiatRate = meta.paymentRates[e.slateId];
   final ann = e.slateId == null ? null : meta.annotations[e.slateId];
   if (ann != null) {
     m.counterparty = _someStr(m.counterparty) ?? _someStr(ann.counterparty);

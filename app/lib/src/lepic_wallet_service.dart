@@ -27,6 +27,7 @@ import 'history/export.dart';
 import 'history/meta_store.dart';
 import 'history/domain_check_book.dart' show DomainCheckLog;
 import 'history/wallet_history.dart';
+import 'history/payment_rate_note.dart';
 import 'seed_contacts.dart';
 import 'sealed_text.dart' show isSealedText, sealedExtensionHook;
 import 'advanced.dart' show NetworkMode;
@@ -751,6 +752,7 @@ InvoiceEvent? lepicInvoiceEvent(lepic.WalletEvent e) {
             null => null,
           },
     sender: kind == InvoiceEventKind.paymentRefused ? e.sender : null,
+    declinedNote: kind == InvoiceEventKind.paymentDeclined ? e.declinedNote : null,
   );
 }
 
@@ -953,6 +955,7 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool pos
     receiverDeclinedAtUnix: d.receiverDeclinedAtMs == null
         ? null
         : d.receiverDeclinedAtMs! ~/ 1000,
+    receiverDeclinedNote: d.receiverDeclinedNote,
     unansweredAtUnix: d.unansweredAtMs == null ? null : d.unansweredAtMs! ~/ 1000,
     pairingId: pairingId,
     // A payment that came to this wallet's epic1 address: a link's payment unless the history
@@ -2982,6 +2985,7 @@ class LepicWalletSession
         }
         final live = await _live();
         await _markEpic1Received(live);
+        await _noteRates(live);
         final txs = _history.transactions(live);
         if (!refresh) return txs;
         // Listener payments waiting too long, or too many (listener_receives.dart).
@@ -3021,6 +3025,18 @@ class LepicWalletSession
       await _history.recordEpic1(fresh.where(answered.contains), Epic1Via.link);
     } on Object catch (e) {
       logWarn('history', 'epic1 answers not read (${e.runtimeType})');
+    }
+  }
+
+  /// Notes the price the app shows against each new payment of [live] ([Meta.paymentRates]),
+  /// when there is one; never fails the listing.
+  Future<void> _noteRates(List<TxEntry> live) async {
+    try {
+      final rate = paymentRateNow();
+      final ids = paymentsToRate(live, _history.meta.paymentRates.keys.toSet(), rate, DateTime.now());
+      if (rate != null && ids.isNotEmpty) await _history.recordRates(ids, rate);
+    } on Object catch (e) {
+      logWarn('history', 'payment price not saved (${e.runtimeType})');
     }
   }
 
@@ -3946,7 +3962,9 @@ class _LepicEpic1 implements Epic1Wallet {
 
   @override
   Future<Epic1LinkMade> makeLink({BigInt? amount, String? message}) => _guard(() async {
-    return _linkMade(await _w.epic1LinkMake(amount: amount, message: _message(message)));
+    final m = _message(message);
+    final l = await _w.epic1LinkMake(amount: amount, message: m);
+    return Epic1LinkMade(link: l.link, qr: epic1RequestQrText(link: l.link, qr: l.qr, message: m), address: l.address);
   });
 
   static Epic1LinkMade _linkMade(lepic.Epic1Link l) => Epic1LinkMade(link: l.link, qr: l.qr, address: l.address);

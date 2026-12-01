@@ -487,6 +487,22 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
   }
 
+  // The tester's report: words typed on in field 24 after its word was done ran together there.
+  testWidgets('keys that reach the last field after Space finished its word never join that word', (tester) async {
+    await _pump(tester);
+    _entry(tester).focusField(23);
+    await tester.pump();
+    await _typeBatched(tester, 'able baby cable', batch: 15);
+    expect(_entry(tester).controllers[23].text, 'able');
+    expect(_focusedOn(tester, 23), isFalse, reason: 'Space in the last field leaves the grid');
+    expect([for (var i = 0; i < 23; i++) _entry(tester).controllers[i].text], everyElement(isEmpty));
+    // Back in the field, typing works again.
+    _entry(tester).focusField(23);
+    await tester.pump();
+    await _typeBatched(tester, 'x', batch: 1);
+    expect(_entry(tester).controllers[23].text, 'ablex');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets('a 24-word phrase that comes as text without key events fills field by field', (tester) async {
     final words = _v24With12Prefix();
     await _pump(tester);

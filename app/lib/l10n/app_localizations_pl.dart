@@ -754,6 +754,14 @@ class AppLocalizationsPl extends AppLocalizations {
       'Odbiorca odrzucił tę płatność. Została anulowana; saldo się nie zmieniło.';
 
   @override
+  String txDetailsReceiverNote(String note) {
+    return 'Notatka odbiorcy: „$note”';
+  }
+
+  @override
+  String get invoiceOrderIdLabel => 'Nr zamówienia / ID płatności';
+
+  @override
   String get txStatusSenderCancelled => 'Anulowana przez nadawcę';
 
   @override
@@ -1445,11 +1453,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String invoiceReviewAsks(String service) {
     return 'Serwis $service prosi o zapłatę';
-  }
-
-  @override
-  String invoiceReviewMessageLabel(String name) {
-    return 'Wiadomość od: $name';
   }
 
   @override
@@ -12346,6 +12349,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Znajdowane są tylko monety od tego miejsca. Wcześniejszy początek znajdzie starsze monety, ale potrwa dłużej.';
 
   @override
+  String get scanStartTip =>
+      'Nowszy portfel skanuje się szybciej od miesiąca, w którym go utworzono.';
+
+  @override
   String get slNodeField => 'Adres węzła';
 
   @override
@@ -14533,9 +14540,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nic nie wskazuje, kto utworzył tę fakturę. Zapłać ją tylko wtedy, gdy spodziewasz się jej od kogoś, kogo znasz.';
 
   @override
-  String get reqFileMessageLabel => 'Wiadomość w pliku';
-
-  @override
   String get reqApproveSaveAnswer => 'Zatwierdź i zapisz odpowiedź';
 
   @override
@@ -14763,9 +14767,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get reqFromQrWarn =>
       'Nie od sparowanego kontaktu. Nic w kodzie nie wskazuje, kto go utworzył: zapłać tylko osobie lub sklepowi przed tobą i sprawdź kwotę.';
-
-  @override
-  String get reqQrMessageLabel => 'Wiadomość w kodzie';
 
   @override
   String get reqApproveShowAnswer => 'Zatwierdź i pokaż odpowiedź';
@@ -21834,9 +21835,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskCoNetworkFee => 'Opłata sieciowa';
 
   @override
-  String get deskCoMessage => 'Wiadomość';
-
-  @override
   String deskCoExpiresIn(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -22279,4 +22277,13 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskTxStatusCancelledReturned => 'Anulowana · monety wróciły';
+
+  @override
+  String get deskInvNoticeSendDeclinedTitle =>
+      'Płatność odrzucona przez odbiorcę';
+
+  @override
+  String deskInvNoticeSendDeclinedNote(String note) {
+    return 'Notatka odbiorcy: „$note”. Monety wróciły do salda.';
+  }
 }

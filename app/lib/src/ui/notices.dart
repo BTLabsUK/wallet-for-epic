@@ -330,6 +330,12 @@ class NoticeBoard {
 List<Notice> slotNotices(NoticeBoard board) => [...board.staying]
   ..sort((a, b) => a.level.rank != b.level.rank ? b.level.rank.compareTo(a.level.rank) : a.id.compareTo(b.id));
 
+/// The tag of the notice of a payment on its way in ("A payment is on the way."), by the
+/// payment's id: its slate id, else the id the list knows it by. It stays in Home's slot until
+/// closed, or until the payment is no longer on its way ([NoticeNotifier.dismissArrived]).
+String arrivalNoticeTag(String payment) => '$_arrivalPrefix$payment';
+const String _arrivalPrefix = 'payment-';
+
 final noticeProvider = NotifierProvider<NoticeNotifier, NoticeBoard>(
   NoticeNotifier.new,
 );
@@ -553,6 +559,18 @@ class NoticeNotifier extends Notifier<NoticeBoard> {
     final notice = state.tagged(tag);
     if (notice == null) return;
     _take(notice);
+    _publish();
+  }
+
+  /// Takes away the notices of payments on their way in ([arrivalNoticeTag]) that [done] says
+  /// are in a block or cancelled: "on the way" no longer holds once the list shows it arrived.
+  void dismissArrived(bool Function(String payment) done) {
+    final gone = [
+      for (final n in state.all)
+        if (n.tag case final t? when t.startsWith(_arrivalPrefix) && done(t.substring(_arrivalPrefix.length))) n,
+    ];
+    if (gone.isEmpty) return;
+    gone.forEach(_take);
     _publish();
   }
 

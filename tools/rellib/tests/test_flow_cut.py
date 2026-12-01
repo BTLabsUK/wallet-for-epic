@@ -88,7 +88,7 @@ class FlowHeader(Flow):
         self.assertEqual(rows["screens"]["class"], "informs")
         self.assertEqual(rows["trust-manifest"]["class"], "blocks")
         self.assertEqual(rows["source-check"]["needs"], ["source"])
-        self.assertEqual(rows["publish-gate"]["needs"], ["artefacts", "trust-manifest"])
+        self.assertEqual(rows["publish-gate"]["needs"], ["artefacts", "trust-manifest", "screens-diff"])
         self.assertIn("outputs", rows["build-linux"])
 
 

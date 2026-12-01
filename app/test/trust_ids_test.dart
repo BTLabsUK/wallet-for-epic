@@ -10,6 +10,8 @@ import 'package:epic_wallet/src/desktop/app/desk_app.dart';
 import 'package:epic_wallet/src/desktop/app/routes.dart';
 import 'package:epic_wallet/src/desktop/data/state.dart';
 import 'package:epic_wallet/src/desktop/widgets/fields.dart' show EInput;
+import 'package:epic_wallet/src/desktop/widgets/start_date.dart' show EStartMonthField, EStartMonthPicker;
+import 'package:epic_wallet/src/start_month.dart' show StartMonth;
 import 'package:epic_wallet/src/desktop/app/shots.dart' show DeskShot;
 import 'package:epic_wallet/src/desktop/app/tour.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/shots.dart';
@@ -218,9 +220,11 @@ void main() {
     expect([for (final id in ['g4.restore.by.month', 'g4.restore.by.height', 'g4.restore.month']) check(tester, id)].nonNulls, isEmpty);
     await tap(find.bySemanticsIdentifier('g4.restore.by.height'));
     expect(check(tester, 'g4.restore.height'), isNull);
-    // The info holds Scan from the start while a month is the start (by height with nothing
-    // typed is the start already).
+    // The info holds Scan from the start while a month is the start (nothing picked, or by
+    // height with nothing typed, is the start already).
     await tap(find.bySemanticsIdentifier('g4.restore.by.month'));
+    await tap(find.byKey(EStartMonthField.fieldKey));
+    await tap(find.byKey(EStartMonthPicker.monthKey(const StartMonth(2019, 11))));
     await tap(find.byKey(ScanStart.infoKey));
     expect(check(tester, 'g4.restore.fromStart'), isNull);
     await close(tester);

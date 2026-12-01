@@ -28,7 +28,7 @@ import 'package:epic_wallet/src/ui/restore_screen.dart';
 import 'package:epic_wallet/src/ui/scan_start.dart';
 import 'package:epic_wallet/src/ui/month_picker.dart';
 import 'package:epic_wallet/src/first_start.dart' show firstStartDone, firstStartKey;
-import 'package:epic_wallet/src/start_month.dart' show StartMonth, defaultStartMonth;
+import 'package:epic_wallet/src/start_month.dart' show StartMonth;
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/server_list_sheet.dart'
     show
@@ -430,22 +430,27 @@ void main() {
       await h.pump(tester);
       await _tapText(tester, _l.firstRunRestore);
       await _enter(tester, _l.restorePhraseLabel, h.service.phrase);
-      // January 2025 until another month is picked.
+      // From the start until the month the wallet was made is picked, with the tip under it.
       await _reveal(tester, find.byKey(ScanStart.changeKey));
-      expect(find.descendant(of: find.byKey(ScanStart.changeKey), matching: find.text('January 2025')), findsOneWidget);
+      expect(find.descendant(of: find.byKey(ScanStart.changeKey), matching: find.text(_l.restoreScanFromStart)), findsOneWidget);
+      expect(find.byKey(ScanStart.tipKey), findsOneWidget);
+      expect(find.text(_l.scanStartTip), findsOneWidget);
       // The row opens the shared month sheet at once, not an inline panel.
       await _tapKey(tester, ScanStart.changeKey);
       expect(find.byType(StartMonthPicker), findsOneWidget);
-      // Year and month, no day: the picker opens on the chosen month's year; four years back, July.
-      expect(find.text('2025'), findsOneWidget);
-      for (var i = 0; i < 4; i++) {
-        await tester.tap(find.byKey(StartMonthPicker.earlierKey));
+      // Year and month, no day: with no month chosen the picker opens on 2019; two years on, July.
+      expect(find.text('2019'), findsOneWidget);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byKey(StartMonthPicker.laterKey));
         await tester.pump();
       }
       await tester.tap(find.byKey(StartMonthPicker.monthKey(const StartMonth(2021, 7))));
       await tester.pumpAndSettle();
       expect(find.descendant(of: find.byKey(ScanStart.changeKey), matching: find.text('July 2021')), findsOneWidget);
       expect(find.byType(StartMonthPicker), findsNothing);
+      // A month picked: the restore note replaces the tip.
+      expect(find.byKey(ScanStart.tipKey), findsNothing);
+      expect(find.text(_l.phoneRestoreStartNote), findsOneWidget);
       // An old month: no warning that coins may be missed.
       expect(find.byKey(StartMonthRecent.recentKey), findsNothing);
       await _tapText(tester, 'Continue');
@@ -1306,7 +1311,7 @@ void main() {
   });
 
   group('wallet', () {
-    testWidgets('Recheck balance without Recheck from a height: January 2025 by default, or from the start', (
+    testWidgets('Recheck balance without Recheck from a height: from the start by default, or a month', (
       tester,
     ) async {
       final h = _Harness();
@@ -1315,24 +1320,29 @@ void main() {
       await h.openSettings(tester, SettingsSection.wallet);
 
       await _tapText(tester, _l.settingsRescan);
-      // The shared scan-start line (scan_start.dart): January 2025; the calendar opens the month
-      // only, the height stays behind the Advanced switch; the info holds Scan from the start.
-      expect(find.text(_l.restoreScanningFrom('January 2025')), findsOneWidget);
+      // The shared scan-start line (scan_start.dart): from the start, with the tip; the calendar
+      // opens the month only, the height stays behind the Advanced switch.
+      expect(find.text(_l.restoreScanningFromStart), findsOneWidget);
+      expect(find.text(_l.scanStartTip), findsOneWidget);
       await _tapKey(tester, ScanStart.changeKey);
       // The same month sheet as Restore's; the height stays behind the Advanced switch, so the
       // sheet has no link to it.
       expect(find.byType(StartMonthPicker), findsOneWidget);
       expect(find.byKey(StartMonthPicker.otherKey), findsNothing);
       expect(find.text(_l.phoneRestoreUseHeight), findsNothing);
-      await _tapKey(tester, StartMonthPicker.monthKey(defaultStartMonth));
+      await _tapKey(tester, StartMonthPicker.monthKey(const StartMonth(2019, 11)));
+      expect(find.text(_l.restoreScanningFrom('November 2019')), findsOneWidget);
+      expect(find.text(_l.scanStartTip), findsNothing);
       await _tapText(tester, _l.settingsRescanButton);
-      expect(h.session.lastStart, defaultStartMonth.height);
+      expect(h.session.lastStart, const StartMonth(2019, 11).height);
 
+      // A new Recheck starts from the start again; the info offers no Scan from the start then.
       await _tapText(tester, _l.settingsRescan);
+      expect(find.text(_l.restoreScanningFromStart), findsOneWidget);
       await _tapKey(tester, ScanStart.infoKey);
       expect(find.text(_l.scanStartInfo), findsOneWidget);
-      await _tapKey(tester, ScanStart.fromStartKey);
-      expect(find.text(_l.restoreScanningFromStart), findsOneWidget);
+      expect(find.byKey(ScanStart.fromStartKey), findsNothing);
+      await _tapText(tester, _l.commonClose);
       await _tapText(tester, _l.settingsRescanButton);
       expect(h.session.lastStart, BigInt.zero);
       expect(h.session.scanCalls, 2);
@@ -1370,9 +1380,9 @@ void main() {
       await _tapText(tester, 'Recheck');
       expect(h.session.lastStart, BigInt.from(3000000));
 
+      // A new Recheck starts from the start.
       await _tapText(tester, 'Recheck balance');
-      await _tapKey(tester, ScanStart.infoKey);
-      await _tapKey(tester, ScanStart.fromStartKey);
+      expect(find.text(_l.restoreScanningFromStart), findsOneWidget);
       await _tapText(tester, 'Recheck');
       expect(h.session.lastStart, BigInt.zero);
       expect(h.session.scanCalls, 2);
@@ -2061,7 +2071,7 @@ void main() {
       await _tapText(tester, 'Recheck balance');
       await _tapKey(tester, ScanStart.changeKey);
       expect(find.byKey(StartMonthPicker.otherKey), findsOneWidget);
-      await _tapKey(tester, StartMonthPicker.monthKey(defaultStartMonth));
+      await _tapKey(tester, StartMonthPicker.monthKey(const StartMonth(2019, 11)));
       await _tapText(tester, 'Cancel');
 
       // Off again: the page's own reset.
@@ -2145,13 +2155,14 @@ void main() {
       });
     });
 
-    testWidgets('restore scans from January 2025 by default, at level 1', (tester) async {
+    testWidgets('restore scans from the start by default, at level 1', (tester) async {
       final h = _Harness(sealed: false, walletExists: false);
       h.store.values[firstStartKey] = firstStartDone;
       await h.pump(tester);
       await _tapText(tester, _l.firstRunRestore);
-      // The start is a row with its value; the explanation sits under it.
-      expect(find.descendant(of: find.byKey(ScanStart.changeKey), matching: find.text('January 2025')), findsOneWidget);
+      // The start is a row with its value; the tip sits under it.
+      expect(find.descendant(of: find.byKey(ScanStart.changeKey), matching: find.text(_l.restoreScanFromStart)), findsOneWidget);
+      expect(find.text(_l.scanStartTip), findsOneWidget);
       expect(find.byKey(ScanStart.changeKey), findsOneWidget);
       expect(find.byKey(ScanStart.infoKey), findsOneWidget);
       // Scan from the start lives in the info sheet; the choices are folded away.
@@ -2161,9 +2172,9 @@ void main() {
       await _tapText(tester, _l.commonContinue);
       await _enter(tester, 'PIN', _pin);
       await _enter(tester, 'Repeat PIN', _pin);
-      expect(h.service.createdRestoreFrom, defaultStartMonth.height);
+      expect(h.service.createdRestoreFrom, isNull);
       expect(h.session.scanCalls, 1);
-      expect(h.session.lastStart, defaultStartMonth.height);
+      expect(h.session.lastStart, isNull);
     });
 
     testWidgets('Scan from the start restores with no start height, and the month comes back', (tester) async {
@@ -2171,27 +2182,25 @@ void main() {
       h.store.values[firstStartKey] = firstStartDone;
       await h.pump(tester);
       await _tapText(tester, _l.firstRunRestore);
+      // From the start by default: the info sheet has nothing more to offer.
       await _tapKey(tester, ScanStart.infoKey);
       expect(find.text(_l.scanStartInfoTitle), findsOneWidget);
-      // Under the row the restore note stands; the sheet carries the full text.
+      expect(find.text(_l.scanStartInfo), findsOneWidget);
+      expect(find.byKey(ScanStart.fromStartKey), findsNothing);
+      await _tapText(tester, _l.commonClose);
+      // A month: the row opens the month sheet; under the row the restore note stands.
+      await _tapKey(tester, ScanStart.changeKey);
+      expect(find.byType(StartMonthPicker), findsOneWidget);
+      await _tapKey(tester, StartMonthPicker.monthKey(const StartMonth(2019, 11)));
+      expect(find.descendant(of: find.byKey(ScanStart.changeKey), matching: find.text('November 2019')), findsOneWidget);
       expect(find.text(_l.phoneRestoreStartNote), findsOneWidget);
       // It says what an earlier month costs: a longer search.
       expect(find.textContaining('An older month means a longer search.'), findsOneWidget);
-      expect(find.text(_l.scanStartInfo), findsOneWidget);
-      await _tapKey(tester, ScanStart.fromStartKey);
-      expect(find.descendant(of: find.byKey(ScanStart.changeKey), matching: find.text(_l.restoreScanFromStart)), findsOneWidget);
-      // Already from the start: the info sheet offers nothing more.
-      await _tapKey(tester, ScanStart.infoKey);
-      expect(find.byKey(ScanStart.fromStartKey), findsNothing);
-      await _tapText(tester, _l.commonClose);
-      // The way back: the row opens the month sheet; choosing January 2025 again.
-      await _tapKey(tester, ScanStart.changeKey);
-      expect(find.byType(StartMonthPicker), findsOneWidget);
-      await _tapKey(tester, StartMonthPicker.monthKey(defaultStartMonth));
-      expect(find.descendant(of: find.byKey(ScanStart.changeKey), matching: find.text('January 2025')), findsOneWidget);
+      // And back to the start through the info sheet.
       await _tapKey(tester, ScanStart.infoKey);
       await _tapKey(tester, ScanStart.fromStartKey);
       expect(find.descendant(of: find.byKey(ScanStart.changeKey), matching: find.text(_l.restoreScanFromStart)), findsOneWidget);
+      expect(find.text(_l.scanStartTip), findsOneWidget);
       expect(find.byType(StartMonthPicker), findsNothing);
       await _enter(tester, _l.restorePhraseLabel, h.service.phrase);
       await _tapText(tester, _l.commonContinue);
@@ -2214,7 +2223,7 @@ void main() {
       // The month sheet, with the way to a block height under the months.
       expect(find.byType(StartMonthPicker), findsOneWidget);
       expect(find.byKey(StartMonthPicker.otherKey), findsOneWidget);
-      expect(find.text('January 2025'), findsWidgets);
+      expect(find.text('2019'), findsOneWidget);
       await _tapText(tester, _l.phoneRestoreUseHeight);
       expect(
         find.widgetWithText(TextField, _l.restoreStartHeightLabel),

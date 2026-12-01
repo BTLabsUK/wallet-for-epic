@@ -388,11 +388,11 @@ void main() {
       expect(
         lines.first,
         'date,type,status,amount_epic,fee_epic,counterparty,note,slate_id,kernel,'
-        'block_height,label,method,user_fields',
+        'block_height,label,method,user_fields,payment_id,fiat_value,fiat_currency',
       );
       final byKey = {for (final l in lines.skip(1)) l.split(',')[7]: l};
-      expect(byKey['a'], endsWith(",'=Rent,Epicbox,label"));
-      expect(byKey[''], endsWith(',,Link · Tor,method;note'));
+      expect(byKey['a'], endsWith(",'=Rent,Epicbox,label,,,"));
+      expect(byKey[''], endsWith(',,Link · Tor,method;note,,,'));
     });
 
     test('a .wfeh carries labels of every row and the archive keeps none in records', () async {

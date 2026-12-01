@@ -749,6 +749,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Получатель отклонил этот платёж. Он отменён; баланс не изменился.';
 
   @override
+  String txDetailsReceiverNote(String note) {
+    return 'Заметка получателя: «$note»';
+  }
+
+  @override
+  String get invoiceOrderIdLabel => 'Номер заказа / ID платежа';
+
+  @override
   String get txStatusSenderCancelled => 'Отменён отправителем';
 
   @override
@@ -1438,11 +1446,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String invoiceReviewAsks(String service) {
     return 'Сервис $service просит оплатить';
-  }
-
-  @override
-  String invoiceReviewMessageLabel(String name) {
-    return 'Сообщение от контакта $name';
   }
 
   @override
@@ -12320,6 +12323,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Находятся только монеты начиная с этой точки. Более раннее начало найдёт старые монеты, но займёт больше времени.';
 
   @override
+  String get scanStartTip =>
+      'Более новый кошелёк сканируется быстрее с месяца его создания.';
+
+  @override
   String get slNodeField => 'Адрес узла';
 
   @override
@@ -14508,9 +14515,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'В файле не указано, кто создал этот счёт. Оплачивайте его, только если ждали его от знакомого.';
 
   @override
-  String get reqFileMessageLabel => 'Сообщение в файле';
-
-  @override
   String get reqApproveSaveAnswer => 'Одобрить и сохранить ответ';
 
   @override
@@ -14739,9 +14743,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get reqFromQrWarn =>
       'Не от сопряжённого контакта. В коде не указано, кто его создал: платите только человеку или магазину, который перед вами, и проверьте сумму.';
-
-  @override
-  String get reqQrMessageLabel => 'Сообщение в коде';
 
   @override
   String get reqApproveShowAnswer => 'Одобрить и показать ответ';
@@ -21819,9 +21820,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskCoNetworkFee => 'Комиссия сети';
 
   @override
-  String get deskCoMessage => 'Сообщение';
-
-  @override
   String deskCoExpiresIn(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -22263,4 +22261,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskTxStatusCancelledReturned => 'Отменён · монеты вернулись';
+
+  @override
+  String get deskInvNoticeSendDeclinedTitle => 'Получатель отклонил платёж';
+
+  @override
+  String deskInvNoticeSendDeclinedNote(String note) {
+    return 'Заметка получателя: «$note». Монеты вернулись на баланс.';
+  }
 }

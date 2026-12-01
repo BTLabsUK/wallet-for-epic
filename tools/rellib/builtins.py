@@ -230,6 +230,15 @@ def preflight(engine, step, say):
         if not os.path.isfile(conf):
             warns.append(f"no {conf}: the screens-publish step will warn (it never holds the release)")
             say("warn", warns[-1])
+    if live and "screens-diff" in ids and engine.run.status("screens-diff").get("status") != "skipped":
+        conf = os.environ.get("SCREENS_PUBLISH_CONF", os.path.expanduser("~/.config/btlabs/screens-publish.env"))
+        cmd = os.environ.get("SCREENS_REPORT_PUBLISH", "")
+        if not cmd and os.path.isfile(conf):
+            cmd = "".join(x for x in pathlib.Path(conf).read_text().splitlines() if x.startswith("SCREENS_REPORT_PUBLISH=") and x.split("=", 1)[1].strip(" \"'"))
+        if not cmd:
+            warns.append("no SCREENS_REPORT_PUBLISH (env or " + conf + "): screens-diff cannot publish its page, "
+                         "and the publish gate stays shut when screens changed")
+            say("warn", warns[-1])
     if live and ("announce" in ids or "publish-page" in ids):
         page = os.path.expanduser(hosts["path"].get("page_repo", ""))
         log = os.path.join(page, "site/epic-cash/changelog/index.html")
@@ -624,6 +633,45 @@ def walk_objects(o):
 
 # ---- G5 publish gate ----------------------------------------------------------------------------
 
+def screens_diff_lines(run):
+    """The screens-diff line for the gate (steps/screens-diff/out/summary.json)."""
+    if not any(x.base == "screens-diff" for x in run.steps):
+        return []
+    st = run.status("screens-diff")
+    sm = read_json(os.path.join(run.step_dir("screens-diff"), "out", "summary.json"))
+    if st["status"] == "skipped" and not isinstance(sm, dict):
+        return [f"Screens: not compared ({st.get('reason', 'skipped')})"]
+    if not isinstance(sm, dict):
+        return [f"Screens: no comparison result ({st['status']})"]
+    n = [len(sm.get(k) or []) for k in ("changed", "new", "gone")]
+    if not any(n):
+        return [f"Screens: unchanged since {sm.get('baseline')}"]
+    ed, lay, vol = (len(sm.get(k) or []) for k in ("edits", "layout", "volatile"))
+    out = [f"Screens vs {sm.get('baseline')}: {ed} text edit{'' if ed == 1 else 's'} on {sm.get('text_screens', 0)} "
+           f"screen{'' if sm.get('text_screens') == 1 else 's'}, {lay} layout-only, {n[1]} new, {n[2]} gone"
+           + (f", {vol} volatile" if vol else "") + " · "
+           + (sm.get("url") or "NO PAGE (publish it first)")]
+    return out + ([f"Screens clock: {sm['clock']}"] if sm.get("clock") else [])
+
+
+def screens_diff_block(engine):
+    """A note when the publish gate must stay shut because nobody has seen the changed screens, else None."""
+    run = engine.run
+    if not any(x.base == "screens-diff" for x in run.steps):
+        return None
+    st = run.status("screens-diff")
+    if st["status"] == "skipped" and not engine.info.get("follow_up"):
+        return "screens-diff was skipped: nobody has seen the changed screens (tools/rel run screens-diff --again)"
+    if st["status"] == "skipped":
+        return None
+    sm = read_json(os.path.join(run.step_dir("screens-diff"), "out", "summary.json"))
+    if not isinstance(sm, dict):
+        return "screens-diff left no readable summary.json: the changed screens are unknown"
+    if (sm.get("changed") or sm.get("new")) and not sm.get("url"):
+        return "screens changed and their page is not published (set SCREENS_REPORT_PUBLISH, tools/rel run screens-diff --again)"
+    return None
+
+
 def gate_summary(engine):
     info, run = engine.info, engine.run
     s = info["scope"]
@@ -672,6 +720,7 @@ def gate_summary(engine):
     if skips:
         lines.append("Skipped (not done, not passed): " + "; ".join(f"{x.id} ({run.status(x.id).get('reason', '')})" for x in skips))
     approve = len(lines)
+    lines.extend(screens_diff_lines(run))
     lines.append("Approve = tag, then publish in this order: downloads → page → source → manifests last.")
     after = [x.id for x in run.steps if x.base in ("screens-publish", "announce", "store-play", "store-play-promote")]
     if after:
@@ -692,6 +741,10 @@ def publish_gate(engine, step, say):
     if info.get("tainted"):
         return {"status": "closed", "note": "run is tainted (" + info["tainted"][-1]["reason"] + "): start a clean run"}
     gname = "rollback" if step.base == "rollback-gate" else "publish"
+    if gname == "publish":
+        block = screens_diff_block(engine)
+        if block:
+            return {"status": "closed", "note": block + " (fail closed)"}
     text = gate_summary(engine)
     path = os.path.join(engine.run.path, f"gate-{gname}.md")
     with open(path, "w", encoding="utf-8") as f:

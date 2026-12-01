@@ -701,6 +701,7 @@ class Meta {
     Map<String, String>? seededAddresses,
     Map<String, String>? seededEpic1,
     Map<String, String>? epic1Payments,
+    Map<String, PaymentRate>? paymentRates,
     Iterable<String>? plainResends,
     RelayMoveBook? relayMoves,
     DomainCheckBook? domainChecks,
@@ -712,6 +713,7 @@ class Meta {
        seededAddresses = SplayTreeMap.of(seededAddresses ?? const {}),
        seededEpic1 = SplayTreeMap.of(seededEpic1 ?? const {}),
        epic1Payments = SplayTreeMap.of(epic1Payments ?? const {}),
+       paymentRates = SplayTreeMap.of(paymentRates ?? const {}),
        plainResends = SplayTreeSet.of(plainResends ?? const []),
        paidInvoices = SplayTreeMap.of(paidInvoices ?? const {}),
        issuedInvoices = SplayTreeMap.of(issuedInvoices ?? const {}),
@@ -771,11 +773,29 @@ class Meta {
       seededAddresses: map('seeded_addresses').map((k, v) => MapEntry(k, _str(v, 'seeded address'))),
       seededEpic1: map('seeded_epic1').map((k, v) => MapEntry(k, _str(v, 'seeded epic1 link'))),
       epic1Payments: map('epic1_payments').map((k, v) => MapEntry(k, _str(v, 'epic1 payment'))),
+      paymentRates: _paymentRates(m['payment_rates']),
       plainResends: [for (final s in (m['plain_resends'] as List? ?? const [])) _str(s, 'plain resend')],
       relayMoves: _relayMoves(m['relay_moves']),
       // Read as far as it goes: a bad entry is left out, never the whole file.
       domainChecks: DomainCheckBook.fromJson(m['domain_checks']),
     );
+  }
+
+  /// Read as far as it goes: an entry that is not a price, a code and a time is left out,
+  /// never the whole file.
+  static Map<String, PaymentRate> _paymentRates(Object? json) {
+    final out = <String, PaymentRate>{};
+    if (json is! Map) return out;
+    for (final e in json.entries) {
+      final v = e.value;
+      if (e.key is! String || v is! Map) continue;
+      final price = v['price'];
+      final currency = v['currency'];
+      final at = v['at_unix'];
+      if (price is! num || price <= 0 || !price.isFinite || currency is! String || currency.isEmpty || at is! int) continue;
+      out[e.key as String] = PaymentRate(price: price.toDouble(), currency: currency, atUnix: at);
+    }
+    return out;
   }
 
   static RelayMoveBook _relayMoves(Object? json) {
@@ -851,6 +871,11 @@ class Meta {
   /// history file.
   final SplayTreeMap<String, String> epic1Payments;
 
+  /// The price of one EPIC this wallet noted when it first saw a payment, by slate id (the
+  /// History CSV's fiat columns). Written only when not empty, and not part of a history file;
+  /// a payment seen before this existed has none.
+  final SplayTreeMap<String, PaymentRate> paymentRates;
+
   /// Slate ids of sealed payments whose slate was also handed over plain by an earlier version:
   /// those show no Sealed mark. Written only when not empty, and not part of a history file.
   final SplayTreeSet<String> plainResends;
@@ -908,6 +933,12 @@ class Meta {
     if (seededAddresses.isNotEmpty) out['seeded_addresses'] = {...seededAddresses};
     if (seededEpic1.isNotEmpty) out['seeded_epic1'] = {...seededEpic1};
     if (epic1Payments.isNotEmpty) out['epic1_payments'] = {...epic1Payments};
+    if (paymentRates.isNotEmpty) {
+      out['payment_rates'] = {
+        for (final e in paymentRates.entries)
+          e.key: {'price': e.value.price, 'currency': e.value.currency, 'at_unix': e.value.atUnix},
+      };
+    }
     if (plainResends.isNotEmpty) out['plain_resends'] = [...plainResends];
     if (!relayMoves.isEmpty) out['relay_moves'] = relayMoves.toJson();
     if (!domainChecks.isEmpty) out['domain_checks'] = domainChecks.toJson();
@@ -940,6 +971,7 @@ bool mergePlainMeta(Meta into, Meta plain) {
   maps(into.seededAddresses, plain.seededAddresses);
   maps(into.seededEpic1, plain.seededEpic1);
   maps(into.epic1Payments, plain.epic1Payments);
+  maps(into.paymentRates, plain.paymentRates);
   into.plainResends.addAll(plain.plainResends);
   into.relayMoves.addAll(plain.relayMoves);
   into.domainChecks.addAll(plain.domainChecks);

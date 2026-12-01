@@ -85,9 +85,8 @@ class _Fails extends MockDeskWallet {
 void main() {
   // The start month shows as a month and year (localMonthYear).
   setUpAll(initializeDateFormatting);
-  /// [whole]: the start block is January 2025 until changed; the tests that only run a recheck
-  /// pick Scan from the start (block 0) through the info popover.
-  Future<void> pump(WidgetTester tester, [MockDeskWallet? api, bool whole = true]) async {
+  /// The start block is the start of the chain (block 0) until a month or a height is picked.
+  Future<void> pump(WidgetTester tester, [MockDeskWallet? api]) async {
     tester.view.physicalSize = const Size(1280, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -102,12 +101,6 @@ void main() {
       child: MaterialApp(theme: buildDeskTheme(Brightness.dark), home: const Scaffold(body: SettingsRescanScreen())),
     ));
     await tester.pumpAndSettle();
-    if (whole) {
-      await tester.tap(find.byKey(ScanStart.infoKey));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(ScanStart.fromStartKey));
-      await tester.pumpAndSettle();
-    }
   }
 
   // The mock's waits are timers in the test's fake time.
@@ -117,16 +110,17 @@ void main() {
     }
   }
 
-  testWidgets('the phone\u2019s start choices: a month (January 2025 by default), a typed height, or the start (0)', (tester) async {
+  testWidgets('the phone\u2019s start choices: the start (0) by default, a typed height, or the start again', (tester) async {
     final api = _Starts();
-    await pump(tester, api, false);
+    await pump(tester, api);
     expect(find.text(_l.deskSetRescanStartHeading), findsOneWidget);
-    // The shared scan-start line (scan_start.dart): January 2025 until another month is picked.
-    expect(find.text(_l.restoreScanningFrom('January 2025')), findsOneWidget);
+    // The shared scan-start line (scan_start.dart): the start until a month is picked, with the tip.
+    expect(find.text(_l.restoreScanningFromStart), findsOneWidget);
+    expect(find.text(_l.scanStartTip), findsOneWidget);
     await tester.tap(find.widgetWithText(EButton, _l.deskSetRescanRecheck));
     await run(tester, const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    expect(api.starts, [defaultStartMonth.height]);
+    expect(api.starts, [BigInt.zero]);
     await tester.tap(find.byKey(ScanStart.changeKey));
     await tester.pumpAndSettle();
     expect(find.text('Month'), findsWidgets, reason: 'the phone\u2019s choices');
@@ -148,7 +142,7 @@ void main() {
     await tester.tap(find.widgetWithText(EButton, _l.deskSetRescanRecheckAgain));
     await run(tester, const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    expect(api.starts, [defaultStartMonth.height, BigInt.from(2800000), BigInt.zero]);
+    expect(api.starts, [BigInt.zero, BigInt.from(2800000), BigInt.zero]);
   });
 
   testWidgets('a full scan shows the balance before and after and the counts', (tester) async {

@@ -31,6 +31,7 @@ import '../../../trust/contact_trust.dart' show mailboxResendOffer, relationship
 import '../../widgets/kit.dart';
 import '../../widgets/pay_steps.dart';
 import '../../widgets/server_row.dart' show digitsText;
+import '../../data/invoices.dart' show cleanInvoiceText;
 import '../invoices/tx_invoice_block.dart';
 import 'cancel_note.dart';
 import '../../../help/help_content.dart' show HelpAnchor, HelpId;
@@ -635,6 +636,17 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                           if (t.deviceName != null && deskStatusFromDevice(t)) deskDeviceStatusInfo(l, t),
                         ],
                       ),
+                      // The recipient's own words with its refusal (ADR 0072): plain text, never a link.
+                      if (!t.incoming && t.receiverDeclined && cleanInvoiceText(t.receiverDeclinedNote).isNotEmpty) ...[
+                        SizedBox(height: Sp.x1),
+                        Text(
+                          l.txDetailsReceiverNote(cleanInvoiceText(t.receiverDeclinedNote)),
+                          key: const ValueKey('tx-receiver-note'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: ts.small,
+                        ),
+                      ],
                       // A block the network replaced touched it: the same line as the phone's.
                       if (deskReorgNote(l, t) case final note?) ...[
                         SizedBox(height: Sp.x1),

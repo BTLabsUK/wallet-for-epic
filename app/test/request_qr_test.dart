@@ -261,7 +261,7 @@ void main() {
       await h.pump(tester, const SlateFileScreen(file: SlateFile(name: scannedSlateName, json: _requestJson), pasted: true, scanned: true));
       expect(find.text(_l.reqFromQrTitle), findsOneWidget);
       expect(find.text(_l.reqFromQrWarn), findsOneWidget);
-      expect(find.text(_l.reqQrMessageLabel), findsOneWidget);
+      expect(find.text(_l.invoiceOrderIdLabel), findsOneWidget);
       expect(find.text('Table 4, two coffees'), findsOneWidget);
       expect(find.text(_l.reqApproveShowAnswer), findsOneWidget);
 

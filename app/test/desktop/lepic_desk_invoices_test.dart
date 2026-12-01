@@ -656,7 +656,21 @@ void main() {
       await _settle();
       expect(notices.map((n) => n.kind), [InvoiceNoticeKind.sendDeclined]);
       expect(notices.single.who, isEmpty);
+      expect(notices.single.note, isNull);
       expect(lepicWallet.cancelled, isEmpty, reason: 'the core erased the send');
+    });
+
+    test('a declined send carries the note of the recipient to its notice', () async {
+      final notices = <InvoiceNotice>[];
+      final sub = wallet.invoiceNotices().listen(notices.add);
+      addTearDown(sub.cancel);
+      await wallet.invoices();
+      lepicWallet.events$.add(
+        const lepic.WalletEvent(kind: lepic.WalletEventKind.paymentDeclined, slateId: 'sent-1', declinedNote: 'Order 1042 is 1.0 EPIC'),
+      );
+      await _settle();
+      expect(notices.map((n) => n.kind), [InvoiceNoticeKind.sendDeclined]);
+      expect(notices.single.note, 'Order 1042 is 1.0 EPIC');
     });
 
     test('a payment refused at a receipt limit: one notice per slate, worded by the limit', () async {

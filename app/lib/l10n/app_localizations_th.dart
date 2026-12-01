@@ -711,6 +711,14 @@ class AppLocalizationsTh extends AppLocalizations {
       'ผู้รับปฏิเสธการชำระเงินนี้ รายการถูกยกเลิกแล้ว ยอดคงเหลือไม่เปลี่ยนแปลง';
 
   @override
+  String txDetailsReceiverNote(String note) {
+    return 'หมายเหตุจากผู้รับ: “$note”';
+  }
+
+  @override
+  String get invoiceOrderIdLabel => 'เลขคำสั่งซื้อ / รหัสการชำระเงิน';
+
+  @override
   String get txStatusSenderCancelled => 'ผู้ส่งยกเลิกแล้ว';
 
   @override
@@ -1371,11 +1379,6 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String invoiceReviewAsks(String service) {
     return '$service ขอให้คุณชำระ';
-  }
-
-  @override
-  String invoiceReviewMessageLabel(String name) {
-    return 'ข้อความจาก $name';
   }
 
   @override
@@ -11688,6 +11691,10 @@ class AppLocalizationsTh extends AppLocalizations {
       'จะพบเฉพาะเหรียญตั้งแต่จุดนี้เป็นต้นไป เริ่มจากจุดที่เก่ากว่าจะพบเหรียญเก่ากว่าแต่ใช้เวลานานกว่า';
 
   @override
+  String get scanStartTip =>
+      'กระเป๋าเงินที่สร้างทีหลังจะสแกนได้เร็วขึ้นถ้าเริ่มจากเดือนที่สร้าง';
+
+  @override
   String get slNodeField => 'ที่อยู่โหนด';
 
   @override
@@ -13751,9 +13758,6 @@ class AppLocalizationsTh extends AppLocalizations {
       'ไม่มีข้อมูลว่าใครสร้างใบแจ้งหนี้นี้ ชำระเฉพาะเมื่อคุณรอใบแจ้งหนี้นี้จากคนที่คุณรู้จัก';
 
   @override
-  String get reqFileMessageLabel => 'ข้อความในไฟล์';
-
-  @override
   String get reqApproveSaveAnswer => 'อนุมัติและบันทึกไฟล์ตอบกลับ';
 
   @override
@@ -13981,9 +13985,6 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get reqFromQrWarn =>
       'ไม่ได้มาจากผู้ติดต่อที่จับคู่แล้ว ไม่มีข้อมูลในโค้ดว่าใครสร้าง ชำระให้เฉพาะคนหรือร้านที่อยู่ตรงหน้าคุณ และตรวจสอบจำนวน';
-
-  @override
-  String get reqQrMessageLabel => 'ข้อความในโค้ด';
 
   @override
   String get reqApproveShowAnswer => 'อนุมัติและแสดงคำตอบ';
@@ -20847,9 +20848,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskCoNetworkFee => 'ค่าธรรมเนียมเครือข่าย';
 
   @override
-  String get deskCoMessage => 'ข้อความ';
-
-  @override
   String deskCoExpiresIn(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -21289,4 +21287,12 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskTxStatusCancelledReturned => 'ยกเลิกแล้ว · คืนเหรียญแล้ว';
+
+  @override
+  String get deskInvNoticeSendDeclinedTitle => 'ผู้รับปฏิเสธการชำระเงิน';
+
+  @override
+  String deskInvNoticeSendDeclinedNote(String note) {
+    return 'หมายเหตุจากผู้รับ: “$note” เหรียญกลับเข้ายอดคงเหลือแล้ว';
+  }
 }

@@ -52,13 +52,20 @@ class Epic1LinkMade {
   /// The link text, `epic:epic1…`, to copy or share.
   final String link;
 
-  /// The text drawn as the link's QR code, from the core: the address and the amount without
-  /// the message, in upper case for a link with neither an amount nor a server.
+  /// The text drawn as the link's QR code: the core's short text (the address and the amount,
+  /// in upper case for a link with neither an amount nor a server), or the whole [link] when it
+  /// carries a message ([epic1RequestQrText]).
   final String qr;
 
   /// The epic1 address the link pays.
   final String address;
 }
+
+/// The text a link's QR code draws. The core's short text [qr] leaves the message out, so a
+/// link with a [message] draws the whole [link]: the payer's Send then gets the message (a
+/// merchant's Payment ID) with the amount.
+String epic1RequestQrText({required String link, required String qr, String? message}) =>
+    (message?.trim().isNotEmpty ?? false) ? link : qr;
 
 /// What a link asks, from [Epic1Wallet.readLink]. Nothing is stored.
 class Epic1LinkInfo {
@@ -698,7 +705,9 @@ class FakeEpic1 implements Epic1Wallet {
       if (message != null && message.isNotEmpty) 'message=${Uri.encodeQueryComponent(message)}',
     ].join('&');
     final link = query.isEmpty ? 'epic:$_address' : 'epic:$_address?$query';
-    return Epic1LinkMade(link: link, qr: query.isEmpty ? link.toUpperCase() : link, address: _address);
+    // The core's short text: the address and the amount, never the message.
+    final short = amount == null ? 'epic:$_address'.toUpperCase() : 'epic:$_address?amount=$amount';
+    return Epic1LinkMade(link: link, qr: epic1RequestQrText(link: link, qr: short, message: message), address: _address);
   }
 
   @override

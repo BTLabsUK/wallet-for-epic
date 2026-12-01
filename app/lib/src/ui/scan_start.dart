@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /// Where a restore or a Recheck balance starts scanning: one block for every place that picks
 /// it (phone and desktop restore, phone and desktop Recheck balance), so they look and behave
-/// the same. One line says the start ("Scanning from January 2025"), a
+/// the same. One line says the start ("Scanning from the start", or the month picked), a
 /// calendar button beside it opens the month or block choice under the line, and an info
 /// button explains the start and holds Scan from the start. The kit follows the tree: the
 /// desktop's widgets under its theme, the phone's otherwise; the words, icons, order and
@@ -30,8 +30,9 @@ import 'month_picker.dart' show StartMonthOther, StartMonthRecent, showStartMont
 /// By month (mainnet) or by block height.
 enum ScanStartBy { month, height }
 
-/// The start the block shows and edits. [dates]: months map to heights (mainnet only); a
-/// test network picks a height or scans from the start.
+/// The start the block shows and edits: the start of the chain (block 0) until the month the
+/// wallet was made is picked (the owner, 2026-12-01). [dates]: months map to heights (mainnet
+/// only); a test network picks a height or scans from the start.
 class ScanStartController extends ChangeNotifier {
   ScanStartController({required this.dates}) : _by = dates ? ScanStartBy.month : ScanStartBy.height;
 
@@ -40,8 +41,9 @@ class ScanStartController extends ChangeNotifier {
   ScanStartBy _by;
   ScanStartBy get by => _by;
 
-  StartMonth _month = defaultStartMonth;
-  StartMonth get month => _month;
+  /// The month picked; null until one is, which is the start.
+  StartMonth? _month;
+  StartMonth? get month => _month;
 
   /// The typed block height; empty is the start.
   final TextEditingController height = TextEditingController();
@@ -59,7 +61,7 @@ class ScanStartController extends ChangeNotifier {
   /// The block the scan starts from; null is the start (block 0).
   BigInt? get start {
     if (_fromStart) return null;
-    if (_by == ScanStartBy.month && dates) return _month.height;
+    if (_by == ScanStartBy.month && dates) return _month?.height;
     final h = BigInt.tryParse(height.text.trim());
     return h == null || h == BigInt.zero ? null : h;
   }
@@ -166,12 +168,14 @@ class ScanStart extends StatelessWidget {
   static const Key byKey = ValueKey('scan-start-by');
   static const Key heightKey = ValueKey('scan-start-height');
   static const Key monthKey = ValueKey('scan-start-month');
+  static const Key tipKey = ValueKey('scan-start-tip');
 
   /// The line: the month, the block or the start.
   static String line(AppLocalizations l, ScanStartController c) {
     final start = c.start;
     if (start == null) return l.restoreScanningFromStart;
-    if (c.by == ScanStartBy.month && c.dates) return l.restoreScanningFrom(localMonthYear(l, c.month.firstDay));
+    final month = c.month;
+    if (c.by == ScanStartBy.month && c.dates && month != null) return l.restoreScanningFrom(localMonthYear(l, month.firstDay));
     return l.restoreScanningFromBlock(localInt(l, start));
   }
 
@@ -221,7 +225,11 @@ class ScanStart extends StatelessWidget {
   /// The warning for a recent month, under the line or the note; nothing for a block height, a
   /// start from block 0 or an old month.
   Widget recentWarning(EdgeInsetsGeometry padding) =>
-      StartMonthRecent(date: byMonth && !controller.fromStart ? controller.month.firstDay : null, padding: padding);
+      StartMonthRecent(date: byMonth && !controller.fromStart ? controller.month?.firstDay : null, padding: padding);
+
+  /// The tip under a start from block 0 while months can be picked: a newer wallet scans faster
+  /// from its month.
+  bool get tip => byMonth && controller.fromStart;
 
   /// The calendar button: one node that says whether the choice is open.
   static Widget change(bool open, Widget button) => MergeSemantics(child: Semantics(expanded: open, child: button));
@@ -262,6 +270,7 @@ class ScanStart extends StatelessWidget {
             open: c.open && !byMonth,
             child: Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: _heightPanel(context, l, c)),
           ),
+          if (tip) Text(l.scanStartTip, key: tipKey, style: theme.textTheme.bodySmall?.copyWith(color: context.tokens.dim)),
           recentWarning(const EdgeInsets.only(top: 6)),
         ],
       ],
@@ -272,7 +281,8 @@ class ScanStart extends StatelessWidget {
   static String value(AppLocalizations l, ScanStartController c) {
     final start = c.start;
     if (start == null) return l.restoreScanFromStart;
-    if (c.by == ScanStartBy.month && c.dates) return localMonthYear(l, c.month.firstDay);
+    final month = c.month;
+    if (c.by == ScanStartBy.month && c.dates && month != null) return localMonthYear(l, month.firstDay);
     return localInt(l, start);
   }
 
@@ -339,7 +349,12 @@ class ScanStart extends StatelessWidget {
           padding: const EdgeInsetsDirectional.only(start: Kit.gutter + 4, end: 4, top: 8),
           child: Row(
             children: [
-              Expanded(child: Text((byMonth ? note : null) ?? l.scanStartInfo, key: lineKey, style: KitType.rowSub.copyWith(color: t.dim))),
+              Expanded(
+                child: KeyedSubtree(
+                  key: tip ? tipKey : null,
+                  child: Text(tip ? l.scanStartTip : (byMonth ? note : null) ?? l.scanStartInfo, key: lineKey, style: KitType.rowSub.copyWith(color: t.dim)),
+                ),
+              ),
               TrustId(
                 ids.info,
                 child: InfoHint(l.scanStartInfo, key: infoKey, title: l.scanStartInfoTitle, action: fromStartAction(l)),

@@ -1064,7 +1064,7 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> {
     final domain = open?.domain;
     final facts = [
       if (fee != null) KitKvRow(label: l.deskCoNetworkFee, value: epicExact(l, fee)),
-      if (message != null && message.isNotEmpty) KitKvRow(label: l.deskCoMessage, value: message),
+      if (message != null && message.isNotEmpty) KitKvRow(label: l.invoiceOrderIdLabel, value: message),
       if (minutes != null && !expired) KitKvRow(label: l.deskCoExpiresIn(minutes)),
       if (host != null) KitKvRow(label: l.deskCoAnswerGoesTo(host)),
     ];

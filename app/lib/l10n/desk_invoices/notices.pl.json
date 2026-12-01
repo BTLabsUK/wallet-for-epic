@@ -8,6 +8,8 @@
   "deskInvNoticeUnknownAnswer": "Nadeszła odpowiedź na płatność, której to urządzenie nie wysłało. Przez dobę pozostaje na serwerze Epicbox: otwórz ten portfel na drugim urządzeniu, aby ją dokończyć.",
   "deskInvNoticeReceiveSuperseded": "Inne urządzenie z tym portfelem odebrało płatność, którą odbierało też to urządzenie. Użyj „Sprawdź saldo”, aby zobaczyć ją tutaj.",
   "deskInvNoticeSendDeclined": "Monety wróciły do salda. Odbiorca odrzucił płatność.",
+  "deskInvNoticeSendDeclinedTitle": "Płatność odrzucona przez odbiorcę",
+  "deskInvNoticeSendDeclinedNote": "Notatka odbiorcy: „{note}”. Monety wróciły do salda.",
   "deskInvNoticePaymentRefused": "Płatność przychodząca nie została przyjęta: w tym portfelu zbyt wiele płatności czeka, aż nadawcy je dokończą. Można ją wysłać ponownie, gdy część z nich się zakończy.",
   "deskInvNoticePaymentRefusedSender": "Płatność przychodząca nie została przyjęta: zbyt wiele płatności od tego samego nadawcy czeka, aż je dokończy. Można ją wysłać ponownie, gdy część z nich się zakończy.",
   "deskInvNoticePaymentRefusedFrom": "Nie przyjęto płatności (nadawca: {who}): w tym portfelu zbyt wiele płatności czeka, aż nadawcy je dokończą. Można ją wysłać ponownie, gdy część z nich się zakończy.",

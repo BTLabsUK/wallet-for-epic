@@ -5,6 +5,7 @@ import '../../invite_links.dart' show inviteInboxProvider;
 import '../../app_info.dart';
 import '../../camera/camera_presence.dart' show cameraPresenceProvider;
 import '../../l10n.dart';
+import '../../price.dart' show paymentRateFeedProvider;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -36,6 +37,8 @@ class DeskApp extends ConsumerWidget {
     final language = ref.watch(deskProvider.select((s) => s.settings.language));
     // Alive for the app's life: BT Labs' signed announcements (announcements_service.dart).
     ref.watch(announcementsProvider.select((_) => true));
+    // Alive for the app's life: gives the shown price to the History CSV's fiat columns (price.dart).
+    ref.watch(paymentRateFeedProvider);
     // Before anything reads a token: the theme below and every screen size from it. The BT Labs
     // Theme's 100 % is a 17 px root (6.1.6's MODERN_BASE), the tokens are written for 16.
     deskScale = (deskScales.contains(scale) ? scale : 100) / 100 * deskBase;

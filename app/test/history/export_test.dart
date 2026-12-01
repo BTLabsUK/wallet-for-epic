@@ -46,9 +46,91 @@ void main() {
       expect(
         out.substring(firstBreak + 1),
         '2026-09-21T14:13:20Z,Sent,Completed,-1.492,0.008,'
-        '"\'=HYPERLINK(""x"")","rent, ""march""\nsecond line",1,08ab,12,,,\n',
+        '"\'=HYPERLINK(""x"")","rent, ""march""\nsecond line",1,08ab,12,,,,,,\n',
       );
       expect(epicDecimal(BigInt.from(5)), '0.00000005');
+    });
+
+    test('the header keeps the first thirteen columns and ends with the payment id and fiat value', () {
+      expect(
+        csvHeader,
+        'date,type,status,amount_epic,fee_epic,counterparty,note,slate_id,kernel,block_height,'
+        'label,method,user_fields,payment_id,fiat_value,fiat_currency',
+      );
+    });
+
+    TxEntry received({String? sender, List<SlateMessage> messages = const [], PaymentRate? rate, BigInt? credited}) => fakeTx(
+      key: 's:r',
+      id: 3,
+      slateId: 'r',
+      kind: TxKind.received,
+      status: TxStatus.confirmed,
+      createdAtUnix: 1790000000,
+      blockHeight: BigInt.from(12),
+      amountCredited: credited ?? BigInt.from(250000000),
+      messages: [if (sender != null) SlateMessage(role: SlateRole.sender, text: sender), ...messages],
+      fiatRate: rate,
+    );
+
+    List<String> fields(String csvLine) => csvLine.split(',');
+
+    test('payment_id is the sender message, else the receiver message', () {
+      expect(paymentId(received(messages: const [SlateMessage(role: SlateRole.sender, text: 'POS-4')])), 'POS-4');
+      expect(paymentId(received(messages: const [SlateMessage(role: SlateRole.receiver, text: 'INV-9')])), 'INV-9');
+      expect(
+        paymentId(received(messages: const [
+          SlateMessage(role: SlateRole.receiver, text: 'R'),
+          SlateMessage(role: SlateRole.sender, text: 'S'),
+        ])),
+        'S',
+      );
+      expect(paymentId(received()), '');
+      expect(paymentId(received(sender: '  \u200b  ')), '');
+      // Control, bidi and zero-width characters go; whitespace folds; nothing is cut.
+      final long = 'x' * 300;
+      expect(paymentId(received(sender: 'a\u202eb\u0000c\n\n d\u200be')), 'a b c d e');
+      expect(paymentId(received(sender: long)), long);
+    });
+
+    test('a payment id with commas, quotes and a line break stays one quoted field', () {
+      final out = historyCsv([
+        received(messages: const [SlateMessage(role: SlateRole.sender, text: 'table 4, "late"\nsecond')]),
+      ], BigInt.from(40));
+      // The line break is folded to a space, the quotes doubled, the field quoted.
+      expect(out.split('\n')[1], endsWith(',"table 4, ""late"" second",,'));
+      expect(out.trim().split('\n'), hasLength(2));
+    });
+
+    test('a payment id that could be a formula is defused', () {
+      final out = historyCsv([received(sender: '=SUM(A1)')], BigInt.from(40));
+      expect(out.split('\n')[1], endsWith(",'=SUM(A1),,"));
+    });
+
+    test('fiat value and currency come from the price noted with the payment', () {
+      const rate = PaymentRate(price: 0.0123, currency: 'usd', atUnix: 1790000000);
+      final out = historyCsv([received(sender: 'ORDER-17', rate: rate)], BigInt.from(40));
+      final row = fields(out.split('\n')[1]);
+      expect(row.sublist(row.length - 3), ['ORDER-17', '0.03', 'USD']);
+      // The amount column is the net amount in EPIC: 2.5 EPIC at 0.0123 is 0.03075.
+      expect(row[3], '2.5');
+    });
+
+    test('a send is negative, a small amount keeps its sign only when it is not zero, BTC has 8 decimals', () {
+      expect(fiatDecimal(BigInt.from(-150000000), 2.0, 'usd'), '-3.00');
+      expect(fiatDecimal(BigInt.from(5), 0.01, 'usd'), '0.00');
+      expect(fiatDecimal(BigInt.from(-5), 0.01, 'usd'), '0.00');
+      expect(fiatDecimal(BigInt.from(250000000), 0.0000012, 'btc'), '0.00000300');
+      expect(fiatDecimal(BigInt.from(123456789012), 1.0, 'eur'), '1234.57');
+    });
+
+    test('a payment with no price noted has empty fiat columns, whatever else it carries', () {
+      final out = historyCsv([received(sender: 'ORDER-17')], BigInt.from(40));
+      final row = fields(out.split('\n')[1]);
+      expect(row.sublist(row.length - 3), ['ORDER-17', '', '']);
+      expect(row, hasLength(16));
+      // Every row has the header's number of fields.
+      final plain = historyCsv([_tx('', '')], BigInt.from(40)).split('\n');
+      expect(fields(plain[1]), hasLength(fields(plain[0]).length));
     });
 
     test('the CSV of a receipt with one confirmation says Confirming 1/3', () {

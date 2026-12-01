@@ -7,7 +7,6 @@
   "deskCoCaution": "Diese Anforderung belegt nicht, welche Website sie erstellt hat. Bestätigen Sie nur, wenn Sie diese Zahlung selbst begonnen haben.",
   "deskCoAmount": "Betrag",
   "deskCoNetworkFee": "Netzwerkgebühr",
-  "deskCoMessage": "Nachricht",
   "deskCoExpiresIn": "{count, plural, one{Läuft in etwa {count} Minute ab} other{Läuft in etwa {count} Minuten ab}}",
   "deskCoAnswerGoesTo": "Antwort geht an {host}",
   "deskCoShopCompletes": "Der Shop schließt die Zahlung ab. Sie können die Wallet jetzt schließen.",

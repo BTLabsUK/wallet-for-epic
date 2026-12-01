@@ -1603,6 +1603,29 @@ enum Epic1Via {
 bool txSealed({Epic1Via? epic1Via, String? pairingId, bool sentPlain = false}) =>
     !sentPlain && (epic1Via == Epic1Via.link || (pairingId != null && epic1Via != Epic1Via.inPerson));
 
+/// The price of one EPIC in a currency, noted when the wallet first saw a payment: what the
+/// History CSV's fiat columns multiply the amount by. Never fetched afterwards.
+class PaymentRate {
+  const PaymentRate({required this.price, required this.currency, required this.atUnix});
+
+  /// Per EPIC; above zero.
+  final double price;
+
+  /// Lower-case code (`usd`), as [fiatCurrencies] names it.
+  final String currency;
+
+  /// When the price was fetched (unix seconds).
+  final int atUnix;
+
+  @override
+  int get hashCode => Object.hash(price, currency, atUnix);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PaymentRate && price == other.price && currency == other.currency && atUnix == other.atUnix;
+}
+
 /// One transaction: epic-wallet's log merged with the app's history archive.
 class TxEntry {
   /// Stable across restores: `s:<slate>`, else `k:<kernel>`, else `c:<commit>`, else `l:<id>`.
@@ -1753,6 +1776,15 @@ class TxEntry {
   /// [InvoiceEventKind.paymentDeclined] says so. [receiverDeclined] says when to show it.
   final int? receiverDeclinedAtUnix;
 
+  /// The words the receiver gave when it declined this send ([receiverDeclinedAtUnix]); null
+  /// when it gave none. Untrusted text: show it as plain text, never as markup or a link.
+  final String? receiverDeclinedNote;
+
+  /// The price of one EPIC this wallet noted when it first saw the payment (`PaymentRate`);
+  /// null for a payment it saw before it noted any, or with no price at hand. From the archive,
+  /// never from LEPIC.
+  final PaymentRate? fiatRate;
+
   /// When a refresh marked this send over stock Epicbox unanswered, a day after it was made
   /// (unix seconds); null otherwise, and once the send is answered or ends. The recipient may
   /// be offline, or may have refused the payment without being able to say so. An answer that
@@ -1847,6 +1879,8 @@ class TxEntry {
     this.senderReportedPostedAtUnix,
     this.senderReportedCancelledAtUnix,
     this.receiverDeclinedAtUnix,
+    this.receiverDeclinedNote,
+    this.fiatRate,
     this.unansweredAtUnix,
     this.pairingId,
     this.origin = TxOrigin.thisWallet,
@@ -1911,6 +1945,8 @@ class TxEntry {
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
     receiverDeclinedAtUnix: receiverDeclinedAtUnix,
+    receiverDeclinedNote: receiverDeclinedNote,
+    fiatRate: fiatRate,
     unansweredAtUnix: unansweredAtUnix,
     pairingId: pairingId,
     origin: origin,
@@ -1974,6 +2010,8 @@ class TxEntry {
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
     receiverDeclinedAtUnix: receiverDeclinedAtUnix,
+    receiverDeclinedNote: receiverDeclinedNote,
+    fiatRate: fiatRate,
     unansweredAtUnix: unansweredAtUnix,
     pairingId: pairing,
     origin: origin,
@@ -2037,6 +2075,8 @@ class TxEntry {
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
     receiverDeclinedAtUnix: receiverDeclinedAtUnix,
+    receiverDeclinedNote: receiverDeclinedNote,
+    fiatRate: fiatRate,
     unansweredAtUnix: unansweredAtUnix,
     pairingId: pairingId,
     origin: origin,
@@ -2109,6 +2149,8 @@ class TxEntry {
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
     receiverDeclinedAtUnix: receiverDeclinedAtUnix,
+    receiverDeclinedNote: receiverDeclinedNote,
+    fiatRate: fiatRate,
     unansweredAtUnix: unansweredAtUnix,
     pairingId: pairingId,
     origin: origin,
@@ -2172,6 +2214,8 @@ class TxEntry {
     senderReportedPostedAtUnix: senderReportedPostedAtUnix,
     senderReportedCancelledAtUnix: senderReportedCancelledAtUnix,
     receiverDeclinedAtUnix: receiverDeclinedAtUnix,
+    receiverDeclinedNote: receiverDeclinedNote,
+    fiatRate: fiatRate,
     unansweredAtUnix: unansweredAtUnix,
     pairingId: pairingId,
     origin: origin,
@@ -2248,6 +2292,8 @@ class TxEntry {
       senderReportedPostedAtUnix.hashCode ^
       senderReportedCancelledAtUnix.hashCode ^
       receiverDeclinedAtUnix.hashCode ^
+      receiverDeclinedNote.hashCode ^
+      fiatRate.hashCode ^
       unansweredAtUnix.hashCode ^
       pairingId.hashCode ^
       origin.hashCode ^
@@ -2313,6 +2359,8 @@ class TxEntry {
           senderReportedPostedAtUnix == other.senderReportedPostedAtUnix &&
           senderReportedCancelledAtUnix == other.senderReportedCancelledAtUnix &&
           receiverDeclinedAtUnix == other.receiverDeclinedAtUnix &&
+          receiverDeclinedNote == other.receiverDeclinedNote &&
+          fiatRate == other.fiatRate &&
           unansweredAtUnix == other.unansweredAtUnix &&
           pairingId == other.pairingId &&
           origin == other.origin &&
@@ -3220,16 +3268,23 @@ class InvoiceEvent {
   /// it, when it names one.
   final String? sender;
 
+  /// For [InvoiceEventKind.paymentDeclined]: the words the receiver gave with its refusal (a
+  /// shop's payment check), null when it gave none. The send is erased, so this is the only
+  /// place they arrive. Untrusted text: show it as plain text, never as markup or a link.
+  final String? declinedNote;
+
   const InvoiceEvent({
     required this.kind,
     required this.slateId,
     this.kernelExcess,
     this.receiptCap,
     this.sender,
+    this.declinedNote,
   });
 
   @override
-  int get hashCode => kind.hashCode ^ slateId.hashCode ^ kernelExcess.hashCode ^ receiptCap.hashCode ^ sender.hashCode;
+  int get hashCode =>
+      kind.hashCode ^ slateId.hashCode ^ kernelExcess.hashCode ^ receiptCap.hashCode ^ sender.hashCode ^ declinedNote.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3239,7 +3294,8 @@ class InvoiceEvent {
           slateId == other.slateId &&
           kernelExcess == other.kernelExcess &&
           receiptCap == other.receiptCap &&
-          sender == other.sender;
+          sender == other.sender &&
+          declinedNote == other.declinedNote;
 }
 
 /// What one collect of the paired contacts' mailboxes did for invoices

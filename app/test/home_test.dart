@@ -844,8 +844,14 @@ void main() {
       expect(find.text('+5.0'), findsNothing);
       // A cancelled send is in All only.
       expect(find.text('\u22121.0'), findsNothing);
-      // Pending and Cancelled are not filters of the screen any more.
+      // Cancelled is not a filter of the screen.
       expect(find.text('Cancelled'), findsNothing);
+
+      // Pending holds the open send only.
+      await _tap(tester, find.text('Pending'));
+      expect(find.text('\u22122.0'), findsOneWidget);
+      expect(find.text('+5.0'), findsNothing);
+      expect(find.text('\u22121.0'), findsNothing);
 
       await _tap(tester, find.text('Received'));
       expect(find.textContaining('+5.0'), findsOneWidget);
@@ -1905,6 +1911,36 @@ void main() {
       expect(find.text('Rent share'), findsOneWidget);
     });
 
+    // The tester's report: "A payment is on the way." stayed after the payment completed.
+    testWidgets('the notice of a payment on its way goes once the payment is confirmed', (
+      tester,
+    ) async {
+      TxEntry onWay(TxStatus status) => fakeTx(
+        id: 9,
+        slateId: 'on-way',
+        status: status,
+        amountCredited: epic(2),
+      );
+      final h = _Harness(transactions: [..._transactions(), onWay(TxStatus.awaitingConfirmation)]);
+      await h.pump(tester);
+      h.session.listenerEvents.add(
+        ListenerEvent(
+          kind: ListenerEventKind.received,
+          slateId: 'on-way',
+          message: 'raw',
+          amount: epic(2),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('on the way'), findsOneWidget);
+      h.session.transactionsValue[h.session.transactionsValue.length - 1] = onWay(TxStatus.confirmed);
+      final c = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
+      await c.read(homeProvider.notifier).reload();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('on the way'), findsNothing);
+      expect(c.read(noticeProvider).all, isEmpty);
+    });
+
     testWidgets('a repeat shows no notice and leaves the received one up', (
       tester,
     ) async {
@@ -2714,7 +2750,7 @@ void main() {
   });
 
   group('first run', () {
-    testWidgets('an empty wallet shows Recent as empty slots, and Receive is the gold button', (
+    testWidgets('an empty wallet shows Recent as empty slots, and Send and Receive are equal', (
       tester,
     ) async {
       final h = _Harness(session: FakeWalletSession(summary: _emptySummary(), transactions: const []));
@@ -2727,16 +2763,16 @@ void main() {
       expect(find.text('View all'), findsNothing);
       expect(find.text('Show my address'), findsNothing);
       KitButtonKind kind(String label) => tester.widget<KitButton>(find.widgetWithText(KitButton, label)).kind;
-      expect(kind(_l.homeReceiveButton), KitButtonKind.gold);
+      expect(kind(_l.homeReceiveButton), KitButtonKind.quiet);
       expect(kind(_l.homeSendButton), KitButtonKind.quiet);
     });
 
-    testWidgets('with money or a payment, Send is the gold button and the slots are gone', (tester) async {
+    testWidgets('with money or a payment, Send and Receive stay equal and the slots are gone', (tester) async {
       final h = _Harness();
       await h.pump(tester);
       expect(find.text(_l.phoneHomeFirstPayment), findsNothing);
       KitButtonKind kind(String label) => tester.widget<KitButton>(find.widgetWithText(KitButton, label)).kind;
-      expect(kind(_l.homeSendButton), KitButtonKind.gold);
+      expect(kind(_l.homeSendButton), KitButtonKind.quiet);
       expect(kind(_l.homeReceiveButton), KitButtonKind.quiet);
     });
   });
@@ -4289,6 +4325,9 @@ void main() {
               expect(figure.textSpan!.toPlainText(), shown, reason: why);
               expect(figure.maxLines, 1, reason: why);
               expect(tester.getRect(find.byKey(homeFigureKey)).right, lessThanOrEqualTo(width + 0.5), reason: why);
+              // The figure and its unit are centred as one group.
+              final group = find.ancestor(of: find.byKey(homeFigureKey), matching: find.byType(Row)).first;
+              expect(tester.getRect(group).center.dx, moreOrLessEquals(width / 2, epsilon: 0.5), reason: why);
               // With amounts hidden the line stays and shows the price of one EPIC.
               expect(find.byKey(fiatValueKey), mode == 'no fiat' ? findsNothing : findsOneWidget, reason: why);
               if (mode == 'hidden') {
@@ -4303,6 +4342,30 @@ void main() {
           });
         }
       }
+    }
+  });
+
+  // 26.11.7 shipped the figure at the left gutter while the tests passed: the number and its
+  // EPIC unit, measured as one block, sit in the middle of the screen at any width.
+  group('balance centring', () {
+    for (final width in [412.0, 320.0]) {
+      testWidgets('the figure and EPIC are centred at $width dp', (tester) async {
+        final session = FakeWalletSession(summary: _summary(), transactions: _transactions().skip(1).toList());
+        final h = _Harness(price: 0.5, still: true, session: session);
+        await h.pump(tester, const HomeScreen(), 1, Size(width * 3, 2340));
+        // A short figure leaves room on both sides; a long one fills the width and shrinks.
+        for (final amount in [epic(12) + BigInt.from(50000000), BigInt.parse('2099999999999999')]) {
+          session.summaryValue = _summary(spendable: amount);
+          await _reload(tester);
+          final why = '${formatEpic(amount)} at $width dp';
+          final figure = tester.getRect(find.byKey(homeFigureKey));
+          final row = find.ancestor(of: find.byKey(homeFigureKey), matching: find.byType(Row)).first;
+          final unit = tester.getRect(find.descendant(of: row, matching: find.text(epicUnit)));
+          final block = figure.expandToInclude(unit);
+          expect(unit.left, greaterThan(figure.right), reason: '$why: EPIC follows the number');
+          expect(block.center.dx, moreOrLessEquals(width / 2, epsilon: 2), reason: '$why: block $block');
+        }
+      });
     }
   });
 

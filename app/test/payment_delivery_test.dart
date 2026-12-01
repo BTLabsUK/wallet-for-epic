@@ -59,6 +59,21 @@ TxEntry _refused() => fakeTx(
   nodePost: (reason: 'Transaction pool full', nextHeight: 2500120),
 );
 
+/// A send to a link (ADR 0072) its recipient declined, with a note when [note] is set.
+TxEntry _declined({String? note, bool declined = true}) => fakeTx(
+  id: 7,
+  slateId: 'declined-1',
+  kind: declined ? TxKind.sentCancelled : TxKind.sent,
+  status: declined ? TxStatus.cancelled : TxStatus.awaitingConfirmation,
+  createdAtUnix: _at(_now.subtract(const Duration(hours: 1))),
+  amountDebited: BigInt.from(150000000),
+  fee: BigInt.from(600000),
+  transport: 'file',
+  epic1Via: Epic1Via.link,
+  receiverDeclinedAtUnix: declined ? _at(_now.subtract(const Duration(minutes: 30))) : null,
+  receiverDeclinedNote: note,
+);
+
 class _Open extends SessionNotifier {
   _Open(this.session);
 
@@ -176,6 +191,54 @@ void main() {
       await _phone(tester, FakeWalletSession(transactions: [_refused()]), 's:refused-1');
       expect(tester.widget<KitKvRow>(find.byKey(txNodeReplyKey)).value, 'Transaction pool full');
       expect(tester.widget<KitKvRow>(find.byKey(txNextTryKey)).value, '2,500,120');
+    });
+  });
+
+  group('phone, a send to a link', () {
+    testWidgets('a declined send: the recipient\'s note under the status, no Reference row', (tester) async {
+      await _phone(tester, FakeWalletSession(transactions: [_declined(note: 'Order expired')]), 's:declined-1');
+      expect(find.byKey(const ValueKey('tx-reference')), findsNothing);
+      final note = tester.widget<Text>(find.byKey(txReceiverNoteKey));
+      expect(note.data, _l.txDetailsReceiverNote('Order expired'));
+      expect(note.maxLines, 2);
+      expect(note.overflow, TextOverflow.ellipsis);
+    });
+
+    testWidgets('no note, or not declined: no note line', (tester) async {
+      await _phone(tester, FakeWalletSession(transactions: [_declined()]), 's:declined-1');
+      expect(find.byKey(txReceiverNoteKey), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await _phone(tester, FakeWalletSession(transactions: [_declined(note: 'Order expired', declined: false)]), 's:declined-1');
+      expect(find.byKey(txReceiverNoteKey), findsNothing);
+    });
+  });
+
+  group('desktop, a send to a link', () {
+    Tx declined({String? note}) => Tx(
+      id: 43,
+      slateId: 'declined-1',
+      direction: TxDirection.sent,
+      state: TxState.cancelled,
+      method: TxMethod.file,
+      amount: 150000000,
+      fee: 600000,
+      created: _now.subtract(const Duration(hours: 1)),
+      epic1Via: Epic1Via.link,
+      receiverDeclined: true,
+      receiverDeclinedNote: note,
+    );
+
+    testWidgets('a declined send: the recipient\'s note under the status, no Reference fact', (tester) async {
+      await _desk(tester, (_) async => declined(note: 'Order expired'));
+      expect(find.byKey(const ValueKey('tx-reference')), findsNothing);
+      expect(_deskText(tester, const ValueKey('tx-receiver-note')), _l.txDetailsReceiverNote('Order expired'));
+      await _end(tester);
+    });
+
+    testWidgets('no note: no note line', (tester) async {
+      await _desk(tester, (_) async => declined());
+      expect(find.byKey(const ValueKey('tx-receiver-note')), findsNothing);
+      await _end(tester);
     });
   });
 

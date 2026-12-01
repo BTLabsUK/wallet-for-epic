@@ -126,6 +126,7 @@ class _ProtoPanelState extends ConsumerState<_ProtoPanel> {
             ]),
             _group('Incoming payments', [
               ('A payment arrives', 'A payment arrived.', (p) => unawaited((ref.read(deskApiProvider) as MockDeskWallet).simulateIncoming())),
+              ('Payment confirms', 'The payment that arrived is confirmed.', (p) => _mock.confirmIncoming()),
               ('Refused: sender limit', 'A payment was refused at the limit for one sender.', (p) => _mock.refuseIncoming(perSender: true)),
               ('Refused: wallet limit', 'A payment was refused at the limit for the wallet.', (p) => _mock.refuseIncoming(perSender: false)),
             ]),

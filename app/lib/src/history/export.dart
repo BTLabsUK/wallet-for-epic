@@ -16,7 +16,7 @@ library;
 
 import 'dart:convert';
 
-import '../amount_format.dart' show formatEpic, shownMinDecimals;
+import '../amount_format.dart' show atomicPerEpic, formatEpic, shownMinDecimals;
 import '../wallet_service.dart';
 import 'merge.dart' show userFieldName;
 import 'meta_store.dart';
@@ -313,12 +313,40 @@ String statusWords(TxEntry tx, BigInt? tip, {int target = confirmationsTarget}) 
   };
 }
 
-/// The last three columns came later and only ever follow the first ten: `label` the user's
-/// label, `method` its name (see [methodWord]), `user_fields` which of
-/// `label;counterparty;method;note` the user entered rather than the wallet recorded.
+/// The columns after the first ten came later and only ever follow them, each new one at the
+/// end: `label` the user's label, `method` its name (see [methodWord]), `user_fields` which of
+/// `label;counterparty;method;note` the user entered rather than the wallet recorded,
+/// `payment_id` the payment's own message (see [paymentId]), `fiat_value` and
+/// `fiat_currency` what the net amount was worth in that currency when this wallet first saw the
+/// payment (see [fiatDecimal]); the last two stay empty for a payment with no price noted.
 const String csvHeader =
     'date,type,status,amount_epic,fee_epic,counterparty,note,slate_id,kernel,block_height,'
-    'label,method,user_fields';
+    'label,method,user_fields,payment_id,fiat_value,fiat_currency';
+
+/// The payment's message as the app shows it: the sender's slate message, else the receiver's
+/// (an invoice's). Empty when it has none. Untrusted text, so control, zero-width and bidi characters are taken
+/// out and whitespace runs folded; never cut, so a till's log can match it whole.
+String paymentId(TxEntry tx) {
+  String clean(String? text) => (text ?? '')
+      .replaceAll(RegExp('[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028\u2029\u202a-\u202e\u2060\u2066-\u2069\ufeff]'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  for (final text in [messageBy(tx.messages, SlateRole.sender), messageBy(tx.messages, SlateRole.receiver)]) {
+    final c = clean(text);
+    if (c.isNotEmpty) return c;
+  }
+  return '';
+}
+
+/// [amount] (atomic units, signed as `amount_epic` is) at [price] per EPIC: 2 decimals, 8 for
+/// Bitcoin. Ungrouped, `.` decimals, so a spreadsheet reads it as a number.
+String fiatDecimal(BigInt amount, double price, String currency) {
+  final decimals = currency.toLowerCase() == 'btc' ? 8 : 2;
+  final value = amount / atomicPerEpic * price;
+  final text = value.abs().toStringAsFixed(decimals);
+  final zero = !text.contains(RegExp('[1-9]'));
+  return value < 0 && !zero ? '-$text' : text;
+}
 
 
 /// The method as the CSV names it, in English like the rest of the file: `Epicbox`,
@@ -338,6 +366,7 @@ String methodWord(String? transport) => switch (transport) {
 String historyCsv(List<TxEntry> txs, BigInt? tip, {int target = confirmationsTarget}) {
   final out = StringBuffer('$csvHeader\n');
   for (final tx in txs) {
+    final rate = tx.fiatRate;
     out
       ..write(
         [
@@ -362,6 +391,9 @@ String historyCsv(List<TxEntry> txs, BigInt? tip, {int target = confirmationsTar
             ].join(';'),
             text: false,
           ),
+          csvField(paymentId(tx), text: true),
+          csvField(rate == null ? '' : fiatDecimal(netAmount(tx), rate.price, rate.currency), text: false),
+          csvField(rate == null ? '' : rate.currency.toUpperCase(), text: false),
         ].join(','),
       )
       ..write('\n');

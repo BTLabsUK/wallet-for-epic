@@ -91,7 +91,7 @@ void main() {
     expect(cell(_l.deskOvBreakTotal), 10000000);
     final send = tester.widget<EButton>(find.widgetWithText(EButton, 'Send'));
     final receive = tester.widget<EButton>(find.widgetWithText(EButton, 'Receive'));
-    expect(send.kind, EBtnKind.primary);
+    expect(send.kind, EBtnKind.secondary, reason: 'Send and Receive are equal');
     expect(receive.kind, EBtnKind.secondary);
     expect(send.size, receive.size);
   });

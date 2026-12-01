@@ -40,8 +40,8 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
   _End? _end;
   bool _deleteUnconfirmed = false;
 
-  /// Where the scan starts, as on the phone (`scan_start.dart`): a month's block (mainnet;
-  /// January 2025 unless another is picked), the start, or with Advanced › Recheck from a
+  /// Where the scan starts, as on the phone (`scan_start.dart`): the start (block 0, the
+  /// default), a month's block (mainnet), or with Advanced › Recheck from a
   /// height a typed height. Made on first use: the network comes from the account.
   late final _scanStart = ScanStartController(dates: _datesOk);
 

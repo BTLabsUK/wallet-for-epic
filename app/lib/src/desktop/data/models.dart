@@ -347,6 +347,7 @@ class Tx {
     this.senderPosted = false,
     this.senderCancelled = false,
     this.receiverDeclined = false,
+    this.receiverDeclinedNote,
     this.unanswered = false,
     this.cancelReason,
     this.delivery,
@@ -541,6 +542,10 @@ class Tx {
   /// the core cancelled it. Reads "Declined by the receiver".
   final bool receiverDeclined;
 
+  /// The words the receiver gave with its refusal ([receiverDeclined]); null when it gave none.
+  /// Untrusted text: shown as plain text, never as markup or a link.
+  final String? receiverDeclinedNote;
+
   /// A send over an Epicbox server with no answer a day after it was made (the core's
   /// `sendUnanswered`): the recipient may be offline or may have refused it. It still waits.
   final bool unanswered;
@@ -656,6 +661,7 @@ class Tx {
       senderPosted: senderPosted,
       senderCancelled: senderCancelled,
       receiverDeclined: receiverDeclined,
+      receiverDeclinedNote: receiverDeclinedNote,
       unanswered: unanswered,
       cancelReason: cancelReason,
       delivery: delivery,
@@ -732,6 +738,7 @@ class Tx {
     senderPosted: senderPosted,
       senderCancelled: senderCancelled,
       receiverDeclined: receiverDeclined,
+      receiverDeclinedNote: receiverDeclinedNote,
       unanswered: unanswered,
     cancelReason: cancelReason,
     delivery: delivery,

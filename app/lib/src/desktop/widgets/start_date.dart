@@ -25,7 +25,7 @@ import '../theme/tokens.dart';
 import 'buttons.dart';
 import 'selectable.dart';
 
-export '../../start_month.dart' show defaultStartMonth, mainnetHeightForDate, StartMonth;
+export '../../start_month.dart' show mainnetHeightForDate, StartMonth;
 
 /// The start of a restore as a month (a year and a month, no day; the scan starts from the
 /// first): the month field and, under it, the block the chosen month starts from (or [hint]),

@@ -41,10 +41,6 @@
   "@deskCoNetworkFee": {
     "description": "Label of the network fee the payer pays on top of the amount."
   },
-  "deskCoMessage": "Message",
-  "@deskCoMessage": {
-    "description": "Label of the shop's message in the request."
-  },
   "deskCoExpiresIn": "{count, plural, one{Expires in about {count} minute} other{Expires in about {count} minutes}}",
   "@deskCoExpiresIn": {
     "description": "How long the request can still be approved; count is minutes.",

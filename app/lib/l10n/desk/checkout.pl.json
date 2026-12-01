@@ -7,7 +7,6 @@
   "deskCoCaution": "Ta prośba nie dowodzi, która strona ją utworzyła. Zatwierdź tylko wtedy, gdy ta płatność wyszła od Ciebie.",
   "deskCoAmount": "Kwota",
   "deskCoNetworkFee": "Opłata sieciowa",
-  "deskCoMessage": "Wiadomość",
   "deskCoExpiresIn": "{count, plural, one{Wygasa za około {count} minutę} few{Wygasa za około {count} minuty} many{Wygasa za około {count} minut} other{Wygasa za około {count} minuty}}",
   "deskCoAnswerGoesTo": "Odpowiedź trafi do {host}",
   "deskCoShopCompletes": "Sklep dokończy płatność. Możesz już zamknąć portfel.",

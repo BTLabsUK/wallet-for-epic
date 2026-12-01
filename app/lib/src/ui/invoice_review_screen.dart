@@ -411,7 +411,7 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
                       if (message != null)
                         // Hostile text: plain, its controls and line breaks gone, never a link.
                         fact(
-                          l.invoicesMessage,
+                          l.invoiceOrderIdLabel,
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -823,7 +823,7 @@ class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScree
           if (message != null)
             // Hostile text: plain, its controls and line breaks gone, never a link.
             _Fact(
-              label: widget.scanned ? l.reqQrMessageLabel : l.reqFileMessageLabel,
+              label: l.invoiceOrderIdLabel,
               child: Text(message, key: requestFileMessageKey, maxLines: 3, overflow: TextOverflow.ellipsis),
             ),
           if (refused == null)
@@ -1234,7 +1234,7 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(
-                l.invoiceReviewMessageLabel(service),
+                l.invoiceOrderIdLabel,
                 style: theme.textTheme.labelLarge,
               ),
               // Hostile text: one plain line, never a link.

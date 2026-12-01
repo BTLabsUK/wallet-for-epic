@@ -256,11 +256,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _startRefreshTimer();
     _tip.start();
     // Each list read can start a boost: a new payment, a step, a block.
-    ref.listenManual(homeProvider, (_, next) {
+    ref.listenManual(homeProvider, (previous, next) {
       final data = next.value;
       if (data == null || !mounted) return;
       final tip = data.summary.lastConfirmedHeight;
       final now = ref.read(clockProvider)();
+      // A payment that was on its way got into a block, or was cancelled, since the last load:
+      // its notice goes.
+      bool over(List<TxEntry>? txs, String id) =>
+          txs?.any((t) => (t.slateId == id || t.key == id) && (t.status == TxStatus.confirmed || t.status == TxStatus.cancelled)) ??
+          false;
+      final before = previous?.value?.transactions;
+      ref.read(noticeProvider.notifier).dismissArrived((id) => over(data.transactions, id) && !over(before, id));
       final watch = _blockWatch..saw(data.transactions, tip, now: now);
       watch.boostNode(
         ref.read(sessionProvider)?.boosts,
@@ -546,7 +553,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       // An arriving payment stays until closed, in Home's slot; off Home it also passes once.
       // Its own notice: two payments with the same words do not fold into one View.
       stays: event.kind == ListenerEventKind.received,
-      tag: event.kind == ListenerEventKind.received && (event.slateId ?? key) != null ? 'payment-${event.slateId ?? key}' : null,
+      tag: event.kind == ListenerEventKind.received && (event.slateId ?? key) != null ? arrivalNoticeTag(event.slateId ?? key!) : null,
     );
   }
 

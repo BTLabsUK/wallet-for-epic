@@ -173,9 +173,8 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     if (!service.validateMnemonic(phrase: phrase)) {
       problem = _phraseError(l, phrase);
     }
-    // Mainnet starts from a month (January 2025 unless another is chosen), or from block 0 on
-    // Scan from the start; a test network from block 0 unless a height is typed. Null is
-    // block 0, for the wallet and its scan alike.
+    // Mainnet starts from block 0 unless a month is picked; a test network from block 0 unless
+    // a height is typed. Null is block 0, for the wallet and its scan alike.
     final startHeight = _scanStart.start;
     if (problem != null) {
       setState(() => _error = problem);

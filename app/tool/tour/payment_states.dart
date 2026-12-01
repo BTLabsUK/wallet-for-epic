@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Payment details in every state: sent and received, for an invoice, in person, a file and a normal
-// send, each waiting, posted, confirmed and cancelled. Shot ids are `pd-<method>-<direction>-<state>`.
+// send, each waiting, posted, confirmed and cancelled; a send to a link, and one its recipient declined. Shot ids are `pd-<method>-<direction>-<state>`.
 part of '../screenshot_tour_test.dart';
 
 const List<(String, TxStatus)> _pdStates = [
@@ -61,6 +61,38 @@ int _pdCounter = 0;
   );
 }
 
+/// A send to an epic1 link its recipient declined, with the recipient's note (ADR 0072).
+(String, _Start, _Visit) _pdDeclined() => (
+  'pd-link-sent-declined',
+  _Start.home,
+  (t) async {
+    const slate = 'a1b2c3d4-0007-4e5f-8a9b-000000100790';
+    final now = DateTime.now();
+    t.session.transactionsValue.add(
+      fakeTx(
+        id: 790,
+        slateId: slate,
+        kind: TxKind.sentCancelled,
+        status: TxStatus.cancelled,
+        createdAtUnix: now.subtract(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000,
+        amountDebited: _epic(12.5),
+        fee: _epic(0.008),
+        numInputs: 1,
+        numOutputs: 1,
+        epic1Via: Epic1Via.link,
+        receiverDeclinedAtUnix: now.subtract(const Duration(minutes: 30)).millisecondsSinceEpoch ~/ 1000,
+        receiverDeclinedNote: 'Order expired',
+      ),
+    );
+    ProviderScope.containerOf(t.tester.element(find.byType(Navigator).first)).invalidate(homeProvider);
+    await t.frames();
+    await t.push(const TxDetailsScreen(txKey: 's:$slate'));
+    await t.shot('pd-link-sent-declined');
+    t.tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await t.frames();
+  },
+);
+
 final List<(String, _Start, _Visit)> _paymentStates = [
   for (final sent in [true, false]) ...[
     _pdVisit('normal', sent),
@@ -70,4 +102,6 @@ final List<(String, _Start, _Visit)> _paymentStates = [
   ],
   _pdVisit('tor', true, transport: 'tor'),
   _pdVisit('http', false, transport: 'http'),
+  _pdVisit('link', true, via: Epic1Via.link),
+  _pdDeclined(),
 ];

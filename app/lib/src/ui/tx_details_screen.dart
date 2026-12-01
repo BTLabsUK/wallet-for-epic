@@ -38,6 +38,7 @@ import 'finished_not_posted.dart';
 import 'contacts_screen.dart' show ContactEditScreen;
 import 'invoice_request_screen.dart' show IssuedInvoiceBlock;
 import 'invoice_review_screen.dart' show PaidInvoiceBlock;
+import 'invoices_screen.dart' show invoiceMessageLine;
 import 'pairing/pair_check.dart' show CheckWordsScreen;
 import 'pairing/pairing_parts.dart' show PairEdgeNotice;
 import 'sent_from_other_wallet.dart';
@@ -332,6 +333,9 @@ const Key txNextTryKey = ValueKey('tx-next-try');
 const Key txTheirMessageKey = ValueKey('tx-their-message');
 const Key txOwnMessageKey = ValueKey('tx-own-message');
 const Key txPrivateNoteKey = ValueKey('tx-private-note');
+
+/// The recipient's note on a declined send.
+const Key txReceiverNoteKey = ValueKey('tx-receiver-note');
 
 /// Everything known about one transaction, with its note, contact and cancel.
 class TxDetailsScreen extends ConsumerStatefulWidget {
@@ -826,6 +830,8 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     final fee = tx.fee;
     final blockTime = tx.blockTimeUnix;
     final note = tx.note;
+    // The recipient's words on a declined send (ADR 0072): one plain line, never markup.
+    final receiverNote = receiverDeclined(tx) ? invoiceMessageLine(tx.receiverDeclinedNote) : null;
     // The money's side this wallet is on writes "your" message; the other side's is theirs.
     final ownRole = outgoing ? SlateRole.sender : SlateRole.receiver;
     final ownMessage = messageBy(tx.messages, ownRole);
@@ -1052,6 +1058,17 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                   : txExplanation(l, tx, tip, now: now, target: target, mailbox: mailboxName != null, wait: wait, cancelFinal: cancelFinalNow),
               style: KitType.body.copyWith(color: t.text),
             ),
+            // The recipient's own words with its refusal: plain text, never a link.
+            if (receiverNote != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                l.txDetailsReceiverNote(receiverNote),
+                key: txReceiverNoteKey,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: KitType.rowSub.copyWith(color: t.dim),
+              ),
+            ],
             if (rewardBlocks != null) ...[
               const SizedBox(height: 8),
               Text(l.deskTxStepBlocksToGo(rewardBlocks), style: KitType.rowSub.copyWith(color: t.dim)),

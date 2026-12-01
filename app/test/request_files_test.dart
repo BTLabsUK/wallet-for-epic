@@ -254,7 +254,7 @@ void main() {
       expect(find.text(_l.reqFromFileTitle), findsOneWidget);
       expect(find.byKey(requestFileWarnKey), findsOneWidget);
       expect(find.text(_l.reqFromFileWarn), findsOneWidget);
-      expect(find.text(_l.reqFileMessageLabel), findsOneWidget);
+      expect(find.text(_l.invoiceOrderIdLabel), findsOneWidget);
       expect(find.text('Invoice 118, two bags of beans'), findsOneWidget);
       expect(find.text(_l.invoicesCheckEpicbox), findsNothing, reason: 'nothing goes over the relay');
       expect(h.session.paidRequestFiles, isEmpty);

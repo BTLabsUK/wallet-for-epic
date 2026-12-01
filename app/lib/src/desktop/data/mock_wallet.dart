@@ -1074,7 +1074,11 @@ class MockDeskWallet implements DeskWalletApi {
   String network = 'mainnet';
 
   @override
-  Future<void> useNetwork(String network) async => this.network = network;
+  Future<void> useNetwork(String network) async {
+    if (network == this.network) return;
+    this.network = network;
+    _changes.add(null);
+  }
 
   @override
   Future<Tx> finalizeFile(String fileName) => _running(() => _finalize(fileName));
@@ -1406,19 +1410,44 @@ class MockDeskWallet implements DeskWalletApi {
     return true;
   }
 
+  /// The newest payment that arrived ([simulateIncoming]) reaches its confirmations, as the
+  /// network's blocks would. False with none still on its way.
+  bool confirmIncoming() {
+    final i = _txs.indexWhere((t) => t.incoming && !t.coinbase && t.state == TxState.confirming);
+    if (i < 0) return false;
+    final t = _txs[i];
+    _txs[i] = Tx(
+      id: t.id,
+      slateId: t.slateId,
+      direction: t.direction,
+      state: TxState.confirmed,
+      method: t.method,
+      amount: t.amount,
+      fee: t.fee,
+      created: t.created,
+      confirmations: _minConf,
+      counterparty: t.counterparty,
+      contactName: t.contactName,
+      message: t.message,
+    );
+    _changes.add(null);
+    return true;
+  }
+
   /// When set, the next Epicbox send is refused by this mailbox (null: the server of the
   /// recipient's address), with the wait it asks for, as the core reports it
   /// ([WalletError.refusal], [WalletError.retryAfterSecs]). One send only.
   ({String? mailbox, int waitSecs})? refuseNextSend;
 
   /// The Demo panel's "Recipient declines": the newest send still waiting for its recipient
-  /// goes, as the core erases a declined one, and the notice says so. False with none waiting.
-  bool declineSend() {
+  /// goes, as the core erases a declined one, and the notice says so, with the recipient's
+  /// [note] when given. False with none waiting.
+  bool declineSend({String? note}) {
     final i = _txs.indexWhere((t) => !t.incoming && !t.coinbase && t.flow != TxFlow.invoice && t.state == TxState.waitingRecipient);
     if (i < 0) return false;
     final t = _txs.removeAt(i);
     _changes.add(null);
-    _notices.add(InvoiceNotice(InvoiceNoticeKind.sendDeclined, slateId: t.slateId));
+    _notices.add(InvoiceNotice(InvoiceNoticeKind.sendDeclined, slateId: t.slateId, note: note));
     return true;
   }
 
@@ -1760,6 +1789,8 @@ class MockDeskWallet implements DeskWalletApi {
   static const receiveOfferedShotId = 9142;
   static const signedCancelShotId = 9143;
   static const cancelFinalShotId = 9144;
+  static const epic1SentShotId = 9145;
+  static const epic1DeclinedShotId = 9146;
 
   /// For the tour: Anna's Epicbox payment, answered here [ago] (5 minutes: inside the Cancel
   /// hold; 40: Cancel offered), waiting for its sender. Only its own shots add it.
@@ -1780,6 +1811,17 @@ class MockDeskWallet implements DeskWalletApi {
     _txs.insert(
       0,
       Tx(id: id, slateId: 'e3f4a5b6-c7d8-4e9f-8a1b-2c3d4e5f6a7b', direction: TxDirection.sent, state: cancelled ? TxState.cancelled : TxState.posted, method: TxMethod.epicbox, amount: _epic(12.5), fee: 800000, created: DateTime.now().subtract(const Duration(hours: 3)), counterparty: _contacts[0].address, contactName: 'Anna Kowalska', cancellable: !cancelled, notPosted: !cancelled, cancelFinal: cancelled ? true : null, transport: 'epicbox'),
+    );
+  }
+
+  /// For the tour: a send to an epic1 link, confirmed ([id] [epic1SentShotId]), or one its
+  /// recipient declined with a note ([epic1DeclinedShotId]). Only its own shots add it.
+  void addEpic1Shot({required int id}) {
+    if (_txs.any((t) => t.id == id)) return;
+    final declined = id == epic1DeclinedShotId;
+    _txs.insert(
+      0,
+      Tx(id: id, slateId: declined ? 'f4a5b6c7-d8e9-4f0a-9b1c-3d4e5f6a7b8c' : 'a5b6c7d8-e9f0-4a1b-8c2d-4e5f6a7b8c9d', direction: TxDirection.sent, state: declined ? TxState.cancelled : TxState.confirmed, method: TxMethod.file, amount: _epic(1.5), fee: _epic(0.006), created: DateTime.now().subtract(const Duration(hours: 2)), confirmations: declined ? 0 : 120, height: declined ? null : mockTip - 119, message: declined ? null : 'Epic Fishing Trip', epic1Via: Epic1Via.link, sealed: true, receiverDeclined: declined, receiverDeclinedNote: declined ? 'Order expired' : null),
     );
   }
 

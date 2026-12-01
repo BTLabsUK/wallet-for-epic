@@ -49,6 +49,7 @@ Widget deskScanStart(BuildContext context, ScanStart s) {
           ),
         ],
       ),
+      if (s.tip) ...[SizedBox(height: Sp.x1), Text(l.scanStartTip, key: ScanStart.tipKey, style: ts.small)],
       if (s.picks)
         ExpandFade(
           open: c.open,
@@ -75,9 +76,11 @@ Widget deskScanStart(BuildContext context, ScanStart s) {
                 ],
                 if (s.byMonth)
                   EStartDate(
-                    date: c.month.firstDay,
+                    date: c.month?.firstDay,
                     semanticsId: ids.month,
-                    onChanged: (d) => c.pickMonth(d == null ? defaultStartMonth : StartMonth.of(d)),
+                    onChanged: (d) {
+                      if (d != null) c.pickMonth(StartMonth.of(d));
+                    },
                   )
                 else
                   ConstrainedBox(

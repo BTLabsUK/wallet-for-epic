@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /// Where a restore or a recheck starts scanning, picked as a month (the owner, 2026-11-01): the
-/// year and the month the wallet was made, no day. The scan starts from the first of that
+/// year and the month the wallet was made, no day. Nothing picked is the start of the chain,
+/// block 0 (the owner, 2026-12-01: no default month). The scan starts from the first of that
 /// month, less the margin [mainnetHeightForDate] keeps. The phone's picker (`ui/month_picker.dart`)
 /// and the desktop's (`desktop/widgets/start_date.dart`) share this file: the months offered,
 /// the month a picker opens on, the warning rule and the height a month maps to.
@@ -73,10 +74,6 @@ class StartMonth implements Comparable<StartMonth> {
 
 /// The first month a wallet can have been made in: September 2019, block 1's.
 final StartMonth firstStartMonth = StartMonth.of(mainnetFirstDay);
-
-/// Where a restore, and a Recheck balance with a start, scan from on mainnet unless the user
-/// chooses (the owner, 2026-11-03): January 2025. "Scan from the start" is block 0.
-const StartMonth defaultStartMonth = StartMonth(2025, 1);
 
 /// The years a picker offers, oldest first: 2019 to [now]'s.
 List<int> startYears(DateTime now) => [for (var y = firstStartMonth.year; y <= now.year; y++) y];

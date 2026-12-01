@@ -8,6 +8,8 @@
   "deskInvNoticeUnknownAnswer": "Eine Antwort auf eine Zahlung, die dieses Gerät nicht gesendet hat, ist eingetroffen. Sie bleibt einen Tag auf dem Epicbox-Server: Öffnen Sie diese Wallet auf dem anderen Gerät, um sie abzuschließen.",
   "deskInvNoticeReceiveSuperseded": "Ein anderes Gerät mit dieser Wallet hat eine Zahlung empfangen, die auch dieses Gerät gerade empfangen hat. Mit „Guthaben neu prüfen“ erscheint sie hier.",
   "deskInvNoticeSendDeclined": "Die Coins sind wieder im Guthaben. Der Empfänger hat die Zahlung abgelehnt.",
+  "deskInvNoticeSendDeclinedTitle": "Zahlung vom Empfänger abgelehnt",
+  "deskInvNoticeSendDeclinedNote": "Notiz des Empfängers: „{note}“. Die Coins sind wieder im Guthaben.",
   "deskInvNoticePaymentRefused": "Eine eingehende Zahlung wurde abgewiesen: Diese Wallet hat zu viele Zahlungen, die noch auf den Abschluss durch die Absender warten. Sie kann erneut gesendet werden, sobald einige davon abgeschlossen sind.",
   "deskInvNoticePaymentRefusedSender": "Eine eingehende Zahlung wurde abgewiesen: Zu viele Zahlungen desselben Absenders warten noch auf diesen Absender. Sie kann erneut gesendet werden, sobald einige davon abgeschlossen sind.",
   "deskInvNoticePaymentRefusedFrom": "Eine Zahlung von {who} wurde abgewiesen: Diese Wallet hat zu viele Zahlungen, die noch auf den Abschluss durch die Absender warten. Sie kann erneut gesendet werden, sobald einige davon abgeschlossen sind.",

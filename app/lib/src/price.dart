@@ -14,6 +14,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app_log.dart';
 import 'advanced.dart' show NetworkMode;
 import 'amount.dart';
+import 'history/payment_rate_note.dart' show noPaymentRate, paymentRateNow;
+import 'models.dart' show PaymentRate;
 import 'net/http.dart';
 import 'net/tor_switch.dart';
 import 'providers.dart';
@@ -208,6 +210,12 @@ class PriceNotifier extends AsyncNotifier<double?> {
   /// When a price was last asked for.
   DateTime? _askedAt;
 
+  /// When each currency's [_cache] price was last fetched, for [pricedAt].
+  final Map<String, DateTime> _pricedAt = {};
+
+  /// When the price held for [currency] was fetched; null when none has been.
+  DateTime? pricedAt(String currency) => _pricedAt[currency];
+
   @override
   Future<double?> build() async {
     // settings.toml's `[online] price` off, or no source in app-config.toml: no price.
@@ -258,7 +266,10 @@ class PriceNotifier extends AsyncNotifier<double?> {
   Future<double?> _fetch(String currency) async {
     _askedAt = ref.read(clockProvider)();
     final fresh = await ref.read(priceSourceProvider).price(currency);
-    if (fresh != null) _cache[currency] = fresh;
+    if (fresh != null) {
+      _cache[currency] = fresh;
+      _pricedAt[currency] = ref.read(clockProvider)();
+    }
     return fresh ?? _cache[currency];
   }
 
@@ -267,6 +278,24 @@ class PriceNotifier extends AsyncNotifier<double?> {
     if (ref.mounted) state = AsyncData(value);
   }
 }
+
+/// Gives [paymentRateNow] the price the app shows: the one it has, in the currency it shows, and
+/// only when the app already asks for prices (nothing is fetched on its account). Watched by
+/// the app's root.
+final paymentRateFeedProvider = Provider<void>((ref) {
+  paymentRateNow = () {
+    if (!ref.exists(priceProvider)) return null;
+    final price = ref.read(priceProvider);
+    final choice = ref.read(fiatChoiceProvider).value;
+    // A price still loading after a currency change is the old currency's.
+    if (price.isLoading || choice == null || !choice.show) return null;
+    final value = price.value;
+    final at = ref.read(priceProvider.notifier).pricedAt(choice.currency);
+    if (value == null || at == null) return null;
+    return PaymentRate(price: value, currency: choice.currency, atUnix: at.millisecondsSinceEpoch ~/ 1000);
+  };
+  ref.onDispose(() => paymentRateNow = noPaymentRate);
+});
 
 /// `12.34 USD` for [amount] atomic units at [price] per EPIC, a no-break space before the code
 /// ([withUnit]). Bitcoin gets 8 decimals.

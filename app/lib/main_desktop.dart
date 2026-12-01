@@ -307,7 +307,8 @@ Future<List<Override>> deskOverrides() async {
       deskNodeProvider.overrideWith((ref) {
         final node = LepicDeskNode(
           ref,
-          chain: wallet.preset.chain,
+          // The chain of now: a dev build may switch network on Welcome after this is first read.
+          chain: ref.watch(deskChainProvider),
           onDecision: (d) => wallet.applyNodeFallback(usePublic: d.action == FallbackAction.usePublic, publicUrl: d.nodeUrl),
         );
         wallet.nodeWhileSyncing = node.nodeWhileSyncing;

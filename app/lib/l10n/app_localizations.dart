@@ -1183,6 +1183,18 @@ abstract class AppLocalizations {
   /// **'The recipient declined this payment. It was cancelled; the balance has not changed.'**
   String get txDetailsReceiverDeclined;
 
+  /// Payment details, under the status of a payment the recipient declined: the short note the recipient's wallet sent with the refusal. Unchecked plain text.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipient\'s note: “{note}”'**
+  String txDetailsReceiverNote(String note);
+
+  /// Label of the text a shop or contact put in a payment request or checkout, seen by the payer. Shops put their order or payment ID there.
+  ///
+  /// In en, this message translates to:
+  /// **'Order / Payment ID'**
+  String get invoiceOrderIdLabel;
+
   /// Transaction status (phone list, badge, desktop Activity) of an incoming payment whose sender reported that it cancelled it. Uses the same 'Cancelled' word as the plain cancelled status.
   ///
   /// In en, this message translates to:
@@ -2244,12 +2256,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{service} asks you to pay'**
   String invoiceReviewAsks(String service);
-
-  /// Label above the one line of text the contact put in its invoice. {name} is the contact.
-  ///
-  /// In en, this message translates to:
-  /// **'Message from {name}'**
-  String invoiceReviewMessageLabel(String name);
 
   /// Main button of the invoice review screen; it asks for the PIN, then pays.
   ///
@@ -18721,6 +18727,12 @@ abstract class AppLocalizations {
   /// **'Only coins from this point on are found. An earlier start finds older coins and takes longer.'**
   String get scanStartInfo;
 
+  /// Tip under the scan-start line or the Wallet created row while the scan starts from the chain's first block (the default): picking the month the wallet was made makes the scan shorter.
+  ///
+  /// In en, this message translates to:
+  /// **'A newer wallet scans faster from the month it was created.'**
+  String get scanStartTip;
+
   /// Label of the one field at the top of the Node sheet: it starts empty, filters the list while typed in, and adds an address that is not listed.
   ///
   /// In en, this message translates to:
@@ -21727,12 +21739,6 @@ abstract class AppLocalizations {
   /// **'Nothing says who made this invoice. Pay it only if you expected it from someone you know.'**
   String get reqFromFileWarn;
 
-  /// Review of a payment request opened from a file: label of the message the file carries (unchecked text).
-  ///
-  /// In en, this message translates to:
-  /// **'Message in the file'**
-  String get reqFileMessageLabel;
-
   /// Review of a payment request opened from a file: the main button; it asks for the PIN, pays and saves the answer file.
   ///
   /// In en, this message translates to:
@@ -22104,12 +22110,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not from a paired contact. Nothing in the code says who made it: pay only the person or shop in front of you, and check the amount.'**
   String get reqFromQrWarn;
-
-  /// Label of the merchant's note on a scanned request.
-  ///
-  /// In en, this message translates to:
-  /// **'Message in the code'**
-  String get reqQrMessageLabel;
 
   /// Customer's approve button for a scanned request.
   ///
@@ -33181,12 +33181,6 @@ abstract class AppLocalizations {
   /// **'Network fee'**
   String get deskCoNetworkFee;
 
-  /// Label of the shop's message in the request.
-  ///
-  /// In en, this message translates to:
-  /// **'Message'**
-  String get deskCoMessage;
-
   /// How long the request can still be approved; count is minutes.
   ///
   /// In en, this message translates to:
@@ -33882,6 +33876,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancelled · coins returned'**
   String get deskTxStatusCancelledReturned;
+
+  /// Warning notice title (desktop and phone), shown over deskInvNoticeSendDeclinedNote: the recipient declined a payment this wallet sent and gave a note with the refusal. Without a note the notice is deskInvNoticeSendDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment declined by the recipient'**
+  String get deskInvNoticeSendDeclinedTitle;
+
+  /// Warning notice detail (desktop and phone), under deskInvNoticeSendDeclinedTitle: the short note the recipient's wallet sent with its refusal (for example a shop's payment check), then that the coins came back. The wallet removed the payment, so nothing in Activity shows it. Unchecked plain text; the same words as txDetailsReceiverNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Recipient\'s note: “{note}”. The coins are back in the balance.'**
+  String deskInvNoticeSendDeclinedNote(String note);
 }
 
 class _AppLocalizationsDelegate

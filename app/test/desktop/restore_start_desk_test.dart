@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-// Restore's start on the desktop: January 2025 on mainnet unless the user picks another month
-// or a height, and "Scan from the start" passes no start height.
+// Restore's start on the desktop: the start of the chain (no start height) unless the user
+// picks the month the wallet was made or a height; "Scan from the start" goes back to it.
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/state.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/restore_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/motion.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
-import 'package:epic_wallet/src/start_month.dart' show defaultStartMonth;
+import 'package:epic_wallet/src/desktop/widgets/kit.dart' show EStartMonthField, EStartMonthPicker;
+import 'package:epic_wallet/src/start_month.dart' show StartMonth;
 import 'package:epic_wallet/src/ui/scan_start.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -73,30 +75,52 @@ Future<void> _end(WidgetTester tester) async {
 void main() {
   setUpAll(initializeDateFormatting);
 
-  testWidgets('mainnet restores from January 2025 by default', (tester) async {
+  testWidgets('mainnet restores from the start by default, with the tip', (tester) async {
     final api = await _pump(tester);
     await _toAccount(tester);
-    expect(find.text(_l.restoreScanningFrom('January 2025')), findsOneWidget);
+    expect(find.text(_l.restoreScanningFromStart), findsOneWidget);
+    expect(find.text(_l.scanStartTip), findsOneWidget);
     expect(find.byKey(ScanStart.changeKey), findsOneWidget);
     expect(find.byKey(ScanStart.infoKey), findsOneWidget);
-    expect(find.byKey(ScanStart.fromStartKey), findsNothing, reason: 'inside the info popover');
-    await _restore(tester);
-    expect(api.restoreStartHeight, defaultStartMonth.height);
-    await _end(tester);
-  });
-
-  testWidgets('Scan from the start restores with no start height', (tester) async {
-    final api = await _pump(tester);
-    await _toAccount(tester);
     await tester.tap(find.byKey(ScanStart.infoKey));
     await _wait(tester, 300);
     expect(find.text(_l.scanStartInfo), findsOneWidget);
+    expect(find.byKey(ScanStart.fromStartKey), findsNothing, reason: 'already from the start');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _wait(tester, 300);
+    await _restore(tester);
+    expect(api.restoreStartHeight, isNull);
+    await _end(tester);
+  });
+
+  testWidgets('a picked month is the start, and Scan from the start goes back', (tester) async {
+    final api = await _pump(tester);
+    await _toAccount(tester);
+    await tester.ensureVisible(find.byKey(ScanStart.changeKey));
+    await tester.tap(find.byKey(ScanStart.changeKey));
+    await _wait(tester, 1200);
+    await tester.ensureVisible(find.byKey(EStartMonthField.fieldKey));
+    await tester.tap(find.byKey(EStartMonthField.fieldKey));
+    await _wait(tester, 600);
+    // Nothing chosen: the popover opens on the first year.
+    expect(find.text('2019'), findsOneWidget);
+    await tester.tap(find.byKey(EStartMonthPicker.monthKey(const StartMonth(2019, 11))));
+    await _wait(tester, 600);
+    expect(find.text(_l.restoreScanningFrom('November 2019')), findsOneWidget);
+    expect(find.text(_l.scanStartTip), findsNothing);
+    await tester.tap(find.byKey(ScanStart.infoKey));
+    await _wait(tester, 300);
     await tester.tap(find.byKey(ScanStart.fromStartKey));
     await _wait(tester, 300);
     expect(find.text(_l.restoreScanningFromStart), findsOneWidget);
-    expect(find.byKey(ScanStart.changeKey), findsOneWidget, reason: 'the way back to a month');
+    await tester.tap(find.byKey(ScanStart.changeKey));
+    await _wait(tester, 1200);
+    await tester.tap(find.byKey(EStartMonthField.fieldKey));
+    await _wait(tester, 600);
+    await tester.tap(find.byKey(EStartMonthPicker.monthKey(const StartMonth(2019, 11))));
+    await _wait(tester, 600);
     await _restore(tester);
-    expect(api.restoreStartHeight, isNull);
+    expect(api.restoreStartHeight, const StartMonth(2019, 11).height);
     await _end(tester);
   });
 

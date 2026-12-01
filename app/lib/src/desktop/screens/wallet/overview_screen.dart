@@ -606,8 +606,9 @@ class _BalancePanel extends ConsumerWidget {
       if (empty)
         EButton.primary(semanticsId: TrustIds.navReceive, label: l.deskOvReceiveEpic, icon: EIcons.receive, onPressed: () => nav.go(DeskRoute.receive))
       else ...[
-        // Send is the one main action here; it and Receive carry the ids the tabs had.
-        EButton.primary(semanticsId: TrustIds.navSend, label: l.deskOvSend, icon: EIcons.send, onPressed: sendBlocked ? null : () => nav.go(DeskRoute.send)),
+        // Send, Receive, Request and Scan are peers, all outlined: none is more urgent than
+        // another. Send and Receive carry the ids the tabs had.
+        EButton(semanticsId: TrustIds.navSend, label: l.deskOvSend, icon: EIcons.send, onPressed: sendBlocked ? null : () => nav.go(DeskRoute.send)),
         EButton(semanticsId: TrustIds.navReceive, label: l.deskOvReceive, icon: EIcons.receive, onPressed: () => nav.go(DeskRoute.receive)),
         if (ref.watch(deskInvoicesShownProvider)) EButton(key: const ValueKey('home-request'), label: l.deskOvRequest, icon: EIcons.request, onPressed: () => nav.go(DeskRoute.invoiceIssue)),
         // Scan reads any code and opens it like a link; greyed out with no camera.

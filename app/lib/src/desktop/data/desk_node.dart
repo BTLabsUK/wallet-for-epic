@@ -24,6 +24,7 @@ import '../../providers.dart' show secretStoreProvider;
 import '../../relay_directory.dart' show NodeHealthState, NetworkStatus;
 import '../../secret_store_api.dart' show MemorySecretStore;
 import '../screens/settings/prefs.dart' show settingsPrefsProvider;
+import 'state.dart' show deskApiProvider;
 import 'own_node.dart';
 import '../../settings_file/host_settings.dart' show appConfig;
 
@@ -179,6 +180,21 @@ final deskNodeInfoProvider = FutureProvider.autoDispose.family<NodeInfo, String>
   final mine = ref.watch(settingsPrefsProvider.select((p) => p.mineNodes.contains(url)));
   return ref.watch(deskNodeProvider).nodeInfo(url, mine: mine);
 });
+
+/// The chain the wallet is on now. A dev build switches it on Welcome ([DeskWalletApi.useNetwork])
+/// after the node layer was first read, so [deskNodeProvider] follows this, not the chain at start.
+final deskChainProvider = NotifierProvider<DeskChain, Chain>(DeskChain.new);
+
+class DeskChain extends Notifier<Chain> {
+  @override
+  Chain build() {
+    final api = ref.watch(deskApiProvider);
+    Chain now() => Chain.values.firstWhere((c) => c.name == api.network, orElse: () => Chain.mainnet);
+    final sub = api.changes().listen((_) => state = now());
+    ref.onDispose(sub.cancel);
+    return now();
+  }
+}
 
 /// Whether an owner secret is stored for a node URL.
 final deskOwnerSecretProvider = FutureProvider.autoDispose.family<bool, String>((ref, url) => ref.watch(deskNodeProvider).hasOwnerSecret(url));

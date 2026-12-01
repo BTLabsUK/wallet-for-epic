@@ -498,7 +498,7 @@ enum InvoiceNoticeKind {
 
 @immutable
 class InvoiceNotice {
-  const InvoiceNotice(this.kind, {required this.slateId, this.who = '', this.amount = 0});
+  const InvoiceNotice(this.kind, {required this.slateId, this.who = '', this.amount = 0, this.note});
 
   final InvoiceNoticeKind kind;
   final String slateId;
@@ -506,6 +506,10 @@ class InvoiceNotice {
   /// The payer (contact name or short address) or the service (the user's label).
   final String who;
   final int amount;
+
+  /// For [InvoiceNoticeKind.sendDeclined]: the recipient's note with its refusal, raw, when it
+  /// gave one. Untrusted text: the toast shows it through [cleanInvoiceText].
+  final String? note;
 }
 
 /// Why an invoice call failed, for the screen to word ([InvoiceError]).

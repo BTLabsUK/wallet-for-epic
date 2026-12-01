@@ -11,7 +11,7 @@ import 'announcements/announcements_service.dart' show announcementsProvider;
 import 'connection_state.dart';
 import 'l10n.dart';
 import 'node_failover_phone.dart';
-import 'price.dart' show priceProvider;
+import 'price.dart' show paymentRateFeedProvider, priceProvider;
 import 'relay_switch_providers.dart' show relayDrainWatchProvider, relaySwitchProvider;
 import 'providers.dart';
 import 'restore_scan.dart';
@@ -84,6 +84,8 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     // Alive for the app's life: BT Labs' signed announcements, fetched on schedule while the
     // switch in Settings › Advanced is on (announcements/announcements_service.dart).
     ref.listenManual(announcementsProvider, (_, _) {});
+    // Alive for the app's life: gives the shown price to the History CSV's fiat columns (price.dart).
+    ref.listenManual(paymentRateFeedProvider, (_, _) {});
     // Alive for the app's life: a send waiting for its answer keeps the app running in the
     // background and is collected on return (send_wait.dart). The away auto-lock still locks
     // on time; it hands the session to the send wait, which collects until the payment ends.

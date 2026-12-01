@@ -35,6 +35,7 @@ class KitSegmented<T> extends StatelessWidget {
 
   static const double _pad = 3;
   static const double _hit = 48;
+  static const double _inset = 4;
 
   @override
   Widget build(BuildContext context) {
@@ -75,11 +76,15 @@ class KitSegmented<T> extends StatelessWidget {
                                     boxShadow: [BoxShadow(color: t.bg.withValues(alpha: 0.4), blurRadius: 2, offset: const Offset(0, 1))],
                                   )
                                 : null,
-                            child: Text(
-                              s.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: KitType.pill.copyWith(fontSize: 13.5, color: s.value == value ? t.text : t.dim),
+                            padding: const EdgeInsets.symmetric(horizontal: _inset),
+                            // A long label (Russian on a 360 phone) shrinks to its segment whole.
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                s.label,
+                                maxLines: 1,
+                                style: KitType.pill.copyWith(fontSize: 13.5, color: s.value == value ? t.text : t.dim),
+                              ),
                             ),
                           ),
                         ),

@@ -15,7 +15,7 @@ import '../../settings_file/host_settings.dart' show appConfig;
 import '../../stale_open.dart';
 import '../desk_l10n.dart';
 import '../data/desk_update.dart' show deskAppVersion, deskUpdateAutoProvider, deskUpdateProvider;
-import '../../ui/notices.dart' show NoticeLevel, noticeProvider;
+import '../../ui/notices.dart' show NoticeLevel, arrivalNoticeTag, noticeProvider;
 import '../../wallet/wallet_notice.dart' show NoticeCertainty, NoticeTone, WalletNoticeKind, noticeTone;
 import '../../notice_digest.dart' show DigestPlace, HeldNotice, NoticeDigest, raiseNotice;
 import '../../notice_digest_text.dart';
@@ -26,6 +26,7 @@ import '../data/listing_wind_down_state.dart' show deskListingWindDownProvider;
 import '../../devices/device_service.dart' show DeviceSyncTrigger;
 import '../data/pairing_state.dart' show deskPairingsProvider, deskPairingCall, deskInvoicesShownProvider, deskKeysBackProvider, deskNoticeDigestsProvider, deskPairingApiProvider, deskPairingEventsProvider, deskPairsProvider;
 import '../data/invoice_state.dart' show InvoiceNotice, InvoiceNoticeKind, deskInvoiceBadgeProvider, deskInvoiceNoticesProvider;
+import '../data/invoices.dart' show cleanInvoiceText, invoiceLineMaxChars;
 import '../screens/invoices/proto_panel.dart' show ProtoButton;
 import '../screens/pairing/pair_screens.dart' show deskOpenPairingText, showDeskCheckWords;
 import '../screens/pairing/relay_move_dialog.dart' show deskAskRelayMove;
@@ -419,7 +420,7 @@ class _DeskShellState extends ConsumerState<DeskShell> {
       event: true,
       persistent: true,
       announce: true,
-      tag: payment == null ? null : 'payment-$payment',
+      tag: payment == null ? null : arrivalNoticeTag(payment),
       action: (label: l.homeNoticeView, run: () => _openIncoming(txId)),
     );
     final window = ref.read(deskWindowProvider);
@@ -446,6 +447,17 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     ref.listen(deskIncomingProvider, (_, next) {
       final p = next.value;
       if (p != null && mounted) unawaited(_incomingNotice(context, p));
+    });
+    // A payment that was on its way got into a block, or was cancelled, since the last load: its
+    // notice goes.
+    ref.listen(deskProvider.select((s) => s.txs), (before, txs) {
+      if (txs == null) return;
+      bool over(List<Tx>? list, String id) =>
+          list?.any(
+            (t) => (t.slateId == id || '${t.id}' == id) && (t.confirmations > 0 || t.state == TxState.confirmed || t.state == TxState.cancelled),
+          ) ??
+          false;
+      ref.read(noticeProvider.notifier).dismissArrived((id) => over(txs, id) && !over(before, id));
     });
     // What the pairing engine found (RFC 10.4), as a toast; the screens that wait open the
     // words check themselves, Pending invites keeps the rest.
@@ -588,6 +600,18 @@ ETone eToneOf(NoticeTone tone) => switch (tone) {
 /// until the chain confirms the payment.
 void _invoiceToast(BuildContext context, InvoiceNotice n) {
   final l = context.l10n;
+  // The recipient's own words with a declined send (ADR 0072): one plain line, never a link.
+  final note = n.kind == InvoiceNoticeKind.sendDeclined ? cleanInvoiceText(n.note, max: invoiceLineMaxChars) : '';
+  if (note.isNotEmpty) {
+    showEToast(
+      context,
+      l.deskInvNoticeSendDeclinedTitle,
+      text: l.deskInvNoticeSendDeclinedNote(note),
+      tone: eToneOf(noticeTone(WalletNoticeKind.paymentDeclined, NoticeCertainty.reported)),
+      event: true,
+    );
+    return;
+  }
   final (text, kind) = switch (n.kind) {
     InvoiceNoticeKind.paid => (l.deskInvNoticePaid(n.who, formatEpicL(l, n.amount)), WalletNoticeKind.issuerPaid),
     InvoiceNoticeKind.declined => (l.deskInvNoticeDeclined(n.who), WalletNoticeKind.issuerDeclined),

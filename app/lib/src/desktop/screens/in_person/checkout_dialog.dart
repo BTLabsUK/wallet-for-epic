@@ -313,7 +313,7 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
           EFacts([
             (l.deskCoAmount, Text(amount(info.amount), style: ts.body)),
             if (fee != null) (l.deskCoNetworkFee, Text(amount(fee), style: ts.body)),
-            if (message != null && message.isNotEmpty) (l.deskCoMessage, Text(message, style: ts.body)),
+            if (message != null && message.isNotEmpty) (l.invoiceOrderIdLabel, Text(message, style: ts.body)),
           ]),
           if (minutes != null) ...[SizedBox(height: Sp.x3), Text(l.deskCoExpiresIn(minutes), style: ts.bodyDim)],
           if (host != null) ...[SizedBox(height: Sp.x1), Text(l.deskCoAnswerGoesTo(host), style: ts.bodyDim)],

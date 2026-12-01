@@ -219,7 +219,15 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
         // The wallet erased the send, so no row is left to word it. Only the wallet that made
         // the send says so; its linked device reads the list.
         hold(HeldKind.cancelled);
-        if (n.source == NoticeSource.counterparty) view(l.deskInvNoticeSendDeclined, null);
+        if (n.source != NoticeSource.counterparty) break;
+        // The receiver's own words with its refusal (ADR 0072), when it gave any: one plain
+        // line under a title, never a link. The event is the only place they arrive.
+        final note = invoiceMessageLine(n.declinedNote);
+        if (note == null) {
+          view(l.deskInvNoticeSendDeclined, null);
+        } else {
+          notices.show(l.deskInvNoticeSendDeclinedNote(note), title: l.deskInvNoticeSendDeclinedTitle, level: level, event: true);
+        }
       // Nothing was stored, so no row words it. The session tells each slate once.
       // The sender by name when the transport names one: the contact, else the short address.
       case WalletNoticeKind.paymentRefused:

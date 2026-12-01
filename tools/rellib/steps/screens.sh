@@ -25,7 +25,7 @@ t0=$(date +%s)
 
 # What the screens are made of: the app (screens, assets, translations, the tours in app/tool),
 # the catalogue tools, the toolchain pins.
-paths=(app tools/screens.sh tools/screens.py tools/screens_index.html tools/env.sh
+paths=(app tools/screens.sh tools/shots_clock.c tools/screens.py tools/screens_index.html tools/env.sh
        tools/lepic.rev tools/lepic-flutter.rev scripts/linux/flutter.version)
 key="$(for p in "${paths[@]}"; do
          printf '%s %s\n' "$p" "$(git -C "$src" rev-parse -q --verify "$commit:$p" 2>/dev/null || echo none)"

@@ -7,7 +7,6 @@
   "deskCoCaution": "Этот запрос не доказывает, какой сайт его создал. Подтверждайте, только если вы сами начали эту оплату.",
   "deskCoAmount": "Сумма",
   "deskCoNetworkFee": "Комиссия сети",
-  "deskCoMessage": "Сообщение",
   "deskCoExpiresIn": "{count, plural, one{Истекает примерно через {count} минуту} few{Истекает примерно через {count} минуты} many{Истекает примерно через {count} минут} other{Истекает примерно через {count} минуты}}",
   "deskCoAnswerGoesTo": "Ответ уйдёт на {host}",
   "deskCoShopCompletes": "Магазин завершит оплату. Теперь можно закрыть кошелёк.",
