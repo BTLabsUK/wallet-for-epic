@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderShiftedBox, BoxParentData;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 
 import '../desk_l10n.dart';
 import '../../ui/theme/brand.dart' show EpicMark;
-import '../../ui/theme/lattice.dart' show HexMeshPainter, latticeCellDesktop, meshAlpha, meshFocusDesktop, meshReachDesktop;
-import '../../ui/theme/protocol.dart' show CornerTicksPainter, GridFieldPainter;
+import '../../ui/theme/lattice.dart' show HexFade, HexPainter, hexCellDesktop;
+import '../../ui/theme/protocol.dart' show CornerTicksPainter;
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
 import 'dialogs.dart' show EKeyHint;
@@ -39,7 +39,6 @@ class EPage extends StatelessWidget {
     this.titleTrailing,
     this.sideHead,
     this.footer,
-    this.fill,
     this.header = true,
   });
 
@@ -47,10 +46,6 @@ class EPage extends StatelessWidget {
 
   /// The top bar with the title, Back and the actions.
   final bool header;
-
-  /// Fills the room the scrolling content leaves under it, inside the gutters (a quiet
-  /// graphic). Scrolling pages only; nothing when the content is taller than the page.
-  final Widget? fill;
 
   /// Pinned under the scrolling content, full width (a narrow form's main action).
   final Widget? footer;
@@ -139,20 +134,7 @@ class EPage extends StatelessWidget {
             ),
           ),
         Expanded(
-          child: scroll && fill != null
-              ? CustomScrollView(
-                  slivers: [
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(pad, top, pad, 0),
-                      sliver: SliverToBoxAdapter(child: body),
-                    ),
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Padding(padding: EdgeInsets.fromLTRB(pad, 0, pad, pad), child: fill),
-                    ),
-                  ],
-                )
-              : scroll
+          child: scroll
               ? SingleChildScrollView(padding: EdgeInsets.fromLTRB(pad, top, pad, pad), child: body)
               : Padding(padding: EdgeInsets.fromLTRB(pad, top, pad, pad), child: body),
         ),
@@ -199,14 +181,11 @@ class _BackButton extends StatelessWidget {
 }
 
 /// The full-window backdrop of the screens that open the app: a pool of accent light at the
-/// top and a measurement grid fading out.
+/// top under the hex ([EBackdrop]).
 class EHeroScreen extends StatelessWidget {
-  const EHeroScreen({super.key, required this.child, this.topAnchored = false, this.mesh = false});
+  const EHeroScreen({super.key, required this.child, this.topAnchored = false});
 
   final Widget child;
-
-  /// The first-run ground ([EBackdrop.mesh]).
-  final bool mesh;
 
   /// The content starts at one height from the top whatever its length, instead of being
   /// centred: for a screen whose states differ in height (Unlock's form, its missing-folder
@@ -223,7 +202,6 @@ class EHeroScreen extends StatelessWidget {
     // Centred (or anchored) in the room the screen has, above the status bar; a screen
     // taller than that scrolls.
     return EBackdrop(
-      mesh: mesh,
       child: LayoutBuilder(
         builder: (context, box) => SingleChildScrollView(
           child: topAnchored
@@ -295,16 +273,12 @@ class _RenderTopInset extends RenderShiftedBox {
   }
 }
 
-/// The ground of the screens before a wallet is open: a pool of accent light at the top and a
-/// measurement grid fading out, under [child].
+/// The ground of the screens before a wallet is open: a pool of accent light at the top and
+/// the hex over it, as behind the wallet's pages ([DeskBackdrop]), under [child].
 class EBackdrop extends StatelessWidget {
-  const EBackdrop({super.key, required this.child, this.mesh = false});
+  const EBackdrop({super.key, required this.child});
 
   final Widget child;
-
-  /// The first-run ground: the faint hex mesh on the right of the window in place of the
-  /// grid. Welcome and the steps that follow it (create, restore, import, their progress).
-  final bool mesh;
 
   @override
   Widget build(BuildContext context) {
@@ -324,55 +298,16 @@ class EBackdrop extends StatelessWidget {
               ),
             ),
           ),
-          if (mesh)
-            Positioned.fill(
-              child: CustomPaint(
-                painter: HexMeshPainter(
-                  color: c.text.withValues(alpha: meshAlpha(dark: Theme.of(context).brightness == Brightness.dark)),
-                  cell: latticeCellDesktop.u,
-                  focus: meshFocusDesktop,
-                  reach: meshReachDesktop,
-                ),
-              ),
-            )
-          else
-            Positioned.fill(
-              child: ShaderMask(
-                shaderCallback: (r) => const RadialGradient(
-                  center: Alignment(0, -0.6),
-                  radius: 0.8,
-                  colors: [Colors.white, Colors.transparent],
-                ).createShader(r),
-                child: CustomPaint(painter: _Grid(c.grid.withValues(alpha: c.grid.a * 1.4))),
-              ),
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: CustomPaint(painter: HexPainter(color: context.deskHex, cell: hexCellDesktop.u, fade: HexFade.out)),
             ),
+          ),
           Positioned.fill(child: child),
         ],
       ),
     );
   }
-}
-
-class _Grid extends CustomPainter {
-  const _Grid(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = color
-      ..strokeWidth = 1;
-    for (var x = 0.0; x <= size.width; x += 32.u) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), p);
-    }
-    for (var y = 0.0; y <= size.height; y += 32.u) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Grid old) => old.color != color;
 }
 
 /// The Epic mark on a ticked tile with a soft glow.
@@ -402,7 +337,6 @@ class EGlyphTile extends StatelessWidget {
           boxShadow: risk ? null : [BoxShadow(color: c.glow.withValues(alpha: c.glow.a * 0.7), blurRadius: 36.u, spreadRadius: -8.u)],
         ),
         child: CustomPaint(
-          painter: GridFieldPainter(c.grid.withValues(alpha: c.grid.a * 2), step: size / 6),
           foregroundPainter: CornerTicksPainter(risk ? c.lineStrong : c.tick, length: size / 9),
           child: Center(
             child: icon != null
@@ -631,7 +565,6 @@ class EOnbFrame extends StatelessWidget {
       },
     );
     final page = EBackdrop(
-      mesh: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [bar, Expanded(child: stage)],

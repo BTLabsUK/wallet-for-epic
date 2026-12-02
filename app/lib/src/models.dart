@@ -9,9 +9,12 @@ import 'dart:typed_data';
 
 import 'package:characters/characters.dart';
 
+import 'chain.dart';
 import 'contact_label.dart';
 import 'history/domain_check_book.dart' show CheckoutMark, DomainStatus;
 import 'recipient.dart';
+
+export 'chain.dart';
 
 /// Why a payment was cancelled.
 enum CancelReason {
@@ -138,9 +141,6 @@ enum RelayCancel {
   /// This relay cannot cancel payments.
   unsupported,
 }
-
-/// Which Epic chain the wallet talks to. Selects consensus parameters and default ports.
-enum Chain { mainnet, floonet, usernet }
 
 /// An address book entry: a name and at most one address of each kind (RFC 0002 17.2): an
 /// Epicbox address, a Link · HTTP address (a wallet URL) and a Link · Tor address (an onion),
@@ -3357,6 +3357,18 @@ enum IssuedInvoiceState {
   expired,
 }
 
+/// How this phone shared a request for anyone when it made it ([IssuedInvoice.shared]).
+enum RequestShared {
+  /// Shown as an In Person code; the answer comes back as a code to scan.
+  qr,
+
+  /// Saved as a payment file; the answer comes back as a file.
+  file;
+
+  /// Read from the wallet's meta: null for anything else.
+  static RequestShared? fromStored(String? s) => values.where((v) => v.name == s).firstOrNull;
+}
+
 /// An invoice this wallet issued: a request to the payer at [payerAddress], their invoice
 /// address, to pay [amount]. Its payment arrives on the wallet's payments address. Nothing
 /// about it ever pays from this wallet.
@@ -3383,6 +3395,10 @@ class IssuedInvoice {
   final DateTime expiresAt;
   final IssuedInvoiceState state;
 
+  /// How a request for anyone went out, as this phone recorded it when it made it. Null for one
+  /// made before this was recorded, on another device, or sent to a contact.
+  final RequestShared? shared;
+
   const IssuedInvoice({
     required this.slateId,
     required this.txId,
@@ -3393,6 +3409,7 @@ class IssuedInvoice {
     required this.expiresAt,
     required this.state,
     this.pairingId,
+    this.shared,
   });
 
   /// Only an unpaid, unanswered invoice this wallet still holds can be withdrawn.
@@ -3421,6 +3438,7 @@ class IssuedInvoice {
     issuedAt: issuedAt,
     expiresAt: expiresAt,
     state: state ?? this.state,
+    shared: shared,
   );
 
   @override
@@ -3433,7 +3451,8 @@ class IssuedInvoice {
       message.hashCode ^
       issuedAt.hashCode ^
       expiresAt.hashCode ^
-      state.hashCode;
+      state.hashCode ^
+      shared.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3447,7 +3466,8 @@ class IssuedInvoice {
           message == other.message &&
           issuedAt == other.issuedAt &&
           expiresAt == other.expiresAt &&
-          state == other.state;
+          state == other.state &&
+          shared == other.shared;
 }
 
 /// The message the receiver of the money signed into [tx]: the issuer's, in an invoice.
@@ -3457,8 +3477,9 @@ String? _receiverMessage(TxEntry tx) =>
 /// The request [tx] is, from LEPIC's transaction, or null when it is not one. [recorded] is
 /// the state the app kept for it: an ending it learned (declined, withdrawn) wins,
 /// since LEPIC says only cancelled; otherwise the transaction says waiting, paid or, once
-/// cancelled, expired. The payer is LEPIC's counterparty, empty when it kept none.
-IssuedInvoice? issuedInvoiceOf(TxEntry tx, {IssuedInvoiceState? recorded}) {
+/// cancelled, expired. The payer is LEPIC's counterparty, empty when it kept none. [shared]
+/// is how the app recorded a request for anyone went out.
+IssuedInvoice? issuedInvoiceOf(TxEntry tx, {IssuedInvoiceState? recorded, RequestShared? shared}) {
   final slateId = tx.slateId;
   // Only a request LEPIC made holds an id it can act on; one a history backup brought back,
   // perhaps onto a row a scan found, is shown and never acted on.
@@ -3492,20 +3513,23 @@ IssuedInvoice? issuedInvoiceOf(TxEntry tx, {IssuedInvoiceState? recorded}) {
         ? fromTx
         : recorded,
     pairingId: tx.pairingId,
+    shared: shared,
   );
 }
 
 /// The requests among [txs], newest first, each with the state [recorded] gives for its slate
 /// id. A cancelled one without a record is left out: the relay never took it, so it was
-/// never sent; the history row still shows it.
+/// never sent; the history row still shows it. [shared] gives how each went out, where the
+/// app recorded it.
 List<IssuedInvoice> requestsOf(
   Iterable<TxEntry> txs,
-  IssuedInvoiceState? Function(String? slateId) recorded,
-) =>
+  IssuedInvoiceState? Function(String? slateId) recorded, {
+  RequestShared? Function(String? slateId)? shared,
+}) =>
     [
       for (final t in txs)
         if (t.status != TxStatus.cancelled || recorded(t.slateId) != null)
-          ?issuedInvoiceOf(t, recorded: recorded(t.slateId)),
+          ?issuedInvoiceOf(t, recorded: recorded(t.slateId), shared: shared?.call(t.slateId)),
     ]..sort((a, b) {
       final byTime = b.issuedAt.compareTo(a.issuedAt);
       return byTime != 0 ? byTime : (b.txId ?? -1).compareTo(a.txId ?? -1);

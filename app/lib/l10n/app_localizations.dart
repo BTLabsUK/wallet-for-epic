@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -1471,11 +1472,11 @@ abstract class AppLocalizations {
   /// **'Copy explorer link'**
   String get txDetailsExplorerLink;
 
-  /// Said after the explorer link was copied, when the block explorer's own record does not have the payment's block yet (its indexer lags the chain).
+  /// Link next to a payment's status once it is in a block; opens the payment in a block explorer (a website that shows the blockchain) in the browser.
   ///
   /// In en, this message translates to:
-  /// **'The explorer has not reached this block yet.'**
-  String get txDetailsExplorerBehind;
+  /// **'View in explorer'**
+  String get txDetailsExplorerOpen;
 
   /// Heading of a collapsed section with the payment's block height, IDs and commitments.
   ///
@@ -1621,6 +1622,24 @@ abstract class AppLocalizations {
   /// **'Nothing yet. Payments you send or receive show up here.'**
   String get historyEmpty;
 
+  /// Tablet and wide screens: Activity shows the list of payments on one side and the chosen payment's details on the other. This one short line stands in the empty details side until a payment is chosen. No full stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a payment'**
+  String get paneActivityEmpty;
+
+  /// Tablet and wide screens: Contacts shows the list on one side and the chosen contact's page on the other. This one short line stands in the empty side until a contact is chosen. No full stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a contact'**
+  String get paneContactsEmpty;
+
+  /// Tablet and wide screens: Settings shows its sections (General, Security, Network & privacy and so on) on one side and the chosen section's page on the other. This one short line stands in the empty side until a section is chosen. No full stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a section'**
+  String get paneSettingsEmpty;
+
   /// History screen when the Sent filter matches nothing.
   ///
   /// In en, this message translates to:
@@ -1714,7 +1733,7 @@ abstract class AppLocalizations {
   /// Second line of the Share choice.
   ///
   /// In en, this message translates to:
-  /// **'A copy off this phone, such as cloud storage or another device.'**
+  /// **'A copy somewhere else, such as cloud storage or another device.'**
   String get historyBackupShareSubtitle;
 
   /// Choice in a sheet: save the history file in a folder on this device.
@@ -1726,7 +1745,7 @@ abstract class AppLocalizations {
   /// Second line of the Save to device choice.
   ///
   /// In en, this message translates to:
-  /// **'Copy it off this phone too.'**
+  /// **'Copy it off this device too.'**
   String get historyBackupSaveToDeviceSubtitle;
 
   /// Notice after a history file was saved on the device.
@@ -2410,13 +2429,13 @@ abstract class AppLocalizations {
   /// Label of the optional message field on the request screen.
   ///
   /// In en, this message translates to:
-  /// **'Message to the payer (optional)'**
+  /// **'Order / Payment ID (optional)'**
   String get requestMessageLabel;
 
   /// Helper text under the request's message field.
   ///
   /// In en, this message translates to:
-  /// **'The payer sees this message with the invoice.'**
+  /// **'The payer sees it with the invoice.'**
   String get requestMessageHelper;
 
   /// Heading on the Invoices screen above invoices that services sent the user.
@@ -3016,7 +3035,7 @@ abstract class AppLocalizations {
   /// Lead line of the Restore screen when opened from Settings › Wallet › Restore from a phrase.
   ///
   /// In en, this message translates to:
-  /// **'The phrase restores a wallet in place of the one on this phone. Nothing changes before the phrase checks out and the replacement is confirmed.'**
+  /// **'The phrase restores a wallet in place of the one on this device. Nothing changes before the phrase checks out and the replacement is confirmed.'**
   String get restoreReplaceLead;
 
   /// PIN prompt reason in Settings › Restore after the warning.
@@ -3424,7 +3443,7 @@ abstract class AppLocalizations {
   /// Unlock screen notice when the wallet or its sealed PIN text is missing from the store. Nothing is deleted automatically.
   ///
   /// In en, this message translates to:
-  /// **'This wallet could not be read. Nothing was deleted. Restart the phone and try again. If it still fails, remove the wallet with “Forgot PIN?” and restore it from its recovery phrase.'**
+  /// **'This wallet could not be read. Nothing was deleted. Restart the device and try again. If it still fails, remove the wallet with “Forgot PIN?” and restore it from its recovery phrase.'**
   String get unlockStranded;
 
   /// Amount field error.
@@ -3760,7 +3779,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanQrCameraDenied.
   ///
   /// In en, this message translates to:
-  /// **'Camera access is off. Allow it in the phone’s settings, or paste the address instead.'**
+  /// **'Camera access is off. Allow it in the device’s settings, or paste the address instead.'**
   String get scanQrCameraDenied;
 
   /// No description provided for @scanQrCameraFailed.
@@ -3850,7 +3869,7 @@ abstract class AppLocalizations {
   /// Hint under the QR code: what the other person does.
   ///
   /// In en, this message translates to:
-  /// **'Hold the other phone’s camera to this code.'**
+  /// **'Hold the other device’s camera to this code.'**
   String get qrHoldHint;
 
   /// Small line under the QR code on Android: screenshots are blocked on this screen.
@@ -3868,7 +3887,7 @@ abstract class AppLocalizations {
   /// Body on the card after the code hid itself.
   ///
   /// In en, this message translates to:
-  /// **'Show it again when the other phone is ready.'**
+  /// **'Show it again when the other device is ready.'**
   String get qrTimedOutBody;
 
   /// Title on the covered QR card after the app left the screen.
@@ -3922,7 +3941,7 @@ abstract class AppLocalizations {
   /// Hint on the camera screen before any part is read.
   ///
   /// In en, this message translates to:
-  /// **'Point the camera at the code on the other phone.'**
+  /// **'Point the camera at the code on the other device.'**
   String get qrScanAimPayment;
 
   /// Hint on the camera screen when no new part came for a few seconds.
@@ -3952,13 +3971,13 @@ abstract class AppLocalizations {
   /// Camera screen warning: the code seen is not a payment QR.
   ///
   /// In en, this message translates to:
-  /// **'That is not a payment code. Scan the payment code on the other phone.'**
+  /// **'That is not a payment code. Scan the payment code on the other device.'**
   String get qrScanNotPayment;
 
   /// Camera screen warning: the code seen is not a reply QR.
   ///
   /// In en, this message translates to:
-  /// **'That is not an answer code. Scan the answer code on the other phone.'**
+  /// **'That is not an answer code. Scan the answer code on the other device.'**
   String get qrScanNotReply;
 
   /// Camera screen warning: parts of two different payments were seen, so reading starts over.
@@ -3982,7 +4001,7 @@ abstract class AppLocalizations {
   /// Panel on the camera screen when the camera permission is refused.
   ///
   /// In en, this message translates to:
-  /// **'Camera access is off. Allow it in the phone’s settings, or open a file instead.'**
+  /// **'Camera access is off. Allow it in the device’s settings, or open a file instead.'**
   String get qrScanCameraDenied;
 
   /// Panel on the camera screen when the camera could not start.
@@ -4042,7 +4061,7 @@ abstract class AppLocalizations {
   /// Bold line of the strip under Send's method selector when QR is chosen.
   ///
   /// In en, this message translates to:
-  /// **'For a phone next to you.'**
+  /// **'For a device next to you.'**
   String get methodSendQrTitle;
 
   /// Plain line of the strip under Send's method selector when QR is chosen.
@@ -4066,7 +4085,7 @@ abstract class AppLocalizations {
   /// Title of the QR card on Receive.
   ///
   /// In en, this message translates to:
-  /// **'Next to the other phone?'**
+  /// **'Next to the other device?'**
   String get receiveQrTitle;
 
   /// Text of the QR card on Receive.
@@ -4096,7 +4115,7 @@ abstract class AppLocalizations {
   /// Hint on Send once the payment QR is made.
   ///
   /// In en, this message translates to:
-  /// **'Show the code to the recipient’s phone, then scan the answer.'**
+  /// **'Show the code to the recipient’s device, then scan the answer.'**
   String get sendQrHint;
 
   /// Line under the amount on Send's QR way: until when the payment can be cancelled.
@@ -4336,7 +4355,7 @@ abstract class AppLocalizations {
   /// Short notice after prices are turned on. CoinGecko is a price service (a proper name).
   ///
   /// In en, this message translates to:
-  /// **'Prices come from BT Labs’ copy of CoinGecko prices on status.btlabs.uk, which sees this phone’s IP address. With Tor off, CoinGecko is asked when that copy has no price, and then CoinGecko sees the IP address too.'**
+  /// **'Prices come from BT Labs’ copy of CoinGecko prices on status.btlabs.uk, which sees this device’s IP address. With Tor off, CoinGecko is asked when that copy has no price, and then CoinGecko sees the IP address too.'**
   String get settingsPricesOnNotice;
 
   /// Section heading in settings.
@@ -4474,7 +4493,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDeleteBody.
   ///
   /// In en, this message translates to:
-  /// **'This removes the wallet, its history and its PIN from this phone. Only the recovery phrase can bring the coins back. Without it, they are lost for good.'**
+  /// **'This removes the wallet, its history and its PIN from this device. Only the recovery phrase can bring the coins back. Without it, they are lost for good.'**
   String get settingsDeleteBody;
 
   /// Checkbox in the delete dialog.
@@ -5500,7 +5519,7 @@ abstract class AppLocalizations {
   /// Why Tor is not working: the device's clock is off, which Tor refuses.
   ///
   /// In en, this message translates to:
-  /// **'The phone’s clock is wrong. Tor needs the right time.'**
+  /// **'The device’s clock is wrong. Tor needs the right time.'**
   String get torFailureClock;
 
   /// Why Tor is not working for receiving: the wallet's own Tor service did not start.
@@ -6603,7 +6622,7 @@ abstract class AppLocalizations {
   /// Phone node list row, the phone wording of serverLocalNotReachable: a node on the local network did not answer this phone's own check. Says that this phone cannot reach it, not that the node is down.
   ///
   /// In en, this message translates to:
-  /// **'Not reachable from this phone'**
+  /// **'Not reachable from this device'**
   String get serverLocalNotReachablePhone;
 
   /// Screen reader: the monitor saw the server healthy.
@@ -7993,7 +8012,7 @@ abstract class AppLocalizations {
   /// Screen reader label of the QR Payment picture on Send and Receive. {method} is the method's full name ("Direct · QR Payment").
   ///
   /// In en, this message translates to:
-  /// **'{method}: a code passes from one phone to the phone next to it'**
+  /// **'{method}: a code passes from one device to the device next to it'**
   String methodArtSpokenQr(String method);
 
   /// Screen reader label of the File Transfer picture on Send and Receive. {method} is the method's full name ("Direct · File Transfer").
@@ -20740,7 +20759,7 @@ abstract class AppLocalizations {
   /// Request form lead (also the Receive hint).
   ///
   /// In en, this message translates to:
-  /// **'Ask a paired contact to pay you, or save the invoice as a file for anyone.'**
+  /// **'Ask a paired contact to pay you, or create an invoice for anyone.'**
   String get reqNewLead;
 
   /// Request form lead when this wallet cannot save a request as a file (LEPIC asks paired contacts only).
@@ -20770,7 +20789,7 @@ abstract class AppLocalizations {
   /// Under the To field.
   ///
   /// In en, this message translates to:
-  /// **'Paired contacts whose wallet pays invoices. Anyone else: save the invoice as a file.'**
+  /// **'Paired contacts whose wallet pays invoices. Anyone else: a file or a QR code.'**
   String get reqNewToHint;
 
   /// Primary button.
@@ -21022,7 +21041,7 @@ abstract class AppLocalizations {
   /// Outcome body for the wallet's own code.
   ///
   /// In en, this message translates to:
-  /// **'Scan the QR on the other phone.'**
+  /// **'Scan the QR on the other device.'**
   String get pairOwnCodeBody;
 
   /// Field error when the name is over 48 bytes.
@@ -21160,7 +21179,7 @@ abstract class AppLocalizations {
   /// Request form when no verified contact can pay requests.
   ///
   /// In en, this message translates to:
-  /// **'No paired contact pays invoices yet. Pair and verify a contact, or save the invoice as a file.'**
+  /// **'No paired contact pays invoices yet. Pair and verify a contact, or create an invoice for anyone.'**
   String get reqNoPayers;
 
   /// Placeholder of the To field.
@@ -21168,12 +21187,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose a contact'**
   String get reqPickContact;
-
-  /// Notice after Save as file.
-  ///
-  /// In en, this message translates to:
-  /// **'Invoice saved as a file'**
-  String get reqFileSaved;
 
   /// Notice after Send request.
   ///
@@ -21691,17 +21704,59 @@ abstract class AppLocalizations {
   /// **'Waiting for {name} to sign'**
   String deskTxStatusWaitingFor(String name);
 
-  /// Request form: the last row of the To picker (and the desktop To select), a request saved as a payment file anyone can pay.
+  /// Request form (desktop): the last item of the To select, an invoice for anyone, handed over as a file or a QR code on the next view.
   ///
   /// In en, this message translates to:
-  /// **'Save as a file for anyone'**
+  /// **'Anyone, with a file or a QR code'**
   String get reqToFile;
 
-  /// Request form: the main button when the request is saved as a file.
+  /// Desktop, Invoice created: the button of the File row. It opens the system save dialog.
   ///
   /// In en, this message translates to:
   /// **'Save as file'**
   String get reqSaveFile;
+
+  /// Request form (desktop): the main button when the invoice is for anyone. It makes the invoice; the next view hands it over as a file or a QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'Create invoice'**
+  String get reqCreate;
+
+  /// Desktop, New invoice: title of the view after an invoice for anyone was made.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice created'**
+  String get reqCreatedTitle;
+
+  /// Desktop, New invoice: line under Invoice created, above the File and QR code rows.
+  ///
+  /// In en, this message translates to:
+  /// **'Give it to the payer as a file or a QR code. Nothing is paid until the payer’s wallet answers.'**
+  String get reqCreatedLead;
+
+  /// Desktop, Invoice created: title of the row that saves the invoice as a file.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get reqHandFile;
+
+  /// Desktop, Invoice created: line under File.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the file to the payer. Open the response file here to finish.'**
+  String get reqHandFileText;
+
+  /// Desktop, Invoice created: title of the row that shows the invoice as a QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'QR code'**
+  String get reqHandQr;
+
+  /// Desktop, Invoice created: line under QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the code to the payer. Scan the answer here to finish.'**
+  String get reqHandQrText;
 
   /// Payment request file screen (and the desktop saved panel): what to do with the request file.
   ///
@@ -21721,11 +21776,35 @@ abstract class AppLocalizations {
   /// **'Anyone with the file'**
   String get reqToAnyone;
 
+  /// Request details: who was asked, for a request for anyone on a phone that scans answer codes (shown as a QR code or saved as a file; the app does not record which).
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with the code or the file'**
+  String get reqToAnyoneQr;
+
+  /// Request details: who was asked, for a request for anyone shown as an In Person QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with the code'**
+  String get reqToAnyoneCode;
+
   /// Request details: card on a request saved as a file that waits for its answer.
   ///
   /// In en, this message translates to:
   /// **'Waiting for the response file. Open it from Receive or by tapping it.'**
   String get reqFileWaitingCard;
+
+  /// Request details: card on a request for anyone that waits for its answer, on a phone that scans answer codes.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the answer. Scan the answer code, or open the response file.'**
+  String get reqAnyoneWaitingCard;
+
+  /// Request details: card on a request shown as an In Person QR code that waits for its answer.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the answer. Scan the answer code.'**
+  String get reqCodeWaitingCard;
 
   /// Review of a payment request opened from a file: the title beside the file tile.
   ///
@@ -22048,7 +22127,7 @@ abstract class AppLocalizations {
   /// Card text while the payer's reply QR is hidden.
   ///
   /// In en, this message translates to:
-  /// **'Show it to the phone that asked for the payment. Only that wallet can use it.'**
+  /// **'Show it to the device that asked for the payment. Only that wallet can use it.'**
   String get qrHiddenBodyPaid;
 
   /// Status line, payer's reply QR hidden.
@@ -22096,7 +22175,7 @@ abstract class AppLocalizations {
   /// Merchant scanned a second reply to a request already finished.
   ///
   /// In en, this message translates to:
-  /// **'This invoice is already paid. Nothing was taken from this phone: the second payment stays locked until the payer cancels it in Activity, or it runs out after a day.'**
+  /// **'This invoice is already paid. Nothing was taken from this wallet: the second payment stays locked until the payer cancels it in Activity, or it runs out after a day.'**
   String get reqQrAlreadyPaid;
 
   /// Customer review title for a scanned request.
@@ -22146,6 +22225,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This answer is for a different invoice. Scan the answer to this one.'**
   String get reqQrWrongReply;
+
+  /// Payer's details of a paid request for anyone (QR or file) that waits for whoever asked: Show answer as QR shows the answer again.
+  ///
+  /// In en, this message translates to:
+  /// **'If their scan did not work, show the answer again: nothing is paid twice. If it is never posted, Cancel becomes available once the payment’s time runs out.'**
+  String get reqAnswerWaitingHelp;
 
   /// Export of the history backup, sentence 1 (both apps): what the file holds. Shown where the user decides to export.
   ///
@@ -22912,7 +22997,7 @@ abstract class AppLocalizations {
   /// Where the user's own node runs: on this phone. After 'Your node · '. Lowercase.
   ///
   /// In en, this message translates to:
-  /// **'this phone'**
+  /// **'this device'**
   String get ownNodeThisPhone;
 
   /// Where the user's own node runs: on the home (local) network. After 'Your node · '. Lowercase.
@@ -23002,7 +23087,7 @@ abstract class AppLocalizations {
   /// Source line under the own node box: the phone asks the node itself every 15 seconds, not the status site.
   ///
   /// In en, this message translates to:
-  /// **'Asked directly from this phone every 15 s'**
+  /// **'Asked directly from this device every 15 s'**
   String get ownNodeAskedDirectly;
 
   /// Primary button of the Export contacts dialog: goes on to the system Save dialog.
@@ -23230,7 +23315,7 @@ abstract class AppLocalizations {
   /// The name this phone has for linked devices until the user renames it. Shown on the user's other devices.
   ///
   /// In en, this message translates to:
-  /// **'Phone'**
+  /// **'Mobile'**
   String get devicesThisPhone;
 
   /// The name this computer has for linked devices until the user renames it. Shown on the user's other devices.
@@ -24568,7 +24653,7 @@ abstract class AppLocalizations {
   /// Body of that screen (phone).
   ///
   /// In en, this message translates to:
-  /// **'{amount} is finished. Kill switch is on, so this phone cannot post it: save it or show it as a QR code for a device that is online.'**
+  /// **'{amount} is finished. Kill switch is on, so this device cannot post it: save it or show it as a QR code for a device that is online.'**
   String finalizeNotPostedBody(String amount);
 
   /// Button: save the finished payment as a file.
@@ -24892,7 +24977,7 @@ abstract class AppLocalizations {
   /// Unlock error when the Android Keystore refused to release the key that seals the PIN key (for example the phone counts as locked). The wallet is intact; Forgot PIN is hidden while this shows.
   ///
   /// In en, this message translates to:
-  /// **'The phone did not release the wallet key. Unlock the phone with its own PIN or fingerprint, then try again.'**
+  /// **'The device did not release the wallet key. Unlock the device with its own PIN or fingerprint, then try again.'**
   String get errorKeystoreRefused;
 
   /// Unlock screen button shown with errorKeystoreRefused: runs the unlock again.
@@ -25302,12 +25387,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Started'**
   String get payStarted;
-
-  /// Details sheet: the slate id.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment ID'**
-  String get payPaymentId;
 
   /// Details sheet button.
   ///
@@ -27718,7 +27797,7 @@ abstract class AppLocalizations {
   /// Send: tag on the method line, the address is on this phone (localhost).
   ///
   /// In en, this message translates to:
-  /// **'This phone'**
+  /// **'This device'**
   String get sendRouteThisPhone;
 
   /// Send (desktop): tag on the method line, the address is on this computer (localhost).
@@ -28864,7 +28943,7 @@ abstract class AppLocalizations {
   /// Two devices answered one in-person payment code; it is not safe to go on with it.
   ///
   /// In en, this message translates to:
-  /// **'Two phones answered with the same code.'**
+  /// **'Two devices answered with the same code.'**
   String get deskE1SameCodeTwice;
 
   /// Button: make and show a fresh in-person payment code.
@@ -28912,7 +28991,7 @@ abstract class AppLocalizations {
   /// Line under an in-person send code.
   ///
   /// In en, this message translates to:
-  /// **'The other phone scans this code or pastes its text.'**
+  /// **'The other device scans this code or pastes its text.'**
   String get deskIpCodeLeadPay;
 
   /// Label of the in-person code's text, which can be copied.
@@ -28942,13 +29021,13 @@ abstract class AppLocalizations {
   /// Check question after the payer answered a request code; code is four digits.
   ///
   /// In en, this message translates to:
-  /// **'Does the payer’s phone show {code}?'**
+  /// **'Does the payer’s device show {code}?'**
   String deskIpCheckPayer(String code);
 
   /// Check question after the other phone answered a send code; code is four digits.
   ///
   /// In en, this message translates to:
-  /// **'Does the other phone show {code}?'**
+  /// **'Does the other device show {code}?'**
   String deskIpCheckOther(String code);
 
   /// Button: the other phone shows the same check code.
@@ -29020,13 +29099,13 @@ abstract class AppLocalizations {
   /// Line under the check code: the other side compares it before it finishes.
   ///
   /// In en, this message translates to:
-  /// **'The other phone must show the same code.'**
+  /// **'The other device must show the same code.'**
   String get deskIpCheckLead;
 
   /// Line over the answer shown as a QR code when it cannot go through a server.
   ///
   /// In en, this message translates to:
-  /// **'The other phone scans this answer or pastes its text.'**
+  /// **'The other device scans this answer or pastes its text.'**
   String get deskIpAnswerLead;
 
   /// What the QR code shows, lower case; used inside 'Show QR code of the {title}'.
@@ -29044,7 +29123,7 @@ abstract class AppLocalizations {
   /// Line on the camera screen before anything is read.
   ///
   /// In en, this message translates to:
-  /// **'Point the camera at the other phone’s code.'**
+  /// **'Point the camera at the other device’s code.'**
   String get deskIpScanAim;
 
   /// The answer could not be posted to the server; the user can retry.
@@ -29434,13 +29513,13 @@ abstract class AppLocalizations {
   /// Line under Cancel online reply on the side that shows the code.
   ///
   /// In en, this message translates to:
-  /// **'Then scan or paste the other phone’s answer.'**
+  /// **'Then scan or paste the other device’s answer.'**
   String get deskIpOnlineCancelCode;
 
   /// Line under Cancel online reply on the side that answered the code.
   ///
   /// In en, this message translates to:
-  /// **'Then the other phone scans the answer.'**
+  /// **'Then the other device scans the answer.'**
   String get deskIpOnlineCancelAnswer;
 
   /// Screen reader hint of the online answer status line: tapping it opens its details.
@@ -29866,13 +29945,13 @@ abstract class AppLocalizations {
   /// Help sheet of Security, first paragraph.
   ///
   /// In en, this message translates to:
-  /// **'The PIN or biometrics unlock the wallet on this phone.'**
+  /// **'The PIN or biometrics unlock the wallet on this device.'**
   String get phoneSettingsSecurityHelp1;
 
   /// Help sheet of Security, second paragraph.
   ///
   /// In en, this message translates to:
-  /// **'The recovery phrase is the only way to get the wallet back on another phone.'**
+  /// **'The recovery phrase is the only way to get the wallet back on another device.'**
   String get phoneSettingsSecurityHelp2;
 
   /// Help sheet of Security, third paragraph.
@@ -29896,7 +29975,7 @@ abstract class AppLocalizations {
   /// Help sheet of This wallet, second paragraph.
   ///
   /// In en, this message translates to:
-  /// **'Delete wallet removes it from this phone. Only the recovery phrase brings it back.'**
+  /// **'Delete wallet removes it from this device. Only the recovery phrase brings it back.'**
   String get phoneSettingsWalletHelp2;
 
   /// Title of the Payments page and its row in Settings.
@@ -29920,7 +29999,7 @@ abstract class AppLocalizations {
   /// Help sheet of Payments, second paragraph.
   ///
   /// In en, this message translates to:
-  /// **'Epicbox needs both phones online. In person and With a file work without a server.'**
+  /// **'Epicbox needs both devices online. In person and With a file work without a server.'**
   String get phoneSettingsPaymentsHelp2;
 
   /// Help sheet of Payments, third paragraph.
@@ -29944,7 +30023,7 @@ abstract class AppLocalizations {
   /// Line under the In person row.
   ///
   /// In en, this message translates to:
-  /// **'Two phones showing each other a code'**
+  /// **'Two devices showing each other a code'**
   String get phoneSettingsInPersonLine;
 
   /// Payments row: paying by passing a file.
@@ -29968,7 +30047,7 @@ abstract class AppLocalizations {
   /// Line under the Tor address row.
   ///
   /// In en, this message translates to:
-  /// **'Straight to this phone. Needs Tor.'**
+  /// **'Straight to this device. Needs Tor.'**
   String get phoneSettingsTorAddressLine;
 
   /// Line under the Split change row in Payments.
@@ -30124,7 +30203,7 @@ abstract class AppLocalizations {
   /// Help sheet of Appearance, first paragraph.
   ///
   /// In en, this message translates to:
-  /// **'Theme, language and currency apply on this phone only.'**
+  /// **'Theme, language and currency apply on this device only.'**
   String get phoneSettingsAppearanceHelp1;
 
   /// Help sheet of Appearance, second paragraph.
@@ -30664,7 +30743,7 @@ abstract class AppLocalizations {
   /// Explanation in the route sheet for a payment made in person.
   ///
   /// In en, this message translates to:
-  /// **'The two phones showed each other a code. Nothing waited on a server.'**
+  /// **'The two devices showed each other a code. Nothing waited on a server.'**
   String get phonePayViaInPerson;
 
   /// Explanation in the route sheet for a payment made with files.
@@ -30706,7 +30785,7 @@ abstract class AppLocalizations {
   /// One line under the In person route in the route sheet.
   ///
   /// In en, this message translates to:
-  /// **'Two phones showing each other a code'**
+  /// **'Two devices showing each other a code'**
   String get phonePayRouteSubInPerson;
 
   /// One line under the File route in the route sheet.
@@ -30730,19 +30809,19 @@ abstract class AppLocalizations {
   /// Text of the biometrics offer sheet after choosing a PIN.
   ///
   /// In en, this message translates to:
-  /// **'Face or fingerprint, whichever this phone has. The PIN still works.'**
+  /// **'Face or fingerprint, whichever this device has. The PIN still works.'**
   String get phonePinBiometricsBody;
 
   /// Body of the Forgot PIN sheet on the unlock screen.
   ///
   /// In en, this message translates to:
-  /// **'The PIN cannot be recovered. You can delete this wallet from the phone and restore it from its recovery phrase. Without the phrase, its coins are lost for good.'**
+  /// **'The PIN cannot be recovered. You can delete this wallet from this device and restore it from its recovery phrase. Without the phrase, its coins are lost for good.'**
   String get phoneUnlockResetBody;
 
   /// Text under the Welcome title on the first screen.
   ///
   /// In en, this message translates to:
-  /// **'No sign-up. The keys stay on this phone.'**
+  /// **'No sign-up. The keys stay on this device.'**
   String get phoneWelcomeBody;
 
   /// Line under the Tor only switch on the first screen.
@@ -30760,7 +30839,7 @@ abstract class AppLocalizations {
   /// First line of the PIN help sheet.
   ///
   /// In en, this message translates to:
-  /// **'The PIN unlocks the wallet on this phone and approves every payment. It never leaves the phone.'**
+  /// **'The PIN unlocks the wallet on this device and approves every payment. It never leaves the device.'**
   String get phoneStartPinHelpUnlock;
 
   /// Second line of the PIN help sheet.
@@ -31372,7 +31451,7 @@ abstract class AppLocalizations {
   /// Line under Tor address in the Other ways to receive sheet.
   ///
   /// In en, this message translates to:
-  /// **'Straight to this phone, over Tor'**
+  /// **'Straight to this device, over Tor'**
   String get phoneRecvTorLine;
 
   /// Value on the Tor address row when receiving over Tor is off. One word.
@@ -31456,7 +31535,7 @@ abstract class AppLocalizations {
   /// Line under a shown QR code: where to point the other phone.
   ///
   /// In en, this message translates to:
-  /// **'Point the other phone’s camera at this code.'**
+  /// **'Point the other device’s camera at this code.'**
   String get phoneQrHoldHint;
 
   /// Dim line under the receiver's answer code while it is shown.
@@ -31468,7 +31547,7 @@ abstract class AppLocalizations {
   /// Line under the camera when the payer scans the answer on the other phone.
   ///
   /// In en, this message translates to:
-  /// **'Point at the answer code on the other phone.'**
+  /// **'Point at the answer code on the other device.'**
   String get phoneQrAimAnswer;
 
   /// Hint of the Who field on the Send page.
@@ -31516,7 +31595,7 @@ abstract class AppLocalizations {
   /// Subtitle of the In person row.
   ///
   /// In en, this message translates to:
-  /// **'Show a code to the phone next to you'**
+  /// **'Show a code to the device next to you'**
   String get phoneSendInPersonSub;
 
   /// Row of the No address sheet: pay by sending a file.
@@ -31618,7 +31697,7 @@ abstract class AppLocalizations {
   /// A step of the finished in-person payment: this phone read the other phone's code.
   ///
   /// In en, this message translates to:
-  /// **'This phone scanned the payer’s code'**
+  /// **'This device scanned the payer’s code'**
   String get phoneQrDoneCodeRead;
 
   /// A step of the finished in-person payment: the other phone read this phone's answer.
@@ -31630,7 +31709,7 @@ abstract class AppLocalizations {
   /// The line under the step in progress on the finished in-person payment page.
   ///
   /// In en, this message translates to:
-  /// **'It finishes by itself. You can put the phone away.'**
+  /// **'It finishes by itself. You can put the device away.'**
   String get phoneQrDoneFinishes;
 
   /// Payment steps: the second step of a payment you sent through Epicbox, the recipient's wallet has not answered yet.
@@ -32236,7 +32315,7 @@ abstract class AppLocalizations {
   /// Home slot card while the recovery phrase is not backed up: what is at risk, in two short sentences. Shown beside a shield icon, two lines at most.
   ///
   /// In en, this message translates to:
-  /// **'The recovery phrase is not backed up. Without it, a lost phone means a lost wallet.'**
+  /// **'The recovery phrase is not backed up. Without it, a lost device means a lost wallet.'**
   String get phoneBackupReminderText;
 
   /// Gold link under the text of the recovery phrase reminder card on Home: opens the back-up. Two or three words.
@@ -33538,13 +33617,13 @@ abstract class AppLocalizations {
   /// Body of the warning when the Ask for PIN on payments switch is turned off.
   ///
   /// In en, this message translates to:
-  /// **'Anyone holding this phone while the wallet is unlocked can send your EPIC. Unlocking still asks for the PIN.'**
+  /// **'Anyone holding this device while the wallet is unlocked can send your EPIC. Unlocking still asks for the PIN.'**
   String get phoneSettingsPayOffBody;
 
   /// The same body when the wallet uses a passphrase.
   ///
   /// In en, this message translates to:
-  /// **'Anyone holding this phone while the wallet is unlocked can send your EPIC. Unlocking still asks for the passphrase.'**
+  /// **'Anyone holding this device while the wallet is unlocked can send your EPIC. Unlocking still asks for the passphrase.'**
   String get phoneSettingsPayOffBodyPassphrase;
 
   /// Cancel button of the warning: the switch stays on.
@@ -33712,13 +33791,13 @@ abstract class AppLocalizations {
   /// Step 2 on the phone's Link to another device intro screen.
   ///
   /// In en, this message translates to:
-  /// **'Choose a PIN for this phone'**
+  /// **'Choose a PIN for this device'**
   String get phoneLinkSetupStepPin;
 
   /// Note under the PIN dots when choosing a PIN while linking to another device at first setup.
   ///
   /// In en, this message translates to:
-  /// **'It unlocks this wallet on this phone.'**
+  /// **'It unlocks this wallet on this device.'**
   String get phoneLinkSetupPinNote;
 
   /// Android notification title while the app stays running in the background after an Epicbox send, until the recipient's wallet answers and the payment is finished.
@@ -33888,6 +33967,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recipient\'s note: “{note}”. The coins are back in the balance.'**
   String deskInvNoticeSendDeclinedNote(String note);
+
+  /// Step 1 of paying a request in person: scan the QR code of the invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan the invoice code'**
+  String get phoneStepPaidScan;
+
+  /// A step of the finished in-person request: the payer's phone read this phone's invoice code.
+  ///
+  /// In en, this message translates to:
+  /// **'The payer scanned this code'**
+  String get phoneQrDonePayerScanned;
+
+  /// A step of the finished in-person payment of a request: this phone read the invoice's code.
+  ///
+  /// In en, this message translates to:
+  /// **'This device scanned the invoice code'**
+  String get phoneQrDoneRequestRead;
+
+  /// A step of the finished in-person payment of a request: the requester's phone read this phone's answer.
+  ///
+  /// In en, this message translates to:
+  /// **'The recipient scanned the answer code'**
+  String get phoneQrDoneRecipientScanned;
+
+  /// Step 1 of asking for a payment in person: whoever asks shows the QR code of the invoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the invoice code'**
+  String get phoneStepRequestShow;
 }
 
 class _AppLocalizationsDelegate

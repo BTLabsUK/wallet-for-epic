@@ -28,7 +28,7 @@ import 'package:epic_wallet/src/settings_file/host_settings.dart' hide EpicboxSe
 import 'package:epic_wallet/src/settings_file/settings_providers.dart';
 import 'package:epic_wallet/src/ui/server_tile.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

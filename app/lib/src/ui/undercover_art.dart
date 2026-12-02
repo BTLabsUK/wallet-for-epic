@@ -3,7 +3,7 @@
 /// asset or SVG package: a line in the given colour and a soft fill in the same colour at 18 %.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'theme/tokens.dart';
 

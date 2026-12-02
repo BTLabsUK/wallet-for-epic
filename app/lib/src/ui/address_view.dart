@@ -6,7 +6,7 @@
 /// copies: the screen's copy control copies the address as it was given.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../address_format.dart' hide shortAddress;
 import '../l10n.dart';

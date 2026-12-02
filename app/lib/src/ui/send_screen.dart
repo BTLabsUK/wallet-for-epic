@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../help/help_content.dart' show HelpAnchor;
 import '../trust_ids.dart';
 import 'file_flow_pages.dart';
@@ -86,6 +86,7 @@ import '../devices/phone_devices.dart' show deviceServiceProvider, phoneDevices,
 import 'centered_body.dart';
 import '../address_field.dart';
 import '../address_format.dart' show addressSpan;
+import 'adaptive.dart';
 import 'address_view.dart';
 import 'common.dart';
 import 'home_change.dart' show changeSum, changeWhen, openChange;
@@ -116,7 +117,9 @@ import 'theme/brand.dart';
 import 'theme/advanced.dart';
 import 'theme/tokens.dart';
 import 'tor_ui.dart';
+import 'tour/phone_tour.dart' show phoneTourProvider;
 import 'tour/tour_target.dart';
+import 'sent_move.dart';
 import '../settings_file/host_settings.dart' show appConfig, hostSettings;
 import 'settings_rows.dart' show RadioRow;
 import 'inline_button.dart';
@@ -132,6 +135,10 @@ export '../utf8_limit.dart';
 // contact's address), and one line under the field names it with the host as contacted
 // (send_route.dart). Pay in person (QR) and Pay with a file are their own route, also the
 // fallback when their relay does not answer.
+
+/// A window lower than this has no room for the amount over a keypad of [Kit.key] rows (a small
+/// phone, the Duo's outer display, its inner one on its side): the amount steps' keys get lower.
+const double _shortWindow = 700;
 
 /// The key of the Epicbox-not-connected card on the method step, for tests.
 const Key sendEpicboxDownKey = ValueKey('send-epicbox-down');
@@ -240,7 +247,7 @@ enum SendStage {
 /// The Send tab's content. The recipient comes from [sendRecipientProvider] (a scanned QR code,
 /// Send again), at the start and whenever a new one is handed over.
 class SendView extends ConsumerStatefulWidget {
-  const SendView({super.key, required this.onDone, this.back});
+  const SendView({super.key, required this.onDone, this.back, this.onPayment});
 
   /// The payment is finished or handed to the network: the shell goes back to Wallet and
   /// starts a fresh form.
@@ -248,6 +255,10 @@ class SendView extends ConsumerStatefulWidget {
 
   /// Where the shell asks the form to take the Android back.
   final SendBack? back;
+
+  /// Opens the payment ([TxEntry.key]) under Activity. Set, the sent page leaves for it by
+  /// itself once the payment is posted to the network ([SentMove]); null, it stays until Done.
+  final void Function(String txKey)? onPayment;
 
   @override
   ConsumerState<SendView> createState() => _SendViewState();
@@ -298,7 +309,9 @@ class _Sent {
 BigInt _pending(WalletSummary s) =>
     s.awaitingConfirmation + s.awaitingFinalization + s.immature + s.locked;
 
-class _SendViewState extends ConsumerState<SendView> {
+class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderStateMixin {
+  late final SentMove _move = SentMove(_leaveToPayment, vsync: this);
+
   final _recipient = AddressFieldController();
   final _amount = TextEditingController();
   final _note = TextEditingController();
@@ -653,6 +666,7 @@ class _SendViewState extends ConsumerState<SendView> {
     _amountFocus.dispose();
     _noteFocus.dispose();
     sendHoldsPayment(this, false);
+    _move.dispose();
     super.dispose();
   }
 
@@ -2287,7 +2301,75 @@ class _SendViewState extends ConsumerState<SendView> {
     return posted;
   }
 
-  void _done() {
+  /// Whether the sent page may leave by itself, and whether its payment is posted: read in a
+  /// build, handed to [_move] after it.
+  bool _moveEnabled = false;
+  bool _movePosted = false;
+  bool _moveQueued = false;
+
+  /// The wallet's row of the payment the tracker follows; what the send returned until the
+  /// list has it.
+  TxEntry _liveRow(_Sent sent) =>
+      ref.watch(homeProvider).value?.transactions.where((tx) => tx.key == sent.tx.key).firstOrNull ?? sent.tx;
+
+  /// The posted file or QR payment: the wallet's row from [txs] (the list), or the row as the
+  /// reply was posted. The wallet's own row follows the payment as it confirms; what the send
+  /// returned is the first look at it.
+  TxEntry? _fileRow(List<TxEntry>? txs) {
+    final slate = _slate;
+    final inHistory = slate == null ? null : txs?.where((tx) => tx.key == 's:${slate.slateId}').firstOrNull;
+    return _viaQr ? (inHistory ?? _filePosted) : (_filePosted ?? inHistory);
+  }
+
+  /// Tells [_move] what this build shows, once the build is done. The page leaves only when its
+  /// payment is posted and the page has nothing the user should read.
+  void _syncMove(BuildContext context) {
+    final touring = ref.watch(phoneTourProvider.select((s) => s.open));
+    _moveEnabled = widget.onPayment != null && !touring && !MediaQuery.accessibleNavigationOf(context);
+    _movePosted = switch (_stage) {
+      SendStage.sent when _sent != null => () {
+        final sent = _sent!;
+        final live = _liveRow(sent);
+        final track = sendTrackerAt(live, tipHeight(ref), target: confirmationsTargetOf(ref));
+        return (track == SendTrack.confirming || track == SendTrack.completed) &&
+            !live.posting &&
+            sent.changedFee == null &&
+            sent.noteSaved;
+      }(),
+      SendStage.fileSent => switch (_fileRow(ref.watch(homeProvider).value?.transactions)) {
+        final posted? => !posted.repostable && !posted.posting,
+        null => false,
+      },
+      _ => false,
+    };
+    if (_moveQueued) return;
+    _moveQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _moveQueued = false;
+      if (!mounted) return;
+      _move.enabled = _moveEnabled;
+      _move.posted = _movePosted;
+    });
+  }
+
+  /// The key of the payment the sent page is about, for Activity.
+  String? get _paymentKey => switch (_stage) {
+    SendStage.sent => _sent?.tx.key,
+    SendStage.fileSent => _fileRow(ref.read(homeProvider).value?.transactions)?.key,
+    _ => null,
+  };
+
+  /// The count ran out: on to the payment under Activity, as Done goes on to Wallet.
+  void _leaveToPayment() {
+    if (!mounted || widget.onPayment == null) return;
+    if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+    final key = _paymentKey;
+    if (key != null) _done(payment: key);
+  }
+
+  /// The payment is done: the form is cleared and the shell goes on, to Wallet or, with
+  /// [payment] (its [TxEntry.key]), to that payment under Activity.
+  void _done({String? payment}) {
     ref.read(trackedSendProvider.notifier).track(null);
     final later = _laterRecipient;
     final laterOrigin = _laterOrigin;
@@ -2295,7 +2377,11 @@ class _SendViewState extends ConsumerState<SendView> {
     final laterPairing = _laterPairing;
     // The shell clears the handoff for a fresh form; one that came meanwhile goes to it.
     final handoff = ref.read(sendRecipientProvider.notifier);
-    widget.onDone();
+    if (payment != null && widget.onPayment != null) {
+      widget.onPayment!(payment);
+    } else {
+      widget.onDone();
+    }
     if (laterPairing != null) {
       _laterPairing = null;
       handoff.handPairing(laterPairing);
@@ -2508,6 +2594,7 @@ class _SendViewState extends ConsumerState<SendView> {
     // its state at once.
     ref.watch(listenerProvider.select((s) => s.connected));
     final summary = ref.watch(homeProvider).value?.summary;
+    _syncMove(context);
     final starting =
         _stage == SendStage.recipient ||
         _stage == SendStage.amount ||
@@ -2532,7 +2619,7 @@ class _SendViewState extends ConsumerState<SendView> {
         _fileMadeStep(context, _slate!),
         _openReplyAction(),
       ),
-      SendStage.fileSent => (_fileSentStep(context), _doneAction()),
+      SendStage.fileSent => (_fileSentStep(context), _fileSentAction(_fileRow(ref.watch(homeProvider).value?.transactions))),
     };
     // The reason sits above the button that waits for the network (not after a send). A hold
     // the recipient step shows under the field is not said twice.
@@ -2598,7 +2685,12 @@ class _SendViewState extends ConsumerState<SendView> {
     // posted file payment showed its steps scrolled out of view).
     // Over a keypad a passing card has its place above the keys: the keys never move.
     final keys = _stage == SendStage.amount || _stage == SendStage.fileAmount;
-    return _page(_FlowBody(key: ValueKey(_stage), bottom: foot, lane: keys, children: [...children, ?problem]));
+    // A hand on a sent page keeps it; the steps before tell the move nothing.
+    return SentMoveScope(
+      move: _move,
+      active: _stage == SendStage.sent || _stage == SendStage.fileSent,
+      child: _page(_FlowBody(key: ValueKey(_stage), bottom: foot, lane: keys, children: [...children, ?problem])),
+    );
   }
 
   /// The review (HANDOFF 9, Send-3): a sheet over the amount page, which shows dimmed under it.
@@ -3952,28 +4044,33 @@ class _SendViewState extends ConsumerState<SendView> {
     ];
   }
 
-  /// The keypad and the page's button, pinned under the body.
-  Widget _amountKeys(BuildContext context, {required Widget button}) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      KitKeypad(
-        onDigit: _keyDigit,
-        onDelete: _keyDelete,
-        onDeleteLong: () {
-          if (_busy) return;
-          _setAmountText('');
-        },
-        onPoint: _keyPoint,
-        idFor: sendKeyId,
-        // The foot has its own 16 on each side: the keys stand 28 from the edge.
-        inset: 7,
-      ),
-      // `.keys` end 104 above the bottom, the button's foot 34.
-      const SizedBox(height: 18),
-      button,
-    ],
-  );
+  /// The keypad and the page's button, pinned under the body. In a short window the keys are
+  /// lower and nearer the button, so the amount keeps its room over them.
+  Widget _amountKeys(BuildContext context, {required Widget button}) {
+    final short = MediaQuery.sizeOf(context).height < _shortWindow;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KitKeypad(
+          onDigit: _keyDigit,
+          onDelete: _keyDelete,
+          onDeleteLong: () {
+            if (_busy) return;
+            _setAmountText('');
+          },
+          onPoint: _keyPoint,
+          idFor: sendKeyId,
+          // The foot has its own 16 on each side: the keys stand 28 from the edge.
+          inset: 7,
+          keyHeight: short ? 46 : Kit.key,
+        ),
+        // `.keys` end 104 above the bottom, the button's foot 34.
+        SizedBox(height: short ? 10 : 18),
+        button,
+      ],
+    );
+  }
 
   void _submitAmount({required bool file}) {
     if (!_amountReady || _busy) return;
@@ -4508,14 +4605,7 @@ class _SendViewState extends ConsumerState<SendView> {
   List<Widget> _trackerStep(BuildContext context, _Sent sent) {
     final l = context.l10n;
     final t = context.tokens;
-    final live =
-        ref
-            .watch(homeProvider)
-            .value
-            ?.transactions
-            .where((tx) => tx.key == sent.tx.key)
-            .firstOrNull ??
-        sent.tx;
+    final live = _liveRow(sent);
     final target = confirmationsTargetOf(ref);
     final tip = tipHeight(ref);
     final track = sendTrackerAt(live, tip, target: target);
@@ -4668,7 +4758,15 @@ class _SendViewState extends ConsumerState<SendView> {
   );
 
   /// Done, and a quiet way to the payment's own page.
-  Widget _sentAction(_Sent sent) {
+  Widget _sentAction(_Sent sent) => _doneWithPayment(sent.tx.key);
+
+  /// The file or QR payment's Done; with the payment posted, the way to its page too.
+  Widget _fileSentAction(TxEntry? posted) =>
+      posted == null || posted.repostable ? _doneAction() : _doneWithPayment(posted.key);
+
+  /// Done, and "View payment" under it: the ghost button that carries the sign of the sent page's
+  /// move ([SentMoveCue]), since the move goes where that button goes.
+  Widget _doneWithPayment(String txKey) {
     final l = context.l10n;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -4676,12 +4774,17 @@ class _SendViewState extends ConsumerState<SendView> {
       children: [
         BusyButton(kit: true, semanticsId: TrustIds.commonDone, label: l.commonDone, onPressed: _done),
         const SizedBox(height: 6),
-        TextButton(
-          style: _ghostStyle(context),
-          onPressed: () => Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(builder: (_) => TxDetailsScreen(txKey: sent.tx.key)),
+        SentMoveCue(
+          move: _move,
+          color: context.tokens.text.withValues(alpha: 0.1),
+          radius: Kit.rButton,
+          child: TextButton(
+            style: _ghostStyle(context),
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(builder: (_) => TxDetailsScreen(txKey: txKey)),
+            ),
+            child: TrustId(TrustIds.sendViewpayment, child: Text(l.phoneSendViewPayment)),
           ),
-          child: TrustId(TrustIds.sendViewpayment, child: Text(l.phoneSendViewPayment)),
         ),
       ],
     );
@@ -5012,20 +5115,7 @@ class _SendViewState extends ConsumerState<SendView> {
 
   List<Widget> _fileSentStep(BuildContext context) {
     final l = context.l10n;
-    final slate = _slate;
-    final inHistory = slate == null
-        ? null
-        : ref
-              .watch(homeProvider)
-              .value
-              ?.transactions
-              .where((tx) => tx.key == 's:${slate.slateId}')
-              .firstOrNull;
-    // The wallet's own row follows the payment as it confirms; what the send returned is the
-    // first look at it.
-    final posted = _viaQr
-        ? (inHistory ?? _filePosted)
-        : (_filePosted ?? inHistory);
+    final posted = _fileRow(ref.watch(homeProvider).value?.transactions);
     if (posted != null && posted.repostable) {
       return [NotPostedNotice(tx: posted)];
     }
@@ -5263,7 +5353,15 @@ class _FlowBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = this.bottom;
-    final list = ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 16), children: [...children, const NoticeSlack()]);
+    // A keypad step on a wide window stands together in the middle: the list is as high as its
+    // content, so the keys follow the amount and not the foot of a tall screen. Where the two
+    // do not fit, the list scrolls over the keys as on a phone.
+    final together = lane && WidthClass.of(context) != WidthClass.compact;
+    final list = ListView(
+      shrinkWrap: together,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      children: [...children, const NoticeSlack()],
+    );
     return SafeArea(
       top: false,
       child: Center(
@@ -5273,9 +5371,10 @@ class _FlowBody extends StatelessWidget {
           // a text field in it keeps its focus and the keyboard when the footer appears (an
           // address typed by hand turns valid and the way on shows).
           child: Column(
+            mainAxisSize: together ? MainAxisSize.min : MainAxisSize.max,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: list),
+              together ? Flexible(child: list) : Expanded(child: list),
               if (lane) const NoticeLane(gap: 0, hold: false),
               if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: bottom),
             ],

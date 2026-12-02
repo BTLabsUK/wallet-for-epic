@@ -5,10 +5,10 @@ import 'package:epic_wallet/src/desktop/app/shell.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
-import 'package:epic_wallet/src/l10n.dart' show AppLocalizations;
+import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, appLocalizationsDelegates;
 import 'package:epic_wallet/src/message_checks.dart';
 import 'package:epic_wallet/src/wallet_service.dart' show PairingEvent, PairingEventKind;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -32,7 +32,7 @@ Future<(ProviderContainer, MockDeskWallet, MessageChecks)> _shell(WidgetTester t
     UncontrolledProviderScope(
       container: c,
       child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: buildDeskTheme(Brightness.dark),
         home: Consumer(builder: (_, ref, _) => DeskShell(at: ref.watch(deskNavProvider))),

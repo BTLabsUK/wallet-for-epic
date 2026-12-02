@@ -5,7 +5,7 @@
 /// The hub is a tab's root (no back link) and also opens over another screen (with one).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../advanced.dart';
@@ -28,6 +28,7 @@ import 'kit/kit_search_field.dart';
 import 'kit/kit_settings.dart' show KitTag;
 import 'kit/kit_connection_dot.dart';
 import 'kit/kit_tokens.dart';
+import 'list_detail.dart';
 import 'network_mode_text.dart' show networkModeName;
 import 'phone_frame.dart' show phoneFrameBreakpoint;
 import 'restore_screen.dart' show ScanSlotLine;
@@ -91,7 +92,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     super.dispose();
   }
 
-  void _openDevices() => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const LinkedDevicesScreen()));
+  void _openDevices() => openDetail(context, (_) => const LinkedDevicesScreen());
 
   @override
   Widget build(BuildContext context) {

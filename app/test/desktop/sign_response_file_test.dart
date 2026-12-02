@@ -11,7 +11,7 @@ import 'package:epic_wallet/src/desktop/screens/transfer/import_tx_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -74,6 +74,8 @@ late _Wallet _wallet;
 late ProviderContainer _c;
 
 /// Lets real file reads finish: each one ends on the real event loop and goes on at the next pump.
+/// A test that reads the Finalize page after a post stays under sentMoveDwell (9 rounds): the
+/// page moves on to Activity after it.
 Future<void> _real(WidgetTester tester, [int rounds = 8]) async {
   for (var i = 0; i < rounds; i++) {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
@@ -131,7 +133,7 @@ void main() {
     final path = write('payment.tx.response', _response);
     await _open(tester, file: path);
     await tester.tap(find.text(_l.deskFinChooseFile));
-    await _real(tester, 12);
+    await _real(tester, 9);
     final at = _c.read(deskNavProvider);
     expect(at.route, DeskRoute.finalize);
     expect((at.arg as FinalizeArgs?)?.file, path);
@@ -146,7 +148,7 @@ void main() {
     _wallet.markPosted(38);
     await _real(tester);
     await tester.tap(find.text(_l.deskFinChooseFile));
-    await _real(tester, 12);
+    await _real(tester, 9);
     expect(_wallet.finalized, [path]);
     expect(find.text(_l.deskTfAlreadyPosted), findsWidgets);
     expect(find.text(_l.deskFinPosted), findsNothing);
@@ -178,8 +180,9 @@ void main() {
   });
 
   testWidgets('a response as pasted text goes to Finalize as text', (tester) async {
+    // The text is finalized while the page opens: read at once, under sentMoveDwell.
     await _open(tester, arg: const ImportArgs(text: _response));
-    await _real(tester, 12);
+    await _real(tester, 1);
     final at = _c.read(deskNavProvider);
     expect(at.route, DeskRoute.finalize);
     expect((at.arg as FinalizeArgs?)?.text, _response);

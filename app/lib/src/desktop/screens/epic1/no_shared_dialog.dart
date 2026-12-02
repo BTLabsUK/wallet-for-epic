@@ -6,7 +6,7 @@
 /// `ui/epic1/epic1_no_shared.dart`.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../epic1.dart';

@@ -20,7 +20,7 @@ const List<HelpSection> helpSectionsPl = [
 List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform, bool tor = true}) {
   final phone = platform == HelpPlatform.phone;
   // The words that differ between a computer and a phone.
-  final device = phone ? 'tym telefonie' : 'tym komputerze';
+  final device = phone ? 'tym urządzeniu' : 'tym komputerze';
   final secret = phone ? 'swój PIN lub hasło' : 'hasło portfela';
   final nodePlace = phone ? '[[Ustawienia › Sieć i prywatność › Węzeł|Settings › Network & privacy › Node]]' : '[[Ustawienia › Węzeł|Settings › Node]]';
   final epicboxPlace = phone ? '[[Ustawienia › Sieć i prywatność › Epicbox|Settings › Network & privacy › Epicbox]]' : '[[Ustawienia › Transakcje › Epicbox|Settings › Transactions › Epicbox]]';
@@ -110,13 +110,26 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       ],
       id: HelpId.file,
     ),
+    const HelpTopic(
+      'start',
+      'Nazwy plików',
+      'Jak po nazwie odróżnić plik płatności od odpowiedzi.',
+      [
+        HelpBlock.p('Każdy plik zapisany przez portfel ma nazwę, z której w liście folderu widać, czym jest, na przykład 26-12-01-ab12cd34-payment.tx.'),
+        HelpBlock.ul(['26-12-01: dzień utworzenia płatności lub faktury (rok, miesiąc, dzień).', 'ab12cd34: początek ID transakcji, widocznego też w historii.', 'payment, invoice lub finished: czym jest plik (płatność, faktura, zakończona). Plik zakończony to płatność gotowa, ale jeszcze nie wysłana do sieci.', 'Końcówka to format. .tx działa z każdym portfelem Epic Cash. .epictx to płatność epic1. .epicsealed jest zapieczętowany, więc otworzy go tylko sparowany kontakt.']),
+        HelpBlock.p('**Odpowiedzi.** Odpowiedź na plik dostaje tę samą nazwę z dopisanym .response: 26-12-01-ab12cd34-payment.tx.response. Leży tuż pod plikiem, na który odpowiada. Inne portfele Epic Cash nazywają odpowiedzi tak samo.'),
+        HelpBlock.p('**Kopie.** Jeśli w folderze jest już plik o tej nazwie, nowy dostaje -2, -3 i tak dalej: 26-12-01-ab12cd34-payment-2.tx.'),
+        HelpBlock.p('**Otwieranie plików.** Portfel czyta plik po zawartości, więc plik o zmienionej nazwie też się otworzy. Otwierają się też pliki ze starszych wersji i z innych portfeli.'),
+      ],
+      id: HelpId.fileNames,
+    ),
     if (phone)
       const HelpTopic(
         'start',
         'Płatność osobiście: Bezpośrednio · Płatność QR',
-        'Dwa telefony obok siebie płacą animowanym kodem QR, bez połączenia między nimi.',
+        'Dwa urządzenia obok siebie płacą animowanym kodem QR, bez połączenia między nimi.',
         [
-          HelpBlock.p('Płatność wędruje jako animowany kod QR, który drugi telefon skanuje aparatem. Nic nie jest szyfrowane, więc pokazuj kod tylko osobie, której płacisz.'),
+          HelpBlock.p('Płatność wędruje jako animowany kod QR, który drugie urządzenie skanuje aparatem. Nic nie jest szyfrowane, więc pokazuj kod tylko osobie, której płacisz.'),
           HelpBlock.ol(['**Nadawca:** w Wyślij wybiera **Bezpośrednio · Płatność QR**, wpisuje kwotę, dotyka **Utwórz kod QR płatności**, a potem **Pokaż kod QR**. Kod pozostaje ukryty, dopóki go nie pokażesz, odlicza 3, 2, 1 i sam znika po 40 sekundach.', '**Odbiorca:** w [[Odbierz › Bezpośrednio · QR|Receive › Direct · QR]] dotyka **Zeskanuj kod**, przyjmuje płatność i pokazuje odpowiedź w ten sam sposób.', '**Nadawca:** dotyka **Skanuj odpowiedź**. Portfel publikuje płatność, a śledzenie pokazuje jej postęp.']),
           HelpBlock.p('Trzymaj kod w kadrze, aż wszystkie części zostaną odczytane: pierścień i licznik pokazują postęp. Kod, który nie jest kodem płatności, jest pomijany, z komunikatem. Na ekranie z kodem zrzuty ekranu są zablokowane.'),
         ],
@@ -129,7 +142,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       [
         HelpBlock.p('$payPlace zawiera trzy rzeczy.'),
         HelpBlock.ul([
-          '${phone ? '**Metody płatności.**' : '**Metody.**'} Po jednym przełączniku. **Stary adres Epicbox** jest domyślnie włączony; wyłączony, portfel nie odbiera ani nie wysyła na stare adresy Epicbox, a Odbierz ukrywa ten adres (płatności wysłane na niego czekają na serwerze). Kontakty, połączone urządzenia, linki epic1 i parowanie używają skrzynek i działają dalej. ${tor ? "**Link · HTTP** (na adresy internetowe), **Link · Tor** (na adresy .onion oraz z adresem Tor ${phone ? 'tego telefonu' : 'tego komputera'}, na który można ci płacić) i ${phone ? '**Bezpośrednio · Płatność QR** oraz ' : ''}**Bezpośrednio · Przesyłanie pliku**" : "**Link · HTTP** (na adresy internetowe)${phone ? ', **Bezpośrednio · Płatność QR**' : ''} i **Bezpośrednio · Przesyłanie pliku**"} nie potrzebują serwera Epicbox. Wyłączona metoda nie pojawia się w Wyślij i Odbierz.${phone ? ' Na telefonie **Link · HTTP** nie ma przełącznika: tylko wysyła, na każdy wklejony adres http(s).' : ''}',
+          '${phone ? '**Metody płatności.**' : '**Metody.**'} Po jednym przełączniku. **Stary adres Epicbox** jest domyślnie włączony; wyłączony, portfel nie odbiera ani nie wysyła na stare adresy Epicbox, a Odbierz ukrywa ten adres (płatności wysłane na niego czekają na serwerze). Kontakty, połączone urządzenia, linki epic1 i parowanie używają skrzynek i działają dalej. ${tor ? "**Link · HTTP** (na adresy internetowe), **Link · Tor** (na adresy .onion oraz z adresem Tor ${phone ? 'tego urządzenia' : 'tego komputera'}, na który można ci płacić) i ${phone ? '**Bezpośrednio · Płatność QR** oraz ' : ''}**Bezpośrednio · Przesyłanie pliku**" : "**Link · HTTP** (na adresy internetowe)${phone ? ', **Bezpośrednio · Płatność QR**' : ''} i **Bezpośrednio · Przesyłanie pliku**"} nie potrzebują serwera Epicbox. Wyłączona metoda nie pojawia się w Wyślij i Odbierz.${phone ? ' Na telefonie lub tablecie **Link · HTTP** nie ma przełącznika: tylko wysyła, na każdy wklejony adres http(s).' : ''}',
           if (phone) '**Domyślna metoda.** Metoda, z którą otwiera się ekran Wyślij; na ekranie Wyślij można wybrać inną.' else '**Domyślna metoda**, w grupie **Wysyłanie**: metoda, z którą otwiera się ekran Wyślij; na ekranie Wyślij można wybrać inną.',
           if (phone) '**Domyślne ustawienia wysyłki.** Które wyjścia wydaje płatność, Najmniejsze czy Wszystkie, i czy jej reszta jest dzielona. Widać je tylko wtedy, gdy w Zaawansowanych włączone są **Opcje wysyłki**.' else '**Strategia wysyłek** i **Podziel resztę**, w grupie **Wysyłanie**: które wyjścia wydaje płatność, Najmniejsze czy Wszystkie, i czy jej reszta jest dzielona. Widać je, gdy w Zaawansowanych włączone są **Opcje wysyłki**.',
         ]),
@@ -237,7 +250,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       'Fraza odzyskiwania',
       'Te słowa to jedyny sposób, by odzyskać EPIC. Zapisz je na papierze i nigdy nikomu ich nie udostępniaj.',
       [
-        HelpBlock.p('Fraza odzyskiwania (24 słowa w nowym portfelu) to klucz do pieniędzy. Dzięki niej portfel można przywrócić na dowolnym ${phone ? 'telefonie lub komputerze' : 'komputerze'}, a każdy inny, kto ją ma, może zabrać EPIC.'),
+        HelpBlock.p('Fraza odzyskiwania (24 słowa w nowym portfelu) to klucz do pieniędzy. Dzięki niej portfel można przywrócić na dowolnym ${phone ? 'telefonie, tablecie lub komputerze' : 'komputerze'}, a każdy inny, kto ją ma, może zabrać EPIC.'),
         const HelpBlock.ul(['Zapisz słowa na papierze w tej kolejności i przechowuj go w bezpiecznym miejscu, offline.', 'Nigdy nie przechowuj ich jako zdjęcia, zrzutu ekranu ani pliku. Nigdy nie wpisuj ich na stronie internetowej ani na czacie.', 'Nikt z Epic Cash ani z tego portfela nigdy o nie nie poprosi.']),
         if (phone)
           HelpBlock.p('Aby znów zobaczyć słowa, otwórz $phrasePlace i wpisz $secret. Aplikacja nigdzie ich nie wysyła. Lepiej ich nie kopiować: po skopiowaniu portfel czyści schowek po 60 sekundach oraz gdy portfel się zablokuje lub zamknie.')
@@ -250,10 +263,10 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       const HelpTopic(
         'safety',
         'PIN lub hasło',
-        'PIN lub hasło odblokowuje ten portfel na tym telefonie. Monety przywraca tylko fraza odzyskiwania.',
+        'PIN lub hasło odblokowuje ten portfel na tym urządzeniu. Monety przywraca tylko fraza odzyskiwania.',
         [
-          HelpBlock.p('PIN lub hasło odblokowuje ten portfel na tym telefonie; monety przywraca tylko fraza odzyskiwania. Hasło jest dłuższe i trudniejsze do odgadnięcia: co najmniej 10 znaków, nie same cyfry. Włączysz je w [[Ustawienia › Bezpieczeństwo|Settings › Security]].'),
-          HelpBlock.p('Czas łamania pokazywany przy wyborze hasła to oszacowanie dla tego telefonu.'),
+          HelpBlock.p('PIN lub hasło odblokowuje ten portfel na tym urządzeniu; monety przywraca tylko fraza odzyskiwania. Hasło jest dłuższe i trudniejsze do odgadnięcia: co najmniej 10 znaków, nie same cyfry. Włączysz je w [[Ustawienia › Bezpieczeństwo|Settings › Security]].'),
+          HelpBlock.p('Czas łamania pokazywany przy wyborze hasła to oszacowanie dla tego urządzenia.'),
           HelpBlock.p('**Nie pamiętasz?** Przywróć portfel z jego frazy odzyskiwania i wybierz nowe.'),
         ],
         id: HelpId.passphrase,
@@ -264,8 +277,8 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       'Fraza odzyskiwania to kopia zapasowa. Aby przywrócić portfel, wpisz jej słowa w „Przywróć z frazy”.',
       [
         const HelpBlock.p('Fraza odzyskiwania przywraca wszystko, co jest w łańcuchu, czyli saldo.'),
-        HelpBlock.p('**Aby przywrócić** portfel na nowym ${phone ? 'telefonie' : 'komputerze'} lub po utracie: otwórz $restorePlace, wpisz słowa i wybierz ${phone ? 'PIN' : 'hasło'}. Po otwarciu portfel skanuje łańcuch w poszukiwaniu swoich wyjść. Saldo pojawi się po tym pierwszym skanowaniu; znalezione płatności są oznaczone jako **Przywrócono**.'),
-        HelpBlock.p('**Czego przywracanie nie odtworzy:** tego, czego nigdy nie było w łańcuchu, np. kto ile zapłacił, notatek i etykiet, kontaktów, faktur, ustawień i nazw portfeli. Plik danych portfela je zachowuje: $historyBackupPlace.${phone ? ' Trzymaj ten plik poza telefonem, na przykład w chmurze lub na pendrivie.' : ''}'),
+        HelpBlock.p('**Aby przywrócić** portfel na nowym ${phone ? 'urządzeniu' : 'komputerze'} lub po utracie: otwórz $restorePlace, wpisz słowa i wybierz ${phone ? 'PIN' : 'hasło'}. Po otwarciu portfel skanuje łańcuch w poszukiwaniu swoich wyjść. Saldo pojawi się po tym pierwszym skanowaniu; znalezione płatności są oznaczone jako **Przywrócono**.'),
+        HelpBlock.p('**Czego przywracanie nie odtworzy:** tego, czego nigdy nie było w łańcuchu, np. kto ile zapłacił, notatek i etykiet, kontaktów, faktur, ustawień i nazw portfeli. Plik danych portfela je zachowuje: $historyBackupPlace.${phone ? ' Trzymaj ten plik poza tym urządzeniem, na przykład w chmurze lub na pendrivie.' : ''}'),
         const HelpBlock.p('**Plik danych portfela to nie fraza odzyskiwania.** Nie zawiera słów i sam nie przywróci portfela. Aby przywrócić: najpierw wpisz frazę odzyskiwania, potem zaimportuj plik; portfel zaproponuje to zaraz po przywróceniu.'),
         HelpBlock.p('**Saldo wygląda na błędne?** Uruchom $recheckPlace. Portfel jeszcze raz przeszukuje cały łańcuch w poszukiwaniu swoich wyjść.'),
         if (!phone)

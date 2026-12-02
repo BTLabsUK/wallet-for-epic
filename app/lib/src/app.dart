@@ -3,7 +3,7 @@ import 'scan/incoming_link.dart' show incomingLinkProvider;
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_log.dart';
@@ -276,7 +276,7 @@ class _WalletAppState extends ConsumerState<WalletApp> {
       // Null follows the system's languages; Flutter picks the first one we translate, else
       // English (the first supported locale).
       locale: settings?.locale,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) {
         // The system biometric prompt is not a widget, so it gets the current words here.

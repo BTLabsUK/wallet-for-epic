@@ -133,6 +133,15 @@ fi
 step "workflows (.github/workflows, tools/check-workflow.py)"
 python3 "$root/tools/check-workflow.py" || step_failed $?
 
+step "tip finders (app/test/support/tips.dart)"
+# find.byTooltip and tester.pageBack do not see the app's material_ui/cupertino_ui tips and Back
+# button, so a findsNothing on them passes without checking anything: use byTip and pageBack.
+if tip_hits="$(cd "$root/app" && grep -rnE 'find\.byTooltip|tester\.pageBack|\.pageBack\(\)' --include='*.dart' test integration_test tool | grep -v '^test/support/tips\.dart:' | grep -v '^[^:]*:[0-9]*: *//')"; then
+  echo "$tip_hits"
+  echo "use byTip(...) and pageBack(tester) from test/support/tips.dart"
+  step_failed 1
+fi
+
 # Everything that takes seconds runs before the minutes: a release run once failed on a lint
 # after the full Flutter suite had passed (docs/TESTING.md, "Order of the steps").
 if [[ $mode == full || $bot_changed == 1 ]]; then

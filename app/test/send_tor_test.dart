@@ -26,7 +26,7 @@ import 'package:epic_wallet/src/ui/kit/kit_sheet.dart' show KitSheet;
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:epic_wallet/src/tor_build.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -34,6 +34,7 @@ import 'support/send_finders.dart';
 
 import 'support/send_pin.dart';
 import 'support/amounts.dart';
+import 'support/tips.dart';
 
 final _l = englishStrings;
 
@@ -130,7 +131,7 @@ class _Harness {
           ),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => MediaQuery(
             // Spinners never settle; a still icon stands in for them.
@@ -432,7 +433,7 @@ void main() {
       expect(find.byKey(sendTryAgainKey), findsOneWidget);
       expect(find.byKey(sendCancelPaymentKey), findsOneWidget);
       expect(find.text('Send 1.0\u00a0EPIC'), findsNothing);
-      expect(find.byTooltip(_l.scanQrBack), findsNothing);
+      expect(byTip(_l.scanQrBack), findsNothing);
       // The coins are on hold, as after a refused epicbox send.
       expect(h.session.transactionsValue, hasLength(1));
 

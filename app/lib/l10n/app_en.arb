@@ -1043,9 +1043,9 @@
   "@txDetailsExplorerLink": {
     "description": "Label of the row with the payment's link in a block explorer (a website that shows the blockchain); tapping the row copies it."
   },
-  "txDetailsExplorerBehind": "The explorer has not reached this block yet.",
-  "@txDetailsExplorerBehind": {
-    "description": "Said after the explorer link was copied, when the block explorer's own record does not have the payment's block yet (its indexer lags the chain)."
+  "txDetailsExplorerOpen": "View in explorer",
+  "@txDetailsExplorerOpen": {
+    "description": "Link next to a payment's status once it is in a block; opens the payment in a block explorer (a website that shows the blockchain) in the browser."
   },
   "txDetailsTechnical": "Technical details",
   "@txDetailsTechnical": {
@@ -1153,6 +1153,18 @@
   "@historyEmpty": {
     "description": "History screen when the wallet has no payments."
   },
+  "paneActivityEmpty": "Choose a payment",
+  "@paneActivityEmpty": {
+    "description": "Tablet and wide screens: Activity shows the list of payments on one side and the chosen payment's details on the other. This one short line stands in the empty details side until a payment is chosen. No full stop."
+  },
+  "paneContactsEmpty": "Choose a contact",
+  "@paneContactsEmpty": {
+    "description": "Tablet and wide screens: Contacts shows the list on one side and the chosen contact's page on the other. This one short line stands in the empty side until a contact is chosen. No full stop."
+  },
+  "paneSettingsEmpty": "Choose a section",
+  "@paneSettingsEmpty": {
+    "description": "Tablet and wide screens: Settings shows its sections (General, Security, Network & privacy and so on) on one side and the chosen section's page on the other. This one short line stands in the empty side until a section is chosen. No full stop."
+  },
   "historyNoSent": "No sent payments.",
   "@historyNoSent": {
     "description": "History screen when the Sent filter matches nothing."
@@ -1219,7 +1231,7 @@
   "@historyBackupShare": {
     "description": "Choice in a sheet: hand the history file to another app through the share sheet."
   },
-  "historyBackupShareSubtitle": "A copy off this phone, such as cloud storage or another device.",
+  "historyBackupShareSubtitle": "A copy somewhere else, such as cloud storage or another device.",
   "@historyBackupShareSubtitle": {
     "description": "Second line of the Share choice."
   },
@@ -1227,7 +1239,7 @@
   "@historyBackupSaveToDevice": {
     "description": "Choice in a sheet: save the history file in a folder on this device."
   },
-  "historyBackupSaveToDeviceSubtitle": "Copy it off this phone too.",
+  "historyBackupSaveToDeviceSubtitle": "Copy it off this device too.",
   "@historyBackupSaveToDeviceSubtitle": {
     "description": "Second line of the Save to device choice."
   },
@@ -1873,11 +1885,11 @@
   "@invoiceNoticeExpired": {
     "description": "Notice when an invoice's time ran out before the user answered it."
   },
-  "requestMessageLabel": "Message to the payer (optional)",
+  "requestMessageLabel": "Order / Payment ID (optional)",
   "@requestMessageLabel": {
     "description": "Label of the optional message field on the request screen."
   },
-  "requestMessageHelper": "The payer sees this message with the invoice.",
+  "requestMessageHelper": "The payer sees it with the invoice.",
   "@requestMessageHelper": {
     "description": "Helper text under the request's message field."
   },
@@ -2330,7 +2342,7 @@
   "@restoreRebuiltImportText": {
     "description": "Extra part of the Home card after a start over on a damaged database; buttons Import a history backup / Not now follow."
   },
-  "restoreReplaceLead": "The phrase restores a wallet in place of the one on this phone. Nothing changes before the phrase checks out and the replacement is confirmed.",
+  "restoreReplaceLead": "The phrase restores a wallet in place of the one on this device. Nothing changes before the phrase checks out and the replacement is confirmed.",
   "@restoreReplaceLead": {
     "description": "Lead line of the Restore screen when opened from Settings › Wallet › Restore from a phrase."
   },
@@ -2658,7 +2670,7 @@
   "@launchTryAgain": {
     "description": "Button on the start screen after the wallet could not be found or opened."
   },
-  "unlockStranded": "This wallet could not be read. Nothing was deleted. Restart the phone and try again. If it still fails, remove the wallet with “Forgot PIN?” and restore it from its recovery phrase.",
+  "unlockStranded": "This wallet could not be read. Nothing was deleted. Restart the device and try again. If it still fails, remove the wallet with “Forgot PIN?” and restore it from its recovery phrase.",
   "@unlockStranded": {
     "description": "Unlock screen notice when the wallet or its sealed PIN text is missing from the store. Nothing is deleted automatically."
   },
@@ -2947,7 +2959,7 @@
   "@restoreScanNoPhrase": {
     "description": "Error under the recovery phrase field when the scanned QR code holds no recovery phrase."
   },
-  "scanQrCameraDenied": "Camera access is off. Allow it in the phone’s settings, or paste the address instead.",
+  "scanQrCameraDenied": "Camera access is off. Allow it in the device’s settings, or paste the address instead.",
   "scanQrCameraFailed": "The camera could not start. Paste the address instead, or try again.",
   "scanQrTryAgain": "Try again",
   "@scanQrTryAgain": {
@@ -3019,7 +3031,7 @@
       }
     }
   },
-  "qrHoldHint": "Hold the other phone’s camera to this code.",
+  "qrHoldHint": "Hold the other device’s camera to this code.",
   "@qrHoldHint": {
     "description": "Hint under the QR code: what the other person does."
   },
@@ -3036,7 +3048,7 @@
       }
     }
   },
-  "qrTimedOutBody": "Show it again when the other phone is ready.",
+  "qrTimedOutBody": "Show it again when the other device is ready.",
   "@qrTimedOutBody": {
     "description": "Body on the card after the code hid itself."
   },
@@ -3084,7 +3096,7 @@
   "@qrScanReply": {
     "description": "Title of the camera screen that scans the reply QR, and the Send button that opens it."
   },
-  "qrScanAimPayment": "Point the camera at the code on the other phone.",
+  "qrScanAimPayment": "Point the camera at the code on the other device.",
   "@qrScanAimPayment": {
     "description": "Hint on the camera screen before any part is read."
   },
@@ -3112,11 +3124,11 @@
   "@qrScanCountLabel": {
     "description": "Spoken label of the parts-read count on the camera screen."
   },
-  "qrScanNotPayment": "That is not a payment code. Scan the payment code on the other phone.",
+  "qrScanNotPayment": "That is not a payment code. Scan the payment code on the other device.",
   "@qrScanNotPayment": {
     "description": "Camera screen warning: the code seen is not a payment QR."
   },
-  "qrScanNotReply": "That is not an answer code. Scan the answer code on the other phone.",
+  "qrScanNotReply": "That is not an answer code. Scan the answer code on the other device.",
   "@qrScanNotReply": {
     "description": "Camera screen warning: the code seen is not a reply QR."
   },
@@ -3138,7 +3150,7 @@
       }
     }
   },
-  "qrScanCameraDenied": "Camera access is off. Allow it in the phone’s settings, or open a file instead.",
+  "qrScanCameraDenied": "Camera access is off. Allow it in the device’s settings, or open a file instead.",
   "@qrScanCameraDenied": {
     "description": "Panel on the camera screen when the camera permission is refused."
   },
@@ -3178,7 +3190,7 @@
   "@methodArtCaptionQr": {
     "description": "Caption under the QR method picture; two or three words."
   },
-  "methodSendQrTitle": "For a phone next to you.",
+  "methodSendQrTitle": "For a device next to you.",
   "@methodSendQrTitle": {
     "description": "Bold line of the strip under Send's method selector when QR is chosen."
   },
@@ -3194,7 +3206,7 @@
   "@methodReceiveQrLine": {
     "description": "Plain line of the strip on Receive's QR tab."
   },
-  "receiveQrTitle": "Next to the other phone?",
+  "receiveQrTitle": "Next to the other device?",
   "@receiveQrTitle": {
     "description": "Title of the QR card on Receive."
   },
@@ -3220,7 +3232,7 @@
       }
     }
   },
-  "sendQrHint": "Show the code to the recipient’s phone, then scan the answer.",
+  "sendQrHint": "Show the code to the recipient’s device, then scan the answer.",
   "@sendQrHint": {
     "description": "Hint on Send once the payment QR is made."
   },
@@ -3420,7 +3432,7 @@
   "@settingsThemeDark": {
     "description": "Theme choice."
   },
-  "settingsPricesOnNotice": "Prices come from BT Labs’ copy of CoinGecko prices on status.btlabs.uk, which sees this phone’s IP address. With Tor off, CoinGecko is asked when that copy has no price, and then CoinGecko sees the IP address too.",
+  "settingsPricesOnNotice": "Prices come from BT Labs’ copy of CoinGecko prices on status.btlabs.uk, which sees this device’s IP address. With Tor off, CoinGecko is asked when that copy has no price, and then CoinGecko sees the IP address too.",
   "@settingsPricesOnNotice": {
     "description": "Short notice after prices are turned on. CoinGecko is a price service (a proper name)."
   },
@@ -3509,7 +3521,7 @@
   "@settingsDeleteTitle": {
     "description": "Title of the delete dialog."
   },
-  "settingsDeleteBody": "This removes the wallet, its history and its PIN from this phone. Only the recovery phrase can bring the coins back. Without it, they are lost for good.",
+  "settingsDeleteBody": "This removes the wallet, its history and its PIN from this device. Only the recovery phrase can bring the coins back. Without it, they are lost for good.",
   "settingsDeleteHavePhrase": "The recovery phrase is written down",
   "@settingsDeleteHavePhrase": {
     "description": "Checkbox in the delete dialog."
@@ -4344,7 +4356,7 @@
   "@torFailureNetwork": {
     "description": "Why Tor is not working: no progress connecting (offline, or Tor blocked). The line under the switch already says Tor is blocked in some countries, so this does not repeat it."
   },
-  "torFailureClock": "The phone’s clock is wrong. Tor needs the right time.",
+  "torFailureClock": "The device’s clock is wrong. Tor needs the right time.",
   "@torFailureClock": {
     "description": "Why Tor is not working: the device's clock is off, which Tor refuses."
   },
@@ -5292,7 +5304,7 @@
   "@serverLocalNotReachable": {
     "description": "Node list row: a node on this computer or the local network (a 192.168.x, 10.x or .local address) did not answer the app's own check. Says that this device cannot reach it (often the node only listens on its own 127.0.0.1), not that the node is down."
   },
-  "serverLocalNotReachablePhone": "Not reachable from this phone",
+  "serverLocalNotReachablePhone": "Not reachable from this device",
   "@serverLocalNotReachablePhone": {
     "description": "Phone node list row, the phone wording of serverLocalNotReachable: a node on the local network did not answer this phone's own check. Says that this phone cannot reach it, not that the node is down."
   },
@@ -6477,7 +6489,7 @@
       }
     }
   },
-  "methodArtSpokenQr": "{method}: a code passes from one phone to the phone next to it",
+  "methodArtSpokenQr": "{method}: a code passes from one device to the device next to it",
   "@methodArtSpokenQr": {
     "description": "Screen reader label of the QR Payment picture on Send and Receive. {method} is the method's full name (\"Direct · QR Payment\").",
     "placeholders": {
@@ -17723,7 +17735,7 @@
   "@reqNewTitle": {
     "description": "Request form title."
   },
-  "reqNewLead": "Ask a paired contact to pay you, or save the invoice as a file for anyone.",
+  "reqNewLead": "Ask a paired contact to pay you, or create an invoice for anyone.",
   "@reqNewLead": {
     "description": "Request form lead (also the Receive hint)."
   },
@@ -17743,7 +17755,7 @@
   "@reqNoPayersContacts": {
     "description": "No payer yet on New request when the wallet cannot save a request as a file: the reqNoPayers without the file part."
   },
-  "reqNewToHint": "Paired contacts whose wallet pays invoices. Anyone else: save the invoice as a file.",
+  "reqNewToHint": "Paired contacts whose wallet pays invoices. Anyone else: a file or a QR code.",
   "@reqNewToHint": {
     "description": "Under the To field."
   },
@@ -18070,7 +18082,7 @@
   "@pairOwnCode": {
     "description": "Outcome when the wallet scans or opens its own code or invite."
   },
-  "pairOwnCodeBody": "Scan the QR on the other phone.",
+  "pairOwnCodeBody": "Scan the QR on the other device.",
   "@pairOwnCodeBody": {
     "description": "Outcome body for the wallet's own code."
   },
@@ -18197,17 +18209,13 @@
       }
     }
   },
-  "reqNoPayers": "No paired contact pays invoices yet. Pair and verify a contact, or save the invoice as a file.",
+  "reqNoPayers": "No paired contact pays invoices yet. Pair and verify a contact, or create an invoice for anyone.",
   "@reqNoPayers": {
     "description": "Request form when no verified contact can pay requests."
   },
   "reqPickContact": "Choose a contact",
   "@reqPickContact": {
     "description": "Placeholder of the To field."
-  },
-  "reqFileSaved": "Invoice saved as a file",
-  "@reqFileSaved": {
-    "description": "Notice after Save as file."
   },
   "reqSent": "Invoice sent to {name}",
   "@reqSent": {
@@ -18749,13 +18757,41 @@
       }
     }
   },
-  "reqToFile": "Save as a file for anyone",
+  "reqToFile": "Anyone, with a file or a QR code",
   "@reqToFile": {
-    "description": "Request form: the last row of the To picker (and the desktop To select), a request saved as a payment file anyone can pay."
+    "description": "Request form (desktop): the last item of the To select, an invoice for anyone, handed over as a file or a QR code on the next view."
   },
   "reqSaveFile": "Save as file",
   "@reqSaveFile": {
-    "description": "Request form: the main button when the request is saved as a file."
+    "description": "Desktop, Invoice created: the button of the File row. It opens the system save dialog."
+  },
+  "reqCreate": "Create invoice",
+  "@reqCreate": {
+    "description": "Request form (desktop): the main button when the invoice is for anyone. It makes the invoice; the next view hands it over as a file or a QR code."
+  },
+  "reqCreatedTitle": "Invoice created",
+  "@reqCreatedTitle": {
+    "description": "Desktop, New invoice: title of the view after an invoice for anyone was made."
+  },
+  "reqCreatedLead": "Give it to the payer as a file or a QR code. Nothing is paid until the payer’s wallet answers.",
+  "@reqCreatedLead": {
+    "description": "Desktop, New invoice: line under Invoice created, above the File and QR code rows."
+  },
+  "reqHandFile": "File",
+  "@reqHandFile": {
+    "description": "Desktop, Invoice created: title of the row that saves the invoice as a file."
+  },
+  "reqHandFileText": "Send the file to the payer. Open the response file here to finish.",
+  "@reqHandFileText": {
+    "description": "Desktop, Invoice created: line under File."
+  },
+  "reqHandQr": "QR code",
+  "@reqHandQr": {
+    "description": "Desktop, Invoice created: title of the row that shows the invoice as a QR code."
+  },
+  "reqHandQrText": "Show the code to the payer. Scan the answer here to finish.",
+  "@reqHandQrText": {
+    "description": "Desktop, Invoice created: line under QR code."
   },
   "reqFileLead": "Send this file to the payer. The payer’s wallet answers with a response file; open it here to finish.",
   "@reqFileLead": {
@@ -18769,9 +18805,25 @@
   "@reqToAnyone": {
     "description": "Request details: who was asked, for a request saved as a file."
   },
+  "reqToAnyoneQr": "Anyone with the code or the file",
+  "@reqToAnyoneQr": {
+    "description": "Request details: who was asked, for a request for anyone on a phone that scans answer codes (shown as a QR code or saved as a file; the app does not record which)."
+  },
+  "reqToAnyoneCode": "Anyone with the code",
+  "@reqToAnyoneCode": {
+    "description": "Request details: who was asked, for a request for anyone shown as an In Person QR code."
+  },
   "reqFileWaitingCard": "Waiting for the response file. Open it from Receive or by tapping it.",
   "@reqFileWaitingCard": {
     "description": "Request details: card on a request saved as a file that waits for its answer."
+  },
+  "reqAnyoneWaitingCard": "Waiting for the answer. Scan the answer code, or open the response file.",
+  "@reqAnyoneWaitingCard": {
+    "description": "Request details: card on a request for anyone that waits for its answer, on a phone that scans answer codes."
+  },
+  "reqCodeWaitingCard": "Waiting for the answer. Scan the answer code.",
+  "@reqCodeWaitingCard": {
+    "description": "Request details: card on a request shown as an In Person QR code that waits for its answer."
   },
   "reqFromFileTitle": "Invoice from a file",
   "@reqFromFileTitle": {
@@ -19037,7 +19089,7 @@
       }
     }
   },
-  "qrHiddenBodyPaid": "Show it to the phone that asked for the payment. Only that wallet can use it.",
+  "qrHiddenBodyPaid": "Show it to the device that asked for the payment. Only that wallet can use it.",
   "@qrHiddenBodyPaid": {
     "description": "Card text while the payer's reply QR is hidden."
   },
@@ -19075,7 +19127,7 @@
   "@reqQrNew": {
     "description": "Receipt button: start the next request."
   },
-  "reqQrAlreadyPaid": "This invoice is already paid. Nothing was taken from this phone: the second payment stays locked until the payer cancels it in Activity, or it runs out after a day.",
+  "reqQrAlreadyPaid": "This invoice is already paid. Nothing was taken from this wallet: the second payment stays locked until the payer cancels it in Activity, or it runs out after a day.",
   "@reqQrAlreadyPaid": {
     "description": "Merchant scanned a second reply to a request already finished."
   },
@@ -19110,6 +19162,10 @@
   "reqQrWrongReply": "This answer is for a different invoice. Scan the answer to this one.",
   "@reqQrWrongReply": {
     "description": "Merchant scanned a reply to a different request."
+  },
+  "reqAnswerWaitingHelp": "If their scan did not work, show the answer again: nothing is paid twice. If it is never posted, Cancel becomes available once the payment’s time runs out.",
+  "@reqAnswerWaitingHelp": {
+    "description": "Payer's details of a paid request for anyone (QR or file) that waits for whoever asked: Show answer as QR shows the answer again."
   },
   "backupFileHolds": "Holds this wallet’s payment history, contacts, invoices and settings, up to now.",
   "@backupFileHolds": {
@@ -19801,7 +19857,7 @@
       }
     }
   },
-  "ownNodeThisPhone": "this phone",
+  "ownNodeThisPhone": "this device",
   "@ownNodeThisPhone": {
     "description": "Where the user's own node runs: on this phone. After 'Your node · '. Lowercase."
   },
@@ -19866,7 +19922,7 @@
       }
     }
   },
-  "ownNodeAskedDirectly": "Asked directly from this phone every 15 s",
+  "ownNodeAskedDirectly": "Asked directly from this device every 15 s",
   "@ownNodeAskedDirectly": {
     "description": "Source line under the own node box: the phone asks the node itself every 15 seconds, not the status site."
   },
@@ -20044,7 +20100,7 @@
   "@expLinkedDevicesHint": {
     "description": "The info text of the Linked devices switch."
   },
-  "devicesThisPhone": "Phone",
+  "devicesThisPhone": "Mobile",
   "@devicesThisPhone": {
     "description": "The name this phone has for linked devices until the user renames it. Shown on the user's other devices."
   },
@@ -21467,7 +21523,7 @@
   "@finalizeNotPostedTitle": {
     "description": "Title after finalizing a payment in Kill switch: it is complete, but only a device that is online can post it."
   },
-  "finalizeNotPostedBody": "{amount} is finished. Kill switch is on, so this phone cannot post it: save it or show it as a QR code for a device that is online.",
+  "finalizeNotPostedBody": "{amount} is finished. Kill switch is on, so this device cannot post it: save it or show it as a QR code for a device that is online.",
   "@finalizeNotPostedBody": {
     "description": "Body of that screen (phone).",
     "placeholders": {
@@ -21491,7 +21547,7 @@
     "placeholders": {
       "name": {
         "type": "String",
-        "example": "a1f9e8d7.finished.tx"
+        "example": "26-11-30-a1f9e8d7-finished.tx"
       }
     }
   },
@@ -21718,7 +21774,7 @@
   "@errorPinKeyLost": {
     "description": "Unlock error when the Android Keystore lost the key that seals the PIN key. Forgot PIN must match the pinForgot button text."
   },
-  "errorKeystoreRefused": "The phone did not release the wallet key. Unlock the phone with its own PIN or fingerprint, then try again.",
+  "errorKeystoreRefused": "The device did not release the wallet key. Unlock the device with its own PIN or fingerprint, then try again.",
   "@errorKeystoreRefused": {
     "description": "Unlock error when the Android Keystore refused to release the key that seals the PIN key (for example the phone counts as locked). The wallet is intact; Forgot PIN is hidden while this shows."
   },
@@ -22115,10 +22171,6 @@
   "payStarted": "Started",
   "@payStarted": {
     "description": "Level 1 payment details: when the payment started."
-  },
-  "payPaymentId": "Payment ID",
-  "@payPaymentId": {
-    "description": "Details sheet: the slate id."
   },
   "payCopyDetails": "Copy details",
   "@payCopyDetails": {
@@ -24127,7 +24179,7 @@
   "@sendRouteLinkHttps": {
     "description": "Send: the method line under the To field for an https:// address."
   },
-  "sendRouteThisPhone": "This phone",
+  "sendRouteThisPhone": "This device",
   "@sendRouteThisPhone": {
     "description": "Send: tag on the method line, the address is on this phone (localhost)."
   },
@@ -25076,7 +25128,7 @@
   "@deskE1PaymentStopped": {
     "description": "The user stopped a payment before it was sent to the network."
   },
-  "deskE1SameCodeTwice": "Two phones answered with the same code.",
+  "deskE1SameCodeTwice": "Two devices answered with the same code.",
   "@deskE1SameCodeTwice": {
     "description": "Two devices answered one in-person payment code; it is not safe to go on with it."
   },
@@ -25108,7 +25160,7 @@
   "@deskIpCodeLeadRequest": {
     "description": "Line under an in-person request code."
   },
-  "deskIpCodeLeadPay": "The other phone scans this code or pastes its text.",
+  "deskIpCodeLeadPay": "The other device scans this code or pastes its text.",
   "@deskIpCodeLeadPay": {
     "description": "Line under an in-person send code."
   },
@@ -25133,7 +25185,7 @@
   "@deskIpWaiting": {
     "description": "Status while an in-person code waits for the other phone's answer."
   },
-  "deskIpCheckPayer": "Does the payer’s phone show {code}?",
+  "deskIpCheckPayer": "Does the payer’s device show {code}?",
   "@deskIpCheckPayer": {
     "description": "Check question after the payer answered a request code; code is four digits.",
     "placeholders": {
@@ -25142,7 +25194,7 @@
       }
     }
   },
-  "deskIpCheckOther": "Does the other phone show {code}?",
+  "deskIpCheckOther": "Does the other device show {code}?",
   "@deskIpCheckOther": {
     "description": "Check question after the other phone answered a send code; code is four digits.",
     "placeholders": {
@@ -25195,11 +25247,11 @@
   "@deskIpCheckTitle": {
     "description": "Title over the four-digit check code this phone shows after answering."
   },
-  "deskIpCheckLead": "The other phone must show the same code.",
+  "deskIpCheckLead": "The other device must show the same code.",
   "@deskIpCheckLead": {
     "description": "Line under the check code: the other side compares it before it finishes."
   },
-  "deskIpAnswerLead": "The other phone scans this answer or pastes its text.",
+  "deskIpAnswerLead": "The other device scans this answer or pastes its text.",
   "@deskIpAnswerLead": {
     "description": "Line over the answer shown as a QR code when it cannot go through a server."
   },
@@ -25211,7 +25263,7 @@
   "@deskIpScanTitle": {
     "description": "Title of the camera screen that reads an in-person code or answer."
   },
-  "deskIpScanAim": "Point the camera at the other phone’s code.",
+  "deskIpScanAim": "Point the camera at the other device’s code.",
   "@deskIpScanAim": {
     "description": "Line on the camera screen before anything is read."
   },
@@ -25496,11 +25548,11 @@
   "@deskIpOnlineCancel": {
     "description": "Button: stop sending or waiting online; the answer then goes by scan or paste."
   },
-  "deskIpOnlineCancelCode": "Then scan or paste the other phone’s answer.",
+  "deskIpOnlineCancelCode": "Then scan or paste the other device’s answer.",
   "@deskIpOnlineCancelCode": {
     "description": "Line under Cancel online reply on the side that shows the code."
   },
-  "deskIpOnlineCancelAnswer": "Then the other phone scans the answer.",
+  "deskIpOnlineCancelAnswer": "Then the other device scans the answer.",
   "@deskIpOnlineCancelAnswer": {
     "description": "Line under Cancel online reply on the side that answered the code."
   },
@@ -25920,11 +25972,11 @@
   "@phoneSettingsPassphraseLine": {
     "description": "Line under the Passphrase row."
   },
-  "phoneSettingsSecurityHelp1": "The PIN or biometrics unlock the wallet on this phone.",
+  "phoneSettingsSecurityHelp1": "The PIN or biometrics unlock the wallet on this device.",
   "@phoneSettingsSecurityHelp1": {
     "description": "Help sheet of Security, first paragraph."
   },
-  "phoneSettingsSecurityHelp2": "The recovery phrase is the only way to get the wallet back on another phone.",
+  "phoneSettingsSecurityHelp2": "The recovery phrase is the only way to get the wallet back on another device.",
   "@phoneSettingsSecurityHelp2": {
     "description": "Help sheet of Security, second paragraph."
   },
@@ -25940,7 +25992,7 @@
   "@phoneSettingsWalletHelp1": {
     "description": "Help sheet of This wallet, first paragraph."
   },
-  "phoneSettingsWalletHelp2": "Delete wallet removes it from this phone. Only the recovery phrase brings it back.",
+  "phoneSettingsWalletHelp2": "Delete wallet removes it from this device. Only the recovery phrase brings it back.",
   "@phoneSettingsWalletHelp2": {
     "description": "Help sheet of This wallet, second paragraph."
   },
@@ -25956,7 +26008,7 @@
   "@phoneSettingsPaymentsHelp1": {
     "description": "Help sheet of Payments, first paragraph."
   },
-  "phoneSettingsPaymentsHelp2": "Epicbox needs both phones online. In person and With a file work without a server.",
+  "phoneSettingsPaymentsHelp2": "Epicbox needs both devices online. In person and With a file work without a server.",
   "@phoneSettingsPaymentsHelp2": {
     "description": "Help sheet of Payments, second paragraph."
   },
@@ -25972,7 +26024,7 @@
   "@phoneSettingsInPerson": {
     "description": "Payments row: paying with a QR code shown face to face."
   },
-  "phoneSettingsInPersonLine": "Two phones showing each other a code",
+  "phoneSettingsInPersonLine": "Two devices showing each other a code",
   "@phoneSettingsInPersonLine": {
     "description": "Line under the In person row."
   },
@@ -25988,7 +26040,7 @@
   "@phoneSettingsTorAddress": {
     "description": "Payments row: receiving at a Tor address."
   },
-  "phoneSettingsTorAddressLine": "Straight to this phone. Needs Tor.",
+  "phoneSettingsTorAddressLine": "Straight to this device. Needs Tor.",
   "@phoneSettingsTorAddressLine": {
     "description": "Line under the Tor address row."
   },
@@ -26098,7 +26150,7 @@
   "@phoneSettingsHideAmountsLine": {
     "description": "Line under the Hide amounts switch."
   },
-  "phoneSettingsAppearanceHelp1": "Theme, language and currency apply on this phone only.",
+  "phoneSettingsAppearanceHelp1": "Theme, language and currency apply on this device only.",
   "@phoneSettingsAppearanceHelp1": {
     "description": "Help sheet of Appearance, first paragraph."
   },
@@ -26548,7 +26600,7 @@
   "@phonePayViaEpic1": {
     "description": "Explanation in the route sheet for a payment made with a payment link."
   },
-  "phonePayViaInPerson": "The two phones showed each other a code. Nothing waited on a server.",
+  "phonePayViaInPerson": "The two devices showed each other a code. Nothing waited on a server.",
   "@phonePayViaInPerson": {
     "description": "Explanation in the route sheet for a payment made in person."
   },
@@ -26576,7 +26628,7 @@
   "@phonePayRouteSubEpic1": {
     "description": "One line under the epic1 link route in the route sheet."
   },
-  "phonePayRouteSubInPerson": "Two phones showing each other a code",
+  "phonePayRouteSubInPerson": "Two devices showing each other a code",
   "@phonePayRouteSubInPerson": {
     "description": "One line under the In person route in the route sheet."
   },
@@ -26592,15 +26644,15 @@
   "@phonePinChooseHint": {
     "description": "Hint under the title of the first PIN step."
   },
-  "phonePinBiometricsBody": "Face or fingerprint, whichever this phone has. The PIN still works.",
+  "phonePinBiometricsBody": "Face or fingerprint, whichever this device has. The PIN still works.",
   "@phonePinBiometricsBody": {
     "description": "Text of the biometrics offer sheet after choosing a PIN."
   },
-  "phoneUnlockResetBody": "The PIN cannot be recovered. You can delete this wallet from the phone and restore it from its recovery phrase. Without the phrase, its coins are lost for good.",
+  "phoneUnlockResetBody": "The PIN cannot be recovered. You can delete this wallet from this device and restore it from its recovery phrase. Without the phrase, its coins are lost for good.",
   "@phoneUnlockResetBody": {
     "description": "Body of the Forgot PIN sheet on the unlock screen."
   },
-  "phoneWelcomeBody": "No sign-up. The keys stay on this phone.",
+  "phoneWelcomeBody": "No sign-up. The keys stay on this device.",
   "@phoneWelcomeBody": {
     "description": "Text under the Welcome title on the first screen."
   },
@@ -26612,7 +26664,7 @@
   "@phoneStartPinHelpTitle": {
     "description": "Title of the help sheet on the PIN step of the first start."
   },
-  "phoneStartPinHelpUnlock": "The PIN unlocks the wallet on this phone and approves every payment. It never leaves the phone.",
+  "phoneStartPinHelpUnlock": "The PIN unlocks the wallet on this device and approves every payment. It never leaves the device.",
   "@phoneStartPinHelpUnlock": {
     "description": "First line of the PIN help sheet."
   },
@@ -27114,7 +27166,7 @@
   "@phoneRecvFileLine": {
     "description": "Line under With a file in the Other ways to receive sheet."
   },
-  "phoneRecvTorLine": "Straight to this phone, over Tor",
+  "phoneRecvTorLine": "Straight to this device, over Tor",
   "@phoneRecvTorLine": {
     "description": "Line under Tor address in the Other ways to receive sheet."
   },
@@ -27194,7 +27246,7 @@
       }
     }
   },
-  "phoneQrHoldHint": "Point the other phone’s camera at this code.",
+  "phoneQrHoldHint": "Point the other device’s camera at this code.",
   "@phoneQrHoldHint": {
     "description": "Line under a shown QR code: where to point the other phone."
   },
@@ -27202,7 +27254,7 @@
   "@phoneQrReplyShowing": {
     "description": "Dim line under the receiver's answer code while it is shown."
   },
-  "phoneQrAimAnswer": "Point at the answer code on the other phone.",
+  "phoneQrAimAnswer": "Point at the answer code on the other device.",
   "@phoneQrAimAnswer": {
     "description": "Line under the camera when the payer scans the answer on the other phone."
   },
@@ -27234,7 +27286,7 @@
   "@phoneSendInPerson": {
     "description": "Row of the No address sheet: pay by showing a code."
   },
-  "phoneSendInPersonSub": "Show a code to the phone next to you",
+  "phoneSendInPersonSub": "Show a code to the device next to you",
   "@phoneSendInPersonSub": {
     "description": "Subtitle of the In person row."
   },
@@ -27302,7 +27354,7 @@
   "@phoneQrDoneAnswerRead": {
     "description": "A step of the finished in-person payment: this phone read the other phone's answer."
   },
-  "phoneQrDoneCodeRead": "This phone scanned the payer’s code",
+  "phoneQrDoneCodeRead": "This device scanned the payer’s code",
   "@phoneQrDoneCodeRead": {
     "description": "A step of the finished in-person payment: this phone read the other phone's code."
   },
@@ -27310,7 +27362,7 @@
   "@phoneQrDoneAnswerSeen": {
     "description": "A step of the finished in-person payment: the other phone read this phone's answer."
   },
-  "phoneQrDoneFinishes": "It finishes by itself. You can put the phone away.",
+  "phoneQrDoneFinishes": "It finishes by itself. You can put the device away.",
   "@phoneQrDoneFinishes": {
     "description": "The line under the step in progress on the finished in-person payment page."
   },
@@ -27786,7 +27838,7 @@
       }
     }
   },
-  "phoneBackupReminderText": "The recovery phrase is not backed up. Without it, a lost phone means a lost wallet.",
+  "phoneBackupReminderText": "The recovery phrase is not backed up. Without it, a lost device means a lost wallet.",
   "phoneBackupReminderAction": "Back up now",
   "@phoneBackupReminderText": {
     "description": "Home slot card while the recovery phrase is not backed up: what is at risk, in two short sentences. Shown beside a shield icon, two lines at most."
@@ -28973,11 +29025,11 @@
   "@phoneSettingsPayOffTitlePassphrase": {
     "description": "The same title when the wallet uses a passphrase."
   },
-  "phoneSettingsPayOffBody": "Anyone holding this phone while the wallet is unlocked can send your EPIC. Unlocking still asks for the PIN.",
+  "phoneSettingsPayOffBody": "Anyone holding this device while the wallet is unlocked can send your EPIC. Unlocking still asks for the PIN.",
   "@phoneSettingsPayOffBody": {
     "description": "Body of the warning when the Ask for PIN on payments switch is turned off."
   },
-  "phoneSettingsPayOffBodyPassphrase": "Anyone holding this phone while the wallet is unlocked can send your EPIC. Unlocking still asks for the passphrase.",
+  "phoneSettingsPayOffBodyPassphrase": "Anyone holding this device while the wallet is unlocked can send your EPIC. Unlocking still asks for the passphrase.",
   "@phoneSettingsPayOffBodyPassphrase": {
     "description": "The same body when the wallet uses a passphrase."
   },
@@ -29099,11 +29151,11 @@
   "@deskLinkSetupStepLink": {
     "description": "Third step of the step rail when linking to another device at first setup (after Recovery phrase and Password). A noun or short verb."
   },
-  "phoneLinkSetupStepPin": "Choose a PIN for this phone",
+  "phoneLinkSetupStepPin": "Choose a PIN for this device",
   "@phoneLinkSetupStepPin": {
     "description": "Step 2 on the phone's Link to another device intro screen."
   },
-  "phoneLinkSetupPinNote": "It unlocks this wallet on this phone.",
+  "phoneLinkSetupPinNote": "It unlocks this wallet on this device.",
   "@phoneLinkSetupPinNote": {
     "description": "Note under the PIN dots when choosing a PIN while linking to another device at first setup."
   },
@@ -29310,5 +29362,25 @@
         "example": "Order 1042 is 1.0 EPIC"
       }
     }
+  },
+  "phoneStepPaidScan": "Scan the invoice code",
+  "@phoneStepPaidScan": {
+    "description": "Step 1 of paying a request in person: scan the QR code of the invoice."
+  },
+  "phoneQrDonePayerScanned": "The payer scanned this code",
+  "@phoneQrDonePayerScanned": {
+    "description": "A step of the finished in-person request: the payer's phone read this phone's invoice code."
+  },
+  "phoneQrDoneRequestRead": "This device scanned the invoice code",
+  "@phoneQrDoneRequestRead": {
+    "description": "A step of the finished in-person payment of a request: this phone read the invoice's code."
+  },
+  "phoneQrDoneRecipientScanned": "The recipient scanned the answer code",
+  "@phoneQrDoneRecipientScanned": {
+    "description": "A step of the finished in-person payment of a request: the requester's phone read this phone's answer."
+  },
+  "phoneStepRequestShow": "Show the invoice code",
+  "@phoneStepRequestShow": {
+    "description": "Step 1 of asking for a payment in person: whoever asks shows the QR code of the invoice."
   }
 }

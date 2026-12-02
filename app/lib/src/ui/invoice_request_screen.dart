@@ -9,7 +9,7 @@ library;
 import 'app_dialog.dart';
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../help/help_content.dart' show HelpAnchor;
 import 'cancel_note.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,7 +50,9 @@ import 'kit/kit_sheet.dart';
 import 'kit/kit_tokens.dart';
 import 'receive_code.dart';
 import 'theme/logo_qr.dart';
-import 'request_qr_screen.dart' show RequestQrScreen;
+import 'qr_scan_screen.dart' show QrScanKind, QrScanOpenFile, scanQrSlate;
+import 'request_qr_screen.dart' show RequestQrScreen, finishRequestAnswer;
+import 'slate_file_screen.dart' show openSlateFile;
 import 'scan_screen.dart' show offersQrPayment;
 import 'send_screen.dart' show Utf8LengthLimiter, utf8Length;
 import 'theme/protocol.dart';
@@ -100,6 +102,17 @@ String? requestLinkAddress(WidgetRef ref, {bool listen = true}) {
 String payerName(Iterable<Contact> contacts, String address, {String? paired}) =>
     paired != null && paired.isNotEmpty ? paired : contactNameFor(contacts, address) ?? shortAddress(address);
 
+/// The wording for a request for anyone: who it went to, and the card while it waits. A request
+/// recorded as a code or a file reads as that; one without the record (made before it was kept,
+/// or elsewhere) reads as either where the phone scans answer codes, else as a file.
+({String who, String waiting}) anyoneWording(AppLocalizations l, WidgetRef ref, IssuedInvoice invoice) =>
+    switch (invoice.shared) {
+      RequestShared.qr => (who: l.reqToAnyoneCode, waiting: l.reqCodeWaitingCard),
+      RequestShared.file => (who: l.reqToAnyone, waiting: l.reqFileWaitingCard),
+      null when offersQrPayment(ref) => (who: l.reqToAnyoneQr, waiting: l.reqAnyoneWaitingCard),
+      null => (who: l.reqToAnyone, waiting: l.reqFileWaitingCard),
+    };
+
 /// Asks before [invoice] is withdrawn, then withdraws it. The `withdrawn` event brings the
 /// notice; a failure shows as an error notice. True once it was withdrawn.
 Future<bool> confirmWithdraw(
@@ -108,7 +121,7 @@ Future<bool> confirmWithdraw(
   IssuedInvoice invoice,
 ) async {
   final payer = invoice.byFile
-      ? context.l10n.reqToAnyone
+      ? anyoneWording(context.l10n, ref, invoice).who
       : payerName(
           ref.read(contactsProvider).value ?? const <Contact>[],
           invoice.payerAddress,
@@ -376,7 +389,7 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
     try {
       final slate = await ref
           .read(autoLockHoldProvider.notifier)
-          .during(() => pairingCall(ref, (api) => api.requestFile(amount: amount, message: message.isEmpty ? null : message)));
+          .during(() => pairingCall(ref, (api) => api.requestFile(amount: amount, message: message.isEmpty ? null : message, shared: RequestShared.file)));
       ref
         ..invalidate(issuedInvoicesProvider)
         ..invalidate(homeProvider);
@@ -425,7 +438,7 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
     try {
       final slate = await ref
           .read(autoLockHoldProvider.notifier)
-          .during(() => pairingCall(ref, (api) => api.requestFile(amount: amount, message: message.isEmpty ? null : message)));
+          .during(() => pairingCall(ref, (api) => api.requestFile(amount: amount, message: message.isEmpty ? null : message, shared: RequestShared.qr)));
       ref
         ..invalidate(issuedInvoicesProvider)
         ..invalidate(homeProvider);
@@ -561,7 +574,7 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
                         TrustId(
                           TrustIds.receiveAskNote,
                           child: KitChip(
-                            _note.isEmpty ? l.phonePayAddNote : _note,
+                            _note.isEmpty ? l.phonePayId : _note,
                             icon: _note.isEmpty ? KitIcons.add : KitIcons.message,
                             large: _note.isNotEmpty,
                             onTap: _editNote,
@@ -626,7 +639,7 @@ class _NoteSheetState extends State<_NoteSheet> {
     final l = context.l10n;
     final t = context.tokens;
     return KitSheet(
-      title: l.phonePayNote,
+      title: l.phonePayId,
       primary: KitButton(label: l.commonDone, onPressed: () => Navigator.of(context).pop(_controller.text)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Kit.gutter),
@@ -649,13 +662,15 @@ class _NoteSheetState extends State<_NoteSheet> {
 }
 
 /// The payment request, made (Gap-1): its code (the animated I1 payment QR), Copy and Share
-/// hand the request over as a file. Done goes to Requests sent, where it waits.
+/// hand the request over as a file. Done goes to Requests sent, where it waits; opened again
+/// from a request's details ([again]), Done goes back there.
 class RequestFileSavedScreen extends StatelessWidget {
-  const RequestFileSavedScreen({super.key, required this.slate, required this.amount, this.message});
+  const RequestFileSavedScreen({super.key, required this.slate, required this.amount, this.message, this.again = false});
 
   final Slate slate;
   final BigInt amount;
   final String? message;
+  final bool again;
 
   @override
   Widget build(BuildContext context) {
@@ -664,11 +679,13 @@ class RequestFileSavedScreen extends StatelessWidget {
       amount: amount,
       message: message,
       json: slate.json,
-      fileName: sendFileName(slate.slateId),
+      fileName: invoiceFileName(slate.slateId),
       status: const RequestStatusLine(),
-      onDone: () => Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const InvoicesScreen(segment: InvoicesSegment.sent)),
-      ),
+      onDone: again
+          ? () => Navigator.of(context).maybePop()
+          : () => Navigator.of(context).pushReplacement(
+              MaterialPageRoute<void>(builder: (_) => const InvoicesScreen(segment: InvoicesSegment.sent)),
+            ),
       card: RequestQrCard(json: slate.json, label: l.deskKitQrOf(l.qrShowTitleRequest)),
     );
   }
@@ -714,9 +731,23 @@ class RequestLinkScreen extends StatelessWidget {
   }
 }
 
+/// Scan answer on a waiting request made for anyone.
+const Key issuedScanAnswerKey = ValueKey('issued-scan-answer');
+
+/// Why the last scanned answer was not taken, on a waiting request.
+const Key issuedScanErrorKey = ValueKey('issued-scan-error');
+
+/// Save as file and Show QR code on a waiting request made for anyone, whose file the wallet
+/// kept.
+const Key issuedSaveFileKey = ValueKey('issued-save-file');
+const Key issuedShowQrKey = ValueKey('issued-show-qr');
+
 /// The request's part of a transaction's details, when [tx] is a request this wallet sent:
-/// the payer, the message, the state and, while it waits, Withdraw with a confirm. Nothing
-/// when it is not one, or the wallet has no invoices.
+/// the payer, the message, the state and, while it waits, Withdraw with a confirm. A request
+/// made for anyone (a QR or a file) also offers Scan answer while it waits, so the payer's
+/// answer can be read again after a scan failed or was stopped, and Save as file and Show QR
+/// code, to hand the same request over again. Nothing when it is not one, or the wallet has no
+/// invoices.
 class IssuedInvoiceBlock extends ConsumerStatefulWidget {
   const IssuedInvoiceBlock({super.key, required this.tx});
 
@@ -748,6 +779,30 @@ class _IssuedInvoiceBlockState extends ConsumerState<IssuedInvoiceBlock> {
     super.dispose();
   }
 
+  /// Why the last answer scanned here was not taken.
+  String Function(AppLocalizations l)? _scanError;
+
+  Future<void> _scanAnswer(IssuedInvoice invoice) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    setState(() => _scanError = null);
+    final result = await scanQrSlate(
+      context,
+      QrScanKind.reply,
+      request: true,
+      finish: (json) async {
+        final answer = await finishRequestAnswer(container, slateId: invoice.slateId, json: json);
+        if (mounted) setState(() => _scanError = answer.error);
+        final tx = answer.tx;
+        return tx != null && !tx.repostable;
+      },
+    );
+    if (!mounted) return;
+    if (result is QrScanOpenFile) {
+      await openSlateFile(context, ref, expectedSlateId: invoice.slateId);
+      if (mounted) ref.invalidate(homeProvider);
+    }
+  }
+
   Future<void> _withdraw(IssuedInvoice invoice) async {
     setState(() => _busy = true);
     try {
@@ -772,6 +827,13 @@ class _IssuedInvoiceBlockState extends ConsumerState<IssuedInvoiceBlock> {
     final message = invoice.message;
     // The details list the slate's messages already; show it here only when they lack it.
     final shownElsewhere = widget.tx.messages.any((m) => m.text == message);
+    // A request for anyone is finished by scanning the payer's answer; the request's own
+    // screen offers it once, here it stays until the request is paid, withdrawn or expired.
+    final scanAnswer = invoice.byFile && invoice.withdrawable && offersQrPayment(ref);
+    final canPost = !scanAnswer || watchNetBlock(context, ref, node: true) == NetBlock.none;
+    // The request's own file, kept while it waits, to hand over again.
+    final file = invoice.byFile && invoice.withdrawable ? ref.watch(requestFileProvider(invoice.slateId)).value : null;
+    void open(Widget screen) => unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)));
 
     final (IconData icon, Color color, String text) = switch (invoice.state) {
       IssuedInvoiceState.waiting => (
@@ -818,7 +880,7 @@ class _IssuedInvoiceBlockState extends ConsumerState<IssuedInvoiceBlock> {
               ),
               subtitle: Text(
                 invoice.byFile
-                    ? l.reqToAnyone
+                    ? anyoneWording(l, ref, invoice).who
                     : payerName(
                         contacts,
                         invoice.payerAddress,
@@ -830,7 +892,7 @@ class _IssuedInvoiceBlockState extends ConsumerState<IssuedInvoiceBlock> {
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(
-                l.txDetailsYourMessage,
+                l.phonePayId,
                 style: theme.textTheme.labelLarge,
               ),
               subtitle: Text(message, maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -845,17 +907,48 @@ class _IssuedInvoiceBlockState extends ConsumerState<IssuedInvoiceBlock> {
           ),
           if (invoice.byFile && invoice.withdrawable) ...[
             const SizedBox(height: 12),
-            InlineNotice(key: requestFileWaitingKey, level: NoticeLevel.info, text: l.reqFileWaitingCard),
+            InlineNotice(key: requestFileWaitingKey, level: NoticeLevel.info, text: anyoneWording(l, ref, invoice).waiting),
+          ],
+          if (scanAnswer && _scanError != null) ...[
+            const SizedBox(height: 12),
+            InlineNotice(key: issuedScanErrorKey, level: NoticeLevel.error, text: _scanError!(l), liveRegion: true),
           ],
           if (invoice.withdrawable) ...[
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.undo),
-                label: Text(l.issuedWithdraw),
-                onPressed: _busy ? null : () => _withdraw(invoice),
-              ),
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (file != null) ...[
+                  OutlinedButton.icon(
+                    key: issuedSaveFileKey,
+                    icon: const Icon(KitIcons.file),
+                    label: Text(l.reqSaveFile),
+                    onPressed: () => open(RequestFileSavedScreen(slate: Slate(slateId: invoice.slateId, json: file), amount: invoice.amount, message: invoice.message, again: true)),
+                  ),
+                  OutlinedButton.icon(
+                    key: issuedShowQrKey,
+                    icon: const Icon(KitIcons.qr),
+                    label: Text(l.qrShow),
+                    onPressed: () => open(RequestQrScreen(slate: Slate(slateId: invoice.slateId, json: file), amount: invoice.amount, message: invoice.message)),
+                  ),
+                ],
+                if (scanAnswer)
+                  OutlinedButton.icon(
+                    key: issuedScanAnswerKey,
+                    icon: const Icon(KitIcons.scan),
+                    label: Text(l.qrScanReply),
+                    onPressed: _busy || !canPost ? null : () => _scanAnswer(invoice),
+                  ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.undo),
+                  label: Text(l.issuedWithdraw),
+                  onPressed: _busy ? null : () => _withdraw(invoice),
+                ),
+              ],
             ),
+            if (scanAnswer && !canPost) NetBlockNote(watchNetBlock(context, ref, node: true)),
           ],
         ],
       ),

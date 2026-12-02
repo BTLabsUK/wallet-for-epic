@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Overlay for -PwfeTestBuild=true builds only (build.gradle.kts adds it as the release
+         manifest of such a build; no other build reads this file). Impeller off: since Flutter
+         3.50.1 a release build ignores the "enable-impeller" launch flag, and Impeller crashes the
+         Android emulator host process. -->
+    <application>
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false"/>
+    </application>
+</manifest>

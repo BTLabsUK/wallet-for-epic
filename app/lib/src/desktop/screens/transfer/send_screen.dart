@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
@@ -536,7 +536,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     super.didChangeDependencies();
     if (!_shotFile) return;
     _shotFile = false;
-    _result = SendFileReady(_shotTx(TxMethod.file, null), 'f0e1d2c3.tx');
+    _result = SendFileReady(_shotTx(TxMethod.file, null), '26-11-30-f0e1d2c3-payment.tx');
   }
 
   /// The shot of the Payment sent modal: the payment the shot names, over the form emptied as

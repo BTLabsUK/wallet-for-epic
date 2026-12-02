@@ -2,7 +2,7 @@
 /// Requests › Sent: the requests this wallet sent and their states. A list and, beside it, the selected request; both panels share their edges.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desk_l10n.dart';
@@ -335,6 +335,7 @@ class RequestDetail extends ConsumerWidget {
           spacing: Sp.x3,
           runSpacing: Sp.x3,
           children: [
+            if (r.state == RequestState.waiting && r.byFile && !r.inPerson) RequestFileAgain(key: ValueKey('request-file-again-${r.slateId}'), slateId: r.slateId, issuedAt: r.issuedAt),
             if (r.state == RequestState.waiting)
               InvButton(label: l.deskInvIssuerWithdraw, kind: EBtnKind.danger, width: InvW.md, onPressed: () => showWithdrawRequest(context, ref, r)),
             if (r.state == RequestState.notPosted)

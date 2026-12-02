@@ -10,6 +10,7 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:intl/date_symbol_data_local.dart' show initializeDateFormatting;
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 
 import '../l10n/app_localizations.dart';
 import 'models.dart' show RecoveryState, TxDelivery, TxRecovery;
@@ -17,6 +18,15 @@ import 'network.dart' show chainShownName;
 import 'wallet_service.dart' show Chain;
 
 export '../l10n/app_localizations.dart';
+
+/// The delegates for MaterialApp: the app's strings, then material_ui's Material, Cupertino and
+/// widgets localisations. [AppLocalizations.localizationsDelegates] still lists the framework's
+/// deprecated delegates in Flutter 3.50 (flutter/flutter#191072), whose strings Material widgets
+/// from material_ui do not read; use this until gen-l10n emits material_ui's.
+const List<LocalizationsDelegate<dynamic>> appLocalizationsDelegates = [
+  AppLocalizations.delegate,
+  ...GlobalMaterialLocalizations.delegates,
+];
 
 extension L10nContext on BuildContext {
   /// The strings for the app's current language.

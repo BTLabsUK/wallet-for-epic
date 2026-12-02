@@ -3,7 +3,7 @@ import 'dart:async';
 
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../amount.dart';
@@ -220,10 +220,11 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
 
   /// True when the file is not read here: an epic1 file while epic1 is off, or an in-person
   /// code taken by its own flow. An epic1 file is opened with [Epic1Wallet.openEpictx] first;
-  /// a classic file goes on as it is.
+  /// a classic file goes on as it is. The content decides, whatever the file's name: a sealed
+  /// envelope saved as `.epictx` is read as a sealed file.
   Future<bool> _epic1Gate() async {
     final epic1Wallet = ref.read(epic1Provider);
-    final epictx = looksLikeEpictx(_file.json) || _file.name.toLowerCase().endsWith('.epictx');
+    final epictx = looksLikeEpictx(_file.json);
     if (!ref.read(epic1OnProvider)) {
       if (epictx || epic1Wallet != null && readInPersonText(epic1Wallet, _file.json) != null) {
         // Still in initState: the first build shows it.
@@ -387,6 +388,7 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
           info: info,
           sealedText: _sealedText,
           pairingId: _sealedText != null ? _sealedFrom?.id : null,
+          fileName: _file.name == pastedSlateName || _file.name == scannedSlateName ? null : _file.name,
           pasted: widget.pasted && !widget.scanned,
           scanned: widget.scanned,
         ),
@@ -527,7 +529,7 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
               ? [l.phoneStepRecvScan, l.phoneStepRecvShow, l.commonDone]
               : [l.phoneStepRecvFileOpen, l.phoneStepRecvFileReply, l.commonDone])
         : (qr
-              ? [l.phoneStepPayShow, l.phoneStepPayScan, l.commonDone]
+              ? [info.stage == SlateStage.requestAnswer ? l.phoneStepRequestShow : l.phoneStepPayShow, l.phoneStepPayScan, l.commonDone]
               : [l.phoneStepPayFileSend, l.phoneStepPayFileReply, l.commonDone]);
     final now = _posted != null ? 3 : (_response != null ? 1 : (receiving ? 0 : 1));
     return (labels, now);
@@ -708,10 +710,10 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
         KitButton(label: l.commonDone, semanticsId: TrustIds.fileDone, onPressed: () => Navigator.pop(context, true)),
       ];
     } else if (_response case final response?) {
-      // A sealed answer is its own file type (RFC 3.5).
-      final name = _sealedAnswer != null
-          ? sealedFileName(info!.slateId, text: _sealedAnswer)
-          : replyFileName(info!.slateId, loaded: _file.name == pastedSlateName || _file.name == scannedSlateName ? null : _file.name);
+      // The answered file's name plus `.response`; pasted text and a scan take the name this
+      // app gives that file, in the format it came in.
+      final loaded = _file.name == pastedSlateName || _file.name == scannedSlateName ? null : _file.name;
+      final name = replyFileName(info!.slateId, loaded: loaded, format: fileFormatOf(_file.json));
       final made = fileMadeTime(context, _madeAt ??= ref.read(clockProvider)());
       final amount = epicFor(l, info.amount, surface: AmountSurface.exact, unit: false);
       final hint = FileInfoLine(widget.scanned ? l.slateAcceptedHeadlineQr : (response.repeated ? l.slateRepeatedBody(epicExact(l, info.amount)) : l.phoneFileReplyHint));
@@ -878,7 +880,7 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
     final error = _error;
     final strip = _steps(l, info);
     final title = widget.scanned
-        ? (receivingNow == false ? l.phoneQrTitlePay : l.phoneQrTitleReceive)
+        ? (receivingNow == false && info?.stage != SlateStage.requestAnswer ? l.phoneQrTitlePay : l.phoneQrTitleReceive)
         : (receivingNow == false ? l.sendPayByFile : l.phoneFileTitleReceive);
     return SlotScaffold(
       body: SafeArea(
@@ -1004,7 +1006,7 @@ class SlateFileResult extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.description_outlined),
-              title: Text(fileName, style: TextStyle(fontFamily: t.monoFamily), maxLines: 1, overflow: TextOverflow.ellipsis),
+              title: Text(fileName, style: TextStyle(fontFamily: t.monoFamily), maxLines: 2, overflow: TextOverflow.ellipsis),
             ),
             ListTile(leading: const Icon(Icons.payments_outlined), title: Text(epicExact(l, amount))),
           ],

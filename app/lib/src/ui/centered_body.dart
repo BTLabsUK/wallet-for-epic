@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The body of a short screen in `SlotScaffold(centered: true)`: [children] in a column as
 /// wide as [ScreenBody]'s (at most 600 dp, 16 dp padding), sized to its content so the

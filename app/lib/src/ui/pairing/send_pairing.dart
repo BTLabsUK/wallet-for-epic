@@ -8,7 +8,7 @@ library;
 
 export '../../pairing_file_seal.dart' show sealQuietFor;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../contacts.dart';

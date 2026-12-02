@@ -34,7 +34,7 @@ import '../../relay_refusal.dart' show withRefusalWait;
 import '../../known_relays.dart' show recipientRelay;
 import '../../providers.dart' show defaultMinimumConfirmations;
 import '../../seed_contacts.dart';
-import '../../slate_files.dart' show isSealedText, responseFileName, sealedFileName, sendFileName;
+import '../../slate_files.dart' show FileWhat, fileFormatOf, isSealedText, replyFileName, sealedFileName, sendFileName;
 import '../../pairing_text.dart' show pairingName;
 import '../../finished_payment.dart' show readFinishedPayment;
 import '../../wallet_service.dart' show FakeWalletService, FakeWalletSession, qrFragmentLen, qrSingleCodeMaxLen, WalletError, WalletErrorKind, WalletSession, onionAddressFormat;
@@ -164,7 +164,7 @@ class MockDeskWallet implements DeskWalletApi {
       Tx(id: 110, slateId: '', direction: TxDirection.sent, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(1000.008), credited: _epic(29345.53), fee: 0, created: _ago(hours: 5), confirmations: 300, height: 3764676, otherWallet: true, confirmedAt: _ago(hours: 5)),
     ],
     Tx(id: 39, slateId: 'b7e2c1d4-8f3a-4e21-9c7b-5a1d2e3f4a5b', direction: TxDirection.received, state: TxState.confirming, method: TxMethod.epicbox, amount: _epic(25), fee: 0, created: _ago(minutes: 18), confirmations: _lunchConfirmations, counterparty: _contacts[0].address, contactName: 'Anna Kowalska', message: 'Lunch, thanks', height: 3764971, sealed: _previewEpic1),
-    Tx(id: 38, slateId: 'a1f9e8d7-6c5b-4a39-8271-605f4e3d2c1b', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: _epic(12.5), fee: _epic(0.007), cancellable: true, created: _ago(hours: 3), counterparty: 'a1f9e8d7.tx'),
+    Tx(id: 38, slateId: 'a1f9e8d7-6c5b-4a39-8271-605f4e3d2c1b', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: _epic(12.5), fee: _epic(0.007), cancellable: true, created: _ago(hours: 3), counterparty: '26-11-30-a1f9e8d7-payment.tx'),
     Tx(id: 37, slateId: 'c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b', direction: TxDirection.sent, state: TxState.posted, method: TxMethod.epicbox, amount: _epic(3.2), fee: _epic(0.006), created: _ago(hours: 5), counterparty: _contacts[4].address, contactName: 'Merchant: Coffee'),
     Tx(id: 36, slateId: 'd4e5f607-1829-43a4-b5c6-d7e8f90a1b2c', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(148.73215), fee: 0, created: _ago(days: 1, hours: 2), confirmations: 1440, counterparty: _contacts[1].address, contactName: 'Mining pool payouts', height: 3763581, kernel: '09a1c3e5f7b9d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a3', outputCommits: const ['08c7e1a4b2d9f3e6a0c5b8d1f4e7a2c9b6d3f0e8a5c1b7d4f2e9a6c3b0d8f5e1a7'], hasProof: true, proofSender: 'esMockSender1KeyForTestProofOnly0123456789abcdefghijklmn', proofSignature: '304402200011c2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbccddeeff0011'),
     Tx(id: 35, slateId: 'e5f60718-2a3b-44c5-d6e7-f8091a2b3c4d', direction: TxDirection.sent, state: TxState.confirmed, method: TxMethod.http, amount: _epic(40), fee: _epic(0.008), created: _ago(days: 2, hours: 6), confirmations: 2810, counterparty: 'http://192.168.1.24:3415', contactName: 'Tom', height: 3762161, kernel: '08b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f2a4c6e8b0d2f4a6c8e0b2d4', hasProof: true, proofSender: 'esMockSender2KeyForTestProofOnly0123456789abcdefghijklmn', proofSignature: '304402200021c2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbccddeeff0011', label: 'Rent, October', manualFields: {ManualField.label}, manualEditedAt: _ago(days: 2)),
@@ -1051,7 +1051,7 @@ class MockDeskWallet implements DeskWalletApi {
     await _wait(2);
     const slateId = '9a8b7c6d-5e4f-4321-8765-0fedcba98765';
     final tx = Tx(id: _nextId++, slateId: slateId, direction: TxDirection.received, state: TxState.waitingRecipient, method: TxMethod.file, amount: _epic(42), fee: 0, cancellable: true, created: DateTime.now(), counterparty: fileName);
-    return ReceivedFile(tx, responseFileName(slateId));
+    return ReceivedFile(tx, replyFileName(slateId, loaded: fileName == 'pasted' ? null : fileName));
   }
 
   @override
@@ -1064,7 +1064,7 @@ class MockDeskWallet implements DeskWalletApi {
     final name = record == null ? null : (_contacts.where((c) => c.id == record.contactId).firstOrNull?.name ?? pairingName(record, const []));
     const slateId = '9a8b7c6d-5e4f-4321-8765-0fedcba98765';
     final tx = Tx(id: _nextId++, slateId: slateId, direction: TxDirection.received, state: TxState.waitingRecipient, method: TxMethod.file, amount: _epic(42), fee: 0, cancellable: true, created: DateTime.now(), pairingId: opened.pairingId, contactName: name);
-    return ReceivedFile(tx, sealedFileName(slateId), sender: name);
+    return ReceivedFile(tx, replyFileName(slateId, format: fileFormatOf(text)), sender: name);
   }
 
   /// The text of each file a send wrote, by file name (only sealed sends keep theirs).
@@ -1597,7 +1597,15 @@ class MockDeskWallet implements DeskWalletApi {
     if (!_paidRequests.add(file.slateId)) throw const InvoiceError(InvoiceProblem.alreadyAnswered, 'This request is already paid.'); // l10n-ok
     final tx = Tx(id: _nextId++, slateId: file.slateId, direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: file.amount, fee: file.fee, cancellable: true, created: DateTime.now(), flow: TxFlow.invoice);
     _txs.insert(0, tx);
-    return ReceivedFile(tx, responseFileName(file.slateId));
+    return ReceivedFile(tx, replyFileName(file.slateId, loaded: file.source == 'pasted' ? null : file.source, what: FileWhat.invoice));
+  }
+
+  @override
+  Future<String?> requestFileText(String slateId) async {
+    await _wait(0.2);
+    final r = proto.sent.where((r) => r.slateId == slateId).firstOrNull;
+    if (r == null || !r.byFile || r.state != RequestState.waiting) return null;
+    return '{"id":"$slateId","sta":"I1","amt":"${r.amount}"}'; // l10n-ok: a slate
   }
 
   @override
@@ -1781,7 +1789,7 @@ class MockDeskWallet implements DeskWalletApi {
       Tx(id: 9154, slateId: 'f1a2b3c4-d5e6-4f70-8192-a3b4c5d6e7f8', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.epicbox, amount: _epic(0.1), fee: _epic(0.006), cancellable: true, created: _ago(minutes: 1), counterparty: _contacts[0].address, contactName: _contacts[0].name),
       Tx(id: 9153, slateId: 'e2b3c4d5-e6f7-4081-93a4-b4c5d6e7f809', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.epicbox, amount: _epic(1), fee: _epic(0.006), cancellable: true, created: _ago(minutes: 4), counterparty: _contacts[1].address, contactName: _contacts[1].name),
       Tx(id: 9152, slateId: 'd3c4d5e6-f708-4192-a4b5-c5d6e7f8091a', direction: TxDirection.received, state: TxState.waitingRecipient, method: TxMethod.epicbox, amount: _epic(2.5), fee: 0, cancellable: true, created: _ago(minutes: 7), counterparty: _contacts[2].address, contactName: _contacts[2].name, senderPosted: true),
-      Tx(id: 9151, slateId: 'c4d5e6f7-0819-42a3-b5c6-d6e7f8091a2b', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: _epic(3.25), fee: _epic(0.007), cancellable: true, created: _ago(minutes: 11), counterparty: 'c4d5e6f7.tx'),
+      Tx(id: 9151, slateId: 'c4d5e6f7-0819-42a3-b5c6-d6e7f8091a2b', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: _epic(3.25), fee: _epic(0.007), cancellable: true, created: _ago(minutes: 11), counterparty: '26-11-30-c4d5e6f7-payment.tx'),
     ]);
   }
 

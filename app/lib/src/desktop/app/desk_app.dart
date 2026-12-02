@@ -6,7 +6,7 @@ import '../../app_info.dart';
 import '../../camera/camera_presence.dart' show cameraPresenceProvider;
 import '../../l10n.dart';
 import '../../price.dart' show paymentRateFeedProvider;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../desk_l10n.dart' show deskStrings;
@@ -53,7 +53,7 @@ class DeskApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       // The app's own translations (lib/l10n). Screens moved to l10n read context.l10n; the
       // rest still speak English whatever the setting says.
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: deskLocaleOf(language),
       themeMode: switch (theme) {

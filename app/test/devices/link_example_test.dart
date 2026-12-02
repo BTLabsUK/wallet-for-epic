@@ -26,7 +26,7 @@ import 'package:epic_wallet/src/ui/devices/link_example.dart';
 import 'package:epic_wallet/src/ui/devices/linked_devices_screen.dart';
 import 'package:epic_wallet/src/ui/help_screen.dart' show HelpTopicScreen;
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -59,7 +59,7 @@ Future<void> _drawing(WidgetTester tester, {required double width, required Stri
   await tester.pumpWidget(
     MaterialApp(
       locale: Locale(lang),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       theme: deskTheme ? buildDeskTheme(Brightness.dark) : buildWalletTheme(protocolDark, Brightness.dark),
       home: const Scaffold(body: SingleChildScrollView(padding: EdgeInsets.all(20), child: LinkExampleDiagram())),
@@ -128,7 +128,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             theme: buildWalletTheme(protocolDark, Brightness.dark),
             home: HelpTopicScreen(topic: topic, section: localizedHelpSections('en').firstWhere((s) => s.id == topic.section)),
@@ -153,7 +153,7 @@ void main() {
             retry: (_, _) => null,
             overrides: [phoneDevices.view.overrideWith(() => _Book(linked))],
             child: MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               home: const LinkedDevicesScreen(),
             ),

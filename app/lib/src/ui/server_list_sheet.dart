@@ -14,7 +14,7 @@ import 'phone_sheet.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'status_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -149,7 +149,7 @@ class _Entry {
   final bool directoryAnswered;
 
   /// A node on this phone or the local network ([isLocalNodeUrl]): its state is this phone's
-  /// own check ([localNodeStatusProvider]), and down reads "Not reachable from this phone".
+  /// own check ([localNodeStatusProvider]), and down reads "Not reachable from this device".
   final bool local;
 
   NodeHealthState? get state => node != null

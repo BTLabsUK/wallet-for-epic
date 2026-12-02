@@ -10,7 +10,7 @@ import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/ui/notices.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,7 +28,7 @@ Future<ProviderContainer> _open(WidgetTester tester, {Size size = const Size(144
     UncontrolledProviderScope(
       container: c,
       child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: buildDeskTheme(Brightness.dark),
         home: Consumer(builder: (_, ref, _) => DeskShell(at: ref.watch(deskNavProvider))),

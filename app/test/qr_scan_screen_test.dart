@@ -8,9 +8,10 @@ import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/ui/qr_camera.dart';
 import 'package:epic_wallet/src/ui/qr_scan_screen.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/tips.dart';
 
 final _l = englishStrings;
 
@@ -43,7 +44,7 @@ class _Harness {
           qrCameraFactoryProvider.overrideWithValue(() => camera),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
@@ -90,7 +91,7 @@ void main() {
     expect(find.text(_l.qrScanPayment), findsOneWidget);
     expect(h.camera.started, isTrue);
     expect(
-      find.text('Point the camera at the code on the other phone.'),
+      find.text('Point the camera at the code on the other device.'),
       findsOneWidget,
     );
     final json = _json(3);
@@ -130,7 +131,7 @@ void main() {
     );
     await h.see(tester, 'https://example.com');
     expect(
-      find.text('That is not an answer code. Scan the answer code on the other phone.'),
+      find.text('That is not an answer code. Scan the answer code on the other device.'),
       findsOneWidget,
     );
     await tester.pump(qrNoticeFor);
@@ -145,7 +146,7 @@ void main() {
     await h.see(tester, parts[0]);
     await h.see(tester, 'esVeVUhWwJT4HcFNwCw8wxqauG3SoQ3aKABLyaXWq6HUZ83es6TA@epicbox.epiccash.com');
     expect(
-      find.text('That is not a payment code. Scan the payment code on the other phone.'),
+      find.text('That is not a payment code. Scan the payment code on the other device.'),
       findsOneWidget,
     );
     expect(find.text('1 of 3'), findsOneWidget);
@@ -211,7 +212,7 @@ void main() {
     expect(h.camera.value.zoomed, isTrue);
     expect(find.text('2×'), findsOneWidget);
     expect(find.byIcon(Icons.flashlight_off), findsOneWidget);
-    await tester.tap(find.byTooltip(_l.qrScanTorch));
+    await tester.tap(byTip(_l.qrScanTorch));
     await tester.pump();
     expect(h.camera.value.torchOn, isTrue);
     expect(find.byIcon(Icons.flashlight_on), findsOneWidget);
@@ -229,7 +230,7 @@ void main() {
           qrCameraFactoryProvider.overrideWithValue(() => noTorch),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: const QrScanScreen.payment(),
         ),
@@ -237,7 +238,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    expect(find.byTooltip('Torch'), findsNothing);
+    expect(byTip('Torch'), findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -287,7 +288,7 @@ void main() {
     expect(h.camera.starts, starts + 1);
     expect(find.textContaining('The camera could not start'), findsNothing);
     expect(
-      find.text('Point the camera at the code on the other phone.'),
+      find.text('Point the camera at the code on the other device.'),
       findsOneWidget,
     );
   });

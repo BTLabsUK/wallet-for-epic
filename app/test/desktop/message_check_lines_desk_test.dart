@@ -12,7 +12,7 @@ import 'package:epic_wallet/src/desktop/data/state.dart' show deskApiProvider, d
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/message_checks.dart';
 import 'package:epic_wallet/src/settings_file/host_settings.dart' show appConfig;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

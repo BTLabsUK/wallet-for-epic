@@ -33,7 +33,7 @@ import 'package:epic_wallet/src/scan/scan_checks.dart' show CodeOrigin;
 import 'package:epic_wallet/src/ui/in_person/in_person_scan.dart' show InPersonScanned;
 import 'package:epic_wallet/src/ui/qr_camera.dart';
 import 'package:epic_wallet/src/wallet_service.dart' show WalletError, WalletErrorKind;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

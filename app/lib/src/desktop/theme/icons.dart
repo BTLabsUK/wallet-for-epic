@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../ui/method_icons.dart';
 
 export '../../ui/method_icons.dart';

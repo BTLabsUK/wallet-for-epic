@@ -10,7 +10,7 @@ library;
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -2552,16 +2552,16 @@ class NoticeScope extends StatefulWidget {
 }
 
 class _NoticeScopeState extends State<NoticeScope> {
-  final OverlayPortalController _portal = OverlayPortalController();
   NoticeNotifier? _notices;
   Object? _scope;
   bool _looked = false;
 
-  @override
-  void initState() {
-    super.initState();
-    if (widget.floating) _portal.show();
-  }
+  /// The floating scope's card and quiet line, an entry of the overlay right above the route.
+  /// Not an [OverlayPortal]: its child is a traversal child of the portal's semantics node,
+  /// and while a sheet slides in or out that node is clipped away, so the framework sends the
+  /// child under no parent. iOS drops it, and the next update naming it empties the whole
+  /// accessibility tree until the app restarts (VoiceOver finds nothing).
+  OverlayEntry? _entry;
 
   @override
   void didChangeDependencies() {
@@ -2580,10 +2580,25 @@ class _NoticeScopeState extends State<NoticeScope> {
     final route = ModalRoute.of(context);
     final scope = _scope = route ?? this;
     notices.enterScope(scope, open: route == null ? null : () => route.isActive);
+    // The overlay is built above this widget: the entry goes in after this frame.
+    if (widget.floating) WidgetsBinding.instance.addPostFrameCallback((_) => _float(scope, route));
+  }
+
+  void _float(Object scope, ModalRoute<Object?>? route) {
+    if (!mounted) return;
+    final overlay = Overlay.maybeOf(context);
+    if (overlay == null) return;
+    final entry = _entry = OverlayEntry(builder: (context) => _FloatingLines(scope: scope));
+    final routeEntries = route?.overlayEntries ?? const <OverlayEntry>[];
+    final above = routeEntries.isNotEmpty && routeEntries.last.mounted ? routeEntries.last : null;
+    overlay.insert(entry, above: above);
   }
 
   @override
   void dispose() {
+    _entry
+      ?..remove()
+      ..dispose();
     final notices = _notices, scope = _scope;
     // Not while the tree is being taken down.
     if (notices != null && scope != null) {
@@ -2598,45 +2613,50 @@ class _NoticeScopeState extends State<NoticeScope> {
   Widget build(BuildContext context) {
     final scope = _scope;
     if (scope == null) return widget.child;
-    final child = _NoticeScopeMarker(scope: scope, child: widget.child);
-    if (!widget.floating) return child;
-    return OverlayPortal(
-      controller: _portal,
-      overlayChildBuilder: (context) {
-        final view = MediaQueryData.fromView(View.of(context));
-        final top = view.padding.top + Kit.toastTop;
-        return Stack(
-          children: [
-            Positioned(
-              top: top,
-              left: Kit.toastSide,
-              right: Kit.toastSide,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 600),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: NoticeScopeLine(scope: scope, quiet: false, swipe: true),
-                  ),
-                ),
+    return _NoticeScopeMarker(scope: scope, child: widget.child);
+  }
+}
+
+/// A floating [NoticeScope]'s notices: a card at the top of the screen and the quiet line at
+/// the bottom, over the sheet.
+class _FloatingLines extends StatelessWidget {
+  const _FloatingLines({required this.scope});
+
+  final Object scope;
+
+  @override
+  Widget build(BuildContext context) {
+    final view = MediaQueryData.fromView(View.of(context));
+    final top = view.padding.top + Kit.toastTop;
+    return Stack(
+      children: [
+        Positioned(
+          top: top,
+          left: Kit.toastSide,
+          right: Kit.toastSide,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: Material(
+                type: MaterialType.transparency,
+                child: NoticeScopeLine(scope: scope, quiet: false, swipe: true),
               ),
             ),
-            Positioned(
-              left: Kit.toastSide,
-              right: Kit.toastSide,
-              bottom: view.viewInsets.bottom + view.padding.bottom + 12,
-              child: IgnorePointer(
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: Center(child: NoticeScopeLine(scope: scope, quiet: true)),
-                ),
-              ),
+          ),
+        ),
+        Positioned(
+          left: Kit.toastSide,
+          right: Kit.toastSide,
+          bottom: view.viewInsets.bottom + view.padding.bottom + 12,
+          child: IgnorePointer(
+            child: Material(
+              type: MaterialType.transparency,
+              child: Center(child: NoticeScopeLine(scope: scope, quiet: true)),
             ),
-          ],
-        );
-      },
-      child: child,
+          ),
+        ),
+      ],
     );
   }
 }

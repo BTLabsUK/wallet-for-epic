@@ -7,7 +7,7 @@
 /// moves the open wallet, or saves the choice and starts the app again on it.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../network.dart';

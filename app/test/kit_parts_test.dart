@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
 
-import 'package:epic_wallet/l10n/app_localizations.dart';
+import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart';
 import 'package:epic_wallet/src/ui/kit/kit_corner_marks.dart';
 import 'package:epic_wallet/src/ui/kit/kit_group.dart';
@@ -13,13 +13,13 @@ import 'package:epic_wallet/src/ui/kit/kit_sheet.dart';
 import 'package:epic_wallet/src/ui/kit/kit_tokens.dart';
 import 'package:epic_wallet/src/ui/theme/fonts.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget _app(Widget home, {double textScale = 1}) => MaterialApp(
   theme: buildWalletTheme(protocolDark, Brightness.dark),
-  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child!),
   home: Scaffold(body: home),

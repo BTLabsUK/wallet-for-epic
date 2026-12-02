@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
+import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_task.dart';
@@ -53,7 +54,14 @@ import '../log.dart' show logInfo, logWarn;
 import '../payment_prefs.dart' show PaymentPrefs;
 import '../address_notice.dart';
 export '../address_notice.dart' show epic1AddressNoticeTag, onionNoticeTag;
-import 'home_status.dart' show directIconShown;
+import '../advanced.dart' show NetworkMode;
+import 'adaptive.dart';
+import 'home_status.dart' show directIconShown, showConnectionsSheet;
+import 'kit/kit_empty_state.dart';
+import 'kit/kit_rail.dart';
+import 'list_detail.dart';
+import 'net_view.dart';
+import 'network_mode_text.dart' show networkModeName;
 import '../pairing_providers.dart' show pairingApiProvider, pairingCall;
 import '../stale_open.dart';
 import 'invite_link_gate.dart';
@@ -637,11 +645,54 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     });
   }
 
+  /// A sent page that left by itself asks for its payment: Activity opens on it. With two
+  /// panes the Send route closes and the payment shows beside the list; with one the payment's
+  /// page comes over the Send page, and Back lands on Activity.
+  void _openPayment(String txKey) {
+    if (!mounted) return;
+    final navigator = Navigator.of(context);
+    ref.read(shellTabProvider.notifier).go(ShellTab.activity);
+    WidgetsBinding.instance.ensureVisualUpdate();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!_twoPanes) {
+        navigator.pushReplacement(MaterialPageRoute<void>(builder: (_) => TxDetailsScreen(txKey: txKey)));
+        return;
+      }
+      // The shell under the Send route builds Activity's list once the route is gone.
+      navigator.popUntil((route) => route.isFirst);
+      _showBeside(txKey, 5);
+    });
+  }
+
+  /// Shows the payment in Activity's second pane, when the list has been built.
+  void _showBeside(String txKey, int frames) {
+    final list = _details[ShellTab.activity]?.currentState;
+    if (list != null && list.show((_) => TxDetailsScreen(txKey: txKey))) return;
+    if (!mounted) return;
+    if (frames <= 0) {
+      // No pane came: the payment still opens, over the shell.
+      unawaited(Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => TxDetailsScreen(txKey: txKey))));
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _showBeside(txKey, frames - 1));
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// The body has two panes (set when the shell lays out).
+  bool _twoPanes = false;
+
   int _sendRoutes = 0;
 
   bool get _sendOpen => _sendRoutes > 0;
 
   void _goTab(int index) => ref.read(shellTabProvider.notifier).go(ShellTab.values[index]);
+
+  /// The tabs that open a page beside their list on a wide window: the system's back asks them
+  /// first.
+  final _details = {
+    for (final tab in const [ShellTab.activity, ShellTab.contacts, ShellTab.settings]) tab: GlobalKey<ListDetailState>(),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -681,6 +732,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ref.read(shellFlowProvider.notifier).taken();
       _openFlow(flow);
     });
+    // A sent page that has left by itself: open its payment under Activity.
+    ref.listen(shellPaymentProvider, (_, txKey) {
+      if (txKey == null) return;
+      ref.read(shellPaymentProvider.notifier).taken();
+      _openPayment(txKey);
+    });
     // Once per phase, and per whole percent while downloading.
     ref.listen(
       updateProvider.select(
@@ -695,10 +752,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
     final tab = ref.watch(shellTabProvider);
     final l = context.l10n;
+    // A medium or expanded window, or one with a system side column: the side rail in place of
+    // the bottom bar, with the same tabs. Read here, where the window's insets are whole.
+    final rail = showsRail(context);
+    final railRight = KitRail.onRight(context);
+    final railRoom = rail ? KitRail.extent(context) : 0.0;
+    // Home's header shows the connection on a compact window, so the rail leaves it out there.
+    final railStatus = WidthClass.of(context).rail;
+    List<KitTabItem> tabs(WidgetRef ref) => [
+      KitTabItem(icon: KitIcons.home, iconOn: KitIcons.homeOn, label: l.phoneTabHome, semanticsId: TrustIds.tabHome),
+      KitTabItem(
+        icon: KitIcons.activity,
+        iconOn: KitIcons.activityOn,
+        label: l.historyTitle,
+        badge: ref.watch(pendingInvoiceCountProvider),
+        semanticsId: TrustIds.tabActivity,
+      ),
+      KitTabItem(icon: KitIcons.contacts, iconOn: KitIcons.contactsOn, label: l.contactsTitle, semanticsId: TrustIds.tabContacts),
+      KitTabItem(icon: KitIcons.settings, iconOn: KitIcons.settingsOn, label: l.settingsTitle, semanticsId: TrustIds.tabSettings),
+    ];
 
-    // The Android back: a tab other than Home goes to Home first; on Home the app goes to the
-    // background (leaveApp), as the system does. Screens over the shell pop first. Invites the
-    // system opened (pairing, device link) go to their feature's confirm sheet.
+    // The Android back: a page open beside a list closes first; a tab other than Home goes to
+    // Home; on Home the app goes to the background (leaveApp), as the system does. Screens over
+    // the shell pop first. Invites the system opened (pairing, device link) go to their
+    // feature's confirm sheet.
     return InviteLinkGate(
       onUnreadable: (context) => _showNotice(context.l10n.inviteLinkUnreadable, level: NoticeLevel.warning),
       onNoHandler: (context, kind) => _showNotice(inviteNoHandlerText(context.l10n, kind), level: NoticeLevel.info),
@@ -707,6 +784,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onPopInvokedWithResult: (didPop, _) {
           // The tour takes back for its own steps.
           if (didPop || ref.read(phoneTourProvider).open) return;
+          if (_details[ref.read(shellTabProvider)]?.currentState?.back() ?? false) return;
           if (ref.read(shellTabProvider) == ShellTab.home) {
             unawaited(leaveApp());
           } else {
@@ -719,27 +797,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               idle: const ShellEdge(),
               // Read below the body's hosts: their invoice events listen before the first
               // collect of the mailboxes starts.
-              bottomNavigationBar: Consumer(
-                builder: (context, ref, _) => KitTabBar(
-                selected: tab.index,
-                onSelect: _goTab,
-                onScan: _scan,
-                scanLabel: l.phoneTabScan,
-                scanId: TrustIds.tabScan,
-                items: [
-                  KitTabItem(icon: KitIcons.home, iconOn: KitIcons.homeOn, label: l.phoneTabHome, semanticsId: TrustIds.tabHome),
-                  KitTabItem(
-                    icon: KitIcons.activity,
-                    iconOn: KitIcons.activityOn,
-                    label: l.historyTitle,
-                    badge: ref.watch(pendingInvoiceCountProvider),
-                    semanticsId: TrustIds.tabActivity,
-                  ),
-                  KitTabItem(icon: KitIcons.contacts, iconOn: KitIcons.contactsOn, label: l.contactsTitle, semanticsId: TrustIds.tabContacts),
-                  KitTabItem(icon: KitIcons.settings, iconOn: KitIcons.settingsOn, label: l.settingsTitle, semanticsId: TrustIds.tabSettings),
-                ],
-              ),
-              ),
+              bottomNavigationBar: rail
+                  ? null
+                  : Consumer(
+                      builder: (context, ref, _) => KitTabBar(
+                        selected: tab.index,
+                        onSelect: _goTab,
+                        onScan: _scan,
+                        scanLabel: l.phoneTabScan,
+                        scanId: TrustIds.tabScan,
+                        items: tabs(ref),
+                      ),
+                    ),
+              rail: !rail
+                  ? null
+                  : Consumer(
+                      builder: (context, ref, _) => KitRail(
+                        selected: tab.index,
+                        onSelect: _goTab,
+                        onScan: _scan,
+                        scanLabel: l.phoneTabScan,
+                        scanId: TrustIds.tabScan,
+                        items: tabs(ref),
+                        status: railStatus ? const _RailStatus() : null,
+                      ),
+                    ),
               body: Stack(
                 children: [
                   // Hosts that listen for events; they draw nothing.
@@ -760,27 +842,66 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     // finger (reduced motion: a flick moves to the next one with no motion).
                     // Lists with swipe actions, carousels and the like win the gesture arena first,
                     // so they keep working.
-                    child: PhoneTabs(
-                      selected: tab.index,
-                      onSelect: _goTab,
-                      children: [
-                        // Home is where the notices that stay are.
-                        NoticeHome(active: tab == ShellTab.home, child: HomeTab(onRefresh: _refresh)),
-                        // A tab's lanes show a passing card only while it is the tab on show.
-                        NoticeLanes(active: tab == ShellTab.activity, child: const HistoryScreen()),
-                        NoticeLanes(active: tab == ShellTab.contacts, child: const ContactsScreen()),
-                        NoticeLanes(active: tab == ShellTab.settings, child: const SettingsScreen()),
-                      ],
-                      flat: (screen) => GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        onHorizontalDragEnd: (d) {
-                          final v = d.primaryVelocity ?? 0;
-                          if (v.abs() < 300) return;
-                          final next = tab.index + (v < 0 ? 1 : -1);
-                          if (next >= 0 && next < ShellTab.values.length) _goTab(next);
-                        },
-                        child: screen,
-                      ),
+                    // The tabs know where the body splits into two panes (none on a phone): the
+                    // body is the window less the rail. Its width is read from the window: under
+                    // a page that covers the shell this builds for a new window before the
+                    // shell is laid out again.
+                    child: LayoutBuilder(
+                      builder: (context, box) {
+                        final window = MediaQuery.sizeOf(context);
+                        final direction = Directionality.of(context);
+                        final body = Rect.fromLTWH(railRight ? 0 : railRoom, 0, window.width - railRoom, math.min(box.maxHeight, window.height));
+                        final split = PaneSplit.forBody(body: body, window: window, features: MediaQuery.displayFeaturesOf(context), direction: direction);
+                        _twoPanes = split != null;
+                        return PaneSplitScope(
+                          body: body,
+                          split: split,
+                          child: PhoneTabs(
+                            selected: tab.index,
+                            onSelect: _goTab,
+                            children: [
+                              // Home is where the notices that stay are.
+                              NoticeHome(active: tab == ShellTab.home, child: HomeTab(onRefresh: _refresh, onScan: _scan)),
+                              // A tab's lanes show a passing card only while it is the tab on show.
+                              // With two panes a row's page opens beside its list.
+                              NoticeLanes(
+                                active: tab == ShellTab.activity,
+                                child: ListDetail(
+                                  key: _details[ShellTab.activity],
+                                  list: const HistoryScreen(),
+                                  placeholder: KitEmptyState(icon: KitIcons.activity, title: l.paneActivityEmpty),
+                                ),
+                              ),
+                              NoticeLanes(
+                                active: tab == ShellTab.contacts,
+                                child: ListDetail(
+                                  key: _details[ShellTab.contacts],
+                                  list: const ContactsScreen(),
+                                  placeholder: KitEmptyState(icon: KitIcons.contacts, title: l.paneContactsEmpty),
+                                ),
+                              ),
+                              NoticeLanes(
+                                active: tab == ShellTab.settings,
+                                child: ListDetail(
+                                  key: _details[ShellTab.settings],
+                                  list: const SettingsScreen(),
+                                  placeholder: KitEmptyState(icon: KitIcons.settings, title: l.paneSettingsEmpty),
+                                ),
+                              ),
+                            ],
+                            flat: (screen) => GestureDetector(
+                              behavior: HitTestBehavior.translucent,
+                              onHorizontalDragEnd: (d) {
+                                final v = d.primaryVelocity ?? 0;
+                                if (v.abs() < 300) return;
+                                final next = tab.index + (v < 0 ? 1 : -1);
+                                if (next >= 0 && next < ShellTab.values.length) _goTab(next);
+                              },
+                              child: screen,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -789,6 +910,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The connection at the rail's foot: what Home's pill says, and the way to the same sheet.
+class _RailStatus extends ConsumerWidget {
+  const _RailStatus();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final status = watchWalletStatus(ref);
+    final mode = ref.watch(networkModeProvider);
+    final state = netHealth(mode, status);
+    return KitRailStatus(
+      ready: state == HomeConnection.ready || state == HomeConnection.paused,
+      label: netHealthLabel(l, state, status),
+      modeMark: netModeMark(mode),
+      modeName: mode == NetworkMode.standard ? null : networkModeName(l, mode),
+      showState: state != HomeConnection.paused,
+      onTap: () => showConnectionsSheet(context),
+      semanticsId: TrustIds.homeStatus,
     );
   }
 }
@@ -815,6 +958,13 @@ class _ShellFlowRouteState extends ConsumerState<ShellFlowRoute> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  /// The sent page left by itself: the next Send starts with a fresh form, and the shell opens
+  /// the payment under Activity (it closes this route).
+  void _toPayment(String txKey) {
+    ref.read(sendRecipientProvider.notifier).clear();
+    ref.read(shellPaymentProvider.notifier).open(txKey);
+  }
+
   @override
   Widget build(BuildContext context) {
     final send = widget.flow == ShellFlow.send;
@@ -837,7 +987,7 @@ class _ShellFlowRouteState extends ConsumerState<ShellFlowRoute> {
         // bar. Send draws its own header per step (close on Who, back later), as the frames do,
         // and keeps its own insets: the review's sheet runs to the screen's edge.
         child: send
-            ? SlotScaffold(body: SendView(onDone: _done, back: _sendBack))
+            ? SlotScaffold(body: SendView(onDone: _done, back: _sendBack, onPayment: _toPayment))
             : const ReceiveScreen(),
       ),
     );

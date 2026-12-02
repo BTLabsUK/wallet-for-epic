@@ -10,7 +10,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -612,8 +612,10 @@ class _QrShowScreenState extends ConsumerState<QrShowScreen>
   /// The three steps this screen belongs to, and the one it is (HANDOFF 7.9): the payer and the
   /// asker show first and scan the answer; whoever answers scans first and shows the answer.
   (List<String>, int)? _steps(AppLocalizations l) => switch (widget.role) {
-    QrShowRole.payment || QrShowRole.request => ([l.phoneStepPayShow, l.phoneStepPayScan, l.commonDone], 0),
-    QrShowRole.reply || QrShowRole.paid => ([l.phoneStepRecvScan, l.phoneStepRecvShow, l.commonDone], 1),
+    QrShowRole.payment => ([l.phoneStepPayShow, l.phoneStepPayScan, l.commonDone], 0),
+    QrShowRole.request => ([l.phoneStepRequestShow, l.phoneStepPayScan, l.commonDone], 0),
+    QrShowRole.reply => ([l.phoneStepRecvScan, l.phoneStepRecvShow, l.commonDone], 1),
+    QrShowRole.paid => ([l.phoneStepPaidScan, l.phoneStepRecvShow, l.commonDone], 1),
     QrShowRole.finished => null,
   };
 
@@ -622,7 +624,6 @@ class _QrShowScreenState extends ConsumerState<QrShowScreen>
   Widget _doneScreen(BuildContext context, {required QrShowRole role, required QrStatus status, required TxEntry tx}) {
     final l = context.l10n;
     final t = context.tokens;
-    final answers = role == QrShowRole.reply || role == QrShowRole.paid;
     final received = role == QrShowRole.reply || role == QrShowRole.request;
     final finished = status.tone == QrStatusTone.ok;
     final tip = tipHeight(ref);
@@ -630,9 +631,22 @@ class _QrShowScreenState extends ConsumerState<QrShowScreen>
     // "Confirming 1 of 6" while the chain counts; the status line's own words otherwise.
     final confirming = !finished && txPhase(tx, tip, target: target) == TxPhase.confirming;
     final steps = [
-      KitStep(title: answers ? l.phoneQrDoneCodeRead : l.phoneQrDoneScanned, state: KitStepState.done),
+      // Who read whose code, by what this phone did: paid, got paid, asked, or paid a request.
       KitStep(
-        title: answers ? l.phoneQrDoneAnswerSeen : l.phoneQrDoneAnswerRead,
+        title: switch (role) {
+          QrShowRole.reply => l.phoneQrDoneCodeRead,
+          QrShowRole.paid => l.phoneQrDoneRequestRead,
+          QrShowRole.request => l.phoneQrDonePayerScanned,
+          _ => l.phoneQrDoneScanned,
+        },
+        state: KitStepState.done,
+      ),
+      KitStep(
+        title: switch (role) {
+          QrShowRole.reply => l.phoneQrDoneAnswerSeen,
+          QrShowRole.paid => l.phoneQrDoneRecipientScanned,
+          _ => l.phoneQrDoneAnswerRead,
+        },
         state: KitStepState.done,
         // When the payment entered the history: the answer was read then.
         detail: l.dateWithTime(
@@ -773,9 +787,9 @@ class _QrShowScreenState extends ConsumerState<QrShowScreen>
     final counting = _phase == QrShowPhase.countdown && !done;
     final steps = done ? null : _steps(l);
     final title = switch (role) {
-      QrShowRole.payment => l.phoneQrTitlePay,
+      QrShowRole.payment || QrShowRole.paid => l.phoneQrTitlePay,
       QrShowRole.request => l.qrShowTitleRequest,
-      QrShowRole.reply || QrShowRole.paid => l.phoneQrTitleReceive,
+      QrShowRole.reply => l.phoneQrTitleReceive,
       QrShowRole.finished => l.finishedQrTitle,
     };
 

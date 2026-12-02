@@ -7,7 +7,7 @@ import 'package:epic_wallet/src/models.dart' show SasWord;
 import 'package:epic_wallet/src/sas_table.dart';
 import 'package:epic_wallet/src/ui/sas_picture.dart';
 import 'package:epic_wallet/src/ui/theme/fonts.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';

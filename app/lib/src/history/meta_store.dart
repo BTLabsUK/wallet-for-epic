@@ -701,6 +701,9 @@ class Meta {
     Map<String, String>? seededAddresses,
     Map<String, String>? seededEpic1,
     Map<String, String>? epic1Payments,
+    Map<String, String>? requestAnswers,
+    Map<String, String>? requestFiles,
+    Map<String, String>? requestShared,
     Map<String, PaymentRate>? paymentRates,
     Iterable<String>? plainResends,
     RelayMoveBook? relayMoves,
@@ -713,6 +716,9 @@ class Meta {
        seededAddresses = SplayTreeMap.of(seededAddresses ?? const {}),
        seededEpic1 = SplayTreeMap.of(seededEpic1 ?? const {}),
        epic1Payments = SplayTreeMap.of(epic1Payments ?? const {}),
+       requestAnswers = SplayTreeMap.of(requestAnswers ?? const {}),
+       requestFiles = SplayTreeMap.of(requestFiles ?? const {}),
+       requestShared = SplayTreeMap.of(requestShared ?? const {}),
        paymentRates = SplayTreeMap.of(paymentRates ?? const {}),
        plainResends = SplayTreeSet.of(plainResends ?? const []),
        paidInvoices = SplayTreeMap.of(paidInvoices ?? const {}),
@@ -773,6 +779,9 @@ class Meta {
       seededAddresses: map('seeded_addresses').map((k, v) => MapEntry(k, _str(v, 'seeded address'))),
       seededEpic1: map('seeded_epic1').map((k, v) => MapEntry(k, _str(v, 'seeded epic1 link'))),
       epic1Payments: map('epic1_payments').map((k, v) => MapEntry(k, _str(v, 'epic1 payment'))),
+      requestAnswers: map('request_answers').map((k, v) => MapEntry(k, _str(v, 'request answer'))),
+      requestFiles: map('request_files').map((k, v) => MapEntry(k, _str(v, 'request file'))),
+      requestShared: map('request_shared').map((k, v) => MapEntry(k, _str(v, 'request shared'))),
       paymentRates: _paymentRates(m['payment_rates']),
       plainResends: [for (final s in (m['plain_resends'] as List? ?? const [])) _str(s, 'plain resend')],
       relayMoves: _relayMoves(m['relay_moves']),
@@ -871,6 +880,23 @@ class Meta {
   /// history file.
   final SplayTreeMap<String, String> epic1Payments;
 
+  /// The answer (I2 JSON) this wallet made for each request for anyone it paid (a QR code or a
+  /// file), by slate id, kept while the payment waits for whoever asked, so the answer can be
+  /// shown again: LEPIC keeps no copy to hand out. Written only when not empty, and not part
+  /// of a history file.
+  final SplayTreeMap<String, String> requestAnswers;
+
+  /// The invoice (I1 JSON) of each request for anyone this wallet made as a file or a QR code,
+  /// by slate id, kept while it waits to be paid, so it can be saved or shown again: LEPIC
+  /// keeps no copy to hand out. Written only when not empty, and not part of a history file.
+  final SplayTreeMap<String, String> requestFiles;
+
+  /// How this phone shared each request for anyone it made (`RequestShared.name`: `qr` for an
+  /// In Person code, `file` for a payment file), by slate id. A request without an entry was
+  /// made before this was recorded or elsewhere. Written only when not empty, and not part of
+  /// a history file.
+  final SplayTreeMap<String, String> requestShared;
+
   /// The price of one EPIC this wallet noted when it first saw a payment, by slate id (the
   /// History CSV's fiat columns). Written only when not empty, and not part of a history file;
   /// a payment seen before this existed has none.
@@ -933,6 +959,9 @@ class Meta {
     if (seededAddresses.isNotEmpty) out['seeded_addresses'] = {...seededAddresses};
     if (seededEpic1.isNotEmpty) out['seeded_epic1'] = {...seededEpic1};
     if (epic1Payments.isNotEmpty) out['epic1_payments'] = {...epic1Payments};
+    if (requestAnswers.isNotEmpty) out['request_answers'] = {...requestAnswers};
+    if (requestFiles.isNotEmpty) out['request_files'] = {...requestFiles};
+    if (requestShared.isNotEmpty) out['request_shared'] = {...requestShared};
     if (paymentRates.isNotEmpty) {
       out['payment_rates'] = {
         for (final e in paymentRates.entries)
@@ -971,6 +1000,9 @@ bool mergePlainMeta(Meta into, Meta plain) {
   maps(into.seededAddresses, plain.seededAddresses);
   maps(into.seededEpic1, plain.seededEpic1);
   maps(into.epic1Payments, plain.epic1Payments);
+  maps(into.requestAnswers, plain.requestAnswers);
+  maps(into.requestFiles, plain.requestFiles);
+  maps(into.requestShared, plain.requestShared);
   maps(into.paymentRates, plain.paymentRates);
   into.plainResends.addAll(plain.plainResends);
   into.relayMoves.addAll(plain.relayMoves);

@@ -4,7 +4,7 @@
 /// (`phone_devices.dart`), the servers' health from the monitor the server lists use.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../devices/phone_devices.dart';

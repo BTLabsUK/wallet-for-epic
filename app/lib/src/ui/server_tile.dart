@@ -6,7 +6,7 @@
 /// [ServerTileView.pulse] makes that ring breathe a few times (a mailbox not tried yet). Each app passes its own colours ([ServerTileColors]).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../relay_directory.dart' show NodeHealthState, ServerIcon;

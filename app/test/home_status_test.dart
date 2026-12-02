@@ -30,11 +30,12 @@ import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
 import 'package:epic_wallet/src/ui/tor_ui.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:epic_wallet/src/ui/status_icons.dart';
 import 'package:epic_wallet/src/tor_build.dart';
+import 'support/tips.dart';
 
 final _l = englishStrings;
 
@@ -213,7 +214,7 @@ Future<void> _pump(
       ],
       child: MaterialApp(
         theme: buildWalletTheme(protocolDark, Brightness.dark),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => AdvancedOptions(
           prefs: advanced,
@@ -756,7 +757,7 @@ void main() {
         final area = tester.getRect(find.byKey(walletBalanceKey));
         final direct = tester.getRect(find.byKey(directIconKey));
         final fiat = tester.getRect(find.byKey(fiatValueKey));
-        final eye = tester.getRect(find.byTooltip(_l.homeHideBalances));
+        final eye = tester.getRect(byTip(_l.homeHideBalances));
         // Icons at the start, then the fiat value, then the eye at the end, on one line.
         expect(fiat.left, greaterThanOrEqualTo(direct.right));
         expect(eye.left, greaterThanOrEqualTo(fiat.right - 0.5));

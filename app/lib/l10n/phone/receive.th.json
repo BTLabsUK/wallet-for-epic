@@ -13,7 +13,7 @@
   "phoneRecvOtherSheetLine": "สำหรับเมื่อผู้จ่ายใช้ที่อยู่ของกระเป๋าเงินนี้ไม่ได้",
   "phoneRecvInPersonLine": "สแกนโค้ดของผู้จ่าย แล้วแสดงโค้ดคำตอบ",
   "phoneRecvFileLine": "เปิดไฟล์ชำระเงิน หรือวางข้อความของไฟล์",
-  "phoneRecvTorLine": "ตรงมาที่โทรศัพท์เครื่องนี้ ผ่าน Tor",
+  "phoneRecvTorLine": "ตรงมาที่อุปกรณ์นี้ ผ่าน Tor",
   "phoneRecvOff": "ปิด",
   "phoneRecvFromAnyone": "จากใครก็ได้",
   "phoneRecvFromName": "จาก {name}",

@@ -78,7 +78,7 @@ import '../../seed_contacts.dart';
 import '../../sender_cancel.dart' show SenderCancelRelease;
 import '../../cancel_final.dart' show CancelFinal, CancelResult, cancelFinal, recoveryFeeOf, cancelSettled, cancelSpendsBack, cancelledMayComplete, relayCancelFirst;
 import '../../stall_retry.dart' show StallRetry, invoicePaymentStalled;
-import '../../slate_files.dart' show decodeSlateFile, isSealedText, replyFileName, sealedFileName, sendFileName, uniqueFileName;
+import '../../slate_files.dart' show FileWhat, decodeSlateFile, fileFormatOf, isSealedText, replyFileName, sealedFileName, sendFileName, uniqueFileName;
 import '../../tor_location.dart';
 import '../../updater.dart' show updateStateKey;
 import '../../wallet_registry.dart' as reg;
@@ -2980,7 +2980,7 @@ class LepicDeskWallet implements DeskWalletApi {
           final sealed = r.sealFor == null ? null : await session.pairing.sealSlate(id: r.sealFor!, slateJson: slate.json);
           final File file;
           try {
-            file = await _writeSendFile(dir, sealed == null ? sendFileName(slate.slateId) : sealedFileName(slate.slateId), sealed ?? slate.json);
+            file = await _writeSendFile(dir, sealed == null ? sendFileName(slate.slateId) : sealedFileName(slate.slateId, text: sealed), sealed ?? slate.json);
           } on Object catch (e) {
             // No file, so no one can answer it: the payment is cancelled and its coins freed.
             logWarn('desk', 'slate file not written: ${e is FileSystemException ? e.osError?.errorCode ?? '?' : e.runtimeType}');
@@ -3138,12 +3138,16 @@ class LepicDeskWallet implements DeskWalletApi {
       throw DeskError.l10n((l) => l.deskErrNotTxFile2, wrongType: true);
     }
     // The answer goes where a file of that name in the files folder would put it.
-    return _receiveJson(json, '${(await _filesDir()).path}${Platform.pathSeparator}pasted', pasted: true);
+    return _receiveJson(json, await _pastedPath(), pasted: true);
   });
+
+  /// Where pasted text counts as read from: its answer goes where a file of that name in the
+  /// files folder would put it.
+  Future<String> _pastedPath() async => '${(await _filesDir()).path}${Platform.pathSeparator}pasted';
 
   /// Signs [json], read from [fileName], and writes the answer beside it.
   Future<ReceivedFile> _receiveJson(String json, String fileName, {bool pasted = false}) async {
-    if (isSealedText(json)) return _receiveSealed(json, fileName);
+    if (isSealedText(json)) return _receiveSealed(json, fileName, pasted: pasted);
     try {
       final answer = await _open.receiveSlate(slateJson: json);
       final response = await _writeResponse(fileName, answer.slateId, answer.json, named: !pasted);
@@ -3159,12 +3163,12 @@ class LepicDeskWallet implements DeskWalletApi {
   /// Signs the sealed [text] read from [fileName] through the pairing it came from (RFC 9.2):
   /// the answer is sealed back to that contact when it can be, and the sender is the
   /// pairing's name. Only a sealed file names its sender.
-  Future<ReceivedFile> _receiveSealed(String text, String fileName) async {
+  Future<ReceivedFile> _receiveSealed(String text, String fileName, {bool pasted = false}) async {
     final session = _open;
     try {
       final opened = await session.pairing.openSlate(text);
       final reply = await session.pairing.receiveSealed(text);
-      final response = await _writeResponse(fileName, reply.slateId, reply.answer, named: false, sealed: reply.sealed);
+      final response = await _writeResponse(fileName, reply.slateId, reply.answer, named: !pasted, format: fileFormatOf(text));
       await _reload();
       final sender = _pairedName(await session.pairing.pairings(), await _contactsOr(), opened.pairingId);
       final tx = _txs().where((t) => t.slateId == reply.slateId).firstOrNull ??
@@ -3176,12 +3180,13 @@ class LepicDeskWallet implements DeskWalletApi {
   }
 
   /// Writes the response beside [fileName], or in the app's files folder when that fails;
-  /// [named]: called after [fileName] ([replyFileName]). Returns the path written.
-  Future<String> _writeResponse(String fileName, String slateId, String json, {bool named = true, bool sealed = false}) async {
+  /// [named]: called after [fileName] ([replyFileName]), else after the name this app gives
+  /// a [what] file in [format] (pasted text). Returns the path written.
+  Future<String> _writeResponse(String fileName, String slateId, String json, {bool named = true, FileWhat what = FileWhat.payment, String format = 'tx'}) async {
     final sep = Platform.pathSeparator;
     final dirOf = File(fileName).parent.path;
-    // A sealed answer is its own file type (RFC 3.5).
-    final name = sealed ? sealedFileName(slateId) : replyFileName(slateId, loaded: named ? fileName.split(RegExp(r'[\\/]')).last : null);
+    final loaded = named ? fileName.split(RegExp(r'[\\/]')).last : null;
+    final name = replyFileName(slateId, loaded: loaded, what: what, format: format);
     // The same file signed again: LEPIC answers with the response it stored, so the first
     // response file is that answer already and no copy of it is written.
     final first = _sameResponse(dirOf, name, json);
@@ -3249,7 +3254,7 @@ class LepicDeskWallet implements DeskWalletApi {
     } on FormatException {
       throw DeskError.l10n((l) => l.deskErrNotTxFile2, wrongType: true);
     }
-    return _readRequest(json, '${(await _filesDir()).path}${Platform.pathSeparator}pasted');
+    return _readRequest(json, await _pastedPath());
   }
 
   /// [json] as a payment request, or null when it is any other slate (or none: signing says
@@ -3293,7 +3298,7 @@ class LepicDeskWallet implements DeskWalletApi {
     } on core.WalletError catch (e) {
       throw invoiceError(e);
     }
-    final response = await _writeResponse(file.source, paid.slateId, paid.json);
+    final response = await _writeResponse(file.source, paid.slateId, paid.json, named: file.source != await _pastedPath(), what: FileWhat.invoice);
     await _reload();
     final tx = _txs().where((t) => t.id == paid.txId).firstOrNull ??
         Tx(id: paid.txId, slateId: paid.slateId, direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: paid.amount.toInt(), fee: paid.fee.toInt(), created: DateTime.now());
@@ -5626,6 +5631,15 @@ class LepicDeskWallet implements DeskWalletApi {
             );
     } on core.WalletError catch (e) {
       throw invoiceError(e, issuing: true);
+    }
+  }
+
+  @override
+  Future<String?> requestFileText(String slateId) async {
+    try {
+      return await _open.requestFile(slateId: slateId);
+    } on core.WalletError catch (e) {
+      throw invoiceError(e);
     }
   }
 

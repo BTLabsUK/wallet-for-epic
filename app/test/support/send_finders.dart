@@ -5,8 +5,9 @@ import 'package:epic_wallet/src/ui/kit/kit_button.dart';
 import 'package:epic_wallet/src/ui/kit/kit_sheet.dart' show KitSheet;
 import 'package:epic_wallet/src/ui/notices.dart';
 import 'package:epic_wallet/src/ui/send_screen.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'tips.dart';
 
 /// The address field of the Who step.
 Finder sendTo() => find.byKey(sendRecipientFieldKey);
@@ -90,7 +91,7 @@ Future<void> buildInPage(WidgetTester tester, Finder finder) async {
 }
 
 /// The unit swap under the amount figure.
-Finder sendSwapButton() => find.byTooltip(englishStrings.phoneKitSwapCurrency);
+Finder sendSwapButton() => byTip(englishStrings.phoneKitSwapCurrency);
 
 /// The Max button of the Available bar.
 Finder sendMaxButton() => find.text(englishStrings.sendMax);

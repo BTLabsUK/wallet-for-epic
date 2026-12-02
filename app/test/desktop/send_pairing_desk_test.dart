@@ -9,11 +9,11 @@ import 'package:epic_wallet/src/desktop/screens/transfer/contact_picker.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
-import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, englishStrings, localDayMonth;
+import 'package:epic_wallet/src/l10n.dart' show appLocalizationsDelegates, englishStrings, localDayMonth;
 import 'package:epic_wallet/src/models.dart' show PairingState;
 import 'package:epic_wallet/src/payment_refusals.dart';
 import 'package:epic_wallet/src/ui/epic1/epic1_sealed.dart' show epic1SealedKey;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -88,7 +88,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         // With the app's strings: the seal badge of the Payment sent modal reads them.
-        child: MaterialApp(theme: buildDeskTheme(Brightness.dark), localizationsDelegates: AppLocalizations.localizationsDelegates, home: Scaffold(body: body)),
+        child: MaterialApp(theme: buildDeskTheme(Brightness.dark), localizationsDelegates: appLocalizationsDelegates, home: Scaffold(body: body)),
       ),
     );
     await tester.pumpAndSettle();

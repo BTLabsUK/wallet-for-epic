@@ -13,3 +13,7 @@ required-resource-attributes: false
 # include none of ours (gen-l10n otherwise sorts them, which would make German the fallback).
 preferred-supported-locales: [en]
 format: true
+# Flutter 3.50: the generated file imports the deprecated flutter_localizations delegates
+# (flutter/flutter#191072); the app passes appLocalizationsDelegates (lib/src/l10n.dart) instead.
+# Drop this once gen-l10n emits material_ui's delegates.
+header: '// ignore_for_file: deprecated_member_use'

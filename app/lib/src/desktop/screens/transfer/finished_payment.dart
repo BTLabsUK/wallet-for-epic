@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /// The desktop's two ends of a Kill switch payment. [FinishedNotPostedPanel] is what Finalize
 /// shows when it finished a payment without a node: "Finished, not posted", with the finished
-/// payment as a file (`<first 8 of the id>.finished.tx`, LEPIC's final slate) or as text to copy.
+/// payment as a file (`26-12-01-ab12cd34-finished.tx`, [finishedFileName], LEPIC's final slate) or as text to copy.
 /// [PostFinishedDialog] is Receive › Transaction files › Post a finished payment: open the file,
 /// paste its text or scan its QR code, read the amount, fee and kernel, and post it to the node
 /// in use. No PIN: posting needs no key. A finished payment leaves this computer as a file, as
@@ -10,13 +10,13 @@ library;
 
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models.dart' show FinishedPayment;
 import '../../../network_gate.dart';
-import '../../../slate_files.dart' show shortSlateId;
+import '../../../slate_files.dart' show finishedFileName;
 import '../../data/history_files.dart';
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/net_mode_view.dart';
@@ -25,9 +25,6 @@ import '../../widgets/kit.dart';
 import '../scan/desk_scan.dart' show DeskPasted, DeskScanned;
 import 'file_panels.dart' show ResultGlyph, ResultPanel;
 import 'qr_payment.dart';
-
-/// The file a finished payment is saved as.
-String finishedFileName(String slateId) => '${shortSlateId(slateId)}.finished.tx';
 
 /// Save file, Copy and Show QR for the finished payment [tx], small buttons: in a payment's details
 /// while Kill switch holds it ([Tx.notPosted]).
@@ -59,7 +56,7 @@ class FinishedPaymentActions extends ConsumerWidget {
           onPressed: () async {
             final t = await text();
             if (t == null || !context.mounted) return;
-            final name = finishedFileName(tx.slateId);
+            final name = finishedFileName(tx.slateId, at: tx.startedAt ?? tx.created);
             final path = await ref.read(deskHistoryFilesProvider).save(name: name, bytes: Uint8List.fromList(utf8.encode(t)), title: l.finishedSaveFile);
             if (path != null && context.mounted) showEToast(context, l.finishedSaved(name), tone: ETone.ok);
           },
@@ -73,7 +70,7 @@ class FinishedPaymentActions extends ConsumerWidget {
           onPressed: () async {
             final t = await text();
             if (t == null || !context.mounted) return;
-            await showDeskSlateQr(context, kind: DeskQrKind.finished, json: t);
+            await showDeskSlateQr(context, kind: DeskQrKind.finished, json: t, shown: true);
           },
         ),
       ],
@@ -118,7 +115,7 @@ class _FinishedNotPostedPanelState extends ConsumerState<FinishedNotPostedPanel>
     try {
       final text = await _text();
       if (text == null || !mounted) return;
-      final name = finishedFileName(widget.tx.slateId);
+      final name = finishedFileName(widget.tx.slateId, at: widget.tx.startedAt ?? widget.tx.created);
       final path = await ref.read(deskHistoryFilesProvider).save(name: name, bytes: Uint8List.fromList(utf8.encode(text)), title: l.finishedSaveFile);
       if (path != null && mounted) showEToast(context, l.finishedSaved(name), tone: ETone.ok);
     } on Object catch (e) {
@@ -131,7 +128,7 @@ class _FinishedNotPostedPanelState extends ConsumerState<FinishedNotPostedPanel>
   Future<void> _showQr() async {
     final text = await _text();
     if (text == null || !mounted) return;
-    await showDeskSlateQr(context, kind: DeskQrKind.finished, json: text);
+    await showDeskSlateQr(context, kind: DeskQrKind.finished, json: text, shown: true);
   }
 
   @override

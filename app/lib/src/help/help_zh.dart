@@ -20,7 +20,7 @@ const List<HelpSection> helpSectionsZh = [
 List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform, bool tor = true}) {
   final phone = platform == HelpPlatform.phone;
   // The words that differ between a computer and a phone.
-  final device = phone ? '这部手机' : '这台电脑';
+  final device = phone ? '这台设备' : '这台电脑';
   final secret = phone ? '你的 PIN 码或密码短语' : '钱包密码';
   final nodePlace = phone ? '[[设置 › 网络与隐私 › 节点|Settings › Network & privacy › Node]]' : '[[设置 › 节点|Settings › Node]]';
   final epicboxPlace = phone ? '[[设置 › 网络与隐私 › Epicbox|Settings › Network & privacy › Epicbox]]' : '[[设置 › 交易 › Epicbox|Settings › Transactions › Epicbox]]';
@@ -110,13 +110,26 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
       ],
       id: HelpId.file,
     ),
+    const HelpTopic(
+      'start',
+      '文件名',
+      '如何从文件名区分付款文件和它的回复。',
+      [
+        HelpBlock.p('钱包保存的每个文件都有一个能在文件夹列表中看出用途的名字，例如 26-12-01-ab12cd34-payment.tx。'),
+        HelpBlock.ul(['26-12-01：付款或账单创建的日期（年、月、日）。', 'ab12cd34：交易 ID 的开头，历史记录中也会显示。', 'payment、invoice 或 finished：文件的类型（付款、账单、已完成）。已完成的文件是已完成但尚未发布到网络的付款。', '扩展名表示格式。.tx 适用于所有 Epic Cash 钱包。.epictx 是 epic1 付款。.epicsealed 已加密封存，只有已配对的联系人能打开。']),
+        HelpBlock.p('**回复。** 回复一个文件时，回复文件使用相同的名字并加上 .response：26-12-01-ab12cd34-payment.tx.response。它紧挨在所回复的文件下方。其他 Epic Cash 钱包也这样命名回复。'),
+        HelpBlock.p('**副本。** 如果文件夹中已有同名文件，新文件会加上 -2、-3 等：26-12-01-ab12cd34-payment-2.tx。'),
+        HelpBlock.p('**打开文件。** 钱包按内容读取文件，所以改名后的文件仍能打开。旧版本和其他钱包的文件也能打开。'),
+      ],
+      id: HelpId.fileNames,
+    ),
     if (phone)
       const HelpTopic(
         'start',
         '当面付款：直接 · 二维码付款',
-        '并排的两部手机用动态二维码付款，两者之间无需连接。',
+        '并排的两台设备用动态二维码付款，两者之间无需连接。',
         [
-          HelpBlock.p('付款以动态二维码的形式传递，由另一部手机用摄像头扫描。内容没有加密，所以只给接收方看。'),
+          HelpBlock.p('付款以动态二维码的形式传递，由另一台设备用摄像头扫描。内容没有加密，所以只给接收方看。'),
           HelpBlock.ol(['**发送方：**在发送页选择**直接 · 二维码付款**，输入金额，点**生成付款二维码**，然后点**显示二维码**。二维码在你点显示之前一直隐藏，倒数 3、2、1，并会在 40 秒后自动隐藏。', '**接收方：**在[[接收 › 直接 · 二维码|Receive › Direct · QR]]点**扫描二维码**，接受付款，然后用同样的方式显示回复。', '**发送方：**点**扫描回复**。钱包会广播付款，进度会在跟踪页显示。']),
           HelpBlock.p('请让二维码保持在取景框内，直到所有段都读完：圆环和计数显示进度。不是付款二维码的码会被忽略，并给出提示。二维码屏幕上禁止截屏。'),
         ],
@@ -129,7 +142,7 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
       [
         HelpBlock.p('$payPlace页面包含三项内容。'),
         HelpBlock.ul([
-          '${phone ? '**付款方式。**' : '**方式。**'} 每种一个开关。**旧版 Epicbox 地址** 默认开启；关闭后，钱包不再接收或发送到旧版 Epicbox 地址，“接收”也会隐藏该地址（发到该地址的付款会在服务器上等待）。联系人、关联设备、epic1 链接和配对使用信箱，仍可使用。${tor ? "**链接 · HTTP**（向网址付款）、**链接 · Tor**（向 .onion 地址付款，以及用${phone ? '这部手机' : '这台电脑'}的 Tor 地址收款）和${phone ? '**直接 · 二维码付款**、' : ''}**直接 · 文件传输**" : "**链接 · HTTP**（向网址付款）${phone ? '、**直接 · 二维码付款**' : ''}和**直接 · 文件传输**"}不需要 Epicbox 服务器。关闭的方式不会出现在“发送”和“接收”中。${phone ? '在手机上，**链接 · HTTP** 没有开关：它只用于发送，发往你粘贴的任何 http(s) 地址。' : ''}',
+          '${phone ? '**付款方式。**' : '**方式。**'} 每种一个开关。**旧版 Epicbox 地址** 默认开启；关闭后，钱包不再接收或发送到旧版 Epicbox 地址，“接收”也会隐藏该地址（发到该地址的付款会在服务器上等待）。联系人、关联设备、epic1 链接和配对使用信箱，仍可使用。${tor ? "**链接 · HTTP**（向网址付款）、**链接 · Tor**（向 .onion 地址付款，以及用${phone ? '这台设备' : '这台电脑'}的 Tor 地址收款）和${phone ? '**直接 · 二维码付款**、' : ''}**直接 · 文件传输**" : "**链接 · HTTP**（向网址付款）${phone ? '、**直接 · 二维码付款**' : ''}和**直接 · 文件传输**"}不需要 Epicbox 服务器。关闭的方式不会出现在“发送”和“接收”中。${phone ? '在手机或平板上，**链接 · HTTP** 没有开关：它只用于发送，发往你粘贴的任何 http(s) 地址。' : ''}',
           if (phone) '**默认方式。** “发送”页面打开时使用的方式。在“发送”中仍可选择其他方式。' else '**默认方式**，在**发送**下：“发送”页面打开时使用的方式。在“发送”中仍可选择其他方式。',
           if (phone) '**发送默认设置。** 一笔发送花掉哪些输出（“最小”或“全部”），以及找零是否拆分。只有在“高级”中开启**发送选项**时才会显示。' else '**发送策略**和**拆分找零**，在**发送**下：一笔发送花掉哪些输出（“最小”或“全部”），以及找零是否拆分。在“高级”中开启**发送选项**时，它们会显示出来。',
         ]),
@@ -237,7 +250,7 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
       '助记词',
       '这些单词是找回 EPIC 的唯一方式。请抄写在纸上，切勿泄露。',
       [
-        HelpBlock.p('助记词（新钱包为 24 个单词）就是钱的钥匙。凭它可以在任何${phone ? '手机或电脑' : '电脑'}上恢复钱包，而任何拿到它的人都能拿走 EPIC。'),
+        HelpBlock.p('助记词（新钱包为 24 个单词）就是钱的钥匙。凭它可以在任何${phone ? '手机、平板或电脑' : '电脑'}上恢复钱包，而任何拿到它的人都能拿走 EPIC。'),
         const HelpBlock.ul(['按顺序把单词抄写在纸上，并把纸保存在安全、离线的地方。', '切勿以照片、截图或文件形式保存。切勿在网站或聊天中输入。', 'Epic Cash 或此钱包的任何人都不会向你索要助记词。']),
         if (phone)
           HelpBlock.p('要再次查看单词，打开$phrasePlace并输入$secret。应用不会把它们发送到任何地方。最好不要复制：如果复制了，钱包会在 60 秒后，以及钱包锁定或关闭时清空剪贴板。')
@@ -250,10 +263,10 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
       const HelpTopic(
         'safety',
         'PIN 码或密码短语',
-        'PIN 码或密码短语用于在这部手机上解锁此钱包。只有助记词能找回币。',
+        'PIN 码或密码短语用于在这台设备上解锁此钱包。只有助记词能找回币。',
         [
-          HelpBlock.p('PIN 码或密码短语用于在这部手机上解锁此钱包；只有助记词能找回币。密码短语更长、更难猜：至少 10 个字符，不能只有数字。在[[设置 › 安全|Settings › Security]]中开启。'),
-          HelpBlock.p('选择密码短语时显示的破解时间，是针对这部手机的估算。'),
+          HelpBlock.p('PIN 码或密码短语用于在这台设备上解锁此钱包；只有助记词能找回币。密码短语更长、更难猜：至少 10 个字符，不能只有数字。在[[设置 › 安全|Settings › Security]]中开启。'),
+          HelpBlock.p('选择密码短语时显示的破解时间，是针对这台设备的估算。'),
           HelpBlock.p('**忘记了？** 用助记词恢复钱包，并设置一个新的。'),
         ],
         id: HelpId.passphrase,
@@ -264,8 +277,8 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
       '助记词就是备份。要恢复钱包，在“用助记词恢复”中输入这些单词。',
       [
         const HelpBlock.p('助记词能找回区块链上的一切，也就是余额。'),
-        HelpBlock.p('**恢复方法**：在新${phone ? '手机' : '电脑'}上或丢失后，打开$restorePlace，输入单词并设置${phone ? ' PIN 码' : '密码'}。钱包打开后会扫描区块链查找自己的输出。首次扫描完成后余额才会出现；找到的付款标记为 **已恢复**。'),
-        HelpBlock.p('**恢复无法找回的内容：** 从未上链的信息，例如谁付了什么、备注和标签、联系人、账单、设置和钱包名称。钱包数据文件会保存这些：$historyBackupPlace。${phone ? '请把该文件保存在手机以外的地方，例如云存储或 U 盘中。' : ''}'),
+        HelpBlock.p('**恢复方法**：在新${phone ? '设备' : '电脑'}上或丢失后，打开$restorePlace，输入单词并设置${phone ? ' PIN 码' : '密码'}。钱包打开后会扫描区块链查找自己的输出。首次扫描完成后余额才会出现；找到的付款标记为 **已恢复**。'),
+        HelpBlock.p('**恢复无法找回的内容：** 从未上链的信息，例如谁付了什么、备注和标签、联系人、账单、设置和钱包名称。钱包数据文件会保存这些：$historyBackupPlace。${phone ? '请把该文件保存在这台设备以外的地方，例如云存储或 U 盘中。' : ''}'),
         const HelpBlock.p('**钱包数据文件不是助记词。** 它不含助记词，也无法单独恢复钱包。恢复时：先输入助记词，再导入该文件；恢复完成后钱包会立即提示导入。'),
         HelpBlock.p('**余额看起来不对？** 运行$recheckPlace。它会为此钱包的输出重新读取整条区块链。'),
         if (!phone)

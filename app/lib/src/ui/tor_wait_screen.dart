@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../advanced.dart';
@@ -82,7 +82,6 @@ class _TorWaitScreenState extends ConsumerState<TorWaitScreen> {
     return PopScope(
       canPop: false,
       child: SlotScaffold(
-        mesh: true,
         body: ScreenBody(
           bottom: Column(
             mainAxisSize: MainAxisSize.min,

@@ -2,7 +2,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
@@ -34,6 +34,7 @@ import 'address_view.dart' show ShortAddressText;
 import 'method_names.dart' show methodKindOfTransport;
 import 'kit/kit_copy.dart' show KitCopyIconButton;
 import 'kit/kit_ground.dart' show KitGround;
+import 'kit/kit_rail.dart' show KitRail;
 import 'kit/kit_tokens.dart' show Kit, KitType;
 import 'motion_switches.dart';
 import 'notices.dart';
@@ -189,7 +190,7 @@ class SlotProgress extends StatelessWidget {
 /// own room and the content under it moves down while it passes; the quiet line takes none.
 /// With [centered], [body] sits in the middle of the
 /// space (and scrolls when it does not fit). [idle] is what the slot shows, such as a
-/// [SlotProgress]. Every phone page stands on the [KitGround] (the frames' glow and grid); under
+/// [SlotProgress]. Every phone page stands on the [KitGround] (the glow and the hex); under
 /// the home shell it keeps the shell's.
 class SlotScaffold extends StatefulWidget {
   const SlotScaffold({
@@ -199,9 +200,9 @@ class SlotScaffold extends StatefulWidget {
     this.centered = false,
     this.idle,
     this.breathing = false,
-    this.mesh = false,
     this.floatingActionButton,
     this.bottomNavigationBar,
+    this.rail,
   });
 
   final PreferredSizeWidget? appBar;
@@ -212,39 +213,63 @@ class SlotScaffold extends StatefulWidget {
   /// The ground's light swells and fades slowly ([ProtocolBackdrop.breathing]).
   final bool breathing;
 
-  /// The first-run ground ([KitGround.mesh]).
-  final bool mesh;
   final Widget? floatingActionButton;
   final Widget? bottomNavigationBar;
+
+  /// The shell's side rail (`KitRail`) beside the body, at the edge [KitRail.onRight] says: the
+  /// slot, the notice lanes and the docks stay over the body. The body no longer sees the inset
+  /// of that edge.
+  final Widget? rail;
 
   @override
   State<SlotScaffold> createState() => _SlotScaffoldState();
 }
 
 class _SlotScaffoldState extends State<SlotScaffold> {
+  /// The body keeps its state when the rail comes or goes (a window resized, a phone unfolded).
+  final _lanes = GlobalKey();
+
   @override
   Widget build(BuildContext context) {
     final body = widget.body;
+    final rail = widget.rail;
+    // The slot is a line laid over the top edge, not a row: the frames have no 2 dp above the
+    // content.
+    final lanes = NoticeLanes(
+      key: _lanes,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // The dock's card takes its room above the body; the quiet line sits at the body's
+          // bottom edge and takes none.
+          NoticeDockLayout(body: widget.centered ? CenteredScroll(child: body) : body),
+          Positioned(top: 0, left: 0, right: 0, child: ProgressSlot(idle: widget.idle)),
+          const NoticeQuietDock(),
+        ],
+      ),
+    );
     final scaffold = Scaffold(
       appBar: widget.appBar,
       floatingActionButton: widget.floatingActionButton,
       bottomNavigationBar: widget.bottomNavigationBar,
-      // The slot is a line laid over the top edge, not a row: the frames have no 2 dp above the
-      // content.
-      body: NoticeLanes(
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            // The dock's card takes its room above the body; the quiet line sits at the body's
-            // bottom edge and takes none.
-            NoticeDockLayout(body: widget.centered ? CenteredScroll(child: body) : body),
-            Positioned(top: 0, left: 0, right: 0, child: ProgressSlot(idle: widget.idle)),
-            const NoticeQuietDock(),
-          ],
-        ),
-      ),
+      body: rail == null
+          ? lanes
+          : Builder(
+              builder: (context) {
+                final right = KitRail.onRight(context);
+                // The body comes first, as it does before a bottom bar: it is built before the
+                // rail. The row runs towards the rail's edge.
+                return Row(
+                  textDirection: right ? TextDirection.ltr : TextDirection.rtl,
+                  children: [
+                    Expanded(child: MediaQuery.removePadding(context: context, removeLeft: !right, removeRight: right, child: lanes)),
+                    rail,
+                  ],
+                );
+              },
+            ),
     );
-    return KitGround(breathing: widget.breathing, mesh: widget.mesh, child: scaffold);
+    return KitGround(breathing: widget.breathing, child: scaffold);
   }
 }
 

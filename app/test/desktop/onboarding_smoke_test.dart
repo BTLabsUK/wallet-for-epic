@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +19,7 @@ import 'package:epic_wallet/src/desktop/screens/onboarding/welcome_screen.dart';
 import 'package:epic_wallet/src/desktop/app/routes.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, englishStrings, lookupAppLocalizations;
+import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, appLocalizationsDelegates, englishStrings, lookupAppLocalizations;
 
 final _l = englishStrings;
 
@@ -60,7 +60,7 @@ Future<ProviderContainer> _pump(WidgetTester tester, Widget child, {bool firstRu
       child: MaterialApp(
         theme: buildDeskTheme(Brightness.dark),
         locale: locale,
-        localizationsDelegates: locale == null ? null : AppLocalizations.localizationsDelegates,
+        localizationsDelegates: locale == null ? null : appLocalizationsDelegates,
         supportedLocales: locale == null ? const [Locale('en')] : AppLocalizations.supportedLocales,
         home: Scaffold(body: child),
       ),

@@ -9,11 +9,12 @@ import 'package:epic_wallet/src/desktop/screens/wallet/activity_screen.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/tx_display.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
-import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, englishStrings, lookupAppLocalizations;
+import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, appLocalizationsDelegates, englishStrings, lookupAppLocalizations;
 import 'package:epic_wallet/src/models.dart' show Epic1Via;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/tips.dart';
 
 final _l = englishStrings;
 
@@ -43,7 +44,7 @@ Future<void> _pump(WidgetTester tester, Widget child, {Locale locale = const Loc
       container: container,
       child: MaterialApp(
         locale: locale,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: buildDeskTheme(Brightness.dark),
         home: Scaffold(body: child),
@@ -92,7 +93,7 @@ void main() {
   testWidgets('the kind tag of an address names the method by its short name, with its icon', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Column(children: [EKindTag(AddressKind.epicbox), EKindTag(AddressKind.http), EKindTag(AddressKind.tor)]),
       ),
@@ -110,14 +111,14 @@ void main() {
   testWidgets('a compact kind tag is the icon alone, the full name in its tooltip', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Column(children: [EKindTag(AddressKind.tor, compact: true)]),
       ),
     );
     expect(find.byType(Text), findsNothing);
     expect(find.byIcon(EIcons.tor), findsOneWidget);
-    expect(find.byTooltip(_l.methodDirectTor), findsOneWidget);
+    expect(byTip(_l.methodDirectTor), findsOneWidget);
     expect(find.bySemanticsLabel(_l.methodDirectTor), findsOneWidget);
   });
 

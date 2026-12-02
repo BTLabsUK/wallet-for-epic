@@ -20,7 +20,7 @@ import 'package:epic_wallet/src/history/domain_check_book.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/mock_fixtures.dart' show mockTip;
 import 'package:epic_wallet/src/net/http_types.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -154,6 +154,17 @@ void main() {
     expect(find.text(_l.deskCoNotOpened), findsOneWidget);
     expect(find.text(_l.deskCoWhyNotChecked('shop.example')), findsOneWidget);
     expect(find.byKey(deskCheckoutApproveKey), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('a test network request on a mainnet wallet says it is for another network', (tester) async {
+    await pump(tester);
+    // LEPIC reads it as an unreadable code; its network byte (1, floonet) says why.
+    fake.inPersonLinkCode = Uint8List.fromList([0x89, 0x45, 0x53, 0x4c, 1, 1, 4, 0x12]);
+    await open(tester);
+    expect(find.text(_l.deskCoNotOpened), findsOneWidget);
+    expect(find.text(_l.deskE1ErrCodeWrongNetwork), findsOneWidget);
+    expect(find.text(_l.deskCoWhyBadLink), findsNothing);
     await close(tester);
   });
 

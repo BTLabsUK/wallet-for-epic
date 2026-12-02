@@ -79,8 +79,11 @@ fi
 # A rebuild of the same version: r2 from the tag v<version>-r2 on HEAD (WFE_BUILD_TAG).
 build_tag="${WFE_BUILD_TAG:-$(git -C "$root" tag --points-at HEAD | sed -n 's/^v[0-9.]*-\(r[0-9][0-9]*\)$/\1/p' | head -1)}"
 
+# Flutter comes from the host's SDK through a build context, not a download (scripts/linux/flutter-context.sh).
+flutter_ctx="${XDG_CACHE_HOME:-$HOME/.cache}/wfe-linux-build/flutter-context"
+"$root/scripts/linux/flutter-context.sh" "$flutter_v" "$flutter_ctx"
 docker build -q -t "$image" --build-arg "RUST_VERSION=$rust" --build-arg "FLUTTER_VERSION=$flutter_v" \
-  "$root/scripts/linux" >/dev/null
+  --build-context "flutter=$flutter_ctx" "$root/scripts/linux" >/dev/null
 
 # The build runs on a snapshot of the committed tree (or of the working tree with WFE_WORKTREE=1),
 # kept apart from the repo so it never clobbers app/build, .dart_tool or the Flutter ephemeral

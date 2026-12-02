@@ -10,7 +10,7 @@ import 'package:epic_wallet/src/payment_refusals.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/models.dart' show epicboxKey;
 import 'package:epic_wallet/src/ui/status_icons.dart' show EpicGlyphs;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -61,7 +61,7 @@ void main() {
         container: container,
         child: MaterialApp(
           theme: buildDeskTheme(Brightness.dark),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: const Scaffold(body: ContactsScreen()),
         ),

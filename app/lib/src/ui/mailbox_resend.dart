@@ -6,7 +6,7 @@
 /// the message: the line says so and Cancel is the main action.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../l10n.dart';
 import '../trust/contact_trust.dart';

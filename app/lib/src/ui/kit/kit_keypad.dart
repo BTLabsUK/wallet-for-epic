@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n.dart';
@@ -44,6 +44,7 @@ class KitKeypad extends StatelessWidget {
     this.idFor,
     this.onDeleteLong,
     this.inset = 23,
+    this.keyHeight = Kit.key,
     this.tileHeight,
     this.keepBiometrics = false,
   });
@@ -98,6 +99,9 @@ class KitKeypad extends StatelessWidget {
   /// puts them 28 from the edge.
   final double inset;
 
+  /// How high each key is; less than [Kit.key] where a short window has no room for it.
+  final double keyHeight;
+
   /// The key tiles of the PIN pad, each this high ([tileHeightFor]); [inset] is not used then.
   final double? tileHeight;
 
@@ -113,7 +117,7 @@ class KitKeypad extends StatelessWidget {
     Widget cell(Widget? child) => Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 5),
-        child: SizedBox(height: Kit.key, child: child),
+        child: SizedBox(height: keyHeight, child: child),
       ),
     );
     Widget key(String id, Widget face, VoidCallback? onTap, String label, {VoidCallback? onLong}) => cell(

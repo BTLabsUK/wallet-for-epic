@@ -1462,6 +1462,25 @@ class ShellFlowNotifier extends Notifier<ShellFlow?> {
   void taken() => state = null;
 }
 
+/// The payment (its [TxEntry.key]) the shell is asked to open under Activity, until the shell
+/// has taken it: a sent page that leaves by itself once its payment is posted asks here.
+final shellPaymentProvider = NotifierProvider<ShellPaymentNotifier, String?>(
+  ShellPaymentNotifier.new,
+);
+
+class ShellPaymentNotifier extends Notifier<String?> {
+  @override
+  String? build() {
+    ref.watch(sessionProvider);
+    return null;
+  }
+
+  void open(String txKey) => state = txKey;
+
+  /// The shell took the request.
+  void taken() => state = null;
+}
+
 /// A recipient handed to the Send tab, from a scanned QR code or Send again. [id] tells two
 /// hand-offs of the same text apart. A payment code ([request]) also brings an amount, a note
 /// and where it came from ([origin]); it only fills the form. [pairingId] is a paired contact
@@ -1601,6 +1620,22 @@ class PendingInvoicesNotifier extends AsyncNotifier<List<PendingInvoice>> {
 final pendingInvoiceCountProvider = Provider.autoDispose<int>(
   (ref) => ref.watch(pendingInvoicesProvider).value?.length ?? 0,
 );
+
+/// The answer this wallet made to the request for anyone paid under that slate id, while the
+/// payment waits for whoever asked ([WalletSession.requestAnswer]); null otherwise.
+final requestAnswerProvider = FutureProvider.autoDispose.family<String?, String>((ref, slateId) {
+  final session = _invoiceSession(ref);
+  if (session == null || !session.supportsRequestFiles) return null;
+  return session.requestAnswer(slateId: slateId);
+});
+
+/// The invoice text of the request for anyone with that slate id, while it waits to be paid
+/// ([WalletSession.requestFile]); null otherwise.
+final requestFileProvider = FutureProvider.autoDispose.family<String?, String>((ref, slateId) {
+  final session = _invoiceSession(ref);
+  if (session == null || !session.supportsRequestFiles) return null;
+  return session.requestFile(slateId: slateId);
+});
 
 /// The invoice behind the transaction with that slate id, once paid, or null. Reloads when
 /// a receipt or a withdrawal for it arrives: LEPIC reports those as events, which may come

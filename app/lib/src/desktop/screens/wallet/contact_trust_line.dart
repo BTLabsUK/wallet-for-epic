@@ -4,7 +4,7 @@
 /// Anna’s wallet since 3 Aug."; `trust/policy.dart`, [contactLine]). Nothing otherwise.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../trust/contact_trust.dart';

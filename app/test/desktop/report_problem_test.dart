@@ -14,8 +14,8 @@ import 'package:epic_wallet/src/log.dart';
 import 'package:epic_wallet/src/support_clean.dart';
 import 'package:epic_wallet/src/support_report.dart';
 import 'package:epic_wallet/src/ui/feedback_screen.dart';
-import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, englishStrings;
-import 'package:flutter/material.dart';
+import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, appLocalizationsDelegates, englishStrings;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,7 +54,7 @@ class _Harness {
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: buildDeskTheme(Brightness.dark),
         home: Scaffold(body: home ?? Builder(builder: (c) => TextButton(onPressed: () => showReportProblemDialog(c), child: const Text('open')))),

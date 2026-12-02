@@ -23,7 +23,7 @@
   "@deskIpCodeLeadRequest": {
     "description": "Line under an in-person request code."
   },
-  "deskIpCodeLeadPay": "The other phone scans this code or pastes its text.",
+  "deskIpCodeLeadPay": "The other device scans this code or pastes its text.",
   "@deskIpCodeLeadPay": {
     "description": "Line under an in-person send code."
   },
@@ -48,7 +48,7 @@
   "@deskIpWaiting": {
     "description": "Status while an in-person code waits for the other phone's answer."
   },
-  "deskIpCheckPayer": "Does the payer’s phone show {code}?",
+  "deskIpCheckPayer": "Does the payer’s device show {code}?",
   "@deskIpCheckPayer": {
     "description": "Check question after the payer answered a request code; code is four digits.",
     "placeholders": {
@@ -57,7 +57,7 @@
       }
     }
   },
-  "deskIpCheckOther": "Does the other phone show {code}?",
+  "deskIpCheckOther": "Does the other device show {code}?",
   "@deskIpCheckOther": {
     "description": "Check question after the other phone answered a send code; code is four digits.",
     "placeholders": {
@@ -110,11 +110,11 @@
   "@deskIpCheckTitle": {
     "description": "Title over the four-digit check code this phone shows after answering."
   },
-  "deskIpCheckLead": "The other phone must show the same code.",
+  "deskIpCheckLead": "The other device must show the same code.",
   "@deskIpCheckLead": {
     "description": "Line under the check code: the other side compares it before it finishes."
   },
-  "deskIpAnswerLead": "The other phone scans this answer or pastes its text.",
+  "deskIpAnswerLead": "The other device scans this answer or pastes its text.",
   "@deskIpAnswerLead": {
     "description": "Line over the answer shown as a QR code when it cannot go through a server."
   },
@@ -126,7 +126,7 @@
   "@deskIpScanTitle": {
     "description": "Title of the camera screen that reads an in-person code or answer."
   },
-  "deskIpScanAim": "Point the camera at the other phone’s code.",
+  "deskIpScanAim": "Point the camera at the other device’s code.",
   "@deskIpScanAim": {
     "description": "Line on the camera screen before anything is read."
   },
@@ -204,11 +204,11 @@
   "@deskIpOnlineCancel": {
     "description": "Button: stop sending or waiting online; the answer then goes by scan or paste."
   },
-  "deskIpOnlineCancelCode": "Then scan or paste the other phone’s answer.",
+  "deskIpOnlineCancelCode": "Then scan or paste the other device’s answer.",
   "@deskIpOnlineCancelCode": {
     "description": "Line under Cancel online reply on the side that shows the code."
   },
-  "deskIpOnlineCancelAnswer": "Then the other phone scans the answer.",
+  "deskIpOnlineCancelAnswer": "Then the other device scans the answer.",
   "@deskIpOnlineCancelAnswer": {
     "description": "Line under Cancel online reply on the side that answered the code."
   },

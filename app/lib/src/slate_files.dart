@@ -42,27 +42,47 @@ class SlateFile {
 String shortSlateId(String slateId) =>
     slateId.length <= 8 ? slateId : slateId.substring(0, 8);
 
-/// The file name for a new send, `<first 8 of the slate id>.tx`.
-String sendFileName(String slateId) => '${shortSlateId(slateId)}.tx';
+/// The date a file of ours carries, `yy-mm-dd` of [at] (now, local time, when null), so files
+/// sort by day in a folder.
+String fileDatePrefix([DateTime? at]) {
+  final d = at ?? DateTime.now();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(d.year % 100)}-${two(d.month)}-${two(d.day)}';
+}
 
-/// A payment file sealed for a paired contact (RFC 3.5), `<first 8 of the slate id>.epicsealed`, or
-/// `.epictx` for the native text of [text] (the sealed text to save under the name).
-String sealedFileName(String slateId, {String? text}) => '${shortSlateId(slateId)}.${sealedExtensionOf(text)}';
+/// What a file of ours holds, the word after the id in its name.
+enum FileWhat { payment, invoice, finished }
 
-/// The recipient's answer, `<first 8 of the slate id>.response`.
-String responseFileName(String slateId) =>
-    '${shortSlateId(slateId)}.response';
+/// `<yy-mm-dd>-<first 8 of the slate id>-<what>.<format>`: the name of every file this app makes,
+/// dated [at] (now when null). [format] is `tx` (classic slate JSON), `epictx` (epic1) or
+/// `epicsealed` (sealed for a paired contact).
+String ownFileName(String slateId, {FileWhat what = FileWhat.payment, String format = 'tx', DateTime? at}) =>
+    '${fileDatePrefix(at)}-${shortSlateId(slateId)}-${what.name}.$format';
 
-/// The answer to a payment read from the file [loaded] (its name, without folders):
-/// `<loaded>.response`, so the sender sees at once which answer is for which file (a pool's
-/// `Abc-123.tx` gets `Abc-123.tx.response`). A file with this app's own name for the
-/// slate (`ab12cd34.tx`, also `ab12cd34-2.tx`), pasted text and a scan keep
-/// [responseFileName].
-String replyFileName(String slateId, {String? loaded}) {
-  final own = RegExp('^${RegExp.escape(shortSlateId(slateId))}(-[0-9]+)?\\.tx\$');
+/// A new payment file, `26-12-01-ab12cd34-payment.tx`.
+String sendFileName(String slateId, {DateTime? at}) => ownFileName(slateId, at: at);
+
+/// A new invoice (payment request) file, `26-12-01-ab12cd34-invoice.tx`.
+String invoiceFileName(String slateId, {DateTime? at}) => ownFileName(slateId, what: FileWhat.invoice, at: at);
+
+/// A payment file sealed for a paired contact (RFC 3.5), `26-12-01-ab12cd34-payment.epicsealed`,
+/// or `.epictx` for the native text of [text] (the sealed text to save under the name).
+// Still `.epicsealed`: the switch to `.epictx` follows once 26.11.9+ (reads by content) is widely installed.
+String sealedFileName(String slateId, {String? text, DateTime? at}) => ownFileName(slateId, format: sealedExtensionOf(text), at: at);
+
+/// A payment finished but not posted (LEPIC's final slate), `26-12-01-ab12cd34-finished.tx`,
+/// dated [at], the day the payment was made.
+String finishedFileName(String slateId, {DateTime? at}) => ownFileName(slateId, what: FileWhat.finished, at: at);
+
+/// The answer to a file: the answered file's name plus `.response`, the rule stock epic-wallet's
+/// `receive -i` follows, so the answer sorts right after its file. [loaded] is the file read
+/// (its name; folders are dropped): any app's name is kept (`Pool-4471.tx.response`,
+/// `ab12cd34.tx.response`). Pasted text and a scan have no file: the answer takes the name
+/// this app would give the answered file, dated [at] (today), what it is [what] and its
+/// [format], `26-12-01-ab12cd34-payment.tx.response`.
+String replyFileName(String slateId, {String? loaded, FileWhat what = FileWhat.payment, String format = 'tx', DateTime? at}) {
   final name = loaded == null ? null : plainFileName(loaded);
-  if (name == null || own.hasMatch(name)) return responseFileName(slateId);
-  return '$name.response';
+  return '${name ?? ownFileName(slateId, what: what, format: format, at: at)}.response';
 }
 
 /// [name] as one file name in a folder, or null when nothing is left: the part after the last
@@ -73,12 +93,13 @@ String? plainFileName(String name) {
   return last.isEmpty || last == '.' || last == '..' ? null : last;
 }
 
-/// [name] if [taken] says it is free, else `-2`, `-3`, ... before the suffix
-/// (`ab12cd34-2.response`). Reading never depends on names; this only keeps a save from
-/// overwriting another file.
+/// [name] if [taken] says it is free, else `-2`, `-3`, ... before the first dot, which in this
+/// app's names is right after the what word (`26-12-01-ab12cd34-payment-2.tx`,
+/// `26-12-01-ab12cd34-payment-2.tx.response`). Reading never depends on names; this only keeps
+/// a save from overwriting another file.
 String uniqueFileName(String name, bool Function(String candidate) taken) {
   if (!taken(name)) return name;
-  final dot = name.lastIndexOf('.');
+  final dot = name.indexOf('.');
   final stem = dot <= 0 ? name : name.substring(0, dot);
   final suffix = dot <= 0 ? '' : name.substring(dot);
   for (var n = 2;; n++) {

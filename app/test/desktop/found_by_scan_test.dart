@@ -5,10 +5,11 @@ import 'package:epic_wallet/src/desktop/data/models.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/tx_detail.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/tx_display.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:flutter_test/flutter_test.dart';
+import '../support/tips.dart';
 
 final _l = englishStrings;
 
@@ -73,7 +74,7 @@ void main() {
     await pump(tester, TxRow(tx: _found(during: FoundDuring.restore), onTap: () {}));
     expect(find.text(_l.deskTxFoundRestoredLabel), findsOneWidget);
     expect(find.textContaining(_l.deskTxFoundRestoredLine), findsOneWidget);
-    expect(find.byTooltip(_l.deskTxFoundRestoredTip), findsOneWidget);
+    expect(byTip(_l.deskTxFoundRestoredTip), findsOneWidget);
   });
 
   testWidgets('the detail: restored under the amount, the found step first, Method –', (tester) async {

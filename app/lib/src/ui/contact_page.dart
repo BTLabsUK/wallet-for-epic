@@ -11,7 +11,7 @@ import 'dart:math' as math;
 
 import '../payment_refusals.dart' show paymentRefusalsProvider;
 import 'phone_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../contacts.dart';
@@ -39,6 +39,7 @@ import 'kit/kit_sheet.dart' show KitSheet, showKitSheet;
 import 'kit/kit_support.dart';
 import 'kit/kit_tokens.dart';
 import 'kit/kit_steps.dart' show KitStep, KitStepState;
+import 'list_detail.dart';
 import '../network_gate.dart' show NetGate;
 import 'payment_progress.dart' show paymentProgress;
 import '../amount.dart' show displayEpic, minusSign;
@@ -394,9 +395,8 @@ class _StepDot extends StatelessWidget {
 }
 
 /// Opens the page of [contact].
-Future<void> openContactPage(BuildContext context, Contact contact) => Navigator.of(context).push<void>(
-  MaterialPageRoute<void>(builder: (_) => ContactPage(contactId: contact.id, initial: contact)),
-);
+Future<void> openContactPage(BuildContext context, Contact contact) =>
+    openDetail(context, (_) => ContactPage(contactId: contact.id, initial: contact));
 
 /// The contact page. It follows the contact by id, so an edit shows at once; [initial] stands
 /// in until the list has loaded.
@@ -811,6 +811,8 @@ class _TopBar extends StatelessWidget {
         padding: const EdgeInsets.only(left: 6, right: 8),
         child: Row(
           children: [
+            // Beside the list (a pane's first page) the list is the way back.
+            if (!isPaneRoot(context))
             kitId(
               TrustIds.contactBack,
               KitPress(

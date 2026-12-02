@@ -109,7 +109,7 @@
   "@phoneTourOfferShow": {
     "description": "Button on the tour offer toast: starts the tour. One or two words."
   },
-  "phoneBackupReminderText": "The recovery phrase is not backed up. Without it, a lost phone means a lost wallet.",
+  "phoneBackupReminderText": "The recovery phrase is not backed up. Without it, a lost device means a lost wallet.",
   "phoneBackupReminderAction": "Back up now",
   "@phoneBackupReminderText": {
     "description": "Home slot card while the recovery phrase is not backed up: what is at risk, in two short sentences. Shown beside a shield icon, two lines at most."

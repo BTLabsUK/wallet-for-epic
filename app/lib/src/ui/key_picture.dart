@@ -3,7 +3,7 @@
 /// tile is the same in light and dark.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../key_picture.dart';
 import 'theme/palette.dart';

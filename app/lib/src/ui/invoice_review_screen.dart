@@ -6,7 +6,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_log.dart';
@@ -20,8 +20,8 @@ import '../providers.dart';
 import '../send_amount_gate.dart';
 import '../send_preflight.dart';
 import '../settings.dart';
-import '../slate_files.dart' show responseFileName, sealedFileName;
-import '../stall_retry.dart' show invoicePaymentStalled;
+import '../slate_files.dart' show FileWhat, fileFormatOf, replyFileName;
+import '../stall_retry.dart' show invoicePaymentStalled, requestAnswerWaiting;
 import '../wallet_service.dart';
 import 'app_dialog.dart';
 import 'common.dart';
@@ -499,6 +499,7 @@ class RequestFileReviewScreen extends ConsumerStatefulWidget {
     required this.info,
     this.sealedText,
     this.pairingId,
+    this.fileName,
     this.pasted = false,
     this.scanned = false,
   });
@@ -514,6 +515,10 @@ class RequestFileReviewScreen extends ConsumerStatefulWidget {
 
   /// The paired contact that sealed the file, or null when nothing names its maker.
   final String? pairingId;
+
+  /// The name of the file the request was read from; null for pasted text and a scan. The
+  /// answer is named after it.
+  final String? fileName;
 
   /// The text was pasted: the answer can be copied too.
   final bool pasted;
@@ -681,7 +686,7 @@ class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScree
     }
     if (paid != null) {
       final sealed = _sealedAnswer;
-      final name = sealed != null ? sealedFileName(paid.slateId, text: sealed) : responseFileName(paid.slateId);
+      final name = replyFileName(paid.slateId, loaded: widget.fileName, what: FileWhat.invoice, format: fileFormatOf(widget.sealedText ?? widget.json));
       return SlotScaffold(
         appBar: AppBar(title: Text(l.reqTitle)),
         body: ScreenBody(
@@ -1040,6 +1045,48 @@ class _Checks extends ConsumerWidget {
   }
 }
 
+/// The key of Show answer as QR on a paid request for anyone that waits, for tests.
+const Key paidShowAnswerKey = ValueKey('paid-show-answer');
+
+/// A paid request for anyone (a QR code or a file) that waits for whoever asked: they scan or
+/// open the answer and post the payment, and nothing can deliver it for them. Shows the answer
+/// again while the payment waits; Cancel comes once the request's time runs out.
+class _RequestAnswerBlock extends ConsumerWidget {
+  const _RequestAnswerBlock({required this.tx, required this.slateId});
+
+  final TxEntry tx;
+  final String slateId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final answer = ref.watch(requestAnswerProvider(slateId)).value;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Kit.gutter, 16, Kit.gutter, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ProtocolSectionHead(l.invoiceDetailsSection),
+          Text(l.qrStatusPaidShowing),
+          const SizedBox(height: 8),
+          Text(l.reqAnswerWaitingHelp, style: theme.textTheme.bodySmall),
+          if (answer != null)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton.icon(
+                key: paidShowAnswerKey,
+                icon: const Icon(Icons.qr_code_2),
+                label: Text(l.qrShowReplyAsQr),
+                onPressed: () => showPaidReplyQr(context, json: answer, amount: tx.amountDebited - (tx.fee ?? BigInt.zero), slateId: slateId),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// One notice per invoice: a Retry that works replaces the failure it fixes.
 String _invoiceTag(String slateId) => 'invoice-$slateId';
 
@@ -1109,6 +1156,8 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
   Widget build(BuildContext context) {
     final slateId = widget.tx.slateId;
     if (slateId == null) return const SizedBox.shrink();
+    // A request for anyone, paid and waiting: only whoever asked can post it.
+    if (requestAnswerWaiting(widget.tx)) return _RequestAnswerBlock(tx: widget.tx, slateId: slateId);
     final paid = ref.watch(paidInvoiceProvider(slateId)).value;
     if (paid == null) return const SizedBox.shrink();
     final l = context.l10n;

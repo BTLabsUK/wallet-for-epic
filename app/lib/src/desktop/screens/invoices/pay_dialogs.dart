@@ -4,7 +4,7 @@
 /// screens can open them with a [BuildContext] alone. Owned by the payer part.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../cancel_final.dart' show CancelResult;

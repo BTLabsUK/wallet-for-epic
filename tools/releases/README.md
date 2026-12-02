@@ -70,7 +70,7 @@ alone. When the App Store has a new version:
     tools/releases/build.py render
 
 then commit and deploy as in steps 3 and 4 above. The requirement line follows the Xcode project
-(`IPHONEOS_DEPLOYMENT_TARGET`, `TARGETED_DEVICE_FAMILY`: iPhone, iOS 15).
+(`IPHONEOS_DEPLOYMENT_TARGET`, `TARGETED_DEVICE_FAMILY`: iPhone and iPad, iOS 15).
 
 A new kind of build (a portable zip, an MSIX, a .deb, a universal APK) needs one line in
 `KINDS` in build.py: the file-name pattern, its platform, its label and whether it is the

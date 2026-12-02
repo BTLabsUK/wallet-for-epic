@@ -77,7 +77,7 @@ import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:epic_wallet/src/epic1.dart' show FakeEpic1;
 import 'package:epic_wallet/src/ui/epic1/epic1_receive.dart' show epic1AskAmountKey;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

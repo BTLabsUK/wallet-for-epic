@@ -25,7 +25,8 @@ TxEntry _finished({
   flow: request ? TxFlow.invoice : TxFlow.payment,
 );
 
-TxEntry _invoicePayment(String slateId) => fakeTx(
+// A service's invoice, paid over Epicbox: the answer goes back to its address.
+TxEntry _invoicePayment(String slateId, {bool forAnyone = false}) => fakeTx(
   key: 's:$slateId',
   id: 19,
   slateId: slateId,
@@ -33,6 +34,7 @@ TxEntry _invoicePayment(String slateId) => fakeTx(
   status: TxStatus.awaitingRecipient,
   createdAtUnix: _unix(_t0),
   flow: TxFlow.invoice,
+  counterparty: forAnyone ? null : 'esIssuer@epicbox.epiccash.com',
 );
 
 void main() {
@@ -154,5 +156,19 @@ void main() {
     expect(invoicePaymentStalled(tx, _t0.add(stalledAfter)), isTrue);
     final posted = answerResendWaits.fold(Duration.zero, (a, b) => a + b);
     expect(posted < stalledAfter, isTrue, reason: 'the resends run before it reads Stalled');
+  });
+
+  test('a paid request for anyone (QR or file) waits for whoever asked: never resent, never Stalled', () async {
+    final tx = _invoicePayment('7c41e0aa', forAnyone: true);
+    final session = FakeWalletSession(transactions: [tx]);
+    final retry = StallRetry();
+    for (final m in [1, 2, 7, 17, 60]) {
+      expect(await retry.run(session, session.transactionsValue, _t0.add(Duration(minutes: m))), isFalse);
+    }
+    expect(session.deliveredReplies, isEmpty);
+    expect(invoicePaymentWaiting(tx), isFalse);
+    expect(requestAnswerWaiting(tx), isTrue);
+    expect(invoicePaymentStalled(tx, _t0.add(const Duration(hours: 5))), isFalse);
+    expect(requestAnswerWaiting(_invoicePayment('0a9b35d2')), isFalse, reason: 'a service invoice');
   });
 }

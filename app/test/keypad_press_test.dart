@@ -12,7 +12,7 @@ import 'package:epic_wallet/src/ui/kit/kit_keypad.dart';
 import 'package:epic_wallet/src/ui/pin.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
 import 'package:epic_wallet/src/vault.dart' show pinLength;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -35,7 +35,7 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
       overrides: [biometricStoreProvider.overrideWithValue(MemoryBiometricStore(available: false))],
       child: MaterialApp(
         theme: buildWalletTheme(protocolDark, Brightness.dark),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(body: SafeArea(child: child)),
       ),

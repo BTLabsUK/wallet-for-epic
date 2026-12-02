@@ -12,7 +12,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../message_checks.dart';
 import '../../ui/message_check_lines.dart';

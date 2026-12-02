@@ -16,7 +16,7 @@ import 'package:epic_wallet/src/ui/kit/kit_icons.dart';
 import 'package:epic_wallet/src/ui/kit/kit_sheet.dart' show KitSheet;
 import 'package:epic_wallet/src/ui/kit/kit_steps.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +25,7 @@ import 'support/send_finders.dart';
 
 import 'support/send_pin.dart';
 import 'support/amounts.dart';
+import 'support/tips.dart';
 
 final _l = englishStrings;
 
@@ -104,7 +105,7 @@ class _Harness {
           relayDirectoryProvider.overrideWithValue(_NoRelays()),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
@@ -259,12 +260,12 @@ void main() {
       final h = _Harness();
       await h.pump(tester);
       expect(find.text(_l.homeSendButton), findsOneWidget);
-      expect(find.byTooltip(_l.scanQrBack), findsNothing);
+      expect(byTip(_l.scanQrBack), findsNothing);
 
       await _enter(tester, 'To', _bob);
       await _tap(tester, _continue);
       expect(sendAmount(), findsOneWidget);
-      await _tap(tester, find.byTooltip(_l.scanQrBack));
+      await _tap(tester, byTip(_l.scanQrBack));
       expect(sendAmount(), findsNothing);
       // The address stays.
       expect(find.text(_bob), findsOneWidget);
@@ -280,7 +281,7 @@ void main() {
       await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
 
       // The tracker: no step count, no way back to a form that could send twice.
-      expect(find.byTooltip(_l.scanQrBack), findsNothing);
+      expect(byTip(_l.scanQrBack), findsNothing);
       expect(_steps(tester, KitStepState.done), [_l.phoneProgSent]);
       expect(_steps(tester, KitStepState.now), [_l.phoneProgWaitingAnswer]);
       // The network step shows once the payment is on the network.
@@ -294,7 +295,7 @@ void main() {
     ) async {
       final h = _Harness();
       await h.pump(tester);
-      final info = find.byTooltip(_l.sendHelp);
+      final info = byTip(_l.sendHelp);
       expect(info, findsOneWidget);
       // It loops, so it never settles while open.
       await tester.tap(info);
@@ -449,7 +450,7 @@ void main() {
       await _enter(tester, 'Amount (EPIC)', '1');
       expect(fileAmount.widget.controller.text, '1');
 
-      await _tap(tester, find.byTooltip(_l.scanQrBack));
+      await _tap(tester, byTip(_l.scanQrBack));
       final again = editable(tester, sendRecipientFieldKey);
       expect(identical(again, fileAmount), isFalse);
       await _enter(tester, 'To', _bob);

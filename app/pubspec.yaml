@@ -8,7 +8,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # YY.MM.patch, and the build number derived from it (YY*1000000 + MM*10000 + patch*100 +
 # rebuild), which Android uses as versionCode. Set it only with `tools/version.sh set`, at release
 # time; `tools/version.sh check` fails when anything else disagrees with it.
-version: 26.11.8+26110800
+version: 26.11.9+26110900
 
 environment:
   sdk: ^3.13.4
@@ -26,6 +26,12 @@ dependencies:
   # flutter_localizations already resolves; it formats numbers, dates and plurals per locale.
   flutter_localizations:
     sdk: flutter
+  # Material and Cupertino widgets: Flutter 3.50 deprecates package:flutter/material.dart and
+  # cupertino.dart for these packages. Pinned to the versions closest to the framework copy that
+  # 3.47 shipped (material_ui ^1.1.0 is the 3.50 template's floor), so the move changes no pixels;
+  # later versions change looks (1.12.0: dialog and sheet scrims) and are a separate step.
+  material_ui: 1.1.1
+  cupertino_ui: 1.0.1
   intl: 0.20.3
 
   # The following adds the Cupertino Icons font to your application.
@@ -53,7 +59,7 @@ dependencies:
   # bin/core_check.dart and live tests, so it takes these from their packages rather than
   # through Flutter. web is for the browser build. All three at the versions Flutter locks.
   characters: 1.4.1
-  meta: 1.18.3
+  meta: 1.19.0
   web: 1.1.1
   # ExternalLibrary for initLepic(libraryPath:), which a plain `dart run` needs because the
   # default load by name fails outside a Flutter bundle. The version lepic pins.

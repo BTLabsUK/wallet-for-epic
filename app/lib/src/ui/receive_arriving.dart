@@ -4,7 +4,7 @@
 /// while it is open, so the steps move on by themselves.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../amount.dart' show epicUnit;

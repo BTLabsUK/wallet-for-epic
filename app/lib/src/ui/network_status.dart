@@ -5,7 +5,7 @@
 /// through Tor, or waits for it, says so on a line of its own under the state word.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../dev_networks.dart' show devNetworksOf;

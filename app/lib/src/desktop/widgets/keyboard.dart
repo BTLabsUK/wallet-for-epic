@@ -34,7 +34,7 @@
 /// focus from the field.
 library;
 
-import 'package:flutter/material.dart' show MenuAnchor, MenuAnchorChildBuilder, MenuStyle;
+import 'package:material_ui/material_ui.dart' show MenuAnchor, MenuAnchorChildBuilder, MenuStyle;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';

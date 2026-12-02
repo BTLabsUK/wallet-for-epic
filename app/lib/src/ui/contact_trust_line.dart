@@ -5,7 +5,7 @@
 /// paired contact silent for 90 days (`trust/policy.dart`, [contactLine]). Nothing otherwise.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n.dart';

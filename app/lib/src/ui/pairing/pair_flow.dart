@@ -4,7 +4,7 @@
 /// optional pinned bottom of buttons, and the QR inside its corner marks.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../common.dart';
 import '../kit/kit_corner_marks.dart';

@@ -1,15 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 import '../../data/mock_hosts.dart';
+import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/shots.dart';
 import '../../data/invoice_state.dart';
 import '../../data/mock_wallet.dart';
 import '../../widgets/kit.dart';
+import '../settings/shots.dart' show tapShotKey;
+import 'issue_invoice_screen.dart';
 
 InvoiceProto _proto(ProviderContainer c) => (c.read(deskApiProvider) as MockDeskWallet).proto;
 
 Contact _contact(ProviderContainer c, String id) => c.read(deskProvider).contacts!.firstWhere((x) => x.id == id);
+
+/// The form filled in for an invoice anyone can pay.
+const RequestArgs _anyone = RequestArgs(anyone: true, amount: '42.5', message: 'Invoice 2026-118, two bags of beans');
 
 /// A shot of Requests › Sent after [act] moved the other side.
 DeskShot _sent(String id, String title, void Function(InvoiceProto p) act, {double width = 1280, double height = 800}) => DeskShot(
@@ -20,6 +26,26 @@ DeskShot _sent(String id, String title, void Function(InvoiceProto p) act, {doub
   width: width,
   height: height,
   prepare: (c, _) async => act(_proto(c)),
+);
+
+/// Invoices › Issue on a waiting invoice for anyone: Save as file and Show QR code beside
+/// Withdraw; [qr] presses Show QR code.
+DeskShot _again(String id, String title, {bool qr = false, double width = 1280, double height = 800}) => DeskShot(
+  id: id,
+  title: title,
+  route: DeskRoute.invoices,
+  arg: InvoicesTab.issue,
+  width: width,
+  height: height,
+  prepare: (c, _) async {
+    final made = await c.read(deskApiProvider).requestFile(amount: 4250000000, message: _anyone.message);
+    await c.read(deskInvoicesProvider.notifier).load();
+    c.read(deskNavProvider.notifier).reset(DeskRoute.invoices, made.slateId);
+    // The kept file is read as the details open.
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+  },
+  after: qr ? (_, ctx) async => tapShotKey(ctx, const ValueKey('request-again-qr')) : null,
+  opensDialog: qr,
 );
 
 /// Screenshot tour entries of the issuer part (see shots.dart).
@@ -61,6 +87,33 @@ final List<DeskShot> invoiceReqShots = [
       await c.read(deskInvoicesProvider.notifier).load();
     },
   ),
+  const DeskShot(id: 'inv-req-07-form-anyone', title: 'Issue an invoice for anyone: the form, filled', route: DeskRoute.invoiceIssue, arg: _anyone),
+  DeskShot(
+    id: 'inv-req-08-created',
+    title: 'Issue an invoice for anyone: created',
+    route: DeskRoute.invoiceIssue,
+    arg: _anyone,
+    prepare: (_, ctx) async => tapShotKey(ctx, deskRequestCreateKey),
+  ),
+  DeskShot(
+    id: 'inv-req-08b-created-saved',
+    title: 'Issue an invoice for anyone: created, the file saved',
+    route: DeskRoute.invoiceIssue,
+    arg: _anyone,
+    prepare: (_, ctx) async => tapShotKey(ctx, deskRequestCreateKey),
+    after: (_, ctx) async => tapShotKey(ctx, deskRequestSaveFileKey),
+  ),
+  DeskShot(
+    id: 'inv-req-08c-created-qr',
+    title: 'Issue an invoice for anyone: created, the QR code shown',
+    route: DeskRoute.invoiceIssue,
+    arg: _anyone,
+    prepare: (_, ctx) async => tapShotKey(ctx, deskRequestCreateKey),
+    after: (_, ctx) async => tapShotKey(ctx, deskRequestQrKey),
+    opensDialog: true,
+  ),
+  _again('inv-req-09-sent-file', 'Invoices › Issue: an invoice for anyone, waiting: Save as file, Show QR code', height: 1000),
+  _again('inv-req-09c-sent-file-qr', 'Invoices › Issue: an invoice for anyone, its QR code again', qr: true, height: 1000),
   _sent('inv-req-10-sent', 'Invoices › Issue: waiting, confirming, expired', (_) {}),
   _sent('inv-req-10b-sent-1920', 'Invoices › Issue at 1920', (_) {}, width: 1920, height: 1080),
   _sent('inv-req-10c-sent-900', 'Invoices › Issue at 900 (rail)', (_) {}, width: 900, height: 900),

@@ -6,14 +6,14 @@ library;
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n.dart' show LocalizedFormatException;
 import '../../../models.dart' show PairingFailure, PairingRecord, PairingState, WalletError, WalletErrorKind, pairingFailureOf;
 import '../../../network_gate.dart' show NetBlocked;
 import '../../../pairing_text.dart' show pairingFailureBody, pairingFailureText;
-import '../../../slate_files.dart' show sendFileName;
+import '../../../slate_files.dart' show invoiceFileName;
 import '../../../trust_ids.dart';
 import '../../data/history_files.dart';
 import '../../data/invoice_state.dart';
@@ -22,19 +22,22 @@ import '../../data/pairing_state.dart';
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import '../pairing/pair_screens.dart' show showDeskCheckWords;
-import '../scan/desk_scan.dart' show DeskPasted, DeskScanned;
 import '../transfer/epicbox_notice.dart' show EpicboxDownNotice;
-import '../transfer/file_panels.dart' show FileChip, ResultPanel, ResultGlyph;
-import '../transfer/finalize_screen.dart' show FinalizeArgs;
+import '../transfer/file_panels.dart' show FileChip, ResultGlyph;
 import '../transfer/qr_payment.dart';
 import 'invoice_parts.dart';
+import 'issuer_actions.dart' show scanRequestReply;
 
-/// The To select's value for "Save as a file for anyone".
+/// The To select's value for an invoice anyone can pay, handed over as a file or a QR code.
 const String _fileItem = '\u0001file'; // l10n-ok
 
-/// The keys of the request form's file parts, for tests.
-const Key deskRequestSaveFileKey = ValueKey('desk-request-save-file');
+/// The keys of the invoice for anyone, for tests and the tour: the form's Create button, the
+/// created view, its Save as file, Show QR code and Done buttons.
+const Key deskRequestCreateKey = ValueKey('desk-request-create');
 const Key deskRequestFileDoneKey = ValueKey('desk-request-file-done');
+const Key deskRequestSaveFileKey = ValueKey('desk-request-save-file');
+const Key deskRequestQrKey = ValueKey('desk-request-qr');
+const Key deskRequestDoneKey = ValueKey('desk-request-done');
 
 /// The paired contacts a request can go to: verified, and their card says they pay requests.
 List<PairingRecord> deskRequestPayers(Iterable<PairingRecord> all) => [
@@ -74,11 +77,13 @@ bool _notVerified(Object error) =>
     pairingFailureOf(error is InvoiceError ? error.source ?? error : error) == PairingFailure.notVerified;
 
 /// A request opened with its fields filled in (Home's field): [to] is a pairing id or a
-/// [Contact], none for a request to pick the payer later.
+/// [Contact], none for a request to pick the payer later; [anyone] opens it on the invoice for
+/// anyone instead.
 class RequestArgs {
-  const RequestArgs({this.to, this.amount, this.message});
+  const RequestArgs({this.to, this.anyone = false, this.amount, this.message});
 
   final Object? to;
+  final bool anyone;
   final String? amount;
   final String? message;
 }
@@ -98,12 +103,15 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
   final _message = TextEditingController();
   String? _to;
 
-  /// "Save as a file for anyone" is chosen; null until the user picks, when it is the choice
-  /// only while no paired contact pays requests.
+  /// The invoice for anyone is chosen; null until the user picks, when it is the choice only
+  /// while no paired contact pays requests.
   bool? _toFile;
 
-  /// The request saved as a file, and where (null until the save dialog saved it).
+  /// The invoice made for anyone with its amount and message, and where its file was saved
+  /// (null until the save dialog saved it).
   RequestFileMade? _made;
+  int _madeAmount = 0;
+  String? _madeMessage;
   String? _path;
   bool _submitted = false;
   bool _busy = false;
@@ -127,6 +135,7 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
   void _apply(Object? a) {
     if (a is RequestArgs) {
       _apply(a.to);
+      if (a.anyone) _toFile = true;
       if (a.amount != null) _amount.text = a.amount!;
       if (a.message != null) _message.text = a.message!;
       return;
@@ -199,9 +208,9 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
     }
   }
 
-  /// Makes the request file, then the system dialog saves it (DESIGN §3.2). Nothing is
-  /// spent, so no password; the request waits in Requests sent.
-  Future<void> _saveFile() async {
+  /// Makes the invoice for anyone (DESIGN §3.2); the created view hands it over as a file or a
+  /// QR code. Nothing is spent, so no password; the request waits in Requests sent.
+  Future<void> _create() async {
     setState(() {
       _submitted = true;
       _failure = null;
@@ -210,10 +219,15 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
     final l = context.l10n;
     setState(() => _busy = true);
     try {
-      final made = await ref.read(deskInvoicesProvider.notifier).requestFile(parseEpicIn(l, _amount.text), _msg);
+      final amount = parseEpicIn(l, _amount.text);
+      final message = _msg;
+      final made = await ref.read(deskInvoicesProvider.notifier).requestFile(amount, message);
       if (!mounted) return;
-      setState(() => _made = made);
-      await _saveMade(made);
+      setState(() {
+        _made = made;
+        _madeAmount = amount;
+        _madeMessage = message;
+      });
     } on Object catch (e) {
       if (mounted) setState(() => _failure = (title: deskErrorText(e, l), body: null));
     } finally {
@@ -221,26 +235,14 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
     }
   }
 
-  /// The system save dialog for the made request; closing it leaves the panel's Save button.
+  /// The system save dialog for the made request; closing it changes nothing.
   Future<void> _saveMade(RequestFileMade made) async {
     final path = await ref.read(deskHistoryFilesProvider).save(
-      name: sendFileName(made.slateId),
+      name: invoiceFileName(made.slateId),
       bytes: Uint8List.fromList(utf8.encode(made.json)),
       title: context.l10n.reqFileTitle,
     );
     if (mounted && path != null) setState(() => _path = path);
-  }
-
-  /// The payer's answer, scanned as a QR code: Finalize takes it, as an opened answer file.
-  Future<void> _scanReply() async {
-    final l = context.l10n;
-    final got = await deskScanSlate(context, ref, title: l.qrScanReply, hint: l.deskQrAimReply, notSlate: (l) => l.qrScanNotReply);
-    if (!mounted || got == null) return;
-    final text = switch (got) {
-      DeskScanned(:final value) => value,
-      DeskPasted(:final text) => text,
-    };
-    ref.read(deskNavProvider.notifier).go(DeskRoute.finalize, FinalizeArgs(text: text));
   }
 
   /// Another request: the form again, empty.
@@ -270,22 +272,117 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
     // The file is the choice the user made, or the only one while no contact pays requests.
     final toFile = byFile && (_toFile ?? (payers.isEmpty && to == null));
     final made = _made;
+    final expiry = Row(
+      children: [
+        Icon(EIcons.clock, size: Ctl.iconSm, color: c.dim),
+        SizedBox(width: Sp.x2),
+        Expanded(child: Text(l.deskInvIssuerExpiry(hours), style: ts.bodyDim)),
+      ],
+    );
     if (made != null) {
+      final line = Divider(height: 1, thickness: 1, color: c.line);
+      // The page's panel at the form's width: what was made, the two ways to hand it over as
+      // equal rows, then where to go next.
       return EPage(
         title: l.reqNewTitle,
         width: EPageWidth.mid,
         onBack: () => ref.read(deskNavProvider.notifier).back(),
-        child: ResultPanel(
+        child: EPanel(
           key: deskRequestFileDoneKey,
-          glyph: const ResultGlyph(icon: EIcons.file),
-          title: l.reqFileSaved,
-          text: l.reqFileLead,
-          body: _path == null ? null : FileChip(_path!),
-          actions: [
-            if (_path == null) InvButton(label: l.reqSaveFile, icon: EIcons.file, kind: EBtnKind.primary, width: InvW.md, onPressed: () => _saveMade(made)),
-            DeskShowQrButton(key: const ValueKey('req-file-qr'), kind: DeskQrKind.request, json: made.json, size: EBtnSize.sm, onScanReply: _scanReply),
-            InvButton(label: l.deskInvIssuerAnother, icon: EIcons.request, kind: _path == null ? EBtnKind.secondary : EBtnKind.primary, width: InvW.md, onPressed: _another),
-          ],
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.all(Sp.panel),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const ResultGlyph(),
+                        SizedBox(width: Sp.x4),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(l.reqCreatedTitle, style: ts.h2),
+                              SizedBox(height: Sp.x1),
+                              Text(l.reqCreatedLead, style: ts.bodyDim),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: Sp.x5),
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: Sp.x3,
+                      children: [
+                        EMoney(_madeAmount, size: Fs.h1, weight: FontWeight.w600),
+                        Text(l.deskInvUnpaid, style: ts.small),
+                      ],
+                    ),
+                    if (_madeMessage case final message?) ...[
+                      SizedBox(height: Sp.x1),
+                      Text(message, style: ts.body),
+                    ],
+                  ],
+                ),
+              ),
+              line,
+              ESetRow(
+                leading: EIcons.file,
+                title: l.reqHandFile,
+                text: l.reqHandFileText,
+                wrap: true,
+                control: InvButton(key: deskRequestSaveFileKey, label: l.reqSaveFile, icon: EIcons.file, width: InvW.md, onPressed: () => _saveMade(made)),
+                below: _path == null ? null : FileChip(_path!),
+              ),
+              line,
+              ESetRow(
+                leading: EIcons.qr,
+                title: l.reqHandQr,
+                text: l.reqHandQrText,
+                wrap: true,
+                control: InvButton(
+                  key: deskRequestQrKey,
+                  label: l.qrShow,
+                  icon: EIcons.qr,
+                  width: InvW.md,
+                  onPressed: () => showDeskSlateQr(context, kind: DeskQrKind.request, json: made.json, onScanReply: () => scanRequestReply(context, ref), shown: true),
+                ),
+              ),
+              line,
+              Padding(
+                padding: EdgeInsets.all(Sp.panel),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    expiry,
+                    SizedBox(height: Sp.x5),
+                    Wrap(
+                      spacing: Sp.x3,
+                      runSpacing: Sp.x2,
+                      children: [
+                        InvButton(
+                          key: deskRequestDoneKey,
+                          label: l.commonDone,
+                          icon: EIcons.check,
+                          kind: EBtnKind.primary,
+                          size: EBtnSize.md,
+                          width: InvW.md,
+                          onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.invoices, made.slateId),
+                        ),
+                        InvButton(label: l.deskInvIssuerAnother, icon: EIcons.request, size: EBtnSize.md, width: InvW.md, onPressed: _another),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -351,13 +448,7 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
           child: EInput(controller: _message, maxLines: 3, semanticLabel: l.deskInvIssuerMessage, onChanged: (_) => setState(() {})),
         ),
         SizedBox(height: Sp.x4),
-        Row(
-          children: [
-            Icon(EIcons.clock, size: Ctl.iconSm, color: c.dim),
-            SizedBox(width: Sp.x2),
-            Expanded(child: Text(l.deskInvIssuerExpiry(hours), style: ts.bodyDim)),
-          ],
-        ),
+        expiry,
         if (_failure != null) ...[
           SizedBox(height: Sp.x4),
           ENotice(
@@ -378,14 +469,14 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
           children: [
             if (toFile)
               InvButton(
-                key: deskRequestSaveFileKey,
-                label: l.reqSaveFile,
-                icon: EIcons.file,
+                key: deskRequestCreateKey,
+                label: l.reqCreate,
+                icon: EIcons.request,
                 kind: EBtnKind.primary,
                 size: EBtnSize.md,
                 width: InvW.md,
                 busy: _busy,
-                onPressed: _busy ? null : _saveFile,
+                onPressed: _busy ? null : _create,
               )
             else
               InvButton(

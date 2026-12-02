@@ -26,12 +26,13 @@ import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/pin_pad.dart';
 import 'support/settings_modes.dart' show useNetworkModeFile;
+import 'support/tips.dart';
 
 final _l = englishStrings;
 
@@ -376,7 +377,7 @@ void main() {
       for (final secret in ['abandon', '123456', 'esWn9r']) {
         expect(preview, isNot(contains(secret)), reason: secret);
       }
-      await tester.pageBack();
+      await pageBack(tester);
       await tester.pumpAndSettle();
 
       await tap(tester, find.text('Share or save'));

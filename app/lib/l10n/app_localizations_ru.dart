@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
 
@@ -937,8 +939,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get txDetailsExplorerLink => 'Копировать ссылку обозревателя';
 
   @override
-  String get txDetailsExplorerBehind =>
-      'Обозреватель ещё не дошёл до этого блока.';
+  String get txDetailsExplorerOpen => 'Открыть в обозревателе';
 
   @override
   String get txDetailsTechnical => 'Технические сведения';
@@ -1020,6 +1021,15 @@ class AppLocalizationsRu extends AppLocalizations {
       'Пока пусто. Здесь появятся отправленные и полученные платежи.';
 
   @override
+  String get paneActivityEmpty => 'Выберите платёж';
+
+  @override
+  String get paneContactsEmpty => 'Выберите контакт';
+
+  @override
+  String get paneSettingsEmpty => 'Выберите раздел';
+
+  @override
   String get historyNoSent => 'Нет отправленных платежей.';
 
   @override
@@ -1072,14 +1082,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get historyBackupShareSubtitle =>
-      'Копия вне телефона, например в облаке или на другом устройстве.';
+      'Копия в другом месте, например в облаке или на другом устройстве.';
 
   @override
   String get historyBackupSaveToDevice => 'Сохранить на устройстве';
 
   @override
   String get historyBackupSaveToDeviceSubtitle =>
-      'Сохраните копию и вне телефона.';
+      'Сохраните копию и вне этого устройства.';
 
   @override
   String historyBackupSaved(String fileName) {
@@ -1545,11 +1555,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get invoiceNoticeExpired => 'Срок счёта истёк до вашего ответа.';
 
   @override
-  String get requestMessageLabel => 'Сообщение плательщику (необязательно)';
+  String get requestMessageLabel => 'Номер заказа / ID платежа (необязательно)';
 
   @override
-  String get requestMessageHelper =>
-      'Плательщик увидит это сообщение вместе со счётом.';
+  String get requestMessageHelper => 'Плательщик увидит его вместе со счётом.';
 
   @override
   String get invoicesToPaySection => 'К оплате';
@@ -1911,7 +1920,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get restoreReplaceLead =>
-      'Фраза восстанавливает кошелёк вместо кошелька на этом телефоне. Ничего не меняется, пока фраза не проверена и замена не подтверждена.';
+      'Фраза восстанавливает кошелёк вместо кошелька на этом устройстве. Ничего не меняется, пока фраза не проверена и замена не подтверждена.';
 
   @override
   String get restoreReplacePinReason =>
@@ -2222,7 +2231,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get unlockStranded =>
-      'Этот кошелёк не удалось прочитать. Ничего не удалено. Перезагрузите телефон и повторите попытку. Если ошибка повторится, удалите кошелёк через «Забыли PIN-код?» и восстановите его по фразе восстановления.';
+      'Этот кошелёк не удалось прочитать. Ничего не удалено. Перезагрузите устройство и повторите попытку. Если ошибка повторится, удалите кошелёк через «Забыли PIN-код?» и восстановите его по фразе восстановления.';
 
   @override
   String get sendAmountNegative => 'Сумма не может быть отрицательной.';
@@ -2445,7 +2454,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scanQrCameraDenied =>
-      'Доступ к камере выключен. Разрешите его в настройках телефона или вставьте адрес.';
+      'Доступ к камере выключен. Разрешите его в настройках устройства или вставьте адрес.';
 
   @override
   String get scanQrCameraFailed =>
@@ -2506,7 +2515,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get qrHoldHint => 'Поднесите камеру другого телефона к этому коду.';
+  String get qrHoldHint => 'Поднесите камеру другого устройства к этому коду.';
 
   @override
   String get qrSecureLine => 'Скриншоты на этом экране отключены';
@@ -2518,7 +2527,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get qrTimedOutBody =>
-      'Покажите его снова, когда другой телефон будет готов.';
+      'Покажите его снова, когда другое устройство будет готово.';
 
   @override
   String get qrAwayTitle => 'Скрыт, пока приложение было свёрнуто';
@@ -2549,7 +2558,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get qrScanReply => 'Сканировать ответ';
 
   @override
-  String get qrScanAimPayment => 'Наведите камеру на код на другом телефоне.';
+  String get qrScanAimPayment => 'Наведите камеру на код на другом устройстве.';
 
   @override
   String get qrScanSteady =>
@@ -2568,11 +2577,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get qrScanNotPayment =>
-      'Это не код платежа. Отсканируйте код платежа на другом телефоне.';
+      'Это не код платежа. Отсканируйте код платежа на другом устройстве.';
 
   @override
   String get qrScanNotReply =>
-      'Это не код ответа. Отсканируйте код ответа на другом телефоне.';
+      'Это не код ответа. Отсканируйте код ответа на другом устройстве.';
 
   @override
   String get qrScanOtherPayment =>
@@ -2588,7 +2597,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get qrScanCameraDenied =>
-      'Доступ к камере выключен. Разрешите его в настройках телефона или откройте файл.';
+      'Доступ к камере выключен. Разрешите его в настройках устройства или откройте файл.';
 
   @override
   String get qrScanCameraFailed =>
@@ -2620,7 +2629,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get methodArtCaptionQr => 'Лично';
 
   @override
-  String get methodSendQrTitle => 'Для телефона рядом с вами.';
+  String get methodSendQrTitle => 'Для устройства рядом с вами.';
 
   @override
   String get methodSendQrLine =>
@@ -2634,7 +2643,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Примите платёж, затем так же покажите код ответа.';
 
   @override
-  String get receiveQrTitle => 'Рядом с другим телефоном?';
+  String get receiveQrTitle => 'Рядом с другим устройством?';
 
   @override
   String get receiveQrBody =>
@@ -2653,7 +2662,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get sendQrHint =>
-      'Покажите код телефону получателя, затем отсканируйте ответ.';
+      'Покажите код устройству получателя, затем отсканируйте ответ.';
 
   @override
   String get sendCancelRuleQr => 'Можно отменить, пока ответ не отсканирован.';
@@ -2790,7 +2799,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsPricesOnNotice =>
-      'Цены берутся из копии цен CoinGecko, которую BT Labs ведёт на status.btlabs.uk; этот сервер видит IP-адрес этого телефона. Если Tor выключен и в копии нет цены, запрос уходит в CoinGecko, и тогда CoinGecko тоже видит IP-адрес.';
+      'Цены берутся из копии цен CoinGecko, которую BT Labs ведёт на status.btlabs.uk; этот сервер видит IP-адрес этого устройства. Если Tor выключен и в копии нет цены, запрос уходит в CoinGecko, и тогда CoinGecko тоже видит IP-адрес.';
 
   @override
   String get settingsSectionSecurity => 'Безопасность';
@@ -2865,7 +2874,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsDeleteBody =>
-      'Кошелёк, его история и PIN-код будут удалены с этого телефона. Вернуть монеты можно только с помощью фразы восстановления. Без неё они будут потеряны навсегда.';
+      'Кошелёк, его история и PIN-код будут удалены с этого устройства. Вернуть монеты можно только с помощью фразы восстановления. Без неё они будут потеряны навсегда.';
 
   @override
   String get settingsDeleteHavePhrase => 'Фраза восстановления записана';
@@ -3518,7 +3527,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get torFailureClock =>
-      'Часы телефона показывают неверное время. Для Tor нужно точное время.';
+      'Часы устройства показывают неверное время. Для Tor нужно точное время.';
 
   @override
   String get torFailureListener => 'Кошелёк не смог открыть свой адрес Tor.';
@@ -4265,7 +4274,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get serverLocalNotReachable => 'Недоступен с этого компьютера';
 
   @override
-  String get serverLocalNotReachablePhone => 'Недоступен с этого телефона';
+  String get serverLocalNotReachablePhone => 'Недоступен с этого устройства';
 
   @override
   String get serverHealthy => 'Исправен';
@@ -5177,7 +5186,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String methodArtSpokenQr(String method) {
-    return '$method: код передаётся с одного телефона на другой, стоящий рядом';
+    return '$method: код передаётся с одного устройства на другое, стоящее рядом';
   }
 
   @override
@@ -13716,7 +13725,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get reqNewLead =>
-      'Запросите оплату у сопряжённого контакта или сохраните счёт файлом для любого плательщика.';
+      'Запросите оплату у сопряжённого контакта или создайте счёт для любого плательщика.';
 
   @override
   String get reqNewLeadContacts => 'Запросите оплату у сопряжённого контакта.';
@@ -13734,7 +13743,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get reqNewToHint =>
-      'Сопряжённые контакты, чей кошелёк оплачивает счета. Для остальных сохраните счёт файлом.';
+      'Сопряжённые контакты, чей кошелёк оплачивает счета. Для остальных: файл или QR-код.';
 
   @override
   String get reqNewSend => 'Отправить счёт';
@@ -13920,7 +13929,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get pairOwnCode => 'Собственное приглашение этого кошелька';
 
   @override
-  String get pairOwnCodeBody => 'Отсканируйте QR-код на другом телефоне.';
+  String get pairOwnCodeBody => 'Отсканируйте QR-код на другом устройстве.';
 
   @override
   String get pairSeenAsTooLong => 'Используйте имя покороче.';
@@ -14004,13 +14013,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get reqNoPayers =>
-      'Пока ни один сопряжённый контакт не оплачивает счета. Выполните сопряжение с контактом и проверьте его или сохраните счёт файлом.';
+      'Пока ни один сопряжённый контакт не оплачивает счета. Выполните сопряжение с контактом и проверьте его или создайте счёт для любого плательщика.';
 
   @override
   String get reqPickContact => 'Выберите контакт';
-
-  @override
-  String get reqFileSaved => 'Счёт сохранён файлом';
 
   @override
   String reqSent(String name) {
@@ -14488,10 +14494,34 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get reqToFile => 'Сохранить файлом для любого плательщика';
+  String get reqToFile => 'Любой, файлом или QR-кодом';
 
   @override
   String get reqSaveFile => 'Сохранить файлом';
+
+  @override
+  String get reqCreate => 'Создать счёт';
+
+  @override
+  String get reqCreatedTitle => 'Счёт создан';
+
+  @override
+  String get reqCreatedLead =>
+      'Передайте его плательщику файлом или QR-кодом. Ничего не будет оплачено, пока кошелёк плательщика не ответит.';
+
+  @override
+  String get reqHandFile => 'Файл';
+
+  @override
+  String get reqHandFileText =>
+      'Отправьте файл плательщику. Откройте здесь файл ответа, чтобы завершить.';
+
+  @override
+  String get reqHandQr => 'QR-код';
+
+  @override
+  String get reqHandQrText =>
+      'Покажите код плательщику. Отсканируйте здесь ответ, чтобы завершить.';
 
   @override
   String get reqFileLead =>
@@ -14504,8 +14534,21 @@ class AppLocalizationsRu extends AppLocalizations {
   String get reqToAnyone => 'Любой, у кого есть файл';
 
   @override
+  String get reqToAnyoneQr => 'Любой, у кого есть код или файл';
+
+  @override
+  String get reqToAnyoneCode => 'Любой, у кого есть код';
+
+  @override
   String get reqFileWaitingCard =>
       'Ожидание файла ответа. Откройте его из раздела «Получить» или нажмите на сам файл.';
+
+  @override
+  String get reqAnyoneWaitingCard =>
+      'Ожидание ответа. Отсканируйте код ответа или откройте файл ответа.';
+
+  @override
+  String get reqCodeWaitingCard => 'Ожидание ответа. Отсканируйте код ответа.';
 
   @override
   String get reqFromFileTitle => 'Счёт из файла';
@@ -14707,7 +14750,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get qrHiddenBodyPaid =>
-      'Покажите его телефону, который запросил платёж. Использовать его сможет только тот кошелёк.';
+      'Покажите его устройству, которое запросило платёж. Использовать его сможет только тот кошелёк.';
 
   @override
   String get qrStatusPaidHidden => 'Покажите это тому, кто запросил.';
@@ -14735,7 +14778,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get reqQrAlreadyPaid =>
-      'Этот счёт уже оплачен. С этого телефона ничего не списано: второй платёж остаётся заблокированным, пока плательщик не отменит его в «Активности» или пока через день не истечёт его срок.';
+      'Этот счёт уже оплачен. С этого кошелька ничего не списано: второй платёж остаётся заблокированным, пока плательщик не отменит его в «Активности» или пока через день не истечёт его срок.';
 
   @override
   String get reqFromQrTitle => 'Счёт из QR-кода';
@@ -14765,6 +14808,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get reqQrWrongReply =>
       'Этот ответ относится к другому счёту. Отсканируйте ответ на этот.';
+
+  @override
+  String get reqAnswerWaitingHelp =>
+      'Если сканирование не удалось, покажите ответ ещё раз: ничего не оплачивается дважды. Если платёж так и не будет опубликован, отмена станет доступна, когда истечёт его срок.';
 
   @override
   String get backupFileHolds =>
@@ -15322,7 +15369,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get ownNodeThisPhone => 'этот телефон';
+  String get ownNodeThisPhone => 'это устройство';
 
   @override
   String get ownNodeHome => 'домашняя сеть';
@@ -15378,7 +15425,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get ownNodeAskedDirectly =>
-      'Опрашивается напрямую с этого телефона каждые 15 с';
+      'Опрашивается напрямую с этого устройства каждые 15 с';
 
   @override
   String get deskConExportDo => 'Экспортировать';
@@ -15517,7 +15564,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Этот кошелёк на двух устройствах: каждое показывает платежи другого. Экспериментально.';
 
   @override
-  String get devicesThisPhone => 'Телефон';
+  String get devicesThisPhone => 'Мобильное';
 
   @override
   String get devicesThisComputer => 'Компьютер';
@@ -16484,7 +16531,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String finalizeNotPostedBody(String amount) {
-    return '$amount: платёж готов. Включено «Аварийное отключение», поэтому этот телефон не может его опубликовать: сохраните его или покажите как QR-код для устройства, которое в сети.';
+    return '$amount: платёж готов. Включено «Аварийное отключение», поэтому это устройство не может его опубликовать: сохраните его или покажите как QR-код для устройства, которое в сети.';
   }
 
   @override
@@ -16676,7 +16723,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get errorKeystoreRefused =>
-      'Телефон не выдал ключ кошелька. Разблокируйте телефон его собственным PIN-кодом или отпечатком пальца и повторите попытку.';
+      'Устройство не выдало ключ кошелька. Разблокируйте устройство его собственным PIN-кодом или отпечатком пальца и повторите попытку.';
 
   @override
   String get unlockTryAgain => 'Повторить';
@@ -17015,9 +17062,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get payStarted => 'Начат';
-
-  @override
-  String get payPaymentId => 'ID платежа';
 
   @override
   String get payCopyDetails => 'Копировать сведения';
@@ -18520,7 +18564,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get sendRouteLinkHttps => 'Ссылка · HTTPS';
 
   @override
-  String get sendRouteThisPhone => 'Этот телефон';
+  String get sendRouteThisPhone => 'Это устройство';
 
   @override
   String get sendRouteThisComputer => 'Этот компьютер';
@@ -19205,7 +19249,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskE1SameCodeTwice =>
-      'Два телефона ответили одним и тем же кодом.';
+      'Два устройства ответили одним и тем же кодом.';
 
   @override
   String get deskE1ShowNewCode => 'Показать новый код';
@@ -19231,7 +19275,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskIpCodeLeadPay =>
-      'Другой телефон сканирует этот код или вставляет его текст.';
+      'Другое устройство сканирует этот код или вставляет его текст.';
 
   @override
   String get deskIpCodeText => 'Код текстом';
@@ -19257,12 +19301,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String deskIpCheckPayer(String code) {
-    return 'Телефон плательщика показывает $code?';
+    return 'Устройство плательщика показывает $code?';
   }
 
   @override
   String deskIpCheckOther(String code) {
-    return 'Другой телефон показывает $code?';
+    return 'Другое устройство показывает $code?';
   }
 
   @override
@@ -19299,11 +19343,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskIpCheckTitle => 'Проверочный код';
 
   @override
-  String get deskIpCheckLead => 'Другой телефон должен показать тот же код.';
+  String get deskIpCheckLead => 'Другое устройство должно показать тот же код.';
 
   @override
   String get deskIpAnswerLead =>
-      'Другой телефон сканирует этот ответ или вставляет его текст.';
+      'Другое устройство сканирует этот ответ или вставляет его текст.';
 
   @override
   String get deskIpAnswerOf => 'ответ для личной оплаты';
@@ -19312,7 +19356,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskIpScanTitle => 'Сканировать код';
 
   @override
-  String get deskIpScanAim => 'Наведите камеру на код другого телефона.';
+  String get deskIpScanAim => 'Наведите камеру на код другого устройства.';
 
   @override
   String get deskIpPostFailed => 'Ответ не доставлен. Повторите попытку.';
@@ -19531,11 +19575,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskIpOnlineCancelCode =>
-      'Затем отсканируйте или вставьте ответ другого телефона.';
+      'Затем отсканируйте или вставьте ответ другого устройства.';
 
   @override
   String get deskIpOnlineCancelAnswer =>
-      'Затем другой телефон сканирует ответ.';
+      'Затем другое устройство сканирует ответ.';
 
   @override
   String get deskIpOnlineDetails => 'Подробности';
@@ -19816,11 +19860,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneSettingsSecurityHelp1 =>
-      'PIN-код или биометрия разблокируют кошелёк на этом телефоне.';
+      'PIN-код или биометрия разблокируют кошелёк на этом устройстве.';
 
   @override
   String get phoneSettingsSecurityHelp2 =>
-      'Фраза восстановления — единственный способ вернуть кошелёк на другом телефоне.';
+      'Фраза восстановления — единственный способ вернуть кошелёк на другом устройстве.';
 
   @override
   String get phoneSettingsSecurityHelp3 =>
@@ -19836,7 +19880,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneSettingsWalletHelp2 =>
-      'Удаление кошелька убирает его с этого телефона. Вернуть его может только фраза восстановления.';
+      'Удаление кошелька убирает его с этого устройства. Вернуть его может только фраза восстановления.';
 
   @override
   String get phoneSettingsPayments => 'Платежи';
@@ -19850,7 +19894,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneSettingsPaymentsHelp2 =>
-      'Для Epicbox оба телефона должны быть в сети. «Лично» и «Файлом» работают без сервера.';
+      'Для Epicbox оба устройства должны быть в сети. «Лично» и «Файлом» работают без сервера.';
 
   @override
   String get phoneSettingsPaymentsHelp3 =>
@@ -19865,7 +19909,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneSettingsInPersonLine =>
-      'Два телефона показывают друг другу код';
+      'Два устройства показывают друг другу код';
 
   @override
   String get phoneSettingsWithFile => 'Файлом';
@@ -19879,7 +19923,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneSettingsTorAddressLine =>
-      'Напрямую на этот телефон. Нужен Tor.';
+      'Напрямую на это устройство. Нужен Tor.';
 
   @override
   String get phoneSettingsSplitLine => 'Делит сдачу на несколько монет';
@@ -19973,7 +20017,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneSettingsAppearanceHelp1 =>
-      'Тема, язык и валюта действуют только на этом телефоне.';
+      'Тема, язык и валюта действуют только на этом устройстве.';
 
   @override
   String get phoneSettingsAppearanceHelp2 =>
@@ -20292,7 +20336,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phonePayViaInPerson =>
-      'Два телефона показали друг другу код. Ничего не ждало на сервере.';
+      'Два устройства показали друг другу код. Ничего не ждало на сервере.';
 
   @override
   String get phonePayViaFile =>
@@ -20317,7 +20361,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phonePayRouteSubInPerson =>
-      'Два телефона показывают друг другу код';
+      'Два устройства показывают друг другу код';
 
   @override
   String get phonePayRouteSubFile =>
@@ -20332,15 +20376,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phonePinBiometricsBody =>
-      'Лицо или отпечаток пальца, смотря что есть в телефоне. PIN-код по-прежнему работает.';
+      'Лицо или отпечаток пальца, смотря что поддерживает устройство. PIN-код по-прежнему работает.';
 
   @override
   String get phoneUnlockResetBody =>
-      'PIN-код нельзя восстановить. Вы можете удалить этот кошелёк с телефона и восстановить его по фразе восстановления. Без фразы его монеты будут потеряны навсегда.';
+      'PIN-код нельзя восстановить. Вы можете удалить этот кошелёк с устройства и восстановить его по фразе восстановления. Без фразы его монеты будут потеряны навсегда.';
 
   @override
   String get phoneWelcomeBody =>
-      'Без регистрации. Ключи остаются на этом телефоне.';
+      'Без регистрации. Ключи остаются на этом устройстве.';
 
   @override
   String get phoneWelcomeTorLine => 'Подключаться через Tor с первой секунды';
@@ -20350,7 +20394,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneStartPinHelpUnlock =>
-      'PIN-кодом разблокируют кошелёк на этом телефоне и одобряют каждый платёж. Он никогда не покидает телефон.';
+      'PIN-кодом разблокируют кошелёк на этом устройстве и одобряют каждый платёж. Он никогда не покидает устройство.';
 
   @override
   String get phoneStartPinHelpLost =>
@@ -20702,7 +20746,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Откройте файл платежа или вставьте его текст';
 
   @override
-  String get phoneRecvTorLine => 'Напрямую на этот телефон, через Tor';
+  String get phoneRecvTorLine => 'Напрямую на это устройство, через Tor';
 
   @override
   String get phoneRecvOff => 'Выкл.';
@@ -20754,7 +20798,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get phoneQrHoldHint => 'Наведите камеру другого телефона на этот код.';
+  String get phoneQrHoldHint =>
+      'Наведите камеру другого устройства на этот код.';
 
   @override
   String get phoneQrReplyShowing =>
@@ -20762,7 +20807,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneQrAimAnswer =>
-      'Наведите камеру на код ответа на другом телефоне.';
+      'Наведите камеру на код ответа на другом устройстве.';
 
   @override
   String get phoneSendSearchHint => 'Имя, адрес или ссылка';
@@ -20789,7 +20834,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get phoneSendInPerson => 'Лично';
 
   @override
-  String get phoneSendInPersonSub => 'Покажите код телефону рядом';
+  String get phoneSendInPersonSub => 'Покажите код устройству рядом';
 
   @override
   String get phoneSendWithFile => 'Файлом';
@@ -20848,13 +20893,14 @@ class AppLocalizationsRu extends AppLocalizations {
   String get phoneQrDoneAnswerRead => 'Ответ прочитан';
 
   @override
-  String get phoneQrDoneCodeRead => 'Этот телефон отсканировал код плательщика';
+  String get phoneQrDoneCodeRead =>
+      'Это устройство отсканировало код плательщика';
 
   @override
   String get phoneQrDoneAnswerSeen => 'Плательщик отсканировал код ответа';
 
   @override
-  String get phoneQrDoneFinishes => 'Завершится само. Можно убрать телефон.';
+  String get phoneQrDoneFinishes => 'Завершится само. Можно убрать устройство.';
 
   @override
   String get phoneProgWaitingAnswer => 'Ожидание ответа кошелька получателя';
@@ -21221,7 +21267,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneBackupReminderText =>
-      'Фраза восстановления не сохранена. Без неё потеря телефона означает потерю кошелька.';
+      'Фраза восстановления не сохранена. Без неё потеря устройства означает потерю кошелька.';
 
   @override
   String get phoneBackupReminderAction => 'Сохранить сейчас';
@@ -22051,11 +22097,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneSettingsPayOffBody =>
-      'Любой, у кого в руках этот телефон с разблокированным кошельком, сможет отправить ваши EPIC. Для разблокировки PIN-код по-прежнему нужен.';
+      'Любой, у кого в руках это устройство с разблокированным кошельком, сможет отправить ваши EPIC. Для разблокировки PIN-код по-прежнему нужен.';
 
   @override
   String get phoneSettingsPayOffBodyPassphrase =>
-      'Любой, у кого в руках этот телефон с разблокированным кошельком, сможет отправить ваши EPIC. Для разблокировки пароль по-прежнему нужен.';
+      'Любой, у кого в руках это устройство с разблокированным кошельком, сможет отправить ваши EPIC. Для разблокировки пароль по-прежнему нужен.';
 
   @override
   String get phoneSettingsPayOffKeep => 'Оставить запрос';
@@ -22151,11 +22197,11 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskLinkSetupStepLink => 'Связь';
 
   @override
-  String get phoneLinkSetupStepPin => 'Выбрать PIN для этого телефона';
+  String get phoneLinkSetupStepPin => 'Выбрать PIN для этого устройства';
 
   @override
   String get phoneLinkSetupPinNote =>
-      'Он открывает этот кошелёк на этом телефоне.';
+      'Он открывает этот кошелёк на этом устройстве.';
 
   @override
   String get sendWaitNotificationTitle => 'Ожидание ответа по платежу';
@@ -22269,4 +22315,20 @@ class AppLocalizationsRu extends AppLocalizations {
   String deskInvNoticeSendDeclinedNote(String note) {
     return 'Заметка получателя: «$note». Монеты вернулись на баланс.';
   }
+
+  @override
+  String get phoneStepPaidScan => 'Отсканируйте код счёта';
+
+  @override
+  String get phoneQrDonePayerScanned => 'Плательщик отсканировал этот код';
+
+  @override
+  String get phoneQrDoneRequestRead => 'Это устройство отсканировало код счёта';
+
+  @override
+  String get phoneQrDoneRecipientScanned =>
+      'Получатель отсканировал код ответа';
+
+  @override
+  String get phoneStepRequestShow => 'Покажите код счёта';
 }

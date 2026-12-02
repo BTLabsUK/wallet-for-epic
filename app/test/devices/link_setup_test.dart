@@ -19,9 +19,11 @@ import 'package:epic_wallet/src/ui/kit/kit_headers.dart' show KitFlowHeader, Kit
 import 'package:epic_wallet/src/ui/restore_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart' show WalletConfig;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/tips.dart';
 
 final _l = englishStrings;
 
@@ -80,7 +82,7 @@ Future<void> _pump(WidgetTester tester, Widget home, {LinkFlow? link}) async {
         phoneDevices.view.overrideWith(() => _View(link)),
       ],
       child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: home,
       ),
@@ -143,7 +145,7 @@ void main() {
     await _pump(tester, const FirstRunScreen());
     await tester.tap(find.byKey(firstRunLinkKey));
     await _settle(tester);
-    await tester.pageBack();
+    await pageBack(tester);
     await _settle(tester);
     expect(find.byType(LinkSetupIntro), findsNothing);
     expect(find.byType(RestoreScreen), findsNothing);

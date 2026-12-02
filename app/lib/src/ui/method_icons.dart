@@ -9,7 +9,7 @@
 /// method→icon switch delegates here.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../l10n.dart';
 import '../models.dart' show Epic1Via;

@@ -31,7 +31,7 @@ import 'package:epic_wallet/src/ui/status.dart'
     show EpicboxState, NodeState, WalletStatus, serverHost;
 import 'package:epic_wallet/src/ui/status.dart' as status show NodeStatus;
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -257,7 +257,7 @@ Future<void> _pump(WidgetTester tester, ServerKind kind, _Env env, {bool tall = 
       retry: (_, _) => null,
       overrides: env.overrides,
       child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: ServerListSheet(
@@ -722,7 +722,7 @@ void main() {
             walletStatusProvider.overrideWith(_NotConnected.new),
           ],
           child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(body: ServerListSheet(kind: ServerKind.relay, afterSave: (_) {})),
           ),
@@ -972,7 +972,7 @@ void main() {
       env.service.nodeTipFails = const NetError('connection refused');
       await _pump(tester, ServerKind.node, env);
       expect(env.service.nodeTipCalls, 1, reason: 'the local node is checked from here, once');
-      expect(_inRow(lan, 'Not reachable from this phone'), findsOneWidget);
+      expect(_inRow(lan, 'Not reachable from this device'), findsOneWidget);
       expect(_inRow(lan, 'Not answering'), findsNothing);
       expect(_inRow(lan, 'Healthy'), findsNothing);
       expect(_inRow(_epicnet, 'Not answering'), findsOneWidget);
@@ -1101,7 +1101,7 @@ void main() {
           retry: (_, _) => null,
           overrides: env.overrides,
           child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
@@ -1236,7 +1236,7 @@ void main() {
             retry: (_, _) => null,
             overrides: env.overrides,
             child: MaterialApp(
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
                 body: Center(

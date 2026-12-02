@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/tokens.dart';
 import 'kit_icons.dart';
 import 'kit_support.dart';
 import 'kit_tokens.dart';
 
-/// The Scan button of the [KitTabBar], for tests.
+/// The Scan button of the [KitTabBar] or the `KitRail` (one of them is on screen), for tests.
 const Key kitScanButtonKey = ValueKey('kit-tab-scan');
 
 /// One tab of the [KitTabBar]: its two glyphs (the filled one when selected), its word, an
@@ -59,33 +59,9 @@ class KitTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    final scan = kitId(
-      scanId,
-      Semantics(
-        button: true,
-        label: scanLabel,
-        excludeSemantics: true,
-        onTap: onScan,
-        child: Align(
-          alignment: Alignment.topCenter,
-          key: kitScanButtonKey,
-          child: KitPress(
-            onTap: onScan,
-            radius: Kit.rButton,
-            button: false,
-            child: Container(
-              margin: const EdgeInsets.only(top: 7),
-              width: Kit.scanButton,
-              height: Kit.scanButton,
-              decoration: BoxDecoration(color: t.raised, borderRadius: BorderRadius.circular(Kit.rButton)),
-              child: Icon(KitIcons.scan, size: 26, color: t.accent),
-            ),
-          ),
-        ),
-      ),
-    );
+    final scan = KitScanButton(onTap: onScan, label: scanLabel, id: scanId);
     Widget tab(int i) => Expanded(
-      child: _Tab(item: items[i], selected: i == selected, onTap: () => onSelect(i)),
+      child: KitTab(item: items[i], selected: i == selected, onTap: () => onSelect(i)),
     );
     // `.tabs`: 86 tall with the home-indicator zone, 9 above the tabs, the bar a hair darker than the ground.
     return DecoratedBox(
@@ -115,8 +91,51 @@ class KitTabBar extends StatelessWidget {
   }
 }
 
-class _Tab extends StatelessWidget {
-  const _Tab({required this.item, required this.selected, required this.onTap});
+/// The raised Scan button of the [KitTabBar] and the `KitRail`: 50 x 50, [top] under the top
+/// of its cell (the bar's 7).
+class KitScanButton extends StatelessWidget {
+  const KitScanButton({super.key, required this.onTap, required this.label, this.id, this.top = 7});
+
+  final VoidCallback onTap;
+  final String label;
+  final String? id;
+  final double top;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return kitId(
+      id,
+      Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: Align(
+          alignment: Alignment.topCenter,
+          key: kitScanButtonKey,
+          child: KitPress(
+            onTap: onTap,
+            radius: Kit.rButton,
+            button: false,
+            child: Container(
+              margin: EdgeInsets.only(top: top),
+              width: Kit.scanButton,
+              height: Kit.scanButton,
+              decoration: BoxDecoration(color: t.raised, borderRadius: BorderRadius.circular(Kit.rButton)),
+              child: Icon(KitIcons.scan, size: 26, color: t.accent),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One tab of the [KitTabBar] and the `KitRail`: the glyph over its word, gold when [selected],
+/// with the item's count badge.
+class KitTab extends StatelessWidget {
+  const KitTab({super.key, required this.item, required this.selected, required this.onTap});
 
   final KitTabItem item;
   final bool selected;

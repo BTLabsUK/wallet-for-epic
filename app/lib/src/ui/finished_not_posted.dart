@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 /// "Finished, not posted": what a send finalized under Kill switch shows. The payment is
 /// complete but this phone can't post it, so the screen offers the finished payment as a file
-/// (`<first 8 of the id>.finished.tx`, LEPIC's final slate) and as an animated QR code, for a
+/// (`26-12-01-ab12cd34-finished.tx`, [finishedFileName], LEPIC's final slate) and as an animated QR code, for a
 /// device that is online to post (Activity › Post a finished payment). Calm blue hourglass, not
 /// a failure. The same buttons sit in the payment's details.
 library;
 
 import 'status.dart' show ResultTile;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_log.dart';
@@ -24,9 +24,6 @@ import 'help_screen.dart' show openHelp;
 import 'qr_show_screen.dart';
 import 'theme/tokens.dart';
 import 'inline_button.dart';
-
-/// The file a finished payment is saved as.
-String finishedFileName(String slateId) => '${shortSlateId(slateId)}.finished.tx';
 
 /// The payments seen finished under Kill switch in this run: after Kill switch is left they are
 /// still the ones another device may have posted, so the details say so and offer Post now.
@@ -94,7 +91,7 @@ class _FinishedPaymentButtonsState extends ConsumerState<FinishedPaymentButtons>
     try {
       final text = await _text();
       if (text == null) return;
-      final name = finishedFileName(tx.slateId ?? tx.key);
+      final name = finishedFileName(tx.slateId ?? tx.key, at: tx.createdAtUnix > 0 ? DateTime.fromMillisecondsSinceEpoch(tx.createdAtUnix * 1000) : null);
       final ok = await ref
           .read(autoLockHoldProvider.notifier)
           .during(() => files.save(name: name, json: text, dialogTitle: l.slateSaveDialogTitle));

@@ -6,7 +6,7 @@
   "phoneSendNoAddressTitle": "Zapłać bez adresu",
   "phoneSendNoAddressBody": "Utwórz płatność tutaj, odbiorca na nią odpowiada i gotowe. Można ją anulować, dopóki nie wróci odpowiedź.",
   "phoneSendInPerson": "Osobiście",
-  "phoneSendInPersonSub": "Pokaż kod telefonowi obok",
+  "phoneSendInPersonSub": "Pokaż kod urządzeniu obok",
   "phoneSendWithFile": "Plikiem",
   "phoneSendWithFileSub": "Wyślij w dowolnej aplikacji; odbiorca odeśle plik",
   "phoneSendRouteEpicbox": "Adres Epicbox",

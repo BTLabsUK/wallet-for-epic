@@ -2,11 +2,11 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:epic_wallet/l10n/app_localizations.dart';
+import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/announcements/announcement_card.dart';
 import 'package:epic_wallet/src/btlabs_public.dart' show Announcement, AnnouncementLink;
 import 'package:epic_wallet/src/advanced.dart' show NetworkMode;
@@ -50,7 +50,7 @@ Future<void> _pump(
 }
 
 Widget _app(Widget card, double width, double textScale) => MaterialApp(
-  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),

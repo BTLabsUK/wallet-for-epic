@@ -4,7 +4,7 @@
 /// the rest, so they all say the same thing. The rule itself is `netBlockFor`.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n.dart';

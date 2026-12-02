@@ -10,7 +10,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dbus/dbus.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../l10n.dart';
 import '../log.dart';
@@ -170,7 +170,7 @@ class KeyringApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     scrollBehavior: const MoreBelowScrollBehavior(),
     debugShowCheckedModeBanner: false,
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    localizationsDelegates: appLocalizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     theme: buildDeskTheme(Brightness.dark),
     home: KeyringScreen(problem: problem, check: check, onReady: onReady),

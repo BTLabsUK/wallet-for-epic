@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The contact label on the desktop: the list marks a labelled contact, and the details' mark
 // opens the menu; a choice is saved on the contact with every other field kept.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:epic_wallet/src/contact_label.dart';
@@ -10,7 +10,7 @@ import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/contacts_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
-import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, englishStrings;
+import 'package:epic_wallet/src/l10n.dart' show AppLocalizations, appLocalizationsDelegates, englishStrings;
 import 'package:epic_wallet/src/ui/contact_label_mark.dart';
 
 final _l = englishStrings;
@@ -44,7 +44,7 @@ Future<void> _open(WidgetTester tester, DeskWalletApi api, ContactsArgs args) as
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: buildDeskTheme(Brightness.dark),
         home: Scaffold(body: ContactsScreen(arg: args)),

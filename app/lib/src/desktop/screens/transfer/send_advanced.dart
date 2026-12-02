@@ -3,7 +3,7 @@
 /// send only. The defaults live on the Outputs page; nothing here is stored.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../trust_ids.dart';

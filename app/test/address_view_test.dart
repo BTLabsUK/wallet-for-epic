@@ -5,7 +5,7 @@
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/ui/address_view.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,7 +46,7 @@ void main() {
     var taps = 0;
     await tester.pumpWidget(
       MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: buildWalletTheme(protocolDark, Brightness.dark),
         home: Scaffold(body: Center(child: SizedBox(width: 320, child: MarkedAddress(_epicbox, selectable: true, onTap: () => taps++)))),

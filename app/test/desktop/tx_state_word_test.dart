@@ -2,7 +2,7 @@
 // Activity list with the detail pane open (bug 4): the state word of a row is never broken in
 // the middle of a word, however narrow its cell.
 import 'package:epic_wallet/src/desktop/screens/wallet/tx_display.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 

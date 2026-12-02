@@ -19,7 +19,7 @@ library;
 import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
@@ -66,7 +66,6 @@ class _Pal {
     required this.line,
     required this.line2,
     required this.line3,
-    required this.grid,
     required this.text,
     required this.dim,
     required this.faint,
@@ -75,7 +74,7 @@ class _Pal {
     required this.offText,
   });
 
-  final Color bg2, panel2, nodeFill, line, line2, line3, grid, text, dim, faint, cool, gold;
+  final Color bg2, panel2, nodeFill, line, line2, line3, text, dim, faint, cool, gold;
 
   /// The opacity of an off node's words: 45 % as specified on dark, a little more on light,
   /// where dark text fades into the white faster.
@@ -91,7 +90,6 @@ class _Pal {
     line: Color(0x13FFFFFF),
     line2: Color(0x24FFFFFF),
     line3: Color(0x3DFFFFFF),
-    grid: Color(0x0EFFFFFF),
     text: Color(0xFFECEEF2),
     dim: Color(0xFF959AA5),
     faint: Color(0xFF727885),
@@ -109,7 +107,6 @@ class _Pal {
     line: PaletteLight.line,
     line2: PaletteLight.lineStrong,
     line3: PaletteLight.lineField,
-    grid: PaletteLight.grid,
     text: PaletteLight.text,
     dim: PaletteLight.dim,
     faint: PaletteLight.faint,
@@ -936,13 +933,10 @@ class _Instrument extends StatelessWidget {
                   label: semantics,
                   excludeSemantics: true,
                   child: ClipRect(
-                    child: CustomPaint(
-                      painter: _GridPainter(pal.grid),
-                      child: AspectRatio(
-                        aspectRatio: layout.vb.width / layout.vb.height,
-                        child: RepaintBoundary(
-                          child: CustomPaint(painter: painterBelow, foregroundPainter: painterAbove),
-                        ),
+                    child: AspectRatio(
+                      aspectRatio: layout.vb.width / layout.vb.height,
+                      child: RepaintBoundary(
+                        child: CustomPaint(painter: painterBelow, foregroundPainter: painterAbove),
                       ),
                     ),
                   ),
@@ -954,27 +948,6 @@ class _Instrument extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The 40 px grid under the picture, in screen pixels from the body's top left.
-class _GridPainter extends CustomPainter {
-  const _GridPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = color;
-    for (var x = 40.0; x < size.width; x += 40) {
-      canvas.drawRect(Rect.fromLTWH(x, 0, 1, size.height), p);
-    }
-    for (var y = 40.0; y < size.height; y += 40) {
-      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_GridPainter old) => old.color != color;
 }
 
 /// The four corner ticks: L-shapes at the corners of the box they paint over (the panel's

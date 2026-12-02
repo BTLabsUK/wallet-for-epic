@@ -4,7 +4,7 @@
 /// the update check and the other links. The page frame is `SettingsPhonePage`.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../address_format.dart' show shownUrl;

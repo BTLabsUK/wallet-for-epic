@@ -13,7 +13,7 @@
   "phoneRecvOtherSheetLine": "Gdy płacący nie może użyć adresu tego portfela.",
   "phoneRecvInPersonLine": "Zeskanuj kod płacącego, potem pokaż kod odpowiedzi",
   "phoneRecvFileLine": "Otwórz plik płatności lub wklej jego tekst",
-  "phoneRecvTorLine": "Prosto na ten telefon, przez Tor",
+  "phoneRecvTorLine": "Prosto na to urządzenie, przez Tor",
   "phoneRecvOff": "Wył.",
   "phoneRecvFromAnyone": "Od każdego",
   "phoneRecvFromName": "Od kontaktu {name}",

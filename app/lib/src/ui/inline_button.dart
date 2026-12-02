@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The inline text button's style: in a column of text its words start on the text's edge,
 /// not the 12 dp in of a stock [TextButton]; 44 dp tall for the finger, 8 dp after the words so

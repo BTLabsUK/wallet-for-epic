@@ -3,7 +3,7 @@
 /// invoice behind an invoice-flow transaction, where it stands, and its actions.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desk_l10n.dart';
@@ -13,6 +13,9 @@ import 'invoice_actions.dart';
 import 'invoice_parts.dart';
 import 'issue_tab.dart' show requestStateText;
 import 'issuer_actions.dart';
+
+/// Scan answer on a waiting request for anyone.
+const Key deskTxScanReplyKey = ValueKey('desk-tx-scan-reply');
 
 class TxInvoiceBlock extends ConsumerWidget {
   const TxInvoiceBlock({super.key, required this.tx});
@@ -35,6 +38,16 @@ class TxInvoiceBlock extends ConsumerWidget {
     if (r != null) {
       text = requestStateText(l, r).$1;
       actions = [
+        // A request for anyone is finished by the payer's answer: read it again here until
+        // the request is paid, withdrawn or expired.
+        if (r.state == RequestState.waiting && r.byFile)
+          InvButton(
+            key: deskTxScanReplyKey,
+            label: l.qrScanReply,
+            kind: EBtnKind.primary,
+            width: InvW.md,
+            onPressed: () => scanRequestReply(context, ref),
+          ),
         if (r.state == RequestState.waiting)
           InvButton(label: l.deskInvIssuerWithdraw, kind: EBtnKind.danger, width: InvW.md, onPressed: () => showWithdrawRequest(context, ref, r)),
         if (r.state == RequestState.notPosted)

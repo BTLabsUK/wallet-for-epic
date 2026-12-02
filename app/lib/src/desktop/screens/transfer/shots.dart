@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 import '../../data/mock_hosts.dart';
+import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../tor_routes.dart';
 import '../../app/shots.dart';
-import '../settings/shots.dart' show openInfoHint, tapShotTrustId;
+import '../settings/shots.dart' show openInfoHint, tapShotKey, tapShotTrustId;
 import '../../../trust_ids.dart' show TrustIds;
 import '../../widgets/kit.dart';
 import 'contact_picker.dart';
@@ -75,6 +76,14 @@ final List<DeskShot> transferShots = [
   DeskShot(id: '16b-send-sending', title: 'Send, sending', route: DeskRoute.send, arg: SendArgs(step: SendStep.sending, recipient: _anna, amount: '12.5', message: 'Invoice 0042'), opensDialog: true),
   DeskShot(id: '16c-send-done', title: 'Send, Payment sent', route: DeskRoute.send, arg: SendArgs(step: SendStep.done, recipient: _anna, amount: '12.5'), opensDialog: true),
   const DeskShot(id: '16d-send-file-ready', title: 'Send, file ready', route: DeskRoute.send, arg: SendArgs(step: SendStep.fileReady, amount: '12.5')),
+  DeskShot(
+    id: '16d2-send-file-ready-qr',
+    title: 'Send, file ready, Show QR code pressed: the code at once',
+    route: DeskRoute.send,
+    arg: const SendArgs(step: SendStep.fileReady, amount: '12.5'),
+    after: (_, ctx) async => tapShotKey(ctx, const ValueKey('send-file-qr')),
+    opensDialog: true,
+  ),
   // A pasted `epic:` payment request.
   DeskShot(id: '13s-send-code', title: 'Send, pasted payment request', route: DeskRoute.send, arg: SendArgs(code: _request, codeOrigin: CodeOrigin.paste)),
   DeskShot(
@@ -145,6 +154,14 @@ final List<DeskShot> transferShots = [
     },
   ),
   const DeskShot(id: '19b-import-done', title: 'Response saved', route: DeskRoute.importTx, arg: ImportArgs(done: true)),
+  DeskShot(
+    id: '19b2-import-done-qr',
+    title: 'Response saved, Show QR code pressed: the answer at once',
+    route: DeskRoute.importTx,
+    arg: const ImportArgs(done: true),
+    after: (_, ctx) async => tapShotKey(ctx, const ValueKey('imp-show-qr')),
+    opensDialog: true,
+  ),
   const DeskShot(id: '19c-import-error', title: 'Sign, wrong file', route: DeskRoute.importTx, arg: ImportArgs(error: ImportError.wrongType)),
   const DeskShot(id: '20-finalize', title: 'Finalize a response file', route: DeskRoute.finalize),
   const DeskShot(id: '20b-finalize-done', title: 'Transaction posted', route: DeskRoute.finalize, arg: FinalizeArgs(done: true)),

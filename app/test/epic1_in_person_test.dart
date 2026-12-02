@@ -16,7 +16,7 @@ import 'package:epic_wallet/src/ui/in_person/in_person_logic.dart';
 import 'package:epic_wallet/src/ui/in_person/in_person_online.dart';
 import 'package:epic_wallet/src/ui/in_person/in_person_screens.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -67,7 +67,7 @@ void main() {
           countedConfirmationsProvider.overrideWithValue(BigInt.from(10)),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Builder(
             builder: (context) => Scaffold(

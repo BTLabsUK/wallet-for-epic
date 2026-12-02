@@ -410,4 +410,38 @@ void main() {
       );
     });
   });
+
+  test('how a request for anyone was shared round trips; a file without it reads as none', () async {
+    final store = await MetaStore.open(dir.path);
+    expect(store.snapshot.requestShared, isEmpty);
+    await store.update((m) => m.notes['tx'] = 'a note');
+    expect(jsonDecode(metaFile().readAsStringSync()).containsKey('request_shared'), isFalse);
+    await store.update((m) => m.requestShared['req-1'] = 'qr');
+    expect(jsonDecode(metaFile().readAsStringSync())['request_shared'], {'req-1': 'qr'});
+    final back = await MetaStore.open(dir.path);
+    expect(back.snapshot.requestShared, {'req-1': 'qr'});
+    expect(RequestShared.fromStored('qr'), RequestShared.qr);
+    expect(RequestShared.fromStored('file'), RequestShared.file);
+    expect(RequestShared.fromStored('carrier pigeon'), isNull);
+  });
+
+  test('the answer to a paid request for anyone round trips; a finished one is dropped', () async {
+    final store = await MetaStore.open(dir.path);
+    await store.update((m) => m.requestAnswers['req-1'] = '{"sta":"I2","id":"req-1"}');
+    expect(jsonDecode(metaFile().readAsStringSync())['request_answers'], {'req-1': '{"sta":"I2","id":"req-1"}'});
+    final back = await MetaStore.open(dir.path);
+    expect(back.snapshot.requestAnswers, {'req-1': '{"sta":"I2","id":"req-1"}'});
+    await back.update((m) => m.requestAnswers.clear());
+    expect(jsonDecode(metaFile().readAsStringSync()).containsKey('request_answers'), isFalse);
+  });
+
+  test('the file of a waiting request for anyone round trips; none is written when there is none', () async {
+    final store = await MetaStore.open(dir.path);
+    await store.update((m) => m.requestFiles['req-1'] = '{"sta":"I1","id":"req-1"}');
+    expect(jsonDecode(metaFile().readAsStringSync())['request_files'], {'req-1': '{"sta":"I1","id":"req-1"}'});
+    final back = await MetaStore.open(dir.path);
+    expect(back.snapshot.requestFiles, {'req-1': '{"sta":"I1","id":"req-1"}'});
+    await back.update((m) => m.requestFiles.clear());
+    expect(jsonDecode(metaFile().readAsStringSync()).containsKey('request_files'), isFalse);
+  });
 }

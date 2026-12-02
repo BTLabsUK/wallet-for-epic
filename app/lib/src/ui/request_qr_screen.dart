@@ -6,7 +6,7 @@ library;
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_log.dart';
@@ -16,7 +16,7 @@ import '../models.dart';
 import '../network_gate.dart' show NetBlock;
 import '../providers.dart';
 import '../settings.dart';
-import '../slate_files.dart' show sendFileName;
+import '../slate_files.dart' show invoiceFileName;
 import '../trust_ids.dart';
 import '../wallet_service.dart';
 import 'common.dart';
@@ -73,7 +73,7 @@ class _RequestQrScreenState extends ConsumerState<RequestQrScreen> {
   bool get _canPost => watchNetBlock(context, ref, node: true) == NetBlock.none;
 
   Future<void> _scan() async {
-    final result = await scanQrSlate(context, QrScanKind.reply, finish: _finish);
+    final result = await scanQrSlate(context, QrScanKind.reply, finish: _finish, request: true);
     if (!mounted) return;
     if (result is QrScanOpenFile) await _openFile();
   }
@@ -86,46 +86,19 @@ class _RequestQrScreenState extends ConsumerState<RequestQrScreen> {
   /// Finishes the request with the payer's answer [json] and posts it. True once posted; else
   /// the reason shows on this screen.
   Future<bool> _finish(String json) async {
-    final session = ref.read(sessionProvider);
-    if (session == null) return false;
-    final container = ProviderScope.containerOf(context, listen: false);
-    final hold = ref.read(autoLockHoldProvider.notifier);
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final SlateInfo info;
-      try {
-        info = await ref.read(walletServiceProvider).inspectSlate(json: json);
-      } on WalletError {
-        _say((l) => l.qrScanNotReply);
-        return false;
-      }
-      if (info.slateId != widget.slate.slateId) {
-        _say((l) => l.reqQrWrongReply);
-        return false;
-      }
-      if (info.stage != SlateStage.requestAnswer) {
-        _say((l) => l.qrScanNotReply);
-        return false;
-      }
-      final TxEntry tx;
-      try {
-        tx = await hold.during(() => session.finalizeAndPost(slateJson: json));
-      } catch (error) {
-        logWarn('invoices', 'QR request answer refused: ${describeError(englishStrings, error)}');
-        _say(switch (error) {
-          // Another payer's answer was finished first: this one never posts.
-          WalletError(kind: WalletErrorKind.invoiceAlreadyPaid) => (l) => l.reqQrAlreadyPaid,
-          _ => requestFileRefusal(error) ?? (l) => describeError(l, error),
-        });
-        return false;
-      }
-      logInfo('invoices', 'QR request finished');
-      container
-        ..invalidate(issuedInvoicesProvider)
-        ..invalidate(homeProvider);
+      final result = await finishRequestAnswer(
+        ProviderScope.containerOf(context, listen: false),
+        slateId: widget.slate.slateId,
+        json: json,
+      );
+      if (result.error case final error?) _say(error);
+      final tx = result.tx;
+      if (tx == null) return false;
       if (mounted) setState(() => _posted = tx);
       return !tx.repostable;
     } finally {
@@ -209,7 +182,7 @@ class _RequestQrScreenState extends ConsumerState<RequestQrScreen> {
       amount: widget.amount,
       message: message,
       json: widget.slate.json,
-      fileName: sendFileName(widget.slate.slateId),
+      fileName: invoiceFileName(widget.slate.slateId),
       busy: _busy,
       onDone: () => Navigator.pop(context),
       status: const RequestStatusLine(),
@@ -228,4 +201,48 @@ class _RequestQrScreenState extends ConsumerState<RequestQrScreen> {
       ],
     );
   }
+}
+
+/// What became of a payer's answer to a request made for anyone: the finished transaction,
+/// or why the answer was not taken (neither when the wallet locked meanwhile).
+typedef RequestAnswer = ({TxEntry? tx, String Function(AppLocalizations l)? error});
+
+/// Finishes the request [slateId] with the payer's answer [json] and posts it. Used by the
+/// request's own screen and by the waiting request in Activity (Scan answer), so a merchant
+/// whose first scan failed or stopped can read the answer again until the request is paid,
+/// withdrawn or expired.
+Future<RequestAnswer> finishRequestAnswer(ProviderContainer c, {required String slateId, required String json}) async {
+  final session = c.read(sessionProvider);
+  // Locked meanwhile: nothing to say, the lock screen is up.
+  if (session == null) return (tx: null, error: null);
+  final SlateInfo info;
+  try {
+    info = await c.read(walletServiceProvider).inspectSlate(json: json);
+  } on WalletError {
+    return (tx: null, error: (AppLocalizations l) => l.qrScanNotReply);
+  }
+  if (info.slateId != slateId) return (tx: null, error: (AppLocalizations l) => l.reqQrWrongReply);
+  if (info.stage != SlateStage.requestAnswer) return (tx: null, error: (AppLocalizations l) => l.qrScanNotReply);
+  final TxEntry tx;
+  try {
+    tx = await c.read(autoLockHoldProvider.notifier).during(() => session.finalizeAndPost(slateJson: json));
+  } catch (error) {
+    logWarn('invoices', 'QR request answer refused: ${describeError(englishStrings, error)}');
+    return (
+      tx: null,
+      error: switch (error) {
+        // Another payer's answer was finished first: this one never posts.
+        WalletError(kind: WalletErrorKind.invoiceAlreadyPaid) => (AppLocalizations l) => l.reqQrAlreadyPaid,
+        _ => requestFileRefusal(error) ?? (AppLocalizations l) => describeError(l, error),
+      },
+    );
+  }
+  logInfo('invoices', 'QR request finished');
+  // LEPIC marks the request paid when it is next read, and tells no one before: a screen
+  // watching only this request (its block in Activity) reads it again here.
+  c
+    ..invalidate(issuedInvoicesProvider)
+    ..invalidate(issuedInvoiceProvider(slateId))
+    ..invalidate(homeProvider);
+  return (tx: tx, error: null);
 }

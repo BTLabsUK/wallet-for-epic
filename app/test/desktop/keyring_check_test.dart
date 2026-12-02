@@ -9,7 +9,7 @@ import 'dart:io';
 import 'package:dbus/dbus.dart';
 import 'package:epic_wallet/src/desktop/keyring_check.dart';
 import 'package:epic_wallet/src/l10n.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 KeyringRunner _locked(bool locked) => () async => locked;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n.dart';
 import '../theme/tokens.dart';
@@ -44,7 +44,9 @@ class KitStatusPill extends StatelessWidget {
     final pill = Container(
       height: Kit.pill,
       padding: EdgeInsetsDirectional.only(start: _mode ? 10 : 11, end: showState ? 13 : 12),
-      decoration: BoxDecoration(color: t.fill, borderRadius: BorderRadius.circular(Kit.rPill)),
+      // The pill stands straight on the ground: its fill goes over a card's, so the hex does not
+      // show through under the word.
+      decoration: BoxDecoration(color: Color.alphaBlend(t.fill, t.group), borderRadius: BorderRadius.circular(Kit.rPill)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

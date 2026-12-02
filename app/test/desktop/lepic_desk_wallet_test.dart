@@ -21,7 +21,8 @@ import 'package:epic_wallet/src/network.dart' show defaultEpicboxHost;
 import 'package:epic_wallet/src/wallet_registry.dart' as reg;
 import 'package:epic_wallet/src/wallet_service.dart' as core;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
-import 'package:flutter/material.dart';
+import 'package:epic_wallet/src/slate_files.dart' show fileDatePrefix;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -765,7 +766,7 @@ void main() {
     test('file send, receive and finalize go through files on disk', () async {
       final sent = await wallet.send(const SendRequest(method: TxMethod.file, amount: 5000));
       final ready = sent as SendFileReady;
-      expect(ready.fileName, '${files.path}${Platform.pathSeparator}slate-1.tx');
+      expect(ready.fileName, '${files.path}${Platform.pathSeparator}${fileDatePrefix()}-slate-1-payment.tx');
       expect(File(ready.fileName).readAsStringSync(), service.session.sendSlate.json);
 
       final incoming = File('${files.path}${Platform.pathSeparator}in.tx')..writeAsStringSync('{"id":"in"}');
@@ -794,20 +795,19 @@ void main() {
       expect(File('${files.path}$sep$long.tx.response').existsSync(), isTrue);
       expect(File('${files.path}${sep}no-suffix.response').existsSync(), isTrue);
       expect(File('${files.path}${sep}odd name (1).slate.json.response').existsSync(), isTrue);
-      // Our own name for the slate keeps the short answer name.
-      expect(File('${files.path}${sep}slate-2.response').existsSync(), isTrue);
+      expect(File('${files.path}${sep}slate-2.tx.response').existsSync(), isTrue);
 
       // linux: the same file signed again gets the answer LEPIC stored, which the first
       // response file holds: that file is named, and no copy is written.
       final again = await wallet.receiveFile('${files.path}${sep}slate-2.tx');
-      expect(again.response, '${files.path}${sep}slate-2.response');
-      expect(File('${files.path}${sep}slate-2-2.response').existsSync(), isFalse);
+      expect(again.response, '${files.path}${sep}slate-2.tx.response');
+      expect(File('${files.path}${sep}slate-2-2.tx.response').existsSync(), isFalse);
 
       // A different answer under the same name gets -2.
       service.session.responseSlate = core.Slate(slateId: service.session.responseSlate.slateId, json: '{"id":"other-answer"}');
       final other = await wallet.receiveFile('${files.path}${sep}slate-2.tx');
-      expect(other.response, '${files.path}${sep}slate-2-2.response');
-      expect(File('${files.path}${sep}slate-2.response').readAsStringSync(), isNot('{"id":"other-answer"}'));
+      expect(other.response, '${files.path}${sep}slate-2-2.tx.response');
+      expect(File('${files.path}${sep}slate-2.tx.response').readAsStringSync(), isNot('{"id":"other-answer"}'));
     });
 
     test('remove wallet checks the password, then deletes only its folder', () async {

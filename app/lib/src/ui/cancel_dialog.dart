@@ -10,7 +10,7 @@
 /// a payment that cannot go through without this wallet: one free cancel, as before.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../amount.dart' show epicFor;
 import '../cancel_choice.dart';

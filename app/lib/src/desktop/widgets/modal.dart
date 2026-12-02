@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/tokens.dart';
 import '../../ui/theme/epic1_mark.dart' show Epic1Tile;
@@ -173,8 +173,12 @@ class EModalButtons extends StatelessWidget {
     final base = DefaultTextStyle.of(context).style;
     final scaler = MediaQuery.textScalerOf(context);
     for (final (i, b) in buttons.indexed) {
-      final w = b is EDialogActions ? b.child : b;
-      if (w is! EButton) continue;
+      final w = switch (b is EDialogActions ? b.child : b) {
+        final EButton e => e,
+        final EButtonOf o => o.button(context),
+        _ => null,
+      };
+      if (w == null) continue;
       final painter = TextPainter(
         text: TextSpan(
           text: w.label,

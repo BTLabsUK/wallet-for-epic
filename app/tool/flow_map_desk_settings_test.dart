@@ -45,7 +45,7 @@ import 'package:epic_wallet/src/desktop/screens/settings/shots.dart' show shotOt
 import 'package:epic_wallet/src/desktop/widgets/kit.dart' show EButton, ECheckbox;
 import 'package:epic_wallet/src/desktop/widgets/dialogs.dart' show EDialog;
 import 'package:epic_wallet/src/desktop/data/devices_state.dart' show deskDeviceServiceProvider;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

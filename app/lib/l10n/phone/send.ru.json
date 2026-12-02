@@ -6,7 +6,7 @@
   "phoneSendNoAddressTitle": "Оплата без адреса",
   "phoneSendNoAddressBody": "Платёж создаётся здесь, получатель отвечает на него, и всё готово. Его можно отменить, пока не вернулся ответ.",
   "phoneSendInPerson": "Лично",
-  "phoneSendInPersonSub": "Покажите код телефону рядом",
+  "phoneSendInPersonSub": "Покажите код устройству рядом",
   "phoneSendWithFile": "Файлом",
   "phoneSendWithFileSub": "Отправьте в любом приложении; получатель пришлёт файл в ответ",
   "phoneSendRouteEpicbox": "Адрес Epicbox",

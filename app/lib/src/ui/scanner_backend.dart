@@ -9,7 +9,8 @@ library;
 import 'dart:async';
 
 import 'package:camera/camera.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_zxing/flutter_zxing.dart' as zxing;
 
 /// Why the camera is not usable.
@@ -383,20 +384,39 @@ class ScannerPreview extends StatelessWidget {
       if (camera == null || !camera.value.isInitialized || size == null) {
         return const ColoredBox(color: Colors.black);
       }
-      // The preview size is landscape; the phone holds it upright. Cover the frame.
-      return ColoredBox(
-        color: Colors.black,
-        child: ClipRect(
-          child: FittedBox(
-            fit: BoxFit.cover,
-            child: SizedBox(
-              width: size.height,
-              height: size.width,
-              child: CameraPreview(camera),
+      // CameraPreview sizes itself by the orientation the camera reports: landscape on a
+      // tablet held sideways (whose portrait lock Android ignores on large screens), else
+      // upright. Give it a box of the same shape, then cover the frame.
+      return ValueListenableBuilder<CameraValue>(
+        valueListenable: camera,
+        builder: (context, value, _) {
+          final box = previewBox(size, previewOrientation(value));
+          return ColoredBox(
+            color: Colors.black,
+            child: ClipRect(
+              child: FittedBox(
+                fit: BoxFit.cover,
+                child: SizedBox(width: box.width, height: box.height, child: CameraPreview(camera)),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       );
     },
   );
+}
+
+/// The orientation CameraPreview lays itself out by (camera 0.12): the recording, paused or
+/// locked one first, else the device's.
+DeviceOrientation previewOrientation(CameraValue v) => v.isRecordingVideo
+    ? v.recordingOrientation ?? v.deviceOrientation
+    : v.previewPauseOrientation ?? v.lockedCaptureOrientation ?? v.deviceOrientation;
+
+/// The box CameraPreview fills without stretching for a camera [previewSize] (as the camera
+/// reports it) in [orientation]: the preview's own shape when landscape, turned upright
+/// otherwise. CameraPreview's AspectRatio follows the same rule; a box of another shape
+/// squeezes the picture.
+Size previewBox(Size previewSize, DeviceOrientation orientation) {
+  final landscape = orientation == DeviceOrientation.landscapeLeft || orientation == DeviceOrientation.landscapeRight;
+  return landscape ? previewSize : previewSize.flipped;
 }

@@ -4,7 +4,7 @@
 /// and one opened from there shows under Paid, selected. Owned by the payer part.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../trust_ids.dart';

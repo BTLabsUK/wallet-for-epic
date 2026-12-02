@@ -20,7 +20,7 @@ const List<HelpSection> helpSectionsDe = [
 List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform, bool tor = true}) {
   final phone = platform == HelpPlatform.phone;
   // The words that differ between a computer and a phone.
-  final device = phone ? 'diesem Smartphone' : 'diesem Computer';
+  final device = phone ? 'diesem Gerät' : 'diesem Computer';
   final secret = phone ? 'die PIN oder Passphrase' : 'das Wallet-Passwort';
   final nodePlace = phone ? '[[Einstellungen › Netzwerk & Datenschutz › Node|Settings › Network & privacy › Node]]' : '[[Einstellungen › Node|Settings › Node]]';
   final epicboxPlace = phone ? '[[Einstellungen › Netzwerk & Datenschutz › Epicbox|Settings › Network & privacy › Epicbox]]' : '[[Einstellungen › Transaktionen › Epicbox|Settings › Transactions › Epicbox]]';
@@ -110,13 +110,26 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       ],
       id: HelpId.file,
     ),
+    const HelpTopic(
+      'start',
+      'Dateinamen',
+      'Woran man eine Zahlungsdatei und ihre Antwort am Namen erkennt.',
+      [
+        HelpBlock.p('Jede Datei, die die Wallet speichert, ist so benannt, dass man in der Ordneransicht sieht, was sie ist, zum Beispiel 26-12-01-ab12cd34-payment.tx.'),
+        HelpBlock.ul(['26-12-01: der Tag, an dem die Zahlung oder Rechnung erstellt wurde (Jahr, Monat, Tag).', 'ab12cd34: der Anfang der Transaktions-ID, die auch im Verlauf steht.', 'payment, invoice oder finished: was die Datei ist (Zahlung, Rechnung, abgeschlossen). Eine abgeschlossene Datei ist eine fertige Zahlung, die noch nicht ans Netzwerk übertragen wurde.', 'Die Endung ist das Format. .tx funktioniert mit jeder Epic-Cash-Wallet. .epictx ist eine epic1-Zahlung. .epicsealed ist versiegelt, sodass nur Ihr gekoppelter Kontakt sie öffnen kann.']),
+        HelpBlock.p('**Antworten.** Die Antwort auf eine Datei bekommt denselben Namen mit angehängtem .response: 26-12-01-ab12cd34-payment.tx.response. Sie steht direkt unter der Datei, die sie beantwortet. Andere Epic-Cash-Wallets benennen ihre Antworten genauso.'),
+        HelpBlock.p('**Kopien.** Liegt eine Datei mit diesem Namen schon im Ordner, bekommt die neue -2, -3 und so weiter: 26-12-01-ab12cd34-payment-2.tx.'),
+        HelpBlock.p('**Dateien öffnen.** Die Wallet liest eine Datei nach ihrem Inhalt, eine umbenannte Datei öffnet sich also trotzdem. Dateien älterer Versionen und anderer Wallets öffnen sich ebenfalls.'),
+      ],
+      id: HelpId.fileNames,
+    ),
     if (phone)
       const HelpTopic(
         'start',
         'Persönlich zahlen: Direkt · QR-Zahlung',
-        'Zwei Smartphones nebeneinander zahlen mit einem animierten QR-Code, ohne Verbindung zwischen ihnen.',
+        'Zwei Geräte nebeneinander zahlen mit einem animierten QR-Code, ohne Verbindung zwischen ihnen.',
         [
-          HelpBlock.p('Die Zahlung reist als animierter QR-Code, den das andere Smartphone mit der Kamera scannt. Nichts ist verschlüsselt, zeigen Sie den Code also nur der Person, die Sie bezahlen.'),
+          HelpBlock.p('Die Zahlung reist als animierter QR-Code, den das andere Gerät mit der Kamera scannt. Nichts ist verschlüsselt, zeigen Sie den Code also nur der Person, die Sie bezahlen.'),
           HelpBlock.ol(['**Absender:** wählt unter Senden **Direkt · QR-Zahlung**, gibt den Betrag ein, tippt auf **Zahlungs-QR erstellen** und dann auf **QR-Code anzeigen**. Der Code bleibt verborgen, bis Sie ihn zeigen, zählt 3, 2, 1 und verbirgt sich nach 40 Sekunden von selbst.', '**Empfänger:** tippt unter [[Empfangen › Direkt · QR|Receive › Direct · QR]] auf **Code scannen**, nimmt die Zahlung an und zeigt dann die Antwort auf dieselbe Weise.', '**Absender:** tippt auf **Antwort scannen**. Die Wallet überträgt die Zahlung, und der Fortschritt wird angezeigt.']),
           HelpBlock.p('Halten Sie den Code im Bild, bis alle Teile gelesen sind: Ring und Zähler zeigen, wie weit es ist. Ein Code, der kein Zahlungscode ist, wird ignoriert, mit einem Hinweis. Auf dem Code-Bildschirm sind Screenshots gesperrt.'),
         ],
@@ -129,7 +142,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       [
         HelpBlock.p('$payPlace enthält drei Dinge.'),
         HelpBlock.ul([
-          '${phone ? '**Zahlungsmethoden.**' : '**Methoden.**'} Je ein Schalter. **Alte Epicbox-Adresse** ist standardmäßig an; ist sie aus, liest die Wallet keine alten Epicbox-Adressen mehr und sendet nicht mehr an sie, und Empfangen blendet diese Adresse aus (Zahlungen an sie warten auf dem Server). Kontakte, verknüpfte Geräte, epic1-Links und Kopplung nutzen Postfächer und funktionieren weiter. ${tor ? "**Link · HTTP** (an Web-Adressen), **Link · Tor** (an .onion-Adressen und mit einer Tor-Adresse ${phone ? 'dieses Smartphones' : 'dieses Computers'}, unter der Sie bezahlt werden) und ${phone ? '**Direkt · QR-Zahlung** und ' : ''}**Direkt · Dateiübertragung**" : "**Link · HTTP** (an Web-Adressen)${phone ? ', **Direkt · QR-Zahlung**' : ''} und **Direkt · Dateiübertragung**"} brauchen keinen Epicbox-Server. Eine Methode, die aus ist, erscheint nicht bei Senden und Empfangen.${phone ? ' Auf einem Smartphone hat **Link · HTTP** keinen Schalter: es sendet nur, an jede eingefügte http(s)-Adresse.' : ''}',
+          '${phone ? '**Zahlungsmethoden.**' : '**Methoden.**'} Je ein Schalter. **Alte Epicbox-Adresse** ist standardmäßig an; ist sie aus, liest die Wallet keine alten Epicbox-Adressen mehr und sendet nicht mehr an sie, und Empfangen blendet diese Adresse aus (Zahlungen an sie warten auf dem Server). Kontakte, verknüpfte Geräte, epic1-Links und Kopplung nutzen Postfächer und funktionieren weiter. ${tor ? "**Link · HTTP** (an Web-Adressen), **Link · Tor** (an .onion-Adressen und mit einer Tor-Adresse ${phone ? 'dieses Geräts' : 'dieses Computers'}, unter der Sie bezahlt werden) und ${phone ? '**Direkt · QR-Zahlung** und ' : ''}**Direkt · Dateiübertragung**" : "**Link · HTTP** (an Web-Adressen)${phone ? ', **Direkt · QR-Zahlung**' : ''} und **Direkt · Dateiübertragung**"} brauchen keinen Epicbox-Server. Eine Methode, die aus ist, erscheint nicht bei Senden und Empfangen.${phone ? ' Auf einem Smartphone oder Tablet hat **Link · HTTP** keinen Schalter: es sendet nur, an jede eingefügte http(s)-Adresse.' : ''}',
           if (phone) '**Standardmethode.** Die Methode, mit der sich der Bildschirm Senden öffnet; auf Senden lässt sich eine andere wählen.' else '**Standardmethode**, unter **Senden**: die Methode, mit der sich der Bildschirm Senden öffnet; auf Senden lässt sich eine andere wählen.',
           if (phone) '**Zahlungsvorgaben.** Welche Outputs eine Zahlung verbraucht, Kleinste oder Alle, und ob ihr Wechselgeld aufgeteilt wird. Sie erscheinen nur, solange **Zahlungsoptionen** unter Erweitert an ist.' else '**Strategie für Zahlungen** und **Wechselgeld aufteilen**, unter **Senden**: welche Outputs eine Zahlung verbraucht, Kleinste oder Alle, und ob ihr Wechselgeld aufgeteilt wird. Sie erscheinen, solange **Zahlungsoptionen** unter Erweitert an ist.',
         ]),
@@ -237,7 +250,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       'Die Wiederherstellungsphrase',
       'Nur mit diesen Wörtern lassen sich die EPIC zurückholen. Schreiben Sie sie auf Papier und geben Sie sie niemals weiter.',
       [
-        HelpBlock.p('Die Wiederherstellungsphrase (24 Wörter bei einer neuen Wallet) ist der Schlüssel zum Geld. Mit ihr lässt sich die Wallet auf jedem ${phone ? 'Smartphone oder Computer' : 'Computer'} wiederherstellen, und jeder andere, der sie hat, kann die EPIC nehmen.'),
+        HelpBlock.p('Die Wiederherstellungsphrase (24 Wörter bei einer neuen Wallet) ist der Schlüssel zum Geld. Mit ihr lässt sich die Wallet auf jedem ${phone ? 'Smartphone, Tablet oder Computer' : 'Computer'} wiederherstellen, und jeder andere, der sie hat, kann die EPIC nehmen.'),
         const HelpBlock.ul(['Schreiben Sie die Wörter in dieser Reihenfolge auf Papier und bewahren Sie es sicher und offline auf.', 'Speichern Sie sie nie als Foto, Screenshot oder Datei. Geben Sie sie nie auf einer Website oder in einem Chat ein.', 'Niemand von Epic Cash oder dieser Wallet wird je danach fragen.']),
         if (phone)
           HelpBlock.p('Um die Wörter erneut zu sehen, öffnen Sie $phrasePlace und geben $secret ein. Die App sendet sie nirgendwohin. Besser nicht kopieren: Nach dem Kopieren leert die Wallet die Zwischenablage nach 60 Sekunden und wenn die Wallet gesperrt oder geschlossen wird.')
@@ -250,10 +263,10 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       const HelpTopic(
         'safety',
         'PIN oder Passphrase',
-        'Die PIN oder eine Passphrase entsperrt diese Wallet auf diesem Smartphone. Nur die Wiederherstellungsphrase stellt die Coins wieder her.',
+        'Die PIN oder eine Passphrase entsperrt diese Wallet auf diesem Gerät. Nur die Wiederherstellungsphrase stellt die Coins wieder her.',
         [
-          HelpBlock.p('Die PIN oder eine Passphrase entsperrt diese Wallet auf diesem Smartphone; nur die Wiederherstellungsphrase stellt die Coins wieder her. Eine Passphrase ist länger und schwerer zu erraten: mindestens 10 Zeichen, nicht nur Ziffern. Einschalten unter [[Einstellungen › Sicherheit|Settings › Security]].'),
-          HelpBlock.p('Die Zeit zum Knacken, die bei der Wahl einer Passphrase angezeigt wird, ist eine Schätzung für dieses Smartphone.'),
+          HelpBlock.p('Die PIN oder eine Passphrase entsperrt diese Wallet auf diesem Gerät; nur die Wiederherstellungsphrase stellt die Coins wieder her. Eine Passphrase ist länger und schwerer zu erraten: mindestens 10 Zeichen, nicht nur Ziffern. Einschalten unter [[Einstellungen › Sicherheit|Settings › Security]].'),
+          HelpBlock.p('Die Zeit zum Knacken, die bei der Wahl einer Passphrase angezeigt wird, ist eine Schätzung für dieses Gerät.'),
           HelpBlock.p('**Vergessen?** Stellen Sie die Wallet aus ihrer Wiederherstellungsphrase wieder her und wählen Sie eine neue.'),
         ],
         id: HelpId.passphrase,
@@ -264,8 +277,8 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       'Die Wiederherstellungsphrase ist die Sicherung. Um eine Wallet wiederherzustellen, geben Sie ihre Wörter unter Mit Phrase wiederherstellen ein.',
       [
         const HelpBlock.p('Die Wiederherstellungsphrase holt alles zurück, was in der Blockchain steht, also das Guthaben.'),
-        HelpBlock.p('**Zum Wiederherstellen** auf einem neuen ${phone ? 'Smartphone' : 'Computer'} oder nach einem Verlust: Öffnen Sie $restorePlace, geben Sie die Wörter ein und wählen Sie ${phone ? 'eine PIN' : 'ein Passwort'}. Wenn die Wallet geöffnet wird, durchsucht sie die Blockchain nach ihren Outputs. Das Guthaben erscheint nach diesem ersten Scan; die gefundenen Zahlungen sind als **Wiederhergestellt** gekennzeichnet.'),
-        HelpBlock.p('**Was eine Wiederherstellung nicht zurückholt:** was nie in der Blockchain stand, etwa wer was bezahlt hat, Notizen und Bezeichnungen, Kontakte, Rechnungen, Einstellungen und Wallet-Namen. Eine Wallet-Datendatei bewahrt sie: $historyBackupPlace.${phone ? ' Bewahren Sie die Datei außerhalb des Smartphones auf, zum Beispiel in einem Cloud-Speicher oder auf einem USB-Stick.' : ''}'),
+        HelpBlock.p('**Zum Wiederherstellen** auf einem neuen ${phone ? 'Gerät' : 'Computer'} oder nach einem Verlust: Öffnen Sie $restorePlace, geben Sie die Wörter ein und wählen Sie ${phone ? 'eine PIN' : 'ein Passwort'}. Wenn die Wallet geöffnet wird, durchsucht sie die Blockchain nach ihren Outputs. Das Guthaben erscheint nach diesem ersten Scan; die gefundenen Zahlungen sind als **Wiederhergestellt** gekennzeichnet.'),
+        HelpBlock.p('**Was eine Wiederherstellung nicht zurückholt:** was nie in der Blockchain stand, etwa wer was bezahlt hat, Notizen und Bezeichnungen, Kontakte, Rechnungen, Einstellungen und Wallet-Namen. Eine Wallet-Datendatei bewahrt sie: $historyBackupPlace.${phone ? ' Bewahren Sie die Datei außerhalb dieses Geräts auf, zum Beispiel in einem Cloud-Speicher oder auf einem USB-Stick.' : ''}'),
         const HelpBlock.p('**Die Wallet-Datendatei ist nicht die Wiederherstellungsphrase.** Sie enthält keine Wörter und kann die Wallet allein nicht wiederherstellen. Zum Wiederherstellen: zuerst die Wiederherstellungsphrase eingeben, dann die Datei importieren; die Wallet bietet das direkt nach der Wiederherstellung an.'),
         HelpBlock.p('**Guthaben sieht falsch aus?** Starten Sie $recheckPlace. Dabei wird die ganze Blockchain erneut nach den Outputs dieser Wallet durchsucht.'),
         if (!phone)

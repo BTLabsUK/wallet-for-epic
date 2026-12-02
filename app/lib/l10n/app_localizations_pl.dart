@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
 
@@ -942,8 +944,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get txDetailsExplorerLink => 'Kopiuj link do eksploratora';
 
   @override
-  String get txDetailsExplorerBehind =>
-      'Eksplorator nie dotarł jeszcze do tego bloku.';
+  String get txDetailsExplorerOpen => 'Zobacz w eksploratorze';
 
   @override
   String get txDetailsTechnical => 'Szczegóły techniczne';
@@ -1025,6 +1026,15 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nic tu jeszcze nie ma. Tutaj pojawią się wysłane i odebrane płatności.';
 
   @override
+  String get paneActivityEmpty => 'Wybierz płatność';
+
+  @override
+  String get paneContactsEmpty => 'Wybierz kontakt';
+
+  @override
+  String get paneSettingsEmpty => 'Wybierz sekcję';
+
+  @override
   String get historyNoSent => 'Brak wysłanych płatności.';
 
   @override
@@ -1077,14 +1087,14 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get historyBackupShareSubtitle =>
-      'Kopia poza telefonem, np. w chmurze lub na innym urządzeniu.';
+      'Kopia w innym miejscu, np. w chmurze lub na innym urządzeniu.';
 
   @override
   String get historyBackupSaveToDevice => 'Zapisz na urządzeniu';
 
   @override
   String get historyBackupSaveToDeviceSubtitle =>
-      'Skopiuj go także poza ten telefon.';
+      'Skopiuj go także poza to urządzenie.';
 
   @override
   String historyBackupSaved(String fileName) {
@@ -1553,11 +1563,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get invoiceNoticeExpired => 'Faktura wygasła przed twoją odpowiedzią.';
 
   @override
-  String get requestMessageLabel => 'Wiadomość do płacącego (opcjonalnie)';
+  String get requestMessageLabel =>
+      'Nr zamówienia / ID płatności (opcjonalnie)';
 
   @override
-  String get requestMessageHelper =>
-      'Płacący zobaczy tę wiadomość razem z fakturą.';
+  String get requestMessageHelper => 'Płacący zobaczy go razem z fakturą.';
 
   @override
   String get invoicesToPaySection => 'Do zapłaty';
@@ -1920,7 +1930,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get restoreReplaceLead =>
-      'Fraza przywraca portfel w miejsce portfela na tym telefonie. Nic się nie zmienia, zanim fraza nie zostanie sprawdzona, a zamiana potwierdzona.';
+      'Fraza przywraca portfel w miejsce portfela na tym urządzeniu. Nic się nie zmienia, zanim fraza nie zostanie sprawdzona, a zamiana potwierdzona.';
 
   @override
   String get restoreReplacePinReason =>
@@ -2235,7 +2245,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get unlockStranded =>
-      'Nie udało się odczytać tego portfela. Nic nie zostało usunięte. Uruchom telefon ponownie i spróbuj jeszcze raz. Jeśli to nie pomoże, usuń portfel przez „Nie pamiętasz PIN-u?” i przywróć go z frazy odzyskiwania.';
+      'Nie udało się odczytać tego portfela. Nic nie zostało usunięte. Uruchom urządzenie ponownie i spróbuj jeszcze raz. Jeśli to nie pomoże, usuń portfel przez „Nie pamiętasz PIN-u?” i przywróć go z frazy odzyskiwania.';
 
   @override
   String get sendAmountNegative => 'Kwota nie może być ujemna.';
@@ -2462,7 +2472,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get scanQrCameraDenied =>
-      'Dostęp do aparatu jest wyłączony. Zezwól na niego w ustawieniach telefonu lub wklej adres.';
+      'Dostęp do aparatu jest wyłączony. Zezwól na niego w ustawieniach urządzenia lub wklej adres.';
 
   @override
   String get scanQrCameraFailed =>
@@ -2523,7 +2533,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get qrHoldHint => 'Przyłóż aparat drugiego telefonu do tego kodu.';
+  String get qrHoldHint => 'Przyłóż aparat drugiego urządzenia do tego kodu.';
 
   @override
   String get qrSecureLine => 'Zrzuty ekranu są wyłączone na tym ekranie';
@@ -2535,7 +2545,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get qrTimedOutBody =>
-      'Pokaż go ponownie, gdy drugi telefon będzie gotowy.';
+      'Pokaż go ponownie, gdy drugie urządzenie będzie gotowe.';
 
   @override
   String get qrAwayTitle => 'Ukryty, gdy aplikacji nie było na ekranie';
@@ -2566,7 +2576,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get qrScanReply => 'Skanuj odpowiedź';
 
   @override
-  String get qrScanAimPayment => 'Skieruj aparat na kod na drugim telefonie.';
+  String get qrScanAimPayment => 'Skieruj aparat na kod na drugim urządzeniu.';
 
   @override
   String get qrScanSteady => 'Trzymaj stabilnie albo podejdź trochę bliżej.';
@@ -2584,11 +2594,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get qrScanNotPayment =>
-      'To nie jest kod płatności. Zeskanuj kod płatności na drugim telefonie.';
+      'To nie jest kod płatności. Zeskanuj kod płatności na drugim urządzeniu.';
 
   @override
   String get qrScanNotReply =>
-      'To nie jest kod odpowiedzi. Zeskanuj kod odpowiedzi na drugim telefonie.';
+      'To nie jest kod odpowiedzi. Zeskanuj kod odpowiedzi na drugim urządzeniu.';
 
   @override
   String get qrScanOtherPayment =>
@@ -2604,7 +2614,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get qrScanCameraDenied =>
-      'Dostęp do aparatu jest wyłączony. Zezwól na niego w ustawieniach telefonu lub otwórz plik.';
+      'Dostęp do aparatu jest wyłączony. Zezwól na niego w ustawieniach urządzenia lub otwórz plik.';
 
   @override
   String get qrScanCameraFailed =>
@@ -2636,7 +2646,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get methodArtCaptionQr => 'Osobiście';
 
   @override
-  String get methodSendQrTitle => 'Dla telefonu obok ciebie.';
+  String get methodSendQrTitle => 'Dla urządzenia obok ciebie.';
 
   @override
   String get methodSendQrLine =>
@@ -2650,7 +2660,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Przyjmij płatność, potem w ten sam sposób pokaż kod odpowiedzi.';
 
   @override
-  String get receiveQrTitle => 'Drugi telefon jest obok?';
+  String get receiveQrTitle => 'Drugie urządzenie jest obok?';
 
   @override
   String get receiveQrBody =>
@@ -2669,7 +2679,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get sendQrHint =>
-      'Pokaż kod telefonowi odbiorcy, potem zeskanuj odpowiedź.';
+      'Pokaż kod urządzeniu odbiorcy, potem zeskanuj odpowiedź.';
 
   @override
   String get sendCancelRuleQr =>
@@ -2807,7 +2817,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get settingsPricesOnNotice =>
-      'Ceny pochodzą z prowadzonej przez BT Labs kopii cen CoinGecko na status.btlabs.uk, która widzi adres IP tego telefonu. Gdy Tor jest wyłączony, a ta kopia nie ma ceny, pytany jest CoinGecko i wtedy on też widzi adres IP.';
+      'Ceny pochodzą z prowadzonej przez BT Labs kopii cen CoinGecko na status.btlabs.uk, która widzi adres IP tego urządzenia. Gdy Tor jest wyłączony, a ta kopia nie ma ceny, pytany jest CoinGecko i wtedy on też widzi adres IP.';
 
   @override
   String get settingsSectionSecurity => 'Bezpieczeństwo';
@@ -2881,7 +2891,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get settingsDeleteBody =>
-      'Portfel, jego historia i PIN zostaną usunięte z tego telefonu. Tylko fraza odzyskiwania pozwoli odzyskać monety. Bez niej przepadną na zawsze.';
+      'Portfel, jego historia i PIN zostaną usunięte z tego urządzenia. Tylko fraza odzyskiwania pozwoli odzyskać monety. Bez niej przepadną na zawsze.';
 
   @override
   String get settingsDeleteHavePhrase => 'Fraza odzyskiwania jest zapisana';
@@ -3530,7 +3540,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get torFailureClock =>
-      'Zegar telefonu jest źle ustawiony. Tor potrzebuje właściwego czasu.';
+      'Zegar urządzenia jest źle ustawiony. Tor potrzebuje właściwego czasu.';
 
   @override
   String get torFailureListener =>
@@ -4278,7 +4288,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get serverLocalNotReachable => 'Nieosiągalny z tego komputera';
 
   @override
-  String get serverLocalNotReachablePhone => 'Nieosiągalny z tego telefonu';
+  String get serverLocalNotReachablePhone => 'Nieosiągalny z tego urządzenia';
 
   @override
   String get serverHealthy => 'Sprawny';
@@ -5191,7 +5201,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String methodArtSpokenQr(String method) {
-    return '$method: kod przechodzi z jednego telefonu na drugi, obok';
+    return '$method: kod przechodzi z jednego urządzenia na drugie, obok';
   }
 
   @override
@@ -13745,7 +13755,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get reqNewLead =>
-      'Poproś sparowany kontakt o zapłatę lub zapisz fakturę jako plik dla kogokolwiek.';
+      'Poproś sparowany kontakt o zapłatę lub utwórz fakturę dla kogokolwiek.';
 
   @override
   String get reqNewLeadContacts => 'Poproś sparowany kontakt o zapłatę.';
@@ -13763,7 +13773,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get reqNewToHint =>
-      'Sparowane kontakty, których portfel opłaca faktury. Dla innych: zapisz fakturę jako plik.';
+      'Sparowane kontakty, których portfel opłaca faktury. Dla innych: plik lub kod QR.';
 
   @override
   String get reqNewSend => 'Wyślij fakturę';
@@ -13949,7 +13959,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get pairOwnCode => 'Własne zaproszenie tego portfela';
 
   @override
-  String get pairOwnCodeBody => 'Zeskanuj kod QR na drugim telefonie.';
+  String get pairOwnCodeBody => 'Zeskanuj kod QR na drugim urządzeniu.';
 
   @override
   String get pairSeenAsTooLong => 'Użyj krótszej nazwy.';
@@ -14033,13 +14043,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get reqNoPayers =>
-      'Żaden sparowany kontakt nie opłaca jeszcze faktur. Sparuj i zweryfikuj kontakt albo zapisz fakturę jako plik.';
+      'Żaden sparowany kontakt nie opłaca jeszcze faktur. Sparuj i zweryfikuj kontakt albo utwórz fakturę dla kogokolwiek.';
 
   @override
   String get reqPickContact => 'Wybierz kontakt';
-
-  @override
-  String get reqFileSaved => 'Faktura zapisana jako plik';
 
   @override
   String reqSent(String name) {
@@ -14513,10 +14520,34 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get reqToFile => 'Zapisz jako plik dla każdego';
+  String get reqToFile => 'Każdy, plikiem lub kodem QR';
 
   @override
   String get reqSaveFile => 'Zapisz jako plik';
+
+  @override
+  String get reqCreate => 'Utwórz fakturę';
+
+  @override
+  String get reqCreatedTitle => 'Faktura utworzona';
+
+  @override
+  String get reqCreatedLead =>
+      'Przekaż ją płacącemu jako plik lub kod QR. Nic nie zostanie zapłacone, dopóki portfel płacącego nie odpowie.';
+
+  @override
+  String get reqHandFile => 'Plik';
+
+  @override
+  String get reqHandFileText =>
+      'Wyślij plik płacącemu. Otwórz tutaj plik odpowiedzi, aby dokończyć.';
+
+  @override
+  String get reqHandQr => 'Kod QR';
+
+  @override
+  String get reqHandQrText =>
+      'Pokaż kod płacącemu. Zeskanuj tutaj odpowiedź, aby dokończyć.';
 
   @override
   String get reqFileLead =>
@@ -14529,8 +14560,22 @@ class AppLocalizationsPl extends AppLocalizations {
   String get reqToAnyone => 'Każdy, kto ma plik';
 
   @override
+  String get reqToAnyoneQr => 'Każdy, kto ma kod lub plik';
+
+  @override
+  String get reqToAnyoneCode => 'Każdy, kto ma kod';
+
+  @override
   String get reqFileWaitingCard =>
       'Czeka na plik odpowiedzi. Otwórz go na ekranie Odbierz albo dotknij pliku.';
+
+  @override
+  String get reqAnyoneWaitingCard =>
+      'Czeka na odpowiedź. Zeskanuj kod odpowiedzi albo otwórz plik odpowiedzi.';
+
+  @override
+  String get reqCodeWaitingCard =>
+      'Czeka na odpowiedź. Zeskanuj kod odpowiedzi.';
 
   @override
   String get reqFromFileTitle => 'Faktura z pliku';
@@ -14731,7 +14776,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get qrHiddenBodyPaid =>
-      'Pokaż go telefonowi, który prosił o płatność. Tylko ten portfel może go użyć.';
+      'Pokaż go urządzeniu, które prosiło o płatność. Tylko ten portfel może go użyć.';
 
   @override
   String get qrStatusPaidHidden => 'Pokaż to osobie, która prosiła.';
@@ -14759,7 +14804,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get reqQrAlreadyPaid =>
-      'Ta faktura jest już opłacona. Z tego telefonu nic nie pobrano: druga płatność pozostaje zablokowana, dopóki płacący nie anuluje jej w Aktywności albo dopóki nie wygaśnie po dniu.';
+      'Ta faktura jest już opłacona. Z tego portfela nic nie pobrano: druga płatność pozostaje zablokowana, dopóki płacący nie anuluje jej w Aktywności albo dopóki nie wygaśnie po dniu.';
 
   @override
   String get reqFromQrTitle => 'Faktura z kodu QR';
@@ -14789,6 +14834,10 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get reqQrWrongReply =>
       'Ta odpowiedź dotyczy innej faktury. Zeskanuj odpowiedź na tę.';
+
+  @override
+  String get reqAnswerWaitingHelp =>
+      'Jeśli skanowanie się nie udało, pokaż odpowiedź ponownie: nic nie jest płacone dwa razy. Jeśli płatność nigdy nie zostanie opublikowana, „Anuluj” będzie dostępne, gdy minie jej czas.';
 
   @override
   String get backupFileHolds =>
@@ -15342,7 +15391,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get ownNodeThisPhone => 'ten telefon';
+  String get ownNodeThisPhone => 'to urządzenie';
 
   @override
   String get ownNodeHome => 'sieć domowa';
@@ -15398,7 +15447,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get ownNodeAskedDirectly =>
-      'Pytany bezpośrednio z tego telefonu co 15 s';
+      'Pytany bezpośrednio z tego urządzenia co 15 s';
 
   @override
   String get deskConExportDo => 'Eksportuj';
@@ -15534,7 +15583,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Ten portfel na dwóch urządzeniach: każde pokazuje płatności drugiego. Funkcja eksperymentalna.';
 
   @override
-  String get devicesThisPhone => 'Telefon';
+  String get devicesThisPhone => 'Mobilne';
 
   @override
   String get devicesThisComputer => 'Komputer';
@@ -16503,7 +16552,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String finalizeNotPostedBody(String amount) {
-    return 'Płatność $amount jest gotowa. Wyłącznik awaryjny jest włączony, więc ten telefon nie może jej opublikować: zapisz ją lub pokaż jako kod QR urządzeniu, które jest online.';
+    return 'Płatność $amount jest gotowa. Wyłącznik awaryjny jest włączony, więc to urządzenie nie może jej opublikować: zapisz ją lub pokaż jako kod QR urządzeniu, które jest online.';
   }
 
   @override
@@ -16694,7 +16743,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get errorKeystoreRefused =>
-      'Telefon nie udostępnił klucza portfela. Odblokuj telefon jego własnym kodem PIN lub odciskiem palca, a potem spróbuj ponownie.';
+      'Urządzenie nie udostępniło klucza portfela. Odblokuj urządzenie jego własnym kodem PIN lub odciskiem palca, a potem spróbuj ponownie.';
 
   @override
   String get unlockTryAgain => 'Spróbuj ponownie';
@@ -17035,9 +17084,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get payStarted => 'Rozpoczęto';
-
-  @override
-  String get payPaymentId => 'ID płatności';
 
   @override
   String get payCopyDetails => 'Kopiuj szczegóły';
@@ -18535,7 +18581,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get sendRouteLinkHttps => 'Link · HTTPS';
 
   @override
-  String get sendRouteThisPhone => 'Ten telefon';
+  String get sendRouteThisPhone => 'To urządzenie';
 
   @override
   String get sendRouteThisComputer => 'Ten komputer';
@@ -19219,7 +19265,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskE1SameCodeTwice =>
-      'Dwa telefony odpowiedziały tym samym kodem.';
+      'Dwa urządzenia odpowiedziały tym samym kodem.';
 
   @override
   String get deskE1ShowNewCode => 'Pokaż nowy kod';
@@ -19245,7 +19291,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskIpCodeLeadPay =>
-      'Drugi telefon skanuje ten kod lub wkleja jego tekst.';
+      'Drugie urządzenie skanuje ten kod lub wkleja jego tekst.';
 
   @override
   String get deskIpCodeText => 'Kod jako tekst';
@@ -19271,12 +19317,12 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String deskIpCheckPayer(String code) {
-    return 'Czy telefon płacącego pokazuje $code?';
+    return 'Czy urządzenie płacącego pokazuje $code?';
   }
 
   @override
   String deskIpCheckOther(String code) {
-    return 'Czy drugi telefon pokazuje $code?';
+    return 'Czy drugie urządzenie pokazuje $code?';
   }
 
   @override
@@ -19313,11 +19359,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskIpCheckTitle => 'Kod kontrolny';
 
   @override
-  String get deskIpCheckLead => 'Drugi telefon musi pokazać ten sam kod.';
+  String get deskIpCheckLead => 'Drugie urządzenie musi pokazać ten sam kod.';
 
   @override
   String get deskIpAnswerLead =>
-      'Drugi telefon skanuje tę odpowiedź lub wkleja jej tekst.';
+      'Drugie urządzenie skanuje tę odpowiedź lub wkleja jej tekst.';
 
   @override
   String get deskIpAnswerOf => 'odpowiedź osobista';
@@ -19326,7 +19372,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskIpScanTitle => 'Skanuj kod';
 
   @override
-  String get deskIpScanAim => 'Skieruj aparat na kod drugiego telefonu.';
+  String get deskIpScanAim => 'Skieruj aparat na kod drugiego urządzenia.';
 
   @override
   String get deskIpPostFailed => 'Odpowiedź nie dotarła. Spróbuj ponownie.';
@@ -19543,11 +19589,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deskIpOnlineCancelCode =>
-      'Potem zeskanuj lub wklej odpowiedź drugiego telefonu.';
+      'Potem zeskanuj lub wklej odpowiedź drugiego urządzenia.';
 
   @override
   String get deskIpOnlineCancelAnswer =>
-      'Potem drugi telefon skanuje odpowiedź.';
+      'Potem drugie urządzenie skanuje odpowiedź.';
 
   @override
   String get deskIpOnlineDetails => 'Szczegóły';
@@ -19830,11 +19876,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get phoneSettingsSecurityHelp1 =>
-      'PIN lub biometria odblokowują portfel na tym telefonie.';
+      'PIN lub biometria odblokowują portfel na tym urządzeniu.';
 
   @override
   String get phoneSettingsSecurityHelp2 =>
-      'Fraza odzyskiwania to jedyny sposób na odzyskanie portfela na innym telefonie.';
+      'Fraza odzyskiwania to jedyny sposób na odzyskanie portfela na innym urządzeniu.';
 
   @override
   String get phoneSettingsSecurityHelp3 =>
@@ -19850,7 +19896,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get phoneSettingsWalletHelp2 =>
-      'Opcja „Usuń portfel” usuwa go z tego telefonu. Przywraca go tylko fraza odzyskiwania.';
+      'Opcja „Usuń portfel” usuwa go z tego urządzenia. Przywraca go tylko fraza odzyskiwania.';
 
   @override
   String get phoneSettingsPayments => 'Płatności';
@@ -19864,7 +19910,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get phoneSettingsPaymentsHelp2 =>
-      'Epicbox wymaga, by oba telefony były online. Sposoby Osobiście i Plikiem działają bez serwera.';
+      'Epicbox wymaga, by oba urządzenia były online. Sposoby Osobiście i Plikiem działają bez serwera.';
 
   @override
   String get phoneSettingsPaymentsHelp3 =>
@@ -19878,7 +19924,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get phoneSettingsInPerson => 'Osobiście';
 
   @override
-  String get phoneSettingsInPersonLine => 'Dwa telefony pokazują sobie kod';
+  String get phoneSettingsInPersonLine => 'Dwa urządzenia pokazują sobie kod';
 
   @override
   String get phoneSettingsWithFile => 'Plikiem';
@@ -19892,7 +19938,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get phoneSettingsTorAddressLine =>
-      'Prosto na ten telefon. Wymaga Tora.';
+      'Prosto na to urządzenie. Wymaga Tora.';
 
   @override
   String get phoneSettingsSplitLine => 'Dzieli resztę na kilka monet';
@@ -19987,7 +20033,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get phoneSettingsAppearanceHelp1 =>
-      'Motyw, język i waluta dotyczą tylko tego telefonu.';
+      'Motyw, język i waluta dotyczą tylko tego urządzenia.';
 
   @override
   String get phoneSettingsAppearanceHelp2 =>
@@ -20311,7 +20357,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get phonePayViaInPerson =>
-      'Oba telefony pokazały sobie nawzajem kod. Nic nie czekało na serwerze.';
+      'Oba urządzenia pokazały sobie nawzajem kod. Nic nie czekało na serwerze.';
 
   @override
   String get phonePayViaFile =>
@@ -20335,7 +20381,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get phonePayRouteSubEpic1 => 'Zapłacono z linku płatności';
 
   @override
-  String get phonePayRouteSubInPerson => 'Dwa telefony pokazują sobie kod';
+  String get phonePayRouteSubInPerson => 'Dwa urządzenia pokazują sobie kod';
 
   @override
   String get phonePayRouteSubFile =>
@@ -20350,15 +20396,15 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get phonePinBiometricsBody =>
-      'Twarz lub odcisk palca, zależnie od telefonu. PIN nadal działa.';
+      'Twarz lub odcisk palca, zależnie od urządzenia. PIN nadal działa.';
 
   @override
   String get phoneUnlockResetBody =>
-      'PIN-u nie można odzyskać. Możesz usunąć ten portfel z telefonu i przywrócić go z frazy odzyskiwania. Bez frazy jego monety przepadną na zawsze.';
+      'PIN-u nie można odzyskać. Możesz usunąć ten portfel z urządzenia i przywrócić go z frazy odzyskiwania. Bez frazy jego monety przepadną na zawsze.';
 
   @override
   String get phoneWelcomeBody =>
-      'Bez rejestracji. Klucze zostają na tym telefonie.';
+      'Bez rejestracji. Klucze zostają na tym urządzeniu.';
 
   @override
   String get phoneWelcomeTorLine => 'Łącz się przez Tor od pierwszej sekundy';
@@ -20368,7 +20414,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get phoneStartPinHelpUnlock =>
-      'PIN odblokowuje portfel na tym telefonie i zatwierdza każdą płatność. Nigdy nie opuszcza telefonu.';
+      'PIN odblokowuje portfel na tym urządzeniu i zatwierdza każdą płatność. Nigdy nie opuszcza urządzenia.';
 
   @override
   String get phoneStartPinHelpLost =>
@@ -20719,7 +20765,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get phoneRecvFileLine => 'Otwórz plik płatności lub wklej jego tekst';
 
   @override
-  String get phoneRecvTorLine => 'Prosto na ten telefon, przez Tor';
+  String get phoneRecvTorLine => 'Prosto na to urządzenie, przez Tor';
 
   @override
   String get phoneRecvOff => 'Wył.';
@@ -20769,7 +20815,8 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get phoneQrHoldHint => 'Skieruj aparat drugiego telefonu na ten kod.';
+  String get phoneQrHoldHint =>
+      'Skieruj aparat drugiego urządzenia na ten kod.';
 
   @override
   String get phoneQrReplyShowing =>
@@ -20777,7 +20824,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get phoneQrAimAnswer =>
-      'Skieruj aparat na kod odpowiedzi na drugim telefonie.';
+      'Skieruj aparat na kod odpowiedzi na drugim urządzeniu.';
 
   @override
   String get phoneSendSearchHint => 'Nazwa, adres lub link';
@@ -20804,7 +20851,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get phoneSendInPerson => 'Osobiście';
 
   @override
-  String get phoneSendInPersonSub => 'Pokaż kod telefonowi obok';
+  String get phoneSendInPersonSub => 'Pokaż kod urządzeniu obok';
 
   @override
   String get phoneSendWithFile => 'Plikiem';
@@ -20863,14 +20910,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get phoneQrDoneAnswerRead => 'Odczytano odpowiedź';
 
   @override
-  String get phoneQrDoneCodeRead => 'Ten telefon zeskanował kod płacącego';
+  String get phoneQrDoneCodeRead => 'To urządzenie zeskanowało kod płacącego';
 
   @override
   String get phoneQrDoneAnswerSeen => 'Płacący zeskanował kod odpowiedzi';
 
   @override
   String get phoneQrDoneFinishes =>
-      'Zakończy się samo. Możesz schować telefon.';
+      'Zakończy się samo. Możesz schować urządzenie.';
 
   @override
   String get phoneProgWaitingAnswer => 'Czeka, aż portfel odbiorcy odpowie';
@@ -21237,7 +21284,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get phoneBackupReminderText =>
-      'Fraza odzyskiwania nie jest zapisana. Bez niej zgubiony telefon oznacza utracony portfel.';
+      'Fraza odzyskiwania nie jest zapisana. Bez niej zgubione urządzenie oznacza utracony portfel.';
 
   @override
   String get phoneBackupReminderAction => 'Zapisz teraz';
@@ -22066,11 +22113,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get phoneSettingsPayOffBody =>
-      'Każdy, kto trzyma ten telefon, gdy portfel jest odblokowany, może wysłać Twoje EPIC. Odblokowanie nadal wymaga PIN-u.';
+      'Każdy, kto trzyma to urządzenie, gdy portfel jest odblokowany, może wysłać Twoje EPIC. Odblokowanie nadal wymaga PIN-u.';
 
   @override
   String get phoneSettingsPayOffBodyPassphrase =>
-      'Każdy, kto trzyma ten telefon, gdy portfel jest odblokowany, może wysłać Twoje EPIC. Odblokowanie nadal wymaga hasła.';
+      'Każdy, kto trzyma to urządzenie, gdy portfel jest odblokowany, może wysłać Twoje EPIC. Odblokowanie nadal wymaga hasła.';
 
   @override
   String get phoneSettingsPayOffKeep => 'Nadal pytaj';
@@ -22167,11 +22214,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deskLinkSetupStepLink => 'Połączenie';
 
   @override
-  String get phoneLinkSetupStepPin => 'Wybierz PIN dla tego telefonu';
+  String get phoneLinkSetupStepPin => 'Wybierz PIN dla tego urządzenia';
 
   @override
   String get phoneLinkSetupPinNote =>
-      'Odblokowuje ten portfel na tym telefonie.';
+      'Odblokowuje ten portfel na tym urządzeniu.';
 
   @override
   String get sendWaitNotificationTitle => 'Czekam na odpowiedź do płatności';
@@ -22286,4 +22333,20 @@ class AppLocalizationsPl extends AppLocalizations {
   String deskInvNoticeSendDeclinedNote(String note) {
     return 'Notatka odbiorcy: „$note”. Monety wróciły do salda.';
   }
+
+  @override
+  String get phoneStepPaidScan => 'Zeskanuj kod faktury';
+
+  @override
+  String get phoneQrDonePayerScanned => 'Płacący zeskanował ten kod';
+
+  @override
+  String get phoneQrDoneRequestRead => 'To urządzenie zeskanowało kod faktury';
+
+  @override
+  String get phoneQrDoneRecipientScanned =>
+      'Odbiorca zeskanował kod odpowiedzi';
+
+  @override
+  String get phoneStepRequestShow => 'Pokaż kod faktury';
 }

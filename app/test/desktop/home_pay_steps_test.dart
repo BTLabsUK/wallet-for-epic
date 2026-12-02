@@ -9,9 +9,10 @@ import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/desktop/widgets/pay_steps.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/tips.dart';
 
 final _l = englishStrings;
 
@@ -102,7 +103,7 @@ void main() {
     // No slate jargon on a screen (#06): what it waits for, the relay's host on hover.
     expect(find.textContaining('S1'), findsNothing);
     expect(find.text('Waiting for Alice’s wallet'), findsOneWidget);
-    expect(find.byTooltip('epicbox.example.org'), findsOneWidget);
+    expect(byTip('epicbox.example.org'), findsOneWidget);
     expect(find.textContaining('closed'), findsNothing, reason: 'never "receives while closed"');
   });
 

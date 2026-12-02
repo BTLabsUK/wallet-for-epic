@@ -3,7 +3,7 @@
 /// both wallets finish, driven by the real transaction ([sendTrackerAt]).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../l10n.dart';
 import '../wallet_service.dart';

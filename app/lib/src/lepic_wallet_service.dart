@@ -3400,17 +3400,54 @@ class LepicWalletSession
           options: _heldOnly,
         );
         logInfo('invoices', 'request file paid');
+        await _keepRequestAnswer(paid.slateId, paid.json);
         return PaidRequestFile(txId: paid.txId, slateId: paid.slateId, amount: paid.amount, fee: paid.fee, json: paid.json);
       });
 
-  /// A request as a file for anyone (I1), kept as an issued invoice waiting for its payer.
-  Future<Slate> _issueFile({required BigInt amount, String? message}) => _nodeGuard('request file', () async {
+  /// Keeps the answer to a paid request ([Meta.requestAnswers]): LEPIC keeps no copy to hand
+  /// out, and whoever asked may need it shown again. Drops the answers of payments that no
+  /// longer wait.
+  Future<void> _keepRequestAnswer(String slateId, String json) async {
+    try {
+      final waiting = {
+        for (final d in await _wallet.transactions())
+          if (d.slateId case final id? when d.status == lepic.TxStatus.sent && d.direction == lepic.TxDirection.outgoing) id,
+      };
+      await _history.putRequestAnswer(slateId, json, waiting: waiting);
+    } on Object catch (error) {
+      // The payment stands; only showing its answer again later is lost.
+      logWarn('invoices', 'could not keep a request answer: ${error.runtimeType}');
+    }
+  }
+
+  @override
+  Future<String?> requestAnswer({required String slateId}) => _guard(() async {
+    final json = _history.requestAnswer(slateId);
+    if (json == null) return null;
+    for (final d in await _wallet.transactions()) {
+      if (d.slateId != slateId || d.direction != lepic.TxDirection.outgoing) continue;
+      final entry = lepicTxEntry(d, sending: _sending > 0, posting: _posting(d));
+      return entry.status == TxStatus.awaitingRecipient ? json : null;
+    }
+    return null;
+  });
+
+  @override
+  Future<String?> requestFile({required String slateId}) => _guard(() async {
+    final json = _history.requestFile(slateId);
+    if (json == null) return null;
+    return (await issuedInvoice(slateId: slateId))?.withdrawable == true ? json : null;
+  });
+
+  /// A request as a file for anyone (I1), kept as an issued invoice waiting for its payer,
+  /// with its text, to save or show again while it waits.
+  Future<Slate> _issueFile({required BigInt amount, String? message, RequestShared? shared}) => _nodeGuard('request file', () async {
     if (amount <= BigInt.zero) {
       throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'the amount must be above zero');
     }
     final slate = await _wallet.issueInvoiceSlate(amount: amount, message: cutMessage(message));
     try {
-      await _history.putIssuedInvoice(slate.slateId);
+      await _history.putIssuedInvoice(slate.slateId, shared: shared, json: slate.json);
     } on WalletError catch (error) {
       // The file is made; only the app's view of it is lost. The sweep ends it.
       logWarn('invoices', 'could not record an issued invoice: ${error.kind.name}');
@@ -3607,7 +3644,7 @@ class LepicWalletSession
       ...live,
       for (final t in _history.transactions(live))
         if (t.source != TxSource.wallet && t.isRequest) t,
-    ], _history.issuedInvoiceState);
+    ], _history.issuedInvoiceState, shared: _history.requestShared);
     return [
       for (final r in requests)
         if (r.txId case final id?) r.withPairing(await _contactOfTx(id)) else r,
@@ -5156,7 +5193,8 @@ class _LepicPairing implements PairingApi {
       _s._issueToContact(contactId: id, amount: amount, message: message);
 
   @override
-  Future<Slate> requestFile({required BigInt amount, String? message}) => _s._issueFile(amount: amount, message: message);
+  Future<Slate> requestFile({required BigInt amount, String? message, RequestShared? shared}) =>
+      _s._issueFile(amount: amount, message: message, shared: shared);
 
   @override
   Future<String> sealSlate({required String id, required String slateJson}) => _call(() async {

@@ -18,7 +18,7 @@ import 'package:epic_wallet/src/ui/kit/kit_kv.dart' show KitKvRow;
 import 'package:epic_wallet/src/ui/tx_details_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -104,7 +104,7 @@ Future<ProviderContainer> _phone(WidgetTester tester, FakeWalletSession session,
         sessionProvider.overrideWith(() => _Open(session)),
       ],
       child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: TxDetailsScreen(txKey: txKey),
       ),

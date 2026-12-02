@@ -10,7 +10,7 @@
   "deskE1ErrSavedTx": "不是付款文件。",
   "deskE1ErrWalletTooNew": "由更新版本的应用创建。请更新后打开此钱包。",
   "deskE1PaymentStopped": "付款已停止。未广播任何内容。",
-  "deskE1SameCodeTwice": "两部手机用同一个代码作了回复。",
+  "deskE1SameCodeTwice": "两台设备用同一个代码作了回复。",
   "deskE1ShowNewCode": "显示新代码",
   "deskE1Sealed": "已用 epic1 密封",
   "deskE1SpokenSealed": "{row}，已用 epic1 密封",

@@ -477,6 +477,12 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
       _inner.payRequestFile(slateJson: slateJson, amount: amount);
 
   @override
+  Future<String?> requestAnswer({required String slateId}) => _inner.requestAnswer(slateId: slateId);
+
+  @override
+  Future<String?> requestFile({required String slateId}) => _inner.requestFile(slateId: slateId);
+
+  @override
   Future<PaidInvoice> resendInvoiceReply({required String slateId}) =>
       _inner.resendInvoiceReply(slateId: slateId);
 

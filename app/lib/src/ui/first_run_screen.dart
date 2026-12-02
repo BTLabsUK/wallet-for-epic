@@ -2,7 +2,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../advanced.dart';
@@ -624,7 +624,6 @@ class _FirstRunScreenState extends ConsumerState<FirstRunScreen> {
         if (!didPop) _backFromPin();
       },
       child: SlotScaffold(
-        mesh: true,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 600), child: body),

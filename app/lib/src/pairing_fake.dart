@@ -1118,7 +1118,7 @@ class FakePairing implements PairingApi {
   }
 
   @override
-  Future<Slate> requestFile({required BigInt amount, String? message}) async {
+  Future<Slate> requestFile({required BigInt amount, String? message, RequestShared? shared}) async {
     _require('requestFile');
     final s = session;
     if (s == null) throw pairingUnsupported('requestFile');
@@ -1126,7 +1126,7 @@ class FakePairing implements PairingApi {
       throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'the amount must be above zero');
     }
     calls.add('requestFile');
-    final issued = await s.issueRequestFile(amount: amount, message: message);
+    final issued = await s.issueRequestFile(amount: amount, message: message, shared: shared);
     final json = jsonEncode({'fake_invoice': issued.slateId, 'amount': '$amount', 'message': ?message});
     // Read back as a request, the way LEPIC's inspect reads an I1.
     s.node?.slateInfos[json] = SlateInfo(
@@ -1136,6 +1136,7 @@ class FakePairing implements PairingApi {
       stage: SlateStage.request,
       messages: [if (issued.message case final m?) SlateMessage(role: SlateRole.receiver, text: m)],
     );
+    s.requestFileTexts[issued.slateId] = json;
     return Slate(slateId: issued.slateId, json: json);
   }
 

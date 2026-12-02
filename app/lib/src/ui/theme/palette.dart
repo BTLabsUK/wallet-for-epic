@@ -55,7 +55,6 @@ abstract final class PaletteDark {
 
   static const hover = Color(0x0DFFF9F9);
   static const press = Color(0x17FFF9F9);
-  static const grid = Color(0x09FFF9F9);
   static const scrim = Color(0xB8050506);
   static const shadow = Color(0x66000000);
   static const glow = Color(0x52F6D471);
@@ -65,7 +64,6 @@ abstract final class PaletteDark {
   static const wash = Color(0x00F6D471);
   static const hero = Color(0x00000000);
   static const tint = Color(0x00000000);
-  static const dots = Color(0x00000000);
 
   /// Phone redesign roles (HANDOFF 5.1). The desktop does not read these.
   /// [group] the grouped list's panel, [sheet] a bottom sheet, [fill] a field, chip or quiet
@@ -124,7 +122,6 @@ abstract final class PaletteLight {
 
   static const hover = Color(0x0A5A3A12);
   static const press = Color(0x145A3A12);
-  static const grid = Color(0x0A8F5E1F);
   static const scrim = Color(0x66211A11);
   static const shadow = Color(0x245A3A12);
   static const glow = Color(0x298F5E1F);
@@ -136,11 +133,9 @@ abstract final class PaletteLight {
   static const wash = Color(0x66FFD27A);
 
   /// Light only, transparent in dark: [hero] the warm fill the balance frame starts from,
-  /// [tint] the brand tint of an icon tile and a selected navigation item, [dots] the dot
-  /// texture of the page backdrop (off: the paper is plain, as on the Day page).
+  /// [tint] the brand tint of an icon tile and a selected navigation item.
   static const hero = Color(0xFFFFF4DE);
   static const tint = Color(0x1FC98A3E);
-  static const dots = Color(0x00000000);
 
   /// Phone redesign roles, the light twins of the dark set: a white panel and sheet, warm
   /// ink at low alpha for [fill], the warm lines for the hairlines, the AA brown for gold.

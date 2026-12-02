@@ -691,6 +691,16 @@ abstract interface class WalletSession {
   /// [invoicesUnsupported] when [supportsRequestFiles] is false.
   Future<PaidRequestFile> payRequestFile({required String slateJson, required BigInt amount});
 
+  /// The answer [payRequestFile] made for the request [slateId], while its payment still waits
+  /// for whoever asked, so it can be shown again; null once the payment is posted, cancelled
+  /// or expired, and for an answer this wallet did not keep.
+  Future<String?> requestAnswer({required String slateId});
+
+  /// The invoice text of the request for anyone [slateId] this wallet made as a file or a QR
+  /// code, while it waits to be paid, so it can be saved or shown again; null once paid,
+  /// withdrawn or expired, and for a request this wallet did not keep the text of.
+  Future<String?> requestFile({required String slateId});
+
   /// Pairing (RFC 0002): [PairingApi.supported] says whether this core pairs.
   PairingApi get pairing;
 
@@ -3388,6 +3398,24 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
     return paidRequestFiles[info.slateId] = PaidRequestFile(txId: txId, slateId: info.slateId, amount: amount, fee: fee, json: json);
   }
 
+  /// The invoice texts [FakePairing.requestFile] made, by slate id ([requestFile]).
+  final Map<String, String> requestFileTexts = {};
+
+  @override
+  Future<String?> requestFile({required String slateId}) async {
+    final json = requestFileTexts[slateId];
+    if (json == null) return null;
+    return (await issuedInvoice(slateId: slateId))?.withdrawable == true ? json : null;
+  }
+
+  @override
+  Future<String?> requestAnswer({required String slateId}) async {
+    final paid = paidRequestFiles[slateId];
+    if (paid == null) return null;
+    final tx = transactionsValue.where((t) => t.slateId == slateId && t.kind == TxKind.sent).firstOrNull;
+    return tx?.status == TxStatus.awaitingRecipient ? paid.json : null;
+  }
+
   /// Finishes the answer to the request [slateId], as LEPIC refuses one it no longer waits for.
   Future<TxEntry> _finishRequest(String slateId) async {
     final issued = _request(slateId);
@@ -3606,7 +3634,7 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
       StreamController<IssuerEvent>.broadcast();
 
   List<IssuedInvoice> _requests() =>
-      requestsOf(transactionsValue, invoiceHistory.issuedInvoiceState);
+      requestsOf(transactionsValue, invoiceHistory.issuedInvoiceState, shared: invoiceHistory.requestShared);
 
   IssuedInvoice? _request(String slateId) =>
       _requests().where((i) => i.slateId == slateId).firstOrNull;
@@ -3705,7 +3733,7 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
 
   /// A request kept as a file ([FakePairing.requestFile]): an incoming invoice waiting for
   /// its payer, with no address to send it to.
-  Future<IssuedInvoice> issueRequestFile({required BigInt amount, String? message}) async {
+  Future<IssuedInvoice> issueRequestFile({required BigInt amount, String? message, RequestShared? shared}) async {
     _requireInvoices('requestFile');
     final text = cutMessage(message);
     issuedRequests.add((amount: amount, to: '', message: text));
@@ -3726,7 +3754,7 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
         flow: TxFlow.invoice,
       ),
     );
-    await invoiceHistory.putIssuedInvoice(slateId);
+    await invoiceHistory.putIssuedInvoice(slateId, shared: shared);
     return _requireIssued(slateId);
   }
 

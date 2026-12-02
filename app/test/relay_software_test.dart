@@ -8,12 +8,12 @@ import 'dart:typed_data';
 
 import 'package:epic_wallet/l10n/app_localizations.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
-import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/l10n.dart' show appLocalizationsDelegates, englishStrings;
 import 'package:epic_wallet/src/net/http.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/relay_software.dart';
 import 'package:epic_wallet/src/ui/status.dart' show EpicboxState, epicboxStatusWords;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -183,7 +183,7 @@ void main() {
       late ({String label, String detail})? words;
       await tester.pumpWidget(
         MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Builder(
             builder: (context) {

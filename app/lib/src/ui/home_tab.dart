@@ -8,7 +8,9 @@
 /// and notices; this widget only draws.
 library;
 
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../advanced.dart' show NetworkMode;
@@ -17,18 +19,23 @@ import '../amount.dart';
 import '../errors.dart';
 import '../l10n.dart';
 import '../models.dart';
+import '../pairing_providers.dart' show invoicesShownProvider, pairingSupportedProvider;
+import '../payment_prefs.dart';
 import '../providers.dart';
 import '../recent_activity.dart';
 import '../restore_scan.dart';
 import '../settings.dart';
+import '../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../trust_ids.dart';
 import '../devices/phone_devices.dart' show watchHistory;
+import 'adaptive.dart';
 import 'common.dart';
 import 'home_screen.dart' show homeCardGap;
 import 'home_change.dart';
 import 'home_slot.dart';
 import 'home_status.dart' show showConnectionsSheet;
 import 'home_value_line.dart';
+import 'invoice_request_screen.dart' show InvoiceRequestScreen;
 import 'net_view.dart';
 import 'network_mode_text.dart' show networkModeName;
 import 'kit/kit_button.dart';
@@ -57,11 +64,25 @@ const Key homeFigureKey = ValueKey('home-figure');
 /// The key of Home's pill, for tests.
 const Key homePillKey = ValueKey('home-pill');
 
+/// The keys of the action grid and of its Request and Scan buttons, for tests.
+const Key homeActionsKey = ValueKey('home-actions');
+const Key homeRequestKey = ValueKey('home-request');
+const Key homeScanKey = ValueKey('home-scan');
+
 /// Home: the first tab of the shell. [onRefresh] is the pull-to-refresh the shell runs.
+///
+/// By the window's width (docs/design/adaptive-layout.md): a phone gets the page as drawn; a
+/// wider window loses the header (the side rail has the logo and the connection) and gets a
+/// band, the balance beside the action grid (under it where the labels would not fit), over
+/// the lists; where the shell splits its body the balance and the cards are the first pane,
+/// the grid and Recent the second.
 class HomeTab extends ConsumerWidget {
-  const HomeTab({super.key, required this.onRefresh});
+  const HomeTab({super.key, required this.onRefresh, this.onScan});
 
   final Future<void> Function() onRefresh;
+
+  /// Opens the scanner, for the action grid's Scan button; without it the grid has none.
+  final VoidCallback? onScan;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -84,74 +105,217 @@ class HomeTab extends ConsumerWidget {
         scan.error == null &&
         !home.hasError;
     final t = context.tokens;
-    return SafeArea(
+    final cards = <Widget>[
+      // A message from BT Labs: above the cards, until dismissed. No space is kept when
+      // nothing is live.
+      if (announcement != null) ...[
+        KitGroup(
+          key: const ValueKey('home-announcement'),
+          children: [AnnouncementToast(announcement, swipeToDismiss: true)],
+        ),
+        const SizedBox(height: homeCardGap),
+      ],
+      // The cards carry the gutter themselves.
+      const HomeSlot(),
+      // Passing cards: in the page under the slot's notices, at their margins and width, so a
+      // card is never over the logo or the pill.
+      const NoticeLane(gap: homeCardGap),
+      // An unfinished restore: its own card, with the scan in it.
+      if (restoreUnfinished || importOffer)
+        const Padding(padding: EdgeInsets.fromLTRB(Kit.gutter, 0, Kit.gutter, homeCardGap), child: RestoreCard())
+      else if (scan.running || scan.error != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Kit.gutter, 0, Kit.gutter, homeCardGap),
+          child: Container(
+            padding: const EdgeInsets.all(Kit.gutter),
+            decoration: BoxDecoration(color: t.group, borderRadius: BorderRadius.circular(Kit.rGroup)),
+            child: ScanProgressView(scan: scan),
+          ),
+        ),
+      // The recovery phrase reminder is a notice (the shell), not a card.
+      if (home.hasError && !home.isLoading)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Kit.gutter, 0, Kit.gutter, homeCardGap),
+          child: ErrorText(describeError(l, home.error!)),
+        ),
+    ];
+    final recentList = _Recent(loaded: data != null, recent: recent, fresh: fresh);
+    Widget balance([Widget? actions]) => _Balance(summary: data?.summary, transactions: transactions, actions: actions);
+    // One scrolling page: [top], then [list]. Pull to refresh works on a short list too.
+    // [fill] stands in for [list] where the list is made to the room under [top].
+    Widget page(Widget top, List<Widget> list, {double maxWidth = contentMaxWidth, Widget? fill}) => RefreshIndicator(
+      onRefresh: onRefresh,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(child: top),
+              SliverPadding(padding: const EdgeInsets.only(bottom: _pageBottom), sliver: fill ?? SliverList.list(children: list)),
+            ],
+          ),
+        ),
+      ),
+    );
+    // A page under the lane for a passing card: the card shows there while its place in the
+    // page is scrolled out of view, or when a finger is on the page (the page keeps its rows
+    // where they are).
+    Widget lanePage(Widget page, {bool header = false}) => SafeArea(
       bottom: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const _HomeHeader(),
-          // A passing card while its place in the page is scrolled out of view, or when a
-          // finger is on the page (the page keeps its rows where they are).
-          const NoticeLane.header(gap: homeCardGap),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: onRefresh,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 600),
-                  child: CustomScrollView(
-                    // Pull to refresh works on a short list too.
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      SliverToBoxAdapter(child: _Balance(summary: data?.summary, transactions: transactions)),
-                      SliverPadding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        sliver: SliverList.list(
-                          children: [
-                            // A message from BT Labs: above the cards, until dismissed. No
-                            // space is kept when nothing is live.
-                            if (announcement != null) ...[
-                              KitGroup(
-                                key: const ValueKey('home-announcement'),
-                                children: [AnnouncementToast(announcement, swipeToDismiss: true)],
-                              ),
-                              const SizedBox(height: homeCardGap),
-                            ],
-                            // The cards carry the gutter themselves.
-                            const HomeSlot(),
-                            // Passing cards: in the page under the slot's notices, at their
-                            // margins and width, so a card is never over the logo or the pill.
-                            const NoticeLane(gap: homeCardGap),
-                            // An unfinished restore: its own card, with the scan in it.
-                            if (restoreUnfinished || importOffer)
-                              const Padding(padding: EdgeInsets.fromLTRB(Kit.gutter, 0, Kit.gutter, homeCardGap), child: RestoreCard())
-                            else if (scan.running || scan.error != null)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(Kit.gutter, 0, Kit.gutter, homeCardGap),
-                                child: Container(
-                                  padding: const EdgeInsets.all(Kit.gutter),
-                                  decoration: BoxDecoration(color: t.group, borderRadius: BorderRadius.circular(Kit.rGroup)),
-                                  child: ScanProgressView(scan: scan),
-                                ),
-                              ),
-                            // The recovery phrase reminder is a notice (the shell), not a card.
-                            if (home.hasError && !home.isLoading)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(Kit.gutter, 0, Kit.gutter, homeCardGap),
-                                child: ErrorText(describeError(l, home.error!)),
-                              ),
-                            _Recent(loaded: data != null, recent: recent, fresh: fresh),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+        children: [if (header) const _HomeHeader(), const NoticeLane.header(gap: homeCardGap), Expanded(child: page)],
       ),
+    );
+    if (WidthClass.of(context) == WidthClass.compact) {
+      return lanePage(page(balance(Row(children: _sendReceive(context))), [...cards, recentList]), header: true);
+    }
+    final grid = _ActionGrid(onScan: onScan);
+    // With no header above, the page starts a little lower.
+    Widget top(Widget child, {double by = _wideTop}) => Padding(padding: EdgeInsets.only(top: by), child: child);
+    // Two panes, each a page of its own. A pane keeps its own safe area: only its outer edges
+    // have one.
+    final split = PaneSplit.of(context);
+    if (split != null) {
+      // Side by side the grid stands level with the balance; under a fold it starts its pane.
+      final gridTop = split.axis == Axis.horizontal ? _wideTop + _gridTop : _wideTop;
+      // Recent has a pane to fill: the rows that fit under the grid without scrolling, never
+      // fewer than on a phone. Its heading takes about a row's height.
+      final filled = SliverLayoutBuilder(
+        builder: (context, box) {
+          final row = MediaQuery.textScalerOf(context).scale(_recentRowExtent);
+          final room = box.viewportMainAxisExtent - box.precedingScrollExtent - _pageBottom - MediaQuery.paddingOf(context).bottom;
+          final rows = math.max(recentActivityCount, (room / row).floor() - 1);
+          return SliverToBoxAdapter(
+            child: _Recent(loaded: data != null, recent: pendingFirst(transactions).take(rows).toList(), fresh: fresh),
+          );
+        },
+      );
+      return SplitPanes(
+        first: lanePage(page(top(balance()), cards)),
+        second: SafeArea(
+          bottom: false,
+          child: page(top(Padding(padding: const EdgeInsets.symmetric(horizontal: Kit.gutter), child: grid), by: gridTop), const [], fill: filled),
+        ),
+      );
+    }
+    // One pane: the band, then the lists at the band's width. The grid stands beside the
+    // balance while both have room, the grid for its labels in full and the balance for its
+    // figure; else under it, as the two buttons do on a phone.
+    final band = LayoutBuilder(
+      builder: (context, box) {
+        final gridMin = _ActionGrid.minWidth(context);
+        final gridMax = box.maxWidth - Kit.gutter - _balanceMinWidth;
+        if (gridMax < gridMin) return top(balance(grid));
+        return top(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: balance()),
+              Padding(
+                padding: const EdgeInsetsDirectional.only(top: _gridTop, end: Kit.gutter),
+                child: SizedBox(width: (box.maxWidth / 2 - Kit.gutter).clamp(gridMin, gridMax), child: grid),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    return lanePage(page(band, [...cards, recentList], maxWidth: _bandMaxWidth));
+  }
+}
+
+/// The widest the band and the lists under it get in one pane.
+const double _bandMaxWidth = 840;
+
+/// The narrowest the balance block stands beside the grid, its gutters counted: a narrow
+/// phone's width, where the figure still shows at its size.
+const double _balanceMinWidth = 320;
+
+/// Above the first thing on a page that has no header.
+const double _wideTop = 12;
+
+/// From there to the action grid beside the balance: its first row level with the figure.
+const double _gridTop = 28;
+
+/// Under the last thing on a page.
+const double _pageBottom = 16;
+
+/// The height of a Recent row at the standard text size.
+const double _recentRowExtent = 62;
+
+/// One of Home's actions: a quiet button that takes its share of a row. It stands on the
+/// ground where the hex is strongest, so it is filled like a card ([KitButton.onGround]).
+Widget _action(String label, IconData icon, VoidCallback onPressed, {String? id, Key? key}) => Expanded(
+  child: KitButton(key: key, label: label, icon: icon, kind: KitButtonKind.quiet, onPressed: onPressed, semanticsId: id, onGround: true),
+);
+
+/// Send and Receive, two equal quiet buttons in a row: neither is more urgent than the other.
+List<Widget> _sendReceive(BuildContext context) => [
+  _action(context.l10n.homeSendButton, KitIcons.send, () => showShellFlow(context, ShellFlow.send), id: TrustIds.tabSend),
+  const SizedBox(width: 10),
+  _action(context.l10n.homeReceiveButton, KitIcons.receive, () => showShellFlow(context, ShellFlow.receive), id: TrustIds.tabReceive),
+];
+
+/// Home's actions on a window wider than a phone: Send and Receive, and under them Request and
+/// Scan. Request shows where Receive has a row that opens a new invoice; Scan shows when the
+/// shell gives [onScan]. One button alone takes its row; with neither there is one row.
+class _ActionGrid extends ConsumerWidget {
+  const _ActionGrid({required this.onScan});
+
+  final VoidCallback? onScan;
+
+  /// The narrowest the grid shows every label in full, in [context]'s language and text size:
+  /// two buttons and the 10 between them, each its widest label, the 20 icon, the 8 after it
+  /// and the button's 20 at each side.
+  static double minWidth(BuildContext context) {
+    final l = context.l10n;
+    final painter = TextPainter(textDirection: Directionality.of(context), textScaler: MediaQuery.textScalerOf(context), maxLines: 1);
+    var widest = 0.0;
+    for (final label in [l.homeSendButton, l.homeReceiveButton, l.deskOvRequest, l.phoneTabScan]) {
+      painter
+        ..text = TextSpan(text: label, style: KitType.button.copyWith(fontWeight: FontWeight.w600))
+        ..layout();
+      widest = math.max(widest, painter.width);
+    }
+    painter.dispose();
+    return 2 * (widest.ceilToDouble() + 68) + 10;
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final onScan = this.onScan;
+    // As Receive decides its row (receive_screen.dart): the wallet makes invoices, or Epicbox
+    // is on with an address and no epic1 link, whose own row asks in another way.
+    final payments =
+        ref.watch(appSettingsProvider.select((s) => s.value?.payments)) ??
+        (ref.watch(phonePaymentsProvider) ? PaymentPrefs.phoneDefaults : PaymentPrefs.defaults);
+    final request =
+        (ref.watch(invoicesShownProvider) && ref.watch(pairingSupportedProvider)) ||
+        (payments.epicbox &&
+            !ref.watch(hostSettingsProvider.select((h) => h.epicboxServers.isEmpty)) &&
+            ref.watch(addressProvider).hasValue &&
+            !(ref.watch(epic1OnProvider) && ref.watch(epic1PublicProvider).value != null));
+    final more = [
+      if (request)
+        _action(
+          l.deskOvRequest,
+          KitIcons.invoice,
+          () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const InvoiceRequestScreen())),
+          key: homeRequestKey,
+        ),
+      if (request && onScan != null) const SizedBox(width: 10),
+      if (onScan != null) _action(l.phoneTabScan, KitIcons.scan, onScan, key: homeScanKey),
+    ];
+    return Column(
+      key: homeActionsKey,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(children: _sendReceive(context)),
+        if (more.isNotEmpty) ...[const SizedBox(height: 10), Row(children: more)],
+      ],
     );
   }
 }
@@ -166,13 +330,7 @@ class _HomeHeader extends ConsumerWidget {
     final status = watchWalletStatus(ref);
     final mode = ref.watch(networkModeProvider);
     final state = netHealth(mode, status);
-    final label = switch (state) {
-      HomeConnection.ready => l.phoneKitReady,
-      HomeConnection.syncing => l.phoneHomeSyncing('${(status.node.percent ?? 0).round()}'),
-      HomeConnection.reconnecting => l.phoneKitReconnecting,
-      HomeConnection.offline => l.phoneHomeOffline,
-      HomeConnection.paused => '',
-    };
+    final label = netHealthLabel(l, state, status);
     // `.bar`: 44 tall at the safe area's top, 16 in; the logo, a spacer, the pill.
     return SizedBox(
       height: 44,
@@ -214,14 +372,18 @@ class _HomeHeader extends ConsumerWidget {
 /// The balance block: the caption with the eye, the figure (what can be spent now) with its
 /// unit, the value line ([HomeValueLine]: a tap swaps it to the price of one EPIC), the chips
 /// for money on its way (the change of open sends in one confirming chip, [openChange]), and
-/// Send and Receive, two equal quiet buttons: neither is more urgent than the other. A tap on the
+/// its buttons ([actions]: on a phone Send and Receive). A tap on the
 /// figure opens the balance sheet. With no balance yet a placeholder holds the figure's place;
 /// with no connection the last known figure shows and the caption says so.
 class _Balance extends ConsumerWidget {
-  const _Balance({required this.summary, required this.transactions});
+  const _Balance({required this.summary, required this.transactions, this.actions});
 
   final WalletSummary? summary;
   final List<TxEntry> transactions;
+
+  /// The buttons under the balance: Send and Receive on a phone, the action grid where it
+  /// stands under the balance. Null where the grid stands beside it or in the other pane.
+  final Widget? actions;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -300,6 +462,7 @@ class _Balance extends ConsumerWidget {
             changeWhen(l, sends, amount: free > BigInt.zero ? epicFor(l, change, unit: false) : null),
             leading: PhoneProgressMark(fraction: changeFraction(sends, target), size: 13),
             info: true,
+            onGround: true,
             onTap: openSheet,
             semanticsLabel: changeWhen(l, sends, amount: free > BigInt.zero ? epicText(l, change) : null),
           ),
@@ -309,6 +472,7 @@ class _Balance extends ConsumerWidget {
           l.phoneHomeArriving(epicFor(l, arriving, unit: false)),
           leading: const PhoneProgressMark(fraction: 2 / 3, size: 13),
           info: true,
+          onGround: true,
           onTap: openSheet,
           semanticsLabel: l.phoneHomeArriving(epicText(l, arriving)),
         ),
@@ -317,6 +481,7 @@ class _Balance extends ConsumerWidget {
           l.phoneHomeInSends(epicFor(l, inSends, unit: false)),
           icon: KitIcons.lock,
           iconSize: 12,
+          onGround: true,
           onTap: openSheet,
           semanticsLabel: l.phoneHomeInSends(epicText(l, inSends)),
         ),
@@ -355,30 +520,7 @@ class _Balance extends ConsumerWidget {
                       padding: const EdgeInsets.only(top: 2),
                       child: Wrap(alignment: WrapAlignment.center, spacing: 8, children: chips),
                     ),
-                  SizedBox(height: chips.isEmpty ? 24 : 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: KitButton(
-                          label: l.homeSendButton,
-                          icon: KitIcons.send,
-                          kind: KitButtonKind.quiet,
-                          onPressed: () => showShellFlow(context, ShellFlow.send),
-                          semanticsId: TrustIds.tabSend,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: KitButton(
-                          label: l.homeReceiveButton,
-                          icon: KitIcons.receive,
-                          kind: KitButtonKind.quiet,
-                          onPressed: () => showShellFlow(context, ShellFlow.receive),
-                          semanticsId: TrustIds.tabReceive,
-                        ),
-                      ),
-                    ],
-                  ),
+                  if (actions != null) ...[SizedBox(height: chips.isEmpty ? 24 : 8), actions!],
                 ],
               ),
             ),

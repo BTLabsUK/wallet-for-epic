@@ -8,7 +8,7 @@ library;
 import 'dart:async';
 
 import 'address_view.dart' show HostText;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_info.dart';
@@ -42,6 +42,7 @@ import 'common.dart';
 import 'confirmations_row.dart';
 import 'epic1/epic1_settings.dart';
 import 'language_flag.dart';
+import 'list_detail.dart';
 import 'launch_screen.dart';
 import 'network_menu.dart';
 import 'network_mode_phone.dart';
@@ -185,11 +186,7 @@ Key settingsSectionKey(SettingsSection section) =>
 
 /// Opens [section]'s page over the current route.
 Future<void> openSettingsSection(BuildContext context, SettingsSection section, {bool toNetwork = false, String? backLabel}) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SettingsSectionScreen(section: section, toNetwork: toNetwork, backLabel: backLabel),
-      ),
-    );
+    openDetail(context, (_) => SettingsSectionScreen(section: section, toNetwork: toNetwork, backLabel: backLabel));
 
 /// One group's page: its rows under the group's title, with the actions they need.
 class SettingsSectionScreen extends ConsumerStatefulWidget {

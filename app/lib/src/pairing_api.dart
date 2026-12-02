@@ -228,8 +228,9 @@ abstract interface class PairingApi {
 
   /// A request for [amount] as a payment file, for anyone to pay (an invoice slate, I1): the
   /// payer's wallet signs it and sends a file back, which Receive opens to finish. Kept as an
-  /// issued invoice waiting for its payer.
-  Future<Slate> requestFile({required BigInt amount, String? message});
+  /// issued invoice waiting for its payer. [shared] records how the phone hands it out (an In
+  /// Person code or a file), for Activity's wording; null records nothing.
+  Future<Slate> requestFile({required BigInt amount, String? message, RequestShared? shared});
 
   // Sealed payments (RFC 9).
 
@@ -429,7 +430,8 @@ class NoPairing implements PairingApi {
       throw pairingUnsupported('requestPayment');
 
   @override
-  Future<Slate> requestFile({required BigInt amount, String? message}) async => throw pairingUnsupported('requestFile');
+  Future<Slate> requestFile({required BigInt amount, String? message, RequestShared? shared}) async =>
+      throw pairingUnsupported('requestFile');
 
   @override
   Future<String> sealSlate({required String id, required String slateJson}) async => throw pairingUnsupported('sealSlate');

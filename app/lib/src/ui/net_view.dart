@@ -8,6 +8,7 @@ library;
 import 'package:flutter/widgets.dart';
 
 import '../advanced.dart';
+import '../l10n.dart';
 import 'network_mode_text.dart' show networkModeGlyph;
 import 'status.dart';
 
@@ -36,3 +37,12 @@ HomeConnection netHealth(NetworkMode mode, WalletStatus status) {
   if (node == NodeState.syncing) return HomeConnection.syncing;
   return HomeConnection.ready;
 }
+
+/// The words Home's pill and the rail's status show for [state]; none while paused.
+String netHealthLabel(AppLocalizations l, HomeConnection state, WalletStatus status) => switch (state) {
+  HomeConnection.ready => l.phoneKitReady,
+  HomeConnection.syncing => l.phoneHomeSyncing('${(status.node.percent ?? 0).round()}'),
+  HomeConnection.reconnecting => l.phoneKitReconnecting,
+  HomeConnection.offline => l.phoneHomeOffline,
+  HomeConnection.paused => '',
+};

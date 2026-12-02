@@ -85,7 +85,7 @@ import 'package:epic_wallet/src/ui/network_mode_phone.dart' show networkModeRowK
 import 'package:epic_wallet/src/ui/restore_screen.dart' show RestoreScreen;
 import 'package:epic_wallet/src/ui/launch_screen.dart' show LaunchScreen;
 import 'package:epic_wallet/src/ui/mailbox_resend.dart' show txDetailsResendKey;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

@@ -10,7 +10,7 @@ import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/state_language.dart' show ShownState;
 import 'package:epic_wallet/src/ui/devices/sync_help.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final AppLocalizations _l = lookupAppLocalizations(const Locale('en'));
@@ -21,7 +21,7 @@ Future<void> _pump(WidgetTester tester, Widget child, {double width = 360, bool 
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       theme: desk ? buildDeskTheme(Brightness.dark) : buildWalletTheme(protocolDark, Brightness.dark),
       builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: reducedMotion), child: child!),

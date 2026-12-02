@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
-import 'dart:ui' show PointMode;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
@@ -17,7 +16,8 @@ import '../../log.dart' show logWarn;
 import '../../trust_ids.dart' show TrustId;
 import '../../ui/info_action.dart';
 import '../../ui/kit/kit_icons.dart' show KitIcons;
-import '../../ui/theme/protocol.dart' show CornerTicksPainter, GridFieldPainter;
+import '../../ui/theme/lattice.dart' show HexFade, HexPainter, hexCellDesktop;
+import '../../ui/theme/protocol.dart' show CornerTicksPainter;
 import '../theme/icons.dart';
 import '../../ui/badge.dart';
 import '../../ui/theme/epic1_mark.dart';
@@ -136,20 +136,23 @@ class EPanel extends StatelessWidget {
   }
 }
 
-/// The instrument frame: grid field fading from the top left and corner ticks. Only for the
-/// balance and the brand tiles on the screens that open the app.
+/// The instrument frame: corner ticks, and with [hex] the hex fading from the top left, a
+/// step stronger than the page's. Only for the balance and the brand tiles.
 class ETicked extends StatelessWidget {
-  const ETicked({super.key, required this.child, this.grid = true});
+  const ETicked({super.key, required this.child, this.hex = false});
 
   final Widget child;
-  final bool grid;
+
+  /// The hex field behind [child]: the balance panel's. A small tile has no room for it.
+  final bool hex;
 
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    // Light makes it the hero: a warm fill running to white, the brand edge, the grid and the
+    // Light makes it the hero: a warm fill running to white, the brand edge, the hex and the
     // ticks in the brand brown. Dark keeps the flat panel.
     final hero = c.hero.a != 0;
+    final ink = context.deskHex;
     return Container(
       decoration: BoxDecoration(
         color: hero ? null : c.s1,
@@ -159,7 +162,7 @@ class ETicked extends StatelessWidget {
         boxShadow: c.panelShadow,
       ),
       child: CustomPaint(
-        painter: grid ? GridFieldPainter(hero ? c.tick.withValues(alpha: 0.12) : c.grid.withValues(alpha: c.grid.a * 2.2)) : null,
+        painter: hex ? HexPainter(color: ink.withValues(alpha: ink.a * 1.5), cell: hexCellDesktop.u, fade: HexFade.corner) : null,
         foregroundPainter: hero ? CornerTicksPainter(c.tick, length: 12.u, width: 2) : CornerTicksPainter(c.tick),
         child: child,
       ),
@@ -167,10 +170,11 @@ class ETicked extends StatelessWidget {
   }
 }
 
-/// The page area's backdrop behind every desktop screen: the window colour with a warm
+/// The page area's backdrop behind every desktop screen: the window colour, in light a warm
 /// brand wash ([DeskColors.wash]) rising behind the top of the content, where the title and
-/// the balance sit, gone before the page's foot and at the window's edges. One gradient, no
-/// blur, drawn once; in dark the wash is transparent and the child is returned as it is.
+/// the balance sit, gone before the page's foot and at the window's edges, and over it the
+/// hex. One gradient and one set of lines, no blur, drawn once on a layer of their own: the
+/// page scrolls over them.
 class DeskBackdrop extends StatelessWidget {
   const DeskBackdrop({super.key, required this.child});
 
@@ -179,7 +183,6 @@ class DeskBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    if (c.wash.a == 0) return child;
     return Stack(
       fit: StackFit.passthrough,
       children: [
@@ -188,17 +191,20 @@ class DeskBackdrop extends StatelessWidget {
             child: ExcludeSemantics(
               child: RepaintBoundary(
                 child: CustomPaint(
-                  painter: c.dots.a == 0 ? null : _PageDots(c.dots, step: 22.u, radius: 1.u),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: const Alignment(0.55, -0.4),
-                        radius: 1.15,
-                        colors: [c.wash, c.wash.withValues(alpha: c.wash.a * 0.5), c.wash.withValues(alpha: 0)],
-                        stops: const [0, 0.42, 1],
-                      ),
-                    ),
-                  ),
+                  foregroundPainter: HexPainter(color: context.deskHex, cell: hexCellDesktop.u, fade: HexFade.out),
+                  // Dark has no wash: the window stays flat under the hex.
+                  child: c.wash.a == 0
+                      ? null
+                      : DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: RadialGradient(
+                              center: const Alignment(0.55, -0.4),
+                              radius: 1.15,
+                              colors: [c.wash, c.wash.withValues(alpha: c.wash.a * 0.5), c.wash.withValues(alpha: 0)],
+                              stops: const [0, 0.42, 1],
+                            ),
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -208,30 +214,6 @@ class DeskBackdrop extends StatelessWidget {
       ],
     );
   }
-}
-
-/// The page backdrop's texture: a dot at every [step], drawn once as one set of points.
-class _PageDots extends CustomPainter {
-  const _PageDots(this.color, {required this.step, required this.radius});
-
-  final Color color;
-  final double step, radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..color = color
-      ..strokeWidth = radius * 2
-      ..strokeCap = StrokeCap.round;
-    final pts = <Offset>[
-      for (var y = step / 2; y < size.height; y += step)
-        for (var x = step / 2; x < size.width; x += step) Offset(x, y),
-    ];
-    canvas.drawPoints(PointMode.points, pts, p);
-  }
-
-  @override
-  bool shouldRepaint(_PageDots old) => old.color != color || old.step != step || old.radius != radius;
 }
 
 /// The gold corner ticks of the page's object: the card that leads the main column, the thing

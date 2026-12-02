@@ -2,7 +2,7 @@
 /// What the phone's epic1 screens share: the stop for an epic1 thing while epic1 is off.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n.dart';
 import '../../models.dart' show Contact, PairingRecord;

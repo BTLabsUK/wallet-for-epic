@@ -4,7 +4,7 @@
 /// the payee's claims: plain text in a quoted block, never a contact's or a title's style.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../l10n.dart';
 import '../scan/scan_checks.dart' show CodeOrigin;

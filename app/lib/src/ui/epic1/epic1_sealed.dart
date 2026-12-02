@@ -4,7 +4,7 @@
 /// whenever the payment is sealed, whether epic1 is on or not.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n.dart';
 import '../badge.dart';

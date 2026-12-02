@@ -93,7 +93,7 @@ final List<(String, _Start, _Visit)> _framesReceive = [
     for (final c in '25'.split('')) {
       await t.tap(find.descendant(of: find.byType(KitKeypad), matching: find.text(c)));
     }
-    await t.tapText(t.l.phonePayAddNote);
+    await t.tapText(t.l.phonePayId);
     await t.enter(t.l.requestMessageLabel, 'Dinner');
     await t.tapText(t.l.commonDone);
     await t.shot('fr-Receive-2-Ask');
@@ -113,7 +113,7 @@ final List<(String, _Start, _Visit)> _framesReceive = [
     for (final c in '25'.split('')) {
       await t.tap(find.descendant(of: find.byType(KitKeypad), matching: find.text(c)));
     }
-    await t.tapText(t.l.phonePayAddNote);
+    await t.tapText(t.l.phonePayId);
     await t.enter(t.l.requestMessageLabel, 'Dinner');
     await t.tapText(t.l.commonDone);
     // The default route (a phone with a camera): the request page with its code shown.

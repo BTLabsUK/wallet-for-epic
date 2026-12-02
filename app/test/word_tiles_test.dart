@@ -12,7 +12,7 @@ import 'package:epic_wallet/src/models.dart' show PairingState, SasWord;
 import 'package:epic_wallet/src/sas_table.dart';
 import 'package:epic_wallet/src/ui/pairing/pairing_parts.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart' show buildWalletTheme, protocolDark;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,7 +48,7 @@ Future<void> _phone(WidgetTester tester, Widget child) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: buildWalletTheme(protocolDark, Brightness.dark),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(body: Padding(padding: const EdgeInsets.all(16), child: child)),
     ),

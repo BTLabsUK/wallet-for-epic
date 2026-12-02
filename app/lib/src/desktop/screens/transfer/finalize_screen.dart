@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show Clipboard;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../network_gate.dart' show NetGate;
+import '../../../ui/sent_move.dart';
 import '../../data/api.dart' show DeskWalletApi;
 import '../../data/files.dart';
 import '../../data/net_mode_view.dart';
@@ -14,6 +15,7 @@ import '../../widgets/kit.dart';
 import 'file_panels.dart';
 import '../scan/desk_scan.dart' show DeskPasted, DeskScanned;
 import 'finished_payment.dart' show FinishedNotPostedPanel;
+import 'payment_sent.dart' show DeskSentMoveButton;
 import 'qr_payment.dart';
 import 'tx_files_card.dart' show postedSlateIds;
 
@@ -73,7 +75,7 @@ class FinalizeScreen extends ConsumerStatefulWidget {
   ConsumerState<FinalizeScreen> createState() => _FinalizeScreenState();
 }
 
-class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
+class _FinalizeScreenState extends ConsumerState<FinalizeScreen> with SingleTickerProviderStateMixin {
   bool _busy = false;
   bool _done = false;
   int _txId = 38;
@@ -90,6 +92,35 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
 
   /// The response was finalized before: the wallet gave back a payment posted already.
   bool _before = false;
+
+  /// A finalize that just posted moves on to the payment under Activity, as the Payment sent
+  /// modal does ([SentMove]). Not a result the page was opened on.
+  late final SentMove _move = SentMove(_toActivity, vsync: this);
+
+  void _toActivity() {
+    if (!mounted || !_done || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+    final nav = ref.read(deskNavProvider.notifier);
+    if (ref.read(deskNavProvider).route == DeskRoute.finalize) nav.go(DeskRoute.activity, _txId);
+  }
+
+  /// Finalize another: back to the card.
+  void _another() {
+    _move.posted = false;
+    setState(() => _done = false);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A screen reader reads the result at its own pace: the page stays.
+    _move.enabled = !MediaQuery.accessibleNavigationOf(context);
+  }
+
+  @override
+  void dispose() {
+    _move.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -122,7 +153,7 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
 
   Future<void> _pick() async {
     final files = ref.read(deskFilesProvider);
-    final path = files == null ? 'f0e1d2c3.response' : await files.pickSlate(title: context.l10n.deskFinPickTitle);
+    final path = files == null ? '26-11-30-f0e1d2c3-payment.tx.response' : await files.pickSlate(title: context.l10n.deskFinPickTitle);
     if (path == null || !mounted) return;
     await _finalize((api) => api.finalizeFile(path));
   }
@@ -156,6 +187,7 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
 
   Future<void> _finalize(Future<Tx> Function(DeskWalletApi api) run) async {
     _last = run;
+    _move.posted = false;
     setState(() {
       _busy = true;
       _error = null;
@@ -183,6 +215,10 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
         _before = posted.contains(tx.slateId);
       });
       if (!cold) showEToast(context, _before ? context.l10n.deskTfAlreadyPosted : context.l10n.deskFinPosted, tone: ETone.ok);
+      // Posted: the page has nothing left to do. A new result counts afresh.
+      _move
+        ..again()
+        ..posted = !cold && !tx.notPosted && !tx.posting;
     } on DeskError catch (e) {
       if (mounted) {
         _detail = e;
@@ -242,15 +278,18 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> {
               ],
             )
           : _done
-          ? ResultPanel(
-              title: _before ? l.deskTfAlreadyPosted : l.deskFinPosted,
-              text: _request == null
-                  ? (_before ? l.deskFinPostedBeforeText : l.deskFinPostedText)
-                  : '${l.slateIncomingRequestAnswer(formatEpicL(l, _request!.amount))} ${_before ? l.deskFinPostedBeforeText : l.deskFinPostedText}',
-              actions: [
-                EButton.primary(label: l.deskFinAnother, icon: EIcons.fileUp, onPressed: () => setState(() => _done = false)),
-                EButton(label: l.deskFinViewActivity, onPressed: () => nav.go(DeskRoute.activity, _txId)),
-              ],
+          ? SentMoveScope(
+              move: _move,
+              child: ResultPanel(
+                title: _before ? l.deskTfAlreadyPosted : l.deskFinPosted,
+                text: _request == null
+                    ? (_before ? l.deskFinPostedBeforeText : l.deskFinPostedText)
+                    : '${l.slateIncomingRequestAnswer(formatEpicL(l, _request!.amount))} ${_before ? l.deskFinPostedBeforeText : l.deskFinPostedText}',
+                actions: [
+                  EButton.primary(label: l.deskFinAnother, icon: EIcons.fileUp, onPressed: _another),
+                  DeskSentMoveButton(key: const ValueKey('finalize-activity'), move: _move, label: l.deskFinViewActivity, onPressed: () => nav.go(DeskRoute.activity, _txId)),
+                ],
+              ),
             )
           // Dlg-Finish-file: the card the canvas draws, standing on the page.
           : Align(

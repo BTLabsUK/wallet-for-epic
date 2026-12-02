@@ -15,6 +15,7 @@ import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/invoice_request_screen.dart';
+import 'package:epic_wallet/src/ui/request_qr_screen.dart' show RequestQrScreen;
 import 'package:epic_wallet/src/ui/receive_code.dart' show requestQrCardKey;
 import 'package:epic_wallet/src/ui/invoice_review_screen.dart';
 import 'package:epic_wallet/src/ui/kit/kit_keypad.dart';
@@ -26,7 +27,7 @@ import 'package:epic_wallet/src/ui/tx_details_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:epic_wallet/src/payment_prefs.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -131,7 +132,7 @@ class _Harness {
           walletConfigProvider.overrideWith(() => _Config(config)),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: home,
         ),
@@ -211,7 +212,7 @@ void main() {
       final h = _Harness();
       await h.pump(tester, const InvoiceRequestScreen());
       await _type(tester, '42.5');
-      await tester.tap(find.text(_l.phonePayAddNote));
+      await tester.tap(find.text(_l.phonePayId));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(requestMessageKey), 'Beans');
       await tester.tap(find.text(_l.commonDone));
@@ -235,6 +236,7 @@ void main() {
       final invoices = await h.session.issuedInvoices();
       expect(invoices.single.byFile, isTrue);
       expect(invoices.single.state, IssuedInvoiceState.waiting);
+      expect(invoices.single.shared, RequestShared.file);
     });
 
     testWidgets('its details say Anyone with the file and wait for the answer file', (tester) async {
@@ -244,6 +246,32 @@ void main() {
       await h.pump(tester, TxDetailsScreen(txKey: tx.key));
       expect(find.text(_l.reqToAnyone), findsOneWidget);
       expect(find.byKey(requestFileWaitingKey), findsOneWidget);
+    });
+
+    testWidgets('while it waits, its details save the same file or show its code again; withdrawn, neither', (tester) async {
+      final h = _Harness();
+      final made = await h.session.pairing.requestFile(amount: epic(3));
+      final tx = h.session.transactionsValue.single;
+      await h.pump(tester, TxDetailsScreen(txKey: tx.key));
+      await tester.ensureVisible(find.byKey(issuedSaveFileKey));
+      await tester.tap(find.byKey(issuedSaveFileKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(requestQrCardKey), findsOneWidget);
+      await tester.tap(find.text(_l.commonShare));
+      await tester.pumpAndSettle();
+      expect(h.files.shared.single.json, made.json);
+      // Done goes back to the details it came from.
+      await tester.tap(find.text(_l.commonDone));
+      await tester.pumpAndSettle();
+      expect(find.byKey(issuedShowQrKey), findsOneWidget);
+      await tester.ensureVisible(find.byKey(issuedShowQrKey));
+      await tester.tap(find.byKey(issuedShowQrKey));
+      await tester.pumpAndSettle();
+      expect(tester.widget<RequestQrScreen>(find.byType(RequestQrScreen)).slate.json, made.json);
+      await h.session.withdrawInvoice(slateId: made.slateId);
+      await h.pump(tester, TxDetailsScreen(txKey: tx.key));
+      expect(find.byKey(issuedSaveFileKey), findsNothing);
+      expect(find.byKey(issuedShowQrKey), findsNothing);
     });
   });
 
@@ -266,7 +294,7 @@ void main() {
       expect(paid.amount, epic(12.5), reason: 'the amount shown is the amount signed');
       await tester.tap(find.text(_l.slateSaveToDevice));
       await tester.pumpAndSettle();
-      expect(h.files.saved.single.name, responseFileName('req-file-1'));
+      expect(h.files.saved.single.name, 'from-mail.tx.response');
       expect(h.files.saved.single.json, paid.json);
       // The payment waits for the issuer, as a Sent row.
       final tx = h.session.transactionsValue.singleWhere((t) => t.slateId == 'req-file-1');
@@ -331,7 +359,7 @@ void main() {
       expect(find.text(_l.reqAnswerTitle), findsOneWidget);
       await tester.tap(find.text(_l.slateSaveToDevice));
       await tester.pumpAndSettle();
-      expect(h.files.saved.single.name, sealedFileName('req-file-1'));
+      expect(h.files.saved.single.name, 'from-mail.tx.response');
       expect(h.files.saved.single.json, startsWith('BEGINEPICSEALED'));
     });
 

@@ -43,7 +43,7 @@
   "@deskE1PaymentStopped": {
     "description": "The user stopped a payment before it was sent to the network."
   },
-  "deskE1SameCodeTwice": "Two phones answered with the same code.",
+  "deskE1SameCodeTwice": "Two devices answered with the same code.",
   "@deskE1SameCodeTwice": {
     "description": "Two devices answered one in-person payment code; it is not safe to go on with it."
   },

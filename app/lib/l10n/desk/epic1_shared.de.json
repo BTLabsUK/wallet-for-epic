@@ -10,7 +10,7 @@
   "deskE1ErrSavedTx": "Keine Zahlungsdatei.",
   "deskE1ErrWalletTooNew": "Mit einer neueren App-Version erstellt. Aktualisieren Sie die App, um diese Wallet zu öffnen.",
   "deskE1PaymentStopped": "Zahlung gestoppt. Es wurde nichts übertragen.",
-  "deskE1SameCodeTwice": "Zwei Smartphones haben mit demselben Code geantwortet.",
+  "deskE1SameCodeTwice": "Zwei Geräte haben mit demselben Code geantwortet.",
   "deskE1ShowNewCode": "Neuen Code zeigen",
   "deskE1Sealed": "Mit epic1 versiegelt",
   "deskE1SpokenSealed": "{row}, mit epic1 versiegelt",

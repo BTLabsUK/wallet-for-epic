@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n.dart';
+import '../adaptive.dart';
 import '../theme/tokens.dart';
 import 'kit_support.dart';
 import 'kit_tokens.dart';
@@ -30,7 +31,9 @@ class KitStepStrip extends StatelessWidget {
     final shown = current.clamp(0, n - 1);
     final style = KitType.tag.copyWith(fontSize: 12);
     final texts = [for (var i = 0; i < n; i++) '${i + 1} · ${labels[i]}'];
-    return kitId(
+    // The strip follows the content column on a wide window.
+    return ContentWidth(
+      child: kitId(
       semanticsId,
       Padding(
         padding: const EdgeInsets.fromLTRB(Kit.gutter, 10, Kit.gutter, 0),
@@ -81,6 +84,7 @@ class KitStepStrip extends StatelessWidget {
             return Row(crossAxisAlignment: CrossAxisAlignment.start, children: cells);
           },
         ),
+      ),
       ),
     );
   }

@@ -3,7 +3,7 @@
 /// Amounts to pay are outgoing ("You pay"), never income; requested amounts are not counted.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desk_l10n.dart';

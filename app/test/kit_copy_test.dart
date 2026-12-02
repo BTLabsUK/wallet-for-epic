@@ -2,15 +2,16 @@
 // The phone's copy parts: the pressed control says Copied with a tick for 1.5 s, then goes back;
 // no notice; a screen reader hears it from a live region; the button keeps its width.
 import 'package:epic_wallet/l10n/app_localizations.dart';
-import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/l10n.dart' show appLocalizationsDelegates, englishStrings;
 import 'package:epic_wallet/src/ui/kit/kit_copy.dart';
 import 'package:epic_wallet/src/ui/kit/kit_icons.dart';
 import 'package:epic_wallet/src/ui/notices.dart' show noticeProvider;
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/tips.dart';
 
 final _l = englishStrings;
 
@@ -37,7 +38,7 @@ Future<ProviderContainer> _pump(WidgetTester tester, Widget child, {double textS
       container: container,
       child: MaterialApp(
         theme: buildWalletTheme(protocolDark, Brightness.dark),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child!),
         home: Scaffold(body: Center(child: child)),
@@ -141,12 +142,12 @@ void main() {
       expect(_clip, ['epic1abc']);
       expect(find.byIcon(KitIcons.check), findsOneWidget);
       expect(find.bySemanticsLabel(_l.scanCopied), findsOneWidget);
-      expect(find.byTooltip(_l.scanCopied), findsOneWidget);
+      expect(byTip(_l.scanCopied), findsOneWidget);
       expect(container.read(noticeProvider).isEmpty, isTrue);
       await tester.pump(kitCopiedFor);
       expect(find.byIcon(KitIcons.copy), findsOneWidget);
       expect(find.bySemanticsLabel(_l.commonCopy), findsOneWidget);
-      expect(find.byTooltip(_l.commonCopy), findsOneWidget);
+      expect(byTip(_l.commonCopy), findsOneWidget);
       handle.dispose();
     });
   });

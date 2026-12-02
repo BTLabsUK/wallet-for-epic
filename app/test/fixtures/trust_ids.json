@@ -548,7 +548,7 @@
 {"id": "g4.receive.listening", "screen": "receive", "keys": ["phoneRecvListening"], "driver": false},
 {"id": "g4.receive.ask-back", "screen": "receive", "keys": ["phoneKitBack"], "driver": false, "many": true},
 {"id": "g4.receive.ask-payer", "screen": "receive", "keys": ["phoneRecvFromAnyone"], "driver": false},
-{"id": "g4.receive.ask-note", "screen": "receive", "keys": ["phonePayAddNote"], "driver": false},
+{"id": "g4.receive.ask-note", "screen": "receive", "keys": ["phonePayId"], "driver": false},
 {"id": "g4.receive.ask-submit", "screen": "receive", "keys": ["phoneRecvAskFor"], "driver": false},
 {"id": "g4.receive.ask-anyone-code", "screen": "receive", "keys": ["phoneRecvAnyoneCode"], "driver": false},
 {"id": "g4.receive.ask-anyone-file", "screen": "receive", "keys": ["phoneRecvAnyoneFile"], "driver": false},

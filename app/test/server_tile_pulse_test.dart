@@ -4,7 +4,7 @@
 // motion keeps it still.
 import 'package:epic_wallet/src/ui/motion_switches.dart';
 import 'package:epic_wallet/src/ui/server_tile.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

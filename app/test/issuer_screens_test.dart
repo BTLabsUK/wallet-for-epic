@@ -26,7 +26,7 @@ import 'support/fake_history_files.dart';
 import 'package:epic_wallet/src/ui/tx_details_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -169,7 +169,7 @@ class _Harness {
           walletConfigProvider.overrideWith(() => _Config(config)),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: home,
         ),
@@ -200,7 +200,7 @@ class _Harness {
 
   /// Writes [message] in the note sheet and closes it.
   Future<void> note(WidgetTester tester, String message) async {
-    await tester.tap(find.text(_l.phonePayAddNote));
+    await tester.tap(find.text(_l.phonePayId));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(requestMessageKey), message);
     await tester.tap(find.text(_l.commonDone));
@@ -335,7 +335,7 @@ void main() {
     ) async {
       final h = _Harness();
       await h.pump(tester, const InvoiceRequestScreen(), tall: true);
-      await tester.tap(find.text(_l.phonePayAddNote));
+      await tester.tap(find.text(_l.phonePayId));
       await tester.pumpAndSettle();
       // Three bytes each: 90 of them would be 270.
       await tester.enterText(find.byKey(requestMessageKey), '€' * 85);

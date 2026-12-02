@@ -12,7 +12,7 @@ library;
 import 'dart:math' as math;
 import 'dart:ui' show PathMetric;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../devices/device_model.dart';
 import '../../devices/device_providers.dart';

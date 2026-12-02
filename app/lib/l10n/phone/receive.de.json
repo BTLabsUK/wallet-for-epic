@@ -13,7 +13,7 @@
   "phoneRecvOtherSheetLine": "Für den Fall, dass der Zahler die Adresse dieser Wallet nicht nutzen kann.",
   "phoneRecvInPersonLine": "Code des Zahlers scannen, dann einen Antwortcode zeigen",
   "phoneRecvFileLine": "Zahlungsdatei öffnen oder ihren Text einfügen",
-  "phoneRecvTorLine": "Direkt an dieses Smartphone, über Tor",
+  "phoneRecvTorLine": "Direkt an dieses Gerät, über Tor",
   "phoneRecvOff": "Aus",
   "phoneRecvFromAnyone": "Von jedem",
   "phoneRecvFromName": "Von {name}",

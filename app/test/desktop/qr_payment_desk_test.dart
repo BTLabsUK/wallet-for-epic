@@ -9,16 +9,18 @@ import 'package:epic_wallet/src/desktop/app/desk_app.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/scan/desk_scan.dart' show DeskScanDialog;
 import 'package:epic_wallet/src/desktop/screens/transfer/finished_payment.dart' show showPostFinished;
+import 'package:epic_wallet/src/desktop/screens/transfer/qr_payment.dart' show DeskQrKind, DeskShowQrButton;
 import 'package:epic_wallet/src/desktop/screens/transfer/receive_screen.dart' show ReceiveScreen;
 import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart';
+import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/qr_slate.dart' show QrFrames, qrFrameMs;
 import 'package:epic_wallet/src/scan/scan_checks.dart' show CodeOrigin;
-import 'package:epic_wallet/src/slate_files.dart' show responseFileName;
+import 'package:epic_wallet/src/slate_files.dart' show replyFileName;
 import 'package:epic_wallet/src/ui/qr_camera.dart';
 import 'package:epic_wallet/src/wallet_service.dart' show FakeWalletService, FakeWalletSession, qrFragmentLen;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart' show QrImage;
@@ -138,7 +140,7 @@ void main() {
     await _show(tester, await _parts(_slate('S1')));
     expect(find.byKey(const ValueKey('desk-qr-dialog')), findsOneWidget);
     await _closeQr(tester);
-    expect(find.textContaining(_l.deskTfSigned(responseFileName('9a8b7c6d-5e4f-4321-8765-0fedcba98765'))), findsOneWidget);
+    expect(find.textContaining(_l.deskTfSigned(replyFileName('9a8b7c6d-5e4f-4321-8765-0fedcba98765'))), findsOneWidget);
   });
 
   testWidgets('Post a finished payment: a scanned one shows its summary', (tester) async {
@@ -150,18 +152,56 @@ void main() {
     expect(find.byKey(const ValueKey('post-finished-summary')), findsOneWidget);
   });
 
-  testWidgets('Show QR: a countdown, then the parts in turn, then it hides itself', (tester) async {
+  testWidgets("a footer with no room for Show QR code's label stacks instead of cutting it", (tester) async {
+    tester.view
+      ..physicalSize = const Size(2600, 1200)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<Finder> footer(double width) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildDeskTheme(Brightness.dark),
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: width,
+                child: EModalButtons(
+                  actions: [
+                    // Send's Payment file ready.
+                    EButton.primary(label: _l.deskSendFinalize, icon: EIcons.fileUp, onPressed: () {}),
+                    EButton(label: _l.deskSendViewTx, onPressed: () {}),
+                    EButton(label: _l.deskSendNewSend, onPressed: () {}),
+                    const DeskShowQrButton(kind: DeskQrKind.payment, json: '{}'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      // In rows the buttons sit in a Wrap; stacked, one per line, there is none.
+      return find.descendant(of: find.byType(EModalButtons), matching: find.byType(Wrap));
+    }
+
+    expect(await footer(2400), findsOneWidget, reason: 'room for every label: rows');
+    expect(await footer(Max.form), findsNothing, reason: 'Show QR code would be cut: one button per line');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Show QR on an answer: the parts at once and in turn, then it hides itself', (tester) async {
     await _open(tester, DeskRoute.importTx);
     const slateId = '9a8b7c6d-5e4f-4321-8765-0fedcba98765';
     final reply = _slate('S2', id: slateId);
-    _wallet.fileTexts[responseFileName(slateId)] = reply;
+    _wallet.fileTexts[replyFileName(slateId)] = reply;
     final parts = await _parts(reply);
     final count = int.parse(RegExp(r'/\d+-(\d+)/').firstMatch(parts.first)![1]!);
     await _tap(tester, find.byKey(const ValueKey('imp-scan')));
     await _show(tester, await _parts(_slate('S1')));
+    // Opened by itself after the scan, the answer stays covered until Show QR; then it shows at
+    // once, with no 3, 2, 1, as a receiver's code does on the phone.
+    expect(find.byKey(const ValueKey('desk-qr-image')), findsNothing);
     await _tap(tester, find.byKey(const ValueKey('desk-qr-show')));
-    expect(find.byKey(const ValueKey('desk-qr-countdown')), findsOneWidget);
-    await tester.pump(const Duration(seconds: 3));
+    expect(find.byKey(const ValueKey('desk-qr-countdown')), findsNothing);
     await tester.pump();
     // Each frame is drawn ahead (QrFrames): the part shown is the one whose code has its modules.
     final frames = QrFrames.of(parts);

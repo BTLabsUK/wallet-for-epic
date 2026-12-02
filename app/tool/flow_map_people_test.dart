@@ -90,7 +90,7 @@ import 'package:epic_wallet/src/ui/invoice_review_screen.dart' show RequestFileR
 import 'package:epic_wallet/src/epic1.dart' show FakeEpic1;
 import 'package:epic_wallet/src/ui/epic1/epic1_receive.dart' show epic1RequestInPersonKey;
 import 'package:epic_wallet/src/ui/in_person/in_person_screens.dart' show inPersonAmountKey;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

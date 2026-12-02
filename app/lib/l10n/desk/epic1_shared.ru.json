@@ -10,7 +10,7 @@
   "deskE1ErrSavedTx": "Это не файл платежа.",
   "deskE1ErrWalletTooNew": "Создан более новой версией приложения. Обновите приложение, чтобы открыть этот кошелёк.",
   "deskE1PaymentStopped": "Платёж остановлен. Ничего не опубликовано.",
-  "deskE1SameCodeTwice": "Два телефона ответили одним и тем же кодом.",
+  "deskE1SameCodeTwice": "Два устройства ответили одним и тем же кодом.",
   "deskE1ShowNewCode": "Показать новый код",
   "deskE1Sealed": "Запечатано epic1",
   "deskE1SpokenSealed": "{row}, запечатано epic1",

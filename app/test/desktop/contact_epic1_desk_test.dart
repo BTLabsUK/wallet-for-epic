@@ -12,7 +12,7 @@ import 'package:epic_wallet/src/recipient.dart' show RecipientKind;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/models.dart' show WalletError, WalletErrorKind;
 import 'package:epic_wallet/src/tor_build.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

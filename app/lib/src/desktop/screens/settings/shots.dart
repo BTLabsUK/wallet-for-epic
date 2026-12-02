@@ -6,6 +6,7 @@ import 'dart:io' show File;
 
 import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent, PointerUpEvent;
 import 'package:flutter/widgets.dart';
+import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../trust_ids.dart' show TrustId;
@@ -547,6 +548,10 @@ void _tapShot(BuildContext context, bool Function(Widget) match) {
   context.visitChildElements(visit);
   final box = found?.renderObject as RenderBox?;
   if (box == null || !box.hasSize) return;
+  // A control below the fold of a short window or a scrolling pane is scrolled into view first, as a user would;
+  // a control in full view does not move.
+  box.showOnScreen();
+  RendererBinding.instance.rootPipelineOwner.flushLayout();
   final at = box.localToGlobal(box.size.center(Offset.zero));
   GestureBinding.instance
     ..handlePointerEvent(PointerDownEvent(position: at))

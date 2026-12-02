@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'selectable.dart';
 
@@ -54,6 +54,13 @@ class EButtonFill extends InheritedWidget {
 
   @override
   bool updateShouldNotify(EButtonFill oldWidget) => false;
+}
+
+/// A widget that draws one [EButton] ([button]), such as Show QR code: a modal's footer
+/// measures its label as the button's own, so a label that does not fit stacks the footer
+/// instead of being cut.
+abstract interface class EButtonOf {
+  EButton button(BuildContext context);
 }
 
 /// The one button. Kind sets the colour, size the height; see [Ctl] for the rule.

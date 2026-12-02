@@ -11,7 +11,7 @@ import 'package:epic_wallet/src/desktop/screens/wallet/tx_display.dart' show who
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/wallet_service.dart' as core;
 import 'package:epic_wallet/src/send_reach.dart' show ReachResult, reachCheckForTest;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:flutter_test/flutter_test.dart';

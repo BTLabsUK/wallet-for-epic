@@ -12,6 +12,7 @@
 import 'dart:io';
 
 import 'package:epic_wallet/src/lepic_wallet_service.dart';
+import 'package:epic_wallet/src/stall_retry.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:epic_wallet/src/settings_file/host_settings.dart' show appConfig;
@@ -127,6 +128,15 @@ void main() {
     expect(paid.fee, greaterThan(BigInt.zero));
     final sent = (await anna.transactions(refresh: false)).singleWhere((t) => t.slateId == slate.slateId);
     expect(sent.kind, TxKind.sent);
+    // Paid to no address and no contact: a request for anyone, which only the issuer can
+    // post. It is never Stalled, and the payer can show the kept answer again while it waits.
+    expect(sent.status, TxStatus.awaitingRecipient);
+    expect(sent.flow, TxFlow.invoice);
+    expect(sent.counterparty, isNull);
+    expect(sent.pairingId, isNull);
+    expect(requestAnswerWaiting(sent), isTrue);
+    expect(invoicePaymentWaiting(sent), isFalse);
+    expect(await anna.requestAnswer(slateId: slate.slateId), paid.json);
 
     await expectLater(
       anna.payRequestFile(slateJson: slate.json, amount: BigInt.from(3) * _epic),

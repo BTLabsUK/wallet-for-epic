@@ -22,6 +22,10 @@ String sealedExtensionOf(String? text) {
   return text.trimLeft().startsWith('BEGINEPICTX.') ? 'epictx' : 'epicsealed';
 }
 
+/// The format word of a file holding [text], the ending of its name: `tx` for slate JSON, else
+/// [sealedExtensionOf].
+String fileFormatOf(String text) => isSealedText(text) ? sealedExtensionOf(text) : 'tx';
+
 /// Sealed text (RFC 3.5): armored, `BEGINEPICSEALED` or `BEGINEPICTX.` after optional whitespace.
 bool isSealedText(String text) {
   final t = text.trimLeft();

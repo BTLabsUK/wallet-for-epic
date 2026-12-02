@@ -17,7 +17,7 @@ import 'package:epic_wallet/src/ui/pairing/contact_pairing_block.dart' show cont
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support/contact_pairing.dart';
@@ -94,7 +94,7 @@ class _Harness {
           pairNetProvider.overrideWithValue(PairNet.online),
           sessionProvider.overrideWith(() => _Open(session)),
         ],
-        child: MaterialApp(localizationsDelegates: AppLocalizations.localizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: home),
+        child: MaterialApp(localizationsDelegates: appLocalizationsDelegates, supportedLocales: AppLocalizations.supportedLocales, home: home),
       ),
     );
     await tester.pumpAndSettle();

@@ -35,17 +35,17 @@ void main() {
     });
 
     test('a native slate is saved as .epictx, any other as .epicsealed', () {
-      expect(sealedFileName(uuid, text: 'BEGINEPICTX. abc. ENDEPICTX.'), '0a1b2c3d.epictx');
-      expect(sealedFileName(uuid, text: 'BEGINEPICSEALED. abc. ENDEPICSEALED.'), '0a1b2c3d.epicsealed');
-      expect(sealedFileName(uuid), '0a1b2c3d.epicsealed');
+      expect(sealedFileName(uuid, text: 'BEGINEPICTX. abc. ENDEPICTX.'), '${fileDatePrefix()}-0a1b2c3d-payment.epictx');
+      expect(sealedFileName(uuid, text: 'BEGINEPICSEALED. abc. ENDEPICSEALED.'), '${fileDatePrefix()}-0a1b2c3d-payment.epicsealed');
+      expect(sealedFileName(uuid), '${fileDatePrefix()}-0a1b2c3d-payment.epicsealed');
     });
 
     test('LEPIC answers for the extension when it is wired', () {
       sealedExtensionHook = (_) => 'epictx';
-      expect(sealedFileName(uuid, text: 'anything'), '0a1b2c3d.epictx');
+      expect(sealedFileName(uuid, text: 'anything'), '${fileDatePrefix()}-0a1b2c3d-payment.epictx');
       // A text the core refuses falls back to the armor line.
       sealedExtensionHook = (_) => throw StateError('too large');
-      expect(sealedFileName(uuid, text: 'BEGINEPICTX. x'), '0a1b2c3d.epictx');
+      expect(sealedFileName(uuid, text: 'BEGINEPICTX. x'), '${fileDatePrefix()}-0a1b2c3d-payment.epictx');
     });
 
     test('a file of either armor is read as sealed', () {

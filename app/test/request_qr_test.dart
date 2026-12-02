@@ -24,12 +24,13 @@ import 'package:epic_wallet/src/ui/request_qr_screen.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/slate_file_screen.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/send_pin.dart';
 import 'support/amounts.dart';
+import 'support/tips.dart';
 
 final AppLocalizations _l = lookupAppLocalizations(const Locale('en'));
 
@@ -55,26 +56,36 @@ class _Mainnet extends WalletConfigNotifier {
 /// A request (I1) a shop made, as its code reads once scanned.
 const String _requestJson = '{"id":"req-qr-1","sta":"I1"}';
 
+/// Like LEPIC, tells no one when a request's answer is finished: the request reads paid when
+/// it is next read.
+class _QuietIssuerSession extends FakeWalletSession {
+  _QuietIssuerSession({super.summary});
+
+  @override
+  Stream<IssuerEvent> issuerEvents() => const Stream.empty();
+}
+
 class _Harness {
-  _Harness() {
+  _Harness({bool quietIssuer = false})
+    : session = quietIssuer ? _QuietIssuerSession(summary: _summary) : FakeWalletSession(summary: _summary) {
     allowPinCheck(session, service);
   }
 
-  final session = FakeWalletSession(
-    summary: WalletSummary(
-      lastConfirmedHeight: BigInt.from(2500000),
-      minimumConfirmations: BigInt.from(3),
-      total: epic(100),
-      spendable: epic(100),
-      awaitingConfirmation: BigInt.zero,
-      awaitingFinalization: BigInt.zero,
-      immature: BigInt.zero,
-      locked: BigInt.zero,
-      validatedWithNode: true,
-    ),
+  static final _summary = WalletSummary(
+    lastConfirmedHeight: BigInt.from(2500000),
+    minimumConfirmations: BigInt.from(3),
+    total: epic(100),
+    spendable: epic(100),
+    awaitingConfirmation: BigInt.zero,
+    awaitingFinalization: BigInt.zero,
+    immature: BigInt.zero,
+    locked: BigInt.zero,
+    validatedWithNode: true,
   );
+  final FakeWalletSession session;
   late final service = FakeWalletService(session: session);
-  final camera = FakeQrCamera();
+  /// The camera the scan screen opened last; a scan opened after one closed gets a new one.
+  FakeQrCamera camera = FakeQrCamera();
   final store = sendPinStore()..values['app.payment_prefs'] = '|epicbox';
 
   /// Makes [_requestJson] a request for [amount] with the shop's [message].
@@ -100,14 +111,14 @@ class _Harness {
           secretStoreProvider.overrideWithValue(store),
           slateFilesProvider.overrideWithValue(FakeSlateFiles()),
           qrScannerProvider.overrideWithValue(FakeQrScanner(supported: true)),
-          qrCameraFactoryProvider.overrideWithValue(() => camera),
+          qrCameraFactoryProvider.overrideWithValue(() => camera.disposed ? camera = FakeQrCamera() : camera),
           phonePaymentsProvider.overrideWithValue(true),
           priceSourceProvider.overrideWithValue(_NoPrice()),
           sessionProvider.overrideWith(() => _Open(session)),
           walletConfigProvider.overrideWith(_Mainnet.new),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) =>
               MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: child!),
@@ -177,7 +188,7 @@ Future<void> _type(WidgetTester tester, String amount) async {
 
 /// Writes [message] in the note sheet and closes it.
 Future<void> _note(WidgetTester tester, String message) async {
-  await tester.tap(find.text(_l.phonePayAddNote));
+  await tester.tap(find.text(_l.phonePayId));
   await tester.pumpAndSettle();
   await tester.enterText(find.byKey(requestMessageKey), message);
   await tester.tap(find.text(_l.commonDone));
@@ -219,6 +230,13 @@ void main() {
       final paid = await h.session.payRequestFile(slateJson: request.slate.json, amount: epic(12.5));
       await tester.tap(find.byKey(requestQrScanKey));
       await h.cameraUp(tester);
+      // Whoever scans the payer's answer is the one paid.
+      expect(find.text(_l.phoneQrTitleReceive), findsOneWidget);
+      expect(find.text(_l.phoneQrTitlePay), findsNothing);
+      // Step 1 of the strip is this phone's invoice code, not a payment code.
+      expect(find.text('1 · ${_l.phoneStepRequestShow}'), findsOneWidget);
+      expect(find.text('1 · ${_l.phoneStepPayShow}'), findsNothing);
+      expect(h.session.invoiceHistory.requestShared(request.slate.slateId), RequestShared.qr);
       await h.scan(tester, paid.json);
       await h.finished(tester);
 
@@ -255,6 +273,86 @@ void main() {
     });
   });
 
+  group('the waiting request in Activity', () {
+    // Report 2026-11-30 (26.11.8): the merchant's scan of the answer failed and was stopped;
+    // the waiting request in Activity had no way to read the answer again.
+    testWidgets('Scan answer reads the answer after a stopped scan, until the request is paid', (tester) async {
+      final h = _Harness();
+      final request = await h.session.pairing.requestFile(amount: epic(5), message: 'Order 17');
+      final paid = await h.session.payRequestFile(slateJson: request.json, amount: epic(5));
+      final tx = (await h.session.transactions(refresh: false)).firstWhere((t) => t.slateId == request.slateId);
+      await h.pump(tester, Scaffold(body: ListView(children: [IssuedInvoiceBlock(tx: tx)])));
+      expect(find.byKey(issuedScanAnswerKey), findsOneWidget);
+
+      // The first scan is stopped before it reads anything: the request still waits.
+      await tester.tap(find.byKey(issuedScanAnswerKey));
+      await h.cameraUp(tester);
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+      expect(h.session.finalizedSlates, isEmpty);
+      expect(find.byKey(issuedScanAnswerKey), findsOneWidget);
+
+      // Scan again: the answer finishes and posts the request.
+      await tester.tap(find.byKey(issuedScanAnswerKey));
+      await h.cameraUp(tester);
+      await h.scan(tester, paid.json);
+      await h.finished(tester);
+      expect((await h.session.issuedInvoice(slateId: request.slateId))!.state, IssuedInvoiceState.paid);
+      expect(find.byKey(issuedScanAnswerKey), findsNothing);
+    });
+
+    testWidgets('the block leaves once the answer is finished, though the wallet tells no one', (tester) async {
+      final h = _Harness(quietIssuer: true);
+      final request = await h.session.pairing.requestFile(amount: epic(5));
+      final paid = await h.session.payRequestFile(slateJson: request.json, amount: epic(5));
+      final tx = (await h.session.transactions(refresh: false)).firstWhere((t) => t.slateId == request.slateId);
+      await h.pump(tester, Scaffold(body: ListView(children: [IssuedInvoiceBlock(tx: tx)])));
+      await tester.tap(find.byKey(issuedScanAnswerKey));
+      await h.cameraUp(tester);
+      await h.scan(tester, paid.json);
+      await h.finished(tester);
+      expect(find.byKey(issuedScanAnswerKey), findsNothing);
+      expect(find.textContaining(_l.issuedDetailsWaiting), findsNothing);
+    });
+
+    // A request for anyone reads as it went out: a code, a file, or either one when the app
+    // did not record it (made before the record was kept, or on another device).
+    for (final (shared, who, waiting) in [
+      (RequestShared.qr, _l.reqToAnyoneCode, _l.reqCodeWaitingCard),
+      (RequestShared.file, _l.reqToAnyone, _l.reqFileWaitingCard),
+      (null, _l.reqToAnyoneQr, _l.reqAnyoneWaitingCard),
+    ]) {
+      testWidgets('a request shared as ${shared?.name ?? 'unrecorded'} reads as that', (tester) async {
+        final h = _Harness();
+        final request = await h.session.pairing.requestFile(amount: epic(5), shared: shared);
+        final tx = (await h.session.transactions(refresh: false)).firstWhere((t) => t.slateId == request.slateId);
+        await h.pump(tester, Scaffold(body: ListView(children: [IssuedInvoiceBlock(tx: tx)])));
+        expect(find.text(who), findsOneWidget);
+        expect(find.text(waiting), findsOneWidget);
+        for (final other in {_l.reqToAnyoneCode, _l.reqToAnyone, _l.reqToAnyoneQr}.difference({who})) {
+          expect(find.text(other), findsNothing);
+        }
+      });
+    }
+
+    testWidgets('an answer to another request is refused there; nothing is finished', (tester) async {
+      final h = _Harness();
+      final request = await h.session.pairing.requestFile(amount: epic(5));
+      final other = await h.session.pairing.requestFile(amount: epic(3));
+      final otherAnswer = await h.session.payRequestFile(slateJson: other.json, amount: epic(3));
+      final tx = (await h.session.transactions(refresh: false)).firstWhere((t) => t.slateId == request.slateId);
+      await h.pump(tester, Scaffold(body: ListView(children: [IssuedInvoiceBlock(tx: tx)])));
+      await tester.tap(find.byKey(issuedScanAnswerKey));
+      await h.cameraUp(tester);
+      await h.scan(tester, otherAnswer.json);
+      await h.finished(tester);
+      expect(find.byKey(issuedScanErrorKey), findsOneWidget);
+      expect(find.text(_l.reqQrWrongReply), findsOneWidget);
+      expect(h.session.finalizedSlates, isEmpty);
+      expect(find.byKey(issuedScanAnswerKey), findsOneWidget);
+    });
+  });
+
   group('the payer', () {
     testWidgets('a scanned request needs no switch: Review, PIN, then the answer QR opens by itself', (tester) async {
       final h = _Harness()..knowRequest();
@@ -271,7 +369,7 @@ void main() {
       expect(h.session.paidRequestFiles['req-qr-1']!.amount, epic(12.5));
       expect(find.byType(QrShowScreen), findsOneWidget);
       expect(find.text(_l.qrStatusPaidHidden), findsOneWidget);
-      expect(find.text(_l.phoneQrTitleReceive), findsOneWidget);
+      expect(find.text(_l.phoneQrTitlePay), findsOneWidget);
 
       await h.showCode(tester);
       expect(find.text(_l.qrStatusPaidShowing), findsOneWidget, reason: 'signed is not posted: it waits for whoever asked');
@@ -287,12 +385,42 @@ void main() {
       await tester.tap(find.byKey(requestFileApproveKey));
       await tester.pumpAndSettle();
       await answerPin(tester);
-      await tester.pageBack();
+      await pageBack(tester);
       await tester.pumpAndSettle();
       expect(find.text(_l.reqQrAnswerTitle), findsOneWidget);
       await tester.tap(find.byKey(requestQrShowAnswerKey));
       await tester.pumpAndSettle();
       expect(find.byType(QrShowScreen), findsOneWidget);
+    });
+
+    // Report 2026-11-30 (26.11.8): the payer stopped the answer QR before the merchant read it;
+    // the paid request read Stalled after 20 minutes, and Send again said Invalid input.
+    testWidgets('a paid request that waits: no Stalled or Send again; Show answer as QR until it is posted', (tester) async {
+      final h = _Harness()..knowRequest();
+      await h.session.payRequestFile(slateJson: _requestJson, amount: epic(12.5));
+      TxEntry tx() => h.session.transactionsValue.firstWhere((t) => t.slateId == 'req-qr-1');
+      await h.pump(tester, Scaffold(body: ListView(children: [PaidInvoiceBlock(tx: tx())])));
+      expect(find.text(_l.qrStatusPaidShowing), findsOneWidget);
+      expect(find.text(_l.reqAnswerWaitingHelp), findsOneWidget);
+      expect(find.text(_l.txDetailsSendAgain), findsNothing);
+
+      await tester.tap(find.byKey(paidShowAnswerKey));
+      await tester.pumpAndSettle();
+      expect(find.byType(QrShowScreen), findsOneWidget);
+      expect(tester.widget<QrShowScreen>(find.byType(QrShowScreen)).json, h.session.paidRequestFiles['req-qr-1']!.json);
+
+      // Posted by whoever asked: the answer is no longer offered.
+      final i = h.session.transactionsValue.indexOf(tx());
+      h.session.transactionsValue[i] = fakeTx(
+        id: tx().id,
+        slateId: 'req-qr-1',
+        kind: TxKind.sent,
+        status: TxStatus.awaitingConfirmation,
+        amountDebited: tx().amountDebited,
+        fee: tx().fee,
+        flow: TxFlow.invoice,
+      );
+      expect(await h.session.requestAnswer(slateId: 'req-qr-1'), isNull);
     });
 
     testWidgets('a request for another network pays nothing and says so', (tester) async {

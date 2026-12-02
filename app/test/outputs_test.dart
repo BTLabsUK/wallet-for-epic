@@ -20,7 +20,7 @@ import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -28,6 +28,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/pin_pad.dart';
 import 'support/amounts.dart';
+import 'support/tips.dart';
 
 const String _pin = '123456';
 
@@ -151,7 +152,7 @@ class _Harness {
           walletConfigProvider.overrideWith(_Config.new),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => AdvancedOptions(prefs: advanced, child: child!),
           home: home,
@@ -483,7 +484,7 @@ void main() {
     expect(find.text(_l.outputsSplitInto(4)), findsOneWidget);
     expect(find.text(_l.outputsFactFee), findsOneWidget);
     expect(find.text(_l.outputsFactEach), findsOneWidget);
-    await tester.tap(find.byTooltip('+'));
+    await tester.tap(byTip('+'));
     await tester.pumpAndSettle();
     expect(find.text(_l.outputsSplitInto(5)), findsOneWidget);
     await tester.tap(find.text(_l.outputsSplitInto(5)));

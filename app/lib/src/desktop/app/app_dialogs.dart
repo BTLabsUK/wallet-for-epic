@@ -3,7 +3,7 @@
 /// first scan of a new wallet with its output.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../desk_l10n.dart';
 import '../widgets/kit.dart';

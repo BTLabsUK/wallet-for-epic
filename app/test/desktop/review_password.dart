@@ -2,7 +2,7 @@
 // Review › Send asks the wallet's password on every send; the send tests fill it in, and pump
 // past the send.
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Types [password] into the review's Password field (the mock takes any but "wrong").

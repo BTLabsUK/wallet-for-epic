@@ -3,15 +3,15 @@
   "@phonePinChooseHint": {
     "description": "Hint under the title of the first PIN step."
   },
-  "phonePinBiometricsBody": "Face or fingerprint, whichever this phone has. The PIN still works.",
+  "phonePinBiometricsBody": "Face or fingerprint, whichever this device has. The PIN still works.",
   "@phonePinBiometricsBody": {
     "description": "Text of the biometrics offer sheet after choosing a PIN."
   },
-  "phoneUnlockResetBody": "The PIN cannot be recovered. You can delete this wallet from the phone and restore it from its recovery phrase. Without the phrase, its coins are lost for good.",
+  "phoneUnlockResetBody": "The PIN cannot be recovered. You can delete this wallet from this device and restore it from its recovery phrase. Without the phrase, its coins are lost for good.",
   "@phoneUnlockResetBody": {
     "description": "Body of the Forgot PIN sheet on the unlock screen."
   },
-  "phoneWelcomeBody": "No sign-up. The keys stay on this phone.",
+  "phoneWelcomeBody": "No sign-up. The keys stay on this device.",
   "@phoneWelcomeBody": {
     "description": "Text under the Welcome title on the first screen."
   },
@@ -23,7 +23,7 @@
   "@phoneStartPinHelpTitle": {
     "description": "Title of the help sheet on the PIN step of the first start."
   },
-  "phoneStartPinHelpUnlock": "The PIN unlocks the wallet on this phone and approves every payment. It never leaves the phone.",
+  "phoneStartPinHelpUnlock": "The PIN unlocks the wallet on this device and approves every payment. It never leaves the device.",
   "@phoneStartPinHelpUnlock": {
     "description": "First line of the PIN help sheet."
   },
@@ -113,6 +113,10 @@
   "@phoneStepPayShow": {
     "description": "Step 1 of paying in person: the payer shows a QR code."
   },
+  "phoneStepRequestShow": "Show the invoice code",
+  "@phoneStepRequestShow": {
+    "description": "Step 1 of asking for a payment in person: whoever asks shows the QR code of the invoice."
+  },
   "phoneStepPayScan": "Scan the answer",
   "@phoneStepPayScan": {
     "description": "Step 2 of paying in person: the payer scans the other phone's answer."
@@ -128,6 +132,10 @@
   "phoneStepRecvScan": "Scan the payer’s code",
   "@phoneStepRecvScan": {
     "description": "Step 1 of getting paid in person: scan the payer's QR code."
+  },
+  "phoneStepPaidScan": "Scan the invoice code",
+  "@phoneStepPaidScan": {
+    "description": "Step 1 of paying a request in person: scan the QR code of the invoice."
   },
   "phoneStepRecvShow": "Show the answer",
   "@phoneStepRecvShow": {
@@ -159,7 +167,7 @@
       }
     }
   },
-  "phoneQrHoldHint": "Point the other phone’s camera at this code.",
+  "phoneQrHoldHint": "Point the other device’s camera at this code.",
   "@phoneQrHoldHint": {
     "description": "Line under a shown QR code: where to point the other phone."
   },
@@ -167,7 +175,7 @@
   "@phoneQrReplyShowing": {
     "description": "Dim line under the receiver's answer code while it is shown."
   },
-  "phoneQrAimAnswer": "Point at the answer code on the other phone.",
+  "phoneQrAimAnswer": "Point at the answer code on the other device.",
   "@phoneQrAimAnswer": {
     "description": "Line under the camera when the payer scans the answer on the other phone."
   },
@@ -191,19 +199,31 @@
   "@phoneQrDoneScanned": {
     "description": "A step of the finished in-person payment: the other phone read this phone's code."
   },
+  "phoneQrDonePayerScanned": "The payer scanned this code",
+  "@phoneQrDonePayerScanned": {
+    "description": "A step of the finished in-person request: the payer's phone read this phone's invoice code."
+  },
   "phoneQrDoneAnswerRead": "The answer was read",
   "@phoneQrDoneAnswerRead": {
     "description": "A step of the finished in-person payment: this phone read the other phone's answer."
   },
-  "phoneQrDoneCodeRead": "This phone scanned the payer’s code",
+  "phoneQrDoneCodeRead": "This device scanned the payer’s code",
   "@phoneQrDoneCodeRead": {
     "description": "A step of the finished in-person payment: this phone read the other phone's code."
+  },
+  "phoneQrDoneRequestRead": "This device scanned the invoice code",
+  "@phoneQrDoneRequestRead": {
+    "description": "A step of the finished in-person payment of a request: this phone read the invoice's code."
   },
   "phoneQrDoneAnswerSeen": "The payer scanned the answer code",
   "@phoneQrDoneAnswerSeen": {
     "description": "A step of the finished in-person payment: the other phone read this phone's answer."
   },
-  "phoneQrDoneFinishes": "It finishes by itself. You can put the phone away.",
+  "phoneQrDoneRecipientScanned": "The recipient scanned the answer code",
+  "@phoneQrDoneRecipientScanned": {
+    "description": "A step of the finished in-person payment of a request: the requester's phone read this phone's answer."
+  },
+  "phoneQrDoneFinishes": "It finishes by itself. You can put the device away.",
   "@phoneQrDoneFinishes": {
     "description": "The line under the step in progress on the finished in-person payment page."
   },

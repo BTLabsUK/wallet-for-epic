@@ -6,7 +6,7 @@
 /// line and an info icon are in `cancel_dialog.dart`.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../help/help_content.dart';
 import '../l10n.dart';

@@ -8,9 +8,10 @@ import 'package:epic_wallet/src/ui/help_language_switch.dart';
 import 'package:epic_wallet/src/ui/help_screen.dart';
 import 'package:epic_wallet/src/ui/kit/kit_row.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/tips.dart';
 
 final _l = englishStrings;
 
@@ -37,7 +38,7 @@ class AppHarness {
           phoneTorProvider.overrideWith(_Tor.new),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: screen,
           builder: (context, child) => AdvancedOptions(prefs: advanced, child: child!),
@@ -73,7 +74,7 @@ void main() {
     test('the phone and the desktop share the structure and most of the words', () {
       final phone = helpTopics(3, platform: HelpPlatform.phone);
       final desk = helpTopics(3, platform: HelpPlatform.desktop);
-      expect(desk, hasLength(33));
+      expect(desk, hasLength(34));
       // The phone adds "What an address looks like" (and its own QR and passphrase topics)
       // and keeps every desktop id but the desktop-only Home, status bar, folder cleanup, local node
       // and its fit check.
@@ -93,12 +94,13 @@ void main() {
       expect(phone.map((t) => t.id).toSet(), hasLength(phone.length));
     });
 
-    test('the phone says PIN, phone and its own places, never a port or a wallet folder', () {
+    test('the phone says PIN, this device and its own places, never a port or a wallet folder', () {
       final all = helpTopics(3, platform: HelpPlatform.phone)
           .map((t) => '${t.title} ${t.short} ${t.bodyText}')
           .join('\n');
       expect(all, contains('the PIN'));
-      expect(all, contains('this phone'));
+      expect(all, contains('this device'));
+      expect(all, isNot(contains('this phone')));
       expect(all, isNot(contains('wallet password')));
       expect(all, isNot(contains('this computer')));
       expect(all, isNot(contains('Port 3415')));
@@ -303,7 +305,7 @@ void main() {
       final size = tester.getSize(find.byType(HelpButton));
       expect(size.width, greaterThanOrEqualTo(44));
       expect(size.height, greaterThanOrEqualTo(44));
-      await tester.tap(find.byTooltip(_l.helpButton));
+      await tester.tap(byTip(_l.helpButton));
       await tester.pumpAndSettle();
       expect(find.text('Locked amounts and change'), findsOneWidget);
     });

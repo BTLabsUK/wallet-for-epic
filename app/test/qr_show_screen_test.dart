@@ -12,10 +12,12 @@ import 'package:epic_wallet/src/ui/qr_camera.dart';
 import 'package:epic_wallet/src/ui/qr_scan_screen.dart';
 import 'package:epic_wallet/src/ui/qr_show_screen.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/tips.dart';
 
 final _l = englishStrings;
 
@@ -63,7 +65,7 @@ class _Harness {
           qrCameraFactoryProvider.overrideWithValue(() => camera),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
@@ -259,12 +261,12 @@ void main() {
     await _tick(tester, 3);
     // The line about screenshots is in the help of the page, on Android only.
     expect(find.text(_l.qrSecureLine), findsNothing);
-    await tester.tap(find.byTooltip(_l.sendHelp));
+    await tester.tap(byTip(_l.sendHelp));
     await tester.pumpAndSettle();
     expect(find.text(_l.qrSecureLine), findsOneWidget);
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
-    await tester.pageBack();
+    await pageBack(tester);
     await tester.pumpAndSettle();
     expect(h.secure, [true, false]);
   });

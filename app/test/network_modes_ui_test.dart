@@ -21,7 +21,7 @@ import 'package:epic_wallet/src/ui/post_finished_screen.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -101,7 +101,7 @@ Future<ProviderContainer> _pump(
       ],
       child: MaterialApp(
         theme: buildWalletTheme(protocolDark, Brightness.dark),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, app) => AdvancedOptions(prefs: AdvancedPrefs(networkMode: mode), child: app!),
         home: bare ? child : Scaffold(body: SingleChildScrollView(child: child)),
@@ -223,15 +223,15 @@ void main() {
   group('Finished, not posted', () {
     final stuck = fakeTx(key: 's:fin', id: 7, slateId: 'abcdef0123456789', kind: TxKind.sent, status: TxStatus.awaitingConfirmation, repostable: true, amountDebited: BigInt.from(1000000000), amountCredited: BigInt.zero);
 
-    testWidgets('Kill switch: the title, Save file writes <id8>.finished.tx, Show QR opens the code', (tester) async {
+    testWidgets('Kill switch: the title, Save file writes <yy-mm-dd>-<id8>-finished.tx, Show QR opens the code', (tester) async {
       NetGate.set(NetworkMode.killSwitch);
       final files = FakeSlateFiles();
       await _pump(tester, FinishedNotPosted(tx: stuck), session: FakeWalletSession(), files: files);
       expect(find.byKey(finishedTitleKey), findsOneWidget);
       expect(find.text(_l.finalizeNotPostedTitle), findsOneWidget);
-      expect(find.textContaining('Kill switch is on, so this phone cannot post it'), findsOneWidget);
+      expect(find.textContaining('Kill switch is on, so this device cannot post it'), findsOneWidget);
       await _tapKey(tester, finishedSaveKey);
-      expect(files.saved.single.name, 'abcdef01.finished.tx');
+      expect(files.saved.single.name, '${fileDatePrefix(DateTime.fromMillisecondsSinceEpoch(stuck.createdAtUnix * 1000))}-abcdef01-finished.tx');
       await _tapKey(tester, finishedQrKey);
       expect(find.text(_l.finishedQrTitle), findsWidgets);
     });

@@ -7,7 +7,7 @@
 **Wallets for Epic Cash on Android, Linux, Windows and macOS, built on the LEPIC wallet core.**
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Flutter 3.47.5](https://img.shields.io/badge/flutter-3.47.5-02569B.svg)](scripts/linux/flutter.version)
+[![Flutter 3.50.1](https://img.shields.io/badge/flutter-3.50.1-02569B.svg)](scripts/linux/flutter.version)
 [![Version 26.11](https://img.shields.io/badge/version-26.11-informational.svg)](app/pubspec.yaml)
 
 [Download](https://epiccash.btlabs.uk/releases/) · [Wiki](https://github.com/BTLabsUK/wallet-for-epic/wiki) ·
@@ -75,7 +75,7 @@ are in the [wiki](https://github.com/BTLabsUK/wallet-for-epic/wiki).
 
 | Tool | Version | Used for |
 |---|---|---|
-| Flutter | 3.47.5 (`scripts/linux/flutter.version`) | the app, every platform |
+| Flutter | 3.50.1 (`scripts/linux/flutter.version`; `tools/flutter-sdk.sh` installs a new pin beside the old one) | the app, every platform |
 | Rust | rustup; LEPIC pins its toolchain in `rust-toolchain.toml` | the LEPIC library |
 | Git, a C compiler, CMake | any recent | LEPIC and the desktop runners |
 | Android SDK + NDK | Flutter's default `compileSdk` and NDK, Java 21 | Android |

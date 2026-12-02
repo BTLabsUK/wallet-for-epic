@@ -8,7 +8,7 @@ library;
 
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../balanced_text.dart';
@@ -240,8 +240,8 @@ class BrandLockup extends StatelessWidget {
   }
 }
 
-/// A square instrument tile: panel fill, the fading grid, corner ticks, and in dark mode a soft
-/// gold light around it. Holds the [EpicMark] on hero screens, or an icon on result and empty
+/// A square instrument tile: panel fill, corner ticks, and in dark mode a soft gold light
+/// around it. Holds the [EpicMark] on hero screens, or an icon on result and empty
 /// screens. Decorative: give the screen's meaning in text next to it.
 class GlyphTile extends StatelessWidget {
   const GlyphTile({super.key, required this.child, this.size = 88});
@@ -270,10 +270,6 @@ class GlyphTile extends StatelessWidget {
           ],
         ),
         child: CustomPaint(
-          painter: GridFieldPainter(
-            t.text.withValues(alpha: dark ? 0.06 : 0.07),
-            step: size / 6,
-          ),
           foregroundPainter: CornerTicksPainter(t.tick, length: size / 9),
           child: Center(
             child: IconTheme.merge(
@@ -335,29 +331,21 @@ class BrandHero extends StatelessWidget {
 /// Where it sits on a screen that leads with its top, such as Home's balance.
 const Alignment topGlow = Alignment(0, -0.9);
 
-/// The background of a hero screen: [WalletTokens.bg], a pool of accent light at [focus], and
-/// the measurement grid fading out from it. With [breath] (0 at full light, 1 at the faintest)
-/// the light fades to 55 %; the painter repaints on its own as it moves.
+/// The background of a hero screen: [WalletTokens.bg] and a pool of accent light at [focus];
+/// the hex lies over it on a layer of its own ([HexGround]). With [breath] (0 at full light,
+/// 1 at the faintest) the light fades to 55 %; the painter repaints on its own as it moves.
 class ProtocolBackdropPainter extends CustomPainter {
   const ProtocolBackdropPainter({
     required this.bg,
     required this.glow,
-    required this.grid,
     required this.focus,
-    this.step = 28,
     this.breath,
-    this.mesh,
   }) : super(repaint: breath);
 
   final Color bg;
   final Color glow;
-  final Color grid;
   final Alignment focus;
-  final double step;
   final Animation<double>? breath;
-
-  /// The first-run ground: the hex mesh in this colour ([paintHexMesh]) instead of the grid.
-  final Color? mesh;
 
   /// [glow] as it is painted now, faded by [breath].
   Color get glowNow {
@@ -367,8 +355,8 @@ class ProtocolBackdropPainter extends CustomPainter {
   }
 
   /// `.w::before` of the frames: a 380 x 320 gold pool centred 40 px above the top edge
-  /// (clear at 72 %), a 28 px grid of 1 px lines offset by 13, and a mask that fades both to
-  /// nothing by 62 % of the height (half at 34 %).
+  /// (clear at 72 %), and a mask that fades it to nothing by 62 % of the height (half at
+  /// 34 %).
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
@@ -384,16 +372,6 @@ class ProtocolBackdropPainter extends CustomPainter {
         ..shader = ui.Gradient.radial(Offset.zero, 380, [glow, glow.withValues(alpha: 0)], const [0, 0.72]),
     );
     canvas.restore();
-    final mesh = this.mesh;
-    if (mesh == null) {
-      final lines = Paint()..color = grid;
-      for (var x = 13.0; x < size.width; x += step) {
-        canvas.drawRect(Rect.fromLTWH(x, 0, 1, size.height), lines);
-      }
-      for (var y = 13.0; y < size.height; y += step) {
-        canvas.drawRect(Rect.fromLTWH(0, y, size.width, 1), lines);
-      }
-    }
     canvas.drawRect(
       rect,
       Paint()
@@ -406,45 +384,34 @@ class ProtocolBackdropPainter extends CustomPainter {
         ),
     );
     canvas.restore();
-    // Over the faded light, with its own falloff.
-    if (mesh != null) {
-      paintHexMesh(canvas, size, color: mesh, cell: latticeCellPhone, focus: meshFocusPhone, reach: meshReachPhone);
-    }
   }
 
   @override
   bool shouldRepaint(ProtocolBackdropPainter old) =>
       old.bg != bg ||
-      old.mesh != mesh ||
       old.glow != glow ||
-      old.grid != grid ||
       old.focus != focus ||
-      old.step != step ||
       old.breath != breath;
 }
 
-/// Paints [ProtocolBackdropPainter] behind [child] with the active tokens, and makes the
+/// Paints [ProtocolBackdropPainter] and the hex behind [child] with the active tokens, and makes the
 /// scaffold and app bar inside see-through so the light runs under the status bar. With
 /// [breathing] the light swells and fades slowly (3.2 s a breath, between 55 % and full) for a
 /// few breaths, as home does once the node starts syncing, then stays full: a light that
 /// breathes for a whole sync redraws the screen for minutes. With reduced motion it stays full;
-/// a new [breathing] stretch breathes again. Only the light repaints as it moves: [child] sits
-/// on its own layer.
+/// a new [breathing] stretch breathes again. Only the light repaints as it moves: the hex and
+/// [child] each sit on a layer of their own.
 class ProtocolBackdrop extends StatefulWidget {
   const ProtocolBackdrop({
     super.key,
     required this.focus,
     required this.child,
     this.breathing = false,
-    this.mesh = false,
   });
 
   final Alignment focus;
   final Widget child;
   final bool breathing;
-
-  /// The first-run ground: the faint hex mesh instead of the grid.
-  final bool mesh;
 
   @override
   State<ProtocolBackdrop> createState() => _ProtocolBackdropState();
@@ -522,12 +489,13 @@ class _ProtocolBackdropState extends State<ProtocolBackdrop>
       painter: ProtocolBackdropPainter(
         bg: t.bg,
         glow: t.accent.withValues(alpha: glow),
-        grid: t.text.withValues(alpha: dark ? 0.045 : 0.06),
         focus: widget.focus,
         breath: _breath,
-        mesh: widget.mesh ? t.text.withValues(alpha: meshAlpha(dark: dark)) : null,
       ),
-      child: RepaintBoundary(
+      child: HexGround(
+        color: t.text.withValues(alpha: hexAlpha(dark: dark)),
+        cell: hexCellPhone,
+        fade: HexFade.down,
         child: Theme(
           data: theme.copyWith(
             scaffoldBackgroundColor: clear,

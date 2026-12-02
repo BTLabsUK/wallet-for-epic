@@ -2,7 +2,7 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,6 +26,7 @@ import '../slate_files.dart';
 import '../trust_ids.dart';
 import '../wallet_service.dart';
 import 'address_view.dart';
+import 'adaptive.dart';
 import 'common.dart';
 import 'in_person/in_person_entry.dart' show openScannedInPerson;
 import 'help_screen.dart';
@@ -329,30 +330,29 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
           onTap: () => showOtherWays(context, ways: ways, onCode: _showCode),
         ),
     ];
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: Padding(
-              // Frame: the QR 34 under the header; its corner marks take the 14 above it.
-              padding: const EdgeInsets.fromLTRB(Kit.gutter, 20, Kit.gutter, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  top,
-                  if (rows.isNotEmpty) ...[
-                    const SizedBox(height: 22),
-                    KitGroup(margin: EdgeInsets.zero, children: rows),
-                  ],
-                ],
-              ),
-            ),
-          ),
+    final content = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 600),
+      child: Padding(
+        // Frame: the QR 34 under the header; its corner marks take the 14 above it.
+        padding: const EdgeInsets.fromLTRB(Kit.gutter, 20, Kit.gutter, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            top,
+            if (rows.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              KitGroup(margin: EdgeInsets.zero, children: rows),
+            ],
+          ],
         ),
       ),
+    );
+    return SafeArea(
+      top: false,
+      // On a wide window the code and its rows stand in the middle of a tall screen.
+      child: WidthClass.of(context) == WidthClass.compact
+          ? SingleChildScrollView(child: Align(alignment: Alignment.topCenter, child: content))
+          : CenteredScroll(child: content),
     );
   }
 }

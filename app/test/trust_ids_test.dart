@@ -20,7 +20,7 @@ import 'package:epic_wallet/src/desktop/screens/transfer/shots.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/shots.dart';
 import 'package:epic_wallet/src/trust_ids.dart';
 import 'package:epic_wallet/src/ui/scan_start.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

@@ -13,7 +13,7 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
@@ -27,6 +27,7 @@ import 'common.dart';
 import 'kit/kit_avatar.dart';
 import 'kit/kit_icons.dart';
 import 'kit/kit_tokens.dart';
+import 'list_detail.dart';
 import 'payment_progress.dart' show paymentRowWord;
 import 'theme/epic1_mark.dart' show Epic1Glyph;
 import 'theme/tokens.dart';
@@ -244,7 +245,7 @@ class PhoneTxRow extends ConsumerWidget {
 
     void openPage() => onOpen != null
         ? onOpen!()
-        : Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TxDetailsScreen(txKey: tx.key)));
+        : openDetail(context, (_) => TxDetailsScreen(txKey: tx.key));
     final editable = tx.origin != TxOrigin.linkedDevice;
     VoidCallback? edit;
 

@@ -4,7 +4,7 @@ import 'dart:convert';
 
 import 'package:epic_wallet/src/announcements/announcements_service.dart'
     show AnnouncementsNotifier, AnnouncementsState, announcementsProvider;
-import 'package:epic_wallet/src/announcements/announcement_card.dart' show AnnouncementCard;
+import 'package:epic_wallet/src/announcements/announcement_card.dart' show AnnouncementCard, announcementOpenUrlProvider;
 import 'package:epic_wallet/src/btlabs_public.dart' show Announcement;
 import 'package:epic_wallet/src/settings_file/host_settings.dart' show AppConfig, hostSettings;
 import 'package:epic_wallet/src/dev_networks.dart' show devNetworksProvider;
@@ -45,6 +45,7 @@ import 'package:epic_wallet/src/ui/shell_header.dart';
 import 'package:epic_wallet/src/ui/status.dart';
 import 'package:epic_wallet/src/ui/theme/brand.dart';
 import 'package:epic_wallet/src/ui/theme/lattice.dart';
+import 'package:epic_wallet/src/ui/theme/tokens.dart' show WalletTokensOf;
 import 'package:epic_wallet/src/ui/tx_details_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/vault.dart';
@@ -57,7 +58,7 @@ import 'package:epic_wallet/src/ui/kit/kit_row.dart' show KitRow;
 import 'package:epic_wallet/src/ui/kit/kit_tokens.dart' show Kit;
 import 'package:epic_wallet/src/ui/kit/kit_headers.dart' show KitIconButton, KitSectionHead, KitTabTitle;
 import 'support/shell_where.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show RenderViewportBase;
 import 'package:flutter/services.dart';
 import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsData;
@@ -67,6 +68,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/pin_pad.dart';
 import 'support/send_finders.dart';
+import 'support/tips.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import 'support/test_settings.dart' show testConfigWithout;
@@ -409,7 +411,7 @@ class _Harness {
           ...extraOverrides,
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: home,
           builder: (context, child) => AdvancedOptions(
@@ -451,7 +453,7 @@ class _FakeAnnouncements extends AnnouncementsNotifier {
 }
 
 /// [n] confirmed payments, one a day.
-List<TxEntry> _latticeTxs(int n) => [
+List<TxEntry> _confirmedTxs(int n) => [
   for (var i = 0; i < n; i++)
     fakeTx(id: i, status: TxStatus.confirmed, createdAtUnix: _at(DateTime(2026, 9, 1 + i)), amountCredited: epic(i + 1)),
 ];
@@ -765,16 +767,22 @@ void main() {
       );
     });
 
-    test('explorer links: the block by its height, none before it is known or without an explorer', () {
+    test('explorer links: the kernel, else the block, once in a block; none before or without an explorer', () {
       final tx = fakeTx(
         status: TxStatus.confirmed,
         kernelExcess: '09ff',
         blockHeight: BigInt.from(42),
       );
-      expect(explorerUrl(Chain.mainnet, tx), hostSettings.explorerBlock(42));
-      expect(explorerUrl(Chain.mainnet, tx), endsWith('/blockdetail/42'));
+      expect(explorerUrl(Chain.mainnet, tx), hostSettings.explorerPage(Chain.mainnet, kernel: '09ff', height: 42));
+      expect(explorerUrl(Chain.mainnet, tx), endsWith('/kernel/09ff'));
+      expect(explorerUrl(Chain.floonet, tx), endsWith('/kernel/09ff'));
+      expect(explorerUrl(Chain.usernet, tx), isNull);
       expect(explorerUrl(Chain.mainnet, fakeTx(status: TxStatus.confirmed)), isNull);
-      expect(explorerUrl(Chain.mainnet, fakeTx(status: TxStatus.confirmed, blockHeight: BigInt.from(1))), hostSettings.explorerBlock(1));
+      expect(explorerUrl(Chain.mainnet, fakeTx(status: TxStatus.confirmed, blockHeight: BigInt.from(1))), endsWith('/blockdetail/1'));
+      // In a block, still confirming: the link is there (the owner's 1 of 6 payment).
+      expect(explorerUrl(Chain.mainnet, fakeTx(status: TxStatus.awaitingConfirmation, kernelExcess: '09ff', blockHeight: BigInt.from(42))), endsWith('/kernel/09ff'));
+      expect(explorerUrl(Chain.mainnet, fakeTx(status: TxStatus.awaitingConfirmation, kernelExcess: '09ff')), isNull);
+      expect(explorerUrl(Chain.mainnet, fakeTx(status: TxStatus.cancelled, kernelExcess: '09ff', blockHeight: BigInt.from(42))), isNull);
       hostSettings = hostSettings.withConfig(AppConfig.fromText(testConfigWithout(['[explorer]'])));
       expect(explorerUrl(Chain.mainnet, tx), isNull, reason: 'no explorer in app-config.toml: no link');
     });
@@ -921,30 +929,36 @@ void main() {
     testWidgets('View all opens Activity, under one payment and five', (tester) async {
       for (final n in [1, recentActivityCount]) {
         await tester.pumpWidget(const SizedBox());
-        await _Harness(transactions: _latticeTxs(n)).pump(tester);
+        await _Harness(transactions: _confirmedTxs(n)).pump(tester);
         expect(find.byType(PhoneTxRow), findsNWidgets(n));
         await _tap(tester, find.text(_l.phoneHomeSeeAll));
         expect(_selectedTab(tester), ShellWhere.activity, reason: '$n');
       }
     });
 
-    testWidgets('Home has no BT Labs lattice, whatever the list holds', (tester) async {
-      await _Harness(transactions: _latticeTxs(1)).pump(tester);
-      expect(find.byType(BrandLattice), findsNothing);
+    // One hex, the ground's; Send and Receive stand straight on it and are filled like a card,
+    // so it does not show through under their labels.
+    testWidgets('Home stands on the hex and its buttons do not let it through', (tester) async {
+      await _Harness(transactions: _confirmedTxs(1)).pump(tester);
+      expect(find.byType(HexGround), findsOneWidget);
+      final actions = tester.widgetList<KitButton>(find.byType(KitButton)).where((b) => b.onGround).toList();
+      expect(actions.map((b) => b.label), containsAll([_l.homeSendButton, _l.homeReceiveButton]));
+      final t = tester.element(find.byType(HexGround)).tokens;
+      expect(Color.alphaBlend(t.fill, t.group).a, greaterThan(.9));
     });
 
     testWidgets('the eye hides every amount and remembers it', (tester) async {
       final h = _Harness(price: 0.5);
       await h.pump(tester);
 
-      await _tap(tester, find.byTooltip(_l.homeHideBalances));
+      await _tap(tester, byTip(_l.homeHideBalances));
       expect(_figure(tester), hiddenAmount);
       expect(find.text('≈\u00a0\$6.75'), findsNothing);
       expect(find.text('+5.0\u00a0EPIC'), findsNothing);
       expect(find.text(hiddenAmount), findsWidgets);
       expect(h.store.values['app.hide_balances'], 'true');
 
-      await _tap(tester, find.byTooltip(_l.homeShowBalances));
+      await _tap(tester, byTip(_l.homeShowBalances));
       expect(_figure(tester), '13.492');
     });
 
@@ -1110,7 +1124,7 @@ void main() {
         expect(find.byKey(balanceSheetKey), findsNothing);
 
         // Amounts back: the value again, with its mark.
-        await _tap(tester, find.byTooltip(_l.homeShowBalances));
+        await _tap(tester, byTip(_l.homeShowBalances));
         expect(shown(tester), value);
         expect(find.byIcon(KitIcons.swap), findsOneWidget);
         handle.dispose();
@@ -1443,7 +1457,7 @@ void main() {
     testWidgets('no scan button where scanning is unsupported', (tester) async {
       final h = _Harness();
       await h.pump(tester);
-      expect(find.byTooltip('Scan a code'), findsNothing);
+      expect(byTip('Scan a code'), findsNothing);
     });
 
     testWidgets('a contact name replaces the address in the list', (
@@ -1459,6 +1473,25 @@ void main() {
   });
 
   group('details', () {
+    testWidgets('a payment in a block has View in explorer by its status, one before has none', (tester) async {
+      final opened = <String>[];
+      final h = _Harness(extraOverrides: [
+        announcementOpenUrlProvider.overrideWithValue((url) async {
+          opened.add(url);
+          return true;
+        }),
+      ]);
+      await h.pump(tester, const TxDetailsScreen(txKey: 's:from-alice'));
+      final link = find.byKey(const ValueKey('tx-explorer-open'));
+      expect(link, findsOneWidget);
+      expect(find.text(_l.txDetailsExplorerOpen), findsOneWidget);
+      await _tap(tester, link);
+      expect(opened, ['https://explorer.example.invalid/kernel/09abc']);
+
+      await h.pump(tester, const TxDetailsScreen(txKey: 's:send-bob'));
+      expect(find.byKey(const ValueKey('tx-explorer-open')), findsNothing);
+    });
+
     testWidgets('shows what is known and edits the note', (tester) async {
       final h = _Harness(price: 0.5);
       await h.pump(tester, const TxDetailsScreen(txKey: 's:from-alice'));
@@ -1472,7 +1505,7 @@ void main() {
       expect(find.text('2,499,300'), findsOneWidget);
       // The explorer link is a row that copies it; the address is not printed.
       expect(find.text(_l.txDetailsExplorerLink), findsOneWidget);
-      expect(find.text(hostSettings.explorerBlock(2499300)!), findsNothing);
+      expect(find.textContaining('explorer.example.invalid'), findsNothing);
       expect(find.text('08commit'), findsNothing);
       // The coins sheet has the row that shows the technical details.
       await _tap(tester, find.text(_l.phonePayCoins));
@@ -1526,6 +1559,58 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Rent share'), findsOneWidget);
+    });
+
+    // Report 2026-11-30 (26.11.8): an invoice's message is the payment ID its issuer typed.
+    testWidgets("an invoice's message reads Payment ID", (tester) async {
+      final h = _Harness(
+        transactions: [
+          fakeTx(
+            id: 6,
+            slateId: 'order-17',
+            kind: TxKind.sent,
+            status: TxStatus.confirmed,
+            blockHeight: _tip - BigInt.from(700),
+            amountDebited: epic(3),
+            fee: epic(0.008),
+            flow: TxFlow.invoice,
+            messages: const [
+              SlateMessage(role: SlateRole.receiver, text: 'Order 17'),
+            ],
+          ),
+        ],
+      );
+      await h.pump(tester, const TxDetailsScreen(txKey: 's:order-17'));
+      expect(
+        find.descendant(of: find.byKey(txTheirMessageKey), matching: find.text(_l.phonePayId)),
+        findsOneWidget,
+      );
+      expect(find.text(_l.txDetailsMessageFromSender), findsNothing);
+      expect(find.textContaining('Order 17'), findsOneWidget);
+    });
+
+    testWidgets("the merchant's waiting request shows what it typed as Payment ID", (tester) async {
+      final h = _Harness(
+        transactions: [
+          fakeTx(
+            id: 7,
+            slateId: 'order-18',
+            kind: TxKind.received,
+            status: TxStatus.awaitingRecipient,
+            amountCredited: epic(3),
+            flow: TxFlow.invoice,
+            messages: const [
+              SlateMessage(role: SlateRole.receiver, text: 'Order 18'),
+            ],
+          ),
+        ],
+      );
+      await h.pump(tester, const TxDetailsScreen(txKey: 's:order-18'));
+      expect(
+        find.descendant(of: find.byKey(txOwnMessageKey), matching: find.text(_l.phonePayId)),
+        findsOneWidget,
+      );
+      expect(find.text(_l.txDetailsYourMessage), findsNothing);
     });
 
     testWidgets(
@@ -2216,7 +2301,7 @@ void main() {
       expect(_syncLine(tester), 0.4);
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       // Pull to refresh replaced the button.
-      expect(find.byTooltip('Refresh'), findsNothing);
+      expect(byTip('Refresh'), findsNothing);
 
       session.gate.complete();
       await tester.pumpAndSettle();
@@ -2958,12 +3043,14 @@ void main() {
       await h.pump(tester, const TxDetailsScreen(txKey: 's:from-alice'));
       await _openMore(tester);
       // Rows copy on a tap; there are no tooltips on them.
-      expect(find.byTooltip('Copy date'), findsNothing);
-      expect(find.byTooltip(_l.txDetailsCopyAddress), findsNothing);
-      expect(find.byTooltip('Copy block height'), findsNothing);
-      expect(find.byTooltip('Copy local id'), findsNothing);
+      expect(byTip('Copy date'), findsNothing);
+      expect(byTip(_l.txDetailsCopyAddress), findsNothing);
+      expect(byTip('Copy block height'), findsNothing);
+      expect(byTip('Copy local id'), findsNothing);
       expect(find.text(_l.txDetailsExplorerLink), findsOneWidget);
-      expect(find.text(_l.phonePayId), findsOneWidget);
+      // The slate id is the Slate ID; Payment ID is what an invoice's issuer typed.
+      expect(find.text(_l.txDetailsSlateId), findsOneWidget);
+      expect(find.text(_l.phonePayId), findsNothing);
       expect(find.text('Wallet log id'), findsNothing);
       await _tap(tester, find.text(_l.phonePayCoins));
       await _tap(tester, find.byKey(txDetailsTechnicalKey));
@@ -4174,7 +4261,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(_l.phoneFileSendHint), findsOneWidget);
         // Done is the header's back arrow (the frame has no close on this page).
-        await _tap(tester, find.descendant(of: find.byType(SendView), matching: find.byTooltip(_l.phoneKitBack)));
+        await _tap(tester, find.descendant(of: find.byType(SendView), matching: byTip(_l.phoneKitBack)));
         await _tab(tester, _l.homeSendButton);
         expect(_toField(tester), payee);
       },
@@ -4385,7 +4472,7 @@ void main() {
     }
 
     Future<void> clear(WidgetTester tester) async {
-      expect(find.byTooltip(_l.sendClearRecipient), findsOneWidget);
+      expect(byTip(_l.sendClearRecipient), findsOneWidget);
       await _tap(tester, find.byKey(sendRecipientClearKey));
       expect(_toField(tester), isEmpty);
       expect(methodLine('Epicbox'), findsNothing, reason: 'no address, no method line');

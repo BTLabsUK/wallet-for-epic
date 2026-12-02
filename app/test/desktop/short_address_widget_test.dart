@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // EShortAddress: the full short form when it fits, the compact form when it does not,
 // never a tail ellipsis; the whole address in the tooltip and the screen-reader label.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import '../support/tips.dart';
 
 final _l = englishStrings;
 
@@ -53,7 +54,7 @@ void main() {
     // The row shows the method glyph alone; the name is its tooltip.
     expect(find.text('Epicbox'), findsNothing);
     expect(find.byIcon(EIcons.epicbox), findsOneWidget);
-    expect(find.byTooltip(_l.methodEpicbox), findsOneWidget);
+    expect(byTip(_l.methodEpicbox), findsOneWidget);
     expect(_shown(tester), 'esWxbo…3jUcNK@epicbox.epiccash.com');
     expect(find.textContaining('makers'), findsOneWidget);
     await _pump(tester, lines, 240);

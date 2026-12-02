@@ -9,7 +9,7 @@ import 'package:epic_wallet/src/ui/kit/kit_headers.dart';
 import 'package:epic_wallet/src/ui/kit/kit_icons.dart';
 import 'package:epic_wallet/src/ui/kit/kit_tokens.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -109,7 +109,7 @@ Future<ProviderContainer> _pump(WidgetTester tester, Widget home, {Size size = _
   await tester.pumpWidget(
     ProviderScope(
       child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: buildWalletTheme(protocolLight, Brightness.light),
         builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion), child: child!),
@@ -624,7 +624,7 @@ void main() {
     testWidgets('a header on its own, with no board, shows and holds nothing', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           theme: buildWalletTheme(protocolLight, Brightness.light),
           home: Scaffold(body: Column(children: [KitFlowHeader(title: 'Help', onLeading: () {}), const KitTabTitle('Title')])),

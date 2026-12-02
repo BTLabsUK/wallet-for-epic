@@ -3,7 +3,7 @@
 /// details sheet with "Cancel online reply".
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../kit/kit_button.dart';

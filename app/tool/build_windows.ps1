@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Builds the Windows release and zips it. Run from anywhere in PowerShell 7 on Windows.
 #
-# Needs: Flutter 3.47.5 (default C:\Users\<you>\flutter), rustup (LEPIC's rust-toolchain.toml
-# picks the Rust version), Visual Studio 2022 Build Tools with the C++ workload, CMake and Git.
+# Needs: Flutter at the version in ..\scripts\linux\flutter.version (C:\Users\<you>\flutter-<version>,
+# else C:\Users\<you>\flutter), rustup (LEPIC's rust-toolchain.toml picks the Rust version),
+# Visual Studio 2022 Build Tools with the C++ workload, CMake and Git.
 # -Lepic is a LEPIC repository holding the commit in ..\tools\lepic.rev, -LepicFlutter the
 # lepic-flutter repository (package:lepic) holding the commit in ..\tools\lepic-flutter.rev, whose
 # own lepic.rev must equal tools\lepic.rev. As tools/lepic.sh does on Linux, the script clones them
@@ -13,15 +14,26 @@
 #
 # Output: build\bt-wallet-<version>-windows-x64-portable.zip, a portable folder with btwallet.exe.
 param(
-    [string]$Flutter = "$env:USERPROFILE\flutter\bin",
+    [string]$Flutter,
     [string]$Lepic = (Join-Path $PSScriptRoot '..\..\..\lepic'),
     [string]$LepicFlutter = (Join-Path $PSScriptRoot '..\..\..\lepic-flutter')
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
+# Flutter: -Flutter, else the SDK for scripts\linux\flutter.version in %USERPROFILE%\flutter-<version>
+# when it is there (SDKs side by side, as tools/env.sh picks them on Linux), else %USERPROFILE%\flutter.
+if (-not $Flutter) {
+    $pin = (Get-Content (Join-Path (Split-Path $PSScriptRoot -Parent | Split-Path -Parent) 'scripts\linux\flutter.version') -Raw).Trim()
+    $Flutter = "$env:USERPROFILE\flutter-$pin\bin"
+    if (-not (Test-Path (Join-Path $Flutter 'flutter.bat'))) { $Flutter = "$env:USERPROFILE\flutter\bin" }
+}
+$env:FLUTTER_ROOT = Split-Path $Flutter -Parent
 # rustup's shims first, so LEPIC's rust-toolchain.toml wins over any standalone Rust on PATH.
 $env:Path = @($Flutter, "$env:USERPROFILE\.cargo\bin", $env:Path) -join ';'
+# What is downloaded once per machine and not again in every checkout (windows_build_cache.ps1).
+. (Join-Path $PSScriptRoot 'windows_build_cache.ps1')
+Set-WfeQuietFlutter
 foreach ($tool in 'flutter', 'rustup', 'cargo', 'cmake', 'git') {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "$tool not found on PATH" }
 }
@@ -75,6 +87,8 @@ flutter --version
 if ($LASTEXITCODE) { throw 'flutter failed' }
 flutter pub get
 if ($LASTEXITCODE) { throw 'pub get failed' }
+# local_auth_windows would download nuget.exe (7 MB) into build\windows: keep one copy per machine.
+Use-WfeSharedNuget (Get-Location).Path @("$((Get-Location).Path)\build\windows\x64\_deps\nuget-src")
 flutter build windows --release
 if ($LASTEXITCODE) { throw 'flutter build windows failed' }
 

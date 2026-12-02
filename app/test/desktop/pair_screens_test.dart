@@ -22,7 +22,7 @@ import 'package:epic_wallet/src/pairing_text.dart' show InviteSource, pairReplyF
 import 'package:epic_wallet/src/ui/key_picture.dart' show KeyPictureView;
 import 'package:epic_wallet/src/trust/policy.dart';
 import 'package:epic_wallet/src/wallet_service.dart' show PairingEndReason, PairingState;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;

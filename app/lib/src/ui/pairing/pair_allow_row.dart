@@ -9,7 +9,7 @@
 /// Nothing from the other wallet is shown here but its name: the payer decides alone.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n.dart';
 import '../info_hint.dart';

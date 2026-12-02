@@ -10,9 +10,10 @@ import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/payment_prefs.dart' show ReceiveCode;
 import 'package:epic_wallet/src/secret_store_api.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/tips.dart';
 
 /// A fresh app start on [store]: its settings read before the first frame, as main does.
 Future<ProviderContainer> _start(DeskStore store) async {
@@ -145,7 +146,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
 
     // The rail's part of the title bar: the mark, the build in its tooltip.
-    expect(find.byTooltip('BT Wallet $deskAppVersion'), findsOneWidget);
+    expect(byTip('BT Wallet $deskAppVersion'), findsOneWidget);
     expect(tester.takeException(), isNull);
     semantics.dispose();
   });

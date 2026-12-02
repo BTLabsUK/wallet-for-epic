@@ -6,7 +6,7 @@
 /// needs no key. Off in Kill switch, and while Tor only waits for Tor.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

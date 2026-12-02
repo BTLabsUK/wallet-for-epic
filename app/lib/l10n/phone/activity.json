@@ -419,7 +419,7 @@
   "@phonePayViaEpic1": {
     "description": "Explanation in the route sheet for a payment made with a payment link."
   },
-  "phonePayViaInPerson": "The two phones showed each other a code. Nothing waited on a server.",
+  "phonePayViaInPerson": "The two devices showed each other a code. Nothing waited on a server.",
   "@phonePayViaInPerson": {
     "description": "Explanation in the route sheet for a payment made in person."
   },
@@ -447,7 +447,7 @@
   "@phonePayRouteSubEpic1": {
     "description": "One line under the epic1 link route in the route sheet."
   },
-  "phonePayRouteSubInPerson": "Two phones showing each other a code",
+  "phonePayRouteSubInPerson": "Two devices showing each other a code",
   "@phonePayRouteSubInPerson": {
     "description": "One line under the In person route in the route sheet."
   },

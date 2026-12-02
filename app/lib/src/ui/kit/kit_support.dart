@@ -2,7 +2,7 @@
 /// Helpers the kit parts share: the stable test id and the one press feedback.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../trust_ids.dart';
 

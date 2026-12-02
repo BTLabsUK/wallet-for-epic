@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/epic1_mark.dart' show Epic1Text;
 

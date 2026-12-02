@@ -10,8 +10,9 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../checkout_request.dart' show CheckoutSource, isCheckout, looksLikeInvoiceLink;
+import '../../../checkout_request.dart' show CheckoutSource, invoiceCodeForOtherNetwork, isCheckout, logInvoiceLinkNotOpened, looksLikeInvoiceLink;
 import '../../../epic1.dart';
+import '../../../models.dart' show Chain;
 import '../../../wallet_service.dart' show WalletError, WalletErrorKind;
 import '../../../ui/in_person/in_person_logic.dart';
 import '../../../ui/in_person/in_person_read_busy.dart';
@@ -75,10 +76,13 @@ Future<void> openDeskInvoiceLink(BuildContext context, String text, {CheckoutSou
     bytes = null;
   }
   if (bytes != null && await _openBytes(context, api, wallet, bytes, false, source: source, refused: (kind) => why = kind)) return;
+  final otherNetwork =
+      why == WalletErrorKind.epic1WrongNetwork || invoiceCodeForOtherNetwork(bytes, Chain.values.asNameMap()[api.network]);
+  logInvoiceLinkNotOpened(otherNetwork: otherNetwork, why: why);
   if (!context.mounted) return;
   await showEDialog<void>(
     context,
-    builder: (_) => DeskCheckoutNotOpenedDialog(why: why == WalletErrorKind.epic1WrongNetwork ? l.deskE1ErrCodeWrongNetwork : l.deskCoWhyBadLink),
+    builder: (_) => DeskCheckoutNotOpenedDialog(why: otherNetwork ? l.deskE1ErrCodeWrongNetwork : l.deskCoWhyBadLink),
   );
 }
 

@@ -30,7 +30,7 @@ import 'package:epic_wallet/src/ui/send_screen.dart';
 import 'package:epic_wallet/src/ui/slate_file_screen.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +38,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/send_finders.dart';
 import 'support/send_pin.dart';
 import 'support/amounts.dart';
+import 'support/tips.dart';
 
 final AppLocalizations _l = lookupAppLocalizations(const Locale('en'));
 
@@ -137,7 +138,7 @@ class _Harness {
         retry: (_, _) => null,
         overrides: overrides,
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(disableAnimations: true),
@@ -196,7 +197,7 @@ String _howCaption(WidgetTester tester) =>
     tester.widget<Text>(find.byKey(handshakeCaptionKey)).data!;
 
 Future<void> _openHow(WidgetTester tester) async {
-  await tester.tap(find.byTooltip(_l.sendHelp));
+  await tester.tap(byTip(_l.sendHelp));
   await tester.pumpAndSettle();
 }
 
@@ -257,7 +258,7 @@ void main() {
       await chooseWay(tester);
       await tester.pumpAndSettle();
       // The one help icon opens the file way's own help, not the handshake.
-      await tester.tap(find.byTooltip(_l.sendHelp));
+      await tester.tap(byTip(_l.sendHelp));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(FileExchangeHelp), findsOneWidget);

@@ -10,11 +10,12 @@ import 'package:epic_wallet/src/desktop/app/desk_window.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:window_manager/window_manager.dart' show ResizeEdge;
+import '../support/tips.dart';
 
 final _l = englishStrings;
 
@@ -157,7 +158,7 @@ void main() {
     await tester.tap(bar('max'));
     await tester.pumpAndSettle();
     expect(window.calls, ['min', 'max']);
-    expect(find.byTooltip(_l.deskBarRestore), findsOneWidget);
+    expect(byTip(_l.deskBarRestore), findsOneWidget);
     // Unfocused: nothing breaks, the bar stays.
     window.blur();
     await tester.pumpAndSettle();
@@ -205,7 +206,7 @@ void main() {
     await tester.tap(find.text('Close when it finishes'));
     await settle(tester);
     expect(quits, 0);
-    expect(find.byTooltip('Closes when the payment is sent'), findsOneWidget);
+    expect(byTip('Closes when the payment is sent'), findsOneWidget);
     // Ctrl+Q mid-send asks too, never quits at once.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);

@@ -1,15 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
-/// Issuer actions other screens call (Requests › Sent, Activity's Invoice block): withdraw a
-/// waiting request, repost a finalized one, cancel one that was never posted.
+/// Issuer actions other screens call (Requests › Sent, Activity's Invoice block): scan the
+/// payer's answer to a request for anyone, withdraw a waiting request, repost a finalized
+/// one, cancel one that was never posted.
 library;
 
-import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../desk_l10n.dart';
 import '../../data/invoice_state.dart';
 import '../../widgets/kit.dart';
 import '../../../help/help_content.dart' show HelpAnchor;
+import '../scan/desk_scan.dart' show DeskPasted, DeskScanned;
+import '../transfer/finalize_screen.dart' show FinalizeArgs;
+import '../../../slate_files.dart' show invoiceFileName;
+import '../../data/history_files.dart';
+import '../transfer/file_panels.dart' show FileChip;
+import '../transfer/qr_payment.dart' show DeskQrKind, deskScanSlate, showDeskSlateQr;
 import '../wallet/cancel_note.dart';
 import 'invoice_parts.dart';
 
@@ -32,6 +42,20 @@ Future<bool> _ask(BuildContext context, {required String title, required String 
     ),
   );
   return ok ?? false;
+}
+
+/// The payer's answer to a request for anyone, scanned as a QR code: Finalize takes it, as an
+/// opened answer file. Offered while the request waits, so a scan that failed or was stopped
+/// can be tried again.
+Future<void> scanRequestReply(BuildContext context, WidgetRef ref) async {
+  final l = context.l10n;
+  final got = await deskScanSlate(context, ref, title: l.qrScanReply, hint: l.deskQrAimReply, notSlate: (l) => l.qrScanNotReply);
+  if (!context.mounted || got == null) return;
+  final text = switch (got) {
+    DeskScanned(:final value) => value,
+    DeskPasted(:final text) => text,
+  };
+  ref.read(deskNavProvider.notifier).go(DeskRoute.finalize, FinalizeArgs(text: text));
 }
 
 /// Asks, then withdraws a waiting request.
@@ -92,5 +116,62 @@ Future<void> showCancelRequestPayment(BuildContext context, WidgetRef ref, Issue
     showEToast(context, text, tone: ETone.risk);
   } on Object {
     if (context.mounted) showEToast(context, l.deskInvFailed, tone: ETone.risk);
+  }
+}
+
+/// Save as file and Show QR code for a request for anyone that waits to be paid, from its
+/// details: the same file the request made, kept by the wallet until it is paid, withdrawn or
+/// expired. Nothing shows for a request whose file was not kept (made before it was).
+class RequestFileAgain extends ConsumerStatefulWidget {
+  const RequestFileAgain({super.key, required this.slateId, this.issuedAt});
+
+  final String slateId;
+
+  /// When the request was made: its file keeps that day.
+  final DateTime? issuedAt;
+
+  @override
+  ConsumerState<RequestFileAgain> createState() => _RequestFileAgainState();
+}
+
+class _RequestFileAgainState extends ConsumerState<RequestFileAgain> {
+  late final Future<String?> _json = ref.read(deskApiProvider).requestFileText(widget.slateId).then<String?>((j) => j, onError: (Object _) => null);
+  String? _path;
+
+  Future<void> _save(String json) async {
+    final path = await ref.read(deskHistoryFilesProvider).save(
+      name: invoiceFileName(widget.slateId, at: widget.issuedAt),
+      bytes: Uint8List.fromList(utf8.encode(json)),
+      title: context.l10n.reqFileTitle,
+    );
+    if (mounted && path != null) setState(() => _path = path);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    return FutureBuilder<String?>(
+      future: _json,
+      builder: (context, snap) {
+        final json = snap.data;
+        if (json == null) return const SizedBox.shrink();
+        return Wrap(
+          spacing: Sp.x3,
+          runSpacing: Sp.x3,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            InvButton(key: const ValueKey('request-again-save'), label: l.reqSaveFile, icon: EIcons.file, width: InvW.md, onPressed: () => _save(json)),
+            InvButton(
+              key: const ValueKey('request-again-qr'),
+              label: l.qrShow,
+              icon: EIcons.qr,
+              width: InvW.md,
+              onPressed: () => showDeskSlateQr(context, kind: DeskQrKind.request, json: json, onScanReply: () => scanRequestReply(context, ref), shown: true),
+            ),
+            if (_path != null) FileChip(_path!),
+          ],
+        );
+      },
+    );
   }
 }

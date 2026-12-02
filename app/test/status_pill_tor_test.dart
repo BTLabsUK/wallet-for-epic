@@ -9,7 +9,7 @@ import 'package:epic_wallet/src/ui/kit/kit_tokens.dart';
 import 'package:epic_wallet/src/ui/net_view.dart';
 import 'package:epic_wallet/src/ui/network_mode_text.dart' show networkModeName;
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _en = lookupAppLocalizations(const Locale('en'));
@@ -23,7 +23,7 @@ Widget _app(
   double? width,
 }) => MaterialApp(
   theme: buildWalletTheme(protocolLight, Brightness.light),
-  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: Directionality(
     textDirection: direction,

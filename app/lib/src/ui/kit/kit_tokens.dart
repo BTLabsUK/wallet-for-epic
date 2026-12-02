@@ -4,7 +4,7 @@
 /// size. Colours are [WalletTokens] (`ui/theme/tokens.dart`).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/fonts.dart' show interFamily, interFeatures;
 import '../theme/tokens.dart' show jetBrainsMono, montserrat;

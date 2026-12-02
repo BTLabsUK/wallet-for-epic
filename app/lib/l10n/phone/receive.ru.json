@@ -13,7 +13,7 @@
   "phoneRecvOtherSheetLine": "На случай, если плательщик не может использовать адрес этого кошелька.",
   "phoneRecvInPersonLine": "Отсканируйте код плательщика, затем покажите код ответа",
   "phoneRecvFileLine": "Откройте файл платежа или вставьте его текст",
-  "phoneRecvTorLine": "Напрямую на этот телефон, через Tor",
+  "phoneRecvTorLine": "Напрямую на это устройство, через Tor",
   "phoneRecvOff": "Выкл.",
   "phoneRecvFromAnyone": "От любого",
   "phoneRecvFromName": "От: {name}",

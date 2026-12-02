@@ -2,7 +2,7 @@
 /// Welcome's Tor only switch (Tor builds): the first connection is already made through Tor.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../ui/status_icons.dart' show EpicGlyphs;
 import '../../desk_l10n.dart';

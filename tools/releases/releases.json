@@ -1,48 +1,48 @@
 {
  "releases": [
   {
-   "version": "26.11.7",
-   "date": "2026-11-25",
+   "version": "26.11.8",
+   "date": "2026-12-01",
    "files": [
     {
-     "name": "bt-wallet-26.11.7-android-arm64-v8a.apk",
-     "size": 31569730,
-     "sha256": "d985ea0a43a62171ae80e7c0a7bdcacb8d372491b85caadc016eba354118cbac"
+     "name": "bt-wallet-26.11.8-android-arm64-v8a.apk",
+     "size": 31602498,
+     "sha256": "e39df28271c94128628fccc9f39d84ce929aec6fcf95841cb01ef2f9a4e9814e"
     },
     {
-     "name": "bt-wallet-26.11.7-linux-x86_64.AppImage",
-     "size": 42674680,
-     "sha256": "e52a6313706c4df7c94c28d8d142c80005ad3a9fd0cf3377cf4a808b1935b1c0"
+     "name": "bt-wallet-26.11.8-linux-x86_64.AppImage",
+     "size": 42711544,
+     "sha256": "a5d9c52808281081875108be0cd5db5fa1d08d4d801bfef2c5ceb6ab742ad06a"
     },
     {
-     "name": "bt-wallet-26.11.7-macos.dmg",
-     "size": 47884234,
-     "sha256": "59b1789d605531f9dcc0dcf113883fc868d57ddf9b9ba7da0ff0a2a2b42d9594"
+     "name": "bt-wallet-26.11.8-macos.dmg",
+     "size": 48020911,
+     "sha256": "0fb81d678dbc8f541b50349a561bed8771bf0daa60c18deba22eb48b67758431"
     },
     {
-     "name": "bt-wallet-26.11.7-notor-android-arm64-v8a.apk",
-     "size": 27309821,
-     "sha256": "ee86869f50a6a8c78308550a50599b3544fa9370d8d48198ddd70c4a1d7407fc"
+     "name": "bt-wallet-26.11.8-notor-android-arm64-v8a.apk",
+     "size": 27346685,
+     "sha256": "5e4518f0539cae3c20e8a6fd0c778f268e63afc4c05592a9113e23476e83c00d"
     },
     {
-     "name": "bt-wallet-26.11.7-notor-linux-x86_64.AppImage",
-     "size": 38484472,
-     "sha256": "6df3c04411d8373cf395d3b372a5274fa39687442e99ea37f52a7723fe1b7de7"
+     "name": "bt-wallet-26.11.8-notor-linux-x86_64.AppImage",
+     "size": 38537720,
+     "sha256": "e1c654f162f7e2b614ecd2ab8744cdd14fe6bcd374b484d12f1f458af1119ccb"
     },
     {
-     "name": "bt-wallet-26.11.7-notor-macos.dmg",
-     "size": 43629239,
-     "sha256": "8d2707364fa4584709edc92c09a764f9f18e09de1ad3356c98240ad1508350ba"
+     "name": "bt-wallet-26.11.8-notor-macos.dmg",
+     "size": 43648943,
+     "sha256": "38f8592b1e321afe654c6f164e5c2ccf56ac473550c0d682c2adffd593643440"
     },
     {
-     "name": "bt-wallet-26.11.7-notor-windows-x64-setup.exe",
-     "size": 36783060,
-     "sha256": "d68c00ac7ae0816f313d84190bd9111a0cfa371439c058fd4ffb3688b4badedc"
+     "name": "bt-wallet-26.11.8-notor-windows-x64-setup.exe",
+     "size": 36822804,
+     "sha256": "4ae86b4e0acd15a763d82abd9f5b9eb20b803a48a7f7041baafaa33d7c527c44"
     },
     {
-     "name": "bt-wallet-26.11.7-windows-x64-setup.exe",
-     "size": 39504530,
-     "sha256": "073d3e84b6ffd8a4069d853c9028880c35d1cb3930ac5fca3b2a0618470ba554"
+     "name": "bt-wallet-26.11.8-windows-x64-setup.exe",
+     "size": 39531377,
+     "sha256": "82fe6f2cb4b896a8a8f585ad737ecb27311b039bf3a7e9ff2066d8abed37c147"
     }
    ],
    "sig": true

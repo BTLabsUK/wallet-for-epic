@@ -24,7 +24,7 @@ import 'package:epic_wallet/src/wallet_service.dart' show FakeWalletSession;
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/ui/scan_start.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -427,7 +427,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('finished-save')));
       await _settle(tester);
       final files = _container.read(deskHistoryFilesProvider) as MockDeskHistoryFiles;
-      expect(files.saved.single, endsWith('.finished.tx'));
+      expect(files.saved.single, endsWith('-finished.tx'));
     });
   });
 

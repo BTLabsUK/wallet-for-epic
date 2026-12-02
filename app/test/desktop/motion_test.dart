@@ -2,7 +2,7 @@
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/motion.dart';
 import 'package:epic_wallet/src/desktop/widgets/surfaces.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // §0 task 10 / §10.1: ExpandFade opens and closes in the same number of frames, the height is

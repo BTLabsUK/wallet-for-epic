@@ -13,8 +13,10 @@
 /// duration here is zero: a screen is there at once. Nothing blocks input while it moves.
 library;
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'theme/tokens.dart';
 
 /// Durations and curves of the phone's motion.
 abstract final class PhoneMotion {
@@ -127,11 +129,25 @@ class PhoneModalRoute<T> extends PageRoute<T> {
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
-  ) => Semantics(
-    scopesRoute: true,
-    explicitChildNodes: true,
-    child: builder(context),
-  );
+  ) {
+    // Built outside the layout builder: a change of insets (the keyboard) does not rebuild the page.
+    final page = builder(context);
+    return Semantics(
+      scopesRoute: true,
+      explicitChildNodes: true,
+      // Where the platform reports a hinge or a half-open fold, the flow keeps to the start side
+      // of it; the far side shows the plain ground. With none reported the page fills the window.
+      // The page reads the size of its own side, as a pane does: a phone window that size.
+      child: ColoredBox(
+        color: context.tokens.bg,
+        child: DisplayFeatureSubScreen(
+          child: LayoutBuilder(
+            builder: (context, box) => MediaQuery(data: MediaQuery.of(context).copyWith(size: box.biggest), child: page),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget buildTransitions(

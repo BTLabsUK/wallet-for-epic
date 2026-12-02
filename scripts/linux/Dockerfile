@@ -6,7 +6,6 @@
 # `docker buildx imagetools inspect ubuntu:22.04` and say so in the commit.
 FROM ubuntu:22.04@sha256:076e7bf82319619f28dd0aa9c02ab34b055ad37100395b4f49a2ffba04fb5e11
 
-ARG FLUTTER_VERSION=3.47.5
 ARG RUST_VERSION=1.100.0
 ARG APPIMAGETOOL_URL=https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
 ARG APPIMAGETOOL_SHA256=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
@@ -42,12 +41,6 @@ RUN curl -fsSL -o /etc/apt/trusted.gpg.d/apt.llvm.org.asc https://apt.llvm.org/l
     && apt-get clean && rm -rf /var/lib/apt/lists/* \
     && ln -sf clang-18 /usr/bin/clang && ln -sf clang++-18 /usr/bin/clang++
 
-# Flutter SDK at the version the app pins. World-writable so the build can run as the host user.
-RUN git clone --depth 1 --branch ${FLUTTER_VERSION} https://github.com/flutter/flutter.git /opt/flutter \
-    && /opt/flutter/bin/flutter config --no-analytics --enable-linux-desktop >/dev/null \
-    && /opt/flutter/bin/flutter precache --linux \
-    && chmod -R a+rwX /opt/flutter
-
 # Rust: rustup-init at a pinned version and checksum (not `curl | sh`), with just the pinned toolchain (RUSTUP_TOOLCHAIN overrides the repo's
 # rust-toolchain.toml so the Android/iOS targets are not downloaded). CARGO_HOME is a named volume.
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo
@@ -62,6 +55,21 @@ RUN curl -fsSL -o /tmp/at ${APPIMAGETOOL_URL} && echo "${APPIMAGETOOL_SHA256}  /
     && chmod +x /tmp/at && cd /tmp && ./at --appimage-extract >/dev/null && mv squashfs-root /opt/appimagetool \
     && rm /tmp/at \
     && curl -fsSL -o /opt/runtime-x86_64 ${RUNTIME_URL} && echo "${RUNTIME_SHA256}  /opt/runtime-x86_64" | sha256sum -c -
+
+# Flutter SDK at the version the app pins, copied from a build context (`--build-context flutter=<dir>`,
+# made by scripts/linux/flutter-context.sh from the host's ~/flutter-<version>) instead of cloned, so a
+# rebuild downloads nothing. After the Rust layer, so a Flutter bump keeps it cached. The build fails
+# if the copied SDK is not the pinned version or was not precached for Linux (precache itself would
+# download the tool's pub packages again). World-writable (set in the COPY: a chmod
+# afterwards would copy the whole SDK into a second layer) so the build can run as the host user.
+ARG FLUTTER_VERSION=3.50.1
+COPY --chmod=a+rwX --from=flutter / /opt/flutter
+RUN set -e; \
+    got="$(/opt/flutter/bin/flutter --version --machine | sed -n 's/.*"frameworkVersion": *"\([^"]*\)".*/\1/p')"; \
+    [ "$got" = "${FLUTTER_VERSION}" ] || { echo "Flutter SDK is '$got', the pin is ${FLUTTER_VERSION}" >&2; exit 1; }; \
+    /opt/flutter/bin/flutter config --no-analytics --enable-linux-desktop >/dev/null; \
+    test -f /opt/flutter/bin/cache/artifacts/engine/linux-x64/libflutter_linux_gtk.so \
+      || { echo 'the Flutter SDK has no Linux engine: run flutter precache --linux on it first' >&2; exit 1; }
 
 ENV PATH=/opt/flutter/bin:/opt/cargo/bin:$PATH \
     RUSTUP_TOOLCHAIN=${RUST_VERSION} \

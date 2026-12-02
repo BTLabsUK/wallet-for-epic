@@ -5,7 +5,7 @@
 import 'package:epic_wallet/src/address_field.dart';
 import 'package:epic_wallet/src/recipient.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _typed = 'HTTP://WFE7Q3K2MZ5XR4TBV6LD5YHNPJC7SGO2A3UE6IWQ4FK7TR3MXZABCDID.ONION/';

@@ -210,6 +210,16 @@ void main() {
       expect(listed.map((i) => (i.slateId, i.state, i.txId)), [('inv1', IssuedInvoiceState.paid, null)]);
     });
 
+    test('the file of a request for anyone is kept while it waits, never exported, and dropped once it ends', () async {
+      final h = WalletHistory.memory();
+      await h.putIssuedInvoice('inv1', shared: RequestShared.file, json: '{"sta":"I1","id":"inv1"}');
+      expect(h.requestFile('inv1'), '{"sta":"I1","id":"inv1"}');
+      expect(h.exportPayload([_request()], walletFp: 'fp', appVersion: 't').encode(), isNot(contains('"sta":"I1"')));
+      await h.settleIssuedInvoice('inv1', IssuedInvoiceState.withdrawn);
+      expect(h.requestFile('inv1'), isNull);
+      expect(h.meta.requestFiles, isEmpty);
+    });
+
     test('what this install recorded wins over the file', () async {
       final h = WalletHistory.memory();
       await h.putIssuedInvoice('inv1');

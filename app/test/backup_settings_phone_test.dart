@@ -26,7 +26,7 @@ import 'package:epic_wallet/src/settings_file/settings_layout.dart' show configK
 import 'package:epic_wallet/src/settings_file/settings_providers.dart';
 import 'package:epic_wallet/src/ui/backup_settings_phone.dart';
 import 'package:epic_wallet/src/wallet_service.dart' show Chain;
-import 'package:flutter/material.dart' show ThemeMode;
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

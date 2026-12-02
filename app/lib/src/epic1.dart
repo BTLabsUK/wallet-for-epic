@@ -398,7 +398,7 @@ class InPersonAnswer {
   final int number;
   final String checkCode;
 
-  /// An earlier answer had the same check code: show "Two phones answered with the same code."
+  /// An earlier answer had the same check code: show "Two devices answered with the same code."
   final bool sameCode;
   final DateTime receivedAt;
 }

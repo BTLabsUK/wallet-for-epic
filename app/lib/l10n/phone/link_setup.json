@@ -1,9 +1,9 @@
 {
-  "phoneLinkSetupStepPin": "Choose a PIN for this phone",
+  "phoneLinkSetupStepPin": "Choose a PIN for this device",
   "@phoneLinkSetupStepPin": {
     "description": "Step 2 on the phone's Link to another device intro screen."
   },
-  "phoneLinkSetupPinNote": "It unlocks this wallet on this phone.",
+  "phoneLinkSetupPinNote": "It unlocks this wallet on this device.",
   "@phoneLinkSetupPinNote": {
     "description": "Note under the PIN dots when choosing a PIN while linking to another device at first setup."
   }

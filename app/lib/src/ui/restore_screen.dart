@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show Clipboard;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -373,7 +373,6 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
       _RestoreStep.importOffer => _doneStep(context),
     };
     final scaffold = SlotScaffold(
-      mesh: true,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 600), child: body),

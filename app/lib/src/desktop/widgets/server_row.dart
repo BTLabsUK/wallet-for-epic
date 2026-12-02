@@ -5,7 +5,7 @@
 /// Node and Epicbox pickers are `server_list_panel.dart`.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'kit.dart';
 import '../desk_l10n.dart';

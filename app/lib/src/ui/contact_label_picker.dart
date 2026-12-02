@@ -3,7 +3,7 @@
 /// The label is local to this wallet's user (see [ContactLabel]).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../contact_label.dart';
 import '../l10n.dart';

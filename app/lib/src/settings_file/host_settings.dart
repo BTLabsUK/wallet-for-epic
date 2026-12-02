@@ -13,6 +13,7 @@ library;
 
 import 'package:toml/toml.dart';
 
+import '../chain.dart';
 import 'settings_layout.dart';
 import 'toml_edit.dart';
 import 'toml_scan.dart';
@@ -348,12 +349,20 @@ class AppConfig {
 
   // [explorer]
 
-  /// The explorer's page of the block at [height]; null when no explorer is configured.
-  String? explorerBlock(int height) => _orNull(_text('explorer.block'))?.replaceAll('{height}', '$height');
-
-  /// The explorer's own record of the block at [height] (`explorer_check.dart`); null when none
-  /// is configured.
-  String? explorerIndexed(int height) => _orNull(_text('explorer.indexed'))?.replaceAll('{height}', '$height');
+  /// The explorer's page of a payment on [chain]: its [kernel]'s page, else the block at
+  /// [height]. Null when neither is known or that chain has no explorer (usernet never has one).
+  String? explorerPage(Chain chain, {String? kernel, int? height}) {
+    final prefix = switch (chain) {
+      Chain.mainnet => 'explorer.',
+      Chain.floonet => 'explorer.floonet_',
+      Chain.usernet => null,
+    };
+    if (prefix == null) return null;
+    final byKernel = _orNull(_text('${prefix}kernel'));
+    if (kernel != null && kernel.isNotEmpty && byKernel != null) return byKernel.replaceAll('{kernel}', Uri.encodeComponent(kernel));
+    final byBlock = _orNull(_text('${prefix}block'));
+    return height == null || byBlock == null ? null : byBlock.replaceAll('{height}', '$height');
+  }
 
   // [import]
   String get importGuiNode => _text('import.gui_node');
@@ -534,8 +543,7 @@ class HostSettings {
   String? get linkSource => config.linkSource;
   String? get linkPrivacy => config.linkPrivacy;
   String? get linkLicences => config.linkLicences;
-  String? explorerBlock(int height) => config.explorerBlock(height);
-  String? explorerIndexed(int height) => config.explorerIndexed(height);
+  String? explorerPage(Chain chain, {String? kernel, int? height}) => config.explorerPage(chain, kernel: kernel, height: height);
   String get importGuiNode => config.importGuiNode;
   String get importGuiEpicbox => config.importGuiEpicbox;
   String get importOldEpicbox => config.importOldEpicbox;

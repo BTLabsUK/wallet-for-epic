@@ -3,7 +3,7 @@ library;
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 
 import '../theme/tokens.dart';
@@ -31,6 +31,7 @@ class KitButton extends StatelessWidget {
     this.semanticsId,
     this.tall = false,
     this.busy = false,
+    this.onGround = false,
   });
 
   final String label;
@@ -53,6 +54,10 @@ class KitButton extends StatelessWidget {
   /// Work is under way: a small spinner before the label (a still arc under reduced motion),
   /// and the button does not react.
   final bool busy;
+
+  /// The button stands straight on the ground, not on a card: its fill goes over a card's
+  /// and is as opaque as one, so the ground's hex does not show through under the label.
+  final bool onGround;
 
   /// At a large text size (1.5 and up) a label may wrap, so it gets room above and below; at the
   /// sizes the frames are drawn at the button is exactly its minimum height.
@@ -77,13 +82,14 @@ class KitButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final off = busy || onPressed == null || kind == KitButtonKind.off;
+    final fill = onGround ? Color.alphaBlend(t.fill, t.group) : t.fill;
     final (Color bg, Color fg) = switch (kind) {
-      _ when off => (t.fill, t.faint),
+      _ when off => (fill, t.faint),
       KitButtonKind.gold => (t.accent, t.accentInk),
-      KitButtonKind.quiet => (t.fill, t.text),
+      KitButtonKind.quiet => (fill, t.text),
       KitButtonKind.ghost => (Colors.transparent, t.dim),
-      KitButtonKind.danger => (t.fill, t.risk),
-      KitButtonKind.off => (t.fill, t.faint),
+      KitButtonKind.danger => (fill, t.risk),
+      KitButtonKind.off => (fill, t.faint),
     };
     final roomy = _roomy(MediaQuery.textScalerOf(context));
     final radius = small ? Kit.rButtonSmall : Kit.rButton;

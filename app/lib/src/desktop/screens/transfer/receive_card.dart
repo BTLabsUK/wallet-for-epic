@@ -3,7 +3,7 @@
 /// address or the Epicbox one, and the switch between the two in its head.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../payment_prefs.dart' show ReceiveCode;
 import '../../desk_l10n.dart';

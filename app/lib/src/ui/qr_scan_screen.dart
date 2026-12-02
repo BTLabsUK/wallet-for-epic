@@ -7,7 +7,7 @@ library;
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -112,6 +112,7 @@ Future<QrScanResult?> scanQrSlate(
   QrInPerson? inPerson,
   String? first,
   BigInt? amount,
+  bool request = false,
 }) => Navigator.of(context).push<QrScanResult>(
   MaterialPageRoute<QrScanResult>(
     builder: (_) => QrScanScreen(
@@ -121,6 +122,7 @@ Future<QrScanResult?> scanQrSlate(
       inPerson: inPerson,
       first: first,
       amount: amount,
+      request: request,
     ),
   ),
 );
@@ -134,6 +136,7 @@ class QrScanScreen extends ConsumerStatefulWidget {
     this.inPerson,
     this.first,
     this.amount,
+    this.request = false,
   });
 
   const QrScanScreen.payment({Key? key})
@@ -159,6 +162,9 @@ class QrScanScreen extends ConsumerStatefulWidget {
 
   /// What the payment is for, when the caller knows it (the payer's own): said under the camera.
   final BigInt? amount;
+
+  /// The reply read is a payer's answer to this wallet's request: whoever scans is paid.
+  final bool request;
 
   @override
   ConsumerState<QrScanScreen> createState() => _QrScanScreenState();
@@ -549,7 +555,7 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen> {
     final steps = finished
         ? null
         : reply
-        ? [l.phoneStepPayShow, l.phoneStepPayScan, l.commonDone]
+        ? [widget.request ? l.phoneStepRequestShow : l.phoneStepPayShow, l.phoneStepPayScan, l.commonDone]
         : [l.phoneStepRecvScan, l.phoneStepRecvShow, l.commonDone];
 
     final footBottom = (34 - MediaQuery.viewPaddingOf(context).bottom).clamp(0, 34).toDouble();
@@ -559,12 +565,12 @@ class _QrScanScreenState extends ConsumerState<QrScanScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             KitFlowHeader(
-              title: finished ? title : (reply ? l.phoneQrTitlePay : title),
+              title: finished ? title : (reply ? (widget.request ? l.phoneQrTitleReceive : l.phoneQrTitlePay) : title),
               back: reply,
               onLeading: () => Navigator.of(context).maybePop(),
               leadingId: TrustIds.qrscanBack,
               // The frames' "?" at the right: what this scan is waiting for, and the steady hint.
-              onHelp: () => showKitHelp(context, title: reply ? l.phoneQrHelpTitle : title, lines: [dockText, l.qrScanSteady]),
+              onHelp: () => showKitHelp(context, title: reply && !widget.request ? l.phoneQrHelpTitle : title, lines: [dockText, l.qrScanSteady]),
               helpId: TrustIds.qrscanHelp,
             ),
             if (steps != null) KitStepStrip(labels: steps, current: reply ? 1 : 0),

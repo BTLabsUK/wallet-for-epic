@@ -12,7 +12,7 @@ import 'package:epic_wallet/src/ui/kit/kit_brand_tile.dart';
 import 'package:epic_wallet/src/ui/theme/brand.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
 import 'package:epic_wallet/src/updater.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,7 +49,7 @@ Future<void> _pump(WidgetTester tester, {required Size size, double textScale = 
       ],
       child: MaterialApp(
         theme: dark ? buildWalletTheme(protocolDark, Brightness.dark) : buildWalletTheme(protocolLight, Brightness.light),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: const FirstRunScreen(),
       ),

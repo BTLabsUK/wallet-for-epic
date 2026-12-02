@@ -19,7 +19,7 @@
   "phoneHomeFirstPaymentHint": "Появится здесь, когда поступит",
   "phoneTourOffer": "Показать, как устроен кошелёк?",
   "phoneTourOfferShow": "Начать тур",
-  "phoneBackupReminderText": "Фраза восстановления не сохранена. Без неё потеря телефона означает потерю кошелька.",
+  "phoneBackupReminderText": "Фраза восстановления не сохранена. Без неё потеря устройства означает потерю кошелька.",
   "phoneBackupReminderAction": "Сохранить сейчас",
   "phoneChangeInMinutes": "Доступно примерно через {minutes} мин",
   "phoneChangeAmountInMinutes": "{amount} будут доступны примерно через {minutes} мин",

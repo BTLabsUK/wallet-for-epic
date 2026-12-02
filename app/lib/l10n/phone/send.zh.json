@@ -6,7 +6,7 @@
   "phoneSendNoAddressTitle": "无需地址付款",
   "phoneSendNoAddressBody": "在这里发起付款，接收方回复后即完成。在回复返回之前，可以取消。",
   "phoneSendInPerson": "当面",
-  "phoneSendInPersonSub": "向旁边的手机出示二维码",
+  "phoneSendInPersonSub": "向旁边的设备出示二维码",
   "phoneSendWithFile": "用文件",
   "phoneSendWithFileSub": "用任意应用发送；接收方会发回一个文件",
   "phoneSendRouteEpicbox": "Epicbox 地址",

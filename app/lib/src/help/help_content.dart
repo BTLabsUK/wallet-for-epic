@@ -142,6 +142,7 @@ abstract final class HelpId {
   static const receive = 'receive';
   static const send = 'send';
   static const file = 'file';
+  static const fileNames = 'file-names';
   static const qr = 'qr';
   static const addresses = 'addresses';
   static const handshake = 'handshake';
@@ -209,7 +210,7 @@ enum HelpPlatform { desktop, phone }
 List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, bool tor = true}) {
   final phone = platform == HelpPlatform.phone;
   // The words that differ between a computer and a phone.
-  final device = phone ? 'this phone' : 'this computer';
+  final device = phone ? 'this device' : 'this computer';
   final secret = phone ? 'the PIN or passphrase' : 'the wallet password';
   final nodePlace = phone ? '[[Settings › Network & privacy › Node]]' : '[[Settings › Node]]';
   final epicboxPlace = phone ? '[[Settings › Network & privacy › Epicbox]]' : '[[Settings › Transactions › Epicbox]]';
@@ -297,13 +298,26 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       ],
       id: HelpId.file,
     ),
+    const HelpTopic(
+      'start',
+      'File names',
+      'How to tell a payment file from its answer by its name.',
+      [
+        HelpBlock.p('Each file the wallet saves is named so you can tell what it is from a folder listing, for example 26-12-01-ab12cd34-payment.tx.'),
+        HelpBlock.ul(['26-12-01: the day the payment or invoice was made (year, month, day).', 'ab12cd34: the start of the transaction’s ID, also shown in your history.', 'payment, invoice or finished: what the file is. A finished file is a payment that is complete but not yet posted to the network.', 'The ending is the format. .tx works with every Epic Cash wallet. .epictx is an epic1 payment. .epicsealed is sealed so only your paired contact can open it.']),
+        HelpBlock.p('**Answers.** When you answer a file, the answer gets the same name with .response added: 26-12-01-ab12cd34-payment.tx.response. It appears right below the file it answers. Other Epic Cash wallets name their answers the same way.'),
+        HelpBlock.p('**Copies.** If a file with that name is already in the folder, the new one gets -2, -3 and so on: 26-12-01-ab12cd34-payment-2.tx.'),
+        HelpBlock.p('**Opening files.** The wallet reads a file by its content, so a renamed file still opens. Files from older versions and from other wallets open too.'),
+      ],
+      id: HelpId.fileNames,
+    ),
     if (phone)
       const HelpTopic(
         'start',
         'Pay in person: Direct · QR Payment',
-        'Two phones next to each other pay with an animated QR code, no connection between them.',
+        'Two devices next to each other pay with an animated QR code, no connection between them.',
         [
-          HelpBlock.p('The payment travels as an animated QR code that the other phone scans with its camera. Nothing is encrypted, so show the code only to the recipient.'),
+          HelpBlock.p('The payment travels as an animated QR code that the other device scans with its camera. Nothing is encrypted, so show the code only to the recipient.'),
           HelpBlock.ol(['**Sender:** on Send, choose **Direct · QR Payment**, enter the amount, tap **Make payment QR**, then **Show QR code**. The code stays hidden until then, counts 3, 2, 1, and hides itself after 40 seconds.', '**Recipient:** on [[Receive › Direct · QR]], tap **Scan a code**, accept the payment, then show the answer the same way.', '**Sender:** taps **Scan the answer**. The wallet posts the payment and the tracker follows it.']),
           HelpBlock.p('Keep the code in the frame until every part is read: the ring and the count show how far it got. A code that is not a payment code is ignored, with a note. Screenshots are blocked on the code screen.'),
         ],
@@ -316,7 +330,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       [
         HelpBlock.p('$payPlace holds three things.'),
         HelpBlock.ul([
-          '${phone ? '**Payment methods.**' : '**Methods.**'} One switch each. **Legacy Epicbox address** is on by default; off, the wallet no longer reads or sends to legacy Epicbox addresses and Receive hides that address (payments sent to it wait on the server). Contacts, linked devices, epic1 links and pairing use mailboxes and keep working. ${tor ? "**Link · HTTP** (to web addresses), **Link · Tor** (to .onion addresses, and a Tor address of this ${phone ? 'phone' : 'computer'} to be paid at) and ${phone ? '**Direct · QR Payment** and ' : ''}**Direct · File Transfer**" : "**Link · HTTP** (to web addresses)${phone ? ', **Direct · QR Payment**' : ''} and **Direct · File Transfer**"} need no Epicbox server. A method that is off does not appear on Send and Receive.${phone ? ' On a phone, **Link · HTTP** has no switch: it only sends, to any pasted http(s) address.' : ''}',
+          '${phone ? '**Payment methods.**' : '**Methods.**'} One switch each. **Legacy Epicbox address** is on by default; off, the wallet no longer reads or sends to legacy Epicbox addresses and Receive hides that address (payments sent to it wait on the server). Contacts, linked devices, epic1 links and pairing use mailboxes and keep working. ${tor ? "**Link · HTTP** (to web addresses), **Link · Tor** (to .onion addresses, and a Tor address of this ${phone ? 'device' : 'computer'} to be paid at) and ${phone ? '**Direct · QR Payment** and ' : ''}**Direct · File Transfer**" : "**Link · HTTP** (to web addresses)${phone ? ', **Direct · QR Payment**' : ''} and **Direct · File Transfer**"} need no Epicbox server. A method that is off does not appear on Send and Receive.${phone ? ' On a phone or tablet, **Link · HTTP** has no switch: it only sends, to any pasted http(s) address.' : ''}',
           if (phone) '**Default method.** The method the Send screen opens with; another can be picked on Send.' else '**Default method**, under **Sending**: the method the Send screen opens with; another can be picked on Send.',
           if (phone) '**Send defaults.** Which outputs a payment spends, Smallest or All, and whether its change is split. They show only while **Send options** is on in Advanced.' else '**Strategy for sends** and **Split change**, under **Sending**: which outputs a payment spends, Smallest or All, and whether its change is split. They show while **Send options** is on in Advanced.',
         ]),
@@ -426,7 +440,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       'The recovery phrase',
       'These words are the only way to get the EPIC back. Write them on paper and never share them.',
       [
-        HelpBlock.p('The recovery phrase (24 words for a new wallet) is the key to the money. With it the wallet can be restored on any ${phone ? 'phone or computer' : 'computer'}, and anyone else who has it can take the EPIC.'),
+        HelpBlock.p('The recovery phrase (24 words for a new wallet) is the key to the money. With it the wallet can be restored on any ${phone ? 'phone, tablet or computer' : 'computer'}, and anyone else who has it can take the EPIC.'),
         const HelpBlock.ul(['Write the words on paper, in this order, and keep the paper somewhere safe and offline.', 'Never keep them as a photo, screenshot or file. Never type them into a website or a chat.', 'Nobody from Epic Cash or this wallet will ever ask for them.']),
         if (phone)
           HelpBlock.p('To see the words again, open $phrasePlace and enter $secret. The app never sends them anywhere. Better not to copy them: if copied, the wallet clears the clipboard after 60 seconds, and when the wallet locks or closes.')
@@ -439,10 +453,10 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       const HelpTopic(
         'safety',
         'PIN or passphrase',
-        'The PIN or a passphrase unlocks this wallet on this phone. Only the recovery phrase restores the coins.',
+        'The PIN or a passphrase unlocks this wallet on this device. Only the recovery phrase restores the coins.',
         [
-          HelpBlock.p('The PIN or a passphrase unlocks this wallet on this phone; only the recovery phrase restores the coins. A passphrase is longer and harder to guess: at least 10 characters, not only digits. Turn it on under [[Settings › Security]].'),
-          HelpBlock.p('The time to crack shown while choosing a passphrase is an estimate on this phone.'),
+          HelpBlock.p('The PIN or a passphrase unlocks this wallet on this device; only the recovery phrase restores the coins. A passphrase is longer and harder to guess: at least 10 characters, not only digits. Turn it on under [[Settings › Security]].'),
+          HelpBlock.p('The time to crack shown while choosing a passphrase is an estimate on this device.'),
           HelpBlock.p('**Forgot it?** Restore the wallet from its recovery phrase and choose a new one.'),
         ],
         id: HelpId.passphrase,
@@ -453,8 +467,8 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       'The recovery phrase is the backup. To restore a wallet, enter its words in Restore from phrase.',
       [
         const HelpBlock.p('The recovery phrase brings back everything that is on the chain, which is the balance.'),
-        HelpBlock.p('**To restore** on a new ${phone ? 'phone' : 'computer'} or after a loss: open $restorePlace, enter the words and choose ${phone ? 'a PIN' : 'a password'}. When the wallet opens, it scans the chain for its outputs. The balance appears after that first scan; the payments it finds are labelled **Restored**.'),
-        HelpBlock.p('**What a restore cannot bring back:** what was never on the chain, such as who paid what, notes and labels, contacts, invoices, settings and wallet names. A wallet data file keeps them: $historyBackupPlace.${phone ? ' Keep the file outside the phone, for example in cloud storage or on a USB stick.' : ''}'),
+        HelpBlock.p('**To restore** on a new ${phone ? 'device' : 'computer'} or after a loss: open $restorePlace, enter the words and choose ${phone ? 'a PIN' : 'a password'}. When the wallet opens, it scans the chain for its outputs. The balance appears after that first scan; the payments it finds are labelled **Restored**.'),
+        HelpBlock.p('**What a restore cannot bring back:** what was never on the chain, such as who paid what, notes and labels, contacts, invoices, settings and wallet names. A wallet data file keeps them: $historyBackupPlace.${phone ? ' Keep the file off this device, for example in cloud storage or on a USB stick.' : ''}'),
         const HelpBlock.p('**The wallet data file is not the recovery phrase.** It holds no words and cannot restore the wallet on its own. To restore: enter the recovery phrase first, then import the file; the wallet offers that right after the restore.'),
         HelpBlock.p('**Balance looks wrong?** Run $recheckPlace. It reads the whole chain again for this wallet’s outputs.'),
         if (!phone)
@@ -606,7 +620,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
           '**Kill switch**: nothing connects, the node included. The wallet opens with the last known balance and history. Making, signing and finishing payments by ${phone ? '**Direct · File Transfer** and **Direct · QR Payment**' : '**Direct · File Transfer**'} still works, as do showing the address, backing up and exporting. Payments waiting for a recipient pause and continue after leaving Kill switch.',
         ]),
         const HelpBlock.h('Which node for Node only', anchor: HelpAnchor.ownNode),
-        HelpBlock.p('The node in use sees every request the wallet makes. A node on ${phone ? 'this phone' : 'this computer'} or the local network keeps that private and answers fast. Any node works. Pick it under $nodePlace.'),
+        HelpBlock.p('The node in use sees every request the wallet makes. A node on ${phone ? 'this device' : 'this computer'} or the local network keeps that private and answers fast. Any node works. Pick it under $nodePlace.'),
         const HelpBlock.h('Paying from Kill switch', anchor: HelpAnchor.coldStorage),
         HelpBlock.ol([
           'Make the payment by ${phone ? '**Direct · File Transfer** or **Direct · QR Payment**' : '**Direct · File Transfer**'} as usual, and finish it when the answer comes back.',

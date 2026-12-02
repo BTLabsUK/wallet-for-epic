@@ -10,7 +10,7 @@
   "deskE1ErrSavedTx": "ไม่ใช่ไฟล์ชำระเงิน",
   "deskE1ErrWalletTooNew": "สร้างโดยแอปเวอร์ชันใหม่กว่า อัปเดตเพื่อเปิดกระเป๋าเงินนี้",
   "deskE1PaymentStopped": "หยุดการชำระเงินแล้ว ไม่มีสิ่งใดถูกส่งเข้าเครือข่าย",
-  "deskE1SameCodeTwice": "โทรศัพท์สองเครื่องตอบด้วยโค้ดเดียวกัน",
+  "deskE1SameCodeTwice": "อุปกรณ์สองเครื่องตอบด้วยโค้ดเดียวกัน",
   "deskE1ShowNewCode": "แสดงโค้ดใหม่",
   "deskE1Sealed": "ปิดผนึกด้วย epic1",
   "deskE1SpokenSealed": "{row} ปิดผนึกด้วย epic1",

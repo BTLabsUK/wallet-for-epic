@@ -16,12 +16,13 @@ import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/send_screen.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/sample_services.dart';
 import 'support/send_finders.dart';
+import 'support/tips.dart';
 
 import 'support/send_pin.dart';
 import 'support/amounts.dart';
@@ -235,7 +236,7 @@ class _Harness {
           relayProbeProvider.overrideWithValue(probe),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
@@ -541,7 +542,7 @@ void main() {
       // the step's header under the app bar: scroll back to the top first.
       await tester.drag(find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first, const Offset(0, 800));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip(_l.sendHelp));
+      await tester.tap(byTip(_l.sendHelp));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       final help = tester.widget<FileExchangeHelp>(
@@ -551,7 +552,7 @@ void main() {
       Navigator.of(tester.element(find.byType(FileExchangeHelp))).pop();
       await tester.pumpAndSettle();
 
-      await _tap(tester, find.byTooltip(_l.scanQrBack));
+      await _tap(tester, byTip(_l.scanQrBack));
       expect(sendTo(), findsOneWidget);
     });
 
@@ -943,7 +944,7 @@ void main() {
         // LEPIC stored it with its coins on hold; the review says so, in plain words.
         expect(h.session.transactionsValue, hasLength(1));
         expect(find.textContaining('relay sent nothing'), findsNothing);
-        expect(find.byTooltip(_l.scanQrBack), findsNothing);
+        expect(byTip(_l.scanQrBack), findsNothing);
         // The message block above pushes the line down: scroll to it.
         final refused = find.text(
           'The recipient’s Epicbox server (box.epic.invalid) refused it. The amount stays locked until '

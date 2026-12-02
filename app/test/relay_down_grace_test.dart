@@ -10,7 +10,7 @@ import 'package:epic_wallet/src/network.dart' show EpicboxRelay;
 import 'package:epic_wallet/src/ui/common.dart' show SlotScaffold;
 import 'package:epic_wallet/src/ui/relay_down.dart';
 import 'package:epic_wallet/src/ui/notices.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,7 +45,7 @@ Future<ProviderContainer> _pump(WidgetTester tester, {required bool grace}) asyn
         connectionGraceLengthProvider.overrideWithValue(grace ? const Duration(seconds: 20) : Duration.zero),
       ],
       child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: SlotScaffold(
           appBar: AppBar(actions: const [RelayDownNotices()]),

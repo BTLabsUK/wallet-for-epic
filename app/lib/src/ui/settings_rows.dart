@@ -14,7 +14,7 @@
 /// An action (Lock wallet, Delete wallet, Recheck balance) is a plain row: no chevron, no value.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../trust_ids.dart';
 import 'info_hint.dart';

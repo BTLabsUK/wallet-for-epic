@@ -9,21 +9,21 @@ import 'package:epic_wallet/src/tor_routes.dart';
 import 'package:epic_wallet/src/ui/badge.dart';
 import 'package:epic_wallet/src/ui/status_icons.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _l = englishStrings;
 
 Widget _phone(Widget child) => MaterialApp(
   theme: buildWalletTheme(protocolDark, Brightness.dark),
-  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(body: Center(child: Row(mainAxisSize: MainAxisSize.min, children: [child]))),
 );
 
 Widget _desk(Widget child) => MaterialApp(
   theme: buildDeskTheme(Brightness.dark),
-  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   home: Scaffold(body: Center(child: Row(mainAxisSize: MainAxisSize.min, children: [child]))),
 );

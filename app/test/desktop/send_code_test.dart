@@ -14,13 +14,14 @@ import 'package:epic_wallet/src/payment_prefs.dart';
 import 'package:epic_wallet/src/trust_ids.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/send_reach.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/sample_services.dart';
 import 'review_password.dart';
+import '../support/tips.dart';
 
 final _l = englishStrings;
 
@@ -126,12 +127,12 @@ void main() {
   /// The Paste button next to To (To must be empty), with [code] on the clipboard.
   Future<void> paste(WidgetTester tester, String code) async {
     clip = code;
-    await tester.tap(find.byTooltip(_l.commonPaste));
+    await tester.tap(byTip(_l.commonPaste));
     await tester.pumpAndSettle();
   }
 
   Future<void> clearTo(WidgetTester tester) async {
-    await tester.tap(find.byTooltip(_l.deskSendClearTo));
+    await tester.tap(byTip(_l.deskSendClearTo));
     await tester.pumpAndSettle();
   }
 

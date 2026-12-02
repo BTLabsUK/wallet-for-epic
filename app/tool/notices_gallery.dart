@@ -20,7 +20,7 @@ import 'package:epic_wallet/src/ui/notices.dart';
 import 'package:epic_wallet/src/ui/status_icons.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
 import 'package:epic_wallet/src/web/splash.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart' show timeDilation;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -78,7 +78,7 @@ class _GalleryState extends State<_Gallery> {
     return MaterialApp(
       title: 'Notices',
       debugShowCheckedModeBanner: false,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       themeMode: dark ? ThemeMode.dark : ThemeMode.light,
       theme: buildWalletTheme(protocolLight, Brightness.light),

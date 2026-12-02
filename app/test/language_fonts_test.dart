@@ -12,7 +12,7 @@ import 'package:epic_wallet/src/ui/help_language_switch.dart';
 import 'package:epic_wallet/src/ui/theme/fonts.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
 import 'package:epic_wallet/src/providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -49,7 +49,7 @@ void main() {
         container: container,
         child: MaterialApp(
           theme: buildDeskTheme(Brightness.dark),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),
           home: const Scaffold(body: SettingsHelpScreen()),
@@ -71,7 +71,7 @@ void main() {
         overrides: [secretStoreProvider.overrideWithValue(MemorySecretStore())],
         child: MaterialApp(
           theme: buildWalletTheme(protocolDark, Brightness.dark),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: const Scaffold(body: Center(child: HelpLanguageSwitch(current: 'zh'))),
         ),

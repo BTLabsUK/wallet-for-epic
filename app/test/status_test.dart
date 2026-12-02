@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:epic_wallet/src/providers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:epic_wallet/src/ui/status.dart';
 import 'package:epic_wallet/src/wallet_service.dart';

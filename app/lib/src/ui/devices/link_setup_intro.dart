@@ -4,7 +4,7 @@
 /// it (the first-run choice), which carries on to the recovery phrase.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../help/help_content.dart' show HelpId;
 import '../../l10n.dart';
@@ -29,7 +29,6 @@ class LinkSetupIntro extends StatelessWidget {
     final t = context.tokens;
     final steps = [l.linkSetupStepPhrase, l.phoneLinkSetupStepPin, l.linkSetupStepLink];
     return SlotScaffold(
-      mesh: true,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

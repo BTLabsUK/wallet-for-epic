@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
 
@@ -890,7 +892,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get txDetailsExplorerLink => 'คัดลอกลิงก์ Explorer';
 
   @override
-  String get txDetailsExplorerBehind => 'Explorer ยังไปไม่ถึงบล็อกนี้';
+  String get txDetailsExplorerOpen => 'ดูใน Explorer';
 
   @override
   String get txDetailsTechnical => 'รายละเอียดทางเทคนิค';
@@ -972,6 +974,15 @@ class AppLocalizationsTh extends AppLocalizations {
       'ยังไม่มีรายการ การชำระเงินที่ส่งหรือรับจะแสดงที่นี่';
 
   @override
+  String get paneActivityEmpty => 'เลือกการชำระเงิน';
+
+  @override
+  String get paneContactsEmpty => 'เลือกผู้ติดต่อ';
+
+  @override
+  String get paneSettingsEmpty => 'เลือกหมวด';
+
+  @override
   String get historyNoSent => 'ไม่มีการชำระเงินที่ส่ง';
 
   @override
@@ -1024,14 +1035,14 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get historyBackupShareSubtitle =>
-      'สำเนานอกโทรศัพท์เครื่องนี้ เช่น คลาวด์หรืออุปกรณ์อื่น';
+      'สำเนาไว้ที่อื่น เช่น คลาวด์หรืออุปกรณ์อื่น';
 
   @override
   String get historyBackupSaveToDevice => 'บันทึกลงอุปกรณ์';
 
   @override
   String get historyBackupSaveToDeviceSubtitle =>
-      'คัดลอกไปเก็บนอกโทรศัพท์เครื่องนี้ด้วย';
+      'คัดลอกไปเก็บนอกอุปกรณ์นี้ด้วย';
 
   @override
   String historyBackupSaved(String fileName) {
@@ -1479,10 +1490,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get invoiceNoticeExpired => 'ใบแจ้งหนี้หมดอายุก่อนคุณตอบ';
 
   @override
-  String get requestMessageLabel => 'ข้อความถึงผู้จ่าย (ไม่บังคับ)';
+  String get requestMessageLabel =>
+      'เลขคำสั่งซื้อ / รหัสการชำระเงิน (ไม่บังคับ)';
 
   @override
-  String get requestMessageHelper => 'ผู้จ่ายจะเห็นข้อความนี้พร้อมใบแจ้งหนี้';
+  String get requestMessageHelper => 'ผู้จ่ายจะเห็นรหัสนี้พร้อมใบแจ้งหนี้';
 
   @override
   String get invoicesToPaySection => 'ต้องชำระ';
@@ -1835,7 +1847,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get restoreReplaceLead =>
-      'วลีนี้จะกู้คืนกระเป๋าเงินมาแทนกระเป๋าเงินบนโทรศัพท์เครื่องนี้ จะไม่มีอะไรเปลี่ยนจนกว่าวลีจะผ่านการตรวจและมีการยืนยันการแทนที่';
+      'วลีนี้จะกู้คืนกระเป๋าเงินมาแทนกระเป๋าเงินบนอุปกรณ์นี้ จะไม่มีอะไรเปลี่ยนจนกว่าวลีจะผ่านการตรวจและมีการยืนยันการแทนที่';
 
   @override
   String get restoreReplacePinReason =>
@@ -2111,7 +2123,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get unlockStranded =>
-      'อ่านกระเป๋าเงินนี้ไม่ได้ ไม่มีสิ่งใดถูกลบ รีสตาร์ทโทรศัพท์แล้วลองอีกครั้ง หากยังไม่สำเร็จ ให้ลบกระเป๋าเงินด้วย “ลืม PIN?” แล้วกู้คืนจากวลีกู้คืน';
+      'อ่านกระเป๋าเงินนี้ไม่ได้ ไม่มีสิ่งใดถูกลบ รีสตาร์ทอุปกรณ์แล้วลองอีกครั้ง หากยังไม่สำเร็จ ให้ลบกระเป๋าเงินด้วย “ลืม PIN?” แล้วกู้คืนจากวลีกู้คืน';
 
   @override
   String get sendAmountNegative => 'จำนวนต้องไม่ติดลบ';
@@ -2326,7 +2338,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get scanQrCameraDenied =>
-      'การเข้าถึงกล้องปิดอยู่ อนุญาตได้ในการตั้งค่าของโทรศัพท์ หรือวางที่อยู่แทน';
+      'การเข้าถึงกล้องปิดอยู่ อนุญาตได้ในการตั้งค่าของอุปกรณ์ หรือวางที่อยู่แทน';
 
   @override
   String get scanQrCameraFailed =>
@@ -2384,7 +2396,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get qrHoldHint => 'หันกล้องของโทรศัพท์อีกเครื่องมาที่โค้ดนี้';
+  String get qrHoldHint => 'หันกล้องของอุปกรณ์อีกเครื่องมาที่โค้ดนี้';
 
   @override
   String get qrSecureLine => 'หน้าจอนี้ปิดการจับภาพหน้าจอ';
@@ -2395,7 +2407,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get qrTimedOutBody => 'แสดงอีกครั้งเมื่อโทรศัพท์อีกเครื่องพร้อม';
+  String get qrTimedOutBody => 'แสดงอีกครั้งเมื่ออุปกรณ์อีกเครื่องพร้อม';
 
   @override
   String get qrAwayTitle => 'ซ่อนไว้ขณะแอปไม่ได้อยู่บนหน้าจอ';
@@ -2426,7 +2438,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get qrScanReply => 'สแกนคำตอบ';
 
   @override
-  String get qrScanAimPayment => 'หันกล้องไปที่โค้ดบนโทรศัพท์อีกเครื่อง';
+  String get qrScanAimPayment => 'หันกล้องไปที่โค้ดบนอุปกรณ์อีกเครื่อง';
 
   @override
   String get qrScanSteady => 'ถือให้นิ่ง หรือขยับเข้าไปใกล้อีกนิด';
@@ -2444,11 +2456,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get qrScanNotPayment =>
-      'นี่ไม่ใช่โค้ดชำระเงิน สแกนโค้ดชำระเงินบนโทรศัพท์อีกเครื่อง';
+      'นี่ไม่ใช่โค้ดชำระเงิน สแกนโค้ดชำระเงินบนอุปกรณ์อีกเครื่อง';
 
   @override
   String get qrScanNotReply =>
-      'นี่ไม่ใช่โค้ดคำตอบ สแกนโค้ดคำตอบบนโทรศัพท์อีกเครื่อง';
+      'นี่ไม่ใช่โค้ดคำตอบ สแกนโค้ดคำตอบบนอุปกรณ์อีกเครื่อง';
 
   @override
   String get qrScanOtherPayment =>
@@ -2464,7 +2476,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get qrScanCameraDenied =>
-      'การเข้าถึงกล้องปิดอยู่ อนุญาตได้ในการตั้งค่าของโทรศัพท์ หรือเปิดไฟล์แทน';
+      'การเข้าถึงกล้องปิดอยู่ อนุญาตได้ในการตั้งค่าของอุปกรณ์ หรือเปิดไฟล์แทน';
 
   @override
   String get qrScanCameraFailed =>
@@ -2496,7 +2508,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get methodArtCaptionQr => 'พบหน้า';
 
   @override
-  String get methodSendQrTitle => 'สำหรับโทรศัพท์ที่อยู่ข้างคุณ';
+  String get methodSendQrTitle => 'สำหรับอุปกรณ์ที่อยู่ข้างคุณ';
 
   @override
   String get methodSendQrLine =>
@@ -2510,7 +2522,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'รับการชำระเงิน แล้วแสดงโค้ดคำตอบด้วยวิธีเดียวกัน';
 
   @override
-  String get receiveQrTitle => 'อยู่ข้างโทรศัพท์อีกเครื่องไหม?';
+  String get receiveQrTitle => 'อยู่ข้างอุปกรณ์อีกเครื่องไหม?';
 
   @override
   String get receiveQrBody =>
@@ -2528,7 +2540,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get sendQrHint => 'แสดงโค้ดให้โทรศัพท์ของผู้รับ แล้วสแกนคำตอบ';
+  String get sendQrHint => 'แสดงโค้ดให้อุปกรณ์ของผู้รับ แล้วสแกนคำตอบ';
 
   @override
   String get sendCancelRuleQr => 'ยกเลิกได้จนกว่าจะสแกนคำตอบ';
@@ -2664,7 +2676,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get settingsPricesOnNotice =>
-      'ราคามาจากสำเนาราคา CoinGecko ของ BT Labs ที่ status.btlabs.uk ซึ่งเห็นที่อยู่ IP ของโทรศัพท์เครื่องนี้ เมื่อปิด Tor และสำเนานั้นไม่มีราคา จะถาม CoinGecko แทน แล้ว CoinGecko จะเห็นที่อยู่ IP ด้วย';
+      'ราคามาจากสำเนาราคา CoinGecko ของ BT Labs ที่ status.btlabs.uk ซึ่งเห็นที่อยู่ IP ของอุปกรณ์นี้ เมื่อปิด Tor และสำเนานั้นไม่มีราคา จะถาม CoinGecko แทน แล้ว CoinGecko จะเห็นที่อยู่ IP ด้วย';
 
   @override
   String get settingsSectionSecurity => 'ความปลอดภัย';
@@ -2737,7 +2749,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get settingsDeleteBody =>
-      'กระเป๋าเงิน ประวัติ และ PIN จะถูกลบออกจากโทรศัพท์เครื่องนี้ มีเพียงวลีกู้คืนที่นำเหรียญกลับมาได้ หากไม่มีวลีกู้คืน เหรียญจะสูญหายถาวร';
+      'กระเป๋าเงิน ประวัติ และ PIN จะถูกลบออกจากอุปกรณ์นี้ มีเพียงวลีกู้คืนที่นำเหรียญกลับมาได้ หากไม่มีวลีกู้คืน เหรียญจะสูญหายถาวร';
 
   @override
   String get settingsDeleteHavePhrase => 'จดวลีกู้คืนไว้แล้ว';
@@ -3362,7 +3374,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get torFailureClock =>
-      'นาฬิกาของโทรศัพท์ไม่ถูกต้อง Tor ต้องใช้เวลาที่ถูกต้อง';
+      'นาฬิกาของอุปกรณ์ไม่ถูกต้อง Tor ต้องใช้เวลาที่ถูกต้อง';
 
   @override
   String get torFailureListener => 'กระเป๋าเงินเปิดที่อยู่ Tor ไม่ได้';
@@ -4070,8 +4082,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get serverLocalNotReachable => 'เข้าถึงจากคอมพิวเตอร์เครื่องนี้ไม่ได้';
 
   @override
-  String get serverLocalNotReachablePhone =>
-      'เข้าถึงจากโทรศัพท์เครื่องนี้ไม่ได้';
+  String get serverLocalNotReachablePhone => 'เข้าถึงจากอุปกรณ์นี้ไม่ได้';
 
   @override
   String get serverHealthy => 'ปกติ';
@@ -4943,7 +4954,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String methodArtSpokenQr(String method) {
-    return '$method: โค้ดส่งจากโทรศัพท์เครื่องหนึ่งไปยังอีกเครื่องที่อยู่ข้างกัน';
+    return '$method: โค้ดส่งจากอุปกรณ์เครื่องหนึ่งไปยังอีกเครื่องที่อยู่ข้างกัน';
   }
 
   @override
@@ -13022,7 +13033,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get reqNewLead =>
-      'ขอให้ผู้ติดต่อที่จับคู่แล้วชำระเงินให้คุณ หรือบันทึกใบแจ้งหนี้เป็นไฟล์สำหรับใครก็ได้';
+      'ขอให้ผู้ติดต่อที่จับคู่แล้วชำระเงินให้คุณ หรือสร้างใบแจ้งหนี้สำหรับใครก็ได้';
 
   @override
   String get reqNewLeadContacts => 'ขอให้ผู้ติดต่อที่จับคู่แล้วชำระเงินให้คุณ';
@@ -13040,7 +13051,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get reqNewToHint =>
-      'ผู้ติดต่อที่จับคู่แล้วซึ่งกระเป๋าเงินชำระใบแจ้งหนี้ได้ สำหรับคนอื่น ให้บันทึกใบแจ้งหนี้เป็นไฟล์';
+      'ผู้ติดต่อที่จับคู่แล้วซึ่งกระเป๋าเงินชำระใบแจ้งหนี้ได้ สำหรับคนอื่น ใช้ไฟล์หรือโค้ด QR';
 
   @override
   String get reqNewSend => 'ส่งใบแจ้งหนี้';
@@ -13218,7 +13229,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get pairOwnCode => 'คำเชิญของกระเป๋าเงินนี้เอง';
 
   @override
-  String get pairOwnCodeBody => 'สแกน QR บนโทรศัพท์อีกเครื่อง';
+  String get pairOwnCodeBody => 'สแกน QR บนอุปกรณ์อีกเครื่อง';
 
   @override
   String get pairSeenAsTooLong => 'ใช้ชื่อที่สั้นกว่านี้';
@@ -13301,13 +13312,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get reqNoPayers =>
-      'ยังไม่มีผู้ติดต่อที่จับคู่แล้วซึ่งชำระใบแจ้งหนี้ได้ จับคู่และยืนยันผู้ติดต่อ หรือบันทึกใบแจ้งหนี้เป็นไฟล์';
+      'ยังไม่มีผู้ติดต่อที่จับคู่แล้วซึ่งชำระใบแจ้งหนี้ได้ จับคู่และยืนยันผู้ติดต่อ หรือสร้างใบแจ้งหนี้สำหรับใครก็ได้';
 
   @override
   String get reqPickContact => 'เลือกผู้ติดต่อ';
-
-  @override
-  String get reqFileSaved => 'บันทึกใบแจ้งหนี้เป็นไฟล์แล้ว';
 
   @override
   String reqSent(String name) {
@@ -13731,10 +13739,34 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get reqToFile => 'บันทึกเป็นไฟล์สำหรับใครก็ได้';
+  String get reqToFile => 'ใครก็ได้ ด้วยไฟล์หรือโค้ด QR';
 
   @override
   String get reqSaveFile => 'บันทึกเป็นไฟล์';
+
+  @override
+  String get reqCreate => 'สร้างใบแจ้งหนี้';
+
+  @override
+  String get reqCreatedTitle => 'สร้างใบแจ้งหนี้แล้ว';
+
+  @override
+  String get reqCreatedLead =>
+      'ส่งให้ผู้จ่ายเป็นไฟล์หรือโค้ด QR ไม่มีการชำระเงินจนกว่ากระเป๋าเงินของผู้จ่ายจะตอบ';
+
+  @override
+  String get reqHandFile => 'ไฟล์';
+
+  @override
+  String get reqHandFileText =>
+      'ส่งไฟล์ให้ผู้จ่าย เปิดไฟล์ตอบกลับที่นี่เพื่อทำให้เสร็จ';
+
+  @override
+  String get reqHandQr => 'โค้ด QR';
+
+  @override
+  String get reqHandQrText =>
+      'แสดงโค้ดให้ผู้จ่าย สแกนคำตอบที่นี่เพื่อทำให้เสร็จ';
 
   @override
   String get reqFileLead =>
@@ -13747,8 +13779,21 @@ class AppLocalizationsTh extends AppLocalizations {
   String get reqToAnyone => 'ใครก็ได้ที่มีไฟล์';
 
   @override
+  String get reqToAnyoneQr => 'ใครก็ได้ที่มีโค้ดหรือไฟล์';
+
+  @override
+  String get reqToAnyoneCode => 'ใครก็ได้ที่มีโค้ด';
+
+  @override
   String get reqFileWaitingCard =>
       'รอไฟล์ตอบกลับ เปิดได้จาก รับ หรือแตะที่ไฟล์';
+
+  @override
+  String get reqAnyoneWaitingCard =>
+      'รอคำตอบ สแกนโค้ดคำตอบ หรือเปิดไฟล์ตอบกลับ';
+
+  @override
+  String get reqCodeWaitingCard => 'รอคำตอบ สแกนโค้ดคำตอบ';
 
   @override
   String get reqFromFileTitle => 'ใบแจ้งหนี้จากไฟล์';
@@ -13950,7 +13995,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get qrHiddenBodyPaid =>
-      'แสดงให้โทรศัพท์ที่ขอการชำระเงิน เฉพาะกระเป๋าเงินนั้นเท่านั้นที่ใช้ได้';
+      'แสดงให้อุปกรณ์ที่ขอการชำระเงิน เฉพาะกระเป๋าเงินนั้นเท่านั้นที่ใช้ได้';
 
   @override
   String get qrStatusPaidHidden => 'แสดงสิ่งนี้ให้ผู้ที่ขอ';
@@ -13977,7 +14022,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get reqQrAlreadyPaid =>
-      'ใบแจ้งหนี้นี้ชำระแล้ว ไม่มีสิ่งใดถูกหักจากโทรศัพท์เครื่องนี้: การชำระเงินครั้งที่สองจะถูกล็อกจนกว่าผู้จ่ายจะยกเลิกในประวัติ หรือหมดอายุหลังหนึ่งวัน';
+      'ใบแจ้งหนี้นี้ชำระแล้ว ไม่มีสิ่งใดถูกหักจากกระเป๋าเงินนี้: การชำระเงินครั้งที่สองจะถูกล็อกจนกว่าผู้จ่ายจะยกเลิกในประวัติ หรือหมดอายุหลังหนึ่งวัน';
 
   @override
   String get reqFromQrTitle => 'ใบแจ้งหนี้จากโค้ด QR';
@@ -14007,6 +14052,10 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get reqQrWrongReply =>
       'คำตอบนี้เป็นของใบแจ้งหนี้อื่น สแกนคำตอบของใบแจ้งหนี้นี้';
+
+  @override
+  String get reqAnswerWaitingHelp =>
+      'หากสแกนไม่สำเร็จ ให้แสดงคำตอบอีกครั้ง ไม่มีการจ่ายซ้ำ หากไม่มีการส่งเข้าเครือข่าย จะยกเลิกได้เมื่อหมดเวลาของการชำระเงิน';
 
   @override
   String get backupFileHolds =>
@@ -14526,7 +14575,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get ownNodeThisPhone => 'โทรศัพท์เครื่องนี้';
+  String get ownNodeThisPhone => 'อุปกรณ์นี้';
 
   @override
   String get ownNodeHome => 'เครือข่ายในบ้าน';
@@ -14578,8 +14627,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get ownNodeAskedDirectly =>
-      'ถามโดยตรงจากโทรศัพท์เครื่องนี้ทุก 15 วินาที';
+  String get ownNodeAskedDirectly => 'ถามโดยตรงจากอุปกรณ์นี้ทุก 15 วินาที';
 
   @override
   String get deskConExportDo => 'ส่งออก';
@@ -14713,7 +14761,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'กระเป๋าเงินนี้บนสองอุปกรณ์: แต่ละเครื่องแสดงการชำระเงินของอีกเครื่อง ฟีเจอร์ทดลอง';
 
   @override
-  String get devicesThisPhone => 'โทรศัพท์';
+  String get devicesThisPhone => 'มือถือ';
 
   @override
   String get devicesThisComputer => 'คอมพิวเตอร์';
@@ -15639,7 +15687,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String finalizeNotPostedBody(String amount) {
-    return '$amount เสร็จแล้ว สวิตช์ฉุกเฉินเปิดอยู่ โทรศัพท์เครื่องนี้จึงส่งเข้าเครือข่ายไม่ได้: ให้บันทึกไว้หรือแสดงเป็นโค้ด QR สำหรับอุปกรณ์ที่ออนไลน์';
+    return '$amount เสร็จแล้ว สวิตช์ฉุกเฉินเปิดอยู่ อุปกรณ์นี้จึงส่งเข้าเครือข่ายไม่ได้: ให้บันทึกไว้หรือแสดงเป็นโค้ด QR สำหรับอุปกรณ์ที่ออนไลน์';
   }
 
   @override
@@ -15829,7 +15877,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get errorKeystoreRefused =>
-      'โทรศัพท์ไม่ได้ปล่อยคีย์ของกระเป๋าเงิน ปลดล็อกโทรศัพท์ด้วย PIN หรือลายนิ้วมือของโทรศัพท์เอง แล้วลองอีกครั้ง';
+      'อุปกรณ์ไม่ได้ปล่อยคีย์ของกระเป๋าเงิน ปลดล็อกอุปกรณ์ด้วย PIN หรือลายนิ้วมือของอุปกรณ์เอง แล้วลองอีกครั้ง';
 
   @override
   String get unlockTryAgain => 'ลองอีกครั้ง';
@@ -16138,9 +16186,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get payStarted => 'เริ่มเมื่อ';
-
-  @override
-  String get payPaymentId => 'ID การชำระเงิน';
 
   @override
   String get payCopyDetails => 'คัดลอกรายละเอียด';
@@ -17610,7 +17655,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get sendRouteLinkHttps => 'ลิงก์ · HTTPS';
 
   @override
-  String get sendRouteThisPhone => 'โทรศัพท์เครื่องนี้';
+  String get sendRouteThisPhone => 'อุปกรณ์นี้';
 
   @override
   String get sendRouteThisComputer => 'คอมพิวเตอร์เครื่องนี้';
@@ -18281,7 +18326,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'หยุดการชำระเงินแล้ว ไม่มีสิ่งใดถูกส่งเข้าเครือข่าย';
 
   @override
-  String get deskE1SameCodeTwice => 'โทรศัพท์สองเครื่องตอบด้วยโค้ดเดียวกัน';
+  String get deskE1SameCodeTwice => 'อุปกรณ์สองเครื่องตอบด้วยโค้ดเดียวกัน';
 
   @override
   String get deskE1ShowNewCode => 'แสดงโค้ดใหม่';
@@ -18306,7 +18351,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskIpCodeLeadPay =>
-      'โทรศัพท์อีกเครื่องสแกนโค้ดนี้หรือวางข้อความของโค้ด';
+      'อุปกรณ์อีกเครื่องสแกนโค้ดนี้หรือวางข้อความของโค้ด';
 
   @override
   String get deskIpCodeText => 'โค้ดแบบข้อความ';
@@ -18329,12 +18374,12 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskIpCheckPayer(String code) {
-    return 'โทรศัพท์ของผู้จ่ายแสดง $code ไหม?';
+    return 'อุปกรณ์ของผู้จ่ายแสดง $code ไหม?';
   }
 
   @override
   String deskIpCheckOther(String code) {
-    return 'โทรศัพท์อีกเครื่องแสดง $code ไหม?';
+    return 'อุปกรณ์อีกเครื่องแสดง $code ไหม?';
   }
 
   @override
@@ -18371,11 +18416,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskIpCheckTitle => 'โค้ดตรวจสอบ';
 
   @override
-  String get deskIpCheckLead => 'โทรศัพท์อีกเครื่องต้องแสดงโค้ดเดียวกัน';
+  String get deskIpCheckLead => 'อุปกรณ์อีกเครื่องต้องแสดงโค้ดเดียวกัน';
 
   @override
   String get deskIpAnswerLead =>
-      'โทรศัพท์อีกเครื่องสแกนคำตอบนี้หรือวางข้อความของคำตอบ';
+      'อุปกรณ์อีกเครื่องสแกนคำตอบนี้หรือวางข้อความของคำตอบ';
 
   @override
   String get deskIpAnswerOf => 'คำตอบแบบพบหน้า';
@@ -18384,7 +18429,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskIpScanTitle => 'สแกนโค้ด';
 
   @override
-  String get deskIpScanAim => 'เล็งกล้องไปที่โค้ดบนโทรศัพท์อีกเครื่อง';
+  String get deskIpScanAim => 'เล็งกล้องไปที่โค้ดบนอุปกรณ์อีกเครื่อง';
 
   @override
   String get deskIpPostFailed => 'ส่งคำตอบไม่สำเร็จ ลองอีกครั้ง';
@@ -18599,10 +18644,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskIpOnlineCancelCode =>
-      'จากนั้นสแกนหรือวางคำตอบของโทรศัพท์อีกเครื่อง';
+      'จากนั้นสแกนหรือวางคำตอบของอุปกรณ์อีกเครื่อง';
 
   @override
-  String get deskIpOnlineCancelAnswer => 'จากนั้นโทรศัพท์อีกเครื่องจะสแกนคำตอบ';
+  String get deskIpOnlineCancelAnswer => 'จากนั้นอุปกรณ์อีกเครื่องจะสแกนคำตอบ';
 
   @override
   String get deskIpOnlineDetails => 'รายละเอียด';
@@ -18871,11 +18916,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get phoneSettingsSecurityHelp1 =>
-      'PIN หรือชีวมิติใช้ปลดล็อกกระเป๋าเงินบนโทรศัพท์เครื่องนี้';
+      'PIN หรือชีวมิติใช้ปลดล็อกกระเป๋าเงินบนอุปกรณ์นี้';
 
   @override
   String get phoneSettingsSecurityHelp2 =>
-      'วลีกู้คืนเป็นวิธีเดียวที่จะกู้กระเป๋าเงินบนโทรศัพท์เครื่องอื่น';
+      'วลีกู้คืนเป็นวิธีเดียวที่จะกู้กระเป๋าเงินบนอุปกรณ์เครื่องอื่น';
 
   @override
   String get phoneSettingsSecurityHelp3 =>
@@ -18891,7 +18936,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get phoneSettingsWalletHelp2 =>
-      'การลบกระเป๋าเงินจะนำออกจากโทรศัพท์เครื่องนี้ มีเพียงวลีกู้คืนที่นำกลับมาได้';
+      'การลบกระเป๋าเงินจะนำออกจากอุปกรณ์นี้ มีเพียงวลีกู้คืนที่นำกลับมาได้';
 
   @override
   String get phoneSettingsPayments => 'การชำระเงิน';
@@ -18919,7 +18964,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get phoneSettingsInPerson => 'พบหน้า';
 
   @override
-  String get phoneSettingsInPersonLine => 'โทรศัพท์สองเครื่องแสดงโค้ดให้กัน';
+  String get phoneSettingsInPersonLine => 'อุปกรณ์สองเครื่องแสดงโค้ดให้กัน';
 
   @override
   String get phoneSettingsWithFile => 'ด้วยไฟล์';
@@ -18932,7 +18977,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get phoneSettingsTorAddressLine =>
-      'ส่งถึงโทรศัพท์เครื่องนี้โดยตรง ต้องใช้ Tor';
+      'ส่งถึงอุปกรณ์นี้โดยตรง ต้องใช้ Tor';
 
   @override
   String get phoneSettingsSplitLine => 'แบ่งเงินทอนเป็นหลายเหรียญ';
@@ -19023,7 +19068,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get phoneSettingsAppearanceHelp1 =>
-      'ธีม ภาษา และสกุลเงินใช้เฉพาะบนโทรศัพท์เครื่องนี้';
+      'ธีม ภาษา และสกุลเงินใช้เฉพาะบนอุปกรณ์นี้';
 
   @override
   String get phoneSettingsAppearanceHelp2 =>
@@ -19339,7 +19384,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get phonePayViaInPerson =>
-      'โทรศัพท์สองเครื่องแสดงโค้ดให้กันและกัน ไม่มีอะไรรออยู่บนเซิร์ฟเวอร์';
+      'อุปกรณ์สองเครื่องแสดงโค้ดให้กันและกัน ไม่มีอะไรรออยู่บนเซิร์ฟเวอร์';
 
   @override
   String get phonePayViaFile =>
@@ -19363,7 +19408,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get phonePayRouteSubEpic1 => 'จ่ายจากลิงก์ชำระเงิน';
 
   @override
-  String get phonePayRouteSubInPerson => 'โทรศัพท์สองเครื่องแสดงโค้ดให้กัน';
+  String get phonePayRouteSubInPerson => 'อุปกรณ์สองเครื่องแสดงโค้ดให้กัน';
 
   @override
   String get phonePayRouteSubFile => 'ไฟล์ชำระเงินที่ส่งไปมา';
@@ -19376,14 +19421,14 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get phonePinBiometricsBody =>
-      'ใบหน้าหรือลายนิ้วมือ แล้วแต่โทรศัพท์เครื่องนี้ PIN ยังใช้ได้เหมือนเดิม';
+      'ใบหน้าหรือลายนิ้วมือ แล้วแต่อุปกรณ์นี้ PIN ยังใช้ได้เหมือนเดิม';
 
   @override
   String get phoneUnlockResetBody =>
-      'ไม่สามารถกู้คืน PIN ได้ คุณลบกระเป๋าเงินนี้ออกจากโทรศัพท์แล้วกู้คืนด้วยวลีกู้คืนได้ หากไม่มีวลีนี้ เหรียญในกระเป๋าเงินจะสูญหายถาวร';
+      'ไม่สามารถกู้คืน PIN ได้ คุณลบกระเป๋าเงินนี้ออกจากอุปกรณ์แล้วกู้คืนด้วยวลีกู้คืนได้ หากไม่มีวลีนี้ เหรียญในกระเป๋าเงินจะสูญหายถาวร';
 
   @override
-  String get phoneWelcomeBody => 'ไม่ต้องสมัคร คีย์อยู่บนโทรศัพท์เครื่องนี้';
+  String get phoneWelcomeBody => 'ไม่ต้องสมัคร คีย์อยู่บนอุปกรณ์นี้';
 
   @override
   String get phoneWelcomeTorLine => 'เชื่อมต่อผ่าน Tor ตั้งแต่วินาทีแรก';
@@ -19393,7 +19438,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get phoneStartPinHelpUnlock =>
-      'PIN ใช้ปลดล็อกกระเป๋าเงินบนโทรศัพท์เครื่องนี้และอนุมัติทุกการชำระเงิน PIN จะไม่ออกจากโทรศัพท์';
+      'PIN ใช้ปลดล็อกกระเป๋าเงินบนอุปกรณ์นี้และอนุมัติทุกการชำระเงิน PIN จะไม่ออกจากอุปกรณ์';
 
   @override
   String get phoneStartPinHelpLost =>
@@ -19742,7 +19787,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get phoneRecvFileLine => 'เปิดไฟล์ชำระเงิน หรือวางข้อความของไฟล์';
 
   @override
-  String get phoneRecvTorLine => 'ตรงมาที่โทรศัพท์เครื่องนี้ ผ่าน Tor';
+  String get phoneRecvTorLine => 'ตรงมาที่อุปกรณ์นี้ ผ่าน Tor';
 
   @override
   String get phoneRecvOff => 'ปิด';
@@ -19792,14 +19837,14 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get phoneQrHoldHint => 'หันกล้องของโทรศัพท์อีกเครื่องมาที่โค้ดนี้';
+  String get phoneQrHoldHint => 'หันกล้องของอุปกรณ์อีกเครื่องมาที่โค้ดนี้';
 
   @override
   String get phoneQrReplyShowing =>
       'การชำระเงินจะเกิดขึ้นเมื่อผู้จ่ายสแกน จากนั้นจะแสดงในประวัติ';
 
   @override
-  String get phoneQrAimAnswer => 'เล็งไปที่โค้ดคำตอบบนโทรศัพท์อีกเครื่อง';
+  String get phoneQrAimAnswer => 'เล็งไปที่โค้ดคำตอบบนอุปกรณ์อีกเครื่อง';
 
   @override
   String get phoneSendSearchHint => 'ชื่อ ที่อยู่ หรือลิงก์';
@@ -19826,7 +19871,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get phoneSendInPerson => 'พบหน้า';
 
   @override
-  String get phoneSendInPersonSub => 'แสดงโค้ดให้โทรศัพท์ที่อยู่ข้าง ๆ';
+  String get phoneSendInPersonSub => 'แสดงโค้ดให้อุปกรณ์ที่อยู่ข้าง ๆ';
 
   @override
   String get phoneSendWithFile => 'ด้วยไฟล์';
@@ -19884,13 +19929,13 @@ class AppLocalizationsTh extends AppLocalizations {
   String get phoneQrDoneAnswerRead => 'อ่านคำตอบแล้ว';
 
   @override
-  String get phoneQrDoneCodeRead => 'โทรศัพท์เครื่องนี้สแกนโค้ดของผู้จ่ายแล้ว';
+  String get phoneQrDoneCodeRead => 'อุปกรณ์นี้สแกนโค้ดของผู้จ่ายแล้ว';
 
   @override
   String get phoneQrDoneAnswerSeen => 'ผู้จ่ายสแกนโค้ดคำตอบแล้ว';
 
   @override
-  String get phoneQrDoneFinishes => 'เสร็จเองโดยอัตโนมัติ เก็บโทรศัพท์ได้เลย';
+  String get phoneQrDoneFinishes => 'เสร็จเองโดยอัตโนมัติ เก็บอุปกรณ์ได้เลย';
 
   @override
   String get phoneProgWaitingAnswer => 'รอกระเป๋าเงินของผู้รับตอบ';
@@ -20253,7 +20298,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get phoneBackupReminderText =>
-      'ยังไม่ได้สำรองวลีกู้คืน หากไม่มีวลีนี้ เมื่อโทรศัพท์หาย กระเป๋าเงินก็หายไปด้วย';
+      'ยังไม่ได้สำรองวลีกู้คืน หากไม่มีวลีนี้ เมื่ออุปกรณ์หาย กระเป๋าเงินก็หายไปด้วย';
 
   @override
   String get phoneBackupReminderAction => 'สำรองตอนนี้';
@@ -21075,11 +21120,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get phoneSettingsPayOffBody =>
-      'ใครก็ตามที่ถือโทรศัพท์เครื่องนี้ขณะกระเป๋าเงินปลดล็อกอยู่ สามารถส่ง EPIC ของคุณได้ การปลดล็อกยังต้องใช้ PIN เหมือนเดิม';
+      'ใครก็ตามที่ถืออุปกรณ์นี้ขณะกระเป๋าเงินปลดล็อกอยู่ สามารถส่ง EPIC ของคุณได้ การปลดล็อกยังต้องใช้ PIN เหมือนเดิม';
 
   @override
   String get phoneSettingsPayOffBodyPassphrase =>
-      'ใครก็ตามที่ถือโทรศัพท์เครื่องนี้ขณะกระเป๋าเงินปลดล็อกอยู่ สามารถส่ง EPIC ของคุณได้ การปลดล็อกยังต้องใช้วลีรหัสผ่านเหมือนเดิม';
+      'ใครก็ตามที่ถืออุปกรณ์นี้ขณะกระเป๋าเงินปลดล็อกอยู่ สามารถส่ง EPIC ของคุณได้ การปลดล็อกยังต้องใช้วลีรหัสผ่านเหมือนเดิม';
 
   @override
   String get phoneSettingsPayOffKeep => 'ถามต่อไป';
@@ -21177,11 +21222,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskLinkSetupStepLink => 'เชื่อมโยง';
 
   @override
-  String get phoneLinkSetupStepPin => 'เลือก PIN สำหรับโทรศัพท์เครื่องนี้';
+  String get phoneLinkSetupStepPin => 'เลือก PIN สำหรับอุปกรณ์นี้';
 
   @override
-  String get phoneLinkSetupPinNote =>
-      'ใช้ปลดล็อกกระเป๋าเงินนี้บนโทรศัพท์เครื่องนี้';
+  String get phoneLinkSetupPinNote => 'ใช้ปลดล็อกกระเป๋าเงินนี้บนอุปกรณ์นี้';
 
   @override
   String get sendWaitNotificationTitle => 'กำลังรอคำตอบการชำระเงิน';
@@ -21295,4 +21339,19 @@ class AppLocalizationsTh extends AppLocalizations {
   String deskInvNoticeSendDeclinedNote(String note) {
     return 'หมายเหตุจากผู้รับ: “$note” เหรียญกลับเข้ายอดคงเหลือแล้ว';
   }
+
+  @override
+  String get phoneStepPaidScan => 'สแกนโค้ดใบแจ้งหนี้';
+
+  @override
+  String get phoneQrDonePayerScanned => 'ผู้จ่ายสแกนโค้ดนี้แล้ว';
+
+  @override
+  String get phoneQrDoneRequestRead => 'อุปกรณ์นี้สแกนโค้ดใบแจ้งหนี้แล้ว';
+
+  @override
+  String get phoneQrDoneRecipientScanned => 'ผู้รับสแกนโค้ดคำตอบแล้ว';
+
+  @override
+  String get phoneStepRequestShow => 'แสดงโค้ดใบแจ้งหนี้';
 }

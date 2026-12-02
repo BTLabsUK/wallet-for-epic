@@ -6,7 +6,7 @@ import '../checkout_request.dart' show isExpiryCancel;
 import '../devices/device_ending.dart' show deviceEndingLine;
 import '../devices/phone_devices.dart' show deviceServiceProvider, phoneDevices, watchHistory;
 import 'devices/device_parts.dart' show confirmDeviceAction;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../help/help_content.dart' show HelpAnchor, HelpId;
 import 'help_screen.dart' show openHelp;
 import 'cancel_dialog.dart';
@@ -51,7 +51,9 @@ import 'tx_label.dart';
 import 'inline_button.dart';
 import '../amount.dart' show epicFor, epicUnit;
 import '../initials.dart' show nameInitials;
-import '../network_gate.dart' show NetGate;
+import '../network_gate.dart' show NetDial, NetGate;
+import '../announcements/announcement_card.dart' show announcementOpenUrlProvider;
+import 'network_mode_text.dart' show browserOffNote;
 import 'kit/kit_button.dart';
 import 'kit/kit_chip.dart';
 import 'kit/kit_copy.dart';
@@ -70,17 +72,18 @@ import 'payment_progress.dart';
 import 'theme/epic1_mark.dart' show Epic1Glyph, Epic1Text;
 import '../trust_ids.dart';
 import 'via.dart';
-import '../explorer_check.dart' show ExplorerHas, explorerHasBlock;
 
 /// Minutes per Epic block, for rough "about N hours" estimates.
 const int _minutesPerBlock = 1;
 
-/// A link to the payment's block in the explorer (`[explorer] block` of `app-config.toml`),
-/// once it is on chain. Null before confirmation, or when no explorer is configured.
+/// The payment's page in the explorer (`[explorer]` of `app-config.toml`): its kernel's, or its
+/// block's when the kernel is not known, on [chain]'s explorer. Null before the payment is in a
+/// block, or when [chain] has no explorer.
 String? explorerUrl(Chain chain, TxEntry tx) {
-  if (tx.status != TxStatus.confirmed) return null;
+  // In a block once it has a height, confirming (awaitingConfirmation) or confirmed.
+  if (tx.status == TxStatus.cancelled) return null;
   final height = tx.blockHeight;
-  return height == null ? null : hostSettings.explorerBlock(height.toInt());
+  return height == null ? null : hostSettings.explorerPage(chain, kernel: tx.kernelExcess, height: height.toInt());
 }
 
 /// The unit a rough duration is said in.
@@ -617,6 +620,20 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     }
   }
 
+  /// Opens the payment's explorer page in the browser. When the mode keeps the browser shut or
+  /// it did not open, the notice says why and offers the link to copy.
+  Future<void> _openExplorer(String url) async {
+    final l = context.l10n;
+    final blocked = !NetGate.allows(NetDial.browser, Uri.tryParse(url)?.host ?? '');
+    if (!blocked && await ref.read(announcementOpenUrlProvider)(url)) return;
+    if (!mounted) return;
+    ref.read(noticeProvider.notifier).show(
+      blocked ? browserOffNote(l) : l.deskSetAboutBrowserNotOpened,
+      level: NoticeLevel.warning,
+      action: NoticeAction(l.commonCopy, () => unawaited(copyText(url))),
+    );
+  }
+
   Future<void> _cancel(TxEntry tx) async {
     final id = tx.id;
     if (id == null) return;
@@ -877,6 +894,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
         : null;
     _tickWhile(cancelHeld && !incoming.senderReportsPosted);
     final t = context.tokens;
+    final chain = ref.watch(walletConfigProvider)?.chain;
     // The steps of a payment this wallet made or received; none for the other kinds (a status
     // line instead), and none where a block of its own says where it stands.
     final progress = ownSteps
@@ -1107,6 +1125,8 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
 
     // The rows under the status: messages, note, label, fee, and the sheet with the rest.
     final labelInMore = progress != null && !progress.completed;
+    // An invoice's message is the payment ID its issuer gave it.
+    final invoiceFlow = tx.flow == TxFlow.invoice;
     final noteRow = KitKvRow(
       key: txPrivateNoteKey,
       label: l.phonePayNote,
@@ -1120,7 +1140,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
         KeyedSubtree(
           key: txTheirMessageKey,
           child: _FieldRow(
-            title: l.txDetailsMessageFromSender,
+            title: invoiceFlow ? l.phonePayId : l.txDetailsMessageFromSender,
             body: '$theirMessage\n${messageHint(l, incoming: !outgoing, bySender: !outgoing)}',
           ),
         ),
@@ -1128,7 +1148,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
         KeyedSubtree(
           key: txOwnMessageKey,
           child: _FieldRow(
-            title: l.txDetailsYourMessage,
+            title: invoiceFlow ? l.phonePayId : l.txDetailsYourMessage,
             body: '$ownMessage\n${messageHint(l, incoming: !outgoing, bySender: outgoing)}',
           ),
         ),
@@ -1296,6 +1316,19 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                         ),
                         SizedBox(height: statusGap),
                         statusArea,
+                        if ((chain == null ? null : explorerUrl(chain, tx)) case final url?)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(Kit.gutter + 4, 4, Kit.gutter + 4, 0),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: InlineTextButton(
+                                key: const ValueKey('tx-explorer-open'),
+                                icon: const Icon(KitIcons.external, size: 18),
+                                onPressed: () => unawaited(_openExplorer(url)),
+                                child: Text(l.txDetailsExplorerOpen),
+                              ),
+                            ),
+                          ),
                         if (txReorgNote(l, tx) case final note?)
                           Padding(
                             padding: const EdgeInsets.fromLTRB(Kit.gutter + 4, 10, Kit.gutter + 4, 0),
@@ -1905,14 +1938,6 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
   /// is off.
   bool _more = false;
 
-  /// The block height the explorer had not reached when its link was copied.
-  int? _behind;
-
-  Future<void> _checkExplorer(int height) async {
-    final has = await explorerHasBlock(height);
-    if (mounted) setState(() => _behind = has == ExplorerHas.notYet ? height : null);
-  }
-
   /// A row of the frame's kind (`.kv` with `.cp`): the shortened value and the copy mark at the end.
   Widget _copyKv(String title, String value, {required String shown, String? id}) {
     final t = context.tokens;
@@ -2037,7 +2062,7 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
         KitKvRow(label: l.phoneTxCancelsAtBlock, value: groupDigits(l, cutoff), mono: true),
       if (slate != null)
         _copyKv(
-          l.phonePayId,
+          l.txDetailsSlateId,
           slate,
           shown: technical ? slate : shortAddress(slate),
           id: null,
@@ -2132,27 +2157,15 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
                     ),
                   ),
                 if (url != null)
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      KitCopy(
-                        text: () => url,
-                        onCopied: () => _checkExplorer(tx.blockHeight!.toInt()),
-                        builder: (context, copied, copy) => KitKvRow(
-                          label: l.txDetailsExplorerLink,
-                          labelColor: t.accentText,
-                          valueWidget: copied ? const KitCopiedMark(copied: true, idle: SizedBox.shrink()) : null,
-                          semanticsId: TrustIds.payCopyExplorer,
-                          onTap: copy,
-                        ),
-                      ),
-                      if (_behind != null && _behind == tx.blockHeight?.toInt())
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                          child: Text(l.txDetailsExplorerBehind, style: KitType.rowSub.copyWith(color: t.dim)),
-                        ),
-                    ],
+                  KitCopy(
+                    text: () => url,
+                    builder: (context, copied, copy) => KitKvRow(
+                      label: l.txDetailsExplorerLink,
+                      labelColor: t.accentText,
+                      valueWidget: copied ? const KitCopiedMark(copied: true, idle: SizedBox.shrink()) : null,
+                      semanticsId: TrustIds.payCopyExplorer,
+                      onTap: copy,
+                    ),
                   ),
               ],
             ),

@@ -3,7 +3,7 @@
 /// and choice in the desktop's widgets. The web build takes scan_start_desk_web.dart.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 
 import '../../trust_ids.dart';

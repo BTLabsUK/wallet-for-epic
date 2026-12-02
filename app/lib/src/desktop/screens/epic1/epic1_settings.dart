@@ -2,7 +2,7 @@
 /// Settings › Payments for epic1: the epic1 row among the payment methods.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../ui/theme/epic1_mark.dart' show Epic1Glyph;

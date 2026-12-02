@@ -5,14 +5,17 @@
 /// answer also shows it ([showDeskSlateQr], [DeskSlateQr]). The text a scan gives goes down the
 /// same calls a pasted text does, so each flow refuses a code of the wrong kind in its own words.
 ///
-/// As on the phone: the code is covered until Show QR, counts 3, 2, 1, shows for 40 seconds and
-/// covers itself again, and it covers itself when the window is minimised.
+/// A dialog opened by a Show QR press shows the code at once ([showDeskSlateQr] `shown`): an
+/// invoice or an answer straight away, as the phone's receiver codes do; a payment after 3, 2,
+/// 1. A dialog that opens by itself (after a scan) stays covered until Show QR. A shown code
+/// covers itself again after 40 seconds and when the window is minimised.
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../epic1.dart' show Epic1Wallet;
@@ -204,10 +207,27 @@ String deskQrTitle(AppLocalizations l, DeskQrKind kind) => switch (kind) {
   DeskQrKind.finished => l.finishedQrTitle,
 };
 
+/// The smallest the QR code is drawn: about 2.5 px a module for a payload part, still read by
+/// a phone camera held to the screen.
+double get deskQrMin => 160.u;
+
+/// The room the QR dialog's body needs for the code at [deskQrMin] with the lines around it
+/// closed up ([EDialog.fitBody]); a shorter room scrolls the body.
+double get deskQrFitBody => deskQrMin + 104.u;
+
 /// Shows the transaction text [json], or the file this wallet wrote at [path], as an animated
 /// QR code in a dialog. [onScanReply]: the code waits for an answer (a payment, an invoice),
-/// and the dialog offers Scan their reply, which closes it and calls this.
-Future<void> showDeskSlateQr(BuildContext context, {required DeskQrKind kind, String? json, String? path, VoidCallback? onScanReply}) =>
+/// and the dialog offers Scan their reply, which closes it and calls this. [shown]: the user
+/// pressed Show QR to open it, so the code shows without a second press; false for a dialog
+/// that opens by itself, which stays covered.
+Future<void> showDeskSlateQr(
+  BuildContext context, {
+  required DeskQrKind kind,
+  String? json,
+  String? path,
+  VoidCallback? onScanReply,
+  bool shown = false,
+}) =>
     showEDialog<void>(
       context,
       builder: (ctx) {
@@ -216,7 +236,8 @@ Future<void> showDeskSlateQr(BuildContext context, {required DeskQrKind kind, St
           key: const ValueKey('desk-qr-dialog'),
           title: deskQrTitle(l, kind),
           icon: EIcons.qr,
-          body: Center(child: DeskSlateQr(kind: kind, json: json, path: path)),
+          body: Center(heightFactor: 1, child: DeskSlateQr(kind: kind, json: json, path: path, shown: shown)),
+          fitBody: deskQrFitBody,
           actions: [
             EButton(key: const ValueKey('desk-qr-close'), label: l.commonClose, onPressed: () => Navigator.of(ctx).pop()),
             if (onScanReply != null)
@@ -234,8 +255,9 @@ Future<void> showDeskSlateQr(BuildContext context, {required DeskQrKind kind, St
       },
     );
 
-/// Show QR next to a file's Save and Copy: opens [showDeskSlateQr].
-class DeskShowQrButton extends StatelessWidget {
+/// Show QR next to a file's Save and Copy: opens [showDeskSlateQr] with the code shown. An
+/// [EButtonOf], so a footer that has no room for its label stacks instead of cutting it.
+class DeskShowQrButton extends StatelessWidget implements EButtonOf {
   const DeskShowQrButton({super.key, required this.kind, this.json, this.path, this.onScanReply, this.size = EBtnSize.md, this.enabled = true});
 
   final DeskQrKind kind;
@@ -246,23 +268,32 @@ class DeskShowQrButton extends StatelessWidget {
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) => EButton(
+  EButton button(BuildContext context) => EButton(
     label: context.l10n.qrShow,
     icon: EIcons.qr,
     size: size,
-    onPressed: enabled ? () => showDeskSlateQr(context, kind: kind, json: json, path: path, onScanReply: onScanReply) : null,
+    onPressed: enabled ? () => showDeskSlateQr(context, kind: kind, json: json, path: path, onScanReply: onScanReply, shown: true) : null,
   );
+
+  @override
+  Widget build(BuildContext context) => button(context);
 }
 
 enum _Phase { hidden, loading, countdown, showing, timedOut, away }
 
-/// The animated QR code of one transaction text, covered until Show QR. Its text is read
-/// ([path]) and cut into parts on the first Show QR; a load or encode problem shows in place.
-/// A new text covers it again.
+/// The animated QR code of one transaction text, covered until Show QR, or shown from the
+/// start ([shown]). Its text is read ([path]) and cut into parts when first shown; a load or
+/// encode problem shows in place. A new text covers it again.
 class DeskSlateQr extends ConsumerStatefulWidget {
-  const DeskSlateQr({super.key, required this.kind, this.json, this.path}) : assert(json != null || path != null);
+  const DeskSlateQr({super.key, required this.kind, this.json, this.path, this.shown = false}) : assert(json != null || path != null);
 
   final DeskQrKind kind;
+
+  /// Shown from the start: the user opened it to show the code.
+  final bool shown;
+
+  /// What a receiver shows (an invoice, an answer): no 3, 2, 1, as on the phone.
+  bool get open => kind == DeskQrKind.request || kind == DeskQrKind.reply || kind == DeskQrKind.paid;
 
   /// The transaction text; or null and [path].
   final String? json;
@@ -292,6 +323,7 @@ class _DeskSlateQrState extends ConsumerState<DeskSlateQr> with WidgetsBindingOb
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.shown) WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _start(counting: !widget.open) : null);
   }
 
   @override
@@ -333,8 +365,9 @@ class _DeskSlateQrState extends ConsumerState<DeskSlateQr> with WidgetsBindingOb
     if (mounted) setState(() => _phase = phase);
   }
 
-  /// Show QR and Show again: the parts (read once), 3, 2, 1, then the code.
-  Future<void> _start() async {
+  /// Show QR and Show again: the parts (read once), 3, 2, 1, then the code. [counting] false:
+  /// the code at once, for a receiver's code.
+  Future<void> _start({bool counting = true}) async {
     if (_phase == _Phase.loading) return;
     if (_parts == null) {
       setState(() {
@@ -362,6 +395,7 @@ class _DeskSlateQrState extends ConsumerState<DeskSlateQr> with WidgetsBindingOb
       if (!mounted) return;
     }
     _stopTimers();
+    if (!counting) return _show();
     setState(() {
       _phase = _Phase.countdown;
       _numeral = qrCountdownSeconds;
@@ -444,20 +478,21 @@ class _DeskSlateQrState extends ConsumerState<DeskSlateQr> with WidgetsBindingOb
     final l = context.l10n;
     final c = context.dc;
     final ts = context.ts;
-    final size = 336.u;
     final parts = _parts;
     final covered = _phase == _Phase.hidden || _phase == _Phase.loading || _phase == _Phase.away;
-    Widget box(Widget child) => Container(
+    // The box's content shrinks with a small box rather than overflow it.
+    Widget box(double size, Widget child) => Container(
       width: size,
       height: size,
       decoration: BoxDecoration(color: c.s2, borderRadius: BorderRadius.circular(Rad.sm), border: Border.all(color: c.line)),
       alignment: Alignment.center,
       padding: EdgeInsets.all(Sp.x4),
-      child: child,
+      child: FittedBox(fit: BoxFit.scaleDown, child: child),
     );
-    final Widget code = switch (_phase) {
+    Widget code(double size) => switch (_phase) {
       _Phase.showing when parts != null => ExcludeSemantics(child: EQr.frame(_frames!.images[_frame % parts.length], key: const ValueKey('desk-qr-image'), size: size)),
       _Phase.countdown => box(
+        size,
         Semantics(
           liveRegion: true,
           label: l.qrCountdownLabel(_numeral),
@@ -465,6 +500,7 @@ class _DeskSlateQrState extends ConsumerState<DeskSlateQr> with WidgetsBindingOb
         ),
       ),
       _Phase.timedOut => box(
+        size,
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -472,11 +508,12 @@ class _DeskSlateQrState extends ConsumerState<DeskSlateQr> with WidgetsBindingOb
             SizedBox(height: Sp.x2),
             Text(l.deskQrTimedOutBody, style: ts.small, textAlign: TextAlign.center),
             SizedBox(height: Sp.x3),
-            EButton(key: const ValueKey('desk-qr-show'), label: l.qrShowAgain, icon: EIcons.eye, size: EBtnSize.sm, onPressed: _start),
+            EButton(key: const ValueKey('desk-qr-show'), label: l.qrShowAgain, icon: EIcons.eye, size: EBtnSize.sm, onPressed: () => _start(counting: !widget.open)),
           ],
         ),
       ),
       _ => box(
+        size,
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -488,7 +525,7 @@ class _DeskSlateQrState extends ConsumerState<DeskSlateQr> with WidgetsBindingOb
               icon: EIcons.eye,
               size: EBtnSize.sm,
               busy: _phase == _Phase.loading,
-              onPressed: _phase == _Phase.loading ? null : _start,
+              onPressed: _phase == _Phase.loading ? null : () => _start(counting: !widget.open),
             ),
           ],
         ),
@@ -496,38 +533,62 @@ class _DeskSlateQrState extends ConsumerState<DeskSlateQr> with WidgetsBindingOb
     };
     final (part, count) = parts == null ? (0, 0) : _partOf(parts);
     final low = _secondsLeft <= qrLowSeconds;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: 360.u),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(_status(l), key: const ValueKey('desk-qr-status'), style: ts.body, textAlign: TextAlign.center),
-          SizedBox(height: Sp.x3),
-          Semantics(container: true, image: true, label: _semantics(l), child: code),
-          SizedBox(height: Sp.x3),
-          if (_phase == _Phase.showing && parts != null) ...[
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: Sp.x3,
-              runSpacing: Sp.x1,
-              children: [
-                if (count > 1) Text(l.qrPartOf(part, count), key: const ValueKey('desk-qr-part'), style: ts.small),
-                Semantics(
-                  liveRegion: _secondsLeft == qrLowSeconds,
-                  child: Text(l.qrSecondsLeft(_secondsLeft), key: const ValueKey('desk-qr-left'), style: ts.small.copyWith(color: low ? c.warn : c.dim)),
+    final hide = EButton.ghost(key: const ValueKey('desk-qr-hide'), label: l.qrHide, icon: EIcons.eyeOff, size: EBtnSize.sm, onPressed: () => _cover(_Phase.hidden));
+    // The dialog gives the body the window's room (EDialog.fitBody): the code takes what the
+    // lines around it leave, up to its full size and never under its floor. In a short window
+    // the lines close up and Hide joins the part line, so the code keeps more of the room.
+    // Unbounded, the window is too short even for that: the dialog scrolls, the code at its floor
+    // and the lines closed up.
+    return LayoutBuilder(
+      builder: (context, room) {
+        final fits = room.maxHeight.isFinite;
+        final tight = !fits || room.maxHeight < _full + _lines;
+        final gap = tight ? Sp.x2 : Sp.x3;
+        final image = Semantics(
+          container: true,
+          image: true,
+          label: _semantics(l),
+          child: fits ? LayoutBuilder(builder: (context, b) => code(math.max(deskQrMin, math.min(_full, math.min(b.maxWidth, b.maxHeight))))) : code(deskQrMin),
+        );
+        return ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 360.u),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_status(l), key: const ValueKey('desk-qr-status'), style: ts.body, textAlign: TextAlign.center),
+              SizedBox(height: gap),
+              if (fits) Flexible(child: image) else image,
+              SizedBox(height: gap),
+              if (_phase == _Phase.showing && parts != null) ...[
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: Sp.x3,
+                  runSpacing: Sp.x1,
+                  children: [
+                    if (count > 1) Text(l.qrPartOf(part, count), key: const ValueKey('desk-qr-part'), style: ts.small),
+                    Semantics(
+                      liveRegion: _secondsLeft == qrLowSeconds,
+                      child: Text(l.qrSecondsLeft(_secondsLeft), key: const ValueKey('desk-qr-left'), style: ts.small.copyWith(color: low ? c.warn : c.dim)),
+                    ),
+                    if (tight) hide,
+                  ],
                 ),
+                if (!tight) ...[SizedBox(height: Sp.x2), hide],
+              ] else if (covered)
+                Text(_hiddenBody(l), style: ts.small, textAlign: TextAlign.center),
+              if (_error != null) ...[
+                SizedBox(height: Sp.x2),
+                Text(_error!, key: const ValueKey('desk-qr-error'), style: ts.small.copyWith(color: c.risk), textAlign: TextAlign.center),
               ],
-            ),
-            SizedBox(height: Sp.x2),
-            EButton.ghost(key: const ValueKey('desk-qr-hide'), label: l.qrHide, icon: EIcons.eyeOff, size: EBtnSize.sm, onPressed: () => _cover(_Phase.hidden)),
-          ] else if (covered)
-            Text(_hiddenBody(l), style: ts.small, textAlign: TextAlign.center),
-          if (_error != null) ...[
-            SizedBox(height: Sp.x2),
-            Text(_error!, key: const ValueKey('desk-qr-error'), style: ts.small.copyWith(color: c.risk), textAlign: TextAlign.center),
-          ],
-        ],
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
+
+  /// The code at its full size, and the room the lines around it take in the full layout.
+  static double get _full => 336.u;
+  static double get _lines => 136.u;
 }

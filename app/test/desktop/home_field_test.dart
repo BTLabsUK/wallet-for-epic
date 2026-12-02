@@ -7,7 +7,7 @@ import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart' show 
 import 'package:epic_wallet/src/desktop/screens/wallet/home_field.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

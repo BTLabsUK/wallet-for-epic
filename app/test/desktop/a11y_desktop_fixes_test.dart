@@ -13,7 +13,7 @@ import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/trust_ids.dart';
 import 'dart:ui' show Tristate;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,7 +88,7 @@ void main() {
     final handle = tester.ensureSemantics();
     // One column (the page under 880 wide): the detail replaces the list and has a Back.
     await _open(tester, DeskRoute.activity, size: const Size(800, 700));
-    await tester.tap(find.textContaining('a1f9e8d7.tx').first);
+    await tester.tap(find.textContaining('a1f9e8d7-payment.tx').first);
     await _settle(tester);
     final back = _buttons(_l.deskKitBackAlt);
     expect(back, hasLength(1));

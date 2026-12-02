@@ -13,7 +13,7 @@
   "phoneRecvOtherSheetLine": "付款方无法使用此钱包的地址时使用。",
   "phoneRecvInPersonLine": "扫描付款方的二维码，再出示回复二维码",
   "phoneRecvFileLine": "打开付款文件，或粘贴其文本",
-  "phoneRecvTorLine": "经由 Tor 直接送到这部手机",
+  "phoneRecvTorLine": "经由 Tor 直接送到这台设备",
   "phoneRecvOff": "关",
   "phoneRecvFromAnyone": "任何人",
   "phoneRecvFromName": "来自 {name}",

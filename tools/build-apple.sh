@@ -31,8 +31,9 @@
 #             variant was built before), so after `all` either variant's tests run with no rebuild:
 #             tools/build-apple.sh smoke live; WFE_TOR=0 tools/build-apple.sh smoke live
 #   macos     flutter build macos --release (arm64); the node and tor go into the bundle, then it
-#             is signed ad hoc. The node is the pinned release, fetched, unless WFE_NODE_BIN_MAC_ARM64
-#             gives one
+#             is signed ad hoc. The node is the pinned release, fetched once into
+#             ~/.cache/wfe-node/<version>/<sha256>/ (NODE_CACHE moves it; the SHA-256 is checked on
+#             every use), unless WFE_NODE_BIN_MAC_ARM64 gives one
 #   dmg       the .app in a compressed .dmg with an Applications link
 #   ios-sim   flutter build ios --simulator --debug; installed and started on a Simulator, with
 #             a screenshot; the .app zipped
@@ -127,7 +128,16 @@ lepic="$app/third_party/lepic"
 binding="$app/third_party/lepic-flutter"
 out="${APPLE_OUT:-$root/build-apple/$(if [ "${WFE_TOR:-1}" = 0 ]; then echo notor; else echo tor; fi)}"
 results="$out/results.txt"
-flutter_version=3.47.5
+flutter_version="$(cat "$root/scripts/linux/flutter.version")"
+# The SDK for that version when it sits beside the others in ~/flutter-<version> (as tools/env.sh
+# picks it on Linux); otherwise the flutter on PATH, which doctor and release-check hold to it.
+if [ -z "${WFE_FLUTTER_ROOT:-}" ] && [ -x "$HOME/flutter-$flutter_version/bin/flutter" ]; then
+  WFE_FLUTTER_ROOT="$HOME/flutter-$flutter_version"
+fi
+if [ -n "${WFE_FLUTTER_ROOT:-}" ]; then
+  export FLUTTER_ROOT="$WFE_FLUTTER_ROOT"
+  export PATH="$FLUTTER_ROOT/bin:$PATH"
+fi
 # Must match MACOSX_DEPLOYMENT_TARGET and IPHONEOS_DEPLOYMENT_TARGET in the Xcode projects, so
 # the libraries never ask for a newer system than the app.
 macos_min=12.0
@@ -253,6 +263,16 @@ failed_tests() {
   sed -n '/^Failing tests:/,/^[^ ]/ s/^  [^ ]*\.dart: //p' "$1" | sed -e ':a' -e 'N' -e '$!ba' -e 's/\n/; /g'
 }
 
+# flutter pub get from app/ without the network when ~/.pub-cache has every package pubspec.lock
+# names (pub checks their hashes); else online, which downloads only the missing ones. A plain
+# `pub get` asks pub.dev for the version list of every package whose cached list is over a day
+# old (about 9 MB of lists in ~/.pub-cache). The builds that follow use --no-pub, so nothing
+# resolves a second time.
+pub_get() {
+  (cd "$app" && { flutter pub get --offline && echo "pub: all packages already in ~/.pub-cache (no download)"; } \
+    || flutter pub get)
+}
+
 # The Flutter SDK's folder (a git checkout), for the fix of a wrong version.
 flutter_dir() { (cd "$(dirname "$(command -v flutter)")/.." && pwd -P); }
 
@@ -282,7 +302,7 @@ doctor() {
       if wants release-check release mac-release ios-prepare; then ok=0; fi
     fi
   fi
-  # Swift Package Manager is on by default in Flutter 3.47; CocoaPods only when it is turned off.
+  # Swift Package Manager is on by default in Flutter 3.47 and later; CocoaPods only when it is turned off.
   if flutter config --list 2>/dev/null | grep -q 'enable-swift-package-manager: false'; then
     command -v pod >/dev/null || { echo "SPM is off and CocoaPods is missing" >&2; ok=0; }
   fi
@@ -414,14 +434,32 @@ copy_arm64() {
   chmod 755 "$2"
 }
 
-# Downloads the node release zip, checks it against its pinned SHA-256 and puts its epic at $1.
+# The node release zip, kept once per version and pinned SHA-256 (the Tor bundle's pattern,
+# tools/fetch-tor.sh): every release variant and every shared test binary uses the same file.
+# NODE_CACHE=<dir> moves it.
+node_zip_cache() { echo "${NODE_CACHE:-$HOME/.cache/wfe-node}/$node_version/$node_zip_sha"; }
+
+# Puts the node release's epic at $1. The zip comes from the cache when its SHA-256 matches the
+# pin (checked on every use); only otherwise it is downloaded, checked, and then cached. A zip that
+# does not match the pin is never used and is removed from the cache.
 fetch_node() {
-  local tmp="$out/node-zip"
+  local tmp="$out/node-zip" cache zip
+  cache="$(node_zip_cache)"
+  zip="$cache/$(basename "$node_zip_url")"
+  mkdir -p "$cache" "$(dirname "$1")"
+  if [ -f "$zip" ] && [ "$(sha256 "$zip")" = "$node_zip_sha" ]; then
+    echo "node zip: cached $zip, SHA-256 ok"
+  else
+    rm -f "$zip"
+    echo "node zip: downloading $node_zip_url"
+    curl -fsSL --retry 3 -o "$zip.part" "$node_zip_url" || { rm -f "$zip.part"; die "the node zip download failed"; }
+    [ "$(sha256 "$zip.part")" = "$node_zip_sha" ] || { rm -f "$zip.part"; die "the node zip does not match its pinned SHA-256"; }
+    mv -f "$zip.part" "$zip"
+    echo "node zip: downloaded and cached in $zip, SHA-256 ok"
+  fi
   rm -rf "$tmp"
-  mkdir -p "$tmp" "$(dirname "$1")"
-  curl -fsSL --retry 3 -o "$tmp/node.zip" "$node_zip_url"
-  [ "$(sha256 "$tmp/node.zip")" = "$node_zip_sha" ] || die "the node zip does not match its pinned SHA-256"
-  ditto -x -k "$tmp/node.zip" "$tmp"
+  mkdir -p "$tmp"
+  ditto -x -k "$zip" "$tmp"
   cp "$tmp"/MacOS-aarch64-v$node_version/epic "$1"
   chmod 755 "$1"
   rm -rf "$tmp"
@@ -474,7 +512,8 @@ macos() {
   stage_bin
   # FLUTTER_MACOS_ARM64_ONLY: Flutter's switch for an arm64-only release build (ARCHS=arm64);
   # the project also excludes x86_64 (macos/Runner/Configs/AppInfo.xcconfig).
-  (cd "$app" && flutter pub get && FLUTTER_MACOS_ARM64_ONLY=1 flutter build macos --release \
+  pub_get
+  (cd "$app" && FLUTTER_MACOS_ARM64_ONLY=1 flutter build macos --release --no-pub \
     -t lib/main_desktop.dart --dart-define=WFE_BUILD_ID="$(build_id)" ${tor_def:+"$tor_def"})
   [ -d "$bundle" ] || die "no $bundle"
   [ -f "$bundle/Contents/Frameworks/lepic_ffi.framework/lepic_ffi" ] \
@@ -540,7 +579,8 @@ ios_sim() {
   say "flutter build ios --simulator"
   [ "$(uname -m)" = arm64 ] || die "the Simulator build needs an Apple silicon Mac (LEPIC has no x86_64 Simulator library)"
   use_native aarch64-apple-ios-sim
-  (cd "$app" && flutter pub get && flutter build ios --simulator --debug -t lib/main.dart \
+  pub_get
+  (cd "$app" && flutter build ios --simulator --debug --no-pub -t lib/main.dart \
     --dart-define=WFE_BUILD_ID="$(build_id)" ${tor_def:+"$tor_def"} ${dist_def:+"$dist_def"})
   local bundle="$app/build/ios/iphonesimulator/Runner.app" udid
   [ -d "$bundle" ] || die "no $bundle"
@@ -563,7 +603,8 @@ ios_sim() {
 ipa() {
   say "flutter build ios --no-codesign"
   use_native aarch64-apple-ios
-  (cd "$app" && flutter pub get && flutter build ios --release --no-codesign -t lib/main.dart \
+  pub_get
+  (cd "$app" && flutter build ios --release --no-codesign --no-pub -t lib/main.dart \
     --dart-define=WFE_BUILD_ID="$(build_id)" ${tor_def:+"$tor_def"} ${dist_def:+"$dist_def"})
   local bundle="$app/build/ios/iphoneos/Runner.app" stage="$out/ipa-stage"
   local ipa_file
@@ -1132,7 +1173,8 @@ ios_prepare() {
   say "ios-prepare"
   local team
   team="$(team_id)"
-  (cd "$app" && flutter pub get && flutter build ios --release --config-only -t lib/main.dart \
+  pub_get
+  (cd "$app" && flutter build ios --release --config-only --no-pub -t lib/main.dart \
     --dart-define=WFE_BUILD_ID="$(build_id)" ${tor_def:+"$tor_def"} ${dist_def:+"$dist_def"})
   result PASS ios-prepare "team $team; now open app/ios/Runner.xcworkspace in Xcode, scheme Runner, Product > Archive"
 }

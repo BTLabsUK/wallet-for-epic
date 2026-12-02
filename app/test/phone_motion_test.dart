@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
-import 'package:epic_wallet/l10n/app_localizations.dart';
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
+
+import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/ui/motion_switches.dart';
 import 'package:epic_wallet/src/ui/phone_motion.dart';
 import 'package:epic_wallet/src/ui/phone_sheet.dart';
 import 'package:epic_wallet/src/ui/phone_tab_pager.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 ThemeData _theme(TargetPlatform platform) => buildWalletTheme(
@@ -164,7 +166,7 @@ void main() {
         MaterialApp(
           theme: _theme(TargetPlatform.android),
           // The sheet names its dimmed background in the app's language.
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Builder(
             builder: (c) {
@@ -305,5 +307,64 @@ void main() {
         expect(find.text('two'), findsOneWidget);
       },
     );
+  });
+
+  group('sheets keep the status bar clear', () {
+    // The iPhone Duo's inner display upright: 669 x 951 with an 82 pt status-bar strip.
+    Future<void> open(
+      WidgetTester tester, {
+      required bool scrollControlled,
+      List<DisplayFeature> features = const [],
+    }) async {
+      tester.view.physicalSize = const Size(669, 951);
+      tester.view.devicePixelRatio = 1;
+      const pad = FakeViewPadding(top: 82, bottom: 20);
+      tester.view.padding = pad;
+      tester.view.viewPadding = pad;
+      tester.view.displayFeatures = features;
+      addTearDown(tester.view.reset);
+      late BuildContext ctx;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: _theme(TargetPlatform.iOS),
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (c) {
+              ctx = c;
+              return const Scaffold();
+            },
+          ),
+        ),
+      );
+      showPhoneSheet<void>(
+        context: ctx,
+        isScrollControlled: scrollControlled,
+        builder: (_) => const SingleChildScrollView(
+          child: SizedBox(height: 2000, child: Text('tall')),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a tall sheet stops under the top inset', (tester) async {
+      await open(tester, scrollControlled: true);
+      expect(tester.getTopLeft(find.text('tall')).dy, greaterThanOrEqualTo(82));
+    });
+
+    testWidgets('in the top half of a folded window too', (tester) async {
+      await open(
+        tester,
+        scrollControlled: true,
+        features: const [
+          DisplayFeature(
+            bounds: Rect.fromLTRB(0, 475.5, 669, 475.5),
+            type: DisplayFeatureType.fold,
+            state: DisplayFeatureState.postureHalfOpened,
+          ),
+        ],
+      );
+      expect(tester.getTopLeft(find.text('tall')).dy, greaterThanOrEqualTo(82));
+    });
   });
 }

@@ -10,9 +10,10 @@ import 'package:epic_wallet/src/desktop/screens/settings/shots.dart' show shotOt
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import '../support/tips.dart';
 
 final _l = englishStrings;
 
@@ -96,7 +97,7 @@ void main() {
       findsOneWidget,
     );
     // ... and copies it from its own button, which does not pick the wallet.
-    expect(find.byTooltip('Copy path: Savings'), findsOneWidget);
+    expect(byTip('Copy path: Savings'), findsOneWidget);
     await tester.tap(find.text('Savings').last);
     await tester.pump(const Duration(milliseconds: 500));
     expect(api.calls, ['select ${shotOtherWallet.id}']);

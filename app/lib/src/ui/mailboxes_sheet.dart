@@ -5,7 +5,7 @@
 /// is shown only: a failing mailbox stays listed.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../epic1.dart';

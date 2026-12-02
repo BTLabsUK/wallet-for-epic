@@ -24,7 +24,7 @@ import 'package:epic_wallet/src/ui/in_person/in_person_screens.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart';
 import 'package:epic_wallet/src/ui/scan_route.dart' show openEpic1Text;
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -73,6 +73,17 @@ void main() {
       expect(looksLikeInvoiceLink('epiccash://pair/abc'), isFalse);
       expect(looksLikeInvoiceLink('epiccash://device-link/abc'), isFalse);
       expect(looksLikeInvoiceLink('epic:esabc'), isFalse);
+    });
+
+    test('a request for the other network is told apart by its network byte', () {
+      Uint8List code(int network) => Uint8List.fromList([0x89, 0x45, 0x53, 0x4c, 1, network, 4, 0x12]);
+      expect(invoiceCodeForOtherNetwork(code(1), Chain.mainnet), isTrue);
+      expect(invoiceCodeForOtherNetwork(code(0), Chain.floonet), isTrue);
+      expect(invoiceCodeForOtherNetwork(code(0), Chain.mainnet), isFalse);
+      expect(invoiceCodeForOtherNetwork(code(1), Chain.floonet), isFalse);
+      expect(invoiceCodeForOtherNetwork(code(1), null), isFalse);
+      expect(invoiceCodeForOtherNetwork(Uint8List.fromList([1, 2, 3, 4, 5, 1]), Chain.mainnet), isFalse);
+      expect(invoiceCodeForOtherNetwork(null, Chain.mainnet), isFalse);
     });
 
     test('an invoice link may be 8 KiB; any other link 4096 characters', () {
@@ -271,7 +282,7 @@ void main() {
                 fetch(url, timeout: timeout, maxBytes: maxBytes, followRedirects: followRedirects)),
           ],
           child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(body: Consumer(builder: (_, _, _) => const Text('home'))),
           ),
@@ -459,6 +470,18 @@ void main() {
       await frames(tester);
       expect(find.text(_l.deskCoNotOpened), findsOneWidget);
       expect(find.text(_l.deskCoWhyFalseClaim('shop.example')), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('a test network request on a mainnet wallet says it is for another network', (tester) async {
+      // LEPIC reads it as an unreadable code; its network byte (1, floonet) says why.
+      fake.inPersonLinkCode = Uint8List.fromList([0x89, 0x45, 0x53, 0x4c, 1, 1, 4, 0x12]);
+      await pump(tester);
+      openInvoiceLink(home(tester), _link);
+      await frames(tester);
+      expect(find.text(_l.deskCoNotOpened), findsOneWidget);
+      expect(find.text(_l.deskE1ErrCodeWrongNetwork), findsOneWidget);
+      expect(find.text(_l.deskCoWhyBadLink), findsNothing);
       await close(tester);
     });
 

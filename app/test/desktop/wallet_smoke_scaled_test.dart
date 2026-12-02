@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The wallet shots at narrow and phone width again at 125 % and 150 % (wallet_smoke.dart).
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'wallet_smoke.dart';
 

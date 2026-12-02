@@ -41,7 +41,7 @@ import '../support/shell_where.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart' show KitButton;
 import 'package:epic_wallet/src/ui/kit/kit_chip.dart' show KitChip;
 import 'package:epic_wallet/src/ui/kit/kit_copy.dart' show kitCopiedFor;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +50,7 @@ import '../support/sample_services.dart';
 import '../support/send_finders.dart' show continueButton;
 import '../support/send_pin.dart';
 import '../support/amounts.dart';
+import '../support/tips.dart';
 
 final _l = englishStrings;
 
@@ -219,7 +220,7 @@ class _Harness {
         ],
         child: MaterialApp(
           locale: locale,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => MediaQuery(
             // Reduced motion: pulses and spinners would never settle.
@@ -278,7 +279,7 @@ bool _onAmount() => find.byKey(sendAmountFieldKey).evaluate().isNotEmpty;
 Future<void> _continue(WidgetTester tester) => _tap(tester, continueButton());
 
 Future<void> _back(WidgetTester tester) =>
-    _tap(tester, find.byTooltip(_l.scanQrBack).first);
+    _tap(tester, byTip(_l.scanQrBack).first);
 
 /// The review's origin pill says [text].
 Finder _origin(String text) => find.descendant(
@@ -659,7 +660,7 @@ void main() {
       // The notice toast floats over the top and takes the touches there.
       h.container.read(noticeProvider.notifier).dismiss();
       await tester.pumpAndSettle();
-      await _tap(tester, find.byTooltip(_l.sendScanButton));
+      await _tap(tester, byTip(_l.sendScanButton));
       expect(find.text(_l.pairIncomingTitle('Anna')), findsOneWidget);
       expect(find.text(_l.scanNotEpicTitle), findsNothing);
     });

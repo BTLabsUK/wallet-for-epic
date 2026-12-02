@@ -6,7 +6,7 @@
   "phoneSendNoAddressTitle": "Ohne Adresse bezahlen",
   "phoneSendNoAddressBody": "Erstellen Sie die Zahlung hier, der Empfänger antwortet darauf, und sie ist abgeschlossen. Bis die Antwort zurückkommt, kann sie storniert werden.",
   "phoneSendInPerson": "Persönlich",
-  "phoneSendInPersonSub": "Dem Smartphone neben Ihnen einen Code zeigen",
+  "phoneSendInPersonSub": "Dem Gerät neben Ihnen einen Code zeigen",
   "phoneSendWithFile": "Mit einer Datei",
   "phoneSendWithFileSub": "In einer beliebigen App senden; der Empfänger sendet eine zurück",
   "phoneSendRouteEpicbox": "Epicbox-Adresse",

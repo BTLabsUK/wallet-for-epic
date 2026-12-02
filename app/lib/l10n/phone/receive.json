@@ -55,7 +55,7 @@
   "@phoneRecvFileLine": {
     "description": "Line under With a file in the Other ways to receive sheet."
   },
-  "phoneRecvTorLine": "Straight to this phone, over Tor",
+  "phoneRecvTorLine": "Straight to this device, over Tor",
   "@phoneRecvTorLine": {
     "description": "Line under Tor address in the Other ways to receive sheet."
   },

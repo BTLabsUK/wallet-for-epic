@@ -5,8 +5,9 @@
 /// sizes are tightened into one consistent scale.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../ui/theme/lattice.dart' show hexAlpha;
 import '../../ui/theme/palette.dart';
 import '../../ui/theme/tokens.dart' show montserrat, jetBrainsMono;
 
@@ -223,7 +224,6 @@ class DeskColors extends ThemeExtension<DeskColors> {
     required this.txCancelled,
     required this.hover,
     required this.press,
-    required this.grid,
     required this.scrim,
     required this.shadow,
     required this.glow,
@@ -231,7 +231,6 @@ class DeskColors extends ThemeExtension<DeskColors> {
     required this.wash,
     required this.hero,
     required this.tint,
-    required this.dots,
   });
 
   /// Window, then four elevation steps: panels, fields, hover and selection, popovers and
@@ -263,7 +262,7 @@ class DeskColors extends ThemeExtension<DeskColors> {
   /// red apart from the softer [risk], which stays for errors, and never the brand gold.
   /// States keep theirs: confirming [info], failed or stalled [warn] or [risk].
   final Color txSent, txReceived, txCancelled;
-  final Color hover, press, grid, scrim, glow;
+  final Color hover, press, scrim, glow;
 
   /// The one soft shadow under a floating surface (popover, menu, server list, tour card),
   /// drawn with [popShadow]. Never [scrim]: that is the dialog barrier, and as a shadow it
@@ -276,8 +275,8 @@ class DeskColors extends ThemeExtension<DeskColors> {
   final Color lift, wash;
 
   /// Light only, transparent in dark: the balance frame's warm fill ([ETicked]), the brand
-  /// tint of icon tiles and the selected navigation item, the page backdrop's dot texture.
-  final Color hero, tint, dots;
+  /// tint of icon tiles and the selected navigation item.
+  final Color hero, tint;
 
   /// The resting panel's shadow, drawn with [lift]; nothing in dark.
   List<BoxShadow>? get panelShadow =>
@@ -350,7 +349,6 @@ const DeskColors deskDark = DeskColors(
   txCancelled: PaletteDark.txCancelled,
   hover: PaletteDark.hover,
   press: PaletteDark.press,
-  grid: PaletteDark.grid,
   scrim: PaletteDark.scrim,
   shadow: PaletteDark.shadow,
   glow: PaletteDark.glow,
@@ -358,7 +356,6 @@ const DeskColors deskDark = DeskColors(
   wash: PaletteDark.wash,
   hero: PaletteDark.hero,
   tint: PaletteDark.tint,
-  dots: PaletteDark.dots,
 );
 
 const DeskColors deskLight = DeskColors(
@@ -395,7 +392,6 @@ const DeskColors deskLight = DeskColors(
   txCancelled: PaletteLight.txCancelled,
   hover: PaletteLight.hover,
   press: PaletteLight.press,
-  grid: PaletteLight.grid,
   scrim: PaletteLight.scrim,
   shadow: PaletteLight.shadow,
   glow: PaletteLight.glow,
@@ -403,7 +399,6 @@ const DeskColors deskLight = DeskColors(
   wash: PaletteLight.wash,
   hero: PaletteLight.hero,
   tint: PaletteLight.tint,
-  dots: PaletteLight.dots,
 );
 
 /// The type scale, about 1.2 per step. Montserrat for display (balance, titles, section heads),
@@ -459,5 +454,12 @@ class DeskText {
 
 extension DeskThemeOf on BuildContext {
   DeskColors get dc => Theme.of(this).extension<DeskColors>() ?? deskDark;
+
+  /// The hex's colour where it is strongest ([hexAlpha]): the text colour in dark; in light
+  /// the brand brown, where the text colour at that alpha is a smudge on the washed paper.
+  Color get deskHex {
+    final dark = Theme.of(this).brightness == Brightness.dark;
+    return (dark ? dc.text : dc.accent).withValues(alpha: hexAlpha(dark: dark));
+  }
   DeskText get ts => DeskText(dc);
 }

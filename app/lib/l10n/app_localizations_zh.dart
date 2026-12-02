@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
 
@@ -854,7 +856,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get txDetailsExplorerLink => '复制区块浏览器链接';
 
   @override
-  String get txDetailsExplorerBehind => '区块浏览器尚未同步到这个区块。';
+  String get txDetailsExplorerOpen => '在区块浏览器中查看';
 
   @override
   String get txDetailsTechnical => '技术详情';
@@ -933,6 +935,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get historyEmpty => '暂无记录。你发送或接收的付款会显示在这里。';
 
   @override
+  String get paneActivityEmpty => '选择一笔付款';
+
+  @override
+  String get paneContactsEmpty => '选择联系人';
+
+  @override
+  String get paneSettingsEmpty => '选择一个分类';
+
+  @override
   String get historyNoSent => '没有已发送的付款。';
 
   @override
@@ -980,13 +991,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get historyBackupShare => '分享';
 
   @override
-  String get historyBackupShareSubtitle => '手机以外的副本，例如云存储或其他设备。';
+  String get historyBackupShareSubtitle => '放在别处的副本，例如云存储或其他设备。';
 
   @override
   String get historyBackupSaveToDevice => '保存到设备';
 
   @override
-  String get historyBackupSaveToDeviceSubtitle => '同时把它复制到手机以外。';
+  String get historyBackupSaveToDeviceSubtitle => '同时把它复制到这台设备以外。';
 
   @override
   String historyBackupSaved(String fileName) {
@@ -1419,10 +1430,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get invoiceNoticeExpired => '一张账单在你回复前已过期。';
 
   @override
-  String get requestMessageLabel => '给付款方的留言（可选）';
+  String get requestMessageLabel => '订单号 / 付款 ID（可选）';
 
   @override
-  String get requestMessageHelper => '付款方会随账单看到这条留言。';
+  String get requestMessageHelper => '付款方会随账单看到它。';
 
   @override
   String get invoicesToPaySection => '待支付';
@@ -1753,7 +1764,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get restoreReplaceLead =>
-      '此助记词恢复的钱包将取代这部手机上的钱包。在助记词核对无误并确认替换之前，不会有任何更改。';
+      '此助记词恢复的钱包将取代这台设备上的钱包。在助记词核对无误并确认替换之前，不会有任何更改。';
 
   @override
   String get restoreReplacePinReason => '输入 PIN 码以替换此钱包。恢复后的钱包沿用此 PIN 码。';
@@ -2022,7 +2033,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get unlockStranded =>
-      '无法读取此钱包。没有删除任何内容。请重启手机后重试。如果仍然失败，请通过“忘记 PIN 码？”移除钱包，再用助记词恢复。';
+      '无法读取此钱包。没有删除任何内容。请重启设备后重试。如果仍然失败，请通过“忘记 PIN 码？”移除钱包，再用助记词恢复。';
 
   @override
   String get sendAmountNegative => '金额不能为负数。';
@@ -2224,7 +2235,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restoreScanNoPhrase => '此二维码不含助记词。';
 
   @override
-  String get scanQrCameraDenied => '摄像头权限已关闭。请在手机设置中允许，或直接粘贴地址。';
+  String get scanQrCameraDenied => '摄像头权限已关闭。请在设备设置中允许，或直接粘贴地址。';
 
   @override
   String get scanQrCameraFailed => '无法启动摄像头。请改为粘贴地址，或重试。';
@@ -2280,7 +2291,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get qrHoldHint => '请把另一部手机的摄像头对准这个码。';
+  String get qrHoldHint => '请把另一台设备的摄像头对准这个码。';
 
   @override
   String get qrSecureLine => '此屏幕已禁止截屏';
@@ -2291,7 +2302,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get qrTimedOutBody => '另一部手机准备好后再显示。';
+  String get qrTimedOutBody => '另一台设备准备好后再显示。';
 
   @override
   String get qrAwayTitle => '应用离开期间已隐藏';
@@ -2322,7 +2333,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get qrScanReply => '扫描回复';
 
   @override
-  String get qrScanAimPayment => '请把摄像头对准另一部手机上的二维码。';
+  String get qrScanAimPayment => '请把摄像头对准另一台设备上的二维码。';
 
   @override
   String get qrScanSteady => '请拿稳，或靠近一点。';
@@ -2339,10 +2350,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get qrScanCountLabel => '已读取的段数';
 
   @override
-  String get qrScanNotPayment => '这不是付款二维码。请扫描另一部手机上的付款二维码。';
+  String get qrScanNotPayment => '这不是付款二维码。请扫描另一台设备上的付款二维码。';
 
   @override
-  String get qrScanNotReply => '这不是回复二维码。请扫描另一部手机上的回复二维码。';
+  String get qrScanNotReply => '这不是回复二维码。请扫描另一台设备上的回复二维码。';
 
   @override
   String get qrScanOtherPayment => '这个码属于另一笔付款。正在重新开始。';
@@ -2356,7 +2367,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get qrScanCameraDenied => '摄像头权限已关闭。请在手机设置中允许，或改为打开文件。';
+  String get qrScanCameraDenied => '摄像头权限已关闭。请在设备设置中允许，或改为打开文件。';
 
   @override
   String get qrScanCameraFailed => '摄像头无法启动。请重试，或改为打开文件。';
@@ -2386,7 +2397,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get methodArtCaptionQr => '当面';
 
   @override
-  String get methodSendQrTitle => '给你身边的手机。';
+  String get methodSendQrTitle => '给你身边的设备。';
 
   @override
   String get methodSendQrLine => '在这块屏幕上显示二维码，再用摄像头扫描回复二维码。';
@@ -2398,7 +2409,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get methodReceiveQrLine => '接受付款，再用同样的方式显示回复二维码。';
 
   @override
-  String get receiveQrTitle => '就在对方手机旁边？';
+  String get receiveQrTitle => '就在对方设备旁边？';
 
   @override
   String get receiveQrBody => '或者请求一个金额，并显示为二维码供付款方扫描。';
@@ -2415,7 +2426,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get sendQrHint => '把二维码给接收方的手机看，然后扫描回复。';
+  String get sendQrHint => '把二维码给接收方的设备看，然后扫描回复。';
 
   @override
   String get sendCancelRuleQr => '扫描回复之前都可以取消。';
@@ -2549,7 +2560,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsPricesOnNotice =>
-      '价格来自 BT Labs 在 status.btlabs.uk 上保存的 CoinGecko 价格副本，该站点能看到这部手机的 IP 地址。Tor 关闭时，若该副本没有价格，则会询问 CoinGecko，此时 CoinGecko 也能看到该 IP 地址。';
+      '价格来自 BT Labs 在 status.btlabs.uk 上保存的 CoinGecko 价格副本，该站点能看到这台设备的 IP 地址。Tor 关闭时，若该副本没有价格，则会询问 CoinGecko，此时 CoinGecko 也能看到该 IP 地址。';
 
   @override
   String get settingsSectionSecurity => '安全';
@@ -2619,7 +2630,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsDeleteBody =>
-      '这将从这部手机中删除钱包、交易记录和 PIN 码。只有助记词能找回这些币。没有助记词，它们将永久丢失。';
+      '这将从这台设备中删除钱包、交易记录和 PIN 码。只有助记词能找回这些币。没有助记词，它们将永久丢失。';
 
   @override
   String get settingsDeleteHavePhrase => '助记词已抄下';
@@ -3219,7 +3230,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get torFailureNetwork => 'Tor 无法连接。请重试，或关闭 Tor。';
 
   @override
-  String get torFailureClock => '手机时钟不准。Tor 需要正确的时间。';
+  String get torFailureClock => '设备时钟不准。Tor 需要正确的时间。';
 
   @override
   String get torFailureListener => '钱包无法打开自己的 Tor 地址。';
@@ -3909,7 +3920,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get serverLocalNotReachable => '无法从这台电脑访问';
 
   @override
-  String get serverLocalNotReachablePhone => '无法从这部手机访问';
+  String get serverLocalNotReachablePhone => '无法从这台设备访问';
 
   @override
   String get serverHealthy => '正常';
@@ -4749,7 +4760,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String methodArtSpokenQr(String method) {
-    return '$method：一部手机上的码被身边的另一部手机扫描';
+    return '$method：一台设备上的码被身边的另一台设备扫描';
   }
 
   @override
@@ -12562,7 +12573,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reqNewTitle => '新建账单';
 
   @override
-  String get reqNewLead => '请已配对的联系人付款，或将账单保存为文件发给任何人。';
+  String get reqNewLead => '请已配对的联系人付款，或创建任何人都可支付的账单。';
 
   @override
   String get reqNewLeadContacts => '请已配对的联系人付款。';
@@ -12577,7 +12588,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reqNoPayersContacts => '还没有可支付账单的已配对联系人。请先与联系人配对并验证。';
 
   @override
-  String get reqNewToHint => '其钱包可支付账单的已配对联系人。其他人：将账单保存为文件。';
+  String get reqNewToHint => '其钱包可支付账单的已配对联系人。其他人：用文件或二维码。';
 
   @override
   String get reqNewSend => '发送账单';
@@ -12752,7 +12763,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pairOwnCode => '这是此钱包自己的邀请';
 
   @override
-  String get pairOwnCodeBody => '请扫描另一部手机上的二维码。';
+  String get pairOwnCodeBody => '请扫描另一台设备上的二维码。';
 
   @override
   String get pairSeenAsTooLong => '请使用更短的名字。';
@@ -12833,13 +12844,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get reqNoPayers => '还没有可支付账单的已配对联系人。请与联系人配对并验证，或将账单保存为文件。';
+  String get reqNoPayers => '还没有可支付账单的已配对联系人。请与联系人配对并验证，或创建任何人都可支付的账单。';
 
   @override
   String get reqPickContact => '选择联系人';
-
-  @override
-  String get reqFileSaved => '账单已保存为文件';
 
   @override
   String reqSent(String name) {
@@ -13247,10 +13255,31 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get reqToFile => '保存为文件发给任何人';
+  String get reqToFile => '任何人，用文件或二维码';
 
   @override
   String get reqSaveFile => '保存为文件';
+
+  @override
+  String get reqCreate => '创建账单';
+
+  @override
+  String get reqCreatedTitle => '账单已创建';
+
+  @override
+  String get reqCreatedLead => '以文件或二维码交给付款方。在付款方的钱包回复之前不会付款。';
+
+  @override
+  String get reqHandFile => '文件';
+
+  @override
+  String get reqHandFileText => '把文件发给付款方。在这里打开回复文件即可完成。';
+
+  @override
+  String get reqHandQr => '二维码';
+
+  @override
+  String get reqHandQrText => '向付款方出示二维码。在这里扫描回复即可完成。';
 
   @override
   String get reqFileLead => '把此文件发给付款方。付款方的钱包会发回回复文件；在这里打开它即可完成。';
@@ -13262,7 +13291,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reqToAnyone => '持有此文件的任何人';
 
   @override
+  String get reqToAnyoneQr => '持有此二维码或文件的任何人';
+
+  @override
+  String get reqToAnyoneCode => '持有此二维码的任何人';
+
+  @override
   String get reqFileWaitingCard => '正在等待回复文件。可从“接收”打开，或直接点按该文件。';
+
+  @override
+  String get reqAnyoneWaitingCard => '正在等待回复。扫描回复二维码，或打开回复文件。';
+
+  @override
+  String get reqCodeWaitingCard => '正在等待回复。扫描回复二维码。';
 
   @override
   String get reqFromFileTitle => '来自文件的账单';
@@ -13447,7 +13488,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get qrHiddenBodyPaid => '只给发出付款请求的手机看。只有那个钱包能使用它。';
+  String get qrHiddenBodyPaid => '只给发出付款请求的设备看。只有那个钱包能使用它。';
 
   @override
   String get qrStatusPaidHidden => '把它给请求方看。';
@@ -13474,7 +13515,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reqQrAlreadyPaid =>
-      '此账单已付款。这部手机没有被扣款：第二笔付款会保持锁定，直到付款方在“活动”中取消，或一天后过期。';
+      '此账单已付款。此钱包没有被扣款：第二笔付款会保持锁定，直到付款方在“活动”中取消，或一天后过期。';
 
   @override
   String get reqFromQrTitle => '来自二维码的账单';
@@ -13500,6 +13541,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reqQrWrongReply => '此回复属于另一个账单。请扫描针对这个账单的回复。';
+
+  @override
+  String get reqAnswerWaitingHelp =>
+      '如果对方扫描失败，可以再次出示回复：不会重复付款。如果一直未广播，付款到期后即可取消。';
 
   @override
   String get backupFileHolds => '包含此钱包截至目前的付款记录、联系人、账单和设置。';
@@ -14008,7 +14053,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get ownNodeThisPhone => '这部手机';
+  String get ownNodeThisPhone => '这台设备';
 
   @override
   String get ownNodeHome => '家庭网络';
@@ -14060,7 +14105,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get ownNodeAskedDirectly => '每 15 秒从这部手机直接询问';
+  String get ownNodeAskedDirectly => '每 15 秒从这台设备直接询问';
 
   @override
   String get deskConExportDo => '导出';
@@ -14186,7 +14231,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get expLinkedDevicesHint => '此钱包在两台设备上使用：每台显示另一台的付款。实验性功能。';
 
   @override
-  String get devicesThisPhone => '手机';
+  String get devicesThisPhone => '移动设备';
 
   @override
   String get devicesThisComputer => '电脑';
@@ -15073,7 +15118,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String finalizeNotPostedBody(String amount) {
-    return '$amount 已完成。“紧急断网”已开启，所以这部手机无法广播它：请保存它，或显示为二维码，供联网的设备使用。';
+    return '$amount 已完成。“紧急断网”已开启，所以这台设备无法广播它：请保存它，或显示为二维码，供联网的设备使用。';
   }
 
   @override
@@ -15249,7 +15294,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'PIN 码已无法打开此钱包。点按“忘记 PIN 码？”，用助记词恢复此钱包；如果设置过密码短语，还需要密码短语。币仍留在区块链上。';
 
   @override
-  String get errorKeystoreRefused => '手机未提供钱包密钥。请先用手机自身的 PIN 码或指纹解锁手机，然后重试。';
+  String get errorKeystoreRefused => '设备未提供钱包密钥。请先用设备自身的 PIN 码或指纹解锁设备，然后重试。';
 
   @override
   String get unlockTryAgain => '重试';
@@ -15553,9 +15598,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get payStarted => '开始于';
-
-  @override
-  String get payPaymentId => '付款编号';
 
   @override
   String get payCopyDetails => '复制详情';
@@ -16939,7 +16981,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sendRouteLinkHttps => '链接 · HTTPS';
 
   @override
-  String get sendRouteThisPhone => '这部手机';
+  String get sendRouteThisPhone => '这台设备';
 
   @override
   String get sendRouteThisComputer => '这台电脑';
@@ -17588,7 +17630,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskE1PaymentStopped => '付款已停止。未广播任何内容。';
 
   @override
-  String get deskE1SameCodeTwice => '两部手机用同一个代码作了回复。';
+  String get deskE1SameCodeTwice => '两台设备用同一个代码作了回复。';
 
   @override
   String get deskE1ShowNewCode => '显示新代码';
@@ -17612,7 +17654,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskIpCodeLeadRequest => '付款方扫描此代码或粘贴其文本。';
 
   @override
-  String get deskIpCodeLeadPay => '另一部手机扫描此代码或粘贴其文本。';
+  String get deskIpCodeLeadPay => '另一台设备扫描此代码或粘贴其文本。';
 
   @override
   String get deskIpCodeText => '代码文本';
@@ -17635,12 +17677,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String deskIpCheckPayer(String code) {
-    return '付款方的手机显示 $code 吗？';
+    return '付款方的设备显示 $code 吗？';
   }
 
   @override
   String deskIpCheckOther(String code) {
-    return '另一部手机显示 $code 吗？';
+    return '另一台设备显示 $code 吗？';
   }
 
   @override
@@ -17677,10 +17719,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskIpCheckTitle => '核对代码';
 
   @override
-  String get deskIpCheckLead => '另一部手机必须显示相同的代码。';
+  String get deskIpCheckLead => '另一台设备必须显示相同的代码。';
 
   @override
-  String get deskIpAnswerLead => '另一部手机扫描此回复或粘贴其文本。';
+  String get deskIpAnswerLead => '另一台设备扫描此回复或粘贴其文本。';
 
   @override
   String get deskIpAnswerOf => '当面回复';
@@ -17689,7 +17731,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskIpScanTitle => '扫描代码';
 
   @override
-  String get deskIpScanAim => '将相机对准另一部手机上的代码。';
+  String get deskIpScanAim => '将相机对准另一台设备上的代码。';
 
   @override
   String get deskIpPostFailed => '回复未送达。请重试。';
@@ -17900,10 +17942,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskIpOnlineCancel => '取消在线回复';
 
   @override
-  String get deskIpOnlineCancelCode => '之后扫描或粘贴另一部手机的回复。';
+  String get deskIpOnlineCancelCode => '之后扫描或粘贴另一台设备的回复。';
 
   @override
-  String get deskIpOnlineCancelAnswer => '之后由另一部手机扫描回复。';
+  String get deskIpOnlineCancelAnswer => '之后由另一台设备扫描回复。';
 
   @override
   String get deskIpOnlineDetails => '详情';
@@ -18164,10 +18206,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneSettingsPassphraseLine => '代替 PIN 码的更长密码';
 
   @override
-  String get phoneSettingsSecurityHelp1 => 'PIN 码或生物识别用于在此手机上解锁钱包。';
+  String get phoneSettingsSecurityHelp1 => 'PIN 码或生物识别用于在此设备上解锁钱包。';
 
   @override
-  String get phoneSettingsSecurityHelp2 => '助记词是在另一部手机上找回钱包的唯一方式。';
+  String get phoneSettingsSecurityHelp2 => '助记词是在另一台设备上找回钱包的唯一方式。';
 
   @override
   String get phoneSettingsSecurityHelp3 =>
@@ -18180,7 +18222,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneSettingsWalletHelp1 => '导出会把钱包数据保存为一个由你保管的文件。';
 
   @override
-  String get phoneSettingsWalletHelp2 => '删除钱包会将其从这部手机移除。只有助记词能把它找回来。';
+  String get phoneSettingsWalletHelp2 => '删除钱包会将其从这台设备移除。只有助记词能把它找回来。';
 
   @override
   String get phoneSettingsPayments => '付款';
@@ -18192,7 +18234,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneSettingsPaymentsHelp1 => '关闭的付款方式在发送或请求金额时不会出现。';
 
   @override
-  String get phoneSettingsPaymentsHelp2 => 'Epicbox 需要双方手机都在线。“当面”和“用文件”无需服务器。';
+  String get phoneSettingsPaymentsHelp2 => 'Epicbox 需要双方设备都在线。“当面”和“用文件”无需服务器。';
 
   @override
   String get phoneSettingsPaymentsHelp3 => '选币方式决定一笔付款花费哪些币。';
@@ -18205,7 +18247,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneSettingsInPerson => '当面';
 
   @override
-  String get phoneSettingsInPersonLine => '两部手机互相出示二维码';
+  String get phoneSettingsInPersonLine => '两台设备互相出示二维码';
 
   @override
   String get phoneSettingsWithFile => '用文件';
@@ -18217,7 +18259,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneSettingsTorAddress => 'Tor 地址';
 
   @override
-  String get phoneSettingsTorAddressLine => '直接发到这部手机。需要 Tor。';
+  String get phoneSettingsTorAddressLine => '直接发到这台设备。需要 Tor。';
 
   @override
   String get phoneSettingsSplitLine => '把找零拆成多个币';
@@ -18297,7 +18339,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneSettingsHideAmountsLine => '所有数字都以圆点代替，点按后显示';
 
   @override
-  String get phoneSettingsAppearanceHelp1 => '主题、语言和货币仅对这部手机生效。';
+  String get phoneSettingsAppearanceHelp1 => '主题、语言和货币仅对这台设备生效。';
 
   @override
   String get phoneSettingsAppearanceHelp2 => '价格是来自外部来源的估算，绝不会改变任何付款。';
@@ -18599,7 +18641,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phonePayViaEpic1 => '付款被封入链接，由你转交。在 BT Wallet 中打开链接的人收到了它。';
 
   @override
-  String get phonePayViaInPerson => '两部手机互相出示了二维码。没有任何内容停留在服务器上。';
+  String get phonePayViaInPerson => '两台设备互相出示了二维码。没有任何内容停留在服务器上。';
 
   @override
   String get phonePayViaFile => '付款以文件的形式来回传递。没有任何内容停留在服务器上。';
@@ -18620,7 +18662,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phonePayRouteSubEpic1 => '通过付款链接支付';
 
   @override
-  String get phonePayRouteSubInPerson => '两部手机互相出示二维码';
+  String get phonePayRouteSubInPerson => '两台设备互相出示二维码';
 
   @override
   String get phonePayRouteSubFile => '来回传递的付款文件';
@@ -18632,14 +18674,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phonePinChooseHint => '用于解锁钱包和批准付款。';
 
   @override
-  String get phonePinBiometricsBody => '面容或指纹，取决于这部手机。PIN 码仍然可用。';
+  String get phonePinBiometricsBody => '面容或指纹，取决于这台设备。PIN 码仍然可用。';
 
   @override
   String get phoneUnlockResetBody =>
-      'PIN 码无法找回。你可以从手机上删除这个钱包，再用助记词恢复它。没有助记词，其中的币将永久丢失。';
+      'PIN 码无法找回。你可以从设备上删除这个钱包，再用助记词恢复它。没有助记词，其中的币将永久丢失。';
 
   @override
-  String get phoneWelcomeBody => '无需注册。密钥保存在这部手机上。';
+  String get phoneWelcomeBody => '无需注册。密钥保存在这台设备上。';
 
   @override
   String get phoneWelcomeTorLine => '从第一秒起通过 Tor 连接';
@@ -18648,7 +18690,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneStartPinHelpTitle => '关于 PIN 码';
 
   @override
-  String get phoneStartPinHelpUnlock => 'PIN 码用于在这部手机上解锁钱包并批准每笔付款，它不会离开手机。';
+  String get phoneStartPinHelpUnlock => 'PIN 码用于在这台设备上解锁钱包并批准每笔付款，它不会离开设备。';
 
   @override
   String get phoneStartPinHelpLost => 'PIN 码无法找回。请妥善保管助记词，用它可以恢复钱包并设置新的 PIN 码。';
@@ -18981,7 +19023,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneRecvFileLine => '打开付款文件，或粘贴其文本';
 
   @override
-  String get phoneRecvTorLine => '经由 Tor 直接送到这部手机';
+  String get phoneRecvTorLine => '经由 Tor 直接送到这台设备';
 
   @override
   String get phoneRecvOff => '关';
@@ -19031,13 +19073,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get phoneQrHoldHint => '请让另一部手机的摄像头对准此二维码。';
+  String get phoneQrHoldHint => '请让另一台设备的摄像头对准此二维码。';
 
   @override
   String get phoneQrReplyShowing => '付款方扫描后即付款，之后会显示在“活动”中。';
 
   @override
-  String get phoneQrAimAnswer => '对准另一部手机上的回复二维码。';
+  String get phoneQrAimAnswer => '对准另一台设备上的回复二维码。';
 
   @override
   String get phoneSendSearchHint => '姓名、地址或链接';
@@ -19063,7 +19105,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneSendInPerson => '当面';
 
   @override
-  String get phoneSendInPersonSub => '向旁边的手机出示二维码';
+  String get phoneSendInPersonSub => '向旁边的设备出示二维码';
 
   @override
   String get phoneSendWithFile => '用文件';
@@ -19120,13 +19162,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneQrDoneAnswerRead => '回复已读取';
 
   @override
-  String get phoneQrDoneCodeRead => '这部手机已扫描付款方的二维码';
+  String get phoneQrDoneCodeRead => '这台设备已扫描付款方的二维码';
 
   @override
   String get phoneQrDoneAnswerSeen => '付款方已扫描回复二维码';
 
   @override
-  String get phoneQrDoneFinishes => '会自动完成。你可以收起手机。';
+  String get phoneQrDoneFinishes => '会自动完成。你可以收起设备。';
 
   @override
   String get phoneProgWaitingAnswer => '等待接收方的钱包回复';
@@ -19467,7 +19509,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get phoneBackupReminderText => '助记词尚未备份。没有它，手机丢失就意味着钱包丢失。';
+  String get phoneBackupReminderText => '助记词尚未备份。没有它，设备丢失就意味着钱包丢失。';
 
   @override
   String get phoneBackupReminderAction => '立即备份';
@@ -20244,11 +20286,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get phoneSettingsPayOffBody =>
-      '钱包解锁时，任何拿着这部手机的人都能发送你的 EPIC。解锁仍需输入 PIN 码。';
+      '钱包解锁时，任何拿着这台设备的人都能发送你的 EPIC。解锁仍需输入 PIN 码。';
 
   @override
   String get phoneSettingsPayOffBodyPassphrase =>
-      '钱包解锁时，任何拿着这部手机的人都能发送你的 EPIC。解锁仍需输入密码短语。';
+      '钱包解锁时，任何拿着这台设备的人都能发送你的 EPIC。解锁仍需输入密码短语。';
 
   @override
   String get phoneSettingsPayOffKeep => '继续要求';
@@ -20336,10 +20378,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskLinkSetupStepLink => '关联';
 
   @override
-  String get phoneLinkSetupStepPin => '为这部手机设置 PIN';
+  String get phoneLinkSetupStepPin => '为这台设备设置 PIN';
 
   @override
-  String get phoneLinkSetupPinNote => '它在这部手机上解锁这个钱包。';
+  String get phoneLinkSetupPinNote => '它在这台设备上解锁这个钱包。';
 
   @override
   String get sendWaitNotificationTitle => '正在等待付款回复';
@@ -20448,4 +20490,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String deskInvNoticeSendDeclinedNote(String note) {
     return '接收方备注：“$note”。币已退回余额。';
   }
+
+  @override
+  String get phoneStepPaidScan => '扫描账单二维码';
+
+  @override
+  String get phoneQrDonePayerScanned => '付款方已扫描此二维码';
+
+  @override
+  String get phoneQrDoneRequestRead => '这台设备已扫描账单二维码';
+
+  @override
+  String get phoneQrDoneRecipientScanned => '接收方已扫描回复二维码';
+
+  @override
+  String get phoneStepRequestShow => '出示账单二维码';
 }

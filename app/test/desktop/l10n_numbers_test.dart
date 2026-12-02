@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
-import 'package:epic_wallet/l10n/app_localizations.dart';
+import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/desktop/data/node_view.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_frame.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget _app(String lang, Widget home) => ProviderScope(
   child: MaterialApp(
     locale: Locale(lang),
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    localizationsDelegates: appLocalizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     theme: buildDeskTheme(Brightness.dark),
     home: Scaffold(body: home),

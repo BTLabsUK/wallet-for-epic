@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/tokens.dart';
 import 'kit_tokens.dart';

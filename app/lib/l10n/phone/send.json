@@ -27,7 +27,7 @@
   "@phoneSendInPerson": {
     "description": "Row of the No address sheet: pay by showing a code."
   },
-  "phoneSendInPersonSub": "Show a code to the phone next to you",
+  "phoneSendInPersonSub": "Show a code to the device next to you",
   "@phoneSendInPersonSub": {
     "description": "Subtitle of the In person row."
   },

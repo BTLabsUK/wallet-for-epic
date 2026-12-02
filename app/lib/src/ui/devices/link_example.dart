@@ -4,7 +4,7 @@
 /// Shared by the phone and the desktop, in the colours [SyncHelpStyle.of] reads from the theme.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n.dart';
 import 'sync_help.dart' show SyncHelpStyle;

@@ -27,7 +27,7 @@ import 'domain_check.dart' show DomainFetch, domainFetchTimeout, domainFileMaxBy
 import 'epic1.dart';
 import 'history/domain_check_book.dart';
 import 'log.dart';
-import 'models.dart' show CancelReason, TxEntry, TxStatus;
+import 'models.dart' show CancelReason, Chain, TxEntry, TxStatus, WalletErrorKind;
 import 'net/http.dart';
 
 /// The longest invoice link the app opens, as LEPIC reads it.
@@ -191,6 +191,26 @@ Future<void> markCheckoutRefused(Epic1Wallet wallet, String slateId, String? why
     logWarn('checkout', 'refusal not recorded: ${error.runtimeType}');
   }
 }
+
+/// Whether [code], as [Epic1Wallet.inPersonLinkParse] returned it, is a request for another
+/// network than [chain]'s. LEPIC reads such a code as unreadable (invalidSlate), so the screens
+/// ask this to say "another network" instead of "not a payment request". A lepic.v1 code opens
+/// with the bytes 89 45 53 4c, its version, then its network: 0 mainnet, 1 floonet.
+bool invoiceCodeForOtherNetwork(Uint8List? code, Chain? chain) {
+  if (code == null || code.length < 6) return false;
+  if (code[0] != 0x89 || code[1] != 0x45 || code[2] != 0x53 || code[3] != 0x4c) return false;
+  final mine = switch (chain) {
+    Chain.mainnet => 0,
+    Chain.floonet => 1,
+    _ => null,
+  };
+  return mine != null && code[5] != mine && code[5] <= 1;
+}
+
+/// Logs why an invoice link was not opened: the reason only, never the link, an amount or an
+/// address.
+void logInvoiceLinkNotOpened({required bool otherNetwork, WalletErrorKind? why}) =>
+    logInfo('checkout', 'invoice link not opened: ${otherNetwork ? 'other network' : why?.name ?? 'not a request'}');
 
 /// Whether [info] is a checkout request: it claims a domain or names a shop's own route, so the
 /// shop completes the payment.

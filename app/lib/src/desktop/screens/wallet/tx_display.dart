@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import '../../../checkout_request.dart' show isExpiryCancel;
 import '../../../network_gate.dart' show NetGate;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 

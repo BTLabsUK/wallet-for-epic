@@ -6,7 +6,7 @@ import 'package:epic_wallet/src/desktop/screens/settings/backup.dart' show deskH
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/models.dart' show Chain;
 import 'package:epic_wallet/src/ui/settings_history.dart' show historyFileName, paymentsFileName;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _protocol = RegExp('mainnet|floo|usernet', caseSensitive: false);

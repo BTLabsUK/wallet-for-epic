@@ -51,11 +51,11 @@
   "@phoneSettingsPayOffTitlePassphrase": {
     "description": "The same title when the wallet uses a passphrase."
   },
-  "phoneSettingsPayOffBody": "Anyone holding this phone while the wallet is unlocked can send your EPIC. Unlocking still asks for the PIN.",
+  "phoneSettingsPayOffBody": "Anyone holding this device while the wallet is unlocked can send your EPIC. Unlocking still asks for the PIN.",
   "@phoneSettingsPayOffBody": {
     "description": "Body of the warning when the Ask for PIN on payments switch is turned off."
   },
-  "phoneSettingsPayOffBodyPassphrase": "Anyone holding this phone while the wallet is unlocked can send your EPIC. Unlocking still asks for the passphrase.",
+  "phoneSettingsPayOffBodyPassphrase": "Anyone holding this device while the wallet is unlocked can send your EPIC. Unlocking still asks for the passphrase.",
   "@phoneSettingsPayOffBodyPassphrase": {
     "description": "The same body when the wallet uses a passphrase."
   },
@@ -133,11 +133,11 @@
   "@phoneSettingsPassphraseLine": {
     "description": "Line under the Passphrase row."
   },
-  "phoneSettingsSecurityHelp1": "The PIN or biometrics unlock the wallet on this phone.",
+  "phoneSettingsSecurityHelp1": "The PIN or biometrics unlock the wallet on this device.",
   "@phoneSettingsSecurityHelp1": {
     "description": "Help sheet of Security, first paragraph."
   },
-  "phoneSettingsSecurityHelp2": "The recovery phrase is the only way to get the wallet back on another phone.",
+  "phoneSettingsSecurityHelp2": "The recovery phrase is the only way to get the wallet back on another device.",
   "@phoneSettingsSecurityHelp2": {
     "description": "Help sheet of Security, second paragraph."
   },
@@ -153,7 +153,7 @@
   "@phoneSettingsWalletHelp1": {
     "description": "Help sheet of This wallet, first paragraph."
   },
-  "phoneSettingsWalletHelp2": "Delete wallet removes it from this phone. Only the recovery phrase brings it back.",
+  "phoneSettingsWalletHelp2": "Delete wallet removes it from this device. Only the recovery phrase brings it back.",
   "@phoneSettingsWalletHelp2": {
     "description": "Help sheet of This wallet, second paragraph."
   },
@@ -169,7 +169,7 @@
   "@phoneSettingsPaymentsHelp1": {
     "description": "Help sheet of Payments, first paragraph."
   },
-  "phoneSettingsPaymentsHelp2": "Epicbox needs both phones online. In person and With a file work without a server.",
+  "phoneSettingsPaymentsHelp2": "Epicbox needs both devices online. In person and With a file work without a server.",
   "@phoneSettingsPaymentsHelp2": {
     "description": "Help sheet of Payments, second paragraph."
   },
@@ -185,7 +185,7 @@
   "@phoneSettingsInPerson": {
     "description": "Payments row: paying with a QR code shown face to face."
   },
-  "phoneSettingsInPersonLine": "Two phones showing each other a code",
+  "phoneSettingsInPersonLine": "Two devices showing each other a code",
   "@phoneSettingsInPersonLine": {
     "description": "Line under the In person row."
   },
@@ -201,7 +201,7 @@
   "@phoneSettingsTorAddress": {
     "description": "Payments row: receiving at a Tor address."
   },
-  "phoneSettingsTorAddressLine": "Straight to this phone. Needs Tor.",
+  "phoneSettingsTorAddressLine": "Straight to this device. Needs Tor.",
   "@phoneSettingsTorAddressLine": {
     "description": "Line under the Tor address row."
   },
@@ -343,7 +343,7 @@
   "@phoneSettingsHideAmountsLine": {
     "description": "Line under the Hide amounts switch."
   },
-  "phoneSettingsAppearanceHelp1": "Theme, language and currency apply on this phone only.",
+  "phoneSettingsAppearanceHelp1": "Theme, language and currency apply on this device only.",
   "@phoneSettingsAppearanceHelp1": {
     "description": "Help sheet of Appearance, first paragraph."
   },

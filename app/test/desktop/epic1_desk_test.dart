@@ -20,7 +20,7 @@ import 'package:epic_wallet/src/payment_prefs.dart' show PaymentPrefs, ReceiveCo
 import 'package:epic_wallet/src/settings_file/host_settings.dart' show HostSettings, hostSettings;
 import 'package:epic_wallet/src/ui/epic1/epic1_sealed.dart' show epic1SealedKey;
 import 'package:epic_wallet/src/ui/theme/epic1_mark.dart' show Epic1Text;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 

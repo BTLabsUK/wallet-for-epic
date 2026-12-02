@@ -19,7 +19,7 @@
   "phoneHomeFirstPaymentHint": "จะแสดงที่นี่เมื่อมาถึง",
   "phoneTourOffer": "ต้องการดูทัวร์สั้น ๆ ของกระเป๋าเงินไหม?",
   "phoneTourOfferShow": "เริ่มทัวร์",
-  "phoneBackupReminderText": "ยังไม่ได้สำรองวลีกู้คืน หากไม่มีวลีนี้ เมื่อโทรศัพท์หาย กระเป๋าเงินก็หายไปด้วย",
+  "phoneBackupReminderText": "ยังไม่ได้สำรองวลีกู้คืน หากไม่มีวลีนี้ เมื่ออุปกรณ์หาย กระเป๋าเงินก็หายไปด้วย",
   "phoneBackupReminderAction": "สำรองตอนนี้",
   "phoneChangeInMinutes": "ใช้ได้ในอีกประมาณ {minutes} นาที",
   "phoneChangeAmountInMinutes": "{amount} ใช้ได้ในอีกประมาณ {minutes} นาที",

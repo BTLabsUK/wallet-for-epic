@@ -13,7 +13,7 @@ import 'dart:io' show File;
 
 import 'package:desktop_drop/desktop_drop.dart' show DropDoneDetails, DropItemFile, DropTarget;
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../epic1.dart' show looksLikeEpictx;
@@ -165,9 +165,10 @@ class _TxFilesCardState extends ConsumerState<TxFilesCard> {
       if (f.bytes == null && !kIsWeb && await file.length() > maxSlateFileBytes) return say(_bare(l.slateFileTooLarge), _Tone.risk);
       final bytes = f.bytes ?? (kIsWeb ? null : await file.readAsBytes());
       if (bytes == null) return say(l.deskErrFileNotReadable, _Tone.risk);
-      // An epic1 file opens while epic1 is on; off, the line says so, with the switch.
+      // An epic1 file opens while epic1 is on; off, the line says so, with the switch. The
+      // content decides, whatever the file's name.
       final body = utf8.decode(bytes, allowMalformed: true);
-      if (f.name.toLowerCase().endsWith('.epictx') || looksLikeEpictx(body)) {
+      if (looksLikeEpictx(body)) {
         if (!ref.read(deskEpic1OnProvider)) {
           return say(l.netBlockMethodOff(l.deskE1SetSwitch), _Tone.wait, action: l.deskRecvSettings, onAction: () => jumpToEpic1Switch(ref));
         }
@@ -262,8 +263,9 @@ class _TxFilesCardState extends ConsumerState<TxFilesCard> {
     try {
       final r = path == null ? await api.receiveText(text) : await api.receiveFile(path);
       // The reply goes back the way the payment came: a scanned one is shown as a QR code.
-      void show() => showDeskSlateQr(context, kind: DeskQrKind.reply, path: r.response);
-      if (showReply && mounted) unawaited(Future.microtask(show));
+      // Opened by itself after the scan it stays covered; the toast's Show QR shows it.
+      void show({bool shown = true}) => showDeskSlateQr(context, kind: DeskQrKind.reply, path: r.response, shown: shown);
+      if (showReply && mounted) unawaited(Future.microtask(() => show(shown: false)));
       return say(r.repeated ? l.deskTfSignedBefore(r.response) : l.deskTfSigned(r.response), _Tone.ok, action: l.qrShow, onAction: show);
     } on Object catch (e) {
       return failed(e);

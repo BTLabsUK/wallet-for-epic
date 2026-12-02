@@ -7,7 +7,7 @@
 /// `app/README.md` "Notifications" has the standard.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -144,7 +144,10 @@ class _DeskNoticeLaneState extends ConsumerState<DeskNoticeLane> {
 /// interface scale.
 NoticeSkin deskNoticeSkin(BuildContext context) {
   final c = context.dc;
-  final base = context.ts.body;
+  // The theme's face and its fallbacks (Thai, Chinese), named here: the button sets its own text
+  // style and inherits none.
+  final face = Theme.of(context).textTheme.bodyMedium;
+  final base = context.ts.body.copyWith(fontFamily: face?.fontFamily, fontFamilyFallback: face?.fontFamilyFallback);
   return NoticeSkin(
     surface: c.s4,
     border: c.lineStrong,

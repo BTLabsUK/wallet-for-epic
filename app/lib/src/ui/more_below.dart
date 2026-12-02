@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
 /// The app's scroll behaviour, for every MaterialApp: the stock one plus a soft fade on the edge a

@@ -7,7 +7,7 @@ library;
 import '../invite_links.dart' show InviteKind, inviteHandler, parseInvite;
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../checkout_request.dart' show CheckoutSource, looksLikeInvoiceLink;

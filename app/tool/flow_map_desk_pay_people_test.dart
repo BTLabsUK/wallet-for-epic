@@ -36,7 +36,7 @@ import 'package:epic_wallet/src/desktop/data/pairing_state.dart' show deskPairin
 import 'package:epic_wallet/src/payment_refusals.dart' show paymentRefusalsProvider;
 import 'package:epic_wallet/src/secret_store_api.dart' show MemorySecretStore;
 import 'package:epic_wallet/src/server_icons.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent, PointerUpEvent;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';

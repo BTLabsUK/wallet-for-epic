@@ -10,7 +10,7 @@ library;
 import 'phone_sheet.dart';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../l10n.dart';
 import 'theme/protocol.dart';
@@ -173,7 +173,6 @@ class _Animated extends StatelessWidget {
     final l = context.l10n;
     final t = context.tokens;
     final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
     final step = math.min((value * _steps).floor(), _steps - 1);
     final label = theme.textTheme.labelLarge?.copyWith(color: t.dim);
     return Column(
@@ -195,9 +194,6 @@ class _Animated extends StatelessWidget {
                 borderRadius: BorderRadius.circular(t.radiusSmall),
               ),
               child: CustomPaint(
-                painter: GridFieldPainter(
-                  t.text.withValues(alpha: dark ? 0.035 : 0.05),
-                ),
                 foregroundPainter: CornerTicksPainter(t.tick),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),

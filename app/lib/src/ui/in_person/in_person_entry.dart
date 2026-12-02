@@ -6,10 +6,10 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../checkout_request.dart' show CheckoutSource;
+import '../../checkout_request.dart' show CheckoutSource, invoiceCodeForOtherNetwork, logInvoiceLinkNotOpened;
 import '../../epic1.dart';
 import '../../l10n.dart';
 import '../../models.dart';
@@ -81,6 +81,9 @@ Future<void> openInvoiceLink(BuildContext context, String text, {CheckoutSource 
       await _openCode(context, container, wallet, bytes, fromQr: false, source: source, refused: (kind) => why = kind)) {
     return;
   }
+  final otherNetwork =
+      why == WalletErrorKind.epic1WrongNetwork || invoiceCodeForOtherNetwork(bytes, container.read(walletConfigProvider)?.chain);
+  logInvoiceLinkNotOpened(otherNetwork: otherNetwork, why: why);
   if (!context.mounted) return;
   final l = context.l10n;
   await Navigator.of(context).push<void>(
@@ -89,7 +92,7 @@ Future<void> openInvoiceLink(BuildContext context, String text, {CheckoutSource 
         title: l.deskCoTitle,
         headline: l.deskCoNotOpened,
         below: Text(
-          why == WalletErrorKind.epic1WrongNetwork ? l.deskE1ErrCodeWrongNetwork : l.deskCoWhyBadLink,
+          otherNetwork ? l.deskE1ErrCodeWrongNetwork : l.deskCoWhyBadLink,
           textAlign: TextAlign.center,
         ),
       ),

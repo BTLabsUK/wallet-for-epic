@@ -509,6 +509,17 @@ class WalletHistory {
     });
   }
 
+  /// The stored answer to the request for anyone paid under [slateId] ([Meta.requestAnswers]).
+  String? requestAnswer(String slateId) => meta.requestAnswers[slateId];
+
+  /// Saves [json], the answer to the request paid under [slateId], and drops the answers of
+  /// payments not in [waiting], which no longer wait for whoever asked.
+  Future<void> putRequestAnswer(String slateId, String json, {required Set<String> waiting}) =>
+      _store.update((m) {
+        m.requestAnswers.removeWhere((id, _) => id != slateId && !waiting.contains(id));
+        m.requestAnswers[slateId] = json;
+      });
+
   /// Saves [rate] against the payments [slateIds] ([Meta.paymentRates]); keeps a rate already
   /// there.
   Future<void> recordRates(Iterable<String> slateIds, PaymentRate rate) async {
@@ -570,12 +581,25 @@ class WalletHistory {
   IssuedInvoiceState? issuedInvoiceState(String? slateId) =>
       slateId == null ? null : meta.issuedInvoices[slateId]?.state;
 
-  /// Records a newly issued invoice as waiting.
-  Future<void> putIssuedInvoice(String slateId) => _store.update(
-    (m) => m.issuedInvoices[slateId] = IssuedInvoiceRec(
-      state: IssuedInvoiceState.waiting,
-    ),
-  );
+  /// Records a newly issued invoice as waiting, with how it was [shared] when that is known,
+  /// and its text [json] ([Meta.requestFiles]) to save or show again while it waits. Drops
+  /// the texts of invoices that no longer wait.
+  Future<void> putIssuedInvoice(String slateId, {RequestShared? shared, String? json}) => _store.update((m) {
+    m.issuedInvoices[slateId] = IssuedInvoiceRec(state: IssuedInvoiceState.waiting);
+    if (shared != null) m.requestShared[slateId] = shared.name;
+    m.requestFiles.removeWhere((id, _) => m.issuedInvoices[id]?.state != IssuedInvoiceState.waiting);
+    if (json != null) m.requestFiles[slateId] = json;
+  });
+
+  /// The invoice text of the request for anyone [slateId] while it waits to be paid
+  /// ([Meta.requestFiles]); null once settled or when it was not kept.
+  String? requestFile(String slateId) =>
+      issuedInvoiceState(slateId) == IssuedInvoiceState.waiting ? meta.requestFiles[slateId] : null;
+
+  /// How the request for anyone [slateId] was shared ([Meta.requestShared]); null when not
+  /// recorded.
+  RequestShared? requestShared(String? slateId) =>
+      slateId == null ? null : RequestShared.fromStored(meta.requestShared[slateId]);
 
   /// Moves the issued invoice [slateId] from waiting, or from no record, to [state]. Every
   /// other state is final, so a late event never turns a paid invoice into an expired one
@@ -588,6 +612,7 @@ class WalletHistory {
           return false;
         }
         m.issuedInvoices[slateId] = IssuedInvoiceRec(state: state);
+        m.requestFiles.remove(slateId);
         return true;
       });
 

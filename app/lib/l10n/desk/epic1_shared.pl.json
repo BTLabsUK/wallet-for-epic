@@ -10,7 +10,7 @@
   "deskE1ErrSavedTx": "To nie jest plik płatności.",
   "deskE1ErrWalletTooNew": "Utworzono w nowszej wersji aplikacji. Zaktualizuj, aby otworzyć ten portfel.",
   "deskE1PaymentStopped": "Płatność zatrzymana. Nic nie zostało opublikowane.",
-  "deskE1SameCodeTwice": "Dwa telefony odpowiedziały tym samym kodem.",
+  "deskE1SameCodeTwice": "Dwa urządzenia odpowiedziały tym samym kodem.",
   "deskE1ShowNewCode": "Pokaż nowy kod",
   "deskE1Sealed": "Zapieczętowane przez epic1",
   "deskE1SpokenSealed": "{row}, zapieczętowane przez epic1",

@@ -407,9 +407,11 @@ const List<SettingsKey> configKeys = [
   SettingsKey('links.source', _url, byDefault: ''),
   SettingsKey('links.privacy', _url, byDefault: ''),
   SettingsKey('links.licences', _url, byDefault: ''),
-  // [explorer]: a block by its height; no kernel page.
+  // [explorer]: a payment's kernel, or its block by its height; each chain its own pair.
+  SettingsKey('explorer.kernel', TextKind(_explorerKernel), byDefault: ''),
   SettingsKey('explorer.block', TextKind(_explorerBlock), byDefault: ''),
-  SettingsKey('explorer.indexed', TextKind(_explorerBlock), byDefault: ''),
+  SettingsKey('explorer.floonet_kernel', TextKind(_explorerKernel), byDefault: ''),
+  SettingsKey('explorer.floonet_block', TextKind(_explorerBlock), byDefault: ''),
   // [import]
   SettingsKey('import.gui_node', TextKind(checkNodeAddress)),
   SettingsKey('import.gui_epicbox', TextKind(checkEpicboxServer)),
@@ -453,6 +455,7 @@ const List<SettingsKey> configKeys = [
 ];
 
 ValueProblem? _explorerBlock(String v) => checkTemplate('height', optional: true)(v);
+ValueProblem? _explorerKernel(String v) => checkTemplate('kernel', optional: true)(v);
 ValueProblem? _reachTemplate(String v) => checkTemplate('port', optional: true)(v);
 
 /// The status site's addresses: its timing keys are needed only with one of them.

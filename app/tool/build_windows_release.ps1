@@ -31,7 +31,7 @@ param(
     [string]$LepicCache,
     [string]$CargoTarget,
     [string]$OutDir,
-    [string]$Flutter = "$env:USERPROFILE\flutter\bin",
+    [string]$Flutter,
     [string]$Iscc = "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
     # The built-in node's epic.exe, bundled as bin\epic.exe next to btwallet.exe; the build stops
     # without it (Settings › Node's Local node would say the node program is missing).
@@ -94,9 +94,26 @@ $app = Join-Path $Source 'app'
 if (-not $OutDir) { $OutDir = Join-Path $app 'build\installer' }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $OutDir = (Resolve-Path $OutDir).Path
+# Flutter: -Flutter, else the SDK for scripts\linux\flutter.version in %USERPROFILE%\flutter-<version>
+# when it is there (SDKs side by side, as tools/env.sh picks them on Linux), else %USERPROFILE%\flutter.
+if (-not $Flutter) {
+    $pin = (Get-Content (Join-Path $Source 'scripts\linux\flutter.version') -Raw).Trim()
+    $Flutter = "$env:USERPROFILE\flutter-$pin\bin"
+    if (-not (Test-Path (Join-Path $Flutter 'flutter.bat'))) { $Flutter = "$env:USERPROFILE\flutter\bin" }
+}
+$env:FLUTTER_ROOT = Split-Path $Flutter -Parent
 $env:Path = @($Flutter, "$env:USERPROFILE\.cargo\bin", $env:Path) -join ';'
+# What is downloaded once per machine and not again in every work dir (windows_build_cache.ps1).
+. (Join-Path $PSScriptRoot 'windows_build_cache.ps1')
+Set-WfeQuietFlutter
 foreach ($tool in 'flutter', 'rustup', 'cargo', 'cmake', 'git') {
     if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) { throw "$tool not found on PATH" }
+}
+if ($pin) {
+    $fv = (flutter --version --machine 2>$null | Out-String)
+    if ($fv -notmatch '"frameworkVersion":\s*"([^"]+)"' -or $Matches[1] -ne $pin) {
+        throw "Flutter in $Flutter is not $pin (scripts\linux\flutter.version): install it in $env:USERPROFILE\flutter-$pin"
+    }
 }
 if ($Dist -eq 'msstore') {
     # MakeAppx and MakePri from the newest Windows SDK.
@@ -177,7 +194,9 @@ try {
     $rustupLock = New-Object System.Threading.Mutex($false, 'Global\wfe-rustup-install')
     [void]$rustupLock.WaitOne()
     try {
-        rustup toolchain install
+        # --no-self-update: rustup would otherwise check for (and could download) a newer rustup on
+        # every build; the toolchain itself is only fetched when it is not installed yet.
+        rustup toolchain install --no-self-update
         $rustupExit = $LASTEXITCODE
     } finally { $rustupLock.ReleaseMutex(); $rustupLock.Dispose() }
     if ($rustupExit) { throw 'rustup toolchain install failed' }
@@ -213,6 +232,10 @@ $fileVersion = "$($ver[2].Value).$($ver[3].Value).$($ver[4].Value).0"
 Set-Location $app
 flutter pub get
 if ($LASTEXITCODE) { throw 'pub get failed' }
+# local_auth_windows would download nuget.exe (7 MB) into this fresh work dir: use the one copy
+# kept per machine, checked against the plugin's pinned SHA-256; an earlier work dir seeds it.
+Use-WfeSharedNuget $app @(Get-ChildItem (Split-Path (Split-Path $Source)) -Directory -ErrorAction SilentlyContinue |
+    ForEach-Object { Join-Path $_.FullName 'src\app\build\windows\x64\_deps\nuget-src' })
 if (-not $BuildId) { $BuildId = (git -C $Source rev-parse --short=7 HEAD) }
 if (-not $BuildTag) {
     foreach ($t in @(git -C $Source tag --points-at HEAD)) { if ($t -match '^v[\d.]+-(r\d+)$') { $BuildTag = $Matches[1] } }

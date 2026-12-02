@@ -50,7 +50,7 @@ import 'package:epic_wallet/src/ui/home_slot.dart' show updateLineKey;
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:epic_wallet/src/tor_build.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:epic_wallet/src/advanced.dart' show NetworkMode;
 import 'package:epic_wallet/src/ui/kit/kit_tab_bar.dart';
@@ -59,6 +59,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'support/pin_pad.dart';
 import 'support/settings_modes.dart' show useNetworkModeFile;
+import 'support/tips.dart';
 
 final _l = englishStrings;
 
@@ -716,7 +717,7 @@ void main() {
         await tester.tap(
           find.descendant(
             of: find.byKey(noticeKey),
-            matching: find.byTooltip(_l.commonClose),
+            matching: byTip(_l.commonClose),
           ),
         );
         await tester.pumpAndSettle();

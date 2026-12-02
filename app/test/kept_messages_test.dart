@@ -1,4 +1,4 @@
-import 'package:epic_wallet/l10n/app_localizations.dart';
+import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/l10n/app_localizations_en.dart';
 import 'package:epic_wallet/src/message_checks.dart';
 import 'package:epic_wallet/src/pairing_api.dart';
@@ -7,7 +7,7 @@ import 'package:epic_wallet/src/pairing_providers.dart';
 import 'package:epic_wallet/src/ui/kept_messages_sheet.dart';
 import 'package:epic_wallet/src/ui/kept_messages_text.dart';
 import 'package:epic_wallet/src/ui/message_check_panel.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -54,7 +54,7 @@ void main() {
             pairingByIdProvider.overrideWith((ref, id) => null),
           ],
           child: MaterialApp(
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(body: home),
           ),

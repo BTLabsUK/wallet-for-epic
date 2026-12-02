@@ -85,7 +85,7 @@ final List<(String, _Start, _Visit)> _framesSend = [
   }),
   ('fr-Gap-2-Help', _Start.home, (t) async {
     await t.tapText(t.l.homeSendButton);
-    await t.tap(find.byTooltip(t.l.sendHelp));
+    await t.tap(byTip(t.l.sendHelp));
     await t.shot('fr-Gap-2-Help');
   }),
 ];

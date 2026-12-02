@@ -511,6 +511,11 @@ abstract interface class DeskWalletApi {
   /// the wallet, so no password. Only when [supportsRequestFiles].
   Future<RequestFileMade> requestFile({required int amount, String? message});
 
+  /// The payment file of the request for anyone [slateId] ([IssuedRequest.byFile]), while
+  /// it waits to be paid, to save or show as a QR code again; null once paid, withdrawn or
+  /// expired, and for a request whose file this wallet did not keep.
+  Future<String?> requestFileText(String slateId);
+
   /// Withdraws a waiting request; a LEPIC payer is told.
   Future<void> withdrawRequest(String slateId);
 

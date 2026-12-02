@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../l10n.dart';
+import '../adaptive.dart';
+import '../list_detail.dart';
 import '../notices.dart' show NoticeLane;
 import '../theme/tokens.dart';
 import '../tip.dart';
@@ -108,7 +110,9 @@ class KitFlowHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final l = context.l10n;
-    final bar = SizedBox(
+    // On a wide window the bar keeps to the content's column: close and help stand at its edges.
+    final bar = ContentWidth(
+      child: SizedBox(
       height: Kit.flowHeader,
       // `.hdr` pads 12; the 48 targets hold the 40 `.ib` squares 4 in, so 8 here puts them at 12.
       child: Padding(
@@ -152,6 +156,7 @@ class KitFlowHeader extends StatelessWidget {
               ),
           ],
         ),
+      ),
       ),
     );
     if (!lane) return bar;
@@ -200,7 +205,12 @@ class KitPageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Column(
+    // On a wide window the back link, the help mark and the title keep to the content's column.
+    // Beside its list (the first page of a pane) the list is the way back: the link's room stays
+    // empty.
+    final paneRoot = isPaneRoot(context);
+    return ContentWidth(
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -218,7 +228,7 @@ class KitPageHeader extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Align(
+                  child: paneRoot ? const SizedBox.shrink() : Align(
                   alignment: Alignment.centerLeft,
                   child: kitId(
                   backId,
@@ -280,6 +290,7 @@ class KitPageHeader extends StatelessWidget {
         // The title has its space under it already; a card adds its own to what follows.
         if (lane) NoticeLane.header(lead: title == null ? 2 : 0, gap: 12),
       ],
+      ),
     );
   }
 }
@@ -304,7 +315,8 @@ class KitTabTitle extends StatelessWidget {
   // so the centre sits on the frame's line and the search field below keeps its 14.
   @override
   Widget build(BuildContext context) {
-    final bar = SizedBox(
+    final bar = ContentWidth(
+      child: SizedBox(
       height: Kit.flowHeader + 7,
       child: Padding(
         // The trailing button's 40 square sits 4 inside its 48 target, so 12 puts it 16 in.
@@ -321,6 +333,7 @@ class KitTabTitle extends StatelessWidget {
             ?trailing,
           ],
         ),
+      ),
       ),
     );
     if (!lane) return bar;

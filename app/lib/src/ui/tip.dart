@@ -11,7 +11,7 @@
 /// width, wait and show time come from the theme's `tooltipTheme` only.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class Tip extends StatelessWidget {
   /// The name of [child] (or why it is off), on a long press. A null [message] shows [child]

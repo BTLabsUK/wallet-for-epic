@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../announcements/announcement_card.dart' show AnnouncementToast, firstLiveAnnouncementProvider;
@@ -32,7 +32,6 @@ import '../settings/prefs.dart' show SettingsJump, settingsPrefsProvider;
 import '../settings/settings_mailboxes.dart' show deskMailboxListProvider;
 import '../../../mailboxes.dart' show noMailboxReachable;
 import '../../../recent_activity.dart' show recentActivityCount, showViewAll;
-import '../../../ui/theme/lattice.dart' show BrandLattice, latticeCellDesktop, latticeStrength;
 import 'activity_screen.dart' show ActivityArgs;
 import 'home_contacts.dart';
 import 'home_chart.dart';
@@ -252,18 +251,6 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
         title: l.deskOvTitle,
         header: false,
         width: EPageWidth.full,
-        // The BT Labs lattice in the room a short Recent activity leaves, fading as rows come.
-        fill: restore == null || (s.txs?.isNotEmpty ?? false)
-            ? BrandLattice(
-                // Light draws it in the brand brown, stronger: the text colour at the dark
-                // theme's alpha is a smudge on paper.
-                color: context.dc.wash.a == 0 ? context.dc.text : context.dc.accentDeep,
-                strength: latticeStrength(txs?.length),
-                cell: latticeCellDesktop.u,
-                vignette: true,
-                gain: context.dc.wash.a == 0 ? 1 : 1.6,
-              )
-            : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -616,6 +603,7 @@ class _BalancePanel extends ConsumerWidget {
       ],
     ];
     return ETicked(
+      hex: true,
       child: LayoutBuilder(
         builder: (context, box) {
           final narrow = box.maxWidth < 560.u;

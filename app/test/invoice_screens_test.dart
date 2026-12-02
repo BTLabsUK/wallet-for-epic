@@ -31,13 +31,14 @@ import 'package:epic_wallet/src/ui/tx_details_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/pin_pad.dart';
 import 'support/send_finders.dart' show buildInPage;
 import 'support/amounts.dart';
+import 'support/tips.dart';
 
 const String _pin = '123456';
 
@@ -189,7 +190,7 @@ class _Harness {
           walletConfigProvider.overrideWith(() => _Config(config)),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: home,
         ),
@@ -461,7 +462,7 @@ void main() {
       await tester.tap(find.text(_l.invoicesEmptyAction));
       await tester.pumpAndSettle();
       expect(find.byType(InvoiceSettingsScreen), findsOneWidget);
-      await tester.pageBack();
+      await pageBack(tester);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text(_l.invoicesSegmentSent));

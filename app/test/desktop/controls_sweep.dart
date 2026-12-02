@@ -30,7 +30,7 @@ import 'package:epic_wallet/src/desktop/data/desk_node.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/local_node_dialogs.dart' show deskPickFolder;
 import 'package:epic_wallet/src/desktop/screens/settings/prefs.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -391,6 +391,8 @@ class _Recorder implements DeskWalletApi, MockBacked {
   Future<RequestFile?> readRequestText(String text) => _r('readRequestText', () => _m.readRequestText(text));
   @override
   Future<ReceivedFile> payRequestFile(RequestFile file, {required String? password}) => _r('payRequestFile', () => _m.payRequestFile(file, password: password));
+  @override
+  Future<String?> requestFileText(String slateId) => _r('requestFileText', () => _m.requestFileText(slateId));
   @override
   Future<void> withdrawRequest(String slateId) => _r('withdrawRequest', () => _m.withdrawRequest(slateId));
   @override

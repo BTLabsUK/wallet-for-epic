@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Makes the readable text under it selectable with the mouse (drag, double-click a word,
 /// triple-click a paragraph) and copyable with Ctrl+C or the right-click menu, as a desktop

@@ -35,6 +35,7 @@ import 'package:epic_wallet/src/ui/receive_screen.dart';
 import 'package:epic_wallet/src/ui/scan_route.dart' show openEpic1Text;
 import 'package:epic_wallet/src/ui/scan_screen.dart' show FakeQrScanner, qrScannerProvider;
 import 'package:epic_wallet/src/ui/send_screen.dart';
+import 'package:epic_wallet/src/ui/slate_file_screen.dart' show SlateFileScreen;
 import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/ui/status.dart' show EpicboxState, NodeState, WalletStatus;
 import 'package:epic_wallet/src/ui/status.dart' as status show NodeStatus;
@@ -42,7 +43,7 @@ import 'package:epic_wallet/src/ui/theme/epic1_mark.dart' show Epic1Text, Epic1T
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter/foundation.dart' show Uint8List;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -181,7 +182,7 @@ Future<ProviderContainer> _pump(
         ...extra,
       ],
       child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: home,
       ),
@@ -959,6 +960,29 @@ void main() {
       expect(find.text(_l.netBlockMethodOff(_l.deskE1SetSwitch)), findsOneWidget);
       await _tap(tester, find.text(_l.commonClose));
       expect(taken, [true]);
+    });
+
+    // The content decides, whatever the name: a sealed envelope saved as `.epictx` (a later
+    // app may name it so) is not taken for epic1; epic1 text under any name is.
+    Widget fileOf(SlateFile file) => Scaffold(
+      body: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SlateFileScreen(file: file))),
+          child: const Text('open'),
+        ),
+      ),
+    );
+
+    testWidgets('epic1 off: a sealed envelope named .epictx is read; epic1 text named .tx stops', (tester) async {
+      await _pump(tester, _session(), fileOf(const SlateFile(name: '26-12-01-ab12cd34.epictx', json: 'BEGINEPICSEALED. abc. ENDEPICSEALED.')), epic1: false);
+      await _tap(tester, find.text('open'));
+      expect(find.byType(SlateFileScreen), findsOneWidget);
+      expect(find.text(_l.netBlockMethodOff(_l.deskE1SetSwitch)), findsNothing);
+
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, _session(), fileOf(const SlateFile(name: '26-12-01-ab12cd34.tx', json: 'BEGINEPICTX.abc')), epic1: false);
+      await _tap(tester, find.text('open'));
+      expect(find.text(_l.netBlockMethodOff(_l.deskE1SetSwitch)), findsOneWidget);
     });
 
     testWidgets('epic1 off: a classic address is left to the classic route', (tester) async {

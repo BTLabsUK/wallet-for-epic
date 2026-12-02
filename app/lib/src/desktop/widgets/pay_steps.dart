@@ -7,7 +7,7 @@
 /// the wallet knows it, and a sub-line appears only when the data says so.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 

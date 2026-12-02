@@ -3,7 +3,7 @@
 /// note under a group, the lead line of a page, the tag next to a name and the −/+ stepper.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/tokens.dart';
 import 'kit_icons.dart';

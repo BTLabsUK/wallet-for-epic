@@ -18,7 +18,7 @@
 /// (Protocol by brightness in a bare theme, like `context.tokens`).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../desktop/theme/tokens.dart' show DeskColors, deskScale;
 import '../l10n.dart';

@@ -2,7 +2,7 @@
 // The phone's one dialog (polish): footer order, one primary, stacking, the check row.
 import 'package:epic_wallet/src/ui/app_dialog.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

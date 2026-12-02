@@ -13,7 +13,7 @@ import 'package:epic_wallet/src/ui/contacts_screen.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:epic_wallet/src/ui/kit/kit_tokens.dart' show Kit;
 import 'package:flutter_test/flutter_test.dart';
@@ -53,7 +53,7 @@ Future<void> _pump(WidgetTester tester, Widget home) async {
         sessionProvider.overrideWith(() => _OpenSession(_session)),
       ],
       child: MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: home,
       ),

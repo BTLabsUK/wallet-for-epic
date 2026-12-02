@@ -2,7 +2,7 @@
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:epic_wallet/src/ui/pin.dart' show PinPad;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'pin_pad.dart';

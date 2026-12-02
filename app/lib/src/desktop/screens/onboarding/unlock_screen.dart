@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../trust_ids.dart';
@@ -393,7 +393,6 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
         onRetry: keyMissing != null ? () => ref.read(deskNavProvider.notifier).go(DeskRoute.resetPassword, ResetPasswordArg(keyMissing.id)) : _unlock,
         retryLabel: keyMissing != null ? l.deskOnbUnlockUsePhrase : null,
         topAnchored: true,
-        mesh: false,
       );
     }
     if (_stage != null) {
@@ -407,7 +406,6 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
         note: l.deskOnbUnlockNote,
         progress: fraction,
         topAnchored: true,
-        mesh: false,
       );
     }
     return _form(context);

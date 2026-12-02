@@ -37,7 +37,7 @@ import 'package:epic_wallet/src/payment_prefs.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +50,7 @@ import 'support/send_finders.dart';
 import 'support/real_time.dart';
 import 'support/send_pin.dart';
 import 'support/amounts.dart';
+import 'support/tips.dart';
 
 final _l = englishStrings;
 
@@ -275,7 +276,7 @@ class _Harness {
           relayProbeProvider.overrideWithValue(FakeRelayProbe()),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) =>
               AdvancedOptions(prefs: advanced ? AdvancedPrefs.all : AdvancedPrefs.none, child: child!),
@@ -678,7 +679,7 @@ void main() {
         await _tap(tester, find.text('Bob').last);
         expect(sendAmount(), findsOneWidget);
         expect(find.textContaining('Bob'), findsWidgets);
-        await _tap(tester, find.byTooltip(_l.scanQrBack));
+        await _tap(tester, byTip(_l.scanQrBack));
         // The chip names him; no offer to save him again.
         expect(find.text('Bob'), findsOneWidget);
         expect(find.byKey(sendRecipientFieldKey), findsNothing);
@@ -1437,7 +1438,7 @@ void main() {
       );
       await h.pump(tester, _sendTab());
       h.scanner.codes.add(' epicbox://$_bob ');
-      await _tap(tester, find.byTooltip(_l.sendScanButton));
+      await _tap(tester, byTip(_l.sendScanButton));
       expect(_fieldText(tester, _address), contains(_bob));
       expect(find.text(_l.phoneSendAddContact), findsNothing);
       await _tap(tester, _continue);
@@ -1447,7 +1448,7 @@ void main() {
     testWidgets('scan is hidden where unsupported', (tester) async {
       final h = _Harness(scanSupported: false);
       await h.pump(tester, _sendTab());
-      expect(find.byTooltip(_l.sendScanButton), findsNothing);
+      expect(byTip(_l.sendScanButton), findsNothing);
       expect(find.text(_l.commonPaste), findsOneWidget);
     });
 
@@ -1525,13 +1526,13 @@ void main() {
       expect(h.files.saved, isEmpty);
       expect(h.files.shared, isEmpty);
       await _tap(tester, find.text(_l.slateSaveToDevice));
-      expect(h.files.saved.single.name, 'slate-1.tx');
+      expect(h.files.saved.single.name, '${fileDatePrefix()}-slate-1-payment.tx');
       expect(h.files.saved.single.json, h.session.sendSlate.json);
       // The confirmation is the quiet line, not a snack bar.
       expect(
         find.descendant(
           of: find.byKey(noticeQuietKey),
-          matching: find.text('Saved slate-1.tx'),
+          matching: find.text('Saved ${fileDatePrefix()}-slate-1-payment.tx'),
         ),
         findsOneWidget,
       );
@@ -1539,7 +1540,7 @@ void main() {
       ProviderScope.containerOf(tester.element(find.byType(MaterialApp).first)).read(noticeProvider.notifier).dismiss();
       await tester.pumpAndSettle();
       await _tap(tester, find.text(_l.phoneFileShare));
-      expect(h.files.shared.single.name, 'slate-1.tx');
+      expect(h.files.shared.single.name, '${fileDatePrefix()}-slate-1-payment.tx');
       expect(find.text(_l.phoneStepPayFileReply), findsOneWidget);
 
       // A response for another transaction is refused before anything is signed.
@@ -1560,7 +1561,7 @@ void main() {
           .read(noticeProvider.notifier)
           .clear();
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      await pageBack(tester);
       await tester.pumpAndSettle();
       expect(find.textContaining('is set aside until then'), findsOneWidget);
 
@@ -1808,7 +1809,7 @@ void main() {
       await h.awayAndBack(tester, const Duration(minutes: 10));
       await h.finishTrip(tester);
       expect(h.locked, isFalse);
-      expect(h.files.saved.single.name, 'slate-1.tx');
+      expect(h.files.saved.single.name, '${fileDatePrefix()}-slate-1-payment.tx');
       expect(h.container.read(autoLockHoldProvider), 0);
     });
   });
@@ -2369,7 +2370,7 @@ void main() {
     testWidgets('receive links to help about receiving', (tester) async {
       final h = _Harness();
       await h.pump(tester, const ReceiveScreen());
-      await tester.tap(find.byTooltip(_l.sendHelp));
+      await tester.tap(byTip(_l.sendHelp));
       await tester.pumpAndSettle();
       await tester.tap(find.text(_l.deskKitMoreInHelp));
       await tester.pumpAndSettle();

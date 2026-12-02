@@ -3,7 +3,7 @@ import '../../../trust_ids.dart';
 import '../../desk_l10n.dart';
 import '../../../app_info.dart';
 import '../../../data_folder_io.dart' show desktopDataFolderName;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../first_start.dart' show firstStartProvider;
@@ -143,7 +143,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     if (hasWallets) {
       // Another wallet: the mark, the question and the three ways in, in one centred column.
       return EHeroScreen(
-        mesh: true,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: 480.u),
           child: Column(
@@ -239,7 +238,6 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       ],
     );
     return EHeroScreen(
-      mesh: true,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: Lay.wide),
         child: LayoutBuilder(

@@ -24,7 +24,7 @@ import 'package:epic_wallet/src/settings_file/settings_providers.dart' show open
 import 'package:epic_wallet/src/ui/shell_header.dart' show balanceFigureKey;
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_backend.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';

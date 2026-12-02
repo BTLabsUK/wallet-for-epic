@@ -35,7 +35,7 @@ import 'package:epic_wallet/src/ui/shell_header.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:epic_wallet/src/settings_file/settings_providers.dart' show hostSettingsProvider;
@@ -50,6 +50,7 @@ import 'package:epic_wallet/src/ui/kit/kit_status_pill.dart' show KitStatusPill;
 import 'package:epic_wallet/src/ui/pin.dart' show PinPad;
 
 import 'support/pin_pad.dart';
+import 'support/tips.dart';
 
 final _l = englishStrings;
 
@@ -857,7 +858,7 @@ void main() {
       // A received row shows its date and the word: "21 Sep · Received".
       expect(find.textContaining('\u00b7 ${_l.txStatusReceived}'), findsOneWidget);
       // No actions on rows: cancel lives in the details.
-      expect(find.byTooltip('Cancel payment'), findsNothing);
+      expect(byTip('Cancel payment'), findsNothing);
     });
 
     testWidgets('an unconfirmed send is cancelled from its details', (

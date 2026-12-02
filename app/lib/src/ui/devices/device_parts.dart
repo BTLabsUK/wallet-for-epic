@@ -3,7 +3,7 @@
 /// the rename and confirm dialogs, the Epicbox-off line, and the quiet offer to link.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../advanced.dart' show NetworkModeRestricted;

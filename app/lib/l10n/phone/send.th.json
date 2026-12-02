@@ -6,7 +6,7 @@
   "phoneSendNoAddressTitle": "จ่ายโดยไม่มีที่อยู่",
   "phoneSendNoAddressBody": "สร้างการชำระเงินที่นี่ ผู้รับตอบ แล้วก็เสร็จ ยกเลิกได้จนกว่าคำตอบจะมาถึง",
   "phoneSendInPerson": "พบหน้า",
-  "phoneSendInPersonSub": "แสดงโค้ดให้โทรศัพท์ที่อยู่ข้าง ๆ",
+  "phoneSendInPersonSub": "แสดงโค้ดให้อุปกรณ์ที่อยู่ข้าง ๆ",
   "phoneSendWithFile": "ด้วยไฟล์",
   "phoneSendWithFileSub": "ส่งในแอปใดก็ได้ ผู้รับจะส่งไฟล์กลับมา",
   "phoneSendRouteEpicbox": "ที่อยู่ Epicbox",

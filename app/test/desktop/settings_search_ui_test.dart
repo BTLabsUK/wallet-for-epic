@@ -14,7 +14,7 @@ import 'package:epic_wallet/src/desktop/widgets/more_options.dart';
 import 'package:epic_wallet/src/desktop/desk_l10n.dart';
 import 'package:epic_wallet/src/l10n.dart' show lookupAppLocalizations;
 import 'package:epic_wallet/src/tor_build.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

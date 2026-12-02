@@ -2,7 +2,7 @@
 // The recovery phrase layout (EPhraseLayout) on the new-wallet step and in Settings › Recovery
 // phrase: the actions above the words, their right edge the grid's; the checkbox (or the
 // warning) under the words; in a short window only the words scroll.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/create_screen.dart';

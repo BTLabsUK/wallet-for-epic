@@ -2,7 +2,7 @@
 import 'dart:convert' show utf8;
 import 'dart:io' show File;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../epic1.dart' show looksLikeEpictx;
@@ -89,7 +89,7 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
   void initState() {
     super.initState();
     final a = widget.arg;
-    if (a is ImportArgs && a.done) _response = 'f0e1d2c3.response';
+    if (a is ImportArgs && a.done) _response = '26-11-30-f0e1d2c3-payment.tx.response';
     if (a is ImportArgs) _error = a.error;
     final text = a is ImportArgs ? a.text : null;
     if (text != null) {
@@ -127,10 +127,11 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
     }
   }
 
-  /// An epic1 file (`.epictx`) goes on to its flow while epic1 is on, else to the off stop; a
-  /// classic file is read here as always. True when the file was handled here.
+  /// An epic1 file goes on to its flow while epic1 is on, else to the off stop; a classic file
+  /// is read here as always. The content decides, whatever the file's name. True when the file
+  /// was handled here.
   Future<bool> _epictxFile(String path, String text) async {
-    if (!(path.toLowerCase().endsWith('.epictx') || looksLikeEpictx(text))) return false;
+    if (!looksLikeEpictx(text)) return false;
     await openDeskEpictx(context, ref, text);
     return true;
   }
@@ -188,7 +189,7 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
         _tx = r.tx;
         _sender = r.sender;
         _repeated = r.repeated;
-        _response = mock ? 'f0e1d2c3.response' : r.response;
+        _response = mock ? '26-11-30-f0e1d2c3-payment.tx.response' : r.response;
       });
     } on DeskError catch (e) {
       if (mounted) {

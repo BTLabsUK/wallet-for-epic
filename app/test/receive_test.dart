@@ -21,13 +21,14 @@ import 'package:epic_wallet/src/ui/theme/logo_qr.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 
 import 'support/real_time.dart';
+import 'support/tips.dart';
 
 final _l = englishStrings;
 
@@ -123,7 +124,7 @@ class _Harness {
           sessionProvider.overrideWith(() => _OpenSession(session)),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => MediaQuery.withClampedTextScaling(
             minScaleFactor: textScale,
@@ -224,7 +225,7 @@ void main() {
       expect(find.text(_l.phoneFileTitleReceive), findsOneWidget);
       expect(find.byKey(receiveAddressKey), findsNothing);
       expect(find.byType(LogoQr), findsNothing);
-      await tester.tap(find.byTooltip(_l.sendHelp));
+      await tester.tap(byTip(_l.sendHelp));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(tester.widget<FileExchangeHelp>(find.byType(FileExchangeHelp)).role, FileExchangeRole.receiver);
@@ -685,7 +686,7 @@ void main() {
       expect(find.text(_l.phoneFileOpenFile), findsOneWidget);
       expect(find.text(_l.phoneFilePasteText), findsOneWidget);
       // The sheet loops its animation, so it never settles.
-      await tester.tap(find.byTooltip(_l.sendHelp));
+      await tester.tap(byTip(_l.sendHelp));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       final help = tester.widget<FileExchangeHelp>(
@@ -703,7 +704,7 @@ void main() {
       h.files.picks.add(const SlateFile(name: 'photo.jpg', json: 'nope'));
       await _tap(tester, find.text(_l.phoneFileOpenFile));
       expect(find.text(_l.slateNotTransactionFile), findsOneWidget);
-      await tester.pageBack();
+      await pageBack(tester);
       await tester.pumpAndSettle();
 
       const incoming = '{"id":"incoming"}';
@@ -777,7 +778,7 @@ void main() {
       expect(h.copied, [h.session.responseSlate.json]);
       await _toastGone(tester);
       await _tap(tester, find.text(_l.slateSaveToDevice));
-      expect(h.files.saved.single.name, 'incoming.response');
+      expect(h.files.saved.single.name, '${fileDatePrefix()}-incoming-payment.tx.response');
       expect(h.files.saved.single.json, h.session.responseSlate.json);
       // The reply is secret text: its clipboard clear is pending.
       await clearCopiedPhrase();

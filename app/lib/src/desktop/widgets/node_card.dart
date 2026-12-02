@@ -6,7 +6,7 @@
 /// fact has a fixed two-line height so nothing jumps.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../desk_l10n.dart';
 import '../data/desk_node.dart';

@@ -104,7 +104,7 @@ PLATFORMS = [
     ('linux', 'Linux', 'Desktop', 'x86_64, AppImage', False),
     ('android', 'Android', 'Mobile', 'Android 7 or newer, arm64', False),
     ('macos', 'macOS', 'Desktop', 'macOS 12 or newer, Apple silicon', True),
-    ('ios', 'iOS', 'Mobile', 'iPhone, iOS 15 or newer', False),
+    ('ios', 'iOS', 'Mobile', 'iPhone and iPad, iOS 15 or newer', False),
 ]
 APP = 'BT Wallet'
 PLAT = {p[0]: p for p in PLATFORMS}

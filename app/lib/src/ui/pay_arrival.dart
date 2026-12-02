@@ -3,7 +3,7 @@
 /// Epicbox server move (the "New today" badge, the server's name, who needs the new address).
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n.dart';

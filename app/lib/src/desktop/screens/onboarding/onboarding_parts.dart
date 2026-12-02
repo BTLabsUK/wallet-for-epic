@@ -6,7 +6,7 @@ import '../../../models.dart' show Chain;
 import '../../../network.dart' show chainShownName;
 import '../../../trust_ids.dart';
 import '../../../ui/language_flag.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -535,7 +535,6 @@ class ProgressView extends StatelessWidget {
     this.progress,
     this.progressText,
     this.topAnchored = false,
-    this.mesh = true,
   });
 
   final String title;
@@ -543,9 +542,6 @@ class ProgressView extends StatelessWidget {
 
   /// The tile at the height of the form it follows ([EHeroScreen.topAnchored]): Unlock's.
   final bool topAnchored;
-
-  /// The first-run ground ([EBackdrop.mesh]), as the form this follows has; off after Unlock.
-  final bool mesh;
 
   /// A bar under the running stage, 0..1, with [progressText] under it; null for none.
   final double? progress;
@@ -575,7 +571,6 @@ class ProgressView extends StatelessWidget {
       onBack: (failure != null ? onBack : null) ?? () {},
       child: EHeroScreen(
         topAnchored: topAnchored,
-        mesh: mesh,
         // The card a form became: blue while it works, red when it failed.
         child: EModalCard(
           width: Max.auth,

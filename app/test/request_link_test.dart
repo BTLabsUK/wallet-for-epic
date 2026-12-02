@@ -22,7 +22,7 @@ import 'package:epic_wallet/src/ui/receive_screen.dart';
 import 'package:epic_wallet/src/ui/request_qr_screen.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -100,7 +100,7 @@ class _Harness {
           walletConfigProvider.overrideWith(_Mainnet.new),
         ],
         child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) =>
               MediaQuery(data: MediaQuery.of(context).copyWith(disableAnimations: true), child: child!),
@@ -139,7 +139,7 @@ Future<void> _type(WidgetTester tester, String amount) async {
 }
 
 Future<void> _note(WidgetTester tester, String message) async {
-  await tester.tap(find.text(_l.phonePayAddNote));
+  await tester.tap(find.text(_l.phonePayId));
   await tester.pumpAndSettle();
   await tester.enterText(find.byKey(requestMessageKey), message);
   await tester.tap(find.text(_l.commonDone));

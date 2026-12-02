@@ -6,7 +6,7 @@
 /// still waiting (each with Cancel) and Remove. Seal payments and Allow invoices as before.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../amount.dart';

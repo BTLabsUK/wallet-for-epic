@@ -33,7 +33,7 @@ import 'package:epic_wallet/src/ui/kit/kit_status_pill.dart';
 import 'package:epic_wallet/src/ui/kit/kit_steps.dart';
 import 'package:epic_wallet/src/ui/kit/kit_tokens.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -373,7 +373,7 @@ void main() {
           ProviderScope(
             child: MaterialApp(
               debugShowCheckedModeBanner: false,
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
               themeMode: dark ? ThemeMode.dark : ThemeMode.light,
               theme: buildWalletTheme(protocolLight, Brightness.light),

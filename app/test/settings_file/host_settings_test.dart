@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:io';
 
+import 'package:epic_wallet/src/models.dart' show Chain;
 import 'package:epic_wallet/src/settings_file/host_settings.dart';
 import 'package:epic_wallet/src/settings_file/settings_layout.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,8 +43,12 @@ void main() {
       expect(c.supportDonationEpic1, startsWith('epic1'));
       expect(c.supportSignedFiles, ['https://epiccash.btlabs.uk/api/v1/btlabs.json', 'https://raw.githubusercontent.com/BTLabsUK/btlabs-epic.github.io/main/btlabs.json'],
           reason: "BT Labs' server first, then the GitHub raw copy");
-      expect(c.explorerBlock(3774693), endsWith('/3774693'));
-      expect(c.explorerIndexed(3774693), endsWith('/blockchain_block/3774693'));
+      // The payment in a block that the explorer link opens (height 3,822,831).
+      const kernel = '093af0208b979776f9c7d66c6489821615b88fdd088dcbb40421b1141b32e96a12';
+      expect(c.explorerPage(Chain.mainnet, kernel: kernel, height: 3822831), 'https://explorer.epiccash.com/kernel/$kernel');
+      expect(c.explorerPage(Chain.mainnet, height: 3822831), 'https://explorer.epiccash.com/blockdetail/3822831');
+      expect(c.explorerPage(Chain.floonet, kernel: kernel, height: 1), 'https://floo-explorer.btlabs.uk/kernel/$kernel');
+      expect(c.explorerPage(Chain.floonet, height: 12), 'https://floo-explorer.btlabs.uk/block/12');
       expect(c.statusReach(3415), contains('port=3415'));
       expect(c.localNodeApiPort, isNot(c.localNodeP2pPort));
     });
@@ -244,8 +249,14 @@ void main() {
       expect(hosts, isNot(contains('BT Labs')));
     });
 
-    test('the explorer link fills its placeholder', () {
-      expect(s.explorerBlock(12), endsWith('/blockdetail/12'));
+    test('the explorer link: the kernel, else the block, on the wallet\'s chain', () {
+      expect(s.explorerPage(Chain.mainnet, kernel: '09ab', height: 12), 'https://explorer.example.invalid/kernel/09ab');
+      expect(s.explorerPage(Chain.mainnet, kernel: '', height: 12), 'https://explorer.example.invalid/blockdetail/12');
+      expect(s.explorerPage(Chain.mainnet, height: 12), 'https://explorer.example.invalid/blockdetail/12');
+      expect(s.explorerPage(Chain.mainnet), isNull);
+      expect(s.explorerPage(Chain.floonet, kernel: '09ab', height: 12), 'https://floo.example.invalid/kernel/09ab');
+      expect(s.explorerPage(Chain.floonet, height: 12), 'https://floo.example.invalid/block/12');
+      expect(s.explorerPage(Chain.usernet, kernel: '09ab', height: 12), isNull, reason: 'usernet has no explorer');
     });
   });
 
@@ -270,7 +281,7 @@ void main() {
     });
     test('explorer', () {
       final c = without(['[explorer]']);
-      expect([c.explorerBlock(1), c.explorerIndexed(1)], everyElement(isNull));
+      expect([c.explorerPage(Chain.mainnet, kernel: '09ab', height: 1), c.explorerPage(Chain.floonet, kernel: '09ab', height: 1)], everyElement(isNull));
     });
     test('the whole status site', () {
       final c = without(['[status]']);

@@ -2,7 +2,7 @@
 // Opening a flow from Home closes the screens over the shell, but not a Send that has sent or is
 // sending: it stays, and a request for Send brings it forward.
 import 'package:epic_wallet/src/ui/common.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

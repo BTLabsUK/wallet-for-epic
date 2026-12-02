@@ -10,7 +10,7 @@ import 'package:epic_wallet/src/services/service_check.dart';
 import 'package:epic_wallet/src/services/service_loader.dart';
 import 'package:epic_wallet/src/services/service_rules.dart';
 import 'package:epic_wallet/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 

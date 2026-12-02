@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/fonts.dart' show tabularFigures;
 import '../theme/tokens.dart';
@@ -11,7 +11,7 @@ import 'kit_tokens.dart';
 /// A 28 px pill that names a state or a count ("+37.0 arriving", "Epicbox"). [info] is the blue
 /// tint, quiet the neutral fill.
 class KitChip extends StatelessWidget {
-  const KitChip(this.label, {super.key, this.icon, this.leading, this.iconSize = 15, this.info = false, this.large = false, this.bright = false, this.tabular = false, this.onTap, this.semanticsId, this.semanticsLabel});
+  const KitChip(this.label, {super.key, this.icon, this.leading, this.iconSize = 15, this.info = false, this.large = false, this.bright = false, this.tabular = false, this.onGround = false, this.onTap, this.semanticsId, this.semanticsLabel});
 
   final String label;
   final IconData? icon;
@@ -29,6 +29,10 @@ class KitChip extends StatelessWidget {
 
   /// Tabular digits, for a count that changes in place: the pill keeps its width.
   final bool tabular;
+
+  /// The chip stands straight on the ground, not on a card: its tint goes over a card's fill,
+  /// so the ground's hex does not show through under the label.
+  final bool onGround;
   final VoidCallback? onTap;
   final String? semanticsId;
 
@@ -39,10 +43,11 @@ class KitChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final color = info ? t.info : (large || bright ? t.text : t.dim);
+    final tint = info ? t.infoSoft : t.fill;
     final chip = Container(
       height: large ? 34 : Kit.chip,
       padding: large ? const EdgeInsetsDirectional.only(start: 12, end: 14) : const EdgeInsetsDirectional.only(start: 9, end: 11),
-      decoration: BoxDecoration(color: info ? t.infoSoft : t.fill, borderRadius: BorderRadius.circular(Kit.rPill)),
+      decoration: BoxDecoration(color: onGround ? Color.alphaBlend(tint, t.group) : tint, borderRadius: BorderRadius.circular(Kit.rPill)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

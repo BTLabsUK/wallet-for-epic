@@ -20,10 +20,11 @@ import 'package:epic_wallet/src/ui/server_list_sheet.dart';
 import 'package:epic_wallet/src/ui/server_picker.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/tips.dart';
 
 const _pin = '123456';
 
@@ -144,7 +145,7 @@ void main() {
     await _pump(tester, _screens['first run']!());
     expect(tester.takeException(), isNull);
     expect(_pill(), findsNothing);
-    expect(find.byTooltip('Node and Epicbox'), findsNothing);
+    expect(byTip('Node and Epicbox'), findsNothing);
     expect(find.widgetWithText(TextButton, 'Node and Epicbox'), findsNothing);
   });
 

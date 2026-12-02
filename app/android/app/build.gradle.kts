@@ -170,6 +170,8 @@ android.sourceSets["main"].kotlin.srcDir(if (distUpdates) "src/updater/kotlin" e
 androidComponents {
     onVariants { variant ->
         if (distUpdates) variant.sources.manifests.addStaticManifestFile("src/updater/AndroidManifest.xml")
+        // -PwfeTestBuild=true only: Impeller off (src/wfeTest/AndroidManifest.xml); no other build gets it.
+        if (testBuild) variant.sources.manifests.addStaticManifestFile("src/wfeTest/AndroidManifest.xml")
     }
 }
 

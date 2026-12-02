@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../trust_ids.dart';
 import '../desk_l10n.dart';
@@ -71,7 +71,13 @@ class EDialog extends StatelessWidget {
     this.keys = const [],
     this.minBodyHeight,
     this.minFootHeight,
+    this.fitBody,
   });
+
+  /// The body is laid out in the room the window leaves it, without scrolling, while that room
+  /// is at least this tall: a QR code sizes itself to the window, never under the scroll fade
+  /// or below the fold. A shorter room scrolls it, without the fade.
+  final double? fitBody;
 
   /// The body is at least this tall, so a flow of steps in one window keeps one size (the
   /// pairing window): the steps share it, and the body still scrolls when the window is short.
@@ -126,6 +132,11 @@ class EDialog extends StatelessWidget {
     }
     return null;
   }
+
+  Widget _body(ModalMetrics m) => Padding(
+    padding: EdgeInsets.fromLTRB(m.padX, m.bodyTop, m.padX, 0),
+    child: minBodyHeight == null ? body : ConstrainedBox(constraints: BoxConstraints(minHeight: minBodyHeight!), child: body),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -199,12 +210,13 @@ class EDialog extends StatelessWidget {
                   ),
                   if (body != null)
                     Flexible(
-                      child: SingleChildScrollView(
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(padX, m.bodyTop, padX, 0),
-                          child: minBodyHeight == null ? body : ConstrainedBox(constraints: BoxConstraints(minHeight: minBodyHeight!), child: body),
-                        ),
-                      ),
+                      child: fitBody == null
+                          ? SingleChildScrollView(child: _body(m))
+                          : LayoutBuilder(
+                              builder: (context, room) => room.maxHeight >= fitBody! + m.bodyTop
+                                  ? _body(m)
+                                  : ScrollConfiguration(behavior: const MaterialScrollBehavior(), child: SingleChildScrollView(child: _body(m))),
+                            ),
                     ),
                   if (foot != null) Padding(padding: EdgeInsets.fromLTRB(padX, Sp.x4, padX, 0), child: foot),
                   // What the user does in the dialog is answered here, never behind it.

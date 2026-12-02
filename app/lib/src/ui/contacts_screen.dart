@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import '../contact_note_text.dart' show contactNoteText;
 import 'package:flutter/foundation.dart' show mergeSort;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

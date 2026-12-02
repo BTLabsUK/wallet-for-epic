@@ -5,12 +5,14 @@ import '../../../ui/tx_details_screen.dart' show ttlLineAt;
 import '../../../cancel_choice.dart';
 import '../../../cancel_final.dart' show CancelResult;
 import '../../../connection_grace.dart' show connectionGraceProvider;
-import '../../../network_gate.dart' show NetGate;
-import '../../../explorer_check.dart' show ExplorerHas, explorerHasBlock;
+import '../../../network_gate.dart' show NetDial, NetGate;
+import '../../../ui/network_mode_text.dart' show browserOffNote;
+import '../../data/desk_node.dart' show deskChainProvider;
+import '../../data/files.dart' show deskOpenUrlProvider;
 import '../transfer/finished_payment.dart' show FinishedPaymentActions;
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../epicmail_mark.dart' show EpicmailName;
@@ -94,15 +96,6 @@ class _TxDetailState extends ConsumerState<TxDetail> {
 
   /// The node already had this receive when Cancel was asked: Cancel stays away for this visit.
   int? _onNetworkFor;
-
-  /// The block height the explorer had not reached when its link was copied.
-  int? _explorerBehind;
-
-  /// One request on Copy: is the block in the explorer yet ([explorerHasBlock]).
-  Future<void> _checkExplorer(int height) async {
-    final has = await explorerHasBlock(height);
-    if (mounted) setState(() => _explorerBehind = has == ExplorerHas.notYet ? height : null);
-  }
 
   /// Ticks once a minute while an incoming payment waits inside its Cancel hold, so the
   /// "accepted N minutes ago" line and the hold's end move without a refresh.
@@ -195,13 +188,25 @@ class _TxDetailState extends ConsumerState<TxDetail> {
           TxState.cancelled => l.deskTxNowCancelled,
         };
 
-  /// The block explorer link: the block by its height, once the payment is confirmed; null
-  /// before that, or when `app-config.toml` names no explorer.
+  /// The payment's page in the explorer: its kernel's, or its block's when the kernel is not
+  /// known, once it is in a block (confirming or confirmed); null before that, or when the
+  /// wallet's chain has no explorer in `app-config.toml`.
   String? _explorerUrl(Tx t) {
-    if (t.state != TxState.confirmed) return null;
-    final settings = ref.watch(hostSettingsProvider);
+    if (t.state != TxState.confirming && t.state != TxState.confirmed) return null;
     final height = t.height;
-    return height == null ? null : settings.explorerBlock(height);
+    if (height == null) return null;
+    return ref.watch(hostSettingsProvider).explorerPage(ref.watch(deskChainProvider), kernel: t.kernel, height: height);
+  }
+
+  /// Opens [url] in the browser; when the mode keeps the browser shut or it did not open, a
+  /// toast says why with the link to copy.
+  Future<void> _openExplorer(String url) async {
+    final l = context.l10n;
+    if (!NetGate.allows(NetDial.browser, Uri.tryParse(url)?.host ?? '')) {
+      showEToast(context, browserOffNote(l), text: url, tone: ETone.warn);
+      return;
+    }
+    if (!await ref.read(deskOpenUrlProvider)(url) && mounted) showEToast(context, l.deskSetAboutBrowserNotOpened, text: url, tone: ETone.warn);
   }
 
   /// The phone's technical rows, in its order: block height, slate ID, kernel, the output
@@ -636,6 +641,17 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                           if (t.deviceName != null && deskStatusFromDevice(t)) deskDeviceStatusInfo(l, t),
                         ],
                       ),
+                      // In a block: its page in the explorer, under the status as on the phone. A
+                      // link in the column, not a button beside it: the status keeps its width in a
+                      // narrow pane and at a large text size.
+                      if (_explorerUrl(t) case final url?) ...[
+                        SizedBox(height: Sp.x1),
+                        ELink(
+                          key: const ValueKey('tx-explorer-open'),
+                          label: l.txDetailsExplorerOpen,
+                          onPressed: () => unawaited(_openExplorer(url)),
+                        ),
+                      ],
                       // The recipient's own words with its refusal (ADR 0072): plain text, never a link.
                       if (!t.incoming && t.receiverDeclined && cleanInvoiceText(t.receiverDeclinedNote).isNotEmpty) ...[
                         SizedBox(height: Sp.x1),
@@ -833,18 +849,13 @@ class _TxDetailState extends ConsumerState<TxDetail> {
             ),
         ]),
         if (_typed(t)) ...[SizedBox(height: Sp.x2), ManualTag(t, t.manualFields.firstWhere((f) => f != ManualField.label))],
-        // The phone's explorer row: above the fold, once the payment is confirmed.
+        // The phone's explorer row: above the fold, once the payment is in a block.
         if (_explorerUrl(t) case final url?) ...[
           SizedBox(height: Sp.x3),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: ECopyButton(key: const ValueKey('tx-explorer-link'), text: url, label: l.txDetailsExplorerLink, withLabel: true, onCopied: () => _checkExplorer(t.height!)),
+            child: ECopyButton(key: const ValueKey('tx-explorer-link'), text: url, label: l.txDetailsExplorerLink, withLabel: true),
           ),
-          if (_explorerBehind != null && _explorerBehind == t.height)
-            Padding(
-              padding: EdgeInsets.only(top: Sp.x1),
-              child: Semantics(liveRegion: true, child: Text(l.txDetailsExplorerBehind, key: const ValueKey('tx-explorer-behind'), style: ts.small)),
-            ),
         ],
         // Advanced › Technical details: the fold, or a small More link that shows the same rows
         // for this view only (the switch stays off). Report a problem carries the slate id either way.
@@ -885,7 +896,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
       epicTextL(l, t.incoming ? t.amount : -t.amount, surface: AmountSurface.exact, signed: true),
       word,
       '${l.payStarted}: ${dateTimeOf(l, t, at: t.startedAt)}',
-      '${l.payPaymentId}: ${t.slateId}',
+      '${l.txDetailsSlateId}: ${t.slateId}',
     ].join('\n');
   }
 

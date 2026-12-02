@@ -8,7 +8,7 @@ library;
 
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'tokens.dart';
 
@@ -47,37 +47,6 @@ class CornerTicksPainter extends CustomPainter {
   @override
   bool shouldRepaint(CornerTicksPainter old) =>
       old.color != color || old.length != length || old.width != width;
-}
-
-/// A fine grid that fades out from the top left.
-class GridFieldPainter extends CustomPainter {
-  const GridFieldPainter(this.color, {this.step = 24});
-
-  final Color color;
-  final double step;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()
-      ..shader = ui.Gradient.radial(Offset.zero, size.longestSide * 0.9, [
-        color,
-        color.withValues(alpha: 0),
-      ])
-      ..strokeWidth = 1;
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    for (var x = 0.0; x <= size.width; x += step) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), p);
-    }
-    for (var y = 0.0; y <= size.height; y += step) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), p);
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(GridFieldPainter old) =>
-      old.color != color || old.step != step;
 }
 
 /// The accent line that runs along the app bar's foot once when a payment lands: from the

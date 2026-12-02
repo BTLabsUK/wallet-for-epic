@@ -8,7 +8,7 @@
 /// behaviour are the same.
 library;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 
 import '../desktop/desk_l10n.dart';

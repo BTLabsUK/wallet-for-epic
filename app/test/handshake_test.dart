@@ -3,8 +3,9 @@ import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/ui/handshake.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'support/tips.dart';
 
 const _you = HandshakeParty.you;
 const _relay = HandshakeParty.relay;
@@ -29,7 +30,7 @@ Future<AppLocalizations> _pump(
   await tester.pumpWidget(
     MaterialApp(
       theme: buildWalletTheme(protocolDark, Brightness.dark),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
@@ -279,20 +280,20 @@ void main() {
       tester,
     ) async {
       final l = await _pump(tester);
-      await tester.tap(find.byTooltip(l.fileHelpPause));
+      await tester.tap(byTip(l.fileHelpPause));
       await tester.pump();
       await tester.pump(handshakeStepDuration * 3);
       expect(_caption(tester), '1. ${l.handshakePay1}');
 
-      await tester.tap(find.byTooltip(l.handshakeNext));
+      await tester.tap(byTip(l.handshakeNext));
       await tester.pump();
       expect(_caption(tester), '2. ${l.handshakePay2}');
-      await tester.tap(find.byTooltip(l.handshakePrevious));
-      await tester.tap(find.byTooltip(l.handshakePrevious));
+      await tester.tap(byTip(l.handshakePrevious));
+      await tester.tap(byTip(l.handshakePrevious));
       await tester.pump();
       expect(_caption(tester), '6. ${l.handshakeConfirm}');
 
-      await tester.tap(find.byTooltip(l.fileHelpPlay));
+      await tester.tap(byTip(l.fileHelpPlay));
       await tester.pump();
       await _nextStep(tester);
       expect(_caption(tester), '1. ${l.handshakePay1}');
@@ -300,10 +301,10 @@ void main() {
 
     testWidgets('a step press while it plays pauses there', (tester) async {
       final l = await _pump(tester);
-      await tester.tap(find.byTooltip(l.handshakeNext));
+      await tester.tap(byTip(l.handshakeNext));
       await tester.pump();
       expect(_caption(tester), '2. ${l.handshakePay2}');
-      expect(find.byTooltip(l.fileHelpPlay), findsOneWidget);
+      expect(byTip(l.fileHelpPlay), findsOneWidget);
       await tester.pump(handshakeStepDuration * 3);
       expect(_caption(tester), '2. ${l.handshakePay2}');
     });
@@ -315,7 +316,7 @@ void main() {
         await _chip(tester, find.text(flow).first);
         await tester.pump();
         for (var i = 0; i < 6; i++) {
-          await tester.tap(find.byTooltip(l.handshakeNext));
+          await tester.tap(byTip(l.handshakeNext));
           await tester.pump();
           expect(tester.takeException(), isNull);
         }
@@ -329,11 +330,11 @@ void main() {
       tester,
     ) async {
       final l = await _pump(tester, reducedMotion: true);
-      expect(find.byTooltip(l.fileHelpPause), findsNothing);
-      expect(find.byTooltip(l.fileHelpPlay), findsNothing);
+      expect(byTip(l.fileHelpPause), findsNothing);
+      expect(byTip(l.fileHelpPlay), findsNothing);
       await tester.pump(handshakeStepDuration * 2);
       expect(_caption(tester), '1. ${l.handshakePay1}');
-      await tester.tap(find.byTooltip(l.handshakeNext));
+      await tester.tap(byTip(l.handshakeNext));
       await tester.pump();
       expect(_caption(tester), '2. ${l.handshakePay2}');
       // Settles: nothing loops.
