@@ -48,6 +48,10 @@ enum CancelReason {
 
   /// A recovery ([TxEntry.recovery]) spent its inputs back to this wallet and was confirmed.
   recovered,
+
+  /// Another wallet on the same recovery phrase spent its inputs while it was open, so it can
+  /// never be mined. For a send to this wallet, both entries.
+  spentElsewhere,
 }
 
 /// Where the post of a payment's slate to a route of a payment link or a contact's mailbox
@@ -66,10 +70,46 @@ enum TxDelivery {
   failed,
 }
 
-/// The posts of a finished send to the node ([TxEntry.nodePost]): the node's text for the
-/// latest one, when it refused it or could not be reached, and the block height from which the
-/// wallet posts it again, while it is not on the network.
-typedef TxNodePost = ({String? reason, int? nextHeight});
+/// What the node did with the latest post of a finished send ([TxNodePost.last]): took it,
+/// refused it, was busy (its pool full, [NodePostAnswer.overCapacity]: the wallet posts it again
+/// by itself), or did not answer.
+enum NodePostResult { accepted, refused, busy, unreachable }
+
+/// The node was busy at the latest post of [p]: the wallet posts it again by itself, so the
+/// screens say so in place of "Not on the network".
+bool nodeBusy(TxNodePost? p) => p?.last == NodePostResult.busy;
+
+/// What the node's latest answer to a post says, by class ([TxNodePost.answer]); LEPIC's
+/// `NodePostAnswer`.
+enum NodePostAnswer {
+  /// The node took it, or its pool held it already.
+  accepted,
+
+  /// Refused: the chain holds its kernel, the payment is confirmed.
+  alreadyOnChain,
+
+  /// Refused: coins of it were spent elsewhere, the payment is cancelled.
+  spentInputs,
+
+  /// The node's pool is full; a refresh posts it again.
+  overCapacity,
+
+  /// The node could not read its own chain; a refresh posts it again.
+  chainUnread,
+
+  /// The pool refused it.
+  refused,
+
+  /// No answer from the node itself (connection, timeout, proxy, or a text the core does not
+  /// know); a refresh posts it again.
+  unreachable,
+}
+
+/// The posts of a finished send to the node ([TxEntry.nodePost]), as LEPIC records them: how
+/// many, what the node did with the latest and its answer's class, when, its text when it
+/// refused it or could not be reached, the block height from which the wallet posts it again
+/// while it is not on the network, and whether the node ever accepted one.
+typedef TxNodePost = ({int attempts, NodePostResult last, NodePostAnswer answer, String? reason, int lastAtUnix, int? nextHeight, bool accepted});
 
 /// Where a recovery of a send stands ([TxEntry.recovery]).
 enum RecoveryState {
@@ -342,6 +382,19 @@ enum SelectionStrategy {
   /// Every spendable output: the whole balance is locked until the send confirms, and one
   /// larger output comes back. Suits sending everything.
   all,
+}
+
+/// How the wallet's node hands a finished payment to the network (Settings › Payments, "Post
+/// payments"). Read each time the wallet posts; changing it touches no payment already posted.
+enum PostWay {
+  /// Passed from node to node first, then announced to every node (Dandelion stem). The default.
+  stem,
+
+  /// Announced to every node right away (Dandelion fluff).
+  fluff;
+
+  /// [name] read back; anything else is the default, [stem].
+  static PostWay parse(Object? name) => PostWay.values.firstWhere((v) => v.name == name, orElse: () => PostWay.stem);
 }
 
 /// The fewest and most outputs a send's change, or a split, may be cut into.
@@ -893,6 +946,10 @@ enum ListenerEventKind {
 
   /// The listener ended; no more events follow.
   stopped,
+
+  /// Presence paused the relays (the app is away or the system blocks its network): the
+  /// sockets are closed on purpose and the subscription waits for the resume.
+  paused,
 }
 
 /// Who can reach the HTTP listener.
@@ -1296,6 +1353,7 @@ class ScanResult {
     this.revived = 0,
     this.unlocked = 0,
     this.deleted = 0,
+    this.report,
   });
 
   final bool resumed;
@@ -1314,6 +1372,93 @@ class ScanResult {
 
   /// Unconfirmed and not on the chain; deleted, their transactions cancelled.
   final int deleted;
+
+  /// What a scan from the start of the chain decided about the payments still open; null for
+  /// a scan from any other height.
+  final ScanReport? report;
+}
+
+/// What a scan from the start of the chain found, after the chain decided the payments.
+class ScanReport {
+  const ScanReport({required this.decided, required this.onChain, this.conflicts = const []});
+
+  /// Every payment could be read from the node. False: [conflicts] may hold payments a later
+  /// refresh confirms or closes.
+  final bool decided;
+
+  /// The coins on the chain: what a fresh restore of the phrase finds, without the change of
+  /// open payments.
+  final BigInt onChain;
+
+  /// The payments still open, in id order, and what the scan did to each.
+  final List<ScanConflict> conflicts;
+
+  /// Nothing open and every payment read: the scan needs no list.
+  bool get clean => decided && conflicts.isEmpty;
+}
+
+/// What a scan did to an open payment ([ScanConflict.action]).
+enum ScanAction {
+  /// Nothing: the scan ran without Delete unconfirmed.
+  listed,
+
+  /// Cancelled; [ScanConflict.cancelled] says how.
+  cancelled,
+
+  /// The chain holds its kernel.
+  confirmed,
+
+  /// It was posted, so the scan spends its coins back, as Recover does.
+  spendingBack,
+
+  /// It stays open; [ScanConflict.kept] says why.
+  kept,
+}
+
+/// Why a scan with Delete unconfirmed kept a payment open.
+enum ScanKept {
+  /// The node's pool holds it: a block may still mine it.
+  inPool,
+
+  /// The node did not answer the pool read.
+  poolUnread,
+
+  /// The node could not be asked about it.
+  nodeUnread,
+
+  /// A spend back of it is under way.
+  recoveryOpen,
+
+  /// The node refused its spend back.
+  spendBackRefused,
+
+  /// Its spend back could not be built.
+  spendBackFailed,
+
+  /// Another action changed it during the scan.
+  changed,
+}
+
+/// A payment a scan found still open.
+class ScanConflict {
+  ScanConflict({required this.txId, required this.action, BigInt? change, BigInt? locked, this.cancelled, this.kept})
+      : change = change ?? BigInt.zero,
+        locked = locked ?? BigInt.zero;
+
+  final int txId;
+
+  /// The value of its unconfirmed outputs the balance counts.
+  final BigInt change;
+
+  /// The value of the coins it locks.
+  final BigInt locked;
+  final ScanAction action;
+
+  /// How the cancel ended, when [action] is [ScanAction.cancelled].
+  final CancelOutcome? cancelled;
+
+  /// Why it stays open, when [action] is [ScanAction.kept].
+  final ScanKept? kept;
 }
 
 /// How a slate travelled or was written: JSON, or a sealed native `lepic.v1` slate.
@@ -1611,7 +1756,7 @@ class PaymentRate {
   /// Per EPIC; above zero.
   final double price;
 
-  /// Lower-case code (`usd`), as [fiatCurrencies] names it.
+  /// Lower-case code (`usd`), as the currency catalogue names it.
   final String currency;
 
   /// When the price was fetched (unix seconds).
@@ -1738,6 +1883,11 @@ class TxEntry {
   /// relay id and is not finalized or posted.
   final bool relayCancellable;
 
+  /// True when only a spend back ([WalletSession.recoverTransaction], at a fee) ends this
+  /// payment: a cancel of it is refused with [WalletErrorKind.needsSpendBack]. A posted send, a
+  /// finalized one the node did not refuse, and both entries of such a send to this wallet.
+  final bool needsSpendBack;
+
   /// When this wallet finalized the send (unix seconds), if it did.
   final int? finalizedAtUnix;
 
@@ -1815,6 +1965,11 @@ class TxEntry {
   /// requester, and whether the shop refused the answer. Null for every other row.
   final CheckoutMark? checkout;
 
+  /// An invoice payment this wallet made (paired or in person, not a checkout: [checkout] has its
+  /// own mark) whose requester reports that it posted it. Their word only: it changes the words
+  /// on the row, never the payment's state, its progress or its Cancel.
+  final bool issuerPosted;
+
   /// The slate of this sealed payment was also handed over plain, by an earlier version that
   /// could (recorded in [Meta.plainResends]).
   final bool sentPlain;
@@ -1828,6 +1983,16 @@ class TxEntry {
 
   /// Sealed between the two wallets in it: [txSealed].
   bool get sealed => txSealed(epic1Via: epic1Via, pairingId: pairingId, sentPlain: sentPlain);
+
+  /// The payment page offers Cancel, phone and desktop: a payment of this wallet's that is not
+  /// confirmed or ended and that this wallet has in no block, posted included. What the cancel
+  /// does is the core's answer ([cancelAsked], cancel_final.dart), never this row's state.
+  bool get cancelOffered =>
+      id != null &&
+      source == TxSource.wallet &&
+      kind != TxKind.coinbase &&
+      blockHeight == null &&
+      (status == TxStatus.awaitingRecipient || status == TxStatus.awaitingConfirmation);
 
   const TxEntry({
     required this.key,
@@ -1870,6 +2035,7 @@ class TxEntry {
     required this.recoverable,
     this.recovery,
     this.relayCancellable = false,
+    this.needsSpendBack = false,
     this.finalizedAtUnix,
     this.cancelReason,
     this.flow = TxFlow.payment,
@@ -1888,6 +2054,7 @@ class TxEntry {
     this.unverified = false,
     this.epic1Via,
     this.checkout,
+    this.issuerPosted = false,
     this.sentPlain = false,
     this.delivery,
     this.nodePost,
@@ -1936,6 +2103,7 @@ class TxEntry {
     recoverable: recoverable,
     recovery: recovery,
     relayCancellable: relayCancellable,
+    needsSpendBack: needsSpendBack,
     finalizedAtUnix: finalizedAtUnix,
     cancelReason: cancelReason,
     flow: flow,
@@ -1954,6 +2122,7 @@ class TxEntry {
     unverified: unverified,
     epic1Via: epic1Via,
     checkout: checkout,
+    issuerPosted: issuerPosted,
     sentPlain: sentPlain,
     delivery: delivery,
     nodePost: nodePost,
@@ -2001,6 +2170,7 @@ class TxEntry {
     recoverable: recoverable,
     recovery: recovery,
     relayCancellable: relayCancellable,
+    needsSpendBack: needsSpendBack,
     finalizedAtUnix: finalizedAtUnix,
     cancelReason: cancelReason,
     flow: flow,
@@ -2019,6 +2189,7 @@ class TxEntry {
     unverified: unverified,
     epic1Via: epic1Via,
     checkout: checkout,
+    issuerPosted: issuerPosted,
     sentPlain: sentPlain,
     delivery: delivery,
     nodePost: nodePost,
@@ -2066,6 +2237,7 @@ class TxEntry {
     recoverable: recoverable,
     recovery: recovery,
     relayCancellable: relayCancellable,
+    needsSpendBack: needsSpendBack,
     finalizedAtUnix: finalizedAtUnix,
     cancelReason: cancelReason,
     flow: flow,
@@ -2084,6 +2256,7 @@ class TxEntry {
     unverified: unverified,
     epic1Via: epic1Via,
     checkout: checkout,
+    issuerPosted: issuerPosted,
     sentPlain: sentPlain,
     delivery: delivery,
     nodePost: nodePost,
@@ -2140,6 +2313,7 @@ class TxEntry {
     recoverable: recoverable,
     recovery: recovery,
     relayCancellable: relayCancellable,
+    needsSpendBack: needsSpendBack,
     finalizedAtUnix: finalizedAtUnix,
     cancelReason: cancelReason,
     flow: flow,
@@ -2158,6 +2332,7 @@ class TxEntry {
     unverified: unverified,
     epic1Via: epic1Via,
     checkout: checkout,
+    issuerPosted: issuerPosted,
     sentPlain: sentPlain,
     delivery: delivery,
     nodePost: nodePost,
@@ -2205,6 +2380,7 @@ class TxEntry {
     recoverable: recoverable,
     recovery: recovery,
     relayCancellable: relayCancellable,
+    needsSpendBack: needsSpendBack,
     finalizedAtUnix: finalizedAtUnix,
     cancelReason: cancelReason,
     flow: flow,
@@ -2223,6 +2399,7 @@ class TxEntry {
     unverified: unverified,
     epic1Via: epic1Via,
     checkout: checkout,
+    issuerPosted: issuerPosted,
     sentPlain: sentPlain,
     delivery: delivery,
     nodePost: nodePost,
@@ -2283,6 +2460,7 @@ class TxEntry {
       recoverable.hashCode ^
       recovery.hashCode ^
       relayCancellable.hashCode ^
+      needsSpendBack.hashCode ^
       finalizedAtUnix.hashCode ^
       cancelReason.hashCode ^
       flow.hashCode ^
@@ -2301,6 +2479,7 @@ class TxEntry {
       unverified.hashCode ^
       epic1Via.hashCode ^
       checkout.hashCode ^
+      issuerPosted.hashCode ^
       sentPlain.hashCode ^
       delivery.hashCode ^
       nodePost.hashCode;
@@ -2350,6 +2529,7 @@ class TxEntry {
           recoverable == other.recoverable &&
           recovery == other.recovery &&
           relayCancellable == other.relayCancellable &&
+          needsSpendBack == other.needsSpendBack &&
           finalizedAtUnix == other.finalizedAtUnix &&
           cancelReason == other.cancelReason &&
           flow == other.flow &&
@@ -2368,6 +2548,7 @@ class TxEntry {
           unverified == other.unverified &&
           epic1Via == other.epic1Via &&
           checkout == other.checkout &&
+          issuerPosted == other.issuerPosted &&
           sentPlain == other.sentPlain &&
           delivery == other.delivery &&
           nodePost == other.nodePost;
@@ -2463,7 +2644,6 @@ class IncomingCancel {
   const IncomingCancel({
     required this.signedAgo,
     required this.holdLeft,
-    required this.senderReportsPosted,
     this.senderCancelled = false,
   });
 
@@ -2473,17 +2653,14 @@ class IncomingCancel {
   /// What is left of [receiveCancelHold]; zero once it is over.
   final Duration holdLeft;
 
-  /// The sender reports it posted ([senderReportsPosted]): while that report stands, Cancel is
-  /// not offered, as the payment is most likely on its way to a block.
-  final bool senderReportsPosted;
-
   /// The sender reports it cancelled the payment ([senderCancelPending]): Cancel is offered at
-  /// once, as an ordinary button, whatever the hold and the posted report say.
+  /// once, as an ordinary button, whatever the hold says.
   final bool senderCancelled;
 
-  /// Whether the screen offers Cancel: the sender cancelled, or the hold is over and no sender
-  /// report of a post stands.
-  bool get offered => senderCancelled || (holdLeft == Duration.zero && !senderReportsPosted);
+  /// Whether the screen offers Cancel: the sender cancelled, or the hold is over. A sender's
+  /// report that it posted ([senderReportsPosted]) is a claim this wallet has not seen on the
+  /// chain, and holds nothing back.
+  bool get offered => senderCancelled || holdLeft == Duration.zero;
 
   /// Whole minutes of the hold left, at least 1 while any is left, for a "becomes possible in
   /// N minutes" line.
@@ -2499,31 +2676,24 @@ IncomingCancel incomingCancelOf(TxEntry tx, {required DateTime now}) {
       tx.status == TxStatus.awaitingConfirmation &&
       tx.blockHeight == null;
   if (!waitingSender) {
-    return const IncomingCancel(signedAgo: Duration.zero, holdLeft: Duration.zero, senderReportsPosted: false);
+    return const IncomingCancel(signedAgo: Duration.zero, holdLeft: Duration.zero);
   }
   return incomingCancelAt(
     signedAt: DateTime.fromMillisecondsSinceEpoch(tx.createdAtUnix * 1000),
     now: now,
-    senderReportsPosted: senderReportsPosted(tx, now: now),
     senderCancelled: senderCancelPending(tx),
   );
 }
 
 /// [IncomingCancel] for a payment signed at [signedAt], for screens whose rows keep the time
 /// and the sender's report but not the entry (the desktop's `Tx`).
-IncomingCancel incomingCancelAt({
-  required DateTime signedAt,
-  required DateTime now,
-  required bool senderReportsPosted,
-  bool senderCancelled = false,
-}) {
+IncomingCancel incomingCancelAt({required DateTime signedAt, required DateTime now, bool senderCancelled = false}) {
   var ago = now.difference(signedAt);
   if (ago.isNegative) ago = Duration.zero;
   final left = receiveCancelHold - ago;
   return IncomingCancel(
     signedAgo: ago,
     holdLeft: left.isNegative ? Duration.zero : left,
-    senderReportsPosted: senderReportsPosted,
     senderCancelled: senderCancelled,
   );
 }
@@ -2751,6 +2921,29 @@ class PostRefusal {
   String toString() => 'PostRefusal(${mailbox ?? 'unnamed'})';
 }
 
+/// How [WalletSession.cancelTransaction] ended.
+enum CancelOutcome {
+  /// Cancelled now: its coins are spendable again.
+  cancelled,
+
+  /// It was cancelled already; nothing changed.
+  alreadyCancelled,
+
+  /// Another device with this phrase spent a coin of it, so it can never be mined: it ended
+  /// cancelled and its change is gone.
+  spentElsewhere,
+}
+
+/// How [WalletSession.recoverTransaction] ended.
+enum RecoverOutcome {
+  /// The spend back was built and pushed; [TxEntry.recovery] shows where it stands.
+  recovering,
+
+  /// Another device with this phrase spent a coin of the send: it ended cancelled, and
+  /// nothing was left to spend back.
+  spentElsewhere,
+}
+
 enum WalletErrorKind {
   invalidMnemonic,
   wrongPassword,
@@ -2945,9 +3138,32 @@ enum WalletErrorKind {
   /// The send already has a recovery under way: it cannot be recovered again until that ends.
   recoveryOpen,
 
+  /// A send of a payment whose coins were sent back to this wallet, or that was tried: LEPIC
+  /// sends it no more.
+  resendRecovered,
+
   /// The send can no longer be recovered: the node holds it, or its inputs cannot pay a
   /// recovery.
   notRecoverable,
+
+  /// The chain holds the payment's kernel: it was sent, and the wallet now shows it confirmed.
+  /// Nothing was cancelled or recovered.
+  onChain,
+
+  /// The node's pool holds the payment, or it was pushed a few minutes ago: it may still be
+  /// mined. Nothing changed.
+  inPool,
+
+  /// A posted send the pool no longer holds: only spending its coins back
+  /// ([WalletSession.recoverTransaction]) can end it. Nothing changed.
+  needsSpendBack,
+
+  /// The node did not answer the read of its pool. Nothing changed.
+  poolUnread,
+
+  /// The payment was finalized and stored, but the node did not accept it; a refresh posts it
+  /// again.
+  notPosted,
 
   /// Flow kinds, never shown: an in-person code that names no reply mailbox (the answer is
   /// shown back), an animated QR code still missing parts (keep scanning).
@@ -3647,6 +3863,14 @@ class WalletSummary {
   /// the core, so in the balance (`walletFigure`), not in [spendable]. Null: none held.
   final BigInt? held;
 
+  /// Payments the refresh that just ended left as they were: a node lookup for them failed or
+  /// gave an implausible answer, and a later refresh decides them. Above zero, the refresh was
+  /// partial ([partial]). Zero when the numbers do not come from a refresh that just ended.
+  final int skippedPayments;
+
+  /// The refresh that just ended could not check every payment.
+  bool get partial => skippedPayments > 0;
+
   const WalletSummary({
     required this.lastConfirmedHeight,
     required this.minimumConfirmations,
@@ -3658,6 +3882,7 @@ class WalletSummary {
     required this.locked,
     required this.validatedWithNode,
     this.held,
+    this.skippedPayments = 0,
   });
 
   WalletSummary copyWith({BigInt? minimumConfirmations}) => WalletSummary(
@@ -3671,6 +3896,7 @@ class WalletSummary {
     locked: locked,
     validatedWithNode: validatedWithNode,
     held: held,
+    skippedPayments: skippedPayments,
   );
 
   @override
@@ -3684,7 +3910,8 @@ class WalletSummary {
       immature.hashCode ^
       locked.hashCode ^
       validatedWithNode.hashCode ^
-      held.hashCode;
+      held.hashCode ^
+      skippedPayments.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3700,7 +3927,8 @@ class WalletSummary {
           immature == other.immature &&
           locked == other.locked &&
           validatedWithNode == other.validatedWithNode &&
-          held == other.held;
+          held == other.held &&
+          skippedPayments == other.skippedPayments;
 }
 
 /// Confirmations before an output counts as spendable, until a balance says otherwise: the

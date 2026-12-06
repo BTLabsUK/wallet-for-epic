@@ -155,6 +155,7 @@ class KitCopyIconButton extends StatelessWidget {
     this.bare = false,
     this.glyphSize,
     this.secret = false,
+    this.onCopied,
   });
 
   final KitCopyText? text;
@@ -167,6 +168,9 @@ class KitCopyIconButton extends StatelessWidget {
   final bool bare;
   final double? glyphSize;
   final bool secret;
+
+  /// After a copy that worked.
+  final VoidCallback? onCopied;
 
   @override
   Widget build(BuildContext context) {
@@ -182,7 +186,7 @@ class KitCopyIconButton extends StatelessWidget {
       onPressed: copy,
     );
     if (text == null) return button(false, null);
-    return KitCopy(text: text, secret: secret, builder: (context, copied, copy) => button(copied, copy));
+    return KitCopy(text: text, secret: secret, onCopied: onCopied, builder: (context, copied, copy) => button(copied, copy));
   }
 }
 

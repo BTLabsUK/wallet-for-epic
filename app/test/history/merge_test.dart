@@ -21,6 +21,7 @@ TxEntry live(
   int amountCredited = 0,
   int amountDebited = 0,
   CancelReason? cancelReason,
+  TxFlow flow = TxFlow.payment,
 }) => fakeTx(
   key: 'l:$id',
   id: id,
@@ -35,6 +36,7 @@ TxEntry live(
   amountCredited: BigInt.from(amountCredited),
   amountDebited: BigInt.from(amountDebited),
   cancelReason: cancelReason,
+  flow: flow,
 );
 
 TxEntry restored(int id, List<String> commits, {int? blockHeight}) => live(
@@ -346,5 +348,25 @@ void main() {
     ], meta);
     expect(byId(rows, 1).checkout?.posted, isTrue);
     expect(byId(rows, 2).checkout?.posted, isFalse);
+  });
+
+  test('an invoice payment that is not a checkout reads posted by its requester once its record is', () {
+    final meta = Meta(
+      paidInvoices: {
+        's1': PaidInvoiceRec(status: InvoiceStatus.posted),
+        's2': PaidInvoiceRec(status: InvoiceStatus.replied),
+        's3': PaidInvoiceRec(status: InvoiceStatus.posted),
+      },
+    );
+    final rows = mergeHistory([
+      live(1, slateId: 's1', kind: TxKind.sent, status: TxStatus.awaitingRecipient, flow: TxFlow.invoice),
+      live(2, slateId: 's2', kind: TxKind.sent, status: TxStatus.awaitingRecipient, flow: TxFlow.invoice),
+      // A plain send never carries the mark, whatever the record says.
+      live(3, slateId: 's3', kind: TxKind.sent, status: TxStatus.awaitingRecipient),
+    ], meta);
+    expect(byId(rows, 1).issuerPosted, isTrue);
+    expect(byId(rows, 1).checkout, isNull);
+    expect(byId(rows, 2).issuerPosted, isFalse);
+    expect(byId(rows, 3).issuerPosted, isFalse);
   });
 }

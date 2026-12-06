@@ -1,0 +1,16 @@
+{
+  "keys": [
+    {
+      "keyid": "a3c761e56d55f45e",
+      "rank": 1,
+      "public_key": "rwaj4ykXFOTzVsGcmxXNGVHsbmZiqne+B1R/KJODNB0=",
+      "label": "rates-test-a"
+    },
+    {
+      "keyid": "2d3bb9ef976d4079",
+      "rank": 2,
+      "public_key": "LfBBJfABWvtHzoU674dyCU/5SYwUyxueEpc8KSfaD6Y=",
+      "label": "rates-test-b"
+    }
+  ]
+}

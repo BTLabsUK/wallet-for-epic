@@ -3,15 +3,17 @@
 // Direct · File Transfer, in each language. HTTP and Tor are Link's transport and never a method on their own.
 // The CSV's `method` column names them in English; the desktop's mapper is in
 // test/desktop/method_names_test.dart.
-import 'package:epic_wallet/src/checkout_request.dart' show waitsForShop;
+import 'package:epic_wallet/src/checkout_request.dart' show looksForRequesterPost, requesterPoolWindow, waitsForRequester, waitsForShop;
 import 'package:epic_wallet/src/history/domain_check_book.dart';
 import 'package:epic_wallet/src/history/export.dart';
 import 'package:epic_wallet/src/history/wallet_history.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/recipient.dart';
-import 'package:epic_wallet/src/ui/common.dart' show txRowMethod, txStatusLabel, txTitle;
+import 'package:epic_wallet/src/ui/common.dart' show TxPhase, txPhase, txRowMethod, txStatusLabel, txTitle;
 import 'package:epic_wallet/src/ui/method_icons.dart';
 import 'package:epic_wallet/src/ui/method_names.dart';
+import 'package:epic_wallet/src/ui/payment_progress.dart' show paymentProgress, paymentRowWord;
+import 'package:epic_wallet/src/ui/payment_steps.dart' show paymentStepWord;
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -169,20 +171,76 @@ void main() {
       expect(txRowMethod(_l, row(mark: null)), isNot(_l.txCheckoutMethod));
     });
 
-    test('reads posted once the shop posted it, unless the answer never reached the shop', () {
+    test('reads posted once this wallet found it in the pool, unless the answer never reached the shop', () {
       final posted = const CheckoutMark(domain: 'shop.example').asPosted();
       expect(txStatusLabel(_l, row(mark: posted), BigInt.from(10)), _l.deskCoStatusPosted);
       expect(txStatusLabel(_l, row(), BigInt.from(10)), isNot(_l.deskCoStatusPosted));
       expect(txStatusLabel(_l, row(mark: posted, undelivered: true), BigInt.from(10)), isNot(_l.deskCoStatusPosted));
     });
 
-    test('waits for its shop only while the shop could still post it', () {
+    test('its Activity row, step word and progress reason keep the shop\'s mark over the plain wait', () {
+      final posted = const CheckoutMark(domain: 'shop.example').asPosted();
+      final tip = BigInt.from(10);
+      for (final word in [paymentRowWord, paymentStepWord]) {
+        expect(word(_l, row(mark: posted), tip), _l.deskCoStatusPosted);
+        expect(word(_l, row(), tip), _l.deskCoStatusWaiting);
+        // No checkout mark: an invoice this wallet paid, waiting for the requester's post.
+        expect(word(_l, row(mark: null), tip), _l.deskInvPayDelivered);
+      }
+      final now = DateTime.fromMillisecondsSinceEpoch(1790000600 * 1000);
+      expect(paymentProgress(_l, row(mark: posted), tip, now: now)?.reason, _l.deskCoStatusPosted);
+      expect(paymentProgress(_l, row(), tip, now: now)?.reason, _l.deskCoStatusWaiting);
+    });
+
+    test('waits for its shop until this wallet finds it in the pool, while the shop could still post it', () {
       expect(waitsForShop(row()), isTrue);
       expect(waitsForShop(row(mark: const CheckoutMark(domain: 'shop.example').asPosted())), isFalse);
       expect(waitsForShop(row(mark: const CheckoutMark(domain: 'shop.example', refused: true))), isFalse);
       expect(waitsForShop(row(undelivered: true)), isFalse);
       expect(waitsForShop(row(block: BigInt.from(12))), isFalse);
       expect(waitsForShop(row(mark: null)), isFalse);
+    });
+  });
+
+  group('an invoice payment answered from a paired request or an in-person code', () {
+    TxEntry row({bool posted = false, bool undelivered = false, BigInt? block, TxFlow flow = TxFlow.invoice}) => fakeTx(
+      key: 's:ip',
+      id: 1,
+      slateId: 'ip',
+      kind: TxKind.sent,
+      status: TxStatus.awaitingRecipient,
+      createdAtUnix: 1790000000,
+      blockHeight: block,
+      amountDebited: BigInt.from(100000000),
+      transport: 'file',
+      epic1Via: Epic1Via.inPerson,
+      flow: flow,
+      undelivered: undelivered,
+      issuerPosted: posted,
+    );
+
+    // r3 (1d7885c29): the requester's report is a label only; the lookup goes on until the
+    // node takes the payment.
+    test("waits for its requester until the node takes it; the requester's report does not stop it", () {
+      expect(waitsForRequester(row()), isTrue);
+      expect(waitsForRequester(row(posted: true)), isTrue);
+      expect(waitsForRequester(row(undelivered: true)), isFalse);
+      expect(waitsForRequester(row(block: BigInt.from(12))), isFalse);
+      expect(waitsForRequester(row(flow: TxFlow.payment)), isFalse);
+    });
+
+    // A-06: a requester that never posts made every tip check a full refresh, for days.
+    test('the tip check looks in the pool for it only for a while after paying', () {
+      final paid = DateTime.fromMillisecondsSinceEpoch(1790000000 * 1000);
+      expect(looksForRequesterPost(row(), paid.add(const Duration(minutes: 1))), isTrue);
+      expect(looksForRequesterPost(row(), paid.add(requesterPoolWindow)), isFalse);
+      expect(looksForRequesterPost(row(posted: true), paid), isTrue, reason: "the requester's word does not stop the lookup");
+    });
+
+    test("the requester's report is a label: the phase follows the core's entry", () {
+      expect(txPhase(row(), BigInt.from(10)), TxPhase.waitingRecipient);
+      expect(txPhase(row(posted: true), BigInt.from(10)), TxPhase.waitingRecipient);
+      expect(txStatusLabel(_l, row(posted: true), BigInt.from(10)), _l.txStatusRequesterPosted);
     });
   });
 }

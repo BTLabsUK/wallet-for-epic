@@ -45,6 +45,8 @@ void main() {
     'Files & logs': {l.deskSetSecFiles},
     'Confirmations': {l.deskSetAdvConfirmations},
     'Transactions': {l.settingsSectionTransactions, l.deskSetFrameTransactions},
+    'Payments': {l.phoneSettingsPayments},
+    'Sending': {l.deskSetTxSending},
     'Export wallet data': {l.settingsExportHistory, l.deskSetBackupExportTitle},
     'Recheck balance': {l.settingsRescan, l.deskSetFrameRescan},
     'Node': {l.deskSetFrameNode, l.serverNodeTitle},

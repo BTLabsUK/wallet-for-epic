@@ -20,6 +20,7 @@ import '../amount_format.dart' show atomicPerEpic, formatEpic, shownMinDecimals;
 import '../wallet_service.dart';
 import 'merge.dart' show userFieldName;
 import 'meta_store.dart';
+import 'tx_rates.dart';
 
 const String historyFormat = 'wfe-history';
 const int historyPayloadVersion = 2;
@@ -319,9 +320,16 @@ String statusWords(TxEntry tx, BigInt? tip, {int target = confirmationsTarget}) 
 /// `payment_id` the payment's own message (see [paymentId]), `fiat_value` and
 /// `fiat_currency` what the net amount was worth in that currency when this wallet first saw the
 /// payment (see [fiatDecimal]); the last two stay empty for a payment with no price noted.
+/// `rate_currency` is the wallet's display currency at export time (upper case),
+/// `rate_at_tx_time` the price of 1 EPIC in it at the payment's `date` from BT Labs' signed price
+/// history (see [TxRates], [plainDecimal]) and `value_at_tx_time` the net amount at that price
+/// (see [fiatDecimal]). Their names stay the same whatever the currency. With prices off, no
+/// display currency or no price file to be had all three stay empty; a payment the history does
+/// not cover leaves the last two empty.
 const String csvHeader =
     'date,type,status,amount_epic,fee_epic,counterparty,note,slate_id,kernel,block_height,'
-    'label,method,user_fields,payment_id,fiat_value,fiat_currency';
+    'label,method,user_fields,payment_id,fiat_value,fiat_currency,'
+    'rate_currency,rate_at_tx_time,value_at_tx_time';
 
 /// The payment's message as the app shows it: the sender's slate message, else the receiver's
 /// (an invoice's). Empty when it has none. Untrusted text, so control, zero-width and bidi characters are taken
@@ -362,11 +370,14 @@ String methodWord(String? transport) => switch (transport) {
   final other => other,
 };
 
-/// One row per payment, newest first as given.
-String historyCsv(List<TxEntry> txs, BigInt? tip, {int target = confirmationsTarget}) {
+/// One row per payment, newest first as given, with [rates] the past prices of the display
+/// currency (null: the rate columns stay empty).
+String historyCsv(List<TxEntry> txs, BigInt? tip, {int target = confirmationsTarget, TxRates? rates}) {
   final out = StringBuffer('$csvHeader\n');
+  final rateCurrency = rates?.currency.toUpperCase() ?? '';
   for (final tx in txs) {
     final rate = tx.fiatRate;
+    final atTx = rates?.at(tx.timeUnix);
     out
       ..write(
         [
@@ -394,6 +405,9 @@ String historyCsv(List<TxEntry> txs, BigInt? tip, {int target = confirmationsTar
           csvField(paymentId(tx), text: true),
           csvField(rate == null ? '' : fiatDecimal(netAmount(tx), rate.price, rate.currency), text: false),
           csvField(rate == null ? '' : rate.currency.toUpperCase(), text: false),
+          csvField(rateCurrency, text: false),
+          csvField(atTx == null ? '' : plainDecimal(atTx), text: false),
+          csvField(atTx == null ? '' : fiatDecimal(netAmount(tx), atTx, rates!.currency), text: false),
         ].join(','),
       )
       ..write('\n');

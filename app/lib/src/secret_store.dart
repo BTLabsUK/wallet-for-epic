@@ -60,7 +60,8 @@ class PlatformKeyWrap implements KeyWrap {
 }
 
 /// Biometric storage. [read] and [write] show the system prompt and throw
-/// [BiometricCancelled] when the user dismisses it or the check fails.
+/// [BiometricCancelled] when the user dismisses it or the check fails. [read] throws
+/// [BiometricsChanged] once the fingerprints or faces changed and the copy is gone.
 abstract interface class BiometricStore {
   /// True when the device has strong biometrics enrolled and this platform supports them.
   Future<bool> isAvailable();
@@ -117,9 +118,28 @@ class PlatformSecretStore implements SecretStore {
 typedef BiometricPromptText = ({String title, String subtitle, String usePin});
 
 class PlatformBiometricStore implements BiometricStore {
-  PlatformBiometricStore();
+  /// [secrets] keeps which namespace is current ([namespaceKey]); without it, the first one.
+  PlatformBiometricStore([this._secrets]);
 
+  final SecretStore? _secrets;
   final LocalAuthentication _auth = LocalAuthentication();
+
+  /// The main store's entry naming the current namespace's number. A new enrollment
+  /// invalidates the namespace's Keystore key for good, and the plugin keeps a namespace it
+  /// opened for the rest of the process, so the store moves to the next number instead.
+  static const String namespaceKey = 'app.biometric_namespace';
+
+  int? _namespace;
+
+  Future<int> _currentNamespace() async =>
+      _namespace ??= int.tryParse(await _secrets?.read(namespaceKey) ?? '') ?? 0;
+
+  Future<void> _nextNamespace() async {
+    final next = await _currentNamespace() + 1;
+    await _secrets?.write(namespaceKey, '$next');
+    _namespace = next;
+    logInfo('biometrics', 'key invalidated; namespace $next');
+  }
 
   /// What the next prompt says. `WalletApp` sets it from the app's language; until then the
   /// English below, the same as in [_storage].
@@ -129,13 +149,41 @@ class PlatformBiometricStore implements BiometricStore {
     usePin: 'Use PIN',
   );
 
-  /// [_storage]'s Android options with [prompt]'s words. copyWith keeps every other option, so
-  /// the namespace and the Keystore key stay the same.
-  AndroidOptions get _promptOptions => _storage.aOptions.copyWith(
-    biometricPromptTitle: prompt.title,
-    biometricPromptSubtitle: prompt.subtitle,
-    biometricPromptNegativeButton: prompt.usePin,
-  );
+  /// [_storage]'s Android options in the current namespace, with [prompt]'s words. copyWith
+  /// keeps every other option.
+  Future<AndroidOptions> _promptOptions() async {
+    final n = await _currentNamespace();
+    return _storage.aOptions.copyWith(
+      storageNamespace: n == 0 ? 'wfe_biometric' : 'wfe_biometric_$n',
+      biometricPromptTitle: prompt.title,
+      biometricPromptSubtitle: prompt.subtitle,
+      biometricPromptNegativeButton: prompt.usePin,
+    );
+  }
+
+  /// The Keystore key was invalidated by a new enrollment. flutter_secure_storage 11.2.0 sends
+  /// KeyPermanentlyInvalidatedException's stack trace as the details: as the error itself when
+  /// the namespace was already open in this process, as the cause of "Key mismatch after
+  /// algorithm change (Invalid key, …)" when this call opened it.
+  static bool _invalidated(PlatformException e) =>
+      '${e.details}'.contains('KeyPermanentlyInvalidatedException');
+
+  /// A namespace's first call: the plugin takes a namespace with no saved algorithm for one
+  /// made by its old RSA default and, as resetOnError is off, refuses it. It has saved the
+  /// algorithm by then, so the same call again goes through.
+  static bool _newNamespace(PlatformException e) =>
+      (e.message ?? '').contains('Key mismatch after algorithm change (Algorithm changed detected)');
+
+  /// [call] in the current namespace, once more after [_newNamespace].
+  Future<T> _call<T>(Future<T> Function(AndroidOptions options) call) async {
+    final options = await _promptOptions();
+    try {
+      return await call(options);
+    } on PlatformException catch (e) {
+      if (!_newNamespace(e)) rethrow;
+      return call(options);
+    }
+  }
 
   // A separate namespace keeps this Keystore key apart from the main store. The key requires a
   // Class 3 biometric for every operation. A new enrollment invalidates it; the entry is only a
@@ -148,6 +196,9 @@ class PlatformBiometricStore implements BiometricStore {
       // A recognized face continues on its own instead of waiting for a Confirm tap.
       requireBiometricConfirmation: false,
       storageNamespace: 'wfe_biometric',
+      // As for the main store: an error erases nothing and surfaces. A new enrollment
+      // ([_invalidated]) moves to a new namespace instead.
+      resetOnError: false,
       // The plugin takes a namespace it never saw for one made by its old default (RSA) and
       // migrates it under a prompt whose cancel it never answers: Setup waited for good after
       // "Use PIN". Nothing here is worth migrating: the entry is a copy of the PIN.
@@ -255,26 +306,40 @@ class PlatformBiometricStore implements BiometricStore {
   bool _wroteThisProcess = false;
 
   @override
-  Future<String?> read(String key) => _guard(
-    () => _storage.read(key: key, aOptions: _promptOptions),
-    mustPrompt: _wroteThisProcess,
-  );
+  Future<String?> read(String key) => _guard(() async {
+    try {
+      return await _call((o) => _storage.read(key: key, aOptions: o));
+    } on PlatformException catch (e) {
+      if (!_invalidated(e)) rethrow;
+      await _nextNamespace();
+      throw const BiometricsChanged();
+    }
+  }, mustPrompt: _wroteThisProcess);
 
   @override
   Future<void> write(String key, String value) => _guard(() async {
     // One prompt, the store's own for its key: a "Use PIN" it never answers is told by
     // [_promptAnswer], as for a read. A local_auth prompt before it made turning biometrics on
     // (and creating a wallet with them) ask twice.
-    await _storage.write(key: key, value: value, aOptions: _promptOptions);
+    Future<void> put() => _call((o) => _storage.write(key: key, value: value, aOptions: o));
+    try {
+      await put();
+    } on PlatformException catch (e) {
+      // The key fails before its prompt shows, so the new namespace's write is the only prompt.
+      if (!_invalidated(e)) rethrow;
+      await _nextNamespace();
+      await put();
+    }
     _wroteThisProcess = true;
   });
 
   @override
   Future<void> delete(String key) async {
     try {
-      await _storage.delete(key: key, aOptions: _promptOptions);
-    } on PlatformException {
+      await _storage.delete(key: key, aOptions: await _promptOptions());
+    } on PlatformException catch (e) {
       // Deleting an entry whose key was invalidated can fail; the entry is useless either way.
+      if (_invalidated(e)) await _nextNamespace();
     }
   }
 }
@@ -294,6 +359,10 @@ class MemoryBiometricStore implements BiometricStore {
   Completer<void>? hold;
   final Map<String, String> values = {};
 
+  /// Set: the fingerprints or faces changed. The next [read] finds the copies gone and throws
+  /// [BiometricsChanged], as the platform store does.
+  bool enrollmentChanged = false;
+
   void _prompt() {
     prompts++;
     if (!succeed) throw const BiometricCancelled('dismissed');
@@ -304,6 +373,11 @@ class MemoryBiometricStore implements BiometricStore {
 
   @override
   Future<String?> read(String key) async {
+    if (enrollmentChanged) {
+      enrollmentChanged = false;
+      values.clear();
+      throw const BiometricsChanged();
+    }
     _prompt();
     await hold?.future;
     return values[key];

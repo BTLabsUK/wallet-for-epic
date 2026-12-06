@@ -11,7 +11,8 @@
 /// so payments sent to the old address still arrive.
 ///
 /// Both notifiers run while something listens: `app.dart` keeps them alive beside node
-/// failover and calls [RelaySwitchNotifier.paused] / [RelaySwitchNotifier.resumed].
+/// failover. Both follow [presenceProvider]: they stop when the app leaves the front and start
+/// again on a return.
 library;
 
 import 'dart:async';
@@ -25,6 +26,7 @@ import 'net/tor_switch.dart';
 import 'network.dart';
 import 'network_gate.dart';
 import 'phone_tor.dart';
+import 'presence/presence.dart' show Presence, presenceProvider;
 import 'providers.dart';
 import 'relay_directory.dart' show RelayStatus, relayStatusProvider;
 import 'server_switch.dart';
@@ -117,6 +119,10 @@ class RelaySwitchNotifier extends Notifier<RelaySwitchOffer?> {
     });
     ref.listen(walletStatusProvider.select((s) => s.epicbox), (_, _) => _follow());
     ref.listen(listenerProvider.select((l) => l.lost), (_, _) => _follow());
+    ref.listen(presenceProvider.select((p) => p.presence == Presence.front), (_, front) {
+      if (!front) paused();
+    });
+    ref.listen(presenceProvider.select((p) => p.returned), (_, _) => resumed());
     // A relay already down when the wallet opened counts from now (after the build: the state
     // is not set yet).
     final gen = _build;
@@ -385,12 +391,20 @@ class RelayDrainWatch extends Notifier<void> {
       _next = null;
     });
     if (session == null) return;
+    // In front only: the pass waits while the app is away and runs on the return.
+    ref.listen(presenceProvider.select((p) => p.presence == Presence.front), (_, front) {
+      if (front) return;
+      _next?.cancel();
+      _next = null;
+    });
+    ref.listen(presenceProvider.select((p) => p.returned), (_, _) => unawaited(drain()));
     Future<void>.delayed(Duration.zero, drain);
   }
 
-  /// One pass over the live records, unless one is running.
+  /// One pass over the live records, unless one is running or the app is not in front.
   Future<void> drain() async {
     if (!ref.mounted || _running || _unsupported) return;
+    if (ref.read(presenceProvider).presence != Presence.front) return;
     final session = ref.read(sessionProvider);
     final config = ref.read(walletConfigProvider);
     if (session == null || config == null) return;

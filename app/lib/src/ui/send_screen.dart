@@ -58,6 +58,7 @@ import '../network_gate.dart';
 import '../payment_prefs.dart';
 import '../phone_tor.dart';
 import '../price.dart';
+import 'fiat_amount_field.dart' show AmountPriceBadge;
 import '../providers.dart';
 import '../connection_state.dart' show walletStatusProvider;
 import 'status.dart' show EpicboxState;
@@ -672,8 +673,10 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
 
   double? get _price => ref.read(priceProvider).value;
 
-  String get _currency =>
-      ref.read(appSettingsProvider).value?.fiatCurrency ?? 'usd';
+  String get _currency => ref.read(displayCurrencyProvider).code;
+
+  /// Decimals the typed fiat amount holds: the currency's own.
+  int get _fiatDigits => ref.read(displayCurrencyProvider).digits;
 
   String get _noteText => _note.text.trim();
 
@@ -1217,7 +1220,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       if (price == null || price <= 0) {
         throw LocalizedFormatException((l) => l.sendAmountNoPrice, text);
       }
-      amount = fiatToAtomic(clean, price, text);
+      amount = fiatToAtomic(clean, price, text, digits: _fiatDigits);
     } else {
       amount = parseEpic(clean);
     }
@@ -1358,7 +1361,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     _amount.text = localDecimal(
       context.l10n,
       _fiatEntry
-          ? (amount / atomicPerEpic * price).toStringAsFixed(2)
+          ? (amount / atomicPerEpic * price).toStringAsFixed(_fiatDigits)
           : formatEpic(amount),
     );
   }
@@ -2699,7 +2702,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
   Widget _reviewPage(BuildContext context, List<Widget> body, Widget actions) {
     final l = context.l10n;
     final t = context.tokens;
-    final unit = _fiatEntry ? (ref.watch(appSettingsProvider).value?.fiatCurrency ?? 'usd').toUpperCase() : epicUnit;
+    final unit = _fiatEntry ? ref.watch(displayCurrencyProvider).code.toUpperCase() : epicUnit;
     _header(context, l.sendTo(_toName(l)), avatar: _toAvatar(small: true));
     final canLeave = !_sendFailed && !_busy;
     final height = MediaQuery.sizeOf(context).height;
@@ -3733,8 +3736,8 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     // A digit after Max starts a new amount; it is not added to the maximum.
     final text = _maxUsed ? '' : _amount.text;
     final at = _pointAt(text, l);
-    // EPIC has eight decimals, a currency two; the field never holds more.
-    if (at >= 0 && text.length - at - 1 >= (_fiatEntry ? 2 : 8)) return;
+    // EPIC has eight decimals, a currency its own; the field never holds more.
+    if (at >= 0 && text.length - at - 1 >= (_fiatEntry ? _fiatDigits : 8)) return;
     if (text.length >= 16) return;
     _setAmountText(text == '0' ? digit : text + digit);
   }
@@ -3851,7 +3854,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       nameOf: (tx) => txPartyName(ref, tx),
     );
     final price = ref.watch(priceProvider).value;
-    final currency = ref.watch(appSettingsProvider).value?.fiatCurrency ?? 'usd';
+    final currency = ref.watch(displayCurrencyProvider);
     final amount = _parsedAmount;
     final estimate = _estimate;
     final gate = _gate;
@@ -3912,7 +3915,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
         child: LiveFieldError(_amountError!),
       );
     }
-    final unit = _fiatEntry ? currency.toUpperCase() : epicUnit;
+    final unit = _fiatEntry ? currency.code.toUpperCase() : epicUnit;
     final noteText = _note.text.trim();
     return [
       // `.big`: 44 under the bar (the list's own 14 is part of it).
@@ -3933,7 +3936,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
             swapReachBelow: Kit.hitTarget - 14 - 18,
             onSwap: price != null || _fiatEntry ? _toggleUnit : null,
             // The unit a tap gives, as the field's unit button did before the keypad page.
-            swapTo: _fiatEntry ? epicUnit : currency.toUpperCase(),
+            swapTo: _fiatEntry ? epicUnit : currency.code.toUpperCase(),
             swapId: file ? null : TrustIds.sendSwap,
             semanticsId: file ? null : TrustIds.sendAmount,
           ),
@@ -3964,6 +3967,8 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
         ],
       ),
       ),
+      // The reserved line: the old-price badge while the price is old.
+      if (price != null) const AmountPriceBadge(),
       // `.avail`, 24 under the fiat line (the swap target takes 16 of it, the bar's slot 1).
       SizedBox(height: fiat != null ? 7 : 15),
       if (summary != null)
@@ -4059,7 +4064,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
             if (_busy) return;
             _setAmountText('');
           },
-          onPoint: _keyPoint,
+          onPoint: _fiatEntry && _fiatDigits == 0 ? null : _keyPoint,
           idFor: sendKeyId,
           // The foot has its own 16 on each side: the keys stand 28 from the edge.
           inset: 7,
@@ -4130,8 +4135,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       homeProvider.select((home) => home.value?.summary.spendable),
     );
     final price = ref.watch(priceProvider).value;
-    final currency =
-        ref.watch(appSettingsProvider).value?.fiatCurrency ?? 'usd';
+    final currency = ref.watch(displayCurrencyProvider);
     final to = parseRecipient(_recipient.text);
     final pairing = _toPairing();
     final checks = ref.watch(sendPreflightProvider(_relay));

@@ -15,6 +15,7 @@ import 'help_pairing.dart';
 import 'help_places.dart';
 import 'help_sync.dart';
 import '../../../ui/help/network_modes_diagram.dart';
+import '../../../ui/help/posting_picture.dart';
 import '../../../ui/devices/link_example.dart';
 import '../../../help/help_devices_example.dart' show linkExamplePlace;
 import 'help_topics.dart';
@@ -551,7 +552,22 @@ class _TopicState extends ConsumerState<_Topic> {
                         ),
                         SizedBox(height: Sp.x6),
                       ],
-                      for (final b in t.body) _Block(key: b.anchor.isNotEmpty && b.anchor == widget.anchor ? widget.anchorKey : null, block: b, words: widget.words, style: answer),
+                      for (final (i, b) in t.body.indexed) ...[
+                        _Block(key: b.anchor.isNotEmpty && b.anchor == widget.anchor ? widget.anchorKey : null, block: b, words: widget.words, style: answer),
+                        // Posting: the picture of the two ways after the first paragraph, on the
+                        // way the wallet posts with now.
+                        if (i == 0 && t.id == HelpId.posting) ...[
+                          SelectionContainer.disabled(
+                            child: Consumer(
+                              builder: (context, ref, _) => PostingPicture(
+                                initial: ref.read(deskOutputPrefsProvider).value?.postWay ?? PostWay.stem,
+                                palette: PostingPalette.desk(context.dc),
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: Sp.x4),
+                        ],
+                      ],
                       // The example ends on the page it is about.
                       if (t.id == HelpId.linkExample) _Block(block: HelpBlock.p(linkExamplePlace(deskHelpLanguage(ref))), words: widget.words, style: answer),
                       if (t.devices) ...[SizedBox(height: Sp.x2), const DeskSyncStatus()],

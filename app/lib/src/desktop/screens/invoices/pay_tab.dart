@@ -152,7 +152,7 @@ class _WaitingRow extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Flexible(child: Text(i.label, style: ts.strong, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    Flexible(child: Text(i.nameIn(l), style: ts.strong, maxLines: 1, overflow: TextOverflow.ellipsis)),
                     SizedBox(width: Sp.x1),
                     if (i.pairingId != null)
                       if (ref.watch(deskPairingByIdProvider(i.pairingId!)) case final p?) TrustBadge(p, short: true),
@@ -189,8 +189,8 @@ class _WaitingRow extends ConsumerWidget {
   }
 }
 
-/// A payment the user must settle: Retry for one not delivered, Cancel payment for one the
-/// service withdrew or that never reached the chain.
+/// A payment the user must settle: Retry for one not delivered, View for one the service
+/// withdrew or that never reached the chain (its page has Cancel).
 class _NeedsNotice extends ConsumerWidget {
   const _NeedsNotice({required this.invoice, required this.book, this.selected = false});
 
@@ -205,10 +205,10 @@ class _NeedsNotice extends ConsumerWidget {
     final l = context.l10n;
     final i = invoice;
     final (title, text, tone) = switch (i.state) {
-      PayState.notDelivered => (l.deskInvPayerNotDeliveredTitle(i.label), l.deskInvPayerNotDeliveredText, ETone.risk),
-      PayState.stalled => (l.deskInvPayerStalledTitle(i.label), l.deskInvPayerStalledText, ETone.risk),
-      PayState.withdrawnAfterPay => (l.deskInvPayerWithdrawnTitle(i.label), l.deskInvPayerWithdrawnText, ETone.warn),
-      _ => (l.deskInvPayerPastTtlTitle(i.label), l.deskInvPayerPastTtlText, ETone.warn),
+      PayState.notDelivered => (l.deskInvPayerNotDeliveredTitle(i.nameIn(l)), l.deskInvPayerNotDeliveredText, ETone.risk),
+      PayState.stalled => (l.deskInvPayerStalledTitle(i.nameIn(l)), l.deskInvPayerStalledText, ETone.risk),
+      PayState.withdrawnAfterPay => (l.deskInvPayerWithdrawnTitle(i.nameIn(l)), l.deskInvPayerWithdrawnText, ETone.warn),
+      _ => (l.deskInvPayerPastTtlTitle(i.nameIn(l)), l.deskInvPayerPastTtlText, ETone.warn),
     };
     final notice = ENotice(
       tone: tone,
@@ -220,9 +220,7 @@ class _NeedsNotice extends ConsumerWidget {
           InvButton(label: l.invoiceRetry, kind: EBtnKind.primary, icon: EIcons.refresh, onPressed: () => retryPayment(context, i)),
         if (i.state == PayState.stalled)
           InvButton(label: l.deskTxSendAgain, kind: EBtnKind.primary, icon: EIcons.refresh, onPressed: () => retryPayment(context, i)),
-        // A stalled payment may still be finished by the service: no cancel until its time passed.
-        if (i.state.cancellable)
-          InvButton(label: l.deskInvPayerCancelPayment, width: InvW.md, kind: EBtnKind.danger, onPressed: () => showCancelPaymentDialog(context, i)),
+        // Cancel is on the payment's page (View), one flow for every payment.
         if (i.txId != null)
           InvButton(label: l.deskInvPayerView, kind: EBtnKind.ghost, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.activity, i.txId)),
       ],
@@ -263,7 +261,7 @@ class _PaidRow extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(i.label, style: ts.strong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                Text(i.nameIn(l), style: ts.strong, maxLines: 1, overflow: TextOverflow.ellipsis),
                 Text(
                   line.isEmpty ? l.deskInvPayerNoMessage : line,
                   style: ts.small.copyWith(color: line.isEmpty ? c.faint : c.dim),

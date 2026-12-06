@@ -7,7 +7,7 @@ import 'package:epic_wallet/src/ui/status.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-WalletSummary _summary({bool validated = true, int height = 2499990}) =>
+WalletSummary _summary({bool validated = true, int height = 2499990, int skipped = 0}) =>
     WalletSummary(
       lastConfirmedHeight: BigInt.from(height),
       minimumConfirmations: BigInt.from(3),
@@ -18,6 +18,7 @@ WalletSummary _summary({bool validated = true, int height = 2499990}) =>
       immature: BigInt.zero,
       locked: BigInt.zero,
       validatedWithNode: validated,
+      skippedPayments: skipped,
     );
 
 final NodeTip _tip = NodeTip(
@@ -184,6 +185,18 @@ void main() {
         listener: _connected,
       );
       expect(fresh.node.height, BigInt.from(2500000));
+    });
+
+    test('a refresh that could not check some payments is online and partial', () {
+      final s = walletStatus(
+        tip: AsyncData(_tip),
+        syncing: false,
+        summary: _summary(skipped: 1),
+        listener: _connected,
+      );
+      expect(s.node.state, NodeState.online);
+      expect(s.node.partial, isTrue);
+      expect(walletStatus(tip: AsyncData(_tip), syncing: false, summary: _summary(), listener: _connected).node.partial, isFalse);
     });
 
     test('no answer yet is connecting; a stopped listener has no status', () {

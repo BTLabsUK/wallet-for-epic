@@ -25,6 +25,8 @@ import '../phone_tor.dart';
 import '../tor_pay.dart';
 import '../tor_build.dart';
 import '../price.dart';
+import '../rates/rates_models.dart' show CurrencyCatalog;
+import '../rates/rates_providers.dart' show currencyCatalogProvider;
 import '../pairing_providers.dart' show invoicesShownProvider;
 import '../providers.dart';
 import '../restore_scan.dart' show restoreScanProvider;
@@ -36,8 +38,11 @@ import '../trust_ids.dart';
 import '../updater.dart';
 import '../wallet_service.dart';
 import 'about_phone.dart';
+import 'help/posting_help.dart' show showPostingHelp;
+import 'scan_result_dialog.dart' show showScanResult;
 import 'app_dialog.dart';
 import 'backup_screen.dart';
+import 'currency_picker_screen.dart';
 import 'common.dart';
 import 'confirmations_row.dart';
 import 'epic1/epic1_settings.dart';
@@ -264,17 +269,6 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
 
   // Display.
 
-  Future<void> _pickCurrency(AppSettings s) {
-    final l = context.l10n;
-    return KitPickerSheet.show<String>(
-      context: context,
-      title: l.settingsCurrency,
-      selected: s.fiatCurrency,
-      choices: [for (final c in fiatCurrencies) KitChoice(value: c, title: currencyLabel(l, c), semanticsId: TrustIds.appearanceCurrencyChoiceAt(c))],
-      onSelected: _settings.setFiatCurrency,
-    );
-  }
-
   Future<void> _pickTheme(AppSettings s) {
     final l = context.l10n;
     return KitPickerSheet.show<ThemeMode>(
@@ -424,7 +418,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
 
   Future<void> _rescan() async {
     final chain = ref.read(walletConfigProvider)?.chain;
-    final start = await showAppDialog<BigInt>(
+    final picked = await showAppDialog<RescanPick>(
       context,
       builder: (_) => _RescanDialog(
         datesSupported: chain == Chain.mainnet,
@@ -432,10 +426,14 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
         heights: AdvancedOptions.has(context, AdvancedFeature.recheckFromHeight),
       ),
     );
-    if (start == null || !mounted) return;
-    final ok = await ref.read(scanProvider.notifier).run(startHeight: start);
+    if (picked == null || !mounted) return;
+    final ok = await ref.read(scanProvider.notifier).run(startHeight: picked.start, deleteUnconfirmed: picked.delete);
     if (!mounted) return;
-    if (ok) {
+    if (!ok) return;
+    // A scan from the start reports the open payments; a scan from a height keeps the toast.
+    if (ref.read(scanProvider).result case final result? when result.report != null) {
+      await showScanResult(context, result, deleted: picked.delete);
+    } else {
       _say(context.l10n.settingsRescanFinished, level: NoticeLevel.success);
     }
   }
@@ -536,7 +534,13 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     ),
     SettingsSection.transactions => SettingsPageHelp(
       title: l.phoneSettingsPayments,
-      lines: [l.phoneSettingsPaymentsHelp1, l.phoneSettingsPaymentsHelp2, l.phoneSettingsPaymentsHelp3],
+      lines: [
+        l.phoneSettingsPaymentsHelp1,
+        l.phoneSettingsPaymentsHelp2,
+        l.phoneSettingsPaymentsHelp3,
+        // Set while the page built its rows (`_transactions` runs first).
+        if (_txDefaultsShown) l.postWayHint,
+      ],
       topic: HelpId.methods,
       sheetId: TrustIds.settingsHelpSheet,
       moreId: TrustIds.settingsHelpMore,
@@ -969,8 +973,8 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
   }
 
   /// Payments: how payments are made. The methods Send and Receive offer, one switch each; with
-  /// Advanced › Send options, the defaults a send uses (which outputs it spends and whether its
-  /// change is split); the epic1 switch; the invoice settings.
+  /// Advanced › Send options, the defaults a send uses (which outputs it spends, whether its
+  /// change is split, and how it is posted); the epic1 switch; the invoice settings.
   List<Widget> _transactions(AppLocalizations l) {
     final s = ref.watch(appSettingsProvider).value ?? const AppSettings();
     final payments = s.payments;
@@ -982,7 +986,8 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     final showDefaults = _txDefaultsShown |=
         s.advanced.has(AdvancedFeature.sendOptions) ||
         s.sendStrategy != SelectionStrategy.smallest ||
-        !s.splitChange;
+        !s.splitChange ||
+        s.postWay != PostWay.stem;
     // Link · Tor needs Tor, so where the app has none (and the switch is off) there is nothing
     // to turn on. The phone's Link · HTTP only sends, always: no switch there.
     final showTor = _txTorShown |= torBuilt && (torAvailable || payments.linkTor);
@@ -1086,6 +1091,15 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
               onChanged: _settings.setSplitChange,
               semanticsId: TrustIds.paymentsSplit,
             ),
+            KitRow(
+              key: const ValueKey('tx-post'),
+              size: KitRowSize.settings,
+              title: l.postWayTitle,
+              value: s.postWay == PostWay.stem ? l.postWayStem : l.postWayFluff,
+              chevron: true,
+              semanticsId: TrustIds.paymentsPost,
+              onTap: () => _pickPostWay(s.postWay),
+            ),
           ],
         ),
       ],
@@ -1126,6 +1140,26 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           ),
       ],
       onSelected: _settings.setSendStrategy,
+    );
+  }
+
+  /// How the wallet's node posts a payment: the two choices, each with its line, and a quiet
+  /// button that opens the help with the picture on top of the picker.
+  Future<void> _pickPostWay(PostWay current) {
+    final l = context.l10n;
+    return KitPickerSheet.show<PostWay>(
+      context: context,
+      title: l.postWayTitle,
+      subtitle: l.postWayLine,
+      selected: current,
+      choices: [
+        KitChoice(value: PostWay.stem, title: l.postWayStem, subtitle: l.postWayStemText, subtitleWraps: true, semanticsId: TrustIds.paymentsPostStem),
+        KitChoice(value: PostWay.fluff, title: l.postWayFluff, subtitle: l.postWayFluffText, subtitleWraps: true, semanticsId: TrustIds.paymentsPostFluff),
+      ],
+      onSelected: _settings.setPostWay,
+      helpLabel: l.postWayHelpOpen,
+      helpId: TrustIds.paymentsPostHelp,
+      onHelp: () => showPostingHelp(context, shown: current),
     );
   }
 
@@ -1210,6 +1244,8 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     final s = ref.watch(appSettingsProvider).value ?? const AppSettings();
     // No price source in app-config.toml, or `[online] price` off in settings.toml: no rows.
     final prices = pricesOffered(ref.watch(hostSettingsProvider));
+    final catalog = ref.watch(currencyCatalogProvider).value ?? CurrencyCatalog.empty;
+    final lang = Localizations.localeOf(context).languageCode;
     return [
       KitGroup(
         dividerInset: Kit.dividerInsetPlain,
@@ -1234,10 +1270,12 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
             KitRow(
               size: KitRowSize.settings,
               title: l.settingsCurrency,
-              value: currencyLabel(l, s.fiatCurrency),
+              value: s.showFiat ? currencyLabel(l, catalog, s.fiatCurrency, lang) : l.currencyShowPricesOff,
               chevron: true,
               semanticsId: TrustIds.appearanceCurrency,
-              onTap: s.showFiat ? () => _pickCurrency(s) : null,
+              valueWraps: true,
+              enabled: s.showFiat,
+              onTap: s.showFiat ? () => _push(CurrencyPickerScreen(backLabel: l.settingsSectionDisplay)) : null,
             ),
         ],
       ),
@@ -1274,10 +1312,10 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
   List<Widget> _about(AppLocalizations l) => const [AboutPhoneBody()];
 }
 
-/// `Euro (EUR)`, or the bare code for one the list does not know.
-String currencyLabel(AppLocalizations l, String code) =>
-    fiatCurrencies.contains(code)
-    ? l.settingsCurrencyWithCode(currencyName(l, code), code.toUpperCase())
+/// `Euro (EUR)`, or the bare code for one the catalogue does not know.
+String currencyLabel(AppLocalizations l, CurrencyCatalog catalog, String code, String languageCode) =>
+    catalog.has(code)
+    ? l.settingsCurrencyWithCode(catalog.name(code, languageCode), code.toUpperCase())
     : code.toUpperCase();
 
 /// Plain words for a theme choice.
@@ -1378,12 +1416,23 @@ class LinkTile extends StatelessWidget {
 /// Where a rescan starts: the shared scan-start block (`scan_start.dart`), as on a restore.
 /// Pops the start height, or null when cancelled. On mainnet, at every level, the start
 /// (block 0, the default) or a month, and with [heights] a block height too. A test network: the start, with [heights] a height.
+/// What the Recheck balance dialog started: the start height (none with [delete]) and
+/// Delete unconfirmed.
+typedef RescanPick = ({BigInt? start, bool delete});
+
+/// The Recheck balance dialog's Delete unconfirmed box, for tests.
+const Key rescanDeleteKey = ValueKey('rescan-delete-unconfirmed');
+
+/// The Recheck balance dialog's More options row, for tests.
+const Key rescanMoreKey = ValueKey('rescan-more-options');
+
 class _RescanDialog extends StatefulWidget {
   const _RescanDialog({required this.datesSupported, required this.heights});
 
   final bool datesSupported;
 
-  /// Advanced › Recheck from a height is on: a block height may be typed.
+  /// Advanced › Recheck from a height is on: a block height may be typed. Delete unconfirmed
+  /// is offered at every level, under More options, as on the desktop.
   final bool heights;
 
   @override
@@ -1393,6 +1442,10 @@ class _RescanDialog extends StatefulWidget {
 class _RescanDialogState extends State<_RescanDialog> {
   late final _scanStart = ScanStartController(dates: widget.datesSupported);
 
+  /// Delete unconfirmed: the core then scans the whole chain and refuses any start height
+  /// (lepic-ffi session.rs `scan`), so no start is offered or passed.
+  bool _delete = false;
+
   @override
   void dispose() {
     _scanStart.dispose();
@@ -1401,16 +1454,37 @@ class _RescanDialogState extends State<_RescanDialog> {
 
   // Block 0, not 1, for the start: only a scan from block 0 finishes a restore
   // (restore_scan.dart), and it goes on from where a stopped one of the same start left off.
-  void _start() => Navigator.pop(context, _scanStart.start ?? BigInt.zero);
+  void _start() => Navigator.pop<RescanPick>(context, _delete ? (start: null, delete: true) : (start: _scanStart.start ?? BigInt.zero, delete: false));
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final theme = Theme.of(context);
     return AppDialog(
       title: l.settingsRescanTitle,
       icon: Icons.manage_search,
       description: l.settingsRescanBody,
-      body: ScanStart(controller: _scanStart, heights: widget.heights),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_delete) Text(l.restoreScanningFromStart, style: theme.textTheme.bodyMedium) else ScanStart(controller: _scanStart, heights: widget.heights),
+          const SizedBox(height: 8),
+          ExpansionTile(
+            key: rescanMoreKey,
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: EdgeInsets.zero,
+            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+            shape: const Border(),
+            collapsedShape: const Border(),
+            title: Text(l.settingsRescanMoreOptions, style: theme.textTheme.bodyMedium),
+            children: [
+              DialogCheckRow(key: rescanDeleteKey, value: _delete, onChanged: (v) => setState(() => _delete = v), label: l.deskSetRescanDeleteUnconfirmed),
+              Text(l.deskSetRescanDeleteHint, style: theme.textTheme.bodySmall?.copyWith(color: context.tokens.dim)),
+            ],
+          ),
+        ],
+      ),
       actions: [
         DialogButton.secondary(label: l.commonCancel, onPressed: () => Navigator.pop(context)),
         DialogButton.primary(label: l.settingsRescanButton, onPressed: _start),

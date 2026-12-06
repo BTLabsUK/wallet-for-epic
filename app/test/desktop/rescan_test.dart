@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:epic_wallet/src/desktop/data/api.dart' show DeskWalletApi;
 import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_rescan.dart';
@@ -15,6 +16,8 @@ import 'package:epic_wallet/src/ui/scan_start.dart';
 import 'package:epic_wallet/src/wallet_registry.dart' show WalletRegistry;
 import 'package:epic_wallet/src/wallet_service.dart' as core;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/amount.dart' show epicFor;
+import 'package:epic_wallet/src/models.dart' show CancelOutcome, ScanAction, ScanConflict, ScanKept, ScanReport;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,7 +89,7 @@ void main() {
   // The start month shows as a month and year (localMonthYear).
   setUpAll(initializeDateFormatting);
   /// The start block is the start of the chain (block 0) until a month or a height is picked.
-  Future<void> pump(WidgetTester tester, [MockDeskWallet? api]) async {
+  Future<void> pump(WidgetTester tester, [DeskWalletApi? api]) async {
     tester.view.physicalSize = const Size(1280, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -143,6 +146,80 @@ void main() {
     await run(tester, const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(api.starts, [BigInt.zero, BigInt.from(2800000), BigInt.zero]);
+  });
+
+  testWidgets('Delete unconfirmed scans the whole chain: no start offered or passed', (tester) async {
+    final api = _Starts();
+    await pump(tester, api);
+    await tester.tap(find.byKey(ScanStart.changeKey));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_l.restoreStartByHeight));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(ScanStart.heightKey), '2800000');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('rescan-delete-unconfirmed')));
+    await tester.pumpAndSettle();
+    // The core refuses Delete unconfirmed with any start height, block 0 included.
+    expect(find.byKey(ScanStart.lineKey), findsNothing);
+    expect(find.byKey(ScanStart.changeKey), findsNothing);
+    expect(find.byKey(const ValueKey('rescan-from-start')), findsOneWidget);
+    await tester.tap(find.widgetWithText(EButton, _l.deskSetRescanRecheck));
+    await run(tester, const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(api.starts, [null]);
+    expect(find.text(_l.deskSetRescanFinished), findsOneWidget);
+    // Off again: the typed height is back and passed.
+    await tester.tap(find.byKey(const ValueKey('rescan-delete-unconfirmed')));
+    await tester.pumpAndSettle();
+    expect(find.text(_l.restoreScanningFromBlock('2,800,000')), findsOneWidget);
+    await tester.tap(find.widgetWithText(EButton, _l.deskSetRescanRecheckAgain));
+    await run(tester, const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(api.starts, [null, BigInt.from(2800000)]);
+  });
+
+  testWidgets('the screen over LepicDeskWallet and FakeWalletSession: Delete unconfirmed finishes', (tester) async {
+    final support = (await tester.runAsync(() => Directory.systemTemp.createTemp('desk-rescan-test-')))!;
+    final service = core.FakeWalletService(password: _password);
+    final wallet = LepicDeskWallet(
+      service: service,
+      walletDir: (chain) async {
+        final dir = Directory(WalletRegistry.firstWalletDir(support.path, chain));
+        await dir.create(recursive: true);
+        return dir.path;
+      },
+      secrets: MemorySecretStore(),
+      filesDir: () async => support,
+      nodePoll: const Duration(hours: 1),
+    );
+    await tester.runAsync(() async {
+      await wallet.createWallet(name: 'Main', password: _password);
+      expect(await wallet.unlock(_password), isTrue);
+    });
+    final session = service.session;
+    session.scanEvents = const [
+      core.ScanProgress(message: 'Scanning', percent: 50, finished: false),
+      core.ScanProgress(message: 'Done', percent: 100, finished: true, result: core.ScanResult(found: 4, unlocked: 1, deleted: 2)),
+    ];
+    final before = session.scanStarts.length;
+    await pump(tester, wallet);
+    await tester.tap(find.byKey(const ValueKey('rescan-delete-unconfirmed')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(EButton, _l.deskSetRescanRecheck));
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    expect(session.scanStarts.skip(before), [null], reason: 'no start height with Delete unconfirmed');
+    expect(session.scanDeleteUnconfirmed, isTrue);
+    expect(find.text(_l.deskSetRescanFailed), findsNothing);
+    expect(find.text(_l.deskSetRescanFinished), findsOneWidget);
+    expect(find.text(_l.deskSetRescanDeleted), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async {
+      await wallet.dispose();
+      await support.delete(recursive: true);
+    });
   });
 
   testWidgets('a full scan shows the balance before and after and the counts', (tester) async {
@@ -219,6 +296,149 @@ void main() {
     expect(find.text('The node did not answer.'), findsOneWidget);
     expect(find.widgetWithText(EButton, _l.deskSetRescanRecheckAgain), findsOneWidget);
     expect(find.text(_l.deskSetRescanFinished), findsNothing);
+  });
+
+  group('the report of a scan from the start', () {
+    /// Runs a scan on the mock with [report] (null: the mock's clean report); returns the
+    /// container to read the navigation from.
+    Future<ProviderContainer> scanWith(WidgetTester tester, ScanReport? report, {bool delete = false}) async {
+      final api = MockDeskWallet(delay: const Duration(milliseconds: 10))..scanReport = report;
+      await pump(tester, api);
+      if (delete) {
+        await tester.tap(find.byKey(const ValueKey('rescan-delete-unconfirmed')));
+        await tester.pump();
+      }
+      await tester.tap(find.widgetWithText(EButton, _l.deskSetRescanRecheck));
+      await run(tester, const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.deskSetRescanFinished), findsOneWidget);
+      return ProviderScope.containerOf(tester.element(find.byType(SettingsRescanScreen)));
+    }
+
+    final locks = BigInt.from(320000000);
+    final locksText = epicFor(_l, locks);
+
+    testWidgets('clean: the finished state and the balance on the network, no list', (tester) async {
+      await scanWith(tester, null);
+      expect(find.byKey(const ValueKey('rescan-on-network')), findsOneWidget);
+      expect(find.text(_l.scanOnNetwork(epicFor(_l, BigInt.from(115673215000)))), findsOneWidget);
+      expect(find.text(_l.scanOpenTitle), findsNothing);
+      expect(find.text(_l.scanUndecided), findsNothing);
+    });
+
+    testWidgets('open payments: one row each with title, status and amounts; a row opens the payment', (tester) async {
+      final container = await scanWith(
+        tester,
+        ScanReport(decided: true, onChain: BigInt.from(500000000), conflicts: [
+          ScanConflict(txId: 37, action: ScanAction.listed, locked: locks, change: BigInt.from(10000000)),
+          ScanConflict(txId: 999, action: ScanAction.listed),
+        ]),
+      );
+      expect(find.text(_l.scanOpenTitle), findsOneWidget);
+      expect(find.text('Merchant: Coffee'), findsWidgets);
+      expect(find.text(_l.scanPaymentFallback('999')), findsOneWidget);
+      expect(find.text('Open · counts change ${epicFor(_l, BigInt.from(10000000))} · locks $locksText'), findsOneWidget);
+      expect(find.text('Open'), findsOneWidget, reason: 'a payment holding nothing shows its status alone');
+      await tester.tap(find.byKey(const ValueKey('rescan-open-37')));
+      await tester.pump();
+      final at = container.read(deskNavProvider);
+      expect((at.route, at.arg), (DeskRoute.activity, 37));
+    });
+
+    testWidgets('Delete unconfirmed: what it did with each payment, kept ones with the reason', (tester) async {
+      await scanWith(
+        tester,
+        ScanReport(decided: true, onChain: BigInt.from(500000000), conflicts: [
+          ScanConflict(txId: 38, action: ScanAction.cancelled, cancelled: CancelOutcome.cancelled),
+          ScanConflict(txId: 37, action: ScanAction.spendingBack, locked: locks),
+          ScanConflict(txId: 39, action: ScanAction.confirmed),
+          ScanConflict(txId: 999, action: ScanAction.kept, kept: ScanKept.inPool),
+        ]),
+        delete: true,
+      );
+      expect(find.text(_l.scanStatusCancelled), findsOneWidget);
+      expect(find.text('${_l.scanStatusSpendingBack} · locks $locksText'), findsOneWidget);
+      expect(find.text(_l.scanStatusConfirmed), findsOneWidget);
+      expect(find.text('Kept: the network still has it'), findsOneWidget);
+      expect(find.text(_l.scanUndecided), findsNothing);
+      // A kept row: no "were cancelled" sentence above it (the list says what happened).
+      expect(find.textContaining(_l.deskSetRescanCancelled), findsNothing);
+    });
+
+    testWidgets('Delete unconfirmed that ended one payment and kept one: no sentence, the rows say it', (tester) async {
+      await scanWith(
+        tester,
+        ScanReport(decided: true, onChain: BigInt.from(500000000), conflicts: [
+          ScanConflict(txId: 38, action: ScanAction.cancelled, cancelled: CancelOutcome.cancelled),
+          ScanConflict(txId: 999, action: ScanAction.kept, kept: ScanKept.inPool),
+        ]),
+        delete: true,
+      );
+      expect(find.text(_l.scanStatusCancelled), findsOneWidget);
+      expect(find.text('Kept: the network still has it'), findsOneWidget);
+      expect(find.textContaining(_l.deskSetRescanCancelled), findsNothing);
+      expect(find.textContaining(_l.deskSetRescanNoneFound), findsNothing);
+    });
+
+    testWidgets('Delete unconfirmed that ended every listed payment: the cancelled sentence', (tester) async {
+      await scanWith(
+        tester,
+        ScanReport(decided: true, onChain: BigInt.from(500000000), conflicts: [
+          ScanConflict(txId: 38, action: ScanAction.cancelled, cancelled: CancelOutcome.cancelled),
+        ]),
+        delete: true,
+      );
+      expect(find.textContaining(_l.deskSetRescanCancelled), findsOneWidget);
+    });
+
+    // The sentence follows the report: "none found" only when the list is empty. (The mock
+    // counts one freed output per cancelled row; the phone test covers all kept with counts.)
+    testWidgets('Delete unconfirmed that kept a payment: no "none found" above its row', (tester) async {
+      await scanWith(
+        tester,
+        ScanReport(decided: true, onChain: BigInt.from(500000000), conflicts: [
+          ScanConflict(txId: 999, action: ScanAction.kept, kept: ScanKept.inPool),
+        ]),
+        delete: true,
+      );
+      expect(find.text('Kept: the network still has it'), findsOneWidget);
+      expect(find.textContaining(_l.deskSetRescanUpToDate), findsOneWidget);
+      expect(find.textContaining(_l.deskSetRescanNoneFound), findsNothing);
+      expect(find.textContaining(_l.deskSetRescanCancelled), findsNothing);
+    });
+
+    testWidgets('Delete unconfirmed with nothing open: none found', (tester) async {
+      await scanWith(tester, ScanReport(decided: true, onChain: BigInt.from(500000000)), delete: true);
+      expect(find.textContaining(_l.deskSetRescanNoneFound), findsOneWidget);
+      expect(find.text(_l.scanOpenTitle), findsNothing);
+    });
+
+    testWidgets('undecided: Run the scan again, above the list', (tester) async {
+      await scanWith(
+        tester,
+        ScanReport(decided: false, onChain: BigInt.from(500000000), conflicts: [ScanConflict(txId: 37, action: ScanAction.listed)]),
+      );
+      expect(find.text(_l.scanUndecided), findsOneWidget);
+      expect(tester.getTopLeft(find.text(_l.scanUndecided)).dy, lessThan(tester.getTopLeft(find.text(_l.scanOpenTitle)).dy));
+    });
+
+    testWidgets('a scan from a height has no report: today’s result', (tester) async {
+      final api = MockDeskWallet(delay: const Duration(milliseconds: 10))
+        ..scanReport = ScanReport(decided: true, onChain: BigInt.one, conflicts: [ScanConflict(txId: 37, action: ScanAction.listed)]);
+      await pump(tester, api);
+      await tester.tap(find.byKey(ScanStart.changeKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_l.restoreStartByHeight));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(ScanStart.heightKey), '2800000');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(EButton, _l.deskSetRescanRecheck));
+      await run(tester, const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.deskSetRescanFinished), findsOneWidget);
+      expect(find.byKey(const ValueKey('rescan-on-network')), findsNothing);
+      expect(find.text(_l.scanOpenTitle), findsNothing);
+    });
   });
 
   group('LepicDeskWallet', () {

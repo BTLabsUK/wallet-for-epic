@@ -13,6 +13,7 @@ import '../../../feedback.dart';
 import '../../../last_session.dart';
 import '../../../log.dart';
 import '../../../support_report.dart';
+import '../../../watch_mode.dart' show BlockWait;
 import '../../../ui/feedback_screen.dart' show feedbackCleanContextProvider, feedbackPlatformProvider;
 import '../../app/shell.dart' show deskVersion;
 import '../../data/desk_node.dart' show NodeReportData, deskNodeProvider;
@@ -20,7 +21,6 @@ import '../../data/logs.dart';
 import '../../data/net_mode_view.dart';
 import '../../../network_gate.dart' show NetBlock;
 import '../../widgets/kit.dart';
-import '../../../settings_file/host_settings.dart' show hostSettings, shippedHostSettings;
 
 /// Settings › Help › Report a problem: what happened and the app log
 /// (LEPIC's log ring, redacted at the source; `wfe.log`, cleaned, with Include full details),
@@ -47,8 +47,8 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
   bool _prefilled = false;
   bool _attachLogs = true;
 
-  /// "Include full details": the log's wallet addresses and amounts as they are, so `wfe.log`
-  /// goes rather than LEPIC's ring, which never holds them.
+  /// "Include full details": the app's own log (`wfe.log`) rather than LEPIC's ring. Both are
+  /// cleaned the same way: addresses stay shortened, amounts go as ranges.
   bool _fullDetails = false;
   bool _tried = false;
   bool _busy = false;
@@ -163,7 +163,8 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
       // l10n-ok: the report body sent to the developer stays English
       network: s.account?.network ?? 'Unknown', // l10n-ok
       node: status == null ? 'Unknown' : (Uri.tryParse(status.node.url)?.host ?? '?'), // l10n-ok
-      relay: status?.epicbox.domain ?? 'Unknown', // l10n-ok
+      relay: status == null ? 'Unknown' : '${status.epicbox.domain}:${status.epicbox.port}', // l10n-ok
+      listener: status == null ? null : '${status.epicbox.domain}:${status.epicbox.port}, ${status.epicboxHealth.name}${status.epicboxBlocked ? ', blocked by this network' : ''}${status.epicboxViaTor ? ', via Tor' : ''}', // l10n-ok
       sync: status == null
           ? (s.account == null ? 'Wallet locked' : 'Loading') // l10n-ok
           : [
@@ -172,6 +173,7 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
               'epicbox ${status.epicboxHealth.name}', // l10n-ok
             ].join(', '),
       logLevel: ref.read(logsProvider).label,
+      payments: deskOpenPaymentFacts(s.txs ?? const []),
     );
   }
 
@@ -180,22 +182,16 @@ class _ReportProblemDialogState extends ConsumerState<ReportProblemDialog> {
     final message = _description.text;
     final details = _details();
     final fullDetails = _attachLogs && _fullDetails;
-    // The ring unless Include full details asks for what only `wfe.log` holds.
+    // The ring unless Include full details asks for the app's own log.
     final ring = _attachLogs && !fullDetails ? _ring : null;
     final log = _attachLogs && ring == null ? (_log ?? '') : null;
     final at = _at;
     final context = ref.read(feedbackCleanContextProvider);
     final lastSession = widget.lastSession;
     final node = _attachLogs ? _node : null;
-    // The cleaning keeps the hosts the shipped files name: the other isolate gets a copy of the
-    // settings in use and of the default copy (its own would fall back to the user's).
-    final settings = hostSettings;
-    final shipped = shippedHostSettings;
-    return Isolate.run(() {
-      hostSettings = settings;
-      shippedHostSettings = shipped;
-      return buildFeedbackReport(message: message, details: details, ring: ring, log: log, at: at, ui: 'desktop', context: context, fullDetails: fullDetails, lastSession: lastSession, node: node);
-    });
+    return Isolate.run(
+      () => buildFeedbackReport(message: message, details: details, ring: ring, log: log, at: at, ui: 'desktop', context: context, fullDetails: fullDetails, lastSession: lastSession, node: node),
+    );
   }
 
   bool get _empty => _description.text.trim().isEmpty;
@@ -431,3 +427,35 @@ class _ReportPreviewState extends State<ReportPreview> {
     );
   }
 }
+
+/// The desktop's payments not yet in a block, as [paymentFact] lines for the report.
+List<String> deskOpenPaymentFacts(Iterable<Tx> txs) => [
+  for (final t in txs)
+    if (t.pending && t.height == null)
+      paymentFact(
+        id: t.id,
+        kind: t.direction.name,
+        status: t.state.name,
+        // l10n-ok: the report body sent to the developer stays English
+        flags: [
+          if (t.isInvoice) 'invoice',
+          if (t.checkout != null) 'checkout',
+          if (t.otherWallet) 'other wallet', // l10n-ok
+          if (t.kernel != null) 'finalized',
+          if (t.cancellable) 'cancellable',
+          if (t.notPosted) 'not posted', // l10n-ok
+          if (t.posting) 'posting',
+          if (t.recoverable) 'recoverable',
+          if (t.recovery case final r?) 'recovery ${r.state.name}',
+          if (t.undelivered) 'undelivered',
+          if (t.delivery case final d?) 'delivery ${d.name}',
+          if (t.unanswered) 'unanswered',
+          if (t.senderPosted) 'sender says posted', // l10n-ok
+          if (t.senderCancelled) 'sender cancelled', // l10n-ok
+          if (t.receiverDeclined) 'receiver declined', // l10n-ok
+          if (t.unverified) 'unverified',
+          if (t.blockWait != BlockWait.none) 'block wait ${t.blockWait.name}', // l10n-ok
+        ],
+        post: t.nodePost,
+      ),
+];

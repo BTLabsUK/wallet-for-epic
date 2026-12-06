@@ -98,6 +98,7 @@ class AppLocalizationsZh extends AppLocalizations {
       count,
       locale: localeName,
       other: '最多 $count 位小数',
+      zero: '只能输入整数',
     );
     return '$_temp0';
   }
@@ -243,6 +244,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get txStatusSenderPosted => '发送方称已广播';
+
+  @override
+  String get txStatusRequesterPosted => '请求方称已广播';
 
   @override
   String txStatusConfirming(int count, int target) {
@@ -454,46 +458,194 @@ class AppLocalizationsZh extends AppLocalizations {
   String get languageSystem => '系统';
 
   @override
-  String get currencyUsd => '美元';
+  String get currencySearchHint => '名称或代码';
 
   @override
-  String get currencyEur => '欧元';
+  String get currencyPerEpic => '1 EPIC';
 
   @override
-  String get currencyGbp => '英镑';
+  String get currencyFavourites => '收藏';
 
   @override
-  String get currencyBtc => '比特币';
+  String get currencyPopular => '常用';
 
   @override
-  String get currencyJpy => '日元';
+  String get currencyAll => '全部货币';
 
   @override
-  String get currencyCny => '人民币';
+  String get currencyCrypto => '加密货币';
 
   @override
-  String get currencyCad => '加元';
+  String get currencyMetals => '贵金属';
 
   @override
-  String get currencyAud => '澳元';
+  String currencyFavAdd(String name) {
+    return '将 $name 加入收藏';
+  }
 
   @override
-  String get currencyChf => '瑞士法郎';
+  String currencyFavRemove(String name) {
+    return '将 $name 移出收藏';
+  }
 
   @override
-  String get currencyInr => '印度卢比';
+  String get currencyNoRateNow => '暂无汇率';
 
   @override
-  String get currencyBrl => '巴西雷亚尔';
+  String get currencyNoneFound => '未找到货币';
 
   @override
-  String get currencyKrw => '韩元';
+  String get currencyNoneFoundHint => '按名称或代码搜索。';
 
   @override
-  String get currencyPln => '波兰兹罗提';
+  String get currencyChange => '更改货币';
 
   @override
-  String get currencyTry => '土耳其里拉';
+  String get currencyChoose => '选择货币';
+
+  @override
+  String get currencyFavEdit => '编辑';
+
+  @override
+  String get currencyFavAddRow => '添加收藏';
+
+  @override
+  String currencyRowLabel(String name, String code, String price) {
+    return '$name，$code，1 EPIC = $price';
+  }
+
+  @override
+  String get priceTitle => 'EPIC 价格';
+
+  @override
+  String get priceOpen => '打开 EPIC 价格';
+
+  @override
+  String priceAsOf(String time) {
+    return '截至 $time';
+  }
+
+  @override
+  String priceNotUpdatedSince(String time) {
+    return '自 $time 起未更新';
+  }
+
+  @override
+  String priceNoMarketSince(String time) {
+    return '自 $time 起无市场数据';
+  }
+
+  @override
+  String priceRateFrom(String code, String date) {
+    return '$code 汇率（$date）';
+  }
+
+  @override
+  String get priceLimitedData => '市场数据有限';
+
+  @override
+  String priceLastFrom(String date) {
+    return '最后价格：$date';
+  }
+
+  @override
+  String get priceNoneNow => '暂无价格';
+
+  @override
+  String priceNoRateTitle(String name) {
+    return '$name 暂无汇率';
+  }
+
+  @override
+  String get priceNoRateText => '该货币目前没有汇率。';
+
+  @override
+  String get priceNoneTitle => '尚无价格';
+
+  @override
+  String get priceNoneText => '钱包联网后会加载价格。';
+
+  @override
+  String get priceSeg1d => '1 天';
+
+  @override
+  String get priceSeg7d => '7 天';
+
+  @override
+  String get priceSeg30d => '30 天';
+
+  @override
+  String get priceSeg1y => '1 年';
+
+  @override
+  String get priceSegAll => '全部';
+
+  @override
+  String get priceRange24h => '24 小时';
+
+  @override
+  String get priceRange7d => '7 天';
+
+  @override
+  String get priceRange30d => '30 天';
+
+  @override
+  String get priceRange1y => '1 年';
+
+  @override
+  String get priceRangeAll => '全部时间';
+
+  @override
+  String priceChangeUp(String pct, String range) {
+    return '上涨 $pct，$range';
+  }
+
+  @override
+  String priceChangeDown(String pct, String range) {
+    return '下跌 $pct，$range';
+  }
+
+  @override
+  String get priceBalanceValue => '余额价值';
+
+  @override
+  String get priceHigh => '最高';
+
+  @override
+  String get priceLow => '最低';
+
+  @override
+  String get priceVolume24h => '24 小时成交量';
+
+  @override
+  String get priceMarkets => '市场';
+
+  @override
+  String get priceChartLoading => '正在加载图表';
+
+  @override
+  String get priceChartNone => '图表不可用';
+
+  @override
+  String get priceChartFew => '此区间数据不足';
+
+  @override
+  String priceChartLabel(String range, String low, String high, String now) {
+    return '价格图表，$range。最低 $low，最高 $high，当前 $now。';
+  }
+
+  @override
+  String get priceTryAgain => '重试';
+
+  @override
+  String get pricesInfoTitle => '价格';
+
+  @override
+  String get pricesInfoBody =>
+      '价格由 BT Labs 从交易所和央行收集并签名。钱包会核对签名，并显示所持价格的时间。旧价格会一直保留，直到有更新的价格。\n\n钱包下载一份包含所有货币的列表，因此服务器不知道你选择了哪种货币。图表会请求所选货币的历史数据。';
+
+  @override
+  String get currencyShowPricesOff => '“显示价格”已关闭';
 
   @override
   String txDetailsWaitingTooLong(int days) {
@@ -525,6 +677,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get txDetailsPublished => '已广播到网络。正在等待第一个确认。';
+
+  @override
+  String get txDetailsPosting => '正在广播到网络。节点尚未回复。';
 
   @override
   String get txDetailsWaitingConfirmation => '正在等待网络确认。';
@@ -608,8 +763,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get txDetailsRecoverCoins => '找回币';
 
   @override
-  String txDetailsRecoverCoinsFee(String fee) {
-    return '找回币 · 手续费 $fee';
+  String txDetailsRecoverFee(String fee) {
+    return '网络手续费：$fee';
   }
 
   @override
@@ -666,6 +821,38 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get txDetailsNodeReply => '节点的回复';
+
+  @override
+  String txDetailsNodeAnswer(String answer, int count) {
+    return '$answer · 发送 $count 次';
+  }
+
+  @override
+  String get txDetailsNodeText => '节点的消息';
+
+  @override
+  String get txNodeAccepted => '已接受';
+
+  @override
+  String get txNodeRefused => '已拒绝';
+
+  @override
+  String get txNodeUnreachable => '无法连接';
+
+  @override
+  String get txNodeOnChain => '已在区块中';
+
+  @override
+  String get txNodeSpentInputs => '币已被花费';
+
+  @override
+  String get txStatusNodeBusy => '节点繁忙，正在重试';
+
+  @override
+  String get txDetailsNodeBusy => '节点繁忙，尚未接收这笔付款。钱包会自动重新广播。';
+
+  @override
+  String get txNodeChainUnread => '节点无法读取其链';
 
   @override
   String get txDetailsNextTry => '下次尝试的区块';
@@ -1195,6 +1382,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeSyncNotValidated => '尚未经节点验证，余额可能不是最新的。';
 
   @override
+  String get syncPaymentsSkipped => '部分付款无法核对。钱包会再次尝试。';
+
+  @override
   String get homeSyncUpToDate => '已是最新。';
 
   @override
@@ -1310,7 +1500,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get invoicesEmpty => '没有等待中的账单。你允许的已配对联系人请求付款时，账单会显示在这里，在你批准之前不会付款。';
 
   @override
-  String get invoicesUnnamedService => '未命名的服务';
+  String get invoiceUnknownRequester => '未知请求方';
 
   @override
   String invoiceTimeLeftHours(int hours, int minutes) {
@@ -1390,13 +1580,23 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String invoiceDetailsRepliedHelp(String service) {
-    return '如果 $service 尚未广播这笔付款，请再次发送：不会重复签名。如果一直没有广播，付款时限到期后（付款后约一天）即可取消。';
+  String invoiceDetailsResendHelp(String service) {
+    return '如果 $service 尚未广播，请再次发送这笔付款：不会重复签名。';
   }
 
   @override
   String invoiceDetailsPosted(String service) {
     return '$service 报告已广播这笔付款。网络确认后即完成。';
+  }
+
+  @override
+  String invoiceDetailsOnNetwork(String service) {
+    return '付给 $service 的款项已在网络中。进入区块后即完成。';
+  }
+
+  @override
+  String invoiceDetailsPostedStalled(String service) {
+    return '$service 称已广播这笔付款，但网络中还没有它。';
   }
 
   @override
@@ -1416,9 +1616,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get invoiceNoticeReceived => '有一张账单等待批准。';
-
-  @override
-  String get invoiceNoticePosted => '某个服务报告已广播这笔付款。';
 
   @override
   String get invoiceNoticeWithdrawnPaid => '某个服务撤回了一张你已支付的账单。';
@@ -2560,7 +2757,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsPricesOnNotice =>
-      '价格来自 BT Labs 在 status.btlabs.uk 上保存的 CoinGecko 价格副本，该站点能看到这台设备的 IP 地址。Tor 关闭时，若该副本没有价格，则会询问 CoinGecko，此时 CoinGecko 也能看到该 IP 地址。';
+      '价格来自 BT Labs。钱包下载整份价格列表，因此所选货币只留在这台设备上。';
 
   @override
   String get settingsSectionSecurity => '安全';
@@ -2615,6 +2812,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsRescanButton => '重新核对';
+
+  @override
+  String get settingsRescanMoreOptions => '更多选项';
 
   @override
   String get settingsDeleteWallet => '删除钱包';
@@ -2903,6 +3103,57 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get fileHelpPlay => '播放动画';
+
+  @override
+  String get postWayTitle => '广播付款';
+
+  @override
+  String get postWayStem => '先静默';
+
+  @override
+  String get postWayFluff => '立即';
+
+  @override
+  String get postWayStemText => '先在节点之间逐个传递，再向所有节点公布。可隐藏它从哪个节点发出。确认可能稍慢一些。';
+
+  @override
+  String get postWayFluffText => '立即向所有节点公布。确认可能稍快一些。更容易看出它从哪个节点发出。';
+
+  @override
+  String get postWayLine => '完成的付款如何交给网络。';
+
+  @override
+  String get postWayHint => '完成的付款如何交给网络。“先静默”会先在节点之间逐个传递，再公布；“立即”会马上向所有节点公布。';
+
+  @override
+  String get postWayHelpOpen => '广播如何进行';
+
+  @override
+  String get postWayHelpTitle => '付款如何到达网络';
+
+  @override
+  String get postWayPicShow => '在图中显示';
+
+  @override
+  String get postWayPicStemHops => '静默传递，一次一个节点';
+
+  @override
+  String get postWayPicStemSpread => '然后圈出的节点向所有节点公布它';
+
+  @override
+  String get postWayPicFluffSpread => '钱包的节点立即向所有节点公布它';
+
+  @override
+  String get postWayPicStemStill => '先静默传递，再由圈出的节点公布';
+
+  @override
+  String get postWayPicWallet => '钱包';
+
+  @override
+  String get postWayPicStemA11y => '图示：付款从钱包到达它的节点，依次经过三个节点，最后一个节点向所有节点公布它。';
+
+  @override
+  String get postWayPicFluffA11y => '图示：付款从钱包到达它的节点，该节点立即向所有节点公布它。';
 
   @override
   String get sendStepAmount => '金额';
@@ -4257,11 +4508,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskInvPayDelivered => '等待广播';
 
   @override
-  String deskInvPayPosted(String name) {
-    return '已由 $name 广播';
-  }
-
-  @override
   String get deskInvPayWithdrawnAfterPay => '付款后已撤回';
 
   @override
@@ -4503,9 +4749,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskInvPayerPastTtlText => '其期限已过，网络未见到它。取消它以释放这些币。';
 
   @override
-  String get deskInvPayerCancelPayment => '取消付款';
-
-  @override
   String get deskInvPayerSafetyTitle => '只支付你预期的账单';
 
   @override
@@ -4642,20 +4885,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskInvPayerRetryFailedText => 'Epicbox 服务器无响应。付款仍以签名状态保存在这台电脑上。';
 
   @override
-  String get deskInvPayerCancelTitle => '取消此付款？';
-
-  @override
-  String get deskInvPayerCancelText => '接收方仍可以完成这笔付款。';
-
-  @override
-  String deskInvPayerCancelWho(String amount, String service) {
-    return '$amount EPIC 给 $service';
-  }
-
-  @override
-  String get deskInvPayerKeepPayment => '保留';
-
-  @override
   String get deskInvPayerOnItsWay => '已在途中：无法取消。';
 
   @override
@@ -4665,16 +4894,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskInvPayerCancelled => '付款已取消';
 
   @override
-  String get deskInvPayerCancelledText => '币已退回余额。';
-
-  @override
   String get deskInvPayerDeclined => '账单已拒绝。未支付任何款项。';
-
-  @override
-  String get deskInvPayerSpentText => '这些币正在返回此钱包。';
-
-  @override
-  String get deskInvPayerSpendFailedText => '币暂时无法移回。钱包会在打开期间重试；在此之前这笔付款仍可能完成。';
 
   @override
   String get deskInvPayerLocked => '此账单无法支付：它被锁定到较晚的区块。未支付任何款项。';
@@ -4789,9 +5009,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get torNeeds => '链接 · Tor 需要 Tor。';
 
   @override
-  String get torTurnOn => '开启 Tor';
-
-  @override
   String get torTurnOff => '关闭 Tor';
 
   @override
@@ -4821,12 +5038,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get receiveDirectNeedsTor => '链接 · Tor 需要 Tor。';
-
-  @override
-  String get receiveDirectMeanwhile => '在此期间，请分享 Epicbox 地址。';
-
-  @override
-  String get receiveDirectMeanwhileEpic1 => '在此期间，请分享 epic1 地址。';
 
   @override
   String get walletDefaultName => '钱包';
@@ -5995,16 +6206,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSendMessageHelp => '接收方能看到。';
 
   @override
-  String get deskSendPrivacyOn => '隐私 · Dandelion++ 已开启';
-
-  @override
-  String get deskSendPrivacyOff => '隐私 · Dandelion++ 已关闭';
-
-  @override
-  String get deskSendDandelionText =>
-      '交易在扩散前会先经过几个随机节点，这让它的来源更难追踪。钱包所用的节点仍会收到它。';
-
-  @override
   String get deskSendHintSent => '已发送。';
 
   @override
@@ -6107,15 +6308,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskSendCheckChars => '请将高亮的字符与接收方提供的地址核对。';
-
-  @override
-  String get deskSendFactPrivacy => '隐私';
-
-  @override
-  String get deskSendDandelionOn => 'Dandelion++ 已开启';
-
-  @override
-  String get deskSendDandelionOff => 'Dandelion++ 已关闭';
 
   @override
   String get deskSendFactMessage => '留言';
@@ -10299,7 +10491,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskSetRescanDeleteUnconfirmed => '删除未确认的付款';
 
   @override
-  String get deskSetRescanDeleteHint => '同时取消未确认的付款并解锁这些币。已在途中的付款可能因此失败。';
+  String get deskSetRescanDeleteHint =>
+      '同时取消所有未完成的付款并解锁其币。已广播到网络的付款，需将其币移回本钱包才能取消，这需要支付手续费。';
 
   @override
   String get deskSetRescanScanning => '正在扫描区块链。钱包仍可使用；扫描结束后余额会更新。';
@@ -11151,7 +11344,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get advSendOptionsHint =>
-      '在“设置 › 付款”中显示“发送策略”和“拆分找零”：一笔付款花掉哪些输出，以及找零是否拆分。只要其中一项不是默认值，就保持可见。';
+      '在“设置 › 付款”中显示“发送策略”“拆分找零”和“广播付款”：一笔付款花掉哪些输出、找零是否拆分，以及如何广播。只要其中任一项不是默认值，就保持可见。';
 
   @override
   String get advServerDetails => '服务器详情';
@@ -13072,9 +13265,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get txDetailsCancelWhileReported => '发送方报告已广播期间，无法取消。';
-
-  @override
   String get txDetailsCancelRefusedOnNetwork => '未取消：网络中已有这笔付款。确认后即完成。';
 
   @override
@@ -13544,7 +13734,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reqAnswerWaitingHelp =>
-      '如果对方扫描失败，可以再次出示回复：不会重复付款。如果一直未广播，付款到期后即可取消。';
+      '如果对方扫描失败，可以再次出示回复：不会重复付款。如果一直未广播，可以找回这些币。';
 
   @override
   String get backupFileHolds => '包含此钱包截至目前的付款记录、联系人、账单和设置。';
@@ -13815,9 +14005,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskBarKeyMenu => '打开应用菜单';
-
-  @override
-  String get txDetailsCancelRequestBody => '接收方仍可以完成这笔付款。';
 
   @override
   String get txDetailsCancelNotPostedBody => '这笔付款之后仍可能完成。';
@@ -14171,6 +14358,97 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get errorNotRecoverable => '这笔付款已无法找回，可能已在网络上。';
+
+  @override
+  String get recoverNotNowRequest => '现在无法找回这些币。如果这笔付款未完成，币会在它过期时退回余额。';
+
+  @override
+  String get errorResendRecovered => '这笔付款的币已开始找回，因此不会再次发送。';
+
+  @override
+  String get errorOnChain => '网络中已有这笔付款，且已进入区块。下次刷新后显示为已确认。';
+
+  @override
+  String get errorInPool => '网络中仍有这笔付款，它可能会被确认。请几分钟后重试。';
+
+  @override
+  String get errorNeedsSpendBack => '对方仍可能完成这笔付款。只有将其币转回本钱包才能取消，这需要支付手续费。';
+
+  @override
+  String get errorPoolUnread => '节点没有回复。未做任何更改。';
+
+  @override
+  String get errorNotPosted => '付款已保存，但节点未接受。钱包将在下次刷新时重新广播。';
+
+  @override
+  String get cancelAlreadyCancelled => '这笔付款已经取消。';
+
+  @override
+  String get cancelSpentElsewhere => '付款已取消。其币已在使用同一助记词的另一台设备上花费。';
+
+  @override
+  String scanOnNetwork(String amount) {
+    return '网络上的余额：$amount';
+  }
+
+  @override
+  String get scanUndecided => '未能向节点询问每一笔付款。请重新扫描。';
+
+  @override
+  String get scanOpenTitle => '未确认的付款';
+
+  @override
+  String scanCountsChange(String amount) {
+    return '计入找零 $amount';
+  }
+
+  @override
+  String scanLocks(String amount) {
+    return '锁定 $amount';
+  }
+
+  @override
+  String get scanStatusOpen => '未完成';
+
+  @override
+  String get scanStatusCancelled => '已取消';
+
+  @override
+  String get scanStatusConfirmed => '已确认';
+
+  @override
+  String get scanStatusSpendingBack => '正在移回';
+
+  @override
+  String scanStatusKept(String reason) {
+    return '保留：$reason';
+  }
+
+  @override
+  String get scanKeptInPool => '网络中仍有这笔付款';
+
+  @override
+  String get scanKeptPoolUnread => '节点没有回复';
+
+  @override
+  String get scanKeptNodeUnread => '无法询问节点';
+
+  @override
+  String get scanKeptRecoveryOpen => '正在移回币';
+
+  @override
+  String get scanKeptSpendBackRefused => '节点拒绝了移回';
+
+  @override
+  String get scanKeptSpendBackFailed => '无法移回币';
+
+  @override
+  String get scanKeptChanged => '扫描期间有变化';
+
+  @override
+  String scanPaymentFallback(String id) {
+    return '付款 $id';
+  }
 
   @override
   String get deskErrInputsSpentElsewhere =>
@@ -15248,46 +15526,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get qrScanAimFinished => '请将相机对准另一台设备上的二维码。';
 
   @override
-  String get cancelFeeLine => '需支付正常的网络手续费。';
-
-  @override
-  String get cancelForSure => '彻底取消';
-
-  @override
-  String get cancelStopWaitingLine => '免费。这笔付款仍可能完成。';
-
-  @override
-  String get cancelMoveBack => '把币转回';
-
-  @override
-  String cancelMoveBackFee(String fee) {
-    return '把币转回 · 手续费 $fee';
-  }
-
-  @override
-  String get cancelUnlockOpen => '解锁币，付款保持未结';
-
-  @override
-  String get cancelCompareMoveBack => '把币转回：确定，需支付网络手续费。';
-
-  @override
-  String get cancelCompareUnlock => '解锁币：免费，这笔付款仍可能完成。';
-
-  @override
-  String get cancelStoppedWaitingTitle => '已不再等待';
-
-  @override
   String get cancelStoppedWaitingText => '这些币可以再次使用。这笔付款仍可能完成；如果完成，会显示为已付款。';
 
   @override
-  String get txDetailsStoppedWaiting =>
-      '已不再等待。这些币可以再次使用。这笔付款仍可能完成；如果完成，会显示为已付款。';
-
-  @override
   String get errorPaymentCancelledCoinsMoved => '这笔付款已取消，它的币已被移走。它无法再完成。';
-
-  @override
-  String get errorPaymentAlreadyWentThrough => '无法把币移回：这笔付款本身已经完成。它显示为已付款。';
 
   @override
   String get errorPinKeyLost =>
@@ -15295,6 +15537,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get errorKeystoreRefused => '设备未提供钱包密钥。请先用设备自身的 PIN 码或指纹解锁设备，然后重试。';
+
+  @override
+  String get errorBiometricsChanged => '此设备上的指纹或面容已更改。生物识别解锁已关闭，你可以在“设置”中重新开启。';
 
   @override
   String get unlockTryAgain => '重试';
@@ -15469,7 +15714,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskSetReportFullDetailsInfo =>
-      '地址和金额将完整发送而不是缩短。助记词、密钥和密码会先被移除；发送前请检查预览。';
+      '发送应用的完整日志，而不是较短的日志。地址仍会缩短，金额以范围显示；助记词、密钥和密码会被移除。发送前请检查预览。';
 
   @override
   String get deskOutNoteWaitingRecipient => '等待接收方';
@@ -18318,7 +18563,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get phoneSettingsAdvTechnicalLine => '付款的内核、Slate ID 和区块高度';
 
   @override
-  String get phoneSettingsAdvSendLine => '选择一笔付款花费哪些币';
+  String get phoneSettingsAdvSendLine => '选择一笔付款花费哪些币，以及如何广播';
 
   @override
   String get phoneSettingsAdvServersLine => '在服务器列表中显示主机、延迟和区块高度';
@@ -20157,22 +20402,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskCoRefusedTitle => '付款被拒绝';
 
   @override
-  String get deskCoRefusedFinalized => '商店已为此订单接受了另一个回复。你的付款已取消。未付款。';
+  String get deskCoRefusedFinalized => '商店已为此订单接受了另一个回复。';
 
   @override
-  String get deskCoRefusedExpired => '商店收到回复前请求已过期。你的付款已取消。未付款。';
+  String get deskCoRefusedExpired => '商店收到回复前请求已过期。';
 
   @override
-  String get deskCoRefusedSpent => '这笔付款的币已在别处花掉。你的付款已取消。未付款。';
+  String get deskCoRefusedSpent => '这笔付款的币已在别处花掉。';
 
   @override
-  String get deskCoRefusedBad => '商店无法使用此回复。你的付款已取消。未付款。';
+  String get deskCoRefusedBad => '商店无法使用此回复。';
 
   @override
-  String get deskCoRefusedOther => '商店拒绝了这笔付款。你的付款已取消。未付款。';
+  String get deskCoRefusedOther => '商店拒绝了这笔付款。';
 
   @override
-  String get deskCoCancelFailed => '钱包无法取消这笔付款。请在“活动”中取消，以释放你的资金。';
+  String get deskCoCancelFailed =>
+      '钱包无法找回这些币。请在“活动”中尝试“找回币”，或等待：付款过期时这些币会退回余额。';
 
   @override
   String deskCoPaymentTo(String domain) {
@@ -20218,10 +20464,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskCoCancelled => '你的付款已取消。未付款。';
 
   @override
-  String get deskCoTorOnly => '钱包仅使用 Tor 时无法连接商店。请取消付款，以释放你的资金。';
+  String get deskCoTorOnly =>
+      '钱包仅使用 Tor 时无法连接商店。“找回币”会支付网络手续费，立即释放你的资金；否则资金会在付款过期时退回。';
 
   @override
-  String get deskCoRefusedCancelled => '商店已取消此请求。你的付款已取消。未付款。';
+  String get deskCoRefusedCancelled => '商店已取消此请求。';
 
   @override
   String get phoneHomeShowPrice => '显示 1 EPIC 的价格';
@@ -20390,7 +20637,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sendWaitNotificationText => '接收方钱包回复后，付款即完成。';
 
   @override
-  String get sendWaitNotificationChannel => '等待回复的付款';
+  String get sendWaitNotificationChannel => '等待付款';
+
+  @override
+  String get receiveWatchNotificationTitle => '正在等待付款';
+
+  @override
+  String get receiveWatchNotificationText => '在最多 15 分钟内检查收到的付款。';
+
+  @override
+  String get holdNotificationStop => '停止';
 
   @override
   String get sendWaitingKeepOpen => '正在等待接收方钱包。请保持应用打开，直到对方确认。';
@@ -20400,6 +20656,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get txDetailsAnswerCame => '接收方钱包已回复。付款正在进行，因此无法取消。';
+
+  @override
+  String get txDetailsMailboxNotRead => '无法读取信箱。回复可能仍在其中。';
 
   @override
   String get deskErrInputsReorged => '网络中最近的一个区块被替换了。你的付款会在再次确认后完成，通常只需几分钟。';
@@ -20415,34 +20674,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String phoneChangeAfterAnswerFrom(String name) {
-    return '$name 回复后可用';
-  }
-
-  @override
-  String phoneChangeAmountAfterAnswerFrom(String amount, String name) {
-    return '$amount 在 $name 回复后可用';
-  }
-
-  @override
-  String get phoneChangeAfterAnswer => '收到回复后可用';
-
-  @override
-  String phoneChangeAmountAfterAnswer(String amount) {
-    return '$amount 在收到回复后可用';
-  }
-
-  @override
-  String phoneChangeAfterAnswers(int count) {
-    return '收到 $count 个回复后可用';
-  }
-
-  @override
-  String phoneChangeAmountAfterAnswers(String amount, int count) {
-    return '$amount 在收到 $count 个回复后可用';
-  }
-
-  @override
   String get phoneTxCancelsAtBlock => '取消于区块';
 
   @override
@@ -20454,11 +20685,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String deskOvAvailableIn(String amount, int minutes) {
     return '$amount 约 $minutes 分钟后可用';
-  }
-
-  @override
-  String deskOvAvailableAfterAnswer(String amount) {
-    return '$amount 收到回复后可用';
   }
 
   @override
@@ -20505,4 +20731,135 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get phoneStepRequestShow => '出示账单二维码';
+
+  @override
+  String get deskSetCurrencyHint =>
+      '用于显示价值和 EPIC 价格的货币。收藏的货币排在列表顶部，也显示在 EPIC 价格页上。';
+
+  @override
+  String get deskSetShowPricesHint =>
+      '在金额下方显示所选货币的价值，并在状态栏显示 EPIC 价格。价格由 BT Labs 收集并签名。钱包下载一份包含所有货币的列表。';
+
+  @override
+  String get deskBarNoPrice => '无价格';
+
+  @override
+  String get deskCurKeyMove => '移动';
+
+  @override
+  String get deskCurKeyChoose => '选择';
+
+  @override
+  String get deskCurKeyClose => '关闭';
+
+  @override
+  String get deskPriceKeyRead => '查看图表';
+
+  @override
+  String deskPriceMarkets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个市场',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskCurSearchLabel => '搜索货币';
+
+  @override
+  String get deskSetSynCurrency => '货币, 法币, 钱, 汇率, 美元, 欧元, 英镑, 日元, 人民币, 比特币';
+
+  @override
+  String get deskSetSynShowPrices => '价格, 价值, 汇率, 法币';
+
+  @override
+  String get deskRestoreAddrText => '你的 Epicbox 地址已更改，请在保存它的地方更新。';
+
+  @override
+  String get deskRestoreAddrLink => '查看地址';
+
+  @override
+  String deskOvWaitingAnswer(String amount) {
+    return '$amount 等待回复';
+  }
+
+  @override
+  String deskOvWaitingBlock(String amount) {
+    return '$amount 等待区块';
+  }
+
+  @override
+  String phoneChangeWaitingFor(String name) {
+    return '等待 $name 回复';
+  }
+
+  @override
+  String phoneChangeAmountWaitingFor(String amount, String name) {
+    return '$amount 等待 $name 回复';
+  }
+
+  @override
+  String get phoneChangeWaitingAnswer => '等待回复';
+
+  @override
+  String phoneChangeAmountWaitingAnswer(String amount) {
+    return '$amount 等待回复';
+  }
+
+  @override
+  String phoneChangeWaitingAnswers(int count) {
+    return '等待 $count 个回复';
+  }
+
+  @override
+  String phoneChangeAmountWaitingAnswers(String amount, int count) {
+    return '$amount 等待 $count 个回复';
+  }
+
+  @override
+  String get phoneChangeWaitingBlock => '等待区块';
+
+  @override
+  String phoneChangeAmountWaitingBlock(String amount) {
+    return '$amount 等待区块';
+  }
+
+  @override
+  String deskErrNodeAnswered(String answer) {
+    return '节点的回复：$answer';
+  }
+
+  @override
+  String get deskFinPosting => '正在广播付款';
+
+  @override
+  String get deskFinPostingText => '付款已完成，节点尚未接收。可在“活动”中查看进度。';
+
+  @override
+  String deskInvPaySaysPosted(String name) {
+    return '$name 称已广播';
+  }
+
+  @override
+  String get phoneProgWaitingPost => '等待请求方广播这笔付款';
+
+  @override
+  String phoneProgWaitingPostNamed(String name) {
+    return '等待 $name 广播这笔付款';
+  }
+
+  @override
+  String get deskSetRowPostWayHint => '“先静默”在节点之间逐个传递；“立即”马上公布。';
+
+  @override
+  String get deskSetRowPostWayInfo => '“先静默”可隐藏付款从哪个节点发出。';
+
+  @override
+  String get deskSetSynPostWay =>
+      'dandelion, stem, fluff, broadcast, relay, 隐私, 广播, 传播, 中继';
+
+  @override
+  String get deskCoCoinsBackAtExpiry => '如果不找回，这些币会在付款过期时退回余额。';
 }

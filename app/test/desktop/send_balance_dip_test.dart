@@ -9,7 +9,8 @@ import 'package:epic_wallet/src/desktop/screens/wallet/overview_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
-import 'package:epic_wallet/src/price.dart' show PriceNotifier, fiatChoiceProvider, priceProvider;
+import 'package:epic_wallet/src/price.dart' show PriceNotifier, fiatChoiceProvider, priceProvider, priceStateProvider;
+import 'package:epic_wallet/src/rates/price_state.dart' show PriceFreshness, PriceState;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/widgets.dart' as w;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,6 +63,8 @@ Future<void> _pump(WidgetTester tester, Balance b, Tx tx) async {
       deskApiProvider.overrideWithValue(_Wallet(b, tx)),
       priceProvider.overrideWith(_Price.new),
       fiatChoiceProvider.overrideWith((ref) async => (show: true, currency: 'usd')),
+      // The rates file's state: a current price, so the overview shows the money line.
+      priceStateProvider.overrideWithValue(const PriceState(freshness: PriceFreshness.current, price: 2, currency: 'usd')),
     ],
   );
   addTearDown(container.dispose);

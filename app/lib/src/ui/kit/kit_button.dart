@@ -55,8 +55,9 @@ class KitButton extends StatelessWidget {
   /// and the button does not react.
   final bool busy;
 
-  /// The button stands straight on the ground, not on a card: its fill goes over a card's
-  /// and is as opaque as one, so the ground's hex does not show through under the label.
+  /// The button stands straight on the ground, not on a card: its fill is as opaque as a
+  /// card's, so the ground's hex does not show through under the label ([kitGroundQuiet]: a
+  /// step above the ground in dark, a card's white panel and hairline in light).
   final bool onGround;
 
   /// At a large text size (1.5 and up) a label may wrap, so it gets room above and below; at the
@@ -82,7 +83,8 @@ class KitButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final off = busy || onPressed == null || kind == KitButtonKind.off;
-    final fill = onGround ? Color.alphaBlend(t.fill, t.group) : t.fill;
+    final ground = onGround ? kitGroundQuiet(context) : null;
+    final fill = ground?.fill ?? t.fill;
     final (Color bg, Color fg) = switch (kind) {
       _ when off => (fill, t.faint),
       KitButtonKind.gold => (t.accent, t.accentInk),
@@ -93,6 +95,8 @@ class KitButton extends StatelessWidget {
     };
     final roomy = _roomy(MediaQuery.textScalerOf(context));
     final radius = small ? Kit.rButtonSmall : Kit.rButton;
+    // The hairline goes round the ground fill only: gold and ghost keep their own look.
+    final edge = bg == fill ? ground?.edge : null;
     final style = (small ? KitType.buttonSmall : KitType.button).copyWith(
       color: fg,
       fontWeight: kind == KitButtonKind.ghost && !off ? FontWeight.w500 : FontWeight.w600,
@@ -121,7 +125,8 @@ class KitButton extends StatelessWidget {
       onTap: off ? null : onPressed,
       child: Material(
         color: bg,
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: edge == null ? BorderRadius.circular(radius) : null,
+        shape: edge == null ? null : RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius), side: BorderSide(color: edge)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: off ? null : onPressed,

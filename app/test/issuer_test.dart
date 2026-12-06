@@ -22,6 +22,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/pin_pad.dart';
+import 'support/presence_fake.dart';
 
 /// A valid fake epicbox address with a key made of [c].
 String addr(String c, {String relay = 'epicbox.epiccash.com'}) =>
@@ -392,7 +393,7 @@ void main() {
   });
 
   group('the app', () {
-    testWidgets('drains the payments address on open and on every resume', (
+    testWidgets('drains the payments address on open; a resume leaves it to the listener', (
       tester,
     ) async {
       final h = _AppHarness();
@@ -414,7 +415,8 @@ void main() {
           await tester.pump();
         }
         await tester.pumpAndSettle();
-        expect(h.session.drainPaymentCalls, round);
+        // Presence resumes the relays, and the listener takes what arrived meanwhile.
+        expect(h.session.drainPaymentCalls, 1, reason: 'round $round');
       }
       // The listener runs beside it.
       expect(h.session.listenerStarts, greaterThan(0));
@@ -458,6 +460,7 @@ class _AppHarness {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
+          ...phonePresence(),
           walletServiceProvider.overrideWithValue(service),
           walletDirProvider.overrideWithValue(
             (chain) async => '/fake/wallets/${chain.name}',

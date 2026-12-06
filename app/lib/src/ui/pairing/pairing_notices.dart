@@ -21,6 +21,7 @@ import '../../l10n.dart';
 import '../../log.dart' show logInfo;
 import '../../pairing_providers.dart';
 import '../../pairing_text.dart';
+import '../../presence/presence.dart' show Presence, presenceProvider;
 import '../../relay_moves.dart' show relayMoveToAsk;
 import '../../providers.dart' show homeProvider, noticeDigestProvider, pendingInvoicesProvider, sessionProvider;
 import '../../settings_file/host_settings.dart' show appConfig;
@@ -124,7 +125,7 @@ class PairingNotices extends ConsumerStatefulWidget {
   ConsumerState<PairingNotices> createState() => _PairingNoticesState();
 }
 
-class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBindingObserver {
+class _PairingNoticesState extends ConsumerState<PairingNotices> {
   /// The tick of the listings an earlier version made (`listing_wind_down.dart`): their drains,
   /// every `epicbox.collect_every_s` (LEPIC reads the mailboxes on its own). Nothing once they
   /// are ended.
@@ -135,7 +136,8 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
 
   Future<void> _windDown() async => ref.read(listingWindDownProvider)?.run();
 
-  /// Every mailbox now, then the old listings, for an open or a resume.
+  /// Every mailbox now, then the old listings, for an open. A return wakes the mailboxes
+  /// through presence (presence/app_parts.dart) and only winds the listings down here.
   Future<void> _open() async {
     final api = ref.read(pairingApiProvider);
     if (api.supported) await api.deliveryWake(open: true);
@@ -158,15 +160,6 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
     _listings!.start();
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _startTick();
-      _open().ignore();
-    } else if (state == AppLifecycleState.paused) {
-      _listings?.stop();
-    }
-  }
 
   /// An incoming pair invite (a tapped link, a scheme open): the confirm sheet, never a
   /// pairing by itself.
@@ -179,7 +172,6 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     unregisterInviteHandler(InviteKind.pair, _pairInvite);
     _listings?.stop();
     super.dispose();
@@ -189,8 +181,15 @@ class _PairingNoticesState extends ConsumerState<PairingNotices> with WidgetsBin
   void initState() {
     super.initState();
     // Home shows once the wallet is open or unlocked: every mailbox, then the tick.
-    WidgetsBinding.instance.addObserver(this);
     registerInviteHandler(InviteKind.pair, _pairInvite);
+    // The listings' tick runs only in front.
+    ref.listenManual(presenceProvider.select((p) => p.presence == Presence.front), (_, front) {
+      if (!front) _listings?.stop();
+    });
+    ref.listenManual(presenceProvider.select((p) => p.returned), (_, _) {
+      _startTick();
+      _windDown().ignore();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _open().ignore();
     });

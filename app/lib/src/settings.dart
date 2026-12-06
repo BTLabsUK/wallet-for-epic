@@ -18,10 +18,10 @@ import 'providers.dart';
 import 'relay_directory.dart' show statusSite;
 import 'settings_file/network_mode_file.dart' show networkModeIn, saveNetworkMode;
 import 'settings_file/settings_providers.dart' show hostSettingsProvider;
-import 'models.dart' show SelectionStrategy;
+import 'models.dart' show PostWay, SelectionStrategy;
 import 'secret_store.dart';
 import 'wallet_backend.dart' show hostIsPhone;
-import 'wallet_service.dart' show Chain, TxEntry, TxSource, TxStatus;
+import 'wallet_service.dart' show Chain, TxEntry, TxSource, TxStatus, applyPostWay;
 
 /// `--dart-define=WFE_WEB_FAKE=true`, the clickable web preview of the phone app: the payment
 /// methods are the phone's, QR is offered although the browser has no camera, and the scan
@@ -133,6 +133,7 @@ class AppSettings {
     this.themeMode = ThemeMode.system,
     this.fiatCurrency = 'usd',
     this.showFiat = true,
+    this.fiatFavourites = const [],
     this.hideBalances = false,
     this.autoLockMinutes = autoLockDefault,
     this.historyExportedAt = const {},
@@ -146,6 +147,7 @@ class AppSettings {
     this.useStatusSite = true,
     this.sendStrategy = SelectionStrategy.smallest,
     this.splitChange = true,
+    this.postWay = PostWay.stem,
     this.hiddenTips = const {},
     this.phoneTourSeen = false,
     this.receiveCode = ReceiveCode.epic1,
@@ -169,6 +171,9 @@ class AppSettings {
   /// Split the change of a send into several outputs when few would be left (Outputs).
   final bool splitChange;
 
+  /// How the wallet's node posts a payment ("Post payments"); read each time it posts.
+  final PostWay postWay;
+
   /// The app's language as a code from `appLanguages` (`de`), or null to follow the system.
   final String? language;
 
@@ -184,6 +189,10 @@ class AppSettings {
 
   /// Fetch and show prices.
   final bool showFiat;
+
+  /// Lower-case codes the user pinned to the top of the currency list, in the order chosen
+  /// (`app.fiat_favourites`, comma-separated).
+  final List<String> fiatFavourites;
 
   /// Show amounts as dots.
   final bool hideBalances;
@@ -224,6 +233,7 @@ class AppSettings {
     ThemeMode? themeMode,
     String? fiatCurrency,
     bool? showFiat,
+    List<String>? fiatFavourites,
     bool? hideBalances,
     int? Function()? autoLockMinutes,
     Map<String, int>? historyExportedAt,
@@ -237,6 +247,7 @@ class AppSettings {
     bool? useStatusSite,
     SelectionStrategy? sendStrategy,
     bool? splitChange,
+    PostWay? postWay,
     Set<String>? hiddenTips,
     bool? phoneTourSeen,
     ReceiveCode? receiveCode,
@@ -244,6 +255,7 @@ class AppSettings {
     themeMode: themeMode ?? this.themeMode,
     fiatCurrency: fiatCurrency ?? this.fiatCurrency,
     showFiat: showFiat ?? this.showFiat,
+    fiatFavourites: fiatFavourites ?? this.fiatFavourites,
     hideBalances: hideBalances ?? this.hideBalances,
     autoLockMinutes: autoLockMinutes != null
         ? autoLockMinutes()
@@ -262,6 +274,7 @@ class AppSettings {
     useStatusSite: useStatusSite ?? this.useStatusSite,
     sendStrategy: sendStrategy ?? this.sendStrategy,
     splitChange: splitChange ?? this.splitChange,
+    postWay: postWay ?? this.postWay,
     hiddenTips: hiddenTips ?? this.hiddenTips,
     phoneTourSeen: phoneTourSeen ?? this.phoneTourSeen,
     receiveCode: receiveCode ?? this.receiveCode,
@@ -289,10 +302,20 @@ final tipsHiddenProvider = Provider<bool>(
   (ref) => ref.watch(appSettingsProvider).value?.tipsHidden ?? false,
 );
 
+/// The codes of a stored `app.fiat_favourites`: lower-case, no blanks, no repeats, in order.
+List<String> decodeFiatFavourites(String? stored) {
+  final seen = <String>{};
+  return [
+    for (final part in (stored ?? '').split(','))
+      if (part.trim().isNotEmpty && seen.add(part.trim().toLowerCase())) part.trim().toLowerCase(),
+  ];
+}
+
 class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
   static const String _themeKey = 'app.theme';
   static const String _currencyKey = 'app.fiat';
   static const String _showFiatKey = 'app.show_fiat';
+  static const String _favouritesKey = 'app.fiat_favourites';
   static const String _hideKey = 'app.hide_balances';
   static const String _autoLockKey = 'app.auto_lock';
   static const String _languageKey = 'app.language';
@@ -304,6 +327,8 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
   static const String _qrMethodKey = 'app.qr_method_seen';
   static const String _strategyKey = 'app.send_strategy';
   static const String _splitChangeKey = 'app.split_change';
+  /// Absent means [PostWay.stem]; added in 26.12, older apps never write it.
+  static const String postWayKey = 'app.post_way';
   static const String tipsHiddenKey = 'app.tips_hidden';
   static const String phoneTourSeenKey = 'app.phone_tour_seen';
   static const String receiveCodeKey = 'app.receive_code';
@@ -337,6 +362,7 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
     final theme = await store.read(_themeKey);
     final currency = await store.read(_currencyKey);
     final showFiat = await store.read(_showFiatKey);
+    final favourites = await store.read(_favouritesKey);
     final hide = await store.read(_hideKey);
     final autoLock = await store.read(_autoLockKey);
     final language = await store.read(_languageKey);
@@ -349,6 +375,7 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
     if (phone) payments = await _migrateQrMethod(store, payments, legacyDirect);
     final strategy = await store.read(_strategyKey);
     final splitChange = await store.read(_splitChangeKey);
+    final postWay = await store.read(postWayKey);
     final tips = await store.read(tipsHiddenKey);
     final tourSeen = await store.read(phoneTourSeenKey);
     final receiveCode = await store.read(receiveCodeKey);
@@ -384,6 +411,7 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
           ? defaults.fiatCurrency
           : currency,
       showFiat: showFiat == null ? defaults.showFiat : showFiat == 'true',
+      fiatFavourites: decodeFiatFavourites(favourites),
       hideBalances: hide == null ? defaults.hideBalances : hide == 'true',
       autoLockMinutes: switch (autoLock) {
         null => defaults.autoLockMinutes,
@@ -422,6 +450,7 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
       splitChange: splitChange == null
           ? defaults.splitChange
           : splitChange == 'true',
+      postWay: postWay == null ? defaults.postWay : PostWay.parse(postWay),
       hiddenTips: _tipIds(tips),
       phoneTourSeen: tourSeen == 'true',
       receiveCode: ReceiveCode.parse(receiveCode),
@@ -492,6 +521,12 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
     );
   }
 
+  /// Pins [codes] (lower-cased, no repeats, no blanks) to the top of the currency list.
+  Future<void> setFiatFavourites(List<String> codes) async {
+    final list = decodeFiatFavourites(codes.join(','));
+    await _put(_favouritesKey, list.join(','), (await _current()).copyWith(fiatFavourites: list));
+  }
+
   Future<void> setShowFiat(bool show) async =>
       _put(_showFiatKey, '$show', (await _current()).copyWith(showFiat: show));
 
@@ -509,6 +544,13 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
     '$on',
     (await _current()).copyWith(splitChange: on),
   );
+
+  /// "Post payments" changed: stored, then handed to the open wallet session, which posts the
+  /// next payment that way ([SessionNotifier] hands it over when a session opens).
+  Future<void> setPostWay(PostWay way) async {
+    await _put(postWayKey, way.name, (await _current()).copyWith(postWay: way));
+    await applyPostWay(ref.read(sessionProvider), way);
+  }
 
   /// The Advanced page: one feature switch or the network mode changed.
   /// A new network mode applies at once ([NetGate], [networkModeProvider]) and goes to

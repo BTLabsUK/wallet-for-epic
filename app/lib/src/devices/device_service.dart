@@ -716,7 +716,7 @@ class DeviceService {
         await host.cancelTransaction(r.id!);
         logInfo('devices', 'an answer the payer settled with the linked device was dropped');
       } on WalletError catch (e) {
-        if (e.kind == WalletErrorKind.invalidArgument) {
+        if (e.kind == WalletErrorKind.onChain || e.kind == WalletErrorKind.inPool) {
           logInfo('devices', 'the network has this answer: left to confirm');
         } else {
           logWarn('devices', 'dropping an answer failed: ${e.kind.name}');

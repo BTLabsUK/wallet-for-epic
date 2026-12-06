@@ -27,7 +27,7 @@ wallets, scans the chain through an Epic node, and sends and receives with the s
 `epic-wallet`.
 
 > **Status: released.** See the release notes for known issues. Released as calendar versions (26.11.x) for Android, Linux and
-> Windows. The macOS build (Apple silicon) and the iOS build are a preview.
+> Windows. The macOS build (Apple silicon) is a preview. iOS is on the App Store (BT Wallet).
 
 ## Download
 
@@ -128,14 +128,14 @@ pwsh -NoProfile -File app\tool\build_windows.ps1            # a portable folder 
 pwsh -NoProfile -File app\tool\build_windows_release.ps1    # the Inno Setup installer (needs Inno Setup 6)
 ```
 
-### macOS and iOS (preview)
+### macOS (preview) and iOS
 
 ```bash
 tools/build-apple.sh           # doctor, sources, LEPIC for the Apple targets, the .app and .dmg, the Simulator app
 tools/build-apple.sh help      # every step and setting
 ```
 
-No Apple account is needed: the macOS app is signed ad hoc, and the iOS `.ipa` is unsigned.
+No Apple account is needed: the macOS app is signed ad hoc, and the iOS `.ipa` is unsigned. The App Store build is signed and released separately.
 
 ### Without Tor
 

@@ -12,7 +12,7 @@ import 'package:epic_wallet/src/wallet_service.dart' as core;
 import 'package:flutter_test/flutter_test.dart';
 
 /// A send LEPIC finalized: [posting] while its post may run, [repostable] once it failed.
-core.TxEntry _finalized({bool posting = false, bool repostable = false}) => core.TxEntry(
+core.TxEntry _finalized({bool posting = false, bool repostable = false, core.TxNodePost? nodePost}) => core.TxEntry(
   key: 'l:7',
   id: 7,
   slateId: 'f0e1d2c3-b4a5-4697-8879-9f3a7c21a0b1',
@@ -35,6 +35,7 @@ core.TxEntry _finalized({bool posting = false, bool repostable = false}) => core
   repostable: repostable,
   posting: posting,
   recoverable: false,
+  nodePost: nodePost,
 );
 
 void main() {
@@ -45,6 +46,7 @@ void main() {
     final t = desk(_finalized(posting: true));
     expect(t.notPosted, isFalse);
     expect(t.posting, isTrue);
+    expect(t.onNetwork, isFalse, reason: 'the node has not answered: not Posted (A-17)');
     expect(statusOf(l, t), (l.postFinishedPosting, ETone.info));
     expect(payStatusWithMailbox(l, t, null).$1, l.postFinishedPosting);
     final steps = payStepList(l, t, name: 'Bob');
@@ -59,11 +61,20 @@ void main() {
     ];
     expect(words, isNot(contains(l.deskTxStatusNotPosted)));
     expect(words.last, l.deskTxStatusWaitingBlock);
+    expect(desk(_finalized()).onNetwork, isTrue);
   });
 
   test('a post that really failed still reads Not posted', () {
     final t = desk(_finalized(repostable: true));
     expect(t.notPosted, isTrue);
+    expect(t.onNetwork, isFalse);
     expect(statusOf(l, t), (l.deskTxStatusNotPosted, ETone.warn));
+  });
+
+  test('a node with a full pool reads busy, the wallet trying again, never Not posted', () {
+    const busy = (attempts: 1, last: core.NodePostResult.busy, answer: core.NodePostAnswer.overCapacity, reason: null, lastAtUnix: 1790000600, nextHeight: 2500120, accepted: false);
+    final t = desk(_finalized(repostable: true, nodePost: busy));
+    expect(t.notPosted, isTrue);
+    expect(statusOf(l, t), (l.txStatusNodeBusy, ETone.info));
   });
 }

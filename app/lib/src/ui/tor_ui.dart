@@ -129,7 +129,7 @@ class TorStateLine extends ConsumerWidget {
     final t = context.tokens;
     final theme = Theme.of(context);
     final tor = ref.watch(phoneTorProvider);
-    final state = phoneTorState(tor);
+    final state = phoneTorRunState(tor);
     final status = torStatusOf(l, t, tor);
     // Starting, on and ready say it in the state word; a failure says why.
     final why = status.retry ? status.text : null;

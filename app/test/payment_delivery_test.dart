@@ -43,6 +43,12 @@ TxEntry _linkSend(String slateId, {TxDelivery delivery = TxDelivery.uncertain}) 
   delivery: delivery,
 );
 
+/// The node refused the latest of two posts of a finished send.
+const TxNodePost _refusedPost = (attempts: 2, last: NodePostResult.refused, answer: NodePostAnswer.refused, reason: 'Transaction pool full', lastAtUnix: 1790000600, nextHeight: 2500120, accepted: false);
+
+/// The node took the only post of a finished send; LEPIC posts it again after some blocks.
+const TxNodePost _acceptedPost = (attempts: 1, last: NodePostResult.accepted, answer: NodePostAnswer.accepted, reason: null, lastAtUnix: 1790000600, nextHeight: 2500130, accepted: true);
+
 /// A finished send the node refused: its reply and the block of the next post.
 TxEntry _refused() => fakeTx(
   id: 6,
@@ -56,7 +62,23 @@ TxEntry _refused() => fakeTx(
   transport: 'epicbox',
   finalizedAtUnix: _at(_now.subtract(const Duration(hours: 2))),
   repostable: true,
-  nodePost: (reason: 'Transaction pool full', nextHeight: 2500120),
+  nodePost: _refusedPost,
+);
+
+/// A finished send the node accepted, not yet in a block.
+TxEntry _posted() => fakeTx(
+  id: 8,
+  slateId: 'posted-1',
+  kind: TxKind.sent,
+  status: TxStatus.awaitingConfirmation,
+  createdAtUnix: _at(_now.subtract(const Duration(hours: 3))),
+  amountDebited: BigInt.from(150000000),
+  fee: BigInt.from(600000),
+  counterparty: 'esService@epicbox.epiccash.com',
+  transport: 'epicbox',
+  finalizedAtUnix: _at(_now.subtract(const Duration(hours: 2))),
+  kernelExcess: '08ab',
+  nodePost: _acceptedPost,
 );
 
 /// A send to a link (ADR 0072) its recipient declined, with a note when [note] is set.
@@ -189,8 +211,58 @@ void main() {
 
     testWidgets('the node refused it: its reply and the block of the next post', (tester) async {
       await _phone(tester, FakeWalletSession(transactions: [_refused()]), 's:refused-1');
-      expect(tester.widget<KitKvRow>(find.byKey(txNodeReplyKey)).value, 'Transaction pool full');
+      expect(tester.widget<KitKvRow>(find.byKey(txNodeReplyKey)).value, '${_l.txNodeRefused} · 2 posts');
       expect(tester.widget<KitKvRow>(find.byKey(txNextTryKey)).value, '2,500,120');
+    });
+
+    testWidgets('the node\'s own text: only under Technical details', (tester) async {
+      await _phone(tester, FakeWalletSession(transactions: [_refused()]), 's:refused-1');
+      expect(find.byKey(txNodeTextKey), findsNothing);
+      expect(find.text('Transaction pool full', findRichText: true), findsNothing);
+      // More, then Technical details: it lists no coins, so the row is the page's.
+      await tester.ensureVisible(find.byKey(txDetailsMoreKey));
+      await tester.tap(find.byKey(txDetailsMoreKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(txNodeTextKey), findsNothing);
+      await tester.ensureVisible(find.byKey(txDetailsTechnicalKey));
+      await tester.tap(find.byKey(txDetailsTechnicalKey));
+      await tester.pumpAndSettle();
+      expect(tester.widget<KitKvRow>(find.byKey(txNodeTextKey)).value, 'Transaction pool full');
+    });
+
+    testWidgets('cancelled: the node\'s answer stays on the page', (tester) async {
+      final tx = _refused();
+      await _phone(tester, FakeWalletSession(transactions: [fakeTx(id: tx.id, slateId: tx.slateId, kind: tx.kind, status: TxStatus.cancelled, createdAtUnix: tx.createdAtUnix, amountDebited: tx.amountDebited, fee: tx.fee, finalizedAtUnix: tx.finalizedAtUnix, nodePost: _refusedPost)]), 's:refused-1');
+      expect(tester.widget<KitKvRow>(find.byKey(txNodeReplyKey)).value, '${_l.txNodeRefused} · 2 posts');
+    });
+
+    testWidgets('posted: the node\'s answer and the posts, no next post', (tester) async {
+      await _phone(tester, FakeWalletSession(transactions: [_posted()]), 's:posted-1');
+      expect(tester.widget<KitKvRow>(find.byKey(txNodeReplyKey)).value, 'Accepted · 1 post');
+      expect(find.byKey(txNextTryKey), findsNothing);
+    });
+
+    for (final (answer, word) in [
+      (NodePostAnswer.alreadyOnChain, _l.txNodeOnChain),
+      (NodePostAnswer.spentInputs, _l.txNodeSpentInputs),
+      (NodePostAnswer.overCapacity, _l.txStatusNodeBusy),
+      (NodePostAnswer.chainUnread, _l.txNodeChainUnread),
+    ]) {
+      testWidgets('the node answered ${answer.name}: its class in words, never its raw text', (tester) async {
+        final tx = _refused();
+        final post = (attempts: 2, last: NodePostResult.refused, answer: answer, reason: 'raw node text', lastAtUnix: 1790000600, nextHeight: 2500120, accepted: false);
+        await _phone(tester, FakeWalletSession(transactions: [fakeTx(id: tx.id, slateId: tx.slateId, kind: tx.kind, status: tx.status, createdAtUnix: tx.createdAtUnix, amountDebited: tx.amountDebited, fee: tx.fee, finalizedAtUnix: tx.finalizedAtUnix, repostable: true, nodePost: post)]), 's:refused-1');
+        expect(tester.widget<KitKvRow>(find.byKey(txNodeReplyKey)).value, '$word · 2 posts');
+      });
+    }
+
+    testWidgets('finalized and still posting: Posting, never Posted to the network (A-17)', (tester) async {
+      final tx = _posted();
+      await _phone(tester, FakeWalletSession(transactions: [fakeTx(id: tx.id, slateId: tx.slateId, kind: tx.kind, status: tx.status, createdAtUnix: tx.createdAtUnix, amountDebited: tx.amountDebited, fee: tx.fee, counterparty: tx.counterparty, transport: tx.transport, finalizedAtUnix: tx.finalizedAtUnix, kernelExcess: '08ab', posting: true)]), 's:posted-1');
+      // The phone's steps carry it: the network step reads Posting, never In the network.
+      expect(find.text(_l.phoneProgPosting), findsOneWidget);
+      expect(find.text(_l.phoneProgInNetwork), findsNothing);
+      expect(find.text(_l.txDetailsPublished), findsNothing);
     });
   });
 
@@ -265,14 +337,79 @@ void main() {
           fee: 600000,
           created: _now.subtract(const Duration(hours: 3)),
           notPosted: true,
-          nodePost: (reason: 'Transaction pool full', nextHeight: 2500120),
+          nodePost: _refusedPost,
         ),
       );
-      expect(_deskText(tester, deskTxNodeReplyKey), 'Transaction pool full');
+      expect(_deskText(tester, deskTxNodeReplyKey), '${_l.txNodeRefused} · 2 posts');
       expect(_deskText(tester, deskTxNextTryKey), '2,500,120');
       expect(find.byKey(deskTxDeliveryKey), findsNothing);
+      // The node's own text: only with the technical rows (More).
+      await tester.tap(find.byKey(const ValueKey('tx-more')));
+      await tester.pumpAndSettle();
+      expect(_deskText(tester, deskTxNodeTextKey), 'Transaction pool full');
       await _end(tester);
     });
+
+    testWidgets('cancelled: the node\'s answer stays on the page', (tester) async {
+      await _desk(
+        tester,
+        (_) async => Tx(
+          id: 43,
+          slateId: 'refused-1',
+          direction: TxDirection.sent,
+          state: TxState.cancelled,
+          method: TxMethod.epicbox,
+          amount: 150000000,
+          fee: 600000,
+          created: _now.subtract(const Duration(hours: 3)),
+          nodePost: _refusedPost,
+        ),
+      );
+      expect(_deskText(tester, deskTxNodeReplyKey), '${_l.txNodeRefused} · 2 posts');
+      await _end(tester);
+    });
+
+    testWidgets('posted: the node\'s answer and the posts, no next post', (tester) async {
+      await _desk(
+        tester,
+        (_) async => Tx(
+          id: 44,
+          slateId: 'posted-1',
+          direction: TxDirection.sent,
+          state: TxState.posted,
+          method: TxMethod.epicbox,
+          amount: 150000000,
+          fee: 600000,
+          created: _now.subtract(const Duration(hours: 3)),
+          nodePost: _acceptedPost,
+        ),
+      );
+      expect(_deskText(tester, deskTxNodeReplyKey), 'Accepted · 1 post');
+      expect(find.byKey(deskTxNextTryKey), findsNothing);
+      await _end(tester);
+    });
+
+    for (final (name, posting, line) in [('still posting', true, _l.txDetailsPosting), ('accepted by the node', false, _l.deskTxNowPosted)]) {
+      testWidgets('finalized, $name: ${posting ? 'Posting, never Posted (A-17)' : 'Posted to the network'}', (tester) async {
+        await _desk(
+          tester,
+          (_) async => Tx(
+            id: 45,
+            slateId: 'posting-1',
+            direction: TxDirection.sent,
+            state: TxState.posted,
+            method: TxMethod.epicbox,
+            amount: 150000000,
+            fee: 600000,
+            created: _now.subtract(const Duration(minutes: 1)),
+            posting: posting,
+          ),
+        );
+        expect(find.text(line), findsOneWidget);
+        if (posting) expect(find.text(_l.deskTxNowPosted), findsNothing);
+        await _end(tester);
+      });
+    }
 
     for (final (reason, text) in [
       (CancelReason.expiry, _l.txDetailsCancelledUnanswered),

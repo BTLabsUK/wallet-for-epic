@@ -225,18 +225,22 @@ void main() {
       expect(find.byKey(const ValueKey('rx-other-code')), findsOneWidget);
       expect(find.byKey(const ValueKey('rx-ask-open')), findsNothing);
       expect(find.byKey(const ValueKey('e1-request-in-person')), findsOneWidget);
-      expect(_say(_l.deskE1PaymentLink), findsWidgets);
+      // No link is shown or named before one is asked for: the address is what is handed out.
+      expect(find.byKey(const ValueKey('e1-link-text')), findsNothing);
+      expect(_say(_l.deskE1PaymentLink), findsNothing);
       expect(_wallet.epic1Fake.calls, isNot(contains('makeLink')), reason: 'no link before Ask for an amount');
     });
 
-    testWidgets('the payment link: the address bare, the code the core\'s upper-case text, Copy link the link', (tester) async {
+    testWidgets('the epic1 address: shown and copied bare; only the code holds the link, as the core\'s upper-case text', (tester) async {
       await openReceive(tester);
       final address = tester.widget<EAddress>(find.byKey(const ValueKey('rx-epic1-address'))).address;
       expect(address, startsWith('epic1'));
       final code = e1Code(tester);
-      expect(code.copyText, 'epic:$address');
+      expect(code.copyText, address);
       expect(code.data, 'epic:$address'.toUpperCase());
-      expect(tester.widget<ECopyButton>(find.byKey(const ValueKey('e1-copy-link'))).text, 'epic:$address');
+      final copy = tester.widget<ECopyButton>(find.byKey(const ValueKey('e1-copy-link')));
+      expect(copy.text, address);
+      expect(copy.label, _l.deskTxCopyAddress);
     });
 
     testWidgets('Ask for an amount makes a request link in place; Clear goes back to the payment link', (tester) async {
@@ -254,6 +258,8 @@ void main() {
       final want = 'epic:$address?amount=150000000&message=Lunch';
       expect(e1Code(tester).copyText, want);
       expect(tester.widget<ECopyButton>(find.byKey(const ValueKey('e1-copy-link'))).text, want);
+      expect(tester.widget<ECopyButton>(find.byKey(const ValueKey('e1-copy-link'))).label, _l.deskE1CopyLink);
+      expect(find.byKey(const ValueKey('e1-link-text')), findsOneWidget);
       expect(find.byKey(const ValueKey('e1-link-asks')), findsOneWidget);
       expect(find.text('Lunch'), findsOneWidget);
       expect(_say(_l.deskE1RequestLink), findsWidgets);
@@ -262,7 +268,7 @@ void main() {
 
       await _tap(tester, 'e1-any-amount');
       expect(find.byKey(const ValueKey('e1-link-asks')), findsNothing);
-      expect(e1Code(tester).copyText, 'epic:$address');
+      expect(e1Code(tester).copyText, address);
     });
 
     testWidgets('Ask for an amount: a message the core refuses shows under the message field', (tester) async {

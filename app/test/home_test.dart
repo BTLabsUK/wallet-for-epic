@@ -15,6 +15,7 @@ import 'package:epic_wallet/src/address_notice.dart';
 import 'package:epic_wallet/src/amount.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/price.dart';
+import 'package:epic_wallet/src/rates/rates_models.dart' show Currency, CurrencyKind;
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/feedback.dart' show lastSessionProvider;
 import 'package:epic_wallet/src/last_session_types.dart';
@@ -23,6 +24,7 @@ import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_preflight.dart';
 import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/payment_prefs.dart';
+import 'package:epic_wallet/src/pairing_providers.dart' show pairingNameProvider, pairingSupportedProvider;
 import 'package:epic_wallet/src/ui/kit/kit_button.dart' show KitButton, KitButtonKind;
 import 'package:epic_wallet/src/ui/kit/kit_icons.dart' show KitIcons;
 import 'package:epic_wallet/src/ui/kit/kit_sheet.dart' show KitSheet;
@@ -66,6 +68,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fixed_random.dart';
 import 'support/pin_pad.dart';
 import 'support/send_finders.dart';
 import 'support/tips.dart';
@@ -403,6 +406,7 @@ class _Harness {
           updatePlatformProvider.overrideWithValue(null),
           updateProvider.overrideWith(_FakeUpdates.new),
           priceSourceProvider.overrideWithValue(prices),
+          priceRandomProvider.overrideWithValue(const FixedRandom(0.5)),
           qrScannerProvider.overrideWithValue(scanner),
           historyFilesProvider.overrideWithValue(files),
           clockProvider.overrideWithValue(() => _now),
@@ -610,6 +614,9 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+const _usd = Currency(code: 'usd', kind: CurrencyKind.fiat, digits: 2, symbol: 'US\$', narrow: '\$', flag: 'us', names: {'en': 'US dollar'}, mark: '\$');
+const _btc = Currency(code: 'btc', kind: CurrencyKind.crypto, digits: 8, symbol: 'BTC', narrow: 'BTC', flag: 'crypto-btc', names: {'en': 'Bitcoin'});
+
 void main() {
   // Unit tests below call the date helpers outside a widget tree, where no MaterialApp has
   // loaded the locale data.
@@ -788,8 +795,8 @@ void main() {
     });
 
     test('fiat text groups thousands and keeps satoshis for BTC', () {
-      expect(fiatText(epic(3000), 0.41, 'usd'), '1,230.00\u00a0USD');
-      expect(fiatText(epic(1), 0.00000512, 'btc'), '0.00000512\u00a0BTC');
+      expect(fiatText(epic(3000), 0.41, _usd), '\$1,230.00');
+      expect(fiatText(epic(1), 0.00000512, _btc), '0.00000512\u00a0BTC');
     });
   });
 
@@ -988,7 +995,7 @@ void main() {
 
     group('the value line', () {
       const value = '≈ \$6.75';
-      const price = '1 EPIC = \$0.50';
+      const price = '1 EPIC = \$0.5000';
       final line = find.byKey(fiatValueKey);
       String shown(WidgetTester tester) => tester.widget<Text>(line).data!;
       Finder send() => find.widgetWithText(KitButton, _l.homeSendButton);
@@ -1611,6 +1618,97 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(_l.txDetailsYourMessage), findsNothing);
+    });
+
+    // An invoice paid by QR code or file names no one: the page names the unknown requester,
+    // never an empty name, and its waiting step is the requester's post, not an answer.
+    testWidgets('an invoice paid with no name: the unknown requester, waiting for the post', (tester) async {
+      TxEntry paid(TxStatus status) => fakeTx(
+        id: 8,
+        slateId: 'qr-req',
+        kind: TxKind.sent,
+        status: status,
+        amountDebited: epic(3),
+        fee: epic(0.008),
+        flow: TxFlow.invoice,
+        cancellable: true,
+        // After `invoicePosted`: the requester's word, on the row only.
+        issuerPosted: true,
+        createdAtUnix: _at(_now.subtract(const Duration(minutes: 5))),
+      );
+      final posted = PaidInvoice(slateId: 'qr-req', senderAddress: '', amount: epic(3), status: InvoiceStatus.posted);
+
+      // Not on the network yet: the answer stays offered, the step waits for the post.
+      final waiting = _Harness(transactions: [paid(TxStatus.awaitingRecipient)]);
+      waiting.session.paidInvoicesValue['qr-req'] = posted;
+      await waiting.pump(tester, const TxDetailsScreen(txKey: 's:qr-req'));
+      // The requester's word, by the name the desktop gives it; the QR code's status line is
+      // for the QR code only.
+      expect(find.text(_l.invoiceDetailsPosted(_l.invoiceUnknownRequester)), findsOneWidget);
+      expect(find.text(_l.qrStatusPaidShowing), findsNothing);
+      expect(find.text(_l.reqAnswerWaitingHelp), findsOneWidget);
+      expect(find.text(_l.phoneProgWaitingPost), findsOneWidget);
+      expect(find.text(_l.phoneProgWaitingAnswer), findsNothing);
+      expect(find.textContaining(_l.phoneProgAnswersFile), findsNothing);
+
+      // On the network: the invoice block names the unknown requester, with no Billed by row.
+      final onNetwork = _Harness(transactions: [paid(TxStatus.awaitingConfirmation)]);
+      onNetwork.session.paidInvoicesValue['qr-req'] = posted;
+      // A fresh tree: the first page's ProviderScope would keep the first session.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await onNetwork.pump(tester, const TxDetailsScreen(txKey: 's:qr-req'));
+      expect(find.text(_l.invoiceDetailsOnNetwork(_l.invoiceUnknownRequester)), findsOneWidget);
+      expect(find.text(_l.invoiceDetailsService), findsNothing);
+      expect(find.text(_l.invoiceDetailsOnNetwork('')), findsNothing);
+    });
+
+    // An invoice this wallet paid waits for the requester to post it: its row says so, as the
+    // desktop's does, never Waiting for recipient; the requester's word replaces it.
+    testWidgets("a paid invoice's row names the requester's post", (tester) async {
+      TxEntry paid({bool said = false}) => fakeTx(
+        id: 9,
+        slateId: 'qr-row',
+        kind: TxKind.sent,
+        status: TxStatus.awaitingRecipient,
+        amountDebited: epic(3),
+        fee: epic(0.008),
+        flow: TxFlow.invoice,
+        issuerPosted: said,
+        createdAtUnix: _at(_now.subtract(const Duration(minutes: 5))),
+      );
+      final waiting = paid();
+      await _Harness(transactions: [waiting]).pump(tester, Scaffold(body: PhoneTxRow(tx: waiting)));
+      expect(find.text(_l.deskInvPayDelivered), findsOneWidget);
+      expect(find.textContaining(_l.txStatusWaitingRecipient), findsNothing);
+
+      final said = paid(said: true);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _Harness(transactions: [said]).pump(tester, Scaffold(body: PhoneTxRow(tx: said)));
+      expect(find.text(_l.txStatusRequesterPosted), findsOneWidget);
+      expect(find.text(_l.deskInvPayDelivered), findsNothing);
+
+      // Paid to a paired contact: the row keeps the contact's name.
+      final paired = fakeTx(
+        id: 10,
+        slateId: 'qr-paired',
+        kind: TxKind.sent,
+        status: TxStatus.awaitingRecipient,
+        amountDebited: epic(3),
+        fee: epic(0.008),
+        flow: TxFlow.invoice,
+        pairingId: 'p-anna',
+        createdAtUnix: _at(_now.subtract(const Duration(minutes: 5))),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _Harness(
+        transactions: [paired],
+        extraOverrides: [
+          pairingSupportedProvider.overrideWithValue(true),
+          pairingNameProvider.overrideWith((ref, id) => id == 'p-anna' ? 'Anna' : ''),
+        ],
+      ).pump(tester, Scaffold(body: PhoneTxRow(tx: paired)));
+      expect(find.text(_l.txStatusWaitingFor('Anna')), findsOneWidget);
+      expect(find.text(_l.deskInvPayDelivered), findsNothing);
     });
 
     testWidgets(
@@ -2623,12 +2721,13 @@ void main() {
       expect(find.descendant(of: find.byType(NoticeLane), matching: find.text('Could not send')), findsOneWidget);
       expect(card.left, stays.left);
       expect(card.width, stays.width);
-      expect(card.top, greaterThanOrEqualTo(stays.bottom));
+      // The slot's card and the passing card under it keep the card gap.
+      expect(card.top, stays.bottom + homeCardGap);
       // Never over the logo or the status chip: under the top bar.
       expect(card.top, greaterThan(tester.getRect(find.byKey(homePillKey)).bottom));
       expect(card.top, greaterThan(tester.getRect(find.byType(EpicMark).first).bottom));
-      // What is under it moved down by the card and its gap.
-      expect(tester.getTopLeft(head).dy, before + card.height + homeCardGap);
+      // What is under it moved down by the lead gap under the slot's card, the card and its gap.
+      expect(tester.getTopLeft(head).dy, before + homeCardGap + card.height + homeCardGap);
       // And back when it left.
       await tester.tap(find.descendant(of: cardOf('Could not send'), matching: find.byKey(noticeCloseKey)));
       await tester.pumpAndSettle();
@@ -4418,7 +4517,7 @@ void main() {
               // With amounts hidden the line stays and shows the price of one EPIC.
               expect(find.byKey(fiatValueKey), mode == 'no fiat' ? findsNothing : findsOneWidget, reason: why);
               if (mode == 'hidden') {
-                expect(tester.widget<Text>(find.byKey(fiatValueKey)).data, '1\u00a0EPIC = \$0.50', reason: why);
+                expect(tester.widget<Text>(find.byKey(fiatValueKey)).data, '1\u00a0EPIC = \$0.5000', reason: why);
               }
               for (final flow in [_l.homeSendButton, _l.homeReceiveButton]) {
                 await _tab(tester, flow);

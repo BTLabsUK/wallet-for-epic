@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Every outside service the wallet asks, with no network: the status site, the price (CoinGecko
-// and BT Labs' copy), the update manifests, the support report (the desktop's update check and reach check: desk_services_offline_test.dart). Each
+// Every outside service the wallet asks, with no network: the status site, the rates, the update manifests, the support report (the desktop's update check and reach check: desk_services_offline_test.dart). Each
 // must answer its own "not available" in bounded time — refused connections at once, dropped
 // packets within its timeout — never hang, never throw past its contract, and answer again
 // once the network is back. The real HTTP code runs; [NoNetwork] stands in for the network.
@@ -8,11 +7,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:epic_wallet/src/net/http.dart';
-import 'package:epic_wallet/src/price.dart';
+import 'package:epic_wallet/src/rates/rates_cache.dart';
+import 'package:epic_wallet/src/rates/rates_client.dart';
 import 'package:epic_wallet/src/relay_directory.dart';
 import 'package:epic_wallet/src/support_report.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/rates_fixture.dart';
 import 'no_network.dart';
 
 final String _status = File('test/fixtures/status_btlabs_2026-10-22.json').readAsStringSync();
@@ -80,12 +81,19 @@ void main() {
 
   group('price', () {
     for (final cut in NetCut.values) {
-      test('${cut.name}: both sources answer null in their timeout, never throw', () async {
+      test('${cut.name}: the rates answer null in their timeout, never throw', () async {
         await withoutNetwork(cut, (_) async {
-          final r = await timed(() => TorAwarePriceSource(
-                coinGecko: const CoinGeckoPriceSource(timeout: Duration(seconds: 2)),
-                btlabs: BtlabsPriceSource(timeout: const Duration(seconds: 2)),
-              ).price('usd'));
+          final client = RatesClient(
+            fetch: fetchRatesFile,
+            keyring: testRatesKeyring,
+            cache: RatesCache(null),
+            now: DateTime.now,
+            timeout: const Duration(seconds: 2),
+            maxAge: const Duration(hours: 168),
+            refreshEvery: const Duration(minutes: 5),
+            latestUrl: 'https://rates.invalid/latest.json',
+          );
+          final r = await timed(() async => (await client.refresh()).snapshot);
           expect(r.error, isNull);
           expect(r.value, isNull);
           expect(r.took, lessThan(const Duration(seconds: 6)));

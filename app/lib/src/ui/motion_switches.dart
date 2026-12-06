@@ -24,3 +24,7 @@ bool mailboxRingPulses = true;
 /// the screen at once and the old one is gone, as with reduced motion. The pager's own tests turn
 /// it on.
 bool phoneTabsSlide = true;
+
+/// Whether the picture of how a payment is posted plays (`help/posting_picture.dart`). Off in
+/// widget tests, where it shows its still frame, as with reduced motion. Its own tests turn it on.
+bool postingPictureMoves = true;

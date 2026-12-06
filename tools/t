@@ -150,6 +150,29 @@ def use_lepic_library():
         os.environ["WFE_LEPIC_LIB"] = lepic_library()
 
 
+CORE_TESTS = "app/test/core/"
+
+
+def use_mock_library(tests):
+    """For the real-core tests (app/test/core/, app/test/support/core_chain.dart): WFE_LEPIC_MOCK_LIB
+    names LEPIC's mock build of the Linux library (MockChain, the scripted node), built once per
+    core pin through build-slot into the shared cache (`tools/lepic.sh mock-lib`) and reused
+    after. A path set by the caller is kept; a run with no such test builds nothing. Its bytes
+    are in the cache key (tlib/cache.py), as WFE_LEPIC_LIB's are."""
+    if "WFE_LEPIC_MOCK_LIB" in os.environ or not sys.platform.startswith("linux"):
+        return
+    if not any(t.startswith(CORE_TESTS) for t in tests):
+        return
+    env = toolchain_env()
+    print("tools/t: real-core tests: the mock LEPIC library (tools/lepic.sh mock-lib)", file=sys.stderr)
+    r = subprocess.run([*heavy(env), os.path.join(TOOLS, "lepic.sh"), "mock-lib"], env=env,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    lib = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else ""
+    if r.returncode or not os.path.exists(lib):
+        raise Infra("tools/lepic.sh mock-lib failed:\n" + r.stderr[-2000:])
+    os.environ["WFE_LEPIC_MOCK_LIB"] = lib
+
+
 def prepare(env):
     """The binding clone and `flutter pub get`, when missing or older than the pubspec."""
     if not os.path.isdir(os.path.join(APP, "third_party", "lepic-flutter")):
@@ -482,6 +505,7 @@ def cmd_affected(args):
             if len(by) > 10:
                 print(f"  … {len(by) - 10} more reasons; --list -v lists every test")
         return 0
+    use_mock_library(tests)
     return execute("affected", tests, gr, args, extra=[line, *(f"note: {n}" for n in sel.notes)])
 
 
@@ -502,6 +526,7 @@ def cmd_file(args):
         tests.append(p)
     if len(names) > 1:
         raise Usage("one test name per run")
+    use_mock_library(tests)
     return execute("file", sorted(set(tests)), gr, args, name_filter=next(iter(names), None))
 
 
@@ -512,7 +537,9 @@ def cmd_full(args):
     files = select.repo_files(ROOT)
     gr = g.Graph(ROOT, files)
     use_lepic_library()
-    code = execute("full", gr.tests(), gr, args)
+    tests = gr.tests()
+    use_mock_library(tests)
+    code = execute("full", tests, gr, args)
     if code == 2:
         return code  # aborted or an infrastructure error: the second pass would meet the same
     if args.dart_define and any(d.startswith("WFE_TOR=") for d in args.dart_define):

@@ -64,7 +64,7 @@
   "phoneSettingsAdvancedLine": "Wyjścia, szczegóły techniczne, wybór monet",
   "phoneSettingsAdvOutputsLine": "Monety, z których składa się saldo; dziel je lub łącz",
   "phoneSettingsAdvTechnicalLine": "Kernel, ID slate i wysokość bloku przy płatności",
-  "phoneSettingsAdvSendLine": "Wybieraj, które monety wydaje płatność",
+  "phoneSettingsAdvSendLine": "Wybieraj, które monety wydaje płatność i jak jest publikowana",
   "phoneSettingsAdvServersLine": "Hosty, opóźnienie i wysokość bloku na listach serwerów",
   "phoneSettingsAdvRecheckLine": "Zacznij sprawdzanie salda od bloku lub daty",
   "phoneSettingsAdvFilesLine": "Pokaż pliki płatności do zapisania lub otwarcia",

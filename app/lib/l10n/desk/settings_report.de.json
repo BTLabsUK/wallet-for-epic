@@ -16,7 +16,7 @@
   "deskSetReportAttach": "Protokolle anhängen",
   "deskSetReportAttachHint": "Der neueste Teil des App-Protokolls, ohne Wiederherstellungsphrase, Passwort und andere Geheimnisse.",
   "deskSetReportFullDetails": "Alle Details mitsenden",
-  "deskSetReportFullDetailsInfo": "Sendet Adressen und Beträge unverkürzt. Wiederherstellungsphrasen, Schlüssel und Passwörter werden zuvor entfernt; prüfen Sie die Vorschau vor dem Senden.",
+  "deskSetReportFullDetailsInfo": "Sendet das vollständige Protokoll der App statt des kürzeren. Adressen bleiben verkürzt, Beträge werden als Bereiche angegeben; Wiederherstellungsphrasen, Schlüssel und Passwörter werden entfernt. Prüfen Sie die Vorschau vor dem Senden.",
   "deskSetReportPartFullDetails": "Alle Details",
   "deskSetReportSentWhat": "Was gesendet wird",
   "deskSetReportNotSentTitle": "Nicht gesendet",

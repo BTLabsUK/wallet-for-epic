@@ -26,6 +26,9 @@ import 'package:epic_wallet/src/ui/language_flag.dart';
 import 'package:epic_wallet/src/ui/first_run_screen.dart';
 import 'package:epic_wallet/src/ui/restore_screen.dart';
 import 'package:epic_wallet/src/ui/scan_start.dart';
+import 'package:epic_wallet/src/ui/scan_result_dialog.dart' show ScanResultBody;
+import 'package:epic_wallet/src/ui/tx_details_screen.dart' show TxDetailsScreen;
+import 'package:epic_wallet/src/amount.dart' show epicFor;
 import 'package:epic_wallet/src/ui/month_picker.dart';
 import 'package:epic_wallet/src/first_start.dart' show firstStartDone, firstStartKey;
 import 'package:epic_wallet/src/start_month.dart' show StartMonth;
@@ -58,6 +61,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/pin_pad.dart';
+import 'support/presence_fake.dart';
 import 'support/settings_modes.dart' show useNetworkModeFile;
 import 'support/tips.dart';
 
@@ -89,7 +93,7 @@ class _ScanSession extends FakeWalletSession {
     lastStart = startHeight;
     scans++;
     final c = controller;
-    return c == null ? super.scan(startHeight: startHeight) : c.stream;
+    return c == null ? super.scan(startHeight: startHeight, deleteUnconfirmed: deleteUnconfirmed) : c.stream;
   }
 
   /// The core ends a stopped scan's stream.
@@ -209,6 +213,7 @@ class _Harness {
           clockProvider.overrideWithValue(() => now),
           qrScannerProvider.overrideWithValue(scanner),
           sharedFilesCleanupProvider.overrideWithValue(() async => cleanups++),
+          ...phonePresence(),
           if (tor)
             torBundleFinderProvider.overrideWithValue(
               () async => const TorBundle(binary: '/data/app/lib/arm64/libtor.so'),
@@ -870,7 +875,7 @@ void main() {
       expect(h.container.read(sessionProvider), isNotNull);
     });
 
-    testWidgets('a resume drains the payments address unless the listener is connected', (tester) async {
+    testWidgets('a resume does not drain the payments address: the listener takes payments', (tester) async {
       final h = _Harness();
       await h.pump(tester);
       await h.unlock(tester);
@@ -878,50 +883,16 @@ void main() {
       expect(h.session.drainPaymentCalls, 1);
 
       await _leave(tester);
+      h.now = h.now.add(const Duration(minutes: 2));
       await _return(tester);
-      expect(h.session.drainPaymentCalls, 2, reason: 'listener not connected: drained on resume');
+      expect(h.session.drainPaymentCalls, 1, reason: 'presence resumes the relays; no drain on resume');
 
       h.session.listenerEvents.add(const ListenerEvent(kind: ListenerEventKind.connected, message: 'a'));
       await tester.pumpAndSettle();
       await _leave(tester);
+      h.now = h.now.add(const Duration(minutes: 2));
       await _return(tester);
-      expect(h.session.drainPaymentCalls, 2, reason: 'listener connected: nothing to drain');
-
-      h.session.listenerEvents.add(const ListenerEvent(kind: ListenerEventKind.disconnected, message: 'a'));
-      await tester.pumpAndSettle();
-      await _leave(tester);
-      await _return(tester);
-      expect(h.session.drainPaymentCalls, 3, reason: 'listener down: drained on resume');
-      // Connected again: the heal timer of a down listener ends with the test.
-      h.session.listenerEvents.add(const ListenerEvent(kind: ListenerEventKind.connected, message: 'a'));
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(minutes: 2));
-    });
-
-    testWidgets('a resume after 60 s or more away drains and reconnects a listener that says connected', (tester) async {
-      final h = _Harness();
-      await h.pump(tester);
-      await h.unlock(tester);
-      h.session.listenerEvents.add(const ListenerEvent(kind: ListenerEventKind.connected, message: 'a'));
-      await tester.pumpAndSettle();
-      final drains = h.session.drainPaymentCalls;
-      final stops = h.session.listenerStops;
-
-      // 59 s away: the connected listener is trusted.
-      await _leave(tester);
-      h.now = h.now.add(const Duration(seconds: 59));
-      await _return(tester);
-      expect(h.session.drainPaymentCalls, drains);
-      expect(h.session.listenerStops, stops);
-
-      // 60 s away: drained, and the socket is replaced.
-      await _leave(tester);
-      h.now = h.now.add(const Duration(seconds: 60));
-      await _return(tester);
-      expect(h.session.drainPaymentCalls, drains + 1);
-      expect(h.session.listenerStops, stops + 1);
-      h.session.listenerEvents.add(const ListenerEvent(kind: ListenerEventKind.connected, message: 'a'));
-      await tester.pumpAndSettle();
+      expect(h.session.drainPaymentCalls, 1);
       await tester.pump(const Duration(minutes: 2));
     });
 
@@ -946,13 +917,13 @@ void main() {
         hasLength(1),
       );
 
-      // Nothing of the session runs on: the listener's stream is let go, and a drain or a wake
-      // asked now does nothing.
+      // Nothing of the session runs on: the listener's stream is let go, and a drain or a
+      // restart asked now does nothing.
       expect(h.session.listenerEvents.hasListener, isFalse);
       final starts = h.session.listenerStarts;
       final drains = h.session.drainPaymentCalls;
       await h.container.read(paymentsDrainProvider.notifier).drain();
-      await h.container.read(listenerProvider.notifier).wake('network');
+      await h.container.read(listenerProvider.notifier).restart();
       await tester.pump(const Duration(minutes: 1));
       expect(h.session.listenerStarts, starts);
       expect(h.session.drainPaymentCalls, drains);
@@ -1325,6 +1296,9 @@ void main() {
       // opens the month only, the height stays behind the Advanced switch.
       expect(find.text(_l.restoreScanningFromStart), findsOneWidget);
       expect(find.text(_l.scanStartTip), findsOneWidget);
+      // Delete unconfirmed is behind More options at every level; only the height needs Advanced.
+      expect(find.text(_l.settingsRescanMoreOptions), findsOneWidget);
+      expect(find.byKey(rescanDeleteKey), findsNothing, reason: 'behind More options');
       await _tapKey(tester, ScanStart.changeKey);
       // The same month sheet as Restore's; the height stays behind the Advanced switch, so the
       // sheet has no link to it.
@@ -1387,6 +1361,184 @@ void main() {
       await _tapText(tester, 'Recheck');
       expect(h.session.lastStart, BigInt.zero);
       expect(h.session.scanCalls, 2);
+      expect(h.session.scanDeleteUnconfirmed, isFalse);
+
+      // Delete unconfirmed scans the whole chain: the core refuses any start height with it.
+      await _tapText(tester, 'Recheck balance');
+      await _tapKey(tester, ScanStart.changeKey);
+      await _tapText(tester, _l.phoneRestoreUseHeight);
+      await _enter(tester, _l.restoreStartHeightLabel, '3000000');
+      await _tapKey(tester, rescanMoreKey);
+      await _tapKey(tester, rescanDeleteKey);
+      expect(find.text(_l.deskSetRescanDeleteHint), findsOneWidget);
+      expect(find.byKey(ScanStart.changeKey), findsNothing);
+      expect(find.text(_l.restoreScanningFromStart), findsOneWidget);
+      await _tapText(tester, 'Recheck');
+      expect(h.session.lastStart, isNull);
+      expect(h.session.scanDeleteUnconfirmed, isTrue);
+      expect(h.session.scanCalls, 3);
+    });
+
+    group('the report of a scan from the start', () {
+      final locks = BigInt.from(320000000);
+      List<ScanProgress> finishing(ScanReport report, {int unlocked = 1, int deleted = 2}) => [
+        const ScanProgress(percent: 50, message: 'Scanning', finished: false),
+        ScanProgress(percent: 100, message: 'Done', finished: true, result: ScanResult(found: 4, restored: 1, unlocked: unlocked, deleted: deleted, report: report)),
+      ];
+
+      /// Runs Recheck balance from the start, with Delete unconfirmed when [delete]: under More
+      /// options, with no Advanced setting on.
+      Future<_Harness> scanWith(WidgetTester tester, ScanReport report, {bool delete = false, int freed = 1}) async {
+        final h = _Harness();
+        h.session.transactionsValue = [
+          fakeTx(key: 's:coffee', id: 37, kind: TxKind.sent, status: TxStatus.awaitingConfirmation, amountDebited: locks, label: 'Coffee beans'),
+        ];
+        h.session.scanEvents = finishing(report, unlocked: freed, deleted: freed);
+        await h.pump(tester);
+        await h.unlock(tester);
+        await h.openSettings(tester, SettingsSection.wallet);
+        await _tapText(tester, _l.settingsRescan);
+        if (delete) {
+          await _tapKey(tester, rescanMoreKey);
+          await _tapKey(tester, rescanDeleteKey);
+        }
+        await _tapText(tester, _l.settingsRescanButton);
+        expect(h.session.lastStart, delete ? isNull : BigInt.zero);
+        expect(find.byType(ScanResultBody), findsOneWidget, reason: 'the result replaces the toast');
+        expect(find.text(_l.settingsRescanFinished), findsOneWidget);
+        return h;
+      }
+
+      testWidgets('clean: the counts and the balance on the network, no list', (tester) async {
+        await scanWith(tester, ScanReport(decided: true, onChain: BigInt.from(115673215000)));
+        expect(find.text(_l.deskSetRescanFound), findsOneWidget);
+        expect(find.text('4'), findsOneWidget);
+        expect(find.text(_l.deskSetRescanDeleted), findsNothing, reason: 'no Delete unconfirmed');
+        expect(find.text(_l.scanOnNetwork(epicFor(_l, BigInt.from(115673215000)))), findsOneWidget);
+        expect(find.text(_l.scanOpenTitle), findsNothing);
+        expect(find.text(_l.scanUndecided), findsNothing);
+        await _tapText(tester, _l.commonDone);
+        expect(find.byType(ScanResultBody), findsNothing);
+      });
+
+      testWidgets('open payments: title, status and amounts; a row opens the payment', (tester) async {
+        await scanWith(
+          tester,
+          ScanReport(decided: true, onChain: BigInt.one, conflicts: [
+            ScanConflict(txId: 37, action: ScanAction.listed, locked: locks),
+            ScanConflict(txId: 999, action: ScanAction.listed, change: BigInt.from(10000000)),
+          ]),
+        );
+        expect(find.text(_l.scanOpenTitle), findsOneWidget);
+        expect(find.text('Coffee beans'), findsOneWidget);
+        expect(find.text('${_l.scanStatusOpen} · ${_l.scanLocks(epicFor(_l, locks))}'), findsOneWidget);
+        expect(find.text(_l.scanPaymentFallback('999')), findsOneWidget);
+        expect(find.text('${_l.scanStatusOpen} · ${_l.scanCountsChange(epicFor(_l, BigInt.from(10000000)))}'), findsOneWidget);
+        await _tapKey(tester, const ValueKey('scan-open-37'));
+        expect(find.byType(ScanResultBody), findsNothing);
+        expect(find.byType(TxDetailsScreen), findsOneWidget);
+      });
+
+      testWidgets('Delete unconfirmed: its counts, and what it did with each payment', (tester) async {
+        await scanWith(
+          tester,
+          ScanReport(decided: true, onChain: BigInt.one, conflicts: [
+            ScanConflict(txId: 37, action: ScanAction.spendingBack, locked: locks),
+            ScanConflict(txId: 901, action: ScanAction.cancelled, cancelled: CancelOutcome.cancelled),
+            ScanConflict(txId: 902, action: ScanAction.confirmed),
+            ScanConflict(txId: 903, action: ScanAction.kept, kept: ScanKept.spendBackRefused),
+          ]),
+          delete: true,
+        );
+        expect(find.text(_l.deskSetRescanDeleted), findsOneWidget);
+        expect(find.text('${_l.scanStatusSpendingBack} · ${_l.scanLocks(epicFor(_l, locks))}'), findsOneWidget);
+        expect(find.text(_l.scanStatusCancelled), findsOneWidget);
+        expect(find.text(_l.scanStatusConfirmed), findsOneWidget);
+        expect(find.text('Kept: the node refused the spend back'), findsOneWidget);
+        // A kept row: no "were cancelled" sentence above it (the list says what happened).
+        expect(find.byKey(const ValueKey('scan-deleted')), findsNothing);
+      });
+
+      testWidgets('Delete unconfirmed that ended one payment and kept one: no sentence, the rows say it', (tester) async {
+        await scanWith(
+          tester,
+          ScanReport(decided: true, onChain: BigInt.one, conflicts: [
+            ScanConflict(txId: 901, action: ScanAction.cancelled, cancelled: CancelOutcome.cancelled),
+            ScanConflict(txId: 37, action: ScanAction.kept, kept: ScanKept.inPool),
+          ]),
+          delete: true,
+        );
+        expect(find.text(_l.scanStatusCancelled), findsOneWidget);
+        expect(find.text('Kept: the network still has it'), findsOneWidget);
+        expect(find.byKey(const ValueKey('scan-deleted')), findsNothing);
+      });
+
+      testWidgets('Delete unconfirmed that kept every listed payment, counts above zero: no sentence', (tester) async {
+        await scanWith(
+          tester,
+          ScanReport(decided: true, onChain: BigInt.one, conflicts: [
+            ScanConflict(txId: 37, action: ScanAction.kept, kept: ScanKept.inPool),
+          ]),
+          delete: true,
+        );
+        expect(find.text('Kept: the network still has it'), findsOneWidget);
+        expect(find.byKey(const ValueKey('scan-deleted')), findsNothing);
+      });
+
+      testWidgets('Delete unconfirmed that ended every listed payment: the cancelled sentence', (tester) async {
+        await scanWith(
+          tester,
+          ScanReport(decided: true, onChain: BigInt.one, conflicts: [
+            ScanConflict(txId: 901, action: ScanAction.cancelled, cancelled: CancelOutcome.cancelled),
+          ]),
+          delete: true,
+        );
+        expect(find.text(_l.deskSetRescanCancelled), findsOneWidget);
+      });
+
+      // One rule with the desktop: "none found" only when the list is empty.
+      testWidgets('Delete unconfirmed that kept a payment: no "none found" above its row', (tester) async {
+        await scanWith(
+          tester,
+          ScanReport(decided: true, onChain: BigInt.one, conflicts: [
+            ScanConflict(txId: 37, action: ScanAction.kept, kept: ScanKept.inPool),
+          ]),
+          delete: true,
+          freed: 0,
+        );
+        expect(find.text('Kept: the network still has it'), findsOneWidget);
+        expect(find.byKey(const ValueKey('scan-deleted')), findsNothing);
+        expect(find.text(_l.deskSetRescanNoneFound), findsNothing);
+      });
+
+      testWidgets('Delete unconfirmed with nothing open: none found', (tester) async {
+        await scanWith(tester, ScanReport(decided: true, onChain: BigInt.one), delete: true, freed: 0);
+        expect(find.text(_l.deskSetRescanNoneFound), findsOneWidget);
+      });
+
+      testWidgets('undecided: Run the scan again, above the list', (tester) async {
+        await scanWith(
+          tester,
+          ScanReport(decided: false, onChain: BigInt.one, conflicts: [ScanConflict(txId: 37, action: ScanAction.listed)]),
+        );
+        expect(find.text(_l.scanUndecided), findsOneWidget);
+        expect(tester.getTopLeft(find.text(_l.scanUndecided)).dy, lessThan(tester.getTopLeft(find.text(_l.scanOpenTitle)).dy));
+      });
+
+      testWidgets('a scan from a height has no report: the toast as before', (tester) async {
+        final h = _Harness(advanced: true);
+        await h.pump(tester);
+        await h.unlock(tester);
+        await h.openSettings(tester, SettingsSection.wallet);
+        await _tapText(tester, _l.settingsRescan);
+        await _tapKey(tester, ScanStart.changeKey);
+        await _tapText(tester, _l.phoneRestoreUseHeight);
+        await _enter(tester, _l.restoreStartHeightLabel, '3000000');
+        await _tapText(tester, _l.settingsRescanButton);
+        expect(h.session.lastStart, BigInt.from(3000000));
+        expect(find.byType(ScanResultBody), findsNothing);
+        expect(find.text(_l.settingsRescanFinished), findsOneWidget);
+      });
     });
   });
 

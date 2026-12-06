@@ -102,6 +102,11 @@ String _oneLine(String text, int max) {
   return clean.length > max ? clean.substring(0, max) : clean;
 }
 
+/// The file that carries a report's facts ([SupportReport.app]) as `key: value` lines, first
+/// in [SupportReport.files]: the GUI's decrypt tool shows only `version`, `ui` and `platform`
+/// of the facts, and every file in full.
+const String supportFactsFile = 'app/facts.txt';
+
 /// A report as it is sealed. [description] is already cleaned; [app] holds short facts (the
 /// GUI's decrypt tool shows `version`, `ui` and `platform`); [files] are already cleaned and cut.
 class SupportReport {
@@ -126,7 +131,8 @@ class SupportReport {
     'dropped': dropped,
   };
 
-  /// Everything the report carries, as the preview shows it.
+  /// Everything the report carries, as the preview shows it. The facts file
+  /// ([supportFactsFile]) repeats the facts at the top, so it is not shown again.
   String get text {
     final out = StringBuffer()
       ..writeln('Created: ${_iso(created)}')
@@ -138,12 +144,13 @@ class SupportReport {
       ..writeln()
       ..writeln('Description:')
       ..writeln(description);
-    if (files.isEmpty) {
+    final logs = [for (final f in files) if (f.name != supportFactsFile) f];
+    if (logs.isEmpty) {
       out
         ..writeln()
         ..writeln('Logs: none attached');
     }
-    for (final f in files) {
+    for (final f in logs) {
       out
         ..writeln()
         ..writeln('== ${f.name} ==')

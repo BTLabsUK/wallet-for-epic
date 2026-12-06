@@ -22,16 +22,24 @@ void main() {
     });
   }
 
+  // A relay with a port or at an IP address is an Epicbox address bare, so it is one behind
+  // the prefix too: a URL with a user part was never an HTTP address to send to.
+  for (final address in ['$_addr:443', '$_key@10.0.0.1']) {
+    test('epicbox from https://$address', () {
+      final r = parseRecipient('https://$address');
+      expect(r.kind, RecipientKind.epicbox);
+      expect(r.address, address);
+    });
+  }
+
   for (final url in [
     'http://192.168.1.5:3415',
     'https://wallet.example.org',
     'http://wallet.example.org:3415/',
     'https://$_addr/path',
     'https://$_addr?x=1',
-    'https://$_addr:443',
     'https://${_key}0@epicbox.epiccash.com',
     'https://short@epicbox.epiccash.com',
-    'https://$_key@10.0.0.1',
   ]) {
     test('stays HTTP: $url', () {
       final r = parseRecipient(url);

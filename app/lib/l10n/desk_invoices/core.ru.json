@@ -20,7 +20,6 @@
   "deskInvPayWaiting": "К оплате",
   "deskInvPayNotDelivered": "Не доставлено",
   "deskInvPayDelivered": "Ждёт публикации",
-  "deskInvPayPosted": "Опубликовано: {name}",
   "deskInvPayWithdrawnAfterPay": "Отозван после оплаты",
   "deskInvPayPastTtl": "Нет в блокчейне",
   "deskInvPayCancelled": "Отменено",
@@ -31,5 +30,6 @@
   "deskInvAdvanced": "Адрес и срок действия",
   "deskInvFailed": "Не получилось. Ничего не изменилось; попробуйте ещё раз.",
   "deskInvHowItWorks": "Как работают счета",
-  "deskInvPayStalled": "Застряло"
+  "deskInvPayStalled": "Застряло",
+  "deskInvPaySaysPosted": "{name} сообщает о публикации"
 }

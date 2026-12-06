@@ -41,12 +41,15 @@ class KitStatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final word = label ?? (ready ? context.l10n.phoneKitReady : context.l10n.phoneKitReconnecting);
+    final ground = kitGroundQuiet(context);
+    final edge = ground.edge;
     final pill = Container(
       height: Kit.pill,
       padding: EdgeInsetsDirectional.only(start: _mode ? 10 : 11, end: showState ? 13 : 12),
-      // The pill stands straight on the ground: its fill goes over a card's, so the hex does not
-      // show through under the word.
-      decoration: BoxDecoration(color: Color.alphaBlend(t.fill, t.group), borderRadius: BorderRadius.circular(Kit.rPill)),
+      // The pill stands straight on the ground: a quiet control's fill there, so the hex does
+      // not show through under the word. Its edge is drawn over it and takes no room.
+      decoration: BoxDecoration(color: ground.fill, borderRadius: BorderRadius.circular(Kit.rPill)),
+      foregroundDecoration: edge == null ? null : BoxDecoration(border: Border.all(color: edge), borderRadius: BorderRadius.circular(Kit.rPill)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

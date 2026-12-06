@@ -17,9 +17,13 @@ import 'kit_tokens.dart';
 
 /// The round-cornered icon button of the headers (`.ib`): a 40 px square on the quiet fill, 48 px to touch.
 class KitIconButton extends StatelessWidget {
-  const KitIconButton({super.key, required this.icon, required this.label, required this.onPressed, this.color, this.semanticsId, this.filled = false, this.bare = false, this.glyphSize});
+  const KitIconButton({super.key, required this.icon, required this.label, required this.onPressed, this.color, this.semanticsId, this.filled = false, this.bare = false, this.glyphSize, this.glyph});
 
   final IconData icon;
+
+  /// A drawn glyph in the place of [icon] (the filled favourite star, which the icon font does
+  /// not hold).
+  final Widget? glyph;
 
   /// Spoken name, and the tooltip.
   final String label;
@@ -71,7 +75,7 @@ class KitIconButton extends StatelessWidget {
                           height: 40,
                           alignment: Alignment.center,
                           decoration: bare ? null : BoxDecoration(color: t.fill, borderRadius: BorderRadius.circular(Kit.rIconButton)),
-                          child: Icon(icon, size: glyph, color: color ?? t.text),
+                          child: this.glyph ?? Icon(icon, size: glyph, color: color ?? t.text),
                         ),
                       ),
               ),

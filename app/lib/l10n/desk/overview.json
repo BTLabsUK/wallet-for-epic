@@ -481,7 +481,7 @@
   },
   "deskOvAvailableIn": "{amount} available in about {minutes} min",
   "@deskOvAvailableIn": {
-    "description": "Line under Overview's big balance: the change of this wallet's own sends (in a block, or finalized and on its way to one), spendable again in about this many minutes. Never call it confirming. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
+    "description": "Line under Overview's big balance: the change of this wallet's own sends that are in a block, spendable again in about this many minutes (the confirmations still needed). Never call it confirming. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
     "placeholders": {
       "amount": {
         "type": "String",
@@ -493,13 +493,23 @@
       }
     }
   },
-  "deskOvAvailableAfterAnswer": "{amount} available after the answer",
-  "@deskOvAvailableAfterAnswer": {
-    "description": "Line under Overview's big balance: the change of this wallet's own sends that wait for the recipient's answer; spendable again once the payment completes. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
+  "deskOvWaitingAnswer": "{amount} waiting for an answer",
+  "@deskOvWaitingAnswer": {
+    "description": "Line under Overview's big balance: the change of this wallet's own sends that wait for the recipient's answer. No time is known. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
     "placeholders": {
       "amount": {
         "type": "String",
         "example": "29,095.522 EPIC"
+      }
+    }
+  },
+  "deskOvWaitingBlock": "{amount} waiting for a block",
+  "@deskOvWaitingBlock": {
+    "description": "Line under Overview's big balance and Send's amount field: the change of this wallet's own sends that are finalized and not in a block yet. No time is known. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
       }
     }
   }

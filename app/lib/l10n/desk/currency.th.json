@@ -1,0 +1,13 @@
+{
+  "deskSetCurrencyHint": "สกุลเงินสำหรับมูลค่าและราคา EPIC รายการโปรดอยู่ด้านบนของรายการและในหน้าราคา EPIC",
+  "deskSetShowPricesHint": "แสดงมูลค่าในสกุลเงินที่เลือกใต้จำนวนเงิน และราคา EPIC ในแถบสถานะ BT Labs เป็นผู้รวบรวมและลงนามราคา กระเป๋าเงินดาวน์โหลดรายการเดียวสำหรับทุกสกุลเงิน",
+  "deskBarNoPrice": "ไม่มีราคา",
+  "deskCurKeyMove": "เลื่อน",
+  "deskCurKeyChoose": "เลือก",
+  "deskCurKeyClose": "ปิด",
+  "deskPriceKeyRead": "อ่านกราฟ",
+  "deskPriceMarkets": "{count, plural, other{{count} ตลาด}}",
+  "deskCurSearchLabel": "ค้นหาสกุลเงิน",
+  "deskSetSynCurrency": "สกุลเงิน, เงิน, อัตราแลกเปลี่ยน, ดอลลาร์, ยูโร, ปอนด์, เยน, บาท, บิตคอยน์, fiat",
+  "deskSetSynShowPrices": "ราคา, มูลค่า, อัตรา, fiat"
+}

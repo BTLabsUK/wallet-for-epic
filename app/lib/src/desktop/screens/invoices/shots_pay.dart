@@ -164,29 +164,9 @@ final List<DeskShot> invoicePayShots = [
   ),
   DeskShot(
     id: 'inv-pay-14-past-ttl',
-    title: 'Not on chain after its time: Cancel payment offered',
+    title: 'Not on chain after its time: View opens the payment and its Cancel',
     route: DeskRoute.invoices,
     arg: InvoicesTab.pay,
     prepare: (c, _) => _withRoute(c, () => _pastTtl(c)),
   ),
-  DeskShot(
-    id: 'inv-pay-15-cancel-dialog',
-    title: 'Cancel payment: what cancelling does',
-    route: DeskRoute.invoices,
-    arg: InvoicesTab.pay,
-    prepare: (c, _) => _withRoute(c, () => _pastTtl(c)),
-    dialog: (ctx) => showCancelPaymentDialog(ctx, _shown(ctx, (i) => i.state == PayState.pastTtl)),
-  ),
-  DeskShot(
-    id: 'inv-pay-16-cancel-cannot-check',
-    title: 'Cancel payment: node not answering',
-    route: DeskRoute.invoices,
-    arg: InvoicesTab.pay,
-    prepare: (c, _) => _withRoute(c, () async {
-      await _pastTtl(c);
-      _proto(c).setNet(ProtoNet.nodeDown);
-    }),
-    dialog: (ctx) => showCancelPaymentDialog(ctx, _shown(ctx, (i) => i.state == PayState.pastTtl), shotConfirm: true),
-  ),
-
 ];

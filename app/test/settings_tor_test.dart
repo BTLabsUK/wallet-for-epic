@@ -2,7 +2,6 @@
 // Settings › Network & privacy: Tor is a Connection mode (Tor only), not a switch; the Tor
 // only row is disabled where the app has no Tor.
 
-import 'dart:async';
 
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/phone_tor.dart';
@@ -43,7 +42,6 @@ class _Harness {
   final AdvancedPrefs advanced;
   final session = FakeWalletSession();
   final store = MemorySecretStore();
-  final network = StreamController<bool>.broadcast();
   late ProviderContainer container;
 
   Future<void> pump(
@@ -63,7 +61,6 @@ class _Harness {
           sessionProvider.overrideWith(() => _OpenSession(session)),
           updatePlatformProvider.overrideWithValue(null),
           torBundleFinderProvider.overrideWithValue(() async => bundle),
-          networkChangesProvider.overrideWithValue(network.stream),
         ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
@@ -90,7 +87,6 @@ class _Harness {
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
-      await network.close();
     });
   }
 

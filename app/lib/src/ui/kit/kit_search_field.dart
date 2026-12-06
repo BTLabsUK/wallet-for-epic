@@ -27,10 +27,12 @@ class KitSearchField extends StatelessWidget {
     this.onSubmitted,
     this.onPaste,
     this.onScan,
+    this.onClear,
     this.icon = KitIcons.search,
     this.semanticsId,
     this.pasteId,
     this.scanId,
+    this.clearId,
     this.fieldKey,
     this.textInputAction,
     this.keyboardType,
@@ -44,10 +46,15 @@ class KitSearchField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
   final VoidCallback? onPaste;
   final VoidCallback? onScan;
+
+  /// Empties the field: a clear mark at the end while it is set (the caller sets it only while
+  /// the field has text).
+  final VoidCallback? onClear;
   final IconData icon;
   final String? semanticsId;
   final String? pasteId;
   final String? scanId;
+  final String? clearId;
 
   /// The key of the inner text field, for tests that type into it.
   final Key? fieldKey;
@@ -133,6 +140,8 @@ class KitSearchField extends StatelessWidget {
               ),
             if (onScan != null)
               KitIconButton(icon: KitIcons.scan, label: l.sendScanButton, onPressed: onScan, color: t.dim, semanticsId: scanId),
+            if (onClear != null)
+              KitIconButton(icon: KitIcons.close, label: l.historyClearSearch, onPressed: onClear, color: t.faint, bare: true, glyphSize: 18, semanticsId: clearId),
           ],
         ),
             ),

@@ -87,6 +87,8 @@
   "phonePayRouteSubTor": "Direkt an die andere Wallet, über Tor",
   "phoneProgWaitingAnswer": "Wartet, bis die Wallet des Empfängers antwortet",
   "phoneProgWaitingAnswerNamed": "Wartet, bis die Wallet von {name} antwortet",
+  "phoneProgWaitingPost": "Wartet, bis der Anforderer die Zahlung überträgt",
+  "phoneProgWaitingPostNamed": "Wartet, bis {name} die Zahlung überträgt",
   "phoneProgAtTime": "um {time}",
   "phoneProgArrived": "Angekommen",
   "phoneProgFinishesByItself": "Die Zahlung wird von selbst abgeschlossen. Sie können diesen Bildschirm verlassen.",

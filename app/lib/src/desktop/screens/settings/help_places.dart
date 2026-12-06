@@ -40,6 +40,7 @@ final Map<String, DeskHelpPlace> _places = {
   'Settings › Security › Recovery phrase': _page(DeskRoute.settingsPhrase),
   'Settings › Transactions': _page(DeskRoute.settingsReceiving),
   'Settings › Transactions › Epicbox': _page(DeskRoute.settingsReceiving, jump: SettingsJump.epicbox),
+  'Settings › Transactions › Sending': _page(DeskRoute.settingsReceiving),
   'Settings › Transactions › Confirmations': _page(DeskRoute.settingsReceiving, jump: SettingsJump.confirmations),
   'Settings › Invoices': _page(DeskRoute.settingsInvoices),
   'Settings › Linked devices': _page(DeskRoute.settingsDevices),

@@ -26,6 +26,9 @@ import '../wallet/outputs_dialogs.dart' show EStepper;
 import '../wallet/tx_display.dart' show timeOf, whoOf;
 import 'prefs.dart';
 import 'setting_ids.dart';
+import '../../../help/help_content.dart' show HelpId;
+import '../../../ui/help/posting_picture.dart';
+import 'help_pairing.dart' show HelpAt;
 import 'settings_frame.dart';
 import '../epic1/epic1_settings.dart';
 import 'settings_advanced.dart' show advancedHas, AdvancedFeature;
@@ -441,7 +444,7 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
                   stretch: true,
                   segments: [ESegment(SelectionStrategy.smallest, l.deskOutStrategySmallest), ESegment(SelectionStrategy.all, l.deskOutStrategyAll)],
                   value: out.strategy,
-                  onChanged: (v) => save(OutputPrefs(strategy: v, smartOutputs: out.smartOutputs)),
+                  onChanged: (v) => save(out.copyWith(strategy: v)),
                 ),
               ),
             ),
@@ -454,7 +457,27 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
               control: ESwitch(
                 value: out.smartOutputs,
                 semanticLabel: l.deskOutSplitChangeTitle,
-                onChanged: (v) => save(OutputPrefs(strategy: out.strategy, smartOutputs: v)),
+                onChanged: (v) => save(out.copyWith(smartOutputs: v)),
+              ),
+            ),
+            ESetRow(
+              key: const ValueKey('st-post'),
+              anchor: SetId.postWay,
+              advancedBy: by,
+              title: l.postWayTitle,
+              // The hover text of the ⓘ; a click or Enter opens the picture.
+              hint: l.postWayHint,
+              hintLabel: l.postWayHelpOpen,
+              hintOpen: () => showPostingDialog(context, out.postWay),
+              control: ERowControl(
+                // Wide: "Quietly first" and its translations do not fit half of the narrow width.
+                wide: true,
+                child: ESegmented<PostWay>(
+                  stretch: true,
+                  segments: [ESegment(PostWay.stem, l.postWayStem), ESegment(PostWay.fluff, l.postWayFluff)],
+                  value: out.postWay,
+                  onChanged: (v) => save(out.copyWith(postWay: v)),
+                ),
               ),
             ),
     ];
@@ -838,4 +861,35 @@ Future<bool> confirmEpicboxOff(BuildContext context, List<Tx> waiting) async {
     },
   );
   return yes == true;
+}
+
+/// The key of the dialog that shows the posting picture.
+const Key postingDialogKey = ValueKey('posting-help');
+
+/// Opens the picture of the two ways to post a payment ([PostingPicture]) in a wide dialog, at
+/// [shown]: More in Help and Close. It explains only; its switch does not change the setting.
+Future<void> showPostingDialog(BuildContext context, PostWay shown) {
+  final l = context.l10n;
+  final ref = ProviderScope.containerOf(context, listen: false);
+  return showEDialog<void>(
+    context,
+    builder: (dialog) => EDialog(
+      key: postingDialogKey,
+      title: l.postWayHelpTitle,
+      tone: ETone.info,
+      size: DialogWidth.wide,
+      body: PostingPicture(initial: shown, palette: PostingPalette.desk(dialog.dc)),
+      actions: [
+        EButton(
+          key: const ValueKey('posting-help-more'),
+          label: l.deskKitMoreInHelp,
+          onPressed: () {
+            Navigator.pop(dialog);
+            ref.read(deskNavProvider.notifier).go(DeskRoute.settingsHelp, HelpAt.topic(HelpId.posting));
+          },
+        ),
+        EButton.primary(label: l.commonClose, onPressed: () => Navigator.pop(dialog)),
+      ],
+    ),
+  );
 }

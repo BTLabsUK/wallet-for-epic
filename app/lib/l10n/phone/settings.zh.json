@@ -64,7 +64,7 @@
   "phoneSettingsAdvancedLine": "输出、技术细节、选币",
   "phoneSettingsAdvOutputsLine": "构成余额的币；可拆分或合并",
   "phoneSettingsAdvTechnicalLine": "付款的内核、Slate ID 和区块高度",
-  "phoneSettingsAdvSendLine": "选择一笔付款花费哪些币",
+  "phoneSettingsAdvSendLine": "选择一笔付款花费哪些币，以及如何广播",
   "phoneSettingsAdvServersLine": "在服务器列表中显示主机、延迟和区块高度",
   "phoneSettingsAdvRecheckLine": "从某个区块或日期开始重新核对余额",
   "phoneSettingsAdvFilesLine": "显示可保存或打开的付款文件",

@@ -9,7 +9,11 @@ import '../../data/api.dart' show DeskWalletApi;
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/net_mode_view.dart';
 import '../../../network_gate.dart' show NetBlock;
+import '../../../amount.dart' show epicFor;
+import '../../../models.dart' show ScanConflict, ScanReport;
+import '../../../scan_report_text.dart';
 import '../../../ui/scan_start.dart';
+import '../wallet/tx_display.dart' show titleOf;
 import '../../widgets/kit.dart';
 import '../wallet/restore_scan_panel.dart' show RestoreScanProgress;
 import '../../data/settings_registry.dart' show settingsEntry;
@@ -54,6 +58,10 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
 
   /// Dates map to heights only on mainnet.
   bool get _datesOk => (ref.read(deskProvider).account?.network ?? 'mainnet') == 'mainnet'; // l10n-ok: network id
+
+  /// Delete unconfirmed is shown and on. The core then scans the whole chain and refuses any
+  /// start height (lepic-ffi session.rs `scan`), so no start is offered or passed.
+  bool get _deleting => _choice && _deleteUnconfirmed;
 
   /// Whether the scan that ran had Delete unconfirmed on.
   bool _deleted = false;
@@ -102,9 +110,9 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
 
   Future<void> _start() async {
     final l = context.l10n;
-    final delete = _choice && _deleteUnconfirmed;
+    final delete = _deleting;
     // Block 0 for the start, as the phone: never the core's "a little before the last scan".
-    final from = _scanStart.start ?? BigInt.zero;
+    final from = delete ? null : _scanStart.start ?? BigInt.zero;
     setState(() {
       _running = true;
       _stopping = false;
@@ -231,7 +239,9 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
                   anchor: SetId.recheckFrom,
                   title: l.deskSetRescanStartHeading,
                   stacked: true,
-                  control: ScanStart(controller: _scanStart, heights: _choice),
+                  control: _deleting
+                      ? Text(l.restoreScanningFromStart, key: const ValueKey('rescan-from-start'), style: ts.body)
+                      : ScanStart(controller: _scanStart, heights: _choice),
                 ),
               if (!_running && shown) _deleteRow(context),
               if (_running)
@@ -295,10 +305,6 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
     );
   }
 
-  /// The Delete unconfirmed outcome. The core counts outputs, not transactions (a send has
-  /// locked inputs and an unconfirmed change output), so no transaction count is claimed.
-  static String _cancelled(AppLocalizations l, ScanCounts c) => c.unlocked + c.deleted == 0 ? l.deskSetRescanNoneFound : l.deskSetRescanCancelled;
-
   Widget _result(BuildContext context) {
     final l = context.l10n;
     final finished = _end == _End.finished;
@@ -318,7 +324,8 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
                   [
                     if (finished) ...[
                       l.deskSetRescanUpToDate,
-                      if (_deleted && counts != null) _cancelled(l, counts),
+                      if (_deleted && counts != null)
+                        ?scanDeletedText(l, unlocked: counts.unlocked, deleted: counts.deleted, report: counts.report),
                       if (counts?.resumed == true) l.deskSetRescanResumed,
                     ] else ...[
                       l.deskSetRescanStoppedEarly,
@@ -343,10 +350,66 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
                   ],
                 ],
               ]),
+              // A scan from the start reads the open payments too (a scan from a height has no report).
+              if (finished && counts?.report != null) ..._report(context, counts!.report!),
             ],
           ),
         ),
       ],
     );
+  }
+
+  /// The scan's report: the balance the network holds, and each payment still open (or what
+  /// Delete unconfirmed did with it); a row opens the payment.
+  List<Widget> _report(BuildContext context, ScanReport report) {
+    final l = context.l10n;
+    final ts = context.ts;
+    final hidden = ref.watch(deskProvider.select((s) => s.settings.hideAmounts));
+    final txs = ref.watch(deskProvider.select((s) => s.txs)) ?? const <Tx>[];
+    // Hidden amounts read as EMoney shows them.
+    String cash(BigInt nano) => hidden ? '••••••' : epicFor(l, nano);
+    Widget row(ScanConflict c) {
+      final tx = txs.where((t) => t.id == c.txId).firstOrNull;
+      final amounts = scanAmountsLine(l, c, cash);
+      final title = tx == null ? l.scanPaymentFallback('${c.txId}') : titleOf(l, tx);
+      return Semantics(
+        button: true,
+        child: EInkWell(
+          key: ValueKey('rescan-open-${c.txId}'),
+          borderRadius: BorderRadius.circular(Rad.sm),
+          onTap: () => ref.read(deskNavProvider.notifier).go(DeskRoute.activity, c.txId),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: Sp.x2, vertical: Sp.x2),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: ts.strong, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      Text([scanStatusWord(l, c), ?amounts].join(' · '), style: ts.small),
+                    ],
+                  ),
+                ),
+                SizedBox(width: Sp.x2),
+                Icon(EIcons.chevronRight, size: 18.u, color: context.dc.dim),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return [
+      SizedBox(height: Sp.x3),
+      Text(l.scanOnNetwork(cash(report.onChain)), key: const ValueKey('rescan-on-network'), style: ts.body),
+      if (!report.decided) ...[SizedBox(height: Sp.x3), ENotice(title: l.scanUndecided, tone: ETone.warn)],
+      if (report.conflicts.isNotEmpty) ...[
+        SizedBox(height: Sp.x4),
+        Semantics(header: true, child: Text(l.scanOpenTitle, style: ts.label)),
+        SizedBox(height: Sp.x1),
+        for (final c in report.conflicts) row(c),
+      ],
+    ];
   }
 }

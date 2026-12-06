@@ -4,7 +4,6 @@
 library;
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../amount.dart';
@@ -245,8 +244,8 @@ class _AskAmountSheetState extends ConsumerState<_AskAmountSheet> with FiatAmoun
                 key: epic1AmountFieldKey,
                 controller: _amount,
                 autofocus: true,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+                keyboardType: watchAmountKeyboard(),
+                inputFormatters: watchAmountFormatters(),
                 decoration: InputDecoration(labelText: l.deskE1PhAmount, suffixText: watchAmountUnit(), errorText: _amountError),
                 onChanged: (_) => setState(() {
                   keptAmount = null;

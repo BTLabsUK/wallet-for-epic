@@ -3,7 +3,10 @@ import '../../../checkout_request.dart' show isExpiryCancel;
 import '../../../ui/via.dart';
 import '../../../ui/tx_details_screen.dart' show ttlLineAt;
 import '../../../cancel_choice.dart';
-import '../../../cancel_final.dart' show CancelResult;
+import '../../../cancel_final.dart' show CancelResult, cancelAsked;
+import '../../../amount.dart' show epicFor;
+import '../../../models.dart' show RecoverOutcome;
+import '../../../log.dart' show logInfo;
 import '../../../connection_grace.dart' show connectionGraceProvider;
 import '../../../network_gate.dart' show NetDial, NetGate;
 import '../../../ui/network_mode_text.dart' show browserOffNote;
@@ -20,13 +23,15 @@ import '../../../known_relays.dart' show recipientRelay;
 import '../../../network.dart' show EpicboxRelay;
 import '../../../relay_software.dart' show addressRelayIsEpicmail;
 import '../../../devices/device_ending.dart' show deviceEndingLabel, deviceEndingLine;
-import '../../../l10n.dart' show deliveryWord, messageHint, recoveryLine;
-import '../../../models.dart' show CancelReason, IncomingCancel, PairingRecord, PairingState, incomingCancelAt;
+import '../../../l10n.dart' show deliveryWord, messageHint, nodeAnswer, recoveryLine;
+import '../../../models.dart' show CancelReason, PairingRecord, PairingState, incomingCancelAt, nodeBusy;
 import '../../../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../../../watch_mode.dart' show BlockWait;
 import '../../data/clock.dart';
 import '../../data/invoice_state.dart' show PayState, deskInvoicesProvider;
+import '../../data/invoices.dart' show IncomingInvoice;
 import '../../data/desk_errors.dart' show deskErrorText;
+import '../../../errors.dart' show recoverNotNowText;
 import '../../data/pairing_state.dart' show deskPairingByIdProvider, deskPairingNameProvider, deskPairingSlateProvider;
 import '../../desk_l10n.dart';
 import '../../../trust/contact_trust.dart' show mailboxResendOffer, relationshipOf, trustAddressOf;
@@ -65,9 +70,13 @@ const Key deskTxResendKey = ValueKey('tx-resend-epicbox');
 const Key deskMailboxResendConfirmKey = ValueKey('mailbox-resend-confirm');
 const Key deskTxRecoverKey = ValueKey('tx-recover');
 const Key deskTxRecoverConfirmKey = ValueKey('tx-recover-confirm');
+const Key deskTxRecoverFeeKey = ValueKey('tx-recover-fee');
 const Key deskTxRecoveryKey = ValueKey('tx-recovery');
 const Key deskTxDeliveryKey = ValueKey('tx-delivery');
 const Key deskTxNodeReplyKey = ValueKey('tx-node-reply');
+
+/// The node's own text about its latest answer, under Technical details.
+const Key deskTxNodeTextKey = ValueKey('tx-node-text');
 const Key deskTxNextTryKey = ValueKey('tx-next-try');
 
 class TxDetail extends ConsumerStatefulWidget {
@@ -118,12 +127,6 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     super.dispose();
   }
 
-  /// The line under an incoming payment's status while this wallet waits for its sender: how
-  /// long ago it signed, and when Cancel comes or what it is for (receiveCancelHold).
-  String _holdLine(AppLocalizations l, IncomingCancel hold) => hold.senderReportsPosted
-      ? l.txDetailsCancelWhileReported
-      : l.txDetailsCancelHold(hold.holdMinutesLeft);
-
   /// The More link is open: the technical rows show for this view only.
   bool _more = false;
 
@@ -149,7 +152,8 @@ class _TxDetailState extends ConsumerState<TxDetail> {
           },
           // The sender's word: the wallet clears it by itself (sender_cancel.dart).
           TxState.waitingRecipient when t.incoming && t.senderCancelled => l.txDetailsSenderCancelledWaiting,
-          // A checkout payment: the shop's server completes it.
+          // A checkout payment: the shop's server completes it. Posted is this wallet's own finding in
+          // the node's pool (CheckoutMark.posted).
           TxState.waitingRecipient when t.checkout?.posted ?? false =>
             t.checkout!.domain == null ? l.deskCoPostedUnknown : l.deskCoPosted(t.checkout!.domain!),
           TxState.waitingRecipient when t.checkout != null =>
@@ -166,7 +170,10 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                 ? l.deskTxNowWaitingResponseFile
                 : l.deskTxNowWaitingRecipient,
           TxState.posted when t.notPosted && NetGate.killSwitch => l.txPostElsewhereKill,
+          TxState.posted when t.notPosted && nodeBusy(t.nodePost) => l.txDetailsNodeBusy,
           TxState.posted when t.notPosted => l.deskTxNowNotPosted,
+          // Finalized, and the node has not answered yet: not "Posted" (A-17).
+          TxState.posted when t.posting => l.txDetailsPosting,
           TxState.posted => l.deskTxNowPosted,
           TxState.confirming => l.deskTxNowConfirming(t.confirmations, t.confirmationsNeeded),
           // Both facts, as the phone: the confirmations and the block.
@@ -176,6 +183,8 @@ class _TxDetailState extends ConsumerState<TxDetail> {
             deviceEndingLine(l, t.deviceEnding!, t.deviceName ?? '', t.deviceWhy) ?? deviceEndingLabel(l, t.deviceEnding!, t.deviceName ?? ''),
           TxState.cancelled when t.checkout?.refused ?? false => l.deskCoRefusedDetail,
           TxState.cancelled when t.checkout != null && isExpiryCancel(t.cancelReason) => l.deskCoExpiredDetail,
+          // Its coins went in a payment from another device with this phrase: both entries say so.
+          TxState.cancelled when t.cancelReason == CancelReason.spentElsewhere => l.cancelSpentElsewhere,
           TxState.cancelled when !t.incoming && t.receiverDeclined => l.txDetailsReceiverDeclined,
           TxState.cancelled when t.incoming && !t.isInvoice && t.senderCancelled => l.txDetailsSenderCancelled,
           TxState.cancelled when t.incoming && !t.isInvoice => l.txDetailsCancelledIncoming,
@@ -210,7 +219,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
   }
 
   /// The phone's technical rows, in its order: block height, slate ID, kernel, the output
-  /// commitments, expiry height and the local id.
+  /// commitments, expiry height, the local id and the node's own text.
   Widget _techFacts(Tx t, AppLocalizations l, DeskText ts) {
     Widget mono(String v) => Text(v, style: ts.mono(size: Fs.xs));
     Widget copyable(String v, String copy) => Row(
@@ -234,6 +243,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
         ),
       if (t.expiryHeight case final e?) (l.txDetailsExpiryHeight, mono(groupDigits(l, e))),
       (l.txDetailsLocalId, mono('${t.id}')),
+      if (t.nodePost?.reason case final said? when said.trim().isNotEmpty) (l.txDetailsNodeText, Text(said, key: deskTxNodeTextKey, style: ts.mono(size: Fs.xs))),
     ]);
   }
 
@@ -289,7 +299,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     setState(() => _cancelling = true);
     try {
       final n = ref.read(deskProvider.notifier);
-      await n.cancelTx(t.id, spendBack: false);
+      await n.cancelTx(t.id);
       await n.send(SendRequest(method: TxMethod.epicbox, amount: t.amount, to: address, message: t.messageBySender ? t.message : null));
     } on Object catch (e) {
       if (!mounted) return;
@@ -315,80 +325,104 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     }
   }
 
+  Future<bool> _confirmRecover({String anchor = HelpAnchor.sending}) async =>
+      await confirmDeskRecover(context, ref, widget.tx.id, anchor: anchor) && mounted;
+
   Future<void> _recoverAsked() async {
-    final n = ref.read(deskProvider.notifier);
-    final id = widget.tx.id;
-    final fee = await n.recoveryFee(id).catchError((Object _) => null);
-    if (!mounted) return;
-    final l = context.l10n;
-    final ok = await showEDialog<bool>(
-      context,
-      builder: (ctx) => EDialog(
-        title: l.txDetailsRecoverTitle,
-        description: l.txDetailsRecoverBody,
-        icon: EIcons.refresh,
-        tone: ETone.neutral,
-        actions: [
-          EButton(label: l.mailboxKeepWaiting, onPressed: () => Navigator.of(ctx).pop(false)),
-          EButton.primary(
-            key: deskTxRecoverConfirmKey,
-            label: fee == null ? l.txDetailsRecoverCoins : keepNumbersWithUnits(l.txDetailsRecoverCoinsFee(EMoney.figure(l, fee, surface: AmountSurface.exact))),
-            onPressed: () => Navigator.of(ctx).pop(true),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
+    if (!await _confirmRecover()) return;
     setState(() => _cancelling = true);
+    final RecoverOutcome outcome;
     try {
-      await n.recoverTx(id);
+      outcome = await ref.read(deskProvider.notifier).recoverTx(widget.tx.id);
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _cancelling = false);
       showEToast(context, deskErrorText(e, context.l10n), tone: ETone.risk);
       return;
     }
+    logInfo('cancel', 'recover asked: ${outcome.name}');
     if (!mounted) return;
     setState(() => _cancelling = false);
-    showEToast(context, context.l10n.txDetailsRecoverStarted, tone: ETone.info);
+    _cancelToast(outcome == RecoverOutcome.spentElsewhere ? CancelResult.spentElsewhere : CancelResult.spendingBack);
   }
 
   Future<void> _cancel() async {
-    final choice = await showCancelTxDialog(context, widget.tx) ?? CancelChoice.keep;
+    // The core marks a payment only a spend back ends (posted, or an invoice or checkout this
+    // wallet paid): Recover coins asks first, with its fee.
+    final t0 = widget.tx;
+    final needsSpendBack = t0.needsSpendBack;
+    final paidRequest = !t0.incoming && (t0.checkout != null || t0.isInvoice);
+    final anchor = paidRequest ? HelpAnchor.requests : HelpAnchor.sending;
+    // The core would refuse the recovery now: say why, with no fee to confirm.
+    final notNow = recoverNotNowText(
+      context.l10n,
+      needsSpendBack: needsSpendBack,
+      recoverable: t0.recoverable,
+      recovery: t0.recovery,
+      paidRequest: paidRequest,
+    );
+    if (notNow != null) {
+      showEToast(context, notNow, tone: ETone.info);
+      return;
+    }
+    final CancelChoice choice;
+    if (needsSpendBack) {
+      choice = CancelChoice.cancelForSure;
+    } else {
+      choice = await showCancelTxDialog(context, t0) ?? CancelChoice.keep;
+    }
     if (!choice.cancels || !mounted) return;
     setState(() => _cancelling = true);
+    final n = ref.read(deskProvider.notifier);
+    final id = widget.tx.id;
     final CancelResult result;
     try {
-      result = await ref.read(deskProvider.notifier).cancelTx(widget.tx.id, spendBack: choice.spendBack);
+      result = await cancelAsked(
+        cancel: () => n.cancelTx(id),
+        confirmSpendBack: () async {
+          // No busy button under the dialog.
+          setState(() => _cancelling = false);
+          final yes = await _confirmRecover(anchor: anchor);
+          if (mounted) setState(() => _cancelling = yes);
+          return yes;
+        },
+        spendBack: () => n.recoverTx(id),
+        needsSpendBack: needsSpendBack,
+        inBlock: () async {
+          await n.syncNow();
+          final now = ref.read(deskProvider).txs?.where((t) => t.id == id).firstOrNull;
+          return now != null && (now.state == TxState.confirming || now.state == TxState.confirmed);
+        },
+      );
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _cancelling = false);
-      // The node already has a receive: not a failure, the payment is on its way (as the phone says).
-      if (widget.tx.incoming && e is DeskError && e.cancelRefused) {
-        setState(() => _onNetworkFor = widget.tx.id);
-        showEToast(context, context.l10n.txDetailsCancelRefusedOnNetwork, tone: ETone.info);
-        unawaited(ref.read(deskProvider.notifier).refresh());
-        return;
-      }
       showEToast(context, context.l10n.deskTxNotCancelled, text: deskErrorText(e, context.l10n), tone: ETone.risk);
       return;
     }
     if (!mounted) return;
     setState(() => _cancelling = false);
+    // The node already has a receive: not a failure, the payment is on its way (as the phone says).
+    if (widget.tx.incoming && (result == CancelResult.onChain || result == CancelResult.inPool)) {
+      setState(() => _onNetworkFor = id);
+      showEToast(context, context.l10n.txDetailsCancelRefusedOnNetwork, tone: ETone.info);
+      unawaited(n.refresh());
+      return;
+    }
+    // Sent already: the refresh shows it confirmed.
+    if (result == CancelResult.onChain) unawaited(n.refresh());
+    _cancelToast(result);
+  }
+
+  /// The toast for a Cancel that ended with [result]. Calm tones only: a retry is information,
+  /// not alarm; a node that did not answer is a warning.
+  void _cancelToast(CancelResult result) {
     final l = context.l10n;
-    // A send both wallets signed: Cancel for sure spent its coins back (or will try again),
-    // Stop waiting left them in place. Calm tones only: a retry is information, not alarm.
     switch (result) {
-      case CancelResult.spentBack:
-        showEToast(context, l.deskTxCancelled, text: l.deskInvPayerSpentText, tone: ETone.ok);
-      case CancelResult.spendBackPending:
-        showEToast(context, l.deskTxCancelled, text: l.deskInvPayerSpendFailedText, tone: ETone.info);
-      case CancelResult.stoppedWaiting:
-        showEToast(context, l.cancelStoppedWaitingTitle, text: l.cancelStoppedWaitingText, tone: ETone.info);
       case CancelResult.cancelled:
         showEToast(context, l.deskTxCancelled, tone: ETone.ok);
-      case CancelResult.alreadyPaid:
-        showEToast(context, l.errorPaymentAlreadyWentThrough, tone: ETone.info);
+      default:
+        showCancelAnswerToast(context, result);
     }
   }
 
@@ -402,32 +436,33 @@ class _TxDetailState extends ConsumerState<TxDetail> {
       if (open && !_more) setState(() => _more = true);
     });
     final total = t.amount + (t.incoming ? 0 : t.fee);
-    // A send can be cancelled while it waits for the recipient, or when the node refused its
-    // post (its outputs stay locked otherwise). Once posted (a Direct HTTP or Tor send is
-    // finalized and posted in one step) it has gone out and shows as sent, never cancellable.
-    // Invoice-flow transactions take their actions from the Invoice block.
-    // An incoming payment this wallet signed: for receiveCancelHold after, and while its sender
-    // reports it posted, Cancel stays away and the status box says why (incomingCancelAt).
+    // One Cancel for every payment not yet in a block, posted included (the core's flag); what
+    // the cancel does is the core's answer (cancelAsked), never the state.
+    // A request this wallet issued takes its actions from the Invoice block. A paid invoice's
+    // payment and a checkout payment have their Cancel here, as a send: the invoice's time, the
+    // issuer's withdraw and the service's report change only the words around it.
+    // An incoming payment this wallet signed: for receiveCancelHold after, Cancel stays away and
+    // the status box says when it comes (incomingCancelAt).
     final waitingIncoming = t.incoming && t.state == TxState.waitingRecipient && !t.fromBackup && !t.isInvoice && t.cancellable;
     final hold = waitingIncoming
         ? incomingCancelAt(
             signedAt: t.startedAt ?? t.created,
             now: ref.watch(deskClockProvider)(),
-            senderReportsPosted: t.senderPosted,
             senderCancelled: t.senderCancelled,
           )
         : null;
-    _tickWhile(hold != null && !hold.offered && !hold.senderReportsPosted);
+    _tickWhile(hold != null && !hold.offered);
     // When a payment still waiting or posted cancels by itself, if it has an expiry.
     final tip = ref.watch(deskProvider.select((s) => s.status?.nodeHeight));
     final ttl = t.expiryHeight != null && !t.fromBackup && (t.state == TxState.waitingRecipient || t.state == TxState.posted)
         ? ttlLineAt(l, BigInt.from(t.expiryHeight!), tip == null || tip == 0 ? null : BigInt.from(tip))
         : null;
+    final unmined = t.state == TxState.waitingRecipient || t.state == TxState.posted;
     final cancelable = !t.fromBackup &&
-        !t.isInvoice &&
-        (t.incoming
-            ? t.cancellable && t.state != TxState.cancelled && t.state != TxState.confirmed && (hold?.offered ?? true) && _onNetworkFor != t.id
-            : (t.cancellable && t.state == TxState.waitingRecipient) || t.notPosted);
+        (!t.isInvoice || !t.incoming || t.checkout != null) &&
+        t.cancellable &&
+        unmined &&
+        (!t.incoming || ((hold?.offered ?? true) && _onNetworkFor != t.id));
     // A send through a paired contact's mailbox (no address; LEPIC keeps it as an export):
     // its answer comes back by itself, so there is no file to finalize.
     final mailboxName = deskTxMailboxName(ref, t, any: true);
@@ -459,7 +494,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     final paidTo = paid?.pairingId;
     final contactName = paidTo == null ? '' : ref.watch(deskPairingNameProvider(paidTo));
     final steps = paidTo != null
-        ? _paidSteps(l, t, paid!.state, contactName)
+        ? _paidSteps(l, t, paid!, contactName)
         // The mailbox steps are the payer's; the payee's are the usual receive steps.
         : mailboxName != null && !t.incoming
         ? _mailboxSteps(l, t, mailboxName, mailboxPairing?.homeRelay ?? '')
@@ -689,7 +724,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
                       // Its sender cancelled it: Cancel is there at once, with no line to weigh.
                       if (hold != null && !hold.senderCancelled && !hold.offered) ...[
                         SizedBox(height: Sp.x1),
-                        DeskCancelNote(key: const ValueKey('tx-cancel-hold'), text: _holdLine(l, hold), anchor: HelpAnchor.receiving),
+                        DeskCancelNote(key: const ValueKey('tx-cancel-hold'), text: l.txDetailsCancelHold(hold.holdMinutesLeft), anchor: HelpAnchor.receiving),
                       ],
                       if (recoveryLine(l, t.recovery) case final line?) ...[
                         SizedBox(height: Sp.x1),
@@ -820,7 +855,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
               else if (!t.incoming) ...[(l.deskTxFactFee, EMoney(t.fee, surface: AmountSurface.exact)), (l.deskTxFactTotal, EMoney(total, weight: FontWeight.w600, surface: AmountSurface.exact))],
           ],
           if (t.delivery case final d? when t.pending) (l.txDetailsDelivery, Text(deliveryWord(l, d), key: deskTxDeliveryKey)),
-          if (t.nodePost?.reason case final r? when t.notPosted) (l.txDetailsNodeReply, Text(r, key: deskTxNodeReplyKey)),
+          if (t.nodePost case final p? when (t.pending && t.height == null) || t.state == TxState.cancelled) (l.txDetailsNodeReply, Text(nodeAnswer(l, p), key: deskTxNodeReplyKey)),
           if (t.nodePost?.nextHeight case final h? when t.notPosted) (l.txDetailsNextTry, Text(groupDigits(l, h), key: deskTxNextTryKey, style: ts.mono(size: Fs.xs))),
           // The same word as Send's field and its review; the line under it says which way it went.
           if (t.message != null)
@@ -940,8 +975,10 @@ class _TxDetailState extends ConsumerState<TxDetail> {
       : value;
 
   /// A request a paired contact sent, paid: Paid, Delivered to its relay, Posted
-  /// by it, the confirmations.
-  List<_Step> _paidSteps(AppLocalizations l, Tx t, PayState state, String name) {
+  /// by it, the confirmations. Posted is done once the core has the node's word; the
+  /// service's report is its word, shown under the step.
+  List<_Step> _paidSteps(AppLocalizations l, Tx t, IncomingInvoice paid, String name) {
+    final state = paid.state;
     final delivered = state != PayState.notDelivered;
     final posted = state == PayState.posted || state == PayState.confirming || state == PayState.completed || t.state == TxState.confirming || t.state == TxState.confirmed;
     final inBlock = t.state == TxState.confirming || t.state == TxState.confirmed;
@@ -949,7 +986,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
     return [
       _Step(l.reqTlPaid, _S.done, ''),
       _Step(l.reqTlDelivered, delivered ? _S.done : _S.now, '', sub: delivered ? null : l.reqRelayRetrying),
-      _Step(l.reqTlPosted(name), posted ? _S.done : (delivered ? _S.now : _S.todo), ''),
+      _Step(l.reqTlPosted(name), posted ? _S.done : (delivered ? _S.now : _S.todo), '', sub: !posted && paid.servicePosted ? l.deskInvPaySaysPosted(name) : null),
       _Step(
         done ? l.reqTlConfirmed : l.reqTlConfirming,
         done ? _S.done : (inBlock ? _S.now : _S.todo),
@@ -963,7 +1000,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
   /// answer, posted, the confirmations.
   List<_Step> _mailboxSteps(AppLocalizations l, Tx t, String name, String relay) {
     final waiting = t.state == TxState.waitingRecipient;
-    final posted = t.state == TxState.confirming || t.state == TxState.confirmed || (t.state == TxState.posted && !t.notPosted && !t.posting);
+    final posted = t.onNetwork;
     final inBlock = t.state == TxState.confirming || t.state == TxState.confirmed;
     return [
       _Step(
@@ -1160,14 +1197,20 @@ class _Sub extends StatelessWidget {
 }
 
 /// Asks before cancelling an unfinished send, or an incoming payment the node has not seen.
-/// Null and [CancelChoice.keep] both mean don't cancel. A send both wallets signed that the
-/// network refused offers Keep / Stop waiting / Cancel for sure (cancel_choice.dart); a send
-/// still waiting, and a received payment, one free cancel.
+/// Null and [CancelChoice.keep] both mean don't cancel. One cancel; the core's answer says what
+/// happens next (cancelAsked). A paid invoice or checkout payment asks [confirmDeskRecover]
+/// instead.
 Future<CancelChoice?> showCancelTxDialog(BuildContext context, Tx t) => showEDialog<CancelChoice>(
   context,
   builder: (context) {
     final l = context.l10n;
-    final twoWays = !t.incoming && t.notPosted;
+    // Nothing this wallet signed has left it while the send waits for the recipient.
+    final mayGoThrough = t.state != TxState.waitingRecipient;
+    // A checkout payment is to the shop's domain; whoOf names the row ("Payment to ...").
+    final who = switch (t.checkout) {
+      final c? => c.domain ?? l.deskCoUnknownRequester,
+      null => whoOf(l, t),
+    };
     final anchor = t.incoming ? HelpAnchor.receiving : HelpAnchor.sending;
     // One calm sentence, the buttons say the rest; a received payment
     // is checked against the network first.
@@ -1179,29 +1222,74 @@ Future<CancelChoice?> showCancelTxDialog(BuildContext context, Tx t) => showEDia
       description: t.incoming
           ? l.txDetailsCancelReceiveBody
           : keepNumbersWithUnits(
-              twoWays
+              mayGoThrough
                   ? (viaOf(t) != null
                         ? l.deskTxCancelNotPostedViaBody(EMoney.figure(l, t.amount, surface: AmountSurface.exact), viaPhrase(l, viaOf(t)!))
-                        : l.deskTxCancelNotPostedBody(EMoney.figure(l, t.amount, surface: AmountSurface.exact), whoOf(l, t)))
+                        : l.deskTxCancelNotPostedBody(EMoney.figure(l, t.amount, surface: AmountSurface.exact), who))
                   : (viaOf(t) != null
                         ? l.deskTxCancelOutgoingViaBody(EMoney.figure(l, t.amount, surface: AmountSurface.exact), viaPhrase(l, viaOf(t)!))
-                        : l.deskTxCancelOutgoingBody(EMoney.figure(l, t.amount, surface: AmountSurface.exact), whoOf(l, t))),
+                        : l.deskTxCancelOutgoingBody(EMoney.figure(l, t.amount, surface: AmountSurface.exact), who)),
             ),
-      body: twoWays ? DeskCancelChoices(anchor: anchor) : DeskCancelNote(anchor: anchor, inDialog: true),
-      // Named by outcome: Keep and Unlock coins outlined, Move coins back the one
-      // primary where both ways are offered; a plain cancel keeps its risk outline.
+      body: DeskCancelNote(anchor: anchor, inDialog: true),
+      // Named by outcome (B-04): Keep outlined, the cancel in its risk outline.
       actions: [
         EButton(label: l.deskTxCancelKeep, onPressed: () => Navigator.pop(context, CancelChoice.keep)),
-        if (twoWays) EButton(label: l.cancelUnlockOpen, onPressed: () => Navigator.pop(context, CancelChoice.stopWaiting)),
-        if (twoWays)
-          EButton.primary(label: l.cancelMoveBack, onPressed: () => Navigator.pop(context, CancelChoice.cancelForSure))
-        else
-          EButton(
-            label: t.incoming ? l.deskTxCancelIncomingAction : l.deskTxCancelOutgoingAction,
-            kind: EBtnKind.danger,
-            onPressed: () => Navigator.pop(context, CancelChoice.cancelForSure),
-          ),
+        EButton(
+          label: t.incoming ? l.deskTxCancelIncomingAction : l.deskTxCancelOutgoingAction,
+          kind: EBtnKind.danger,
+          onPressed: () => Navigator.pop(context, CancelChoice.cancelForSure),
+        ),
       ],
     );
   },
 );
+
+/// Asks before a spend back of the send's coins, with its fee on a line of its own and "How
+/// cancelling works" under it, opening Help at [anchor]: Recover, Cancel when the core says only
+/// a spend back ends the payment, and Cancel on a paid invoice ([HelpAnchor.requests]). The
+/// payment page and the self-send dialog use it.
+Future<bool> confirmDeskRecover(BuildContext context, WidgetRef ref, int txId, {String anchor = HelpAnchor.sending}) async {
+  final n = ref.read(deskProvider.notifier);
+  final fee = await n.recoveryFee(txId).catchError((Object _) => null);
+  if (!context.mounted) return false;
+  return showDeskRecoverDialog(context, fee: fee, anchor: anchor);
+}
+
+/// The dialog of [confirmDeskRecover], its [fee] already known (null: no fee line). True when
+/// Recover coins is pressed.
+Future<bool> showDeskRecoverDialog(BuildContext context, {int? fee, String anchor = HelpAnchor.sending}) async {
+  final l = context.l10n;
+  final ok = await showEDialog<bool>(
+    context,
+    builder: (ctx) => EDialog(
+      title: l.txDetailsRecoverTitle,
+      description: l.txDetailsRecoverBody,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (fee != null) ...[
+            Text(
+              keepNumbersWithUnits(l.txDetailsRecoverFee(epicFor(l, BigInt.from(fee), surface: AmountSurface.exact))),
+              key: deskTxRecoverFeeKey,
+              style: ctx.ts.bodyDim,
+              textAlign: TextAlign.center,
+            ),
+            SizedBox(height: Sp.x2),
+          ],
+          DeskCancelHelpLink(anchor: anchor, inDialog: true),
+        ],
+      ),
+      icon: EIcons.refresh,
+      tone: ETone.neutral,
+      actions: [
+        EButton(label: l.mailboxKeepWaiting, onPressed: () => Navigator.of(ctx).pop(false)),
+        EButton.primary(
+          key: deskTxRecoverConfirmKey,
+          label: l.txDetailsRecoverCoins,
+          onPressed: () => Navigator.of(ctx).pop(true),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}

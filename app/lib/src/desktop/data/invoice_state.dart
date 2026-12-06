@@ -16,7 +16,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../log.dart';
 import 'api.dart';
 import 'invoices.dart';
-import '../../cancel_final.dart' show CancelResult;
 import 'models.dart' show ReceivedFile;
 import 'state.dart';
 import 'pairing_state.dart' show deskInvoicesShownProvider;
@@ -114,8 +113,6 @@ class DeskInvoices extends Notifier<InvoiceBook?> {
       _then('pay', () => ref.read(deskSendingProvider.notifier).during(() => _api.payInvoice(slateId, amount: amount, password: password)));
   Future<IncomingInvoice> retry(String slateId) => _then('retry', () => _api.retryInvoiceReply(slateId));
   Future<void> decline(String slateId) => _then('decline', () => _api.declineInvoice(slateId));
-  Future<CancelResult> cancelPayment(String slateId, {bool spendBack = true}) =>
-      _then('cancelPayment', () => _api.cancelInvoicePayment(slateId, spendBack: spendBack));
   Future<void> setExpiry(Duration expiry) => _then('setExpiry', () => _api.setInvoiceExpiry(expiry));
 
   /// Runs [call], then reads the book again (and the wallet, for balance and Activity) whether

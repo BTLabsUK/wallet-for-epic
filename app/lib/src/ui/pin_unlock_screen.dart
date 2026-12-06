@@ -11,6 +11,7 @@ import '../l10n.dart';
 import '../pin_wrap.dart' show KeyWrapUnavailable, PinKeyLost;
 import '../providers.dart';
 import '../restore_scan.dart' show historyImportOfferProvider;
+import '../secret_store_api.dart' show BiometricsChanged;
 import '../trust_ids.dart';
 import '../vault.dart';
 import '../wallet_service.dart';
@@ -126,9 +127,15 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
     try {
       pin = await vault.readBiometricPin(config.chain);
     } on Object catch (error) {
-      // As an unlock that failed: said under the field, the PIN still usable.
+      // As an unlock that failed: said under the field, the PIN still usable. A new enrollment
+      // has turned biometrics off; Settings turns them on again.
       logWarn('unlock', 'biometric read failed: ${describeError(englishStrings, error)}');
-      if (mounted) setState(() => _error = describeError(context.l10n, error));
+      if (mounted) {
+        setState(() {
+          _error = describeError(context.l10n, error);
+          if (error is BiometricsChanged) _biometrics = false;
+        });
+      }
       return;
     } finally {
       if (mounted) setState(() => _reading = false);

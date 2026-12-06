@@ -68,6 +68,16 @@ class KeyTest(unittest.TestCase):
         support.write(self.root, "liblepic_ffi.so", "two")
         self.assertNotEqual(self.key(env={"WFE_LEPIC_LIB": lib}), k)
 
+    def test_the_mock_library_bytes_change_it_and_its_path_does_not(self):
+        support.write(self.root, "a/liblepic_ffi.so", "mock")
+        support.write(self.root, "b/liblepic_ffi.so", "mock")
+        a, b = (os.path.join(self.root, d, "liblepic_ffi.so") for d in "ab")
+        k = self.key(env={"WFE_LEPIC_MOCK_LIB": a})
+        self.assertEqual(self.key(env={"WFE_LEPIC_MOCK_LIB": b}), k)
+        self.assertNotEqual(k, self.key())
+        support.write(self.root, "a/liblepic_ffi.so", "mock two")
+        self.assertNotEqual(self.key(env={"WFE_LEPIC_MOCK_LIB": a}), k)
+
     def test_the_lepic_library_path_and_the_history_path_do_not(self):
         # the same library in two worktrees is the same inputs; where the history is kept is not an input
         support.write(self.root, "a/liblepic_ffi.so", "same")

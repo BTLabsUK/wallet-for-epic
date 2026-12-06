@@ -32,9 +32,12 @@ TextSpan tabularFigures(String text) {
 /// The Chinese UI's characters (and the language names), for installs without a CJK font.
 const String cjkFamily = 'NotoSansSCSubset';
 
-/// Every bundled fallback, in order: Thai, then Chinese. The pairing pictures are SVGs
-/// (ui/sas_picture.dart) and need no font.
-const List<String> bundledFallback = ['NotoSansThai', cjkFamily];
+/// The currency signs Inter and Thai lack (lib/src/rates/currency_signs.dart lists them).
+const String currencyFamily = 'NotoSansCurrency';
+
+/// Every bundled fallback, in order: Thai, currency signs, then Chinese. The pairing pictures
+/// are SVGs (ui/sas_picture.dart) and need no font.
+const List<String> bundledFallback = ['NotoSansThai', currencyFamily, cjkFamily];
 
 /// [bundledFallback] where the phone theme needs it: never on Android, which has Thai in its own
 /// fonts, and where any fallback list moved body text off Roboto on Android 11 to a font that
@@ -49,6 +52,8 @@ const Map<String, String> fontLicenceAssets = {
   'JetBrains Mono': 'assets/fonts/OFL-JetBrainsMono.txt',
   'Noto Sans Thai': 'assets/fonts/OFL-NotoSansThai.txt',
   'Noto Sans SC (subset)': 'assets/fonts/OFL-NotoSansSC.txt',
+  'Noto Sans currency signs (subset)': 'assets/fonts/OFL-NotoSansCurrency.txt',
+  'cryptocurrency-icons': 'assets/coins/LICENSE-cryptocurrency-icons.txt',
   'Geist and Geist Mono (subset)': 'assets/fonts/OFL-Geist.txt',
   'Inter (subset)': 'assets/fonts/OFL-Inter.txt',
   'Lucide icons (subset)': 'assets/fonts/LICENSE-Lucide.txt',

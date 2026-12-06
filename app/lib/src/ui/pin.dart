@@ -10,6 +10,7 @@ import '../errors.dart';
 import '../l10n.dart';
 import '../providers.dart';
 import '../reserved_slot.dart';
+import '../secret_store_api.dart' show BiometricsChanged;
 import '../trust_ids.dart';
 import '../vault.dart';
 import 'common.dart';
@@ -1146,7 +1147,19 @@ class _PinSheetState<T extends Object> extends ConsumerState<_PinSheet<T>> {
     final config = ref.read(walletConfigProvider);
     if (config == null || _busy) return;
     final vault = ref.read(vaultProvider);
-    final pin = await vault.readBiometricPin(config.chain);
+    final String? pin;
+    try {
+      pin = await vault.readBiometricPin(config.chain);
+    } on BiometricsChanged catch (error) {
+      // Turned off by a new enrollment: said once, the PIN asked for instead.
+      if (mounted) {
+        setState(() {
+          _error = describeError(context.l10n, error);
+          _biometrics = false;
+        });
+      }
+      return;
+    }
     if (pin == null) {
       final still = await vault.biometricsEnabled(config.chain);
       if (mounted) setState(() => _biometrics = still);

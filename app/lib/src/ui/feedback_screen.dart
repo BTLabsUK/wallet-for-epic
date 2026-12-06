@@ -96,6 +96,34 @@ String describeSyncState(WidgetRef ref) {
   return parts.isEmpty ? 'Wallet open' : parts.join(', ');
 }
 
+/// The Legacy (epicbox) listener for a feedback report: `epicbox.example.com:443 connected`,
+/// or its state and the reason it is not connected. English, like the rest of the report.
+/// Reads it only when it runs, so asking never starts it.
+String describeListener(WidgetRef ref) {
+  if (ref.read(sessionProvider) == null) return 'Wallet locked';
+  final config = ref.read(walletConfigProvider);
+  final relay = config == null ? 'no relay set' : '${config.epicboxDomain}:${config.epicboxPort}';
+  if (!ref.exists(listenerProvider)) return '$relay, not started';
+  return '$relay, ${listenerStateText(ref.read(listenerProvider))}';
+}
+
+/// [state] in words: `connected`, `reconnecting: <reason>`, `stopped`, and so on.
+String listenerStateText(ListenerState state) {
+  final word = state.offline
+      ? 'off: network mode Offline'
+      : state.blocked
+      ? 'blocked by this network'
+      : state.connected
+      ? 'connected'
+      : state.stopped
+      ? 'stopped'
+      : state.lost || state.retrying
+      ? 'reconnecting'
+      : 'not connected';
+  final reason = state.status?.trim();
+  return state.connected || reason == null || reason.isEmpty ? word : '$word: $reason';
+}
+
 /// "Send feedback": a message and the diagnostic log unless turned off.
 class FeedbackScreen extends ConsumerStatefulWidget {
   const FeedbackScreen({super.key, this.lastSession});
@@ -160,6 +188,8 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
       node: nodeUrl == null ? 'Unknown' : (Uri.tryParse(nodeUrl)?.host ?? '?'),
       relay: relay?.label ?? 'Unknown',
       sync: describeSyncState(ref),
+      listener: describeListener(ref),
+      payments: openPaymentFacts(ref.read(homeProvider).value?.transactions ?? const []),
     );
   }
 

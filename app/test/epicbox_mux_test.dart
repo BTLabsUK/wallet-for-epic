@@ -5,7 +5,6 @@
 import 'dart:async';
 
 import 'package:epic_wallet/src/epicbox_mux.dart';
-import 'package:epic_wallet/src/phone_tor.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:fake_async/fake_async.dart';
@@ -17,16 +16,21 @@ const _off = MuxPolicy(enabled: false, waitingEveryS: 300);
 
 void main() {
   group('the groups', () {
-    test('Tor on: the listener is in pay; Tor off: in main', () {
-      expect(_on.groupsFor(overTor: true).listener, 'pay');
-      expect(_on.groupsFor(overTor: false).listener, 'main');
+    test('through tor: the listener is in pay; direct: in main', () {
+      expect(_on.groupsFor(throughTor: true).listener, 'pay');
+      expect(_on.groupsFor(throughTor: false).listener, 'main');
     });
 
-    test('the session\'s Tor setting picks them; one that cannot say counts as Tor off', () async {
+    test('the route LEPIC reports picks them, not the Tor setting', () async {
       final s = FakeWalletSession()..epicboxOverTorValue = true;
       final mux = EpicboxMux.of(s, _on)!;
+      expect((await mux.groups()).listener, 'main', reason: 'setting on, tor off');
+      s.epicboxThroughTorValue = true;
       expect((await mux.groups()).listener, 'pay');
-      s.epicboxOverTorValue = false;
+    });
+
+    test('a session that cannot say the route counts as direct', () async {
+      final mux = EpicboxMux.of(_Mute(), _on)!;
       expect((await mux.groups()).listener, 'main');
     });
 
@@ -39,7 +43,7 @@ void main() {
   });
 
   test('the listener starts through its group, with the waiting check interval', () async {
-    final s = FakeWalletSession()..epicboxOverTorValue = true;
+    final s = FakeWalletSession()..epicboxThroughTorValue = true;
     final mux = EpicboxMux.of(s, _on)!;
     final sub = mux.startListener().listen((_) {});
     await Future<void>.delayed(Duration.zero);
@@ -51,7 +55,7 @@ void main() {
   group('the app\'s session', () {
     ProviderContainer container() => ProviderContainer(
       retry: (_, _) => null,
-      overrides: [networkChangesProvider.overrideWithValue(const Stream<bool>.empty())],
+      overrides: const [],
     );
 
     test('the payments listener starts through the mux group', () {
@@ -62,10 +66,16 @@ void main() {
         async.flushMicrotasks();
         c.listen(listenerProvider, (_, _) {}, fireImmediately: true);
         async.flushMicrotasks();
-        expect(s.listenerVia.map((v) => v.$1), ['pay']);
+        expect(s.listenerVia.map((v) => v.$1), ['main'], reason: 'tor off');
         expect(s.listenerStarts, 1);
         c.dispose();
       });
     });
   });
+}
+
+/// A session whose route cannot be read.
+class _Mute extends FakeWalletSession {
+  @override
+  Future<bool> epicboxThroughTor() async => throw StateError('disposed');
 }

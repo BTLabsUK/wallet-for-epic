@@ -13,7 +13,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 
 import '../l10n/app_localizations.dart';
-import 'models.dart' show RecoveryState, TxDelivery, TxRecovery;
+import 'models.dart' show NodePostAnswer, RecoveryState, TxDelivery, TxNodePost, TxRecovery;
 import 'network.dart' show chainShownName;
 import 'wallet_service.dart' show Chain;
 
@@ -178,27 +178,6 @@ String autoLockLabel(AppLocalizations l, int? minutes) => switch (minutes) {
 };
 
 
-/// The name of a display currency from `fiatCurrencies` (price.dart), by its lower-case code.
-/// An unknown code is shown in capitals.
-String currencyName(AppLocalizations l, String code) => switch (code) {
-  'usd' => l.currencyUsd,
-  'eur' => l.currencyEur,
-  'gbp' => l.currencyGbp,
-  'btc' => l.currencyBtc,
-  'jpy' => l.currencyJpy,
-  'cny' => l.currencyCny,
-  'cad' => l.currencyCad,
-  'aud' => l.currencyAud,
-  'chf' => l.currencyChf,
-  'inr' => l.currencyInr,
-  'brl' => l.currencyBrl,
-  'krw' => l.currencyKrw,
-  'pln' => l.currencyPln,
-  'try' => l.currencyTry,
-  _ => code.toUpperCase(),
-};
-
-
 /// The line under a payment's Message: which way the text went. The sender's message on an
 /// incoming payment is "From the sender"; this wallet's own is "Sent to the recipient" (or to
 /// the sender, for the receiver's message on an invoice).
@@ -217,6 +196,21 @@ String? recoveryLine(AppLocalizations l, TxRecovery? r) => switch (r?.state) {
   RecoveryState.confirming => l.txDetailsRecoveryConfirming(r!.confirmations, r.needed),
   RecoveryState.failed => l.txDetailsRecoveryFailed,
   RecoveryState.done || null => null,
+};
+
+/// The value of a payment's Node's answer row: the class of the node's latest answer in words,
+/// and the number of posts. The node's own text shows only under Technical details.
+String nodeAnswer(AppLocalizations l, TxNodePost p) => l.txDetailsNodeAnswer(nodeAnswerWord(l, p.answer), p.attempts);
+
+/// The class of the node's answer to a post, in words; phone and desktop.
+String nodeAnswerWord(AppLocalizations l, NodePostAnswer a) => switch (a) {
+  NodePostAnswer.accepted => l.txNodeAccepted,
+  NodePostAnswer.alreadyOnChain => l.txNodeOnChain,
+  NodePostAnswer.spentInputs => l.txNodeSpentInputs,
+  NodePostAnswer.overCapacity => l.txStatusNodeBusy,
+  NodePostAnswer.chainUnread => l.txNodeChainUnread,
+  NodePostAnswer.refused => l.txNodeRefused,
+  NodePostAnswer.unreachable => l.txNodeUnreachable,
 };
 
 /// The value of a payment's Delivery row.

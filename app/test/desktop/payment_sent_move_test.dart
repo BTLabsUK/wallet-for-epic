@@ -160,6 +160,18 @@ void main() {
     });
   }
 
+  // The row reads Not on the network: the modal says the same, never Payment sent.
+  testWidgets('a post the node refused turns the modal to Payment not posted', (tester) async {
+    final l = englishStrings;
+    await _open(tester, _tx(TxState.waitingRecipient));
+    expect(find.text(l.deskPaySentTitle), findsOneWidget);
+    await _become(tester, _tx(TxState.posted, notPosted: true));
+    expect(find.text(l.deskSlotNotPosted), findsOneWidget);
+    expect(find.text(l.deskTxNowNotPosted), findsOneWidget);
+    expect(find.text(l.deskPaySentTitle), findsNothing);
+    expect(find.text(l.deskPaySentBody), findsNothing);
+  });
+
   testWidgets('a key pressed in the modal keeps it for good', (tester) async {
     await _open(tester, _tx(TxState.waitingRecipient));
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);

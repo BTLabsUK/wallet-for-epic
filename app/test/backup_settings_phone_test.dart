@@ -186,7 +186,7 @@ void main() {
     expect(settings.keys.toSet(), {
       BackupKey.v, BackupKey.from, BackupKey.theme, BackupKey.language, BackupKey.helpLanguage, BackupKey.hideBalances,
       BackupKey.autoLock, BackupKey.advanced, BackupKey.payments, BackupKey.sendStrategy, BackupKey.splitChange,
-      BackupKey.fiat, BackupKey.showFiat, BackupKey.tor, BackupKey.seenAs, BackupKey.servers, BackupKey.online,
+      BackupKey.postWay, BackupKey.fiat, BackupKey.showFiat, BackupKey.tor, BackupKey.seenAs, BackupKey.servers, BackupKey.online,
     });
     final h = c.read(hostSettingsProvider);
     final mine = {...h.nodeUrls, ...h.epicboxLabels};

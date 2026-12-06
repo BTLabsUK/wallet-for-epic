@@ -342,6 +342,20 @@ class ScannerLifecycle with WidgetsBindingObserver {
   }
 }
 
+/// How the scanners read a picture of [width] by [height] pixels in [imageFormat]: QR codes
+/// only, dark on light as usual and light on dark (another wallet's dark theme may draw its
+/// code that way), with the harder search and downscaled passes that catch dense, small, tilted
+/// or logo codes (test/scan/qr_style_matrix_test.dart).
+zxing.DecodeParams qrDecodeParams(int imageFormat, int width, int height) => zxing.DecodeParams(
+  imageFormat: imageFormat,
+  format: zxing.Format.qrCode,
+  width: width,
+  height: height,
+  tryInverted: true,
+  tryHarder: true,
+  tryDownscale: true,
+);
+
 /// The trimmed text of the QR code in one camera frame, or null. Decodes on zxing's worker
 /// isolate, which [ScannerController.start] starts.
 Future<String?> readFrame(CameraImage image) async {
@@ -349,12 +363,7 @@ Future<String?> readFrame(CameraImage image) async {
   if (format == zxing.ImageFormat.none) return null;
   final code = await zxing.zx.processCameraImage(
     image,
-    zxing.DecodeParams(
-      imageFormat: format,
-      format: zxing.Format.qrCode,
-      width: image.width,
-      height: image.height,
-    ),
+    qrDecodeParams(format, image.width, image.height),
   );
   final text = code.isValid ? code.text?.trim() : null;
   return text == null || text.isEmpty ? null : text;

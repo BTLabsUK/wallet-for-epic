@@ -1,0 +1,13 @@
+{
+  "deskSetCurrencyHint": "Валюта для стоимости и для цены EPIC. Избранные валюты стоят вверху списка и на странице цены EPIC.",
+  "deskSetShowPricesHint": "Показывает стоимость в выбранной валюте под суммами и цену EPIC в строке состояния. Цены собирает и подписывает BT Labs. Кошелёк загружает один список для всех валют.",
+  "deskBarNoPrice": "Нет цены",
+  "deskCurKeyMove": "Перейти",
+  "deskCurKeyChoose": "Выбрать",
+  "deskCurKeyClose": "Закрыть",
+  "deskPriceKeyRead": "Читать график",
+  "deskPriceMarkets": "{count, plural, one{{count} рынок} few{{count} рынка} many{{count} рынков} other{{count} рынка}}",
+  "deskCurSearchLabel": "Поиск валют",
+  "deskSetSynCurrency": "валюта, фиат, деньги, курс, доллар, евро, фунт, иена, рубль, биткоин",
+  "deskSetSynShowPrices": "цена, стоимость, курс, фиат"
+}

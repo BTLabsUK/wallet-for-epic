@@ -78,7 +78,7 @@ void main() {
       await tester.runAsync(() => api.payInvoice(w.slateId, amount: w.amount, password: 'pass'));
     }
     final book = (await tester.runAsync(api.invoices))!;
-    final delivered = book.toPay.lastWhere((i) => i.state == PayState.delivered);
+    final delivered = book.toPay.lastWhere((i) => i.state == PayState.delivered && !i.servicePosted);
     expect(book.needsAction.where((i) => i.slateId == delivered.slateId), isEmpty, reason: 'To pay does not list it');
     await _open(tester, api, arg: delivered.txId, size: const Size(1920, 1000));
     await _tapOpen(tester);
@@ -91,17 +91,18 @@ void main() {
   });
 
   // a reply that reached a relay the service never reads leaves the payment waiting
-  // to post with its coins locked. Its details offer Send again and say when Cancel comes.
+  // to post with its coins locked. Its details offer Send again; Cancel is the page's, at once.
   testWidgets('a paid invoice waiting to post offers Send again, which sends the reply again', (tester) async {
     final api = _Resends();
     for (final w in (await tester.runAsync(api.invoices))!.waiting) {
       await tester.runAsync(() => api.payInvoice(w.slateId, amount: w.amount, password: 'pass'));
     }
     final book = (await tester.runAsync(api.invoices))!;
-    final delivered = book.toPay.lastWhere((i) => i.state == PayState.delivered);
+    final delivered = book.toPay.lastWhere((i) => i.state == PayState.delivered && !i.servicePosted);
     await _open(tester, api, arg: delivered.txId, size: const Size(1920, 1000));
     expect(find.byType(TxInvoiceBlock), findsOneWidget);
-    expect(find.textContaining('Cancel becomes available once'), findsOneWidget);
+    expect(find.text(_l.invoiceDetailsResendHelp(delivered.label)), findsOneWidget);
+    expect(find.text(_l.deskTxCancelOutgoingAction), findsOneWidget, reason: 'one Cancel, the page\'s');
     final again = find.descendant(of: find.byType(TxInvoiceBlock), matching: find.text('Send again'));
     await tester.ensureVisible(again);
     await tester.tap(again);
@@ -131,7 +132,7 @@ void main() {
       await tester.runAsync(() => api.payInvoice(w.slateId, amount: w.amount, password: 'pass'));
     }
     var book = (await tester.runAsync(api.invoices))!;
-    final delivered = book.toPay.lastWhere((i) => i.state == PayState.delivered);
+    final delivered = book.toPay.lastWhere((i) => i.state == PayState.delivered && !i.servicePosted);
     // Wide enough for the test font's "Withdrawn after paying" tag.
     await _open(tester, api, arg: delivered.txId, size: const Size(1920, 1000));
     expect(find.byType(TxInvoiceBlock), findsOneWidget);
@@ -147,8 +148,90 @@ void main() {
     expect(find.byType(TxInvoiceBlock), findsNothing);
     expect(_selected, findsOneWidget);
     expect(find.text('${withdrawn.label} withdrew an invoice you paid'), findsOneWidget);
-    expect(find.text('Cancel payment'), findsOneWidget);
+    // The notice opens the payment's page, which has the one Cancel.
+    expect(find.descendant(of: _selected, matching: find.text(_l.deskInvPayerView)), findsOneWidget);
+    expect(find.text('Cancel payment'), findsNothing);
   });
+
+  // The service's posted notice is its word: a label, never Posted, and Cancel stays.
+  testWidgets('a paid invoice the service says it posted: its report as a label, with Cancel', (tester) async {
+    final api = MockDeskWallet(delay: Duration.zero);
+    final book = (await tester.runAsync(api.invoices))!;
+    final said = book.toPay.singleWhere((i) => i.servicePosted);
+    expect(said.state, PayState.delivered, reason: 'the notice never moves the payment');
+    await _open(tester, api, arg: said.txId, size: const Size(1920, 1000));
+    expect(find.byType(TxInvoiceBlock), findsOneWidget);
+    expect(find.text(_l.invoiceDetailsPosted(said.label)), findsOneWidget);
+    expect(find.text(_l.deskTxCancelOutgoingAction), findsOneWidget);
+  });
+
+  // An invoice paid by file or QR code names no one: the unknown requester in every sentence,
+  // the requester's word as the label, and no empty Billed by row.
+  testWidgets('a paid invoice with no name: the unknown requester, never an empty name', (tester) async {
+    final api = _Unnamed();
+    final book = (await tester.runAsync(api.invoices))!;
+    final said = book.toPay.singleWhere((i) => i.servicePosted);
+    expect(said.label, isEmpty);
+    await _open(tester, api, arg: said.txId, size: const Size(1920, 1000));
+    expect(find.byType(TxInvoiceBlock), findsOneWidget);
+    final who = _l.invoiceUnknownRequester;
+    expect(find.text(_l.invoiceDetailsPosted(who)), findsOneWidget);
+    expect(find.text(_l.txStatusRequesterPosted), findsWidgets);
+    expect(find.text(_l.deskInvPaySaysPosted('')), findsNothing);
+    expect(find.text(_l.deskInvActBilledBy), findsNothing);
+    // The row and the page title.
+    expect(find.text(_l.deskInvActFrom(who)), findsWidgets);
+    expect(find.text(_l.deskInvActFrom(_l.deskTxUnknownRecipient)), findsNothing);
+  });
+}
+
+/// The mock with its service-posted invoice paid by file: no name, no address.
+class _Unnamed extends MockDeskWallet {
+  _Unnamed() : super(delay: Duration.zero);
+
+  IncomingInvoice _blank(IncomingInvoice i) => !i.servicePosted
+      ? i
+      : IncomingInvoice(
+          slateId: i.slateId,
+          senderAddress: '',
+          label: '',
+          reference: i.reference,
+          amount: i.amount,
+          fee: i.fee,
+          feeKnown: i.feeKnown,
+          receivedAt: i.receivedAt,
+          expiresAt: i.expiresAt,
+          state: i.state,
+          message: i.message,
+          confirmations: i.confirmations,
+          txId: i.txId,
+          answeredAt: i.answeredAt,
+          kernel: i.kernel,
+          servicePosted: true,
+          cancelNotFinal: i.cancelNotFinal,
+        );
+
+  InvoiceBook _strip(InvoiceBook b) => InvoiceBook(
+    now: b.now,
+    toPay: [for (final i in b.toPay) _blank(i)],
+    sent: b.sent,
+    expiry: b.expiry,
+    lastCheck: b.lastCheck,
+    check: b.check,
+    checkProblem: b.checkProblem,
+  );
+
+  @override
+  Future<InvoiceBook> invoices() async => _strip(await super.invoices());
+
+  @override
+  Future<InvoiceBook> checkInvoices() async => _strip(await super.checkInvoices());
+
+  @override
+  Future<List<Tx>> transactions() async {
+    final ids = {for (final i in proto.book().toPay) if (i.servicePosted) i.txId};
+    return [for (final t in await super.transactions()) ids.contains(t.id) ? t.withManual(counterparty: '', contactName: null) : t];
+  }
 }
 
 /// The mock, recording each reply sent again.

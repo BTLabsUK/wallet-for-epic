@@ -247,9 +247,13 @@ def preflight(engine, step, say):
         except OSError:
             has = False
         if not has:
-            warns.append(f"the changelog has no entry for {info['version']} ({log}): publish-page will refuse, "
-                         "announce will warn; write it before the gate")
-            say("warn", warns[-1])
+            msg = (f"the changelog has no entry id=\"v{info['version']}\" ({log}): publish-page refuses without it "
+                   "and announce warns; write it before the gate")
+            if "publish-page" in ids and engine.run.status("publish-page").get("status") != "skipped":
+                bad(msg)
+            else:
+                warns.append(msg)
+                say("warn", msg)
     if hosted.is_hosted(s):
         hosted.preflight_checks(engine, ok, bad)  # published, main's tip, buildcheck, the dispatch cap
     engine.run.save_info()

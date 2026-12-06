@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-/// The EPIC price in the user's display currency: from BT Labs' copy of CoinGecko's price on
-/// the status site ([BtlabsPriceSource]). With the Tor switch off, CoinGecko stands in when the
-/// copy gives no price; with it on, never CoinGecko directly.
+/// The EPIC price in the user's display currency, from BT Labs' signed rates ([RatesPriceSource]).
 ///
 /// Prices are decoration: a missing price never blocks anything, it only hides the fiat line.
 library;
 
 import 'dart:async';
-import 'dart:convert';
+import 'dart:math' show Random;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,38 +13,25 @@ import 'app_log.dart';
 import 'advanced.dart' show NetworkMode;
 import 'amount.dart';
 import 'history/payment_rate_note.dart' show noPaymentRate, paymentRateNow;
+import 'history/tx_rates.dart' show TxRates;
 import 'models.dart' show PaymentRate;
-import 'net/http.dart';
-import 'net/tor_switch.dart';
 import 'providers.dart';
-import 'settings_file/host_settings.dart' show HostSettings, appConfig, hostSettings;
+import 'rates/money_format.dart';
+import 'rates/price_state.dart';
+import 'rates/rates_models.dart';
+import 'rates/rates_client.dart' show jittered;
+import 'rates/rates_providers.dart';
+import 'settings_file/host_settings.dart' show HostSettings, appConfig;
 import 'settings_file/settings_providers.dart' show hostSettingsProvider;
 import 'settings.dart';
-import 'text_join.dart' show withUnit;
 import 'wallet_service.dart' show Chain;
 
-/// Display currencies offered in settings: lower-case CoinGecko codes. `currencyName`
-/// (l10n.dart) names them.
-const List<String> fiatCurrencies = [
-  'usd',
-  'eur',
-  'gbp',
-  'btc',
-  'jpy',
-  'cny',
-  'cad',
-  'aud',
-  'chf',
-  'inr',
-  'brl',
-  'krw',
-  'pln',
-  'try',
-];
-
 /// How often [priceProvider] asks for a new price while the app is on screen
-/// (`price.refresh_min`).
-Duration get priceRefreshInterval => appConfig.priceRefresh;
+/// (`rates.refresh_min`), before the jitter of plus or minus 20 % ([priceRandomProvider]).
+Duration get priceRefreshInterval => appConfig.ratesRefresh;
+
+/// The random source of the refresh timer's jitter; tests override it with a fixed one.
+final priceRandomProvider = Provider<Random>((ref) => Random());
 
 /// The price of one EPIC in a currency.
 abstract interface class PriceSource {
@@ -54,137 +39,122 @@ abstract interface class PriceSource {
   Future<double?> price(String currency);
 }
 
-/// The price source's (`price.source`) `simple/price` for `epic-cash`, in CoinGecko's shape;
-/// no price when `app-config.toml` names no source.
-class CoinGeckoPriceSource implements PriceSource {
-  const CoinGeckoPriceSource({this.timeout});
+/// The price from the rates snapshot ([ratesSnapshotProvider]): one request to the rates API
+/// serves every currency, so the currency asked for never reaches the server.
+class RatesPriceSource implements PriceSource {
+  const RatesPriceSource(this._ref);
 
-  /// `price.timeout_s` unless given.
-  final Duration? timeout;
+  final Ref _ref;
 
   @override
   Future<double?> price(String currency) async {
-    final configured = hostSettings.priceSource;
-    if (configured == null) return null;
     try {
-      final source = Uri.parse(configured);
-      final uri = source.replace(queryParameters: {
-        ...source.queryParameters,
-        'ids': 'epic-cash',
-        'vs_currencies': currency,
-      });
-      final reply = await httpGet(
-        uri,
-        headers: const {'accept': 'application/json'},
-        timeout: timeout ?? appConfig.priceTimeout,
-      );
-      if (reply.status != 200) return null;
-      final decoded = jsonDecode(reply.body);
-      if (decoded is! Map) return null;
-      final coin = decoded['epic-cash'];
-      final value = coin is Map ? coin[currency] : null;
-      return value is num && value > 0 ? value.toDouble() : null;
-    } catch (error) {
-      // Offline, blocked, rate-limited or malformed: no price this time.
+      final snapshot = await _ref.read(ratesSnapshotProvider.notifier).refresh();
+      return snapshot == null ? null : offeredPrice(snapshot, currency);
+    } on Object catch (error) {
       logInfo('price', 'no price: ${error.runtimeType}');
       return null;
     }
   }
 }
 
-/// BT Labs' copy of the price, refreshed by the status site every few minutes (`status.price`
-/// in the settings file), which the app's HTTP reaches over the status onion while Tor is on. A file older than [maxAge], another schema or a missing currency is no
-/// price.
-class BtlabsPriceSource implements PriceSource {
-  BtlabsPriceSource({
-    this.timeout,
-    this.maxAge,
-    DateTime Function()? now,
-  }) : _now = now ?? DateTime.now;
+final priceSourceProvider = Provider<PriceSource>((ref) => RatesPriceSource(ref));
 
-  /// `status.price`; null when `app-config.toml` leaves it out (no copy is read).
-  static Uri? get url => switch (hostSettings.statusPrice) {
-    final u? => Uri.parse(u),
-    null => null,
-  };
+/// Whether prices are offered at all: `[online] price` on in settings.toml and a rates API in
+/// app-config.toml.
+bool pricesOffered(HostSettings s) => s.priceEnabled && s.ratesLatest != null;
 
-  /// `price.fallback_timeout_s` and `price.max_age_min` unless given.
-  final Duration? timeout;
-  final Duration? maxAge;
-  final DateTime Function() _now;
-
-  @override
-  Future<double?> price(String currency) async {
-    final at = url;
-    if (at == null) return null;
-    try {
-      final reply = await httpGet(
-        at,
-        headers: const {'accept': 'application/json'},
-        timeout: timeout ?? appConfig.priceFallbackTimeout,
-        maxBytes: 16 * 1024,
-      );
-      if (reply.status != 200) return null;
-      return priceFromBtlabs(reply.body, currency, now: _now(), maxAge: maxAge ?? appConfig.priceMaxAge);
-    } catch (error) {
-      logInfo('price', 'no price: ${error.runtimeType}');
-      return null;
-    }
-  }
-}
-
-/// The price of [currency] in a `price.json` body, or null (see [BtlabsPriceSource]).
-double? priceFromBtlabs(
-  String body,
-  String currency, {
-  required DateTime now,
-  required Duration maxAge,
-}) {
-  final decoded = jsonDecode(body);
-  if (decoded is! Map || decoded['schema'] != 1) return null;
-  final at = DateTime.tryParse('${decoded['updated_at']}');
-  if (at == null || now.difference(at) > maxAge) return null;
-  final prices = decoded['prices'];
-  final value = prices is Map ? prices[currency] : null;
-  return value is num && value > 0 ? value.toDouble() : null;
-}
-
-final priceSourceProvider = Provider<PriceSource>(
-  (ref) => const TorAwarePriceSource(),
-);
-
-/// BT Labs' copy first; with the Tor switch off ([TorSwitch.on], asked at each fetch so a
-/// switch takes effect at the next refresh) CoinGecko when the copy gives no price. CoinGecko
-/// refuses a request without a User-Agent (403) and ours carry none (`net/http.dart`), so
-/// asking it first wasted a request at every refresh.
-class TorAwarePriceSource implements PriceSource {
-  const TorAwarePriceSource({this.coinGecko, this.btlabs});
-
-  final PriceSource? coinGecko;
-  final PriceSource? btlabs;
-
-  PriceSource get _copy => btlabs ?? BtlabsPriceSource();
-
-  @override
-  Future<double?> price(String currency) async {
-    final copy = await _copy.price(currency);
-    if (copy != null || TorSwitch.on) return copy;
-    return (coinGecko ?? const CoinGeckoPriceSource()).price(currency);
-  }
-}
-
-/// Whether prices are offered at all: `[online] price` on in settings.toml and a price source
-/// (or the status site's copy) in app-config.toml.
-bool pricesOffered(HostSettings s) => s.priceEnabled && (s.priceSource != null || s.statusPrice != null);
+/// The chain whose prices are asked for: the open wallet's. The desktop overrides it with the
+/// chain it runs on (`main_desktop.dart`). Null while none is known.
+final priceChainProvider = Provider<Chain?>((ref) => ref.watch(walletConfigProvider.select((c) => c?.chain)));
 
 /// Whether a price is wanted, and in which currency. The phone: Settings' fiat switch and
 /// currency, and no price on floonet and usernet, whose test coins are worthless. The desktop
-/// overrides it (`main_desktop.dart`): USD, its balance line's dollars, on mainnet only.
+/// reads the same settings.
 final fiatChoiceProvider = FutureProvider<({bool show, String currency})>((ref) async {
-  final chain = ref.watch(walletConfigProvider.select((c) => c?.chain));
+  final chain = ref.watch(priceChainProvider);
   if (chain != null && chain != Chain.mainnet) return (show: false, currency: '');
   final settings = await ref.watch(appSettingsProvider.future);
-  return (show: settings.showFiat, currency: settings.fiatCurrency);
+  final stored = settings.fiatCurrency;
+  // A code the catalogue does not have (yet) is shown as USD; the stored one is not touched.
+  final known = ref.watch(currencyCatalogProvider.select((c) {
+    final catalog = c.value;
+    return catalog == null || catalog.list.isEmpty || catalog.has(stored);
+  }));
+  return (show: settings.showFiat, currency: known ? stored : 'usd');
+});
+
+/// Gets the past prices of the display currency for a History CSV export: `history/<code>.json`
+/// and `daily/<code>.json` once each (none while the client holds them), whatever the number of
+/// payments. Null, and the CSV's rate columns empty, when prices are off ([pricesOffered], the
+/// fiat display off, a test network) or neither file can be had. Never throws.
+final csvRatesLoaderProvider = Provider<Future<TxRates?> Function()>((ref) => () async {
+  try {
+    if (!pricesOffered(ref.read(hostSettingsProvider))) return null;
+    final choice = await ref.read(fiatChoiceProvider.future);
+    final code = choice.currency;
+    if (!choice.show || code.isEmpty) return null;
+    final client = ref.read(ratesClientProvider);
+    final (history, daily) = await (client.history(code), client.daily(code)).wait;
+    if (history == null && daily == null) return null;
+    return TxRates(currency: code, history: history, daily: daily);
+  } on Object catch (error) {
+    logInfo('price', 'no past prices: ${error.runtimeType}');
+    return null;
+  }
+});
+
+/// US dollars, for as long as the catalogue holds no currency of the chosen code.
+const Currency _usdFallback = Currency(
+  code: 'usd',
+  kind: CurrencyKind.fiat,
+  digits: 2,
+  symbol: 'US\$',
+  narrow: '\$',
+  flag: 'us',
+  names: {'en': 'US dollar'},
+  popular: 1,
+  mark: '\$',
+);
+
+/// The currency the amounts are shown in: the catalogue's entry for the chosen code (US dollars
+/// while none is known).
+final displayCurrencyProvider = Provider<Currency>((ref) {
+  final code = ref.watch(fiatChoiceProvider.select((c) => c.value?.currency ?? ''));
+  final catalog = ref.watch(currencyCatalogProvider).value;
+  return catalog?.of(code.isEmpty ? 'usd' : code) ?? _usdFallback;
+});
+
+/// How current the converted figures are for the chosen currency: from the held rates and the
+/// clock. It changes by itself when the held file turns old or expires.
+final priceStateProvider = Provider<PriceState>((ref) {
+  final code = ref.watch(fiatChoiceProvider.select((c) => c.value?.currency ?? ''));
+  return ref.watch(priceStateOfProvider(code.isEmpty ? 'usd' : code));
+});
+
+/// The longest [priceStateOfProvider] waits before it reads the clock again. A timer runs on the
+/// system's monotonic clock, which stops while the device sleeps and does not follow a change of
+/// the wall clock, so a single timer set to the boundary can fire long after it.
+const Duration priceStateRecheck = Duration(minutes: 1);
+
+/// [priceStateProvider] for any lower-case currency code: the picker's rows and the EPIC price
+/// page, whose currency may differ from the display one. Derived again at the next boundary
+/// (read again at least every [priceStateRecheck]), on a new snapshot and when the app comes back
+/// to the screen (`app.dart`, the desktop shell).
+final priceStateOfProvider = Provider.family<PriceState, String>((ref, code) {
+  final snapshot = ref.watch(ratesSnapshotProvider).value;
+  final now = ref.read(clockProvider);
+  final oldAfter = appConfig.ratesOld;
+  final maxAge = appConfig.ratesMaxAge;
+  if (snapshot != null) {
+    final at = nextPriceStateChange(snapshot, now(), oldAfter: oldAfter, maxAge: maxAge);
+    if (at != null) {
+      final wait = at.difference(now().toUtc()) + const Duration(seconds: 1);
+      final timer = Timer(wait < priceStateRecheck ? wait : priceStateRecheck, ref.invalidateSelf);
+      ref.onDispose(timer.cancel);
+    }
+  }
+  return derivePriceState(snapshot: snapshot, currency: code, now: now(), oldAfter: oldAfter, maxAge: maxAge);
 });
 
 /// The price of one EPIC in the chosen currency, or null when prices are off or none has been
@@ -224,6 +194,8 @@ class PriceNotifier extends AsyncNotifier<double?> {
     final choice = await ref.watch(fiatChoiceProvider.future);
     if (!choice.show) return null;
     final currency = choice.currency;
+    // The state flips when the held rates expire: ask again at once.
+    ref.watch(priceStateProvider.select((s) => s.usable));
     // Node only and Kill switch ask for no price: the last one seen stays; leaving them
     // fetches again.
     if (ref.watch(networkModeProvider.select((m) => m == NetworkMode.nodeOnly || m == NetworkMode.killSwitch))) return _cache[currency];
@@ -237,9 +209,16 @@ class PriceNotifier extends AsyncNotifier<double?> {
     return _fetch(currency);
   }
 
+  /// One timer at a time, chained: the next is set when the refresh is done, with a new jitter of
+  /// plus or minus 20 %, so clients do not ask the server in step.
   void _startTimer(String currency) {
     _timer?.cancel();
-    _timer = Timer.periodic(priceRefreshInterval, (_) => _refresh(currency));
+    final random = ref.read(priceRandomProvider);
+    _timer = Timer(jittered(priceRefreshInterval, random), () async {
+      _timer = null;
+      await _refresh(currency);
+      if (ref.mounted && !_paused && _timer == null && _currency == currency) _startTimer(currency);
+    });
   }
 
   /// The app left the screen (`app.dart`): the timer stops.
@@ -268,9 +247,16 @@ class PriceNotifier extends AsyncNotifier<double?> {
     final fresh = await ref.read(priceSourceProvider).price(currency);
     if (fresh != null) {
       _cache[currency] = fresh;
-      _pricedAt[currency] = ref.read(clockProvider)();
+      // The time of the rates themselves when they come from the snapshot (a kept copy is older
+      // than this ask); otherwise now.
+      _pricedAt[currency] = (ref.exists(ratesSnapshotProvider) ? ref.read(ratesSnapshotProvider).value?.asOf : null) ?? ref.read(clockProvider)();
     }
-    return fresh ?? _cache[currency];
+    // An expired price is not shown (PriceState.usable); the next ask may bring a new one. With
+    // no rates held at all the source's own answer stands (it has none of its own to give).
+    final value = fresh ?? _cache[currency];
+    if (!ref.mounted) return value;
+    final held = ref.read(priceStateProvider);
+    return held.freshness != PriceFreshness.none && !held.usable ? null : value;
   }
 
   Future<void> _refresh(String currency) async {
@@ -297,20 +283,8 @@ final paymentRateFeedProvider = Provider<void>((ref) {
   ref.onDispose(() => paymentRateNow = noPaymentRate);
 });
 
-/// `12.34 USD` for [amount] atomic units at [price] per EPIC, a no-break space before the code
-/// ([withUnit]). Bitcoin gets 8 decimals.
-String fiatText(BigInt amount, double price, String currency) {
-  final value = amount / atomicPerEpic * price;
-  final code = currency.toUpperCase();
-  if (code == 'BTC') return withUnit(value.toStringAsFixed(8), 'BTC');
-  final fixed = value.abs().toStringAsFixed(2);
-  final dot = fixed.indexOf('.');
-  final whole = fixed.substring(0, dot);
-  final grouped = StringBuffer();
-  for (var i = 0; i < whole.length; i++) {
-    if (i > 0 && (whole.length - i) % 3 == 0) grouped.write(',');
-    grouped.write(whole[i]);
-  }
-  final sign = value < 0 && fixed != '0.00' ? '-' : '';
-  return withUnit('$sign$grouped${fixed.substring(dot)}', code);
-}
+/// `$12.34` for [amount] atomic units at [price] per EPIC in [currency]: its sign before the
+/// figure, or its code after a no-break space ([MoneyFormat.amount]); the decimals are the
+/// currency's.
+String fiatText(BigInt amount, double price, Currency currency, {bool short = false}) =>
+    MoneyFormat.amount(currency, amount / atomicPerEpic * price, short: short);

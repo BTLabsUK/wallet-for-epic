@@ -66,9 +66,9 @@
   "@amountEnterExample": {
     "description": "Amount field error. Write the example number with this language's decimal separator."
   },
-  "amountTooManyDecimals": "{count, plural, =1{At most 1 decimal place} other{At most {count} decimal places}}",
+  "amountTooManyDecimals": "{count, plural, =0{Whole numbers only} =1{At most 1 decimal place} other{At most {count} decimal places}}",
   "@amountTooManyDecimals": {
-    "description": "Amount field error: EPIC has 8 decimal places.",
+    "description": "Amount field error: EPIC has 8 decimal places, a currency its own (count 0: the currency, such as the Japanese yen, has no decimals).",
     "placeholders": {
       "count": {
         "type": "int"
@@ -259,9 +259,13 @@
   "@txStatusWaitingSender": {
     "description": "Status chip: we answered a payment, the sender has not finished it yet. Keep it short."
   },
-  "txStatusSenderPosted": "Sender reports posted",
+  "txStatusSenderPosted": "Sender says posted",
   "@txStatusSenderPosted": {
     "description": "Status of an incoming Epicbox payment whose sender reports that it posted the transaction to the network. The sender's word only: never say received or paid, the blockchain has not confirmed it. Keep it short."
+  },
+  "txStatusRequesterPosted": "Requester says posted",
+  "@txStatusRequesterPosted": {
+    "description": "Status of an invoice payment this wallet made whose requester reports that it posted the transaction. The requester's word only: never say paid or posted as a fact, the wallet has not seen it on the network. Keep it short, like 'Sender says posted'."
   },
   "txStatusConfirming": "Confirming {count}/{target}",
   "@txStatusConfirming": {
@@ -585,20 +589,330 @@
   "@languageSystem": {
     "description": "Language choice that follows the phone's language."
   },
-  "currencyUsd": "US dollar",
-  "currencyEur": "Euro",
-  "currencyGbp": "British pound",
-  "currencyBtc": "Bitcoin",
-  "currencyJpy": "Japanese yen",
-  "currencyCny": "Chinese yuan",
-  "currencyCad": "Canadian dollar",
-  "currencyAud": "Australian dollar",
-  "currencyChf": "Swiss franc",
-  "currencyInr": "Indian rupee",
-  "currencyBrl": "Brazilian real",
-  "currencyKrw": "South Korean won",
-  "currencyPln": "Polish złoty",
-  "currencyTry": "Turkish lira",
+  "currencySearchHint": "Name or code",
+  "@currencySearchHint": {
+    "description": "Hint in the search field of the currency list."
+  },
+  "currencyPerEpic": "1 EPIC",
+  "@currencyPerEpic": {
+    "description": "Caption over the price column of the currency list: each price is the price of 1 EPIC."
+  },
+  "currencyFavourites": "Favourites",
+  "@currencyFavourites": {
+    "description": "Section of the currency list and of the EPIC price page: the currencies the user starred."
+  },
+  "currencyPopular": "Popular",
+  "@currencyPopular": {
+    "description": "Section of the currency list: the most used currencies."
+  },
+  "currencyAll": "All currencies",
+  "@currencyAll": {
+    "description": "Section of the currency list: every national currency, A to Z."
+  },
+  "currencyCrypto": "Cryptocurrencies",
+  "@currencyCrypto": {
+    "description": "Section of the currency list: cryptocurrencies such as Bitcoin."
+  },
+  "currencyMetals": "Metals",
+  "@currencyMetals": {
+    "description": "Section of the currency list: precious metals such as gold, priced per troy ounce."
+  },
+  "currencyFavAdd": "Add {name} to favourites",
+  "@currencyFavAdd": {
+    "description": "Screen reader label of the outline star on a currency row.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Euro"
+      }
+    }
+  },
+  "currencyFavRemove": "Remove {name} from favourites",
+  "@currencyFavRemove": {
+    "description": "Screen reader label of the filled star on a currency row.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Euro"
+      }
+    }
+  },
+  "currencyNoRateNow": "No rate now",
+  "@currencyNoRateNow": {
+    "description": "In the price column of a currency that has no exchange rate right now; it cannot be chosen."
+  },
+  "currencyNoneFound": "No currency found",
+  "@currencyNoneFound": {
+    "description": "Title when a currency search finds nothing."
+  },
+  "currencyNoneFoundHint": "Search by name or code.",
+  "@currencyNoneFoundHint": {
+    "description": "Line under currencyNoneFound."
+  },
+  "currencyChange": "Change currency",
+  "@currencyChange": {
+    "description": "Screen reader label of the currency button on the EPIC price page."
+  },
+  "currencyChoose": "Choose currency",
+  "@currencyChoose": {
+    "description": "Button that opens the currency list."
+  },
+  "currencyFavEdit": "Edit",
+  "@currencyFavEdit": {
+    "description": "Button beside the Favourites heading on the EPIC price page; opens the currency list."
+  },
+  "currencyFavAddRow": "Add favourites",
+  "@currencyFavAddRow": {
+    "description": "Row on the EPIC price page when no currency is starred; opens the currency list."
+  },
+  "currencyRowLabel": "{name}, {code}, 1 EPIC = {price}",
+  "@currencyRowLabel": {
+    "description": "Screen reader label of a currency row.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Euro"
+      },
+      "code": {
+        "type": "String",
+        "example": "EUR"
+      },
+      "price": {
+        "type": "String",
+        "example": "€0.8413"
+      }
+    }
+  },
+  "priceTitle": "EPIC price",
+  "@priceTitle": {
+    "description": "Title of the page or dialog with the EPIC price and its chart."
+  },
+  "priceOpen": "Open EPIC price",
+  "@priceOpen": {
+    "description": "Screen reader label of a price line that opens the EPIC price page."
+  },
+  "priceAsOf": "As of {time}",
+  "@priceAsOf": {
+    "description": "Time of the price shown. {time} is a clock time (14:32) or a day (1 Dec).",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "14:32"
+      }
+    }
+  },
+  "priceNotUpdatedSince": "Not updated since {time}",
+  "@priceNotUpdatedSince": {
+    "description": "The price has not been updated for a while. {time} is a clock time (13:05) or a day (1 Dec).",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "13:05"
+      }
+    }
+  },
+  "priceNoMarketSince": "No market data since {time}",
+  "@priceNoMarketSince": {
+    "description": "EPIC markets gave no price since {time}, a clock time or a day.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "14:02"
+      }
+    }
+  },
+  "priceRateFrom": "{code} rate from {date}",
+  "@priceRateFrom": {
+    "description": "The exchange rate of a currency is some days old. {code} is the currency code, {date} a day.",
+    "placeholders": {
+      "code": {
+        "type": "String",
+        "example": "EUR"
+      },
+      "date": {
+        "type": "String",
+        "example": "24 Nov"
+      }
+    }
+  },
+  "priceLimitedData": "Limited market data",
+  "@priceLimitedData": {
+    "description": "The EPIC price comes from few markets. Follows the time of the price."
+  },
+  "priceLastFrom": "Last price from {date}",
+  "@priceLastFrom": {
+    "description": "The price is too old to convert amounts; the page shows the last one. {date} is a day or a clock time.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "30 Nov"
+      }
+    }
+  },
+  "priceNoneNow": "No price right now",
+  "@priceNoneNow": {
+    "description": "In place of a converted value when no usable price is held."
+  },
+  "priceNoRateTitle": "No rate for {name}",
+  "@priceNoRateTitle": {
+    "description": "Title on the EPIC price page when the chosen currency has no exchange rate now.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Venezuelan bolívar"
+      }
+    }
+  },
+  "priceNoRateText": "This currency has no rate right now.",
+  "@priceNoRateText": {
+    "description": "Line under priceNoRateTitle."
+  },
+  "priceNoneTitle": "No price yet",
+  "@priceNoneTitle": {
+    "description": "Title on the EPIC price page when no price was ever loaded."
+  },
+  "priceNoneText": "Prices load when the wallet is online.",
+  "@priceNoneText": {
+    "description": "Line under priceNoneTitle."
+  },
+  "priceSeg1d": "1D",
+  "@priceSeg1d": {
+    "description": "Chart range button: one day. Keep it very short."
+  },
+  "priceSeg7d": "7D",
+  "@priceSeg7d": {
+    "description": "Chart range button: seven days. Keep it very short."
+  },
+  "priceSeg30d": "30D",
+  "@priceSeg30d": {
+    "description": "Chart range button: thirty days. Keep it very short."
+  },
+  "priceSeg1y": "1Y",
+  "@priceSeg1y": {
+    "description": "Chart range button: one year. Keep it very short."
+  },
+  "priceSegAll": "All",
+  "@priceSegAll": {
+    "description": "Chart range button: the whole history. Keep it very short."
+  },
+  "priceRange24h": "24 hours",
+  "@priceRange24h": {
+    "description": "After the price change: the change over the last 24 hours."
+  },
+  "priceRange7d": "7 days",
+  "@priceRange7d": {
+    "description": "After the price change: the change over the last 7 days."
+  },
+  "priceRange30d": "30 days",
+  "@priceRange30d": {
+    "description": "After the price change: the change over the last 30 days."
+  },
+  "priceRange1y": "1 year",
+  "@priceRange1y": {
+    "description": "After the price change: the change over the last year."
+  },
+  "priceRangeAll": "All time",
+  "@priceRangeAll": {
+    "description": "After the price change: the change over the whole history."
+  },
+  "priceChangeUp": "Up {pct}, {range}",
+  "@priceChangeUp": {
+    "description": "Screen reader text of a price rise.",
+    "placeholders": {
+      "pct": {
+        "type": "String",
+        "example": "3.1%"
+      },
+      "range": {
+        "type": "String",
+        "example": "24 hours"
+      }
+    }
+  },
+  "priceChangeDown": "Down {pct}, {range}",
+  "@priceChangeDown": {
+    "description": "Screen reader text of a price fall.",
+    "placeholders": {
+      "pct": {
+        "type": "String",
+        "example": "3.1%"
+      },
+      "range": {
+        "type": "String",
+        "example": "24 hours"
+      }
+    }
+  },
+  "priceBalanceValue": "Balance value",
+  "@priceBalanceValue": {
+    "description": "EPIC price page: what the whole balance is worth in the chosen currency."
+  },
+  "priceHigh": "High",
+  "@priceHigh": {
+    "description": "EPIC price page: the highest price in the chosen range."
+  },
+  "priceLow": "Low",
+  "@priceLow": {
+    "description": "EPIC price page: the lowest price in the chosen range."
+  },
+  "priceVolume24h": "Volume, 24 hours",
+  "@priceVolume24h": {
+    "description": "EPIC price page: the value traded in the last 24 hours."
+  },
+  "priceMarkets": "Markets",
+  "@priceMarkets": {
+    "description": "EPIC price page: how many markets the price comes from."
+  },
+  "priceChartLoading": "Loading chart",
+  "@priceChartLoading": {
+    "description": "In the chart area while the price history loads."
+  },
+  "priceChartNone": "Chart not available",
+  "@priceChartNone": {
+    "description": "In the chart area when the price history could not be loaded."
+  },
+  "priceChartFew": "Not enough data for this range",
+  "@priceChartFew": {
+    "description": "In the chart area when the range has fewer than two prices."
+  },
+  "priceChartLabel": "Price chart, {range}. Low {low}, high {high}, now {now}.",
+  "@priceChartLabel": {
+    "description": "Screen reader label of the price chart.",
+    "placeholders": {
+      "range": {
+        "type": "String",
+        "example": "7 days"
+      },
+      "low": {
+        "type": "String",
+        "example": "$0.9412"
+      },
+      "high": {
+        "type": "String",
+        "example": "$1.019"
+      },
+      "now": {
+        "type": "String",
+        "example": "$0.9782"
+      }
+    }
+  },
+  "priceTryAgain": "Try again",
+  "@priceTryAgain": {
+    "description": "Button under priceChartNone: loads the chart again."
+  },
+  "pricesInfoTitle": "Prices",
+  "@pricesInfoTitle": {
+    "description": "Title of the sheet that explains where prices come from."
+  },
+  "pricesInfoBody": "Prices are collected by BT Labs from exchanges and central banks, and signed. The wallet checks the signature and shows the time of the price it holds. An old price stays until a newer one arrives.\n\nThe wallet downloads one list for all currencies, so the server does not learn the chosen one. The chart asks for the history of the chosen currency.",
+  "@pricesInfoBody": {
+    "description": "Body of the sheet that explains where prices come from. BT Labs is a company name."
+  },
+  "currencyShowPricesOff": "Show prices is off",
+  "@currencyShowPricesOff": {
+    "description": "Why the Currency setting cannot be changed: the Show prices switch is off."
+  },
   "txDetailsWaitingTooLong": "{days, plural, =1{Waiting for 1 day. The Epicbox server deletes payments after 7 days, so this one can no longer complete. Cancel it to free the coins, then send again.} other{Waiting for {days} days. The Epicbox server deletes payments after 7 days, so this one can no longer complete. Cancel it to free the coins, then send again.}}",
   "@txDetailsWaitingTooLong": {
     "description": "Payment details, status explanation of a send that has waited days for an answer. epicbox is the relay service that carries payments (a proper name).",
@@ -624,13 +938,17 @@
   "@txDetailsWaitingSender": {
     "description": "Payment details, status explanation of a receive the sender has not finished yet."
   },
-  "txDetailsSenderPosted": "The sender reports it posted this payment. It completes when the network confirms it.",
+  "txDetailsSenderPosted": "The sender says it posted this payment. It completes when the network confirms it.",
   "@txDetailsSenderPosted": {
     "description": "Payment details, status explanation of an incoming payment whose sender reports that it posted it. The sender's word only; the blockchain decides."
   },
   "txDetailsPublished": "Posted to the network. Waiting for the first confirmation.",
   "@txDetailsPublished": {
     "description": "Payment details, status explanation of a finished send that is not in a block yet."
+  },
+  "txDetailsPosting": "Posting to the network. The node has not answered yet.",
+  "@txDetailsPosting": {
+    "description": "Payment details, status explanation of a send finalized moments ago whose post to the node is still under way. Never says posted."
   },
   "txDetailsWaitingConfirmation": "Waiting for the network to confirm it.",
   "@txDetailsWaitingConfirmation": {
@@ -719,9 +1037,9 @@
   "@txDetailsRecoverCoins": {
     "description": "Last action on a finished send the network has not confirmed: sends its coins back to this wallet. Glossary term 'Recover coins'."
   },
-  "txDetailsRecoverCoinsFee": "Recover coins · fee {fee}",
-  "@txDetailsRecoverCoinsFee": {
-    "description": "The confirm button of Recover coins with its fee: {fee} is an amount with its unit (e.g. 0.0040 EPIC).",
+  "txDetailsRecoverFee": "Network fee: {fee}",
+  "@txDetailsRecoverFee": {
+    "description": "The line under the confirm text of Recover coins that names what sending the coins back costs: {fee} is an amount with its unit (e.g. 0.0040 EPIC).",
     "placeholders": {
       "fee": {
         "type": "String"
@@ -802,7 +1120,55 @@
   },
   "txDetailsNodeReply": "Node’s answer",
   "@txDetailsNodeReply": {
-    "description": "Payment details, row label of a finished payment the network has not taken: the node's own text for its latest refusal (shown as the node wrote it)."
+    "description": "Payment details, row label of a finished payment not yet in a block: what the node did with the wallet's latest post of it, and how many posts there were."
+  },
+  "txDetailsNodeAnswer": "{answer} · {count, plural, =1{1 post} other{{count} posts}}",
+  "@txDetailsNodeAnswer": {
+    "description": "Payment details, value of the Node's answer row: the node's answer to the latest post (its own text, or Accepted, Refused, Not reached), then how many times the wallet posted the payment to the node.",
+    "placeholders": {
+      "answer": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsNodeText": "Node’s message",
+  "@txDetailsNodeText": {
+    "description": "Payment details, Technical details row: the node's own words about its latest answer to a post of the payment, shown as the node sent them (usually English)."
+  },
+  "txNodeAccepted": "Accepted",
+  "@txNodeAccepted": {
+    "description": "Payment details, Node's answer row: the node accepted the latest post of the payment."
+  },
+  "txNodeRefused": "Refused",
+  "@txNodeRefused": {
+    "description": "Payment details, Node's answer row: the node refused the latest post and gave no reason."
+  },
+  "txNodeUnreachable": "Not reached",
+  "@txNodeUnreachable": {
+    "description": "Payment details, Node's answer row: the wallet could not reach the node with the latest post."
+  },
+  "txNodeOnChain": "Already in a block",
+  "@txNodeOnChain": {
+    "description": "Payment details, Node's answer row: the node refused the latest post because the payment is already in a block; it counts as confirmed."
+  },
+  "txNodeSpentInputs": "Coins already spent",
+  "@txNodeSpentInputs": {
+    "description": "Payment details, Node's answer row: the node refused the latest post because coins of the payment were spent by another payment; it is cancelled. Also the status on the payment's row in History when its coins were spent from another device with this recovery phrase."
+  },
+  "txStatusNodeBusy": "Node busy, trying again",
+  "@txStatusNodeBusy": {
+    "description": "Payment status (phone list and step, desktop list), and the Node's answer row on the payment page: a finished send the node did not take because its pool of waiting payments is full; the wallet posts it again by itself."
+  },
+  "txDetailsNodeBusy": "The node is busy and has not taken this payment yet. The wallet posts it again by itself.",
+  "@txDetailsNodeBusy": {
+    "description": "Payment details (phone and desktop): a finished send the node did not take because its pool of waiting payments is full; the wallet posts it again by itself."
+  },
+  "txNodeChainUnread": "Node could not read its chain",
+  "@txNodeChainUnread": {
+    "description": "Payment details, Node's answer row: the node could not read its own blockchain to check the payment; the wallet posts it again at the next refresh."
   },
   "txDetailsNextTry": "Next try at block",
   "@txDetailsNextTry": {
@@ -1349,11 +1715,11 @@
       }
     }
   },
-  "homeNoticeSenderPosted": "Sender reports a payment posted.",
+  "homeNoticeSenderPosted": "Sender says a payment was posted.",
   "@homeNoticeSenderPosted": {
     "description": "Notice: the sender of an incoming payment reports that it posted it (amount hidden or unknown). Never say received: the blockchain has not confirmed it."
   },
-  "homeNoticeSenderPostedAmount": "Sender reports {amount} posted.",
+  "homeNoticeSenderPostedAmount": "Sender says {amount} was posted.",
   "@homeNoticeSenderPostedAmount": {
     "description": "Notice: the sender of an incoming payment of this amount reports that it posted it. Never say received: the blockchain has not confirmed it.",
     "placeholders": {
@@ -1532,6 +1898,10 @@
   "@homeSyncNotValidated": {
     "description": "Status line under the balance: the node (the Epic Cash server the wallet reads the chain from) has not confirmed the figures."
   },
+  "syncPaymentsSkipped": "Some payments could not be checked. The wallet tries again.",
+  "@syncPaymentsSkipped": {
+    "description": "Sync status, phone node status and desktop status slot: the last refresh could not check some payments with the node; the next refresh tries again."
+  },
   "homeSyncUpToDate": "Up to date.",
   "@homeSyncUpToDate": {
     "description": "Status line under the balance when it matches the chain."
@@ -1684,9 +2054,9 @@
   "@invoicesEmpty": {
     "description": "Invoices › To pay empty state (replaces today’s invoicesEmpty)."
   },
-  "invoicesUnnamedService": "Unnamed service",
-  "@invoicesUnnamedService": {
-    "description": "Name shown for a paired contact whose label was lost. Never the name the invoice gives itself."
+  "invoiceUnknownRequester": "Unknown requester",
+  "@invoiceUnknownRequester": {
+    "description": "Name used for whoever sent an invoice this wallet paid when the wallet knows no name for them (an invoice by file or QR code, or a contact whose label was lost). It stands where a name stands in sentences such as 'Waiting for {service} to post the payment.' Never the name the invoice gives itself."
   },
   "invoiceTimeLeftHours": "{hours} h {minutes} min left",
   "@invoiceTimeLeftHours": {
@@ -1815,9 +2185,9 @@
       }
     }
   },
-  "invoiceDetailsRepliedHelp": "If {service} has not posted it, send the payment again: nothing is signed twice. If it is never posted, Cancel becomes available once the payment’s time runs out, about a day after you paid.",
-  "@invoiceDetailsRepliedHelp": {
-    "description": "Paid invoice's details while the service has not posted the payment: Send again delivers the stored reply again, and when Cancel becomes available. The payment's time to live is 1440 blocks, about a day. service is the name the user gave the service.",
+  "invoiceDetailsResendHelp": "If {service} has not posted it, send the payment again: nothing is signed twice.",
+  "@invoiceDetailsResendHelp": {
+    "description": "Paid invoice's details while the service has not posted the payment: Send again delivers the stored reply again. service is the name the user gave the service.",
     "placeholders": {
       "service": {
         "type": "String",
@@ -1827,7 +2197,27 @@
   },
   "invoiceDetailsPosted": "{service} reports it posted the payment. It completes once the network confirms it.",
   "@invoiceDetailsPosted": {
-    "description": "Paid invoice's details after the service's receipt arrived. The receipt only informs: the status above comes from the chain. service is the name the user gave the service.",
+    "description": "Paid invoice's details after the requester's receipt arrived, and the notice that says it arrived. The receipt only informs: the status comes from the chain. service is the requester's name (a person or a service), or 'Unknown requester' when the wallet knows none.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceDetailsOnNetwork": "The payment to {service} is on the network. It completes once it is in a block.",
+  "@invoiceDetailsOnNetwork": {
+    "description": "Paid invoice's details once this wallet saw the node take the payment: it is in the node's pool, in no block yet. service is the name the user gave the service.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceDetailsPostedStalled": "{service} says it posted the payment, but it is not on the network yet.",
+  "@invoiceDetailsPostedStalled": {
+    "description": "Paid invoice's details: the service reported that it posted the payment, but a while after paying the wallet still has not seen it on the network. A warning. service is the name the user gave the service.",
     "placeholders": {
       "service": {
         "type": "String",
@@ -1868,10 +2258,6 @@
   "invoiceNoticeReceived": "An invoice is waiting for approval.",
   "@invoiceNoticeReceived": {
     "description": "Notice when an invoice from a paired contact arrived."
-  },
-  "invoiceNoticePosted": "A service reports it posted the payment.",
-  "@invoiceNoticePosted": {
-    "description": "Notice when a service's receipt for a paid invoice arrived."
   },
   "invoiceNoticeWithdrawnPaid": "A service withdrew an invoice you already paid.",
   "@invoiceNoticeWithdrawnPaid": {
@@ -3432,9 +3818,9 @@
   "@settingsThemeDark": {
     "description": "Theme choice."
   },
-  "settingsPricesOnNotice": "Prices come from BT Labs’ copy of CoinGecko prices on status.btlabs.uk, which sees this device’s IP address. With Tor off, CoinGecko is asked when that copy has no price, and then CoinGecko sees the IP address too.",
+  "settingsPricesOnNotice": "Prices come from BT Labs. The whole price list is fetched, so the chosen currency stays on this device.",
   "@settingsPricesOnNotice": {
-    "description": "Short notice after prices are turned on. CoinGecko is a price service (a proper name)."
+    "description": "Short notice after prices are turned on. BT Labs is a company name. The whole list of prices is downloaded, so the server does not learn which currency is chosen."
   },
   "settingsSectionSecurity": "Security",
   "@settingsSectionSecurity": {
@@ -3504,6 +3890,10 @@
   "settingsRescanButton": "Recheck",
   "@settingsRescanButton": {
     "description": "Button that starts the rescan."
+  },
+  "settingsRescanMoreOptions": "More options",
+  "@settingsRescanMoreOptions": {
+    "description": "Recheck balance dialog (phone): a row that folds out the less common options, such as Delete unconfirmed."
   },
   "settingsDeleteWallet": "Delete wallet",
   "@settingsDeleteWallet": {
@@ -3896,6 +4286,74 @@
   "fileHelpPlay": "Play the animation",
   "@fileHelpPlay": {
     "description": "Screen-reader label of the payment file animation while it is paused; a tap plays it."
+  },
+  "postWayTitle": "Post payments",
+  "@postWayTitle": {
+    "description": "Settings row label on both apps and title of its picker: how this wallet hands finished payments to the network."
+  },
+  "postWayStem": "Quietly first",
+  "@postWayStem": {
+    "description": "Post payments, choice 1 and the default. A name used inside sentences (postWayHint): one or two words. Means: first passed on without announcing, then announced."
+  },
+  "postWayFluff": "At once",
+  "@postWayFluff": {
+    "description": "Post payments, choice 2. A name used inside sentences (postWayHint): one or two words. Means: immediately, with no quiet phase."
+  },
+  "postWayStemText": "Passed from node to node first, then announced to every node. Hides which node it started from. Can take a little longer to confirm.",
+  "@postWayStemText": {
+    "description": "Under choice 1 (Quietly first) in the picker, and under the posting picture."
+  },
+  "postWayFluffText": "Announced to every node right away. Can confirm a little sooner. The node it started from is easier to tell.",
+  "@postWayFluffText": {
+    "description": "Under choice 2 (At once) in the picker, and under the posting picture."
+  },
+  "postWayLine": "How a finished payment is handed to the network.",
+  "@postWayLine": {
+    "description": "Subtitle of the Post payments picker."
+  },
+  "postWayHint": "How a finished payment is handed to the network. Quietly first passes it from node to node, then announces it. At once announces it to every node right away.",
+  "@postWayHint": {
+    "description": "Desktop: hover text of the info icon beside Post payments. Phone: fourth line of the Payments page help. Quietly first and At once are the choice names (postWayStem, postWayFluff)."
+  },
+  "postWayHelpOpen": "How posting works",
+  "@postWayHelpOpen": {
+    "description": "Phone: quiet button in the Post payments picker that opens the picture. Desktop: what a screen reader calls the info icon beside Post payments."
+  },
+  "postWayHelpTitle": "How a payment reaches the network",
+  "@postWayHelpTitle": {
+    "description": "Title of the posting help sheet (phone), the help dialog (desktop) and the Help topic."
+  },
+  "postWayPicShow": "Show in the picture",
+  "@postWayPicShow": {
+    "description": "Screen-reader name of the two-button switch above the posting picture: which way the picture shows. It does not change the setting."
+  },
+  "postWayPicStemHops": "Passed on quietly, one node at a time",
+  "@postWayPicStemHops": {
+    "description": "Caption under the posting picture, Quietly first, while the payment is passed from node to node."
+  },
+  "postWayPicStemSpread": "Then the circled node announces it to every node",
+  "@postWayPicStemSpread": {
+    "description": "Caption under the posting picture, Quietly first, from the moment the last node (drawn with a circle round it) announces the payment."
+  },
+  "postWayPicFluffSpread": "The wallet’s node announces it to every node at once",
+  "@postWayPicFluffSpread": {
+    "description": "Caption under the posting picture, At once."
+  },
+  "postWayPicStemStill": "Passed on quietly, then announced by the circled node",
+  "@postWayPicStemStill": {
+    "description": "Caption under the posting picture, Quietly first, when the picture does not move (reduced motion)."
+  },
+  "postWayPicWallet": "Wallet",
+  "@postWayPicWallet": {
+    "description": "Small label under the wallet square in the posting picture. Keep it short."
+  },
+  "postWayPicStemA11y": "Picture: the payment goes from the wallet to its node, passes through three nodes one at a time, and the last of them announces it to every node.",
+  "@postWayPicStemA11y": {
+    "description": "What a screen reader says for the posting picture, Quietly first."
+  },
+  "postWayPicFluffA11y": "Picture: the payment goes from the wallet to its node, and that node announces it to every node at once.",
+  "@postWayPicFluffA11y": {
+    "description": "What a screen reader says for the posting picture, At once."
   },
   "sendStepAmount": "Amount",
   "@sendStepAmount": {
@@ -5751,17 +6209,7 @@
   },
   "deskInvPayDelivered": "Waiting to post",
   "@deskInvPayDelivered": {
-    "description": "State of an invoice you paid: the service has your payment and must post it."
-  },
-  "deskInvPayPosted": "Posted by {name}",
-  "@deskInvPayPosted": {
-    "description": "State of an invoice you paid: the issuer posted the payment. {name} is the issuer's name.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Coffee"
-      }
-    }
+    "description": "State of an invoice you paid: the requester (a person or a service) has your payment and must post it. Also the phone's Activity and Home row for that payment. Short."
   },
   "deskInvPayWithdrawnAfterPay": "Withdrawn after paying",
   "@deskInvPayWithdrawnAfterPay": {
@@ -6116,10 +6564,6 @@
   "@deskInvPayerPastTtlText": {
     "description": "Notice text for a paid invoice past its time and not on chain."
   },
-  "deskInvPayerCancelPayment": "Cancel payment",
-  "@deskInvPayerCancelPayment": {
-    "description": "Button: cancel an invoice payment that did not complete, unlocking the funds."
-  },
   "deskInvPayerSafetyTitle": "Pay only bills you expect",
   "@deskInvPayerSafetyTitle": {
     "description": "Warning panel title on Review invoice: a fake invoice must not be paid."
@@ -6323,30 +6767,6 @@
   "@deskInvPayerRetryFailedText": {
     "description": "Toast text when Retry failed."
   },
-  "deskInvPayerCancelTitle": "Cancel this payment?",
-  "@deskInvPayerCancelTitle": {
-    "description": "Title of the cancel payment dialog."
-  },
-  "deskInvPayerCancelText": "The recipient can still finish this payment.",
-  "@deskInvPayerCancelText": {
-    "description": "Cancel payment dialog text: the service holds the signed payment. Cancel also spends the coins back to the wallet itself, which makes the old payment impossible to complete; the fee is named on the fee line under it (cancelFeeLine)."
-  },
-  "deskInvPayerCancelWho": "{amount} EPIC to {service}",
-  "@deskInvPayerCancelWho": {
-    "description": "Which payment the cancel dialog is about. amount is formatted.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "service": {
-        "type": "String"
-      }
-    }
-  },
-  "deskInvPayerKeepPayment": "Keep it",
-  "@deskInvPayerKeepPayment": {
-    "description": "Button: close the cancel dialog and keep the payment."
-  },
   "deskInvPayerOnItsWay": "Already on its way: it cannot be cancelled.",
   "@deskInvPayerOnItsWay": {
     "description": "Error: the payment is in the pool or on chain."
@@ -6359,21 +6779,9 @@
   "@deskInvPayerCancelled": {
     "description": "Toast after a payment was cancelled."
   },
-  "deskInvPayerCancelledText": "The coins are back in the balance.",
-  "@deskInvPayerCancelledText": {
-    "description": "Toast text after a payment was cancelled."
-  },
   "deskInvPayerDeclined": "Invoice declined. Nothing was paid.",
   "@deskInvPayerDeclined": {
     "description": "Toast after the user declined an invoice; it leaves To pay at once."
-  },
-  "deskInvPayerSpentText": "The coins are on the way back to this wallet.",
-  "@deskInvPayerSpentText": {
-    "description": "Toast text after a cancel whose coins were spent back to the wallet itself."
-  },
-  "deskInvPayerSpendFailedText": "The coins could not be moved back yet. The wallet tries again while it is open; until then the payment may still finish.",
-  "@deskInvPayerSpendFailedText": {
-    "description": "Toast text after a cancel whose spend back to the wallet itself failed; the wallet retries while it is open."
   },
   "deskInvPayerLocked": "This invoice cannot be paid: it is locked until a later block. Nothing was paid.",
   "@deskInvPayerLocked": {
@@ -6538,10 +6946,6 @@
   "@torNeeds": {
     "description": "Notice under Send's To: an onion address needs Tor, which is off."
   },
-  "torTurnOn": "Turn on Tor",
-  "@torTurnOn": {
-    "description": "Button that turns the Tor switch on."
-  },
   "torTurnOff": "Turn Tor off",
   "@torTurnOff": {
     "description": "Button that turns the Tor switch off."
@@ -6581,14 +6985,6 @@
   "receiveDirectNeedsTor": "Link · Tor needs Tor.",
   "@receiveDirectNeedsTor": {
     "description": "Receive's Link tab while Tor is off."
-  },
-  "receiveDirectMeanwhile": "Meanwhile, share the Epicbox address.",
-  "@receiveDirectMeanwhile": {
-    "description": "Caption under 'Link receiving needs Tor.'"
-  },
-  "receiveDirectMeanwhileEpic1": "Meanwhile, share the epic1 address.",
-  "@receiveDirectMeanwhileEpic1": {
-    "description": "Phone, Receive › Link · Tor: caption under 'Link receiving needs Tor.' while epic1 is on. The epic1 address is the code shown first on Receive."
   },
   "walletDefaultName": "Wallet",
   "@walletDefaultName": {
@@ -8260,18 +8656,6 @@
   "@deskSendMessageHelp": {
     "description": "Help text under the message field."
   },
-  "deskSendPrivacyOn": "Privacy · Dandelion++ on",
-  "@deskSendPrivacyOn": {
-    "description": "Title of the collapsed privacy disclosure on Send when Dandelion++ is on. Dandelion++ is a protocol name."
-  },
-  "deskSendPrivacyOff": "Privacy · Dandelion++ off",
-  "@deskSendPrivacyOff": {
-    "description": "Title of the collapsed privacy disclosure on Send when Dandelion++ is off."
-  },
-  "deskSendDandelionText": "Passes the transaction through a few random nodes before it spreads, which makes its origin harder to trace. The node the wallet uses still receives it.",
-  "@deskSendDandelionText": {
-    "description": "Description of the Dandelion++ switch on Send."
-  },
   "deskSendHintSent": "Sent.",
   "@deskSendHintSent": {
     "description": "Line under the Review send button after a send went out."
@@ -8401,18 +8785,6 @@
   "deskSendCheckChars": "Check the highlighted characters against what the recipient gave.",
   "@deskSendCheckChars": {
     "description": "Caption under the recipient address in the review dialog."
-  },
-  "deskSendFactPrivacy": "Privacy",
-  "@deskSendFactPrivacy": {
-    "description": "Label of the privacy fact in the review dialog."
-  },
-  "deskSendDandelionOn": "Dandelion++ on",
-  "@deskSendDandelionOn": {
-    "description": "Value of the Privacy fact in the review dialog."
-  },
-  "deskSendDandelionOff": "Dandelion++ off",
-  "@deskSendDandelionOff": {
-    "description": "Value of the Privacy fact in the review dialog."
   },
   "deskSendFactMessage": "Message",
   "@deskSendFactMessage": {
@@ -14417,7 +14789,7 @@
   "@deskSetRescanDeleteUnconfirmed": {
     "description": "Settings > Recheck balance: checkbox label."
   },
-  "deskSetRescanDeleteHint": "Also cancels unconfirmed payments and unlocks the coins. A payment already on the way may then fail.",
+  "deskSetRescanDeleteHint": "Also cancels every open payment and unlocks its coins. A payment already posted to the network is cancelled by spending its coins back to this wallet, which costs a fee.",
   "@deskSetRescanDeleteHint": {
     "description": "Settings > Recheck balance: small text under the Delete unconfirmed checkbox."
   },
@@ -15640,7 +16012,7 @@
   "@advSendOptions": {
     "description": "Advanced switch: strategy and split change on Send."
   },
-  "advSendOptionsHint": "Shows Strategy for sends and Split change in Settings › Payments: which outputs a payment spends, and whether its change is split. Stays visible while either is not at its default.",
+  "advSendOptionsHint": "Shows Strategy for sends, Split change and Post payments in Settings › Payments: which outputs a payment spends, whether its change is split, and how it is posted. Stays visible while any of them is not at its default.",
   "@advSendOptionsHint": {
     "description": "Info sheet of the Send options switch."
   },
@@ -16458,11 +16830,11 @@
   "@deskErrProofContactsFailed": {
     "description": "A line of the import wizard's result (a warning): saving the imported contacts stopped with an error."
   },
-  "deskTxStatusSenderPosted": "Sender reports posted",
+  "deskTxStatusSenderPosted": "Sender says posted",
   "@deskTxStatusSenderPosted": {
     "description": "Status of an incoming Epicbox payment whose sender reports that it posted the transaction. The sender's word only: never say received or paid before the blockchain confirms it. Narrow status column."
   },
-  "deskTxNowSenderPosted": "The sender reports it posted this payment. It completes when the network confirms it.",
+  "deskTxNowSenderPosted": "The sender says it posted this payment. It completes when the network confirms it.",
   "@deskTxNowSenderPosted": {
     "description": "Status line on the transaction detail: an incoming payment this wallet signed and sent back, whose sender reports that it posted it. The blockchain decides."
   },
@@ -18515,10 +18887,6 @@
       }
     }
   },
-  "txDetailsCancelWhileReported": "Cancel is unavailable while the sender reports it posted.",
-  "@txDetailsCancelWhileReported": {
-    "description": "In place of the Cancel button while the sender reports it posted (txStatusSenderPosted, under an hour old)."
-  },
   "txDetailsCancelRefusedOnNetwork": "Not cancelled: the network already has this payment. It completes once confirmed.",
   "@txDetailsCancelRefusedOnNetwork": {
     "description": "Info notice when a cancel of an incoming payment was refused because the node's pool or chain holds it."
@@ -19163,9 +19531,9 @@
   "@reqQrWrongReply": {
     "description": "Merchant scanned a reply to a different request."
   },
-  "reqAnswerWaitingHelp": "If their scan did not work, show the answer again: nothing is paid twice. If it is never posted, Cancel becomes available once the payment’s time runs out.",
+  "reqAnswerWaitingHelp": "If their scan did not work, show the answer again: nothing is paid twice. If it is never posted, recover the coins.",
   "@reqAnswerWaitingHelp": {
-    "description": "Payer's details of a paid request for anyone (QR or file) that waits for whoever asked: Show answer as QR shows the answer again."
+    "description": "Payer's details of a paid request for anyone (QR or file) that waits for whoever asked: Show answer as QR shows the answer again. The page's Cancel payment can be pressed at once; a signed payment ends only by Recover coins (txDetailsRecoverCoins)."
   },
   "backupFileHolds": "Holds this wallet’s payment history, contacts, invoices and settings, up to now.",
   "@backupFileHolds": {
@@ -19506,10 +19874,6 @@
   "deskBarKeyMenu": "Open the app menu",
   "@deskBarKeyMenu": {
     "description": "Keyboard-shortcuts row: F10 opens the app menu in the title bar."
-  },
-  "txDetailsCancelRequestBody": "The recipient can still finish this payment.",
-  "@txDetailsCancelRequestBody": {
-    "description": "Body of the dialog that asks before cancelling the payment of an invoice this wallet paid (the issuer can finish it). Cancel also spends the coins back to the wallet itself, which makes the old payment impossible to complete; the fee is named on the fee line under it (cancelFeeLine). LEPIC asks the node first."
   },
   "txDetailsCancelNotPostedBody": "This payment could still go through later.",
   "@txDetailsCancelNotPostedBody": {
@@ -20011,6 +20375,139 @@
   "errorNotRecoverable": "This payment can no longer be recovered. It may already be on the network.",
   "@errorNotRecoverable": {
     "description": "Error when Recover coins is pressed on a payment the node already holds (in its pool or in a block), or whose coins cannot pay for a recovery. Recover coins is txDetailsRecoverCoins."
+  },
+  "recoverNotNowRequest": "The coins cannot be recovered now. Unless the payment completes, they come back to the balance when it expires.",
+  "@recoverNotNowRequest": {
+    "description": "Shown when Cancel or Recover coins is pressed on a paid request or in-person payment whose coins cannot pay for a recovery now (recoverable is false). The coins return when the payment expires. Recover coins is txDetailsRecoverCoins."
+  },
+  "errorResendRecovered": "A recovery of this payment’s coins was started, so it is not sent again.",
+  "@errorResendRecovered": {
+    "description": "Error when Send again is pressed on a payment whose coins a recovery was started for (open, done or failed): the core refuses to send it again."
+  },
+  "errorOnChain": "The network already has this payment in a block. It shows as confirmed after the next refresh.",
+  "@errorOnChain": {
+    "description": "Error when a payment cannot be cancelled or recovered because the node already holds it in a block."
+  },
+  "errorInPool": "The network still has this payment. It may confirm; try again in a few minutes.",
+  "@errorInPool": {
+    "description": "Error when a payment cannot be cancelled or recovered because it waits in the node's pool of unconfirmed payments."
+  },
+  "errorNeedsSpendBack": "The other side could still finish this payment. Only sending its coins back to this wallet can cancel it, which costs a fee.",
+  "@errorNeedsSpendBack": {
+    "description": "Error when a payment the other side could still finish (a posted send, a paid invoice) can only be ended by sending its coins back to this wallet (a spend back), which costs a network fee."
+  },
+  "errorPoolUnread": "The node did not answer. Nothing was changed.",
+  "@errorPoolUnread": {
+    "description": "Error when the node did not answer the check of its pool of unconfirmed payments, so nothing was cancelled."
+  },
+  "errorNotPosted": "The payment is saved, but the node did not accept it. The wallet posts it again on the next refresh.",
+  "@errorNotPosted": {
+    "description": "Error when a finished payment was stored but the node refused or did not answer its post. Post is sending the payment to the network."
+  },
+  "cancelAlreadyCancelled": "This payment was already cancelled.",
+  "@cancelAlreadyCancelled": {
+    "description": "Notice after Cancel on a payment page when the wallet had already cancelled the payment."
+  },
+  "cancelSpentElsewhere": "Payment cancelled. Its coins were already spent from another device with this recovery phrase.",
+  "@cancelSpentElsewhere": {
+    "description": "Notice after Cancel when the payment's coins were spent by another device restored from the same recovery phrase, so the payment ended."
+  },
+  "scanOnNetwork": "Balance on the network: {amount}",
+  "@scanOnNetwork": {
+    "description": "Recheck balance result (phone and desktop): the coins the chain holds for this wallet, as a fresh restore would find them. {amount} is a formatted EPIC amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "scanUndecided": "The node could not be asked about every payment. Run the scan again.",
+  "@scanUndecided": {
+    "description": "Recheck balance result (phone and desktop): shown above the list when some payments could not be checked with the node."
+  },
+  "scanOpenTitle": "Unconfirmed payments",
+  "@scanOpenTitle": {
+    "description": "Recheck balance result (phone and desktop): heading of the list of payments the scan found unconfirmed, with what each is now (still open, cancelled or confirmed)."
+  },
+  "scanCountsChange": "counts change {amount}",
+  "@scanCountsChange": {
+    "description": "Recheck balance result (phone and desktop): a row's detail; the balance counts this payment's unconfirmed change. {amount} is a formatted EPIC amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "scanLocks": "locks {amount}",
+  "@scanLocks": {
+    "description": "Recheck balance result (phone and desktop): a row's detail; this payment locks coins of this value. {amount} is a formatted EPIC amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "scanStatusOpen": "Open",
+  "@scanStatusOpen": {
+    "description": "Recheck balance result (phone and desktop): status word of a payment the scan left as it was."
+  },
+  "scanStatusCancelled": "Cancelled",
+  "@scanStatusCancelled": {
+    "description": "Recheck balance result (phone and desktop): status word of a payment the scan cancelled (Delete unconfirmed)."
+  },
+  "scanStatusConfirmed": "Confirmed",
+  "@scanStatusConfirmed": {
+    "description": "Recheck balance result (phone and desktop): status word of a payment the scan found in a block."
+  },
+  "scanStatusSpendingBack": "Spending back",
+  "@scanStatusSpendingBack": {
+    "description": "Recheck balance result (phone and desktop): status word of a posted payment whose coins the scan is spending back to this wallet."
+  },
+  "scanStatusKept": "Kept: {reason}",
+  "@scanStatusKept": {
+    "description": "Recheck balance result (phone and desktop): status word of a payment the scan could not cancel; {reason} is one of the scanKept… texts.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "scanKeptInPool": "the network still has it",
+  "@scanKeptInPool": {
+    "description": "Recheck balance result (phone and desktop): reason a payment was kept open; the node's pool holds it and it may still confirm."
+  },
+  "scanKeptPoolUnread": "the node did not answer",
+  "@scanKeptPoolUnread": {
+    "description": "Recheck balance result (phone and desktop): reason a payment was kept open; the node did not answer the check."
+  },
+  "scanKeptNodeUnread": "the node could not be asked",
+  "@scanKeptNodeUnread": {
+    "description": "Recheck balance result (phone and desktop): reason a payment was kept open; the node could not be reached for this payment."
+  },
+  "scanKeptRecoveryOpen": "a spend back is under way",
+  "@scanKeptRecoveryOpen": {
+    "description": "Recheck balance result (phone and desktop): reason a payment was kept open; its coins are already being spent back."
+  },
+  "scanKeptSpendBackRefused": "the node refused the spend back",
+  "@scanKeptSpendBackRefused": {
+    "description": "Recheck balance result (phone and desktop): reason a payment was kept open; the node refused the transaction that spends its coins back."
+  },
+  "scanKeptSpendBackFailed": "the spend back could not be made",
+  "@scanKeptSpendBackFailed": {
+    "description": "Recheck balance result (phone and desktop): reason a payment was kept open; the wallet could not build the spend back."
+  },
+  "scanKeptChanged": "it changed during the scan",
+  "@scanKeptChanged": {
+    "description": "Recheck balance result (phone and desktop): reason a payment was kept open; another action changed it while the scan ran."
+  },
+  "scanPaymentFallback": "Payment {id}",
+  "@scanPaymentFallback": {
+    "description": "Recheck balance result (phone and desktop): row title when the payment is not in the history list; {id} is the wallet's local payment number.",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
   },
   "deskErrInputsSpentElsewhere": "The node shows these coins already spent, and this wallet did not spend them. Most likely another wallet with the same recovery phrase did.",
   "@deskErrInputsSpentElsewhere": {
@@ -21713,62 +22210,13 @@
   "@qrScanAimFinished": {
     "description": "Camera screen hint before any part of the finished payment is read."
   },
-  "cancelFeeLine": "Costs the normal network fee.",
-  "@cancelFeeLine": {
-    "description": "The fee line of a cancel (or release) confirmation whose cancel also moves the coins back to this wallet: shown only then, with the info icon (cancelChoicesWhy) beside it, under Cancel for sure. A plain cancel has no fee and no line."
-  },
-  "cancelForSure": "Cancel for sure",
-  "@cancelForSure": {
-    "description": "The main button of a cancel confirmation whose cancel also moves the coins back to this wallet: the certain cancel, for the normal network fee. 1–3 words."
-  },
-  "cancelStopWaitingLine": "Free. The payment may still finish.",
-  "@cancelStopWaitingLine": {
-    "description": "The quiet line beside the Stop waiting button, as cancelFeeLine is beside Cancel for sure: free, and the payment may still finish."
-  },
-  "cancelMoveBack": "Move coins back",
-  "@cancelMoveBack": {
-    "description": "Release coins / cancel choice that spends the locked coins back to this wallet (spendBack: true), when its fee is not known. Names the outcome."
-  },
-  "cancelMoveBackFee": "Move coins back · fee {fee}",
-  "@cancelMoveBackFee": {
-    "description": "The same choice with its fee: {fee} is an amount with its unit (e.g. 0.0010 EPIC).",
-    "placeholders": {
-      "fee": {
-        "type": "String"
-      }
-    }
-  },
-  "cancelUnlockOpen": "Unlock coins, leave payment open",
-  "@cancelUnlockOpen": {
-    "description": "Release coins / cancel choice that only unlocks the coins (free); the other side may still finish the payment."
-  },
-  "cancelCompareMoveBack": "Move coins back: certain, for the network fee.",
-  "@cancelCompareMoveBack": {
-    "description": "First line of the two-line comparison above the choices: what moving the coins back means."
-  },
-  "cancelCompareUnlock": "Unlock coins: free, the payment may still finish.",
-  "@cancelCompareUnlock": {
-    "description": "Second line of the comparison: what unlocking means."
-  },
-  "cancelStoppedWaitingTitle": "Stopped waiting",
-  "@cancelStoppedWaitingTitle": {
-    "description": "Desktop toast title after Stop waiting (a cancel or an invoice payment cancelled without moving the coins back)."
-  },
   "cancelStoppedWaitingText": "The coins are spendable again. The payment may still finish; if it does, it shows as paid.",
   "@cancelStoppedWaitingText": {
     "description": "Desktop toast text after Stop waiting: the coins are spendable again; the payment may still finish and then shows as paid."
   },
-  "txDetailsStoppedWaiting": "Stopped waiting. The coins are spendable again. The payment may still finish; if it does, it shows as paid.",
-  "@txDetailsStoppedWaiting": {
-    "description": "Phone notice after Stop waiting (a cancel or a Release coins without moving the coins back): the coins are spendable again; the payment may still finish and then shows as paid."
-  },
   "errorPaymentCancelledCoinsMoved": "This payment was cancelled, and its coins were already moved. It can no longer go through.",
   "@errorPaymentCancelledCoinsMoved": {
     "description": "Plain reason when the network refuses a late post of a cancelled payment whose coins were spent back (the receiving side's view, and the cancelled payment's own late post). Replaces the node's internal error."
-  },
-  "errorPaymentAlreadyWentThrough": "The coins could not be moved back: the payment itself already went through. It shows as paid.",
-  "@errorPaymentAlreadyWentThrough": {
-    "description": "Plain reason when the network refuses the move back of a cancelled payment's coins because the payment itself already went through (the other side finished it first). Replaces the node's internal error."
   },
   "errorPinKeyLost": "The PIN can no longer open this wallet. Tap Forgot PIN and restore it from the recovery phrase, plus the passphrase if one was set. The coins stay on the chain.",
   "@errorPinKeyLost": {
@@ -21777,6 +22225,10 @@
   "errorKeystoreRefused": "The device did not release the wallet key. Unlock the device with its own PIN or fingerprint, then try again.",
   "@errorKeystoreRefused": {
     "description": "Unlock error when the Android Keystore refused to release the key that seals the PIN key (for example the phone counts as locked). The wallet is intact; Forgot PIN is hidden while this shows."
+  },
+  "errorBiometricsChanged": "Fingerprints or face changed on this device. Biometric unlock is off; you can turn it on again in Settings.",
+  "@errorBiometricsChanged": {
+    "description": "Unlock and PIN-entry notice, shown once: a new fingerprint or face enrollment invalidated the biometric copy of the PIN, so biometric unlock was turned off. The PIN or passphrase still works; Settings turns biometric unlock on again."
   },
   "unlockTryAgain": "Try again",
   "@unlockTryAgain": {
@@ -21971,15 +22423,15 @@
   },
   "deskSetReportFullDetails": "Include full details",
   "@deskSetReportFullDetails": {
-    "description": "Report a problem dialog: checkbox under Attach logs. When ticked, wallet addresses and amounts the log holds are sent as they are instead of shortened."
+    "description": "Report a problem dialog: checkbox under Attach logs. When ticked, the app's full log goes instead of the shorter one; addresses stay shortened and amounts go as ranges either way."
   },
   "deskSetReportPartFullDetails": "Full details",
   "@deskSetReportPartFullDetails": {
     "description": "Report a problem dialog, What is sent: the part listed when Include full details is ticked, after the app log."
   },
-  "deskSetReportFullDetailsInfo": "Sends addresses and amounts in full instead of shortened. Recovery phrases, keys and passwords are removed first; check the preview before sending.",
+  "deskSetReportFullDetailsInfo": "Sends the app's full log instead of the shorter one. Addresses stay shortened and amounts go as ranges; recovery phrases, keys and passwords are removed. Check the preview before sending.",
   "@deskSetReportFullDetailsInfo": {
-    "description": "Report a problem dialog: the info popover beside the Include full details checkbox: what the tick changes (addresses and amounts the log holds go whole instead of shortened) and that seeds, keys and passwords are never in the report."
+    "description": "Report a problem dialog: the info popover beside the Include full details checkbox: what the tick changes (the app's full log instead of the shorter one), that addresses stay shortened and amounts go as ranges, and that seeds, keys and passwords are never in the report."
   },
   "deskOutNoteWaitingRecipient": "waiting for the recipient",
   "@deskOutNoteWaitingRecipient": {
@@ -26122,7 +26574,7 @@
   "@phoneSettingsAdvTechnicalLine": {
     "description": "Line under the Technical details switch in Advanced."
   },
-  "phoneSettingsAdvSendLine": "Choose which coins a payment spends",
+  "phoneSettingsAdvSendLine": "Choose which coins a payment spends and how it is posted",
   "@phoneSettingsAdvSendLine": {
     "description": "Line under the Send options switch in Advanced."
   },
@@ -28845,29 +29297,29 @@
   "@deskCoRefusedTitle": {
     "description": "Title shown when the shop refused the answer."
   },
-  "deskCoRefusedFinalized": "The shop already took another answer for this order. Your payment was cancelled. Nothing was paid.",
+  "deskCoRefusedFinalized": "The shop already took another answer for this order.",
   "@deskCoRefusedFinalized": {
     "description": "The shop refused: the order was paid by another answer."
   },
-  "deskCoRefusedExpired": "The request expired before the shop got the answer. Your payment was cancelled. Nothing was paid.",
+  "deskCoRefusedExpired": "The request expired before the shop got the answer.",
   "@deskCoRefusedExpired": {
     "description": "The shop refused: the request had expired."
   },
-  "deskCoRefusedSpent": "The coins of this payment were spent elsewhere. Your payment was cancelled. Nothing was paid.",
+  "deskCoRefusedSpent": "The coins of this payment were spent elsewhere.",
   "@deskCoRefusedSpent": {
     "description": "The shop refused: the payment's coins are already spent."
   },
-  "deskCoRefusedBad": "The shop could not use this answer. Your payment was cancelled. Nothing was paid.",
+  "deskCoRefusedBad": "The shop could not use this answer.",
   "@deskCoRefusedBad": {
     "description": "The shop refused: the answer was not valid for the order."
   },
-  "deskCoRefusedOther": "The shop refused the payment. Your payment was cancelled. Nothing was paid.",
+  "deskCoRefusedOther": "The shop refused the payment.",
   "@deskCoRefusedOther": {
     "description": "The shop refused for a reason the wallet does not know."
   },
-  "deskCoCancelFailed": "The wallet could not cancel the payment. Cancel it in Activity to free your funds.",
+  "deskCoCancelFailed": "The wallet could not recover the coins. Try Recover coins in Activity, or wait: the coins come back to the balance when the payment expires.",
   "@deskCoCancelFailed": {
-    "description": "Shown under a refusal when cancelling the payment failed."
+    "description": "Shown on the in-person checkout when recovering the coins of the signed payment failed. \"Recover coins\" is txDetailsRecoverCoins; \"Activity\" is historyTitle."
   },
   "deskCoPaymentTo": "Payment to {domain}",
   "@deskCoPaymentTo": {
@@ -28892,11 +29344,11 @@
   },
   "deskCoStatusPosted": "Posted by the shop",
   "@deskCoStatusPosted": {
-    "description": "Status of a checkout payment once the shop's wallet has sent it to the network and before it is in a block. The network holds it; not confirmed yet."
+    "description": "Status of a checkout payment once this wallet found it in the node's pool: the shop's wallet sent it to the network. Not in a block yet. The shop sends no notice, so this is this wallet's own finding."
   },
   "deskCoPosted": "{domain} posted the payment. Waiting for it to go into a block.",
   "@deskCoPosted": {
-    "description": "Payment details line once the shop (named by its checked web domain) has sent the payment to the network, before the first block.",
+    "description": "Payment details line once this wallet found the payment in the node's pool: the shop (named by its checked web domain) sent it to the network. Before the first block. This wallet's own finding; the shop sends no notice.",
     "placeholders": {
       "domain": {
         "type": "String"
@@ -28905,7 +29357,7 @@
   },
   "deskCoPostedUnknown": "The shop posted the payment. Waiting for it to go into a block.",
   "@deskCoPostedUnknown": {
-    "description": "Payment details line once a shop with no checked domain has sent the payment to the network, before the first block."
+    "description": "Payment details line once this wallet found the payment in the node's pool: a shop with no checked domain sent it to the network. Before the first block. This wallet's own finding; the shop sends no notice."
   },
   "deskCoStatusRefused": "Refused",
   "@deskCoStatusRefused": {
@@ -28931,11 +29383,11 @@
   "@deskCoCancelled": {
     "description": "Shown after the payer cancelled a payment whose answer did not reach the shop."
   },
-  "deskCoTorOnly": "The shop cannot be reached while the wallet uses Tor only. Cancel the payment to free your funds.",
+  "deskCoTorOnly": "The shop cannot be reached while the wallet uses Tor only. Recover coins frees your funds now for the network fee, or they come back when the payment expires.",
   "@deskCoTorOnly": {
-    "description": "Shown when the shop's only address can't be used because the wallet sends everything over Tor (the \"Tor only\" mode). Retry cannot help; the payer can cancel."
+    "description": "Shown when the shop's only address can't be used because the wallet sends everything over Tor (the \"Tor only\" mode). Retry cannot help; the payer can recover the coins (txDetailsRecoverCoins) for the network fee, or wait for the payment to expire."
   },
-  "deskCoRefusedCancelled": "The shop cancelled this request. Your payment was cancelled. Nothing was paid.",
+  "deskCoRefusedCancelled": "The shop cancelled this request.",
   "@deskCoRefusedCancelled": {
     "description": "The shop refused: it had cancelled the request before the answer arrived."
   },
@@ -29167,9 +29619,21 @@
   "@sendWaitNotificationText": {
     "description": "Body of the sendWaitNotificationTitle notification."
   },
-  "sendWaitNotificationChannel": "Payments waiting for an answer",
+  "sendWaitNotificationChannel": "Waiting for payments",
   "@sendWaitNotificationChannel": {
     "description": "Name of the Android notification channel for the sendWaitNotificationTitle notification, shown in the system's notification settings."
+  },
+  "receiveWatchNotificationTitle": "Waiting for a payment",
+  "@receiveWatchNotificationTitle": {
+    "description": "Android and iPhone notification title while the app stays running in the background for up to 15 minutes after the user copied or shared a receive address or link, until a payment comes in."
+  },
+  "receiveWatchNotificationText": "Checks for incoming payments for up to 15 minutes.",
+  "@receiveWatchNotificationText": {
+    "description": "Body of the receiveWatchNotificationTitle notification."
+  },
+  "holdNotificationStop": "Stop",
+  "@holdNotificationStop": {
+    "description": "Button on the background notification (waiting for a payment or a payment answer) that ends it and lets the app stop running in the background."
   },
   "sendWaitingKeepOpen": "Waiting for the recipient's wallet. Keep the app open until it confirms.",
   "@sendWaitingKeepOpen": {
@@ -29183,13 +29647,17 @@
   "@txDetailsAnswerCame": {
     "description": "Notice after Cancel on a waiting Epicbox send when the recipient's answer was found on the relay: the app finishes the payment instead of cancelling."
   },
+  "txDetailsMailboxNotRead": "The mailbox could not be read. An answer may still be there.",
+  "@txDetailsMailboxNotRead": {
+    "description": "Warning notice after Cancel on a waiting Epicbox send when reading the mailbox for the recipient's answer failed. The cancel dialog still opens; the answer may be waiting unread."
+  },
   "deskErrInputsReorged": "A recent block was replaced on the network. Your payment will go through once it’s confirmed again, usually within minutes.",
   "@deskErrInputsReorged": {
     "description": "Error for the core's InputsReorged on the desktop: a send, finalize or invoice payment was refused because a chain reorganisation took its coins. The send stays open and the core posts it again by itself."
   },
   "phoneChangeInMinutes": "Available in about {minutes} min",
   "@phoneChangeInMinutes": {
-    "description": "Info chip under Home's balance and the balance sheet's row: the coins a payment left over are back in the balance, and can be spent, in about this many minutes. Shown when nothing else can be spent; the balance figure already includes them. 'min' is minutes, abbreviated. Keep short.",
+    "description": "Info chip under Home's balance and the balance sheet's row: the coins a payment left over, in a block, are back in the balance, and can be spent, in about this many minutes (the confirmations still needed). Shown when nothing else can be spent; the balance figure already includes them. 'min' is minutes, abbreviated. Keep short.",
     "placeholders": {
       "minutes": {
         "type": "int",
@@ -29211,68 +29679,6 @@
       }
     }
   },
-  "phoneChangeAfterAnswerFrom": "Available after {name} answers",
-  "@phoneChangeAfterAnswerFrom": {
-    "description": "Info chip under Home's balance and the balance sheet's row: the coins a payment left over are back in the balance once the named contact answers the payment. Keep short.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Tom"
-      }
-    }
-  },
-  "phoneChangeAmountAfterAnswerFrom": "{amount} available after {name} answers",
-  "@phoneChangeAmountAfterAnswerFrom": {
-    "description": "Info chip under Home's balance: as phoneChangeAfterAnswerFrom, when something else can be spent now.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "29,095.522"
-      },
-      "name": {
-        "type": "String",
-        "example": "Tom"
-      }
-    }
-  },
-  "phoneChangeAfterAnswer": "Available after the answer",
-  "@phoneChangeAfterAnswer": {
-    "description": "Info chip under Home's balance and the balance sheet's row: as phoneChangeAfterAnswerFrom, for a payment to an address with no contact name."
-  },
-  "phoneChangeAmountAfterAnswer": "{amount} available after the answer",
-  "@phoneChangeAmountAfterAnswer": {
-    "description": "Info chip under Home's balance: as phoneChangeAfterAnswer, when something else can be spent now.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "29,095.522"
-      }
-    }
-  },
-  "phoneChangeAfterAnswers": "Available after {count} answers",
-  "@phoneChangeAfterAnswers": {
-    "description": "Info chip under Home's balance and the balance sheet's row: several payments wait for an answer; their leftover coins are back in the balance after those answers. count is 2 or more.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "2"
-      }
-    }
-  },
-  "phoneChangeAmountAfterAnswers": "{amount} available after {count} answers",
-  "@phoneChangeAmountAfterAnswers": {
-    "description": "Info chip under Home's balance: as phoneChangeAfterAnswers, when something else can be spent now.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "29,095.522"
-      },
-      "count": {
-        "type": "int",
-        "example": "2"
-      }
-    }
-  },
   "phoneTxCancelsAtBlock": "Cancels at block",
   "@phoneTxCancelsAtBlock": {
     "description": "Row label in a payment's More details: the block at which a payment that waits cancels by itself if it is not accepted. The value is the block number."
@@ -29287,7 +29693,7 @@
   },
   "deskOvAvailableIn": "{amount} available in about {minutes} min",
   "@deskOvAvailableIn": {
-    "description": "Line under Overview's big balance: the change of this wallet's own sends (in a block, or finalized and on its way to one), spendable again in about this many minutes. Never call it confirming. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
+    "description": "Line under Overview's big balance: the change of this wallet's own sends that are in a block, spendable again in about this many minutes (the confirmations still needed). Never call it confirming. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
     "placeholders": {
       "amount": {
         "type": "String",
@@ -29299,19 +29705,9 @@
       }
     }
   },
-  "deskOvAvailableAfterAnswer": "{amount} available after the answer",
-  "@deskOvAvailableAfterAnswer": {
-    "description": "Line under Overview's big balance: the change of this wallet's own sends that wait for the recipient's answer; spendable again once the payment completes. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "29,095.522 EPIC"
-      }
-    }
-  },
   "deskSendAvailableIn": "{amount} EPIC can be sent in about {minutes} min.",
   "@deskSendAvailableIn": {
-    "description": "Note under Send's amount field: the change of this wallet's own sends, spendable again in about this many minutes. {amount} is in EPIC.",
+    "description": "Note under Send's amount field: the change of this wallet's own sends that are in a block, spendable again in about this many minutes (the confirmations still needed). {amount} is in EPIC.",
     "placeholders": {
       "amount": {
         "type": "String",
@@ -29382,5 +29778,215 @@
   "phoneStepRequestShow": "Show the invoice code",
   "@phoneStepRequestShow": {
     "description": "Step 1 of asking for a payment in person: whoever asks shows the QR code of the invoice."
+  },
+  "deskSetCurrencyHint": "The currency for values and for the EPIC price. Favourites stay at the top of the list and on the EPIC price page.",
+  "@deskSetCurrencyHint": {
+    "description": "Settings > Appearance, behind the info button of the Currency row."
+  },
+  "deskSetShowPricesHint": "Shows the value in the chosen currency under amounts, and the EPIC price in the status bar. Prices are collected and signed by BT Labs. The wallet downloads one list for all currencies.",
+  "@deskSetShowPricesHint": {
+    "description": "Settings > Appearance, behind the info button of the Show prices row. BT Labs is a company name."
+  },
+  "deskBarNoPrice": "No price",
+  "@deskBarNoPrice": {
+    "description": "Status bar cell when no usable EPIC price is held. Keep it short."
+  },
+  "deskCurKeyMove": "Move",
+  "@deskCurKeyMove": {
+    "description": "Key hint in the currency list: the arrow keys move the highlighted row."
+  },
+  "deskCurKeyChoose": "Choose",
+  "@deskCurKeyChoose": {
+    "description": "Key hint in the currency list: Enter chooses the highlighted currency."
+  },
+  "deskCurKeyClose": "Close",
+  "@deskCurKeyClose": {
+    "description": "Key hint in the currency list: Esc closes the list."
+  },
+  "deskPriceKeyRead": "Read the chart",
+  "@deskPriceKeyRead": {
+    "description": "Key hint in the EPIC price dialog: the left and right arrow keys move along the chart."
+  },
+  "deskPriceMarkets": "{count, plural, one{1 market} other{{count} markets}}",
+  "@deskPriceMarkets": {
+    "description": "EPIC price dialog, after the time of the price: how many markets the price comes from.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskCurSearchLabel": "Search currencies",
+  "@deskCurSearchLabel": {
+    "description": "Desktop currency list: the name of its search field, read by screen readers."
+  },
+  "deskSetSynCurrency": "currency, fiat, money, exchange rate, dollar, euro, pound, yen, zloty, bitcoin",
+  "@deskSetSynCurrency": {
+    "description": "Settings search: other words that find the “Currency” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
+  },
+  "deskSetSynShowPrices": "price, value, rate, fiat",
+  "@deskSetSynShowPrices": {
+    "description": "Settings search: other words that find the “Show prices” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
+  },
+  "deskRestoreAddrText": "Epicbox address changed. Update it where it’s saved.",
+  "@deskRestoreAddrText": {
+    "description": "Text of the one-time notice after a wallet is restored from its recovery phrase, phone and desktop. The server part of the Legacy Epicbox address can differ from the app the phrase came from, so a copy saved elsewhere (an exchange's withdrawal address) must be replaced. No address or server name in the text. The link deskRestoreAddrLink follows it on the same line: text and link together fit 2 lines on a 360 dp phone."
+  },
+  "deskRestoreAddrLink": "View address",
+  "@deskRestoreAddrLink": {
+    "description": "Link at the end of the restore notice's text (deskRestoreAddrText): opens Receive, where the Legacy Epicbox address shows. Short."
+  },
+  "deskOvWaitingAnswer": "{amount} waiting for an answer",
+  "@deskOvWaitingAnswer": {
+    "description": "Line under Overview's big balance: the change of this wallet's own sends that wait for the recipient's answer. No time is known. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522 EPIC"
+      }
+    }
+  },
+  "deskOvWaitingBlock": "{amount} waiting for a block",
+  "@deskOvWaitingBlock": {
+    "description": "Line under Overview's big balance and Send's amount field: the change of this wallet's own sends that are finalized and not in a block yet. No time is known. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "phoneChangeWaitingFor": "Waiting for {name} to answer",
+  "@phoneChangeWaitingFor": {
+    "description": "Info chip under Home's balance and the balance sheet's row: the coins a payment left over wait for the named contact to answer the payment. No time is known. Keep short.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Tom"
+      }
+    }
+  },
+  "phoneChangeAmountWaitingFor": "{amount} waiting for {name} to answer",
+  "@phoneChangeAmountWaitingFor": {
+    "description": "Info chip under Home's balance: as phoneChangeWaitingFor, when something else can be spent now.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522"
+      },
+      "name": {
+        "type": "String",
+        "example": "Tom"
+      }
+    }
+  },
+  "phoneChangeWaitingAnswer": "Waiting for an answer",
+  "@phoneChangeWaitingAnswer": {
+    "description": "Info chip under Home's balance and the balance sheet's row: as phoneChangeWaitingFor, for a payment to an address with no contact name."
+  },
+  "phoneChangeAmountWaitingAnswer": "{amount} waiting for an answer",
+  "@phoneChangeAmountWaitingAnswer": {
+    "description": "Info chip under Home's balance: as phoneChangeWaitingAnswer, when something else can be spent now.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522"
+      }
+    }
+  },
+  "phoneChangeWaitingAnswers": "Waiting for {count} answers",
+  "@phoneChangeWaitingAnswers": {
+    "description": "Info chip under Home's balance and the balance sheet's row: several payments wait for an answer; their leftover coins wait with them. count is 2 or more.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "phoneChangeAmountWaitingAnswers": "{amount} waiting for {count} answers",
+  "@phoneChangeAmountWaitingAnswers": {
+    "description": "Info chip under Home's balance: as phoneChangeWaitingAnswers, when something else can be spent now.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522"
+      },
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "phoneChangeWaitingBlock": "Waiting for a block",
+  "@phoneChangeWaitingBlock": {
+    "description": "Info chip under Home's balance and the balance sheet's row: the coins a payment left over wait for the payment to be in a block. No time is known. Keep short."
+  },
+  "phoneChangeAmountWaitingBlock": "{amount} waiting for a block",
+  "@phoneChangeAmountWaitingBlock": {
+    "description": "Info chip under Home's balance: as phoneChangeWaitingBlock, when something else can be spent now.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "deskErrNodeAnswered": "The node’s answer: {answer}",
+  "@deskErrNodeAnswered": {
+    "description": "Post again failed: what the node answered, under the title Not posted. The answer is one of the Node's answer words (Refused, Not reached, Node is full, tries again, ...).",
+    "placeholders": {
+      "answer": {
+        "type": "String"
+      }
+    }
+  },
+  "deskFinPosting": "Posting the payment",
+  "@deskFinPosting": {
+    "description": "Toast and result title after a response file was finalized while the node has not accepted the payment yet. \"Posted\" shows only once this wallet saw the node accept."
+  },
+  "deskFinPostingText": "The payment is finalized. The node has not taken it yet. Follow it in Activity.",
+  "@deskFinPostingText": {
+    "description": "Text of the result card under deskFinPosting."
+  },
+  "deskInvPaySaysPosted": "{name} says posted",
+  "@deskInvPaySaysPosted": {
+    "description": "State of an invoice you paid: the issuer reports that it posted the payment. Its word only: the wallet has not seen the payment on the network. {name} is the issuer's name. Keep it short, like 'Sender says posted'.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Coffee"
+      }
+    }
+  },
+  "phoneProgWaitingPost": "Waiting for the requester to post the payment",
+  "@phoneProgWaitingPost": {
+    "description": "Payment steps: the second step of a payment of an invoice this wallet paid. The wallet already answered; the requester finishes and posts the payment."
+  },
+  "phoneProgWaitingPostNamed": "Waiting for {name} to post the payment",
+  "@phoneProgWaitingPostNamed": {
+    "description": "Payment steps: the second step of a payment of an invoice this wallet paid. The wallet already answered; the requester finishes and posts the payment. {name} is the requester's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Tom"
+      }
+    }
+  },
+  "deskSetRowPostWayHint": "Quietly first passes it from node to node; At once announces it right away.",
+  "@deskSetRowPostWayHint": {
+    "description": "Settings search result for Post payments: the hint line. Quietly first and At once are the choice names."
+  },
+  "deskSetRowPostWayInfo": "Quietly first hides which node a payment started from.",
+  "@deskSetRowPostWayInfo": {
+    "description": "Settings search result for Post payments: the info line."
+  },
+  "deskSetSynPostWay": "dandelion, stem, fluff, broadcast, relay, privacy, post, posting, propagation",
+  "@deskSetSynPostWay": {
+    "description": "Settings search synonyms for Post payments, comma separated. Keep the English technical words and add the language's own."
+  },
+  "deskCoCoinsBackAtExpiry": "If you do not recover them, the coins come back to the balance when the payment expires.",
+  "@deskCoCoinsBackAtExpiry": {
+    "description": "One line on the refused in-person checkout, under the shop's reason, next to the Recover coins button (txDetailsRecoverCoins): the coins of the refused payment return by themselves when it expires."
   }
 }

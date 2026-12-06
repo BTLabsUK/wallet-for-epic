@@ -7,7 +7,10 @@ library;
 import '../../mock_fixtures.dart';
 import '../../settings_file/host_settings.dart' show hostSettings, shippedHostSettings;
 import 'mock_hosts.dart';
-import '../../cancel_final.dart' show CancelResult;
+import '../../cancel_final.dart' show CancelFinal, CancelResult;
+import '../../core_rules.dart';
+import 'desk_errors.dart' show deskErrorText;
+import '../../l10n.dart' show nodeAnswerWord;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -23,12 +26,13 @@ import '../../devices/device_service.dart' show DeviceHost, ForwardedNotice;
 import '../../wallet_service.dart' show OutputCategory, WalletOutput, WalletOutputStatus, fakeAddressSignature;
 import '../../network.dart' show EpicboxRelay;
 import '../../message_checks.dart' show MessageChecks;
-import '../../models.dart' show PostRefusal, TxDelivery, Epic1Via, RecoveryState, TxRecovery, KernelLocation, StoreMigrationProgress, DeviceEnding, FinishedPayment, QrSlateProgress, TxEntry, PairingCaps, PairingParty, PairingSlate, PairingState, SealMode, SlatePurpose, maxMinimumConfirmations, minMinimumConfirmations;
+import '../../models.dart' show NodePostAnswer, NodePostResult, CancelOutcome, RecoverOutcome, ScanAction, ScanReport, WalletError, PostRefusal, TxDelivery, Epic1Via, RecoveryState, TxRecovery, KernelLocation, StoreMigrationProgress, DeviceEnding, FinishedPayment, QrSlateProgress, TxEntry, PairingCaps, PairingParty, PairingSlate, PairingState, SealMode, SlatePurpose, maxMinimumConfirmations, minMinimumConfirmations;
 import '../../ui/network_mode_text.dart' show networkModeName;
 import '../../network_gate.dart';
 import '../../boosts.dart' show Boosts, MemoryBoosts;
 import '../../epic1.dart';
 import '../../epicbox_mux.dart' show EpicboxMux;
+import '../../history/tx_rates.dart' show TxRates;
 import '../../pairing_fake.dart';
 import '../../relay_refusal.dart' show withRefusalWait;
 import '../../known_relays.dart' show recipientRelay;
@@ -165,7 +169,7 @@ class MockDeskWallet implements DeskWalletApi {
     ],
     Tx(id: 39, slateId: 'b7e2c1d4-8f3a-4e21-9c7b-5a1d2e3f4a5b', direction: TxDirection.received, state: TxState.confirming, method: TxMethod.epicbox, amount: _epic(25), fee: 0, created: _ago(minutes: 18), confirmations: _lunchConfirmations, counterparty: _contacts[0].address, contactName: 'Anna Kowalska', message: 'Lunch, thanks', height: 3764971, sealed: _previewEpic1),
     Tx(id: 38, slateId: 'a1f9e8d7-6c5b-4a39-8271-605f4e3d2c1b', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: _epic(12.5), fee: _epic(0.007), cancellable: true, created: _ago(hours: 3), counterparty: '26-11-30-a1f9e8d7-payment.tx'),
-    Tx(id: 37, slateId: 'c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b', direction: TxDirection.sent, state: TxState.posted, method: TxMethod.epicbox, amount: _epic(3.2), fee: _epic(0.006), created: _ago(hours: 5), counterparty: _contacts[4].address, contactName: 'Merchant: Coffee'),
+    Tx(id: 37, slateId: 'c3d4e5f6-0718-4293-a4b5-c6d7e8f90a1b', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.epicbox, amount: _epic(3.2), fee: _epic(0.006), cancellable: true, created: _ago(hours: 5), counterparty: _contacts[4].address, contactName: 'Merchant: Coffee'),
     Tx(id: 36, slateId: 'd4e5f607-1829-43a4-b5c6-d7e8f90a1b2c', direction: TxDirection.received, state: TxState.confirmed, method: TxMethod.epicbox, amount: _epic(148.73215), fee: 0, created: _ago(days: 1, hours: 2), confirmations: 1440, counterparty: _contacts[1].address, contactName: 'Mining pool payouts', height: 3763581, kernel: '09a1c3e5f7b9d1f3a5c7e9b1d3f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a3', outputCommits: const ['08c7e1a4b2d9f3e6a0c5b8d1f4e7a2c9b6d3f0e8a5c1b7d4f2e9a6c3b0d8f5e1a7'], hasProof: true, proofSender: 'esMockSender1KeyForTestProofOnly0123456789abcdefghijklmn', proofSignature: '304402200011c2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbccddeeff0011'),
     Tx(id: 35, slateId: 'e5f60718-2a3b-44c5-d6e7-f8091a2b3c4d', direction: TxDirection.sent, state: TxState.confirmed, method: TxMethod.http, amount: _epic(40), fee: _epic(0.008), created: _ago(days: 2, hours: 6), confirmations: 2810, counterparty: 'http://192.168.1.24:3415', contactName: 'Tom', height: 3762161, kernel: '08b2d4f6a8c0e2b4d6f8a0c2e4b6d8f0a2c4e6b8d0f2a4c6e8b0d2f4a6c8e0b2d4', hasProof: true, proofSender: 'esMockSender2KeyForTestProofOnly0123456789abcdefghijklmn', proofSignature: '304402200021c2d3e4f5061728394a5b6c7d8e9f00112233445566778899aabbccddeeff0011', label: 'Rent, October', manualFields: {ManualField.label}, manualEditedAt: _ago(days: 2)),
     Tx(id: 34, slateId: 'f6071829-3b4c-45d6-e7f8-091a2b3c4d5e', direction: TxDirection.sent, state: TxState.cancelled, method: TxMethod.epicbox, amount: _epic(5), fee: _epic(0.006), created: _ago(days: 3), counterparty: _contacts[2].address, contactName: 'Exchange deposit'),
@@ -807,8 +811,43 @@ class MockDeskWallet implements DeskWalletApi {
     _changes.add(null);
   }
 
+  /// Throws what LepicDeskWallet makes of a core rule's refusal ([check], core_rules.dart).
+  static void _rule(void Function() check, DeskError Function(WalletError e) refused) {
+    try {
+      check();
+    } on WalletError catch (e) {
+      throw refused(e);
+    }
+  }
+
   @override
-  Future<void> repostTx(int id) => _wait();
+  Future<void> repostTx(int id) async {
+    await _wait();
+    final t = _txs.where((t) => t.id == id).firstOrNull;
+    // As LepicDeskWallet: a payment it does not have, the core's refusal, or the node's answer.
+    _rule(() => checkKnownTx(known: t != null, id: id), (_) => DeskError.l10n((l) => l.deskErrTxNotFound));
+    _rule(() => checkPostable(postable: t!.state == TxState.posted), (e) => DeskError.l10n((l) => deskErrorText(e, l)));
+    final answer = repostAnswer;
+    if (answer == null || answer == NodePostAnswer.accepted) return;
+    repostAnswer = null;
+    final post = (
+      attempts: (t!.nodePost?.attempts ?? 0) + 1,
+      last: switch (answer) {
+        NodePostAnswer.unreachable => NodePostResult.unreachable,
+        NodePostAnswer.overCapacity => NodePostResult.busy,
+        _ => NodePostResult.refused,
+      },
+      answer: answer,
+      reason: null,
+      lastAtUnix: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      nextHeight: null,
+      accepted: t.nodePost?.accepted ?? false,
+    );
+    throw DeskError.l10n((l) => l.deskErrNodeAnswered(nodeAnswerWord(l, post.answer)), nodeUnreachable: answer == NodePostAnswer.unreachable);
+  }
+
+  /// When set, the next Post again is refused with this answer of the node.
+  NodePostAnswer? repostAnswer;
 
   @override
   Future<void> resendTx(int id) => _wait();
@@ -1022,8 +1061,8 @@ class MockDeskWallet implements DeskWalletApi {
       slateId: 'f0e1d2c3-b4a5-4697-8879-${_rng.nextInt(999999).toString().padLeft(6, '0')}a0b1c2',
       direction: TxDirection.sent,
       state: r.method == TxMethod.file || r.method == TxMethod.epicbox ? TxState.waitingRecipient : TxState.posted,
-      // As the core: cancellable while it waits for the recipient, never once posted.
-      cancellable: r.method == TxMethod.file || r.method == TxMethod.epicbox,
+      // As the core: a send is cancellable until it confirms; the core's answer says how.
+      cancellable: true,
       method: r.method,
       amount: r.amount,
       fee: _epic(0.006),
@@ -1090,38 +1129,112 @@ class MockDeskWallet implements DeskWalletApi {
   @override
   Future<Tx> finalizeText(String text) => _running(() => _finalize('pasted'));
 
+  /// The finalized payment as the core returns it once the node took it: posted.
   Future<Tx> _finalize(String fileName) async {
     await _wait(2);
-    return _txs.firstWhere((t) => t.id == 38);
+    final t = _txs.firstWhere((t) => t.id == 38);
+    return Tx(
+      id: t.id,
+      slateId: t.slateId,
+      direction: t.direction,
+      state: TxState.posted,
+      method: t.method,
+      amount: t.amount,
+      fee: t.fee,
+      created: t.created,
+      counterparty: t.counterparty,
+      contactName: t.contactName,
+    );
   }
 
   /// The ids [cancelTx] was called with, for tests.
   final List<int> cancelledTxIds = [];
 
+  /// The core's answer to the next [cancelTx], once, as the core gives it: a refusal kind
+  /// (onChain, inPool, needsSpendBack, poolUnread, nodeUnreachable) throws and changes nothing;
+  /// null uses [nextCancelOutcome]. A send posted to the network refuses with inPool by itself,
+  /// as the core does while the node holds it.
+  WalletErrorKind? nextCancelRefusal;
+
+  /// Whether the node's pool holds this wallet's posted sends. False (it dropped them): the
+  /// core cancels a posted send as any other.
+  bool poolHolds = true;
+
+  /// How the next [cancelTx] the core takes ends, once: alreadyCancelled and spentElsewhere end
+  /// the payment without a spend back.
+  CancelOutcome nextCancelOutcome = CancelOutcome.cancelled;
+
+  /// The core's refusal of the next [recoverTx], once; null lets it run.
+  WalletErrorKind? nextRecoverRefusal;
+
+  /// How the next [recoverTx] ends, once.
+  RecoverOutcome nextRecoverOutcome = RecoverOutcome.recovering;
+
   @override
-  Future<CancelResult> cancelTx(int id, {bool spendBack = true}) async {
+  Future<CancelResult> cancelTx(int id) async {
     cancelledTxIds.add(id);
     await _wait();
     final i = _txs.indexWhere((t) => t.id == id);
-    if (i < 0) return CancelResult.cancelled;
+    // LepicDeskWallet shows the core's refusal of a cancel as it reads.
+    DeskError refused(WalletError e) => DeskError.l10n((l) => deskErrorText(e, l));
+    _rule(() => checkKnownTx(known: i >= 0, id: id), refused);
     final t = _txs[i];
-    // A send both wallets signed (the node refused it): its coins are spent back, so it is final.
-    final mayFinish = !t.incoming && t.notPosted;
-    final spendsBack = mayFinish && spendBack;
-    _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: TxState.cancelled, method: t.method, amount: t.amount, fee: t.fee, created: t.created, counterparty: t.counterparty, contactName: t.contactName, message: t.message, cancelFinal: mayFinish ? spendsBack : null);
-    return spendsBack ? CancelResult.spentBack : mayFinish ? CancelResult.stoppedWaiting : CancelResult.cancelled;
+    if (t.state == TxState.cancelled) return CancelResult.alreadyCancelled;
+    _rule(() => checkCancellable(confirmed: t.state == TxState.confirmed, cancelled: false), refused);
+    // In a block: the core answers onChain, as it does for any payment the node has mined. A
+    // payment that left the wallet, a paid invoice among them, only a spend back ends.
+    final refusal = nextCancelRefusal ??
+        (t.state == TxState.confirming
+            ? WalletErrorKind.onChain
+            : poolHolds && !t.incoming && t.state == TxState.posted && !t.notPosted
+            ? WalletErrorKind.inPool
+            : t.needsSpendBack
+            ? WalletErrorKind.needsSpendBack
+            : null);
+    nextCancelRefusal = null;
+    if (refusal != null) {
+      final e = WalletError(kind: refusal, message: refusal.name);
+      throw refusal == WalletErrorKind.onChain || refusal == WalletErrorKind.inPool
+          ? DeskError.l10n((l) => l.deskErrCancelRefused, cancelRefused: true, walletError: e)
+          : DeskError.l10n((l) => deskErrorText(e, l), nodeUnreachable: refusal == WalletErrorKind.nodeUnreachable, walletError: e);
+    }
+    final outcome = nextCancelOutcome;
+    nextCancelOutcome = CancelOutcome.cancelled;
+    if (outcome != CancelOutcome.cancelled) {
+      _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: TxState.cancelled, method: t.method, amount: t.amount, fee: t.fee, created: t.created, counterparty: t.counterparty, contactName: t.contactName, message: t.message, cancelFinal: true);
+      return CancelFinal.endedBy(outcome)!;
+    }
+    // A paid invoice's book follows its payment, as LepicDeskWallet reads it back.
+    if (t.isInvoice && !t.incoming) proto._setInv(t.slateId, (x) => x.copyWith(state: PayState.cancelled));
+    _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: TxState.cancelled, method: t.method, amount: t.amount, fee: t.fee, created: t.created, counterparty: t.counterparty, contactName: t.contactName, message: t.message);
+    return CancelResult.cancelled;
   }
 
   @override
   Future<int?> recoveryFee(int id) async => _epic(0.004);
 
   @override
-  Future<void> recoverTx(int id) async {
+  Future<RecoverOutcome> recoverTx(int id) async {
     await _wait();
     final i = _txs.indexWhere((t) => t.id == id);
-    if (i < 0) return;
+    _rule(() => checkKnownTx(known: i >= 0, id: id), (_) => DeskError.l10n((l) => l.deskErrTxNotFound));
     final t = _txs[i];
+    // As the core: only a payment it marks recoverable can be recovered.
+    if (!t.recoverable) throw DeskError.l10n((l) => deskErrorText(const WalletError(kind: WalletErrorKind.notRecoverable, message: 'not recoverable'), l));
+    final refusal = nextRecoverRefusal;
+    nextRecoverRefusal = null;
+    if (refusal != null) {
+      final e = WalletError(kind: refusal, message: refusal.name);
+      throw DeskError.l10n((l) => deskErrorText(e, l), nodeUnreachable: refusal == WalletErrorKind.nodeUnreachable, walletError: e);
+    }
+    final outcome = nextRecoverOutcome;
+    nextRecoverOutcome = RecoverOutcome.recovering;
+    if (outcome == RecoverOutcome.spentElsewhere) {
+      _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: TxState.cancelled, method: t.method, amount: t.amount, fee: t.fee, created: t.created, counterparty: t.counterparty, contactName: t.contactName, message: t.message, cancelFinal: true);
+      return outcome;
+    }
     _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: t.state, method: t.method, amount: t.amount, fee: t.fee, created: t.created, counterparty: t.counterparty, contactName: t.contactName, message: t.message, recovery: const TxRecovery(state: RecoveryState.posted, needed: 10));
+    return outcome;
   }
 
   /// Replaces row [key] with the user's entries; null when no row has that key.
@@ -1306,22 +1419,37 @@ class MockDeskWallet implements DeskWalletApi {
   ];
 
   bool _scanStop = false;
+  bool _scanning = false;
+
+  /// What the next scan from the start of the chain reports; null: nothing open, every
+  /// payment read. A scan from a height reports nothing, as the core.
+  ScanReport? scanReport;
 
   @override
   Stream<ScanStep> rescan({bool deleteUnconfirmed = false, BigInt? startHeight}) async* {
+    _rule(() => checkScanStart(startHeight: startHeight, deleteUnconfirmed: deleteUnconfirmed), (e) => DeskError.l10n((l) => deskErrorText(e, l)));
+    _rule(() => checkScanFree(running: _scanning), (_) => DeskError.l10n((l) => l.deskErrScanRunning));
     _scanStop = false;
-    for (final (i, line) in _scanLog.indexed) {
-      await _wait(2.5);
-      if (_scanStop) return;
-      yield ScanStep(line, percent: (i + 1) * 100 ~/ (_scanLog.length + 1));
+    _scanning = true;
+    try {
+      for (final (i, line) in _scanLog.indexed) {
+        await _wait(2.5);
+        if (_scanStop) return;
+        yield ScanStep(line, percent: (i + 1) * 100 ~/ (_scanLog.length + 1));
+      }
+      await _wait(2);
+      final report = (startHeight ?? BigInt.zero) > BigInt.zero ? null : scanReport ?? ScanReport(decided: true, onChain: BigInt.from(_epic(1156.73215)));
+      // Delete unconfirmed frees what its report says it cancelled; one of each with no report set.
+      final freed = !deleteUnconfirmed ? 0 : scanReport?.conflicts.where((c) => c.action == ScanAction.cancelled).length ?? 1;
+      yield ScanStep(
+        'Scan complete',
+        percent: 100,
+        finished: true,
+        counts: ScanCounts(found: 6, restored: 1, unlocked: freed, deleted: freed, report: report),
+      );
+    } finally {
+      _scanning = false;
     }
-    await _wait(2);
-    yield ScanStep(
-      'Scan complete',
-      percent: 100,
-      finished: true,
-      counts: ScanCounts(found: 6, restored: 1, unlocked: deleteUnconfirmed ? 1 : 0, deleted: deleteUnconfirmed ? 1 : 0),
-    );
   }
 
   @override
@@ -1595,7 +1723,7 @@ class MockDeskWallet implements DeskWalletApi {
     await _wait(1.5);
     if (password == 'wrong' || password == null && _settings.askPayPassword) throw const InvoiceError(InvoiceProblem.wrongPassword, 'Wrong password'); // l10n-ok
     if (!_paidRequests.add(file.slateId)) throw const InvoiceError(InvoiceProblem.alreadyAnswered, 'This request is already paid.'); // l10n-ok
-    final tx = Tx(id: _nextId++, slateId: file.slateId, direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: file.amount, fee: file.fee, cancellable: true, created: DateTime.now(), flow: TxFlow.invoice);
+    final tx = Tx(id: _nextId++, slateId: file.slateId, direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: file.amount, fee: file.fee, cancellable: true, created: DateTime.now(), flow: TxFlow.invoice, recoverable: true, needsSpendBack: true);
     _txs.insert(0, tx);
     return ReceivedFile(tx, replyFileName(file.slateId, loaded: file.source == 'pasted' ? null : file.source, what: FileWhat.invoice));
   }
@@ -1653,18 +1781,8 @@ class MockDeskWallet implements DeskWalletApi {
     proto._changed();
   }
 
-  @override
-  Future<CancelResult> cancelInvoicePayment(String slateId, {bool spendBack = true}) async {
-    await _wait(1.5);
-    proto.cancelPayment(slateId);
-    proto._changed();
-    // The issuer holds the signed payment: the cancel spends its coins back, as LEPIC's does,
-    // unless the user chose to only stop waiting.
-    return spendBack ? CancelResult.spentBack : CancelResult.stoppedWaiting;
-  }
-
-  /// The epic1 payments of the selected wallet. A paid link joins the list as LEPIC keeps it:
-  /// a file send that names no one, waiting for the recipient.
+  /// The epic1 payments of the selected wallet. A paid link or in-person request joins the list
+  /// as LEPIC keeps it: a file send that names no one, waiting for the recipient.
   late final FakeEpic1 epic1Fake = FakeEpic1()
     ..onPaid = (slateId, amount) {
       final id = _nextId++;
@@ -1682,6 +1800,28 @@ class MockDeskWallet implements DeskWalletApi {
           created: DateTime.now(),
           epic1Via: Epic1Via.link,
           sealed: true,
+        ),
+      );
+      return id;
+    }
+    // An in-person payment is a paid invoice to the core: only Recover coins ends it.
+    ..onInPersonPaid = (slateId, amount) {
+      final id = _nextId++;
+      _txs.insert(
+        0,
+        Tx(
+          id: id,
+          slateId: slateId,
+          direction: TxDirection.sent,
+          state: TxState.waitingRecipient,
+          cancellable: true,
+          method: TxMethod.file,
+          amount: amount?.toInt() ?? 0,
+          fee: _epic(0.006),
+          created: DateTime.now(),
+          flow: TxFlow.invoice,
+          recoverable: true,
+          needsSpendBack: true,
         ),
       );
       return id;
@@ -1771,6 +1911,9 @@ class MockDeskWallet implements DeskWalletApi {
       ..addAll(keep);
   }
 
+  /// For tests: [t] joins the list, so cancel and recover find it as the core finds a stored payment.
+  void addTx(Tx t) => _txs.insert(0, t);
+
   /// For the tour: Anna's Epicbox payment, answered here, whose sender reports it posted
   ///. Only its own shots add it, so the other shots keep their rows.
   void addSenderPostedShot() {
@@ -1811,7 +1954,7 @@ class MockDeskWallet implements DeskWalletApi {
   }
 
   /// For the tour: a send to Anna both wallets signed that the node did not take ([id]
-  /// [signedCancelShotId]: Cancel offered, which spends its coins back), or the same send
+  /// [signedCancelShotId]: one Cancel; the core's answer says what follows), or the same send
   /// cancelled with its coins spent back ([cancelFinalShotId]). Only its own shots add it.
   void addSignedCancelShot({required int id}) {
     if (_txs.any((t) => t.id == id)) return;
@@ -1861,7 +2004,7 @@ class MockDeskWallet implements DeskWalletApi {
   }
 
   @override
-  Future<String> exportHistoryCsv({DateTime? from, DateTime? to}) async {
+  Future<String> exportHistoryCsv({DateTime? from, DateTime? to, TxRates? rates}) async {
     await _wait();
     final rows = [
       for (final t in _txs)
@@ -1881,6 +2024,9 @@ class MockDeskWallet implements DeskWalletApi {
 
   @override
   List<ImportConflict> get oldHistoryConflicts => oldHistory;
+
+  @override
+  Future<void> relist() async => _changes.add(null);
 
   @override
   Future<void> resolveOldHistory(Map<String, bool>? useOldWallet) async {

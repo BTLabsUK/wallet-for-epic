@@ -3,7 +3,7 @@
 /// read and posted by the app itself, so Kill switch payments can be posted from any device
 /// that is online: [readFinishedPayment] takes its amount, fee, kernel and transaction from the
 /// text, [pushFinishedPayment] hands the transaction to the node in use (foreign API
-/// `push_transaction`, fluffed) through the app's own HTTP, which the network mode's gate
+/// `push_transaction`, the "Post payments" way) through the app's own HTTP, which the network mode's gate
 /// checks (`NetGate.dial`: Node only lets the node through, Kill switch nothing).
 library;
 
@@ -101,13 +101,15 @@ bool alreadyPosted(String error) {
 }
 
 /// Posts the finished payment [text] to the node at [nodeUrl] (`<node>/v2/foreign`,
-/// `push_transaction` with fluff). One the node already has (pool or chain) counts as posted.
+/// `push_transaction`): with [fluff] true ("At once") the node passes it to every peer; false
+/// ("Quietly first") it goes through a few peers first. One the node already has (pool or chain) counts as posted.
 /// Throws [NetBlocked] in Kill switch, [WalletError] (`invalidSlate`) for a text that is not a
 /// finished payment, `nodeUnreachable` when the node does not answer and `transportFailed`
 /// when it refuses the transaction. [post] stands in for [httpPost] in tests.
 Future<FinishedPayment> pushFinishedPayment(
   String text, {
   required String nodeUrl,
+  required bool fluff,
   String? nodeApiSecret,
   Future<HttpReply> Function(Uri url, List<int> body, Map<String, String> headers)? post,
 }) async {
@@ -116,7 +118,7 @@ Future<FinishedPayment> pushFinishedPayment(
   final base = Uri.parse(nodeUrl.trim());
   final path = base.path.endsWith('/') ? base.path.substring(0, base.path.length - 1) : base.path;
   final to = base.replace(path: '$path/v2/foreign', query: null, fragment: null);
-  final body = utf8.encode(jsonEncode({'jsonrpc': '2.0', 'id': 1, 'method': 'push_transaction', 'params': [f.tx, true]}));
+  final body = utf8.encode(jsonEncode({'jsonrpc': '2.0', 'id': 1, 'method': 'push_transaction', 'params': [f.tx, fluff]}));
   final headers = {
     if (nodeApiSecret != null && nodeApiSecret.isNotEmpty) 'Authorization': 'Basic ${base64.encode(utf8.encode('epic:$nodeApiSecret'))}',
   };

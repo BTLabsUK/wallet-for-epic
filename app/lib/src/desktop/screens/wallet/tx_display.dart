@@ -7,7 +7,7 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../devices/device_ending.dart' show deviceEndingLabel;
 import '../../../l10n.dart' show localClock, localDay, localDayMonth;
-import '../../../models.dart' show DeviceEnding, Epic1Via, TxChainReplaced;
+import '../../../models.dart' show CancelReason, DeviceEnding, Epic1Via, TxChainReplaced, nodeBusy;
 import '../../../ui/common.dart' show moveTitle;
 import '../../../ui/via.dart';
 import '../../../ui/theme/epic1_mark.dart' show Epic1Glyph;
@@ -47,6 +47,8 @@ String whoOf(AppLocalizations l, Tx t) {
   if (cp == null && t.fromBackup && !t.isInvoice) return t.incoming ? l.deskTxReceived : l.deskTxSent;
   // A link or an in-person code names no one: the row says how it went.
   if (cp == null && t.epic1Via != null) return MethodIcons.epic1Name(l, t.epic1Via!);
+  // An invoice this wallet paid by file or QR code names no one: its issuer is the requester.
+  if (cp == null && t.isInvoice && !t.incoming) return l.invoiceUnknownRequester;
   if (cp == null) return t.incoming ? l.deskTxUnknownSender : l.deskTxUnknownRecipient;
   // A file is named by its file name ([fileNameOf]), as a contact is by name.
   if (t.method == TxMethod.file) return fileNameOf(t) ?? l.slateFileTitle;
@@ -252,6 +254,10 @@ String? deskReorgNote(AppLocalizations l, Tx t) {
   };
 }
 
+/// Whether [statusOf] reads "Not on the network" for [t]: finished, and the node refused it
+/// (not a full pool, not Kill switch). The Payment sent modal says the same by this test.
+bool deskShowsNotPosted(AppLocalizations l, Tx t) => statusOf(l, t).$1 == l.deskTxStatusNotPosted;
+
 /// The state in words, with a tone for its colour. A linked device's payment that failed there
 /// is a warning; one cancelled, expired or released is grey, as any cancelled payment.
 (String, ETone) statusOf(AppLocalizations l, Tx t) => t.deviceEnding != null
@@ -284,6 +290,8 @@ String? deskReorgNote(AppLocalizations l, Tx t) {
         ),
         // Finished under Kill switch: a device that is online posts it (in progress, not a fault).
         TxState.posted when t.notPosted && NetGate.killSwitch => (l.txPostElsewhere, ETone.info),
+        // The node's pool was full: the wallet posts it again by itself (in progress).
+        TxState.posted when t.notPosted && nodeBusy(t.nodePost) => (l.txStatusNodeBusy, ETone.info),
         TxState.posted when t.notPosted => (l.deskTxStatusNotPosted, ETone.warn),
         // Finished moments ago and its post may still be under way: no warning yet.
         TxState.posted when t.posting => (l.postFinishedPosting, ETone.info),
@@ -292,6 +300,8 @@ String? deskReorgNote(AppLocalizations l, Tx t) {
         TxState.confirming when NetGate.killSwitch => (l.lastKnownConfirming(l.deskTxStatusConfirming(t.confirmations, t.confirmationsNeeded)), ETone.info),
         TxState.confirming => (l.deskTxStatusConfirming(t.confirmations, t.confirmationsNeeded), ETone.info),
         TxState.confirmed => (t.incoming ? l.deskTxReceived : l.deskTxSent, ETone.ok),
+        // Its coins went in a payment from another device: none came back here.
+        TxState.cancelled when t.cancelReason == CancelReason.spentElsewhere => (l.txNodeSpentInputs, ETone.neutral),
         TxState.cancelled when !t.incoming => (l.deskTxStatusCancelledReturned, ETone.neutral),
         TxState.cancelled => (l.deskTxStatusCancelled, ETone.neutral),
       };

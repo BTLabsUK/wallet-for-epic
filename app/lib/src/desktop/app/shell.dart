@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../pairing_text.dart' show InviteSource;
+import '../../price.dart' show priceStateOfProvider;
 import '../../settings.dart' show clockProvider;
 import '../../settings_file/host_settings.dart' show appConfig;
 import '../../stale_open.dart';
@@ -223,6 +224,8 @@ class _DeskShellState extends ConsumerState<DeskShell> {
         // The mailboxes too, as the phone does on resume (the shell exists only unlocked; the
         // read stays off in Node only, Kill switch and with Epicbox off).
         if (mounted) _open().ignore();
+        // The price's state is read off the clock again: a sleep stops its timer.
+        ref.invalidate(priceStateOfProvider);
       },
     );
   }

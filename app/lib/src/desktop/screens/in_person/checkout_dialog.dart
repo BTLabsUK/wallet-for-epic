@@ -13,6 +13,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../advanced.dart' show NetworkMode;
 import '../../../checkout_request.dart';
 import '../../../epic1.dart';
+import '../../../cancel_final.dart' show CancelResult, cancelAsked;
+import '../../../errors.dart' show cancelAnswerText, cancelFailedText, recoverNotNowText;
+import '../../../help/help_content.dart' show HelpAnchor;
 import '../../../trust_ids.dart';
 import '../../../ui/in_person/checkout_words.dart';
 import '../../../ui/in_person/in_person_logic.dart';
@@ -20,6 +23,7 @@ import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/net_mode_view.dart' show deskNetMode;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
+import '../wallet/tx_detail.dart' show confirmDeskRecover;
 import 'in_person_dialogs.dart' show deskInPersonPasswordError;
 import 'in_person_online.dart' show DeskInPersonOnlineLine;
 
@@ -30,6 +34,7 @@ const Key deskCheckoutKeyChangedKey = ValueKey('desk-checkout-key-changed');
 const Key deskCheckoutKeyChangedConfirmKey = ValueKey('desk-checkout-key-changed-confirm');
 const Key deskCheckoutCautionKey = ValueKey('desk-checkout-caution');
 const Key deskCheckoutCancelPaymentKey = ValueKey('desk-checkout-cancel-payment');
+const Key deskCheckoutRecoverKey = ValueKey('desk-checkout-recover');
 
 const Key deskInPersonReadBusyKey = ValueKey('desk-in-person-read-busy');
 
@@ -178,6 +183,8 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
         minimumConfirmations: BigInt.from(await api.minimumConfirmations()),
       );
       await markCheckoutPaid(wallet, made.slateId, open);
+      // The payment was made past the wallet API: Activity shows it at once, not at the next sync.
+      unawaited(api.relist());
       if (!mounted) return;
       final post = InPersonAnswerPost(
         wallet: wallet,
@@ -185,7 +192,7 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
         mailbox: made.mailbox ?? widget.info.mailbox,
         cutoff: widget.info.ttlCutoff,
         host: _host(),
-        onRefused: () => _cancelRefused(wallet, made),
+        onRefused: () => markCheckoutRefused(wallet, made.slateId, _post?.refusal?.reason),
         onCancelPayment: () => _cancelPayment(made),
       )..addListener(_changed);
       setState(() {
@@ -200,14 +207,36 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
     }
   }
 
-  /// The shop refused the answer: keep why, and cancel the payment so its coins are free.
-  Future<void> _cancelRefused(Epic1Wallet wallet, InPersonAnswerMade made) async {
-    await markCheckoutRefused(wallet, made.slateId, _post?.refusal?.reason);
-    await _cancelPayment(made);
+  /// Cancel payment and Recover coins: the core ends a signed answer only by a recovery, so the
+  /// same Recover coins? as the details asks first, with its fee (cancelAsked). Null when the
+  /// user kept the payment or it cannot be recovered now (a toast says why). Activity and the
+  /// linked devices see the change at once.
+  Future<CancelResult?> _cancelPayment(InPersonAnswerMade made) async {
+    final n = ref.read(deskProvider.notifier);
+    // Read from the wallet: the rows shown may not hold the payment yet.
+    final tx = (await ref.read(deskApiProvider).transactions()).where((t) => t.id == made.txId).firstOrNull;
+    if (!mounted) return null;
+    final notNow = tx == null
+        ? null
+        : recoverNotNowText(
+            context.l10n,
+            needsSpendBack: tx.needsSpendBack,
+            recoverable: tx.recoverable,
+            recovery: tx.recovery,
+            paidRequest: true,
+          );
+    if (notNow != null) {
+      showEToast(context, notNow, tone: ETone.info);
+      return null;
+    }
+    final result = await cancelAsked(
+      cancel: () => n.cancelTx(made.txId),
+      confirmSpendBack: () async => await confirmDeskRecover(context, ref, made.txId, anchor: HelpAnchor.requests) && mounted,
+      spendBack: () => n.recoverTx(made.txId),
+      needsSpendBack: tx?.needsSpendBack ?? false,
+    );
+    return result == CancelResult.keptOpen ? null : result;
   }
-
-  /// Cancels the payment so its coins are free; Activity and the linked devices see it at once.
-  Future<void> _cancelPayment(InPersonAnswerMade made) => ref.read(deskProvider.notifier).cancelTx(made.txId, spendBack: false);
 
   /// The one more confirm of a request signed with a new key.
   Future<bool> _confirmNewKey(String domain) async {
@@ -361,15 +390,35 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
     final domain = open?.domain;
     final done = EButton.primary(semanticsId: TrustIds.txIpDone, label: l.commonDone, onPressed: () => Navigator.of(context).pop());
     final refusal = post.refusal;
-    if (refusal != null) {
+    // Refused: the signed answer stays open until it expires, unless the user recovers its coins.
+    if (refusal != null && !post.paymentCancelled) {
       return EDialog(
         title: l.deskCoRefusedTitle,
         tone: ETone.risk,
         icon: EIcons.cancel,
         description: checkoutRouteRefusalWords(l, refusal.reason),
         dismissible: false,
-        body: post.cancelFailed ? ENotice(tone: ETone.risk, icon: EIcons.error, title: l.deskCoCancelFailed) : null,
-        actions: [done],
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l.deskCoCoinsBackAtExpiry, style: ts.bodyDim, textAlign: TextAlign.center),
+            if (post.cancelFailed) ...[
+              SizedBox(height: Sp.x3),
+              ENotice(tone: ETone.risk, icon: EIcons.error, title: cancelFailedText(l, post.cancelRefusal, l.deskCoCancelFailed)),
+            ],
+          ],
+        ),
+        actions: [
+          EButton(
+            key: deskCheckoutRecoverKey,
+            semanticsId: TrustIds.payCancel,
+            label: l.txDetailsRecoverCoins,
+            busy: post.cancelling,
+            onPressed: post.cancelling ? null : post.cancelPayment,
+          ),
+          EButton.primary(semanticsId: TrustIds.txIpDone, label: l.commonDone, onPressed: post.cancelling ? null : () => Navigator.of(context).pop()),
+        ],
       );
     }
     final checkCode = post.checkCode;
@@ -398,7 +447,9 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
       return EDialog(
         title: l.deskCoTitle,
         icon: EIcons.cancel,
-        description: l.deskCoCancelled,
+        description: post.cancelResult == null || post.cancelResult == CancelResult.cancelled
+            ? l.deskCoCancelled
+            : cancelAnswerText(l, post.cancelResult!),
         dismissible: false,
         actions: [done],
       );
@@ -427,7 +478,7 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
             ),
           if (post.cancelFailed) ...[
             SizedBox(height: Sp.x3),
-            ENotice(tone: ETone.risk, icon: EIcons.error, title: l.deskCoCancelFailed),
+            ENotice(tone: ETone.risk, icon: EIcons.error, title: cancelFailedText(l, post.cancelRefusal, l.deskCoCancelFailed)),
           ],
         ],
       ),

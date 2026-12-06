@@ -9,7 +9,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../../boosts.dart' show Boosts, boostMinInterval, boostRelays;
+import '../../cancel_final.dart' show CancelResult, cancelEnded, cancelRefusalOf;
 import '../../epic1.dart';
+import '../../log.dart' show logWarn;
 import '../../models.dart';
 import '../../qr_slate.dart' show qrFrameMs;
 
@@ -403,9 +405,9 @@ class InPersonCodeWatch extends ChangeNotifier implements InPersonOnline {
 /// ([Epic1Wallet.inPersonPost]), after the user agreed to the server. [post] starts it; Retry
 /// calls it again.
 ///
-/// A route that refused the answer while none took it ends the payment: [onRefused] cancels it
-/// (the in-person cancel, the same as Cancel on an unanswered payment), [refusal] keeps why,
-/// and the answer is not shown.
+/// A route that refused the answer while none took it ends the post: [onRefused] keeps the
+/// refusal, [refusal] keeps why, and the answer is not shown. The payment stays open: the core
+/// ends a signed answer only by a recovery ([cancelPayment]) or at its expiry.
 class InPersonAnswerPost extends ChangeNotifier implements InPersonOnline {
   InPersonAnswerPost({
     required this.wallet,
@@ -422,12 +424,13 @@ class InPersonAnswerPost extends ChangeNotifier implements InPersonOnline {
   final Epic1Host? mailbox;
   final String _host;
 
-  /// Cancels the payment after a refusal; null leaves it.
+  /// Keeps the refusal with the checkout; null leaves it.
   final Future<void> Function()? onRefused;
 
-  /// Cancels the payment when the user gives up on an answer that reached nobody
-  /// ([cancelPayment]); null offers no cancel.
-  final Future<void> Function()? onCancelPayment;
+  /// Ends the payment when the user gives up on it ([cancelPayment]): Recover coins, asked
+  /// first with its fee. Returns how it ended, or null when the user kept it or it cannot end
+  /// now (the screen said why). Null offers no cancel.
+  final Future<CancelResult?> Function()? onCancelPayment;
 
   @override
   final BigInt cutoff;
@@ -435,12 +438,15 @@ class InPersonAnswerPost extends ChangeNotifier implements InPersonOnline {
   @override
   String get host => _host;
 
-  /// The route that refused the answer, once a refusal ended the payment.
+  /// The route that refused the answer, once a refusal ended the post.
   InPersonRoutePost? refusal;
 
-  /// The cancel after [refusal] or [cancelPayment] failed: the payment is still open until its
-  /// code expires.
+  /// [cancelPayment] failed: the payment is still open until its code expires.
   bool cancelFailed = false;
+
+  /// The node's refusal of that cancel ([cancelRefusalOf]), said in its own words; null for any
+  /// other failure.
+  CancelResult? cancelRefusal;
 
   /// The last post reached nobody, and the shop's routes could not be tried in Tor-only mode:
   /// Retry cannot help while that mode holds.
@@ -449,8 +455,11 @@ class InPersonAnswerPost extends ChangeNotifier implements InPersonOnline {
   /// [cancelPayment] is running.
   bool cancelling = false;
 
-  /// The user cancelled the payment ([cancelPayment]).
+  /// The payment ended: the user cancelled it ([cancelPayment]), or LEPIC said it had ended.
   bool paymentCancelled = false;
+
+  /// How [cancelPayment] ended it; null when LEPIC said it had ended.
+  CancelResult? cancelResult;
 
   InPersonOnlineStep _step = InPersonOnlineStep.posting;
   @override
@@ -474,8 +483,16 @@ class InPersonAnswerPost extends ChangeNotifier implements InPersonOnline {
     final InPersonPosted posted;
     try {
       posted = await wallet.inPersonPost(slateId: slateId);
-    } on Object {
-      if (round == _round) _set(InPersonOnlineStep.failed);
+    } on Object catch (e) {
+      if (round != _round) return;
+      if (e is WalletError && e.kind == WalletErrorKind.cancelled) {
+        // LEPIC posts no answer of a payment that ended (cancelled, or its coins recovered):
+        // Retry cannot help, so it ends as cancelled.
+        paymentCancelled = true;
+        _set(InPersonOnlineStep.cancelled);
+        return;
+      }
+      _set(InPersonOnlineStep.failed);
       return;
     }
     if (round != _round) {
@@ -491,8 +508,8 @@ class InPersonAnswerPost extends ChangeNotifier implements InPersonOnline {
       _round++;
       try {
         await onRefused?.call();
-      } on Object {
-        cancelFailed = true;
+      } on Object catch (e) {
+        logWarn('checkout', 'refusal not kept: ${e is WalletError ? e.kind.name : e.runtimeType}');
       }
       _set(InPersonOnlineStep.cancelled);
       return;
@@ -507,22 +524,34 @@ class InPersonAnswerPost extends ChangeNotifier implements InPersonOnline {
     _set(InPersonOnlineStep.sent);
   }
 
-  /// Cancels the payment after a post that reached nobody, so its funds are free again.
+  /// Ends the payment after a post that reached nobody or a refusal, so its funds come back.
   Future<void> cancelPayment() async {
     final cancel = onCancelPayment;
-    if (cancel == null || cancelling || paymentCancelled || _step != InPersonOnlineStep.failed) return;
+    final refused = refusal != null;
+    if (cancel == null || cancelling || paymentCancelled || (!refused && _step != InPersonOnlineStep.failed)) return;
     _round++;
     cancelling = true;
     cancelFailed = false;
+    cancelRefusal = null;
     if (!_disposed) notifyListeners();
     try {
-      await cancel();
-      paymentCancelled = true;
-    } on Object {
+      final result = await cancel();
+      if (result == null) {
+        // Kept, or it cannot end now: nothing changed.
+      } else if (cancelEnded(result) || result == CancelResult.spendingBack) {
+        cancelResult = result;
+        paymentCancelled = true;
+      } else {
+        // The node holds it, or did not answer: said in its own words.
+        cancelFailed = true;
+        cancelRefusal = result;
+      }
+    } on Object catch (e) {
       cancelFailed = true;
+      cancelRefusal = cancelRefusalOf(e);
     }
     cancelling = false;
-    _set(paymentCancelled ? InPersonOnlineStep.cancelled : InPersonOnlineStep.failed);
+    _set(paymentCancelled || refused ? InPersonOnlineStep.cancelled : InPersonOnlineStep.failed);
   }
 
   @override

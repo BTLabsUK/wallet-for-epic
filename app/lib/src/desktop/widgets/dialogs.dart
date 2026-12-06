@@ -10,6 +10,7 @@ import '../theme/icons.dart';
 import '../theme/tokens.dart';
 import '../../ui/theme/dialog_metrics.dart';
 import '../../ui/notices.dart' show NoticeScope, NoticeScopeLine;
+import '../../ui/steady_selection.dart' show SteadySelectionScrollBehavior;
 import '../../ui/theme/epic1_mark.dart';
 import 'buttons.dart';
 import 'desk_notices.dart';
@@ -215,7 +216,7 @@ class EDialog extends StatelessWidget {
                           : LayoutBuilder(
                               builder: (context, room) => room.maxHeight >= fitBody! + m.bodyTop
                                   ? _body(m)
-                                  : ScrollConfiguration(behavior: const MaterialScrollBehavior(), child: SingleChildScrollView(child: _body(m))),
+                                  : ScrollConfiguration(behavior: const SteadySelectionScrollBehavior(), child: SingleChildScrollView(child: _body(m))),
                             ),
                     ),
                   if (foot != null) Padding(padding: EdgeInsets.fromLTRB(padX, Sp.x4, padX, 0), child: foot),

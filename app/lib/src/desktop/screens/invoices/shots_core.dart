@@ -62,7 +62,7 @@ final List<DeskShot> invoiceActShotsCore = [
   const DeskShot(id: 'inv-act-01b-activity-1920', title: 'Activity at 1920', route: DeskRoute.activity, width: 1920, height: 1080),
   const DeskShot(id: 'inv-act-02-detail-request-waiting', title: 'Activity detail: an issued invoice, unpaid (neutral amount)', route: DeskRoute.activity, arg: 141),
   const DeskShot(id: 'inv-act-03-detail-request-confirming', title: 'Activity detail: an issued invoice paid, confirming', route: DeskRoute.activity, arg: 39),
-  const DeskShot(id: 'inv-act-04-detail-invoice-posted', title: 'Activity detail: a paid invoice, posted by the service', route: DeskRoute.activity, arg: 37),
+  const DeskShot(id: 'inv-act-04-detail-invoice-posted', title: 'Activity detail: a paid invoice the service says it posted, with Cancel', route: DeskRoute.activity, arg: 37),
   const DeskShot(id: 'inv-act-05-detail-request-expired', title: 'Activity detail: an issued invoice that ended unpaid', route: DeskRoute.activity, arg: 142),
   const DeskShot(id: 'inv-act-05b-detail-narrow', title: 'Activity detail at 900 (rail)', route: DeskRoute.activity, arg: 141, width: 900, height: 760),
   const DeskShot(id: 'inv-act-06-overview', title: 'Overview with the Invoices card', route: DeskRoute.overview),

@@ -88,6 +88,11 @@ abstract final class KitIcons {
   static const IconData tuning = IconData(0xe29a, fontFamily: family); // sliders-horizontal
   static const IconData message = IconData(0xe117, fontFamily: family); // message-square
   static const IconData play = IconData(0xe080, fontFamily: family); // circle-play
+  static const IconData star = IconData(0xe176, fontFamily: family); // star
+  static const IconData coins = IconData(0xe097, fontFamily: family); // coins
+  static const IconData chart = IconData(0xe60d, fontFamily: family); // chart-spline
+  static const IconData rise = IconData(0xe04d, fontFamily: family); // arrow-up-right
+  static const IconData fall = IconData(0xe045, fontFamily: family); // arrow-down-right
 
   // States, for toasts and notices.
   static const IconData success = IconData(0xe226, fontFamily: family); // circle-check

@@ -45,24 +45,24 @@ void main() {
       test('${platform.name}: four headings in order, under When something goes wrong', () {
         expect(topic.section, 'trouble');
         expect(topic.title, 'Cancelling a payment');
-        // The two ways first, named as their buttons are, then the three cases.
-        expect([for (final b in topic.body) if (b.kind == HelpBlockKind.h) b.anchor], [HelpAnchor.twoWays, HelpAnchor.sending, HelpAnchor.receiving, HelpAnchor.requests]);
-        expect([for (final b in topic.body) if (b.kind == HelpBlockKind.h) b.text], ['Move coins back, or unlock them', 'Sending', 'Receiving', 'Invoices']);
+        // Recover coins first, named as its button is, then the three cases.
+        expect([for (final b in topic.body) if (b.kind == HelpBlockKind.h) b.anchor], [HelpAnchor.recover, HelpAnchor.sending, HelpAnchor.receiving, HelpAnchor.requests]);
+        expect([for (final b in topic.body) if (b.kind == HelpBlockKind.h) b.text], ['Recover coins', 'Sending', 'Receiving', 'Invoices']);
         // Every other block has no anchor; a heading is never a list.
         for (final b in topic.body) {
           expect(b.anchor.isNotEmpty, b.kind == HelpBlockKind.h, reason: b.text);
         }
       });
 
-      // once the other side holds what it needs to finish the payment, Cancel offers two
-      // ways: Move coins back (one network fee) and the free Unlock coins.
-      test('${platform.name}: names the two ways to cancel, the fee, and what may still finish means', () {
+      // Once the other side holds what it needs to finish the payment, Cancel is Recover coins
+      // (one network fee). The free unlock that left the payment open is gone.
+      test('${platform.name}: names Recover coins, the fee, and what may still finish means', () {
         final all = topic.bodyText;
-        // The bold names render with their own spacing: check the name and its sentence apart.
-        expect(all, contains('Move coins back'));
-        expect(all, contains('moves the coins back to this wallet first, for the normal network fee'));
-        expect(all, contains('Unlock coins'));
-        expect(all, contains('is free and moves nothing'));
+        // The bold name renders with its own spacing: check the name and its sentence apart.
+        expect(all, contains('Recover coins'));
+        expect(all, contains('sends the payment’s coins back to this wallet, for the normal network fee'));
+        expect(all, isNot(contains('Move coins back')));
+        expect(all, isNot(contains('Unlock coins')));
         expect(all, contains('if it does, it shows as paid'));
         expect(all, isNot(contains('offered with the cancel')));
         // Plain words (the owner, 2026-10-30): no signatures, halves or kernels anywhere.
@@ -91,7 +91,7 @@ void main() {
       for (final lang in ['de', 'pl', 'ru', 'zh', 'th']) {
         for (final platform in HelpPlatform.values) {
           final t = localizedHelpTopics(lang, 3, platform: platform).firstWhere((t) => t.id == HelpId.cancel);
-          expect([for (final b in t.body) if (b.kind == HelpBlockKind.h) b.anchor], [HelpAnchor.twoWays, HelpAnchor.sending, HelpAnchor.receiving, HelpAnchor.requests], reason: lang);
+          expect([for (final b in t.body) if (b.kind == HelpBlockKind.h) b.anchor], [HelpAnchor.recover, HelpAnchor.sending, HelpAnchor.receiving, HelpAnchor.requests], reason: lang);
           expect(t.title, isNot('Cancelling a payment'), reason: lang);
         }
       }
@@ -102,9 +102,9 @@ void main() {
     testWidgets('says its case, then More in Help opens the topic at the heading', (tester) async {
       await _pump(
         tester,
-        Scaffold(body: Center(child: CancelNote(text: englishStrings.txDetailsCancelWhileReported, anchor: HelpAnchor.receiving))),
+        Scaffold(body: Center(child: CancelNote(text: englishStrings.txDetailsCancelHold(10), anchor: HelpAnchor.receiving))),
       );
-      expect(find.text('Cancel is unavailable while the sender reports it posted.'), findsOneWidget);
+      expect(find.text('Cancel becomes possible in 10 minutes if the sender has not posted it.'), findsOneWidget);
       expect(find.text('How cancelling works'), findsOneWidget);
       await tester.tap(find.text('How cancelling works'));
       await tester.pumpAndSettle();

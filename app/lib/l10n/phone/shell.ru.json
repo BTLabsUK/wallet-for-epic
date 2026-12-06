@@ -23,13 +23,15 @@
   "phoneBackupReminderAction": "Сохранить сейчас",
   "phoneChangeInMinutes": "Доступно примерно через {minutes} мин",
   "phoneChangeAmountInMinutes": "{amount} будут доступны примерно через {minutes} мин",
-  "phoneChangeAfterAnswerFrom": "Доступно после ответа от {name}",
-  "phoneChangeAmountAfterAnswerFrom": "{amount} будут доступны после ответа от {name}",
-  "phoneChangeAfterAnswer": "Доступно после ответа",
-  "phoneChangeAmountAfterAnswer": "{amount} будут доступны после ответа",
-  "phoneChangeAfterAnswers": "Доступно после ответов: {count}",
-  "phoneChangeAmountAfterAnswers": "{amount} будут доступны после ответов: {count}",
   "phoneBalanceAvailableNow": "Доступно сейчас",
   "phoneBalanceArriving": "Поступает",
-  "phoneBalanceChangeNote": "Платёж использует монеты целиком. Остаток вернётся на баланс, когда после попадания платежа в блок подтверждений станет {target}: примерно через {target} мин. Если платёж отменён, вернётся вся сумма."
+  "phoneBalanceChangeNote": "Платёж использует монеты целиком. Остаток вернётся на баланс, когда после попадания платежа в блок подтверждений станет {target}: примерно через {target} мин. Если платёж отменён, вернётся вся сумма.",
+  "phoneChangeWaitingFor": "Ждёт ответа от {name}",
+  "phoneChangeAmountWaitingFor": "{amount} ждут ответа от {name}",
+  "phoneChangeWaitingAnswer": "Ждёт ответа",
+  "phoneChangeAmountWaitingAnswer": "{amount} ждут ответа",
+  "phoneChangeWaitingAnswers": "Ждёт ответов: {count}",
+  "phoneChangeAmountWaitingAnswers": "{amount} ждут ответов: {count}",
+  "phoneChangeWaitingBlock": "Ждёт блока",
+  "phoneChangeAmountWaitingBlock": "{amount} ждут блока"
 }

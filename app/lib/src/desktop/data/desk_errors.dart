@@ -106,7 +106,13 @@ String deskErrorText(Object error, [AppLocalizations? l]) {
     WalletErrorKind.walletTooNew => l.deskE1ErrWalletTooNew,
     WalletErrorKind.slateTooLarge => l.errorSlateTooLarge,
     WalletErrorKind.recoveryOpen => l.errorRecoveryOpen,
+    WalletErrorKind.resendRecovered => l.errorResendRecovered,
     WalletErrorKind.notRecoverable => l.errorNotRecoverable,
+    WalletErrorKind.onChain => l.errorOnChain,
+    WalletErrorKind.inPool => l.errorInPool,
+    WalletErrorKind.needsSpendBack => l.errorNeedsSpendBack,
+    WalletErrorKind.poolUnread => l.errorPoolUnread,
+    WalletErrorKind.notPosted => l.errorNotPosted,
     // Flow kinds: the epic1 screens handle them (the answer shown back, keep scanning).
     WalletErrorKind.inPersonNoMailbox ||
     WalletErrorKind.urCodeIncomplete ||

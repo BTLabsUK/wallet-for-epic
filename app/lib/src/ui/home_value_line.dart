@@ -10,6 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../amount.dart';
 import '../l10n.dart';
+import '../rates/money_format.dart';
+import '../rates/rates_models.dart' show Currency;
 import '../text_join.dart';
 import '../trust_ids.dart';
 import 'common.dart' show phoneFiat;
@@ -42,9 +44,10 @@ const Duration _holdTime = Duration(milliseconds: 80);
 const Duration _releaseTime = Duration(milliseconds: 180);
 
 /// `1 EPIC = $1.03`, the price of one EPIC in the chosen currency. Null without a price.
-String? homePriceText(AppLocalizations l, ({bool hidden, double? price, String currency}) display) {
-  final one = phoneFiat(l, atomicPerEpic, (hidden: false, price: display.price, currency: display.currency));
-  if (one == null) return null;
+String? homePriceText(AppLocalizations l, ({bool hidden, double? price, Currency currency}) display) {
+  final price = display.price;
+  if (price == null) return null;
+  final one = localDigits(l, MoneyFormat.unitPrice(display.currency, price));
   return '${withUnit(localDigits(l, '1'), epicUnit)} = $one'; // l10n-ok: digits and units
 }
 
@@ -65,7 +68,7 @@ class HomeValueLine extends ConsumerStatefulWidget {
   const HomeValueLine({super.key, required this.balance, required this.display});
 
   final BigInt balance;
-  final ({bool hidden, double? price, String currency}) display;
+  final ({bool hidden, double? price, Currency currency}) display;
 
   @override
   ConsumerState<HomeValueLine> createState() => _HomeValueLineState();

@@ -87,6 +87,8 @@
   "phonePayRouteSubTor": "Prosto do drugiego portfela, przez Tor",
   "phoneProgWaitingAnswer": "Czeka, aż portfel odbiorcy odpowie",
   "phoneProgWaitingAnswerNamed": "Czeka, aż portfel kontaktu {name} odpowie",
+  "phoneProgWaitingPost": "Czeka, aż nadawca prośby opublikuje płatność",
+  "phoneProgWaitingPostNamed": "Czeka, aż {name} opublikuje płatność",
   "phoneProgAtTime": "o {time}",
   "phoneProgArrived": "Dotarła",
   "phoneProgFinishesByItself": "Zakończy się samo. Możesz opuścić ten ekran.",

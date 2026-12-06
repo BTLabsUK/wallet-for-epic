@@ -25,6 +25,8 @@ import '../btlabs_public.dart';
 import '../log.dart';
 import '../net/http.dart';
 import '../network_gate.dart';
+import '../presence/presence.dart' show Presence, presenceProvider;
+import '../presence/presence_platform.dart' show PresenceSystem, presencePlatformProvider;
 import '../providers.dart' show secretStoreProvider;
 import '../secret_store_api.dart';
 import '../settings_file/host_settings.dart' show HostSettings, hostSettings, hostSettingsLoaded;
@@ -160,10 +162,16 @@ class AnnouncementsNotifier extends Notifier<AnnouncementsState> {
       _life?.dispose();
       _gate?.cancel();
     });
-    try {
-      _life = AppLifecycleListener(onStateChange: _lifecycle);
-    } on Object {
-      // No widgets binding (a plain unit test): always in the foreground.
+    if (ref.read(presencePlatformProvider).system != PresenceSystem.desktop) {
+      // The phone: presence says when the app is in front.
+      ref.listen(presenceProvider.select((p) => p.presence == Presence.front), (_, front) => setForeground(front));
+    } else {
+      // The desktop and the web: presence stays in front, the window's own state counts.
+      try {
+        _life = AppLifecycleListener(onStateChange: _lifecycle);
+      } on Object {
+        // No widgets binding (a plain unit test): always in the foreground.
+      }
     }
     // The switch: off cancels the timers and shows nothing; on fetches once now.
     ref.listen<bool>(announcementsOnProvider, (_, on) => on ? _switchedOn() : _switchedOff());
@@ -197,8 +205,8 @@ class AnnouncementsNotifier extends Notifier<AnnouncementsState> {
   /// Fetches now, when allowed (switch on, feed set, network mode open). For the switch and tests.
   Future<void> checkNow() => _fetch();
 
-  /// The app came to the front (true) or went to the background (false). The lifecycle
-  /// listener calls it; tests call it too.
+  /// The app came to the front (true) or went to the background (false). Presence or the
+  /// lifecycle listener calls it; tests call it too.
   void setForeground(bool foreground) {
     if (_foreground == foreground) return;
     _foreground = foreground;

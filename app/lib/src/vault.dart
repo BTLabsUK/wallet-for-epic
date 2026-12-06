@@ -166,9 +166,10 @@ class WalletVault {
       await service.deleteWallet(config: config);
       rethrow;
     }
-    // Made on this version: the notices about changed addresses are not for it.
+    // Made on this version: the notices about changed addresses are not for it. Restored from
+    // the phrase: its Legacy Epicbox address is shown once.
     try {
-      await markNewWalletNoticesSeen(store, chain: config.chain.name, walletId: config.walletId);
+      await markNewWalletNoticesSeen(store, chain: config.chain.name, walletId: config.walletId, restored: mnemonic != null);
     } on Object catch (e) {
       logWarn('vault', 'address notice markers not saved: ${e.runtimeType}');
     }
@@ -360,7 +361,8 @@ class WalletVault {
   }
 
   /// The biometric copy of the PIN. Null if biometrics are off, the prompt was dismissed, or
-  /// the copy is gone (for example after a new fingerprint was enrolled; that turns them off).
+  /// the copy is gone (that turns them off). After a new fingerprint or face was enrolled it
+  /// turns them off and throws [BiometricsChanged], so the user is told once.
   Future<String?> readBiometricPin(Chain chain) async {
     if (!await biometricsEnabled(chain)) return null;
     final String? pin;
@@ -368,6 +370,10 @@ class WalletVault {
       pin = await biometrics.read(_key(chain, 'pin'));
     } on BiometricCancelled {
       return null;
+    } on BiometricsChanged {
+      // The store has moved past the dead copy; deleting it would only fail.
+      await store.delete(_key(chain, 'pinBiometrics'));
+      rethrow;
     }
     if (pin == null) await disableBiometrics(chain);
     return pin;

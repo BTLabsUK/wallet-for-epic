@@ -13,6 +13,9 @@ import 'src/payment_refusals.dart' show paymentRefusalsProvider;
 import 'src/pairing_providers.dart' show pairingRefusalsProvider;
 import 'src/password_lists.dart';
 import 'src/phone_tor.dart';
+import 'src/presence/app_parts.dart' show appPresenceParts;
+import 'src/presence/presence.dart' show presencePartsProvider;
+import 'src/presence/presence_platform.dart' show ChannelPresencePlatform, presencePlatformProvider;
 import 'src/relay_directory.dart' show statusSite;
 import 'src/network.dart' show devChainOf;
 import 'src/providers.dart' show NetworkChoiceNotifier;
@@ -102,8 +105,10 @@ Future<void> main() async {
         retry: (_, _) => null,
         overrides: [
           ...backendOverrides(),
-          // The phone's Tor controller restarts tor when the network returns.
-          networkChangesProvider.overrideWithValue(androidNetworkChanges()),
+          // Presence: the app's one lifecycle and network observer (presence/presence.dart).
+          // Android and iOS answer over the channel; the web preview stays in front.
+          presencePlatformProvider.overrideWithValue(ChannelPresencePlatform.forThisDevice()),
+          presencePartsProvider.overrideWith(appPresenceParts),
           paymentRefusalsProvider.overrideWith((ref) => ref.watch(pairingRefusalsProvider)),
         ],
         child: const WalletApp(),

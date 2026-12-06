@@ -64,7 +64,7 @@
   "phoneSettingsAdvancedLine": "เอาต์พุต รายละเอียดทางเทคนิค การเลือกเหรียญ",
   "phoneSettingsAdvOutputsLine": "เหรียญที่ประกอบเป็นยอดคงเหลือ แยกหรือรวมได้",
   "phoneSettingsAdvTechnicalLine": "Kernel, Slate ID และความสูงบล็อกของการชำระเงิน",
-  "phoneSettingsAdvSendLine": "เลือกเหรียญที่การชำระเงินจะใช้",
+  "phoneSettingsAdvSendLine": "เลือกเหรียญที่การชำระเงินจะใช้ และวิธีส่งเข้าเครือข่าย",
   "phoneSettingsAdvServersLine": "โฮสต์ เวลาตอบสนอง และความสูงบล็อกในรายการเซิร์ฟเวอร์",
   "phoneSettingsAdvRecheckLine": "เริ่มตรวจยอดใหม่จากบล็อกหรือวันที่",
   "phoneSettingsAdvFilesLine": "แสดงไฟล์ชำระเงินให้บันทึกหรือเปิด",

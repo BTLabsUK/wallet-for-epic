@@ -132,6 +132,67 @@ void main() {
     sink.close();
   });
 
+  // The owner's decision of 2026-12-04: the mailbox session lines go at the default level with
+  // their host, reason and timings; a `loss` that is not a code still goes as [redacted].
+  test('the mailbox session lines pass at the default level with their fields', () async {
+    final sink = open();
+    AppLog.use(sink);
+    AppLog.detailedUntil = null;
+    logLepicEntry(
+      const lepic.LogEntry(
+        level: lepic.LogLevel.info,
+        target: 'lepic_epicbox::mux',
+        message: 'epicbox mux attached',
+        spans: [],
+        fields: [
+          lepic.LogField(name: 'mailbox_host', value: 'my-relay.example.net:3420'),
+          lepic.LogField(name: 'group', value: '2'),
+          lepic.LogField(name: 'owner', value: 'default'),
+        ],
+      ),
+    );
+    logLepicEntry(
+      const lepic.LogEntry(
+        level: lepic.LogLevel.warn,
+        target: 'lepic_epicbox::mux',
+        message: 'epicbox mux session lost, retrying',
+        spans: [],
+        fields: [
+          lepic.LogField(name: 'mailbox_host', value: 'my-relay.example.net:3420'),
+          lepic.LogField(name: 'loss', value: 'closed:going_away'),
+          lepic.LogField(name: 'up_s', value: '312'),
+          lepic.LogField(name: 'attempt', value: '1'),
+          lepic.LogField(name: 'retry_in_ms', value: '4000'),
+        ],
+      ),
+    );
+    logLepicEntry(
+      const lepic.LogEntry(
+        level: lepic.LogLevel.warn,
+        target: 'lepic_epicbox::mux',
+        message: 'epicbox mailbox unreachable, resting',
+        spans: [],
+        fields: [
+          lepic.LogField(name: 'mailbox_host', value: 'my-relay.example.net:3420'),
+          lepic.LogField(name: 'loss', value: 'sent 3 EPIC to someone'),
+          lepic.LogField(name: 'rest_s', value: '60'),
+        ],
+      ),
+    );
+    final written = sink.file.readAsStringSync();
+    expect(written, contains('epicbox mux attached mailbox_host=my-relay.example.net:3420 group=2 owner=default\n'));
+    expect(
+      written,
+      contains(
+        'epicbox mux session lost, retrying mailbox_host=my-relay.example.net:3420 loss=closed:going_away '
+        'up_s=312 attempt=1 retry_in_ms=4000\n',
+      ),
+    );
+    expect(written, contains('epicbox mailbox unreachable, resting mailbox_host=my-relay.example.net:3420 loss=[redacted] rest_s=60\n'));
+    expect(written, isNot(contains('3 EPIC')));
+    sink.close();
+  });
+
   test('a LEPIC entry is redacted at the sink: slate, phrase and PIN', () async {
     final sink = open();
     AppLog.use(sink);

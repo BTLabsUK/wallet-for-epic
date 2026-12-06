@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package uk.btlabs.btwallet
 
-import android.Manifest
 import android.app.NotificationManager
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
@@ -23,13 +21,9 @@ private const val MAX_LINK_CHARS = 8192
 /** ClipDescription.EXTRA_IS_SENSITIVE (API 33), by value so older SDK levels compile. */
 private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
 
-/** The notification permission request (SendWaitService's notification). */
-private const val NOTIFY_REQUEST = 4102
-
 class MainActivity : FlutterFragmentActivity() {
     private var updater: AppUpdater? = null
     private var incomingChannel: MethodChannel? = null
-    private var networkWatch: NetworkWatch? = null
     private var pinKeyWrap: PinKeyWrap? = null
 
     /** A transaction file another app handed us before Dart asked for it. */
@@ -42,13 +36,6 @@ class MainActivity : FlutterFragmentActivity() {
 
     /** The activity was recreated from saved state: its intent was handled before. */
     private var restored = false
-
-    /**
-     * A sent payment waits for its answer (lib/src/send_wait.dart): leaving the front starts
-     * SendWaitService, with these words for its notification.
-     */
-    private var sendWaiting = false
-    private var sendWaitArgs: Map<*, *>? = null
 
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         restored = savedInstanceState != null
@@ -132,31 +119,6 @@ class MainActivity : FlutterFragmentActivity() {
                     result.notImplemented()
                 }
             }
-        // A sent payment waits for the recipient's answer: keep the app running in the
-        // background while it does (SendWaitService.kt, lib/src/send_wait.dart).
-        MethodChannel(messenger, "epic_wallet/send_wait")
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "prepare" -> {
-                        askNotificationsOnce()
-                        result.success(null)
-                    }
-                    "setWaiting" -> {
-                        val args = call.arguments as? Map<*, *>
-                        sendWaiting = args?.get("waiting") == true
-                        sendWaitArgs = args
-                        if (!sendWaiting) {
-                            SendWaitService.stop(this)
-                        } else if (!isResumedNow()) {
-                            // Dart heard of the send after the app left the front: Android 12+
-                            // refuses this start, older versions take it.
-                            startSendWait()
-                        }
-                        result.success(null)
-                    }
-                    else -> result.notImplemented()
-                }
-            }
         // Back on Home: the app goes to the background, as Android 12+ does for a launcher's
         // first screen. Finishing the activity would end the Flutter engine while the wallet
         // core keeps the wallet open in this process, and the next engine could not open it.
@@ -237,8 +199,8 @@ class MainActivity : FlutterFragmentActivity() {
         ExitReasons.register(applicationContext, messenger)
         val channel = MethodChannel(messenger, "epic_wallet/updater")
         updater = AppUpdater(this, channel).also { channel.setMethodCallHandler(it) }
-        networkWatch?.dispose()
-        networkWatch = NetworkWatch.register(applicationContext, messenger)
+        // Lifecycle, network state and background holds (PresenceBridge.kt, lib/src/presence/).
+        PresenceBridge.attach(this, messenger)
         // The PIN key and failure count under a Keystore key (PinKeyWrap.kt, pin_wrap.dart).
         pinKeyWrap?.dispose()
         pinKeyWrap = PinKeyWrap.register(applicationContext, messenger)
@@ -271,7 +233,7 @@ class MainActivity : FlutterFragmentActivity() {
         coverForRecents(true)
         clearExpiredClip(force = false)
         // Still visible here, so Android allows the foreground service's start.
-        if (sendWaiting) startSendWait()
+        PresenceBridge.onPause(this)
         super.onPause()
     }
 
@@ -280,41 +242,7 @@ class MainActivity : FlutterFragmentActivity() {
         coverForRecents(false)
         clearExpiredClip(force = false)
         // In front again: the app runs anyway, the notification goes.
-        if (SendWaitService.running) SendWaitService.stop(this)
-    }
-
-    private fun isResumedNow(): Boolean =
-        lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
-
-    /** Without the notification permission no service: the app keeps the time Android gives it. */
-    private fun startSendWait() {
-        if (!canNotify()) return
-        val args = sendWaitArgs
-        SendWaitService.start(
-            this,
-            args?.get("title") as? String,
-            args?.get("text") as? String,
-            args?.get("channel") as? String,
-            (args?.get("capMs") as? Number)?.toLong(),
-        )
-    }
-
-    private fun canNotify(): Boolean {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return false
-        val manager = getSystemService(NotificationManager::class.java) ?: return false
-        return manager.areNotificationsEnabled()
-    }
-
-    /** Android 13+: asks for the notification permission the first time a send waits, only once. */
-    private fun askNotificationsOnce() {
-        if (Build.VERSION.SDK_INT < 33) return
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
-        val prefs = getSharedPreferences("wfe_send_wait", MODE_PRIVATE)
-        if (prefs.getBoolean("asked", false)) return
-        prefs.edit().putBoolean("asked", true).apply()
-        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFY_REQUEST)
+        PresenceBridge.onResume(this)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -383,8 +311,7 @@ class MainActivity : FlutterFragmentActivity() {
     // --- end secret clipboard expiry ---
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        networkWatch?.dispose()
-        networkWatch = null
+        PresenceBridge.detach(this)
         pinKeyWrap?.dispose()
         pinKeyWrap = null
         super.cleanUpFlutterEngine(flutterEngine)
@@ -540,11 +467,10 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onDestroy() {
         // The Flutter engine goes with the activity: nothing would collect any more.
-        if (isFinishing) SendWaitService.stop(this)
+        if (isFinishing) PresenceBridge.onFinish(this)
         updater?.detach()
         updater = null
-        networkWatch?.dispose()
-        networkWatch = null
+        PresenceBridge.detach(this)
         super.onDestroy()
     }
 }

@@ -15,7 +15,7 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable, ProviderOrF
 
 import '../backup_settings.dart';
 import '../log.dart';
-import '../models.dart' show SelectionStrategy;
+import '../models.dart' show PostWay, SelectionStrategy;
 import '../network.dart';
 import '../pairing_providers.dart' show PairingSeenAs, pairingSeenAsProvider;
 import '../payment_prefs.dart';
@@ -134,6 +134,7 @@ class PhoneBackupSettings {
     await each(BackupItem.autoLock, (x) => n.setAutoLockMinutes(autoLockFromBackup(x)));
     await each(BackupItem.sendStrategy, (x) => n.setSendStrategy(SelectionStrategy.values.byName(x! as String)));
     await each(BackupItem.splitChange, (x) => n.setSplitChange(x! as bool));
+    await each(BackupItem.postWay, (x) => n.setPostWay(PostWay.parse(x)));
     await each(BackupItem.fiat, (x) => n.setFiatCurrency(x! as String));
     await each(BackupItem.showFiat, (x) => n.setShowFiat(x! as bool));
     await each(BackupItem.seenAs, (x) async {
@@ -207,6 +208,7 @@ Map<String, Object?> phoneBackupMap(AppSettings s, {required HostSettings hosts,
   BackupKey.payments: s.payments.toJson(),
   BackupKey.sendStrategy: s.sendStrategy.name,
   BackupKey.splitChange: s.splitChange,
+  BackupKey.postWay: s.postWay.name,
   BackupKey.fiat: s.fiatCurrency,
   BackupKey.showFiat: s.showFiat,
   BackupKey.tor: tor,

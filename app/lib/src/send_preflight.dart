@@ -113,7 +113,7 @@ SendPreflight sendPreflight({
   }
   return SendPreflight(
     node: nodeOutcome,
-    listener: listener.connected ? CheckOutcome.passed : CheckOutcome.failed,
+    listener: listener.shownConnected ? CheckOutcome.passed : CheckOutcome.failed,
     relay: relayOutcome == null ? null : relay,
     relayOutcome: relayOutcome,
     // Not while the monitor's list is still coming: it may well list it.

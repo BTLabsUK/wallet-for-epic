@@ -6,7 +6,6 @@
   "deskSetRescanRecheck": "ตรวจใหม่",
   "deskSetRescanRecheckAgain": "ตรวจอีกครั้ง",
   "deskSetRescanDeleteUnconfirmed": "ลบรายการที่ยังไม่ยืนยัน",
-  "deskSetRescanDeleteHint": "ยกเลิกการชำระเงินที่ยังไม่ยืนยันและปลดล็อกเหรียญด้วย การชำระเงินที่อยู่ระหว่างทางแล้วอาจไม่สำเร็จ",
   "deskSetRescanScanning": "กำลังสแกนบล็อกเชน ระหว่างนี้ยังใช้กระเป๋าเงินได้ ยอดคงเหลือจะอัปเดตเมื่อสแกนเสร็จ",
   "deskSetRescanStopping": "กำลังหยุด…",
   "deskSetRescanChecking": "กำลังตรวจสอบ… {percent}%",
@@ -25,5 +24,6 @@
   "deskSetRescanRestored": "กู้คืนแล้ว",
   "deskSetRescanRevived": "ปลดล็อกอีกครั้ง",
   "deskSetRescanUnlocked": "ปลดล็อกแล้ว",
-  "deskSetRescanDeleted": "ลบแล้ว"
+  "deskSetRescanDeleted": "ลบแล้ว",
+  "deskSetRescanDeleteHint": "ยกเลิกการชำระเงินที่เปิดอยู่ทั้งหมดและปลดล็อกเหรียญด้วย การชำระเงินที่ส่งเข้าเครือข่ายแล้วจะยกเลิกได้โดยย้ายเหรียญกลับมายังกระเป๋าเงินนี้ ซึ่งมีค่าธรรมเนียม"
 }

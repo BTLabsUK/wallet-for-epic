@@ -1,4 +1,5 @@
 import Flutter
+import Network
 import UIKit
 
 @main
@@ -22,57 +23,165 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "OpenBrowser") {
       OpenBrowser.register(with: registrar)
     }
-    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SendWait") {
-      SendWait.register(with: registrar)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "PresenceBridge") {
+      PresenceBridge.register(with: registrar)
     }
   }
 }
 
-/// A sent payment waits for the recipient's answer (`epic_wallet/send_wait`,
-/// lib/src/send_wait.dart): while it does, going to the background asks iOS for a background
-/// task (`beginBackgroundTask`, about 30 seconds), so the wallet's collect loop keeps running
-/// and an answer that comes meanwhile finishes the payment. The task ends when Dart says
-/// nothing waits, when the app comes back, or when iOS's time runs out.
-final class SendWait: NSObject, FlutterPlugin {
-  private var waiting = false
+/// The platform side of lib/src/presence/ (`epic_wallet/presence`, events on
+/// `epic_wallet/presence/events`): network state and the background grace.
+///
+/// iOS suspends an app about 5 s after it leaves the screen; `beginBackgroundTask` stretches
+/// that to about 30 s, not guaranteed. While a wallet is open (`setLinger`), leaving takes that
+/// task so Dart can pause the relays cleanly; `release` or the expiry ends it. There is no
+/// mechanism for a longer hold, so `setHold` is accepted and ignored.
+///
+/// `NWPathMonitor` gives the link state; it is a reconnect hint, iOS has no blocked state.
+final class PresenceBridge: NSObject, FlutterPlugin, FlutterStreamHandler {
+  private let monitor = NWPathMonitor()
+  private let queue = DispatchQueue(label: "uk.btlabs.btwallet.presence", qos: .utility)
+  private var sink: FlutterEventSink?
+  /// The last link values sent; nil until the monitor's first path.
+  private var last: Link?
+  private var lingerWanted = false
+  /// The reason of the hold Dart wants now (`setHold`), nil for none. iOS has no hold of its
+  /// own; the reason goes with the grace's end so Dart can tell which want it cut short.
+  private var holdReason: String?
   private var task: UIBackgroundTaskIdentifier = .invalid
   private var startedAt: Date?
+  /// Lines written while Dart did not listen; the oldest go past 20.
+  private var backlog: [[String: Any]] = []
+
+  private struct Link: Equatable {
+    let state: String
+    let kind: String
+    let network: String
+  }
 
   static func register(with registrar: FlutterPluginRegistrar) {
-    let channel = FlutterMethodChannel(
-      name: "epic_wallet/send_wait", binaryMessenger: registrar.messenger())
-    let plugin = SendWait()
-    registrar.addMethodCallDelegate(plugin, channel: channel)
+    let instance = PresenceBridge()
+    let methods = FlutterMethodChannel(
+      name: "epic_wallet/presence", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(instance, channel: methods)
+    let events = FlutterEventChannel(
+      name: "epic_wallet/presence/events", binaryMessenger: registrar.messenger())
+    events.setStreamHandler(instance)
     let center = NotificationCenter.default
     center.addObserver(
-      plugin, selector: #selector(didEnterBackground),
+      instance, selector: #selector(didEnterBackground),
       name: UIApplication.didEnterBackgroundNotification, object: nil)
     center.addObserver(
-      plugin, selector: #selector(willEnterForeground),
+      instance, selector: #selector(willEnterForeground),
       name: UIApplication.willEnterForegroundNotification, object: nil)
+    instance.watch()
   }
 
   func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
-    case "prepare":
-      // Nothing to ask for on iOS.
-      result(nil)
-    case "setWaiting":
+    case "setLinger":
       let args = call.arguments as? [String: Any]
-      waiting = args?["waiting"] as? Bool ?? false
-      if !waiting {
-        end("nothing waits")
-      } else if UIApplication.shared.applicationState == .background {
-        begin()
-      }
+      lingerWanted = args?["wanted"] as? Bool ?? false
+      if !lingerWanted { end("not wanted") }
       result(nil)
+    case "setHold":
+      // No background mechanism longer than the grace exists without a push service: only the
+      // reason is kept, for the event when the grace expires.
+      holdReason = (call.arguments as? [String: Any])?["reason"] as? String
+      result(nil)
+    case "release":
+      end("released")
+      result(nil)
+    case "state":
+      let link = last ?? Self.link(of: monitor.currentPath)
+      result([
+        "link": link.state, "kind": link.kind, "network": link.network,
+        "hold": task == .invalid ? "none" : "linger",
+      ])
     default:
       result(FlutterMethodNotImplemented)
     }
   }
 
+  func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink)
+    -> FlutterError?
+  {
+    sink = events
+    let waiting = backlog
+    backlog = []
+    for line in waiting { events(line) }
+    return nil
+  }
+
+  /// A line for os_log and, as the event `log`, for the app's log (the support report). Main
+  /// thread only, like every channel call.
+  private func note(_ text: String) {
+    NSLog("Presence: %@", text)
+    let line: [String: Any] = [
+      "event": "log", "text": text, "atMs": Int(Date().timeIntervalSince1970 * 1000),
+    ]
+    if let sink = sink {
+      sink(line)
+    } else {
+      backlog.append(line)
+      if backlog.count > 20 { backlog.removeFirst() }
+    }
+  }
+
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    sink = nil
+    return nil
+  }
+
+  // MARK: network
+
+  private func watch() {
+    monitor.pathUpdateHandler = { [weak self] path in
+      let link = PresenceBridge.link(of: path)
+      // Flutter channels are main-thread only.
+      DispatchQueue.main.async { self?.update(link) }
+    }
+    monitor.start(queue: queue)
+  }
+
+  private func update(_ link: Link) {
+    guard link != last else { return }
+    last = link
+    sink?([
+      "event": "link", "state": link.state, "kind": link.kind, "network": link.network,
+    ])
+  }
+
+  private static func link(of path: NWPath) -> Link {
+    guard path.status == .satisfied else {
+      return Link(state: "lost", kind: "unknown", network: "")
+    }
+    let kind: String
+    if path.usesInterfaceType(.wifi) {
+      kind = "wifi"
+    } else if path.usesInterfaceType(.cellular) {
+      kind = "cellular"
+    } else if path.usesInterfaceType(.wiredEthernet) {
+      kind = "ethernet"
+    } else if path.usesInterfaceType(.other) {
+      kind = "other"
+    } else {
+      kind = "unknown"
+    }
+    // The list is in order of preference; only the first names the network in use, so a second
+    // interface coming up (mobile data while on Wi-Fi) does not change the id.
+    let network = path.availableInterfaces.first?.name ?? ""
+    return Link(state: "up", kind: kind, network: network)
+  }
+
+  // MARK: background grace
+
   @objc private func didEnterBackground() {
-    if waiting { begin() }
+    if lingerWanted {
+      begin()
+    } else {
+      note("entered background: no grace wanted")
+    }
   }
 
   @objc private func willEnterForeground() {
@@ -82,17 +191,29 @@ final class SendWait: NSObject, FlutterPlugin {
   private func begin() {
     guard task == .invalid else { return }
     startedAt = Date()
-    task = UIApplication.shared.beginBackgroundTask(withName: "SendWait") { [weak self] in
-      self?.end("expired")
+    task = UIApplication.shared.beginBackgroundTask(withName: "Presence") { [weak self] in
+      self?.expire()
     }
-    let left = UIApplication.shared.backgroundTimeRemaining
-    NSLog("SendWait: background task started, %.0f s left", left > 1e6 ? -1 : left)
+    note("background task begin (grace about 30 s, not guaranteed)")
+  }
+
+  /// iOS is about to suspend the app. The task ends here at once, as Apple requires: iOS kills
+  /// an app that still holds an expired task. Dart gets no time to pause the relays before
+  /// the suspension; it may read the event only when the app runs again, and the return
+  /// reconnects them. The event names the hold Dart wanted, if any.
+  private func expire() {
+    guard task != .invalid else { return }
+    note("background task expiry: iOS is about to suspend the app")
+    var event: [String: Any] = ["event": "hold", "state": "ended", "why": "limit"]
+    if let reason = holdReason { event["reason"] = reason }
+    sink?(event)
+    end("expired")
   }
 
   private func end(_ why: String) {
     guard task != .invalid else { return }
     let held = startedAt.map { Date().timeIntervalSince($0) } ?? 0
-    NSLog("SendWait: background task ended (%@) after %.1f s", why, held)
+    note(String(format: "background task end (%@) after %.1f s", why, held))
     UIApplication.shared.endBackgroundTask(task)
     task = .invalid
     startedAt = nil

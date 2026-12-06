@@ -237,6 +237,10 @@ abstract final class TrustIds {
   static const paymentsStrategySmallest = 'g4.payments.strategy.smallest';
   static const paymentsStrategyAll = 'g4.payments.strategy.all';
   static const paymentsSplit = 'g4.payments.split';
+  static const paymentsPost = 'g4.payments.post';
+  static const paymentsPostStem = 'g4.payments.post.stem';
+  static const paymentsPostFluff = 'g4.payments.post.fluff';
+  static const paymentsPostHelp = 'g4.payments.post.help';
   static const paymentsInvoices = 'g4.payments.invoices';
   static const paymentsEpic1 = 'g4.payments.epic1';
   static const advancedOutputs = 'g4.advanced.outputs';
@@ -800,6 +804,10 @@ abstract final class TrustIds {
     'g4.payments.strategy.smallest',
     'g4.payments.strategy.all',
     'g4.payments.split',
+    'g4.payments.post',
+    'g4.payments.post.stem',
+    'g4.payments.post.fluff',
+    'g4.payments.post.help',
     'g4.payments.invoices',
     'g4.payments.epic1',
     'g4.advanced.outputs',

@@ -58,7 +58,6 @@ listener_heal_after_s = 30     # a listener down this long is restarted, backing
 listener_heal_max_s = 300
 listener_held_rounds = 8       # a listener with a message held moves to a new connection after this many rounds
 listener_challenge_rounds = 3  # a listener socket is left when no Challenge comes within this many of the relay's intervals (180 s when none was seen)
-resume_reconnect_after_s = 60      # back from the background after this long, the payments drain runs and the listener reconnects even when it says connected
 # mux = true                  # push sessions to the Epicbox relays (mux/1): the listener and the contacts share a socket per relay; false: one socket each, as before
 # mux_waiting_check_s = 300    # a relay re-checks the mailboxes of a waiting session on its own this often (1 to 86400)
 
@@ -112,16 +111,18 @@ tor_timeout_s = 30
 fresh_s = 60
 directory = "https://status.lab.invalid/api/v1/status.json"
 icons = "https://status.lab.invalid/api/v1/icons/"
-price = "https://status.lab.invalid/api/v1/price.json"
 ip = "https://status.lab.invalid/api/v1/ip"
 reach = "https://status.lab.invalid/api/v1/reach?port={port}"
 reach_timeout_s = 10
-[price]
+[rates]
+latest = "https://status.lab.invalid/api/v1/rates/latest.json"
+currencies = "https://status.lab.invalid/api/v1/rates/currencies.json"
+history = "https://status.lab.invalid/api/v1/rates/history/{code}.json"
+daily = "https://status.lab.invalid/api/v1/rates/daily/{code}.json"
 refresh_min = 5
-timeout_s = 10
-fallback_timeout_s = 30
-max_age_min = 30
-source = "https://api.price.example.invalid/api/v3/simple/price"
+timeout_s = 30
+old_min = 30
+max_age_h = 24
 [updates]
 first_check_s = 20
 check_every_h = 1
@@ -190,7 +191,6 @@ early_notice_max_age_s = 604800
 [payments]
 # How long the node is boosted from a payment's step (posted, finalized) or block; 181 to 600.
 watch_for_s = 300              # stays above the 3 min the network holds a new transaction
-repost_waits_min = [1, 3, 10, 30]
 answer_resend_waits_min = [2, 5, 10]
 
 [contacts]
@@ -216,3 +216,13 @@ first_frame_ms = 6000
 stall_ms = 3000
 frozen_ms = 5000
 dark_ms = 3000
+
+[presence]
+# After the app leaves the front, a phone keeps the relays this long, then pauses them until the
+# app comes back. Android 2 to 55, iPhone 5 to 25.
+linger_android_s = 50
+linger_ios_s = 20
+# A copy or share on Receive keeps the app awake in the background this long, or until a payment comes in.
+receive_watch_s = 900          # 60 to 900
+# A send waiting for its answer keeps the app awake in the background up to this long after it was made.
+send_wait_s = 1800             # 60 to 1800

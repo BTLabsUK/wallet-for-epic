@@ -27,7 +27,7 @@ import 'domain_check.dart' show DomainFetch, domainFetchTimeout, domainFileMaxBy
 import 'epic1.dart';
 import 'history/domain_check_book.dart';
 import 'log.dart';
-import 'models.dart' show CancelReason, Chain, TxEntry, TxStatus, WalletErrorKind;
+import 'models.dart' show CancelReason, Chain, TxEntry, TxFlow, TxKind, TxStatus, WalletErrorKind;
 import 'net/http.dart';
 
 /// The longest invoice link the app opens, as LEPIC reads it.
@@ -234,10 +234,34 @@ String? checkoutAnswerHost(InPersonCodeInfo info, {bool torOnly = false}) {
 bool isExpiryCancel(CancelReason? reason) =>
     reason == CancelReason.expiry || reason == CancelReason.expiryNotMined || reason == CancelReason.expiryRefused || reason == CancelReason.expiryReorged;
 
-/// Whether [tx] is a checkout payment the shop has not posted yet, as far as this wallet saw:
-/// the refresh then looks for it in the node's pool between blocks. An answer the shop never
-/// got cannot be posted, so it does not count.
+/// Whether [tx] is a checkout payment this wallet has not found in the node's pool yet: the
+/// refresh then looks for it there between blocks. Once found, [CheckoutMark.posted] is set
+/// from that finding and the block refresh carries on. An answer the shop never got cannot be
+/// posted, so it does not count.
 bool waitsForShop(TxEntry tx) {
   final mark = tx.checkout;
   return mark != null && !mark.posted && !mark.refused && !tx.undelivered && tx.status == TxStatus.awaitingRecipient && tx.blockHeight == null;
 }
+
+/// Whether [tx] is an invoice payment this wallet made (a checkout, a paired request, an
+/// in-person code) that the node has not taken yet, as far as this wallet saw: the refresh looks
+/// for it in the node's pool between blocks, so the payment moves on when the requester posts
+/// it, not at the next block. The requester's own report does not stop the lookup.
+bool waitsForRequester(TxEntry tx) =>
+    tx.checkout != null
+        ? waitsForShop(tx)
+        : tx.flow == TxFlow.invoice &&
+            tx.kind == TxKind.sent &&
+            !tx.undelivered &&
+            tx.status == TxStatus.awaitingRecipient &&
+            tx.blockHeight == null;
+
+/// How long after paying the tip check forces a full refresh to look for an invoice payment in
+/// the node's pool between blocks. After it, the refresh at each new block still finds it.
+const requesterPoolWindow = Duration(minutes: 10);
+
+/// Whether the tip check should force a full refresh for [tx] at [now]: it waits for its
+/// requester ([waitsForRequester]) and was paid less than [requesterPoolWindow] ago. Without
+/// the bound, a requester that never posts made every tip check a full refresh, for days.
+bool looksForRequesterPost(TxEntry tx, DateTime now) =>
+    waitsForRequester(tx) && now.difference(DateTime.fromMillisecondsSinceEpoch(tx.createdAtUnix * 1000)) < requesterPoolWindow;

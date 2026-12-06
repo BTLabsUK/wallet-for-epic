@@ -80,5 +80,6 @@
   "deskHomeNotPayer": "{name} 没有可请求的已配对钱包。将打开不带付款方的请求。",
   "deskOvEmptyHintEpic1": "分享 epic1 地址，接收第一笔 EPIC。",
   "deskOvAvailableIn": "{amount} 约 {minutes} 分钟后可用",
-  "deskOvAvailableAfterAnswer": "{amount} 收到回复后可用"
+  "deskOvWaitingAnswer": "{amount} 等待回复",
+  "deskOvWaitingBlock": "{amount} 等待区块"
 }

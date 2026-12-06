@@ -106,8 +106,8 @@ void main() {
       final rows = history.transactions([_row('a'), _row('b'), _row('c')]);
       expect({for (final t in rows) t.slateId: t.fiatRate?.price}, {'a': 0.02, 'b': 0.5, 'c': null});
       final csv = history.csv([_row('a'), _row('c')], null).trim().split('\n');
-      expect(csv[1].split(',').sublist(13), ['', '0.02', 'USD']);
-      expect(csv[2].split(',').sublist(13), ['', '', '']);
+      expect(csv[1].split(',').sublist(13, 16), ['', '0.02', 'USD']);
+      expect(csv[2].split(',').sublist(13, 16), ['', '', '']);
     });
   });
 

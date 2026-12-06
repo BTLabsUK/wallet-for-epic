@@ -165,7 +165,7 @@ void main() {
     expect(postingNow(at(const Duration(seconds: 2), repostable: false), _now, null), isFalse);
   });
 
-  test('a receive still waiting for its sender keeps saying so; one the sender reports posted gets the note', () {
+  test('a receive waits for its sender, even one the sender reports posted: no block note for a claim', () {
     final answered = fakeTx(key: 'a', kind: TxKind.received, status: TxStatus.awaitingConfirmation, createdAtUnix: _ago(const Duration(minutes: 20)));
     final reported = fakeTx(
       key: 'r',
@@ -177,7 +177,7 @@ void main() {
     );
     final watch = BlockWatch()..saw([answered, reported], _tip, now: _now);
     expect(watch.waitOf(answered, now: _now, tip: _tip + BigInt.one), BlockWait.none);
-    expect(watch.waitOf(reported, now: _now, tip: _tip + BigInt.one), BlockWait.notInBlock);
+    expect(watch.waitOf(reported, now: _now, tip: _tip + BigInt.one), BlockWait.none);
   });
 
   test('a change the list shows (finalized, posted) restarts the watch, as LEPIC keeps no finalize time', () {

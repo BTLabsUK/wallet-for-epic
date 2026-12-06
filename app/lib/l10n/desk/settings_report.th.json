@@ -16,7 +16,7 @@
   "deskSetReportAttach": "แนบบันทึก",
   "deskSetReportAttachHint": "ส่วนล่าสุดของบันทึกแอป ไม่รวมวลีกู้คืน รหัสผ่าน และข้อมูลลับอื่น ๆ",
   "deskSetReportFullDetails": "รวมรายละเอียดเต็ม",
-  "deskSetReportFullDetailsInfo": "ส่งที่อยู่และจำนวนแบบเต็มแทนที่จะย่อ วลีกู้คืน คีย์ และรหัสผ่านจะถูกลบออกก่อน ตรวจสอบตัวอย่างก่อนส่ง",
+  "deskSetReportFullDetailsInfo": "ส่งบันทึกฉบับเต็มของแอปแทนฉบับที่สั้นกว่า ที่อยู่ยังคงถูกย่อ และจำนวนจะแสดงเป็นช่วง วลีกู้คืน คีย์ และรหัสผ่านจะถูกลบออก ตรวจสอบตัวอย่างก่อนส่ง",
   "deskSetReportPartFullDetails": "รายละเอียดเต็ม",
   "deskSetReportSentWhat": "สิ่งที่ส่ง",
   "deskSetReportNotSentTitle": "ไม่ได้ส่ง",

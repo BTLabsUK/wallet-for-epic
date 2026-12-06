@@ -142,11 +142,41 @@ void main() {
     final report = h.outlet.posted.single.report;
     expect(report.description, _l.deskLastSessionReportClosed);
     expect(report.app['last session'], 'not closed');
-    final log = report.files.single;
+    expect(report.files.first.name, supportFactsFile);
+    final log = report.files.last;
     expect(log.name, 'app/last-session/wfe.log');
     expect(log.text, contains('dart.send: to '));
     expect(log.text, isNot(contains(_address)));
     expect(log.text, isNot(contains('this session only')));
+  });
+
+  test('the report lists the payments not yet in a block, with no amount or address', () {
+    Tx tx(int id, TxState state, {int? height, bool senderPosted = false, bool notPosted = false}) => Tx(
+      id: id,
+      slateId: 'slate-$id',
+      direction: id == 2 ? TxDirection.received : TxDirection.sent,
+      state: state,
+      method: TxMethod.epicbox,
+      amount: 150000000,
+      fee: 600000,
+      created: DateTime(2026, 10, 27),
+      height: height,
+      counterparty: _address,
+      cancellable: height == null,
+      senderPosted: senderPosted,
+      notPosted: notPosted,
+      credited: 0,
+    );
+    final lines = deskOpenPaymentFacts([
+      tx(1, TxState.confirming, notPosted: true),
+      tx(2, TxState.confirming, senderPosted: true),
+      tx(3, TxState.confirming, height: 2500100),
+      tx(4, TxState.confirmed, height: 2500090),
+    ]);
+    expect(lines, ['#1 sent confirming [cancellable, not posted]', '#2 received confirming [cancellable, sender says posted]']);
+    for (final secret in ['slate-', '150000000', 'esWn9r']) {
+      expect(lines.join('\n'), isNot(contains(secret)), reason: secret);
+    }
   });
 
   testWidgets('Help opens Report a problem', (tester) async {
@@ -193,12 +223,14 @@ void main() {
     final preview = previewText(tester);
     // The rows on screen are the text's first lines.
     expect(find.text(preview.split('\n').first), findsOneWidget);
-    expect(preview, contains('Sending to <address-1> fails'));
+    expect(preview, contains('Sending to esWn9r…ZxC9 fails'));
     expect(preview, isNot(contains('Contact:')));
     expect(preview, contains('== app/wfe.log =='));
     expect(preview, contains('[recovery phrase removed]'));
-    expect(preview, contains('to <address-1>@box.epic.invalid via <ip-1>:3413'));
-    for (final secret in ['abandon', 'esWn9r', '203.0.113.7']) {
+    // The owner's decision of 2026-12-04: hosts and IPs in clear, addresses as their first 6 and
+    // last 4 characters.
+    expect(preview, contains('to esWn9r…ZxC9@box.epic.invalid via 203.0.113.7:3413'));
+    for (final secret in ['abandon', 'esWn9r2zQj5']) {
       expect(preview, isNot(contains(secret)), reason: secret);
     }
 
@@ -213,7 +245,7 @@ void main() {
     expect(h.outlet.posted.single.report.text.trimRight(), preview.trimRight());
   });
 
-  testWidgets('Include full details is off by default; ticked, the report keeps the addresses', (tester) async {
+  testWidgets('Include full details is off by default; ticked, the report sends the full log', (tester) async {
     final h = _Harness();
     h.log.record(LogLevel.warn, 'dart.send', 'to $_address@box.epic.invalid via 203.0.113.7:3413');
     await h.pump(tester);
@@ -232,8 +264,8 @@ void main() {
     expect(find.textContaining('· Full details'), findsOneWidget);
     final preview = previewText(tester);
     expect(preview, contains('log details: full'));
-    expect(preview, contains('to $_address@box.epic.invalid'));
-    expect(preview, isNot(contains('203.0.113.7')));
+    expect(preview, contains('to esWn9r…ZxC9@box.epic.invalid via 203.0.113.7:3413'));
+    expect(preview, isNot(contains(_address)), reason: 'full details still shortens addresses');
 
     // Attach logs off takes the tick with it.
     await tester.tap(find.text(_l.deskSetReportAttach));
@@ -258,8 +290,8 @@ void main() {
     await describe(tester, 'Sync stuck');
     await send(tester);
     final files = h.outlet.posted.single.report.files;
-    expect([for (final f in files) f.name], ['app/lepic.1.log', 'app/lepic.0.log']);
-    expect([for (final f in files) f.text], [older, newer]);
+    expect([for (final f in files) f.name], [supportFactsFile, 'app/lepic.1.log', 'app/lepic.0.log']);
+    expect([for (final f in files.skip(1)) f.text], [older, newer]);
   });
 
   testWidgets('Include full details sends the log rather than the ring', (tester) async {
@@ -273,7 +305,7 @@ void main() {
     final preview = previewText(tester);
     expect(preview, contains('== app/wfe.log =='));
     expect(preview, contains('log details: full'));
-    expect(preview, contains('to $_address@box.epic.invalid'));
+    expect(preview, contains('to esWn9r…ZxC9@box.epic.invalid'));
     expect(preview, isNot(contains('lepic.0.log')));
   });
 

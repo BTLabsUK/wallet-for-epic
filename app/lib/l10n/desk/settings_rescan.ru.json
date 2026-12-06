@@ -6,7 +6,6 @@
   "deskSetRescanRecheck": "Сверить",
   "deskSetRescanRecheckAgain": "Сверить снова",
   "deskSetRescanDeleteUnconfirmed": "Удалить неподтверждённые",
-  "deskSetRescanDeleteHint": "Также отменяет неподтверждённые платежи и разблокирует монеты. Платёж, который уже в пути, может после этого не пройти.",
   "deskSetRescanScanning": "Сканирование блокчейна. Кошельком можно пользоваться; баланс обновится по окончании.",
   "deskSetRescanStopping": "Остановка…",
   "deskSetRescanChecking": "Проверка… {percent} %",
@@ -25,5 +24,6 @@
   "deskSetRescanRestored": "Восстановлено",
   "deskSetRescanRevived": "Снова разблокировано",
   "deskSetRescanUnlocked": "Разблокировано",
-  "deskSetRescanDeleted": "Удалено"
+  "deskSetRescanDeleted": "Удалено",
+  "deskSetRescanDeleteHint": "Также отменяет каждый открытый платёж и разблокирует его монеты. Платёж, уже опубликованный в сети, отменяется возвратом его монет в этот кошелёк, за это взимается комиссия."
 }

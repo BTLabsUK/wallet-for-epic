@@ -16,6 +16,8 @@
   "deskFinNotPostedText": "Transakcja została sfinalizowana, ale węzeł jej nie przyjął. Sprawdź węzeł i spróbuj ponownie.",
   "deskFinPickTitle": "Plik odpowiedzi",
   "deskFinPosted": "Płatność opublikowana",
+  "deskFinPosting": "Publikowanie płatności",
+  "deskFinPostingText": "Płatność jest sfinalizowana. Węzeł jeszcze jej nie przyjął. Śledź ją w Aktywności.",
   "deskFinTitle": "Sfinalizuj plik odpowiedzi",
   "deskFinTryAgain": "Spróbuj ponownie",
   "deskFinPostedText": "Płatność została sfinalizowana i opublikowana w sieci. Śledź ją w Aktywności.",

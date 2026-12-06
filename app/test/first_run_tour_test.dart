@@ -103,5 +103,9 @@ void main() {
     addTearDown(c.dispose);
     c.read(phoneTourProvider.notifier).open();
     expect(c.read(phoneTourProvider).open, isTrue);
+    // The open saves the tour as seen; the container stays until that is written.
+    await c.read(appSettingsProvider.future);
+    await pumpEventQueue();
+    expect(store.values[_seenKey], 'true');
   });
 }

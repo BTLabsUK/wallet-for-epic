@@ -765,6 +765,41 @@ void main() {
       expect(find.byKey(homeFigureKey), findsOneWidget);
     });
 
+    testWidgets('a new fingerprint or face turns biometrics off, says so once, and Settings turns them on again', (
+      tester,
+    ) async {
+      final service = _existing();
+      final device = _Device(biometrics: true, sealedMainnet: true);
+      device.store.values['wallet.mainnet.pinBiometrics'] = '1';
+      device.bio
+        ..values['wallet.mainnet.pin'] = _pin
+        ..enrollmentChanged = true;
+      await _pumpApp(tester, service, device);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(homeFigureKey), findsNothing);
+      expect(find.text(_l.errorBiometricsChanged), findsOneWidget);
+      expect(pinBiometricsKey, findsNothing);
+      expect(device.store.values['wallet.mainnet.pinBiometrics'], isNull);
+      await _unlockToHome(tester);
+      expect(find.byKey(homeFigureKey), findsOneWidget);
+
+      // Said once: the next unlock neither prompts nor repeats it.
+      await _lock(tester);
+      expect(find.text(_l.unlockTitle), findsOneWidget);
+      expect(find.text(_l.errorBiometricsChanged), findsNothing);
+      expect(pinBiometricsKey, findsNothing);
+      await _unlockToHome(tester);
+      expect(device.bio.prompts, 0);
+
+      await _openSettings(tester);
+      await _tap(tester, find.byKey(settingsGroupKey(SettingsSection.security)));
+      await _tapText(tester, _l.phoneSettingsBiometrics);
+      await enterPin(tester, _pin);
+      await tester.pumpAndSettle();
+      expect(device.bio.values['wallet.mainnet.pin'], _pin);
+      expect(device.store.values['wallet.mainnet.pinBiometrics'], '1');
+    });
+
     testWidgets('a biometric copy that no longer opens turns biometrics off', (
       tester,
     ) async {
@@ -833,14 +868,14 @@ void main() {
       // The chips under the figure name what is arriving and the change of the open send,
       // and the balance sheet lists every part.
       expect(find.text('+1.5 arriving'), findsOneWidget);
-      expect(find.text(_l.phoneChangeAmountAfterAnswer('3.992')), findsOneWidget);
+      expect(find.text(_l.phoneChangeAmountWaitingAnswer('3.992')), findsOneWidget);
       expect(find.textContaining('in sends'), findsNothing);
       await _clearNotices(tester);
       await tester.tap(find.byKey(homeFigureKey));
       await tester.pumpAndSettle();
       for (final (label, value) in [
         (_l.phoneBalanceAvailableNow, '12.5'),
-        (_l.phoneChangeAfterAnswer, '3.992'),
+        (_l.phoneChangeWaitingAnswer, '3.992'),
         (_l.phoneBalanceArriving, '1.0'),
         (_l.homeBalanceImmature, '0.5'),
         (_l.balanceTotal, '17.992'),

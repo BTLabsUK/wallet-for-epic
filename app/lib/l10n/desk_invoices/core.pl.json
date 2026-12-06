@@ -20,7 +20,6 @@
   "deskInvPayWaiting": "Do zapłaty",
   "deskInvPayNotDelivered": "Nie dostarczono",
   "deskInvPayDelivered": "Czeka na publikację",
-  "deskInvPayPosted": "Opublikowano przez: {name}",
   "deskInvPayWithdrawnAfterPay": "Wycofano po zapłacie",
   "deskInvPayPastTtl": "Brak w łańcuchu",
   "deskInvPayCancelled": "Anulowano",
@@ -31,5 +30,6 @@
   "deskInvAdvanced": "Adres i termin ważności",
   "deskInvFailed": "To się nie udało. Nic się nie zmieniło; spróbuj ponownie.",
   "deskInvHowItWorks": "Jak działają faktury",
-  "deskInvPayStalled": "Utknęło"
+  "deskInvPayStalled": "Utknęło",
+  "deskInvPaySaysPosted": "{name} zgłasza publikację"
 }

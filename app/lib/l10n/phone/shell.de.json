@@ -23,13 +23,15 @@
   "phoneBackupReminderAction": "Jetzt sichern",
   "phoneChangeInMinutes": "In ca. {minutes} Min. verfügbar",
   "phoneChangeAmountInMinutes": "{amount} in ca. {minutes} Min. verfügbar",
-  "phoneChangeAfterAnswerFrom": "Verfügbar, wenn {name} antwortet",
-  "phoneChangeAmountAfterAnswerFrom": "{amount} verfügbar, wenn {name} antwortet",
-  "phoneChangeAfterAnswer": "Verfügbar nach der Antwort",
-  "phoneChangeAmountAfterAnswer": "{amount} verfügbar nach der Antwort",
-  "phoneChangeAfterAnswers": "Verfügbar nach {count} Antworten",
-  "phoneChangeAmountAfterAnswers": "{amount} verfügbar nach {count} Antworten",
   "phoneBalanceAvailableNow": "Jetzt verfügbar",
   "phoneBalanceArriving": "Eingehend",
-  "phoneBalanceChangeNote": "Eine Zahlung verwendet ganze Coins. Der Rest kehrt {target} Bestätigungen, nachdem die Zahlung in einem Block ist, ins Guthaben zurück, nach ca. {target} Min. Wird eine Zahlung storniert, kehrt der ganze Betrag zurück."
+  "phoneBalanceChangeNote": "Eine Zahlung verwendet ganze Coins. Der Rest kehrt {target} Bestätigungen, nachdem die Zahlung in einem Block ist, ins Guthaben zurück, nach ca. {target} Min. Wird eine Zahlung storniert, kehrt der ganze Betrag zurück.",
+  "phoneChangeWaitingFor": "Wartet auf Antwort von {name}",
+  "phoneChangeAmountWaitingFor": "{amount} warten auf Antwort von {name}",
+  "phoneChangeWaitingAnswer": "Wartet auf eine Antwort",
+  "phoneChangeAmountWaitingAnswer": "{amount} warten auf eine Antwort",
+  "phoneChangeWaitingAnswers": "Wartet auf {count} Antworten",
+  "phoneChangeAmountWaitingAnswers": "{amount} warten auf {count} Antworten",
+  "phoneChangeWaitingBlock": "Wartet auf einen Block",
+  "phoneChangeAmountWaitingBlock": "{amount} warten auf einen Block"
 }

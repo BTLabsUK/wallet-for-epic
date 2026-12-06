@@ -70,7 +70,7 @@ class Win32Window {
                                   LPARAM const lparam) noexcept;
 
   // Keeps |normal_frame_| and saves the placement. Called from WndProc before MessageHandler:
-  // window_manager answers WM_EXITSIZEMOVE itself, so MessageHandler never sees it.
+  // a plugin may answer WM_EXITSIZEMOVE itself, so MessageHandler might never see it.
   void TrackPlacement(HWND window, UINT const message, WPARAM const wparam) noexcept;
 
   // Retrieves a class instance pointer for |window|

@@ -59,3 +59,29 @@ const String announcementsKeyringJson = '''
 
 /// The bundled announcements keyring, parsed once.
 final Keyring announcementsKeyring = Keyring.parse(announcementsKeyringJson);
+
+/// The keys that may sign the rates API (`latest.json`, `currencies.json`, `history/<code>.json`):
+/// their own keyring, so the online key that signs prices every two minutes signs no release,
+/// no announcement and no public file. Rank 1 signs; rank 2 only revokes rank 1 and is kept
+/// offline. Tests use their own test pair (test/fixtures/rates).
+const String ratesKeyringJson = '''
+{
+  "keys": [
+    {
+      "keyid": "ba9b3e36819ce116",
+      "rank": 1,
+      "public_key": "Q6yR8xS7rtrvFkF7Zc4zLnp0kNvKfsnHD8bH2zuJzv8=",
+      "label": "btlabs-rates-2026-a"
+    },
+    {
+      "keyid": "0f5cacaeca7e9ccf",
+      "rank": 2,
+      "public_key": "ErPCaf6LrK9cdVBIan+IR4LvIr5qeLo5iu2JIJ8Nyos=",
+      "label": "btlabs-rates-2026-b"
+    }
+  ]
+}
+''';
+
+/// The bundled rates keyring, parsed once.
+final Keyring ratesKeyring = Keyring.parse(ratesKeyringJson);

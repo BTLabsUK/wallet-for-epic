@@ -1,0 +1,295 @@
+{
+ "schema": 1,
+ "serial": 1,
+ "expires_at": "2099-01-01T00:00:00Z",
+ "currencies": [
+  {
+   "code": "usd",
+   "kind": "fiat",
+   "digits": 2,
+   "symbol": "US$",
+   "narrow": "$",
+   "flag": "us",
+   "names": {
+    "en": "US dollar",
+    "de": "US-Dollar",
+    "pl": "Dolar amerykański",
+    "ru": "Доллар США",
+    "th": "ดอลลาร์สหรัฐ",
+    "zh": "美元"
+   },
+   "popular": 1,
+   "countries": [
+    "us"
+   ]
+  },
+  {
+   "code": "eur",
+   "kind": "fiat",
+   "digits": 2,
+   "symbol": "€",
+   "narrow": "€",
+   "flag": "eu",
+   "names": {
+    "en": "Euro",
+    "de": "Euro",
+    "pl": "Euro",
+    "ru": "Евро",
+    "th": "ยูโร",
+    "zh": "欧元"
+   },
+   "popular": 2,
+   "countries": [
+    "de",
+    "fr",
+    "it",
+    "es",
+    "nl",
+    "be",
+    "at",
+    "pt",
+    "ie",
+    "fi",
+    "gr"
+   ]
+  },
+  {
+   "code": "gbp",
+   "kind": "fiat",
+   "digits": 2,
+   "symbol": "£",
+   "narrow": "£",
+   "flag": "gb",
+   "names": {
+    "en": "British pound",
+    "de": "Britisches Pfund",
+    "pl": "Funt brytyjski",
+    "ru": "Британский фунт",
+    "th": "ปอนด์สเตอร์ลิง",
+    "zh": "英镑"
+   },
+   "popular": 3,
+   "countries": [
+    "gb"
+   ]
+  },
+  {
+   "code": "btc",
+   "kind": "crypto",
+   "digits": 8,
+   "symbol": "₿",
+   "narrow": "₿",
+   "flag": "crypto-btc",
+   "names": {
+    "en": "Bitcoin",
+    "de": "Bitcoin",
+    "pl": "Bitcoin",
+    "ru": "Биткоин",
+    "th": "Bitcoin",
+    "zh": "比特币"
+   },
+   "popular": 4
+  },
+  {
+   "code": "jpy",
+   "kind": "fiat",
+   "digits": 0,
+   "symbol": "JP¥",
+   "narrow": "¥",
+   "flag": "jp",
+   "names": {
+    "en": "Japanese yen",
+    "de": "Japanischer Yen",
+    "pl": "Jen japoński",
+    "ru": "Японская иена",
+    "th": "เยนญี่ปุ่น",
+    "zh": "日元"
+   },
+   "popular": 5,
+   "countries": [
+    "jp"
+   ]
+  },
+  {
+   "code": "cny",
+   "kind": "fiat",
+   "digits": 2,
+   "symbol": "CN¥",
+   "narrow": "¥",
+   "flag": "cn",
+   "names": {
+    "en": "Chinese yuan",
+    "de": "Chinesischer Yuan",
+    "pl": "Juan chiński",
+    "ru": "Китайский юань",
+    "th": "หยวนจีน",
+    "zh": "人民币"
+   },
+   "popular": 6,
+   "countries": [
+    "cn"
+   ]
+  },
+  {
+   "code": "cad",
+   "kind": "fiat",
+   "digits": 2,
+   "symbol": "CA$",
+   "narrow": "$",
+   "flag": "ca",
+   "names": {
+    "en": "Canadian dollar",
+    "de": "Kanadischer Dollar",
+    "pl": "Dolar kanadyjski",
+    "ru": "Канадский доллар",
+    "th": "ดอลลาร์แคนาดา",
+    "zh": "加元"
+   },
+   "popular": 7,
+   "countries": [
+    "ca"
+   ]
+  },
+  {
+   "code": "aud",
+   "kind": "fiat",
+   "digits": 2,
+   "symbol": "A$",
+   "narrow": "$",
+   "flag": "au",
+   "names": {
+    "en": "Australian dollar",
+    "de": "Australischer Dollar",
+    "pl": "Dolar australijski",
+    "ru": "Австралийский доллар",
+    "th": "ดอลลาร์ออสเตรเลีย",
+    "zh": "澳元"
+   },
+   "popular": 8,
+   "countries": [
+    "au"
+   ]
+  },
+  {
+   "code": "chf",
+   "kind": "fiat",
+   "digits": 2,
+   "symbol": "CHF",
+   "narrow": "CHF",
+   "flag": "ch",
+   "names": {
+    "en": "Swiss franc",
+    "de": "Schweizer Franken",
+    "pl": "Frank szwajcarski",
+    "ru": "Швейцарский франк",
+    "th": "ฟรังก์สวิส",
+    "zh": "瑞士法郎"
+   },
+   "popular": 9,
+   "countries": [
+    "ch",
+    "li"
+   ]
+  },
+  {
+   "code": "inr",
+   "kind": "fiat",
+   "digits": 2,
+   "symbol": "₹",
+   "narrow": "₹",
+   "flag": "in",
+   "names": {
+    "en": "Indian rupee",
+    "de": "Indische Rupie",
+    "pl": "Rupia indyjska",
+    "ru": "Индийская рупия",
+    "th": "รูปีอินเดีย",
+    "zh": "印度卢比"
+   },
+   "popular": 10,
+   "countries": [
+    "in"
+   ]
+  },
+  {
+   "code": "brl",
+   "kind": "fiat",
+   "digits": 2,
+   "symbol": "R$",
+   "narrow": "R$",
+   "flag": "br",
+   "names": {
+    "en": "Brazilian real",
+    "de": "Brasilianischer Real",
+    "pl": "Real brazylijski",
+    "ru": "Бразильский реал",
+    "th": "เรอัลบราซิล",
+    "zh": "巴西雷亚尔"
+   },
+   "popular": 11,
+   "countries": [
+    "br"
+   ]
+  },
+  {
+   "code": "krw",
+   "kind": "fiat",
+   "digits": 0,
+   "symbol": "₩",
+   "narrow": "₩",
+   "flag": "kr",
+   "names": {
+    "en": "South Korean won",
+    "de": "Südkoreanischer Won",
+    "pl": "Won południowokoreański",
+    "ru": "Южнокорейская вона",
+    "th": "วอนเกาหลีใต้",
+    "zh": "韩元"
+   },
+   "popular": 12,
+   "countries": [
+    "kr"
+   ]
+  },
+  {
+   "code": "pln",
+   "kind": "fiat",
+   "digits": 2,
+   "symbol": "zł",
+   "narrow": "zł",
+   "flag": "pl",
+   "names": {
+    "en": "Polish złoty",
+    "de": "Polnischer Złoty",
+    "pl": "Złoty polski",
+    "ru": "Польский злотый",
+    "th": "ซลอตีโปแลนด์",
+    "zh": "波兰兹罗提"
+   },
+   "popular": 13,
+   "countries": [
+    "pl"
+   ]
+  },
+  {
+   "code": "try",
+   "kind": "fiat",
+   "digits": 2,
+   "symbol": "₺",
+   "narrow": "₺",
+   "flag": "tr",
+   "names": {
+    "en": "Turkish lira",
+    "de": "Türkische Lira",
+    "pl": "Lira turecka",
+    "ru": "Турецкая лира",
+    "th": "ลีราตุรกี",
+    "zh": "土耳其里拉"
+   },
+   "popular": 14,
+   "countries": [
+    "tr"
+   ]
+  }
+ ]
+}

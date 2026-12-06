@@ -117,6 +117,20 @@
       }
     }
   },
+  "phoneProgWaitingPost": "Waiting for the requester to post the payment",
+  "@phoneProgWaitingPost": {
+    "description": "Payment steps: the second step of a payment of an invoice this wallet paid. The wallet already answered; the requester finishes and posts the payment."
+  },
+  "phoneProgWaitingPostNamed": "Waiting for {name} to post the payment",
+  "@phoneProgWaitingPostNamed": {
+    "description": "Payment steps: the second step of a payment of an invoice this wallet paid. The wallet already answered; the requester finishes and posts the payment. {name} is the requester's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Tom"
+      }
+    }
+  },
   "phoneProgAnswersFile": "It continues when the response file comes back.",
   "@phoneProgAnswersFile": {
     "description": "Reason line of a sent payment that travels as a file and waits for the answer file."

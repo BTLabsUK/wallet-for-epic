@@ -32,6 +32,7 @@ import 'outputs_screen.dart';
 import 'overview_screen.dart';
 import 'tx_detail.dart';
 import 'tx_details_dialog.dart';
+import '../../../help/help_content.dart' show HelpAnchor;
 import 'tx_label.dart';
 
 /// The Outputs page is in the tabs with Advanced › Outputs on.
@@ -358,10 +359,10 @@ final List<DeskShot> walletShots = [
     prepare: _receiveOffered,
     dialog: (c) => showCancelTxDialog(c, _tx(c, MockDeskWallet.receiveOfferedShotId)),
   ),
-  // a send both wallets signed; Cancel also spends its coins back, for a fee.
+  // A send both wallets signed: one Cancel; the core says whether a spend back is needed.
   DeskShot(
     id: '12o-tx-detail-signed-cancel',
-    title: 'Transaction detail, a send both signed that the node refused: Cancel spends the coins back',
+    title: 'Transaction detail, a send both signed that the node refused: one Cancel',
     route: DeskRoute.activity,
     arg: MockDeskWallet.signedCancelShotId,
     prepare: _signedCancel,
@@ -369,7 +370,7 @@ final List<DeskShot> walletShots = [
   ),
   DeskShot(
     id: '35f-dlg-cancel-signed',
-    title: 'Cancel a send both signed: the spend back and its fee',
+    title: 'Cancel a send both signed: it could still go through later',
     route: DeskRoute.activity,
     arg: MockDeskWallet.signedCancelShotId,
     prepare: _signedCancel,
@@ -381,6 +382,13 @@ final List<DeskShot> walletShots = [
     route: DeskRoute.activity,
     arg: MockDeskWallet.cancelFinalShotId,
     prepare: _cancelFinal,
+  ),
+  // A paid invoice's Cancel: Recover coins is its one way, with its fee and the link to Help.
+  DeskShot(
+    id: '35g-dlg-recover-paid-invoice',
+    title: 'Cancel a paid invoice: Recover coins, with its fee',
+    route: DeskRoute.activity,
+    dialog: (c) => showDeskRecoverDialog(c, fee: 400000, anchor: HelpAnchor.requests),
   ),
   DeskShot(id: '35d-dlg-tx-details-add', title: 'Add details to a restored payment', route: DeskRoute.activity, arg: 102, dialog: (c) => showTxDetailsDialog(c, _tx(c, 102))),
   DeskShot(id: '35e-dlg-tx-details-edit', title: 'Edit details of a restored payment', route: DeskRoute.activity, arg: 103, dialog: (c) => showTxDetailsDialog(c, _tx(c, 103))),

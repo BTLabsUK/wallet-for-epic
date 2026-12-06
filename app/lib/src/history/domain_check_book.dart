@@ -71,8 +71,9 @@ class CheckoutMark {
   final bool refused;
   final String? why;
 
-  /// The shop posted the payment: the node pool held it (LEPIC's `invoicePosted`). Read from
-  /// the paid-invoice record when history merges, never stored with the mark.
+  /// This wallet found the payment in the node's pool (LEPIC's `invoicePosted`, raised by the
+  /// refresh's pool lookup: a shop sends no notice). Read from the paid-invoice record when
+  /// history merges, never stored with the mark.
   final bool posted;
 
   /// This mark with [posted] set.

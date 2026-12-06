@@ -6,6 +6,7 @@
 // with the reason and Retry). The switch itself lives in Settings › Privacy. Where the app
 // has no Tor the row does not exist.
 
+
 import 'dart:async';
 
 import 'package:epic_wallet/src/l10n.dart';
@@ -64,7 +65,6 @@ class _Harness {
   final session = FakeWalletSession();
   final service = FakeWalletService();
   final store = MemorySecretStore();
-  final network = StreamController<bool>.broadcast();
   late ProviderContainer container;
   final copied = <String>[];
 
@@ -102,7 +102,6 @@ class _Harness {
           slateFilesProvider.overrideWithValue(FakeSlateFiles()),
           sessionProvider.overrideWith(() => _OpenSession(session)),
           torBundleFinderProvider.overrideWithValue(() async => bundle),
-          networkChangesProvider.overrideWithValue(network.stream),
           networkModeProvider.overrideWithValue(advanced.networkMode),
         ],
         child: MaterialApp(
@@ -134,7 +133,6 @@ class _Harness {
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
-      await network.close();
     });
   }
 
@@ -198,14 +196,6 @@ class _Harness {
     await tester.pumpAndSettle();
   }
 
-  /// Turn on Tor, on the Tor address page with Tor off.
-  Future<void> switchOn(WidgetTester tester) async {
-    await tester.tap(find.byKey(receiveTurnOnTorKey));
-    await tester.pumpAndSettle();
-    // Epicbox moves onto Tor: the core ends the old listener, as LEPIC's does.
-    session.listenerEvents.add(const ListenerEvent(kind: ListenerEventKind.stopped, message: ''));
-    await tester.pumpAndSettle();
-  }
 }
 
 /// The Tor address code's opacity: dim until the address is reachable.
@@ -227,7 +217,7 @@ void main() {
     return;
   }
   group('Other ways', () {
-    testWidgets('Tor address is listed where the app has Tor; off, it says Off and offers Turn on', (tester) async {
+    testWidgets('Tor address is listed where the app has Tor; Link · Tor off, it says Off and offers Turn on', (tester) async {
       final plain = _Harness();
       await plain.pump(tester);
       await tester.tap(find.text(_l.phoneRecvOther));
@@ -248,16 +238,8 @@ void main() {
       await tester.tap(find.text(_l.phoneRecvOther));
       await tester.pumpAndSettle();
       expect(find.text(_l.phoneSettingsTorAddress), findsOneWidget);
-      // Link · Tor is on but Tor itself is not running: the row still says Off.
-      expect(find.text(_l.phoneRecvOff), findsOneWidget);
-    });
-
-    testWidgets('Epicbox off: Link · Tor needing Tor does not point to the Epicbox address', (tester) async {
-      final h = _Harness(payments: const PaymentPrefs(epicbox: false, linkTor: true));
-      await h.pump(tester);
-      await h.torTab(tester);
-      expect(find.byKey(receiveTurnOnTorKey), findsOneWidget);
-      expect(find.text(_l.receiveDirectMeanwhile), findsNothing);
+      // Link · Tor runs Tor itself, the receiving switch off too: no Off.
+      expect(find.text(_l.phoneRecvOff), findsNothing);
     });
 
     testWidgets('no Tor address where the app has no Tor: the phone only sends over Link · HTTP', (tester) async {
@@ -298,7 +280,7 @@ void main() {
       expect(find.text('Payments to this address wait on the Epicbox server and arrive when you leave Node only.'), findsOneWidget);
     });
 
-    testWidgets('Link with Tor off: no onion to hand out, the needs-Tor and offline lines, no Turn on Tor', (tester) async {
+    testWidgets('Link with Tor off: no onion to hand out, the needs-Tor and offline lines', (tester) async {
       final h = _Harness(advanced: offline, payments: _directOn);
       await h.pump(tester);
       await h.torTab(tester);
@@ -306,8 +288,6 @@ void main() {
       expect(find.byType(LogoQr), findsNothing);
       expect(find.text(_l.receiveDirectNeedsTor), findsOneWidget);
       expect(find.text('Link receiving is off in Node only.'), findsOneWidget);
-      expect(find.text(_l.receiveDirectMeanwhile), findsNothing);
-      expect(find.byKey(receiveTurnOnTorKey), findsNothing);
       expect(h.session.torStarts, isEmpty);
     });
 
@@ -351,22 +331,13 @@ void main() {
   });
 
   group('Tor address page', () {
-    testWidgets('Tor off: Link receiving needs Tor; no switch on Receive', (
+    testWidgets('no switch on Receive, no struck-out words, no Epicbox parts', (
       tester,
     ) async {
       final h = _Harness(payments: _directOn);
       await h.pump(tester);
       await h.torTab(tester);
-      expect(find.text(_l.receiveDirectNeedsTor), findsOneWidget);
-      expect(
-        find.text(_l.receiveDirectMeanwhileEpic1),
-        findsOneWidget,
-      );
-      expect(find.byKey(receiveTurnOnTorKey), findsOneWidget);
-      expect(find.byKey(torSettingsLinkKey), findsNothing);
       expect(find.byType(Switch), findsNothing);
-      expect(find.byKey(receiveTorAddressKey), findsNothing);
-      expect(find.byType(LogoQr), findsNothing);
       // None of the words that were struck out.
       for (final word in ['Listener', 'listener', 'Advanced', 'Epic address']) {
         expect(find.textContaining(word), findsNothing);
@@ -376,15 +347,15 @@ void main() {
       expect(find.byKey(receiveRequestKey), findsNothing);
     });
 
-    testWidgets('Turn on Tor: starting, then on; the address and its code', (
+    testWidgets('Link · Tor starts Tor: starting, then on; the address and its code', (
       tester,
     ) async {
       final h = _Harness(payments: _directOn);
       await h.pump(tester);
       await h.torTab(tester);
-      await h.switchOn(tester);
       expect(h.session.torStarts, hasLength(1));
-      expect(h.tor.receiving, isTrue);
+      expect(h.tor.receiving, isFalse);
+      expect(find.text(_l.receiveDirectNeedsTor), findsNothing);
       expect(_status('Tor\u00A0· Starting'), findsOneWidget);
       expect(find.bySemanticsLabel(_l.receiveTorAddressLabel), findsOne);
       expect(find.text(h.session.onion), findsOneWidget);
@@ -410,11 +381,22 @@ void main() {
       expect(find.byKey(torRetryKey), findsNothing);
     });
 
+    testWidgets('Tor run by a send or Link · Tor, the switch off: the address, not needs-Tor', (tester) async {
+      final h = _Harness(payments: _directOn);
+      await h.pump(tester);
+      unawaited(h.container.read(phoneTorProvider.notifier).ensureForSend());
+      await h.torTab(tester);
+      await h.emit(tester, TorEventKind.ready);
+      expect(h.tor.receiving, isFalse);
+      expect(find.text(_l.receiveDirectNeedsTor), findsNothing);
+      expect(find.text(h.session.onion), findsOneWidget);
+      expect(_status('Tor\u00A0· Connected'), findsOneWidget);
+    });
+
     testWidgets('a tap on the card copies the address', (tester) async {
       final h = _Harness(payments: _directOn);
       await h.pump(tester);
       await h.torTab(tester);
-      await h.switchOn(tester);
       await tester.tap(find.byKey(receiveTorAddressKey));
       await tester.pumpAndSettle();
       expect(h.copied, [h.session.onion]);
@@ -427,7 +409,6 @@ void main() {
       final h = _Harness(payments: _directOn);
       await h.pump(tester);
       await h.torTab(tester);
-      await h.switchOn(tester);
       await h.emit(tester, TorEventKind.failed, failure: TorFailure.network);
       await h.emit(tester, TorEventKind.stopped);
       expect(h.tor.phase, PhoneTorPhase.failed);
@@ -448,7 +429,6 @@ void main() {
       final h = _Harness(payments: _directOn);
       await h.pump(tester);
       await h.torTab(tester);
-      await h.switchOn(tester);
       await h.emit(tester, TorEventKind.failed, failure: TorFailure.listener);
       expect(h.tor.phase, PhoneTorPhase.connected);
       expect(_status('This wallet’s Tor address is not reachable yet.'), findsOneWidget);
@@ -460,7 +440,6 @@ void main() {
       await h.pump(tester, textScale: 2);
       await h.torTab(tester);
       expect(tester.takeException(), isNull);
-      await h.switchOn(tester);
       await h.emit(tester, TorEventKind.starting, progress: 30);
       expect(tester.takeException(), isNull);
       expect(find.byKey(torStatusKey), findsOneWidget);

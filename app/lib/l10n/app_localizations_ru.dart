@@ -102,6 +102,7 @@ class AppLocalizationsRu extends AppLocalizations {
       many: 'Не более $count знаков после запятой',
       few: 'Не более $count знаков после запятой',
       one: 'Не более $count знака после запятой',
+      zero: 'Только целые числа',
     );
     return '$_temp0';
   }
@@ -258,6 +259,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get txStatusSenderPosted => 'Отправитель сообщил о публикации';
+
+  @override
+  String get txStatusRequesterPosted => 'Запросивший сообщил о публикации';
 
   @override
   String txStatusConfirming(int count, int target) {
@@ -486,46 +490,194 @@ class AppLocalizationsRu extends AppLocalizations {
   String get languageSystem => 'Системный';
 
   @override
-  String get currencyUsd => 'Доллар США';
+  String get currencySearchHint => 'Название или код';
 
   @override
-  String get currencyEur => 'Евро';
+  String get currencyPerEpic => '1 EPIC';
 
   @override
-  String get currencyGbp => 'Британский фунт';
+  String get currencyFavourites => 'Избранное';
 
   @override
-  String get currencyBtc => 'Биткоин';
+  String get currencyPopular => 'Популярные';
 
   @override
-  String get currencyJpy => 'Японская иена';
+  String get currencyAll => 'Все валюты';
 
   @override
-  String get currencyCny => 'Китайский юань';
+  String get currencyCrypto => 'Криптовалюты';
 
   @override
-  String get currencyCad => 'Канадский доллар';
+  String get currencyMetals => 'Драгметаллы';
 
   @override
-  String get currencyAud => 'Австралийский доллар';
+  String currencyFavAdd(String name) {
+    return 'Добавить $name в избранное';
+  }
 
   @override
-  String get currencyChf => 'Швейцарский франк';
+  String currencyFavRemove(String name) {
+    return 'Убрать $name из избранного';
+  }
 
   @override
-  String get currencyInr => 'Индийская рупия';
+  String get currencyNoRateNow => 'Нет курса';
 
   @override
-  String get currencyBrl => 'Бразильский реал';
+  String get currencyNoneFound => 'Валюта не найдена';
 
   @override
-  String get currencyKrw => 'Южнокорейская вона';
+  String get currencyNoneFoundHint => 'Ищите по названию или коду.';
 
   @override
-  String get currencyPln => 'Польский злотый';
+  String get currencyChange => 'Сменить валюту';
 
   @override
-  String get currencyTry => 'Турецкая лира';
+  String get currencyChoose => 'Выбрать валюту';
+
+  @override
+  String get currencyFavEdit => 'Изменить';
+
+  @override
+  String get currencyFavAddRow => 'Добавить в избранное';
+
+  @override
+  String currencyRowLabel(String name, String code, String price) {
+    return '$name, $code, 1 EPIC = $price';
+  }
+
+  @override
+  String get priceTitle => 'Цена EPIC';
+
+  @override
+  String get priceOpen => 'Открыть цену EPIC';
+
+  @override
+  String priceAsOf(String time) {
+    return 'На $time';
+  }
+
+  @override
+  String priceNotUpdatedSince(String time) {
+    return 'Не обновлялась с $time';
+  }
+
+  @override
+  String priceNoMarketSince(String time) {
+    return 'Нет рыночных данных с $time';
+  }
+
+  @override
+  String priceRateFrom(String code, String date) {
+    return 'Курс $code на $date';
+  }
+
+  @override
+  String get priceLimitedData => 'Мало рыночных данных';
+
+  @override
+  String priceLastFrom(String date) {
+    return 'Последняя цена: $date';
+  }
+
+  @override
+  String get priceNoneNow => 'Сейчас нет цены';
+
+  @override
+  String priceNoRateTitle(String name) {
+    return 'Нет курса для $name';
+  }
+
+  @override
+  String get priceNoRateText => 'Для этой валюты сейчас нет курса.';
+
+  @override
+  String get priceNoneTitle => 'Цены пока нет';
+
+  @override
+  String get priceNoneText => 'Цены загрузятся, когда кошелёк будет в сети.';
+
+  @override
+  String get priceSeg1d => '1Д';
+
+  @override
+  String get priceSeg7d => '7Д';
+
+  @override
+  String get priceSeg30d => '30Д';
+
+  @override
+  String get priceSeg1y => '1Г';
+
+  @override
+  String get priceSegAll => 'Всё';
+
+  @override
+  String get priceRange24h => '24 часа';
+
+  @override
+  String get priceRange7d => '7 дней';
+
+  @override
+  String get priceRange30d => '30 дней';
+
+  @override
+  String get priceRange1y => '1 год';
+
+  @override
+  String get priceRangeAll => 'Всё время';
+
+  @override
+  String priceChangeUp(String pct, String range) {
+    return 'Рост на $pct, $range';
+  }
+
+  @override
+  String priceChangeDown(String pct, String range) {
+    return 'Снижение на $pct, $range';
+  }
+
+  @override
+  String get priceBalanceValue => 'Стоимость баланса';
+
+  @override
+  String get priceHigh => 'Максимум';
+
+  @override
+  String get priceLow => 'Минимум';
+
+  @override
+  String get priceVolume24h => 'Объём за 24 часа';
+
+  @override
+  String get priceMarkets => 'Рынки';
+
+  @override
+  String get priceChartLoading => 'Загрузка графика';
+
+  @override
+  String get priceChartNone => 'График недоступен';
+
+  @override
+  String get priceChartFew => 'Мало данных за этот период';
+
+  @override
+  String priceChartLabel(String range, String low, String high, String now) {
+    return 'График цены, $range. Минимум $low, максимум $high, сейчас $now.';
+  }
+
+  @override
+  String get priceTryAgain => 'Повторить';
+
+  @override
+  String get pricesInfoTitle => 'Цены';
+
+  @override
+  String get pricesInfoBody =>
+      'BT Labs собирает цены с бирж и центральных банков и подписывает их. Кошелёк проверяет подпись и показывает время цены, которая у него есть. Старая цена остаётся, пока не придёт более новая.\n\nКошелёк загружает один список для всех валют, поэтому сервер не узнаёт выбранную. График запрашивает историю выбранной валюты.';
+
+  @override
+  String get currencyShowPricesOff => '«Показывать цены» выключено';
 
   @override
   String txDetailsWaitingTooLong(int days) {
@@ -563,6 +715,9 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get txDetailsPublished =>
       'Опубликовано в сети. Ожидание первого подтверждения.';
+
+  @override
+  String get txDetailsPosting => 'Публикуется в сети. Узел ещё не ответил.';
 
   @override
   String get txDetailsWaitingConfirmation => 'Ожидается подтверждение сетью.';
@@ -665,8 +820,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get txDetailsRecoverCoins => 'Вернуть монеты';
 
   @override
-  String txDetailsRecoverCoinsFee(String fee) {
-    return 'Вернуть монеты · комиссия $fee';
+  String txDetailsRecoverFee(String fee) {
+    return 'Сетевая комиссия: $fee';
   }
 
   @override
@@ -731,6 +886,47 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get txDetailsNodeReply => 'Ответ узла';
+
+  @override
+  String txDetailsNodeAnswer(String answer, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count попытки',
+      many: '$count попыток',
+      few: '$count попытки',
+      one: '$count попытка',
+    );
+    return '$answer · $_temp0';
+  }
+
+  @override
+  String get txDetailsNodeText => 'Сообщение узла';
+
+  @override
+  String get txNodeAccepted => 'Принято';
+
+  @override
+  String get txNodeRefused => 'Отклонено';
+
+  @override
+  String get txNodeUnreachable => 'Узел недоступен';
+
+  @override
+  String get txNodeOnChain => 'Уже в блоке';
+
+  @override
+  String get txNodeSpentInputs => 'Монеты уже потрачены';
+
+  @override
+  String get txStatusNodeBusy => 'Узел занят, повтор';
+
+  @override
+  String get txDetailsNodeBusy =>
+      'Узел занят и ещё не принял этот платёж. Кошелёк сам опубликует его снова.';
+
+  @override
+  String get txNodeChainUnread => 'Узел не смог прочитать свой блокчейн';
 
   @override
   String get txDetailsNextTry => 'Следующая попытка в блоке';
@@ -1305,6 +1501,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не проверено узлом. Баланс может быть устаревшим.';
 
   @override
+  String get syncPaymentsSkipped =>
+      'Некоторые платежи не удалось проверить. Кошелёк попробует снова.';
+
+  @override
   String get homeSyncUpToDate => 'Актуально.';
 
   @override
@@ -1432,7 +1632,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Ожидающих счетов нет. Когда сопряжённый контакт, которому это разрешено, запросит оплату, счёт появится здесь; ничего не будет оплачено, пока вы его не одобрите.';
 
   @override
-  String get invoicesUnnamedService => 'Сервис без названия';
+  String get invoiceUnknownRequester => 'Неизвестный отправитель запроса';
 
   @override
   String invoiceTimeLeftHours(int hours, int minutes) {
@@ -1514,13 +1714,23 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String invoiceDetailsRepliedHelp(String service) {
-    return 'Если сервис $service не опубликовал платёж, отправьте его снова: ничего не подписывается дважды. Если платёж так и не будет опубликован, отмена станет доступна, когда истечёт срок платежа, примерно через сутки после оплаты.';
+  String invoiceDetailsResendHelp(String service) {
+    return 'Если сервис $service его не опубликовал, отправьте платёж ещё раз: ничего не будет подписано дважды.';
   }
 
   @override
   String invoiceDetailsPosted(String service) {
     return 'Сервис $service сообщает, что опубликовал платёж. Он завершится, когда сеть его подтвердит.';
+  }
+
+  @override
+  String invoiceDetailsOnNetwork(String service) {
+    return 'Платёж сервису $service в сети. Он завершится, когда попадёт в блок.';
+  }
+
+  @override
+  String invoiceDetailsPostedStalled(String service) {
+    return 'Сервис $service сообщает, что опубликовал платёж, но в сети его пока нет.';
   }
 
   @override
@@ -1540,9 +1750,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get invoiceNoticeReceived => 'Счёт ждёт одобрения.';
-
-  @override
-  String get invoiceNoticePosted => 'Сервис сообщает, что опубликовал платёж.';
 
   @override
   String get invoiceNoticeWithdrawnPaid =>
@@ -2799,7 +3006,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsPricesOnNotice =>
-      'Цены берутся из копии цен CoinGecko, которую BT Labs ведёт на status.btlabs.uk; этот сервер видит IP-адрес этого устройства. Если Tor выключен и в копии нет цены, запрос уходит в CoinGecko, и тогда CoinGecko тоже видит IP-адрес.';
+      'Цены приходят от BT Labs. Загружается весь список цен, поэтому выбранная валюта остаётся на этом устройстве.';
 
   @override
   String get settingsSectionSecurity => 'Безопасность';
@@ -2857,6 +3064,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsRescanButton => 'Сверить';
+
+  @override
+  String get settingsRescanMoreOptions => 'Другие параметры';
 
   @override
   String get settingsDeleteWallet => 'Удалить кошелёк';
@@ -3167,6 +3377,65 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get fileHelpPlay => 'Воспроизвести анимацию';
+
+  @override
+  String get postWayTitle => 'Публикация платежей';
+
+  @override
+  String get postWayStem => 'Сначала тихо';
+
+  @override
+  String get postWayFluff => 'Сразу';
+
+  @override
+  String get postWayStemText =>
+      'Сначала передаётся от узла к узлу, затем объявляется всем узлам. Скрывает, с какого узла он начался. Подтверждение может занять чуть больше времени.';
+
+  @override
+  String get postWayFluffText =>
+      'Сразу объявляется всем узлам. Может подтвердиться чуть раньше. Узел, с которого он начался, легче определить.';
+
+  @override
+  String get postWayLine => 'Как готовый платёж передаётся в сеть.';
+
+  @override
+  String get postWayHint =>
+      'Как готовый платёж передаётся в сеть. «Сначала тихо» передаёт его от узла к узлу, затем объявляет. «Сразу» объявляет его всем узлам немедленно.';
+
+  @override
+  String get postWayHelpOpen => 'Как работает публикация';
+
+  @override
+  String get postWayHelpTitle => 'Как платёж попадает в сеть';
+
+  @override
+  String get postWayPicShow => 'Показать на рисунке';
+
+  @override
+  String get postWayPicStemHops => 'Тихо передаётся от узла к узлу';
+
+  @override
+  String get postWayPicStemSpread =>
+      'Затем обведённый узел объявляет его всем узлам';
+
+  @override
+  String get postWayPicFluffSpread =>
+      'Узел кошелька сразу объявляет его всем узлам';
+
+  @override
+  String get postWayPicStemStill =>
+      'Тихо передан, затем объявлен обведённым узлом';
+
+  @override
+  String get postWayPicWallet => 'Кошелёк';
+
+  @override
+  String get postWayPicStemA11y =>
+      'Рисунок: платёж идёт из кошелька к его узлу, по очереди проходит через три узла, и последний из них объявляет его всем узлам.';
+
+  @override
+  String get postWayPicFluffA11y =>
+      'Рисунок: платёж идёт из кошелька к его узлу, и этот узел сразу объявляет его всем узлам.';
 
   @override
   String get sendStepAmount => 'Сумма';
@@ -4646,11 +4915,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskInvPayDelivered => 'Ждёт публикации';
 
   @override
-  String deskInvPayPosted(String name) {
-    return 'Опубликовано: $name';
-  }
-
-  @override
   String get deskInvPayWithdrawnAfterPay => 'Отозван после оплаты';
 
   @override
@@ -4907,9 +5171,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Его срок истёк, и сеть его не видела. Отмените его, чтобы освободить монеты.';
 
   @override
-  String get deskInvPayerCancelPayment => 'Отменить платёж';
-
-  @override
   String get deskInvPayerSafetyTitle => 'Оплачивайте только ожидаемые счета';
 
   @override
@@ -5057,21 +5318,6 @@ class AppLocalizationsRu extends AppLocalizations {
       'Сервер Epicbox не отвечает. Платёж остаётся подписанным на этом компьютере.';
 
   @override
-  String get deskInvPayerCancelTitle => 'Отменить этот платёж?';
-
-  @override
-  String get deskInvPayerCancelText =>
-      'Получатель ещё может завершить этот платёж.';
-
-  @override
-  String deskInvPayerCancelWho(String amount, String service) {
-    return '$amount EPIC сервису $service';
-  }
-
-  @override
-  String get deskInvPayerKeepPayment => 'Оставить';
-
-  @override
   String get deskInvPayerOnItsWay => 'Уже в пути: отменить нельзя.';
 
   @override
@@ -5082,17 +5328,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskInvPayerCancelled => 'Платёж отменён';
 
   @override
-  String get deskInvPayerCancelledText => 'Монеты вернулись на баланс.';
-
-  @override
   String get deskInvPayerDeclined => 'Счёт отклонён. Ничего не оплачено.';
-
-  @override
-  String get deskInvPayerSpentText => 'Монеты возвращаются в этот кошелёк.';
-
-  @override
-  String get deskInvPayerSpendFailedText =>
-      'Монеты пока не удалось вернуть. Кошелёк повторяет попытку, пока открыт; до тех пор платёж ещё может завершиться.';
 
   @override
   String get deskInvPayerLocked =>
@@ -5217,9 +5453,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get torNeeds => 'Для «Ссылка · Tor» нужен Tor.';
 
   @override
-  String get torTurnOn => 'Включить Tor';
-
-  @override
   String get torTurnOff => 'Выключить Tor';
 
   @override
@@ -5250,12 +5483,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get receiveDirectNeedsTor => 'Для «Ссылка · Tor» нужен Tor.';
-
-  @override
-  String get receiveDirectMeanwhile => 'А пока поделитесь адресом Epicbox.';
-
-  @override
-  String get receiveDirectMeanwhileEpic1 => 'А пока поделитесь адресом epic1.';
 
   @override
   String get walletDefaultName => 'Кошелёк';
@@ -6581,16 +6808,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSendMessageHelp => 'Получатель его увидит.';
 
   @override
-  String get deskSendPrivacyOn => 'Приватность · Dandelion++ вкл.';
-
-  @override
-  String get deskSendPrivacyOff => 'Приватность · Dandelion++ выкл.';
-
-  @override
-  String get deskSendDandelionText =>
-      'Пропускает транзакцию через несколько случайных узлов, прежде чем она разойдётся по сети, из-за чего её происхождение сложнее отследить. Узел, который использует кошелёк, всё равно её получает.';
-
-  @override
   String get deskSendHintSent => 'Отправлено.';
 
   @override
@@ -6705,15 +6922,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get deskSendCheckChars =>
       'Сверьте выделенные символы с тем, что дал получатель.';
-
-  @override
-  String get deskSendFactPrivacy => 'Приватность';
-
-  @override
-  String get deskSendDandelionOn => 'Dandelion++ вкл.';
-
-  @override
-  String get deskSendDandelionOff => 'Dandelion++ выкл.';
 
   @override
   String get deskSendFactMessage => 'Сообщение';
@@ -11259,7 +11467,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetRescanDeleteHint =>
-      'Также отменяет неподтверждённые платежи и разблокирует монеты. Платёж, который уже в пути, может после этого не пройти.';
+      'Также отменяет каждый открытый платёж и разблокирует его монеты. Платёж, уже опубликованный в сети, отменяется возвратом его монет в этот кошелёк, за это взимается комиссия.';
 
   @override
   String get deskSetRescanScanning =>
@@ -12185,7 +12393,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get advSendOptionsHint =>
-      'Показывает «Стратегия отправок» и «Делить сдачу» в разделе «Настройки › Платежи»: какие выходы тратит платёж и делится ли сдача. Настройки остаются видимыми, пока хотя бы одна из них отличается от значения по умолчанию.';
+      'Показывает «Стратегия отправок», «Делить сдачу» и «Публикация платежей» в разделе «Настройки › Платежи»: какие выходы тратит платёж, делится ли сдача и как он публикуется. Настройки остаются видимыми, пока хотя бы одна из них отличается от значения по умолчанию.';
 
   @override
   String get advServerDetails => 'Сведения о серверах';
@@ -14274,10 +14482,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get txDetailsCancelWhileReported =>
-      'Отмена недоступна, пока отправитель сообщает, что опубликовал платёж.';
-
-  @override
   String get txDetailsCancelRefusedOnNetwork =>
       'Не отменено: платёж уже есть в сети. Он будет завершён после подтверждения.';
 
@@ -14811,7 +15015,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get reqAnswerWaitingHelp =>
-      'Если сканирование не удалось, покажите ответ ещё раз: ничего не оплачивается дважды. Если платёж так и не будет опубликован, отмена станет доступна, когда истечёт его срок.';
+      'Если сканирование не удалось, покажите ответ ещё раз: ничего не оплачивается дважды. Если платёж так и не будет опубликован, верните монеты.';
 
   @override
   String get backupFileHolds =>
@@ -15112,10 +15316,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskBarKeyMenu => 'Открыть меню приложения';
-
-  @override
-  String get txDetailsCancelRequestBody =>
-      'Получатель ещё может завершить этот платёж.';
 
   @override
   String get txDetailsCancelNotPostedBody =>
@@ -15499,6 +15699,105 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get errorNotRecoverable =>
       'Монеты этого платежа больше нельзя вернуть. Возможно, платёж уже в сети.';
+
+  @override
+  String get recoverNotNowRequest =>
+      'Сейчас монеты нельзя вернуть. Если платёж не завершится, они вернутся на баланс, когда истечёт его срок.';
+
+  @override
+  String get errorResendRecovered =>
+      'Возврат монет этого платежа уже был начат, поэтому он не будет отправлен снова.';
+
+  @override
+  String get errorOnChain =>
+      'Платёж уже есть в блоке. После следующего обновления он будет показан как подтверждённый.';
+
+  @override
+  String get errorInPool =>
+      'Платёж всё ещё есть в сети. Он может подтвердиться; попробуйте снова через несколько минут.';
+
+  @override
+  String get errorNeedsSpendBack =>
+      'Другая сторона ещё может завершить этот платёж. Отменить его можно только возвратом его монет в этот кошелёк, за это взимается комиссия.';
+
+  @override
+  String get errorPoolUnread => 'Узел не ответил. Ничего не изменено.';
+
+  @override
+  String get errorNotPosted =>
+      'Платёж сохранён, но узел его не принял. Кошелёк опубликует его снова при следующем обновлении.';
+
+  @override
+  String get cancelAlreadyCancelled => 'Этот платёж уже отменён.';
+
+  @override
+  String get cancelSpentElsewhere =>
+      'Платёж отменён. Его монеты уже потрачены на другом устройстве с этой фразой восстановления.';
+
+  @override
+  String scanOnNetwork(String amount) {
+    return 'Баланс в сети: $amount';
+  }
+
+  @override
+  String get scanUndecided =>
+      'Не удалось спросить узел о каждом платеже. Запустите сканирование снова.';
+
+  @override
+  String get scanOpenTitle => 'Неподтверждённые платежи';
+
+  @override
+  String scanCountsChange(String amount) {
+    return 'учитывает сдачу $amount';
+  }
+
+  @override
+  String scanLocks(String amount) {
+    return 'блокирует $amount';
+  }
+
+  @override
+  String get scanStatusOpen => 'Открыт';
+
+  @override
+  String get scanStatusCancelled => 'Отменён';
+
+  @override
+  String get scanStatusConfirmed => 'Подтверждён';
+
+  @override
+  String get scanStatusSpendingBack => 'Монеты возвращаются';
+
+  @override
+  String scanStatusKept(String reason) {
+    return 'Остаётся открытым: $reason';
+  }
+
+  @override
+  String get scanKeptInPool => 'он ещё есть в сети';
+
+  @override
+  String get scanKeptPoolUnread => 'узел не ответил';
+
+  @override
+  String get scanKeptNodeUnread => 'не удалось спросить узел';
+
+  @override
+  String get scanKeptRecoveryOpen => 'монеты уже возвращаются';
+
+  @override
+  String get scanKeptSpendBackRefused => 'узел отклонил возврат монет';
+
+  @override
+  String get scanKeptSpendBackFailed => 'не удалось вернуть монеты';
+
+  @override
+  String get scanKeptChanged => 'он изменился во время сканирования';
+
+  @override
+  String scanPaymentFallback(String id) {
+    return 'Платёж $id';
+  }
 
   @override
   String get deskErrInputsSpentElsewhere =>
@@ -16670,52 +16969,12 @@ class AppLocalizationsRu extends AppLocalizations {
       'Наведите камеру на код на другом устройстве.';
 
   @override
-  String get cancelFeeLine => 'Взимается обычная сетевая комиссия.';
-
-  @override
-  String get cancelForSure => 'Отменить наверняка';
-
-  @override
-  String get cancelStopWaitingLine => 'Бесплатно. Платёж ещё может пройти.';
-
-  @override
-  String get cancelMoveBack => 'Вернуть монеты';
-
-  @override
-  String cancelMoveBackFee(String fee) {
-    return 'Вернуть монеты · комиссия $fee';
-  }
-
-  @override
-  String get cancelUnlockOpen =>
-      'Разблокировать монеты, платёж оставить открытым';
-
-  @override
-  String get cancelCompareMoveBack =>
-      'Вернуть монеты: наверняка, за сетевую комиссию.';
-
-  @override
-  String get cancelCompareUnlock =>
-      'Разблокировать монеты: бесплатно, платёж ещё может пройти.';
-
-  @override
-  String get cancelStoppedWaitingTitle => 'Ожидание прекращено';
-
-  @override
   String get cancelStoppedWaitingText =>
       'Монеты снова можно тратить. Платёж ещё может пройти; если пройдёт, он будет показан как оплаченный.';
 
   @override
-  String get txDetailsStoppedWaiting =>
-      'Ожидание прекращено. Монеты снова можно тратить. Платёж ещё может пройти; если пройдёт, он будет показан как оплаченный.';
-
-  @override
   String get errorPaymentCancelledCoinsMoved =>
       'Этот платёж был отменён, а его монеты уже переведены. Он больше не может пройти.';
-
-  @override
-  String get errorPaymentAlreadyWentThrough =>
-      'Монеты не удалось перевести обратно: сам платёж уже прошёл. Он показан как оплаченный.';
 
   @override
   String get errorPinKeyLost =>
@@ -16724,6 +16983,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get errorKeystoreRefused =>
       'Устройство не выдало ключ кошелька. Разблокируйте устройство его собственным PIN-кодом или отпечатком пальца и повторите попытку.';
+
+  @override
+  String get errorBiometricsChanged =>
+      'Отпечатки пальцев или лицо на этом устройстве изменились. Биометрическая разблокировка выключена; её можно снова включить в настройках.';
 
   @override
   String get unlockTryAgain => 'Повторить';
@@ -16928,7 +17191,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetReportFullDetailsInfo =>
-      'Адреса и суммы отправляются целиком, а не сокращёнными. Фразы восстановления, ключи и пароли предварительно удаляются; проверьте предпросмотр перед отправкой.';
+      'Отправляет полный журнал приложения вместо более короткого. Адреса остаются сокращёнными, суммы указываются диапазонами; фразы восстановления, ключи и пароли удаляются. Проверьте предпросмотр перед отправкой.';
 
   @override
   String get deskOutNoteWaitingRecipient => 'ждёт получателя';
@@ -19990,7 +20253,8 @@ class AppLocalizationsRu extends AppLocalizations {
       'Ядро, ID слейта и высота блока в платеже';
 
   @override
-  String get phoneSettingsAdvSendLine => 'Выбирать, какие монеты тратит платёж';
+  String get phoneSettingsAdvSendLine =>
+      'Выбирать, какие монеты тратит платёж и как он публикуется';
 
   @override
   String get phoneSettingsAdvServersLine =>
@@ -21954,27 +22218,25 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskCoRefusedFinalized =>
-      'Магазин уже принял другой ответ на этот заказ. Ваша оплата отменена. Ничего не оплачено.';
+      'Магазин уже принял другой ответ на этот заказ.';
 
   @override
   String get deskCoRefusedExpired =>
-      'Срок запроса истёк до того, как магазин получил ответ. Ваша оплата отменена. Ничего не оплачено.';
+      'Срок запроса истёк до того, как магазин получил ответ.';
 
   @override
   String get deskCoRefusedSpent =>
-      'Монеты этой оплаты уже потрачены в другом месте. Ваша оплата отменена. Ничего не оплачено.';
+      'Монеты этой оплаты уже потрачены в другом месте.';
 
   @override
-  String get deskCoRefusedBad =>
-      'Магазин не смог использовать этот ответ. Ваша оплата отменена. Ничего не оплачено.';
+  String get deskCoRefusedBad => 'Магазин не смог использовать этот ответ.';
 
   @override
-  String get deskCoRefusedOther =>
-      'Магазин отклонил оплату. Ваша оплата отменена. Ничего не оплачено.';
+  String get deskCoRefusedOther => 'Магазин отклонил оплату.';
 
   @override
   String get deskCoCancelFailed =>
-      'Кошельку не удалось отменить оплату. Отмените её в разделе «Активность», чтобы освободить средства.';
+      'Кошельку не удалось вернуть монеты. Попробуйте «Вернуть монеты» в разделе «Активность» или подождите: монеты вернутся на баланс, когда истечёт срок платежа.';
 
   @override
   String deskCoPaymentTo(String domain) {
@@ -22025,11 +22287,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskCoTorOnly =>
-      'Магазин недоступен, пока кошелёк использует только Tor. Отмените платёж, чтобы освободить средства.';
+      'Магазин недоступен, пока кошелёк использует только Tor. «Вернуть монеты» сразу освобождает средства за комиссию сети, иначе они вернутся, когда истечёт срок платежа.';
 
   @override
-  String get deskCoRefusedCancelled =>
-      'Магазин отменил этот запрос. Ваша оплата отменена. Ничего не оплачено.';
+  String get deskCoRefusedCancelled => 'Магазин отменил этот запрос.';
 
   @override
   String get phoneHomeShowPrice => 'Показать цену 1 EPIC';
@@ -22211,7 +22472,17 @@ class AppLocalizationsRu extends AppLocalizations {
       'Платёж завершится, когда кошелёк получателя ответит.';
 
   @override
-  String get sendWaitNotificationChannel => 'Платежи в ожидании ответа';
+  String get sendWaitNotificationChannel => 'Ожидание платежей';
+
+  @override
+  String get receiveWatchNotificationTitle => 'Ожидание платежа';
+
+  @override
+  String get receiveWatchNotificationText =>
+      'Проверяет входящие платежи до 15 минут.';
+
+  @override
+  String get holdNotificationStop => 'Остановить';
 
   @override
   String get sendWaitingKeepOpen =>
@@ -22223,6 +22494,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get txDetailsAnswerCame =>
       'Кошелёк получателя ответил. Платёж проводится, поэтому его нельзя отменить.';
+
+  @override
+  String get txDetailsMailboxNotRead =>
+      'Не удалось прочитать почтовый ящик. Ответ может быть ещё там.';
 
   @override
   String get deskErrInputsReorged =>
@@ -22239,34 +22514,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String phoneChangeAfterAnswerFrom(String name) {
-    return 'Доступно после ответа от $name';
-  }
-
-  @override
-  String phoneChangeAmountAfterAnswerFrom(String amount, String name) {
-    return '$amount будут доступны после ответа от $name';
-  }
-
-  @override
-  String get phoneChangeAfterAnswer => 'Доступно после ответа';
-
-  @override
-  String phoneChangeAmountAfterAnswer(String amount) {
-    return '$amount будут доступны после ответа';
-  }
-
-  @override
-  String phoneChangeAfterAnswers(int count) {
-    return 'Доступно после ответов: $count';
-  }
-
-  @override
-  String phoneChangeAmountAfterAnswers(String amount, int count) {
-    return '$amount будут доступны после ответов: $count';
-  }
-
-  @override
   String get phoneTxCancelsAtBlock => 'Отменится на блоке';
 
   @override
@@ -22278,11 +22525,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String deskOvAvailableIn(String amount, int minutes) {
     return '$amount доступно примерно через $minutes мин';
-  }
-
-  @override
-  String deskOvAvailableAfterAnswer(String amount) {
-    return '$amount доступно после ответа';
   }
 
   @override
@@ -22331,4 +22573,145 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneStepRequestShow => 'Покажите код счёта';
+
+  @override
+  String get deskSetCurrencyHint =>
+      'Валюта для стоимости и для цены EPIC. Избранные валюты стоят вверху списка и на странице цены EPIC.';
+
+  @override
+  String get deskSetShowPricesHint =>
+      'Показывает стоимость в выбранной валюте под суммами и цену EPIC в строке состояния. Цены собирает и подписывает BT Labs. Кошелёк загружает один список для всех валют.';
+
+  @override
+  String get deskBarNoPrice => 'Нет цены';
+
+  @override
+  String get deskCurKeyMove => 'Перейти';
+
+  @override
+  String get deskCurKeyChoose => 'Выбрать';
+
+  @override
+  String get deskCurKeyClose => 'Закрыть';
+
+  @override
+  String get deskPriceKeyRead => 'Читать график';
+
+  @override
+  String deskPriceMarkets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count рынка',
+      many: '$count рынков',
+      few: '$count рынка',
+      one: '$count рынок',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskCurSearchLabel => 'Поиск валют';
+
+  @override
+  String get deskSetSynCurrency =>
+      'валюта, фиат, деньги, курс, доллар, евро, фунт, иена, рубль, биткоин';
+
+  @override
+  String get deskSetSynShowPrices => 'цена, стоимость, курс, фиат';
+
+  @override
+  String get deskRestoreAddrText =>
+      'Новый адрес Epicbox. Обновите его, где сохранили.';
+
+  @override
+  String get deskRestoreAddrLink => 'Показать';
+
+  @override
+  String deskOvWaitingAnswer(String amount) {
+    return '$amount ждут ответа';
+  }
+
+  @override
+  String deskOvWaitingBlock(String amount) {
+    return '$amount ждут блока';
+  }
+
+  @override
+  String phoneChangeWaitingFor(String name) {
+    return 'Ждёт ответа от $name';
+  }
+
+  @override
+  String phoneChangeAmountWaitingFor(String amount, String name) {
+    return '$amount ждут ответа от $name';
+  }
+
+  @override
+  String get phoneChangeWaitingAnswer => 'Ждёт ответа';
+
+  @override
+  String phoneChangeAmountWaitingAnswer(String amount) {
+    return '$amount ждут ответа';
+  }
+
+  @override
+  String phoneChangeWaitingAnswers(int count) {
+    return 'Ждёт ответов: $count';
+  }
+
+  @override
+  String phoneChangeAmountWaitingAnswers(String amount, int count) {
+    return '$amount ждут ответов: $count';
+  }
+
+  @override
+  String get phoneChangeWaitingBlock => 'Ждёт блока';
+
+  @override
+  String phoneChangeAmountWaitingBlock(String amount) {
+    return '$amount ждут блока';
+  }
+
+  @override
+  String deskErrNodeAnswered(String answer) {
+    return 'Ответ узла: $answer';
+  }
+
+  @override
+  String get deskFinPosting => 'Платёж публикуется';
+
+  @override
+  String get deskFinPostingText =>
+      'Платёж завершён. Узел его ещё не принял. Следите за ним в «Активности».';
+
+  @override
+  String deskInvPaySaysPosted(String name) {
+    return '$name сообщает о публикации';
+  }
+
+  @override
+  String get phoneProgWaitingPost =>
+      'Ожидание, пока отправитель запроса опубликует платёж';
+
+  @override
+  String phoneProgWaitingPostNamed(String name) {
+    return 'Ожидание, пока $name опубликует платёж';
+  }
+
+  @override
+  String get deskSetRowPostWayHint =>
+      '«Сначала тихо» передаёт его от узла к узлу; «Сразу» объявляет его немедленно.';
+
+  @override
+  String get deskSetRowPostWayInfo =>
+      '«Сначала тихо» скрывает, с какого узла начался платёж.';
+
+  @override
+  String get deskSetSynPostWay =>
+      'dandelion, stem, fluff, broadcast, relay, приватность, публикация, трансляция, распространение';
+
+  @override
+  String get deskCoCoinsBackAtExpiry =>
+      'Если не вернуть монеты, они вернутся на баланс, когда истечёт срок платежа.';
 }

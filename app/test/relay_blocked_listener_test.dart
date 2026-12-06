@@ -3,13 +3,12 @@
 // proxy that refuses every TLS handshake ("received fatal alert: CloseNotify"). The status
 // flipped between Connecting and Not connected for ever, as LEPIC's retries and the self-heal
 // restarts alternated. Now the listener reads as blocked after two refused handshakes in a
-// row, the status shows it at once and keeps it, and nothing restarts the listener but a
-// network change; LEPIC keeps retrying and a connection clears it.
+// row, the status shows it at once and keeps it, and the app restarts nothing: LEPIC keeps
+// retrying, presence reconnects the relays on a network change, and a connection clears it.
 
 import 'dart:async';
 
 import 'package:epic_wallet/src/connection_state.dart';
-import 'package:epic_wallet/src/phone_tor.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/ui/status.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -22,14 +21,10 @@ const _refused = 'could not connect to the relay: received fatal alert: CloseNot
 
 class _Harness {
   _Harness() {
-    container = ProviderContainer(
-      retry: (_, _) => null,
-      overrides: [networkChangesProvider.overrideWithValue(network.stream)],
-    );
+    container = ProviderContainer(retry: (_, _) => null);
   }
 
   final session = FakeWalletSession();
-  final network = StreamController<bool>.broadcast();
   late final ProviderContainer container;
 
   ListenerState get state => container.read(listenerProvider);
@@ -50,10 +45,7 @@ class _Harness {
 
   void refused(FakeAsync async) => event(async, ListenerEventKind.disconnected, reason: _refused);
 
-  void dispose() {
-    container.dispose();
-    unawaited(network.close());
-  }
+  void dispose() => container.dispose();
 }
 
 void main() {
@@ -72,7 +64,7 @@ void main() {
     });
   });
 
-  test('blocked stays: no self-heal restart, no restart on a resume, no flip to connecting', () {
+  test('blocked stays: no self-heal restart, no flip to connecting', () {
     fakeAsync((async) {
       final h = _Harness();
       h.open(async);
@@ -85,18 +77,9 @@ void main() {
         async.elapse(const Duration(seconds: 30));
         h.refused(async);
       }
-      unawaited(h.container.read(listenerProvider.notifier).wake('resume'));
-      async.flushMicrotasks();
       expect(h.session.listenerStops, 0, reason: 'nothing restarted it');
       expect(h.session.listenerStarts, 1);
       expect(seen, {EpicboxState.blocked}, reason: 'never connecting or not connected');
-
-      // Another network may not block it: that restarts it once.
-      h.network.add(false);
-      async.flushMicrotasks();
-      h.network.add(true);
-      async.flushMicrotasks();
-      expect(h.session.listenerStops, 1);
       h.dispose();
     });
   });

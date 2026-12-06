@@ -1,0 +1,13 @@
+{
+  "deskSetCurrencyHint": "Die Währung für Werte und für den EPIC-Kurs. Favoriten stehen oben in der Liste und auf der Seite „EPIC-Kurs“.",
+  "deskSetShowPricesHint": "Zeigt unter Beträgen den Wert in der gewählten Währung und in der Statusleiste den EPIC-Kurs. Die Kurse sammelt und signiert BT Labs. Die Wallet lädt eine Liste für alle Währungen.",
+  "deskBarNoPrice": "Kein Kurs",
+  "deskCurKeyMove": "Bewegen",
+  "deskCurKeyChoose": "Wählen",
+  "deskCurKeyClose": "Schließen",
+  "deskPriceKeyRead": "Diagramm lesen",
+  "deskPriceMarkets": "{count, plural, one{1 Markt} other{{count} Märkte}}",
+  "deskCurSearchLabel": "Währungen suchen",
+  "deskSetSynCurrency": "währung, fiat, geld, wechselkurs, dollar, euro, pfund, yen, zloty, franken, bitcoin",
+  "deskSetSynShowPrices": "kurs, preis, wert, fiat"
+}

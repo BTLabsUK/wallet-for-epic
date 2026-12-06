@@ -4,7 +4,7 @@
 /// sender who will never post it. Phone and desktop share the policy and the runner.
 ///
 /// LEPIC only records the report; the release is this wallet's own cancel, which asks the node
-/// first and refuses a payment already in its pool or in a block (`invalidArgument`). Such a
+/// first and refuses a payment already in its pool or in a block (`inPool`, `onChain`). Such a
 /// payment is left alone: it will confirm. Any other failure (no node, a locked wallet) is tried
 /// again with the next list read. A confirmed payment, or one in a block, is never touched.
 library;
@@ -46,7 +46,7 @@ class SenderCancelRelease {
           released = true;
           logInfo('sender-cancel', 'payment the sender cancelled released');
         } on WalletError catch (error) {
-          if (error.kind == WalletErrorKind.invalidArgument) {
+          if (error.kind == WalletErrorKind.onChain || error.kind == WalletErrorKind.inPool) {
             _onNetwork.add(tx.key);
             logInfo('sender-cancel', 'sender cancelled, but the network has the payment: left to confirm');
           } else {

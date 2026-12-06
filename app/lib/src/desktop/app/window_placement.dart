@@ -21,11 +21,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:screen_retriever/screen_retriever.dart';
+import 'package:screen_retriever/screen_retriever.dart' show Display, DisplayManager;
 import 'package:window_manager/window_manager.dart';
 
 import '../../app_log.dart';
 import '../data/desk_store.dart';
+import 'desk_window.dart' show deskAppWindow;
 
 /// The smallest window: above the phone layout's width ([Bp.phone]), and
 /// Send shows the recipient, the amount and Review without scrolling.
@@ -42,8 +43,8 @@ const deskWindowShare = 0.8;
 class DeskDisplay {
   const DeskDisplay({required this.key, required this.work, this.scale = 1});
 
-  /// Names the display across starts: the system's id where it gives one (macOS), else its
-  /// name, size and where its work area starts (Linux gives no id).
+  /// Names the display across starts: its name, size and where its work area starts
+  /// ([deskDisplayFrom]).
   final String key;
 
   /// The work area in logical pixels, in the desktop's coordinates.
@@ -227,29 +228,130 @@ WindowStart windowStart({required List<DeskDisplay> displays, required DeskDispl
   return WindowStart(display: on, frame: firstStartFrame(on), maximized: last != null && (memory.displays[last.key]?.maximized ?? false));
 }
 
-/// [d] as a [DeskDisplay].
-DeskDisplay deskDisplayOf(Display d) {
-  final origin = d.visiblePosition ?? Offset.zero;
-  final size = d.visibleSize ?? d.size;
-  final key = d.id.isNotEmpty
-      ? d.id
-      : '${d.name ?? ''}@${d.size.width.round()}x${d.size.height.round()}+${origin.dx.round()},${origin.dy.round()}';
-  return DeskDisplay(key: key, work: origin & size, scale: (d.scaleFactor ?? 1).toDouble());
+/// A display as a [DeskDisplay]. The key is its [name], [size] and where its [work] area starts:
+/// the systems' display ids hold only while the process runs.
+DeskDisplay deskDisplayFrom({String? name, required Size size, required Rect work, double scale = 1}) => DeskDisplay(
+  key: '${name ?? ''}@${size.width.round()}x${size.height.round()}+${work.left.round()},${work.top.round()}',
+  work: work,
+  scale: scale,
+);
+
+/// What placing and keeping the window need of it and of the displays. [NativeDeskPlacement]
+/// is the real one; the tests put in their own.
+abstract interface class DeskPlacement {
+  List<DeskDisplay> displays();
+
+  /// The display the system calls primary, null when it names none.
+  DeskDisplay? primary();
+
+  /// The pointer, in the desktop's logical coordinates.
+  Offset cursor();
+
+  /// The window's frame, in the desktop's logical coordinates.
+  Rect get bounds;
+  set bounds(Rect frame);
+  set minimumSize(Size size);
+  bool get isMaximized;
+  bool get isMinimized;
+  bool get isFullScreen;
+  void maximize();
+  void show();
+
+  /// Calls [changed] whenever the window moves, is resized, maximised or restored.
+  void listen(void Function() changed);
+
+  /// Calls [run] once the window is on screen: now, if it is already.
+  void whenShown(void Function() run);
 }
+
+/// The app's window and the system's displays, through nativeapi.
+class NativeDeskPlacement implements DeskPlacement {
+  NativeDeskPlacement(this._window);
+
+  final Window _window;
+
+  static DeskDisplay _of(Display d) {
+    final work = d.workArea.toRect();
+    return deskDisplayFrom(name: d.name, size: d.size.toSize(), work: work, scale: d.scaleFactor);
+  }
+
+  @override
+  List<DeskDisplay> displays() => DisplayManager.instance.getAll().map(_of).toList();
+
+  @override
+  DeskDisplay? primary() => switch (DisplayManager.instance.getPrimary()) {
+    final d? => _of(d),
+    null => null,
+  };
+
+  @override
+  Offset cursor() => DisplayManager.instance.getCursorPosition().toOffset();
+
+  @override
+  Rect get bounds => _window.bounds.toRect();
+
+  @override
+  set bounds(Rect frame) => _window.bounds = frame.toNative();
+
+  @override
+  set minimumSize(Size size) => _window.minimumSize = size.toNative();
+
+  @override
+  bool get isMaximized => _window.isMaximized;
+
+  @override
+  bool get isMinimized => _window.isMinimized;
+
+  @override
+  bool get isFullScreen => _window.isFullScreen;
+
+  @override
+  void maximize() => _window.maximize();
+
+  @override
+  void show() => _window.show();
+
+  @override
+  void listen(void Function() changed) => _window.addListener((e) {
+    if (e is WindowMovedEvent || e is WindowResizedEvent || e is WindowMaximizedEvent || e is WindowRestoredEvent) changed();
+  });
+
+  @override
+  void whenShown(void Function() run) {
+    if (_window.isVisible) return run();
+    // No event says the window was mapped; the first one after it (its focus, move or resize) does.
+    ListenerId? id;
+    id = _window.addListener((_) {
+      if (id == null || !_window.isVisible) return;
+      _window.removeListener(id!);
+      id = null;
+      run();
+    });
+  }
+}
+
+/// The real [DeskPlacement], null without a native window.
+DeskPlacement? _nativePlacement() => switch (deskAppWindow()) {
+  final w? => NativeDeskPlacement(w),
+  null => null,
+};
 
 /// Places the window by [windowStart] and keeps where it goes ([DeskWindowKeeper]). Linux and
 /// macOS only (Windows' runner does both); null elsewhere. [store] null (the mock build) places
 /// by the first-start rule and keeps nothing. Never throws: a window that cannot be placed
 /// opens where the runner put it. On macOS it shows the window, which the runner kept hidden.
-Future<DeskWindowKeeper?> placeDeskWindow(DeskStore? store) async {
+/// [via] is the window and displays, by default the real ones.
+Future<DeskWindowKeeper?> placeDeskWindow(DeskStore? store, {DeskPlacement? via}) async {
   if (kIsWeb || !(Platform.isLinux || Platform.isMacOS)) return null;
   DeskWindowKeeper? keeper;
+  DeskPlacement? place;
   try {
-    await windowManager.ensureInitialized();
-    final displays = (await screenRetriever.getAllDisplays()).map(deskDisplayOf).toList();
-    final cursor = await screenRetriever.getCursorScreenPoint();
-    final openOn =
-        displays.where((d) => d.work.contains(cursor)).firstOrNull ?? deskDisplayOf(await screenRetriever.getPrimaryDisplay());
+    place = via ?? _nativePlacement();
+    if (place == null) throw StateError('no window');
+    final displays = place.displays();
+    final cursor = place.cursor();
+    final openOn = displays.where((d) => d.work.contains(cursor)).firstOrNull ?? place.primary() ?? displays.firstOrNull;
+    if (openOn == null) throw StateError('no display');
     var memory = WindowMemory.empty;
     if (store != null) {
       try {
@@ -261,24 +363,31 @@ Future<DeskWindowKeeper?> placeDeskWindow(DeskStore? store) async {
     final start = windowStart(displays: displays.isEmpty ? [openOn] : displays, openOn: openOn, memory: memory);
     String wh(Size s) => '${s.width.round()}x${s.height.round()}';
     logInfo('desk', 'window ${start.restored ? 'restored' : 'first start'}: ${wh(start.frame.size)} on ${wh(start.display.work.size)} x${start.display.scale}');
-    await windowManager.setMinimumSize(deskWindowMinOn(start.display));
-    await windowManager.setBounds(start.frame);
-    if (start.maximized) await windowManager.maximize();
-    if (store != null) keeper = DeskWindowKeeper(store, memory)..listen();
+    place.minimumSize = deskWindowMinOn(start.display);
+    place.bounds = start.frame;
+    if (start.maximized) {
+      place.maximize();
+    } else if (Platform.isLinux) {
+      // GTK forgets the position of a window not yet shown once its size is set (nativeapi sets
+      // both), so it would open in the corner: placed again once it shows.
+      final again = place;
+      again.whenShown(() => again.bounds = start.frame);
+    }
+    if (store != null) keeper = DeskWindowKeeper(store, memory, place)..listen();
   } on Object catch (e, stack) {
     logError('desk', 'window not placed: ${e.runtimeType}', stack);
   } finally {
-    if (Platform.isMacOS) await showDeskWindow();
+    if (Platform.isMacOS) showDeskWindow(via: place);
   }
   return keeper;
 }
 
 /// Shows the window macOS' runner keeps hidden at launch (MainFlutterWindow); also on a start
 /// that failed before the window was placed, so it never stays invisible.
-Future<void> showDeskWindow() async {
+void showDeskWindow({DeskPlacement? via}) {
   if (kIsWeb || !Platform.isMacOS) return;
   try {
-    await windowManager.show();
+    (via ?? _nativePlacement())?.show();
   } on Object catch (e) {
     logWarn('desk', 'window not shown: ${e.runtimeType}');
   }
@@ -286,20 +395,23 @@ Future<void> showDeskWindow() async {
 
 /// Keeps the window's place: [delay] after it stops moving or resizing, and once more when the
 /// app closes ([save]). Only what changed is written.
-class DeskWindowKeeper with WindowListener {
-  DeskWindowKeeper(this._store, this._memory, {this.delay = const Duration(seconds: 1)});
+class DeskWindowKeeper {
+  DeskWindowKeeper(this._store, this._memory, this._place, {this.delay = const Duration(seconds: 1)});
 
   final DeskStore _store;
   WindowMemory _memory;
+  final DeskPlacement _place;
   final Duration delay;
   Timer? _timer;
   Future<void>? _saving;
 
   WindowMemory get memory => _memory;
 
-  void listen() => windowManager.addListener(this);
+  /// Saves [delay] after each move, resize, maximise and restore.
+  void listen() => _place.listen(changed);
 
-  void _later() {
+  /// The window moved or changed size: saved once it stops.
+  void changed() {
     _timer?.cancel();
     _timer = Timer(delay, () => unawaited(save()));
   }
@@ -320,11 +432,10 @@ class DeskWindowKeeper with WindowListener {
   Future<void> _save() async {
     try {
       // Minimised or full screen: nothing to keep from now.
-      if (await windowManager.isMinimized() || await windowManager.isFullScreen()) return;
-      final maximized = await windowManager.isMaximized();
-      final displays = (await screenRetriever.getAllDisplays()).map(deskDisplayOf).toList();
-      final bounds = await windowManager.getBounds();
-      final display = displayOf(bounds, displays);
+      if (_place.isMinimized || _place.isFullScreen) return;
+      final maximized = _place.isMaximized;
+      final bounds = _place.bounds;
+      final display = displayOf(bounds, _place.displays());
       if (display == null) return;
       // Maximised: the frame under it stays as saved (or the first-start one).
       final frame = maximized ? (_memory.displays[display.key]?.frame ?? firstStartFrame(display)) : bounds;
@@ -336,22 +447,4 @@ class DeskWindowKeeper with WindowListener {
       logWarn('desk', 'window place not saved: ${e.runtimeType}');
     }
   }
-
-  @override
-  void onWindowResize() => _later();
-
-  @override
-  void onWindowResized() => _later();
-
-  @override
-  void onWindowMove() => _later();
-
-  @override
-  void onWindowMoved() => _later();
-
-  @override
-  void onWindowMaximize() => _later();
-
-  @override
-  void onWindowUnmaximize() => _later();
 }

@@ -91,7 +91,7 @@
   "@deskTxStatusWaitingSender": {
     "description": "Status of an incoming payment that waits for the sender to finalize it. Narrow status column."
   },
-  "deskTxStatusSenderPosted": "Sender reports posted",
+  "deskTxStatusSenderPosted": "Sender says posted",
   "@deskTxStatusSenderPosted": {
     "description": "Status of an incoming Epicbox payment whose sender reports that it posted the transaction. The sender's word only: never say received or paid before the blockchain confirms it. Narrow status column."
   },
@@ -268,7 +268,7 @@
   "@deskTxNowWaitingSender": {
     "description": "Status line on the transaction detail: an incoming payment this wallet signed and sent back."
   },
-  "deskTxNowSenderPosted": "The sender reports it posted this payment. It completes when the network confirms it.",
+  "deskTxNowSenderPosted": "The sender says it posted this payment. It completes when the network confirms it.",
   "@deskTxNowSenderPosted": {
     "description": "Status line on the transaction detail: an incoming payment this wallet signed and sent back, whose sender reports that it posted it. The blockchain decides."
   },

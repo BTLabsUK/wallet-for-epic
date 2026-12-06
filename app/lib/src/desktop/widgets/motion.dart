@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui/steady_selection.dart' show SteadySelection;
 import '../theme/tokens.dart';
 
 /// Shows [child] when [open]; animates height and opacity together, symmetrically.
@@ -114,7 +115,7 @@ class _ExpandFadeState extends State<ExpandFade> with SingleTickerProviderStateM
         child: FadeTransition(
           opacity: _fade,
           child: widget.open && registrar != null
-              ? SelectionContainer(registrar: registrar, delegate: _selection, child: widget.child)
+              ? SelectionContainer(registrar: registrar, delegate: _selection, child: SteadySelection(child: widget.child))
               : SelectionContainer.disabled(child: widget.child),
         ),
       ),

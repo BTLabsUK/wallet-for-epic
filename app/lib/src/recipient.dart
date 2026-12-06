@@ -20,23 +20,17 @@ class Recipient {
 
 /// Reads a bare epicbox address, `epicbox://<address>`, an onion address in any of its forms,
 /// or an `http(s)://` wallet URL from typed, pasted or scanned text. Removes whitespace, which
-/// QR codes and chat apps sometimes add. An onion (with or without `.onion`, with
+/// QR codes and chat apps sometimes add, and what a chat put around an address
+/// ([unwrapAddress]). An onion (with or without `.onion`, with
 /// `http://`, a port, a trailing slash, in upper case) comes back as `<56 characters>.onion`
 /// in lower case, the one form the app shows. An epic1 link or bare epic1 address
 /// ([epic1Shaped]) is [RecipientKind.epic1], as typed. Does not validate; see [checkRecipient].
 Recipient parseRecipient(String text) {
-  var clean = text.replaceAll(RegExp(r'\s'), '');
-  // A chat or web page may put `https://` before an epic1 link: read the link itself.
-  clean = epic1Unwrap(clean);
+  final clean = unwrapAddress(text.replaceAll(RegExp(r'\s'), ''));
   final lower = clean.toLowerCase();
   // Before the URL check: `http://<onion>` goes over Tor, not HTTP.
   if (onionAddressFormat(clean)) {
     return Recipient(RecipientKind.tor, onionHost(clean));
-  }
-  // A chat app auto-links a pasted Epicbox address: `https://<address>@<relay>/`.
-  final linked = _linkedEpicbox.firstMatch(clean);
-  if (linked != null) {
-    return Recipient(RecipientKind.epicbox, '${linked.group(1)}@${linked.group(2)}');
   }
   if (lower.startsWith('http://') || lower.startsWith('https://')) {
     return Recipient(RecipientKind.http, clean);
@@ -52,38 +46,44 @@ Recipient parseRecipient(String text) {
 /// Whether [text] has the shape of an epic1 link (`epic:epic1…`, `epic://epic1…`) or a bare
 /// epic1 address (`epic1…`); `tepic1` on the test network. LEPIC's `readLink` is the real check.
 bool epic1Shaped(String text) {
-  final t = epic1Unwrap(text.trim()).toLowerCase();
+  final t = unwrapAddress(text.trim()).toLowerCase();
   return _epic1Link.hasMatch(t) || _epic1Bare.hasMatch(t);
 }
 
 final RegExp _epic1Link = RegExp(r'^epic:(//)?t?epic1');
 final RegExp _epic1Bare = RegExp(r'^t?epic1[0-9a-z]{20,}');
 
-final RegExp _httpPrefix = RegExp(r'^https?://', caseSensitive: false);
-final RegExp _epic1BareOnly = RegExp(r'^t?epic1[0-9a-z]+/?$');
+final RegExp _webPrefix = RegExp(r'^https?://', caseSensitive: false);
 
-/// Removes a leading `http://` or `https://` (any case) that a chat or web page put before an
-/// epic1 link, only when an `epic:` link follows or the rest is a bare epic1 address (letters
-/// and digits, at most one trailing `/`). A host such as `https://epic1.example.com`, with a
-/// dot, a port or a path, stays an HTTP address. Anything else comes back as it is.
-String epic1Unwrap(String text) {
-  final m = _httpPrefix.firstMatch(text);
-  if (m == null) return text;
-  final rest = text.substring(m.end);
-  final low = rest.toLowerCase();
-  if (_epic1Link.hasMatch(low) || (_epic1BareOnly.hasMatch(low) && _epic1Bare.hasMatch(low))) {
-    return rest;
-  }
-  return text;
+/// An address that is one word, with at most a `/` after it: an Epicbox address (a key of 40
+/// or more base58 characters, then `@<relay>[:port]` when it names one) or a bare epic1
+/// address. It has a user part or no dot, so it is never a web address.
+final RegExp _wordAddress = RegExp(
+  r'^([1-9A-HJ-NP-Za-km-z]{40,}(?:@[^@/?#]+)?|t?epic1[0-9a-z]{20,}|T?EPIC1[0-9A-Z]{20,})/?$',
+);
+
+/// A link of the app's own (`epic:`, `epiccash:`, `epicbox://`); `epic:` and up to five digits
+/// is a host named epic and its port.
+final RegExp _ownLink = RegExp(r'^(epic|epiccash|epicbox):(?!\d{1,5}([/?#]|$))', caseSensitive: false);
+
+/// [text] without what a chat app or a web page put around an address: a leading `http://`
+/// or `https://` (any case) and the `/` after it. The one place that does this, for every
+/// address form: only when what follows is an Epicbox address, a bare epic1 address
+/// ([_wordAddress]) or a link of the app's own ([_ownLink]). A web address
+/// (`https://host:<port>`, `https://epic1.example.com`) and anything else come back as they are.
+String unwrapAddress(String text) {
+  final rest = text.replaceFirst(_webPrefix, '');
+  final word = _wordAddress.firstMatch(rest);
+  if (word != null) return word.group(1)!;
+  if (rest.length == text.length || !_ownLink.hasMatch(rest)) return text;
+  return rest.endsWith('/') ? rest.substring(0, rest.length - 1) : rest;
 }
 
 /// [text] as the `epic:` link LEPIC reads: a bare epic1 address (`epic1…`, any case) gets the
-/// scheme (and loses the one `/` a web page may leave) and is paid as a link without an
-/// amount; anything else comes back unwrapped.
+/// scheme and is paid as a link without an amount; anything else comes back unwrapped.
 String epic1AsLink(String text) {
-  final t = epic1Unwrap(text.trim());
-  if (!_epic1Bare.hasMatch(t.toLowerCase())) return t;
-  return 'epic:${t.endsWith('/') ? t.substring(0, t.length - 1) : t}';
+  final t = unwrapAddress(text.trim());
+  return _epic1Bare.hasMatch(t.toLowerCase()) ? 'epic:$t' : t;
 }
 
 /// The bare epic1 address in [text] (a link or an address), for a short form beside a method
@@ -100,13 +100,6 @@ bool epic1LinkShaped(String text, {String? network}) {
   final test = t.startsWith(RegExp(r'epic:(//)?tepic1'));
   return network == 'mainnet' ? !test : test;
 }
-
-/// `http(s)://<epicbox key>@<relay domain>` with at most a `/`: no path, query or port, so a
-/// real wallet URL never matches. The key is 40 or more base58 characters; the host a name
-/// ending in a letter label (an IP address is never a relay).
-final RegExp _linkedEpicbox = RegExp(
-  r'^[hH][tT][tT][pP][sS]?://([1-9A-HJ-NP-Za-km-z]{40,})@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z][A-Za-z0-9-]*)/?$',
-);
 
 final RegExp _epicboxShape = RegExp(
   r'^[1-9A-HJ-NP-Za-km-z]{40,}(?:@[^@\s]+)?$',

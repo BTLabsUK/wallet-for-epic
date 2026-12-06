@@ -20,7 +20,6 @@
   "deskInvPayWaiting": "Zu zahlen",
   "deskInvPayNotDelivered": "Nicht zugestellt",
   "deskInvPayDelivered": "Wartet auf Übertragung",
-  "deskInvPayPosted": "Von {name} übertragen",
   "deskInvPayWithdrawnAfterPay": "Nach Zahlung zurückgezogen",
   "deskInvPayPastTtl": "Nicht in der Blockchain",
   "deskInvPayCancelled": "Storniert",
@@ -31,5 +30,6 @@
   "deskInvAdvanced": "Adresse und Ablauf",
   "deskInvFailed": "Das hat nicht funktioniert. Es wurde nichts geändert; versuchen Sie es erneut.",
   "deskInvHowItWorks": "So funktionieren Rechnungen",
-  "deskInvPayStalled": "Hängt fest"
+  "deskInvPayStalled": "Hängt fest",
+  "deskInvPaySaysPosted": "Laut {name} übertragen"
 }

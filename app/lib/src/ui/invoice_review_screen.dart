@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_log.dart';
+import '../cancel_final.dart' show cancelFinal, cancelledMayComplete;
 import '../contacts.dart' show contactsProvider;
 import '../errors.dart';
 import '../l10n.dart';
@@ -1032,7 +1033,7 @@ class _Checks extends ConsumerWidget {
         },
         if (!epicbox)
           const SizedBox.shrink()
-        else if (listener.connected)
+        else if (listener.shownConnected)
           check(l.invoicesCheckEpicbox, ok, l.invoicesEpicboxOk)
         else
           check(
@@ -1049,8 +1050,10 @@ class _Checks extends ConsumerWidget {
 const Key paidShowAnswerKey = ValueKey('paid-show-answer');
 
 /// A paid request for anyone (a QR code or a file) that waits for whoever asked: they scan or
-/// open the answer and post the payment, and nothing can deliver it for them. Shows the answer
-/// again while the payment waits; Cancel comes once the request's time runs out.
+/// open the answer and post the payment, and nothing can deliver it for them. The first line
+/// follows the payment as the desktop's Invoice block does: waiting for the requester to post
+/// it, then the requester's word that it did. Shows the answer again while the payment waits;
+/// the page's Cancel payment is there all along.
 class _RequestAnswerBlock extends ConsumerWidget {
   const _RequestAnswerBlock({required this.tx, required this.slateId});
 
@@ -1062,13 +1065,17 @@ class _RequestAnswerBlock extends ConsumerWidget {
     final l = context.l10n;
     final theme = Theme.of(context);
     final answer = ref.watch(requestAnswerProvider(slateId)).value;
+    final paid = ref.watch(paidInvoiceProvider(slateId)).value;
+    // Whoever asked has no name here: the unknown requester, as on the desktop.
+    final who = invoiceSenderName(l, ref.watch(pairingsProvider).value ?? const [], ref.watch(contactsProvider).value ?? const [], paid?.pairingId);
     return Padding(
       padding: const EdgeInsets.fromLTRB(Kit.gutter, 16, Kit.gutter, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ProtocolSectionHead(l.invoiceDetailsSection),
-          Text(l.qrStatusPaidShowing),
+          // The requester's word that it posted, not the chain's: the page's status says that.
+          Text(paid?.status == InvoiceStatus.posted ? l.invoiceDetailsPosted(who) : l.invoiceDetailsReplied(who)),
           const SizedBox(height: 8),
           Text(l.reqAnswerWaitingHelp, style: theme.textTheme.bodySmall),
           if (answer != null)
@@ -1103,16 +1110,12 @@ Future<PaidInvoice> resendInvoiceReply(WidgetRef ref, String slateId) async {
 }
 
 /// The invoice part of a payment's details, when the payment paid one: the service by its
-/// label, its message, and what the service reports. A withdrawal after payment shows a
-/// warning with [onCancel], which confirms before it cancels. Nothing when [tx] paid no
-/// invoice or the wallet has no invoices.
+/// label, its message, and what the service reports, as its word. Cancel is the page's, never
+/// the block's. Nothing when [tx] paid no invoice or the wallet has no invoices.
 class PaidInvoiceBlock extends ConsumerStatefulWidget {
-  const PaidInvoiceBlock({super.key, required this.tx, this.onCancel});
+  const PaidInvoiceBlock({super.key, required this.tx});
 
   final TxEntry tx;
-
-  /// The details screen's cancel, which asks the user first. Null while it is busy.
-  final VoidCallback? onCancel;
 
   @override
   ConsumerState<PaidInvoiceBlock> createState() => _PaidInvoiceBlockState();
@@ -1163,12 +1166,8 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
     final l = context.l10n;
     final theme = Theme.of(context);
     final t = context.tokens;
-    final service = invoiceSenderName(
-      l,
-      ref.watch(pairingsProvider).value ?? const [],
-      ref.watch(contactsProvider).value ?? const [],
-      paid.pairingId,
-    );
+    final named = invoicePairingName(ref.watch(pairingsProvider).value ?? const [], ref.watch(contactsProvider).value ?? const [], paid.pairingId);
+    final service = named ?? l.invoiceUnknownRequester;
     final message = invoiceMessageLine(paid.message);
     final tip = ref.watch(homeProvider).value?.summary.lastConfirmedHeight;
 
@@ -1179,9 +1178,21 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
     // A paired contact's request: the states in the contact's own words.
     final paired = paid.pairingId != null;
     final age = now.difference(DateTime.fromMillisecondsSinceEpoch(widget.tx.createdAtUnix * 1000));
+    // Cancelled, for any reason: the wallet waits for nothing. Its coins still unspent, the
+    // requester can still post it; the desktop's block says the same (cancel_final.dart).
+    final cancelled = widget.tx.status == TxStatus.cancelled;
+    final cancelOpen = cancelled &&
+        cancelledMayComplete(widget.tx) &&
+        switch (ref.watch(walletOutputsProvider).value) {
+          final outputs? => !cancelFinal(widget.tx, outputs),
+          null => false,
+        };
     final Widget? pairedState = !paired
         ? null
         : switch (paid.status) {
+            InvoiceStatus.withdrawn when cancelled =>
+              PairEdgeNotice(tone: BadgeTone.info, title: l.reqWithdrewTitle(service), body: l.reqWithdrewBody),
+            _ when cancelled => null,
             InvoiceStatus.replied when invoicePaymentStalled(widget.tx, now) || age > const Duration(hours: 2) && txConfirmations(widget.tx, tip) == null =>
               PairEdgeNotice(
                 tone: BadgeTone.warn,
@@ -1191,8 +1202,6 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
               ),
             InvoiceStatus.replyFailed when age > const Duration(hours: 24) =>
               PairEdgeNotice(tone: BadgeTone.warn, title: l.reqUnreachableTitle(service), body: l.reqUnreachableBody),
-            InvoiceStatus.withdrawn when widget.tx.status == TxStatus.cancelled =>
-              PairEdgeNotice(tone: BadgeTone.info, title: l.reqWithdrewTitle(service), body: l.reqWithdrewBody),
             _ => null,
           };
     // Confirmed on the network: done, whatever the contact last reported.
@@ -1205,7 +1214,17 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
               Expanded(child: Text(l.invoiceDetailsConfirmed(service))),
             ],
           )
-        : pairedState ?? switch (paid.status) {
+        // In a block, short of its confirmations: the confirming words the page's status uses.
+        : widget.tx.blockHeight != null
+        ? Text(l.txStatusConfirming(txConfirmations(widget.tx, tip) ?? 0, confirmationsTargetOf(ref)))
+        // This wallet saw the node take it, no block yet: on the network, whatever the service
+        // reported.
+        : widget.tx.status == TxStatus.awaitingConfirmation
+        ? Text(l.invoiceDetailsOnNetwork(service))
+        : pairedState ??
+            (cancelled
+                ? Text(cancelOpen ? l.cancelStoppedWaitingText : l.deskInvPayCancelled)
+                : switch (paid.status) {
       // Still not on the network a while after paying, though the wallet sent the reply again
       // by itself (stall_retry.dart): Stalled, with Send again.
       InvoiceStatus.replied when invoicePaymentStalled(widget.tx, now) => warning(
@@ -1217,7 +1236,7 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
         ),
       ),
       // Still waiting: the service may never have got the reply. Send again
-      // delivers the stored one; Cancel comes once the payment's time runs out.
+      // delivers the stored one; the page's Cancel is there all along.
       InvoiceStatus.replied
           when widget.tx.status == TxStatus.awaitingRecipient =>
         Column(
@@ -1225,7 +1244,7 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
           children: [
             Text(l.invoiceDetailsReplied(service)),
             const SizedBox(height: 8),
-            Text(l.invoiceDetailsRepliedHelp(service), style: theme.textTheme.bodySmall),
+            Text(l.invoiceDetailsResendHelp(service), style: theme.textTheme.bodySmall),
             Align(
               alignment: AlignmentDirectional.centerEnd,
               child: TextButton.icon(
@@ -1237,7 +1256,9 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
           ],
         ),
       InvoiceStatus.replied => Text(l.invoiceDetailsReplied(service)),
-      // The service's word, not the chain's: plain, as a reply is, until the chain confirms it.
+      // The service's word, not the chain's: it never hides that the network still lacks the
+      // payment a while after paying.
+      InvoiceStatus.posted when invoicePaymentStalled(widget.tx, now) => warning(l.invoiceDetailsPostedStalled(service), null),
       InvoiceStatus.posted => Text(l.invoiceDetailsPosted(service)),
       InvoiceStatus.replyFailed => warning(
         l.invoiceDetailsReplyFailed(service),
@@ -1247,23 +1268,8 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
           onPressed: _busy ? null : () => _retry(paid, service),
         ),
       ),
-      InvoiceStatus.withdrawn => warning(
-        l.invoiceDetailsWithdrawn(service),
-        widget.tx.cancellable && widget.onCancel != null
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  // Cancel payment looks the same everywhere: the outlined risk style.
-                  DangerButton.icon(
-                    icon: const Icon(Icons.cancel_outlined),
-                    label: Text(l.txDetailsCancelPayment),
-                    onPressed: widget.onCancel,
-                  ),
-                ],
-              )
-            : null,
-      ),
-    };
+      InvoiceStatus.withdrawn => warning(l.invoiceDetailsWithdrawn(service), null),
+    });
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(Kit.gutter, 16, Kit.gutter, 0),
@@ -1271,14 +1277,16 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ProtocolSectionHead(l.invoiceDetailsSection),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              l.invoiceDetailsService,
-              style: theme.textTheme.labelLarge,
+          // With no name, no Billed by row: the sentences below name the unknown requester.
+          if (named != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(
+                l.invoiceDetailsService,
+                style: theme.textTheme.labelLarge,
+              ),
+              subtitle: Text(service),
             ),
-            subtitle: Text(service),
-          ),
           if (message != null)
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -1298,7 +1306,7 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
           // A paired contact's request: where the payment is on its way.
           if (paid.pairingId != null) ...[
             const SizedBox(height: 12),
-            if (paid.status == InvoiceStatus.replied && txConfirmations(widget.tx, tip) == null) ...[
+            if (paid.status == InvoiceStatus.replied && !cancelled && txConfirmations(widget.tx, tip) == null) ...[
               PairEdgeNotice(
                 tone: BadgeTone.info,
                 title: l.reqPaidWaiting(service),
@@ -1334,7 +1342,9 @@ class RequestTimeline extends StatelessWidget {
     final l = context.l10n;
     final delivered = paid.status != InvoiceStatus.replyFailed;
     final confirmations = txConfirmations(tx, tip);
-    final posted = paid.status == InvoiceStatus.posted || confirmations != null;
+    // Posted only as the core recorded it; the contact's own report is its word on the step.
+    final posted = tx.status == TxStatus.awaitingConfirmation || tx.status == TxStatus.confirmed || confirmations != null;
+    final saysPosted = !posted && paid.status == InvoiceStatus.posted;
     final confirmed = confirmations != null && confirmations >= target;
     return StatusTimeline(
       steps: [
@@ -1347,6 +1357,7 @@ class RequestTimeline extends StatelessWidget {
         TimelineStep(
           l.reqTlPosted(name),
           posted ? TimelineState.done : (delivered ? TimelineState.current : TimelineState.todo),
+          detail: saysPosted ? l.deskInvPaySaysPosted(name) : null,
         ),
         if (confirmed)
           TimelineStep(l.reqTlConfirmed, TimelineState.done)

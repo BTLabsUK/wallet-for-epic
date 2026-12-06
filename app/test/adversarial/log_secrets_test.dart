@@ -167,21 +167,24 @@ void main() {
       expect(text, isNot(contains('hunter2hunter2')));
     });
 
-    test('a_report_drops_full_details_unless_the_user_includes_them', () async {
+    // The owner's decision of 2026-12-04: a report shortens addresses and buckets amounts whether or
+    // not the user ticks full details; full details only swaps the ring for the app's own log.
+    test('a_report_never_carries_a_whole_address_or_an_amount', () async {
       final log = 'WARN dart.send: to $_address@epicbox.example failed for 3 EPIC, slate ${_slateId.substring(0, 8)}…\n';
       const facts = FeedbackDetails(appVersion: '1', platform: 'linux', network: 'mainnet', node: 'n', relay: 'r', sync: 's');
       String report({required bool full}) =>
           buildFeedbackReport(message: 'm', details: facts, log: log, at: DateTime(2026), fullDetails: full).text;
-      final redacted = report(full: false);
-      expect(redacted, isNot(contains(_address)));
-      expect(redacted, isNot(contains('esWWbP')));
-      expect(redacted, isNot(contains('3 EPIC')));
-      expect(redacted, contains('[<10 EPIC]'));
-      final full = report(full: true);
-      expect(full, contains(_address));
-      expect(full, contains('3 EPIC'));
-      expect(full, contains('log details'));
-      expect(cleanForReport('pin=482913 ${_words.join(' ')}', fullDetails: true), isNot(contains('482913')));
+      for (final full in [false, true]) {
+        final out = report(full: full);
+        expect(out, isNot(contains(_address)), reason: 'full $full');
+        expect(out, contains('esWWbP…K3oa@epicbox.example'), reason: 'full $full');
+        expect(out, isNot(contains('3 EPIC')), reason: 'full $full');
+        expect(out, contains('[<10 EPIC]'), reason: 'full $full');
+      }
+      expect(report(full: true), contains('log details'));
+      final words = cleanForReport('pin=482913 ${_words.join(' ')}');
+      expect(words, isNot(contains('482913')));
+      expect(_leaked(words), 0);
     });
 
     test('no_log_call_interpolates_an_address_an_amount_a_slate_or_a_secret', () {

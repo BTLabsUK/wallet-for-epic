@@ -64,7 +64,7 @@
   "phoneSettingsAdvancedLine": "Outputs, technische Details, Coin-Auswahl",
   "phoneSettingsAdvOutputsLine": "Die Coins, aus denen das Guthaben besteht; aufteilen oder zusammenführen",
   "phoneSettingsAdvTechnicalLine": "Kernel, Slate-ID und Blockhöhe einer Zahlung",
-  "phoneSettingsAdvSendLine": "Wählen, welche Coins eine Zahlung ausgibt",
+  "phoneSettingsAdvSendLine": "Wählen, welche Coins eine Zahlung ausgibt und wie sie übertragen wird",
   "phoneSettingsAdvServersLine": "Hosts, Latenz und Blockhöhe in Serverlisten",
   "phoneSettingsAdvRecheckLine": "Guthaben-Neuprüfung ab einem Block oder Datum starten",
   "phoneSettingsAdvFilesLine": "Zahlungsdateien zum Sichern oder Öffnen anzeigen",

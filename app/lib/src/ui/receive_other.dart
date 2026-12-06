@@ -79,7 +79,7 @@ class _OtherWaysSheet extends ConsumerWidget {
     final t = context.tokens;
     final torOff =
         !(ref.watch(appSettingsProvider.select((s) => s.value?.payments.linkTor)) ?? PaymentPrefs.defaults.linkTor) ||
-        phoneTorState(ref.watch(phoneTorProvider)) == TorState.off;
+        phoneTorRunState(ref.watch(phoneTorProvider)) == TorState.off;
     return TrustId(
       TrustIds.receiveOtherSheet,
       child: KitSheet(
@@ -255,12 +255,11 @@ class ReceiveTorPage extends ConsumerWidget {
     final payments =
         ref.watch(appSettingsProvider.select((s) => s.value?.payments)) ??
         (ref.watch(phonePaymentsProvider) ? PaymentPrefs.phoneDefaults : PaymentPrefs.defaults);
-    final torState = phoneTorState(ref.watch(phoneTorProvider));
+    final torState = phoneTorRunState(ref.watch(phoneTorProvider));
     final offlineBlock = watchNetBlock(context, ref);
     final offline = offlineBlock.byMode;
     final offlineNote = NetBlockNote(offlineBlock, line: l.receiveLinkOffMode(networkModeName(l, ref.watch(networkModeProvider))));
     final dim = KitType.body.copyWith(color: t.dim);
-    final epic1 = ref.watch(epic1OnProvider);
     final List<Widget> body;
     if (!payments.linkTor) {
       // Link · Tor off: the reason and its Turn on.
@@ -276,26 +275,13 @@ class ReceiveTorPage extends ConsumerWidget {
           onPressed: () => ref.read(appSettingsProvider.notifier).setPayments(payments.withMethod(MethodKind.linkTor, true)),
         ),
       ];
-    } else if (torState == TorState.off) {
-      // No Link · Tor receiving without Tor, and no onion to hand out: Tor never runs in
-      // Offline either.
+    } else if (torState == TorState.off && offline) {
+      // Node only and Kill switch run no Tor, so no onion to hand out. Anywhere else Link · Tor
+      // starts Tor on its own: the address below, with Tor's state.
       body = [
         Text(l.receiveDirectNeedsTor, textAlign: TextAlign.center, style: KitType.body.copyWith(color: t.text)),
-        // The address to share meanwhile: epic1 when it is on, else the legacy Epicbox one.
-        if ((epic1 || payments.epicbox) && !offline) ...[
-          const SizedBox(height: 6),
-          Text(epic1 ? l.receiveDirectMeanwhileEpic1 : l.receiveDirectMeanwhile, textAlign: TextAlign.center, style: KitType.rowSub.copyWith(color: t.dim)),
-        ],
-        if (!offline) ...[
-          const SizedBox(height: 16),
-          KitButton(
-            key: receiveTurnOnTorKey,
-            label: l.torTurnOn,
-            icon: torIcon,
-            onPressed: ref.watch(phoneTorProvider.select((s) => s.changing)) ? null : () => ref.read(phoneTorProvider.notifier).setReceiving(true),
-          ),
-        ],
-        if (offline) ...[const SizedBox(height: 12), offlineNote],
+        const SizedBox(height: 12),
+        offlineNote,
       ];
     } else {
       final onion = ref.watch(phoneTorProvider.select((s) => s.onion));

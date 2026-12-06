@@ -16,6 +16,7 @@ import '../../../l10n.dart' show localClock, localDay;
 import '../../../log.dart';
 import '../../../models.dart' show Chain;
 import '../../../network.dart' show chainFileTag;
+import '../../../price.dart' show csvRatesLoaderProvider;
 import 'prefs.dart';
 import '../../data/files.dart' show deskOpenFolderProvider;
 import '../../data/history_files.dart';
@@ -666,7 +667,8 @@ class _ExportCsvDialogState extends ConsumerState<ExportCsvDialog> {
       _failed = null;
     });
     try {
-      final text = await ref.read(deskApiProvider).exportHistoryCsv(from: days.from, to: days.to);
+      final rates = await ref.read(csvRatesLoaderProvider)();
+      final text = await ref.read(deskApiProvider).exportHistoryCsv(from: days.from, to: days.to, rates: rates);
       final path = await ref.read(deskHistoryFilesProvider).save(name: _name, bytes: utf8.encode(text), title: l.deskSetBackupSaveCsvDialogTitle);
       if (path != null && mounted) setState(() => _saved = (path: path, count: count));
     } on Object catch (e) {

@@ -5,7 +5,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' show NumberFormat;
 
 import '../address_format.dart' show displayCase;
 import '../address_format.dart' as address_format show shortAddress;
@@ -22,6 +21,8 @@ import '../network_gate.dart' show NetGate;
 import '../phrase_clipboard.dart' show copySecretToClipboard;
 import '../pairing_providers.dart' show pairingNameProvider, pairingSlateProvider, pairingSupportedProvider;
 import '../price.dart';
+import '../rates/money_format.dart';
+import '../rates/rates_models.dart' show Currency;
 import '../providers.dart';
 import '../settings.dart';
 import '../stall_retry.dart';
@@ -406,60 +407,45 @@ String shortAddress(String address, {String? ownServer, bool relay = true}) {
 /// `2,500,000`, with [l]'s thousands separator.
 String groupDigits(AppLocalizations l, Object number) => localInt(l, number);
 
-/// The display settings every amount depends on: hidden or not, and the fiat price.
-({bool hidden, double? price, String currency}) amountDisplay(WidgetRef ref) {
+/// The display settings every amount depends on: hidden or not, the fiat price and the currency.
+({bool hidden, double? price, Currency currency}) amountDisplay(WidgetRef ref) {
   final settings = ref.watch(appSettingsProvider).value ?? const AppSettings();
   return (
     hidden: settings.hideBalances,
     // Price is off in Node only and Kill switch: the figure is hidden, never a stale one.
     price: settings.showFiat && !ref.watch(networkModeProvider).restricted ? ref.watch(priceProvider).value : null,
-    currency: settings.fiatCurrency,
+    currency: ref.watch(displayCurrencyProvider),
   );
 }
 
-/// `≈ 1.23 USD` for [atomic], or null when there is no price or amounts are hidden.
+/// `≈ $1.23` for [atomic], or null when there is no price or amounts are hidden.
 ///
 /// With [short], as beside a balance or in a row, a value of 1,000 or more shows no cents:
-/// [fiatText] rounds to cents, then the cents are dropped (`≈ 8,820,000 USD`), so 999.995
-/// shows as `1,000`. It is an estimate either way.
+/// the value is rounded to the currency's decimals first, so 999.995 shows as `1,000`. It is an
+/// estimate either way.
 String? approxFiat(
   AppLocalizations l,
   BigInt atomic,
-  ({bool hidden, double? price, String currency}) display, {
+  ({bool hidden, double? price, Currency currency}) display, {
   bool short = false,
 }) {
   final price = display.price;
   if (price == null || display.hidden) return null;
-  var text = fiatText(atomic, price, display.currency);
-  if (short) {
-    final dot = text.indexOf('.');
-    if (dot >= 0 && text.substring(0, dot).contains(',')) {
-      text = text.substring(0, dot) + text.substring(text.indexOf(noBreakSpace, dot));
-    }
-  }
-  return approxText(localDigits(l, text));
+  return approxText(localDigits(l, fiatText(atomic, price, display.currency, short: short)));
 }
 
-/// The phone's value of [atomic]: `$1,327.13`, the currency's symbol before the figure (the code
-/// when it has none), with [approx] a leading `≈`. Cents always show. Null when there is no
-/// price or amounts are hidden. Bitcoin keeps its 8 decimals and its code.
+/// The value of [atomic] in the shown currency: `$1,327.13`, `1,327.13 CHF` (the currency's sign
+/// before the figure, its code after it when it has none), with [approx] a leading `≈`. The
+/// currency's own decimals. Null when there is no price or amounts are hidden.
 String? phoneFiat(
   AppLocalizations l,
   BigInt atomic,
-  ({bool hidden, double? price, String currency}) display, {
+  ({bool hidden, double? price, Currency currency}) display, {
   bool approx = false,
 }) {
   final price = display.price;
   if (price == null || display.hidden) return null;
-  final code = display.currency.toUpperCase();
-  final value = (atomic / atomicPerEpic * price).abs();
-  final String text;
-  if (code == 'BTC') {
-    text = fiatText(atomic, price, code);
-  } else {
-    text = NumberFormat.simpleCurrency(locale: 'en', name: code, decimalDigits: 2).format(value).replaceAll('\u00a0', noBreakSpace);
-  }
-  final figure = localDigits(l, text);
+  final figure = localDigits(l, MoneyFormat.amount(display.currency, (atomic / atomicPerEpic * price).abs()));
   return approx ? approxText(figure) : figure;
 }
 
@@ -757,11 +743,15 @@ String txStatusLabel(
   TxPhase.waitingRecipient when tx.undelivered => l.txStatusNotDelivered,
   TxPhase.waitingRecipient when now != null && invoicePaymentStalled(tx, now) =>
     l.txStatusStalled,
+  // The requester's word, not the network's: the payment moves on only when this wallet sees it.
+  TxPhase.waitingRecipient when tx.issuerPosted => l.txStatusRequesterPosted,
   // Through a paired contact's mailbox, unanswered for a day or gone from the relay after
   // seven: the stage, not the name (trust policy).
   TxPhase.waitingRecipient when pairedWith != null && now != null && _outgoingKind(tx) && mailboxStageWord(l, txSentAt(tx), now) != null =>
     mailboxStageWord(l, txSentAt(tx), now)!,
   TxPhase.waitingRecipient when pairedWith != null => l.txStatusWaitingFor(pairedWith),
+  // An invoice this wallet paid: it answered, and the requester posts it (the desktop's word).
+  TxPhase.waitingRecipient when invoiceAnswered(tx) => l.deskInvPayDelivered,
   // Over a stock Epicbox server, a day without an answer: still waiting, and worth a look.
   TxPhase.waitingRecipient when sendUnanswered(tx) => l.mailboxNotAnswered,
   TxPhase.waitingRecipient => l.txStatusWaitingRecipient,
@@ -777,6 +767,8 @@ String txStatusLabel(
   // Finished under Kill switch: a device that is online posts it.
   TxPhase.confirming when isPostElsewhere(tx) => l.txPostElsewhere,
   // Finished, but the node refused it: not on the network until it is posted again.
+  // The node's pool was full: the wallet posts it again by itself.
+  TxPhase.confirming when tx.repostable && nodeBusy(tx.nodePost) => l.txStatusNodeBusy,
   TxPhase.confirming when tx.repostable => l.txStatusNotPosted,
   // Finished moments ago and its post may still be under way: no warning yet.
   TxPhase.confirming when tx.posting => l.postFinishedPosting,
@@ -795,6 +787,8 @@ String txStatusLabel(
     deviceEndingLabel(l, tx.deviceEnding ?? DeviceEnding.releasedHere, tx.deviceName ?? ''),
   TxPhase.cancelled when senderCancelled(tx) => l.txStatusSenderCancelled,
   TxPhase.cancelled when receiverDeclined(tx) => l.txStatusReceiverDeclined,
+  // Its coins went in a payment from another device with this phrase (the desktop's statusOf).
+  TxPhase.cancelled when tx.cancelReason == CancelReason.spentElsewhere => l.txNodeSpentInputs,
   TxPhase.cancelled => l.txStatusCancelled,
   TxPhase.fromBackup => l.txStatusFromBackup,
 };
@@ -998,11 +992,10 @@ List<TimelineStep>? txTimeline(
       _ => null,
     };
   } else {
-    final reported = now != null && senderReportsPosted(tx, now: now);
     steps = [
       (l.txStepArrived, l.txStepArrived, l.txStepArrived),
       (l.txStepSenderFinished, l.txStepSenderFinished, l.txStepSenderFinished),
-      // The sender's wallet posts it; this wallet only hears so from the sender.
+      // The sender's wallet posts it; this wallet knows it only from the chain.
       (l.txStepPosted, l.txStepPosted, l.txStepPosted),
       (l.txStepConfirmed, confirming, l.txStepConfirming),
       (l.txStatusCompleted, l.txStatusCompleted, l.txStatusCompleted),
@@ -1010,7 +1003,7 @@ List<TimelineStep>? txTimeline(
     at = switch (phase) {
       // Its sender cancelled it: no step comes next.
       TxPhase.waitingSender when senderCancelled(tx) => null,
-      TxPhase.waitingSender => reported ? 2 : 1,
+      TxPhase.waitingSender => 1,
       TxPhase.confirming => 3,
       TxPhase.completed => steps.length,
       _ => null,

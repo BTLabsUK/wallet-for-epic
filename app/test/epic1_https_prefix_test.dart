@@ -16,7 +16,7 @@ void main() {
     ('http://epic://$_bare?epicbox=epicbox.example.org', 'epic://$_bare?epicbox=epicbox.example.org'),
     ('HTTPS://EPIC:${_bare.toUpperCase()}?EPICBOX=X', 'EPIC:${_bare.toUpperCase()}?EPICBOX=X'),
     ('https://$_bare', _bare),
-    ('https://$_bare/', '$_bare/'),
+    ('https://$_bare/', _bare),
     ('https://$_tbare', _tbare),
     ('https://epic:$_tbare?epicbox=x', 'epic:$_tbare?epicbox=x'),
     (_link, _link),
@@ -48,7 +48,7 @@ void main() {
     'https://tepic1.example.com',
   ]) {
     test('"$url" is not an epic1 link', () {
-      expect(epic1Unwrap(url), url);
+      expect(unwrapAddress(url), url);
       expect(epic1Shaped(url), isFalse);
       expect(parseRecipient(url).kind, isNot(RecipientKind.epic1));
     });

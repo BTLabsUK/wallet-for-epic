@@ -1,8 +1,9 @@
 import Cocoa
 import FlutterMacOS
-import window_manager
 
 class MainFlutterWindow: NSWindow {
+  private var hiddenAtLaunch = false
+
   override func awakeFromNib() {
     SecureFieldAccessibility.install()
     let flutterViewController = FlutterViewController()
@@ -19,8 +20,12 @@ class MainFlutterWindow: NSWindow {
 
   // Hidden until the app has sized and placed it (lib/src/desktop/app/window_placement.dart
   // shows it), so the window never opens at the default size and then jumps.
+  // Only the first time: the app's own show orders it front again.
   override public func order(_ place: NSWindow.OrderingMode, relativeTo otherWin: Int) {
     super.order(place, relativeTo: otherWin)
-    hiddenWindowAtLaunch()
+    if !hiddenAtLaunch {
+      hiddenAtLaunch = true
+      setIsVisible(false)
+    }
   }
 }

@@ -11,13 +11,16 @@ import 'announcements/announcements_service.dart' show announcementsProvider;
 import 'connection_state.dart';
 import 'l10n.dart';
 import 'node_failover_phone.dart';
-import 'price.dart' show paymentRateFeedProvider, priceProvider;
+import 'price.dart' show paymentRateFeedProvider, priceProvider, priceStateOfProvider;
 import 'relay_switch_providers.dart' show relayDrainWatchProvider, relaySwitchProvider;
 import 'providers.dart';
 import 'restore_scan.dart';
 import 'secret_store.dart' show PlatformBiometricStore;
+import 'presence/app_parts.dart' show PresenceLockCheck, presenceLockCheckProvider;
+import 'presence/background_hold.dart' show backgroundHoldProvider;
+import 'presence/presence.dart' show Presence, presenceProvider;
+import 'presence/receive_watch.dart' show receiveWatchProvider;
 import 'send_wait.dart' show sendWaitProvider;
-import 'settings_file/host_settings.dart' show appConfig;
 import 'settings.dart';
 import 'ui/settings_file_notices.dart';
 import 'ui/common.dart';
@@ -43,7 +46,7 @@ class WalletApp extends ConsumerStatefulWidget {
 class _WalletAppState extends ConsumerState<WalletApp> {
   final _navigator = GlobalKey<NavigatorState>();
 
-  /// When the app last went to the background with a wallet open, until it locks or resumes.
+  /// When the app last left the front with a wallet open, until it locks or returns.
   DateTime? _leftAt;
 
   /// The timeout passed while a scan was running; lock once it ends.
@@ -51,25 +54,30 @@ class _WalletAppState extends ConsumerState<WalletApp> {
 
   /// Runs while the app is away with a wallet open: Android keeps the process, and with it the
   /// session and its listener, so the wallet closes when the auto-lock time passes there. iOS
-  /// suspends it, and the check on resume locks instead.
+  /// suspends it, and the check on return locks instead.
   Timer? _awayTimer;
 
-  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
-    onStateChange: _onLifecycle,
-  );
+  late final PresenceLockCheck _lockHook = ref.read(presenceLockCheckProvider);
 
   @override
   void initState() {
     super.initState();
-    _lifecycle;
+    // Presence is the one lifecycle observer for locking, network and timers (presence.dart):
+    // it tells this when the app leaves the front, asks it for the auto-lock check on return,
+    // and counts finished returns.
+    ref.listenManual(presenceProvider, (_, _) {});
+    ref.listenManual(presenceProvider.select((p) => p.presence == Presence.front), (_, front) {
+      if (!front) _left();
+    });
+    ref.listenManual(presenceProvider.select((p) => p.returned), (_, _) => _returned());
+    _lockHook.check = _lockCheck;
     // Alive for the app's life: it drains the payments address whenever a wallet opens.
     ref.listenManual(paymentsDrainProvider, (_, _) {});
     // Alive for the app's life: a link another app opened is taken from the start, so an invite
     // waits in the invite inbox until a wallet is open (invite_links.dart), and a payment link's
     // wait for the unlock counts from its arrival (linkMaxAge).
     ref.listenManual(incomingLinkProvider, (_, _) {});
-    // Alive for the app's life: a node that read offline is asked again when the network
-    // returns and on resume.
+    // Alive for the app's life: a node that read offline is asked again when presence says so.
     ref.listenManual(nodeRecheckProvider, (_, _) {});
     // Alive for the app's life: a node that stops answering is left for the best working one
     // of the list for this session; the status card names the node in use.
@@ -86,75 +94,71 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     ref.listenManual(announcementsProvider, (_, _) {});
     // Alive for the app's life: gives the shown price to the History CSV's fiat columns (price.dart).
     ref.listenManual(paymentRateFeedProvider, (_, _) {});
-    // Alive for the app's life: a send waiting for its answer keeps the app running in the
-    // background and is collected on return (send_wait.dart). The away auto-lock still locks
-    // on time; it hands the session to the send wait, which collects until the payment ends.
+    // Alive for the app's life: a send waiting for its answer wants the send hold, which keeps
+    // the app running in the background (send_wait.dart).
     ref.listenManual(sendWaitProvider, (_, _) {});
+    // Alive for the app's life: a copied or shared receive address wants the receive hold.
+    ref.listenManual(receiveWatchProvider, (_, _) {});
   }
 
   @override
   void dispose() {
     _awayTimer?.cancel();
-    _lifecycle.dispose();
+    if (_lockHook.check == _lockCheck) _lockHook.check = null;
     super.dispose();
   }
 
-  void _onLifecycle(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.resumed) {
-      logInfo('app', state.name);
+  /// The app left the front (presence `leaving` or `held`).
+  void _left() {
+    logInfo('app', 'left the front');
+    // A download Android's network cut stops meanwhile carries on at the return, and so
+    // does a scan.
+    ref.read(updateProvider.notifier).paused();
+    ref.read(scanProvider.notifier).pause();
+    ref.read(nodeFailoverWatchProvider.notifier).paused();
+    if (ref.exists(priceProvider)) ref.read(priceProvider.notifier).paused();
+    if (_leftAt == null &&
+        ref.read(sessionProvider) != null &&
+        ref.read(autoLockHoldProvider) == 0) {
+      _leftAt = ref.read(clockProvider)();
+      _armAwayTimer();
     }
-    switch (state) {
-      case AppLifecycleState.hidden || AppLifecycleState.paused:
-        // Hidden comes before paused: the first one counts.
-        _hiddenAt ??= ref.read(clockProvider)();
-        // A download Android's network cut stops meanwhile carries on at the return, and so
-        // does a scan.
-        ref.read(updateProvider.notifier).paused();
-        ref.read(scanProvider.notifier).pause();
-        ref.read(nodeFailoverWatchProvider.notifier).paused();
-        ref.read(relaySwitchProvider.notifier).paused();
-        if (ref.exists(priceProvider)) ref.read(priceProvider.notifier).paused();
-        if (_leftAt == null &&
-            ref.read(sessionProvider) != null &&
-            ref.read(autoLockHoldProvider) == 0) {
-          _leftAt = ref.read(clockProvider)();
-          _armAwayTimer();
-        }
-      case AppLifecycleState.resumed:
-        _awayTimer?.cancel();
-        _awayTimer = null;
-        final longAway = _awayLong();
-        // An update that waited for the install permission carries on, lock or no lock.
-        unawaited(ref.read(updateProvider.notifier).resumed());
-        // First: the scan's first request must not go out on a connection the system cut.
-        ref.read(nodeFailoverWatchProvider.notifier).resumed();
-        _resumeScan();
-        ref.read(relaySwitchProvider.notifier).resumed();
-        if (ref.exists(priceProvider)) ref.read(priceProvider.notifier).resumed();
-        if (ref.read(autoLockHoldProvider) > 0) {
-          _leftAt = null;
-          _drainPayments(longAway);
-          return;
-        }
-        if (_timedOut()) {
-          if (ref.read(scanProvider).running) {
-            _lockAfterScan = true;
-          } else {
-            // The unlock that follows checks for an update.
-            _lock();
-          }
-        } else {
-          _drainPayments(longAway);
-          _wakeListener(longAway);
-          // Only after the app was away: a system dialog (inactive) is not an opening.
-          if (_leftAt != null) _checkForUpdate();
-        }
-        _leftAt = null;
-      case AppLifecycleState.inactive || AppLifecycleState.detached:
-        // Inactive covers system dialogs such as the biometric prompt; it is not leaving.
-        break;
+  }
+
+  /// Presence asks on return, after closing a kept session and before it touches the network:
+  /// true when the wallet locked. [away] is presence's count; the auto-lock counts from
+  /// [_leftAt], which a picker or the scanner (the auto-lock hold) never sets.
+  Future<bool> _lockCheck(Duration away) async {
+    _awayTimer?.cancel();
+    _awayTimer = null;
+    if (!mounted) return false;
+    if (ref.read(autoLockHoldProvider) > 0) {
+      _leftAt = null;
+      return false;
     }
+    if (!_timedOut()) return false;
+    if (ref.read(scanProvider).running) {
+      _lockAfterScan = true;
+      return false;
+    }
+    // The unlock that follows checks for an update.
+    return _lock();
+  }
+
+  /// Presence finished a return (lock check, network, delivery wake, node recheck).
+  void _returned() {
+    if (!mounted) return;
+    logInfo('app', 'back in front');
+    // An update that waited for the install permission carries on, lock or no lock.
+    unawaited(ref.read(updateProvider.notifier).resumed());
+    ref.read(nodeFailoverWatchProvider.notifier).resumed();
+    _resumeScan();
+    if (ref.exists(priceProvider)) ref.read(priceProvider.notifier).resumed();
+    // The price's state is read off the clock again: its timer stood still while away.
+    ref.invalidate(priceStateOfProvider);
+    // Only after the app was away with a wallet open: a picker is not an opening.
+    if (_leftAt != null) _checkForUpdate();
+    _leftAt = null;
   }
 
   /// A scan the background paused goes on, with a note: Settings shows a Recheck only as a
@@ -167,36 +171,6 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     ref
         .read(noticeProvider.notifier)
         .show(context.l10n.scanResumedNotice, level: NoticeLevel.info, event: true);
-  }
-
-  /// Payments that reached the payments address while the app was away are finalized on
-  /// return, unless the listener is connected and took them as they came. The provider also
-  /// drains when a wallet opens.
-  void _drainPayments(bool longAway) {
-    if (ref.read(sessionProvider) == null) return;
-    unawaited(ref.read(paymentsDrainProvider.notifier).drainOnResume(afterLongAway: longAway));
-  }
-
-  /// When the app went to the background, until it comes back.
-  DateTime? _hiddenAt;
-
-  /// Whether the app was in the background for `epicbox.resume_reconnect_after_s` or longer;
-  /// reads and clears [_hiddenAt].
-  bool _awayLong() {
-    final hiddenAt = _hiddenAt;
-    _hiddenAt = null;
-    if (hiddenAt == null) return false;
-    return ref.read(clockProvider)().difference(hiddenAt) >= appConfig.resumeReconnectAfter;
-  }
-
-  /// An Epicbox listener that dropped while the app was away reconnects now, not after
-  /// LEPIC's backoff (`ListenerNotifier.wake`), and a node that read offline is asked again
-  /// now, not at the next minute's refresh. After a long absence ([longAway]) a connected
-  /// listener reconnects too: its socket may be dead without the state saying so.
-  void _wakeListener(bool longAway) {
-    unawaited(ref.read(nodeRecheckProvider.notifier).recheck('resume'));
-    if (!ref.exists(listenerProvider)) return;
-    unawaited(ref.read(listenerProvider.notifier).wake('resume', stale: longAway));
   }
 
   /// Opening the app again without an unlock looks for an update, as start and unlock do
@@ -227,7 +201,7 @@ class _WalletAppState extends ConsumerState<WalletApp> {
   }
 
   /// The auto-lock time passed in the background. A scan is not cut: it locks once it ends,
-  /// as after a return ([_onScanEnded], and the check on resume).
+  /// as after a return ([_onScanEnded], and the check on return).
   void _lockAway() {
     _awayTimer = null;
     if (_leftAt == null || ref.read(autoLockHoldProvider) > 0) return;
@@ -239,18 +213,20 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     if (_lockAfterScan || (_leftAt != null && _timedOut())) _lock();
   }
 
-  void _lock({bool away = false}) {
+  /// Locks the wallet; true when it did.
+  bool _lock({bool away = false}) {
     _lockAfterScan = false;
     _leftAt = null;
     _awayTimer?.cancel();
     _awayTimer = null;
     final context = _navigator.currentContext;
-    if (context == null || ref.read(sessionProvider) == null) return;
+    if (context == null || ref.read(sessionProvider) == null) return false;
     logInfo('session', away ? 'auto-lock in background' : 'auto-lock');
-    // Locked in the background while a send waits: the wallet locks as always, and its
-    // session goes on collecting the answer until the payment is finalized and posted.
-    final wait = ref.read(sendWaitProvider.notifier);
-    lockWallet(context, ref, reason: LockReason.timeout, handOff: away ? wait.hold : null);
+    // Locked in the background while a hold is wanted: the wallet locks as always, and its
+    // session stays open for the hold (background_hold.dart).
+    final hold = ref.read(backgroundHoldProvider.notifier);
+    lockWallet(context, ref, reason: LockReason.timeout, handOff: away ? hold.keep : null);
+    return true;
   }
 
   @override

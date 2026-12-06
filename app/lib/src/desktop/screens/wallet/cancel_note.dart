@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 /// The quiet line beside every Cancel (and Withdraw) button on the desktop: what cancelling does
 /// in this one case, and "How cancelling works", which opens Settings › Help › "Cancelling a
-/// payment" at the matching heading. In a confirmation where the other side could still finish
-/// the payment, [DeskCancelChoices] puts the two ways to cancel above the buttons, each on one
-/// line with its name: the fee line with an info icon for Cancel for sure, "Free. The payment
-/// may still finish." for Stop waiting. The phone's twin is `ui/cancel_note.dart`
-/// and `ui/cancel_dialog.dart`.
+/// payment" at the matching heading. The phone's twin is `ui/cancel_note.dart` and
+/// `ui/cancel_dialog.dart`.
 library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../cancel_final.dart' show CancelResult;
+import '../../../errors.dart' show cancelAnswerText, cancelToneOf;
 import '../../../help/help_content.dart';
+import '../../../wallet/wallet_notice.dart' show NoticeTone;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import '../settings/help_pairing.dart' show HelpAt;
@@ -65,28 +65,15 @@ class DeskCancelHelpLink extends ConsumerWidget {
   }
 }
 
-/// The body of a confirmation with Keep / Unlock coins / Move coins back: a
-/// calm two-line comparison of the two ways, named as their buttons are, then the Help link.
-/// No caption per button and no info icon: the buttons say what they do, Help the rest.
-class DeskCancelChoices extends StatelessWidget {
-  const DeskCancelChoices({super.key, required this.anchor});
-
-  final String anchor;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final line = context.ts.body.copyWith(color: context.dc.dim);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(l.cancelCompareMoveBack, style: line),
-        SizedBox(height: Sp.x1),
-        Text(l.cancelCompareUnlock, style: line),
-        SizedBox(height: Sp.x3),
-        DeskCancelHelpLink(anchor: anchor, inDialog: true),
-      ],
-    );
-  }
+/// The toast for a Cancel answer each desktop page shows the same way ([cancelAnswerText]):
+/// already cancelled, spent elsewhere, the node's refusals, a spend back started. Nothing for
+/// [CancelResult.keptOpen]. Calm tones; a node that did not answer is a warning.
+void showCancelAnswerToast(BuildContext context, CancelResult result) {
+  final text = cancelAnswerText(context.l10n, result);
+  if (text == null) return;
+  showEToast(context, text, tone: switch (cancelToneOf(result)) {
+    NoticeTone.success => ETone.ok,
+    NoticeTone.warning => ETone.warn,
+    NoticeTone.neutral => ETone.info,
+  });
 }

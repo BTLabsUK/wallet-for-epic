@@ -37,11 +37,11 @@ void main() {
     }
   });
 
-  test('posts push_transaction with fluff to the node\'s foreign API, the secret as basic auth', () async {
+  test('posts push_transaction to the node\'s foreign API, the secret as basic auth', () async {
     Uri? to;
     Map<String, Object?>? sent;
     Map<String, String>? headers;
-    final f = await pushFinishedPayment(text, nodeUrl: 'https://node.example:3413/', nodeApiSecret: 's3cret', post: (u, b, h) async {
+    final f = await pushFinishedPayment(text, nodeUrl: 'https://node.example:3413/', fluff: true, nodeApiSecret: 's3cret', post: (u, b, h) async {
       to = u;
       sent = jsonDecode(utf8.decode(b)) as Map<String, Object?>;
       headers = h;
@@ -59,6 +59,17 @@ void main() {
     expect(kernel.containsKey('lock_height'), isFalse);
   });
 
+  test('fluff follows "Post payments": true only for At once', () async {
+    for (final fluff in [true, false]) {
+      Map<String, Object?>? sent;
+      await pushFinishedPayment(text, nodeUrl: 'https://n', fluff: fluff, post: (_, b, _) async {
+        sent = jsonDecode(utf8.decode(b)) as Map<String, Object?>;
+        return HttpReply(200, jsonEncode({'jsonrpc': '2.0', 'id': 1, 'result': {'Ok': null}}));
+      });
+      expect((sent?['params'] as List).last, fluff);
+    }
+  });
+
   test('the node form of a V3 kernel: Plain with its fee, HeightLocked with a lock height', () {
     Map k(Map kernel) => (nodeWireTx({'offset': '00', 'body': {'inputs': [], 'outputs': [], 'kernels': [kernel]}})['body'] as Map)['kernels'][0] as Map;
     expect(k({'features': 'Plain', 'fee': '800000', 'lock_height': '0', 'excess': 'aa', 'excess_sig': 'bb'}),
@@ -71,17 +82,17 @@ void main() {
   test('already in the pool or on chain is posted; another refusal and no answer are errors', () async {
     Future<HttpReply> Function(Uri, List<int>, Map<String, String>) answer(int status, Object body) =>
         (_, _, _) async => HttpReply(status, jsonEncode(body));
-    await pushFinishedPayment(text, nodeUrl: 'https://n', post: answer(200, {'result': {'Err': {'Internal': 'Duplicate commitment'}}}));
+    await pushFinishedPayment(text, nodeUrl: 'https://n', fluff: false, post: answer(200, {'result': {'Err': {'Internal': 'Duplicate commitment'}}}));
     await expectLater(
-      pushFinishedPayment(text, nodeUrl: 'https://n', post: answer(200, {'result': {'Err': {'Internal': 'invalid kernel'}}})),
+      pushFinishedPayment(text, nodeUrl: 'https://n', fluff: false, post: answer(200, {'result': {'Err': {'Internal': 'invalid kernel'}}})),
       throwsA(isA<WalletError>().having((e) => e.kind, 'kind', WalletErrorKind.transportFailed)),
     );
     await expectLater(
-      pushFinishedPayment(text, nodeUrl: 'https://n', post: answer(502, {})),
+      pushFinishedPayment(text, nodeUrl: 'https://n', fluff: false, post: answer(502, {})),
       throwsA(isA<WalletError>().having((e) => e.kind, 'kind', WalletErrorKind.nodeUnreachable)),
     );
     await expectLater(
-      pushFinishedPayment(text, nodeUrl: 'https://n', post: (_, _, _) async => throw const NetError('down')),
+      pushFinishedPayment(text, nodeUrl: 'https://n', fluff: false, post: (_, _, _) async => throw const NetError('down')),
       throwsA(isA<WalletError>().having((e) => e.kind, 'kind', WalletErrorKind.nodeUnreachable)),
     );
   });
@@ -94,15 +105,15 @@ void main() {
     }
 
     NetGate.set(NetworkMode.killSwitch);
-    await expectLater(pushFinishedPayment(text, nodeUrl: 'https://n', post: ok), throwsA(isA<NetBlocked>()));
+    await expectLater(pushFinishedPayment(text, nodeUrl: 'https://n', fluff: false, post: ok), throwsA(isA<NetBlocked>()));
     expect(posts, 0);
     NetGate.nodeInUse = () => 'https://node.example';
     NetGate.set(NetworkMode.nodeOnly);
-    await pushFinishedPayment(text, nodeUrl: 'https://node.example', post: ok);
+    await pushFinishedPayment(text, nodeUrl: 'https://node.example', fluff: false, post: ok);
     expect(posts, 1);
     // Through the app's real HTTP another host is refused by the gate before a connection.
     await expectLater(
-      pushFinishedPayment(text, nodeUrl: 'https://other.example.invalid'),
+      pushFinishedPayment(text, nodeUrl: 'https://other.example.invalid', fluff: false),
       throwsA(isA<WalletError>().having((e) => e.message, 'message', contains(netModeError))),
     );
   });

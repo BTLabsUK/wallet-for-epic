@@ -75,11 +75,11 @@
   },
   "deskSetReportFullDetails": "Include full details",
   "@deskSetReportFullDetails": {
-    "description": "Report a problem dialog: checkbox under Attach logs. When ticked, wallet addresses and amounts the log holds are sent as they are instead of shortened."
+    "description": "Report a problem dialog: checkbox under Attach logs. When ticked, the app's full log goes instead of the shorter one; addresses stay shortened and amounts go as ranges either way."
   },
-  "deskSetReportFullDetailsInfo": "Sends addresses and amounts in full instead of shortened. Recovery phrases, keys and passwords are removed first; check the preview before sending.",
+  "deskSetReportFullDetailsInfo": "Sends the app's full log instead of the shorter one. Addresses stay shortened and amounts go as ranges; recovery phrases, keys and passwords are removed. Check the preview before sending.",
   "@deskSetReportFullDetailsInfo": {
-    "description": "Report a problem dialog: the info popover beside the Include full details checkbox: what the tick changes (addresses and amounts the log holds go whole instead of shortened) and that seeds, keys and passwords are never in the report."
+    "description": "Report a problem dialog: the info popover beside the Include full details checkbox: what the tick changes (the app's full log instead of the shorter one), that addresses stay shortened and amounts go as ranges, and that seeds, keys and passwords are never in the report."
   },
   "deskSetReportPartFullDetails": "Full details",
   "@deskSetReportPartFullDetails": {

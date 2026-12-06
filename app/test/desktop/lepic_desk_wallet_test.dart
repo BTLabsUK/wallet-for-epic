@@ -691,6 +691,51 @@ void main() {
       await wallet.lock();
       await expectLater(wallet.syncNow(), throwsA(isA<DeskError>()));
     });
+
+    test('a background refresh with the node down keeps the stored balance and marks the node down', () async {
+      final s = service.session;
+      core.WalletSummary summary({required bool validated}) => core.WalletSummary(
+        lastConfirmedHeight: BigInt.from(2500001),
+        minimumConfirmations: BigInt.from(3),
+        total: BigInt.from(900),
+        spendable: BigInt.from(900),
+        awaitingConfirmation: BigInt.zero,
+        awaitingFinalization: BigInt.zero,
+        immature: BigInt.zero,
+        locked: BigInt.zero,
+        validatedWithNode: validated,
+      );
+      s.summaryValue = summary(validated: true);
+      await wallet.sync();
+      expect((await wallet.status()).nodeHealth, isNot(ServiceHealth.down));
+      // The phone adapter's answer for a node it could not reach: the stored figures, unchecked.
+      s.summaryValue = summary(validated: false);
+      await wallet.sync();
+      expect((await wallet.balance()).spendable, 900, reason: 'no zero balance');
+      expect((await wallet.status()).nodeHealth, ServiceHealth.down, reason: 'the node row reads Not answering');
+    });
+
+    test('a refresh that could not check some payments says so until one checks them all', () async {
+      final s = service.session;
+      core.WalletSummary summary(int skipped) => core.WalletSummary(
+        lastConfirmedHeight: BigInt.from(2500001),
+        minimumConfirmations: BigInt.from(3),
+        total: BigInt.from(900),
+        spendable: BigInt.from(900),
+        awaitingConfirmation: BigInt.zero,
+        awaitingFinalization: BigInt.zero,
+        immature: BigInt.zero,
+        locked: BigInt.zero,
+        validatedWithNode: true,
+        skippedPayments: skipped,
+      );
+      s.summaryValue = summary(2);
+      await wallet.syncNow();
+      expect((await wallet.status()).partialRefresh, isTrue);
+      s.summaryValue = summary(0);
+      await wallet.syncNow();
+      expect((await wallet.status()).partialRefresh, isFalse);
+    });
   });
 
   group('sending and files', () {
@@ -808,6 +853,59 @@ void main() {
       final other = await wallet.receiveFile('${files.path}${sep}slate-2.tx');
       expect(other.response, '${files.path}${sep}slate-2-2.tx.response');
       expect(File('${files.path}${sep}slate-2.tx.response').readAsStringSync(), isNot('{"id":"other-answer"}'));
+    });
+
+    group('Post again', () {
+      /// A finished send the node refused at its last post, with that answer recorded.
+      core.TxEntry refused(core.NodePostAnswer answer, {String? reason}) => core.fakeTx(
+        id: 5,
+        slateId: 's5',
+        kind: core.TxKind.sent,
+        status: core.TxStatus.awaitingConfirmation,
+        amountDebited: BigInt.from(110),
+        fee: BigInt.from(10),
+        repostable: true,
+        nodePost: (attempts: 2, last: core.NodePostResult.refused, answer: answer, reason: reason, lastAtUnix: 1790000600, nextHeight: 2500020, accepted: false),
+      );
+
+      Future<String> failure(Future<void> post) async {
+        try {
+          await post;
+        } on DeskError catch (e) {
+          return e.text(_l);
+        }
+        fail('Post again went through');
+      }
+
+      test('an unknown payment reads as not found, not as a silent node', () async {
+        expect(await failure(wallet.repostTx(404)), _l.deskErrTxNotFound);
+        expect(service.session.repostedKeys, isEmpty);
+      });
+
+      test('a refusal shows the class of the node\'s answer', () async {
+        service.session
+          ..transactionsValue = [refused(core.NodePostAnswer.overCapacity)]
+          ..repostFailures = 1;
+        await wallet.sync();
+        final text = await failure(wallet.repostTx(5));
+        expect(text, _l.deskErrNodeAnswered(_l.txStatusNodeBusy));
+        expect(text, isNot(_l.deskErrNodeNotAnswering));
+      });
+
+      test('a plain refusal shows its class, never the node\'s own text', () async {
+        service.session
+          ..transactionsValue = [refused(core.NodePostAnswer.refused, reason: 'Transaction pool full')]
+          ..repostFailures = 1;
+        await wallet.sync();
+        expect(await failure(wallet.repostTx(5)), _l.deskErrNodeAnswered(_l.txNodeRefused));
+      });
+
+      test('an accepted post goes through', () async {
+        service.session.transactionsValue = [refused(core.NodePostAnswer.spentInputs)];
+        await wallet.sync();
+        await wallet.repostTx(5);
+        expect(service.session.repostedKeys, ['s:s5']);
+      });
     });
 
     test('remove wallet checks the password, then deletes only its folder', () async {

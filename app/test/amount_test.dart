@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'package:epic_wallet/src/amount.dart';
 import 'package:epic_wallet/src/l10n.dart';
+import 'package:epic_wallet/src/rates/rates_models.dart';
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
+
+const _usd = Currency(code: 'usd', kind: CurrencyKind.fiat, digits: 2, symbol: 'US\$', narrow: '\$', flag: 'us', names: {'en': 'US dollar'}, mark: '\$');
 
 void main() {
   BigInt atomic(int v) => BigInt.from(v);
@@ -141,18 +144,35 @@ void main() {
     });
 
     test('a short fiat value drops its cents from 1,000, cut off', () {
-      const display = (hidden: false, price: 0.5, currency: 'usd');
+      const display = (hidden: false, price: 0.5, currency: _usd);
       String? fiat(String epic, {bool short = true}) =>
           approxFiat(englishStrings, parseEpic(epic), display, short: short);
-      expect(fiat('12.5'), '≈\u00a06.25\u00a0USD');
-      expect(fiat('1999.98'), '≈\u00a0999.99\u00a0USD');
-      expect(fiat('2001.98'), '≈\u00a01,000\u00a0USD');
-      expect(fiat('17639999.98'), '≈\u00a08,819,999\u00a0USD');
-      expect(fiat('17639999.98', short: false), '≈\u00a08,819,999.99\u00a0USD');
+      expect(fiat('12.5'), '≈\u00a0\$6.25');
+      expect(fiat('1999.98'), '≈\u00a0\$999.99');
+      expect(fiat('2001.98'), '≈\u00a0\$1,000');
+      expect(fiat('17639999.98'), '≈\u00a0\$8,819,999');
+      expect(fiat('17639999.98', short: false), '≈\u00a0\$8,819,999.99');
       expect(
         approxFiat(l('de'), parseEpic('2001.98'), display, short: true),
-        '≈\u00a01.000\u00a0USD',
+        '≈\u00a0\$1.000',
       );
+    });
+  });
+
+  group('fiatToAtomic', () {
+    test('a fraction longer than the currency\'s digits is refused; within them it converts', () {
+      expect(fiatToAtomic('5', 100, '5', digits: 0), BigInt.from(5000000));
+      expect(fiatToAtomic('5.', 100, '5.', digits: 0), BigInt.from(5000000));
+      expect(() => fiatToAtomic('5.5', 100, '5.5', digits: 0), throwsFormatException);
+      expect(fiatToAtomic('1.25', 0.5, '1.25', digits: 2), BigInt.from(250000000));
+      expect(() => fiatToAtomic('1.255', 0.5, '1.255', digits: 2), throwsFormatException);
+      expect(fiatToAtomic('1.255', 0.5, '1.255'), BigInt.from(251000000), reason: 'without digits, as before');
+    });
+
+    test('the decimals message has a whole-numbers form for a currency without decimals', () {
+      final l = lookupAppLocalizations(const Locale('en'));
+      expect(l.amountTooManyDecimals(0), 'Whole numbers only');
+      expect(l.amountTooManyDecimals(2), 'At most 2 decimal places');
     });
   });
 

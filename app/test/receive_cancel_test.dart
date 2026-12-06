@@ -45,10 +45,10 @@ class _Session extends FakeWalletSession {
   final bool refuse;
 
   @override
-  Future<void> cancelTransaction({required int txId}) async {
+  Future<CancelOutcome> cancelTransaction({required int txId}) async {
     if (refuse) {
       cancelledTxIds.add(txId);
-      throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'kernel on chain');
+      throw const WalletError(kind: WalletErrorKind.onChain, message: 'kernel on chain');
     }
     return super.cancelTransaction(txId: txId);
   }
@@ -157,19 +157,18 @@ void main() {
       expect(ahead.holdLeft, receiveCancelHold);
     });
 
-    test('not while the sender reports it posted, however long ago it was signed', () {
+    test('the sender reporting it posted holds nothing back: only the time hold counts', () {
       final reported = incomingCancelOf(
         _waiting(ago: const Duration(minutes: 40), reportedAgo: const Duration(minutes: 3)),
         now: _now,
       );
-      expect(reported.offered, isFalse);
-      expect(reported.senderReportsPosted, isTrue);
-      // The report is an hour old: LEPIC stops showing it, and Cancel is back.
-      final stale = incomingCancelOf(
-        _waiting(ago: const Duration(minutes: 90), reportedAgo: const Duration(hours: 1)),
+      expect(reported.offered, isTrue);
+      final early = incomingCancelOf(
+        _waiting(ago: const Duration(minutes: 5), reportedAgo: const Duration(minutes: 3)),
         now: _now,
       );
-      expect(stale.offered, isTrue);
+      expect(early.offered, isFalse);
+      expect(early.holdMinutesLeft, 10);
     });
 
     test('only an incoming payment waiting for its sender has a hold', () {
@@ -213,12 +212,13 @@ void main() {
       expect(find.byKey(txDetailsCancelHoldKey), findsNothing);
     });
 
-    testWidgets('while the sender reports it posted: no Cancel, the line says so', (tester) async {
+    testWidgets('while the sender reports it posted: Cancel stays, the steps stay on the first one', (tester) async {
       final h = _Harness(_waiting(ago: const Duration(minutes: 40), reportedAgo: const Duration(minutes: 3)));
       await h.pump(tester);
-      expect(_cancelButton, findsNothing);
-      expect(find.text(_l.txDetailsCancelWhileReported), findsOneWidget);
-      expect(find.text(_l.phoneProgReported), findsOneWidget, reason: 'the network step says the sender reports it');
+      expect(find.byKey(txDetailsCancelReceiveKey), findsOneWidget);
+      expect(find.byKey(txDetailsCancelHoldKey), findsNothing);
+      expect(find.text(_l.phoneProgReported), findsOneWidget, reason: 'the first step says the sender reports it');
+      expect(find.text(_l.payArriving), findsOneWidget);
     });
 
     testWidgets('its sender cancelled it: Cancel at once, no hold and no accepted-ago line', (tester) async {

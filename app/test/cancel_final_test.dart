@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
-// Cancel made honest and final (2026-10-30): a payment the other side can no longer
-// finish without this wallet is a plain cancel, no fee. One the other side may finish anyway (an
-// invoice this wallet paid, a send both wallets signed) is cancelled AND its coins are spent back
-// to this wallet in the same action, so the old payment can never complete: no extra step, one
-// line in the dialog names the network fee. A spend back that fails is tried again while the
-// wallet is open, and the cancelled payment reads "may still finish" until its coins are spent.
+// Cancel made honest and final: a payment the other side can no longer finish without this
+// wallet is a plain cancel, no fee. One that left the wallet (posted, or an invoice this wallet
+// paid) is refused by the core with needsSpendBack; only Recover coins ends it, a send of its own
+// coins back to this wallet, and its dialog names the network fee.
 import 'dart:async';
 
 import 'package:epic_wallet/src/cancel_final.dart';
@@ -12,17 +10,20 @@ import 'package:epic_wallet/src/desktop/data/clock.dart';
 import 'package:epic_wallet/src/errors.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/tx_detail.dart';
+import 'package:epic_wallet/src/desktop/screens/wallet/tx_display.dart' show statusOf;
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart' hide TxFlow;
 import 'package:epic_wallet/src/l10n.dart';
+import 'package:epic_wallet/src/log.dart' show AppLog, MemoryLogSink;
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_preflight.dart';
 import 'package:epic_wallet/src/sender_cancel.dart';
 import 'package:epic_wallet/src/settings.dart';
-import 'package:epic_wallet/src/ui/cancel_dialog.dart' show cancelForSureKey;
+import 'package:epic_wallet/src/ui/cancel_dialog.dart' show cancelForSureKey, cancelKeepKey;
 import 'package:epic_wallet/src/ui/kit/kit_button.dart' show KitButton;
-import 'package:epic_wallet/src/ui/common.dart' show DangerButton;
+import 'package:epic_wallet/src/ui/common.dart' show DangerButton, txStatusLabel;
+import 'package:epic_wallet/src/ui/app_dialog.dart' show DialogButton;
 import 'package:epic_wallet/src/ui/notices.dart';
 import 'package:epic_wallet/src/ui/tx_details_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
@@ -50,6 +51,7 @@ TxEntry _send({
   bool recoverable = false,
   bool relay = false,
   bool posted = false,
+  bool needsSpendBack = false,
   CancelReason? reason,
 }) => fakeTx(
   id: 9,
@@ -69,6 +71,7 @@ TxEntry _send({
   cancellable: !cancelled,
   repostable: finalized && !cancelled && !posted,
   recoverable: recoverable,
+  needsSpendBack: needsSpendBack,
   relayCancellable: relay,
   finalizedAtUnix: finalized ? _at(_now.subtract(const Duration(days: 1))) : null,
   cancelReason: reason,
@@ -124,32 +127,24 @@ void main() {
       final s = _session(tx);
       expect(await CancelFinal().cancel(s, tx), CancelResult.cancelled);
       expect(s.cancelOrder, ['relay 9', 'local 9']);
-      expect(s.spentToSelf, isEmpty);
     });
 
     test('the receiver of a send: relay first, then the local cancel, no spend back', () async {
       final tx = received();
       final s = _session(tx);
-      expect(cancelSpendsBack(tx), isFalse);
       expect(await CancelFinal().cancel(s, tx), CancelResult.cancelled);
       expect(s.cancelOrder, ['relay 4', 'local 4']);
-      expect(s.spentToSelf, isEmpty);
     });
 
-    test('an invoice paid, Cancel for sure: relay, local, then the spend back', () async {
-      final tx = _send(flow: TxFlow.invoice, relay: true);
+    test('an invoice paid: the relay is not told, the core refuses the local cancel', () async {
+      final tx = _send(flow: TxFlow.invoice, relay: true, needsSpendBack: true);
       final s = _session(tx);
-      expect(await CancelFinal().cancel(s, tx), CancelResult.spentBack);
-      expect(s.cancelOrder, ['relay 9', 'local 9']);
-      expect(s.spentToSelf.single, [_coinA, _coinB]);
-    });
-
-    test('an invoice paid, Stop waiting: relay and local, nothing spent', () async {
-      final tx = _send(flow: TxFlow.invoice, relay: true);
-      final s = _session(tx);
-      expect(await CancelFinal().cancel(s, tx, spendBack: false), CancelResult.stoppedWaiting);
-      expect(s.cancelOrder, ['relay 9', 'local 9']);
-      expect(s.spentToSelf, isEmpty);
+      await expectLater(
+        CancelFinal().cancel(s, tx),
+        throwsA(isA<WalletError>().having((e) => e.kind, 'kind', WalletErrorKind.needsSpendBack)),
+      );
+      expect(s.relayCancelledTxIds, isEmpty);
+      expect(s.cancelOrder, ['local 9']);
     });
 
     test('a cancel the relay does not hold goes to no relay', () async {
@@ -161,17 +156,16 @@ void main() {
       }
     });
 
-    test('an error from the relay is passed over: the local cancel and the spend back still run', () async {
+    test('an error from the relay is passed over: the local cancel still runs', () async {
       for (final error in [
         const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'down'),
         const WalletError(kind: WalletErrorKind.unsupported, message: 'no relay'),
       ]) {
-        final tx = _send(flow: TxFlow.invoice, relay: true);
+        final tx = _send(relay: true);
         final s = _session(tx)..relayCancelError = error;
-        expect(await CancelFinal().cancel(s, tx), CancelResult.spentBack);
+        expect(await CancelFinal().cancel(s, tx), CancelResult.cancelled);
         expect(s.cancelOrder, ['relay 9', 'local 9']);
-        expect(s.spentToSelf.single, [_coinA, _coinB]);
-      }
+        }
     });
 
     test('a refused local cancel after the relay was told still fails the cancel', () async {
@@ -181,10 +175,13 @@ void main() {
       expect(s.cancelOrder, ['relay 9', 'local 9']);
     });
 
-    test('a send in the pool or on chain has no cancel and no spend back', () {
+    test('a posted send is refused by the core: only Recover coins ends it', () async {
       final posted = _send(finalized: true, posted: true);
       expect(posted.repostable, isFalse);
-      expect(cancelSpendsBack(posted), isFalse, reason: 'it lands without this wallet');
+      await expectLater(
+        CancelFinal().cancel(_session(posted), posted),
+        throwsA(isA<WalletError>().having((e) => e.kind, 'kind', WalletErrorKind.needsSpendBack)),
+      );
     });
 
     test('a cancel from the other side is already cancelled here: the sweep does nothing', () async {
@@ -205,18 +202,9 @@ void main() {
     });
   });
 
-  group('which cancel spends back', () {
-    test('an invoice paid and a send both signed: the other side may finish them', () {
-      expect(cancelSpendsBack(_send(flow: TxFlow.invoice)), isTrue);
-      expect(cancelSpendsBack(_send(finalized: true)), isTrue);
-    });
-
-    test('a send waiting for its answer, a receive, a cancelled one: no', () {
-      expect(cancelSpendsBack(_send()), isFalse, reason: 'it cannot finish without this wallet');
-      expect(cancelSpendsBack(fakeTx(id: 4, kind: TxKind.received, status: TxStatus.awaitingConfirmation, amountCredited: epic(1))), isFalse);
-      expect(cancelSpendsBack(_send(flow: TxFlow.invoice, cancelled: true)), isFalse);
-    });
-
+  // Payments cancelled before the core refused such a cancel keep reading "may still finish"
+  // until the coins they locked are spent again.
+  group('a cancel from before the refusal', () {
     test('final once no coin it locked is free with its link to it', () {
       final tx = _send(flow: TxFlow.invoice, cancelled: true);
       expect(cancelledMayComplete(tx), isTrue);
@@ -238,69 +226,28 @@ void main() {
       final s = _session(_send());
       expect(await CancelFinal().cancel(s, _send()), CancelResult.cancelled);
       expect(s.cancelledTxIds, [9]);
-      expect(s.spentToSelf, isEmpty);
     });
 
-    test('an invoice paid: cancelled, then exactly its coins spent back, in one call', () async {
-      final tx = _send(flow: TxFlow.invoice);
+    test('an invoice paid: refused with needsSpendBack, nothing spent', () async {
+      final tx = _send(flow: TxFlow.invoice, needsSpendBack: true);
       final s = _session(tx);
-      expect(await CancelFinal().cancel(s, tx), CancelResult.spentBack);
-      expect(s.cancelledTxIds, [9]);
-      expect(s.spentToSelf, [
-        [_coinA, _coinB],
-      ]);
+      await expectLater(
+        CancelFinal().cancel(s, tx),
+        throwsA(isA<WalletError>().having((e) => e.kind, 'kind', WalletErrorKind.needsSpendBack)),
+      );
+      expect(cancelRefusalOf(const WalletError(kind: WalletErrorKind.needsSpendBack, message: '')), CancelResult.needsSpendBack);
     });
 
-    test('a send both signed: the same', () async {
+    test('a send both signed the node did not take: a plain cancel, nothing spent', () async {
       final tx = _send(finalized: true);
       final s = _session(tx);
-      expect(await CancelFinal().cancel(s, tx), CancelResult.spentBack);
-      expect(s.spentToSelf.single, [_coinA, _coinB]);
+      expect(await CancelFinal().cancel(s, tx), CancelResult.cancelled);
     });
 
     test('a refused cancel (the network has it) spends nothing', () async {
-      final tx = _send(flow: TxFlow.invoice);
+      final tx = _send();
       final s = _session(tx)..cancelError = const WalletError(kind: WalletErrorKind.invalidArgument, message: 'in pool');
       await expectLater(CancelFinal().cancel(s, tx), throwsA(isA<WalletError>()));
-      expect(s.spentToSelf, isEmpty);
-    });
-
-    test('a failed spend back is owed and goes with the next retry; spent coins are dropped', () async {
-      final tx = _send(flow: TxFlow.invoice);
-      final s = _session(tx)..spendToSelfError = const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'down');
-      final cancels = CancelFinal();
-      expect(await cancels.cancel(s, tx), CancelResult.spendBackPending);
-      expect(cancels.owed, isTrue);
-      // Unlocked by the cancel, as LEPIC does: still linked to the payment.
-      s
-        ..outputsValue = [_out(_coinA, WalletOutputStatus.unspent, txId: 9), _out(_coinB, WalletOutputStatus.unspent, txId: 9)]
-        ..spendToSelfError = null;
-      expect(await cancels.retry(s), isTrue);
-      expect(s.spentToSelf.last, [_coinA, _coinB]);
-      expect(cancels.owed, isFalse);
-      expect(await cancels.retry(s), isFalse, reason: 'nothing owed');
-    });
-
-    test('a retry finds the coins spent elsewhere: nothing left to do', () async {
-      final tx = _send(flow: TxFlow.invoice);
-      final s = _session(tx)..spendToSelfError = const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'down');
-      final cancels = CancelFinal();
-      await cancels.cancel(s, tx);
-      s.outputsValue = [_out(_coinA, WalletOutputStatus.locked, txId: 20)];
-      expect(await cancels.retry(s), isFalse);
-      expect(cancels.owed, isFalse);
-      expect(s.spentToSelf, hasLength(1), reason: 'only the first, failed try');
-    });
-
-    test('the payment won the race: the spend back is refused for good, nothing owed', () async {
-      final tx = _send(flow: TxFlow.invoice);
-      final s = _session(tx)
-        ..spendToSelfError = const WalletError(kind: WalletErrorKind.inputsSpentByOwnPayment, message: 'spent by tx 9');
-      final cancels = CancelFinal();
-      expect(await cancels.cancel(s, tx), CancelResult.alreadyPaid);
-      expect(cancels.owed, isFalse);
-      expect(await cancels.retry(s), isFalse);
-      expect(s.spentToSelf, hasLength(1));
     });
 
     test('Recover coins asks the core once: no relay, no cancel, no spend back', () async {
@@ -310,7 +257,6 @@ void main() {
       expect(s.recoveredKeys, [tx.key]);
       expect(s.cancelOrder, ['recover ${tx.key}']);
       expect(s.cancelledTxIds, isEmpty);
-      expect(s.spentToSelf, isEmpty);
       final after = (await s.transactions(refresh: false)).single;
       expect(after.recoverable, isFalse);
       expect(after.recovery?.state, RecoveryState.posted);
@@ -324,42 +270,12 @@ void main() {
       expect(await recoveryFeeOf(_session(known), known), BigInt.from(7));
     });
 
-    test('the spend back gives back as many coins as it spends', () async {
-      final tx = _send(flow: TxFlow.invoice);
-      final s = _session(tx);
-      expect(await CancelFinal().cancel(s, tx), CancelResult.spentBack);
-      // Two coins of 2 EPIC each: two back, about 1.996 each.
-      expect(s.spentToSelfOutputs, [2]);
-    });
-
-    test('Stop waiting: only cancelled, nothing spent, nothing owed', () async {
-      for (final tx in [_send(flow: TxFlow.invoice), _send(finalized: true)]) {
-        final s = _session(tx);
-        final cancels = CancelFinal();
-        expect(await cancels.cancel(s, tx, spendBack: false), CancelResult.stoppedWaiting);
-        expect(s.cancelledTxIds, [9]);
-        expect(s.spentToSelf, isEmpty);
-        expect(cancels.owed, isFalse);
-        // Unlocked by the cancel, as LEPIC does: a later retry still spends nothing.
-        s.outputsValue = [_out(_coinA, WalletOutputStatus.unspent, txId: 9)];
-        expect(await cancels.retry(s), isFalse);
-        expect(s.spentToSelf, isEmpty);
-      }
-    });
-
-    test('Stop waiting on a plain send is the plain cancel', () async {
-      final tx = _send();
-      final s = _session(tx);
-      expect(await CancelFinal().cancel(s, tx, spendBack: false), CancelResult.cancelled);
-      expect(s.spentToSelf, isEmpty);
-    });
-
-    test('the desktop shot wallet: Stop waiting leaves the cancel not final', () async {
+    test('the desktop shot wallet: a send both signed cancels plainly, as the core', () async {
       final m = MockDeskWallet(delay: Duration.zero);
       m.addSignedCancelShot(id: MockDeskWallet.signedCancelShotId);
-      expect(await m.cancelTx(MockDeskWallet.signedCancelShotId, spendBack: false), CancelResult.stoppedWaiting);
+      expect(await m.cancelTx(MockDeskWallet.signedCancelShotId), CancelResult.cancelled);
       final t = (await m.transactions()).singleWhere((t) => t.id == MockDeskWallet.signedCancelShotId);
-      expect(t.cancelFinal, isFalse);
+      expect(t.state, TxState.cancelled);
     });
 
     test('a refused late post says why, on either side', () {
@@ -369,7 +285,7 @@ void main() {
     });
   });
 
-  group('how many coins a spend back gives back', () {
+  group('the network fee of a spend back', () {
     BigInt e(num v) => BigInt.from((v * 100000000).round());
 
     test('the fee: 0.004 EPIC per output, less 0.001 per coin spent', () {
@@ -379,36 +295,119 @@ void main() {
       expect(spendBackFee(8, 8), e(0.025));
       expect(spendBackFee(9, 1), e(0.001), reason: 'never below one unit of weight');
     });
-
-    test('the fee on the Move coins back button: the coins locked, into the outputs made', () {
-      expect(spendBackFeeFor(const []), isNull, reason: 'no figure rather than a wrong one');
-      expect(spendBackFeeFor([e(3)]), e(0.004));
-      expect(spendBackFeeFor([e(2), e(1.5), e(5)]), spendBackFee(3, 3));
-    });
-
-    test('one coin: one back', () => expect(spendBackOutputs([e(3)]), 1));
-
-    test('three coins: three back', () => expect(spendBackOutputs([e(2), e(1.5), e(5)]), 3));
-
-    test('many coins: one each, up to ten', () {
-      expect(spendBackOutputs(List.filled(8, e(2))), 8);
-      expect(spendBackOutputs(List.filled(14, e(2))), 10);
-    });
-
-    test('small coins: fewer outputs, so none is under 1 EPIC', () {
-      // 3 × 0.9 = 2.7 EPIC: three of 0.9 or less are too small, two of about 1.345 are not.
-      expect(spendBackOutputs([e(0.9), e(0.9), e(0.9)]), 2);
-      // 3 × 0.5: even two would be 0.75 each, so one.
-      expect(spendBackOutputs([e(0.5), e(0.5), e(0.5)]), 1);
-      // Exactly 1 EPIC each after the fee stays split.
-      expect(spendBackOutputs([e(1.005), e(1.005)]), 2);
-      expect(spendBackOutputs([e(1.003), e(1.003)]), 1);
-    });
   });
 
   // No new status sentences on the details (the owner, 2026-10-30): a cancelled payment keeps the
   // words it had, whether its coins were spent back or not.
+  group('cancelAsked', () {
+    test('a payment only a spend back ends: Recover asked at once, no cancel first', () async {
+      var cancels = 0;
+      var asked = 0;
+      final result = await cancelAsked(
+        cancel: () async {
+          cancels++;
+          return CancelResult.needsSpendBack;
+        },
+        confirmSpendBack: () async {
+          asked++;
+          return true;
+        },
+        spendBack: () async => RecoverOutcome.recovering,
+        needsSpendBack: true,
+      );
+      expect(result, CancelResult.spendingBack);
+      expect((cancels, asked), (0, 1));
+    });
+
+    test('Keep waiting on that confirm: kept open, nothing cancelled', () async {
+      var cancels = 0;
+      final result = await cancelAsked(
+        cancel: () async {
+          cancels++;
+          return CancelResult.cancelled;
+        },
+        confirmSpendBack: () async => false,
+        spendBack: () async => throw StateError('no spend back'),
+        needsSpendBack: true,
+      );
+      expect(result, CancelResult.keptOpen);
+      expect(cancels, 0);
+    });
+
+    test("without the flag the core's refusal still leads to Recover", () async {
+      var asked = 0;
+      final result = await cancelAsked(
+        cancel: () async => CancelResult.needsSpendBack,
+        confirmSpendBack: () async {
+          asked++;
+          return true;
+        },
+        spendBack: () async => RecoverOutcome.spentElsewhere,
+      );
+      expect(result, CancelResult.spentElsewhere);
+      expect(asked, 1);
+    });
+
+    // A payment mined between the Recover dialog and the tap: the core answers notRecoverable.
+    test('a spend back that fails on a payment now in a block: sent, the log names the kind', () async {
+      final log = MemoryLogSink();
+      AppLog.use(log);
+      addTearDown(() => AppLog.use(MemoryLogSink()));
+      var reads = 0;
+      final result = await cancelAsked(
+        cancel: () async => CancelResult.needsSpendBack,
+        confirmSpendBack: () async => true,
+        spendBack: () async => throw DeskError(
+          'not recoverable',
+          walletError: const WalletError(kind: WalletErrorKind.notRecoverable, message: 'mined'),
+        ),
+        inBlock: () async {
+          reads++;
+          return true;
+        },
+      );
+      expect(result, CancelResult.onChain);
+      expect(reads, 1);
+      expect(log.lines.any((l) => l.contains('spend back asked: failed, notRecoverable')), isTrue, reason: '${log.lines}');
+      expect(log.lines.any((l) => l.contains('DeskError')), isFalse);
+      expect(log.lines.any((l) => l.contains('spend back asked: onChain')), isTrue);
+    });
+
+    test('a cancel that fails on a payment still out of a block: the error stands', () async {
+      final failure = DeskError('down', walletError: const WalletError(kind: WalletErrorKind.walletBusy, message: 'busy'));
+      for (final inBlock in <Future<bool> Function()?>[null, () async => false, () async => throw StateError('unread')]) {
+        await expectLater(
+          cancelAsked(
+            cancel: () async => throw failure,
+            confirmSpendBack: () async => true,
+            spendBack: () async => RecoverOutcome.recovering,
+            inBlock: inBlock,
+          ),
+          throwsA(same(failure)),
+        );
+      }
+    });
+  });
+
   group('the cancelled payment keeps its words', () {
+    test('coins spent from another device: the page and the row say so, either direction', () {
+      final send = _send(cancelled: true, reason: CancelReason.spentElsewhere);
+      final receive = fakeTx(
+        id: 10,
+        slateId: 'pay-1',
+        kind: TxKind.receivedCancelled,
+        status: TxStatus.cancelled,
+        createdAtUnix: _at(_now),
+        amountCredited: epic(3),
+        cancelReason: CancelReason.spentElsewhere,
+      );
+      for (final tx in [send, receive]) {
+        expect(txExplanation(_l, tx, _tip), _l.cancelSpentElsewhere);
+        expect(txStatusLabel(_l, tx, _tip), _l.txNodeSpentInputs);
+      }
+    });
+
+
     String say(TxEntry tx, bool? isFinal) => txExplanation(_l, tx, _tip, cancelFinal: isFinal);
 
     test('an invoice paid: the same words, final or not', () {
@@ -494,46 +493,45 @@ void main() {
       expect(find.text('under'), findsOneWidget);
     });
 
-    testWidgets('an invoice paid: the note and the dialog say so, the fee in one line; one Cancel does both', (tester) async {
-      final s = await pump(tester, _send(flow: TxFlow.invoice));
+    // A paid invoice is cancelled only by Recover coins: the core marks it needsSpendBack, so
+    // Cancel asks Recover at once and never tries the plain cancel.
+    testWidgets('an invoice paid: Cancel asks Recover coins only, the fee in one line', (tester) async {
+      final s = await pump(tester, _send(flow: TxFlow.invoice, needsSpendBack: true, recoverable: true));
       await cancel(tester);
-      expect(find.text(_l.txDetailsCancelRequestBody), findsOneWidget, reason: 'the dialog only: no quiet line under Cancel');
-      expect(find.text(_l.cancelCompareMoveBack), findsOneWidget);
+      expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+      expect(find.text(_l.txDetailsRecoverBody), findsOneWidget, reason: 'the dialog only: no quiet line under Cancel');
+      expect(find.textContaining(_l.txDetailsRecoverFee('|').split('|').first.trim()), findsOneWidget);
+      expect(find.byType(DialogButton), findsNWidgets(2), reason: 'Keep waiting and Recover coins, nothing else');
+      expect(find.widgetWithText(DialogButton, _l.mailboxKeepWaiting), findsOneWidget);
+      expect(find.descendant(of: find.byKey(cancelForSureKey), matching: find.text(_l.txDetailsRecoverCoins)), findsOneWidget);
       await tester.tap(find.byKey(cancelForSureKey));
       await tester.pumpAndSettle();
-      expect(s.cancelledTxIds, [9]);
-      expect(s.spentToSelf.single, [_coinA, _coinB]);
-      expect(notice(tester), _l.txDetailsPaymentCancelled);
+      expect(s.cancelledTxIds, isEmpty, reason: 'no cancel before the recovery');
+      expect(s.recoveredKeys, ['s:pay-1']);
+      expect(notice(tester), cancelAnswerText(_l, CancelResult.spendingBack));
     });
 
     testWidgets('a send waiting for its answer: certain, no fee, nothing spent', (tester) async {
-      final s = await pump(tester, _send());
+      await pump(tester, _send());
       await cancel(tester);
       expect(find.text(_l.txDetailsCancelSendBody), findsOneWidget, reason: 'the dialog only: no quiet line under Cancel');
-      expect(find.text(_l.cancelCompareMoveBack), findsNothing);
+      expect(find.text(_l.txDetailsRecoverTitle), findsNothing);
       await tester.tap(find.widgetWithText(DangerButton, _l.txDetailsCancelPayment).last);
       await tester.pumpAndSettle();
-      expect(s.spentToSelf, isEmpty);
       expect(notice(tester), _l.txDetailsPaymentCancelled);
     });
 
-    testWidgets('a spend back that fails: cancelled, a warning that it is not final yet', (tester) async {
-      final tx = _send(flow: TxFlow.invoice);
-      final s = await pump(tester, tx);
-      // The fake's cancel unlocks nothing: show the coins as LEPIC leaves them after a cancel,
-      // unspent and still linked to the payment, so the retry after the reload finds them.
-      s
-        ..spendToSelfError = const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'down')
-        ..outputsValue = [_out(_coinA, WalletOutputStatus.unspent, txId: 9), _out(_coinB, WalletOutputStatus.unspent, txId: 9)];
+    testWidgets('a mailbox read that fails before Cancel: a warning, and the cancel still goes', (tester) async {
+      final s = await pump(tester, _send());
+      s.drainPaymentsError = const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'down');
       await cancel(tester);
-      await tester.tap(find.byKey(cancelForSureKey));
+      expect(find.text(_l.txDetailsCancelSendBody), findsOneWidget);
+      await tester.tap(find.widgetWithText(DangerButton, _l.txDetailsCancelPayment).last);
       await tester.pumpAndSettle();
+      final cards = ProviderScope.containerOf(tester.element(find.byType(Navigator).first)).read(noticeProvider).cards;
+      expect(cards.where((n) => n.text == _l.txDetailsMailboxNotRead).single.level, NoticeLevel.warning);
       expect(s.cancelledTxIds, [9]);
       expect(notice(tester), _l.txDetailsPaymentCancelled);
-      final container = ProviderScope.containerOf(tester.element(find.byType(Navigator).first));
-      // Calm (the owner, 2026-10-30): a retry is information, not a warning.
-      expect(container.read(noticeProvider).latest?.level, NoticeLevel.info);
-      expect(container.read(cancelFinalProvider).owed, isTrue);
     });
 
     testWidgets('a cancelled invoice payment keeps its cancelled words', (tester) async {
@@ -543,13 +541,132 @@ void main() {
       await pump(tester, tx);
       expect(find.text(_l.phoneTxCancelledByUser), findsOneWidget);
     });
+
+    // One Cancel (A-xx, phase 2): every answer of the core on a send the node took, Posted.
+    group('one Cancel on a posted send', () {
+      TxEntry posted() => _send(finalized: true, posted: true, recoverable: true);
+
+      Future<FakeWalletSession> cancelPosted(WidgetTester tester, [void Function(FakeWalletSession s)? arrange]) async {
+        final s = await pump(tester, posted());
+        arrange?.call(s);
+        await cancel(tester);
+        expect(find.text(_l.txDetailsCancelNotPostedBody), findsOneWidget);
+        await tester.tap(find.widgetWithText(DangerButton, _l.txDetailsCancelPayment).last);
+        await tester.pumpAndSettle();
+        return s;
+      }
+
+      NoticeLevel? level(WidgetTester tester) =>
+          ProviderScope.containerOf(tester.element(find.byType(Navigator).first)).read(noticeProvider).latest?.level;
+
+      testWidgets('Cancel and Recover both offered', (tester) async {
+        await pump(tester, posted());
+        expect(find.widgetWithText(KitButton, _l.txDetailsCancelPayment), findsOneWidget);
+        expect(find.widgetWithText(KitButton, _l.txDetailsRecoverCoins), findsOneWidget);
+      });
+
+      // The core never ends a posted send with a plain cancel: it left the wallet
+      // (left_the_wallet, cancel.rs:286), so it answers needsSpendBack and the page offers
+      // the recovery. This test used to expect "Payment cancelled" from a fake that allowed it.
+      testWidgets('a plain cancel is refused: the Recover confirm, nothing spent yet', (tester) async {
+        final s = await cancelPosted(tester);
+        expect(s.cancelledTxIds, [9]);
+        expect(find.text(_l.txDetailsRecoverBody), findsOneWidget);
+        expect(s.recoveredKeys, isEmpty);
+      });
+
+      testWidgets('already cancelled: says so', (tester) async {
+        await cancelPosted(tester, (s) => s.cancelOutcome = CancelOutcome.alreadyCancelled);
+        expect(notice(tester), _l.cancelAlreadyCancelled);
+      });
+
+      testWidgets('spent elsewhere: ends, names the other device', (tester) async {
+        await cancelPosted(tester, (s) => s.cancelOutcome = CancelOutcome.spentElsewhere);
+        expect(notice(tester), _l.cancelSpentElsewhere);
+      });
+
+      testWidgets('on chain: already sent, nothing spent back', (tester) async {
+        final s = await cancelPosted(tester, (s) => s.cancelError = const WalletError(kind: WalletErrorKind.onChain, message: 'x'));
+        expect(notice(tester), _l.errorOnChain);
+        expect(s.recoveredKeys, isEmpty);
+      });
+
+      testWidgets('in pool: try again later, nothing changes', (tester) async {
+        final s = await cancelPosted(tester, (s) => s.cancelError = const WalletError(kind: WalletErrorKind.inPool, message: 'x'));
+        expect(notice(tester), _l.errorInPool);
+        expect(s.recoveredKeys, isEmpty);
+      });
+
+      for (final kind in [WalletErrorKind.poolUnread, WalletErrorKind.nodeUnreachable]) {
+        testWidgets('${kind.name}: the node did not answer, a warning', (tester) async {
+          await cancelPosted(tester, (s) => s.cancelError = WalletError(kind: kind, message: 'x'));
+          expect(notice(tester), _l.errorPoolUnread);
+          expect(level(tester), NoticeLevel.warning);
+        });
+      }
+
+      testWidgets('needs a spend back: the Recover confirm, then the recovery', (tester) async {
+        final s = await cancelPosted(tester, (s) => s.cancelError = const WalletError(kind: WalletErrorKind.needsSpendBack, message: 'x'));
+        expect(find.text(_l.txDetailsRecoverBody), findsOneWidget);
+        await tester.tap(find.byType(DangerButton).last);
+        await tester.pumpAndSettle();
+        expect(s.recoveredKeys, ['s:pay-1']);
+        expect(notice(tester), _l.txDetailsRecoverStarted);
+      });
+
+      testWidgets('needs a spend back, spent elsewhere: ends as the plain cancel', (tester) async {
+        final s = await cancelPosted(tester, (s) {
+          s
+            ..cancelError = const WalletError(kind: WalletErrorKind.needsSpendBack, message: 'x')
+            ..recoverOutcome = RecoverOutcome.spentElsewhere;
+        });
+        await tester.tap(find.byType(DangerButton).last);
+        await tester.pumpAndSettle();
+        expect(s.recoveredKeys, ['s:pay-1']);
+        expect(notice(tester), _l.cancelSpentElsewhere);
+      });
+
+      testWidgets('needs a spend back, Keep waiting: nothing spent, no message', (tester) async {
+        final s = await cancelPosted(tester, (s) => s.cancelError = const WalletError(kind: WalletErrorKind.needsSpendBack, message: 'x'));
+        await tester.tap(find.byKey(cancelKeepKey));
+        await tester.pumpAndSettle();
+        expect(s.recoveredKeys, isEmpty);
+        expect(notice(tester), isNull);
+      });
+
+      testWidgets('known to need a spend back: Cancel opens the Recover confirm with its fee at once', (tester) async {
+        final s = await pump(tester, _send(finalized: true, posted: true, recoverable: true, needsSpendBack: true));
+        await cancel(tester);
+        expect(find.text(_l.txDetailsCancelNotPostedBody), findsNothing);
+        expect(find.text(_l.txDetailsRecoverBody), findsOneWidget);
+        expect(find.textContaining(_l.txDetailsRecoverFee('').trim()), findsOneWidget);
+        await tester.tap(find.byType(DangerButton).last);
+        await tester.pumpAndSettle();
+        expect(s.cancelledTxIds, isEmpty);
+        expect(s.recoveredKeys, ['s:pay-1']);
+        expect(notice(tester), _l.txDetailsRecoverStarted);
+      });
+    });
+
+    testWidgets('coins spent from another device: the page says so', (tester) async {
+      await pump(tester, _send(cancelled: true, reason: CancelReason.spentElsewhere));
+      expect(find.text(_l.cancelSpentElsewhere), findsOneWidget);
+    });
   });
 
   group('desktop', () {
-    Tx tx({bool cancelled = false, bool? isFinal, bool recoverable = false, TxRecovery? recovery}) => Tx(
+    Tx tx({
+      bool cancelled = false,
+      bool? isFinal,
+      bool recoverable = false,
+      TxRecovery? recovery,
+      CancelReason? reason,
+      TxDirection direction = TxDirection.sent,
+    }) => Tx(
       id: 77,
       slateId: 'f0e1d2c3-b4a5-4697-8879-9f3a7c21a0b1',
-      direction: TxDirection.sent,
+      direction: direction,
+      cancelReason: reason,
       state: cancelled ? TxState.cancelled : TxState.posted,
       method: TxMethod.epicbox,
       amount: 250000000,
@@ -583,18 +700,21 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
-    testWidgets('a send both signed: the note and the dialog name the spend back and its fee', (tester) async {
+    testWidgets('a send both signed: one cancel, it may still go through', (tester) async {
       await pump(tester, tx());
       await tester.tap(find.widgetWithText(EButton, _l.deskTxCancelOutgoingAction).first);
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text(_l.cancelCompareMoveBack), findsOneWidget);
+      expect(find.text(_l.txDetailsRecoverTitle), findsNothing);
+      expect(find.textContaining(_l.deskTxCancelNotPostedBody('1', 'A').split('. ').last), findsOneWidget);
       expect(find.byType(ECheckbox), findsNothing, reason: 'no extra step');
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 1));
     });
 
     testWidgets('Recover coins: the last action, one confirm with its fee', (tester) async {
-      await pump(tester, tx(recoverable: true));
+      // The mock stores the payment, as the core must for a recover.
+      final t = tx(recoverable: true);
+      await pump(tester, t, api: MockDeskWallet(delay: Duration.zero)..addTx(t));
       final bar = find.byType(TxActionBar);
       final buttons = find.descendant(of: bar, matching: find.byType(EButton));
       expect(tester.widget<EButton>(buttons.last).key, deskTxRecoverKey);
@@ -602,7 +722,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
       expect(find.text(_l.txDetailsRecoverBody), findsOneWidget);
-      expect(find.descendant(of: find.byKey(deskTxRecoverConfirmKey), matching: find.textContaining('0.004')), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(deskTxRecoverFeeKey)).data, contains('0.004'));
+      expect(find.descendant(of: find.byKey(deskTxRecoverConfirmKey), matching: find.text(_l.txDetailsRecoverCoins)), findsOneWidget);
       await tester.tap(find.byKey(deskTxRecoverConfirmKey));
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text(_l.txDetailsRecoverStarted), findsOneWidget);
@@ -642,6 +763,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
     });
 
+    testWidgets('coins spent from another device: the page and the row say so', (tester) async {
+      final t = tx(cancelled: true, reason: CancelReason.spentElsewhere);
+      await pump(tester, t);
+      expect(find.text(_l.cancelSpentElsewhere), findsOneWidget);
+      expect(statusOf(_l, t), (_l.txNodeSpentInputs, ETone.neutral));
+      expect(statusOf(_l, tx(cancelled: true, reason: CancelReason.spentElsewhere, direction: TxDirection.received)).$1, _l.txNodeSpentInputs);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 1));
+    });
+
     testWidgets('a cancelled one says the coins are back, final or not', (tester) async {
       await pump(tester, tx(cancelled: true, isFinal: true));
       expect(find.text(_l.deskTxNowCancelledSend), findsOneWidget);
@@ -649,6 +780,161 @@ void main() {
       expect(find.text(_l.deskTxNowCancelledSend), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 1));
+    });
+
+    group('one Cancel on a posted send', () {
+      Tx posted({bool needsSpendBack = false}) => Tx(
+        id: 78,
+        needsSpendBack: needsSpendBack,
+        slateId: 'a1e1d2c3-b4a5-4697-8879-9f3a7c21a0b2',
+        direction: TxDirection.sent,
+        state: TxState.posted,
+        method: TxMethod.epicbox,
+        amount: 250000000,
+        fee: 7000000,
+        created: DateTime(2026, 10, 20),
+        counterparty: 'esAlice@epicbox.example',
+        cancellable: true,
+        recoverable: true,
+      );
+
+      Future<MockDeskWallet> cancelPosted(WidgetTester tester, [void Function(MockDeskWallet m)? arrange]) async {
+        final t = posted();
+        final m = MockDeskWallet(delay: Duration.zero)..addTx(t);
+        arrange?.call(m);
+        await pump(tester, t, api: m);
+        await tester.tap(find.widgetWithText(EButton, _l.deskTxCancelOutgoingAction).first);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.textContaining(_l.deskTxCancelNotPostedBody('1', 'A').split('. ').last), findsOneWidget);
+        await tester.tap(find.widgetWithText(EButton, _l.deskTxCancelOutgoingAction).last);
+        await tester.pump(const Duration(milliseconds: 400));
+        return m;
+      }
+
+      Future<void> done(WidgetTester tester) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 10));
+      }
+
+      // The mock's reads wait on a timer: outside the fake clock.
+      Future<TxState> stateOf(WidgetTester tester, MockDeskWallet m) async =>
+          (await tester.runAsync(m.transactions))!.singleWhere((t) => t.id == 78).state;
+
+      // The toast's words, as the notices hold them (no shell hosts them here).
+      String? toast(WidgetTester tester) =>
+          ProviderScope.containerOf(tester.element(find.byType(TxDetail))).read(noticeProvider).latest?.text;
+
+      testWidgets('Cancel and Recover both offered', (tester) async {
+        final t = posted();
+        await pump(tester, t, api: MockDeskWallet(delay: Duration.zero)..addTx(t));
+        expect(find.widgetWithText(EButton, _l.deskTxCancelOutgoingAction), findsOneWidget);
+        expect(find.byKey(deskTxRecoverKey), findsOneWidget);
+        await done(tester);
+      });
+
+      testWidgets('cancelled: the payment ends', (tester) async {
+        final m = await cancelPosted(tester, (m) {
+          m
+            ..poolHolds = false
+            ..nextCancelOutcome = CancelOutcome.cancelled;
+        });
+        expect(m.cancelledTxIds, [78]);
+        expect(await stateOf(tester, m), TxState.cancelled);
+        await done(tester);
+      });
+
+      testWidgets('already cancelled: says so', (tester) async {
+        final m = await cancelPosted(tester, (m) {
+          m
+            ..poolHolds = false
+            ..nextCancelOutcome = CancelOutcome.alreadyCancelled;
+        });
+        expect(toast(tester), _l.cancelAlreadyCancelled);
+        expect(await stateOf(tester, m), TxState.cancelled);
+        await done(tester);
+      });
+
+      testWidgets('spent elsewhere: ends, names the other device', (tester) async {
+        final m = await cancelPosted(tester, (m) {
+          m
+            ..poolHolds = false
+            ..nextCancelOutcome = CancelOutcome.spentElsewhere;
+        });
+        expect(toast(tester), _l.cancelSpentElsewhere);
+        expect(await stateOf(tester, m), TxState.cancelled);
+        await done(tester);
+      });
+
+      testWidgets('on chain: already sent, nothing changes here', (tester) async {
+        final m = await cancelPosted(tester, (m) => m.nextCancelRefusal = WalletErrorKind.onChain);
+        expect(toast(tester), _l.errorOnChain);
+        expect(await stateOf(tester, m), TxState.posted);
+        await done(tester);
+      });
+
+      testWidgets('in pool: the mock answers so by itself while the node holds it', (tester) async {
+        final m = await cancelPosted(tester);
+        expect(toast(tester), _l.errorInPool);
+        expect(await stateOf(tester, m), TxState.posted);
+        await done(tester);
+      });
+
+      for (final kind in [WalletErrorKind.poolUnread, WalletErrorKind.nodeUnreachable]) {
+        testWidgets('${kind.name}: the node did not answer', (tester) async {
+          final m = await cancelPosted(tester, (m) => m.nextCancelRefusal = kind);
+          expect(toast(tester), _l.errorPoolUnread);
+          expect(await stateOf(tester, m), TxState.posted);
+          await done(tester);
+        });
+      }
+
+      testWidgets('needs a spend back: the Recover confirm, then the recovery', (tester) async {
+        await cancelPosted(tester, (m) => m.nextCancelRefusal = WalletErrorKind.needsSpendBack);
+        expect(find.text(_l.txDetailsRecoverBody), findsOneWidget);
+        await tester.tap(find.byKey(deskTxRecoverConfirmKey));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(toast(tester), _l.txDetailsRecoverStarted);
+        await done(tester);
+      });
+
+      testWidgets('needs a spend back, spent elsewhere: ends as the plain cancel', (tester) async {
+        final m = await cancelPosted(tester, (m) {
+          m
+            ..nextCancelRefusal = WalletErrorKind.needsSpendBack
+            ..nextRecoverOutcome = RecoverOutcome.spentElsewhere;
+        });
+        await tester.tap(find.byKey(deskTxRecoverConfirmKey));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(toast(tester), _l.cancelSpentElsewhere);
+        expect(await stateOf(tester, m), TxState.cancelled);
+        await done(tester);
+      });
+
+      testWidgets('needs a spend back, Keep waiting: nothing spent', (tester) async {
+        final m = await cancelPosted(tester, (m) => m.nextCancelRefusal = WalletErrorKind.needsSpendBack);
+        await tester.tap(find.widgetWithText(EButton, _l.mailboxKeepWaiting));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text(_l.txDetailsRecoverTitle), findsNothing);
+        expect(toast(tester), isNull);
+        expect(await stateOf(tester, m), TxState.posted);
+        await done(tester);
+      });
+
+      testWidgets('known to need a spend back: Cancel opens the Recover confirm with its fee at once', (tester) async {
+        final t = posted(needsSpendBack: true);
+        final m = MockDeskWallet(delay: Duration.zero)..addTx(t);
+        await pump(tester, t, api: m);
+        await tester.tap(find.widgetWithText(EButton, _l.deskTxCancelOutgoingAction).first);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.textContaining(_l.deskTxCancelNotPostedBody('1', 'A').split('. ').last), findsNothing);
+        expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+        expect(tester.widget<Text>(find.byKey(deskTxRecoverFeeKey)).data, contains('0.004'));
+        await tester.tap(find.byKey(deskTxRecoverConfirmKey));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(m.cancelledTxIds, isEmpty);
+        expect(toast(tester), _l.txDetailsRecoverStarted);
+        await done(tester);
+      });
     });
   });
 }

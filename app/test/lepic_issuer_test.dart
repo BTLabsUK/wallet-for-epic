@@ -115,6 +115,7 @@ class _IssuerWallet with NoBoosts implements lepic.EpicWallet {
     amountDebited: BigInt.zero,
     createdAtMs: 1790000000000,
     recoverable: false,
+    needsSpendBack: false,
     undelivered: false,
     messages: messages,
     flow: flow,
@@ -184,11 +185,12 @@ class _IssuerWallet with NoBoosts implements lepic.EpicWallet {
   }
 
   @override
-  Future<void> cancelTransaction({required int txId}) async {
+  Future<lepic.CancelOutcome> cancelTransaction({required int txId}) async {
     cancelled.add(txId);
     cancelOrder.add('local $txId');
     if (cancelError != null) throw _lepicError(cancelError!);
     setStatus(txId, lepic.TxStatus.cancelled);
+    return lepic.CancelOutcome.cancelled;
   }
 
   @override
@@ -587,7 +589,7 @@ void main() {
       wallet.cancelError = lepic.WalletErrorKind.inPool;
       await expectLater(
         session.withdrawInvoice(slateId: a.slateId),
-        _kind(WalletErrorKind.invalidArgument),
+        _kind(WalletErrorKind.inPool),
       );
       expect(
         (await session.issuedInvoice(slateId: a.slateId))!.state,

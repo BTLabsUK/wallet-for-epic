@@ -23,13 +23,15 @@
   "phoneBackupReminderAction": "Zapisz teraz",
   "phoneChangeInMinutes": "Dostępne za ok. {minutes} min",
   "phoneChangeAmountInMinutes": "{amount} dostępne za ok. {minutes} min",
-  "phoneChangeAfterAnswerFrom": "Dostępne po odpowiedzi od {name}",
-  "phoneChangeAmountAfterAnswerFrom": "{amount} dostępne po odpowiedzi od {name}",
-  "phoneChangeAfterAnswer": "Dostępne po odpowiedzi",
-  "phoneChangeAmountAfterAnswer": "{amount} dostępne po odpowiedzi",
-  "phoneChangeAfterAnswers": "Dostępne po {count} odpowiedziach",
-  "phoneChangeAmountAfterAnswers": "{amount} dostępne po {count} odpowiedziach",
   "phoneBalanceAvailableNow": "Dostępne teraz",
   "phoneBalanceArriving": "Nadchodzące",
-  "phoneBalanceChangeNote": "Płatność zużywa całe monety. Reszta wraca do salda po {target} potwierdzeniach od chwili, gdy płatność trafi do bloku, czyli po ok. {target} min. Jeśli płatność zostanie anulowana, wraca cała kwota."
+  "phoneBalanceChangeNote": "Płatność zużywa całe monety. Reszta wraca do salda po {target} potwierdzeniach od chwili, gdy płatność trafi do bloku, czyli po ok. {target} min. Jeśli płatność zostanie anulowana, wraca cała kwota.",
+  "phoneChangeWaitingFor": "Czeka na odpowiedź od {name}",
+  "phoneChangeAmountWaitingFor": "{amount} czeka na odpowiedź od {name}",
+  "phoneChangeWaitingAnswer": "Czeka na odpowiedź",
+  "phoneChangeAmountWaitingAnswer": "{amount} czeka na odpowiedź",
+  "phoneChangeWaitingAnswers": "Czeka na odpowiedzi: {count}",
+  "phoneChangeAmountWaitingAnswers": "{amount} czeka na odpowiedzi: {count}",
+  "phoneChangeWaitingBlock": "Czeka na blok",
+  "phoneChangeAmountWaitingBlock": "{amount} czeka na blok"
 }

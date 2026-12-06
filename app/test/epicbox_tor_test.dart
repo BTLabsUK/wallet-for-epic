@@ -5,7 +5,6 @@
 // waiting for the new tor; turning Tor off after it ended lets the connection go direct; and
 // the waiting state is exposed for the "Connecting via Tor" status.
 
-import 'dart:async';
 
 import 'package:epic_wallet/src/btlabs_onions.dart';
 import 'package:epic_wallet/src/settings_file/host_settings.dart';
@@ -20,6 +19,8 @@ import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:epic_wallet/src/tor_build.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/route_session.dart';
 
 const _bundle = TorBundle(binary: '/data/app/lib/arm64/libtor.so');
 
@@ -41,14 +42,12 @@ class _Harness {
         secretStoreProvider.overrideWithValue(store),
         walletConfigProvider.overrideWith(_Config.new),
         torBundleFinderProvider.overrideWithValue(() async => bundle),
-        networkChangesProvider.overrideWithValue(network.stream),
       ],
     );
   }
 
   final store = MemorySecretStore();
-  final session = FakeWalletSession();
-  final network = StreamController<bool>.broadcast();
+  final session = RouteSession();
   late final ProviderContainer container;
 
   Future<void> receivingOn() => store.write(PhoneTor.receivingKey(_config), 'true');
@@ -68,9 +67,22 @@ class _Harness {
     await pumpEventQueue();
   }
 
+  /// The listener's last start was in [group]; it connects. [ended] first ends the old
+  /// listener, as the core does on a restart.
+  Future<void> listenerIn(String group, {bool ended = false}) async {
+    if (ended) {
+      await pumpEventQueue();
+      session.listenerEvents.add(const ListenerEvent(kind: ListenerEventKind.stopped, message: ''));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(session.listenerVia.last.$1, group);
+    session.listenerEvents.add(const ListenerEvent(kind: ListenerEventKind.connected, message: 'addr'));
+    await pumpEventQueue();
+    expect(container.read(listenerProvider).connected, isTrue);
+  }
+
   void dispose() {
     container.dispose();
-    unawaited(network.close());
   }
 }
 
@@ -179,6 +191,19 @@ void main() {
       expect(h.session.nodeAndHttpOverTorValue, isFalse);
     });
 
+    test('the Tor switch moves a connected listener over the running tor: pay on, main off', () async {
+      final h = await linkTorOn();
+      await h.listenerIn('main');
+      final starts = h.session.listenerStarts;
+      await h.container.read(phoneTorProvider.notifier).setReceiving(true);
+      expect(h.session.routeLog, isNot(contains('expectTor')), reason: 'tor runs already');
+      await h.listenerIn('pay', ended: true);
+      await h.container.read(phoneTorProvider.notifier).setReceiving(false);
+      expect(h.session.routeLog, isNot(contains('stopTor')), reason: 'kept for payments');
+      await h.listenerIn('main', ended: true);
+      expect(h.session.listenerStarts, starts + 2);
+    });
+
     test('Link · Tor off stops it', () async {
       final h = await linkTorOn();
       h.session.routeLog.clear();
@@ -186,6 +211,19 @@ void main() {
       await pumpEventQueue();
       expect(h.session.routeLog, contains('stopTor'));
     });
+  });
+
+  test('opened with Tor receiving on: the listener starts in pay, and tor starting does not move it', () async {
+    final h = _Harness();
+    addTearDown(h.dispose);
+    await h.receivingOn();
+    await h.open();
+    await h.listenerIn('pay');
+    final starts = h.session.listenerStarts;
+    h.session.torEvents.add(const TorEvent(kind: TorEventKind.bootstrapped));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(h.session.listenerStarts, starts, reason: 'the first route of the session is not a move');
+    expect(h.container.read(listenerProvider).connected, isTrue);
   });
 
   test('Retry announces the new tor before stopping the old one', () async {

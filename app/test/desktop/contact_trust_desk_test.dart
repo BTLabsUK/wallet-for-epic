@@ -30,9 +30,9 @@ class _Desk extends MockDeskWallet {
   final List<SendRequest> sent = [];
 
   @override
-  Future<CancelResult> cancelTx(int id, {bool spendBack = true}) async {
+  Future<CancelResult> cancelTx(int id) async {
     cancelled.add(id);
-    return super.cancelTx(id, spendBack: spendBack);
+    return super.cancelTx(id);
   }
 
   @override
@@ -128,7 +128,10 @@ void main() {
     });
 
     testWidgets('after 24 hours: Not answered yet, Cancel and send to their public Epicbox address first; the confirm, then cancel and send', (tester) async {
-      final anna = await _open(tester, (_) => _detail(_mailboxSend(_ago(const Duration(hours: 30)))));
+      final send = _mailboxSend(_ago(const Duration(hours: 30)));
+      final anna = await _open(tester, (_) => _detail(send));
+      // The mock stores the send, as the core must for the cancel.
+      _mock.addTx(send);
       expect(find.text(_l.mailboxNotAnswered), findsOneWidget);
       expect(find.byKey(const ValueKey('tx-mailbox-gone')), findsNothing);
       final button = tester.widget<EButton>(find.byKey(deskTxResendKey));

@@ -23,6 +23,15 @@ class SecretProtectError implements Exception {
   String toString() => 'SecretProtectError: $code';
 }
 
+/// The biometric copy of a secret is gone: the fingerprints or faces on the device changed,
+/// which invalidates the Keystore key behind it. The secret it copied is untouched.
+class BiometricsChanged implements Exception {
+  const BiometricsChanged();
+
+  @override
+  String toString() => 'BiometricsChanged';
+}
+
 class MemorySecretStore implements SecretStore {
   MemorySecretStore([Map<String, String>? values]) : values = values ?? {};
 

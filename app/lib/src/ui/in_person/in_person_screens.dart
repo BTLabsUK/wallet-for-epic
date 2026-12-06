@@ -13,7 +13,9 @@ import 'package:intl/intl.dart' show NumberFormat;
 
 import '../../advanced.dart' show NetworkMode;
 import '../../amount.dart';
+import '../../cancel_final.dart' show CancelFinal, CancelResult, cancelAsked;
 import '../../checkout_request.dart';
+import '../../help/help_content.dart' show HelpAnchor;
 import '../../epic1.dart';
 import '../../errors.dart';
 import '../../l10n.dart';
@@ -23,6 +25,7 @@ import '../../settings.dart' show networkModeProvider;
 import '../../qr_slate.dart' show QrFrames;
 import '../../trust_ids.dart';
 import '../../utf8_limit.dart';
+import '../cancel_dialog.dart' show confirmRecoverCoins;
 import '../common.dart';
 import '../contacts_screen.dart' show LiveFieldError;
 import '../fiat_amount_field.dart';
@@ -279,7 +282,8 @@ class _InPersonFormScreenState extends ConsumerState<InPersonFormScreen> with Fi
           key: inPersonAmountKey,
           controller: _amount,
           autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          keyboardType: watchAmountKeyboard(),
+          inputFormatters: watchAmountFormatters(),
           textInputAction: TextInputAction.next,
           // The fiat line follows every keystroke.
           onChanged: (_) => setState(() {
@@ -878,6 +882,7 @@ const Key checkoutKeyChangedKey = ValueKey('checkout-key-changed');
 const Key checkoutKeyChangedConfirmKey = ValueKey('checkout-key-changed-confirm');
 const Key checkoutCautionKey = ValueKey('checkout-caution');
 const Key checkoutCancelPaymentKey = ValueKey('checkout-cancel-payment');
+const Key checkoutRecoverKey = ValueKey('checkout-recover');
 
 class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> {
   bool _busy = false;
@@ -961,6 +966,8 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> {
               minimumConfirmations: ref.read(countedConfirmationsProvider),
             );
       if (open != null) await markCheckoutPaid(wallet, made.slateId, open);
+      // The payment is in the wallet now: Activity lists it at once, not at the next refresh.
+      unawaited(ref.read(homeProvider.notifier).relist());
       if (!mounted) return;
       final mailbox = made.mailbox ?? info.mailbox;
       final torOnly = ref.read(networkModeProvider) == NetworkMode.torOnly;
@@ -1232,24 +1239,58 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
         mailbox: mailbox,
         cutoff: widget.cutoff,
         host: checkout?.host,
-        onRefused: checkout == null ? null : () => _cancelRefused(wallet),
+        onRefused: checkout == null ? null : () => markCheckoutRefused(wallet, widget.answer.slateId, _post?.refusal?.reason),
         onCancelPayment: checkout == null ? null : _cancelPayment,
       );
       unawaited(_post!.post());
     }
   }
 
-  /// The shop refused the answer: keep why, and cancel the payment so its coins are free.
-  Future<void> _cancelRefused(Epic1Wallet wallet) async {
-    await markCheckoutRefused(wallet, widget.answer.slateId, _post?.refusal?.reason);
-    await _cancelPayment();
-  }
-
-  /// Cancels the payment so its coins are free.
-  Future<void> _cancelPayment() async {
+  /// Cancel payment and Recover coins: the core ends a signed answer only by a recovery, so the
+  /// same Recover coins? as the details asks first, with its fee (cancelAsked). Null when the
+  /// user kept the payment or it cannot be recovered now (a notice says why). A payment the
+  /// list does not hold yet is cancelled by its id, as on the desktop: the core's refusal then
+  /// asks Recover coins, and the recovery reads the row again.
+  Future<CancelResult?> _cancelPayment() async {
     final session = ref.read(sessionProvider);
     if (session == null) throw StateError('no wallet open');
-    await session.cancelTransaction(txId: widget.answer.txId);
+    final id = widget.answer.txId;
+    Future<TxEntry?> listed() async => (await session.transactions(refresh: false)).where((t) => t.id == id).firstOrNull;
+    var tx = await listed();
+    if (!mounted) return null;
+    final notNow = tx == null
+        ? null
+        : recoverNotNowText(
+            context.l10n,
+            needsSpendBack: tx.needsSpendBack,
+            recoverable: tx.recoverable,
+            recovery: tx.recovery,
+            paidRequest: true,
+          );
+    if (notNow != null) {
+      ref.read(noticeProvider.notifier).show(notNow, level: NoticeLevel.info);
+      return null;
+    }
+    final cancels = ref.read(cancelFinalProvider);
+    final result = await cancelAsked(
+      cancel: () async {
+        final row = tx;
+        if (row != null) return cancels.cancel(session, row);
+        return CancelFinal.endedBy(await session.cancelTransaction(txId: id)) ?? CancelResult.cancelled;
+      },
+      confirmSpendBack: () async {
+        tx ??= await listed();
+        if (!mounted) return false;
+        return confirmRecoverCoins(context, session, tx, anchor: HelpAnchor.requests);
+      },
+      spendBack: () async {
+        final row = tx ?? await listed();
+        if (row == null) throw StateError('payment not listed');
+        return cancels.recover(session, row);
+      },
+      needsSpendBack: tx?.needsSpendBack ?? false,
+    );
+    return result == CancelResult.keptOpen ? null : result;
   }
 
   @override
@@ -1320,7 +1361,8 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
     final domain = checkout.domain;
     final refusal = post.refusal;
     final checkCode = post.checkCode;
-    if (refusal != null) {
+    // Refused: the signed answer stays open until it expires, unless the user recovers its coins.
+    if (refusal != null && !post.paymentCancelled) {
       return InPersonEndScreen(
         title: widget.title,
         headline: l.deskCoRefusedTitle,
@@ -1328,12 +1370,30 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _CheckoutLine(checkoutRouteRefusalWords(l, refusal.reason), strong: true),
+            const SizedBox(height: 12),
+            _CheckoutLine(l.deskCoCoinsBackAtExpiry),
             if (post.cancelFailed) ...[
               const SizedBox(height: 16),
-              InlineNotice(level: NoticeLevel.error, text: l.deskCoCancelFailed, liveRegion: true),
+              InlineNotice(level: NoticeLevel.error, text: cancelFailedText(l, post.cancelRefusal, l.deskCoCancelFailed), liveRegion: true),
             ],
           ],
         ),
+        actions: [
+          KitButton(
+            key: checkoutRecoverKey,
+            label: l.txDetailsRecoverCoins,
+            busy: post.cancelling,
+            onPressed: post.cancelling ? null : post.cancelPayment,
+            semanticsId: TrustIds.payCancel,
+          ),
+          const SizedBox(height: 8),
+          KitButton(
+            kind: KitButtonKind.quiet,
+            label: l.commonClose,
+            onPressed: post.cancelling ? null : () => Navigator.pop(context),
+            semanticsId: TrustIds.txIpDone,
+          ),
+        ],
       );
     }
     if (checkCode != null) {
@@ -1353,7 +1413,12 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
       );
     }
     if (post.paymentCancelled) {
-      return InPersonEndScreen(title: widget.title, headline: l.deskCoCancelled, amount: checkout.amount);
+      final ended = post.cancelResult;
+      return InPersonEndScreen(
+        title: widget.title,
+        headline: ended == null || ended == CancelResult.cancelled ? l.deskCoCancelled : cancelAnswerText(l, ended)!,
+        amount: checkout.amount,
+      );
     }
     final failed = post.step == InPersonOnlineStep.failed;
     final torOnly = failed && post.torOnlyUnreachable;
@@ -1400,7 +1465,7 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
         ],
         if (post.cancelFailed) ...[
           const SizedBox(height: 16),
-          InlineNotice(level: NoticeLevel.error, text: l.deskCoCancelFailed, liveRegion: true),
+          InlineNotice(level: NoticeLevel.error, text: cancelFailedText(l, post.cancelRefusal, l.deskCoCancelFailed), liveRegion: true),
         ],
       ],
     );

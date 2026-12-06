@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Checkout requests on the desktop (ADR 0068): Approve leads to the wait and the reference, a
 // link whose domain cannot be checked is refused (opened or pasted), a new key asks once more,
-// the shop's refusal cancels the payment whatever the mailbox did, and an answer that reached
-// nobody offers Cancel payment (with no Retry while Tor only cannot reach the shop).
+// the shop's refusal offers Recover coins whatever the mailbox did, and an answer that reached
+// nobody offers Cancel payment (with no Retry while Tor only cannot reach the shop). The core
+// keeps the payment as a paid invoice: only Recover coins ends it, after its confirmation.
 // The wallet is the mock's FakeEpic1.
 import 'dart:async';
 import 'dart:convert';
@@ -13,6 +14,8 @@ import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/state.dart';
 import 'package:epic_wallet/src/desktop/screens/in_person/checkout_dialog.dart';
 import 'package:epic_wallet/src/desktop/screens/in_person/in_person_entry.dart';
+import 'package:epic_wallet/src/desktop/screens/wallet/tx_detail.dart' show deskTxRecoverConfirmKey;
+import 'package:epic_wallet/src/desktop/data/models.dart' show DeskError, Tx;
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/domain_check.dart' show DomainFetch;
 import 'package:epic_wallet/src/epic1.dart';
@@ -42,6 +45,7 @@ void main() {
   late FakeEpic1 fake;
   late MockDeskWallet mock;
   late DomainFetch fetch;
+  int? paidId;
 
   setUp(() => fetch = _fetch());
 
@@ -62,6 +66,8 @@ void main() {
       ..inPersonClaim = _claim
       // Ten blocks left before the request's cutoff.
       ..inPersonCutoff = BigInt.from(mockTip + 10);
+    final paid = fake.onInPersonPaid!;
+    fake.onInPersonPaid = (slateId, amount) => paidId = paid(slateId, amount);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -199,7 +205,18 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('the mailbox took the answer and the shop refused it: Refused, and the payment cancelled', (tester) async {
+  /// The checkout payment's row in the mock, once paid.
+  Future<Tx> paidTx(WidgetTester tester) async =>
+      (await tester.runAsync(() => mock.transactions()))!.firstWhere((t) => t.id == paidId);
+
+  /// Confirms Recover coins? and waits for the recovery.
+  Future<void> confirmRecover(WidgetTester tester) async {
+    expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+    await tester.tap(find.byKey(deskTxRecoverConfirmKey));
+    await frames(tester, n: 20);
+  }
+
+  testWidgets('the mailbox took the answer and the shop refused it: Refused, Recover coins, no cancel', (tester) async {
     await pump(tester);
     fake.inPersonRoutes = const [
       InPersonRoutePost(route: _mailbox, outcome: InPersonRouteOutcome.accepted),
@@ -209,13 +226,20 @@ void main() {
     await approve(tester);
     expect(find.text(_l.deskCoRefusedTitle), findsOneWidget);
     expect(find.text(_l.deskCoRefusedExpired), findsOneWidget);
+    expect(find.text(_l.deskCoCoinsBackAtExpiry), findsOneWidget);
     expect(find.text(_l.deskCoReference('4821')), findsNothing);
-    expect(mock.cancelledTxIds, isNotEmpty);
+    expect(mock.cancelledTxIds, isEmpty);
     expect(fake.checkoutLog.book.checkouts.values.single.why, 'expired');
+    await tester.tap(find.byKey(deskCheckoutRecoverKey));
+    await frames(tester, n: 20);
+    await confirmRecover(tester);
+    expect(find.text(_l.txDetailsRecoverStarted), findsOneWidget);
+    expect((await paidTx(tester)).recovery, isNotNull);
+    expect(mock.cancelledTxIds, isEmpty);
     await close(tester);
   });
 
-  testWidgets('an answer that reached nobody: Retry, Close and Cancel payment', (tester) async {
+  testWidgets('the core refuses a plain cancel of the payment: Cancel payment asks Recover coins, then recovers', (tester) async {
     await pump(tester);
     fake.inPersonRoutes = const [
       InPersonRoutePost(route: _mailbox, outcome: InPersonRouteOutcome.failed),
@@ -223,14 +247,24 @@ void main() {
     ];
     await open(tester);
     await approve(tester);
-    expect(find.text(_l.deskIpPostFailed), findsOneWidget);
-    expect(find.text(_l.commonRetry), findsOneWidget);
-    expect(find.text(_l.commonClose), findsOneWidget);
-    expect(mock.cancelledTxIds, isEmpty);
+    final tx = await paidTx(tester);
+    expect((tx.needsSpendBack, tx.recoverable), (true, true));
+    await tester.runAsync(() => expectLater(mock.cancelTx(tx.id), throwsA(isA<DeskError>())));
+    mock.cancelledTxIds.clear();
+    // Kept: the payment stays open and the checkout as it was.
     await tester.tap(find.byKey(deskCheckoutCancelPaymentKey));
     await frames(tester, n: 20);
-    expect(mock.cancelledTxIds, isNotEmpty);
-    expect(find.text(_l.deskCoCancelled), findsOneWidget);
+    expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+    await tester.tap(find.text(_l.mailboxKeepWaiting));
+    await frames(tester, n: 20);
+    expect(find.text(_l.deskIpPostFailed), findsOneWidget);
+    expect((await paidTx(tester)).recovery, isNull);
+    // Recovered: the payment ends.
+    await tester.tap(find.byKey(deskCheckoutCancelPaymentKey));
+    await frames(tester, n: 20);
+    await confirmRecover(tester);
+    expect(find.text(_l.txDetailsRecoverStarted), findsOneWidget);
+    expect((await paidTx(tester)).recovery, isNotNull);
     await close(tester);
   });
 
@@ -246,8 +280,8 @@ void main() {
     expect(find.text(_l.commonRetry), findsNothing);
     await tester.tap(find.byKey(deskCheckoutCancelPaymentKey));
     await frames(tester, n: 20);
-    expect(mock.cancelledTxIds, isNotEmpty);
-    expect(find.text(_l.deskCoCancelled), findsOneWidget);
+    await confirmRecover(tester);
+    expect(find.text(_l.txDetailsRecoverStarted), findsOneWidget);
     await close(tester);
   });
 }

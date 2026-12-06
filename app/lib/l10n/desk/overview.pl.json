@@ -80,5 +80,6 @@
   "deskHomeNotPayer": "{name} nie ma sparowanego portfela, do którego można wysłać prośbę. Prośba otworzy się bez płacącego.",
   "deskOvEmptyHintEpic1": "Udostępnij adres epic1, aby odebrać pierwsze EPIC.",
   "deskOvAvailableIn": "{amount} do wydania za ok. {minutes} min",
-  "deskOvAvailableAfterAnswer": "{amount} do wydania po odpowiedzi"
+  "deskOvWaitingAnswer": "{amount} czeka na odpowiedź",
+  "deskOvWaitingBlock": "{amount} czeka na blok"
 }

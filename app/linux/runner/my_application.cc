@@ -245,7 +245,7 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
 
 // The smallest window: the app's deskWindowMinSize (as windows/runner/window_placement.cpp), or
 // the work area of the display the pointer is on where that is smaller (1920x1080 at 150% leaves
-// about 1280x690). GTK puts these hints back on every resize, over window_manager's own minimum,
+// about 1280x690). GTK puts these hints back on every resize, over the app's own minimum,
 // so they have to fit here.
 static GdkGeometry& hints_for_display() {
   static GdkGeometry hints{};
@@ -285,7 +285,7 @@ static void my_application_activate(GApplication* application) {
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
   // No header bar: the app draws its own title bar (lib/src/desktop/app/title_bar.dart) and
-  // window_manager turns the decorations off before the first frame; the title still names
+  // window_manager hides the title bar before the first frame; the title still names
   // the window in the task switcher.
   gtk_window_set_title(window, "BT Wallet");
 

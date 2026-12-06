@@ -2,13 +2,12 @@
 // The window's first size and its kept place (lib/src/desktop/app/window_placement.dart): the
 // first-start rule on the display sizes testers have, the restore rule (valid, off-screen, too
 // big, display gone), the minimum, the memory's JSON, and the place written to and read from the
-// desktop store through window_manager's and screen_retriever's channels.
+// desktop store through a fake window and display (DeskPlacement).
 import 'package:epic_wallet/src/desktop/app/window_placement.dart';
 import 'package:epic_wallet/src/desktop/data/desk_store.dart';
 import 'package:epic_wallet/src/secret_store_api.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:screen_retriever/screen_retriever.dart' show Display;
 
 /// A display of [w]x[h] logical px whose work area loses [panel] px at the bottom.
 DeskDisplay _display(String key, double w, double h, {double panel = 0, double left = 0, double scale = 1}) =>
@@ -207,104 +206,41 @@ void main() {
       expect(m.displays.keys.last, 'd2');
     });
 
-    test('Linux gives no display id: the key is its name, size and work-area origin', () {
-      final d = deskDisplayOf(
-        Display.fromJson({
-          'id': '',
-          'name': 'DELL U2720Q',
-          'size': {'width': 2560.0, 'height': 1440.0},
-          'visiblePosition': {'dx': 1920.0, 'dy': 0.0},
-          'visibleSize': {'width': 2560.0, 'height': 1400.0},
-          'scaleFactor': 1.0,
-        }),
-      );
+    test('the key is the name, size and work-area origin: display ids hold only per process', () {
+      final d = deskDisplayFrom(name: 'DELL U2720Q', size: const Size(2560, 1440), work: const Rect.fromLTWH(1920, 0, 2560, 1400));
       expect(d.key, 'DELL U2720Q@2560x1440+1920,0');
       expect(d.work, const Rect.fromLTWH(1920, 0, 2560, 1400));
-      final mac = deskDisplayOf(Display.fromJson({'id': '69733382', 'size': {'width': 1512.0, 'height': 982.0}, 'scaleFactor': 2.0}));
-      expect(mac.key, '69733382');
+      final mac = deskDisplayFrom(size: const Size(1512, 982), work: const Rect.fromLTWH(0, 38, 1512, 944), scale: 2);
+      expect(mac.key, '@1512x982+0,38');
       expect(mac.scale, 2);
     });
   });
 
   group('placed and kept through the store', () {
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    const wm = MethodChannel('window_manager');
-    const sr = MethodChannel('dev.leanflutter.plugins/screen_retriever');
+    late _FakePlacement place;
 
-    late Rect bounds;
-    late bool maximized;
-    late List<MethodCall> calls;
-
-    setUp(() {
-      bounds = const Rect.fromLTWH(0, 0, 1280, 820);
-      maximized = false;
-      calls = [];
-      messenger.setMockMethodCallHandler(wm, (call) async {
-        calls.add(call);
-        final a = call.arguments is Map ? call.arguments as Map : const {};
-        switch (call.method) {
-          case 'getBounds':
-            return {'x': bounds.left, 'y': bounds.top, 'width': bounds.width, 'height': bounds.height};
-          case 'setBounds':
-            bounds = Rect.fromLTWH(
-              (a['x'] as num?)?.toDouble() ?? bounds.left,
-              (a['y'] as num?)?.toDouble() ?? bounds.top,
-              (a['width'] as num?)?.toDouble() ?? bounds.width,
-              (a['height'] as num?)?.toDouble() ?? bounds.height,
-            );
-            return null;
-          case 'isMaximized':
-            return maximized;
-          case 'maximize':
-            maximized = true;
-            return null;
-          case 'isMinimized' || 'isFullScreen':
-            return false;
-          default:
-            return null;
-        }
-      });
-      final display = {
-        'id': '',
-        'name': 'Xvfb',
-        'size': {'width': 1920.0, 'height': 1080.0},
-        'visiblePosition': {'dx': 0.0, 'dy': 0.0},
-        'visibleSize': {'width': 1920.0, 'height': 1040.0},
-        'scaleFactor': 1.0,
-      };
-      messenger.setMockMethodCallHandler(sr, (call) async {
-        return switch (call.method) {
-          'getAllDisplays' => {
-            'displays': [display],
-          },
-          'getPrimaryDisplay' => display,
-          'getCursorScreenPoint' => {'dx': 10.0, 'dy': 10.0},
-          _ => null,
-        };
-      });
-    });
-
-    tearDown(() {
-      messenger.setMockMethodCallHandler(wm, null);
-      messenger.setMockMethodCallHandler(sr, null);
-    });
+    setUp(() => place = _FakePlacement());
 
     test('first start: minimum set, 80 % placed; a move is saved; the next start restores it', () async {
       final secrets = MemorySecretStore();
       final store = DeskStore(secrets);
-      final keeper = await placeDeskWindow(store);
+      final keeper = await placeDeskWindow(store, via: place);
       expect(keeper, isNotNull);
-      final min = calls.firstWhere((c) => c.method == 'setMinimumSize').arguments as Map;
-      expect((min['width'], min['height']), (deskWindowMinSize.width, deskWindowMinSize.height));
-      expect(bounds, const Rect.fromLTWH(192, 104, 1536, 832));
+      expect(place.minimum, deskWindowMinSize);
+      expect(place.bounds, const Rect.fromLTWH(192, 104, 1536, 832));
+      expect(place.listening, isTrue);
+      // Linux: the system put it in the corner as it showed; it goes back where it was placed.
+      place.bounds = const Rect.fromLTWH(0, 0, 1536, 832);
+      place.shown!();
+      expect(place.bounds, const Rect.fromLTWH(192, 104, 1536, 832));
       // Placing itself writes nothing.
       expect(await secrets.read(DeskStore.windowKey), isNull);
 
       // The user moves and resizes it, then maximises it.
-      bounds = const Rect.fromLTWH(300, 120, 1100, 760);
+      place.bounds = const Rect.fromLTWH(300, 120, 1100, 760);
       await keeper!.save();
-      maximized = true;
-      bounds = const Rect.fromLTWH(0, 0, 1920, 1040);
+      place.isMaximized = true;
+      place.bounds = const Rect.fromLTWH(0, 0, 1920, 1040);
       await keeper.save();
       final saved = WindowMemory.fromJson(await store.readJson(DeskStore.windowKey));
       expect(saved.last, 'Xvfb@1920x1080+0,0');
@@ -312,28 +248,27 @@ void main() {
       expect(saved.displays[saved.last], const SavedWindow(frame: Rect.fromLTWH(300, 120, 1100, 760), maximized: true));
 
       // Next start.
-      maximized = false;
-      bounds = const Rect.fromLTWH(0, 0, 1280, 820);
-      calls.clear();
-      await placeDeskWindow(store);
-      expect(bounds, const Rect.fromLTWH(300, 120, 1100, 760));
-      expect(maximized, isTrue);
+      place = _FakePlacement();
+      await placeDeskWindow(store, via: place);
+      expect(place.bounds, const Rect.fromLTWH(300, 120, 1100, 760));
+      expect(place.isMaximized, isTrue);
+      // Maximised: nothing to place again once it shows.
+      expect(place.shown, isNull);
     });
 
     test('a change is written once, after the window stops moving', () async {
       final secrets = MemorySecretStore();
-      final keeper = DeskWindowKeeper(DeskStore(secrets), WindowMemory.empty, delay: const Duration(milliseconds: 20));
-      bounds = const Rect.fromLTWH(50, 60, 1000, 720);
-      for (var i = 0; i < 5; i++) {
-        keeper.onWindowMove();
-        keeper.onWindowResize();
+      final keeper = DeskWindowKeeper(DeskStore(secrets), WindowMemory.empty, place, delay: const Duration(milliseconds: 20));
+      place.bounds = const Rect.fromLTWH(50, 60, 1000, 720);
+      place.reads = 0;
+      for (var i = 0; i < 10; i++) {
+        keeper.changed();
       }
       expect(await secrets.read(DeskStore.windowKey), isNull);
       await Future<void>.delayed(const Duration(milliseconds: 80));
       final saved = WindowMemory.fromJson(await DeskStore(secrets).readJson(DeskStore.windowKey));
       expect(saved.displays.values.single.frame, const Rect.fromLTWH(50, 60, 1000, 720));
-      final getBounds = calls.where((c) => c.method == 'getBounds').length;
-      expect(getBounds, 1);
+      expect(place.reads, 1);
       // Unchanged: nothing more is asked of the store.
       await keeper.save();
       expect(keeper.memory, saved);
@@ -341,8 +276,8 @@ void main() {
 
     test('the store unreadable: the first-start rule, and the window still placed', () async {
       final store = DeskStore(_BrokenStore());
-      await placeDeskWindow(store);
-      expect(bounds, const Rect.fromLTWH(192, 104, 1536, 832));
+      await placeDeskWindow(store, via: place);
+      expect(place.bounds, const Rect.fromLTWH(192, 104, 1536, 832));
     });
   });
 }
@@ -350,4 +285,59 @@ void main() {
 class _BrokenStore extends MemorySecretStore {
   @override
   Future<String?> read(String key) async => throw StateError('locked');
+}
+
+/// One 1920x1080 display with a 40 px panel at the bottom (as Xvfb's), the pointer on it, and a
+/// window that only records what it is told.
+class _FakePlacement implements DeskPlacement {
+  static final _xvfb = deskDisplayFrom(name: 'Xvfb', size: const Size(1920, 1080), work: const Rect.fromLTWH(0, 0, 1920, 1040));
+
+  Rect _bounds = const Rect.fromLTWH(0, 0, 1280, 820);
+  Size? minimum;
+  int reads = 0;
+  bool listening = false;
+
+  @override
+  bool isMaximized = false;
+
+  @override
+  bool get isMinimized => false;
+
+  @override
+  bool get isFullScreen => false;
+
+  @override
+  List<DeskDisplay> displays() => [_xvfb];
+
+  @override
+  DeskDisplay? primary() => _xvfb;
+
+  @override
+  Offset cursor() => const Offset(10, 10);
+
+  @override
+  Rect get bounds {
+    reads++;
+    return _bounds;
+  }
+
+  @override
+  set bounds(Rect frame) => _bounds = frame;
+
+  @override
+  set minimumSize(Size size) => minimum = size;
+
+  @override
+  void maximize() => isMaximized = true;
+
+  @override
+  void show() {}
+
+  @override
+  void listen(void Function() changed) => listening = true;
+
+  void Function()? shown;
+
+  @override
+  void whenShown(void Function() run) => shown = run;
 }

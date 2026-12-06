@@ -18,7 +18,6 @@
 /// nodeBackground: Settings › Node's "Sync in background" for the built-in node: the window's
 ///   close hides it to the tray while the node runs (app/tray/). Disabled, with its reason, on a
 ///   desktop without a tray.
-/// dandelion: Send's Dandelion++ switch and the review's Privacy line.
 ///
 /// App-side, not in 0.1.0 (no core change needed):
 /// contactPictures: the contact form's picture and the list's photos (initials stay).
@@ -33,6 +32,5 @@ abstract final class DeskFeatures {
   /// Off in the build without Tor ([torBuilt]).
   static const bool tor = torBuilt;
   static const bool nodeBackground = true;
-  static const bool dandelion = false;
   static const bool contactPictures = false;
 }

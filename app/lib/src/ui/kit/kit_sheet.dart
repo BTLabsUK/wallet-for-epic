@@ -155,7 +155,7 @@ Future<T?> showKitSheet<T>({
 
 /// One choice of a [KitPickerSheet].
 class KitChoice<T> {
-  const KitChoice({required this.value, required this.title, this.subtitle, this.leading, this.semanticsId, this.enabled = true, this.key});
+  const KitChoice({required this.value, required this.title, this.subtitle, this.leading, this.semanticsId, this.enabled = true, this.key, this.subtitleWraps = false});
 
   final T value;
   final String title;
@@ -169,6 +169,10 @@ class KitChoice<T> {
 
   /// The row's key, for a choice a test or a driver finds by position.
   final Key? key;
+
+  /// The [subtitle] wraps to as many lines as it needs; by default it keeps one line and ends
+  /// in an ellipsis.
+  final bool subtitleWraps;
 }
 
 /// A picker (HANDOFF 7.5): a title and rows with a tick on the chosen one. A tap saves the
@@ -176,7 +180,7 @@ class KitChoice<T> {
 /// the sheet waits for it, and when it fails the sheet stays open with a line saying the choice
 /// was not saved. Use [KitPickerSheet.show].
 class KitPickerSheet<T> extends StatefulWidget {
-  const KitPickerSheet({super.key, required this.title, required this.choices, required this.selected, required this.onSelected, this.subtitle, this.note});
+  const KitPickerSheet({super.key, required this.title, required this.choices, required this.selected, required this.onSelected, this.subtitle, this.note, this.helpLabel, this.onHelp, this.helpId});
 
   final String title;
   final List<KitChoice<T>> choices;
@@ -189,6 +193,12 @@ class KitPickerSheet<T> extends StatefulWidget {
   final String? subtitle;
   final String? note;
 
+  /// A quiet button under the choices that opens help on top of the picker ([helpId] is its
+  /// semantics id). Shown when both [helpLabel] and [onHelp] are set.
+  final String? helpLabel;
+  final VoidCallback? onHelp;
+  final String? helpId;
+
   static Future<T?> show<T>({
     required BuildContext context,
     required String title,
@@ -197,6 +207,9 @@ class KitPickerSheet<T> extends StatefulWidget {
     FutureOr<void> Function(T)? onSelected,
     String? subtitle,
     String? note,
+    String? helpLabel,
+    VoidCallback? onHelp,
+    String? helpId,
   }) => showKitSheet<T>(
     context: context,
     builder: (sheetContext) => KitPickerSheet<T>(
@@ -205,6 +218,9 @@ class KitPickerSheet<T> extends StatefulWidget {
       selected: selected,
       subtitle: subtitle,
       note: note,
+      helpLabel: helpLabel,
+      onHelp: onHelp,
+      helpId: helpId,
       onSelected: (v) async {
         if (onSelected != null) await Future<void>.sync(() => onSelected(v));
         if (sheetContext.mounted) Navigator.of(sheetContext).pop(v);
@@ -242,6 +258,9 @@ class _KitPickerSheetState<T> extends State<KitPickerSheet<T>> {
       title: w.title,
       // A subtitle sits 8 under the title (`.hint`), which already leaves 14.
       titleGap: w.subtitle != null ? 8 : 14,
+      secondaryLabel: w.onHelp != null ? w.helpLabel : null,
+      onSecondary: w.helpLabel != null ? w.onHelp : null,
+      secondaryId: w.helpId,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -260,6 +279,7 @@ class _KitPickerSheetState<T> extends State<KitPickerSheet<T>> {
                   key: c.key,
                   title: c.title,
                   subtitle: c.subtitle,
+                  subtitleLines: c.subtitleWraps ? null : 1,
                   leading: c.leading,
                   size: KitRowSize.sheet,
                   selected: c.value == w.selected,

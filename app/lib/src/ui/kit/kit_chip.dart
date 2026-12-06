@@ -44,10 +44,16 @@ class KitChip extends StatelessWidget {
     final t = context.tokens;
     final color = info ? t.info : (large || bright ? t.text : t.dim);
     final tint = info ? t.infoSoft : t.fill;
+    // On the ground a plain chip is a quiet control ([kitGroundQuiet]); an info chip keeps its
+    // own tint, over a card's fill.
+    final ground = onGround && !info ? kitGroundQuiet(context) : null;
+    final edge = ground?.edge;
     final chip = Container(
       height: large ? 34 : Kit.chip,
       padding: large ? const EdgeInsetsDirectional.only(start: 12, end: 14) : const EdgeInsetsDirectional.only(start: 9, end: 11),
-      decoration: BoxDecoration(color: onGround ? Color.alphaBlend(tint, t.group) : tint, borderRadius: BorderRadius.circular(Kit.rPill)),
+      decoration: BoxDecoration(color: ground?.fill ?? (onGround ? Color.alphaBlend(tint, t.group) : tint), borderRadius: BorderRadius.circular(Kit.rPill)),
+      // Drawn over the chip, so the edge takes no room and nothing inside moves.
+      foregroundDecoration: edge == null ? null : BoxDecoration(border: Border.all(color: edge), borderRadius: BorderRadius.circular(Kit.rPill)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

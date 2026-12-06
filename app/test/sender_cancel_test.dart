@@ -58,7 +58,7 @@ class _Open extends SessionNotifier {
   WalletSession? build() => session;
 }
 
-const _onNetwork = WalletError(kind: WalletErrorKind.invalidArgument, message: 'in pool');
+const _onNetwork = WalletError(kind: WalletErrorKind.inPool, message: 'in pool');
 const _noNode = WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'node unreachable');
 
 void main() {
@@ -167,6 +167,7 @@ void main() {
       amountDebited: BigInt.zero,
       createdAtMs: 1790000000000,
       recoverable: false,
+      needsSpendBack: false,
       undelivered: false,
       flow: lepic.TxFlow.payment,
       messages: const [],

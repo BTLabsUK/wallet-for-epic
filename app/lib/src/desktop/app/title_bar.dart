@@ -148,7 +148,7 @@ class DeskWindowFrame extends ConsumerWidget {
           );
         } else if (window.frameless && !w.maximized && deskWindowStyle == DeskWindowStyle.windows) {
           // Windows keeps its side and bottom borders, but a hidden caption takes the top one
-          // (window_manager adds none on Windows 11): the top edge and corners resize here.
+          // (the system draws none on Windows 11): the top edge and corners resize here.
           body = Stack(children: [Positioned.fill(child: body), ..._topEdge(window)]);
         }
         body = Stack(
@@ -1184,14 +1184,12 @@ class _WinButton extends StatefulWidget {
 }
 
 /// A window control's shell: its tooltip and its name for a screen reader, and the hover and
-/// pressed states its [face] is drawn by. [hover] hovers it from outside (Windows' snap
-/// layouts flyout holds the pointer then).
+/// pressed states its [face] is drawn by.
 class _Control extends StatefulWidget {
-  const _Control({required this.label, required this.onPressed, required this.face, this.hover = false});
+  const _Control({required this.label, required this.onPressed, required this.face});
 
   final String label;
   final VoidCallback onPressed;
-  final bool hover;
   final Widget Function(BuildContext context, bool hover, bool down) face;
 
   @override
@@ -1221,7 +1219,7 @@ class _ControlState extends State<_Control> {
           onTapUp: (_) => setState(() => _down = false),
           onTapCancel: () => setState(() => _down = false),
           onTap: widget.onPressed,
-          child: widget.face(context, _hover || widget.hover, _down),
+          child: widget.face(context, _hover, _down),
         ),
       ),
     ),
@@ -1229,32 +1227,14 @@ class _ControlState extends State<_Control> {
 }
 
 class _WinButtonState extends State<_WinButton> {
-  /// The snap layouts flyout is over the button.
-  bool _snapOver = false;
   final _key = GlobalKey();
-
-  @override
-  void initState() {
-    super.initState();
-    widget.snap?.snapHover.addListener(_snapHover);
-  }
-
-  @override
-  void dispose() {
-    widget.snap?.snapHover.removeListener(_snapHover);
-    super.dispose();
-  }
-
-  void _snapHover() => setState(() => _snapOver = widget.snap!.snapHover.value);
 
   /// Tells the window where this button is, after each layout.
   void _report() {
     final snap = widget.snap;
     final box = _key.currentContext?.findRenderObject() as RenderBox?;
     if (snap == null || box == null || !box.attached || !mounted) return;
-    final dpr = MediaQuery.devicePixelRatioOf(context);
-    final at = box.localToGlobal(Offset.zero);
-    snap.maximizeButtonAt(Rect.fromLTWH(at.dx * dpr, at.dy * dpr, box.size.width * dpr, box.size.height * dpr));
+    snap.maximizeButtonAt(box.localToGlobal(Offset.zero) & box.size);
   }
 
   @override
@@ -1264,7 +1244,6 @@ class _WinButtonState extends State<_WinButton> {
     return _Control(
       label: widget.label,
       onPressed: widget.onPressed,
-      hover: _snapOver,
       face: (context, hover, down) {
         final red = widget.close && (hover || down);
         final bg = widget.close

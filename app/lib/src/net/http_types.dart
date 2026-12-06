@@ -6,10 +6,14 @@ import 'dart:typed_data';
 
 /// A server's answer: its status and its body as UTF-8 text.
 class HttpReply {
-  const HttpReply(this.status, this.body);
+  const HttpReply(this.status, this.body, {this.headers = const {}});
 
   final int status;
   final String body;
+
+  /// The response headers, names in lower case, repeated ones joined by a comma. Empty in the
+  /// browser, whose `fetch` handles caching itself.
+  final Map<String, String> headers;
 
   /// A 2xx status.
   bool get ok => status >= 200 && status < 300;

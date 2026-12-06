@@ -23,13 +23,15 @@
   "phoneBackupReminderAction": "สำรองตอนนี้",
   "phoneChangeInMinutes": "ใช้ได้ในอีกประมาณ {minutes} นาที",
   "phoneChangeAmountInMinutes": "{amount} ใช้ได้ในอีกประมาณ {minutes} นาที",
-  "phoneChangeAfterAnswerFrom": "ใช้ได้หลังจาก {name} ตอบกลับ",
-  "phoneChangeAmountAfterAnswerFrom": "{amount} ใช้ได้หลังจาก {name} ตอบกลับ",
-  "phoneChangeAfterAnswer": "ใช้ได้หลังจากได้รับคำตอบ",
-  "phoneChangeAmountAfterAnswer": "{amount} ใช้ได้หลังจากได้รับคำตอบ",
-  "phoneChangeAfterAnswers": "ใช้ได้หลังจากได้รับคำตอบ {count} รายการ",
-  "phoneChangeAmountAfterAnswers": "{amount} ใช้ได้หลังจากได้รับคำตอบ {count} รายการ",
   "phoneBalanceAvailableNow": "ใช้ได้ตอนนี้",
   "phoneBalanceArriving": "กำลังเข้า",
-  "phoneBalanceChangeNote": "การชำระเงินใช้เหรียญทั้งเหรียญ ส่วนที่เหลือจะกลับเข้ายอดคงเหลือหลังยืนยัน {target} ครั้งนับจากที่การชำระเงินอยู่ในบล็อก ประมาณ {target} นาที หากการชำระเงินถูกยกเลิก จำนวนทั้งหมดจะกลับมา"
+  "phoneBalanceChangeNote": "การชำระเงินใช้เหรียญทั้งเหรียญ ส่วนที่เหลือจะกลับเข้ายอดคงเหลือหลังยืนยัน {target} ครั้งนับจากที่การชำระเงินอยู่ในบล็อก ประมาณ {target} นาที หากการชำระเงินถูกยกเลิก จำนวนทั้งหมดจะกลับมา",
+  "phoneChangeWaitingFor": "รอ {name} ตอบกลับ",
+  "phoneChangeAmountWaitingFor": "{amount} รอ {name} ตอบกลับ",
+  "phoneChangeWaitingAnswer": "รอคำตอบ",
+  "phoneChangeAmountWaitingAnswer": "{amount} รอคำตอบ",
+  "phoneChangeWaitingAnswers": "รอคำตอบ {count} รายการ",
+  "phoneChangeAmountWaitingAnswers": "{amount} รอคำตอบ {count} รายการ",
+  "phoneChangeWaitingBlock": "รอบล็อก",
+  "phoneChangeAmountWaitingBlock": "{amount} รอบล็อก"
 }

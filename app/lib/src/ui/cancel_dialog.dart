@@ -3,56 +3,33 @@
 /// rule: cancelling is mostly a beginner's move, so the view is one calm sentence and clear
 /// buttons named by what they do; the rest sits behind the "How cancelling works" link.
 ///
-/// Two shapes. [showCancelChoices] is for a payment the other side could still finish (an
-/// invoice this wallet paid, a send both wallets signed that the network refused, Release coins):
-/// the sentence, a two-line comparison of the two ways, then the choices stacked: Move coins
-/// back (with its fee, the one primary), Unlock coins, and the dismiss. [showPlainCancel] is for
-/// a payment that cannot go through without this wallet: one free cancel, as before.
+/// One shape, [showPlainCancel]: Keep and the one cancel. A payment the other side could still
+/// finish (an invoice this wallet paid, a send whose copy may be out) asks with it too, titled
+/// Recover coins and with the network fee on a line of its own.
 library;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../amount.dart' show epicFor;
-import '../cancel_choice.dart';
-import '../help/help_content.dart';
+import '../cancel_final.dart' show recoveryFeeOf;
 import '../l10n.dart';
+import '../models.dart' show TxEntry;
 import '../text_join.dart' show keepNumbersWithUnits;
+import '../wallet_service.dart' show WalletSession;
 import 'app_dialog.dart';
 import 'cancel_note.dart';
-import 'theme/tokens.dart';
 
 export '../cancel_choice.dart';
 
 /// The tile of every cancel confirmation (the desktop's EIcons.cancel).
 const IconData cancelDialogIcon = Icons.block;
 
-/// The three buttons (tests, the tour): Move coins back, Unlock coins, the dismiss.
+/// The two buttons (tests, the tour): the cancel, the dismiss.
 const Key cancelForSureKey = ValueKey('cancel-for-sure');
-const Key cancelStopWaitingKey = ValueKey('cancel-stop-waiting');
 const Key cancelKeepKey = ValueKey('cancel-keep');
 
-/// Move coins back / Unlock coins / Keep, for a payment the other side could still finish.
-/// [body] is the one sentence that says so; [anchor] the Help heading the link opens
-/// ([HelpAnchor]); [keepLabel] the dismiss ("Keep", "Keep waiting"); [fee] what moving the
-/// coins back costs (`spendBackFeeOf` in cancel_final.dart), shown on its button when known. Closing the dialog is
-/// [CancelChoice.keep].
-Future<CancelChoice> showCancelChoices(
-  BuildContext context, {
-  required String title,
-  required String body,
-  required String anchor,
-  required String keepLabel,
-  BigInt? fee,
-}) async {
-  final choice = await showAppDialog<CancelChoice>(
-    context,
-    builder: (context) => _ChoicesDialog(title: title, body: body, anchor: anchor, keepLabel: keepLabel, fee: fee),
-  );
-  return choice ?? CancelChoice.keep;
-}
-
-/// Keep / the one cancel, for a payment that cannot go through without this wallet. True when
-/// the user cancels.
+/// Keep / the one cancel. True when
+/// the user cancels. [note] is one short line under [body] (Recover coins: its network fee).
 Future<bool> showPlainCancel(
   BuildContext context, {
   required String title,
@@ -60,24 +37,29 @@ Future<bool> showPlainCancel(
   required String anchor,
   required String keepLabel,
   required String cancelLabel,
+  String? note,
 }) async {
   final confirmed = await showAppDialog<bool>(
     context,
     builder: (context) {
       final theme = Theme.of(context);
+      final style = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+      final text = CancelNote(text: body, anchor: anchor, style: style);
       return AppDialog(
         title: title,
         icon: cancelDialogIcon,
-        body: CancelNote(
-          text: body,
-          anchor: anchor,
-          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-        ),
+        body: note == null
+            ? text
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [text, const SizedBox(height: 12), Text(note, style: style)],
+              ),
         // One destructive look: the cancelling choice in the outlined risk style, Keep the
         // shared outlined secondary.
         actions: [
           DialogButton.secondary(key: cancelKeepKey, label: keepLabel, onPressed: () => Navigator.pop(context, false)),
-          DialogButton.risk(label: cancelLabel, onPressed: () => Navigator.pop(context, true)),
+          DialogButton.risk(key: cancelForSureKey, label: cancelLabel, onPressed: () => Navigator.pop(context, true)),
         ],
       );
     },
@@ -85,60 +67,22 @@ Future<bool> showPlainCancel(
   return confirmed ?? false;
 }
 
-class _ChoicesDialog extends StatelessWidget {
-  const _ChoicesDialog({required this.title, required this.body, required this.anchor, required this.keepLabel, this.fee});
-
-  final String title;
-  final String body;
-  final String anchor;
-  final String keepLabel;
-  final BigInt? fee;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final t = context.tokens;
-    final theme = Theme.of(context);
-    final bodyStyle = theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    final compare = theme.textTheme.bodyMedium!.copyWith(color: t.dim);
-    final fee = this.fee;
-    return AppDialog(
-      title: title,
-      icon: cancelDialogIcon,
-      // The sentence, then the two ways side by side in two calm lines: no caption
-      // under each button, no info icon; Help has the rest.
-      body: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(body, style: bodyStyle),
-          const SizedBox(height: 16),
-          Text(l.cancelCompareMoveBack, style: compare),
-          const SizedBox(height: 4),
-          CancelNote(text: l.cancelCompareUnlock, anchor: anchor, style: compare),
-        ],
-      ),
-      // Named by outcome, full width so a long label never wraps beside another at 360 dp.
-      // One primary: moving the coins back is the certain way, what Release and Cancel are
-      // for; unlocking and the dismiss are the outlined secondaries.
-      stackActions: true,
-      actions: [
-        DialogButton.primary(
-          key: cancelForSureKey,
-          label: fee == null ? l.cancelMoveBack : keepNumbersWithUnits(l.cancelMoveBackFee(epicFor(l, fee))),
-          onPressed: () => Navigator.pop(context, CancelChoice.cancelForSure),
-        ),
-        DialogButton.secondary(
-          key: cancelStopWaitingKey,
-          label: l.cancelUnlockOpen,
-          onPressed: () => Navigator.pop(context, CancelChoice.stopWaiting),
-        ),
-        DialogButton.secondary(
-          key: cancelKeepKey,
-          label: keepLabel,
-          onPressed: () => Navigator.pop(context, CancelChoice.keep),
-        ),
-      ],
-    );
-  }
+/// Recover coins? for [tx], with the core's fee ([recoveryFeeOf]) on a line of its own: the one
+/// confirmation before a spend back, on the details and in the checkout. Without [tx] (a
+/// checkout payment the list does not hold yet) it asks with no fee line. True when the user
+/// recovers.
+Future<bool> confirmRecoverCoins(BuildContext context, WalletSession? session, TxEntry? tx, {required String anchor}) async {
+  final fee = session == null || tx == null ? null : await recoveryFeeOf(session, tx);
+  if (!context.mounted) return false;
+  final l = context.l10n;
+  final yes = await showPlainCancel(
+    context,
+    title: l.txDetailsRecoverTitle,
+    body: l.txDetailsRecoverBody,
+    anchor: anchor,
+    keepLabel: l.mailboxKeepWaiting,
+    cancelLabel: l.txDetailsRecoverCoins,
+    note: fee == null ? null : keepNumbersWithUnits(l.txDetailsRecoverFee(epicFor(l, fee))),
+  );
+  return yes && context.mounted;
 }

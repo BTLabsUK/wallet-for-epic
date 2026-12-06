@@ -5,6 +5,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:epic_wallet/src/message_checks.dart';
+import 'package:epic_wallet/src/history/tx_rates.dart' show TxRates;
 import 'package:epic_wallet/src/wallet_service.dart';
 
 /// Passes every call to the session it wraps.
@@ -44,6 +45,9 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
 
   @override
   DateTime? get lastActivityAtOpen => _inner.lastActivityAtOpen;
+
+  @override
+  Future<void> setPostWay(PostWay way) => _inner.setPostWay(way);
 
   @override
   Future<String> mnemonic({required String password}) =>
@@ -90,7 +94,7 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
       _inner.confirmPinChange(sealedPassword: sealedPassword);
 
   @override
-  Future<void> cancelTransaction({required int txId}) =>
+  Future<CancelOutcome> cancelTransaction({required int txId}) =>
       _inner.cancelTransaction(txId: txId);
 
   @override
@@ -115,7 +119,7 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
   Future<void> postFinished(String text) => _inner.postFinished(text);
 
   @override
-  Future<void> recoverTransaction({required String key}) =>
+  Future<RecoverOutcome> recoverTransaction({required String key}) =>
       _inner.recoverTransaction(key: key);
 
   @override
@@ -172,6 +176,15 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
 
   @override
   Future<void> stopListener() => _inner.stopListener();
+
+  @override
+  Future<void> pauseNetwork() => _inner.pauseNetwork();
+
+  @override
+  Future<void> resumeNetwork() => _inner.resumeNetwork();
+
+  @override
+  Future<void> reconnectNetwork() => _inner.reconnectNetwork();
 
   // HTTP sends and the HTTP listener reach other computers or open a port: not offered to the
   // tests that wrap a session.
@@ -243,7 +256,7 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
   Future<void> expectTor() async {}
 
   @override
-  Future<bool> epicboxOverTor() async => false;
+  Future<bool> epicboxThroughTor() async => false;
 
   @override
   Future<void> setOnionRoutes(List<TorOnionRoute> routes) async {}
@@ -364,7 +377,7 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
       _inner.exportHistory(walletName: walletName, settings: settings);
 
   @override
-  Future<String> exportHistoryCsv() => _inner.exportHistoryCsv();
+  Future<String> exportHistoryCsv({TxRates? rates}) => _inner.exportHistoryCsv(rates: rates);
 
   @override
   Future<ImportReport> importHistory({
@@ -438,17 +451,6 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
   @override
   Future<NodeTip> nodeTipFor({required WalletConfig config}) =>
       _inner.nodeTipFor(config: config);
-
-  @override
-  Future<SelfSentTx> spendOutputsToSelf({
-    required List<String> commitments,
-    required BigInt minimumConfirmations,
-    int outputs = 1,
-  }) => _inner.spendOutputsToSelf(
-    commitments: commitments,
-    minimumConfirmations: minimumConfirmations,
-    outputs: outputs,
-  );
 
   @override
   bool get supportsInvoices => _inner.supportsInvoices;

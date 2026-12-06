@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../amount.dart' show epicUnit;
 import '../app_log.dart';
 import '../l10n.dart';
+import '../presence/receive_watch.dart' show startReceiveWatch;
 import '../price.dart';
 import '../providers.dart';
 import '../qr_slate.dart';
@@ -116,7 +117,7 @@ class RequestCodePage extends ConsumerWidget {
     final t = context.tokens;
     final files = ref.watch(slateFilesProvider);
     final price = ref.watch(priceProvider).value;
-    final currency = ref.watch(appSettingsProvider.select((s) => s.value?.fiatCurrency)) ?? 'usd';
+    final currency = ref.watch(displayCurrencyProvider);
     final figure = epicExact(l, amount);
     final number = figure.endsWith(epicUnit) ? figure.substring(0, figure.length - epicUnit.length).trimRight() : figure;
     final fiat = price == null ? null : phoneFiat(l, amount, (hidden: false, price: price, currency: currency), approx: true);
@@ -162,7 +163,7 @@ class RequestCodePage extends ConsumerWidget {
                         Row(
                           children: [
                             Expanded(
-                              child: KitCopyButton(text: () => json, secret: !asText, label: l.commonCopy, semanticsId: TrustIds.receiveCodeCopy),
+                              child: KitCopyButton(text: () => json, secret: !asText, label: l.commonCopy, semanticsId: TrustIds.receiveCodeCopy, onCopied: () => startReceiveWatch(ref, l)),
                             ),
                             if (asText ? files.canShareText : files.canShare) ...[
                               const SizedBox(width: 10),
@@ -171,11 +172,15 @@ class RequestCodePage extends ConsumerWidget {
                                   label: l.commonShare,
                                   icon: KitIcons.share,
                                   semanticsId: TrustIds.receiveCodeShare,
-                                  onPressed: () => _hand(context, ref, (f) async {
+                                  onPressed: () {
+                                    // Before the share sheet: the app leaves while the payer is told.
+                                    startReceiveWatch(ref, l);
+                                    _hand(context, ref, (f) async {
                                     if (!asText) return f.share(name: fileName, json: json);
                                     await f.shareText(json);
                                     return true;
-                                  }),
+                                  });
+                                  },
                                 ),
                               ),
                             ],

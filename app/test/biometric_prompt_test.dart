@@ -83,6 +83,99 @@ void main() {
     expect(value, 'sealed');
   });
 
+  group('a new fingerprint or face', () {
+    /// flutter_secure_storage 11.2.0's error for an invalidated Keystore key: the stack trace
+    /// as details.
+    PlatformException invalidated() => PlatformException(
+      code: 'Exception encountered',
+      message: 'Key user not authenticated',
+      details: 'android.security.keystore.KeyPermanentlyInvalidatedException: Key permanently invalidated\n\tat ...',
+    );
+
+    /// Its answer to a namespace's first call while resetOnError is off.
+    PlatformException newNamespace() => PlatformException(
+      code: 'Exception encountered',
+      message: 'Key mismatch after algorithm change (Algorithm changed detected). Enable migrateOnAlgorithmChange=true to preserve data, or resetOnError=true to delete.',
+    );
+
+    late List<String> namespaces;
+
+    /// The plugin: [answer] says what each call in a namespace answers.
+    void plugin(Object? Function(String method, String namespace) answer) {
+      namespaces = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(_channel, (call) async {
+        final options = (call.arguments as Map)['options'] as Map;
+        final ns = '${options['storageNamespace']}';
+        namespaces.add('${call.method} $ns');
+        expect(options['resetOnError'], 'false', reason: 'an error never erases the namespace');
+        final got = answer(call.method, ns);
+        if (got is PlatformException) throw got;
+        return got;
+      });
+    }
+
+    testWidgets('a read moves to a new namespace and says the copy is gone', (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      plugin((method, ns) => ns == 'wfe_biometric' ? invalidated() : 'never read');
+      final secrets = MemorySecretStore();
+      Object? error;
+      await tester.runAsync(() async {
+        try {
+          await PlatformBiometricStore(secrets).read('k');
+        } on Object catch (e) {
+          error = e;
+        }
+      });
+      expect(error, isA<BiometricsChanged>());
+      expect(secrets.values, {PlatformBiometricStore.namespaceKey: '1'});
+      expect(namespaces, ['read wfe_biometric']);
+    });
+
+    testWidgets('turning biometrics on again writes in the new namespace, past its first-call refusal', (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      var refused = false;
+      plugin((method, ns) {
+        if (ns == 'wfe_biometric') return invalidated();
+        if (!refused) {
+          refused = true;
+          return newNamespace();
+        }
+        return null;
+      });
+      final secrets = MemorySecretStore();
+      var written = false;
+      await tester.runAsync(() async {
+        await PlatformBiometricStore(secrets).write('k', 'v');
+        written = true;
+      });
+      expect(written, isTrue);
+      expect(secrets.values, {PlatformBiometricStore.namespaceKey: '1'});
+      expect(namespaces, ['write wfe_biometric', 'write wfe_biometric_1', 'write wfe_biometric_1']);
+      // A later run starts in the new namespace.
+      plugin((method, ns) => 'v');
+      String? value;
+      await tester.runAsync(() async => value = await PlatformBiometricStore(secrets).read('k'));
+      expect(value, 'v');
+      expect(namespaces, ['read wfe_biometric_1']);
+    });
+
+    testWidgets('any other error is a failed prompt and moves nothing', (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      plugin((method, ns) => PlatformException(code: 'Exception encountered', message: 'Authentication failed'));
+      final secrets = MemorySecretStore();
+      Object? error;
+      await tester.runAsync(() async {
+        try {
+          await PlatformBiometricStore(secrets).read('k');
+        } on Object catch (e) {
+          error = e;
+        }
+      });
+      expect(error, isA<BiometricCancelled>());
+      expect(secrets.values, isEmpty);
+    });
+  });
+
   testWidgets('a read after a write in the same run that showed no prompt is not used', (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     answer.complete(null);

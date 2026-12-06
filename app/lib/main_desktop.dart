@@ -54,7 +54,7 @@ import 'src/desktop/data/logs.dart';
 import 'src/desktop/widgets/kit.dart';
 import 'src/invite_links.dart' show launchArgumentsProvider;
 import 'src/password_lists.dart';
-import 'src/price.dart' show fiatChoiceProvider;
+import 'src/price.dart' show priceChainProvider;
 import 'src/tor_licence.dart';
 import 'src/ui/theme/fonts.dart' show registerFontLicences;
 import 'src/providers.dart';
@@ -159,7 +159,7 @@ Future<void> main(List<String> args) async {
   }, (error, stack) {
     logError('zone', error, stack);
     // macOS keeps the window hidden until it is placed: never leave it so after a failed start.
-    unawaited(showDeskWindow());
+    showDeskWindow();
   });
 }
 
@@ -300,9 +300,8 @@ Future<List<Override>> deskOverrides() async {
   return [
     deskApiProvider.overrideWithValue(wallet),
     paymentRefusalsProvider.overrideWith((ref) => ref.watch(deskPairingRefusalsProvider)),
-    // The balance line's dollars (overview_screen.dart), not the phone's fiat settings; none on
-    // a dev build's test network.
-    fiatChoiceProvider.overrideWith((ref) async => (show: preset.chain == mainnetPreset.chain, currency: 'usd')),
+    // No price on a dev build's test network; the currency is the settings' like the phone's.
+    priceChainProvider.overrideWith((ref) => ref.watch(deskChainProvider)),
     if (builtInNodeSupported)
       deskNodeProvider.overrideWith((ref) {
         final node = LepicDeskNode(

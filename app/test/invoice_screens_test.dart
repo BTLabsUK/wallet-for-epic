@@ -6,6 +6,8 @@
 import 'dart:async';
 
 import 'package:epic_wallet/src/amount.dart';
+import 'package:epic_wallet/src/cancel_final.dart' show CancelResult;
+import 'package:epic_wallet/src/errors.dart' show cancelAnswerText;
 import 'package:epic_wallet/src/contacts.dart' show contactsProvider;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
@@ -36,6 +38,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/pin_pad.dart';
+import 'support/presence_fake.dart';
 import 'support/send_finders.dart' show buildInPage;
 import 'support/amounts.dart';
 import 'support/tips.dart';
@@ -176,6 +179,7 @@ class _Harness {
         retry: (_, _) => null,
         observers: [_NoticeLog(notices, noticeTitles)],
         overrides: [
+          ...phonePresence(),
           walletServiceProvider.overrideWithValue(service),
           secretStoreProvider.overrideWithValue(store),
           // On from the first frame, before the stored settings load.
@@ -713,6 +717,24 @@ void main() {
       expect(h.session.invoicePayments, 1);
     });
 
+    testWidgets('a new fingerprint or face on approve says so and takes the PIN', (tester) async {
+      final h = _Harness();
+      h.store.values['wallet.mainnet.pinBiometrics'] = '1';
+      h.bio
+        ..values['wallet.mainnet.pin'] = _pin
+        ..enrollmentChanged = true;
+      await h.invoice();
+      await h.review(tester);
+      await tester.tap(find.text(_l.invoiceApprove));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.errorBiometricsChanged), findsOneWidget);
+      expect(h.store.values['wallet.mainnet.pinBiometrics'], isNull);
+      expect(h.session.invoicePayments, 0);
+      await enterPin(tester, _pin);
+      await tester.pumpAndSettle();
+      expect(h.session.invoicePayments, 1);
+    });
+
     testWidgets('a dismissed biometric prompt pays nothing', (tester) async {
       final h = _Harness();
       h.store.values['wallet.mainnet.pinBiometrics'] = '1';
@@ -850,7 +872,7 @@ void main() {
       tall: true,
     );
 
-    testWidgets('a paired person\'s request just paid: its own card and steps, no generic Waiting card, no Cancel yet', (tester) async {
+    testWidgets('a paired person\'s request just paid: its own card and steps, no generic Waiting card, Cancel at once', (tester) async {
       final h = _Harness();
       h.session.pairing.seedPaired(name: 'Floo C', kind: PairingParty.person, allowInvoices: true, paymentsAddress: _shop);
       await h.invoice();
@@ -862,7 +884,8 @@ void main() {
       expect(find.text(_l.reqTlPaid), findsOneWidget);
       expect(find.byType(TxStatusChip), findsNothing, reason: 'the request block says where it stands');
       expect(find.text(_l.txDetailsWaitingEpicbox), findsNothing);
-      expect(find.text(_l.txDetailsCancelPayment), findsNothing, reason: 'Cancel comes once its time runs out');
+      // Cancel on every payment not in a block, inside the invoice's time too; the core answers.
+      expect(find.text(_l.txDetailsCancelPayment), findsOneWidget);
       // Named by its pairing, never by the mailbox it was paid to.
       expect(find.textContaining('To Floo C'), findsOneWidget, reason: 'the hero line');
     });
@@ -896,6 +919,8 @@ void main() {
       await details(tester, h);
       expect(find.text(_l.invoiceDetailsPosted('My Exchange')), findsOneWidget);
       expect(find.text(_l.invoiceDetailsReplied('My Exchange')), findsNothing);
+      // The service's word only: the payment is in no block, so Cancel stays.
+      expect(find.text(_l.txDetailsCancelPayment), findsOneWidget);
     });
 
     testWidgets('offer Retry for a reply that did not get through', (
@@ -928,15 +953,16 @@ void main() {
     // the reply reached a relay the service never reads, so it is never posted and
     // the coins stay locked with no way on.
     testWidgets(
-      'offer Send again for a reply never posted, and say when Cancel comes',
+      'offer Send again for a reply never posted, with Cancel beside it',
       (tester) async {
         final h = await paid(tester);
         expect(h.session.deliveredReplies, ['inv-1']);
         await details(tester, h);
         expect(
-          find.text(_l.invoiceDetailsRepliedHelp('My Exchange')),
+          find.text(_l.invoiceDetailsResendHelp('My Exchange')),
           findsOneWidget,
         );
+        expect(find.text(_l.txDetailsCancelPayment), findsOneWidget, reason: 'one Cancel, the page\'s');
         await tester.tap(find.text(_l.txDetailsSendAgain));
         await tester.pumpAndSettle();
         expect(find.text(_l.invoicePinReason), findsNothing);
@@ -945,7 +971,7 @@ void main() {
       },
     );
 
-    testWidgets('warn of a withdrawal after payment, with a confirmed Cancel', (
+    testWidgets('warn of a withdrawal after payment; the page\'s Cancel asks first', (
       tester,
     ) async {
       final h = await paid(tester);
@@ -961,24 +987,30 @@ void main() {
         findsOneWidget,
       );
       expect(h.session.cancelledTxIds, isEmpty, reason: 'never on its own');
-      final cancel = find.descendant(
-        of: find.byType(PaidInvoiceBlock),
-        matching: find.text(_l.txDetailsCancelPayment),
+      // One Cancel on the page; the withdrawal changes only the words in the Invoice block.
+      expect(
+        find.descendant(of: find.byType(PaidInvoiceBlock), matching: find.text(_l.txDetailsCancelPayment)),
+        findsNothing,
       );
+      final cancel = find.text(_l.txDetailsCancelPayment);
+      expect(cancel, findsOneWidget);
       await tester.tap(cancel);
       await tester.pumpAndSettle();
-      expect(find.text(_l.txDetailsCancelTitle), findsOneWidget);
-      await tester.tap(find.text(_l.txDetailsCancelKeep));
+      // A paid invoice's one cancel is Recover coins.
+      expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+      await tester.tap(find.text(_l.mailboxKeepWaiting));
       await tester.pumpAndSettle();
       expect(h.session.cancelledTxIds, isEmpty);
       await tester.tap(cancel);
       await tester.pumpAndSettle();
-      // The dialog's cancelling choice is the red one.
+      // The dialog's recovering choice is the red one; the core ends a paid invoice only so.
+      final payment = h.session.transactionsValue.single;
       await tester.tap(
         find.byKey(cancelForSureKey),
       );
       await tester.pumpAndSettle();
-      expect(h.session.cancelledTxIds, [h.session.transactionsValue.single.id]);
+      expect(h.session.cancelledTxIds, isEmpty);
+      expect(h.session.recoveredKeys, [payment.key]);
     });
 
     /// Home open, then the shop's `withdrawn` notice for the paid invoice arrives.
@@ -1005,37 +1037,27 @@ void main() {
         find.descendant(of: find.byKey(noticeKey), matching: find.text(label));
 
     testWidgets(
-      'a withdrawal after payment comes as a warning notice with Cancel',
+      'a withdrawal after payment comes as a warning notice with View; Cancel is on the page',
       (tester) async {
         final h = await paid(tester);
         final notice = await withdrawnOnHome(tester, h);
-        expect(notice.action?.label, _l.txDetailsCancelPayment);
-        await tester.tap(noticeButton(_l.txDetailsCancelPayment));
+        expect(notice.action?.label, _l.homeNoticeView);
+        await tester.tap(noticeButton(_l.homeNoticeView));
         await tester.pumpAndSettle();
-        expect(find.text(_l.txDetailsCancelTitle), findsOneWidget);
-        await tester.tap(find.text(_l.txDetailsCancelKeep));
+        expect(
+          find.text(_l.invoiceDetailsWithdrawn('My Exchange')),
+          findsOneWidget,
+        );
+        await tester.tap(find.text(_l.txDetailsCancelPayment));
+        await tester.pumpAndSettle();
+        expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+        await tester.tap(find.text(_l.mailboxKeepWaiting));
         await tester.pumpAndSettle();
         expect(h.session.cancelledTxIds, isEmpty);
       },
     );
 
-    testWidgets("the notice's Cancel cancels once the user confirms", (
-      tester,
-    ) async {
-      final h = await paid(tester);
-      await withdrawnOnHome(tester, h);
-      await tester.tap(noticeButton(_l.txDetailsCancelPayment));
-      await tester.pumpAndSettle();
-      // The dialog's cancelling choice is the red one.
-      await tester.tap(
-        find.byKey(cancelForSureKey),
-      );
-      await tester.pumpAndSettle();
-      expect(h.session.cancelledTxIds, [h.session.transactionsValue.single.id]);
-      expect(_notice(tester), _l.txDetailsPaymentCancelled);
-    });
-
-    testWidgets('the notice offers View when the payment cannot be cancelled', (
+    testWidgets('a paid invoice the node took still offers Cancel; the core answers', (
       tester,
     ) async {
       final h = await paid(tester);
@@ -1052,15 +1074,19 @@ void main() {
           counterparty: tx.counterparty,
         ),
       ];
+      h.session.poolHolds = true;
       final notice = await withdrawnOnHome(tester, h);
       expect(notice.action?.label, _l.homeNoticeView);
       await tester.tap(noticeButton(_l.homeNoticeView));
       await tester.pumpAndSettle();
-      expect(
-        find.text(_l.invoiceDetailsWithdrawn('My Exchange')),
-        findsOneWidget,
-      );
-      expect(h.session.cancelledTxIds, isEmpty);
+      await tester.tap(find.text(_l.txDetailsCancelPayment));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(cancelForSureKey));
+      await tester.pumpAndSettle();
+      // The node's pool holds it: the core refuses, nothing moves, and the page says why.
+      expect(h.session.cancelledTxIds, [tx.id]);
+      expect(h.session.transactionsValue.single.status, TxStatus.awaitingConfirmation);
+      expect(_notice(tester), cancelAnswerText(_l, CancelResult.inPool));
     });
 
     testWidgets('a payment that paid no invoice has no invoice block', (

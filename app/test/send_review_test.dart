@@ -131,7 +131,7 @@ class _RaceSession extends FakeWalletSession {
   final bool finalizes;
 
   @override
-  Future<void> cancelTransaction({required int txId}) async {
+  Future<CancelOutcome> cancelTransaction({required int txId}) async {
     if (finalizes) {
       final i = transactionsValue.indexWhere((t) => t.id == txId);
       final tx = transactionsValue[i];

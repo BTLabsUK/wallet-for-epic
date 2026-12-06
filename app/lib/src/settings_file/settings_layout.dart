@@ -334,7 +334,6 @@ const List<SettingsKey> configKeys = [
   SettingsKey('epicbox.listener_heal_max_s', _seconds),
   SettingsKey('epicbox.listener_held_rounds', IntKind(min: 1, max: 64), byDefault: 8),
   SettingsKey('epicbox.listener_challenge_rounds', IntKind(min: 2, max: 10), byDefault: 3),
-  SettingsKey('epicbox.resume_reconnect_after_s', IntKind(min: 5, max: 86400), byDefault: 60),
   SettingsKey('epicbox.mux', BoolKind(), byDefault: true),
   SettingsKey('epicbox.mux_waiting_check_s', IntKind(min: 1, max: 86400), byDefault: 300),
   // [mailboxes]: the default epic1 mailbox list, the CLI's (`lepic-config.toml`).
@@ -370,16 +369,18 @@ const List<SettingsKey> configKeys = [
   SettingsKey('status.fresh_s', _seconds, requiredWith: _statusSite),
   SettingsKey('status.directory', _url, byDefault: ''),
   SettingsKey('status.icons', _url, byDefault: ''),
-  SettingsKey('status.price', _url, byDefault: ''),
   SettingsKey('status.ip', _url, byDefault: ''),
   SettingsKey('status.reach', TextKind(_reachTemplate), byDefault: ''),
   SettingsKey('status.reach_timeout_s', _seconds, requiredWith: ['status.ip', 'status.reach']),
-  // [price]
-  SettingsKey('price.refresh_min', IntKind(min: 1, max: 1440), requiredWith: ['price.source', 'status.price']),
-  SettingsKey('price.timeout_s', _seconds, requiredWith: ['price.source']),
-  SettingsKey('price.fallback_timeout_s', _seconds, requiredWith: ['status.price']),
-  SettingsKey('price.max_age_min', IntKind(min: 1, max: 10080), requiredWith: ['price.source', 'status.price']),
-  SettingsKey('price.source', _url, byDefault: ''),
+  // [rates]
+  SettingsKey('rates.latest', _url, byDefault: ''),
+  SettingsKey('rates.currencies', _url, byDefault: ''),
+  SettingsKey('rates.history', TextKind(_historyTemplate), byDefault: ''),
+  SettingsKey('rates.daily', TextKind(_historyTemplate), byDefault: ''),
+  SettingsKey('rates.refresh_min', IntKind(min: 1, max: 1440), requiredWith: ['rates.latest']),
+  SettingsKey('rates.timeout_s', _seconds, requiredWith: _ratesFiles),
+  SettingsKey('rates.old_min', IntKind(min: 1, max: 10080), requiredWith: ['rates.latest']),
+  SettingsKey('rates.max_age_h', IntKind(min: 1, max: 8760), requiredWith: ['rates.latest']),
   // [updates]
   SettingsKey('updates.first_check_s', _seconds, requiredWith: ['updates.manifests']),
   SettingsKey('updates.check_every_h', IntKind(min: 1, max: 720), requiredWith: ['updates.manifests']),
@@ -434,7 +435,6 @@ const List<SettingsKey> configKeys = [
   // How long the node is boosted from a payment's step or block; above the 180 s the network
   // holds a new transaction (Dandelion's embargo).
   SettingsKey('payments.watch_for_s', IntKind(min: 181, max: 600)),
-  SettingsKey('payments.repost_waits_min', IntListKind(min: 1, max: 1440)),
   SettingsKey('payments.answer_resend_waits_min', IntListKind(min: 1, max: 1440)),
   // [contacts]: a wallet not opened for this many days says so on opening
   SettingsKey('contacts.stale_after_days', IntKind(min: 1, max: 3650), byDefault: 7),
@@ -452,14 +452,25 @@ const List<SettingsKey> configKeys = [
   SettingsKey('camera.stall_ms', IntKind(min: 500, max: 60000), byDefault: 3000),
   SettingsKey('camera.frozen_ms', IntKind(min: 500, max: 60000), byDefault: 5000),
   SettingsKey('camera.dark_ms', IntKind(min: 500, max: 60000), byDefault: 3000),
+  // [presence] (`presence/`): how long a phone keeps the relays after it leaves the front, by
+  // system, how long a tap on Receive keeps the app awake for a payment, and how long a send
+  // waits for its answer
+  SettingsKey('presence.linger_android_s', IntKind(min: 2, max: 55), byDefault: 50),
+  SettingsKey('presence.linger_ios_s', IntKind(min: 5, max: 25), byDefault: 20),
+  SettingsKey('presence.receive_watch_s', IntKind(min: 60, max: 900), byDefault: 900),
+  SettingsKey('presence.send_wait_s', IntKind(min: 60, max: 1800), byDefault: 1800),
 ];
 
 ValueProblem? _explorerBlock(String v) => checkTemplate('height', optional: true)(v);
 ValueProblem? _explorerKernel(String v) => checkTemplate('kernel', optional: true)(v);
 ValueProblem? _reachTemplate(String v) => checkTemplate('port', optional: true)(v);
+ValueProblem? _historyTemplate(String v) => checkTemplate('code', optional: true)(v);
+
+/// The rates files' addresses: their timeout is needed only with one of them.
+const _ratesFiles = ['rates.latest', 'rates.currencies', 'rates.history', 'rates.daily'];
 
 /// The status site's addresses: its timing keys are needed only with one of them.
-const _statusSite = ['status.directory', 'status.icons', 'status.price'];
+const _statusSite = ['status.directory', 'status.icons'];
 
 /// An Epicbox address, or empty: no BT Labs contact.
 ValueProblem? _donation(String v) => v.isEmpty ? null : checkEpicboxAddress(v);

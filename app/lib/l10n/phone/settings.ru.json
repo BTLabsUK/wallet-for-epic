@@ -64,7 +64,7 @@
   "phoneSettingsAdvancedLine": "Выходы, технические сведения, выбор монет",
   "phoneSettingsAdvOutputsLine": "Монеты, из которых состоит баланс; их можно разделить или объединить",
   "phoneSettingsAdvTechnicalLine": "Ядро, ID слейта и высота блока в платеже",
-  "phoneSettingsAdvSendLine": "Выбирать, какие монеты тратит платёж",
+  "phoneSettingsAdvSendLine": "Выбирать, какие монеты тратит платёж и как он публикуется",
   "phoneSettingsAdvServersLine": "Хосты, задержка и высота блока в списках серверов",
   "phoneSettingsAdvRecheckLine": "Начинать сверку баланса с блока или даты",
   "phoneSettingsAdvFilesLine": "Файлы платежей: сохранить или открыть",

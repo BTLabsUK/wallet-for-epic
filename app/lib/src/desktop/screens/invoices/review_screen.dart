@@ -139,7 +139,7 @@ class InvoiceReview extends ConsumerWidget {
         SizedBox(height: Sp.x2),
         _MessageBox(message),
         SizedBox(height: Sp.x1),
-        Text(l.deskInvPayerMessageCaption(i.label), style: ts.caption),
+        Text(l.deskInvPayerMessageCaption(i.nameIn(l)), style: ts.caption),
       ],
     );
 
@@ -154,7 +154,7 @@ class InvoiceReview extends ConsumerWidget {
               // A contact's request names the contact: its mailbox is never shown as an address
               // (RFC C-21).
               if (pairing != null)
-                Text(i.label, style: ts.body, maxLines: 1, overflow: TextOverflow.ellipsis)
+                Text(i.nameIn(l), style: ts.body, maxLines: 1, overflow: TextOverflow.ellipsis)
               else
                 Row(
                   children: [
@@ -187,9 +187,9 @@ class InvoiceReview extends ConsumerWidget {
                     TrustBadge(pairing),
                     Text(
                       pairing.verifiedAt == null
-                          ? l.reqSealedSigned(i.label)
+                          ? l.reqSealedSigned(i.nameIn(l))
                           : metaLine([
-                              l.reqSealedSigned(i.label),
+                              l.reqSealedSigned(i.nameIn(l)),
                               if (pairing.verifiedByDomain && pairing.peerDomain != null) ...[l.deskPairVerifiedByDomain(pairing.peerDomain!), localDayMonth(l, pairing.verifiedAt!)] else l.contactWordsChecked(localDayMonth(l, pairing.verifiedAt!)),
                             ]),
                       style: ts.small,
@@ -247,7 +247,7 @@ class InvoiceReview extends ConsumerWidget {
           children: [
             EAvatar(i.label),
             SizedBox(width: Sp.x3),
-            Expanded(child: Semantics(header: true, child: Text(l.invoiceReviewAsks(i.label), style: pane ? ts.h3 : ts.h2))),
+            Expanded(child: Semantics(header: true, child: Text(l.invoiceReviewAsks(i.nameIn(l)), style: pane ? ts.h3 : ts.h2))),
             if (!open) PayStateTag(i),
           ],
         ),
@@ -261,7 +261,7 @@ class InvoiceReview extends ConsumerWidget {
           if (same != null) ...[
             ENotice(
               tone: ETone.risk,
-              title: l.deskInvPayerSameBillTitle(i.label, _ago(context, book.now.difference(same.answeredAt ?? same.receivedAt))),
+              title: l.deskInvPayerSameBillTitle(i.nameIn(l), _ago(context, book.now.difference(same.answeredAt ?? same.receivedAt))),
               text: l.deskInvPayerSameBillText,
             ),
             SizedBox(height: Sp.x3),

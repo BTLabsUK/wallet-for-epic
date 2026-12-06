@@ -50,7 +50,7 @@ class PayFacts {
     // sender to post it.
     final signed = t.incoming || t.state != TxState.waitingRecipient;
     final waitingSender = t.incoming && t.state == TxState.waitingRecipient;
-    final posted = t.state == TxState.confirming || t.state == TxState.confirmed || (t.state == TxState.posted && !t.notPosted && !t.posting);
+    final posted = t.onNetwork;
     final inBlock = t.state == TxState.confirming || t.state == TxState.confirmed;
     return PayFacts._(
       signed: signed,
@@ -81,9 +81,10 @@ class PayFacts {
   final bool notPostedKill;
 
   /// Whether the Posted step is the one under way: a send both wallets signed that is not posted
-  /// yet, a receive whose sender reports it posted, or a finished one waiting for a device that
-  /// is online (Kill switch).
-  bool postedNow(Tx t) => !posted && (notPostedKill || (t.incoming ? t.senderPosted : signed));
+  /// yet, or a finished one waiting for a device that is online (Kill switch). A receive reaches
+  /// it only from the chain: its sender's report that it posted is a claim, and the receive
+  /// still waits for its sender.
+  bool postedNow(Tx t) => !posted && (notPostedKill || (!t.incoming && signed));
 }
 
 /// Whether [t] is an ordinary payment whose steps are the five of [payStepList]: not a mining
@@ -136,9 +137,9 @@ List<PayStep> payStepList(AppLocalizations l, Tx t, {String? name, bool times = 
   final second = t.incoming
       ? PayStep(
           l.txStepSenderFinished,
-          at2(!f.waitingSender || t.senderPosted, true),
+          at2(!f.waitingSender, true),
           '',
-          sub: f.waitingSender && !t.senderPosted ? l.deskTxStatusWaitingSender : null,
+          sub: f.waitingSender ? (t.senderPosted ? l.deskTxStatusSenderPosted : l.deskTxStatusWaitingSender) : null,
         )
       : PayStep(
           name == null ? l.txStepAccepted : l.paySigned(name),
@@ -151,7 +152,7 @@ List<PayStep> payStepList(AppLocalizations l, Tx t, {String? name, bool times = 
     l.txStepPosted,
     postedHolds ? PayStepState.now : at2(f.posted, f.postedNow(t)),
     '',
-    sub: f.notPostedKill ? l.txPostElsewhere : (t.incoming && t.senderPosted && !f.posted ? l.deskTxStatusSenderPosted : null),
+    sub: f.notPostedKill ? l.txPostElsewhere : null,
   );
   final fourth = PayStep(
     f.done

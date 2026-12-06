@@ -8,7 +8,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # YY.MM.patch, and the build number derived from it (YY*1000000 + MM*10000 + patch*100 +
 # rebuild), which Android uses as versionCode. Set it only with `tools/version.sh set`, at release
 # time; `tools/version.sh check` fails when anything else disagrees with it.
-version: 26.11.9+26110900
+version: 26.12.1+26120100
 
 environment:
   sdk: ^3.13.4
@@ -91,13 +91,14 @@ dependencies:
   # setting; lib/src/screen_brightness.dart).
   screen_brightness: 2.1.11
   # The desktop window without the system's title bar: the app draws its own (title_bar.dart);
-  # the OS keeps the frame, shadow, snapping and moving.
-  window_manager: 0.5.2
-  # Windows 11's snap layouts flyout on the title bar's maximise button (desk_window.dart).
-  snap_layouts: 0.2.0
+  # the OS keeps the frame, shadow, snapping (snap layouts too) and moving.
+  window_manager: 0.7.2
+  # window_manager's native core: Application.quit when a platform cannot close the window
+  # (desk_window.dart). The version window_manager resolves.
+  nativeapi: 0.6.3
   # The displays' work areas and scale for the window's first size and its saved place
-  # (window_placement.dart); window_manager's own dependency, at the version it resolves.
-  screen_retriever: 0.2.2
+  # (window_placement.dart).
+  screen_retriever: 0.4.2
   # The LEPIC core behind --dart-define=WFE_CORE=lepic: the lepic-flutter binding, a clone pinned
   # by tools/lepic-flutter.rev. tools/lepic.sh sync creates it (and the LEPIC clone at
   # tools/lepic.rev, the binding's own pin) and tools/lepic.sh build builds its libraries.
@@ -107,8 +108,8 @@ dependencies:
   flutter_svg: 2.3.0
   # hook/build.dart, which bundles the macOS lepic-ffi library. The versions package:lepic
   # already brings in.
-  code_assets: 1.2.1
-  hooks: 2.0.2
+  code_assets: 2.1.0
+  hooks: 2.2.0
   # The settings file (lib/src/settings_file/): its values; where each key sits is our own scan.
   toml: 0.18.0
   # Desktop system notifications for an arriving payment (Windows toast, macOS, Linux D-Bus); local only, no network or tracking.
@@ -158,6 +159,7 @@ flutter:
     - assets/fonts/OFL-JetBrainsMono.txt
     - assets/fonts/OFL-NotoSansThai.txt
     - assets/fonts/OFL-NotoSansSC.txt
+    - assets/fonts/OFL-NotoSansCurrency.txt
     - assets/fonts/OFL-Geist.txt
     - assets/fonts/OFL-Inter.txt
     - assets/fonts/LICENSE-Lucide.txt
@@ -175,9 +177,15 @@ flutter:
     - assets/routes/
     # Help illustrations (settings design); drawn in the theme colours by HelpArt.
     - assets/help/
-    # Language flags (lipis/flag-icons, MIT; the licence is registered with the fonts', see
-    # lib/src/ui/theme/fonts.dart).
+    # Language and currency flags (lipis/flag-icons, MIT; the licence is registered with the
+    # fonts', see lib/src/ui/theme/fonts.dart). Refreshed by tool/flag_icons.py.
     - assets/flags/
+    # Coin pictures of the crypto currencies in the catalogue (cryptocurrency-icons, CC0), named
+    # by code: assets/coins/btc.svg.
+    - assets/coins/
+    # The bundled currency catalogue (the shape of the signed currencies.json; a newer signed
+    # file from the rates API replaces it), read by CurrencyCatalog.
+    - assets/currencies/currencies.json
     # The 256 pairing pictures and their licence notice (Noto Emoji SVGs, Apache 2.0;
     # tool/sas_pictures.py), drawn by SasPicture (lib/src/ui/sas_picture.dart).
     - assets/sas/
@@ -250,6 +258,11 @@ flutter:
     - family: NotoSansSCSubset
       fonts:
         - asset: assets/fonts/NotoSansSCSubset.otf
+    # Currency signs Inter and Thai lack (the Currency Symbols block, ֏ ؋ ৳ ៛), as a fallback
+    # (currencyFamily in fonts.dart). Noto Sans, OFL; tool/fonts_subset.py currency.
+    - family: NotoSansCurrency
+      fonts:
+        - asset: assets/fonts/NotoSansCurrency.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

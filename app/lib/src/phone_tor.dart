@@ -7,14 +7,13 @@ library;
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_log.dart';
 import 'btlabs_onions.dart';
 import 'advanced.dart' show NetworkMode, NetworkModeRestricted;
 import 'network_gate.dart';
+import 'presence/presence.dart' show Presence, presenceProvider;
 import 'providers.dart';
 import 'settings.dart' show appSettingsProvider, networkModeProvider;
 import 'tor_pay.dart';
@@ -174,7 +173,7 @@ final epicboxWaitingForTorProvider = Provider<bool>((ref) {
   final tor = ref.watch(phoneTorProvider).phase;
   if (tor == PhoneTorPhase.off || tor == PhoneTorPhase.unavailable) return false;
   final listener = ref.watch(listenerProvider);
-  return !listener.connected && !listener.stopped;
+  return !listener.connected && !listener.stopped && !listener.paused;
 });
 
 /// Counts the times tor renewed its connections after a network change or a long time away
@@ -194,45 +193,6 @@ class TorRenewals extends Notifier<int> {
 final torBundleFinderProvider = Provider<Future<TorBundle?> Function()>(
   (ref) => kIsWeb ? () async => null : findTorBundle,
 );
-
-/// Network regained (true) and lost (false). Empty by default: `main.dart` overrides it with
-/// [androidNetworkChanges], and tests leave it or give their own stream. (Under `flutter test`
-/// the platform reads as Android but no plugin answers the channel, and its failure is
-/// reported through [FlutterError], not thrown: the app, not the provider, wires it.)
-final networkChangesProvider = Provider<Stream<bool>>(
-  (ref) => const Stream<bool>.empty(),
-);
-
-/// The Android app's network events (`NetworkWatch.kt`); nothing elsewhere. Each is logged
-/// once, however many listen.
-Stream<bool> androidNetworkChanges() {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
-    return const Stream<bool>.empty();
-  }
-  StreamSubscription<dynamic>? events;
-  late final StreamController<bool> out;
-  out = StreamController<bool>.broadcast(
-    onListen: () => events = const EventChannel('epic_wallet/network')
-        .receiveBroadcastStream()
-        .listen((e) => out.add(networkEvent(e)), onError: (Object _) {}),
-    onCancel: () => events?.cancel(),
-  );
-  return out.stream;
-}
-
-/// One event of `NetworkWatch.kt` (`available:wifi`, `lost`): logged, and true when a
-/// network is there.
-bool networkEvent(Object? event) {
-  final text = '$event';
-  final available = text.startsWith('available');
-  logInfo(
-    'network',
-    available
-        ? 'connection up (${text.contains(':') ? text.split(':').last : 'unknown'})'
-        : 'connection lost',
-  );
-  return available;
-}
 
 /// How long [PhoneTor] waits. Tests shorten them. [backoff] and [sendWait] are `tor.start_backoff_s`
 /// and `tor.send_wait_s` of `app-config.toml` unless given.
@@ -289,7 +249,7 @@ class TorSwitchHooks {
   final Future<void> Function()? afterOff;
 }
 
-/// None by default; a part that needs them overrides it, as with [networkChangesProvider].
+/// None by default; a part that needs them overrides it.
 final torSwitchHooksProvider = Provider<TorSwitchHooks>(
   (ref) => const TorSwitchHooks(),
 );
@@ -318,12 +278,7 @@ class PhoneTor extends Notifier<PhoneTorState> {
   /// Receiving was turned off while a send ran: stop once the sends end.
   bool _stopAfterSends = false;
   int _restarts = 0;
-  bool _foreground = true;
-
-  /// Runs while the app is off screen; null on screen.
-  Stopwatch? _away;
   Timer? _restartTimer;
-  Timer? _networkTimer;
   Timer? _startTimer;
   Timer? _changeTimer;
 
@@ -415,20 +370,10 @@ class PhoneTor extends Notifier<PhoneTorState> {
     _sendsInFlight = 0;
     _stopAfterSends = false;
     _restarts = 0;
-    // A plain observer, not an AppLifecycleListener: on `paused` the app locks first, which
-    // rebuilds this notifier and removes the observer while the binding is still dispatching
-    // to its copy of the list; a disposed AppLifecycleListener asserts on that call.
-    final lifecycle = _LifecycleObserver(_onLifecycle);
-    WidgetsBinding.instance.addObserver(lifecycle);
-    final network = ref.watch(networkChangesProvider).listen((available) {
-      _networkTimer?.cancel();
-      if (!available) {
-        if (_current(generation)) unawaited(_networkLost());
-        return;
-      }
-      _networkTimer = Timer(ref.read(phoneTorTimingProvider).networkSettle, () {
-        if (_current(generation)) _wake('network');
-      });
+    // Presence drives the returns and the network ([refresh], [networkLost]); leaving the
+    // front only cancels a restart, which would run frozen. The return starts it.
+    ref.listen(presenceProvider.select((p) => p.presence == Presence.front), (_, front) {
+      if (!front) _restartTimer?.cancel();
     });
     ref.onDispose(() {
       // LEPIC stops tor when the session is disposed (lock); only our side ends here.
@@ -436,12 +381,9 @@ class PhoneTor extends Notifier<PhoneTorState> {
       _tor = null;
       unawaited(sub?.cancel());
       _restartTimer?.cancel();
-      _networkTimer?.cancel();
       _startTimer?.cancel();
       _changeTimer?.cancel();
       _failWaiters('wallet locked');
-      WidgetsBinding.instance.removeObserver(lifecycle);
-      unawaited(network.cancel());
     });
     // The network mode while the wallet is open: Offline stops tor, Tor only turns the switch
     // on, back to Standard starts tor again if the switch is on.
@@ -516,6 +458,7 @@ class PhoneTor extends Notifier<PhoneTorState> {
     try {
       if (!same || _routedAll != all) {
         _routedAll = all;
+        logInfo('tor', 'route: node and http ${all ? 'over tor' : 'direct'}${same ? '' : ' (new session)'}');
         await session.setNodeAndHttpOverTor(all);
       }
       if (!same || _routedEpicbox != epicbox) {
@@ -523,7 +466,14 @@ class PhoneTor extends Notifier<PhoneTorState> {
         // moved it with the Tor switch before any: the listener began on the other route.
         final moved = same ? _routedEpicbox != epicbox : switched;
         _routedEpicbox = epicbox;
+        logInfo('tor', 'route: epicbox ${epicbox ? 'over tor' : 'direct'}${moved ? ', listener moves' : ''}');
         await session.setEpicboxOverTor(epicbox);
+        // A listener that starts again takes its group from the wallet's route: the tor about
+        // to start counts from here on, as at open ([prepare]). Not while a stop still runs:
+        // that start is put off, and the switch going off again before it would leave the wait.
+        if (moved && epicbox && !_running && _stopping == null && !NetGate.killSwitch) {
+          await session.expectTor();
+        }
         if (moved) unawaited(_moveListener(session));
       }
     } on Object catch (e) {
@@ -532,14 +482,15 @@ class PhoneTor extends Notifier<PhoneTorState> {
     }
   }
 
-  /// The Epicbox route changed under an open wallet. A connected listener is left to the core;
-  /// one still making its first connection, or one that lost it, was begun for the old route and
-  /// may never finish, so it starts again on the new one. Without this the Home pill stayed on
-  /// Reconnecting after Tor went off, until the next app resume.
+  /// The Epicbox route changed under an open wallet: the listener starts again on the new route,
+  /// connected or not, so it takes the group of that route (`MuxPolicy.groupsFor`): `pay`
+  /// through tor, `main` directly. A listener still connecting may otherwise never finish.
+  /// An offline, stopped or paused listener is left as it is.
   Future<void> _moveListener(WalletSession session) async {
     if (!ref.mounted || !identical(ref.read(sessionProvider), session)) return;
     final listener = ref.read(listenerProvider);
-    if (listener.connected || listener.offline || listener.stopped) return;
+    if (listener.offline || listener.stopped || listener.paused) return;
+    logInfo('tor', 'listener restarts on the new route');
     await ref.read(listenerProvider.notifier).restart(quiet: true);
   }
 
@@ -700,6 +651,7 @@ class PhoneTor extends Notifier<PhoneTorState> {
       await _hook(hooks.beforeOn);
       if (!_current(generation)) return;
     }
+    if (on) await _stopping; // a stop after a send still running: the route then counts on tor
     final config = _config;
     if (config != null) {
       await ref.read(secretStoreProvider).write(receivingKey(config), '$on');
@@ -942,7 +894,7 @@ class PhoneTor extends Notifier<PhoneTorState> {
   /// Restarts after the next backoff step, while tor is wanted and the app is on screen.
   /// A missing binary is not retried.
   void _scheduleRestart() {
-    if (!_wanted || !_foreground || _running || _session == null) return;
+    if (!_wanted || !_foreground() || _running || _session == null) return;
     if (state.failure == TorFailure.missing) return;
     if (_restartTimer?.isActive ?? false) return;
     final steps = ref.read(phoneTorTimingProvider).backoff;
@@ -1002,31 +954,24 @@ class PhoneTor extends Notifier<PhoneTorState> {
     await sub.cancel();
   }
 
-  void _onLifecycle(AppLifecycleState s) {
-    switch (s) {
-      case AppLifecycleState.resumed:
-        _foreground = true;
-        final away = _away?.elapsed;
-        _away = null;
-        final renew =
-            away != null && away >= ref.read(phoneTorTimingProvider).awayRenew;
-        _wake('resume', renew: renew);
-      case AppLifecycleState.paused || AppLifecycleState.hidden:
-        _foreground = false;
-        _away ??= Stopwatch()..start();
-        // A restart waiting in the background would run frozen; resume starts it.
-        _restartTimer?.cancel();
-      case AppLifecycleState.inactive || AppLifecycleState.detached:
-        break;
-    }
-  }
+  /// The app is in front (presence.dart); restarts wait in the background.
+  bool _foreground() => ref.read(presenceProvider).presence == Presence.front;
+
+  /// Presence's return, or the network back after its settle time: a tor that should run
+  /// but does not is started again; one that runs is woken, and its connections renewed when
+  /// [networkChanged] (a new network, or long enough away for the old one to have gone).
+  Future<void> refresh({required bool networkChanged}) =>
+      _wake(networkChanged ? 'network' : 'resume', renew: networkChanged);
+
+  /// Presence saw the device lose its network ([_networkLost]).
+  Future<void> networkLost() => _networkLost();
 
   /// Back on screen, or the network returned: a tor that should run but does not is started
   /// again; one that runs is checked ([_nudge]).
-  void _wake(String why, {bool renew = false}) {
+  Future<void> _wake(String why, {bool renew = false}) async {
     if (_session == null || _bundle == null || !_wanted) return;
     if (_running) {
-      unawaited(_nudge(why, renew: renew || why == 'network'));
+      await _nudge(why, renew: renew || why == 'network');
     } else {
       _scheduleRestart();
     }
@@ -1106,15 +1051,6 @@ class PhoneTor extends Notifier<PhoneTorState> {
       }
     }
   }
-}
-
-class _LifecycleObserver with WidgetsBindingObserver {
-  _LifecycleObserver(this.onChange);
-
-  final void Function(AppLifecycleState state) onChange;
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) => onChange(state);
 }
 
 /// The phone's tor as onion sends and the Tor address see it, whoever started it.

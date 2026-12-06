@@ -223,6 +223,16 @@ void main() {
       await store.saveOutputPrefs(null, all);
       expect(await wallet.outputPrefs(), all);
     });
+
+    test('Post payments: Quietly first on open, a saved way goes to the wallet and stays', () async {
+      expect(session().postWay, PostWay.stem, reason: 'handed on open, absent means Quietly first');
+      final before = session().postWayCalls.length;
+      await wallet.saveOutputPrefs(const OutputPrefs(postWay: PostWay.fluff));
+      expect(session().postWay, PostWay.fluff);
+      expect(await wallet.outputPrefs(), const OutputPrefs(postWay: PostWay.fluff));
+      await wallet.saveOutputPrefs(const OutputPrefs());
+      expect(session().postWayCalls.skip(before), [PostWay.fluff, PostWay.stem]);
+    });
   });
 
   group('DeskStore Outputs choices', () {
@@ -237,6 +247,17 @@ void main() {
       expect(await store.outputPrefs(null), const OutputPrefs());
       await secrets.write(DeskStore.outputsKeyOf(null), 'not json');
       expect(await store.outputPrefs(null), const OutputPrefs());
+    });
+
+    test('Post payments: absent or unknown is Quietly first; a saved way comes back', () async {
+      final secrets = MemorySecretStore();
+      final store = DeskStore(secrets);
+      await secrets.write(DeskStore.outputsKeyOf(null), '{"strategy":"all","smartOutputs":false}');
+      expect((await store.outputPrefs(null)).postWay, PostWay.stem, reason: 'saved before the setting existed');
+      await store.saveOutputPrefs(null, const OutputPrefs(postWay: PostWay.fluff));
+      expect((await store.outputPrefs(null)).postWay, PostWay.fluff);
+      await secrets.write(DeskStore.outputsKeyOf(null), '{"postWay":"loud"}');
+      expect((await store.outputPrefs(null)).postWay, PostWay.stem);
     });
   });
 

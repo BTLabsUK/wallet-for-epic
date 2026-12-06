@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:epic_wallet/src/checkout_request.dart' show waitsForShop;
+import 'package:epic_wallet/src/history/domain_check_book.dart' show CheckoutMark;
 import 'package:epic_wallet/src/history/wallet_history.dart';
 import 'package:epic_wallet/src/lepic_wallet_service.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -76,6 +78,7 @@ class _InvoiceWallet with NoBoosts implements lepic.EpicWallet {
   Future<lepic.WalletSummary> summary({required bool refresh}) async =>
       lepic.WalletSummary(
         lastConfirmedHeight: BigInt.from(100),
+        skippedPayments: BigInt.zero,
         minimumConfirmations: balanceConfirmations,
         total: BigInt.zero,
         spendable: BigInt.zero,
@@ -177,6 +180,7 @@ class _InvoiceWallet with NoBoosts implements lepic.EpicWallet {
         fee: BigInt.one,
         createdAtMs: 1790000000000,
         recoverable: false,
+        needsSpendBack: false,
         undelivered: false,
         messages: const [],
         flow: lepic.TxFlow.invoice,
@@ -368,21 +372,24 @@ void main() {
       expect(seen.single?.kernelExcess, '08ab');
     });
 
-    test("a shop's post of a payment with no reply record is recorded; an unknown slate is not", () async {
-      // Paid from a checkout request: LEPIC stores the payment, the app keeps no reply record.
+    test("a checkout payment found in the pool: the record and the shop's mark come from the core's event; an unknown slate is not recorded", () async {
+      // Paid from a checkout request: LEPIC stores the payment as sent, the app keeps no reply
+      // record. The shop sends no notice: LEPIC raises invoicePosted from this wallet's look in
+      // the node's pool (refresh.rs report_pooled_invoices).
       wallet.stored.add(
         lepic.TransactionDetails(
           receivedAtEpic1: false,
           relayCancellable: false,
           txId: 9,
           direction: lepic.TxDirection.outgoing,
-          status: lepic.TxStatus.received,
+          status: lepic.TxStatus.sent,
           slateId: 'inv-1',
           amountCredited: BigInt.zero,
           amountDebited: BigInt.from(501),
           fee: BigInt.one,
           createdAtMs: 1790000000000,
           recoverable: false,
+          needsSpendBack: false,
           undelivered: false,
           messages: const [],
           flow: lepic.TxFlow.invoice,
@@ -395,6 +402,10 @@ void main() {
       );
       final history = WalletHistory.memory();
       final s = LepicWalletSession(wallet, history: history);
+      await history.domainCheckLog().markCheckout('inv-1', const CheckoutMark(domain: 'shop.example'));
+      final before = (await s.transactions(refresh: false)).singleWhere((t) => t.slateId == 'inv-1');
+      expect(before.checkout?.posted, isFalse);
+      expect(waitsForShop(before), isTrue, reason: 'the refresh looks in the pool until it finds it');
       final events = <InvoiceEvent>[];
       final sub = s.invoiceEvents().listen(events.add);
       wallet.eventSink.add(_event(lepic.WalletEventKind.invoicePosted, txId: 9, kernelExcess: '08ab'));
@@ -405,6 +416,10 @@ void main() {
       expect(history.paidInvoiceRecord('inv-1')?.status, InvoiceStatus.posted);
       expect(history.paidInvoiceRecord('inv-1')?.kernelExcess, '08ab');
       expect(history.paidInvoiceRecord('other'), isNull);
+      final after = (await s.transactions(refresh: false)).singleWhere((t) => t.slateId == 'inv-1');
+      expect(after.checkout?.posted, isTrue, reason: "the mark is this wallet's pool finding");
+      expect(after.status, TxStatus.awaitingRecipient, reason: 'the core entry stays sent until a block');
+      expect(waitsForShop(after), isFalse, reason: 'the core reports a payment once; the block refresh carries on');
       s.dispose();
     });
 
@@ -421,6 +436,22 @@ void main() {
       wallet.eventSink.add(_event(lepic.WalletEventKind.outboxDelivered));
       await _settle();
       expect((await s.paidInvoice(slateId: 'inv-1'))?.status, InvoiceStatus.replied);
+      s.dispose();
+    });
+
+    test('a delivery report after the issuer posted the payment leaves it posted', () async {
+      final s = LepicWalletSession(
+        wallet..park('inv-1', BigInt.from(500)),
+        history: WalletHistory.memory(),
+      );
+      await s.payInvoice(slateId: 'inv-1', amount: BigInt.from(500));
+      s.invoiceEvents().listen((_) {});
+      wallet.eventSink.add(_event(lepic.WalletEventKind.invoicePosted, txId: 9, kernelExcess: '08ab'));
+      await _settle();
+      expect((await s.paidInvoice(slateId: 'inv-1'))?.status, InvoiceStatus.posted);
+      wallet.eventSink.add(_event(lepic.WalletEventKind.outboxDelivered));
+      await _settle();
+      expect((await s.paidInvoice(slateId: 'inv-1'))?.status, InvoiceStatus.posted);
       s.dispose();
     });
 

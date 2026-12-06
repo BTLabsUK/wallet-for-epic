@@ -41,3 +41,28 @@ class DeskAddressNotice extends AsyncNotifier<bool> {
   /// [WalletEntry.walletId] has it.
   static String? _walletIdOf(String? id) => id == null || id.startsWith(WalletRegistry.legacyPrefix) ? null : id;
 }
+
+/// Whether the open wallet was restored from its phrase and has not seen its Legacy Epicbox
+/// address notice yet (address_notice.dart): once per restore. False with no wallet open.
+final deskRestoreNoticeProvider = AsyncNotifierProvider<DeskRestoreNotice, bool>(DeskRestoreNotice.new);
+
+class DeskRestoreNotice extends AsyncNotifier<bool> {
+  @override
+  Future<bool> build() async {
+    final account = ref.watch(deskProvider.select((s) => s.account));
+    if (account == null) return false;
+    return restoreNoticeDue(ref.read(secretStoreProvider), chain: account.network, walletId: DeskAddressNotice._walletIdOf(account.id));
+  }
+
+  /// As it shows, or when Legacy Epicbox is off: never again for this restore.
+  Future<void> dismiss() async {
+    final account = ref.read(deskProvider).account;
+    state = const AsyncData(false);
+    if (account == null) return;
+    try {
+      await markRestoreNoticeSeen(ref.read(secretStoreProvider), chain: account.network, walletId: DeskAddressNotice._walletIdOf(account.id));
+    } on Object catch (e) {
+      logWarn('desk', 'restore notice marker not saved: ${e.runtimeType}');
+    }
+  }
+}

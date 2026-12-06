@@ -10,10 +10,11 @@ import 'package:epic_wallet/src/desktop/app/desk_app.dart';
 import 'package:epic_wallet/src/desktop/app/tour.dart';
 import 'package:epic_wallet/src/desktop/data/desk_store.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
-import 'package:epic_wallet/src/desktop/screens/settings/settings_receiving.dart' show ReceivingShot, deskTorPayLineKey;
+import 'package:epic_wallet/src/desktop/screens/settings/settings_receiving.dart' show ReceivingShot, deskTorPayLineKey, postingDialogKey;
 import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/network_gate.dart' show NetGate;
+import 'package:epic_wallet/src/ui/help/posting_picture.dart' show postingPictureKey;
 import 'package:epic_wallet/src/payment_prefs.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:material_ui/material_ui.dart';
@@ -226,6 +227,36 @@ void main() {
       await _settle(tester);
       expect(find.text(_l.deskSetFrameTransactions), findsWidgets);
       expect(find.byKey(const ValueKey('st-strategy')), findsOneWidget);
+    });
+  });
+
+  group('Post payments', () {
+    const sendOptions = AdvancedPrefs(features: {AdvancedFeature.sendOptions});
+    Finder post() => find.byKey(const ValueKey('st-post'));
+
+    testWidgets('a row under Sending with Send options: Quietly first by default, At once saves', (tester) async {
+      await _open(tester, DeskRoute.settingsReceiving, advanced: sendOptions);
+      await tester.ensureVisible(post());
+      expect(find.descendant(of: post(), matching: find.text(_l.postWayTitle)), findsOneWidget);
+      expect(_container.read(deskOutputPrefsProvider).value?.postWay, PostWay.stem);
+      await tester.tap(find.descendant(of: post(), matching: find.text(_l.postWayFluff)));
+      await _settle(tester);
+      expect(_container.read(deskOutputPrefsProvider).value?.postWay, PostWay.fluff);
+      expect(await tester.runAsync(() => _container.read(deskApiProvider).outputPrefs()), const OutputPrefs(postWay: PostWay.fluff));
+    });
+
+    testWidgets('its ⓘ opens the picture; More in Help opens the topic with the picture', (tester) async {
+      await _open(tester, DeskRoute.settingsReceiving, advanced: sendOptions);
+      await tester.ensureVisible(post());
+      await tester.tap(find.descendant(of: post(), matching: find.byType(EInfoHint)));
+      await _settle(tester);
+      expect(find.byKey(postingDialogKey), findsOneWidget);
+      expect(find.descendant(of: find.byKey(postingDialogKey), matching: find.byKey(postingPictureKey)), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('posting-help-more')));
+      await _settle(tester);
+      expect(find.byKey(postingDialogKey), findsNothing);
+      expect(_container.read(deskNavProvider).route, DeskRoute.settingsHelp);
+      expect(find.byKey(postingPictureKey), findsOneWidget);
     });
   });
 

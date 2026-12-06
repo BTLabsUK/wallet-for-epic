@@ -80,5 +80,6 @@
   "deskHomeNotPayer": "{name} hat keine gekoppelte Wallet, die gefragt werden kann. Die Anforderung wird ohne Zahler geöffnet.",
   "deskOvEmptyHintEpic1": "Teilen Sie die epic1-Adresse, um die ersten EPIC zu empfangen.",
   "deskOvAvailableIn": "{amount} in ca. {minutes} Min. verfügbar",
-  "deskOvAvailableAfterAnswer": "{amount} nach der Antwort verfügbar"
+  "deskOvWaitingAnswer": "{amount} warten auf eine Antwort",
+  "deskOvWaitingBlock": "{amount} warten auf einen Block"
 }

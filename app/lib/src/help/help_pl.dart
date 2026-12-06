@@ -35,6 +35,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       : '**Przywróć z frazy** (na pierwszym ekranie, w Odblokuj › Dodaj portfel lub w [[Ustawienia › Portfele|Settings › Wallets]])';
   final recheckPlace = phone ? '[[Ustawienia › Ten portfel › Sprawdź saldo|Settings › This wallet › Recheck balance]]' : '[[Ustawienia › Portfel › Sprawdź saldo|Settings › Wallet › Recheck balance]]';
   final payPlace = '[[Ustawienia › Transakcje|Settings › Transactions]]';
+  final sendPlace = phone ? '[[Ustawienia › Płatności|Settings › Payments]]' : '[[Ustawienia › Transakcje › Wysyłanie|Settings › Transactions › Sending]]';
   final filesPlace = '[[Ustawienia › Pliki i logi|Settings › Files & logs]]';
   final phrasePlace = phone ? '[[Ustawienia › Bezpieczeństwo › Zabezpiecz frazę odzyskiwania|Settings › Security › Back up recovery phrase]]' : '[[Ustawienia › Bezpieczeństwo › Fraza odzyskiwania|Settings › Security › Recovery phrase]]';
   return <HelpTopic>[
@@ -144,7 +145,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
         HelpBlock.ul([
           '${phone ? '**Metody płatności.**' : '**Metody.**'} Po jednym przełączniku. **Stary adres Epicbox** jest domyślnie włączony; wyłączony, portfel nie odbiera ani nie wysyła na stare adresy Epicbox, a Odbierz ukrywa ten adres (płatności wysłane na niego czekają na serwerze). Kontakty, połączone urządzenia, linki epic1 i parowanie używają skrzynek i działają dalej. ${tor ? "**Link · HTTP** (na adresy internetowe), **Link · Tor** (na adresy .onion oraz z adresem Tor ${phone ? 'tego urządzenia' : 'tego komputera'}, na który można ci płacić) i ${phone ? '**Bezpośrednio · Płatność QR** oraz ' : ''}**Bezpośrednio · Przesyłanie pliku**" : "**Link · HTTP** (na adresy internetowe)${phone ? ', **Bezpośrednio · Płatność QR**' : ''} i **Bezpośrednio · Przesyłanie pliku**"} nie potrzebują serwera Epicbox. Wyłączona metoda nie pojawia się w Wyślij i Odbierz.${phone ? ' Na telefonie lub tablecie **Link · HTTP** nie ma przełącznika: tylko wysyła, na każdy wklejony adres http(s).' : ''}',
           if (phone) '**Domyślna metoda.** Metoda, z którą otwiera się ekran Wyślij; na ekranie Wyślij można wybrać inną.' else '**Domyślna metoda**, w grupie **Wysyłanie**: metoda, z którą otwiera się ekran Wyślij; na ekranie Wyślij można wybrać inną.',
-          if (phone) '**Domyślne ustawienia wysyłki.** Które wyjścia wydaje płatność, Najmniejsze czy Wszystkie, i czy jej reszta jest dzielona. Widać je tylko wtedy, gdy w Zaawansowanych włączone są **Opcje wysyłki**.' else '**Strategia wysyłek** i **Podziel resztę**, w grupie **Wysyłanie**: które wyjścia wydaje płatność, Najmniejsze czy Wszystkie, i czy jej reszta jest dzielona. Widać je, gdy w Zaawansowanych włączone są **Opcje wysyłki**.',
+          if (phone) '**Domyślne ustawienia wysyłki.** Które wyjścia wydaje płatność, Najmniejsze czy Wszystkie, czy jej reszta jest dzielona i jak płatności są publikowane. Widać je tylko wtedy, gdy w Zaawansowanych włączone są **Opcje wysyłki**.' else '**Strategia wysyłek**, **Podziel resztę** i **Publikowanie płatności**, w grupie **Wysyłanie**: które wyjścia wydaje płatność, Najmniejsze czy Wszystkie, czy jej reszta jest dzielona i jak płatności są publikowane. Widać je, gdy w Zaawansowanych włączone są **Opcje wysyłki**.',
         ]),
       ],
       id: HelpId.methods,
@@ -220,9 +221,23 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       [
         const HelpBlock.p('**Najmniejsze** sortuje wyjścia do wydania według wartości i bierze najmniejsze, aż pokryją kwotę i opłatę. Tylko one są zablokowane, dopóki płatność się potwierdza; resztę można od razu wysłać.'),
         HelpBlock.p('**Wszystkie** wydaje każde wyjście do wydania i zwraca jedno wyjście reszty. Wszystko jest zablokowane do osiągnięcia wymaganej liczby potwierdzeń ($confirmations), portfel ma potem mniej, ale większych wyjść, a opłata jest nieco wyższa, bo każde wejście kosztuje. Wysłanie całego salda zawsze używa Wszystkie.'),
-        HelpBlock.p('Domyślny sposób ustawisz w $payPlace, gdy w Zaawansowanych włączone są Opcje wysyłki.'),
+        HelpBlock.p('Domyślny sposób ustawisz w $sendPlace, gdy w Zaawansowanych włączone są Opcje wysyłki.'),
       ],
       id: HelpId.strategy,
+    ),
+    HelpTopic(
+      'how',
+      'Jak płatność trafia do sieci',
+      'Płatność jest domyślnie najpierw przekazywana po cichu albo od razu ogłaszana każdemu węzłowi.',
+      [
+        const HelpBlock.p('Gdy płatność jest gotowa, portfel ją publikuje: przekazuje płatność swojemu węzłowi, a węzeł podaje ją dalej, aż dotrze do każdego węzła. Potem górnicy umieszczają ją w bloku.'),
+        const HelpBlock.p('**Najpierw po cichu** (domyślnie) przez krótki czas przekazuje płatność od jednego węzła do następnego. Każdy węzeł podaje ją tylko jednemu innemu węzłowi. Potem jeden z nich ogłasza ją każdemu węzłowi. Dla reszty sieci płatność wygląda tak, jakby zaczynała się w tym węźle, co ukrywa węzeł, z którego przyszła. Może minąć do około trzech minut więcej, zanim sieć pokaże płatność.'),
+        const HelpBlock.p('**Od razu** ogłasza płatność każdemu węzłowi natychmiast. Sieć pokazuje ją szybciej. Łatwiej rozpoznać węzeł, z którego wyszła.'),
+        HelpBlock.p('W obu przypadkach płatność, jej kwota i opłata są takie same i potwierdza się ona tak samo. Ustawienie obejmuje płatności, które publikuje ten portfel: płatności, które wysyła, i opłacone faktury, które wystawił. Działa dla płatności publikowanych od teraz. Ustawisz je w $sendPlace, gdy w Zaawansowanych włączone są Opcje wysyłki.'),
+        const HelpBlock.h('Dla zaawansowanych', anchor: HelpAnchor.advanced),
+        const HelpBlock.p('Najpierw po cichu to faza stem w Dandelion: węzeł przekazuje transakcję po jednym peerze naraz, a po kilku przeskokach albo gdy minie licznik czasu, któryś węzeł robi fluff: publikuje ją do wszystkich swoich peerów. Od razu pomija fazę stem i publikuje transakcję z ustawionym fluff.'),
+      ],
+      id: HelpId.posting,
     ),
     HelpTopic(
       'how',
@@ -456,9 +471,9 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
           '**Wyjścia**: strona Wyjścia z monetami, z których składa się saldo, i to, co można z nimi zrobić.',
           '**Szczegóły techniczne**: ID slate, kernel, commitmenty i wysokość bloku w ${phone ? 'szczegółach płatności' : 'transakcji'}. Bez tego link **Więcej** przy transakcji pokazuje je jednorazowo.',
           if (phone)
-            '**Opcje wysyłki**: Strategia i Podziel resztę, w $payPlace: które wyjścia wydaje płatność i czy jej reszta jest dzielona.'
+            '**Opcje wysyłki**: Strategia, Podziel resztę i Publikowanie płatności, w $sendPlace: które wyjścia wydaje płatność, czy jej reszta jest dzielona i jak jest publikowana.'
           else
-            '**Opcje wysyłki**: sekcja w Wyślij, w której płatność wybiera Najmniejsze lub Wszystkie i czy dzielić resztę.',
+            '**Opcje wysyłki**: sekcja w Wyślij, w której płatność wybiera Najmniejsze lub Wszystkie i czy dzielić resztę. W $sendPlace pokazują domyślne ustawienia obu i **Publikowanie płatności**.',
           '**Szczegóły serwerów**: hosty, opóźnienie, wersja i wysokość bloku na listach węzłów i Epicbox oraz na karcie stanu.',
           if (phone)
             '**Sprawdź od wysokości**: pozwala funkcji Sprawdź saldo zacząć od wysokości bloku lub daty zamiast od pierwszego bloku. Przywracanie zawsze daje taki wybór.'
@@ -532,12 +547,12 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       'Anulowanie płatności',
       'Kiedy anulowanie jest pewne, kiedy nie, i co dzieje się z monetami.',
       [
-        const HelpBlock.p('Anulowanie zatrzymuje płatność, która jeszcze nie przeszła. Czy jest pewne, zależy od jednej rzeczy: czy druga strona ma już wszystko, czego potrzebuje, by dokończyć płatność. Jeśli nie, anulowanie jest pewne: płatność nie może przejść bez tego portfela, a anulowanie jest bez opłaty. Jeśli tak, druga strona wciąż mogłaby dokończyć płatność, a portfel daje dwa sposoby anulowania.'),
-        const HelpBlock.h('Przenieść monety z powrotem czy odblokować', anchor: HelpAnchor.twoWays),
-        const HelpBlock.p('**Przenieś monety z powrotem** najpierw przenosi monety z powrotem do tego portfela, za zwykłą opłatą sieciową; potem stara płatność już nigdy nie przejdzie. **Odblokuj monety** jest bez opłaty i nic nie przenosi: monety znów można wydać, a płatność zostaje, jak jest. Jeśli druga strona mimo to ją dokończy, pokaże się jako zapłacona; jeśli nie, nic się nie stanie.'),
+        const HelpBlock.p('Anulowanie zatrzymuje płatność, która jeszcze nie przeszła. Czy jest pewne, zależy od jednej rzeczy: czy druga strona ma już wszystko, czego potrzebuje, by dokończyć płatność. Jeśli nie, anulowanie jest pewne: płatność nie może przejść bez tego portfela, a anulowanie jest bez opłaty. Jeśli tak, druga strona wciąż mogłaby dokończyć płatność, a anulowanie oznacza przeniesienie monet z powrotem do tego portfela.'),
+        const HelpBlock.h('Odzyskaj monety', anchor: HelpAnchor.recover),
+        const HelpBlock.p('**Odzyskaj monety** odsyła monety płatności z powrotem do tego portfela, za zwykłą opłatą sieciową. Gdy sieć to potwierdzi, stara płatność już nigdy nie przejdzie. Do tego czasu druga strona wciąż mogłaby dokończyć płatność; jeśli to zrobi, pokaże się ona jako zapłacona.'),
         const HelpBlock.h('Wysyłanie', anchor: HelpAnchor.sending),
         const HelpBlock.p('Płatność wysłana z tego portfela najpierw czeka na odpowiedź drugiej strony. Dopóki czeka, anulowanie jest pewne: bez tego portfela nic nie może przejść, a monety są od razu odblokowane. Bez opłaty. Drugi portfel może nadal pokazywać płatność jako oczekującą, ale nie może jej dokończyć.'),
-        HelpBlock.p('Gdy odpowiedź wróci, ten portfel kończy płatność i publikuje ją w sieci w jednym kroku. Płatności, która dotarła do sieci, nie da się anulować, cofnąć ani zwrócić; tylko odbiorca może ją odesłać. Jeśli sieć jej nie przyjmie, płatność i tak jest kompletna i wciąż może przejść później. ${phone ? 'Po około dniu portfel proponuje „Odzyskaj monety”: odsyła monety z powrotem do tego portfela, za zwykłą opłatą sieciową.' : 'Portfel proponuje opublikować ją ponownie albo anulować. To anulowanie najpierw sprawdza sieć i odmawia, gdy sieć już ma płatność. W przeciwnym razie daje te same dwa sposoby: Przenieś monety z powrotem przenosi monety z powrotem do tego portfela, za zwykłą opłatą sieciową; Odblokuj monety jest bez opłaty.'}'),
+        HelpBlock.p('Gdy odpowiedź wróci, ten portfel kończy płatność i publikuje ją w sieci w jednym kroku. Płatności, która dotarła do sieci, nie da się anulować, cofnąć ani zwrócić; tylko odbiorca może ją odesłać. Jeśli sieć jej nie przyjmie, płatność i tak jest kompletna i wciąż może przejść później. ${phone ? 'Po około dniu portfel proponuje „Odzyskaj monety”: odsyła monety z powrotem do tego portfela, za zwykłą opłatą sieciową.' : 'Portfel proponuje opublikować ją ponownie albo anulować. To anulowanie najpierw sprawdza sieć i odmawia, gdy sieć już ma płatność. W przeciwnym razie proponuje „Odzyskaj monety”: odsyła monety z powrotem do tego portfela, za zwykłą opłatą sieciową.'}'),
         const HelpBlock.p('Płatność, na którą nikt nie odpowiada, anuluje się sama po około 7 dniach (10 080 blokach), a monety są odblokowane. Dotyczy to tak samo płatności Epicbox, Link i Bezpośrednio: anulowanie jest pewne, dopóki odpowiedź drugiej strony nie trafi do tego portfela.'),
         HelpBlock.p('**Płatność wygląda, jakby utknęła.** Zwykle drugi portfel jest offline. Poczekaj albo anuluj ją w $cancelPlace i wyślij ponownie. Anulowana płatność nie może przejść później.'),
         const HelpBlock.h('Odbieranie', anchor: HelpAnchor.receiving),
@@ -545,7 +560,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
         const HelpBlock.p('Potem anulowanie usuwa płatność, której nadawca nigdy nie opublikował. Nie jest pewne: portfel najpierw sprawdza sieć i odmawia, gdy płatność już tam jest. Anulowana płatność pozostaje pod obserwacją. Jeśli nadawca opublikuje ją później, i tak dotrze i pokaże się jako odebrana.'),
         const HelpBlock.h('Faktury', anchor: HelpAnchor.requests),
         const HelpBlock.p('Faktura wysłana z tego portfela nie trzyma żadnych monet, dopóki nie zostanie opłacona. Do tego czasu można ją wycofać w każdej chwili: płacący nie może już jej opłacić i żadne monety się nie przenoszą. Faktura, której nikt nie opłaci, wygasa po 24 godzinach. Fakturę pokazaną jako kod QR można opłacić raz; drugi skan jest odrzucany, więc nic nie jest płacone dwa razy.'),
-        const HelpBlock.p('Faktura opłacona z tego portfela działa odwrotnie: druga strona ma już wszystko, czego potrzebuje, by dokończyć płatność. Anulowanie pojawia się, gdy minie czas faktury, około dnia po opłaceniu, albo wcześniej, gdy druga strona ją wycofa. Daje te same dwa sposoby: Przenieś monety z powrotem przenosi monety z powrotem do tego portfela, za zwykłą opłatą sieciową, więc stara płatność nie może już przejść; Odblokuj monety jest bez opłaty i zostawia ją drugiej stronie. Jeśli monet nie da się przenieść od razu, portfel ponawia próbę, dopóki jest otwarty. Do tego czasu druga strona wciąż mogłaby dokończyć płatność, a jeśli to zrobi, pokaże się ona jako zapłacona.'),
+        const HelpBlock.p('Faktura opłacona z tego portfela działa odwrotnie: druga strona ma już wszystko, czego potrzebuje, by dokończyć płatność. Anulowanie pojawia się, gdy minie czas faktury, około dnia po opłaceniu, albo wcześniej, gdy druga strona ją wycofa. Anulowanie to tu „Odzyskaj monety”: odsyła monety z powrotem do tego portfela, za zwykłą opłatą sieciową, więc stara płatność nie może już przejść. Jeśli sieć nie odpowie, portfel ponawia próbę, dopóki jest otwarty; jeśli sieć je odrzuci, można ponownie użyć „Odzyskaj monety”. Do tego czasu druga strona wciąż mogłaby dokończyć płatność, a jeśli to zrobi, pokaże się ona jako zapłacona.'),
       ],
       id: HelpId.cancel,
     ),

@@ -269,10 +269,10 @@ abstract class AppLocalizations {
   /// **'Enter an amount such as 1.5'**
   String get amountEnterExample;
 
-  /// Amount field error: EPIC has 8 decimal places.
+  /// Amount field error: EPIC has 8 decimal places, a currency its own (count 0: the currency, such as the Japanese yen, has no decimals).
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{At most 1 decimal place} other{At most {count} decimal places}}'**
+  /// **'{count, plural, =0{Whole numbers only} =1{At most 1 decimal place} other{At most {count} decimal places}}'**
   String amountTooManyDecimals(int count);
 
   /// A date or day word followed by a clock time, e.g. '21 Sep 2026, 14:05' or 'Today, 14:05'.
@@ -512,8 +512,14 @@ abstract class AppLocalizations {
   /// Status of an incoming Epicbox payment whose sender reports that it posted the transaction to the network. The sender's word only: never say received or paid, the blockchain has not confirmed it. Keep it short.
   ///
   /// In en, this message translates to:
-  /// **'Sender reports posted'**
+  /// **'Sender says posted'**
   String get txStatusSenderPosted;
+
+  /// Status of an invoice payment this wallet made whose requester reports that it posted the transaction. The requester's word only: never say paid or posted as a fact, the wallet has not seen it on the network. Keep it short, like 'Sender says posted'.
+  ///
+  /// In en, this message translates to:
+  /// **'Requester says posted'**
+  String get txStatusRequesterPosted;
 
   /// Status chip: the payment is on the chain with count of target confirmations.
   ///
@@ -851,89 +857,335 @@ abstract class AppLocalizations {
   /// **'System'**
   String get languageSystem;
 
-  /// No description provided for @currencyUsd.
+  /// Hint in the search field of the currency list.
   ///
   /// In en, this message translates to:
-  /// **'US dollar'**
-  String get currencyUsd;
+  /// **'Name or code'**
+  String get currencySearchHint;
 
-  /// No description provided for @currencyEur.
+  /// Caption over the price column of the currency list: each price is the price of 1 EPIC.
   ///
   /// In en, this message translates to:
-  /// **'Euro'**
-  String get currencyEur;
+  /// **'1 EPIC'**
+  String get currencyPerEpic;
 
-  /// No description provided for @currencyGbp.
+  /// Section of the currency list and of the EPIC price page: the currencies the user starred.
   ///
   /// In en, this message translates to:
-  /// **'British pound'**
-  String get currencyGbp;
+  /// **'Favourites'**
+  String get currencyFavourites;
 
-  /// No description provided for @currencyBtc.
+  /// Section of the currency list: the most used currencies.
   ///
   /// In en, this message translates to:
-  /// **'Bitcoin'**
-  String get currencyBtc;
+  /// **'Popular'**
+  String get currencyPopular;
 
-  /// No description provided for @currencyJpy.
+  /// Section of the currency list: every national currency, A to Z.
   ///
   /// In en, this message translates to:
-  /// **'Japanese yen'**
-  String get currencyJpy;
+  /// **'All currencies'**
+  String get currencyAll;
 
-  /// No description provided for @currencyCny.
+  /// Section of the currency list: cryptocurrencies such as Bitcoin.
   ///
   /// In en, this message translates to:
-  /// **'Chinese yuan'**
-  String get currencyCny;
+  /// **'Cryptocurrencies'**
+  String get currencyCrypto;
 
-  /// No description provided for @currencyCad.
+  /// Section of the currency list: precious metals such as gold, priced per troy ounce.
   ///
   /// In en, this message translates to:
-  /// **'Canadian dollar'**
-  String get currencyCad;
+  /// **'Metals'**
+  String get currencyMetals;
 
-  /// No description provided for @currencyAud.
+  /// Screen reader label of the outline star on a currency row.
   ///
   /// In en, this message translates to:
-  /// **'Australian dollar'**
-  String get currencyAud;
+  /// **'Add {name} to favourites'**
+  String currencyFavAdd(String name);
 
-  /// No description provided for @currencyChf.
+  /// Screen reader label of the filled star on a currency row.
   ///
   /// In en, this message translates to:
-  /// **'Swiss franc'**
-  String get currencyChf;
+  /// **'Remove {name} from favourites'**
+  String currencyFavRemove(String name);
 
-  /// No description provided for @currencyInr.
+  /// In the price column of a currency that has no exchange rate right now; it cannot be chosen.
   ///
   /// In en, this message translates to:
-  /// **'Indian rupee'**
-  String get currencyInr;
+  /// **'No rate now'**
+  String get currencyNoRateNow;
 
-  /// No description provided for @currencyBrl.
+  /// Title when a currency search finds nothing.
   ///
   /// In en, this message translates to:
-  /// **'Brazilian real'**
-  String get currencyBrl;
+  /// **'No currency found'**
+  String get currencyNoneFound;
 
-  /// No description provided for @currencyKrw.
+  /// Line under currencyNoneFound.
   ///
   /// In en, this message translates to:
-  /// **'South Korean won'**
-  String get currencyKrw;
+  /// **'Search by name or code.'**
+  String get currencyNoneFoundHint;
 
-  /// No description provided for @currencyPln.
+  /// Screen reader label of the currency button on the EPIC price page.
   ///
   /// In en, this message translates to:
-  /// **'Polish złoty'**
-  String get currencyPln;
+  /// **'Change currency'**
+  String get currencyChange;
 
-  /// No description provided for @currencyTry.
+  /// Button that opens the currency list.
   ///
   /// In en, this message translates to:
-  /// **'Turkish lira'**
-  String get currencyTry;
+  /// **'Choose currency'**
+  String get currencyChoose;
+
+  /// Button beside the Favourites heading on the EPIC price page; opens the currency list.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get currencyFavEdit;
+
+  /// Row on the EPIC price page when no currency is starred; opens the currency list.
+  ///
+  /// In en, this message translates to:
+  /// **'Add favourites'**
+  String get currencyFavAddRow;
+
+  /// Screen reader label of a currency row.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {code}, 1 EPIC = {price}'**
+  String currencyRowLabel(String name, String code, String price);
+
+  /// Title of the page or dialog with the EPIC price and its chart.
+  ///
+  /// In en, this message translates to:
+  /// **'EPIC price'**
+  String get priceTitle;
+
+  /// Screen reader label of a price line that opens the EPIC price page.
+  ///
+  /// In en, this message translates to:
+  /// **'Open EPIC price'**
+  String get priceOpen;
+
+  /// Time of the price shown. {time} is a clock time (14:32) or a day (1 Dec).
+  ///
+  /// In en, this message translates to:
+  /// **'As of {time}'**
+  String priceAsOf(String time);
+
+  /// The price has not been updated for a while. {time} is a clock time (13:05) or a day (1 Dec).
+  ///
+  /// In en, this message translates to:
+  /// **'Not updated since {time}'**
+  String priceNotUpdatedSince(String time);
+
+  /// EPIC markets gave no price since {time}, a clock time or a day.
+  ///
+  /// In en, this message translates to:
+  /// **'No market data since {time}'**
+  String priceNoMarketSince(String time);
+
+  /// The exchange rate of a currency is some days old. {code} is the currency code, {date} a day.
+  ///
+  /// In en, this message translates to:
+  /// **'{code} rate from {date}'**
+  String priceRateFrom(String code, String date);
+
+  /// The EPIC price comes from few markets. Follows the time of the price.
+  ///
+  /// In en, this message translates to:
+  /// **'Limited market data'**
+  String get priceLimitedData;
+
+  /// The price is too old to convert amounts; the page shows the last one. {date} is a day or a clock time.
+  ///
+  /// In en, this message translates to:
+  /// **'Last price from {date}'**
+  String priceLastFrom(String date);
+
+  /// In place of a converted value when no usable price is held.
+  ///
+  /// In en, this message translates to:
+  /// **'No price right now'**
+  String get priceNoneNow;
+
+  /// Title on the EPIC price page when the chosen currency has no exchange rate now.
+  ///
+  /// In en, this message translates to:
+  /// **'No rate for {name}'**
+  String priceNoRateTitle(String name);
+
+  /// Line under priceNoRateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This currency has no rate right now.'**
+  String get priceNoRateText;
+
+  /// Title on the EPIC price page when no price was ever loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'No price yet'**
+  String get priceNoneTitle;
+
+  /// Line under priceNoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Prices load when the wallet is online.'**
+  String get priceNoneText;
+
+  /// Chart range button: one day. Keep it very short.
+  ///
+  /// In en, this message translates to:
+  /// **'1D'**
+  String get priceSeg1d;
+
+  /// Chart range button: seven days. Keep it very short.
+  ///
+  /// In en, this message translates to:
+  /// **'7D'**
+  String get priceSeg7d;
+
+  /// Chart range button: thirty days. Keep it very short.
+  ///
+  /// In en, this message translates to:
+  /// **'30D'**
+  String get priceSeg30d;
+
+  /// Chart range button: one year. Keep it very short.
+  ///
+  /// In en, this message translates to:
+  /// **'1Y'**
+  String get priceSeg1y;
+
+  /// Chart range button: the whole history. Keep it very short.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get priceSegAll;
+
+  /// After the price change: the change over the last 24 hours.
+  ///
+  /// In en, this message translates to:
+  /// **'24 hours'**
+  String get priceRange24h;
+
+  /// After the price change: the change over the last 7 days.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get priceRange7d;
+
+  /// After the price change: the change over the last 30 days.
+  ///
+  /// In en, this message translates to:
+  /// **'30 days'**
+  String get priceRange30d;
+
+  /// After the price change: the change over the last year.
+  ///
+  /// In en, this message translates to:
+  /// **'1 year'**
+  String get priceRange1y;
+
+  /// After the price change: the change over the whole history.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get priceRangeAll;
+
+  /// Screen reader text of a price rise.
+  ///
+  /// In en, this message translates to:
+  /// **'Up {pct}, {range}'**
+  String priceChangeUp(String pct, String range);
+
+  /// Screen reader text of a price fall.
+  ///
+  /// In en, this message translates to:
+  /// **'Down {pct}, {range}'**
+  String priceChangeDown(String pct, String range);
+
+  /// EPIC price page: what the whole balance is worth in the chosen currency.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance value'**
+  String get priceBalanceValue;
+
+  /// EPIC price page: the highest price in the chosen range.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get priceHigh;
+
+  /// EPIC price page: the lowest price in the chosen range.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get priceLow;
+
+  /// EPIC price page: the value traded in the last 24 hours.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume, 24 hours'**
+  String get priceVolume24h;
+
+  /// EPIC price page: how many markets the price comes from.
+  ///
+  /// In en, this message translates to:
+  /// **'Markets'**
+  String get priceMarkets;
+
+  /// In the chart area while the price history loads.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading chart'**
+  String get priceChartLoading;
+
+  /// In the chart area when the price history could not be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'Chart not available'**
+  String get priceChartNone;
+
+  /// In the chart area when the range has fewer than two prices.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough data for this range'**
+  String get priceChartFew;
+
+  /// Screen reader label of the price chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Price chart, {range}. Low {low}, high {high}, now {now}.'**
+  String priceChartLabel(String range, String low, String high, String now);
+
+  /// Button under priceChartNone: loads the chart again.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get priceTryAgain;
+
+  /// Title of the sheet that explains where prices come from.
+  ///
+  /// In en, this message translates to:
+  /// **'Prices'**
+  String get pricesInfoTitle;
+
+  /// Body of the sheet that explains where prices come from. BT Labs is a company name.
+  ///
+  /// In en, this message translates to:
+  /// **'Prices are collected by BT Labs from exchanges and central banks, and signed. The wallet checks the signature and shows the time of the price it holds. An old price stays until a newer one arrives.\n\nThe wallet downloads one list for all currencies, so the server does not learn the chosen one. The chart asks for the history of the chosen currency.'**
+  String get pricesInfoBody;
+
+  /// Why the Currency setting cannot be changed: the Show prices switch is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Show prices is off'**
+  String get currencyShowPricesOff;
 
   /// Payment details, status explanation of a send that has waited days for an answer. epicbox is the relay service that carries payments (a proper name).
   ///
@@ -968,7 +1220,7 @@ abstract class AppLocalizations {
   /// Payment details, status explanation of an incoming payment whose sender reports that it posted it. The sender's word only; the blockchain decides.
   ///
   /// In en, this message translates to:
-  /// **'The sender reports it posted this payment. It completes when the network confirms it.'**
+  /// **'The sender says it posted this payment. It completes when the network confirms it.'**
   String get txDetailsSenderPosted;
 
   /// Payment details, status explanation of a finished send that is not in a block yet.
@@ -976,6 +1228,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Posted to the network. Waiting for the first confirmation.'**
   String get txDetailsPublished;
+
+  /// Payment details, status explanation of a send finalized moments ago whose post to the node is still under way. Never says posted.
+  ///
+  /// In en, this message translates to:
+  /// **'Posting to the network. The node has not answered yet.'**
+  String get txDetailsPosting;
 
   /// Payment details, status explanation of a receive that is not in a block yet.
   ///
@@ -1046,11 +1304,11 @@ abstract class AppLocalizations {
   /// **'Recover coins'**
   String get txDetailsRecoverCoins;
 
-  /// The confirm button of Recover coins with its fee: {fee} is an amount with its unit (e.g. 0.0040 EPIC).
+  /// The line under the confirm text of Recover coins that names what sending the coins back costs: {fee} is an amount with its unit (e.g. 0.0040 EPIC).
   ///
   /// In en, this message translates to:
-  /// **'Recover coins · fee {fee}'**
-  String txDetailsRecoverCoinsFee(String fee);
+  /// **'Network fee: {fee}'**
+  String txDetailsRecoverFee(String fee);
 
   /// Title of the confirm before Recover coins.
   ///
@@ -1148,11 +1406,71 @@ abstract class AppLocalizations {
   /// **'Sent, may not have arrived'**
   String get txDeliveryUncertain;
 
-  /// Payment details, row label of a finished payment the network has not taken: the node's own text for its latest refusal (shown as the node wrote it).
+  /// Payment details, row label of a finished payment not yet in a block: what the node did with the wallet's latest post of it, and how many posts there were.
   ///
   /// In en, this message translates to:
   /// **'Node’s answer'**
   String get txDetailsNodeReply;
+
+  /// Payment details, value of the Node's answer row: the node's answer to the latest post (its own text, or Accepted, Refused, Not reached), then how many times the wallet posted the payment to the node.
+  ///
+  /// In en, this message translates to:
+  /// **'{answer} · {count, plural, =1{1 post} other{{count} posts}}'**
+  String txDetailsNodeAnswer(String answer, int count);
+
+  /// Payment details, Technical details row: the node's own words about its latest answer to a post of the payment, shown as the node sent them (usually English).
+  ///
+  /// In en, this message translates to:
+  /// **'Node’s message'**
+  String get txDetailsNodeText;
+
+  /// Payment details, Node's answer row: the node accepted the latest post of the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Accepted'**
+  String get txNodeAccepted;
+
+  /// Payment details, Node's answer row: the node refused the latest post and gave no reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Refused'**
+  String get txNodeRefused;
+
+  /// Payment details, Node's answer row: the wallet could not reach the node with the latest post.
+  ///
+  /// In en, this message translates to:
+  /// **'Not reached'**
+  String get txNodeUnreachable;
+
+  /// Payment details, Node's answer row: the node refused the latest post because the payment is already in a block; it counts as confirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in a block'**
+  String get txNodeOnChain;
+
+  /// Payment details, Node's answer row: the node refused the latest post because coins of the payment were spent by another payment; it is cancelled. Also the status on the payment's row in History when its coins were spent from another device with this recovery phrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Coins already spent'**
+  String get txNodeSpentInputs;
+
+  /// Payment status (phone list and step, desktop list), and the Node's answer row on the payment page: a finished send the node did not take because its pool of waiting payments is full; the wallet posts it again by itself.
+  ///
+  /// In en, this message translates to:
+  /// **'Node busy, trying again'**
+  String get txStatusNodeBusy;
+
+  /// Payment details (phone and desktop): a finished send the node did not take because its pool of waiting payments is full; the wallet posts it again by itself.
+  ///
+  /// In en, this message translates to:
+  /// **'The node is busy and has not taken this payment yet. The wallet posts it again by itself.'**
+  String get txDetailsNodeBusy;
+
+  /// Payment details, Node's answer row: the node could not read its own blockchain to check the payment; the wallet posts it again at the next refresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Node could not read its chain'**
+  String get txNodeChainUnread;
 
   /// Payment details, row label of a finished payment the network has not taken: the block height from which the wallet posts it again by itself. The value is the height.
   ///
@@ -1859,13 +2177,13 @@ abstract class AppLocalizations {
   /// Notice: the sender of an incoming payment reports that it posted it (amount hidden or unknown). Never say received: the blockchain has not confirmed it.
   ///
   /// In en, this message translates to:
-  /// **'Sender reports a payment posted.'**
+  /// **'Sender says a payment was posted.'**
   String get homeNoticeSenderPosted;
 
   /// Notice: the sender of an incoming payment of this amount reports that it posted it. Never say received: the blockchain has not confirmed it.
   ///
   /// In en, this message translates to:
-  /// **'Sender reports {amount} posted.'**
+  /// **'Sender says {amount} was posted.'**
   String homeNoticeSenderPostedAmount(String amount);
 
   /// Notice: an outgoing payment was finished and posted to the chain, not yet confirmed.
@@ -2066,6 +2384,12 @@ abstract class AppLocalizations {
   /// **'Not validated with node. Balances may be out of date.'**
   String get homeSyncNotValidated;
 
+  /// Sync status, phone node status and desktop status slot: the last refresh could not check some payments with the node; the next refresh tries again.
+  ///
+  /// In en, this message translates to:
+  /// **'Some payments could not be checked. The wallet tries again.'**
+  String get syncPaymentsSkipped;
+
   /// Status line under the balance when it matches the chain.
   ///
   /// In en, this message translates to:
@@ -2234,11 +2558,11 @@ abstract class AppLocalizations {
   /// **'No invoices are waiting. When a paired contact you allow asks you to pay, the invoice appears here and nothing is paid until you approve it.'**
   String get invoicesEmpty;
 
-  /// Name shown for a paired contact whose label was lost. Never the name the invoice gives itself.
+  /// Name used for whoever sent an invoice this wallet paid when the wallet knows no name for them (an invoice by file or QR code, or a contact whose label was lost). It stands where a name stands in sentences such as 'Waiting for {service} to post the payment.' Never the name the invoice gives itself.
   ///
   /// In en, this message translates to:
-  /// **'Unnamed service'**
-  String get invoicesUnnamedService;
+  /// **'Unknown requester'**
+  String get invoiceUnknownRequester;
 
   /// How long an invoice can still be paid, with an hour or more left. Short units, no plural forms needed.
   ///
@@ -2366,17 +2690,29 @@ abstract class AppLocalizations {
   /// **'Waiting for {service} to post the payment.'**
   String invoiceDetailsReplied(String service);
 
-  /// Paid invoice's details while the service has not posted the payment: Send again delivers the stored reply again, and when Cancel becomes available. The payment's time to live is 1440 blocks, about a day. service is the name the user gave the service.
+  /// Paid invoice's details while the service has not posted the payment: Send again delivers the stored reply again. service is the name the user gave the service.
   ///
   /// In en, this message translates to:
-  /// **'If {service} has not posted it, send the payment again: nothing is signed twice. If it is never posted, Cancel becomes available once the payment’s time runs out, about a day after you paid.'**
-  String invoiceDetailsRepliedHelp(String service);
+  /// **'If {service} has not posted it, send the payment again: nothing is signed twice.'**
+  String invoiceDetailsResendHelp(String service);
 
-  /// Paid invoice's details after the service's receipt arrived. The receipt only informs: the status above comes from the chain. service is the name the user gave the service.
+  /// Paid invoice's details after the requester's receipt arrived, and the notice that says it arrived. The receipt only informs: the status comes from the chain. service is the requester's name (a person or a service), or 'Unknown requester' when the wallet knows none.
   ///
   /// In en, this message translates to:
   /// **'{service} reports it posted the payment. It completes once the network confirms it.'**
   String invoiceDetailsPosted(String service);
+
+  /// Paid invoice's details once this wallet saw the node take the payment: it is in the node's pool, in no block yet. service is the name the user gave the service.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment to {service} is on the network. It completes once it is in a block.'**
+  String invoiceDetailsOnNetwork(String service);
+
+  /// Paid invoice's details: the service reported that it posted the payment, but a while after paying the wallet still has not seen it on the network. A warning. service is the name the user gave the service.
+  ///
+  /// In en, this message translates to:
+  /// **'{service} says it posted the payment, but it is not on the network yet.'**
+  String invoiceDetailsPostedStalled(String service);
 
   /// An invoice payment that confirmed on the network: replaces the posted line.
   ///
@@ -2401,12 +2737,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'An invoice is waiting for approval.'**
   String get invoiceNoticeReceived;
-
-  /// Notice when a service's receipt for a paid invoice arrived.
-  ///
-  /// In en, this message translates to:
-  /// **'A service reports it posted the payment.'**
-  String get invoiceNoticePosted;
 
   /// Warning notice when a service withdrew an invoice after the user paid it.
   ///
@@ -4352,10 +4682,10 @@ abstract class AppLocalizations {
   /// **'Dark'**
   String get settingsThemeDark;
 
-  /// Short notice after prices are turned on. CoinGecko is a price service (a proper name).
+  /// Short notice after prices are turned on. BT Labs is a company name. The whole list of prices is downloaded, so the server does not learn which currency is chosen.
   ///
   /// In en, this message translates to:
-  /// **'Prices come from BT Labs’ copy of CoinGecko prices on status.btlabs.uk, which sees this device’s IP address. With Tor off, CoinGecko is asked when that copy has no price, and then CoinGecko sees the IP address too.'**
+  /// **'Prices come from BT Labs. The whole price list is fetched, so the chosen currency stays on this device.'**
   String get settingsPricesOnNotice;
 
   /// Section heading in settings.
@@ -4465,6 +4795,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Recheck'**
   String get settingsRescanButton;
+
+  /// Recheck balance dialog (phone): a row that folds out the less common options, such as Delete unconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get settingsRescanMoreOptions;
 
   /// Settings row, in red.
   ///
@@ -4981,6 +5317,108 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Play the animation'**
   String get fileHelpPlay;
+
+  /// Settings row label on both apps and title of its picker: how this wallet hands finished payments to the network.
+  ///
+  /// In en, this message translates to:
+  /// **'Post payments'**
+  String get postWayTitle;
+
+  /// Post payments, choice 1 and the default. A name used inside sentences (postWayHint): one or two words. Means: first passed on without announcing, then announced.
+  ///
+  /// In en, this message translates to:
+  /// **'Quietly first'**
+  String get postWayStem;
+
+  /// Post payments, choice 2. A name used inside sentences (postWayHint): one or two words. Means: immediately, with no quiet phase.
+  ///
+  /// In en, this message translates to:
+  /// **'At once'**
+  String get postWayFluff;
+
+  /// Under choice 1 (Quietly first) in the picker, and under the posting picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed from node to node first, then announced to every node. Hides which node it started from. Can take a little longer to confirm.'**
+  String get postWayStemText;
+
+  /// Under choice 2 (At once) in the picker, and under the posting picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Announced to every node right away. Can confirm a little sooner. The node it started from is easier to tell.'**
+  String get postWayFluffText;
+
+  /// Subtitle of the Post payments picker.
+  ///
+  /// In en, this message translates to:
+  /// **'How a finished payment is handed to the network.'**
+  String get postWayLine;
+
+  /// Desktop: hover text of the info icon beside Post payments. Phone: fourth line of the Payments page help. Quietly first and At once are the choice names (postWayStem, postWayFluff).
+  ///
+  /// In en, this message translates to:
+  /// **'How a finished payment is handed to the network. Quietly first passes it from node to node, then announces it. At once announces it to every node right away.'**
+  String get postWayHint;
+
+  /// Phone: quiet button in the Post payments picker that opens the picture. Desktop: what a screen reader calls the info icon beside Post payments.
+  ///
+  /// In en, this message translates to:
+  /// **'How posting works'**
+  String get postWayHelpOpen;
+
+  /// Title of the posting help sheet (phone), the help dialog (desktop) and the Help topic.
+  ///
+  /// In en, this message translates to:
+  /// **'How a payment reaches the network'**
+  String get postWayHelpTitle;
+
+  /// Screen-reader name of the two-button switch above the posting picture: which way the picture shows. It does not change the setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in the picture'**
+  String get postWayPicShow;
+
+  /// Caption under the posting picture, Quietly first, while the payment is passed from node to node.
+  ///
+  /// In en, this message translates to:
+  /// **'Passed on quietly, one node at a time'**
+  String get postWayPicStemHops;
+
+  /// Caption under the posting picture, Quietly first, from the moment the last node (drawn with a circle round it) announces the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Then the circled node announces it to every node'**
+  String get postWayPicStemSpread;
+
+  /// Caption under the posting picture, At once.
+  ///
+  /// In en, this message translates to:
+  /// **'The wallet’s node announces it to every node at once'**
+  String get postWayPicFluffSpread;
+
+  /// Caption under the posting picture, Quietly first, when the picture does not move (reduced motion).
+  ///
+  /// In en, this message translates to:
+  /// **'Passed on quietly, then announced by the circled node'**
+  String get postWayPicStemStill;
+
+  /// Small label under the wallet square in the posting picture. Keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet'**
+  String get postWayPicWallet;
+
+  /// What a screen reader says for the posting picture, Quietly first.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture: the payment goes from the wallet to its node, passes through three nodes one at a time, and the last of them announces it to every node.'**
+  String get postWayPicStemA11y;
+
+  /// What a screen reader says for the posting picture, At once.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture: the payment goes from the wallet to its node, and that node announces it to every node at once.'**
+  String get postWayPicFluffA11y;
 
   /// Send, step 2: heading of the step where the user enters how much.
   ///
@@ -7147,17 +7585,11 @@ abstract class AppLocalizations {
   /// **'Not delivered'**
   String get deskInvPayNotDelivered;
 
-  /// State of an invoice you paid: the service has your payment and must post it.
+  /// State of an invoice you paid: the requester (a person or a service) has your payment and must post it. Also the phone's Activity and Home row for that payment. Short.
   ///
   /// In en, this message translates to:
   /// **'Waiting to post'**
   String get deskInvPayDelivered;
-
-  /// State of an invoice you paid: the issuer posted the payment. {name} is the issuer's name.
-  ///
-  /// In en, this message translates to:
-  /// **'Posted by {name}'**
-  String deskInvPayPosted(String name);
 
   /// State of an invoice you paid: the service withdrew it afterwards; you may cancel the payment.
   ///
@@ -7579,12 +8011,6 @@ abstract class AppLocalizations {
   /// **'Its time passed and the network has not seen it. Cancel it to free the coins.'**
   String get deskInvPayerPastTtlText;
 
-  /// Button: cancel an invoice payment that did not complete, unlocking the funds.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel payment'**
-  String get deskInvPayerCancelPayment;
-
   /// Warning panel title on Review invoice: a fake invoice must not be paid.
   ///
   /// In en, this message translates to:
@@ -7811,30 +8237,6 @@ abstract class AppLocalizations {
   /// **'The Epicbox server is not answering. The payment stays signed on this computer.'**
   String get deskInvPayerRetryFailedText;
 
-  /// Title of the cancel payment dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel this payment?'**
-  String get deskInvPayerCancelTitle;
-
-  /// Cancel payment dialog text: the service holds the signed payment. Cancel also spends the coins back to the wallet itself, which makes the old payment impossible to complete; the fee is named on the fee line under it (cancelFeeLine).
-  ///
-  /// In en, this message translates to:
-  /// **'The recipient can still finish this payment.'**
-  String get deskInvPayerCancelText;
-
-  /// Which payment the cancel dialog is about. amount is formatted.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} EPIC to {service}'**
-  String deskInvPayerCancelWho(String amount, String service);
-
-  /// Button: close the cancel dialog and keep the payment.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep it'**
-  String get deskInvPayerKeepPayment;
-
   /// Error: the payment is in the pool or on chain.
   ///
   /// In en, this message translates to:
@@ -7853,29 +8255,11 @@ abstract class AppLocalizations {
   /// **'Payment cancelled'**
   String get deskInvPayerCancelled;
 
-  /// Toast text after a payment was cancelled.
-  ///
-  /// In en, this message translates to:
-  /// **'The coins are back in the balance.'**
-  String get deskInvPayerCancelledText;
-
   /// Toast after the user declined an invoice; it leaves To pay at once.
   ///
   /// In en, this message translates to:
   /// **'Invoice declined. Nothing was paid.'**
   String get deskInvPayerDeclined;
-
-  /// Toast text after a cancel whose coins were spent back to the wallet itself.
-  ///
-  /// In en, this message translates to:
-  /// **'The coins are on the way back to this wallet.'**
-  String get deskInvPayerSpentText;
-
-  /// Toast text after a cancel whose spend back to the wallet itself failed; the wallet retries while it is open.
-  ///
-  /// In en, this message translates to:
-  /// **'The coins could not be moved back yet. The wallet tries again while it is open; until then the payment may still finish.'**
-  String get deskInvPayerSpendFailedText;
 
   /// Review: the invoice's kernel is locked above the chain's tip (LEPIC refuses it and stores nothing).
   ///
@@ -8057,12 +8441,6 @@ abstract class AppLocalizations {
   /// **'Link · Tor needs Tor.'**
   String get torNeeds;
 
-  /// Button that turns the Tor switch on.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn on Tor'**
-  String get torTurnOn;
-
   /// Button that turns the Tor switch off.
   ///
   /// In en, this message translates to:
@@ -8122,18 +8500,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Link · Tor needs Tor.'**
   String get receiveDirectNeedsTor;
-
-  /// Caption under 'Link receiving needs Tor.'
-  ///
-  /// In en, this message translates to:
-  /// **'Meanwhile, share the Epicbox address.'**
-  String get receiveDirectMeanwhile;
-
-  /// Phone, Receive › Link · Tor: caption under 'Link receiving needs Tor.' while epic1 is on. The epic1 address is the code shown first on Receive.
-  ///
-  /// In en, this message translates to:
-  /// **'Meanwhile, share the epic1 address.'**
-  String get receiveDirectMeanwhileEpic1;
 
   /// Desktop: the name a new wallet gets when none is typed (create and restore). It is stored as the wallet's name and shown in the window header and the wallet list.
   ///
@@ -10047,24 +10413,6 @@ abstract class AppLocalizations {
   /// **'The recipient sees it.'**
   String get deskSendMessageHelp;
 
-  /// Title of the collapsed privacy disclosure on Send when Dandelion++ is on. Dandelion++ is a protocol name.
-  ///
-  /// In en, this message translates to:
-  /// **'Privacy · Dandelion++ on'**
-  String get deskSendPrivacyOn;
-
-  /// Title of the collapsed privacy disclosure on Send when Dandelion++ is off.
-  ///
-  /// In en, this message translates to:
-  /// **'Privacy · Dandelion++ off'**
-  String get deskSendPrivacyOff;
-
-  /// Description of the Dandelion++ switch on Send.
-  ///
-  /// In en, this message translates to:
-  /// **'Passes the transaction through a few random nodes before it spreads, which makes its origin harder to trace. The node the wallet uses still receives it.'**
-  String get deskSendDandelionText;
-
   /// Line under the Review send button after a send went out.
   ///
   /// In en, this message translates to:
@@ -10244,24 +10592,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check the highlighted characters against what the recipient gave.'**
   String get deskSendCheckChars;
-
-  /// Label of the privacy fact in the review dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Privacy'**
-  String get deskSendFactPrivacy;
-
-  /// Value of the Privacy fact in the review dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Dandelion++ on'**
-  String get deskSendDandelionOn;
-
-  /// Value of the Privacy fact in the review dialog.
-  ///
-  /// In en, this message translates to:
-  /// **'Dandelion++ off'**
-  String get deskSendDandelionOff;
 
   /// Label of the message fact in the review dialog.
   ///
@@ -17057,7 +17387,7 @@ abstract class AppLocalizations {
   /// Settings > Recheck balance: small text under the Delete unconfirmed checkbox.
   ///
   /// In en, this message translates to:
-  /// **'Also cancels unconfirmed payments and unlocks the coins. A payment already on the way may then fail.'**
+  /// **'Also cancels every open payment and unlocks its coins. A payment already posted to the network is cancelled by spending its coins back to this wallet, which costs a fee.'**
   String get deskSetRescanDeleteHint;
 
   /// Settings > Recheck balance: text while a scan runs.
@@ -18509,7 +18839,7 @@ abstract class AppLocalizations {
   /// Info sheet of the Send options switch.
   ///
   /// In en, this message translates to:
-  /// **'Shows Strategy for sends and Split change in Settings › Payments: which outputs a payment spends, and whether its change is split. Stays visible while either is not at its default.'**
+  /// **'Shows Strategy for sends, Split change and Post payments in Settings › Payments: which outputs a payment spends, whether its change is split, and how it is posted. Stays visible while any of them is not at its default.'**
   String get advSendOptionsHint;
 
   /// Advanced switch: hosts, latency, version, height.
@@ -19487,13 +19817,13 @@ abstract class AppLocalizations {
   /// Status of an incoming Epicbox payment whose sender reports that it posted the transaction. The sender's word only: never say received or paid before the blockchain confirms it. Narrow status column.
   ///
   /// In en, this message translates to:
-  /// **'Sender reports posted'**
+  /// **'Sender says posted'**
   String get deskTxStatusSenderPosted;
 
   /// Status line on the transaction detail: an incoming payment this wallet signed and sent back, whose sender reports that it posted it. The blockchain decides.
   ///
   /// In en, this message translates to:
-  /// **'The sender reports it posted this payment. It completes when the network confirms it.'**
+  /// **'The sender says it posted this payment. It completes when the network confirms it.'**
   String get deskTxNowSenderPosted;
 
   /// Text of that notice when the text pasted into Send (not a file) is not a transaction.
@@ -21488,12 +21818,6 @@ abstract class AppLocalizations {
   /// **'{minutes, plural, =1{Cancel becomes possible in 1 minute if the sender has not posted it.} other{Cancel becomes possible in {minutes} minutes if the sender has not posted it.}}'**
   String txDetailsCancelHold(int minutes);
 
-  /// In place of the Cancel button while the sender reports it posted (txStatusSenderPosted, under an hour old).
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel is unavailable while the sender reports it posted.'**
-  String get txDetailsCancelWhileReported;
-
   /// Info notice when a cancel of an incoming payment was refused because the node's pool or chain holds it.
   ///
   /// In en, this message translates to:
@@ -22226,10 +22550,10 @@ abstract class AppLocalizations {
   /// **'This answer is for a different invoice. Scan the answer to this one.'**
   String get reqQrWrongReply;
 
-  /// Payer's details of a paid request for anyone (QR or file) that waits for whoever asked: Show answer as QR shows the answer again.
+  /// Payer's details of a paid request for anyone (QR or file) that waits for whoever asked: Show answer as QR shows the answer again. The page's Cancel payment can be pressed at once; a signed payment ends only by Recover coins (txDetailsRecoverCoins).
   ///
   /// In en, this message translates to:
-  /// **'If their scan did not work, show the answer again: nothing is paid twice. If it is never posted, Cancel becomes available once the payment’s time runs out.'**
+  /// **'If their scan did not work, show the answer again: nothing is paid twice. If it is never posted, recover the coins.'**
   String get reqAnswerWaitingHelp;
 
   /// Export of the history backup, sentence 1 (both apps): what the file holds. Shown where the user decides to export.
@@ -22621,12 +22945,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open the app menu'**
   String get deskBarKeyMenu;
-
-  /// Body of the dialog that asks before cancelling the payment of an invoice this wallet paid (the issuer can finish it). Cancel also spends the coins back to the wallet itself, which makes the old payment impossible to complete; the fee is named on the fee line under it (cancelFeeLine). LEPIC asks the node first.
-  ///
-  /// In en, this message translates to:
-  /// **'The recipient can still finish this payment.'**
-  String get txDetailsCancelRequestBody;
 
   /// Body of the dialog that asks before cancelling a send both wallets signed that the node did not take. Cancel also spends the coins back to the wallet itself, which makes the old payment impossible to complete; the fee is named on the fee line under it (cancelFeeLine). LEPIC asks the node first.
   ///
@@ -23209,6 +23527,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This payment can no longer be recovered. It may already be on the network.'**
   String get errorNotRecoverable;
+
+  /// Shown when Cancel or Recover coins is pressed on a paid request or in-person payment whose coins cannot pay for a recovery now (recoverable is false). The coins return when the payment expires. Recover coins is txDetailsRecoverCoins.
+  ///
+  /// In en, this message translates to:
+  /// **'The coins cannot be recovered now. Unless the payment completes, they come back to the balance when it expires.'**
+  String get recoverNotNowRequest;
+
+  /// Error when Send again is pressed on a payment whose coins a recovery was started for (open, done or failed): the core refuses to send it again.
+  ///
+  /// In en, this message translates to:
+  /// **'A recovery of this payment’s coins was started, so it is not sent again.'**
+  String get errorResendRecovered;
+
+  /// Error when a payment cannot be cancelled or recovered because the node already holds it in a block.
+  ///
+  /// In en, this message translates to:
+  /// **'The network already has this payment in a block. It shows as confirmed after the next refresh.'**
+  String get errorOnChain;
+
+  /// Error when a payment cannot be cancelled or recovered because it waits in the node's pool of unconfirmed payments.
+  ///
+  /// In en, this message translates to:
+  /// **'The network still has this payment. It may confirm; try again in a few minutes.'**
+  String get errorInPool;
+
+  /// Error when a payment the other side could still finish (a posted send, a paid invoice) can only be ended by sending its coins back to this wallet (a spend back), which costs a network fee.
+  ///
+  /// In en, this message translates to:
+  /// **'The other side could still finish this payment. Only sending its coins back to this wallet can cancel it, which costs a fee.'**
+  String get errorNeedsSpendBack;
+
+  /// Error when the node did not answer the check of its pool of unconfirmed payments, so nothing was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'The node did not answer. Nothing was changed.'**
+  String get errorPoolUnread;
+
+  /// Error when a finished payment was stored but the node refused or did not answer its post. Post is sending the payment to the network.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment is saved, but the node did not accept it. The wallet posts it again on the next refresh.'**
+  String get errorNotPosted;
+
+  /// Notice after Cancel on a payment page when the wallet had already cancelled the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'This payment was already cancelled.'**
+  String get cancelAlreadyCancelled;
+
+  /// Notice after Cancel when the payment's coins were spent by another device restored from the same recovery phrase, so the payment ended.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment cancelled. Its coins were already spent from another device with this recovery phrase.'**
+  String get cancelSpentElsewhere;
+
+  /// Recheck balance result (phone and desktop): the coins the chain holds for this wallet, as a fresh restore would find them. {amount} is a formatted EPIC amount.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance on the network: {amount}'**
+  String scanOnNetwork(String amount);
+
+  /// Recheck balance result (phone and desktop): shown above the list when some payments could not be checked with the node.
+  ///
+  /// In en, this message translates to:
+  /// **'The node could not be asked about every payment. Run the scan again.'**
+  String get scanUndecided;
+
+  /// Recheck balance result (phone and desktop): heading of the list of payments the scan found unconfirmed, with what each is now (still open, cancelled or confirmed).
+  ///
+  /// In en, this message translates to:
+  /// **'Unconfirmed payments'**
+  String get scanOpenTitle;
+
+  /// Recheck balance result (phone and desktop): a row's detail; the balance counts this payment's unconfirmed change. {amount} is a formatted EPIC amount.
+  ///
+  /// In en, this message translates to:
+  /// **'counts change {amount}'**
+  String scanCountsChange(String amount);
+
+  /// Recheck balance result (phone and desktop): a row's detail; this payment locks coins of this value. {amount} is a formatted EPIC amount.
+  ///
+  /// In en, this message translates to:
+  /// **'locks {amount}'**
+  String scanLocks(String amount);
+
+  /// Recheck balance result (phone and desktop): status word of a payment the scan left as it was.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get scanStatusOpen;
+
+  /// Recheck balance result (phone and desktop): status word of a payment the scan cancelled (Delete unconfirmed).
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get scanStatusCancelled;
+
+  /// Recheck balance result (phone and desktop): status word of a payment the scan found in a block.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed'**
+  String get scanStatusConfirmed;
+
+  /// Recheck balance result (phone and desktop): status word of a posted payment whose coins the scan is spending back to this wallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Spending back'**
+  String get scanStatusSpendingBack;
+
+  /// Recheck balance result (phone and desktop): status word of a payment the scan could not cancel; {reason} is one of the scanKept… texts.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept: {reason}'**
+  String scanStatusKept(String reason);
+
+  /// Recheck balance result (phone and desktop): reason a payment was kept open; the node's pool holds it and it may still confirm.
+  ///
+  /// In en, this message translates to:
+  /// **'the network still has it'**
+  String get scanKeptInPool;
+
+  /// Recheck balance result (phone and desktop): reason a payment was kept open; the node did not answer the check.
+  ///
+  /// In en, this message translates to:
+  /// **'the node did not answer'**
+  String get scanKeptPoolUnread;
+
+  /// Recheck balance result (phone and desktop): reason a payment was kept open; the node could not be reached for this payment.
+  ///
+  /// In en, this message translates to:
+  /// **'the node could not be asked'**
+  String get scanKeptNodeUnread;
+
+  /// Recheck balance result (phone and desktop): reason a payment was kept open; its coins are already being spent back.
+  ///
+  /// In en, this message translates to:
+  /// **'a spend back is under way'**
+  String get scanKeptRecoveryOpen;
+
+  /// Recheck balance result (phone and desktop): reason a payment was kept open; the node refused the transaction that spends its coins back.
+  ///
+  /// In en, this message translates to:
+  /// **'the node refused the spend back'**
+  String get scanKeptSpendBackRefused;
+
+  /// Recheck balance result (phone and desktop): reason a payment was kept open; the wallet could not build the spend back.
+  ///
+  /// In en, this message translates to:
+  /// **'the spend back could not be made'**
+  String get scanKeptSpendBackFailed;
+
+  /// Recheck balance result (phone and desktop): reason a payment was kept open; another action changed it while the scan ran.
+  ///
+  /// In en, this message translates to:
+  /// **'it changed during the scan'**
+  String get scanKeptChanged;
+
+  /// Recheck balance result (phone and desktop): row title when the payment is not in the history list; {id} is the wallet's local payment number.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment {id}'**
+  String scanPaymentFallback(String id);
 
   /// Error when posting a send fails because the chain shows its coins already spent by another wallet using the same recovery phrase. The send is released and a refresh follows.
   ///
@@ -24890,83 +25370,17 @@ abstract class AppLocalizations {
   /// **'Aim at the code on the other device.'**
   String get qrScanAimFinished;
 
-  /// The fee line of a cancel (or release) confirmation whose cancel also moves the coins back to this wallet: shown only then, with the info icon (cancelChoicesWhy) beside it, under Cancel for sure. A plain cancel has no fee and no line.
-  ///
-  /// In en, this message translates to:
-  /// **'Costs the normal network fee.'**
-  String get cancelFeeLine;
-
-  /// The main button of a cancel confirmation whose cancel also moves the coins back to this wallet: the certain cancel, for the normal network fee. 1–3 words.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel for sure'**
-  String get cancelForSure;
-
-  /// The quiet line beside the Stop waiting button, as cancelFeeLine is beside Cancel for sure: free, and the payment may still finish.
-  ///
-  /// In en, this message translates to:
-  /// **'Free. The payment may still finish.'**
-  String get cancelStopWaitingLine;
-
-  /// Release coins / cancel choice that spends the locked coins back to this wallet (spendBack: true), when its fee is not known. Names the outcome.
-  ///
-  /// In en, this message translates to:
-  /// **'Move coins back'**
-  String get cancelMoveBack;
-
-  /// The same choice with its fee: {fee} is an amount with its unit (e.g. 0.0010 EPIC).
-  ///
-  /// In en, this message translates to:
-  /// **'Move coins back · fee {fee}'**
-  String cancelMoveBackFee(String fee);
-
-  /// Release coins / cancel choice that only unlocks the coins (free); the other side may still finish the payment.
-  ///
-  /// In en, this message translates to:
-  /// **'Unlock coins, leave payment open'**
-  String get cancelUnlockOpen;
-
-  /// First line of the two-line comparison above the choices: what moving the coins back means.
-  ///
-  /// In en, this message translates to:
-  /// **'Move coins back: certain, for the network fee.'**
-  String get cancelCompareMoveBack;
-
-  /// Second line of the comparison: what unlocking means.
-  ///
-  /// In en, this message translates to:
-  /// **'Unlock coins: free, the payment may still finish.'**
-  String get cancelCompareUnlock;
-
-  /// Desktop toast title after Stop waiting (a cancel or an invoice payment cancelled without moving the coins back).
-  ///
-  /// In en, this message translates to:
-  /// **'Stopped waiting'**
-  String get cancelStoppedWaitingTitle;
-
   /// Desktop toast text after Stop waiting: the coins are spendable again; the payment may still finish and then shows as paid.
   ///
   /// In en, this message translates to:
   /// **'The coins are spendable again. The payment may still finish; if it does, it shows as paid.'**
   String get cancelStoppedWaitingText;
 
-  /// Phone notice after Stop waiting (a cancel or a Release coins without moving the coins back): the coins are spendable again; the payment may still finish and then shows as paid.
-  ///
-  /// In en, this message translates to:
-  /// **'Stopped waiting. The coins are spendable again. The payment may still finish; if it does, it shows as paid.'**
-  String get txDetailsStoppedWaiting;
-
   /// Plain reason when the network refuses a late post of a cancelled payment whose coins were spent back (the receiving side's view, and the cancelled payment's own late post). Replaces the node's internal error.
   ///
   /// In en, this message translates to:
   /// **'This payment was cancelled, and its coins were already moved. It can no longer go through.'**
   String get errorPaymentCancelledCoinsMoved;
-
-  /// Plain reason when the network refuses the move back of a cancelled payment's coins because the payment itself already went through (the other side finished it first). Replaces the node's internal error.
-  ///
-  /// In en, this message translates to:
-  /// **'The coins could not be moved back: the payment itself already went through. It shows as paid.'**
-  String get errorPaymentAlreadyWentThrough;
 
   /// Unlock error when the Android Keystore lost the key that seals the PIN key. Forgot PIN must match the pinForgot button text.
   ///
@@ -24979,6 +25393,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The device did not release the wallet key. Unlock the device with its own PIN or fingerprint, then try again.'**
   String get errorKeystoreRefused;
+
+  /// Unlock and PIN-entry notice, shown once: a new fingerprint or face enrollment invalidated the biometric copy of the PIN, so biometric unlock was turned off. The PIN or passphrase still works; Settings turns biometric unlock on again.
+  ///
+  /// In en, this message translates to:
+  /// **'Fingerprints or face changed on this device. Biometric unlock is off; you can turn it on again in Settings.'**
+  String get errorBiometricsChanged;
 
   /// Unlock screen button shown with errorKeystoreRefused: runs the unlock again.
   ///
@@ -25178,7 +25598,7 @@ abstract class AppLocalizations {
   /// **'Set a passphrase'**
   String get passphraseSetTitle;
 
-  /// Report a problem dialog: checkbox under Attach logs. When ticked, wallet addresses and amounts the log holds are sent as they are instead of shortened.
+  /// Report a problem dialog: checkbox under Attach logs. When ticked, the app's full log goes instead of the shorter one; addresses stay shortened and amounts go as ranges either way.
   ///
   /// In en, this message translates to:
   /// **'Include full details'**
@@ -25190,10 +25610,10 @@ abstract class AppLocalizations {
   /// **'Full details'**
   String get deskSetReportPartFullDetails;
 
-  /// Report a problem dialog: the info popover beside the Include full details checkbox: what the tick changes (addresses and amounts the log holds go whole instead of shortened) and that seeds, keys and passwords are never in the report.
+  /// Report a problem dialog: the info popover beside the Include full details checkbox: what the tick changes (the app's full log instead of the shorter one), that addresses stay shortened and amounts go as ranges, and that seeds, keys and passwords are never in the report.
   ///
   /// In en, this message translates to:
-  /// **'Sends addresses and amounts in full instead of shortened. Recovery phrases, keys and passwords are removed first; check the preview before sending.'**
+  /// **'Sends the app\'s full log instead of the shorter one. Addresses stay shortened and amounts go as ranges; recovery phrases, keys and passwords are removed. Check the preview before sending.'**
   String get deskSetReportFullDetailsInfo;
 
   /// Small grey note after the status 'Waiting for the response' on an output of a send. Lower case.
@@ -30161,7 +30581,7 @@ abstract class AppLocalizations {
   /// Line under the Send options switch in Advanced.
   ///
   /// In en, this message translates to:
-  /// **'Choose which coins a payment spends'**
+  /// **'Choose which coins a payment spends and how it is posted'**
   String get phoneSettingsAdvSendLine;
 
   /// Line under the Server details switch in Advanced.
@@ -33377,37 +33797,37 @@ abstract class AppLocalizations {
   /// The shop refused: the order was paid by another answer.
   ///
   /// In en, this message translates to:
-  /// **'The shop already took another answer for this order. Your payment was cancelled. Nothing was paid.'**
+  /// **'The shop already took another answer for this order.'**
   String get deskCoRefusedFinalized;
 
   /// The shop refused: the request had expired.
   ///
   /// In en, this message translates to:
-  /// **'The request expired before the shop got the answer. Your payment was cancelled. Nothing was paid.'**
+  /// **'The request expired before the shop got the answer.'**
   String get deskCoRefusedExpired;
 
   /// The shop refused: the payment's coins are already spent.
   ///
   /// In en, this message translates to:
-  /// **'The coins of this payment were spent elsewhere. Your payment was cancelled. Nothing was paid.'**
+  /// **'The coins of this payment were spent elsewhere.'**
   String get deskCoRefusedSpent;
 
   /// The shop refused: the answer was not valid for the order.
   ///
   /// In en, this message translates to:
-  /// **'The shop could not use this answer. Your payment was cancelled. Nothing was paid.'**
+  /// **'The shop could not use this answer.'**
   String get deskCoRefusedBad;
 
   /// The shop refused for a reason the wallet does not know.
   ///
   /// In en, this message translates to:
-  /// **'The shop refused the payment. Your payment was cancelled. Nothing was paid.'**
+  /// **'The shop refused the payment.'**
   String get deskCoRefusedOther;
 
-  /// Shown under a refusal when cancelling the payment failed.
+  /// Shown on the in-person checkout when recovering the coins of the signed payment failed. "Recover coins" is txDetailsRecoverCoins; "Activity" is historyTitle.
   ///
   /// In en, this message translates to:
-  /// **'The wallet could not cancel the payment. Cancel it in Activity to free your funds.'**
+  /// **'The wallet could not recover the coins. Try Recover coins in Activity, or wait: the coins come back to the balance when the payment expires.'**
   String get deskCoCancelFailed;
 
   /// Activity row of a paid checkout request from a checked domain.
@@ -33434,19 +33854,19 @@ abstract class AppLocalizations {
   /// **'Waiting for the shop'**
   String get deskCoStatusWaiting;
 
-  /// Status of a checkout payment once the shop's wallet has sent it to the network and before it is in a block. The network holds it; not confirmed yet.
+  /// Status of a checkout payment once this wallet found it in the node's pool: the shop's wallet sent it to the network. Not in a block yet. The shop sends no notice, so this is this wallet's own finding.
   ///
   /// In en, this message translates to:
   /// **'Posted by the shop'**
   String get deskCoStatusPosted;
 
-  /// Payment details line once the shop (named by its checked web domain) has sent the payment to the network, before the first block.
+  /// Payment details line once this wallet found the payment in the node's pool: the shop (named by its checked web domain) sent it to the network. Before the first block. This wallet's own finding; the shop sends no notice.
   ///
   /// In en, this message translates to:
   /// **'{domain} posted the payment. Waiting for it to go into a block.'**
   String deskCoPosted(String domain);
 
-  /// Payment details line once a shop with no checked domain has sent the payment to the network, before the first block.
+  /// Payment details line once this wallet found the payment in the node's pool: a shop with no checked domain sent it to the network. Before the first block. This wallet's own finding; the shop sends no notice.
   ///
   /// In en, this message translates to:
   /// **'The shop posted the payment. Waiting for it to go into a block.'**
@@ -33488,16 +33908,16 @@ abstract class AppLocalizations {
   /// **'Your payment was cancelled. Nothing was paid.'**
   String get deskCoCancelled;
 
-  /// Shown when the shop's only address can't be used because the wallet sends everything over Tor (the "Tor only" mode). Retry cannot help; the payer can cancel.
+  /// Shown when the shop's only address can't be used because the wallet sends everything over Tor (the "Tor only" mode). Retry cannot help; the payer can recover the coins (txDetailsRecoverCoins) for the network fee, or wait for the payment to expire.
   ///
   /// In en, this message translates to:
-  /// **'The shop cannot be reached while the wallet uses Tor only. Cancel the payment to free your funds.'**
+  /// **'The shop cannot be reached while the wallet uses Tor only. Recover coins frees your funds now for the network fee, or they come back when the payment expires.'**
   String get deskCoTorOnly;
 
   /// The shop refused: it had cancelled the request before the answer arrived.
   ///
   /// In en, this message translates to:
-  /// **'The shop cancelled this request. Your payment was cancelled. Nothing was paid.'**
+  /// **'The shop cancelled this request.'**
   String get deskCoRefusedCancelled;
 
   /// Screen reader hint of the value line under Home's balance while it reads '≈ $1,327.13': a tap swaps the line to the price of one EPIC ('1 EPIC = $1.03'). Starts with a verb, no full stop.
@@ -33815,8 +34235,26 @@ abstract class AppLocalizations {
   /// Name of the Android notification channel for the sendWaitNotificationTitle notification, shown in the system's notification settings.
   ///
   /// In en, this message translates to:
-  /// **'Payments waiting for an answer'**
+  /// **'Waiting for payments'**
   String get sendWaitNotificationChannel;
+
+  /// Android and iPhone notification title while the app stays running in the background for up to 15 minutes after the user copied or shared a receive address or link, until a payment comes in.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a payment'**
+  String get receiveWatchNotificationTitle;
+
+  /// Body of the receiveWatchNotificationTitle notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks for incoming payments for up to 15 minutes.'**
+  String get receiveWatchNotificationText;
+
+  /// Button on the background notification (waiting for a payment or a payment answer) that ends it and lets the app stop running in the background.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get holdNotificationStop;
 
   /// Send tracker, under the steps, while an Epicbox send was delivered to the relay and the recipient's wallet has not answered yet. The payment finishes only when this app collects the answer.
   ///
@@ -33836,13 +34274,19 @@ abstract class AppLocalizations {
   /// **'The recipient\'s wallet answered. The payment is going through, so it can\'t be cancelled.'**
   String get txDetailsAnswerCame;
 
+  /// Warning notice after Cancel on a waiting Epicbox send when reading the mailbox for the recipient's answer failed. The cancel dialog still opens; the answer may be waiting unread.
+  ///
+  /// In en, this message translates to:
+  /// **'The mailbox could not be read. An answer may still be there.'**
+  String get txDetailsMailboxNotRead;
+
   /// Error for the core's InputsReorged on the desktop: a send, finalize or invoice payment was refused because a chain reorganisation took its coins. The send stays open and the core posts it again by itself.
   ///
   /// In en, this message translates to:
   /// **'A recent block was replaced on the network. Your payment will go through once it’s confirmed again, usually within minutes.'**
   String get deskErrInputsReorged;
 
-  /// Info chip under Home's balance and the balance sheet's row: the coins a payment left over are back in the balance, and can be spent, in about this many minutes. Shown when nothing else can be spent; the balance figure already includes them. 'min' is minutes, abbreviated. Keep short.
+  /// Info chip under Home's balance and the balance sheet's row: the coins a payment left over, in a block, are back in the balance, and can be spent, in about this many minutes (the confirmations still needed). Shown when nothing else can be spent; the balance figure already includes them. 'min' is minutes, abbreviated. Keep short.
   ///
   /// In en, this message translates to:
   /// **'Available in about {minutes} min'**
@@ -33853,42 +34297,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{amount} available in about {minutes} min'**
   String phoneChangeAmountInMinutes(String amount, int minutes);
-
-  /// Info chip under Home's balance and the balance sheet's row: the coins a payment left over are back in the balance once the named contact answers the payment. Keep short.
-  ///
-  /// In en, this message translates to:
-  /// **'Available after {name} answers'**
-  String phoneChangeAfterAnswerFrom(String name);
-
-  /// Info chip under Home's balance: as phoneChangeAfterAnswerFrom, when something else can be spent now.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} available after {name} answers'**
-  String phoneChangeAmountAfterAnswerFrom(String amount, String name);
-
-  /// Info chip under Home's balance and the balance sheet's row: as phoneChangeAfterAnswerFrom, for a payment to an address with no contact name.
-  ///
-  /// In en, this message translates to:
-  /// **'Available after the answer'**
-  String get phoneChangeAfterAnswer;
-
-  /// Info chip under Home's balance: as phoneChangeAfterAnswer, when something else can be spent now.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} available after the answer'**
-  String phoneChangeAmountAfterAnswer(String amount);
-
-  /// Info chip under Home's balance and the balance sheet's row: several payments wait for an answer; their leftover coins are back in the balance after those answers. count is 2 or more.
-  ///
-  /// In en, this message translates to:
-  /// **'Available after {count} answers'**
-  String phoneChangeAfterAnswers(int count);
-
-  /// Info chip under Home's balance: as phoneChangeAfterAnswers, when something else can be spent now.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} available after {count} answers'**
-  String phoneChangeAmountAfterAnswers(String amount, int count);
 
   /// Row label in a payment's More details: the block at which a payment that waits cancels by itself if it is not accepted. The value is the block number.
   ///
@@ -33908,19 +34316,13 @@ abstract class AppLocalizations {
   /// **'Returned to the balance'**
   String get phoneTxReturnedToBalance;
 
-  /// Line under Overview's big balance: the change of this wallet's own sends (in a block, or finalized and on its way to one), spendable again in about this many minutes. Never call it confirming. amount is the EPIC amount with its unit, or dots when amounts are hidden.
+  /// Line under Overview's big balance: the change of this wallet's own sends that are in a block, spendable again in about this many minutes (the confirmations still needed). Never call it confirming. amount is the EPIC amount with its unit, or dots when amounts are hidden.
   ///
   /// In en, this message translates to:
   /// **'{amount} available in about {minutes} min'**
   String deskOvAvailableIn(String amount, int minutes);
 
-  /// Line under Overview's big balance: the change of this wallet's own sends that wait for the recipient's answer; spendable again once the payment completes. amount is the EPIC amount with its unit, or dots when amounts are hidden.
-  ///
-  /// In en, this message translates to:
-  /// **'{amount} available after the answer'**
-  String deskOvAvailableAfterAnswer(String amount);
-
-  /// Note under Send's amount field: the change of this wallet's own sends, spendable again in about this many minutes. {amount} is in EPIC.
+  /// Note under Send's amount field: the change of this wallet's own sends that are in a block, spendable again in about this many minutes (the confirmations still needed). {amount} is in EPIC.
   ///
   /// In en, this message translates to:
   /// **'{amount} EPIC can be sent in about {minutes} min.'**
@@ -33997,6 +34399,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show the invoice code'**
   String get phoneStepRequestShow;
+
+  /// Settings > Appearance, behind the info button of the Currency row.
+  ///
+  /// In en, this message translates to:
+  /// **'The currency for values and for the EPIC price. Favourites stay at the top of the list and on the EPIC price page.'**
+  String get deskSetCurrencyHint;
+
+  /// Settings > Appearance, behind the info button of the Show prices row. BT Labs is a company name.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows the value in the chosen currency under amounts, and the EPIC price in the status bar. Prices are collected and signed by BT Labs. The wallet downloads one list for all currencies.'**
+  String get deskSetShowPricesHint;
+
+  /// Status bar cell when no usable EPIC price is held. Keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'No price'**
+  String get deskBarNoPrice;
+
+  /// Key hint in the currency list: the arrow keys move the highlighted row.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get deskCurKeyMove;
+
+  /// Key hint in the currency list: Enter chooses the highlighted currency.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get deskCurKeyChoose;
+
+  /// Key hint in the currency list: Esc closes the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get deskCurKeyClose;
+
+  /// Key hint in the EPIC price dialog: the left and right arrow keys move along the chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Read the chart'**
+  String get deskPriceKeyRead;
+
+  /// EPIC price dialog, after the time of the price: how many markets the price comes from.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 market} other{{count} markets}}'**
+  String deskPriceMarkets(int count);
+
+  /// Desktop currency list: the name of its search field, read by screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Search currencies'**
+  String get deskCurSearchLabel;
+
+  /// Settings search: other words that find the “Currency” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'currency, fiat, money, exchange rate, dollar, euro, pound, yen, zloty, bitcoin'**
+  String get deskSetSynCurrency;
+
+  /// Settings search: other words that find the “Show prices” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'price, value, rate, fiat'**
+  String get deskSetSynShowPrices;
+
+  /// Text of the one-time notice after a wallet is restored from its recovery phrase, phone and desktop. The server part of the Legacy Epicbox address can differ from the app the phrase came from, so a copy saved elsewhere (an exchange's withdrawal address) must be replaced. No address or server name in the text. The link deskRestoreAddrLink follows it on the same line: text and link together fit 2 lines on a 360 dp phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Epicbox address changed. Update it where it’s saved.'**
+  String get deskRestoreAddrText;
+
+  /// Link at the end of the restore notice's text (deskRestoreAddrText): opens Receive, where the Legacy Epicbox address shows. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'View address'**
+  String get deskRestoreAddrLink;
+
+  /// Line under Overview's big balance: the change of this wallet's own sends that wait for the recipient's answer. No time is known. amount is the EPIC amount with its unit, or dots when amounts are hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} waiting for an answer'**
+  String deskOvWaitingAnswer(String amount);
+
+  /// Line under Overview's big balance and Send's amount field: the change of this wallet's own sends that are finalized and not in a block yet. No time is known. amount is the EPIC amount with its unit, or dots when amounts are hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} waiting for a block'**
+  String deskOvWaitingBlock(String amount);
+
+  /// Info chip under Home's balance and the balance sheet's row: the coins a payment left over wait for the named contact to answer the payment. No time is known. Keep short.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {name} to answer'**
+  String phoneChangeWaitingFor(String name);
+
+  /// Info chip under Home's balance: as phoneChangeWaitingFor, when something else can be spent now.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} waiting for {name} to answer'**
+  String phoneChangeAmountWaitingFor(String amount, String name);
+
+  /// Info chip under Home's balance and the balance sheet's row: as phoneChangeWaitingFor, for a payment to an address with no contact name.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for an answer'**
+  String get phoneChangeWaitingAnswer;
+
+  /// Info chip under Home's balance: as phoneChangeWaitingAnswer, when something else can be spent now.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} waiting for an answer'**
+  String phoneChangeAmountWaitingAnswer(String amount);
+
+  /// Info chip under Home's balance and the balance sheet's row: several payments wait for an answer; their leftover coins wait with them. count is 2 or more.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {count} answers'**
+  String phoneChangeWaitingAnswers(int count);
+
+  /// Info chip under Home's balance: as phoneChangeWaitingAnswers, when something else can be spent now.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} waiting for {count} answers'**
+  String phoneChangeAmountWaitingAnswers(String amount, int count);
+
+  /// Info chip under Home's balance and the balance sheet's row: the coins a payment left over wait for the payment to be in a block. No time is known. Keep short.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a block'**
+  String get phoneChangeWaitingBlock;
+
+  /// Info chip under Home's balance: as phoneChangeWaitingBlock, when something else can be spent now.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} waiting for a block'**
+  String phoneChangeAmountWaitingBlock(String amount);
+
+  /// Post again failed: what the node answered, under the title Not posted. The answer is one of the Node's answer words (Refused, Not reached, Node is full, tries again, ...).
+  ///
+  /// In en, this message translates to:
+  /// **'The node’s answer: {answer}'**
+  String deskErrNodeAnswered(String answer);
+
+  /// Toast and result title after a response file was finalized while the node has not accepted the payment yet. "Posted" shows only once this wallet saw the node accept.
+  ///
+  /// In en, this message translates to:
+  /// **'Posting the payment'**
+  String get deskFinPosting;
+
+  /// Text of the result card under deskFinPosting.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment is finalized. The node has not taken it yet. Follow it in Activity.'**
+  String get deskFinPostingText;
+
+  /// State of an invoice you paid: the issuer reports that it posted the payment. Its word only: the wallet has not seen the payment on the network. {name} is the issuer's name. Keep it short, like 'Sender says posted'.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} says posted'**
+  String deskInvPaySaysPosted(String name);
+
+  /// Payment steps: the second step of a payment of an invoice this wallet paid. The wallet already answered; the requester finishes and posts the payment.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the requester to post the payment'**
+  String get phoneProgWaitingPost;
+
+  /// Payment steps: the second step of a payment of an invoice this wallet paid. The wallet already answered; the requester finishes and posts the payment. {name} is the requester's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for {name} to post the payment'**
+  String phoneProgWaitingPostNamed(String name);
+
+  /// Settings search result for Post payments: the hint line. Quietly first and At once are the choice names.
+  ///
+  /// In en, this message translates to:
+  /// **'Quietly first passes it from node to node; At once announces it right away.'**
+  String get deskSetRowPostWayHint;
+
+  /// Settings search result for Post payments: the info line.
+  ///
+  /// In en, this message translates to:
+  /// **'Quietly first hides which node a payment started from.'**
+  String get deskSetRowPostWayInfo;
+
+  /// Settings search synonyms for Post payments, comma separated. Keep the English technical words and add the language's own.
+  ///
+  /// In en, this message translates to:
+  /// **'dandelion, stem, fluff, broadcast, relay, privacy, post, posting, propagation'**
+  String get deskSetSynPostWay;
+
+  /// One line on the refused in-person checkout, under the shop's reason, next to the Recover coins button (txDetailsRecoverCoins): the coins of the refused payment return by themselves when it expires.
+  ///
+  /// In en, this message translates to:
+  /// **'If you do not recover them, the coins come back to the balance when the payment expires.'**
+  String get deskCoCoinsBackAtExpiry;
 }
 
 class _AppLocalizationsDelegate

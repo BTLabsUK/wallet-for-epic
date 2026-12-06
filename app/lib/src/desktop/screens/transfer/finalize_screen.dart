@@ -90,6 +90,9 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> with SingleTick
   /// The payment finalized under Kill switch: finished, not posted ([FinishedNotPostedPanel]).
   Tx? _cold;
 
+  /// The node has not accepted the finalized payment yet: the result reads Posting.
+  bool _posting = false;
+
   /// The response was finalized before: the wallet gave back a payment posted already.
   bool _before = false;
 
@@ -195,6 +198,7 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> with SingleTick
       _request = null;
       _cold = null;
       _before = false;
+      _posting = false;
     });
     final api = ref.read(deskApiProvider);
     // The payments posted already, read before this finalize: a response finalized before comes
@@ -213,12 +217,19 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> with SingleTick
         _request = tx.isInvoice && tx.direction == TxDirection.received ? tx : null;
         _cold = cold ? tx : null;
         _before = posted.contains(tx.slateId);
+        // "Posted" only once this wallet saw the node accept; until then the Posting words.
+        _posting = !cold && !tx.onNetwork;
       });
-      if (!cold) showEToast(context, _before ? context.l10n.deskTfAlreadyPosted : context.l10n.deskFinPosted, tone: ETone.ok);
+      final l = context.l10n;
+      if (_posting) {
+        showEToast(context, l.deskFinPosting, tone: ETone.info);
+      } else if (!cold) {
+        showEToast(context, _before ? l.deskTfAlreadyPosted : l.deskFinPosted, tone: ETone.ok);
+      }
       // Posted: the page has nothing left to do. A new result counts afresh.
       _move
         ..again()
-        ..posted = !cold && !tx.notPosted && !tx.posting;
+        ..posted = !cold && tx.onNetwork;
     } on DeskError catch (e) {
       if (mounted) {
         _detail = e;
@@ -264,6 +275,11 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> with SingleTick
           actions: [if (_error == FinalizeError.notPosted) EButton(label: l.deskFinTryAgain, icon: EIcons.refresh, size: EBtnSize.inline, onPressed: _busy ? null : _retry)],
         ),
     ];
+    final doneText = _posting
+        ? l.deskFinPostingText
+        : _before
+        ? l.deskFinPostedBeforeText
+        : l.deskFinPostedText;
     void leave() => nav.canBack ? nav.back() : nav.go(DeskRoute.receive);
     return EPage(
       title: l.deskFinTitle,
@@ -281,10 +297,12 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> with SingleTick
           ? SentMoveScope(
               move: _move,
               child: ResultPanel(
-                title: _before ? l.deskTfAlreadyPosted : l.deskFinPosted,
-                text: _request == null
-                    ? (_before ? l.deskFinPostedBeforeText : l.deskFinPostedText)
-                    : '${l.slateIncomingRequestAnswer(formatEpicL(l, _request!.amount))} ${_before ? l.deskFinPostedBeforeText : l.deskFinPostedText}',
+                title: _posting
+                    ? l.deskFinPosting
+                    : _before
+                    ? l.deskTfAlreadyPosted
+                    : l.deskFinPosted,
+                text: _request == null ? doneText : '${l.slateIncomingRequestAnswer(formatEpicL(l, _request!.amount))} $doneText',
                 actions: [
                   EButton.primary(label: l.deskFinAnother, icon: EIcons.fileUp, onPressed: _another),
                   DeskSentMoveButton(key: const ValueKey('finalize-activity'), move: _move, label: l.deskFinViewActivity, onPressed: () => nav.go(DeskRoute.activity, _txId)),

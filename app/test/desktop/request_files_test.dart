@@ -207,6 +207,26 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('Withdraw on a request for anyone names who can no longer pay it, as the phone does', (tester) async {
+      await _open(tester, const IssueInvoiceScreen());
+      await _create(tester, '3');
+      final made = (await tester.runAsync(_mock.invoices))!.sent.singleWhere((r) => r.byFile);
+      expect(made.payerName, isNull);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: _c,
+          child: MaterialApp(theme: buildDeskTheme(Brightness.dark), home: Scaffold(body: SingleChildScrollView(child: RequestDetail(key: ValueKey(made.slateId), request: made, now: DateTime.now())))),
+        ),
+      );
+      await _real(tester);
+      await tester.tap(find.widgetWithText(InvButton, _l.deskInvIssuerWithdraw));
+      await _real(tester);
+      expect(find.text(_l.deskInvIssuerWithdrawTitle), findsOneWidget);
+      expect(find.text(_l.deskInvIssuerWithdrawBody(_l.reqToAnyone)), findsOneWidget);
+      expect(_l.deskInvIssuerWithdrawBody(_l.reqToAnyone), startsWith(_l.reqToAnyone));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('without request files on the core: no item for anyone, no Create invoice', (tester) async {
       await _open(tester, const IssueInvoiceScreen(), requestFiles: false);
       await tester.tap(find.byType(ESelect<String>));

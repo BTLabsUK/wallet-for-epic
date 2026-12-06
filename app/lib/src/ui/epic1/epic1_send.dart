@@ -5,7 +5,6 @@ library;
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../amount.dart';
@@ -466,8 +465,8 @@ class _Epic1LinkSendScreenState extends ConsumerState<Epic1LinkSendScreen> with 
       TextField(
         key: epic1ReviewAmountKey,
         controller: _amount,
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
+        keyboardType: watchAmountKeyboard(),
+        inputFormatters: watchAmountFormatters(),
         autocorrect: false,
         enableSuggestions: false,
         decoration: InputDecoration(

@@ -98,7 +98,8 @@ class InvoiceProto {
           expiresAt: now.add(const Duration(hours: 3, minutes: 10)),
           state: PayState.waiting,
         ),
-        // Paid yesterday; Activity's "Merchant: Coffee" row (tx 37) is its payment.
+        // Paid yesterday; Activity's "Merchant: Coffee" row (tx 37) is its payment. The service
+        // says it posted it; the node has not shown it yet.
         IncomingInvoice(
           slateId: _w._txs.firstWhere((t) => t.id == 37).slateId,
           senderAddress: _coffeeAddr,
@@ -109,7 +110,8 @@ class InvoiceProto {
           message: 'Flat white and croissant',
           receivedAt: now.subtract(const Duration(hours: 5, minutes: 6)),
           expiresAt: now.add(const Duration(hours: 18, minutes: 54)),
-          state: PayState.posted,
+          state: PayState.delivered,
+          servicePosted: true,
           txId: 37,
           answeredAt: now.subtract(const Duration(hours: 5)),
         ),
@@ -256,15 +258,6 @@ class InvoiceProto {
 
   void decline(String slateId) => _setInv(slateId, (i) => i.state == PayState.waiting ? i.copyWith(state: PayState.declined, answeredAt: now) : i);
 
-  void cancelPayment(String slateId) {
-    final i = toPay.firstWhere((x) => x.slateId == slateId);
-    if (i.state == PayState.posted || i.state == PayState.confirming || i.state == PayState.completed) {
-      throw const InvoiceError(InvoiceProblem.onItsWay, 'Already on its way: it cannot be cancelled.');
-    }
-    if (net == ProtoNet.nodeDown) throw const InvoiceError(InvoiceProblem.cannotCheck, 'Cannot check the network now.');
-    _setInv(slateId, (x) => x.state.cancellable || x.state == PayState.delivered ? x.copyWith(state: PayState.cancelled) : x);
-  }
-
   /// Expiries the wallet's sweep applies.
   void _sweep() {
     for (final r in [...sent]) {
@@ -342,31 +335,32 @@ class InvoiceProto {
   }
 
   /// The service withdraws the oldest waiting invoice; with none waiting, the newest payment
-  /// still on its way (then the wallet offers to cancel the payment).
+  /// still on its way and not reported posted (then the wallet offers to cancel the payment).
   void serviceWithdraws() {
     final waiting = book().waiting;
     if (waiting.isNotEmpty) {
       _setInv(waiting.first.slateId, (i) => i.copyWith(state: PayState.withdrawn, answeredAt: now));
     } else {
-      final paid = toPay.where((i) => i.state == PayState.delivered || i.state == PayState.notDelivered).toList();
+      final paid = toPay.where((i) => (i.state == PayState.delivered || i.state == PayState.notDelivered) && !i.servicePosted).toList();
       if (paid.isEmpty) return;
       _setInv(paid.last.slateId, (i) => i.copyWith(state: PayState.withdrawnAfterPay));
     }
     _changed();
   }
 
-  /// The service posts the newest delivered payment and sends its receipt.
+  /// The service posts the newest delivered payment and sends its receipt: its word only, as
+  /// LepicDeskWallet keeps it ([IncomingInvoice.servicePosted]); blocks show it on the chain.
   void servicePosts() {
-    final paid = toPay.where((i) => i.state == PayState.delivered).toList();
+    final paid = toPay.where((i) => i.state == PayState.delivered && !i.servicePosted).toList();
     if (paid.isEmpty) return;
-    _setInv(paid.last.slateId, (i) => i.copyWith(state: PayState.posted, kernel: '09f1c3e5a7b9d1f3e5a7c9b1d3f5e7a9c1b3d5e7f9a1c3b5d7e9f1a3c5b7d9e1f3'));
+    _setInv(paid.last.slateId, (i) => i.copyWith(servicePosted: true, kernel: '09f1c3e5a7b9d1f3e5a7c9b1d3f5e7a9c1b3d5e7f9a1c3b5d7e9f1a3c5b7d9e1f3'));
     _changed();
   }
 
   /// [n] blocks: posted payments get in, confirming ones count up to the confirmations needed.
   void blocks(int n) {
     for (final i in [...toPay]) {
-      if (i.state == PayState.posted || i.state == PayState.confirming) {
+      if (i.state == PayState.posted || i.state == PayState.confirming || (i.state == PayState.delivered && i.servicePosted)) {
         final c = i.confirmations + n;
         _setInv(i.slateId, (x) => x.copyWith(state: c >= _w._minConf ? PayState.completed : PayState.confirming, confirmations: c), sync: false);
       }
@@ -490,6 +484,8 @@ class InvoiceProto {
           kernel: i.kernel,
           height: conf > 0 ? mockTip - conf + 1 : null,
           flow: TxFlow.invoice,
+          // In no block: the payment page offers Cancel, as LepicDeskWallet's does.
+          cancellable: i.state.cancellable,
         ),
       );
     }

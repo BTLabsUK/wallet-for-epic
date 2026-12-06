@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../devices/device_service.dart' show DeviceSyncTrigger;
 import '../../cancel_final.dart' show CancelResult;
 import '../../epic1.dart' show Epic1LinkMade;
+import '../../models.dart' show RecoverOutcome;
 import 'api.dart';
 import 'devices_state.dart' show deskDeviceHandleProvider;
 import 'desk_store.dart';
@@ -641,8 +642,8 @@ class DeskController extends Notifier<DeskState> {
     state = state.copyWith(txs: txs);
   }
 
-  Future<CancelResult> cancelTx(int id, {bool spendBack = true}) async {
-    final result = await api.cancelTx(id, spendBack: spendBack);
+  Future<CancelResult> cancelTx(int id) async {
+    final result = await api.cancelTx(id);
     // The other devices free its coins at once, not at the next tick.
     final devices = ref.read(deskDeviceHandleProvider).service;
     if (devices != null) unawaited(devices.announceNow());
@@ -653,10 +654,11 @@ class DeskController extends Notifier<DeskState> {
 
   Future<int?> recoveryFee(int id) => api.recoveryFee(id);
 
-  Future<void> recoverTx(int id) async {
-    await api.recoverTx(id);
+  Future<RecoverOutcome> recoverTx(int id) async {
+    final outcome = await api.recoverTx(id);
     final txs = await api.transactions();
     state = state.copyWith(txs: txs);
+    return outcome;
   }
 
   /// Names a payment, or removes its name (null or blank); the list shows it at once.

@@ -12,10 +12,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_log.dart';
-import 'net/tor_switch.dart';
 import 'node_failover_engine.dart' show FailoverSearch;
 import 'node_failover_phone.dart' show nodeFailoverWatchProvider;
 import 'phone_tor.dart';
+import 'presence/presence.dart' show Presence, presenceProvider;
 import 'tor_phone.dart' show phoneTorState;
 import 'tor_routes.dart';
 import 'providers.dart';
@@ -127,6 +127,19 @@ class WalletStatusNotifier extends Notifier<WalletStatus> {
   /// Runs from tor up until [torRelayGrace] while [_torWaited].
   Timer? _torGrace;
 
+  /// The app left the front and has not finished a return ([presenceProvider]): no settle timer
+  /// runs, so none fires on a thaw with what it read before the app left. The return settles
+  /// again from the status as it is then.
+  bool _away = false;
+
+  void _stopTimers() {
+    _node?.cancel();
+    _epicbox?.cancel();
+    _torGrace?.cancel();
+    _nodeDown?.cancel();
+    _node = _epicbox = _torGrace = _nodeDown = null;
+  }
+
   /// Counts the builds. The notifier lives on across rebuilds, so `ref.mounted` stays true
   /// after a new wallet replaced a build: a settle queued by the old one checks this.
   int _build = 0;
@@ -140,13 +153,18 @@ class WalletStatusNotifier extends Notifier<WalletStatus> {
     ref.watch(sessionProvider);
     final gen = ++_build;
     ref.onDispose(() {
-      _node?.cancel();
-      _epicbox?.cancel();
-      _torGrace?.cancel();
-      _nodeDown?.cancel();
-      _node = _epicbox = _torGrace = _nodeDown = null;
+      _stopTimers();
       _offlineSettled = false;
       _torWaited = false;
+    });
+    ref.listen(presenceProvider.select((p) => p.presence == Presence.front), (_, front) {
+      if (front) return;
+      _away = true;
+      _stopTimers();
+    });
+    ref.listen(presenceProvider.select((p) => p.returned), (_, _) {
+      _away = false;
+      if (gen == _build && ref.mounted) _settle(_heldForTor(ref.read(rawWalletStatusProvider)));
     });
     // The raw status may be rebuilt while a widget builds, when no provider may change: the
     // settled one follows a microtask later.
@@ -249,6 +267,7 @@ class WalletStatusNotifier extends Notifier<WalletStatus> {
       });
     }
 
+    if (_away) _stopTimers();
     final next = (node: node, epicbox: epicbox);
     if (shown == null) {
       _base = next;
@@ -352,7 +371,8 @@ const List<Duration> nodeRecheckDelays = [
 /// Clears a stale node offline after a network change or a resume without waiting for the
 /// next minute's refresh: asks the node's tip ([nodeRecheckDelays]) and, once it answers,
 /// refreshes the balances so the ones the node could not check are checked again. Alive for
-/// the app's life (`WalletApp`); does nothing while the node reads anything but offline.
+/// the app's life (`WalletApp`); presence calls [NodeRecheckNotifier.recheck] on a return and
+/// after a network change. Does nothing while the node reads anything but offline.
 ///
 /// While the Tor switch is on the node is asked once tor has renewed its connections after
 /// the network change ([torRenewalsProvider]), whatever the node reads: the renewal closes
@@ -371,10 +391,6 @@ class NodeRecheckNotifier extends Notifier<void> {
     final session = ref.watch(sessionProvider);
     ref.onDispose(() => _run++);
     if (session == null) return;
-    final network = ref.watch(networkChangesProvider).listen((available) {
-      if (available && !TorSwitch.on) unawaited(recheck('network'));
-    });
-    ref.onDispose(network.cancel);
     ref.listen(torRenewalsProvider, (_, _) {
       unawaited(recheck('tor renewed', evenOnline: true));
     });

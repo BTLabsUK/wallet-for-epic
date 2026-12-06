@@ -66,10 +66,11 @@ Future<HttpReply> _send(
   return HttpReply(
     reply.status,
     const Utf8Decoder(allowMalformed: true).convert(reply.bytes),
+    headers: reply.headers,
   );
 }
 
-Future<({int status, Uint8List bytes})> _sendRaw(
+Future<({int status, Uint8List bytes, Map<String, String> headers})> _sendRaw(
   String method,
   Uri url,
   Map<String, String> headers,
@@ -115,7 +116,9 @@ Future<({int status, Uint8List bytes})> _sendRaw(
           throw NetTooLarge(maxBytes);
         }
       }
-      return (status: response.statusCode, bytes: bytes.takeBytes());
+      final seen = <String, String>{};
+      response.headers.forEach((name, values) => seen[name.toLowerCase()] = values.join(','));
+      return (status: response.statusCode, bytes: bytes.takeBytes(), headers: seen);
     }().timeout(timeout);
   } on IOException catch (error) {
     throw NetError(error.runtimeType.toString());

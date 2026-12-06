@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
-// Sends waiting for their answer (send_wait.dart): which sends wait, the system told to keep the
-// app running while one waits, the background collect while away, the collect on the return to
-// the front, and the collect run once for callers that come together (Cancel).
+// Sends waiting for their answer (send_wait.dart): which sends wait, the `send` hold wanted while
+// one waits and dropped by the answer or the 30 minute window, no collect of its own while away
+// (the listener takes the answer), the collect run once for callers that come together
+// (Cancel), and the session kept past an auto-lock while the hold is wanted.
+import 'dart:async';
+
+import 'package:epic_wallet/src/presence/background_hold.dart';
+import 'package:epic_wallet/src/presence/presence.dart';
+import 'package:epic_wallet/src/presence/presence_platform.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_wait.dart';
@@ -10,6 +16,8 @@ import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/presence_fake.dart';
 
 final _now = DateTime.utc(2026, 11, 25, 1, 50);
 
@@ -42,20 +50,6 @@ TxEntry _tx({
   posting: posting,
   undelivered: undelivered,
 );
-
-class _FakePlatform extends SendWaitPlatform {
-  final calls = <String>[];
-  String? title;
-
-  @override
-  Future<void> prepare() async => calls.add('prepare');
-
-  @override
-  Future<void> setWaiting(bool waiting, {String? title, String? text, String? channel}) async {
-    calls.add('setWaiting($waiting)');
-    if (waiting) this.title = title;
-  }
-}
 
 class _OpenSession extends SessionNotifier {
   _OpenSession(this.session);
@@ -107,38 +101,21 @@ void main() {
       expect(answerMayWait(_tx(transport: 'http')), isFalse);
     });
 
-    test('counts only the waiting ones', () {
-      expect(
-        waitingSends([_tx(), _tx(key: 's:2', status: TxStatus.confirmed), _tx(key: 's:3', undelivered: true)], _now),
-        1,
-      );
-    });
-
-    test('kept alive only while one waits and the app is away', () {
-      expect(const SendWait(waiting: 1, away: true).keepsAlive, isTrue);
-      expect(const SendWait(waiting: 1).keepsAlive, isFalse);
-      expect(const SendWait(away: true).keepsAlive, isFalse);
+    test('counts only the waiting ones; the wait ends 30 minutes after the latest', () {
+      final txs = [
+        _tx(age: const Duration(minutes: 10)),
+        _tx(key: 's:2', age: const Duration(minutes: 2)),
+        _tx(key: 's:3', status: TxStatus.confirmed),
+        _tx(key: 's:4', undelivered: true),
+      ];
+      expect(waitingSends(txs, _now), 2);
+      expect(sendWaitEnds(txs, _now), _now.subtract(const Duration(minutes: 2)).add(sendWaitWindow));
+      expect(sendWaitEnds(const [], _now), isNull);
     });
   });
 
   group('the notifier', () {
     TestWidgetsFlutterBinding.ensureInitialized();
-
-    void life(AppLifecycleState s) => TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(s);
-
-    void away() {
-      life(AppLifecycleState.inactive);
-      life(AppLifecycleState.hidden);
-      life(AppLifecycleState.paused);
-    }
-
-    void back() {
-      final now = TestWidgetsFlutterBinding.instance.lifecycleState;
-      if (now == AppLifecycleState.resumed) return;
-      if (now == AppLifecycleState.paused) life(AppLifecycleState.hidden);
-      life(AppLifecycleState.inactive);
-      life(AppLifecycleState.resumed);
-    }
 
     /// Lets the first drain (the wallet open) and the first Home read finish.
     Future<void> settle(WidgetTester tester) async {
@@ -148,26 +125,33 @@ void main() {
     }
 
     late FakeWalletSession session;
-    late _FakePlatform platform;
+    late FakePresencePlatform platform;
     late ProviderContainer c;
+    late DateTime now;
 
     Future<void> open(WidgetTester tester, List<TxEntry> txs) async {
-      back();
+      now = _now;
       session = FakeWalletSession(transactions: txs);
-      platform = _FakePlatform();
+      platform = FakePresencePlatform();
       c = ProviderContainer(
         retry: (_, _) => null,
         overrides: [
           sessionProvider.overrideWith(() => _OpenSession(session)),
           homeProvider.overrideWith(_Home.new),
-          sendWaitPlatformProvider.overrideWithValue(platform),
-          clockProvider.overrideWithValue(() => _now),
+          presencePlatformProvider.overrideWithValue(platform),
+          clockProvider.overrideWithValue(() => now),
           secretStoreProvider.overrideWithValue(MemorySecretStore()),
         ],
       );
+      c.listen(presenceProvider, (_, _) {});
       c.listen(sendWaitProvider, (_, _) {});
       c.listen(homeProvider, (_, _) {});
       c.listen(paymentsDrainProvider, (_, _) {});
+      await settle(tester);
+    }
+
+    Future<void> life(WidgetTester tester, AppLifecycleState s) async {
+      unawaited(c.read(presenceProvider.notifier).lifecycle(s));
       await settle(tester);
     }
 
@@ -177,72 +161,80 @@ void main() {
       await settle(tester);
     }
 
-    testWidgets('a send just out: counted at once, the system told once, with the notification title', (tester) async {
+    Map<HoldReason, HoldWant> wants() => c.read(backgroundHoldProvider);
+
+    testWidgets('a send just out wants the send hold at once, with the notification title', (tester) async {
       await open(tester, const []);
       expect(c.read(sendWaitProvider).waiting, 0);
-      expect(platform.calls, isEmpty);
+      expect(wants(), isEmpty);
+      expect(platform.hold, isNull);
 
       c.read(sendWaitProvider.notifier).sent(_tx());
+      await settle(tester);
       expect(c.read(sendWaitProvider).waiting, 1);
-      expect(platform.calls, ['prepare', 'setWaiting(true)']);
-      expect(platform.title, 'Waiting for payment answer');
+      expect(wants().keys, [HoldReason.send]);
+      expect(platform.hold?.reason, HoldReason.send);
+      expect(platform.hold?.title, 'Waiting for payment answer');
+      expect(platform.hold?.until, _now.subtract(const Duration(seconds: 5)).add(sendWaitWindow));
 
       // A file send does not wait.
+      final asked = platform.calls.length;
       c.read(sendWaitProvider.notifier).sent(_tx(key: 's:2', transport: 'file'));
-      expect(platform.calls, ['prepare', 'setWaiting(true)']);
+      await settle(tester);
+      expect(platform.calls.length, asked);
       await close(tester);
-      expect(platform.calls.last, 'setWaiting(false)');
     });
 
-    testWidgets('away: collects every tick until the payment is finalized, then lets go', (tester) async {
+    testWidgets('the answer drops the hold', (tester) async {
       await open(tester, [_tx()]);
       expect(c.read(sendWaitProvider).waiting, 1, reason: 'counted from Home');
-      expect(platform.calls, ['prepare', 'setWaiting(true)']);
-
-      away();
-      expect(c.read(sendWaitProvider).keepsAlive, isTrue);
-      final drains = session.drainPaymentCalls;
-      await tester.pump(sendWaitTick);
-      await settle(tester);
-      expect(session.drainPaymentCalls, drains + 1, reason: 'the listener is down: the tick drains');
-      expect(c.read(sendWaitProvider).waiting, 1);
+      expect(wants().keys, [HoldReason.send]);
 
       // The answer came and the payment is finalized and posted.
       session.transactionsValue = [_tx(status: TxStatus.awaitingConfirmation)];
-      await tester.pump(sendWaitTick);
+      await c.read(sendWaitProvider.notifier).collect('cancel');
       await settle(tester);
       expect(c.read(sendWaitProvider).waiting, 0);
-      expect(c.read(sendWaitProvider).keepsAlive, isFalse);
-      expect(platform.calls.last, 'setWaiting(false)');
-
-      // No more ticks.
-      final after = session.drainPaymentCalls;
-      await tester.pump(sendWaitTick * 3);
-      expect(session.drainPaymentCalls, after);
+      expect(wants(), isEmpty);
+      expect(platform.hold, isNull);
+      expect(platform.calls.last, 'setHold(none)');
       await close(tester);
     });
 
-    testWidgets('back to the front with a send waiting: the mailbox is read at once', (tester) async {
+    testWidgets('the read before a cancel says when the mailbox was not read', (tester) async {
       await open(tester, [_tx()]);
-      away();
-      final drains = session.drainPaymentCalls;
-      back();
-      await settle(tester);
-      expect(c.read(sendWaitProvider).away, isFalse);
-      expect(session.drainPaymentCalls, drains + 1);
-      // In front, no background ticks.
-      await tester.pump(sendWaitTick * 2);
-      expect(session.drainPaymentCalls, drains + 1);
+      final n = c.read(sendWaitProvider.notifier);
+      expect(await n.collect('cancel'), isTrue);
+      session.drainPaymentsError = const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'down');
+      expect(await n.collect('cancel'), isFalse);
       await close(tester);
     });
 
-    testWidgets('back to the front with nothing waiting: no read', (tester) async {
-      await open(tester, const []);
-      away();
-      final drains = session.drainPaymentCalls;
-      back();
+    testWidgets('the 30 minute window drops the hold', (tester) async {
+      await open(tester, [_tx()]);
+      expect(platform.hold?.reason, HoldReason.send);
+      now = _now.add(sendWaitWindow);
+      await tester.pump(sendWaitWindow);
       await settle(tester);
-      expect(session.drainPaymentCalls, drains);
+      expect(wants(), isEmpty);
+      expect(platform.hold, isNull);
+      await close(tester);
+    });
+
+    testWidgets('away with a send waiting: no collect of its own, the listener takes the answer', (
+      tester,
+    ) async {
+      await open(tester, [_tx()]);
+      await life(tester, AppLifecycleState.hidden);
+      await life(tester, AppLifecycleState.paused);
+      expect(c.read(presenceProvider).presence, isNot(Presence.front));
+      final drains = session.drainPaymentCalls;
+      await tester.pump(const Duration(minutes: 10));
+      await settle(tester);
+      expect(session.drainPaymentCalls, drains, reason: 'no drain tick');
+      expect(wants().keys, [HoldReason.send]);
+      await life(tester, AppLifecycleState.resumed);
+      expect(session.drainPaymentCalls, drains, reason: 'no drain on the return either');
       await close(tester);
     });
 
@@ -259,163 +251,93 @@ void main() {
       await close(tester);
     });
 
-    testWidgets('the wallet locked: the system is told nothing waits', (tester) async {
+    testWidgets('the wallet locked in front: the hold goes', (tester) async {
       await open(tester, [_tx()]);
-      expect(platform.calls.last, 'setWaiting(true)');
+      expect(wants().keys, [HoldReason.send]);
       c.read(sessionProvider.notifier).lock();
       await settle(tester);
-      expect(platform.calls.last, 'setWaiting(false)');
       expect(c.read(sendWaitProvider).waiting, 0);
+      expect(wants(), isEmpty);
+      expect(session.disposeCalls, 1);
       await close(tester);
     });
-  });
 
-  group('the auto-lock while a send waits', () {
-    TestWidgetsFlutterBinding.ensureInitialized();
-
-    void life(AppLifecycleState s) => TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(s);
-
-    void away() {
-      life(AppLifecycleState.inactive);
-      life(AppLifecycleState.hidden);
-      life(AppLifecycleState.paused);
-    }
-
-    void back() {
-      final now = TestWidgetsFlutterBinding.instance.lifecycleState;
-      if (now == AppLifecycleState.resumed) return;
-      if (now == AppLifecycleState.paused) life(AppLifecycleState.hidden);
-      life(AppLifecycleState.inactive);
-      life(AppLifecycleState.resumed);
-    }
-
-    Future<void> settle(WidgetTester tester) async {
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(milliseconds: 10));
-      }
-    }
-
-    late FakeWalletSession session;
-    late _FakePlatform platform;
-    late ProviderContainer c;
-
-    Future<void> open(WidgetTester tester, List<TxEntry> txs) async {
-      back();
-      session = FakeWalletSession(transactions: txs);
-      platform = _FakePlatform();
-      c = ProviderContainer(
-        retry: (_, _) => null,
-        overrides: [
-          sessionProvider.overrideWith(() => _OpenSession(session)),
-          homeProvider.overrideWith(_Home.new),
-          sendWaitPlatformProvider.overrideWithValue(platform),
-          clockProvider.overrideWithValue(() => _now),
-          secretStoreProvider.overrideWithValue(MemorySecretStore()),
-        ],
-      );
-      c.listen(sendWaitProvider, (_, _) {});
-      c.listen(homeProvider, (_, _) {});
-      c.listen(paymentsDrainProvider, (_, _) {});
+    /// The platform's hold runs, then the auto-lock in the background hands the session over.
+    Future<void> autoLock(WidgetTester tester) async {
+      platform.emit(const HoldEvent(HoldState.started, reason: HoldReason.send));
+      c.read(sessionProvider.notifier).lock(handOff: c.read(backgroundHoldProvider.notifier).keep);
       await settle(tester);
     }
 
-    /// The lock app.dart runs when the auto-lock time passes in the background.
-    void lockAway() => c.read(sessionProvider.notifier).lock(handOff: c.read(sendWaitProvider.notifier).hold);
-
-    Future<void> close(WidgetTester tester) async {
+    /// The return to the front closes the kept session; then the wallet is unlocked again.
+    Future<FakeWalletSession> returnAndUnlock(WidgetTester tester, List<TxEntry> txs) async {
+      await c.read(backgroundHoldProvider.notifier).closeHeld('return');
       await settle(tester);
-      c.dispose();
+      final again = FakeWalletSession(transactions: txs);
+      c.read(sessionProvider.notifier).unlocked(again);
       await settle(tester);
+      return again;
     }
 
-    testWidgets('locks on time; the session goes on collecting until the payment is finalized', (tester) async {
+    testWidgets('a return after the auto-lock drops the send want; the unlock with nothing waiting keeps it off', (tester) async {
       await open(tester, [_tx()]);
-      away();
-      lockAway();
+      await autoLock(tester);
+      expect(wants().keys, [HoldReason.send]);
+      await c.read(backgroundHoldProvider.notifier).closeHeld('return');
+      await settle(tester);
+      expect(wants(), isEmpty, reason: 'the want went with the kept session');
+      expect(session.disposeCalls, 1);
+      c.read(sessionProvider.notifier).unlocked(FakeWalletSession(transactions: [_tx(status: TxStatus.confirmed)]));
+      await settle(tester);
+      expect(wants(), isEmpty);
+      await close(tester);
+    });
+
+    testWidgets('a return after the auto-lock, then the unlock with a send still waiting wants it again', (tester) async {
+      await open(tester, [_tx()]);
+      await autoLock(tester);
+      await returnAndUnlock(tester, [_tx()]);
+      expect(wants().keys, [HoldReason.send]);
+      expect(c.read(sendWaitProvider).waiting, 1);
+      await close(tester);
+    });
+
+    testWidgets('another wallet opened with nothing waiting drops the send want of the first', (tester) async {
+      await open(tester, [_tx()]);
+      expect(wants().keys, [HoldReason.send]);
+      c.read(sessionProvider.notifier).unlocked(FakeWalletSession());
+      await settle(tester);
+      expect(c.read(sendWaitProvider).waiting, 0);
+      expect(wants(), isEmpty, reason: 'the first count after the build applies even when it is zero');
+      await close(tester);
+    });
+
+    testWidgets('a refused hold: the auto-lock keeps nothing', (tester) async {
+      await open(tester, [_tx()]);
+      platform.emit(const HoldEvent(HoldState.refused, reason: HoldReason.send, why: 'not allowed'));
+      c.read(sessionProvider.notifier).lock(handOff: c.read(backgroundHoldProvider.notifier).keep);
+      await settle(tester);
+      expect(c.read(backgroundHoldProvider.notifier).holding, isFalse);
+      expect(session.disposeCalls, 1);
+      expect(wants(), isEmpty);
+      await close(tester);
+    });
+
+    testWidgets('the auto-lock while a send waits keeps the session until the hold ends', (tester) async {
+      await open(tester, [_tx()]);
+      final hold = c.read(backgroundHoldProvider.notifier);
+      await autoLock(tester);
       await settle(tester);
       expect(c.read(sessionProvider), isNull, reason: 'the wallet is locked');
-      expect(c.read(sendWaitProvider.notifier).holding, isTrue);
+      expect(hold.holding, isTrue);
       expect(session.disposeCalls, 0);
-      expect(platform.calls.last, 'setWaiting(true)', reason: 'the system keeps the app running');
+      expect(wants().keys, [HoldReason.send], reason: 'the hold stays to its deadline');
 
-      final drains = session.drainPaymentCalls;
-      await tester.pump(sendWaitTick);
-      await settle(tester);
-      expect(session.drainPaymentCalls, drains + 1, reason: 'collects while locked');
-      expect(session.disposeCalls, 0);
-
-      session.transactionsValue = [_tx(status: TxStatus.awaitingConfirmation)];
-      await tester.pump(sendWaitTick);
-      await settle(tester);
-      expect(session.disposeCalls, 1, reason: 'finalized and posted: closed');
-      expect(c.read(sendWaitProvider.notifier).holding, isFalse);
-      expect(platform.calls.last, 'setWaiting(false)');
-
-      final after = session.drainPaymentCalls;
-      await tester.pump(sendWaitTick * 3);
-      expect(session.drainPaymentCalls, after);
-      await close(tester);
-    });
-
-    testWidgets('in front, or with nothing waiting, the lock closes the session at once', (tester) async {
-      await open(tester, [_tx()]);
-      lockAway();
-      await settle(tester);
-      expect(session.disposeCalls, 1);
-      expect(c.read(sendWaitProvider.notifier).holding, isFalse);
-      await close(tester);
-
-      await open(tester, const []);
-      away();
-      lockAway();
-      await settle(tester);
-      expect(session.disposeCalls, 1);
-      await close(tester);
-    });
-
-    testWidgets('the return to the front closes the held session', (tester) async {
-      await open(tester, [_tx()]);
-      away();
-      lockAway();
-      await settle(tester);
-      expect(c.read(sendWaitProvider.notifier).holding, isTrue);
-      expect(session.disposeCalls, 0);
-      back();
-      await settle(tester);
-      expect(session.disposeCalls, 1);
-      expect(c.read(sendWaitProvider.notifier).holding, isFalse);
-      expect(platform.calls.last, 'setWaiting(false)');
-      await close(tester);
-    });
-
-    testWidgets('an unlock waits until the held session is closed', (tester) async {
-      await open(tester, [_tx()]);
-      away();
-      lockAway();
-      await settle(tester);
-      expect(c.read(sendWaitProvider.notifier).holding, isTrue);
-      expect(session.disposeCalls, 0);
-      var released = false;
-      c.read(sendWaitProvider.notifier).release('open').then((_) => released = true);
-      await settle(tester);
-      expect(released, isTrue);
-      expect(session.disposeCalls, 1);
-      // Nothing more to close.
-      await c.read(sendWaitProvider.notifier).release('open');
-      expect(session.disposeCalls, 1);
-      await close(tester);
-    });
-
-    testWidgets('closed at the time limit', (tester) async {
-      await open(tester, [_tx()]);
-      away();
-      lockAway();
-      await settle(tester);
-      expect(c.read(sendWaitProvider.notifier).holding, isTrue);
-      expect(session.disposeCalls, 0);
-      // The send stays waiting: the clock of the test does not move.
+      now = _now.add(sendWaitWindow);
       await tester.pump(sendWaitWindow);
       await settle(tester);
+      expect(wants(), isEmpty);
+      expect(hold.holding, isFalse);
       expect(session.disposeCalls, 1);
       await close(tester);
     });

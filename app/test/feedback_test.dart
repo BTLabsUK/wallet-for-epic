@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:epic_wallet/src/advanced.dart' show NetworkMode;
 import 'package:epic_wallet/src/app.dart';
 import 'package:epic_wallet/src/app_log.dart';
+import 'package:epic_wallet/src/app_version.dart' show bindingCommit, coreCommit, coreVersion;
 import 'package:epic_wallet/src/feedback.dart';
 import 'package:epic_wallet/src/last_session.dart';
 import 'package:epic_wallet/src/price.dart';
@@ -192,6 +193,12 @@ Future<void> enter(WidgetTester tester, String label, String text) async {
 }
 
 /// The text of the preview screen, line by line as it shows them.
+/// A report's log files: every file but the facts.
+List<SupportFile> _logs(SupportReport report) => [
+  for (final f in report.files)
+    if (f.name != supportFactsFile) f,
+];
+
 String previewText(WidgetTester tester) => tester
     .widgetList<Text>(
       find.descendant(of: find.byType(ListView), matching: find.byType(Text)),
@@ -213,7 +220,7 @@ void main() {
       expect(
         report,
         contains(
-          'Restore failed with [recovery phrase removed] and PIN [redacted], paid <address-1>@box.epic.invalid',
+          'Restore failed with [recovery phrase removed] and PIN [redacted], paid esWn9r…ZxC9@box.epic.invalid',
         ),
       );
       expect(report, isNot(contains('Contact:')));
@@ -224,12 +231,95 @@ void main() {
       expect(report, contains('node: node.lab.invalid'));
       expect(report, contains('epicbox: box.epic.invalid'));
       expect(report, contains('sync: Up to date at height 3600000'));
+      expect(report, contains('core: $coreVersion (${coreCommit.substring(0, 12)})'));
+      expect(report, contains('binding: ${bindingCommit.substring(0, 12)}'));
       expect(report, contains('== app/wfe.log =='));
+      expect(report, isNot(contains('== $supportFactsFile ==')), reason: 'the head has the facts');
       expect(report, contains('INFO dart.unlock: PIN [redacted]'));
-      expect(report, contains('WARN x: sent to <address-1>@box.epic.invalid'));
-      for (final secret in ['abandon', '123456', '654321', 'esWn9r']) {
+      expect(report, contains('WARN x: sent to esWn9r…ZxC9@box.epic.invalid'));
+      for (final secret in ['abandon', '123456', '654321', 'esWn9r2zQj5']) {
         expect(report, isNot(contains(secret)), reason: secret);
       }
+    });
+
+    // The owner's decision of 2026-12-04: the facts go as the first file too, so a tool that shows
+    // only some of the head still has them all, the relay and the listener's state in clear.
+    test('carries the facts as its first file, hosts and the listener in clear', () {
+      final report = buildFeedbackReport(
+        message: 'Payments do not arrive',
+        details: const FeedbackDetails(
+          appVersion: '1.1.2 (12)',
+          platform: 'android 14',
+          network: 'Mainnet',
+          node: 'my-node.example.net',
+          relay: 'my-relay.example.net:3420',
+          sync: 'Up to date',
+          listener: 'my-relay.example.net:3420, reconnecting: connection reset by peer',
+        ),
+        log: 'INFO app: epicbox subscribed at my-relay.example.net:3420\n',
+        at: DateTime.utc(2026, 12, 4),
+      );
+      final facts = report.files.first;
+      expect(facts.name, supportFactsFile);
+      expect(facts.text, contains('node: my-node.example.net'));
+      expect(facts.text, contains('epicbox: my-relay.example.net:3420'));
+      expect(facts.text, contains('listener: my-relay.example.net:3420, reconnecting: connection reset by peer'));
+      expect(facts.text, contains('core: $coreVersion'));
+      expect(report.app['listener'], 'my-relay.example.net:3420, reconnecting: connection reset by peer');
+      expect(_logs(report).single.text, contains('epicbox subscribed at my-relay.example.net:3420'));
+    });
+
+    test('lists the payments not yet in a block: status, flags and posts, no amount or address', () {
+      final txs = [
+        fakeTx(
+          id: 6,
+          slateId: 'refused-slate',
+          kind: TxKind.sent,
+          status: TxStatus.awaitingConfirmation,
+          createdAtUnix: 1790000000,
+          amountDebited: BigInt.from(150000000),
+          counterparty: _address,
+          repostable: true,
+          cancellable: true,
+          nodePost: (attempts: 2, last: NodePostResult.refused, answer: NodePostAnswer.refused, reason: 'Transaction pool full', lastAtUnix: 1790000600, nextHeight: 2500120, accepted: false),
+        ),
+        fakeTx(
+          id: 7,
+          kind: TxKind.received,
+          status: TxStatus.awaitingConfirmation,
+          createdAtUnix: 1790000000,
+          amountCredited: BigInt.from(250000000),
+          senderReportedPostedAtUnix: 1790000300,
+          cancellable: true,
+        ),
+        fakeTx(id: 8, kind: TxKind.sent, status: TxStatus.confirmed, createdAtUnix: 1790000000, blockHeight: BigInt.from(2500100)),
+      ];
+      final payments = openPaymentFacts(txs);
+      expect(payments, [
+        '#6 sent awaitingConfirmation [cancellable, not posted] node: 2 posts, last refused 2026-09-21T14:23:20.000Z (Transaction pool full), next at 2500120',
+        '#7 received awaitingConfirmation [cancellable, sender says posted]',
+      ]);
+      final report = buildFeedbackReport(
+        message: 'A payment hangs',
+        details: FeedbackDetails(
+          appVersion: '1.1.2 (12)',
+          platform: 'android 14',
+          network: 'Mainnet',
+          node: 'node.lab.invalid',
+          relay: 'box.epic.invalid',
+          sync: 'Up to date',
+          payments: payments,
+        ),
+        at: DateTime.utc(2026, 12, 4),
+      );
+      expect(report.app['open payments'], '2');
+      expect(report.files.singleWhere((f) => f.name == 'app/payments.txt').text, payments.join('\n'));
+      for (final secret in ['refused-slate', '1.5', '2.5', '150000000', 'esWn9r']) {
+        expect(report.text, isNot(contains(secret)), reason: secret);
+      }
+      final none = buildFeedbackReport(message: 'x', details: _details, at: DateTime.utc(2026, 12, 4));
+      expect(none.files.where((f) => f.name == 'app/payments.txt'), isEmpty);
+      expect(none.app.containsKey('open payments'), isFalse);
     });
 
     test('never carries what the wallet learned about another wallet\'s key', () {
@@ -249,7 +339,7 @@ void main() {
       }
     });
 
-    test('names a private node by a stand-in, the same in the facts and the log', () {
+    test('names a private node in clear, in the facts and the log', () {
       final report = buildFeedbackReport(
         message: 'Sync stuck',
         details: const FeedbackDetails(
@@ -263,8 +353,8 @@ void main() {
         log: 'WARN node: http://192.168.1.24:3413 timed out\n',
         at: DateTime.utc(2026),
       );
-      expect(report.app['node'], '<ip-1>');
-      expect(report.files.single.text, contains('http://<ip-1>:3413 timed out'));
+      expect(report.app['node'], '192.168.1.24');
+      expect(_logs(report).single.text, contains('http://192.168.1.24:3413 timed out'));
     });
 
     test('says when no log is attached and no email was given', () {
@@ -289,8 +379,8 @@ void main() {
         at: DateTime.utc(2026),
         fullDetails: true,
       );
-      expect([for (final f in report.files) f.name], ['app/lepic.1.log', 'app/lepic.0.log']);
-      expect([for (final f in report.files) f.text], [older, newer]);
+      expect([for (final f in report.files) f.name], [supportFactsFile, 'app/lepic.1.log', 'app/lepic.0.log']);
+      expect([for (final f in _logs(report)) f.text], [older, newer]);
       expect(report.files.every((f) => !f.cut), isTrue);
       expect(report.text, isNot(contains('from wfe.log')));
       expect(report.app, isNot(contains('log details')), reason: 'the ring never holds full details');
@@ -298,7 +388,7 @@ void main() {
 
     test('attaches no log when the ring holds no file', () {
       final report = buildFeedbackReport(message: 'm', details: _details, ring: const [], at: DateTime.utc(2026));
-      expect(report.files, isEmpty);
+      expect([for (final f in report.files) f.name], [supportFactsFile]);
       expect(report.text, contains('Logs: none attached'));
     });
 
@@ -313,7 +403,7 @@ void main() {
         details: _details,
         log: text,
         at: DateTime.utc(2026),
-      ).files.single;
+      ).files.last;
       expect(file.cut, isTrue);
       final tail = file.text.substring(file.text.indexOf('\n') + 1);
       expect(tail.length, lessThanOrEqualTo(feedbackLogBytes));
@@ -373,8 +463,8 @@ void main() {
       expect(preview, contains('epicbox: box.epic.invalid'));
       expect(preview, contains('platform: android 14'));
       expect(preview, contains('dart.unlock: PIN [redacted] accepted'));
-      expect(preview, contains('to <address-1>@box.epic.invalid'));
-      for (final secret in ['abandon', '123456', 'esWn9r']) {
+      expect(preview, contains('to esWn9r…ZxC9@box.epic.invalid'));
+      for (final secret in ['abandon', '123456', 'esWn9r2zQj5']) {
         expect(preview, isNot(contains(secret)), reason: secret);
       }
       await pageBack(tester);
@@ -455,7 +545,7 @@ void main() {
       await h.openFeedback(tester);
       await enter(tester, _l.feedbackMessageLabel, 'Sync stuck');
       await tap(tester, find.widgetWithText(FilledButton, _l.feedbackSend));
-      final files = h.outlet.posted.single.report.files;
+      final files = _logs(h.outlet.posted.single.report);
       expect([for (final f in files) f.name], ['app/lepic.0.log']);
       expect(files.single.text, line);
     });
@@ -487,8 +577,8 @@ void main() {
       expect(report.description, 'The app stopped responding.');
       expect(report.app['last session'], 'anr');
       expect(report.app['last session version'], '26.10.26');
-      expect([for (final f in report.files) f.name], ['app/last-session/lepic.0.log', 'app/last-session/trace.txt']);
-      expect(report.files.first.text, ringLine);
+      expect([for (final f in _logs(report)) f.name], ['app/last-session/lepic.0.log', 'app/last-session/trace.txt']);
+      expect(_logs(report).first.text, ringLine);
       final trace = report.files.last.text;
       expect(trace, contains('"main" prio=5'));
       // Cleaned like the log: no address.
@@ -632,8 +722,8 @@ void previewLargeLog() {
         if (scroll.position.pixels >= scroll.position.maxScrollExtent - 0.5) break;
       }
       expect(find.textContaining('line ${i - 1} tip height'), findsOneWidget);
-      expect(find.textContaining('<address-1>@box.epic.invalid'), findsWidgets);
-      expect(find.textContaining('esWn9r'), findsNothing);
+      expect(find.textContaining('esWn9r…ZxC9@box.epic.invalid'), findsWidgets);
+      expect(find.textContaining('esWn9r2zQj5'), findsNothing);
     });
 
     testWidgets('a report that cannot be built shows the error under the button', (tester) async {

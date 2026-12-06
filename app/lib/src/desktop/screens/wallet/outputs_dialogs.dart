@@ -5,9 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../cancel_final.dart' show CancelResult, cancelAsked;
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
+import 'cancel_note.dart' show showCancelAnswerToast;
+import 'tx_detail.dart' show confirmDeskRecover;
 
 /// Where a Split or Consolidate dialog is.
 enum SelfSendPhase { choose, posting, done, notPosted, failed }
@@ -195,18 +198,38 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
     }
   }
 
+  /// The payment page's cancel ([cancelAsked]): a post that failed may still have reached the
+  /// node, so the core can answer that only a spend back ends it, and Recover coins asks first.
   Future<void> _cancelIt() async {
     final id = _txId;
     if (id == null) return;
     setState(() => _busy = true);
+    final n = ref.read(deskProvider.notifier);
+    final CancelResult result;
     try {
-      await ref.read(deskProvider.notifier).cancelTx(id);
-      if (mounted) Navigator.of(context).pop();
+      result = await cancelAsked(
+        cancel: () => n.cancelTx(id),
+        confirmSpendBack: () async {
+          // No busy button under the dialog.
+          setState(() => _busy = false);
+          final yes = await confirmDeskRecover(context, ref, id) && mounted;
+          if (mounted) setState(() => _busy = yes);
+          return yes;
+        },
+        spendBack: () => n.recoverTx(id),
+      );
     } on Object catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
       showEToast(context, context.l10n.deskOutToastNotCancelled, text: deskErrorText(e, context.l10n), tone: ETone.risk);
+      return;
     }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (result == CancelResult.keptOpen) return;
+    // Cancelled closes the dialog; any other answer is said in its own words, then closes it.
+    if (result != CancelResult.cancelled) showCancelAnswerToast(context, result);
+    Navigator.of(context).pop();
   }
 
   String _e4(int nano) => formatEpicL(context.l10n, nano, decimals: 4);

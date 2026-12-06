@@ -514,18 +514,6 @@
   "@deskSendMessageHelp": {
     "description": "Help text under the message field."
   },
-  "deskSendPrivacyOn": "Privacy · Dandelion++ on",
-  "@deskSendPrivacyOn": {
-    "description": "Title of the collapsed privacy disclosure on Send when Dandelion++ is on. Dandelion++ is a protocol name."
-  },
-  "deskSendPrivacyOff": "Privacy · Dandelion++ off",
-  "@deskSendPrivacyOff": {
-    "description": "Title of the collapsed privacy disclosure on Send when Dandelion++ is off."
-  },
-  "deskSendDandelionText": "Passes the transaction through a few random nodes before it spreads, which makes its origin harder to trace. The node the wallet uses still receives it.",
-  "@deskSendDandelionText": {
-    "description": "Description of the Dandelion++ switch on Send."
-  },
   "deskSendHintSent": "Sent.",
   "@deskSendHintSent": {
     "description": "Line under the Review send button after a send went out."
@@ -655,18 +643,6 @@
   "deskSendCheckChars": "Check the highlighted characters against what the recipient gave.",
   "@deskSendCheckChars": {
     "description": "Caption under the recipient address in the review dialog."
-  },
-  "deskSendFactPrivacy": "Privacy",
-  "@deskSendFactPrivacy": {
-    "description": "Label of the privacy fact in the review dialog."
-  },
-  "deskSendDandelionOn": "Dandelion++ on",
-  "@deskSendDandelionOn": {
-    "description": "Value of the Privacy fact in the review dialog."
-  },
-  "deskSendDandelionOff": "Dandelion++ off",
-  "@deskSendDandelionOff": {
-    "description": "Value of the Privacy fact in the review dialog."
   },
   "deskSendFactMessage": "Message",
   "@deskSendFactMessage": {
@@ -818,7 +794,7 @@
   },
   "deskSendAvailableIn": "{amount} EPIC can be sent in about {minutes} min.",
   "@deskSendAvailableIn": {
-    "description": "Note under Send's amount field: the change of this wallet's own sends, spendable again in about this many minutes. {amount} is in EPIC.",
+    "description": "Note under Send's amount field: the change of this wallet's own sends that are in a block, spendable again in about this many minutes (the confirmations still needed). {amount} is in EPIC.",
     "placeholders": {
       "amount": {
         "type": "String",

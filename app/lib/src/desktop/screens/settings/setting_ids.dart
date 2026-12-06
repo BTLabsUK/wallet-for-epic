@@ -39,6 +39,7 @@ abstract final class SetId {
   static const defaultMethod = 'defaultMethod';
   static const strategy = 'strategy';
   static const splitChange = 'splitChange';
+  static const postWay = 'postWay';
   static const confirmations = 'confirmations';
   static const epic1Payments = 'epic1Payments';
 
@@ -54,6 +55,8 @@ abstract final class SetId {
   // Appearance
   static const theme = 'theme';
   static const language = 'language';
+  static const currency = 'currency';
+  static const showPrices = 'showPrices';
   static const scale = 'scale';
   static const hideAmounts = 'hideAmounts';
   static const systemNotices = 'systemNotices';
@@ -107,5 +110,5 @@ abstract final class SetId {
   static const privacyPolicy = 'privacyPolicy';
 
   /// Every id, in the order of the Settings navigation.
-  static const all = [name, exportData, importData, exportCsv, recheckGo, deleteWallet, recheckFrom, recheckDrop, phraseGo, password, remembered, autolock, payPassword, epicbox, epicboxRecv, epicboxServer, epicboxStart, http, httpReach, httpPort, torPay, file, defaultMethod, strategy, splitChange, confirmations, epic1Payments, pairShop, timeToPay, deviceName, linkDevice, pauseSync, theme, language, scale, hideAmounts, systemNotices, nodeServer, failover, myNode, localNode, localStart, netMode, statusSite, advOutputs, advTech, advSendopts, advServers, advHeight, advLocal, advLogs, announcements, walletRows, createWallet, importWallets, restoreWallet, walletFolder, appFiles, logLevel, logFiles, report, tour, setup, updates, website, source, privacyPolicy];
+  static const all = [name, exportData, importData, exportCsv, recheckGo, deleteWallet, recheckFrom, recheckDrop, phraseGo, password, remembered, autolock, payPassword, epicbox, epicboxRecv, epicboxServer, epicboxStart, http, httpReach, httpPort, torPay, file, defaultMethod, strategy, splitChange, postWay, confirmations, epic1Payments, pairShop, timeToPay, deviceName, linkDevice, pauseSync, theme, language, currency, showPrices, scale, hideAmounts, systemNotices, nodeServer, failover, myNode, localNode, localStart, netMode, statusSite, advOutputs, advTech, advSendopts, advServers, advHeight, advLocal, advLogs, announcements, walletRows, createWallet, importWallets, restoreWallet, walletFolder, appFiles, logLevel, logFiles, report, tour, setup, updates, website, source, privacyPolicy];
 }

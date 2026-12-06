@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 
+import 'steady_selection.dart';
+
 /// The app's scroll behaviour, for every MaterialApp: the stock one plus a soft fade on the edge a
 /// vertical scroller still runs on past, gone again at the end. Done once here, so no screen,
 /// dialog or panel has to ask for it. The fade is the content going transparent, so it takes
-/// whatever lies behind it (page, card, dialog) as its colour and follows both themes.
-class MoreBelowScrollBehavior extends MaterialScrollBehavior {
+/// whatever lies behind it (page, card, dialog) as its colour and follows both themes. A
+/// scroller's selectable text sits in a [SteadySelection].
+class MoreBelowScrollBehavior extends SteadySelectionScrollBehavior {
   const MoreBelowScrollBehavior();
 
   /// How far in from the edge the fade reaches.

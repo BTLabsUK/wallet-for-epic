@@ -7,9 +7,10 @@
 /// compact and on its own page.
 ///
 /// Both apps read [connectionGraceProvider]; it starts itself on its first read (the app's
-/// start) and again on every return to the front: `resumed` after `hidden` or `paused` (the
-/// phone back from the background, the desktop window restored from the taskbar), not after a
-/// focus change alone.
+/// start) and again on every return to the front. The phone counts returns through presence
+/// (presence/presence.dart). The desktop and the web, where presence stays in front, use
+/// `resumed` after `hidden` or `paused` (the window restored from the taskbar), not a focus
+/// change alone.
 library;
 
 import 'dart:async';
@@ -17,6 +18,8 @@ import 'dart:async';
 import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'presence/presence.dart' show presenceProvider;
+import 'presence/presence_platform.dart' show PresenceSystem, presencePlatformProvider;
 import 'settings_file/host_settings.dart' show hostSettings, hostSettingsLoaded;
 
 /// How long the grace lasts: `notices.server_grace_s`, or none before the settings are read
@@ -43,6 +46,10 @@ class ConnectionGraceNotifier extends Notifier<bool> {
       _timer?.cancel();
       _life?.dispose();
     });
+    if (ref.read(presencePlatformProvider).system != PresenceSystem.desktop) {
+      ref.listen(presenceProvider.select((p) => p.returned), (_, _) => restart());
+      return _arm();
+    }
     try {
       _life = AppLifecycleListener(onStateChange: _lifecycle);
     } on Object {

@@ -7,7 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../announcements/announcement_card.dart' show AnnouncementToast, firstLiveAnnouncementProvider;
 import '../../../connection_grace.dart' show connectionGraceProvider;
 import '../../../network_gate.dart' show NetBlock, NetBlockByMode, NetGate;
-import '../../../price.dart' show fiatChoiceProvider, fiatText, priceProvider;
+import '../../../price.dart' show displayCurrencyProvider, fiatChoiceProvider, fiatText, priceProvider, priceStateProvider, pricesOffered;
+import '../../../rates/rates_providers.dart' show ratesSnapshotProvider;
+import '../../../settings.dart' show clockProvider;
+import '../../../ui/price_chart.dart' show PriceRange;
+import '../../../ui/price_screen.dart' show priceChangeIcon, priceChangeLabel, priceChangeText;
+import '../../../ui/price_words.dart' show OldPriceBadge;
+import 'price_dialog.dart' show showPriceDialog;
+import '../../../rates/money_format.dart' show MoneyFormat;
 import '../../../trust_ids.dart';
 import '../../app/desk_failover.dart' show deskNodeHealthProvider;
 import '../../app/relay_offer.dart' show DeskRelayNotice;
@@ -18,7 +25,7 @@ import '../../data/pairing_state.dart' show deskInvoicesShownProvider;
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/net_mode_view.dart';
 import '../../desk_l10n.dart';
-import '../../../amount.dart' show AmountSurface, atomicPerEpic, epicUnit, surfaceEpic;
+import '../../../amount.dart' show AmountSurface, epicUnit, surfaceEpic;
 import '../../../l10n.dart' show localDigits, localInt;
 import '../../../ui/common.dart' show epicExact, exactAmountTip;
 import '../../../ui/mailbox_notices.dart' show noMailboxNoticeTag;
@@ -529,11 +536,16 @@ class _BalancePanel extends ConsumerWidget {
     final b = balance;
     // The price as the phone has it (price.dart), only while settings.toml's `[online] price` is
     // on. Off in Node only and Kill switch: the figure is hidden, never a stale one.
-    final price = b == null || empty || NetGate.restricted || !ref.watch(hostSettingsProvider.select((h) => h.priceEnabled))
-        ? null
-        : ref.watch(priceProvider).value;
+    // Show prices off, or an old price past its limit: no figure, "No price right now" instead.
+    final offered = b != null &&
+        !empty &&
+        !NetGate.restricted &&
+        ref.watch(hostSettingsProvider.select(pricesOffered)) &&
+        (ref.watch(fiatChoiceProvider).value?.show ?? false);
+    final priceState = ref.watch(priceStateProvider);
+    final price = !offered || !priceState.usable ? null : ref.watch(priceProvider).value ?? priceState.price;
     // The currency the price is in (main_desktop.dart sets it).
-    final currency = ref.watch(fiatChoiceProvider).value?.currency ?? '';
+    final currency = ref.watch(displayCurrencyProvider);
     // What senders report posted leaves Awaiting finalization for its own line, named as its
     // rows are; it is still not in a block, so not in Total.
     final txs = ref.watch(deskProvider.select((s) => s.txs)) ?? const <Tx>[];
@@ -547,11 +559,24 @@ class _BalancePanel extends ConsumerWidget {
     final backOff = back.offChain.clamp(0, own);
     final backWaiting = back.waiting.clamp(0, own - backOff);
     final backInBlock = b == null ? 0 : back.inBlock.clamp(0, b.awaitingConfirmation);
-    final backTimed = backOff + backInBlock;
     // The value in the chosen currency and what one EPIC costs, between the figure and its trace.
-    final fiat = price == null || b == null
+    final now = ref.watch(clockProvider)();
+    final change = price == null ? null : ref.watch(ratesSnapshotProvider).value?.change24h;
+    final priceLine = _PriceLine(
+      text: price == null ? l.priceNoneNow : '${withUnit(localDigits(l, '1'), epicUnit)} = ${localDigits(l, MoneyFormat.unitPrice(currency, price))}', // l10n-ok: digits and units
+      change: change,
+      mono: price != null,
+      onTap: () => showPriceDialog(context),
+    );
+    final fiat = !offered
         ? null
-        : Wrap(
+        : price == null
+        ? priceLine
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Wrap(
             spacing: Sp.x3p5,
             runSpacing: Sp.x1,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -559,13 +584,16 @@ class _BalancePanel extends ConsumerWidget {
               Text.rich(
                 TextSpan(
                   children: [
-                    TextSpan(text: hidden ? '≈ ••• ${currency.toUpperCase()}' : '≈ ${localDigits(l, fiatText(BigInt.from(b.figure(own)), price, currency))}'), // l10n-ok: digits and the currency code
+                    TextSpan(text: hidden ? '≈ •••' : '≈ ${localDigits(l, fiatText(BigInt.from(b.figure(own)), price, currency))}'), // l10n-ok: digits and the currency code
                     TextSpan(text: l.deskOvFiatNote, style: TextStyle(color: c.faint)),
                   ],
                 ),
                 style: ts.mono(size: Fs.lg, weight: FontWeight.w500),
               ),
-              Text('${withUnit(localDigits(l, '1'), epicUnit)} = ${localDigits(l, fiatText(atomicPerEpic, price, currency))}', style: ts.mono(size: Fs.sm, color: c.dim)), // l10n-ok: digits and units
+              priceLine,
+            ],
+          ),
+              if (priceState.old) ...[SizedBox(height: Sp.x1), OldPriceBadge(state: priceState, now: now, semanticsId: 'overview-price-badge')],
             ],
           );
     final amount = b == null
@@ -575,8 +603,10 @@ class _BalancePanel extends ConsumerWidget {
     // when it is more than the figure above. One precision for all of them.
     String sum(int nano) => hidden ? '••••••' : epicTextL(l, nano);
     final soon = <(Key, String)>[
-      if (backTimed > 0) (const ValueKey('overview-back-timed'), l.deskOvAvailableIn(sum(backTimed), back.minutes ?? 1)),
-      if (backWaiting > 0) (const ValueKey('overview-back-waiting'), l.deskOvAvailableAfterAnswer(sum(backWaiting))),
+      // Only what is known: a time once in a block, none for a block or an answer.
+      if (backInBlock > 0) (const ValueKey('overview-back-timed'), l.deskOvAvailableIn(sum(backInBlock), back.minutes ?? 1)),
+      if (backOff > 0) (const ValueKey('overview-back-block'), l.deskOvWaitingBlock(sum(backOff))),
+      if (backWaiting > 0) (const ValueKey('overview-back-waiting'), l.deskOvWaitingAnswer(sum(backWaiting))),
     ];
     final parts = <(String, int)>[
       if (b != null) ...[
@@ -1153,4 +1183,66 @@ class _PendingFiles extends ConsumerWidget {
       ],
     ),
   );
+}
+
+/// The price of one EPIC under the balance, with the day's change, or "No price right now": a
+/// button that opens the EPIC price dialog.
+class _PriceLine extends StatefulWidget {
+  const _PriceLine({required this.text, required this.change, required this.mono, required this.onTap});
+
+  final String text;
+  final double? change;
+  final bool mono;
+  final VoidCallback onTap;
+
+  @override
+  State<_PriceLine> createState() => _PriceLineState();
+}
+
+class _PriceLineState extends State<_PriceLine> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.dc;
+    final ts = context.ts;
+    final l = context.l10n;
+    final change = widget.change;
+    final icon = priceChangeIcon(change);
+    final style = widget.mono ? ts.mono(size: Fs.sm, color: c.dim) : ts.small.copyWith(color: c.dim);
+    return TrustId(
+      'overview-price',
+      child: Semantics(
+        button: true,
+        label: [widget.text, if (change != null) priceChangeLabel(l, change, PriceRange.d1)].join(', '),
+        excludeSemantics: true,
+        onTap: widget.onTap,
+        child: EPressable(
+          onTap: widget.onTap,
+          onHover: (v) => setState(() => _hover = v),
+          builder: (context, focused) => FocusRing(
+            focused: focused,
+            child: AnimatedContainer(
+              duration: Dur.fast,
+              padding: EdgeInsets.symmetric(horizontal: Sp.x1p5, vertical: 2.u),
+              decoration: BoxDecoration(color: _hover ? c.hover : Colors.transparent, borderRadius: BorderRadius.circular(Rad.sm)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: Sp.x1,
+                children: [
+                  Text(widget.text, style: style),
+                  if (change != null) ...[
+                    SizedBox(width: Sp.x1),
+                    if (icon != null) Icon(icon, size: Ctl.iconSm, color: c.dim),
+                    Text(priceChangeText(l, change), style: ts.mono(size: Fs.sm, color: c.dim)),
+                  ],
+                  Icon(EIcons.chevronRight, size: Ctl.iconSm, color: c.faint),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

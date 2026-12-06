@@ -1,0 +1,10 @@
+{
+  "deskRestoreAddrText": "Epicbox address changed. Update it where it’s saved.",
+  "@deskRestoreAddrText": {
+    "description": "Text of the one-time notice after a wallet is restored from its recovery phrase, phone and desktop. The server part of the Legacy Epicbox address can differ from the app the phrase came from, so a copy saved elsewhere (an exchange's withdrawal address) must be replaced. No address or server name in the text. The link deskRestoreAddrLink follows it on the same line: text and link together fit 2 lines on a 360 dp phone."
+  },
+  "deskRestoreAddrLink": "View address",
+  "@deskRestoreAddrLink": {
+    "description": "Link at the end of the restore notice's text (deskRestoreAddrText): opens Receive, where the Legacy Epicbox address shows. Short."
+  }
+}

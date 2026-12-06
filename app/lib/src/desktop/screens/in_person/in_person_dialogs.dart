@@ -592,6 +592,8 @@ class _DeskInPersonReviewDialogState extends ConsumerState<DeskInPersonReviewDia
       } else {
         made = await wallet.inPersonReceive(widget.code);
       }
+      // The payment was made past the wallet API: Activity shows it at once, not at the next sync.
+      unawaited(api.relist());
       if (!mounted) return;
       _answer = made;
       _parts = wallet.qrParts(made.envelope);

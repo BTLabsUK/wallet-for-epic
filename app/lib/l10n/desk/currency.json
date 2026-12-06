@@ -1,0 +1,51 @@
+{
+  "deskSetCurrencyHint": "The currency for values and for the EPIC price. Favourites stay at the top of the list and on the EPIC price page.",
+  "@deskSetCurrencyHint": {
+    "description": "Settings > Appearance, behind the info button of the Currency row."
+  },
+  "deskSetShowPricesHint": "Shows the value in the chosen currency under amounts, and the EPIC price in the status bar. Prices are collected and signed by BT Labs. The wallet downloads one list for all currencies.",
+  "@deskSetShowPricesHint": {
+    "description": "Settings > Appearance, behind the info button of the Show prices row. BT Labs is a company name."
+  },
+  "deskBarNoPrice": "No price",
+  "@deskBarNoPrice": {
+    "description": "Status bar cell when no usable EPIC price is held. Keep it short."
+  },
+  "deskCurKeyMove": "Move",
+  "@deskCurKeyMove": {
+    "description": "Key hint in the currency list: the arrow keys move the highlighted row."
+  },
+  "deskCurKeyChoose": "Choose",
+  "@deskCurKeyChoose": {
+    "description": "Key hint in the currency list: Enter chooses the highlighted currency."
+  },
+  "deskCurKeyClose": "Close",
+  "@deskCurKeyClose": {
+    "description": "Key hint in the currency list: Esc closes the list."
+  },
+  "deskPriceKeyRead": "Read the chart",
+  "@deskPriceKeyRead": {
+    "description": "Key hint in the EPIC price dialog: the left and right arrow keys move along the chart."
+  },
+  "deskPriceMarkets": "{count, plural, one{1 market} other{{count} markets}}",
+  "@deskPriceMarkets": {
+    "description": "EPIC price dialog, after the time of the price: how many markets the price comes from.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskCurSearchLabel": "Search currencies",
+  "@deskCurSearchLabel": {
+    "description": "Desktop currency list: the name of its search field, read by screen readers."
+  },
+  "deskSetSynCurrency": "currency, fiat, money, exchange rate, dollar, euro, pound, yen, zloty, bitcoin",
+  "@deskSetSynCurrency": {
+    "description": "Settings search: other words that find the “Currency” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
+  },
+  "deskSetSynShowPrices": "price, value, rate, fiat",
+  "@deskSetSynShowPrices": {
+    "description": "Settings search: other words that find the “Show prices” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
+  }
+}

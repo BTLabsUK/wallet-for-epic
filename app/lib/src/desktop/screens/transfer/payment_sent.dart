@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 /// The Payment sent modal, the same after every send: whom the payment went to and how, the
-/// amount as sent, and one line that follows the payment's row in the wallet's list. The full
+/// amount as sent, and one line that follows the payment's row in the wallet's list. A post
+/// the node refused turns it to Payment not posted, as the row reads Not on the network. The full
 /// progress is under Activity, and once the payment is posted the modal goes there by itself
 /// ([SentMove]).
 library;
@@ -16,7 +17,7 @@ import '../../../ui/theme/epic1_mark.dart' show Epic1Text;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import '../../widgets/pay_steps.dart' show PayFacts;
-import '../wallet/tx_display.dart' show deskShowsSealed, statusOf;
+import '../wallet/tx_display.dart' show deskShowsNotPosted, deskShowsSealed, statusOf;
 
 /// Opens the Payment sent modal over the page.
 ///
@@ -165,14 +166,16 @@ class _PaymentSentState extends ConsumerState<_PaymentSent> with SingleTickerPro
     final nav = ref.read(deskNavProvider.notifier);
     // The payment as the wallet lists it now, so the line moves on its own.
     final live = _row(ref.watch(deskProvider.select((s) => s.txs)));
+    // The node refused the post: the modal says so, as the row does.
+    final refused = live != null && deskShowsNotPosted(l, live);
     void close() => Navigator.of(context).pop();
     final dialog = EDialog(
       key: const ValueKey('payment-sent'),
-      tone: ETone.ok,
+      tone: refused ? ETone.warn : ETone.ok,
       icon: mark,
       epic1Mark: epic1Link,
-      title: l.deskPaySentTitle,
-      description: l.deskPaySentBody,
+      title: refused ? l.deskSlotNotPosted : l.deskPaySentTitle,
+      description: refused ? l.deskTxNowNotPosted : l.deskPaySentBody,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

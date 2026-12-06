@@ -78,6 +78,29 @@ if sys.argv[1:] == ['lucide']:
     run(os.path.join(src, 'font/lucide.ttf'), 'assets/fonts/Lucide.ttf', ''.join(chr(codes[n]) for n in names))
     sys.exit(0)
 
+# Currency signs the Inter and Thai faces lack: the Currency Symbols block and the single signs
+# of Armenian, Arabic, Bengali and Khmer, merged into one face. Source: the Noto Sans files of
+# Debian's fonts-noto-core (OFL), found under NOTO_DIR. lib/src/rates/currency_signs.dart lists
+# the same codepoints.
+if sys.argv[1:] == ['currency']:
+    from fontTools import merge
+    src = os.environ.get('NOTO_DIR', '/usr/share/fonts/truetype/noto')
+    parts = [('NotoSans-Regular.ttf', [(0x20A0, 0x20BF), (0x271, 0x271), (0x39E, 0x39E), (0x202F, 0x202F)]),
+             ('NotoSansArmenian-Regular.ttf', [(0x58F, 0x58F)]),
+             ('NotoSansArabic-Regular.ttf', [(0x60B, 0x60B)]),
+             ('NotoSansBengali-Regular.ttf', [(0x9F3, 0x9F3)]),
+             ('NotoSansKhmer-Regular.ttf', [(0x17DB, 0x17DB)])]
+    tmp = os.environ.get('TMPDIR', '.')
+    files = []
+    for i, (name, ranges) in enumerate(parts):
+        out = '%s/cur-%d.ttf' % (tmp, i)
+        run(os.path.join(src, name), out, ''.join(chr(c) for r in ranges for c in range(r[0], r[1] + 1)))
+        files.append(out)
+    merged = merge.Merger().merge(files)
+    merged.save('assets/fonts/NotoSansCurrency.ttf')
+    print('assets/fonts/NotoSansCurrency.ttf', os.path.getsize('assets/fonts/NotoSansCurrency.ttf') // 1024, 'KB')
+    sys.exit(0)
+
 # The pairing pictures' emoji (the first field of every SasWord('x', 'name') entry), kept out
 # of the CJK set.
 sas = open('lib/src/sas_table.dart', encoding='utf-8').read()

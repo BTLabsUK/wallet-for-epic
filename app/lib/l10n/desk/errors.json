@@ -23,6 +23,15 @@
   "@deskErrNodeNotAnswering": {
     "description": "An error message the user reads when the node does not answer."
   },
+  "deskErrNodeAnswered": "The node’s answer: {answer}",
+  "@deskErrNodeAnswered": {
+    "description": "Post again failed: what the node answered, under the title Not posted. The answer is one of the Node's answer words (Refused, Not reached, Node is full, tries again, ...).",
+    "placeholders": {
+      "answer": {
+        "type": "String"
+      }
+    }
+  },
   "deskErrNotEnoughFunds": "Not enough EPIC",
   "@deskErrNotEnoughFunds": {
     "description": "An error message the user reads when the spendable balance is too small."

@@ -210,7 +210,7 @@ enum PayState {
   /// app sent the reply again by itself: Send again. Never cancelled by the app.
   stalled,
 
-  /// The service reports it posted the payment (advisory; LEPIC services only).
+  /// The node took the payment, as the core recorded; in no block yet.
   posted,
 
   /// In blocks, under the confirmation count.
@@ -245,8 +245,9 @@ enum PayState {
   /// The coins of the payment are locked by it.
   bool get locking => this == notDelivered || this == delivered || this == stalled || this == posted || this == withdrawnAfterPay || this == pastTtl;
 
-  /// The payment can still be cancelled by the user.
-  bool get cancellable => this == notDelivered || this == withdrawnAfterPay || this == pastTtl;
+  /// The payment can still be cancelled by the user: every paid state in no block, as
+  /// [locking]. The payment page's Cancel asks the core, which has the last word.
+  bool get cancellable => locking;
 }
 
 /// An invoice a paired contact the user allows billed this wallet with.
@@ -269,6 +270,7 @@ class IncomingInvoice {
     this.txId,
     this.answeredAt,
     this.kernel,
+    this.servicePosted = false,
     this.cancelNotFinal = false,
   });
 
@@ -310,6 +312,10 @@ class IncomingInvoice {
   /// From the service's `posted` notice.
   final String? kernel;
 
+  /// The service reports it posted the payment: its word only. It changes the words shown,
+  /// never [state], so it counts as posted nowhere.
+  final bool servicePosted;
+
   /// A [PayState.cancelled] payment whose coins are still unspent, so the service could still
   /// finish it (its spend back failed, or it was cancelled before Cancel spent them back).
   final bool cancelNotFinal;
@@ -321,7 +327,7 @@ class IncomingInvoice {
     return left.isNegative ? Duration.zero : left;
   }
 
-  IncomingInvoice copyWith({PayState? state, int? confirmations, int? txId, DateTime? answeredAt, String? kernel, bool? cancelNotFinal}) => IncomingInvoice(
+  IncomingInvoice copyWith({PayState? state, int? confirmations, int? txId, DateTime? answeredAt, String? kernel, bool? servicePosted, bool? cancelNotFinal}) => IncomingInvoice(
     slateId: slateId,
     senderAddress: senderAddress,
     label: label,
@@ -338,6 +344,7 @@ class IncomingInvoice {
     txId: txId ?? this.txId,
     answeredAt: answeredAt ?? this.answeredAt,
     kernel: kernel ?? this.kernel,
+    servicePosted: servicePosted ?? this.servicePosted,
     cancelNotFinal: cancelNotFinal ?? this.cancelNotFinal,
   );
 }

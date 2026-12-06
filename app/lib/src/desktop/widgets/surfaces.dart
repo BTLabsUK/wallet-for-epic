@@ -1052,7 +1052,7 @@ double get setRowMinWords => 240.u;
 /// or a large interface scale); [stacked] always puts the control under the text (wide
 /// controls such as a combobox).
 class ESetRow extends StatelessWidget {
-  const ESetRow({super.key, this.title, this.text, this.hint, this.hintTitle, this.hintIcon, this.hintHelp, this.control, this.stacked = false, this.wrap = false, this.below, this.leading, this.leadingWidget, this.badge, this.anchor, this.advancedBy});
+  const ESetRow({super.key, this.title, this.text, this.hint, this.hintTitle, this.hintIcon, this.hintHelp, this.hintOpen, this.hintLabel, this.control, this.stacked = false, this.wrap = false, this.below, this.leading, this.leadingWidget, this.badge, this.anchor, this.advancedBy});
 
   /// The row's id in the settings registry (`settings_registry.dart`): search jumps here.
   final String? anchor;
@@ -1074,6 +1074,13 @@ class ESetRow extends StatelessWidget {
 
   /// Opens the Help topic that says more than [hint]: a "More in Help" link in the popover.
   final VoidCallback? hintHelp;
+
+  /// Opens a richer explanation (a dialog) in place of the popover ([EInfoHint.onOpen]);
+  /// [hint] stays the hover text and what a screen reader hears.
+  final Future<void> Function()? hintOpen;
+
+  /// What a screen reader calls the info icon ([EInfoHint.label]).
+  final String? hintLabel;
 
   /// With [hintTitle], the popover shows that title (and [hintIcon]) on its first line.
   final String? hintTitle;
@@ -1114,7 +1121,7 @@ class ESetRow extends StatelessWidget {
               if (hint != null) ...[
                 SizedBox(width: Sp.x1),
                 // 20 u to see, 44 px to hit (review 8).
-                EHitSlop(child: EInfoHint(hint!, title: hintTitle, icon: hintIcon, onHelp: hintHelp)),
+                EHitSlop(child: EInfoHint(hint!, title: hintTitle, icon: hintIcon, label: hintLabel, onHelp: hintHelp, onOpen: hintOpen)),
               ],
               if (advancedBy != null) ...[SizedBox(width: Sp.x2), EReasonTag(advancedBy!)],
             ],

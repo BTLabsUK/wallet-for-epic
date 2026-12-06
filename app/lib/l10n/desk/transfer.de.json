@@ -16,6 +16,8 @@
   "deskFinNotPostedText": "Die Transaktion wurde abgeschlossen, aber der Node hat sie nicht angenommen. Prüfen Sie den Node und versuchen Sie es erneut.",
   "deskFinPickTitle": "Antwortdatei",
   "deskFinPosted": "Zahlung übertragen",
+  "deskFinPosting": "Zahlung wird übertragen",
+  "deskFinPostingText": "Die Zahlung ist abgeschlossen. Der Node hat sie noch nicht angenommen. Verfolgen Sie sie unter Aktivität.",
   "deskFinTitle": "Antwortdatei abschließen",
   "deskFinTryAgain": "Erneut versuchen",
   "deskFinPostedText": "Die Zahlung wurde abgeschlossen und an das Netzwerk übertragen. Verfolgen Sie sie unter Aktivität.",

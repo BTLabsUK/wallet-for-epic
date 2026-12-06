@@ -80,5 +80,6 @@
   "deskHomeNotPayer": "У контакта {name} нет сопряжённого кошелька для запроса. Запрос откроется без плательщика.",
   "deskOvEmptyHintEpic1": "Поделитесь адресом epic1, чтобы получить первые EPIC.",
   "deskOvAvailableIn": "{amount} доступно примерно через {minutes} мин",
-  "deskOvAvailableAfterAnswer": "{amount} доступно после ответа"
+  "deskOvWaitingAnswer": "{amount} ждут ответа",
+  "deskOvWaitingBlock": "{amount} ждут блока"
 }

@@ -303,7 +303,7 @@
   "@phoneSettingsAdvTechnicalLine": {
     "description": "Line under the Technical details switch in Advanced."
   },
-  "phoneSettingsAdvSendLine": "Choose which coins a payment spends",
+  "phoneSettingsAdvSendLine": "Choose which coins a payment spends and how it is posted",
   "@phoneSettingsAdvSendLine": {
     "description": "Line under the Send options switch in Advanced."
   },

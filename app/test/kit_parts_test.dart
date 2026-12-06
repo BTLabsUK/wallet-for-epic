@@ -17,8 +17,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Widget _app(Widget home, {double textScale = 1}) => MaterialApp(
-  theme: buildWalletTheme(protocolDark, Brightness.dark),
+Widget _app(Widget home, {double textScale = 1, bool light = false}) => MaterialApp(
+  theme: light ? buildWalletTheme(protocolLight, Brightness.light) : buildWalletTheme(protocolDark, Brightness.dark),
   localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)), child: child!),
@@ -67,6 +67,34 @@ void main() {
       expect(tester.getSize(find.byKey(key)).height, Kit.button);
       await tester.pumpWidget(_app(const Column(mainAxisSize: MainAxisSize.min, children: [KitButton(key: key, label: 'Cancel', kind: KitButtonKind.ghost, onPressed: _noop)])));
       expect(tester.getSize(find.byKey(key)).height, Kit.hitMin);
+    });
+
+    // Home's Send and Receive. Light: a card's white panel and warm hairline, so no grey slab
+    // sits on the paper. Dark: the quiet fill over a card's, with no edge.
+    testWidgets('a quiet button on the ground is a card in light and a step above the ground in dark', (tester) async {
+      const key = ValueKey('ground');
+      Material drawn() => tester.widget<Material>(find.descendant(of: find.byKey(key), matching: find.byType(Material)));
+      Widget home({KitButtonKind kind = KitButtonKind.quiet, bool onGround = true}) =>
+          Column(mainAxisSize: MainAxisSize.min, children: [KitButton(key: key, label: 'Send', kind: kind, onGround: onGround, onPressed: _noop)]);
+
+      await tester.pumpWidget(_app(home(), light: true));
+      expect(drawn().color, protocolLight.group);
+      expect(drawn().shape, RoundedRectangleBorder(borderRadius: BorderRadius.circular(Kit.rButton), side: BorderSide(color: protocolLight.hair)));
+      expect(tester.getSize(find.byKey(key)).height, Kit.button, reason: 'the edge takes no room');
+      // Gold keeps its own look on the ground, and a quiet button on a card its fill.
+      await tester.pumpWidget(_app(home(kind: KitButtonKind.gold), light: true));
+      expect(drawn().color, protocolLight.accent);
+      expect(drawn().shape, isNull);
+      await tester.pumpWidget(_app(home(onGround: false), light: true));
+      expect(drawn().color, protocolLight.fill);
+      expect(drawn().shape, isNull);
+
+      // A new app, so the theme does not fade from light.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_app(home()));
+      expect(drawn().color, Color.alphaBlend(protocolDark.fill, protocolDark.group));
+      expect(drawn().shape, isNull);
+      expect(drawn().borderRadius, BorderRadius.circular(Kit.rButton));
     });
   });
 

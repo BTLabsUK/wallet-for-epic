@@ -87,6 +87,8 @@
   "phonePayRouteSubTor": "Напрямую в другой кошелёк, через Tor",
   "phoneProgWaitingAnswer": "Ожидание ответа кошелька получателя",
   "phoneProgWaitingAnswerNamed": "Ожидание ответа кошелька получателя {name}",
+  "phoneProgWaitingPost": "Ожидание, пока отправитель запроса опубликует платёж",
+  "phoneProgWaitingPostNamed": "Ожидание, пока {name} опубликует платёж",
   "phoneProgAtTime": "в {time}",
   "phoneProgArrived": "Получено",
   "phoneProgFinishesByItself": "Завершится само. Можно закрыть этот экран.",

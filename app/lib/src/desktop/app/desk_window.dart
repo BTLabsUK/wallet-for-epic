@@ -11,7 +11,8 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:snap_layouts/snap_layouts.dart';
+import 'package:nativeapi/nativeapi.dart' show Application;
+import 'package:screen_retriever/screen_retriever.dart' show DisplayManager;
 import 'package:window_manager/window_manager.dart';
 
 /// Which window controls the bar draws: Windows' three on the right, round GNOME-style ones,
@@ -71,14 +72,9 @@ class DeskWindow {
   /// The system's window menu (Windows: Alt+Space's menu) where the bar was right-clicked.
   Future<void> systemMenu() async {}
 
-  /// Where the maximise button is, for Windows 11's snap layouts flyout (physical pixels of the
-  /// window's client area).
-  void maximizeButtonAt(Rect physical) {}
-
-  /// The Windows 11 snap flyout's hover and click on the maximise button: while the pointer is
-  /// on it the system has it, so Flutter sees neither.
-  ValueListenable<bool> get snapHover => _noHover;
-  static final _noHover = ValueNotifier(false);
+  /// Where the maximise button is, for Windows 11's snap layouts flyout (logical pixels of the
+  /// window's client area). The system then sends the button's hover and click on to Flutter.
+  void maximizeButtonAt(Rect logical) {}
 
   /// Called when the system asks the window to close (✕ of the taskbar, Alt+F4, the window
   /// menu); the app decides (close_guard.dart).
@@ -110,26 +106,44 @@ class PictureDeskWindow extends DeskWindow {
 /// The window the bar drives; main_desktop.dart puts in the real one.
 final deskWindowProvider = Provider<DeskWindow>((ref) => DeskWindow.none);
 
+/// The app's window, looked up once: later lookups could find a dialog or the tray's menu in
+/// front. Null on the web, in tests and when the system has none.
+Window? deskAppWindow() {
+  if (kIsWeb) return null;
+  try {
+    return _appWindow ??= WindowManager.instance.getCurrent();
+  } catch (_) {
+    return null;
+  }
+}
+
+Window? _appWindow;
+
 /// macOS: the system keeps its title bar and closing; the app follows the focus, so a payment
 /// that arrives while another app is in front gets the system's notification, and a click on it
 /// brings the window forward.
-class MacDeskWindow extends DeskWindow with WindowListener {
-  MacDeskWindow._();
+class MacDeskWindow extends DeskWindow {
+  MacDeskWindow._(this._window);
 
-  /// One not yet tied to window_manager: the tests call its listener methods.
+  /// One not tied to a window: the tests call its event methods.
   @visibleForTesting
-  factory MacDeskWindow.detached() => MacDeskWindow._();
+  factory MacDeskWindow.detached() => MacDeskWindow._(null);
 
   /// Null on any other platform.
   static Future<MacDeskWindow?> init() async {
     if (kIsWeb || !Platform.isMacOS) return null;
-    final w = MacDeskWindow._();
-    await windowManager.ensureInitialized();
-    windowManager.addListener(w);
-    w._state.value = DeskWindowState(focused: await windowManager.isFocused());
+    final window = deskAppWindow();
+    if (window == null) return null;
+    final w = MacDeskWindow._(window);
+    window.addListener((e) {
+      if (e is WindowFocusedEvent) w.onWindowFocus();
+      if (e is WindowBlurredEvent) w.onWindowBlur();
+    });
+    w._state.value = DeskWindowState(focused: window.isFocused);
     return w;
   }
 
+  final Window? _window;
   final _state = ValueNotifier(const DeskWindowState());
 
   @override
@@ -137,42 +151,43 @@ class MacDeskWindow extends DeskWindow with WindowListener {
 
   @override
   Future<void> show() async {
-    await windowManager.show();
-    await windowManager.focus();
+    _window?.show();
+    _window?.focus();
   }
 
-  @override
   void onWindowFocus() => _state.value = _state.value.copyWith(focused: true);
 
-  @override
   void onWindowBlur() => _state.value = _state.value.copyWith(focused: false);
 }
 
 /// The real window, through window_manager. Call [init] before the first frame.
-class SystemDeskWindow extends DeskWindow with WindowListener, SnapLayoutsListener {
-  SystemDeskWindow._();
+class SystemDeskWindow extends DeskWindow {
+  SystemDeskWindow._(this._window);
 
   static SystemDeskWindow? _instance;
 
   /// Hides the system title bar and takes over closing. Null where the app keeps the system's
-  /// title bar (macOS for now, any other platform).
+  /// title bar (macOS for now, any other platform) or there is no window.
   static Future<SystemDeskWindow?> init() async {
     if (kIsWeb || !(Platform.isWindows || Platform.isLinux)) return null;
-    final w = _instance ??= SystemDeskWindow._();
-    await windowManager.ensureInitialized();
-    await windowManager.setTitleBarStyle(TitleBarStyle.hidden, windowButtonVisibility: false);
-    // Every close the system asks for comes to onWindowClose, so a send is never cut off.
-    await windowManager.setPreventClose(true);
-    windowManager.addListener(w);
-    w._state.value = DeskWindowState(maximized: await windowManager.isMaximized(), focused: await windowManager.isFocused());
-    if (Platform.isWindows) snapLayouts.addListener(w);
+    if (_instance case final w?) return w;
+    final window = deskAppWindow();
+    if (window == null) return null;
+    final w = _instance = SystemDeskWindow._(window);
+    window
+      ..titleBarStyle = TitleBarStyle.hidden
+      ..isWindowControlButtonsVisible = false;
+    // Every close the system asks for comes to _closeRequested, so a send is never cut off.
+    window.addListener(w._event);
+    w._state.value = DeskWindowState(maximized: window.isMaximized, focused: window.isFocused);
     return w;
   }
 
+  final Window _window;
   final _state = ValueNotifier(const DeskWindowState());
-  final _hover = ValueNotifier(false);
   final _visible = ValueNotifier(true);
   Future<void> Function()? _onClose;
+  bool _destroying = false;
 
   @override
   bool get frameless => true;
@@ -184,54 +199,46 @@ class SystemDeskWindow extends DeskWindow with WindowListener, SnapLayoutsListen
   ValueListenable<DeskWindowState> get state => _state;
 
   @override
-  ValueListenable<bool> get snapHover => _hover;
-
-  @override
   set onCloseRequested(Future<void> Function()? run) => _onClose = run;
 
   @override
-  Future<void> minimize() => windowManager.minimize();
+  Future<void> minimize() async => _window.minimize();
 
   @override
   Future<void> toggleMaximize() async {
-    if (await windowManager.isMaximized()) {
-      await windowManager.unmaximize();
+    if (_window.isMaximized) {
+      _window.unmaximize();
     } else {
-      await windowManager.maximize();
+      _window.maximize();
     }
   }
 
   @override
-  Future<void> startDragging() => windowManager.startDragging();
+  Future<void> startDragging() async => _window.startDragging();
 
   @override
-  Future<void> startResizing(ResizeEdge edge) => windowManager.startResizing(edge);
+  Future<void> startResizing(ResizeEdge edge) async => _window.startResizing(edge);
 
   @override
   Future<void> systemMenu() async {
-    if (Platform.isWindows) await windowManager.popUpWindowMenu();
+    if (!Platform.isWindows || !Window.isSystemMenuSupported()) return;
+    final cursor = DisplayManager.instance.getCursorPosition().toOffset();
+    final content = _window.contentBounds.toRect();
+    _window.showSystemMenu((cursor - content.topLeft).toNative());
   }
 
   Rect? _maxButton;
 
   @override
-  void maximizeButtonAt(Rect physical) {
-    if (!Platform.isWindows || physical == _maxButton) return;
-    _maxButton = physical;
-    unawaited(
-      snapLayouts.updateSnapLayoutsRect(
-        left: physical.left.round(),
-        top: physical.top.round(),
-        right: physical.right.round(),
-        bottom: physical.bottom.round(),
-      ),
-    );
+  void maximizeButtonAt(Rect logical) {
+    if (!Platform.isWindows || logical == _maxButton) return;
+    if (_window.setMaximizeButtonBounds(logical.toNative())) _maxButton = logical;
   }
 
   @override
   Future<void> destroy() async {
-    await windowManager.setPreventClose(false);
-    await windowManager.destroy();
+    _destroying = true;
+    if (!Window.isCloseSupported() || !_window.close()) Application.instance.quit(0);
   }
 
   @override
@@ -239,69 +246,37 @@ class SystemDeskWindow extends DeskWindow with WindowListener, SnapLayoutsListen
 
   @override
   Future<void> hide() async {
-    await windowManager.hide();
+    _window.hide();
     _visible.value = false;
   }
 
   @override
   Future<void> show() async {
-    await windowManager.show();
-    await windowManager.focus();
+    _window.show();
+    _window.focus();
     _visible.value = true;
   }
 
-  // GTK's and Windows' own show and hide: the runner shows the window for a second start.
-  @override
-  void onWindowEvent(String eventName) {
-    if (eventName == 'show') _visible.value = true;
-    if (eventName == 'hide') _visible.value = false;
-  }
-
-  @override
-  void onWindowClose() {
-    final run = _onClose;
-    if (run == null) {
-      unawaited(destroy());
-    } else {
-      unawaited(run());
+  void _event(WindowEvent e) {
+    switch (e) {
+      case WindowCloseRequestedEvent(:final request):
+        if (_destroying) return;
+        request.cancel();
+        final run = _onClose;
+        unawaited(run == null ? destroy() : run());
+      case WindowFocusedEvent():
+        // The runner shows the window for a second start: no event says so, the focus follows.
+        _visible.value = _window.isVisible;
+        _state.value = _state.value.copyWith(focused: true);
+      case WindowBlurredEvent():
+        _state.value = _state.value.copyWith(focused: false);
+      case WindowMaximizedEvent():
+        _state.value = _state.value.copyWith(maximized: true);
+      // An unmaximise, a restore from the taskbar, a snap from the flyout or an edge: read it back.
+      case WindowRestoredEvent() || WindowResizedEvent():
+        _visible.value = _window.isVisible;
+        _state.value = _state.value.copyWith(maximized: _window.isMaximized);
+      default:
     }
   }
-
-  @override
-  void onWindowFocus() => _state.value = _state.value.copyWith(focused: true);
-
-  @override
-  void onWindowBlur() => _state.value = _state.value.copyWith(focused: false);
-
-  @override
-  void onWindowMaximize() => _state.value = _state.value.copyWith(maximized: true);
-
-  @override
-  void onWindowUnmaximize() => _state.value = _state.value.copyWith(maximized: false);
-
-  // A snap from the flyout or an edge, a restore from the taskbar: read it back.
-  @override
-  void onWindowResized() => unawaited(_reread());
-
-  @override
-  void onWindowRestore() => unawaited(_reread());
-
-  Future<void> _reread() async => _state.value = _state.value.copyWith(maximized: await windowManager.isMaximized());
-
-  // Windows 11 snap layouts: the system holds the pointer over the maximise button.
-  @override
-  void onSnapLayoutsLocate() {
-    final r = _maxButton;
-    _maxButton = null;
-    if (r != null) maximizeButtonAt(r);
-  }
-
-  @override
-  void onSnapLayoutsHover() => _hover.value = true;
-
-  @override
-  void onSnapLayoutsLeave() => _hover.value = false;
-
-  @override
-  void onSnapLayoutsClick() => unawaited(toggleMaximize());
 }

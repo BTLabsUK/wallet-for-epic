@@ -66,7 +66,7 @@ import 'send_code.dart';
 import '../../../epic1.dart' show looksLikeEpic1Link, looksLikeEpictx;
 import '../../../checkout_request.dart' show CheckoutSource, looksLikeInvoiceLink;
 import '../in_person/in_person_entry.dart' show openDeskInvoiceLink;
-import '../../../recipient.dart' show RecipientKind, epic1Bare, epic1Shaped, epic1Unwrap;
+import '../../../recipient.dart' show RecipientKind, epic1Bare, epic1Shaped, unwrapAddress;
 import '../../../ui/method_names.dart' show recipientMethodWord;
 import '../epic1/epic1_files.dart' show openDeskEpictx, showEpic1OffStop;
 import '../epic1/send_link.dart' show Epic1SendPage;
@@ -88,7 +88,6 @@ class SendArgs {
     this.nodeSync,
     this.epicboxHealth,
     this.tor,
-    this.privacyOpen = false,
     this.suggest = false,
     this.strategy,
     this.smart,
@@ -123,7 +122,6 @@ class SendArgs {
 
   /// Stands in for the Tor switch's state in the tour.
   final TorState? tor;
-  final bool privacyOpen;
 
   /// Show the contacts matching [recipient] as if it was typed.
   final bool suggest;
@@ -149,7 +147,6 @@ class _Draft {
     required this.fee,
     required this.message,
     required this.sendAll,
-    required this.dandelion,
     this.summary,
     this.options,
     this.strategy = SelectionStrategy.smallest,
@@ -187,7 +184,6 @@ class _Draft {
   final int fee;
   final String message;
   final bool sendAll;
-  final bool dandelion;
 
   /// What the send spends, locks and leaves; null without an estimate.
   final SendSummary? summary;
@@ -284,7 +280,7 @@ class SendScreen extends ConsumerWidget {
     if (ref.watch(deskEpic1OnProvider)) {
       final text = a is SendArgs ? a.code ?? a.recipient : null;
       if (text != null && epic1Shaped(text)) {
-        return Epic1SendPage(key: ValueKey(text), code: epic1Unwrap(text.trim()), amount: a is SendArgs ? a.amount : null);
+        return Epic1SendPage(key: ValueKey(text), code: unwrapAddress(text.trim()), amount: a is SendArgs ? a.amount : null);
       }
       final picked = a is Contact ? a : (a is SendArgs ? a.contact : null);
       // A contact is paid by its epic1 link first; a way picked instead (an address handed in,
@@ -345,7 +341,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   String? _allError;
   bool _reviewing = false;
   bool _starting = false;
-  bool _dandelion = true;
   // The suggestions under To were dismissed by a pick; typing again brings them back.
   bool _suggestOff = false;
   int? _fee;
@@ -1179,7 +1174,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     if (looksLikeEpic1Link(text)) {
       setState(() => _to.text = _lastTo);
       if (ref.read(deskEpic1OnProvider)) {
-        ref.read(deskNavProvider.notifier).go(DeskRoute.send, SendArgs(code: epic1Unwrap(text.trim()), amount: _amount.text.trim().isEmpty ? null : _amount.text.trim()));
+        ref.read(deskNavProvider.notifier).go(DeskRoute.send, SendArgs(code: unwrapAddress(text.trim()), amount: _amount.text.trim().isEmpty ? null : _amount.text.trim()));
       } else {
         unawaited(showEpic1OffStop(context, ref));
       }
@@ -1629,7 +1624,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         fee: plan?.estimate.fee ?? _fee ?? 0,
         message: _message.text.trim(),
         sendAll: _all,
-        dandelion: _dandelion,
         summary: plan == null || balance == null ? null : SendSummary.of(balance: balance.total, spendable: balance.spendable, estimate: plan.estimate),
         options: plan?.options,
         strategy: _strategy,
@@ -1683,7 +1677,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
             to: draft.to,
             message: draft.message.isEmpty ? null : draft.message,
             sendAll: draft.sendAll,
-            dandelion: draft.dandelion,
             allowPlainHttp: plain,
             // As estimated: the strategy, the change outputs; a send-all spends every output.
             options: draft.options ?? (draft.sendAll ? const SendOptions(strategy: SelectionStrategy.all) : null),
@@ -2219,7 +2212,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   }
 
   /// The form's panel: To and the lines under it (the method, what holds it), or
-  /// the file form's line; then Amount, Message, Advanced and Dandelion.
+  /// the file form's line; then Amount, Message and Advanced.
   Widget _form(DeskState st) {
     final l = context.l10n;
     final ts = context.ts;
@@ -2233,8 +2226,8 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     final awaitingConf = st.balance?.awaitingConfirmation ?? 0;
     final backInBlock = back.inBlock.clamp(0, awaitingConf);
     final own = ownChangeOffChain(txs).clamp(0, waitingFin);
-    final backTimed = back.offChain.clamp(0, own) + backInBlock;
-    final backWaiting = back.waiting.clamp(0, own - back.offChain.clamp(0, own));
+    final backOff = back.offChain.clamp(0, own);
+    final backWaiting = back.waiting.clamp(0, own - backOff);
     final confirming = awaitingConf - backInBlock;
     final picked = _picked(st);
     final file = _file;
@@ -2375,18 +2368,27 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         ],
         // The change of this wallet's own sends comes back by itself: when, not "confirming".
         // Only coins paid to this wallet confirm.
-        if (backTimed > 0) ...[
+        // Only what is known: a time once in a block, none for a block or an answer.
+        if (backInBlock > 0) ...[
           SizedBox(height: Sp.x2),
           Text(
-            st.settings.hideAmounts ? l.deskSendAvailableInHidden(back.minutes ?? 1) : l.deskSendAvailableIn(formatEpicL(l, backTimed), back.minutes ?? 1),
+            st.settings.hideAmounts ? l.deskSendAvailableInHidden(back.minutes ?? 1) : l.deskSendAvailableIn(formatEpicL(l, backInBlock), back.minutes ?? 1),
             key: const ValueKey('send-back-timed'),
+            style: ts.small,
+          ),
+        ],
+        if (backOff > 0) ...[
+          SizedBox(height: Sp.x2),
+          Text(
+            l.deskOvWaitingBlock(st.settings.hideAmounts ? '••••••' : epicTextL(l, backOff)),
+            key: const ValueKey('send-back-block'),
             style: ts.small,
           ),
         ],
         if (backWaiting > 0) ...[
           SizedBox(height: Sp.x2),
           Text(
-            l.deskOvAvailableAfterAnswer(st.settings.hideAmounts ? '••••••' : epicTextL(l, backWaiting)),
+            l.deskOvWaitingAnswer(st.settings.hideAmounts ? '••••••' : epicTextL(l, backWaiting)),
             key: const ValueKey('send-back-waiting'),
             style: ts.small,
           ),
@@ -2443,18 +2445,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
               _replan();
             },
             onOutputs: outputsShown(ref) ? () => ref.read(deskNavProvider.notifier).go(DeskRoute.outputs) : null,
-          ),
-        ],
-        if (DeskFeatures.dandelion && !file) ...[
-          SizedBox(height: Sp.x5),
-          EDetails(
-            title: _dandelion ? l.deskSendPrivacyOn : l.deskSendPrivacyOff,
-            initiallyOpen: _args.privacyOpen,
-            child: ESetRow(
-              title: 'Dandelion++', // l10n-ok: protocol name
-              text: l.deskSendDandelionText,
-              control: ESwitch(value: _dandelion, semanticLabel: 'Dandelion++', onChanged: (v) => setState(() => _dandelion = v)), // l10n-ok: protocol name
-            ),
           ),
         ],
       ],
@@ -3583,7 +3573,6 @@ class _ReviewDialogState extends State<_ReviewDialog> {
             if (route != null && route.plainHttpToOther) (l.sendFactConnection, Text(l.sendFactNotEncrypted, key: const ValueKey('send-review-plain'), style: ts.body)),
             if (d.torStarts) (l.sendFactTor, Text(l.sendFactTorStarts, style: ts.body)),
             ...?lines?.facts,
-            if (DeskFeatures.dandelion && d.method != TxMethod.file) (l.deskSendFactPrivacy, Text(d.dandelion ? l.deskSendDandelionOn : l.deskSendDandelionOff, style: ts.body)),
             if (d.message.isNotEmpty) (l.deskSendFactMessage, Text(d.message, style: ts.body)),
           ], labelWidth: 100.u),
           // The Send button turns while it runs; the line beside it stays still (one spinner).

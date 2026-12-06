@@ -8,7 +8,9 @@ import 'dart:io';
 import 'package:epic_wallet/src/history/export.dart';
 import 'package:epic_wallet/src/history/merge.dart';
 import 'package:epic_wallet/src/history/meta_store.dart';
+import 'package:epic_wallet/src/history/tx_rates.dart';
 import 'package:epic_wallet/src/history/wallet_history.dart';
+import 'package:epic_wallet/src/rates/rates_models.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,16 +48,17 @@ void main() {
       expect(
         out.substring(firstBreak + 1),
         '2026-09-21T14:13:20Z,Sent,Completed,-1.492,0.008,'
-        '"\'=HYPERLINK(""x"")","rent, ""march""\nsecond line",1,08ab,12,,,,,,\n',
+        '"\'=HYPERLINK(""x"")","rent, ""march""\nsecond line",1,08ab,12,,,,,,,,,\n',
       );
       expect(epicDecimal(BigInt.from(5)), '0.00000005');
     });
 
-    test('the header keeps the first thirteen columns and ends with the payment id and fiat value', () {
+    test('the header keeps the first sixteen columns and ends with the rate at payment time', () {
       expect(
         csvHeader,
         'date,type,status,amount_epic,fee_epic,counterparty,note,slate_id,kernel,block_height,'
-        'label,method,user_fields,payment_id,fiat_value,fiat_currency',
+        'label,method,user_fields,payment_id,fiat_value,fiat_currency,'
+        'rate_currency,rate_at_tx_time,value_at_tx_time',
       );
     });
 
@@ -97,20 +100,20 @@ void main() {
         received(messages: const [SlateMessage(role: SlateRole.sender, text: 'table 4, "late"\nsecond')]),
       ], BigInt.from(40));
       // The line break is folded to a space, the quotes doubled, the field quoted.
-      expect(out.split('\n')[1], endsWith(',"table 4, ""late"" second",,'));
+      expect(out.split('\n')[1], endsWith(',"table 4, ""late"" second",,,,,'));
       expect(out.trim().split('\n'), hasLength(2));
     });
 
     test('a payment id that could be a formula is defused', () {
       final out = historyCsv([received(sender: '=SUM(A1)')], BigInt.from(40));
-      expect(out.split('\n')[1], endsWith(",'=SUM(A1),,"));
+      expect(out.split('\n')[1], endsWith(",'=SUM(A1),,,,,"));
     });
 
     test('fiat value and currency come from the price noted with the payment', () {
       const rate = PaymentRate(price: 0.0123, currency: 'usd', atUnix: 1790000000);
       final out = historyCsv([received(sender: 'ORDER-17', rate: rate)], BigInt.from(40));
       final row = fields(out.split('\n')[1]);
-      expect(row.sublist(row.length - 3), ['ORDER-17', '0.03', 'USD']);
+      expect(row.sublist(13, 16), ['ORDER-17', '0.03', 'USD']);
       // The amount column is the net amount in EPIC: 2.5 EPIC at 0.0123 is 0.03075.
       expect(row[3], '2.5');
     });
@@ -126,11 +129,45 @@ void main() {
     test('a payment with no price noted has empty fiat columns, whatever else it carries', () {
       final out = historyCsv([received(sender: 'ORDER-17')], BigInt.from(40));
       final row = fields(out.split('\n')[1]);
-      expect(row.sublist(row.length - 3), ['ORDER-17', '', '']);
-      expect(row, hasLength(16));
+      expect(row.sublist(13, 16), ['ORDER-17', '', '']);
+      expect(row, hasLength(19));
       // Every row has the header's number of fields.
       final plain = historyCsv([_tx('', '')], BigInt.from(40)).split('\n');
       expect(fields(plain[1]), hasLength(fields(plain[0]).length));
+    });
+
+    test('the rate columns hold the price at the payment time, and stay empty where it is not had', () {
+      // 1790000000 falls in the hour starting 1789999200, the first point of the day series.
+      final rates = TxRates(
+        currency: 'btc',
+        history: RatesHistory(
+          code: 'btc',
+          asOf: DateTime.utc(2026, 9, 22),
+          expiresAt: DateTime.utc(2026, 9, 23),
+          serial: 1,
+          series: const {'1d': HistorySeries(step: 3600, start: 1789999200, values: [0.0000180968])},
+        ),
+      );
+      final covered = received(sender: 'ORDER-17');
+      final before = fakeTx(
+        key: 's:old',
+        id: 4,
+        slateId: 'old',
+        kind: TxKind.received,
+        status: TxStatus.confirmed,
+        createdAtUnix: 1700000000,
+        blockHeight: BigInt.from(10),
+        amountCredited: BigInt.from(100000000),
+      );
+      final lines = historyCsv([covered, before], BigInt.from(40), rates: rates).split('\n');
+      // 2.5 EPIC at 0.0000180968 BTC is 0.000045242 BTC; BTC has 8 decimals.
+      expect(fields(lines[1]).sublist(16), ['BTC', '0.0000180968', '0.00004524']);
+      expect(fields(lines[1]), hasLength(19));
+      // A payment before the series: the currency, no price, no value; never today's price.
+      expect(fields(lines[2]).sublist(16), ['BTC', '', '']);
+      // No rates at all: all three empty.
+      final none = historyCsv([covered], BigInt.from(40)).split('\n');
+      expect(fields(none[1]).sublist(16), ['', '', '']);
     });
 
     test('the CSV of a receipt with one confirmation says Confirming 1/3', () {

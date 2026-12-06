@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../help/help_content.dart';
 import '../help/help_i18n.dart';
 import '../l10n.dart';
+import '../models.dart' show PostWay;
 import '../phone_tor.dart';
 import '../pairing_providers.dart' show pairingSupportedProvider;
 import '../providers.dart';
@@ -33,6 +34,7 @@ import 'kit/kit_search_field.dart';
 import 'kit/kit_support.dart';
 import 'kit/kit_tokens.dart';
 import 'help/network_modes_diagram.dart';
+import 'help/posting_picture.dart';
 import 'help_language_switch.dart';
 import 'contacts_screen.dart';
 import 'history_screen.dart';
@@ -649,12 +651,26 @@ class _HelpTopicScreenState extends State<HelpTopicScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              for (final b in topic.body)
+                              for (final (i, b) in topic.body.indexed) ...[
                                 HelpBlockView(
                                   key: b.anchor.isNotEmpty && b.anchor == widget.anchor ? _anchorKey : null,
                                   block: b,
                                   style: body,
                                 ),
+                                // Posting: the picture of the two ways after the first paragraph,
+                                // on the way the wallet posts with now.
+                                if (i == 0 && topic.id == HelpId.posting) ...[
+                                  SelectionContainer.disabled(
+                                    child: Consumer(
+                                      builder: (context, ref, _) => PostingPicture(
+                                        initial: ref.read(appSettingsProvider).value?.postWay ?? PostWay.stem,
+                                        palette: PostingPalette.phone(t),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                ],
+                              ],
                             ],
                           ),
                         ),
@@ -823,6 +839,8 @@ const _settingsPlaces = <String, (HelpPhonePlace, Set<String>)>{
   // Linked devices is a row of the Settings page itself, below Network & privacy (item 10).
   'Linked devices': (HelpPhonePlace.linkedDevices, <String>{}),
   'Transactions': (HelpPhonePlace.transactions, {'Send defaults'}),
+  // The same page under its title, where Help names the send defaults (Post payments).
+  'Payments': (HelpPhonePlace.transactions, <String>{}),
   'Appearance': (HelpPhonePlace.display, <String>{}),
   'About': (HelpPhonePlace.about, <String>{}),
 };

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // The sender's posted report on an incoming Epicbox payment: the sender says it
-// pushed the transaction. Advisory: the row and detail say "Sender reports posted" (info) while
+// pushed the transaction. Advisory: the row and detail say "Sender says posted" (info) while
 // the payment waits, never received; the report asks for one chain check, never a second
 // refresh beside a running one; Link and Direct payments never show it; the hour ends it.
 import 'dart:async';
@@ -11,6 +11,7 @@ import 'package:epic_wallet/src/desktop/screens/wallet/tx_detail.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/tx_display.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
+import 'package:epic_wallet/src/desktop/widgets/pay_steps.dart' show PayStepState, payStepList;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/lepic_wallet_service.dart';
 import 'package:epic_wallet/src/providers.dart';
@@ -135,6 +136,7 @@ void main() {
       amountDebited: BigInt.zero,
       createdAtMs: 1790000000000,
       recoverable: false,
+      needsSpendBack: false,
       undelivered: false,
       flow: lepic.TxFlow.payment,
       messages: const [],
@@ -167,7 +169,7 @@ void main() {
   });
 
   group('phone words', () {
-    test('the row and the timeline say the sender reports it, never received', () {
+    test('the row says the sender reports it, never received; the timeline stays before Posted', () {
       final tip = BigInt.from(1000);
       expect(txStatusLabel(_l, _waiting(), tip, now: _now), _l.txStatusSenderPosted);
       expect(txStatusLabel(_l, _waiting(reportedAgo: null), tip, now: _now), _l.txStatusWaitingSender);
@@ -184,14 +186,15 @@ void main() {
       );
       final steps = txTimeline(_l, _waiting(), tip, now: _now)!;
       expect(steps[1].label, 'Signed and returned');
-      expect(steps[1].state, TimelineState.done);
+      expect(steps[1].state, TimelineState.current);
       expect(steps[2].label, 'Posted to the network');
-      expect(steps[2].state, TimelineState.current);
+      // A claim moves no step: Posted comes from the chain.
+      expect(steps[2].state, TimelineState.todo);
       expect(txExplanation(_l, _waiting(), tip, now: _now), _l.txDetailsSenderPosted);
     });
 
     test('the notice names the amount unless balances are hidden', () {
-      expect(senderPostedNotice(_l, _waiting()), 'Sender reports 1.5\u00a0EPIC posted.');
+      expect(senderPostedNotice(_l, _waiting()), 'Sender says 1.5\u00a0EPIC was posted.');
       expect(senderPostedNotice(_l, _waiting(), hidden: true), _l.homeNoticeSenderPosted);
       expect(senderPostedNotice(_l, null), _l.homeNoticeSenderPosted);
     });
@@ -224,7 +227,7 @@ void main() {
       expect(badge.label, _l.txStatusSenderPosted);
       expect(badge.tone, BadgeTone.info);
       expect(find.bySemanticsLabel(_l.txStatusSenderPosted), findsOneWidget);
-      expect(find.textContaining('12:00\u00a0· Sender reports posted', findRichText: true), findsOneWidget);
+      expect(find.textContaining('12:00\u00a0· Sender says posted', findRichText: true), findsOneWidget);
     });
   });
 
@@ -302,9 +305,17 @@ void main() {
     test('the row says the sender reports it, in info, while it waits and under the hour', () {
       final tx = deskTx(_waiting(), tip: 1000, minConf: 10, fallbackId: -1, now: _now);
       expect(tx.senderPosted, isTrue);
-      expect(statusOf(_l, tx), ('Sender reports posted', ETone.info));
+      expect(statusOf(_l, tx), ('Sender says posted', ETone.info));
       expect(deskTx(_waiting(), tip: 1000, minConf: 10, fallbackId: -1, now: _now.add(const Duration(hours: 1))).senderPosted, isFalse);
       expect(deskTx(_waiting(transport: 'tor'), tip: 1000, minConf: 10, fallbackId: -1, now: _now).senderPosted, isFalse);
+    });
+
+    test('the steps stay on the sender: a claim never reaches Posted', () {
+      final steps = payStepList(_l, deskTx(_waiting(), tip: 1000, minConf: 10, fallbackId: -1, now: _now));
+      expect(steps[1].state, PayStepState.now);
+      expect(steps[1].sub, _l.deskTxStatusSenderPosted);
+      expect(steps[2].state, PayStepState.todo);
+      expect(steps[2].sub, isNull);
     });
 
     testWidgets('the detail panel has the badge, the sentence and the timeline step', (tester) async {
@@ -330,7 +341,7 @@ void main() {
       expect(badge.tone, ETone.info);
       expect(badge.label, _l.deskTxStatusSenderPosted);
       expect(find.text(_l.deskTxNowSenderPosted), findsOneWidget);
-      // The Posted step is current with the report under it, not done.
+      // The sender's step is current with the report under it; Posted waits for the chain.
       expect(find.text(_l.deskTxStatusSenderPosted), findsNWidgets(2));
       expect(find.text(_l.deskTxReceived), findsNothing);
     });

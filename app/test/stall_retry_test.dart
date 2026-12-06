@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// The automatic retries phone and desktop share (stall_retry.dart): a finished payment the
-// chain has not taken is posted again on a backoff for as long as the wallet is open; a paid
-// invoice's answer is sent again a few times, and reads Stalled after that. Nothing cancels.
+// The automatic retries phone and desktop share (stall_retry.dart): a paid invoice's answer is
+// sent again a few times, and reads Stalled after that. A finished payment the chain has not
+// taken is the core's to post again, on refresh. Nothing cancels.
 import 'package:epic_wallet/src/stall_retry.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,96 +38,19 @@ TxEntry _invoicePayment(String slateId, {bool forAnyone = false}) => fakeTx(
 );
 
 void main() {
-  test('what waits for the chain: refused or posted, never unpaid or received', () {
-    expect(awaitsChain(_finished(key: 'refused', repostable: true)), isTrue);
-    expect(awaitsChain(_finished(key: 'posted')), isTrue);
-    expect(awaitsChain(_finished(key: 'paid-request', request: true)), isTrue);
-    // An unpaid request: no kernel, and still cancellable.
-    expect(
-      awaitsChain(
-        fakeTx(
-          kind: TxKind.received,
-          status: TxStatus.awaitingConfirmation,
-          flow: TxFlow.invoice,
-          cancellable: true,
-        ),
-      ),
-      isFalse,
-    );
-    expect(
-      awaitsChain(
-        fakeTx(
-          kind: TxKind.received,
-          status: TxStatus.awaitingConfirmation,
-          kernelExcess: '08abc',
-        ),
-      ),
-      isFalse,
-      reason: 'a plain receive is the sender\'s to post',
-    );
-  });
-
-  test('a payment off the chain is posted again on the backoff, and keeps trying', () async {
+  test('a finished payment off the chain is never posted again by the app: the core does it', () async {
     final session = FakeWalletSession(
       transactions: [
         _finished(key: 'refused', repostable: true),
         _finished(key: 'posted'),
+        _finished(key: 'paid-request', request: true),
       ],
     );
     final retry = StallRetry();
-    Future<bool> at(Duration d) =>
-        retry.run(session, session.transactionsValue, _t0.add(d));
-
-    expect(await at(Duration.zero), isTrue, reason: 'first seen now: the refused one goes at once');
-    expect(session.repostedKeys, ['refused'], reason: 'the posted one waits');
-    expect(await at(const Duration(seconds: 59)), isFalse);
-    expect(await at(const Duration(minutes: 1)), isTrue);
-    expect(session.repostedKeys, ['refused', 'posted']);
-    // The refused one goes on from its try at once: 3, 10, 30 minutes after each try.
-    expect(await at(const Duration(minutes: 2)), isFalse);
-    expect(await at(const Duration(minutes: 3)), isTrue);
-    expect(await at(const Duration(minutes: 4)), isTrue);
-    expect(await at(const Duration(minutes: 13)), isTrue);
-    expect(await at(const Duration(minutes: 14)), isTrue);
-    expect(await at(const Duration(minutes: 43)), isTrue);
-    expect(await at(const Duration(minutes: 44)), isTrue);
-    expect(await at(const Duration(minutes: 72)), isFalse);
-    expect(await at(const Duration(minutes: 73)), isTrue, reason: 'the last wait repeats');
-    expect(await at(const Duration(minutes: 74)), isTrue);
-    expect(session.repostedKeys.length, 10);
-    expect(session.cancelledTxIds, isEmpty, reason: 'nothing is ever cancelled');
-  });
-
-  test('a failed repost is tried again at the next wait', () async {
-    final session = FakeWalletSession(
-      transactions: [_finished(key: 'refused', repostable: true)],
-    )..repostFailures = 1;
-    final retry = StallRetry();
-    Future<bool> at(Duration d) =>
-        retry.run(session, session.transactionsValue, _t0.add(d));
-    expect(await at(Duration.zero), isFalse, reason: 'the try at once fails too');
+    for (final m in [0, 1, 4, 14, 44, 600]) {
+      expect(await retry.run(session, session.transactionsValue, _t0.add(Duration(minutes: m))), isFalse);
+    }
     expect(session.repostedKeys, isEmpty);
-    expect(session.transactionsValue.single.repostable, isTrue, reason: 'it still reads Not posted');
-    expect(await at(const Duration(minutes: 1)), isFalse);
-    expect(await at(const Duration(minutes: 4)), isTrue);
-    expect(session.repostedKeys, ['refused']);
-  });
-
-  test('a post that failed while the node was down goes again as soon as it is back', () async {
-    final session = FakeWalletSession(
-      transactions: [_finished(key: 'refused', repostable: true)],
-    )..repostFailures = 2;
-    final retry = StallRetry();
-    Future<bool> at(Duration d) =>
-        retry.run(session, session.transactionsValue, _t0.add(d));
-    await at(Duration.zero);
-    expect(await at(const Duration(minutes: 1)), isFalse, reason: 'node down');
-    expect(await at(const Duration(minutes: 4)), isFalse, reason: 'still down');
-    // The next wait is 10 minutes; the node answers again at 5.
-    retry.nodeBack();
-    expect(await at(const Duration(minutes: 5)), isTrue);
-    expect(session.repostedKeys, ['refused']);
-    expect(await at(const Duration(minutes: 6)), isFalse, reason: 'once, then the waits again');
   });
 
   test('a paid invoice\'s answer goes again a few times, then it reads Stalled', () async {

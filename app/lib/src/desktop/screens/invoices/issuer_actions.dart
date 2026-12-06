@@ -25,6 +25,11 @@ import 'invoice_parts.dart';
 
 String _payer(IssuedRequest r) => r.payerName ?? shortAddress(r.payerAddress, compact: true);
 
+/// Who can no longer pay a withdrawn request, as the phone words it (`anyoneWording`): a
+/// request for anyone has no payer to name.
+String _withdrawPayer(AppLocalizations l, IssuedRequest r) =>
+    r.inPerson ? l.reqToAnyoneCode : (r.byFile ? l.reqToAnyone : _payer(r));
+
 /// A yes/no question in the app's dialog; true when [confirm] was chosen.
 Future<bool> _ask(BuildContext context, {required String title, required String body, required String confirm, required String keep, String? helpAnchor}) async {
   final ok = await showEDialog<bool>(
@@ -64,7 +69,7 @@ Future<void> showWithdrawRequest(BuildContext context, WidgetRef ref, IssuedRequ
   final yes = await _ask(
     context,
     title: l.deskInvIssuerWithdrawTitle,
-    body: l.deskInvIssuerWithdrawBody(_payer(request)),
+    body: l.deskInvIssuerWithdrawBody(_withdrawPayer(l, request)),
     confirm: l.deskInvIssuerWithdraw,
     keep: l.deskInvIssuerKeep,
     helpAnchor: HelpAnchor.requests,

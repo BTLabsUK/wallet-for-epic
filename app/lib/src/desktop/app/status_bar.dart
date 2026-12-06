@@ -10,11 +10,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../advanced.dart' show NetworkMode;
-import '../../amount.dart' show atomicPerEpic, epicUnit;
 import '../../app_info.dart';
 import '../../l10n.dart' show localDigits;
 import '../../network_gate.dart' show NetGate;
-import '../../price.dart' show fiatChoiceProvider, fiatText, priceProvider;
+import '../../price.dart' show displayCurrencyProvider, fiatChoiceProvider, priceProvider, priceStateProvider, pricesOffered;
+import '../../settings.dart' show clockProvider;
+import '../../ui/price_words.dart' show priceStateWords;
+import '../screens/wallet/price_dialog.dart' show showPriceDialog;
+import '../../rates/money_format.dart' show MoneyFormat;
 import '../../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../../ui/network_mode_text.dart';
 import '../data/net_mode_view.dart' show deskNetTor;
@@ -319,28 +322,48 @@ class _NowLight extends StatelessWidget {
   }
 }
 
-/// What one EPIC costs in the chosen currency; nothing while there is no price.
+/// What one EPIC costs in the chosen currency, or "No price"; a clock before an old price, its
+/// words in the tooltip. A click opens the EPIC price dialog. Hidden while prices are not
+/// offered, Show prices is off, or the mode asks for none.
 class _PriceCell extends ConsumerWidget {
   const _PriceCell();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (NetGate.restricted || !ref.watch(hostSettingsProvider.select((h) => h.priceEnabled))) return const SizedBox.shrink();
-    final price = ref.watch(priceProvider).value;
-    final currency = ref.watch(fiatChoiceProvider).value?.currency ?? '';
-    if (price == null || currency.isEmpty) return const SizedBox.shrink();
+    // The mode as chosen, watched: NetGate is no provider and takes a switch only after the
+    // settings are written, so leaving Node only or Kill switch brings the price back at once.
+    final mode = ref.watch(deskProvider.select((s) => s.settings.advanced.networkMode));
+    final restricted = NetGate.firstStartHold || mode == NetworkMode.nodeOnly || mode == NetworkMode.killSwitch;
+    if (restricted || !ref.watch(hostSettingsProvider.select(pricesOffered))) return const SizedBox.shrink();
+    final choice = ref.watch(fiatChoiceProvider).value;
+    if (choice == null || !choice.show) return const SizedBox.shrink();
+    final l = context.l10n;
     final c = context.dc;
     final ts = context.ts;
+    final state = ref.watch(priceStateProvider);
+    final fetched = ref.watch(priceProvider).value;
+    final currency = ref.watch(displayCurrencyProvider);
+    final price = state.usable ? (fetched ?? state.price) : null;
+    final now = ref.watch(clockProvider)();
+    final words = state.old ? priceStateWords(l, state, now) : null;
+    final shown = price == null ? l.deskBarNoPrice : localDigits(l, MoneyFormat.unitPrice(currency, price));
     return _BarCell(
       end: true,
-      child: Padding(
+      child: DeskBarButton(
+        key: const ValueKey('bar-price'),
+        label: [l.priceTitle, shown, ?words].join(', '),
+        tooltip: words,
+        height: Ctl.statusBar,
+        radius: 0,
         padding: _cellPad,
+        onPressed: () => showPriceDialog(context),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: Sp.x2,
           children: [
+            if (words != null) Icon(EIcons.clock, size: 14.u, color: c.warn),
             Text(epicUnit, style: ts.caption.copyWith(height: 1, fontWeight: FontWeight.w600, color: c.text)),
-            Text(localDigits(context.l10n, fiatText(atomicPerEpic, price, currency)), key: const ValueKey('bar-price'), style: ts.mono(size: Fs.xs, color: c.dim)),
+            Text(shown, style: price == null ? ts.caption.copyWith(height: 1, color: c.dim) : ts.mono(size: Fs.xs, color: c.dim)),
           ],
         ),
       ),

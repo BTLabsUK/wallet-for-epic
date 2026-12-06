@@ -313,23 +313,6 @@ void main() {
     });
   });
 
-  test('a network event is logged with its kind and read as up or down', () {
-    final log = MemoryLogSink();
-    AppLog.use(log);
-    addTearDown(() => AppLog.use(MemoryLogSink()));
-    final from = log.lines.length;
-    expect(networkEvent('available:wifi'), isTrue);
-    expect(networkEvent('available:cellular'), isTrue);
-    expect(networkEvent('available'), isTrue);
-    expect(networkEvent('lost'), isFalse);
-    expect(log.lines.skip(from).map((l) => l.substring(l.indexOf('network:'))), [
-      'network: connection up (wifi)',
-      'network: connection up (cellular)',
-      'network: connection up (unknown)',
-      'network: connection lost',
-    ]);
-  });
-
   test('the raw status is still walletStatus of the listener', () {
     final s = walletStatus(
       tip: const AsyncValue<NodeTip>.loading(),
@@ -346,14 +329,14 @@ class _Config extends WalletConfigNotifier {
       mainnetPreset.config(dataDir: '/fake/wallets/mainnet', nodeUrl: 'https://node');
 }
 
-/// An open wallet whose node can be cut off, with the network events in the test's hands.
+/// An open wallet whose node can be cut off. [networkBack] is presence's node recheck after a
+/// return or a network change.
 class _Node {
   _Node(this.async) {
     container = ProviderContainer(
       retry: (_, _) => null,
       overrides: [
         walletConfigProvider.overrideWith(_Config.new),
-        networkChangesProvider.overrideWithValue(network.stream),
         nodeSettleProvider.overrideWithValue(Duration.zero),
       ],
     );
@@ -372,16 +355,14 @@ class _Node {
 
   final FakeAsync async;
   final session = FakeWalletSession();
-  final network = StreamController<bool>.broadcast();
   late final ProviderContainer container;
   bool down = false;
 
   NodeState get shown => container.read(walletStatusProvider).node.state;
 
-  void dispose() {
-    container.dispose();
-    unawaited(network.close());
-  }
+  void networkBack() => unawaited(container.read(nodeRecheckProvider.notifier).recheck('presence'));
+
+  void dispose() => container.dispose();
 }
 
 void nodeRecheckTests() {
@@ -392,14 +373,13 @@ void nodeRecheckTests() {
 
       // Airplane mode: the next poll fails, and after 5 s the node reads offline.
       h.down = true;
-      h.network.add(false);
       h.container.invalidate(nodeTipProvider);
       async.elapse(statusSettle + const Duration(seconds: 1));
       expect(h.shown, NodeState.offline);
 
       h.down = false;
       final asked = h.session.nodeTipsFor.length;
-      h.network.add(true);
+      h.networkBack();
       async.elapse(const Duration(milliseconds: 100));
       expect(h.session.nodeTipsFor.length, asked + 1, reason: 'one check');
       expect(h.shown, NodeState.online);
@@ -416,7 +396,7 @@ void nodeRecheckTests() {
       expect(h.shown, NodeState.offline);
 
       final asked = h.session.nodeTipsFor.length;
-      h.network.add(true);
+      h.networkBack();
       async.elapse(const Duration(seconds: 1));
       expect(h.session.nodeTipsFor.length, asked + 1);
       expect(h.shown, NodeState.offline);
@@ -438,13 +418,9 @@ void nodeRecheckTests() {
       async.elapse(statusSettle + const Duration(seconds: 1));
       expect(h.shown, NodeState.offline);
 
-      // The network is back: a question now would go out on tor's old connections, which
-      // its renewal closes, so none is asked until tor has renewed them.
+      // The network is back: presence refreshes tor before its node recheck, and the renewal
+      // asks the node on the new circuits.
       final asked = h.session.nodeTipsFor.length;
-      h.network.add(true);
-      async.elapse(const Duration(seconds: 1));
-      expect(h.session.nodeTipsFor.length, asked);
-
       h.down = false;
       h.container.read(torRenewalsProvider.notifier).renewed();
       async.elapse(const Duration(milliseconds: 100));
@@ -462,8 +438,6 @@ void nodeRecheckTests() {
       expect(h.shown, NodeState.online);
 
       // The network changes under a poll: tor's renewal 1.5 s later closes its connection.
-      h.network.add(false);
-      h.network.add(true);
       h.down = true;
       h.container.invalidate(nodeTipProvider);
       async.elapse(const Duration(milliseconds: 1500));

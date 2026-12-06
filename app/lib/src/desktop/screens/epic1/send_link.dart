@@ -19,7 +19,7 @@ import '../../../l10n.dart' show LocalizedFormatException, localDecimal;
 import '../../../log.dart';
 import '../../../models.dart' show WalletError, WalletErrorKind;
 import '../../../providers.dart' show defaultMinimumConfirmations;
-import '../../../recipient.dart' show RecipientKind, epic1AsLink, epic1Unwrap;
+import '../../../recipient.dart' show RecipientKind, epic1AsLink, unwrapAddress;
 import '../../../scan/scan_router.dart';
 import '../../../settings_file/host_settings.dart' show hostSettings;
 import '../../../trust_ids.dart';
@@ -163,7 +163,7 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
   /// A pasted or opened [text]: an epic1 link, an epic1 file's text, an in-person code, or
   /// a classic code, which goes back to its own screen.
   Future<void> _open(String text) async {
-    final t = epic1Unwrap(text.trim());
+    final t = unwrapAddress(text.trim());
     if (t.isEmpty) return;
     setState(() {
       _error = null;

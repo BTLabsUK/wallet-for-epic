@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'advanced.dart' show NetworkMode;
+import 'cancel_final.dart' show CancelResult, cancelAsked;
+import 'wallet/wallet_notice.dart' show NoticeTone;
 import 'epic1.dart' show MailboxProbeFailed;
 import 'l10n.dart';
 import 'network_gate.dart';
 import 'pairing_text.dart';
 import 'pin_wrap.dart' show KeyWrapUnavailable, PinKeyLost;
 import 'relay_refusal.dart' show withRefusalWait;
+import 'secret_store_api.dart' show BiometricsChanged;
 import 'wallet_service.dart';
 
 /// Why the wallet refused a payment file, for the reasons the file screens name: a response
@@ -17,6 +20,55 @@ String? slateRefusalText(AppLocalizations l, Object error) => switch (error) {
   WalletError(slateRefusal: SlateRefusal.alreadyReceived) => l.slateRefusedAlready,
   WalletError(slateRefusal: SlateRefusal.sendCancelled) => l.slateRefusedCancelled,
   _ => null,
+};
+
+/// What kind of error [error] is, for a log line: the wallet error's kind or the type's name,
+/// never the message, which may hold an address.
+String errorKind(Object error) => error is WalletError ? error.kind.name : '${error.runtimeType}';
+
+/// The notice for a Cancel that ended with [result] ([cancelAsked]). The phone shows it as it
+/// is; the desktop words the results it already had itself and shows this for the rest. Null
+/// for [CancelResult.keptOpen], which shows nothing.
+String? cancelAnswerText(AppLocalizations l, CancelResult result) => switch (result) {
+  CancelResult.cancelled => l.txDetailsPaymentCancelled,
+  CancelResult.alreadyCancelled => l.cancelAlreadyCancelled,
+  CancelResult.spentElsewhere => l.cancelSpentElsewhere,
+  CancelResult.onChain => l.errorOnChain,
+  CancelResult.inPool => l.errorInPool,
+  CancelResult.needsSpendBack => l.errorNeedsSpendBack,
+  CancelResult.nodeSilent => l.errorPoolUnread,
+  CancelResult.spendingBack => l.txDetailsRecoverStarted,
+  CancelResult.keptOpen => null,
+};
+
+/// The words for a cancel that failed: the node's refusal in its own words when it was one
+/// ([cancelRefusalOf]), else [failed].
+String cancelFailedText(AppLocalizations l, CancelResult? refusal, String failed) =>
+    (refusal == null ? null : cancelAnswerText(l, refusal)) ?? failed;
+
+/// Why a payment only a spend back ends ([needsSpendBack]) cannot be recovered now, when the core
+/// would refuse the recovery ([recoverable] false): a recovery still open, a paid request whose
+/// coins come back when it expires, or a send that may already be on the network. Null when
+/// Recover coins can ask.
+String? recoverNotNowText(
+  AppLocalizations l, {
+  required bool needsSpendBack,
+  required bool recoverable,
+  required TxRecovery? recovery,
+  required bool paidRequest,
+}) {
+  if (!needsSpendBack || recoverable) return null;
+  if (recovery?.open ?? false) return l.errorRecoveryOpen;
+  return paidRequest ? l.recoverNotNowRequest : l.errorNotRecoverable;
+}
+
+/// How the notice for [result] reads: done (the payment ended), news, or a warning that the
+/// node did not answer.
+NoticeTone cancelToneOf(CancelResult result) => switch (result) {
+  CancelResult.cancelled || CancelResult.spentElsewhere || CancelResult.alreadyCancelled =>
+    NoticeTone.success,
+  CancelResult.nodeSilent => NoticeTone.warning,
+  _ => NoticeTone.neutral,
 };
 
 /// Turns anything thrown by the wallet layer into a sentence for the user, in [l]'s language.
@@ -31,6 +83,7 @@ String? slateRefusalText(AppLocalizations l, Object error) => switch (error) {
 String describeError(AppLocalizations l, Object error) {
   if (error is PinKeyLost) return l.errorPinKeyLost;
   if (error is KeyWrapUnavailable) return l.errorKeystoreRefused;
+  if (error is BiometricsChanged) return l.errorBiometricsChanged;
   if (error is WalletError) {
     // The response to a send cancelled here: the core's sentence names a transaction number.
     if (error.slateRefusal == SlateRefusal.sendCancelled) return l.slateRefusedCancelled;
@@ -99,7 +152,7 @@ String describeError(AppLocalizations l, Object error) {
       // A reorganisation took the coins: the send stays open and LEPIC posts it again by itself.
       WalletErrorKind.inputsReorged => l.errorInputsReorged,
       // A late post of a cancelled payment whose coins were moved: the node only says "internal
-      // error", LEPIC tells which coins were gone (a spend back refused is CancelResult.alreadyPaid).
+      // error", LEPIC tells which coins were gone.
       WalletErrorKind.inputsSpentByOwnPayment ||
       WalletErrorKind.peerInputsSpent => l.errorPaymentCancelledCoinsMoved,
       WalletErrorKind.cancelledOnRelay => l.errorCancelledOnRelay,
@@ -120,7 +173,13 @@ String describeError(AppLocalizations l, Object error) {
       WalletErrorKind.walletTooNew => l.deskE1ErrWalletTooNew,
       WalletErrorKind.slateTooLarge => l.errorSlateTooLarge,
       WalletErrorKind.recoveryOpen => l.errorRecoveryOpen,
+      WalletErrorKind.resendRecovered => l.errorResendRecovered,
       WalletErrorKind.notRecoverable => l.errorNotRecoverable,
+      WalletErrorKind.onChain => l.errorOnChain,
+      WalletErrorKind.inPool => l.errorInPool,
+      WalletErrorKind.needsSpendBack => l.errorNeedsSpendBack,
+      WalletErrorKind.poolUnread => l.errorPoolUnread,
+      WalletErrorKind.notPosted => l.errorNotPosted,
       // Flow kinds: the epic1 screens handle them (the answer shown back, keep scanning).
       WalletErrorKind.inPersonNoMailbox ||
       WalletErrorKind.urCodeIncomplete ||

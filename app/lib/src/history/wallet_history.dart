@@ -21,6 +21,7 @@ import 'export.dart';
 import 'merge.dart';
 import 'meta_store.dart';
 import 'relay_move_book.dart';
+import 'tx_rates.dart';
 
 /// Public fingerprint of a wallet's seed, as the old core writes it in a history file: SHA-256
 /// of the text of its Epicbox key (the part of [epicboxAddress] before `@`), first 16 bytes.
@@ -1050,10 +1051,10 @@ class WalletHistory {
     return rows.length == 1 ? rows.single.key : null;
   }
 
-  /// The transaction list as CSV, with [tip] the wallet's last confirmed height and [target]
-  /// the confirmations its balance counts with.
-  String csv(List<TxEntry> live, BigInt? tip, {int target = confirmationsTarget}) =>
-      historyCsv(transactions(live), tip, target: target);
+  /// The transaction list as CSV, with [tip] the wallet's last confirmed height, [target]
+  /// the confirmations its balance counts with and [rates] the past prices for the rate columns.
+  String csv(List<TxEntry> live, BigInt? tip, {int target = confirmationsTarget, TxRates? rates}) =>
+      historyCsv(transactions(live), tip, target: target, rates: rates);
 }
 
 /// [DomainCheckLog] over the meta file of the open wallet.

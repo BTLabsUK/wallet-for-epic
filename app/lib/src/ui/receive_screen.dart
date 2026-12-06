@@ -13,6 +13,7 @@ import '../dev_networks.dart';
 import '../epic1.dart' show shortMiddle;
 import '../errors.dart';
 import '../l10n.dart';
+import '../presence/receive_watch.dart' show startReceiveWatch;
 import '../epicmail_mark.dart';
 import '../relay_software.dart' show ownRelayIsEpicmail;
 import '../network_gate.dart';
@@ -224,7 +225,8 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
                   address: made.address,
                   label: l.receiveEpic1Label,
                   cardKey: receiveEpic1AddressKey,
-                  link: link.link,
+                  qr: link.qr,
+                  link: request?.link.link,
                 ),
               ],
             ),
@@ -415,7 +417,7 @@ const Key receiveShowCodeKey = ValueKey('receive-show-code');
 
 /// The address Receive does not show as a code, in one row: what it is, the address cut in the
 /// middle, Copy and Show QR code, which swaps it with the code above and keeps the choice.
-class _OtherCodeRow extends StatelessWidget {
+class _OtherCodeRow extends ConsumerWidget {
   const _OtherCodeRow({required this.address, required this.label, required this.onShow, this.relayMove});
 
   final String address;
@@ -426,7 +428,7 @@ class _OtherCodeRow extends StatelessWidget {
   final RelaySwitchResult? relayMove;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final t = context.tokens;
     return Container(
@@ -455,7 +457,7 @@ class _OtherCodeRow extends StatelessWidget {
                   ),
                 ),
               ),
-              KitCopyIconButton(text: () => address, label: l.commonCopy, color: t.accentText, bare: true),
+              KitCopyIconButton(text: () => address, label: l.commonCopy, color: t.accentText, bare: true, onCopied: () => startReceiveWatch(ref, l)),
             ],
           ),
           if (relayMove case final move?) ...[const SizedBox(height: 4), NewAddressLines(result: move)],
@@ -493,6 +495,7 @@ class ReceiveAddressBlock extends ConsumerStatefulWidget {
     required this.address,
     required this.label,
     required this.cardKey,
+    this.qr,
     this.link,
   });
 
@@ -502,8 +505,12 @@ class ReceiveAddressBlock extends ConsumerStatefulWidget {
   /// The key of the address's tap target, for tests.
   final Key cardKey;
 
-  /// The epic1 link of [address]: the buttons copy and share it, and a press on the address
-  /// copies the address alone.
+  /// The text of an epic1 address's QR code (its `epic:` link, which a camera opens the wallet
+  /// with): the one place the link form of a plain address is used. Null for the other kinds.
+  final String? qr;
+
+  /// A request link (an amount or a message asked on [address]): the buttons copy and share it,
+  /// since only the link carries what is asked. Without one they copy and share [address].
   final String? link;
 
   @override
@@ -515,15 +522,18 @@ class _ReceiveAddressBlockState extends ConsumerState<ReceiveAddressBlock> {
 
   Future<void> _share() async {
     if (_sharing) return;
+    // Before the share sheet: the app leaves while the payer is told.
+    startReceiveWatch(ref, context.l10n);
     setState(() => _sharing = true);
     try {
-      final link = widget.link;
       await shareAddress(
         context,
         ref,
-        address: link ?? widget.address,
+        address: widget.address,
+        text: widget.link,
+        qr: widget.qr,
         chain: ref.read(walletConfigProvider)?.chain,
-        logo: link == null ? QrLogo.bt : QrLogo.epic1,
+        logo: widget.qr == null ? QrLogo.bt : QrLogo.epic1,
       );
     } finally {
       if (mounted) setState(() => _sharing = false);
@@ -544,6 +554,7 @@ class _ReceiveAddressBlockState extends ConsumerState<ReceiveAddressBlock> {
           // A tap copies the address alone; Copied shows in its place for a moment.
           child: KitCopy(
             text: () => widget.address,
+            onCopied: () => startReceiveWatch(ref, l),
             builder: (context, copied, copy) => Semantics(
               key: widget.cardKey,
               container: true,
@@ -551,7 +562,7 @@ class _ReceiveAddressBlockState extends ConsumerState<ReceiveAddressBlock> {
               button: true,
               label: widget.label,
               value: copied ? l.scanCopied : widget.address,
-              onTapHint: widget.link == null ? l.commonCopy : l.deskRecvCopyEpic1,
+              onTapHint: widget.qr == null ? l.commonCopy : l.deskRecvCopyEpic1,
               onTap: copy,
               excludeSemantics: true,
               child: InkWell(
@@ -592,15 +603,19 @@ class _ReceiveAddressBlockState extends ConsumerState<ReceiveAddressBlock> {
         Row(
           children: [
             Expanded(
-              child: widget.link == null
-                  ? KitCopyButton(text: () => widget.address, label: l.commonCopy, semanticsId: TrustIds.receiveCopy)
-                  : KitCopyButton(key: epic1CopyLinkKey, text: () => widget.link, label: l.deskE1PhCopyLink, semanticsId: TrustIds.receiveCopy),
+              child: KitCopyButton(
+                key: widget.qr == null ? null : epic1CopyLinkKey,
+                text: () => widget.link ?? widget.address,
+                label: widget.link == null ? l.commonCopy : l.deskE1PhCopyLink,
+                semanticsId: TrustIds.receiveCopy,
+                onCopied: () => startReceiveWatch(ref, l),
+              ),
             ),
             if (canShare) ...[
               const SizedBox(width: 10),
               Expanded(
                 child: KitButton(
-                  key: widget.link == null ? receiveShareKey : epic1ShareLinkKey,
+                  key: widget.qr == null ? receiveShareKey : epic1ShareLinkKey,
                   label: l.commonShare,
                   icon: KitIcons.share,
                   semanticsId: TrustIds.receiveShare,
@@ -761,9 +776,6 @@ class _EpicboxLine extends ConsumerWidget {
 /// The key of the Turn on button of Receive › Tor address while Link · Tor is off, for tests.
 const Key receiveTurnOnLinkTorKey = ValueKey('receive-turn-on-link-tor');
 
-/// The key of the Turn on Tor button of Receive › Tor address, for tests.
-const Key receiveTurnOnTorKey = ValueKey('receive-turn-on-tor');
-
 /// The key of the Scan payment QR button on In person, for tests.
 const Key receiveScanQrKey = ValueKey('receive-scan-qr');
 const Key receiveQrRequestKey = ValueKey('receive-qr-request');
@@ -856,24 +868,29 @@ const double shareCardPixelRatio = 3;
 const String shareCardFileName = 'epic-cash-address.png';
 
 /// Shares [address]: as a [ShareCard] image with the address as its text where files can be
-/// shared, else as the address alone. [logo] is the QR code's: the epic1 mark for an epic1
-/// link. Holds auto-lock while the share sheet is open.
+/// shared, else as the address alone. [text] is shared in place of the address when it is set
+/// (a request link, which carries the amount and message); [qr] is the code's text when it is
+/// not the address (an epic1 address's link). [logo] is the QR code's: the epic1 mark for an
+/// epic1 address. Holds auto-lock while the share sheet is open.
 Future<void> shareAddress(
   BuildContext context,
   WidgetRef ref, {
   required String address,
+  String? text,
+  String? qr,
   Chain? chain,
   QrLogo logo = QrLogo.bt,
 }) async {
   final files = ref.read(slateFilesProvider);
   final hold = ref.read(autoLockHoldProvider.notifier);
+  final shared = text ?? address;
   if (!files.canShare) {
-    await hold.during(() => files.shareText(address));
+    await hold.during(() => files.shareText(shared));
     return;
   }
   Uint8List? png;
   try {
-    png = await renderShareCard(context, address: address, chain: chain, logo: logo);
+    png = await renderShareCard(context, address: address, qr: qr, chain: chain, logo: logo);
   } catch (error) {
     // The address alone still gets it across.
     logWarn(
@@ -883,12 +900,12 @@ Future<void> shareAddress(
     );
   }
   if (png == null) {
-    await hold.during(() => files.shareText(address));
+    await hold.during(() => files.shareText(shared));
     return;
   }
   final image = png;
   await hold.during(
-    () => files.shareImage(name: shareCardFileName, png: image, text: address),
+    () => files.shareImage(name: shareCardFileName, png: image, text: shared),
   );
 }
 
@@ -897,12 +914,14 @@ Future<void> shareAddress(
 Future<Uint8List> renderShareCard(
   BuildContext context, {
   required String address,
+  String? qr,
   Chain? chain,
   QrLogo logo = QrLogo.bt,
 }) {
   final l = context.l10n;
   final card = ShareCard(
     address: address,
+    qr: qr,
     logo: logo,
     headline: l.receiveShareCardHeadline,
     network: chain == null || chain == Chain.mainnet || !devNetworksOf(context)
@@ -978,19 +997,24 @@ Future<Uint8List> renderOffscreen({
   }
 }
 
-/// The picture Share sends: the mark, [headline], the QR code of [address] with [logo] in it,
-/// the full [address], and the [network] name off mainnet. Built for [shareCardSize] in the light
-/// theme; it reads its colours from the theme's tokens.
+/// The picture Share sends: the mark, [headline], the QR code of [address] ([qr] when the code
+/// holds another text: an epic1 address's link) with [logo] in it, the full [address], and the
+/// [network] name off mainnet. Built for [shareCardSize] in the light theme; it reads its
+/// colours from the theme's tokens.
 class ShareCard extends StatelessWidget {
   const ShareCard({
     super.key,
     required this.address,
     required this.headline,
+    this.qr,
     this.network,
     this.logo = QrLogo.bt,
   });
 
   final String address;
+
+  /// The QR code's text when it is not [address].
+  final String? qr;
   final String headline;
   final String? network;
   final QrLogo logo;
@@ -1034,24 +1058,16 @@ class ShareCard extends StatelessWidget {
                       border: Border.all(color: t.line),
                       borderRadius: BorderRadius.circular(t.radiusSmall),
                     ),
-                    child: LogoQr(data: address, size: 232, logo: logo),
+                    child: LogoQr(data: qr ?? address, size: 232, logo: logo),
                   ),
                 ),
                 const SizedBox(height: 20),
                 // As on the card in the app: the ends marked, the server whole on its own line.
-                // An epic1 link is one long run with no key to mark: it wraps, in full.
-                if (logo == QrLogo.epic1)
-                  Text(
-                    address,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.35, fontFamily: t.monoFamily, color: t.text),
-                  )
-                else
-                  MarkedAddress(
-                    address,
-                    center: true,
-                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
-                  ),
+                MarkedAddress(
+                  address,
+                  center: true,
+                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+                ),
                 if (network != null) ...[
                   const SizedBox(height: 14),
                   Center(child: EBadge(network, tone: BadgeTone.warn)),

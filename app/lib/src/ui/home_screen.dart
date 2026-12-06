@@ -6,12 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_task.dart';
-import '../checkout_request.dart' show waitsForShop;
+import '../checkout_request.dart' show looksForRequesterPost;
 import '../contacts.dart' show contactNameFor, contactsProvider;
 import '../l10n.dart';
 import '../btlabs_onions.dart';
 import '../net/tor_net.dart';
 import '../phone_tor.dart';
+import '../presence/presence.dart' show Presence, presenceProvider;
 import '../tor_phone.dart';
 import '../providers.dart';
 import '../scan/incoming_link.dart';
@@ -50,9 +51,11 @@ import 'relay_down.dart' show RelayDownNotices;
 import 'mailbox_notices.dart' show MailboxNotices;
 import 'node_notices.dart' show NodeNotices;
 import '../settings_file/host_settings.dart' show appConfig;
+import '../errors.dart' show errorKind;
 import '../log.dart' show logInfo, logWarn;
 import '../payment_prefs.dart' show PaymentPrefs;
 import '../address_notice.dart';
+import '../secret_store_api.dart' show SecretStore;
 export '../address_notice.dart' show epic1AddressNoticeTag, onionNoticeTag;
 import '../advanced.dart' show NetworkMode;
 import 'adaptive.dart';
@@ -183,8 +186,9 @@ String paymentNotice(
     case ListenerEventKind.connected ||
         ListenerEventKind.disconnected ||
         ListenerEventKind.repeated ||
-        ListenerEventKind.stopped:
-      // Never a notice: the first three change the listener's state, not `ListenerState.last`;
+        ListenerEventKind.stopped ||
+        ListenerEventKind.paused:
+      // Never a notice: the first three and a pause change the listener's state, not `ListenerState.last`;
       // a repeat is only logged (providers.dart).
       return event.message;
   }
@@ -212,7 +216,8 @@ NoticeLevel paymentNoticeLevel(ListenerEventKind kind) => switch (kind) {
   ListenerEventKind.connected ||
   ListenerEventKind.disconnected ||
   ListenerEventKind.repeated ||
-  ListenerEventKind.stopped => NoticeLevel.info,
+  ListenerEventKind.stopped ||
+  ListenerEventKind.paused => NoticeLevel.info,
 };
 
 /// Whether home's figures are on screen while a refresh against the node runs: the background
@@ -235,10 +240,6 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
-    onResume: _resumed,
-    onPause: _paused,
-  );
   Timer? _timer;
   bool _tipBusy = false;
 
@@ -246,7 +247,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final BlockWatch _blockWatch = ref.read(blockWatchProvider);
 
   /// The tip check: every [tipCheckInterval], faster while the node is boosted (watch mode).
-  /// Off while the app is in the background.
+  /// Off while the app is not in front.
   late final PollDriver _tip = PollDriver(
     ref.read(sessionProvider)!.boosts,
     Poller.node,
@@ -260,9 +261,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _lifecycle;
     _startRefreshTimer();
     _tip.start();
+    // The refresh and the tip check run in front only: they stop when the app leaves and start
+    // again when presence has finished a return (lock check, network, delivery wake).
+    ref.listenManual(presenceProvider.select((p) => p.presence == Presence.front), (_, front) {
+      if (!front) _left();
+    });
+    ref.listenManual(presenceProvider.select((p) => p.returned), (_, _) => _returned());
     // Each list read can start a boost: a new payment, a step, a block.
     ref.listenManual(homeProvider, (previous, next) {
       final data = next.value;
@@ -296,6 +302,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       unawaited(_offerAddressNotice());
       _noteStaleOpen();
     });
+    // A notice held for the tour comes when it closes: the first run after a restore opens it.
+    ref.listenManual(phoneTourProvider.select((t) => t.open), (was, open) {
+      if (was == true && !open) unawaited(_offerAddressNotice());
+    });
   }
 
   /// A wallet not opened for a while says so, once per open (`stale_open.dart`).
@@ -312,11 +322,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// (address_notice.dart), the epic1 address first: once, also when closed without its action.
   /// Not during the tour and never over another notice: it waits until that one closes.
   Future<void> _offerAddressNotice() async {
-    if (!mounted || ref.read(phoneTourProvider).open) return;
+    if (!mounted || ref.read(phoneTourProvider).open || _addressNoticeOffered) return;
     final config = ref.read(walletConfigProvider);
     if (config == null) return;
     final store = ref.read(secretStoreProvider);
     final chain = config.chain.name;
+    if (await restoreNoticeDue(store, chain: chain, walletId: config.walletId)) {
+      if (mounted && !_addressNoticeOffered) await _offerRestoreNotice(store, chain, config.walletId);
+      return;
+    }
     AddressNotice? due;
     for (final n in AddressNotice.values) {
       if (!await addressNoticeDue(store, n, chain: chain, walletId: config.walletId)) continue;
@@ -328,7 +342,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       due = n;
       break;
     }
-    if (due == null || !mounted) return;
+    if (due == null || !mounted || _addressNoticeOffered) return;
+    _addressNoticeOffered = true;
     try {
       await markAddressNoticeSeen(store, due, chain: chain, walletId: config.walletId);
     } on Object catch (e) {
@@ -337,6 +352,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
     // Home's slot pages through the notices that stay: it shows beside any other.
     if (mounted) _showAddressNotice(due);
+  }
+
+  /// Whether this opening offered an address notice: one per opening, also when the tour's end
+  /// asks again.
+  bool _addressNoticeOffered = false;
+
+  /// After a restore from the phrase, once: the Legacy Epicbox address may differ from the one
+  /// saved elsewhere (an exchange). Nothing while Legacy Epicbox is off.
+  Future<void> _offerRestoreNotice(SecretStore store, String chain, String? walletId) async {
+    _addressNoticeOffered = true;
+    final prefs = await ref.read(appSettingsProvider.future).then<PaymentPrefs?>((s) => s.payments, onError: (Object _) => null);
+    try {
+      await markRestoreNoticeSeen(store, chain: chain, walletId: walletId);
+    } on Object catch (e) {
+      logWarn('home', 'restore notice marker not saved: ${e.runtimeType}');
+      return;
+    }
+    if (!(prefs?.epicbox ?? true)) {
+      logInfo('home', 'restore notice skipped: Legacy Epicbox is off');
+      return;
+    }
+    if (!mounted) return;
+    final l = context.l10n;
+    ref.read(noticeProvider.notifier).show(
+      l.deskRestoreAddrText,
+      level: NoticeLevel.info,
+      persistent: true,
+      tag: restoreAddressNoticeTag,
+      link: NoticeAction(l.deskRestoreAddrLink, () => ref.read(shellFlowProvider.notifier).open(ShellFlow.receive)),
+      event: true,
+    );
   }
 
   void _showAddressNotice(AddressNotice due) {
@@ -370,48 +416,56 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _timer?.cancel();
     _tip.stop();
     _blockWatch.endBoosts();
-    _lifecycle.dispose();
     super.dispose();
   }
 
-  Future<void> _refresh() async {
+  /// [wake] asks the delivery loop to look now; a return leaves that to presence, which wakes
+  /// it once.
+  Future<void> _refresh({bool wake = true}) async {
     ref.invalidate(nodeTipProvider);
     final mail = ref.read(pairingApiProvider);
-    if (mail.supported) unawaited(mail.deliveryWake());
+    if (wake && mail.supported) unawaited(mail.deliveryWake());
     try {
       await ref.read(homeProvider.notifier).reload();
-    } catch (_) {
+    } catch (error) {
       // The error line shows it.
+      logWarn('home', 'refresh failed: ${errorKind(error)}');
     }
   }
 
-  /// Refreshes unless the app is in the background, or a refresh or scan is already running.
+  /// Refreshes unless the app is not in front, or a refresh or scan is already running.
   /// Also under another screen: Outputs and the transaction details show the same figures, and
   /// they stood still while the header kept saying Synced.
-  void _autoRefresh() {
-    if (!mounted) return;
-    final life = WidgetsBinding.instance.lifecycleState;
-    if (life != null && life != AppLifecycleState.resumed) return;
+  void _autoRefresh({bool wake = true}) {
+    if (!mounted || !_inFront) return;
     if (_syncing(ref.read(homeProvider)) || ref.read(scanProvider).running) {
       return;
     }
     // The minute's timer counts from this refresh: after a block's refresh it only covers a
     // node that is stuck or does not answer.
     _startRefreshTimer();
-    _refresh();
+    _refresh(wake: wake);
   }
+
+  bool get _inFront => ref.read(presenceProvider).presence == Presence.front;
 
   void _startRefreshTimer() {
     _timer?.cancel();
     _timer = Timer.periodic(autoRefreshInterval, (_) => _autoRefresh());
   }
 
-  void _resumed() {
+  void _returned() {
+    if (!mounted) return;
     _tip.start();
-    _autoRefresh();
+    _startRefreshTimer();
+    _autoRefresh(wake: false);
   }
 
-  void _paused() => _tip.stop();
+  void _left() {
+    _timer?.cancel();
+    _timer = null;
+    _tip.stop();
+  }
 
   /// Asks the node for its tip and refreshes when it is past the height home counts
   /// confirmations at: each block moves a payment's Confirming n/6 (the wallet's count). Skipped when a refresh
@@ -419,9 +473,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   /// longer. A node that answers again after failing has the payments it refused posted again
   /// at once.
   Future<bool> _checkTip() async {
-    if (!mounted || _tipBusy) return true;
-    final life = WidgetsBinding.instance.lifecycleState;
-    if (life != null && life != AppLifecycleState.resumed) return true;
+    if (!mounted || _tipBusy || !_inFront) return true;
     final home = ref.read(homeProvider);
     final shown = home.value?.summary.lastConfirmedHeight;
     if (shown == null || shown == BigInt.zero || _syncing(home) || ref.read(scanProvider).running) {
@@ -432,19 +484,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final tip = await ref.refresh(nodeTipProvider.future);
       if (!mounted) return true;
       final back = _tip.failures >= 2;
-      if (back) ref.read(stallRetryProvider).nodeBack();
       if (tip.height > shown || back) {
         _autoRefresh();
-      } else if (home.value?.transactions.any(waitsForShop) ?? false) {
-        // A shop finalizes and posts the payment: the refresh looks for it in the node's pool.
+      } else if (home.value?.transactions.any((t) => looksForRequesterPost(t, ref.read(clockProvider)())) ?? false) {
+        // The requester (a shop, a contact, a person) finalizes and posts an invoice payment:
+        // the refresh looks for it in the node's pool, for a while after paying.
         _autoRefresh();
       } else if (home.value?.transactions.any((t) => postingNow(t, ref.read(clockProvider)(), ref.read(blockWatchProvider))) ?? false) {
         // Being posted: read the list again, so "Not on the network" does not wait for a block.
         unawaited(ref.read(homeProvider.notifier).relist());
       }
       return true;
-    } catch (_) {
+    } catch (error) {
       // The status line shows a node that does not answer; the minute's refresh still runs.
+      logInfo('home', 'tip check failed: ${errorKind(error)}');
       return false;
     } finally {
       _tipBusy = false;
@@ -524,8 +577,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         tx = data.transactions
             .where((t) => slateId != null ? t.slateId == slateId : t.id == txId)
             .firstOrNull;
-      } catch (_) {
+      } catch (error) {
         // Word it without the transaction.
+        logInfo('home', 'list not read for a notice: ${errorKind(error)}');
       }
     }
     if (!mounted) return;

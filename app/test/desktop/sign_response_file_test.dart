@@ -30,6 +30,9 @@ class _Wallet extends MockDeskWallet {
   bool notSent = false;
   bool repeated = false;
 
+  /// What the next finalize gives back in place of the mock's payment (a send still posting).
+  Tx? finalizedTx;
+
   @override
   Future<ReceivedFile> receiveFile(String fileName) async {
     received.add(fileName);
@@ -47,6 +50,7 @@ class _Wallet extends MockDeskWallet {
   Future<Tx> finalizeFile(String fileName) {
     finalized.add(fileName);
     if (notSent) throw DeskError.l10n((l) => l.slateRefusedNotSent, fileRefusalNamed: true);
+    if (finalizedTx case final tx?) return Future.value(tx);
     return super.finalizeFile(fileName);
   }
 
@@ -153,6 +157,30 @@ void main() {
     expect(find.text(_l.deskTfAlreadyPosted), findsWidgets);
     expect(find.text(_l.deskFinPosted), findsNothing);
     expect(find.text(_l.deskFinPostedBeforeText), findsOneWidget);
+    expect(find.text(_l.deskFinPostedText), findsNothing);
+  });
+
+  testWidgets('a finalized send the node has not accepted yet reads Posting, never Payment posted', (tester) async {
+    final path = write('payment.tx.response', _response);
+    await _open(tester, file: path);
+    _wallet.finalizedTx = Tx(
+      id: 38,
+      slateId: '0436430c-2b02-624c-2032-570501212b00',
+      direction: TxDirection.sent,
+      state: TxState.posted,
+      method: TxMethod.file,
+      amount: 100000000,
+      fee: 600000,
+      created: DateTime(2026, 11, 20),
+      counterparty: '',
+      posting: true,
+    );
+    await tester.tap(find.text(_l.deskFinChooseFile));
+    await _real(tester, 9);
+    expect(_wallet.finalized, [path]);
+    expect(find.text(_l.deskFinPosting), findsWidgets, reason: 'the toast and the result title');
+    expect(find.text(_l.deskFinPostingText), findsOneWidget);
+    expect(find.text(_l.deskFinPosted), findsNothing);
     expect(find.text(_l.deskFinPostedText), findsNothing);
   });
 

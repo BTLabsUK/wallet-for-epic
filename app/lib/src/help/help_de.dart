@@ -35,6 +35,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       : '**Mit Phrase wiederherstellen** (auf dem ersten Bildschirm, unter Entsperren › Wallet hinzufügen oder unter [[Einstellungen › Wallets|Settings › Wallets]])';
   final recheckPlace = phone ? '[[Einstellungen › Diese Wallet › Guthaben neu prüfen|Settings › This wallet › Recheck balance]]' : '[[Einstellungen › Wallet › Guthaben neu prüfen|Settings › Wallet › Recheck balance]]';
   final payPlace = '[[Einstellungen › Transaktionen|Settings › Transactions]]';
+  final sendPlace = phone ? '[[Einstellungen › Zahlungen|Settings › Payments]]' : '[[Einstellungen › Transaktionen › Senden|Settings › Transactions › Sending]]';
   final filesPlace = '[[Einstellungen › Dateien & Protokolle|Settings › Files & logs]]';
   final phrasePlace = phone ? '[[Einstellungen › Sicherheit › Wiederherstellungsphrase sichern|Settings › Security › Back up recovery phrase]]' : '[[Einstellungen › Sicherheit › Wiederherstellungsphrase|Settings › Security › Recovery phrase]]';
   return <HelpTopic>[
@@ -144,7 +145,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
         HelpBlock.ul([
           '${phone ? '**Zahlungsmethoden.**' : '**Methoden.**'} Je ein Schalter. **Alte Epicbox-Adresse** ist standardmäßig an; ist sie aus, liest die Wallet keine alten Epicbox-Adressen mehr und sendet nicht mehr an sie, und Empfangen blendet diese Adresse aus (Zahlungen an sie warten auf dem Server). Kontakte, verknüpfte Geräte, epic1-Links und Kopplung nutzen Postfächer und funktionieren weiter. ${tor ? "**Link · HTTP** (an Web-Adressen), **Link · Tor** (an .onion-Adressen und mit einer Tor-Adresse ${phone ? 'dieses Geräts' : 'dieses Computers'}, unter der Sie bezahlt werden) und ${phone ? '**Direkt · QR-Zahlung** und ' : ''}**Direkt · Dateiübertragung**" : "**Link · HTTP** (an Web-Adressen)${phone ? ', **Direkt · QR-Zahlung**' : ''} und **Direkt · Dateiübertragung**"} brauchen keinen Epicbox-Server. Eine Methode, die aus ist, erscheint nicht bei Senden und Empfangen.${phone ? ' Auf einem Smartphone oder Tablet hat **Link · HTTP** keinen Schalter: es sendet nur, an jede eingefügte http(s)-Adresse.' : ''}',
           if (phone) '**Standardmethode.** Die Methode, mit der sich der Bildschirm Senden öffnet; auf Senden lässt sich eine andere wählen.' else '**Standardmethode**, unter **Senden**: die Methode, mit der sich der Bildschirm Senden öffnet; auf Senden lässt sich eine andere wählen.',
-          if (phone) '**Zahlungsvorgaben.** Welche Outputs eine Zahlung verbraucht, Kleinste oder Alle, und ob ihr Wechselgeld aufgeteilt wird. Sie erscheinen nur, solange **Zahlungsoptionen** unter Erweitert an ist.' else '**Strategie für Zahlungen** und **Wechselgeld aufteilen**, unter **Senden**: welche Outputs eine Zahlung verbraucht, Kleinste oder Alle, und ob ihr Wechselgeld aufgeteilt wird. Sie erscheinen, solange **Zahlungsoptionen** unter Erweitert an ist.',
+          if (phone) '**Zahlungsvorgaben.** Welche Outputs eine Zahlung verbraucht, Kleinste oder Alle, ob ihr Wechselgeld aufgeteilt wird und wie Zahlungen übertragen werden. Sie erscheinen nur, solange **Zahlungsoptionen** unter Erweitert an ist.' else '**Strategie für Zahlungen**, **Wechselgeld aufteilen** und **Zahlungen übertragen**, unter **Senden**: welche Outputs eine Zahlung verbraucht, Kleinste oder Alle, ob ihr Wechselgeld aufgeteilt wird und wie Zahlungen übertragen werden. Sie erscheinen, solange **Zahlungsoptionen** unter Erweitert an ist.',
         ]),
       ],
       id: HelpId.methods,
@@ -220,9 +221,23 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       [
         const HelpBlock.p('**Kleinste** sortiert die verfügbaren Outputs nach Wert und nimmt die kleinsten, bis Betrag und Gebühr gedeckt sind. Nur diese sind gesperrt, solange die Zahlung bestätigt wird; der Rest kann sofort gesendet werden.'),
         HelpBlock.p('**Alle** verbraucht jeden verfügbaren Output und gibt einen einzigen Wechselgeld-Output zurück. Alles ist bis zur $confirmations. Bestätigung gesperrt, die Wallet hat danach weniger, größere Outputs, und die Gebühr ist etwas höher, weil jeder Input kostet. Wird das ganze Guthaben gesendet, gilt immer Alle.'),
-        HelpBlock.p('Die Standardeinstellung legen Sie unter $payPlace fest, mit eingeschalteten Zahlungsoptionen unter Erweitert.'),
+        HelpBlock.p('Die Standardeinstellung legen Sie unter $sendPlace fest, mit eingeschalteten Zahlungsoptionen unter Erweitert.'),
       ],
       id: HelpId.strategy,
+    ),
+    HelpTopic(
+      'how',
+      'Wie eine Zahlung ins Netzwerk gelangt',
+      'Eine Zahlung wird standardmäßig erst leise weitergegeben oder sofort an jeden Node gemeldet.',
+      [
+        const HelpBlock.p('Ist eine Zahlung fertig, überträgt die Wallet sie: Sie gibt die Zahlung an ihren Node, und der Node reicht sie weiter, bis jeder Node sie hat. Miner nehmen sie dann in einen Block auf.'),
+        const HelpBlock.p('**Erst leise** (die Standardeinstellung) reicht die Zahlung eine Weile von einem Node zum nächsten. Jeder Node gibt sie nur an einen anderen Node weiter. Dann meldet einer von ihnen sie an jeden Node. Für den Rest des Netzwerks scheint die Zahlung bei diesem Node zu beginnen, und der Node, von dem sie kam, bleibt verborgen. Es kann bis zu etwa drei Minuten länger dauern, bis das Netzwerk die Zahlung führt.'),
+        const HelpBlock.p('**Sofort** meldet die Zahlung gleich an jeden Node. Das Netzwerk führt sie früher. Der Node, bei dem sie begann, ist leichter zu erkennen.'),
+        HelpBlock.p('So oder so sind Zahlung, Betrag und Gebühr gleich, und sie wird auf dieselbe Weise bestätigt. Die Einstellung gilt für Zahlungen, die diese Wallet überträgt: Zahlungen, die sie sendet, und von ihr ausgestellte Rechnungen, die bezahlt wurden. Sie gilt für Zahlungen, die ab jetzt übertragen werden. Sie wird unter $sendPlace festgelegt, mit eingeschalteten Zahlungsoptionen unter Erweitert.'),
+        const HelpBlock.h('Für Fortgeschrittene', anchor: HelpAnchor.advanced),
+        const HelpBlock.p('Erst leise ist die Stem-Phase von Dandelion: Der Node leitet die Transaktion jeweils an einen Peer weiter, und nach einigen Hops oder wenn ein Timer abläuft, macht ein Node den Fluff: Er überträgt sie an alle seine Peers. Sofort überspringt die Stem-Phase und überträgt die Transaktion mit gesetztem Fluff.'),
+      ],
+      id: HelpId.posting,
     ),
     HelpTopic(
       'how',
@@ -456,9 +471,9 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
           '**Outputs**: ${phone ? 'die Seite' : 'der Tab'} Outputs mit den Coins, aus denen das Guthaben besteht, und was sich damit tun lässt.',
           '**Technische Details**: Slate-ID, Kernel, Commitments und Blockhöhe bei ${phone ? 'den Details einer Zahlung' : 'einer Transaktion'}. Ohne den Schalter zeigt der Link **Mehr** an einer Transaktion sie einmalig.',
           if (phone)
-            '**Zahlungsoptionen**: Strategie und Wechselgeld aufteilen, unter $payPlace: welche Outputs eine Zahlung verbraucht und ob ihr Wechselgeld aufgeteilt wird.'
+            '**Zahlungsoptionen**: Strategie, Wechselgeld aufteilen und Zahlungen übertragen, unter $sendPlace: welche Outputs eine Zahlung verbraucht, ob ihr Wechselgeld aufgeteilt wird und wie sie übertragen wird.'
           else
-            '**Zahlungsoptionen**: ein ausklappbarer Bereich in „Senden“, in dem eine Zahlung „Kleinste“ oder „Alle“ wählt und ob das Wechselgeld aufgeteilt wird.',
+            '**Zahlungsoptionen**: ein ausklappbarer Bereich in „Senden“, in dem eine Zahlung „Kleinste“ oder „Alle“ wählt und ob das Wechselgeld aufgeteilt wird. Unter $sendPlace zeigt er die Vorgaben für beides und **Zahlungen übertragen**.',
           '**Server-Details**: Hosts, Latenz, Version und Blockhöhe in den Listen für Node und Epicbox und auf der Statuskarte.',
           if (phone)
             '**Ab einer Höhe neu prüfen**: lässt „Guthaben neu prüfen“ bei einer Blockhöhe oder einem Datum beginnen statt beim ersten Block. Beim Wiederherstellen steht die Wahl immer offen.'
@@ -532,12 +547,12 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       'Eine Zahlung stornieren',
       'Wann Stornieren sicher ist, wann nicht, und was mit den Coins geschieht.',
       [
-        const HelpBlock.p('Stornieren stoppt eine Zahlung, die noch nicht ausgeführt wurde. Ob es sicher ist, hängt von einer Sache ab: ob die andere Seite schon alles hat, um die Zahlung abzuschließen. Wenn nicht, ist Stornieren sicher: Die Zahlung kann ohne diese Wallet nicht ausgeführt werden, und Stornieren ist kostenlos. Wenn doch, könnte die andere Seite die Zahlung noch abschließen, und die Wallet bietet zwei Wege zu stornieren.'),
-        const HelpBlock.h('Coins zurückholen oder freigeben', anchor: HelpAnchor.twoWays),
-        const HelpBlock.p('**Coins zurückholen** schickt die Coins zuerst an diese Wallet zurück, gegen die normale Netzwerkgebühr; danach kann die alte Zahlung nie mehr ausgeführt werden. **Coins freigeben** ist kostenlos und verschiebt nichts: Die Coins sind wieder verfügbar, und die Zahlung bleibt, wie sie ist. Schließt die andere Seite sie doch noch ab, erscheint sie als bezahlt; wenn nicht, passiert nichts.'),
+        const HelpBlock.p('Stornieren stoppt eine Zahlung, die noch nicht ausgeführt wurde. Ob es sicher ist, hängt von einer Sache ab: ob die andere Seite schon alles hat, um die Zahlung abzuschließen. Wenn nicht, ist Stornieren sicher: Die Zahlung kann ohne diese Wallet nicht ausgeführt werden, und Stornieren ist kostenlos. Wenn doch, könnte die andere Seite die Zahlung noch abschließen, und Stornieren heißt dann, die Coins an diese Wallet zurückzuholen.'),
+        const HelpBlock.h('Coins zurückholen', anchor: HelpAnchor.recover),
+        const HelpBlock.p('**Coins zurückholen** schickt die Coins der Zahlung gegen die normale Netzwerkgebühr an diese Wallet zurück. Sobald das Netzwerk das bestätigt, kann die alte Zahlung nie mehr ausgeführt werden. Bis dahin könnte die andere Seite die Zahlung noch abschließen; dann erscheint sie als bezahlt.'),
         const HelpBlock.h('Senden', anchor: HelpAnchor.sending),
         const HelpBlock.p('Eine von dieser Wallet gesendete Zahlung wartet zuerst auf die Antwort der anderen Seite. Solange sie wartet, ist Stornieren sicher: Ohne diese Wallet kann nichts ausgeführt werden, und die Coins sind sofort wieder frei. Keine Gebühr. Die andere Wallet zeigt die Zahlung vielleicht noch als wartend, kann sie aber nicht abschließen.'),
-        HelpBlock.p('Sobald die Antwort da ist, schließt diese Wallet die Zahlung ab und überträgt sie in einem Schritt. Eine Zahlung, die das Netzwerk erreicht hat, lässt sich nicht stornieren, rückgängig machen oder erstatten; nur der Empfänger kann sie zurückzahlen. Nimmt das Netzwerk sie nicht an, ist die Zahlung trotzdem vollständig und könnte später noch ausgeführt werden. ${phone ? 'Nach etwa einem Tag bietet die Wallet „Coins zurückholen“ an: Damit gehen die Coins gegen die normale Netzwerkgebühr an diese Wallet zurück.' : 'Die Wallet bietet an, sie erneut zu übertragen oder zu stornieren. Dieses Stornieren prüft zuerst das Netzwerk und lehnt ab, wenn das Netzwerk die Zahlung schon hat. Sonst bietet es dieselben zwei Wege: Coins zurückholen schickt die Coins gegen die normale Netzwerkgebühr an diese Wallet zurück; Coins freigeben ist kostenlos.'}'),
+        HelpBlock.p('Sobald die Antwort da ist, schließt diese Wallet die Zahlung ab und überträgt sie in einem Schritt. Eine Zahlung, die das Netzwerk erreicht hat, lässt sich nicht stornieren, rückgängig machen oder erstatten; nur der Empfänger kann sie zurückzahlen. Nimmt das Netzwerk sie nicht an, ist die Zahlung trotzdem vollständig und könnte später noch ausgeführt werden. ${phone ? 'Nach etwa einem Tag bietet die Wallet „Coins zurückholen“ an: Damit gehen die Coins gegen die normale Netzwerkgebühr an diese Wallet zurück.' : 'Die Wallet bietet an, sie erneut zu übertragen oder zu stornieren. Dieses Stornieren prüft zuerst das Netzwerk und lehnt ab, wenn das Netzwerk die Zahlung schon hat. Sonst bietet es „Coins zurückholen“ an: Damit gehen die Coins gegen die normale Netzwerkgebühr an diese Wallet zurück.'}'),
         const HelpBlock.p('Eine Zahlung, die niemand beantwortet, storniert sich nach etwa 7 Tagen (10.080 Blöcken) von selbst, und die Coins sind wieder frei. Das gilt für Epicbox-, Link- und Direkt-Zahlungen gleichermaßen: Stornieren ist sicher, bis die Antwort der anderen Seite in dieser Wallet ist.'),
         HelpBlock.p('**Eine Zahlung scheint festzuhängen.** Meist ist die andere Wallet offline. Warten Sie, oder stornieren Sie die Zahlung unter $cancelPlace und senden Sie sie neu. Eine stornierte Zahlung kann später nicht mehr ausgeführt werden.'),
         const HelpBlock.h('Empfangen', anchor: HelpAnchor.receiving),
@@ -545,7 +560,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
         const HelpBlock.p('Danach räumt Stornieren eine Zahlung ab, die der Absender nie übertragen hat. Es ist nicht sicher: Die Wallet prüft zuerst das Netzwerk und lehnt ab, wenn die Zahlung schon dort ist. Eine stornierte Zahlung bleibt im Blick. Überträgt der Absender sie später doch, kommt sie trotzdem an und erscheint als empfangen.'),
         const HelpBlock.h('Rechnungen', anchor: HelpAnchor.requests),
         const HelpBlock.p('Eine von dieser Wallet gesendete Rechnung hält keine Coins, bis sie bezahlt ist. Bis dahin lässt sie sich jederzeit zurückziehen: Der Zahler kann sie dann nicht mehr bezahlen, und keine Coins bewegen sich. Eine Rechnung, die niemand bezahlt, läuft nach 24 Stunden ab. Eine als QR-Code gezeigte Rechnung kann einmal bezahlt werden; ein zweiter Scan wird abgelehnt, es wird also nichts doppelt bezahlt.'),
-        const HelpBlock.p('Eine von dieser Wallet bezahlte Rechnung ist umgekehrt: Die andere Seite hat schon alles, um die Zahlung abzuschließen. Stornieren erscheint, wenn die Zeit der Rechnung abläuft, etwa einen Tag nach dem Bezahlen, oder früher, wenn die andere Seite sie zurückzieht. Es bietet dieselben zwei Wege: Coins zurückholen schickt die Coins gegen die normale Netzwerkgebühr an diese Wallet zurück, damit die alte Zahlung nicht mehr ausgeführt werden kann; Coins freigeben ist kostenlos und überlässt sie der anderen Seite. Lassen sich die Coins nicht sofort zurückschicken, versucht es die Wallet erneut, solange sie geöffnet ist. Bis dahin könnte die andere Seite die Zahlung noch abschließen, und dann erscheint sie als bezahlt.'),
+        const HelpBlock.p('Eine von dieser Wallet bezahlte Rechnung ist umgekehrt: Die andere Seite hat schon alles, um die Zahlung abzuschließen. Stornieren erscheint, wenn die Zeit der Rechnung abläuft, etwa einen Tag nach dem Bezahlen, oder früher, wenn die andere Seite sie zurückzieht. Stornieren heißt hier „Coins zurückholen“: Die Coins gehen gegen die normale Netzwerkgebühr an diese Wallet zurück, damit die alte Zahlung nicht mehr ausgeführt werden kann. Antwortet das Netzwerk nicht, versucht es die Wallet erneut, solange sie geöffnet ist; lehnt das Netzwerk es ab, lässt sich „Coins zurückholen“ erneut versuchen. Bis dahin könnte die andere Seite die Zahlung noch abschließen, und dann erscheint sie als bezahlt.'),
       ],
       id: HelpId.cancel,
     ),

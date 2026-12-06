@@ -3,7 +3,10 @@
 // Payments (applies at once), the epic1 address as Receive's main code with its request link,
 // the link flow on Send beside the classic form, Sent, the stop that says epic1 is off for its
 // links, codes and files, and contacts paid through either.
+import 'dart:io' show File;
+
 import 'package:epic_wallet/src/amount.dart' show epicFor;
+import 'package:epic_wallet/src/btlabs_public.dart' show parseBundledCurrencies;
 import 'package:epic_wallet/src/connection_state.dart' show WalletStatusNotifier, walletStatusProvider;
 import 'package:epic_wallet/src/epic1.dart';
 import 'package:epic_wallet/src/l10n.dart';
@@ -12,6 +15,8 @@ import 'package:epic_wallet/src/network.dart' show EpicboxRelay;
 import 'package:epic_wallet/src/payment_prefs.dart';
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
+import 'package:epic_wallet/src/rates/rates_models.dart' show CurrencyCatalog;
+import 'package:epic_wallet/src/rates/rates_providers.dart' show CurrencyCatalogNotifier, currencyCatalogProvider;
 import 'package:epic_wallet/src/settings.dart' show appSettingsProvider;
 import 'package:epic_wallet/src/relay_directory.dart';
 import 'package:epic_wallet/src/relay_switch_providers.dart';
@@ -28,6 +33,7 @@ import 'package:epic_wallet/src/ui/epic1/epic1_settings.dart';
 import 'package:epic_wallet/src/ui/in_person/in_person_entry.dart' show openScannedInPerson;
 import 'package:epic_wallet/src/ui/in_person/in_person_screens.dart' show InPersonFormScreen;
 import 'package:epic_wallet/src/ui/kit/kit_button.dart' show KitButton;
+import 'package:epic_wallet/src/ui/kit/kit_copy.dart' show KitCopyButton;
 import 'package:epic_wallet/src/ui/kit/kit_row.dart' show KitSwitch;
 import 'package:epic_wallet/src/ui/mailboxes_sheet.dart';
 import 'package:epic_wallet/src/ui/receive_other.dart' show ReceiveInPersonPage, receiveOtherCodeRowKey;
@@ -102,6 +108,12 @@ class _Price implements PriceSource {
   Future<double?> price(String currency) async => value;
 }
 
+/// The bundled currency list, read from the file: JPY with no decimals, as the app has it.
+class _Catalog extends CurrencyCatalogNotifier {
+  @override
+  Future<CurrencyCatalog> build() async => parseBundledCurrencies(File('assets/currencies/currencies.json').readAsStringSync())!;
+}
+
 class _NoRelays implements RelayDirectory {
   @override
   Future<List<RelayStatus>> relays(String chain) async => const [];
@@ -154,9 +166,11 @@ Future<ProviderContainer> _pump(
   PaymentPrefs? payments,
   String? receiveCode,
   double? price,
+  String? currency,
   List<Override> extra = const [],
 }) async {
   final store = sendPinStore()..values['app.network'] = 'mainnet';
+  if (currency != null) store.values['app.fiat'] = currency;
   if (receiveCode != null) store.values['app.receive_code'] = receiveCode;
   if (!epic1) store.values['app.payment_prefs'] = PaymentPrefs.defaults.copyWith(epic1: false).encode();
   if (payments != null) store.values['app.payment_prefs'] = payments.encode();
@@ -286,7 +300,14 @@ void main() {
   group('Receive', () {
     const receive = SlotScaffold(body: ReceiveView());
 
-    String shownLink(WidgetTester tester) => tester.widget<ReceiveAddressBlock>(find.byType(ReceiveAddressBlock)).link!;
+    ReceiveAddressBlock block(WidgetTester tester) => tester.widget<ReceiveAddressBlock>(find.byType(ReceiveAddressBlock));
+
+    /// The request link Copy link and Share act on; null while they act on the bare address.
+    String? shownLink(WidgetTester tester) => block(tester).link;
+
+    /// What the Copy button under the address copies, and its label.
+    String copied(WidgetTester tester) => tester.widget<KitCopyButton>(_key(epic1CopyLinkKey)).text!() as String;
+    String copyLabel(WidgetTester tester) => tester.widget<KitCopyButton>(_key(epic1CopyLinkKey)).label;
     String qr(WidgetTester tester) => tester.widget<ReceiveQr>(find.byType(ReceiveQr)).address;
 
     testWidgets('epic1 on: the epic1 address is the main code, the Legacy Epicbox address in one row under it', (tester) async {
@@ -302,12 +323,15 @@ void main() {
       expect(_key(epic1AskAmountKey), findsOneWidget);
       expect(_key(epic1RequestStripKey), findsNothing);
       expect(_key(epic1ListeningKey), findsOneWidget);
-      // The address block holds the bare address; its buttons act on the payment link, and the
-      // code draws the core's upper-case text of it.
-      final block = tester.widget<ReceiveAddressBlock>(find.byType(ReceiveAddressBlock));
-      expect(block.address, startsWith('epic1'));
-      expect(block.link, 'epic:${block.address}');
-      expect(qr(tester), block.link!.toUpperCase());
+      // The address block holds the bare address and its buttons act on it: no `epic:` is shown
+      // or copied. The code alone holds the link, as the core's upper-case text.
+      final shown = block(tester);
+      expect(shown.address, startsWith('epic1'));
+      expect(shown.link, isNull);
+      expect(copied(tester), shown.address);
+      expect(copyLabel(tester), _l.commonCopy);
+      expect(qr(tester), 'epic:${shown.address}'.toUpperCase());
+      expect(shown.qr, qr(tester));
       expect(session.epic1Fake.calls, contains('publicLink'));
       expect(session.epic1Fake.calls, isNot(contains('makeLink')));
       expect(find.text(_l.phoneRecvOtherLine), findsOneWidget);
@@ -316,7 +340,7 @@ void main() {
     testWidgets('Ask for an amount turns the link into a request link in place; reopening fills the sheet; Clear goes back', (tester) async {
       final session = _session();
       await _pump(tester, session, receive);
-      final payment = shownLink(tester);
+      final payment = 'epic:${block(tester).address}';
       await _tap(tester, _key(epic1AskAmountKey));
       // Nothing given: Make link waits.
       expect(tester.widget<KitButton>(_key(epic1MakeLinkKey)).onPressed, isNull);
@@ -325,7 +349,10 @@ void main() {
       await tester.pumpAndSettle();
       await _tap(tester, _key(epic1MakeLinkKey));
       expect(session.epic1Fake.calls, contains('makeLink'));
+      // A request is a link: only it carries the amount and the message.
       expect(shownLink(tester), '$payment?amount=200000000&message=Lunch');
+      expect(copied(tester), shownLink(tester));
+      expect(copyLabel(tester), _l.deskE1PhCopyLink);
       expect(qr(tester), shownLink(tester));
       expect(find.bySemanticsLabel(_l.deskRecvRequestQrLabel), findsOneWidget);
       final strip = _key(epic1RequestStripKey);
@@ -342,8 +369,25 @@ void main() {
 
       await _tap(tester, _key(epic1ClearRequestKey));
       expect(_key(epic1RequestStripKey), findsNothing);
-      expect(shownLink(tester), payment);
+      expect(shownLink(tester), isNull);
+      expect(copied(tester), block(tester).address);
       expect(find.bySemanticsLabel(_l.receiveEpic1QrLabel), findsOneWidget);
+    });
+
+    testWidgets('Share sends the bare address; with a request it sends the request link', (tester) async {
+      final container = await _pump(tester, _session(), receive);
+      // Text only, so no card is rendered here (receive_test.dart draws the card).
+      final files = container.read(slateFilesProvider) as FakeSlateFiles..canShare = false;
+      final address = block(tester).address;
+      await _tap(tester, _key(epic1ShareLinkKey));
+      expect(files.sharedTexts, [address]);
+
+      await _tap(tester, _key(epic1AskAmountKey));
+      await tester.enterText(_key(epic1AmountFieldKey), '2');
+      await tester.pumpAndSettle();
+      await _tap(tester, _key(epic1MakeLinkKey));
+      await _tap(tester, _key(epic1ShareLinkKey));
+      expect(files.sharedTexts, [address, 'epic:$address?amount=200000000']);
     });
 
     testWidgets('a message alone makes a request link that asks any amount', (tester) async {
@@ -370,18 +414,18 @@ void main() {
       expect(_key(epic1RequestStripKey), findsNothing);
     });
 
-    testWidgets('leaving Receive drops the request: a reopened Receive shows the payment link', (tester) async {
+    testWidgets('leaving Receive drops the request: a reopened Receive shows the address alone', (tester) async {
       final session = _session();
       await _pump(tester, session, receive);
-      final payment = shownLink(tester);
+      expect(shownLink(tester), isNull);
       await _tap(tester, _key(epic1AskAmountKey));
       await tester.enterText(_key(epic1AmountFieldKey), '1');
       await tester.pumpAndSettle();
       await _tap(tester, _key(epic1MakeLinkKey));
-      expect(shownLink(tester), isNot(payment));
+      expect(shownLink(tester), isNotNull);
       await tester.pumpWidget(const SizedBox());
       await _pump(tester, session, receive);
-      expect(shownLink(tester), payment);
+      expect(shownLink(tester), isNull);
       expect(_key(epic1RequestStripKey), findsNothing);
     });
 
@@ -636,6 +680,44 @@ void main() {
       await answerPin(tester, settle: false);
       await _frames(tester);
       expect(session.epic1Fake.paid.single.amount, BigInt.from(600000000));
+    });
+
+    testWidgets('epic1 on: in JPY the review field takes no decimal mark, as the keypad does, and pays the whole yen', (tester) async {
+      final session = _session();
+      await _pump(tester, session, send(), price: 100, currency: 'jpy', extra: [currencyCatalogProvider.overrideWith(_Catalog.new)]);
+      await tester.enterText(_key(sendRecipientFieldKey), _link);
+      await _frames(tester);
+      await _tapFrames(tester, find.text('JPY'));
+      TextField field() => tester.widget<TextField>(_key(epic1ReviewAmountKey));
+      // 2.5 EPIC at 100 yen: 250, no decimals; the keyboard has no decimal key.
+      expect(field().controller!.text, '250');
+      expect(field().keyboardType, const TextInputType.numberWithOptions());
+      await tester.enterText(_key(epic1ReviewAmountKey), '5');
+      for (final typed in ['5.', '5,', '5.5', '5,5']) {
+        await tester.enterText(_key(epic1ReviewAmountKey), typed);
+        await tester.pump();
+        expect(field().controller!.text, '5', reason: '$typed is refused');
+      }
+      await _frames(tester);
+      expect(find.textContaining('0.05'), findsWidgets, reason: 'the line under the field shows 5 yen in EPIC');
+      await _tapFrames(tester, _key(epic1SendButtonKey));
+      await answerPin(tester, settle: false);
+      await _frames(tester);
+      expect(session.epic1Fake.paid.single.amount, BigInt.from(5000000));
+    });
+
+    testWidgets('epic1 on: in USD the review field takes two decimals, no more', (tester) async {
+      final session = _session();
+      await _pump(tester, session, send(), price: 0.5, currency: 'usd', extra: [currencyCatalogProvider.overrideWith(_Catalog.new)]);
+      await tester.enterText(_key(sendRecipientFieldKey), _link);
+      await _frames(tester);
+      await _tapFrames(tester, find.text('USD'));
+      final field = tester.widget<TextField>(_key(epic1ReviewAmountKey));
+      expect(field.keyboardType, const TextInputType.numberWithOptions(decimal: true));
+      await tester.enterText(_key(epic1ReviewAmountKey), '3.25');
+      await tester.enterText(_key(epic1ReviewAmountKey), '3.255');
+      await tester.pump();
+      expect(field.controller!.text, '3.25');
     });
 
     for (final bare in ['epic1qlink0000000000000000000000000000', 'EPIC:EPIC1QLINK0000000000000000000000000000']) {

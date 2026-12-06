@@ -13,6 +13,7 @@ import '../../l10n/app_localizations.dart';
 import '../models.dart' show TxEntry;
 import '../ui/devices/device_parts.dart' show registerPhoneDeviceInviteHandler, unregisterPhoneDeviceInviteHandler;
 import '../network_gate.dart';
+import '../presence/presence.dart' show Presence, presenceProvider;
 import '../providers.dart';
 import '../settings.dart';
 import 'device_providers.dart';
@@ -64,15 +65,15 @@ final deviceServiceProvider = Provider<DeviceService?>((ref) {
   // the one notice handler ([walletNoticesProvider]).
   // Opened or unlocked: one read, then every 5 s while on screen.
   unawaited(service.load().then((_) => service.sync(DeviceSyncTrigger.unlock)));
-  service.setForeground(WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused);
+  service.setForeground(ref.read(presenceProvider).presence == Presence.front);
   return service;
 });
 
 /// The phone's device providers ([DeviceProviders.view] and the rest).
 final phoneDevices = DeviceProviders(deviceServiceProvider);
 
-/// Keeps the devices' runs in step with the app's life: a read on resume, the 5 s timer only
-/// while on screen. Holds no UI; the home shell puts it under its content.
+/// Keeps the devices' runs in step with presence: a read on each return, the 5 s timer only
+/// while in front. Holds no UI; the home shell puts it under its content.
 class DeviceLifecycle extends ConsumerStatefulWidget {
   const DeviceLifecycle({super.key, required this.child});
 
@@ -82,29 +83,27 @@ class DeviceLifecycle extends ConsumerStatefulWidget {
   ConsumerState<DeviceLifecycle> createState() => _DeviceLifecycleState();
 }
 
-class _DeviceLifecycleState extends ConsumerState<DeviceLifecycle> with WidgetsBindingObserver {
+class _DeviceLifecycleState extends ConsumerState<DeviceLifecycle> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
+    ref.listenManual(presenceProvider.select((p) => p.presence == Presence.front), (_, front) {
+      if (!front) ref.read(deviceServiceProvider)?.setForeground(false);
+    });
+    ref.listenManual(presenceProvider.select((p) => p.returned), (_, _) {
+      final service = ref.read(deviceServiceProvider);
+      if (service == null) return;
+      service.setForeground(true);
+      unawaited(service.sync(DeviceSyncTrigger.resume));
+    });
     // A device link opens Link a device only while Linked devices is on.
     ref.listenManual<bool>(linkedDevicesOnProvider, (_, on) => on ? registerPhoneDeviceInviteHandler() : unregisterPhoneDeviceInviteHandler(), fireImmediately: true);
   }
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     unregisterPhoneDeviceInviteHandler();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    final service = ref.read(deviceServiceProvider);
-    if (service == null) return;
-    final on = state == AppLifecycleState.resumed;
-    service.setForeground(on);
-    if (on) unawaited(service.sync(DeviceSyncTrigger.resume));
   }
 
   @override

@@ -2,13 +2,16 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:epic_wallet/src/settings_file/host_settings.dart' show hostSettings;
+import 'package:epic_wallet/src/rates/rates_client.dart' show fetchRatesFile;
+import 'package:epic_wallet/src/settings_file/host_settings.dart' show appConfig;
 import 'package:epic_wallet/src/net/http.dart';
 import 'package:epic_wallet/src/net/tor_net.dart';
 import 'package:epic_wallet/src/net/tor_switch.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/phone_tor.dart';
-import 'package:epic_wallet/src/price.dart';
+import 'package:epic_wallet/src/presence/app_parts.dart';
+import 'package:epic_wallet/src/presence/presence.dart';
+import 'package:epic_wallet/src/presence/presence_platform.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/advanced.dart' show NetworkMode;
 import 'package:epic_wallet/src/network_gate.dart';
@@ -22,6 +25,9 @@ import 'package:epic_wallet/src/tor_build.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/presence_fake.dart';
+import 'support/route_session.dart';
 
 const _bundle = TorBundle(binary: '/data/app/lib/arm64/libtor.so');
 
@@ -57,7 +63,8 @@ class _Harness {
         networkModeProvider.overrideWith((ref) => ref.watch(_modeSource)),
         walletConfigProvider.overrideWith(_Config.new),
         torBundleFinderProvider.overrideWithValue(() async => bundle),
-        networkChangesProvider.overrideWithValue(network.stream),
+        presencePlatformProvider.overrideWithValue(platform),
+        presencePartsProvider.overrideWith(appPresenceParts),
         phoneTorTimingProvider.overrideWithValue(
           PhoneTorTiming(
             backoff: backoff,
@@ -69,6 +76,7 @@ class _Harness {
         ),
       ],
     );
+    container.listen(presenceProvider, (_, _) {});
     container.listen(phoneTorProvider, (_, _) {}, fireImmediately: true);
   }
 
@@ -79,9 +87,17 @@ class _Harness {
     const Duration(milliseconds: 120),
   ];
   final store = MemorySecretStore();
-  final session = FakeWalletSession();
-  final network = StreamController<bool>.broadcast();
+  final session = RouteSession();
+  /// The phone's presence platform: the lifecycle reaches presence through the binding, and
+  /// the network through [networkBack] and [networkLost].
+  final platform = FakePresencePlatform();
   late final ProviderContainer container;
+  int _networks = 0;
+
+  /// Another network is up (presence refreshes tor after its settle time).
+  void networkBack() => platform.network('net-${++_networks}');
+
+  void networkLost() => platform.emit(const LinkEvent(Link.lost));
 
   PhoneTorState get state => container.read(phoneTorProvider);
   PhoneTor get tor => container.read(phoneTorProvider.notifier);
@@ -114,10 +130,7 @@ class _Harness {
   Future<void> settle([int ms = 30]) =>
       Future<void>.delayed(Duration(milliseconds: ms));
 
-  void dispose() {
-    container.dispose();
-    unawaited(network.close());
-  }
+  void dispose() => container.dispose();
 }
 
 void _lifecycle(List<AppLifecycleState> states) {
@@ -203,6 +216,16 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('the switch turned on has the wallet expect tor before the listener can start again', () async {
+    await h.unlock();
+    h.session.routeLog.clear();
+    await h.tor.setReceiving(true);
+    expect(h.session.routeLog, containsAllInOrder(['epicboxOverTor:true', 'expectTor', 'startTor']));
+    h.session.routeLog.clear();
+    await h.tor.setReceiving(false);
+    expect(h.session.routeLog, isNot(contains('expectTor')));
   });
 
   test('setReceiving persists per wallet and starts, then stops', () async {
@@ -369,14 +392,120 @@ void main() {
       expect(h.container.read(listenerProvider).connected, isTrue);
     });
 
-    test('a connected listener is left alone when the route changes', () async {
-      await openListener();
+    /// The group the listener last started in.
+    String lastGroup() => h.session.listenerVia.last.$1;
+
+    Future<void> connect() async {
       h.session.listenerEvents.add(connected);
       await h.settle();
+      expect(h.container.read(listenerProvider).connected, isTrue);
+    }
+
+    test('Tor on while the listener is connected: it starts again through tor, in pay', () async {
+      await openListener();
+      await connect();
+      expect(lastGroup(), 'main');
+      final starts = h.session.listenerStarts;
       await h.tor.setReceiving(true);
-      await tick(ends: false);
+      await tick();
+      expect(h.session.listenerStarts, starts + 1);
+      expect(lastGroup(), 'pay');
+      final log = h.session.routeLog;
+      expect(log.lastIndexOf('expectTor'), lessThan(log.lastIndexOf('listener')),
+          reason: 'the restart reads the route after tor is expected');
+      await connect();
+    });
+
+    test('Tor off while the listener is connected: it starts again directly, in main', () async {
+      await openListener();
+      await h.tor.setReceiving(true);
+      await tick();
+      await connect();
+      expect(lastGroup(), 'pay');
       final starts = h.session.listenerStarts;
       await h.tor.setReceiving(false);
+      await tick();
+      expect(h.session.epicboxOverTorValue, isFalse);
+      expect(h.session.listenerStarts, starts + 1);
+      expect(lastGroup(), 'main');
+      await connect();
+    });
+
+    test('Tor on while the stop after a send still runs: the listener starts again through tor, in pay', () async {
+      await openListener();
+      await h.tor.setReceiving(true);
+      await tick();
+      h.emit(TorEventKind.ready);
+      await h.until((s) => s.phase == PhoneTorPhase.ready);
+      await connect();
+      // Off during a send: tor stops once the send is done, and the switch goes on meanwhile.
+      final send = Completer<void>();
+      final sending = h.tor.whileSending(() => send.future);
+      await h.settle();
+      await h.tor.setReceiving(false);
+      await tick();
+      final gate = h.session.torStopGate = Completer<void>();
+      send.complete();
+      await h.until((s) => s.phase == PhoneTorPhase.off);
+      final stops = h.session.listenerStops;
+      final on = h.tor.setReceiving(true);
+      await h.settle(30);
+      // A restart while the stop still runs: the core ends the old listener before tor is back.
+      if (h.session.listenerStops > stops) {
+        h.session.listenerEvents.add(const ListenerEvent(kind: ListenerEventKind.stopped, message: ''));
+        await h.settle(60);
+      }
+      gate.complete();
+      await sending;
+      await on;
+      await tick();
+      expect(h.session.epicboxOverTorValue, isTrue);
+      expect(lastGroup(), 'pay');
+      final log = h.session.routeLog;
+      expect(log.lastIndexOf('expectTor'), lessThan(log.lastIndexOf('listener')),
+          reason: 'the restart reads the route after tor is expected');
+    });
+
+    for (final (name, event) in [
+      ('paused', const ListenerEvent(kind: ListenerEventKind.paused, message: '')),
+      ('stopped', const ListenerEvent(kind: ListenerEventKind.stopped, message: '')),
+    ]) {
+      test('a $name listener is not started again when the route changes', () async {
+        await openListener();
+        await connect();
+        h.session.listenerEvents.add(event);
+        await h.settle();
+        final starts = h.session.listenerStarts;
+        await h.tor.setReceiving(true);
+        await tick(ends: false);
+        await h.tor.setReceiving(false);
+        await tick(ends: false);
+        expect(h.session.listenerStarts, starts);
+      });
+    }
+
+    test('an offline listener (Node only) is not started again when the route changes', () async {
+      addTearDown(() => NetGate.set(NetworkMode.standard));
+      await openListener();
+      await connect();
+      h.container.read(_modeSource.notifier).set(NetworkMode.nodeOnly);
+      await drain();
+      expect(h.container.read(listenerProvider).offline, isTrue);
+      final starts = h.session.listenerStarts;
+      await h.tor.setReceiving(true);
+      await tick(ends: false);
+      await h.tor.setReceiving(false);
+      await tick(ends: false);
+      expect(h.session.listenerStarts, starts);
+    });
+
+    test('a route handed over again unchanged leaves a connected listener alone', () async {
+      await openListener();
+      await h.tor.setReceiving(true);
+      await tick();
+      await connect();
+      final starts = h.session.listenerStarts;
+      await h.tor.setReceiving(true);
       await tick(ends: false);
       expect(h.session.listenerStarts, starts);
       expect(h.container.read(listenerProvider).connected, isTrue);
@@ -605,7 +734,7 @@ void main() {
       onion: h.session.onion,
     );
     expect(h.container.read(torRenewalsProvider), 0);
-    h.network.add(true);
+    h.networkBack();
     await h.settle(100);
     expect(h.session.torRefreshes, [true]);
     expect(h.session.torStarts, hasLength(1));
@@ -623,7 +752,7 @@ void main() {
     await h.until((s) => s.phase == PhoneTorPhase.ready);
     expect(h.state.socksPort, 40001);
     h.session.torStatusValue = TorStatus(kind: TorStatusKind.ready, onion: h.session.onion, socksPort: 40002);
-    h.network.add(true);
+    h.networkBack();
     await h.until((s) => s.socksPort == 40002);
     expect(phoneTorSocks(h.state), const SocksProxy('127.0.0.1', 40002));
     expect(h.state.phase, PhoneTorPhase.ready);
@@ -636,12 +765,13 @@ void main() {
     h.emit(TorEventKind.failed, failure: TorFailure.network);
     h.emit(TorEventKind.stopped);
     await h.until((s) => s.phase == PhoneTorPhase.failed);
-    _lifecycle(const [AppLifecycleState.hidden, AppLifecycleState.inactive]);
-    // Not resumed yet; the network event alone does not run while in background.
-    h.network.add(true);
+    _lifecycle(const [AppLifecycleState.hidden]);
+    // Not visible yet; the network event alone does not run while in background.
+    h.networkBack();
     await h.settle(100);
     expect(h.session.torStarts, hasLength(1));
-    _lifecycle(const [AppLifecycleState.resumed]);
+    // Visible again (inactive) is the return; resumed adds nothing.
+    _lifecycle(const [AppLifecycleState.inactive, AppLifecycleState.resumed]);
     await h.until((s) => s.phase == PhoneTorPhase.starting);
     h.emit(TorEventKind.failed, failure: TorFailure.network);
     h.emit(TorEventKind.stopped);
@@ -649,7 +779,7 @@ void main() {
     // The backoff restart may come before the network's (on a busy machine): the network then
     // refreshes the tor being started, which LEPIC answers without an error.
     h.session.torStatusValue = const TorStatus(kind: TorStatusKind.starting);
-    h.network.add(true);
+    h.networkBack();
     await h.until((s) => s.phase == PhoneTorPhase.starting);
     expect(h.session.torStarts, hasLength(3));
   });
@@ -753,11 +883,11 @@ void main() {
       kind: TorStatusKind.ready,
       onion: h.session.onion,
     );
-    h.network.add(false);
+    h.networkLost();
     await h.settle(10);
     expect(h.session.torNetworkLosses, 1, reason: 'at once, not after the settle time');
     expect(h.session.torRefreshes, isEmpty);
-    h.network.add(true);
+    h.networkBack();
     await h.settle(100);
     expect(h.session.torRefreshes, [true]);
     expect(h.session.torNetworkLosses, 1);
@@ -766,7 +896,7 @@ void main() {
 
   test('network lost with Tor off asks nothing of tor', () async {
     await h.unlock();
-    h.network.add(false);
+    h.networkLost();
     await h.settle(10);
     expect(h.session.torNetworkLosses, 0);
   });
@@ -780,10 +910,10 @@ void main() {
       kind: TorStatusKind.ready,
       onion: h.session.onion,
     );
-    h.network
-      ..add(true)
-      ..add(false)
-      ..add(true);
+    h
+      ..networkBack()
+      ..networkLost()
+      ..networkBack();
     await h.settle(10);
     expect(h.session.torRefreshes, isEmpty);
     await h.settle(100);
@@ -882,14 +1012,14 @@ void main() {
       TorSwitch.on = false;
     });
 
-    // The app's own requests as the phone makes them: the update manifest and the price.
+    // The app's own requests as the phone makes them: the update manifest and the rates.
     Future<void> ask() async {
       try {
         await httpGet(Uri.parse('https://btlabs-epic.github.io/update.json'));
       } on NetError {
         // Waiting for tor: refused before anything is opened.
       }
-      await const TorAwarePriceSource().price('usd');
+      await fetchRatesFile(Uri.parse(appConfig.ratesLatest!), const Duration(seconds: 5), 1 << 16);
     }
 
     test('no request leaves before tor has connected, then they go through it', () async {
@@ -912,9 +1042,12 @@ void main() {
       await h.until((s) => s.canSend);
       expect(TorNet.mode, TorNetMode.tor);
       await ask();
-      // Through tor's SOCKS port, and the price from BT Labs' copy, never CoinGecko.
-      expect(recorder.opened.map((u) => u.host), isNot(contains(Uri.parse(hostSettings.priceSource!).host)));
-      expect(recorder.opened, isNotEmpty);
+      // Only the two asks above are made (the rates from the configured address, no other price
+      // host), through tor's SOCKS port.
+      expect(
+        recorder.opened.map((u) => u.toString()).toSet(),
+        {'https://btlabs-epic.github.io/update.json', appConfig.ratesLatest!},
+      );
     });
 
     test('saved off: direct from launch and after unlock', () async {
@@ -924,7 +1057,7 @@ void main() {
       await h.unlock();
       expect(TorNet.mode, TorNetMode.direct);
       await ask();
-      expect(recorder.opened.map((u) => u.host), contains(Uri.parse(hostSettings.priceSource!).host));
+      expect(recorder.opened.map((u) => u.host), contains(Uri.parse(appConfig.ratesLatest!).host));
     });
 
     test('on for any network counts', () async {

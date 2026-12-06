@@ -72,8 +72,8 @@ class DeskStore {
 
   Future<void> saveTorSwitch(bool on) => writeJson(torSwitchKey, {'on': on});
 
-  /// The Outputs choices of the wallet with registry [walletId] (strategy, SmartOutputs);
-  /// [OutputPrefs]' defaults unless set. The first wallet (null) has [outputsKey].
+  /// The send defaults of the wallet with registry [walletId] (strategy, SmartOutputs, post
+  /// way); [OutputPrefs]' defaults unless set. `postWay` came in 26.12: absent is the default. The first wallet (null) has [outputsKey].
   static const outputsKey = 'desk.outputs';
   static String outputsKeyOf(String? walletId) => walletId == null ? outputsKey : '$outputsKey.$walletId';
 
@@ -83,11 +83,19 @@ class DeskStore {
     if (j is! Map<String, dynamic>) return d;
     final strategy = SelectionStrategy.values.asNameMap()[j['strategy']];
     final smart = j['smartOutputs'];
-    return OutputPrefs(strategy: strategy ?? d.strategy, smartOutputs: smart is bool ? smart : d.smartOutputs);
+    final post = j['postWay'];
+    return OutputPrefs(
+      strategy: strategy ?? d.strategy,
+      smartOutputs: smart is bool ? smart : d.smartOutputs,
+      postWay: post == null ? d.postWay : PostWay.parse(post),
+    );
   }
 
-  Future<void> saveOutputPrefs(String? walletId, OutputPrefs p) =>
-      writeJson(outputsKeyOf(walletId), {'strategy': p.strategy.name, 'smartOutputs': p.smartOutputs});
+  Future<void> saveOutputPrefs(String? walletId, OutputPrefs p) => writeJson(outputsKeyOf(walletId), {
+    'strategy': p.strategy.name,
+    'smartOutputs': p.smartOutputs,
+    'postWay': p.postWay.name,
+  });
 
   /// Ask for password on payments (Settings › Security), per wallet: on unless this wallet
   /// turned it off. The first wallet (null) has [payPasswordKey].

@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app_log.dart';
 import 'wallet/held_coins.dart' show heldSpendable;
 import 'wallet/upkeep.dart' as upkeep show releaseSenderCancelled;
-import 'wallet/upkeep.dart' show resendUndelivered, retrySpendBack, retryStalled;
+import 'wallet/upkeep.dart' show resendUndelivered, retryStalled;
 import 'dev_networks.dart';
 import 'server_list_file.dart' show useServerValues;
 import 'settings_file/settings_providers.dart';
@@ -45,7 +45,9 @@ import 'pairing_providers.dart' show invoiceSessionProvider;
 import 'devices/device_service.dart' show DeviceSyncTrigger, ForwardKind;
 import 'wallet/wallet_notice.dart';
 import 'devices/phone_devices.dart' show deviceServiceProvider;
-import 'send_wait.dart' show SendWaitNotifier, sendWaitProvider;
+import 'presence/background_hold.dart' show BackgroundHoldNotifier, backgroundHoldProvider;
+import 'presence/presence.dart' show Presence, presenceProvider;
+import 'presence/receive_watch.dart' show receiveWatchProvider;
 
 final BigInt minimumConfirmations = BigInt.from(defaultMinimumConfirmations);
 
@@ -84,7 +86,7 @@ final secretStoreProvider = Provider<SecretStore>(
 );
 
 final biometricStoreProvider = Provider<BiometricStore>(
-  (ref) => PlatformBiometricStore(),
+  (ref) => PlatformBiometricStore(ref.watch(secretStoreProvider)),
 );
 
 final vaultProvider = Provider<WalletVault>(
@@ -93,8 +95,9 @@ final vaultProvider = Provider<WalletVault>(
     biometrics: ref.watch(biometricStoreProvider),
     service: ref.watch(walletServiceProvider),
     legacyFiles: backend.legacyWalletFiles,
-    // A session the lock handed on (send_wait.dart) is closed before another opens.
-    beforeOpen: () => ref.read(sendWaitProvider.notifier).release('open'),
+    // A session the lock kept open for a hold (background_hold.dart) is closed before another
+    // opens.
+    beforeOpen: () => ref.read(backgroundHoldProvider.notifier).closeHeld('open'),
   ),
 );
 
@@ -254,13 +257,15 @@ class SessionNotifier extends Notifier<WalletSession?> {
 
   /// Makes [session] the open wallet once it has the app's Epicbox via Tor setting and, when
   /// tor starts with the wallet, knows to wait for it: its first Epicbox connection then goes
-  /// through Tor, never directly first.
+  /// through Tor, never directly first. It also has the stored "Post payments" choice by then,
+  /// so no send starts on the core's own value.
   Future<void> open(WalletSession session) async {
     try {
       await PhoneTor.prepare(ref, session).timeout(const Duration(seconds: 10));
     } catch (error) {
       logWarn('session', 'epicbox via tor not prepared: ${error.runtimeType}');
     }
+    if (!identical(state, session)) await _handPostWay(session);
     unlocked(session);
   }
 
@@ -272,9 +277,21 @@ class SessionNotifier extends Notifier<WalletSession?> {
     state = session;
   }
 
+  /// Hands the stored "Post payments" choice to a session about to open.
+  Future<void> _handPostWay(WalletSession session) async {
+    PostWay way;
+    try {
+      way = ref.read(appSettingsProvider).value?.postWay ?? (await ref.read(appSettingsProvider.future)).postWay;
+    } catch (error) {
+      logWarn('session', 'post way not read: ${error.runtimeType}');
+      way = PostWay.stem;
+    }
+    if (ref.mounted) await applyPostWay(session, way);
+  }
+
   /// Disposes the open wallet, which also frees its chain for another network. A [handOff]
   /// that answers true takes the session over instead and disposes it itself: the auto-lock
-  /// in the background while a send waits for its answer ([SendWaitNotifier.hold]).
+  /// in the background while a hold is wanted ([BackgroundHoldNotifier.keep]).
   void lock({bool Function(WalletSession session)? handOff}) {
     final previous = state;
     // Asked while the session is still open: what takes it over goes away with the lock.
@@ -367,7 +384,8 @@ final blockWatchProvider = Provider<BlockWatch>((ref) {
   return BlockWatch();
 });
 
-/// The automatic reposts and resends of the open wallet ([StallRetry]), kept across reloads.
+/// The automatic resends of paid invoices' answers for the open wallet ([StallRetry]), kept
+/// across reloads.
 final stallRetryProvider = Provider<StallRetry>((ref) {
   ref.watch(sessionProvider);
   return StallRetry();
@@ -504,7 +522,6 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     Future<void>.delayed(Duration.zero, () => _enrich(session));
     unawaited(_retryStalled(session, transactions));
     unawaited(_releaseSenderCancelled(session, transactions));
-    unawaited(_retrySpendBack(session));
     return HomeData(
       summary: summary,
       transactions: transactions,
@@ -522,8 +539,8 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     if (retried && ref.mounted) unawaited(reload());
   }
 
-  /// Posts again a payment the chain has not taken and sends again a paid invoice's answer
-  /// when the shared policy says it is due (stall_retry.dart), then reads the list again.
+  /// Sends again a paid invoice's answer when the shared policy says it is due
+  /// (stall_retry.dart), then reads the list again.
   Future<void> _retryStalled(
     WalletSession session,
     List<TxEntry> transactions,
@@ -553,12 +570,6 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     } catch (error) {
       logWarn('home', 'list not read again: ${error.runtimeType}');
     }
-  }
-
-  /// Spends back the coins of a payment cancelled while the wallet is open whose spend back
-  /// failed (cancel_final.dart), then reads the list again when one went.
-  Future<void> _retrySpendBack(WalletSession session) async {
-    await _relistAfter(await retrySpendBack(ref.read(cancelFinalProvider), session, tag: 'home'));
   }
 
   /// Releases the payments their senders cancelled that still wait, when a release is owed
@@ -748,6 +759,7 @@ class ScanState {
     this.stopped = false,
     this.paused = false,
     this.resuming = false,
+    this.result,
   });
 
   /// True from the start until the scan ends, through a pause.
@@ -773,6 +785,9 @@ class ScanState {
   /// Back from a pause: the scan started again and has not yet reported a page beyond
   /// [percent], the progress from before the pause.
   final bool resuming;
+
+  /// The finished scan's counts; its [ScanResult.report] only for a scan from the start.
+  final ScanResult? result;
 }
 
 /// A scan of the chain for the open wallet's outputs, with its latest progress.
@@ -857,7 +872,8 @@ class ScanNotifier extends Notifier<ScanState> {
   }
 
   /// Scans from [startHeight] until the core closes the stream. Returns true on success.
-  Future<bool> run({BigInt? startHeight}) async {
+  /// [deleteUnconfirmed] also cancels unconfirmed payments; the core then refuses a start height.
+  Future<bool> run({BigInt? startHeight, bool deleteUnconfirmed = false}) async {
     final session = ref.read(sessionProvider);
     if (session == null || state.running) return false;
     // Recheck balance asks the node: Kill switch refuses it before it starts.
@@ -869,11 +885,12 @@ class ScanNotifier extends Notifier<ScanState> {
     state = const ScanState(running: true);
     // No start height: the core starts at block 0 while the restore is unfinished, otherwise
     // shortly before the last scanned block.
-    logInfo('scan', 'started from ${startHeight ?? 'the core\'s default (block 0 while the restore is unfinished)'}');
+    logInfo('scan', 'started from ${startHeight ?? 'the core\'s default (block 0 while the restore is unfinished)'}${deleteUnconfirmed ? ', deleting unconfirmed' : ''}');
     // The core ends every scan with a `finished` event; on failure its message starts with
     // "Scan failed:" and the stream then closes with the error as well, which wins.
     Object? failure;
     var finished = false;
+    ScanResult? result;
     while (true) {
       // In the background (or paused there): wait for the app, then the same scan goes on.
       if (_away) {
@@ -887,8 +904,9 @@ class ScanNotifier extends Notifier<ScanState> {
       failure = null;
       _switched = _switch != null;
       var first = true;
+      result = null;
       try {
-        await for (final progress in session.scan(startHeight: startHeight)) {
+        await for (final progress in session.scan(startHeight: startHeight, deleteUnconfirmed: deleteUnconfirmed)) {
           if (!ref.mounted) return false;
           final opening = first;
           first = false;
@@ -900,6 +918,7 @@ class ScanNotifier extends Notifier<ScanState> {
             continue;
           }
           if (progress.finished) finished = true;
+          if (progress.finished) result = progress.result ?? result;
           // Pages that land after the pause until the stop takes effect: it shows paused.
           if (_away && !finished) continue;
           // The core first reports the start height, before its first page: 0 % from block 0
@@ -958,7 +977,10 @@ class ScanNotifier extends Notifier<ScanState> {
       state = const ScanState(stopped: true);
       return false;
     }
-    state = ScanState(message: state.message, done: true);
+    if (result?.report case final report?) {
+      logInfo('scan', 'finished: ${report.conflicts.length} open, decided ${report.decided}');
+    }
+    state = ScanState(message: state.message, done: true, result: result);
     return true;
   }
 }
@@ -973,6 +995,8 @@ class ListenerState {
     this.offline = false,
     this.blocked = false,
     this.retrying = false,
+    this.paused = false,
+    this.pausedConnected = false,
   });
 
   /// Subscribed at the relay, so incoming payments and responses arrive.
@@ -1000,6 +1024,17 @@ class ListenerState {
   /// Not connected because this network blocks the relay: its TLS handshake is refused with
   /// an alert, attempt after attempt (relay_block.dart). Only for a direct connection.
   final bool blocked;
+
+  /// Presence paused the relays (the app is away, or the system blocks its network): closed on
+  /// purpose, so neither lost nor healed. The resume connects it again.
+  final bool paused;
+
+  /// [paused] while it was connected (or paused again after that).
+  final bool pausedConnected;
+
+  /// Whether the screens show it connected: a listener presence paused reads as it did
+  /// before the pause, never as lost, until the resume says connected or disconnected.
+  bool get shownConnected => connected || (paused && pausedConnected);
 }
 
 /// Runs the epicbox listener while a wallet is open, and refreshes balances when it receives or
@@ -1038,10 +1073,6 @@ class ListenerNotifier extends Notifier<ListenerState> {
   Completer<void>? _ended;
   bool _restarting = false;
 
-  /// The connection dropped, or the network went, since the listener was last connected:
-  /// LEPIC may be sleeping out its backoff, so a resume or a returning network restarts it.
-  bool _down = false;
-
   /// Runs while the listener is not connected and the wallet expects it to be ([_heal]).
   Timer? _healTimer;
 
@@ -1060,9 +1091,13 @@ class ListenerNotifier extends Notifier<ListenerState> {
   @override
   ListenerState build() {
     final session = ref.watch(sessionProvider);
+    final hold = ref.read(backgroundHoldProvider.notifier);
     ref.onDispose(() {
-      _events?.cancel();
-      _down = false;
+      // The session the auto-lock kept for a hold goes on listening (background_hold.dart);
+      // any other listener stops with its session.
+      final events = _events;
+      _events = null;
+      if (events != null && (session == null || !hold.adopt(session, events))) unawaited(events.cancel());
       _healTimer?.cancel();
       _healTimer = null;
       _heals = 0;
@@ -1082,16 +1117,9 @@ class ListenerNotifier extends Notifier<ListenerState> {
       unawaited(session.stopListener().catchError((Object _) {}));
       return const ListenerState(stopped: true, status: 'Epicbox off');
     }
-    // Android reports the network that is up as soon as this listens; only with a drop seen
-    // before is a returning network a reason to reconnect.
-    final network = ref.watch(networkChangesProvider).listen((available) {
-      if (available) {
-        unawaited(wake('network'));
-      } else {
-        _down = true;
-      }
-    });
-    ref.onDispose(network.cancel);
+    // A return, a leave and a pause rearm or stop the self-heal; presence alone reconnects the
+    // relays after them (presence.dart).
+    ref.listen(presenceProvider, (_, _) => _heal(state));
     // Called with the state this build returns, and with every one after it.
     listenSelf((_, next) => _heal(next));
     _listen(session);
@@ -1101,13 +1129,14 @@ class ListenerNotifier extends Notifier<ListenerState> {
   /// Arms the self-heal while [now] is not connected, and disarms it once it is: a listener
   /// the wallet expects that has not been connected for [listenerHealAfter] (doubling with
   /// each restart that did not help, up to [listenerHealMax]) is restarted, with a log line.
-  /// Offline mode expects no listener.
+  /// Offline mode expects no listener, a paused one is closed on purpose, and nothing heals
+  /// while the app is not in front or held (presence reconnects on return).
   void _heal(ListenerState now) {
     // Armed only by a listener that said it is down (lost or stopped): one still making its
     // first connection is LEPIC's to finish, and says "disconnected" when that attempt fails.
     // A blocked relay is not healed: a restart changes nothing but the status, which would
     // flip to connecting and back; LEPIC keeps trying and connects once the block goes.
-    if (now.connected || now.offline || now.blocked || !(now.lost || now.stopped)) {
+    if (!_mayHeal(now)) {
       _healTimer?.cancel();
       _healTimer = null;
       if (now.connected) _heals = 0;
@@ -1120,9 +1149,7 @@ class ListenerNotifier extends Notifier<ListenerState> {
       _healTimer = null;
       if (!ref.mounted) return;
       final state = this.state;
-      if (state.connected || state.offline || state.blocked || !(state.lost || state.stopped)) {
-        return;
-      }
+      if (!_mayHeal(state)) return;
       // A connection held for Tor while it starts is not down: it waits as long as tor does.
       final torWait =
           ref.exists(phoneTorProvider) &&
@@ -1142,24 +1169,17 @@ class ListenerNotifier extends Notifier<ListenerState> {
     });
   }
 
-  /// Restarts a listener that is down, so it reconnects now rather than after LEPIC's backoff,
-  /// which grows to 60 s and does not count the time the phone slept. Called when the app
-  /// comes back to the foreground and when the network returns. A listener still making its
-  /// first connection and a stopped one are left alone; a connected one only when the network
-  /// changed under it (its socket went with the old network, though LEPIC has not noticed), or
-  /// after a long absence ([stale]: the app was in the background long enough for the socket to
-  /// be dead while the state still says connected).
-  Future<void> wake(String why, {bool stale = false}) async {
-    if (state.stopped || state.offline) return;
-    final staleSocket = stale && state.connected;
-    if (!_down && !staleSocket) return;
-    if (state.connected && why != 'network' && !staleSocket) return;
-    // Blocked here stays blocked on a resume; another network may not block it.
-    if (state.blocked && why != 'network') return;
-    logInfo('listener', 'reconnect on $why');
-    await restart(quiet: true);
+  /// Whether a listener in [now] is down and may be restarted by the self-heal.
+  bool _mayHeal(ListenerState now) {
+    if (now.connected || now.offline || now.blocked || now.paused || !(now.lost || now.stopped)) return false;
+    return !_presencePaused;
   }
 
+  /// Presence keeps the relays closed, or the app is leaving or away: no restart of ours.
+  bool get _presencePaused {
+    final p = ref.read(presenceProvider);
+    return p.paused || !(p.presence == Presence.front || p.presence == Presence.held);
+  }
 
   void _listen(WalletSession session) {
     final ended = _ended = Completer<void>();
@@ -1170,7 +1190,7 @@ class ListenerNotifier extends Notifier<ListenerState> {
     // An error already said Offline; the stream's end after it changes nothing.
     var failed = false;
     late final StreamSubscription<ListenerEvent> events;
-    logInfo('listener', 'epicbox connecting');
+    logInfo('listener', 'epicbox connecting to ${_relay()}');
     final mux = ref.read(epicboxMuxProvider);
     events = (mux?.startListener() ?? session.startListener()).listen(
       (event) {
@@ -1181,8 +1201,6 @@ class ListenerNotifier extends Notifier<ListenerState> {
       onError: (Object error) {
         if (!identical(_events, events)) return;
         failed = true;
-        // Nothing listens any more: a resume or a returning network starts it again.
-        _down = true;
         logWarn(
           'listener',
           'stream failed: ${describeError(englishStrings, error)}',
@@ -1218,6 +1236,12 @@ class ListenerNotifier extends Notifier<ListenerState> {
   Future<void> restart({bool quiet = false}) async {
     final session = ref.read(sessionProvider);
     if (session == null || _restarting || state.offline) return;
+    // Paused relays stay closed: presence's resume connects them, and a restart now would
+    // open a socket in the background.
+    if (ref.read(presenceProvider).paused) {
+      logInfo('listener', 'restart skipped: the relays are paused');
+      return;
+    }
     _restarting = true;
     final old = _events;
     final ended = _ended;
@@ -1252,6 +1276,12 @@ class ListenerNotifier extends Notifier<ListenerState> {
     _listen(session);
   }
 
+  /// The relay the wallet's settings name, `host:port`, for the log: a report names it in clear.
+  String _relay() {
+    final config = ref.read(walletConfigProvider);
+    return config == null ? 'no relay set' : '${config.epicboxDomain}:${config.epicboxPort}';
+  }
+
   /// One failed connection, with LEPIC's [reason]: whether this network now blocks the relay
   /// ([RelayBlockWatch]). Over Tor it is not this network's doing, so never.
   bool _blockedBy(String reason) {
@@ -1276,8 +1306,7 @@ class ListenerNotifier extends Notifier<ListenerState> {
   void _onEvent(ListenerEvent event) {
     switch (event.kind) {
       case ListenerEventKind.connected:
-        if (!state.connected) logInfo('listener', 'epicbox subscribed');
-        _down = false;
+        if (!state.connected) logInfo('listener', 'epicbox subscribed at ${_relay()}');
         _block.reset();
         state = ListenerState(connected: true, last: state.last);
       case ListenerEventKind.disconnected:
@@ -1286,16 +1315,24 @@ class ListenerNotifier extends Notifier<ListenerState> {
         final wait = event.retryInMs;
         logInfo(
           'listener',
-          'epicbox disconnected'
+          'epicbox disconnected from ${_relay()}'
               '${reason.isEmpty ? '' : ': $reason'}'
               '${wait == null ? '' : ', LEPIC retries in $wait ms'}',
         );
         // Raw: the status shows it only once it lasts (walletStatusProvider).
-        _down = true;
         state = ListenerState(
           lost: true,
           blocked: _blockedBy(reason),
-          status: 'Reconnecting to the relay: ${event.message}',
+          status: 'Reconnecting to the relay: ${event.message.isEmpty ? reason : event.message}',
+          last: state.last,
+        );
+      case ListenerEventKind.paused:
+        // Closed on purpose by presence: no loss, no heal, no warning. The resume says connected.
+        if (!state.paused) logInfo('listener', 'epicbox paused');
+        state = ListenerState(
+          paused: true,
+          pausedConnected: state.connected || (state.paused && state.pausedConnected),
+          status: 'Paused',
           last: state.last,
         );
       case ListenerEventKind.stopped:
@@ -1319,9 +1356,15 @@ class ListenerNotifier extends Notifier<ListenerState> {
           lost: state.lost,
           stopped: state.stopped,
           blocked: state.blocked,
+          paused: state.paused,
+          pausedConnected: state.pausedConnected,
           status: state.status,
           last: event,
         );
+        // A payment that arrived ends the watch started by a copy or share of the address.
+        if (event.kind == ListenerEventKind.received && ref.exists(receiveWatchProvider)) {
+          ref.read(receiveWatchProvider.notifier).heard(event);
+        }
         // An error about a payment may have changed it too (an expired send is cancelled).
         if (event.kind != ListenerEventKind.error || event.slateId != null) {
           ref.invalidate(homeProvider);
@@ -1361,7 +1404,7 @@ class WalletNoticesNotifier extends Notifier<WalletNotice?> implements WalletNot
       try {
         final events = session.invoiceEvents().listen(
           (e) => unawaited(handler.handle(WalletNotice.fromInvoiceEvent(e, at: now()))),
-          onError: (_) {},
+          onError: _streamFailed('invoice events'),
         );
         ref.onDispose(events.cancel);
       } on WalletError {
@@ -1652,7 +1695,7 @@ final paidInvoiceProvider = FutureProvider.autoDispose
                 (e.kind == InvoiceEventKind.posted ||
                     e.kind == InvoiceEventKind.withdrawn),
           )
-          .listen((_) => ref.invalidateSelf(), onError: (_) {});
+          .listen((_) => ref.invalidateSelf(), onError: _streamFailed('invoice events'));
       ref.onDispose(events.cancel);
       return session.paidInvoice(slateId: slateId);
     });
@@ -1675,7 +1718,7 @@ class IssuedInvoicesNotifier extends AsyncNotifier<List<IssuedInvoice>> {
     if (session == null) return const [];
     final events = session.issuerEvents().listen(
       (_) => ref.invalidateSelf(),
-      onError: (_) {},
+      onError: _streamFailed('issuer events'),
     );
     ref.onDispose(events.cancel);
     return session.issuedInvoices();
@@ -1711,7 +1754,7 @@ final issuedInvoiceProvider = FutureProvider.autoDispose
       final events = session
           .issuerEvents()
           .where((e) => e.slateId == slateId)
-          .listen((_) => ref.invalidateSelf(), onError: (_) {});
+          .listen((_) => ref.invalidateSelf(), onError: _streamFailed('issuer events'));
       ref.onDispose(events.cancel);
       return session.issuedInvoice(slateId: slateId);
     });
@@ -1737,7 +1780,7 @@ class IssuerNoticeNotifier extends Notifier<IssuerNotice?> {
       state = (id: _next++, event: event);
       // A paid request is money in: the balance and the list change.
       if (event.kind == IssuerEventKind.paid) ref.invalidate(homeProvider);
-    }, onError: (_) {});
+    }, onError: _streamFailed('issuer events'));
     ref.onDispose(events.cancel);
     return null;
   }
@@ -1763,9 +1806,11 @@ final noticeDigestProvider = StreamProvider.autoDispose<NoticeDigest>(
   (ref) => ref.watch(sessionProvider)?.checks.notices.digests ?? const Stream.empty(),
 );
 
-/// Drains the payments address when a wallet opens and, through [PaymentsDrainNotifier.drain],
-/// on every resume, beside the listener: payments that arrived while the app was away are
-/// finalized and posted on return. Holds the last drain's report.
+/// Logs the kind of error a wallet event stream ended with; the screens keep what they have.
+void Function(Object) _streamFailed(String what) => (error) => logWarn('invoices', '$what failed: ${errorKind(error)}');
+
+/// Drains the payments address when a wallet opens and when Node only or the Kill switch ends;
+/// the listener takes every payment after that. Holds the last drain's report.
 final paymentsDrainProvider =
     NotifierProvider<PaymentsDrainNotifier, PaymentsDrainReport?>(
       PaymentsDrainNotifier.new,
@@ -1774,7 +1819,7 @@ final paymentsDrainProvider =
 class PaymentsDrainNotifier extends Notifier<PaymentsDrainReport?> {
   /// The drain under way, so a caller that must wait for one (the collect before Cancel,
   /// send_wait.dart) waits for it rather than for nothing.
-  Future<void>? _running;
+  Future<bool>? _running;
 
   @override
   PaymentsDrainReport? build() {
@@ -1787,28 +1832,18 @@ class PaymentsDrainNotifier extends Notifier<PaymentsDrainReport?> {
     return null;
   }
 
-  /// The drain on a resume: skipped while the Epicbox listener is connected, because it takes
-  /// every payment that reaches the payments address as it comes. With the listener down,
-  /// reconnecting or not running, the drain runs as on open. After a long absence
-  /// ([afterLongAway]) the listener's state is not trusted: its socket may have died unnoticed,
-  /// so the drain runs whatever it says.
-  Future<void> drainOnResume({bool afterLongAway = false}) async {
-    if (!afterLongAway && ref.exists(listenerProvider) && ref.read(listenerProvider).connected) return;
-    await drain();
-  }
-
-  /// One drain, or the one already running. Failures are logged; the next resume tries again.
-  Future<void> drain() {
-    if (!ref.mounted) return Future.value();
+  /// One drain, or the one already running. Failures are logged; false when the read failed.
+  Future<bool> drain() {
+    if (!ref.mounted) return Future.value(true);
     return _running ??= _drain().whenComplete(() => _running = null);
   }
 
-  Future<void> _drain() async {
+  Future<bool> _drain() async {
     final session = ref.read(sessionProvider);
-    if (session == null || ref.read(invoiceSessionProvider) != session || NetGate.restricted) return;
+    if (session == null || ref.read(invoiceSessionProvider) != session || NetGate.restricted) return true;
     try {
       final report = await session.drainPayments();
-      if (!ref.mounted || ref.read(sessionProvider) != session) return;
+      if (!ref.mounted || ref.read(sessionProvider) != session) return true;
       state = report;
       if (report.received > 0 || report.finalized > 0) {
         ref.invalidate(homeProvider);
@@ -1818,6 +1853,8 @@ class PaymentsDrainNotifier extends Notifier<PaymentsDrainReport?> {
         'invoices',
         'payments drain failed: ${describeError(englishStrings, error)}',
       );
+      return false;
     }
+    return true;
   }
 }

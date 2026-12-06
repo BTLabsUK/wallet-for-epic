@@ -4,7 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../trust_ids.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../price.dart' show pricesOffered;
+import '../../../settings.dart' show appSettingsProvider;
+import '../../../settings_file/settings_providers.dart' show hostSettingsProvider;
+import '../../../ui/notices.dart' show NoticeLevel, noticeProvider;
 import '../../desk_l10n.dart';
+import '../../widgets/currency_select.dart';
 import '../../widgets/kit.dart';
 import 'setting_ids.dart';
 import '../onboarding/onboarding_parts.dart' show deskLanguageItems, deskSystemLanguage;
@@ -20,6 +25,9 @@ class SettingsAppearanceScreen extends ConsumerWidget {
     final s = ref.watch(deskProvider.select((s) => s.settings));
     final n = ref.read(deskProvider.notifier);
     final l = context.l10n;
+    // Prices are offered on mainnet only; the two price rows go with them.
+    final offered = ref.watch(hostSettingsProvider.select(pricesOffered));
+    final showFiat = ref.watch(appSettingsProvider.select((s) => s.value?.showFiat ?? false));
     return SettingsFrame(
       route: DeskRoute.settingsAppearance,
       child: ESetGroup(
@@ -75,6 +83,34 @@ class SettingsAppearanceScreen extends ConsumerWidget {
               ),
             ),
           ),
+          if (offered) ...[
+            ESetRow(
+              anchor: SetId.currency,
+              title: l.settingsCurrency,
+              hint: l.deskSetCurrencyHint,
+              // Wide: a currency's name runs long in some languages (Japanischer Yen).
+              control: ERowControl(
+                wide: true,
+                child: ECurrencySelect(semanticsId: 'set-currency', enabled: showFiat, disabledReason: l.currencyShowPricesOff),
+              ),
+            ),
+            ESetRow(
+              anchor: SetId.showPrices,
+              title: l.settingsShowPrices,
+              hint: l.deskSetShowPricesHint,
+              control: TrustId(
+                'set-show-prices',
+                child: ESwitch(
+                  value: showFiat,
+                  semanticLabel: l.settingsShowPrices,
+                  onChanged: (v) async {
+                    await ref.read(appSettingsProvider.notifier).setShowFiat(v);
+                    if (v) ref.read(noticeProvider.notifier).show(l.settingsPricesOnNotice, level: NoticeLevel.info);
+                  },
+                ),
+              ),
+            ),
+          ],
           ESetRow(
             anchor: SetId.hideAmounts,
             title: l.deskOvHideAmounts,

@@ -124,7 +124,8 @@ void main() {
         fakeTx(id: 7, slateId: 's1', kind: kind, status: status, amountDebited: BigInt.from(100));
 
     test('an open send is cancelled once and the list read again', () async {
-      final session = FakeWalletSession(transactions: const []);
+      // The wallet stores the send, as LEPIC must for the cancel.
+      final session = FakeWalletSession(transactions: [send(TxKind.sent, TxStatus.awaitingRecipient)]);
       final host = _Host([send(TxKind.sent, TxStatus.awaitingRecipient), fakeTx(id: 8, slateId: 's2', kind: TxKind.sent, status: TxStatus.awaitingRecipient)]);
       await _handler(host, null, session).handle(_event(InvoiceEventKind.paymentDeclined));
       expect(session.cancelledTxIds, [7]);

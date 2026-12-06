@@ -277,6 +277,10 @@
 {"id": "g4.payments.strategy.smallest", "screen": "payments", "family": ["android"], "role": "checkbox", "driver": false},
 {"id": "g4.payments.strategy.all", "screen": "payments", "family": ["android"], "role": "checkbox", "driver": false},
 {"id": "g4.payments.split", "screen": "payments", "family": ["android"], "role": "toggle", "driver": false},
+{"id": "g4.payments.post", "screen": "payments", "family": ["android"], "role": "row", "driver": false},
+{"id": "g4.payments.post.stem", "screen": "payments", "family": ["android"], "role": "checkbox", "driver": false},
+{"id": "g4.payments.post.fluff", "screen": "payments", "family": ["android"], "role": "checkbox", "driver": false},
+{"id": "g4.payments.post.help", "screen": "payments", "family": ["android"], "role": "button", "driver": false},
 {"id": "g4.payments.invoices", "screen": "payments", "family": ["android"], "role": "row", "driver": false},
 {"id": "g4.payments.epic1", "screen": "payments", "family": ["android"], "role": "toggle", "driver": false},
 {"id": "g4.advanced.outputs", "screen": "advanced", "family": ["android"], "role": "toggle", "driver": false},
@@ -593,7 +597,7 @@
 {"id": "g4.receive.code-qr", "screen": "receive", "role": "image", "keys": ["phoneRecvCodeLead"], "driver": false},
 {"id": "g4.file.cancel", "screen": "file", "family": ["android"], "keys": ["sendCancelPayment"], "driver": false},
 {"id": "g4.pairflow.invite_name_row", "screen": "pairflow", "family": ["android"], "driver": false},
-{"id": "g4.home.change", "screen": "home", "family": ["android"], "keys": ["phoneChangeInMinutes", "phoneChangeAmountInMinutes", "phoneChangeAfterAnswerFrom"], "driver": false},
+{"id": "g4.home.change", "screen": "home", "family": ["android"], "keys": ["phoneChangeInMinutes", "phoneChangeAmountInMinutes", "phoneChangeWaitingFor"], "driver": false},
 {"id": "g4.home.value", "screen": "home", "family": ["android"], "keys": ["phoneHomeShowPrice", "phoneHomeShowValue"], "driver": false},
 {"id": "g4.advanced.announcements", "screen": "advanced", "role": "toggle", "keys": ["announcementsTitle"], "driver": false}
 ]}

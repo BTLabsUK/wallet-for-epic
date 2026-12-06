@@ -327,14 +327,12 @@ void main() {
     expect([for (final r in await fred.pairing.pairings()) if (r.contactId == 'marta') r.id], [first.aSide]);
     expect((await fred.pairing.pairingForContact('marta'))?.id, first.aSide);
 
-    // It goes a collect later, with no event of the engine's: the lists are told to read again.
-    told.clear();
+    // It goes a delivery round later, with no event: the lists left it out since the keys came back.
     for (var i = 0; i < 3; i++) {
       await rob.pairing.deliveryWake();
       await fred.pairing.deliveryWake();
     }
     await _settle();
-    expect(told.map((e) => e.kind), contains(PairingEventKind.contactUpdated));
     expect([for (final r in await fred.pairing.pairings()) r.id], [first.aSide]);
     expect(await rob.pairing.pairings(), hasLength(1));
 

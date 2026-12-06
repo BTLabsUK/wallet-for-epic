@@ -6,7 +6,6 @@
   "deskSetRescanRecheck": "Sprawdź",
   "deskSetRescanRecheckAgain": "Sprawdź ponownie",
   "deskSetRescanDeleteUnconfirmed": "Usuń niepotwierdzone",
-  "deskSetRescanDeleteHint": "Anuluje też niepotwierdzone płatności i odblokowuje monety. Płatność, która jest już w drodze, może się wtedy nie udać.",
   "deskSetRescanScanning": "Skanowanie łańcucha. Portfela można dalej używać; saldo zaktualizuje się po zakończeniu skanowania.",
   "deskSetRescanStopping": "Zatrzymywanie…",
   "deskSetRescanChecking": "Sprawdzanie… {percent} %",
@@ -25,5 +24,6 @@
   "deskSetRescanRestored": "Przywrócone",
   "deskSetRescanRevived": "Znów odblokowane",
   "deskSetRescanUnlocked": "Odblokowane",
-  "deskSetRescanDeleted": "Usunięte"
+  "deskSetRescanDeleted": "Usunięte",
+  "deskSetRescanDeleteHint": "Anuluje też każdą otwartą płatność i odblokowuje jej monety. Płatność już opublikowaną w sieci anuluje się, przenosząc jej monety z powrotem do tego portfela. Wymaga to opłaty."
 }

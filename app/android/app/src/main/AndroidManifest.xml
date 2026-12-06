@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Network lost and regained (NetworkWatch.kt), so tor is refreshed or restarted. -->
+    <!-- Network lost, regained or blocked (PresenceBridge.kt), so relays pause and tor is refreshed. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <!-- The in-app updater's install permissions are in src/updater/AndroidManifest.xml:
@@ -15,10 +15,12 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove"/>
-    <!-- One notification only: "Waiting for payment answer", while a sent payment waits for
-         the recipient's wallet to answer and the app is in the background (SendWaitService.kt).
-         Its foreground service (dataSync) keeps the app collecting that answer. Asked for the
-         first time a send waits; refused, the app runs only as long as Android allows.
+    <!-- One notification only, while the app is in the background and a sent payment waits
+         for the recipient's wallet to answer, or for up to 15 minutes after the receive address
+         was copied or shared (HoldService.kt). Its foreground service (dataSync) keeps the app
+         connected. The app never asks for this permission: the notification shows where it is
+         already granted (Android 12 and below, or allowed by the user). Without it the hold
+         still runs and Android lists it in the Task Manager instead of the drawer.
          flutter_local_notifications serves the desktop's notifications only; its vibration
          permission is not wanted. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -126,9 +128,10 @@
         <!-- image_picker (pulled in by flutter_zxing) asks Play services for its photo picker
              backport; no build has Google Play services code. -->
         <service android:name="com.google.android.gms.metadata.ModuleDependencies" tools:node="remove"/>
-        <!-- Keeps the app running while a sent payment waits for its answer (SendWaitService.kt). -->
+        <!-- Keeps the app running in the background: a dataSync hold while a payment is
+             awaited, or a plain linger after an app switch (HoldService.kt). -->
         <service
-            android:name=".SendWaitService"
+            android:name=".HoldService"
             android:exported="false"
             android:foregroundServiceType="dataSync"/>
     </application>

@@ -14,7 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n.dart';
 import '../network_gate.dart' show NetGate;
 import '../settings.dart' show clockProvider;
-import '../stall_retry.dart' show invoicePaymentStalled;
+import '../stall_retry.dart' show invoiceAnswered, invoicePaymentStalled;
 import '../wallet_service.dart';
 import 'common.dart';
 import 'finished_not_posted.dart' show isPostElsewhere;
@@ -34,8 +34,9 @@ String paymentStepWord(
 }) {
   final today = txStatusLabel(l, tx, tip, target: target, now: now, pairedWith: pairedWith);
   return switch (txPhase(tx, tip, target: target)) {
-    // Not delivered / stalled keep their own words.
-    TxPhase.waitingRecipient when tx.undelivered || pairedWith != null || sendUnanswered(tx) => today,
+    // Not delivered / stalled, a checkout (the shop's mark, this wallet's finding) and a paid
+    // invoice with no name (the requester posts it) keep their own words.
+    TxPhase.waitingRecipient when tx.undelivered || tx.checkout != null || pairedWith != null || sendUnanswered(tx) || (invoiceAnswered(tx) && who == null) => today,
     TxPhase.waitingRecipient when now != null && invoicePaymentStalled(tx, now) => today,
     TxPhase.waitingRecipient => who == null ? l.txStatusWaitingRecipient : l.txStatusWaitingFor(who),
     // The sender's word and cancel notes keep theirs; otherwise the payment is on its way in.

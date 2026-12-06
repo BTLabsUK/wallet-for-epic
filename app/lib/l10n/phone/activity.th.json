@@ -87,6 +87,8 @@
   "phonePayRouteSubTor": "ตรงถึงกระเป๋าเงินอีกฝ่าย ผ่าน Tor",
   "phoneProgWaitingAnswer": "รอกระเป๋าเงินของผู้รับตอบ",
   "phoneProgWaitingAnswerNamed": "รอกระเป๋าเงินของ {name} ตอบ",
+  "phoneProgWaitingPost": "รอผู้ขอส่งการชำระเงินเข้าเครือข่าย",
+  "phoneProgWaitingPostNamed": "รอ {name} ส่งการชำระเงินเข้าเครือข่าย",
   "phoneProgAtTime": "เวลา {time}",
   "phoneProgArrived": "มาถึงแล้ว",
   "phoneProgFinishesByItself": "เสร็จเองโดยอัตโนมัติ ออกจากหน้านี้ได้เลย",

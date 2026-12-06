@@ -150,6 +150,7 @@ abstract final class HelpId {
   static const privacy = 'privacy';
   static const locked = 'locked';
   static const strategy = 'strategy';
+  static const posting = 'posting';
   static const split = 'split';
   static const fees = 'fees';
   static const phrase = 'phrase';
@@ -188,8 +189,8 @@ abstract final class HelpAnchor {
   static const receiving = 'receiving';
   static const requests = 'requests';
 
-  /// Move coins back or Unlock coins: the two ways where the other side could still finish.
-  static const twoWays = 'two-ways';
+  /// Recover coins: the cancel where the other side could still finish.
+  static const recover = 'recover';
 
   /// The headings of [HelpId.modes] ("Network modes").
   static const ownNode = 'own-node';
@@ -198,6 +199,9 @@ abstract final class HelpAnchor {
   /// The headings of [HelpId.linkedDevices] ("How linked devices work").
   static const security = 'security';
   static const limits = 'limits';
+
+  /// The heading of [HelpId.posting] ("How a payment reaches the network") for advanced users.
+  static const advanced = 'advanced';
 }
 
 /// Which app shows the help: the words differ where the device does.
@@ -223,6 +227,9 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       : '**Restore from phrase** (on the first screen, Unlock › Add a wallet, or [[Settings › Wallets]])';
   final recheckPlace = phone ? '[[Settings › This wallet › Recheck balance]]' : '[[Settings › Wallet › Recheck balance]]';
   final payPlace = '[[Settings › Transactions]]';
+  // The send defaults (Strategy, Split change, Post payments): the phone's Payments page, the
+  // desktop's Sending group of Transactions.
+  final sendPlace = phone ? '[[Settings › Payments]]' : '[[Settings › Transactions › Sending]]';
   final filesPlace = '[[Settings › Files & logs]]';
   final phrasePlace = phone ? '[[Settings › Security › Back up recovery phrase]]' : '[[Settings › Security › Recovery phrase]]';
   return <HelpTopic>[
@@ -332,7 +339,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         HelpBlock.ul([
           '${phone ? '**Payment methods.**' : '**Methods.**'} One switch each. **Legacy Epicbox address** is on by default; off, the wallet no longer reads or sends to legacy Epicbox addresses and Receive hides that address (payments sent to it wait on the server). Contacts, linked devices, epic1 links and pairing use mailboxes and keep working. ${tor ? "**Link · HTTP** (to web addresses), **Link · Tor** (to .onion addresses, and a Tor address of this ${phone ? 'device' : 'computer'} to be paid at) and ${phone ? '**Direct · QR Payment** and ' : ''}**Direct · File Transfer**" : "**Link · HTTP** (to web addresses)${phone ? ', **Direct · QR Payment**' : ''} and **Direct · File Transfer**"} need no Epicbox server. A method that is off does not appear on Send and Receive.${phone ? ' On a phone or tablet, **Link · HTTP** has no switch: it only sends, to any pasted http(s) address.' : ''}',
           if (phone) '**Default method.** The method the Send screen opens with; another can be picked on Send.' else '**Default method**, under **Sending**: the method the Send screen opens with; another can be picked on Send.',
-          if (phone) '**Send defaults.** Which outputs a payment spends, Smallest or All, and whether its change is split. They show only while **Send options** is on in Advanced.' else '**Strategy for sends** and **Split change**, under **Sending**: which outputs a payment spends, Smallest or All, and whether its change is split. They show while **Send options** is on in Advanced.',
+          if (phone) '**Send defaults.** Which outputs a payment spends, Smallest or All, whether its change is split, and how payments are posted. They show only while **Send options** is on in Advanced.' else '**Strategy for sends**, **Split change** and **Post payments**, under **Sending**: which outputs a payment spends, Smallest or All, whether its change is split, and how payments are posted. They show while **Send options** is on in Advanced.',
         ]),
       ],
       id: HelpId.methods,
@@ -410,9 +417,23 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       [
         const HelpBlock.p('**Smallest** sorts the spendable outputs by value and takes the smallest ones until the amount and fee are covered. Only those are locked while the payment confirms; the rest can be sent right away.'),
         HelpBlock.p('**All** spends every spendable output and returns one change output. Everything is locked for $confirmations blocks, the wallet ends up with fewer, larger outputs, and the fee is a little higher because each input costs. Sending the whole balance always uses All.'),
-        HelpBlock.p('The default is set under $payPlace, with Send options switched on in Advanced.'),
+        HelpBlock.p('The default is set under $sendPlace, with Send options switched on in Advanced.'),
       ],
       id: HelpId.strategy,
+    ),
+    HelpTopic(
+      'how',
+      'How a payment reaches the network',
+      'A payment is passed on quietly first by default, or announced to every node at once.',
+      [
+        const HelpBlock.p('When a payment is finished, the wallet posts it: it hands the payment to its node, and the node passes it on until every node has it. Miners then put it into a block.'),
+        const HelpBlock.p('**Quietly first** (the default) passes the payment from one node to the next for a short while. Each node hands it to only one other node. Then one of them announces it to every node. To the rest of the network the payment appears to start at that node, which hides the node it came from. It can take up to about three minutes longer before the network lists the payment.'),
+        const HelpBlock.p('**At once** announces the payment to every node right away. The network lists it sooner. The node it started from is easier to tell.'),
+        HelpBlock.p('Either way the payment, its amount and its fee are the same, and it confirms the same way. The setting covers payments this wallet posts: payments it sends, and invoices it issued that were paid. It applies to payments posted from now on. It is set under $sendPlace, with Send options switched on in Advanced.'),
+        const HelpBlock.h('For advanced users', anchor: HelpAnchor.advanced),
+        const HelpBlock.p('Quietly first is the stem phase of Dandelion: the node relays the transaction to one peer at a time, and after some hops, or when a timer runs out, a node fluffs it: it posts it to all of its peers. At once skips the stem phase and posts the transaction with fluff set.'),
+      ],
+      id: HelpId.posting,
     ),
     HelpTopic(
       'how',
@@ -646,9 +667,9 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
           '**Outputs**: the Outputs ${phone ? 'page' : 'tab'}, with the coins the balance is made of and what can be done with them.',
           '**Technical details**: slate ID, kernel, commitments and block height on a ${phone ? 'payment’s details' : 'transaction'}. Without it, the **More** link on a transaction shows them once.',
           if (phone)
-            '**Send options**: Strategy and Split change, in $payPlace: which outputs a payment spends, and whether its change is split.'
+            '**Send options**: Strategy, Split change and Post payments, in $sendPlace: which outputs a payment spends, whether its change is split, and how it is posted.'
           else
-            '**Send options**: a fold on Send where a payment chooses Smallest or All, and whether to split the change.',
+            '**Send options**: a fold on Send where a payment chooses Smallest or All, and whether to split the change. In $sendPlace it shows the defaults for both and **Post payments**.',
           '**Server details**: hosts, latency, version and block height in the node and Epicbox lists and on the status card.',
           if (phone)
             '**Recheck from a height**: lets Recheck balance start from a block height or a date instead of the first block. Restore always offers the choice.'
@@ -722,12 +743,12 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       'Cancelling a payment',
       'When Cancel is certain, when it is not, and what happens to the coins.',
       [
-        const HelpBlock.p('Cancel stops a payment that has not gone through yet. Whether it is certain depends on one thing: whether the other side already has what it needs to finish the payment. If not, Cancel is certain: the payment cannot go through without this wallet, and cancelling is free. If so, the other side could still finish the payment, and the wallet offers two ways to cancel.'),
-        const HelpBlock.h('Move coins back, or unlock them', anchor: HelpAnchor.twoWays),
-        const HelpBlock.p('**Move coins back** moves the coins back to this wallet first, for the normal network fee; after that the old payment can never go through. **Unlock coins** is free and moves nothing: the coins are spendable again, and the payment is left as it is. If the other side still finishes it, it shows as paid; if not, nothing happens.'),
+        const HelpBlock.p('Cancel stops a payment that has not gone through yet. Whether it is certain depends on one thing: whether the other side already has what it needs to finish the payment. If not, Cancel is certain: the payment cannot go through without this wallet, and cancelling is free. If so, the other side could still finish the payment, and cancelling means moving the coins back to this wallet.'),
+        const HelpBlock.h('Recover coins', anchor: HelpAnchor.recover),
+        const HelpBlock.p('**Recover coins** sends the payment’s coins back to this wallet, for the normal network fee. Once the network confirms it, the old payment can never go through. Until then the other side could still finish the payment; if it does, it shows as paid.'),
         const HelpBlock.h('Sending', anchor: HelpAnchor.sending),
         const HelpBlock.p('A payment sent from this wallet first waits for the other side’s answer. While it waits, Cancel is certain: nothing can go through without this wallet, and the coins are unlocked at once. No fee. The other wallet may still show the payment as waiting, but it cannot finish it.'),
-        HelpBlock.p('Once the answer is in, this wallet finishes the payment and posts it to the network in one step. A payment that reached the network cannot be cancelled, undone or refunded; only the recipient can pay it back. If the network does not take it, the payment is complete all the same and could still go through later. ${phone ? 'After about a day the wallet offers Recover coins: it sends the coins back to this wallet, for the normal network fee.' : 'The wallet offers to post it again, or to cancel. That Cancel checks the network first and refuses when the network already has the payment. Otherwise it offers the same two ways: Move coins back moves the coins back to this wallet, for the normal network fee; Unlock coins is free.'}'),
+        HelpBlock.p('Once the answer is in, this wallet finishes the payment and posts it to the network in one step. A payment that reached the network cannot be cancelled, undone or refunded; only the recipient can pay it back. If the network does not take it, the payment is complete all the same and could still go through later. ${phone ? 'After about a day the wallet offers Recover coins: it sends the coins back to this wallet, for the normal network fee.' : 'The wallet offers to post it again, or to cancel. That Cancel checks the network first and refuses when the network already has the payment. Otherwise it offers Recover coins: it sends the coins back to this wallet, for the normal network fee.'}'),
         const HelpBlock.p('A payment nobody answers cancels by itself after about 7 days (10,080 blocks), and the coins are unlocked. This holds for Epicbox, Link and Direct payments alike: Cancel is certain until the other side’s answer is in this wallet.'),
         HelpBlock.p('**A payment looks stuck.** Usually the other wallet is offline. Wait, or cancel it in $cancelPlace and send again. A cancelled payment cannot go through later.'),
         const HelpBlock.h('Receiving', anchor: HelpAnchor.receiving),
@@ -735,7 +756,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         const HelpBlock.p('After that, Cancel clears a payment the sender never posted. It is not certain: the wallet checks the network first and refuses when the payment is already there. A cancelled payment stays watched. If the sender posts it later, it arrives anyway and shows as received.'),
         const HelpBlock.h('Invoices', anchor: HelpAnchor.requests),
         const HelpBlock.p('An invoice sent from this wallet holds no coins until it is paid. It can be withdrawn any time before then: the payer can no longer pay it, and no coins move. An invoice nobody pays expires after 24 hours. An invoice shown as a QR code can be paid once; a second scan is refused, so nothing is paid twice.'),
-        const HelpBlock.p('An invoice paid from this wallet is the other way round: the other side already has what it needs to finish the payment. Cancel appears once the invoice’s time runs out, about a day after it was paid, or sooner when the other side withdraws it. It offers the same two ways: Move coins back moves the coins back to this wallet, for the normal network fee, so the old payment can no longer go through; Unlock coins is free and leaves it to the other side. If the coins cannot be moved back at once, the wallet tries again while it is open. Until then the other side could still finish the payment, and if it does, it shows as paid.'),
+        const HelpBlock.p('An invoice paid from this wallet is the other way round: the other side already has what it needs to finish the payment. Cancel appears once the invoice’s time runs out, about a day after it was paid, or sooner when the other side withdraws it. Cancel there is Recover coins: it sends the coins back to this wallet, for the normal network fee, so the old payment can no longer go through. If the network gives no answer, the wallet tries again while it is open; if the network refuses it, Recover coins can be tried again. Until then the other side could still finish the payment, and if it does, it shows as paid.'),
       ],
       id: HelpId.cancel,
     ),

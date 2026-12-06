@@ -29,6 +29,12 @@ TorState phoneTorState(PhoneTorState s) {
   };
 }
 
+/// Tor itself, with the switch off too: Link · Tor and sends start it on their own.
+TorState phoneTorRunState(PhoneTorState s) => switch (s.phase) {
+  PhoneTorPhase.off || PhoneTorPhase.unavailable => phoneTorState(s),
+  _ => phoneTorState(s.copyWith(receiving: true)),
+};
+
 /// For a `ref.listen(phoneTorProvider, …)` on a screen that is always up while a wallet is
 /// open: the app's requests and the price follow the switch, through tor's SOCKS port once tor
 /// has connected, and wait while it has not. Before the wallet's switch is read

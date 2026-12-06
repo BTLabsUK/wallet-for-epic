@@ -24,6 +24,7 @@ import '../network_gate.dart';
 import '../payment_prefs.dart';
 import '../pairing_providers.dart';
 import '../price.dart';
+import 'fiat_amount_field.dart' show AmountPriceBadge;
 import '../providers.dart';
 import '../scan/scan_router.dart' show EpicUri;
 import '../settings.dart';
@@ -225,8 +226,6 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
 
   double? get _price => ref.read(priceProvider).value;
 
-  String get _currency => ref.read(appSettingsProvider).value?.fiatCurrency ?? 'usd';
-
   /// The typed amount in atomic EPIC, or null while it is empty, zero or cannot be priced.
   BigInt? get _amount {
     final text = _digits.endsWith('.') ? _digits.substring(0, _digits.length - 1) : _digits;
@@ -236,7 +235,7 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
       if (_fiatEntry) {
         final price = _price;
         if (price == null || price <= 0) return null;
-        amount = fiatToAtomic(text, price, text);
+        amount = fiatToAtomic(text, price, text, digits: ref.read(displayCurrencyProvider).digits);
       } else {
         amount = parseEpic(text);
       }
@@ -247,7 +246,7 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
   }
 
   void _digit(String d) {
-    final decimals = _fiatEntry ? (_currency.toLowerCase() == 'btc' ? 8 : 2) : 8;
+    final decimals = _fiatEntry ? ref.read(displayCurrencyProvider).digits : 8;
     final dot = _digits.indexOf('.');
     if (dot >= 0 ? _digits.length - dot - 1 >= decimals : _digits.length >= 9) return;
     setState(() => _digits = _digits == '0' ? d : _digits + d);
@@ -269,7 +268,7 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
     final amount = _amount;
     setState(() {
       _fiatEntry = !_fiatEntry;
-      _digits = amount == null ? '' : (_fiatEntry ? (amount / atomicPerEpic * price).toStringAsFixed(2) : formatEpic(amount));
+      _digits = amount == null ? '' : (_fiatEntry ? (amount / atomicPerEpic * price).toStringAsFixed(ref.read(displayCurrencyProvider).digits) : formatEpic(amount));
     });
   }
 
@@ -466,7 +465,7 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
     // Kept alive while the page is open: the list follows what is sent.
     ref.watch(issuedInvoicesProvider);
     final price = ref.watch(priceProvider).value;
-    final currency = ref.watch(appSettingsProvider).value?.fiatCurrency ?? 'usd';
+    final currency = ref.watch(displayCurrencyProvider);
     final contacts = ref.watch(contactsProvider).value ?? const <Contact>[];
     final payers = requestPayers(ref.watch(pairingsProvider).value ?? const <PairingRecord>[]);
     final to = payers.where((r) => r.id == _to).firstOrNull;
@@ -479,7 +478,7 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
     final toQr = byFile && offersQrPayment(ref) && !toLink && (_toQr || (_toFile == null && _to == null));
     final toFile = byFile && !toQr && !toLink && (_toFile ?? _to == null);
     final amount = _amount;
-    final unit = _fiatEntry ? currency.toUpperCase() : epicUnit;
+    final unit = _fiatEntry ? currency.code.toUpperCase() : epicUnit;
     final String? fiat;
     if (price == null) {
       fiat = null;
@@ -567,7 +566,8 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
                         // Frame: the line 14 under the figure, 22 high, in a 44 tap target.
                         if (fiat != null) ...[
                           const SizedBox(height: 3),
-                          KitFiatSwap(text: fiat, onSwap: price == null ? null : _swap, swapTo: _fiatEntry ? epicUnit : currency.toUpperCase()),
+                          KitFiatSwap(text: fiat, onSwap: price == null ? null : _swap, swapTo: _fiatEntry ? epicUnit : currency.code.toUpperCase()),
+                          if (price != null) const AmountPriceBadge(),
                         ],
                         // The chip sits in a 48 tap target: 13 to the frame's chip top, less the 7 it adds.
                         SizedBox(height: _note.isEmpty ? 3 : 6),
@@ -593,7 +593,7 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
                     ),
                   ),
                 ),
-                KitKeypad(onDigit: _digit, onDelete: _delete, onPoint: _point, idFor: (k) => 'request-key-$k'),
+                KitKeypad(onDigit: _digit, onDelete: _delete, onPoint: _fiatEntry && currency.digits == 0 ? null : _point, idFor: (k) => 'request-key-$k'),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(Kit.gutter, 17, Kit.gutter, 0),
                   child: KitButton(

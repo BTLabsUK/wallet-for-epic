@@ -11,6 +11,13 @@ import '../../desk_l10n.dart';
 import '../../data/invoice_state.dart';
 import '../../widgets/kit.dart';
 
+/// The name an invoice's issuer goes by in words: its label, or the unknown requester when it
+/// has none (an invoice by file or QR code names no one). Never an empty name in a sentence.
+extension IssuerName on IncomingInvoice {
+  bool get named => label.trim().isNotEmpty;
+  String nameIn(AppLocalizations l) => named ? label : l.invoiceUnknownRequester;
+}
+
 /// Buttons and dropdowns come in three widths, labels centred (a UI rule): [sm] for a
 /// row's or a dialog's action, [md] for a page's main action and dropdowns, [lg] for a lone
 /// call to action.
@@ -85,9 +92,11 @@ class InvButton extends StatelessWidget {
   return switch (i.state) {
     PayState.waiting => (l.deskInvPayWaiting, ETone.info),
     PayState.notDelivered => (l.deskInvPayNotDelivered, ETone.risk),
+    // The service's report that it posted: its word, as a label; with no name, the requester's.
+    PayState.delivered when i.servicePosted => (i.named ? l.deskInvPaySaysPosted(i.label) : l.txStatusRequesterPosted, ETone.neutral),
     PayState.delivered => (l.deskInvPayDelivered, ETone.neutral),
     PayState.stalled => (l.deskInvPayStalled, ETone.risk),
-    PayState.posted => (l.deskInvPayPosted(i.label), ETone.neutral),
+    PayState.posted => (l.deskInvReqPosted, ETone.info),
     PayState.confirming => (l.deskInvConfirming(i.confirmations, needed), ETone.neutral),
     PayState.completed => (l.deskInvCompleted, ETone.ok),
     PayState.withdrawnAfterPay => (l.deskInvPayWithdrawnAfterPay, ETone.warn),
@@ -197,7 +206,7 @@ class _InvRevealState extends State<InvReveal> {
 
 /// Why a received invoice can no longer be paid, naming who sent it.
 String deskInvoiceEndedText(AppLocalizations l, IncomingInvoice i) => switch (i.state) {
-  PayState.withdrawn => i.label.isEmpty ? l.invoiceNoticeWithdrawn : l.deskInvNoticeWithdrawn(i.label),
+  PayState.withdrawn => i.named ? l.deskInvNoticeWithdrawn(i.label) : l.invoiceNoticeWithdrawn,
   PayState.expired || PayState.waiting => l.invoiceExpired,
   PayState.declined => l.deskInvPayerDeclinedText,
   _ when i.state.paid => l.deskInvPayerPaid,

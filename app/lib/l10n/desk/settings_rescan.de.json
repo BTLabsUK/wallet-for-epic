@@ -6,7 +6,6 @@
   "deskSetRescanRecheck": "Neu prüfen",
   "deskSetRescanRecheckAgain": "Erneut prüfen",
   "deskSetRescanDeleteUnconfirmed": "Unbestätigte löschen",
-  "deskSetRescanDeleteHint": "Storniert auch unbestätigte Zahlungen und gibt die Coins frei. Eine Zahlung, die schon unterwegs ist, kann dann fehlschlagen.",
   "deskSetRescanScanning": "Die Blockchain wird gescannt. Die Wallet bleibt nutzbar; das Guthaben wird aktualisiert, wenn der Scan endet.",
   "deskSetRescanStopping": "Wird gestoppt…",
   "deskSetRescanChecking": "Wird geprüft… {percent} %",
@@ -25,5 +24,6 @@
   "deskSetRescanRestored": "Wiederhergestellt",
   "deskSetRescanRevived": "Wieder freigegeben",
   "deskSetRescanUnlocked": "Freigegeben",
-  "deskSetRescanDeleted": "Gelöscht"
+  "deskSetRescanDeleted": "Gelöscht",
+  "deskSetRescanDeleteHint": "Storniert außerdem jede offene Zahlung und gibt ihre Coins frei. Eine bereits an das Netzwerk übertragene Zahlung wird storniert, indem ihre Coins an diese Wallet zurückgeholt werden. Das kostet eine Gebühr."
 }

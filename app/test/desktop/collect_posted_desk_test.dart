@@ -55,6 +55,7 @@ class _Wallet with NoBoosts implements lepic.EpicWallet {
   @override
   Future<lepic.WalletSummary> summary({required bool refresh}) async => lepic.WalletSummary(
     lastConfirmedHeight: BigInt.from(100),
+    skippedPayments: BigInt.zero,
     minimumConfirmations: BigInt.from(3),
     total: BigInt.from(1000),
     spendable: BigInt.from(1000),
@@ -83,6 +84,7 @@ class _Wallet with NoBoosts implements lepic.EpicWallet {
       createdAtMs: 1792920000000,
       kernelExcess: status == lepic.TxStatus.sent ? null : '08aa',
       recoverable: false,
+      needsSpendBack: false,
       undelivered: false,
       messages: const [],
       flow: lepic.TxFlow.payment,

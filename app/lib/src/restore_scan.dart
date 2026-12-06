@@ -217,7 +217,8 @@ class RestoreScanNotifier extends Notifier<RestoreScanState> {
       bool required;
       try {
         required = await session.restoreScanRequired();
-      } catch (_) {
+      } catch (error) {
+        logWarn('restore', 'flag not read again: ${errorKind(error)}');
         required = state.required;
       }
       if (!ref.mounted || !identical(ref.read(sessionProvider), session) || !required) return;

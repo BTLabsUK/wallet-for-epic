@@ -2,6 +2,7 @@
 // The payment progress model: steps for a send, a receive and a request; the network step; the
 // steps going back; no steps where a status line says it all.
 import 'package:epic_wallet/src/l10n.dart';
+import 'package:epic_wallet/src/ui/common.dart' show txStatusLabel;
 import 'package:epic_wallet/src/ui/kit/kit_steps.dart';
 import 'package:epic_wallet/src/ui/payment_progress.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -20,7 +21,7 @@ List<KitStepState> _states(PaymentProgress p) => [for (final s in p.steps) s.sta
 PaymentProgress? _go(TxEntry tx, {String? who = 'Tom', BlockWait wait = BlockWait.none, bool kill = false, String? reserved}) =>
     paymentProgress(_l, tx, _tip, now: _now, who: who, target: 3, wait: wait, killSwitch: kill, reserved: reserved);
 
-TxEntry _sent(TxStatus status, {BigInt? height, String transport = 'epicbox', bool repostable = false, bool undelivered = false, int? finalized, int? blockTime, Epic1Via? epic1Via}) =>
+TxEntry _sent(TxStatus status, {BigInt? height, String transport = 'epicbox', bool repostable = false, bool undelivered = false, int? finalized, int? blockTime, Epic1Via? epic1Via, TxNodePost? nodePost}) =>
     fakeTx(
       slateId: 'a',
       kind: TxKind.sent,
@@ -33,6 +34,7 @@ TxEntry _sent(TxStatus status, {BigInt? height, String transport = 'epicbox', bo
       finalizedAtUnix: finalized,
       blockTimeUnix: blockTime,
       epic1Via: epic1Via,
+      nodePost: nodePost,
     );
 
 TxEntry _received(TxStatus status, {BigInt? height, int? reported}) => fakeTx(
@@ -87,9 +89,22 @@ void main() {
       expect(p.current, 2);
       expect(p.network, isFalse);
       expect(p.reason, 'Not posted yet. Post it again.');
+      expect(_labels(p)[2], _l.txStatusNotPosted, reason: 'the step claims no network the node did not confirm');
       final held = _go(_sent(TxStatus.awaitingConfirmation, repostable: true), kill: true)!;
       expect(held.network, isFalse);
       expect(held.reason, startsWith('Finished but not posted'));
+    });
+
+    test('a node with a full pool: the step says the node is busy and the wallet tries again', () {
+      const busy = (attempts: 1, last: NodePostResult.busy, answer: NodePostAnswer.overCapacity, reason: null, lastAtUnix: 1790000600, nextHeight: 2500120, accepted: false);
+      final tx = _sent(TxStatus.awaitingConfirmation, repostable: true, nodePost: busy);
+      final p = _go(tx)!;
+      expect(p.current, 2);
+      expect(p.network, isFalse);
+      expect(_labels(p)[2], _l.txStatusNodeBusy);
+      expect(p.reason, _l.txDetailsNodeBusy);
+      expect(txStatusLabel(_l, tx, _tip, target: 3), _l.txStatusNodeBusy);
+      expect(_labels(_go(tx, kill: true)!)[2], _l.txStatusNotPosted, reason: 'Kill switch holds every post');
     });
 
     test('counts blocks once one holds it', () {
@@ -118,12 +133,11 @@ void main() {
       expect(p.reason, 'Waiting for Anna to finish the payment');
     });
 
-    test('is in the network once the sender says it posted', () {
+    test('the sender saying it posted moves no step: the chain does', () {
       final p = _go(_received(TxStatus.awaitingConfirmation, reported: _at(_now.subtract(const Duration(minutes: 5)))), who: 'Anna')!;
-      expect(_labels(p), ['Arrived', 'In the network, waiting for a block', 'Confirming 0 of 3', 'Ready to spend']);
-      expect(p.current, 1);
-      expect(p.network, isTrue);
-      expect(p.beforeNetwork, isFalse);
+      expect(_labels(p), ['Arriving', 'Confirming 0 of 3', 'Ready to spend']);
+      expect(p.current, 0);
+      expect(p.network, isFalse);
       expect(p.reason, 'Anna says it is on the network');
     });
 
@@ -135,6 +149,25 @@ void main() {
       expect(done.completed, isTrue);
       expect(_labels(done).last, 'Ready to spend');
       expect(_states(done), everyElement(KitStepState.done));
+    });
+  });
+
+  group('invoice payments', () {
+    // A paid invoice's answer is already sent: the wallet waits for the requester to post it.
+    test('wait for the requester to post, not for an answer', () {
+      TxEntry paid() => fakeTx(
+        slateId: 'i',
+        kind: TxKind.sent,
+        status: TxStatus.awaitingRecipient,
+        transport: 'file',
+        flow: TxFlow.invoice,
+        createdAtUnix: _at(_now.subtract(const Duration(minutes: 5))),
+      );
+      final unnamed = _go(paid(), who: null, reserved: '3.008 EPIC')!;
+      expect(_labels(unnamed), ['Sent', 'Waiting for the requester to post the payment', 'Confirmed']);
+      expect(unnamed.current, 1);
+      expect(unnamed.reason, _l.phoneProgSetAside('3.008 EPIC'));
+      expect(_labels(_go(paid(), who: 'Tom')!)[1], 'Waiting for Tom to post the payment');
     });
   });
 

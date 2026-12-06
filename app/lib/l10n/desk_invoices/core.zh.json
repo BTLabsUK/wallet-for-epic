@@ -20,7 +20,6 @@
   "deskInvPayWaiting": "待支付",
   "deskInvPayNotDelivered": "未送达",
   "deskInvPayDelivered": "等待广播",
-  "deskInvPayPosted": "已由 {name} 广播",
   "deskInvPayWithdrawnAfterPay": "付款后已撤回",
   "deskInvPayPastTtl": "不在链上",
   "deskInvPayCancelled": "已取消",
@@ -31,5 +30,6 @@
   "deskInvAdvanced": "地址与有效期",
   "deskInvFailed": "操作未成功。没有任何更改；请重试。",
   "deskInvHowItWorks": "账单如何运作",
-  "deskInvPayStalled": "已停滞"
+  "deskInvPayStalled": "已停滞",
+  "deskInvPaySaysPosted": "{name} 称已广播"
 }

@@ -188,7 +188,6 @@ class _Harness {
           torBundleFinderProvider.overrideWithValue(
             () async => const TorBundle(binary: '/data/app/lib/arm64/libtor.so'),
           ),
-          networkChangesProvider.overrideWithValue(const Stream<bool>.empty()),
           phoneTorTimingProvider.overrideWithValue(
             PhoneTorTiming(
               backoff: [Duration(hours: 1)],

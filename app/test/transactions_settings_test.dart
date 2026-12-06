@@ -4,6 +4,9 @@
 // staying on; the method Send starts on (only among the methods offered, Link once); and, with
 // Advanced › Send options, the send defaults. The Advanced page holds no Link switch; a stored
 // one is taken over.
+import 'dart:io';
+
+import 'package:epic_wallet/src/help/help_content.dart' show HelpId;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network_gate.dart' show NetGate;
 import 'package:epic_wallet/src/payment_prefs.dart';
@@ -13,6 +16,8 @@ import 'package:epic_wallet/src/relay_directory.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/ui/backup_screen.dart' show backedUpProvider;
+import 'package:epic_wallet/src/ui/help/posting_picture.dart' show postingPictureKey;
+import 'package:epic_wallet/src/ui/help_screen.dart' show HelpTopicScreen;
 import 'package:epic_wallet/src/ui/kit/kit_row.dart' show KitSwitch;
 import 'package:epic_wallet/src/ui/method_icons.dart' show MethodIcons;
 import 'package:epic_wallet/src/ui/notices.dart';
@@ -23,7 +28,10 @@ import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:epic_wallet/src/tor_build.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph, TextPainter;
 import 'package:flutter_test/flutter_test.dart';
+
+import 'pair_shot_fonts.dart';
 
 final AppLocalizations _l = lookupAppLocalizations(const Locale('en'));
 
@@ -78,8 +86,10 @@ Future<ProviderContainer> _pump(
   bool phone = false,
   List<TxEntry> transactions = const [],
   PhoneTorState tor = _torOff,
+  Locale? locale,
+  Size size = const Size(1080, 4800),
 }) async {
-  tester.view.physicalSize = const Size(1080, 4800);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -102,6 +112,7 @@ Future<ProviderContainer> _pump(
           return MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
+            locale: locale,
             builder: (context, child) =>
                 AdvancedOptions(prefs: advanced, child: child!),
             home: SettingsSectionScreen(section: section),
@@ -356,6 +367,96 @@ void main() {
     expect(_payments(c).linkTor, isTrue);
     expect(tester.widget<KitSwitch>(_switchOf('tx-tor')).value, isTrue);
   }, skip: !torBuilt);
+
+  group('Post payments', () {
+    Finder post() => _row('tx-post');
+
+    testWidgets('a row with the send defaults: Quietly first while nothing is stored', (tester) async {
+      final store = _store({'app.advanced_prefs': _sendOptions.encode()});
+      final c = await _pump(tester, store);
+      expect(store.values.containsKey(AppSettingsNotifier.postWayKey), isFalse);
+      expect(c.read(appSettingsProvider).value?.postWay, PostWay.stem);
+      expect(find.descendant(of: post(), matching: find.text(_l.postWayTitle)), findsOneWidget);
+      expect(find.descendant(of: post(), matching: find.text(_l.postWayStem)), findsOneWidget);
+    });
+
+    testWidgets('the picker saves At once and hands it to the open wallet', (tester) async {
+      final store = _store({'app.advanced_prefs': _sendOptions.encode()});
+      final c = await _pump(tester, store);
+      await tester.tap(post());
+      await tester.pumpAndSettle();
+      expect(find.text(_l.postWayLine), findsOneWidget);
+      expect(find.text(_l.postWayStemText), findsOneWidget);
+      expect(find.text(_l.postWayFluffText), findsOneWidget);
+      await tester.tap(find.text(_l.postWayFluff));
+      await tester.pumpAndSettle();
+      expect(store.values[AppSettingsNotifier.postWayKey], 'fluff');
+      expect(c.read(appSettingsProvider).value?.postWay, PostWay.fluff);
+      expect((c.read(sessionProvider)! as FakeWalletSession).postWay, PostWay.fluff);
+      expect(find.descendant(of: post(), matching: find.text(_l.postWayFluff)), findsOneWidget);
+    });
+
+    testWidgets('a stored At once reads back, and keeps the row without Send options', (tester) async {
+      final c = await _pump(tester, _store({AppSettingsNotifier.postWayKey: 'fluff'}));
+      expect(c.read(appSettingsProvider).value?.postWay, PostWay.fluff);
+      expect(find.descendant(of: post(), matching: find.text(_l.postWayFluff)), findsOneWidget);
+    });
+
+    testWidgets('the picker\'s help opens the picture; More in Help opens the topic', (tester) async {
+      await _pump(tester, _store({'app.advanced_prefs': _sendOptions.encode()}));
+      await tester.tap(post());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_l.postWayHelpOpen));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.postWayHelpTitle), findsOneWidget);
+      expect(find.byKey(postingPictureKey), findsOneWidget);
+      await tester.tap(find.text(_l.deskKitMoreInHelp));
+      await tester.pumpAndSettle();
+      // Help opened at a topic shows the topic's page over the index.
+      expect(find.byType(HelpTopicScreen), findsOneWidget);
+      expect(tester.widget<HelpTopicScreen>(find.byType(HelpTopicScreen)).topic.id, HelpId.posting);
+      expect(find.byKey(postingPictureKey), findsOneWidget);
+    });
+  });
+
+  group('Post payments picker at 360 wide', () {
+    Finder post() => _row('tx-post');
+
+    // Each choice's line wraps in full: no ellipsis, nothing past the sheet's edge. The test
+    // font draws every glyph 1 em wide, wider than the app's fonts, so a fit here is a fit there.
+    for (final locale in AppLocalizations.supportedLocales) {
+      testWidgets('each choice\'s line wraps in full (${locale.languageCode})', (tester) async {
+        final l = lookupAppLocalizations(locale);
+        await _pump(tester, _store({'app.advanced_prefs': _sendOptions.encode()}), locale: locale);
+        expect(tester.view.physicalSize.width / tester.view.devicePixelRatio, 360);
+        await tester.tap(post());
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        for (final line in [l.postWayStemText, l.postWayFluffText]) {
+          final p = tester.renderObject<RenderParagraph>(find.text(line));
+          expect(p.maxLines, isNull, reason: line);
+          expect(p.overflow, isNot(TextOverflow.ellipsis), reason: line);
+          expect(p.didExceedMaxLines, isFalse, reason: line);
+          // The whole text at the paragraph's width needs exactly the height it was given.
+          final full = TextPainter(text: p.text, textDirection: p.textDirection, textScaler: p.textScaler)
+            ..layout(maxWidth: p.size.width);
+          expect(p.size.height, closeTo(full.height, 0.5), reason: line);
+          expect(full.computeLineMetrics().length, greaterThan(1), reason: line);
+          full.dispose();
+          expect(tester.getRect(find.text(line)).right, lessThanOrEqualTo(360));
+        }
+      });
+    }
+
+    testWidgets('the render with the app fonts', (tester) async {
+      final out = Platform.environment['POST_WAY_SHOT'];
+      await tester.runAsync(loadShotFonts);
+      await _pump(tester, _store({'app.advanced_prefs': _sendOptions.encode()}), size: const Size(1080, 2400));
+      await tester.tap(post());
+      await tester.pumpAndSettle();
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile(out ?? 'phone-picker-wrapped.png'));
+    }, skip: Platform.environment['POST_WAY_SHOT'] == null);
+  });
 
   group('on a phone: QR for everyone, File behind Advanced', () {
     const files = AdvancedPrefs(features: {AdvancedFeature.transactionFiles});

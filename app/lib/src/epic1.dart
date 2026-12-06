@@ -669,9 +669,13 @@ class FakeEpic1 implements Epic1Wallet {
   /// The amount and message of each [payLink] call, in order.
   final List<({BigInt? amount, String? message})> paid = [];
 
-  /// A mock wallet lists each payment [payLink] makes: it gets the slate id and the amount and
-  /// gives the payment's id in its own list. Unset, the payment gets the fake's own id.
+  /// A mock wallet lists each payment [payLink] and [inPersonPay] make: it gets the slate id and
+  /// the amount and gives the payment's id in its own list. Unset, the payment gets the fake's own id.
   int Function(String slateId, BigInt? amount)? onPaid;
+
+  /// As [onPaid], for [inPersonPay] alone when set: the core keeps that payment as a paid invoice
+  /// (needsSpendBack, recoverable), a link payment as a send.
+  int Function(String slateId, BigInt? amount)? onInPersonPaid;
 
   final Map<String, InPersonStatus> _codes = {};
   final List<Epic1Answer> answerList = [];
@@ -872,10 +876,10 @@ class FakeEpic1 implements Epic1Wallet {
     );
   }
 
-  InPersonAnswerMade _answer() {
+  InPersonAnswerMade _answer({BigInt? paid}) {
     final slateId = _slate();
     final envelope = Uint8List.fromList(utf8.encode('BEGINEPICTX. fake $slateId. ENDEPICTX.'));
-    return InPersonAnswerMade(txId: _next, slateId: slateId, envelope: envelope, armored: utf8.decode(envelope), mailbox: inPersonNoMailbox ? null : const Epic1Host(host: 'relay.example.invalid', port: 443));
+    return InPersonAnswerMade(txId: (paid == null ? null : (onInPersonPaid ?? onPaid)?.call(slateId, paid)) ?? _next, slateId: slateId, envelope: envelope, armored: utf8.decode(envelope), mailbox: inPersonNoMailbox ? null : const Epic1Host(host: 'relay.example.invalid', port: 443));
   }
 
   @override
@@ -887,7 +891,7 @@ class FakeEpic1 implements Epic1Wallet {
   @override
   Future<InPersonAnswerMade> inPersonPay(List<int> code, {required BigInt amount, required BigInt minimumConfirmations, String? message, SendOptions? options}) async {
     _call('inPersonPay');
-    return _answer();
+    return _answer(paid: amount);
   }
 
   @override

@@ -12,6 +12,7 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:cryptography/dart.dart';
 
+import 'rates/rates_models.dart';
 import 'settings_file/host_settings.dart' show hostSettings;
 
 /// The `payloadType` of the BT Labs public file.
@@ -23,8 +24,20 @@ const walletUpdateType = 'application/vnd.btlabs.wallet-for-epic.update+json';
 /// The `payloadType` of the announcements feed (`announcements.json`, announcements spec §2).
 const announcementsType = 'application/vnd.btlabs.wallet-for-epic.announcements+json';
 
+/// The `payloadType` of the rates file (`rates/latest.json`).
+const ratesType = 'application/vnd.btlabs.rates+json';
+
+/// The `payloadType` of the currency catalogue (`rates/currencies.json`).
+const currenciesType = 'application/vnd.btlabs.currencies+json';
+
+/// The `payloadType` of a price history (`rates/history/<code>.json`).
+const ratesHistoryType = 'application/vnd.btlabs.rates-history+json';
+
 /// Largest accepted envelope, in UTF-8 bytes.
 const btlabsMaxEnvelopeBytes = 65536;
+
+/// Largest accepted currency catalogue envelope, in UTF-8 bytes.
+const currenciesMaxEnvelopeBytes = 262144;
 
 /// Why a file was rejected. [code] is the FORMAT.md reason string.
 enum RejectReason {
@@ -726,8 +739,9 @@ Future<VerifyResult<T>> _verify<T>(
   String payloadType,
   _Parsed<T> Function(List<int>) parse, [
   Set<String> alsoRevoked = const {},
+  int maxBytes = btlabsMaxEnvelopeBytes,
 ]) async {
-  if (utf8.encode(envelope).length > btlabsMaxEnvelopeBytes) return Rejected<T>(RejectReason.tooLarge);
+  if (utf8.encode(envelope).length > maxBytes) return Rejected<T>(RejectReason.tooLarge);
   final env = _parseEnvelope(envelope);
   if (env == null) return Rejected<T>(RejectReason.malformed);
   if (env.type != payloadType) return Rejected<T>(RejectReason.wrongType);
@@ -1503,4 +1517,238 @@ bool _pngOk(List<int> b) {
   if (be(8) != 13 || be(12) != 0x49484452) return false; // length 13, "IHDR"
   final w = be(16);
   return w == be(20) && w >= 32 && w <= 192;
+}
+
+// ------------------------------------------------------------ rates API
+
+/// Verifies a `latest.json` envelope ([ratesType]) by FORMAT.md section 5, steps 1 to 9, with
+/// the rates keyring. Never throws.
+Future<VerifyResult<RatesSnapshot>> verifyRates(
+  String envelope, {
+  required Keyring keyring,
+  ManifestState? state,
+  required DateTime now,
+}) async {
+  try {
+    return await _verify<RatesSnapshot>(envelope, keyring, state, now, ratesType, _parseRates);
+  } catch (_) {
+    return const Rejected<RatesSnapshot>(RejectReason.malformed);
+  }
+}
+
+/// Verifies a `currencies.json` envelope ([currenciesType], up to 256 KiB). Never throws.
+Future<VerifyResult<CurrencyCatalog>> verifyCurrencies(
+  String envelope, {
+  required Keyring keyring,
+  ManifestState? state,
+  required DateTime now,
+}) async {
+  try {
+    return await _verify<CurrencyCatalog>(
+      envelope,
+      keyring,
+      state,
+      now,
+      currenciesType,
+      _parseCurrencies,
+      const {},
+      currenciesMaxEnvelopeBytes,
+    );
+  } catch (_) {
+    return const Rejected<CurrencyCatalog>(RejectReason.malformed);
+  }
+}
+
+/// Verifies a `history/<code>.json` envelope ([ratesHistoryType]). Never throws. It has no
+/// stored state: a history is only kept in memory, so [state] is for a caller that has one.
+Future<VerifyResult<RatesHistory>> verifyRatesHistory(
+  String envelope, {
+  required Keyring keyring,
+  ManifestState? state,
+  required DateTime now,
+}) async {
+  try {
+    return await _verify<RatesHistory>(envelope, keyring, state, now, ratesHistoryType, _parseRatesHistory);
+  } catch (_) {
+    return const Rejected<RatesHistory>(RejectReason.malformed);
+  }
+}
+
+/// Re-checks a stored `latest.json` envelope on load (FORMAT.md section 5, last paragraph):
+/// trusted, unrevoked signer, valid signature, digest equal to [state].digest. Expiry is the
+/// caller's to apply. Returns null on any failure.
+Future<RatesSnapshot?> loadCachedRates(String envelope, {required Keyring keyring, required ManifestState state}) =>
+    _loadCached(envelope, keyring, state, ratesType, _parseRates, btlabsMaxEnvelopeBytes);
+
+/// Re-checks a stored `currencies.json` envelope on load, as [loadCachedRates].
+Future<CurrencyCatalog?> loadCachedCurrencies(
+  String envelope, {
+  required Keyring keyring,
+  required ManifestState state,
+}) => _loadCached(envelope, keyring, state, currenciesType, _parseCurrencies, currenciesMaxEnvelopeBytes);
+
+/// Parses an unsigned currency catalogue payload (the bundled asset: the shape of
+/// `currencies.json` without the envelope). Null when it is not valid. The expiry is ignored.
+CurrencyCatalog? parseBundledCurrencies(String text) {
+  try {
+    return _parseCurrencies(utf8.encode(text)).manifest;
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<T?> _loadCached<T>(
+  String envelope,
+  Keyring keyring,
+  ManifestState state,
+  String payloadType,
+  _Parsed<T> Function(List<int>) parse,
+  int maxBytes,
+) async {
+  try {
+    if (utf8.encode(envelope).length > maxBytes) return null;
+    final env = _parseEnvelope(envelope);
+    if (env == null || env.type != payloadType) return null;
+    final signer = await _findSigner(env, keyring, state.revoked);
+    if (signer is! BtlabsKey) return null;
+    if (_hex((await const DartSha256().hash(env.payload)).bytes) != state.digest) return null;
+    return parse(env.payload).manifest;
+  } catch (_) {
+    return null;
+  }
+}
+
+final _currencyCodeRe = RegExp(r'^[a-z0-9]{2,10}$');
+final _flagRe = RegExp(r'^[a-z0-9-]{2,24}$');
+final _countryRe = RegExp(r'^[a-z]{2}$');
+final _langRe = RegExp(r'^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$');
+final _dateRe = RegExp(r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+/// A JSON number (integer or not), finite and within [min] and [max].
+double _num(Object? v, double min, double max) {
+  if (v is! num || !v.isFinite) throw const _Bad();
+  final d = v.toDouble();
+  if (d < min || d > max) throw const _Bad();
+  return d;
+}
+
+/// The header of a rates API file: serial and `expires_at` (these files have no `issued_at`).
+({int serial, DateTime expires}) _ratesHeader(Map<String, dynamic> root) =>
+    (serial: _int(root['serial'], 1, _maxSerial), expires: _ts(root['expires_at']));
+
+String _currencyCode(Object? v) => v is String && _currencyCodeRe.hasMatch(v) ? v : throw const _Bad();
+
+_Parsed<RatesSnapshot> _parseRates(List<int> bytes) {
+  final (:text, :root) = _decodeRoot(bytes);
+  final (:serial, :expires) = _ratesHeader(root);
+  final asOf = _ts(root['as_of']);
+  if (!expires.isAfter(asOf)) throw const _Bad();
+
+  final epic = _obj(root['epic']);
+  final epicUsd = _num(epic['usd'], 0, 1e12);
+  if (epicUsd <= 0) throw const _Bad();
+  final change = epic['change_24h'];
+  final volume = epic['volume_usd_24h'];
+  final status = switch (_enum(epic['status'], const ['ok', 'degraded', 'stale'])) {
+    'ok' => EpicStatus.ok,
+    'degraded' => EpicStatus.degraded,
+    _ => EpicStatus.stale,
+  };
+
+  final fxDate = root['fx_date'];
+  if (fxDate is! String || !_dateRe.hasMatch(fxDate) || DateTime.tryParse(fxDate) == null) throw const _Bad();
+
+  final rawRates = _obj(root['rates']);
+  if (rawRates.isEmpty || rawRates.length > 512) throw const _Bad();
+  final rates = <String, double>{};
+  for (final e in rawRates.entries) {
+    final v = _num(e.value, 0, 1e18);
+    if (v <= 0) throw const _Bad();
+    rates[_currencyCode(e.key)] = v;
+  }
+
+  final rawAge = root['fx_age_days'] == null ? const <String, dynamic>{} : _obj(root['fx_age_days']);
+  if (rawAge.length > 512) throw const _Bad();
+  final age = <String, int>{for (final e in rawAge.entries) _currencyCode(e.key): _int(e.value, 0, 36500)};
+
+  final snapshot = RatesSnapshot(
+    asOf: asOf,
+    expiresAt: expires,
+    epicUsd: epicUsd,
+    epicAsOf: _ts(epic['as_of']),
+    change24h: change == null ? null : _num(change, -1000, 1000),
+    volumeUsd24h: volume == null ? null : _num(volume, 0, 1e15),
+    markets: _int(epic['markets'], 0, 1000),
+    status: status,
+    fxDate: fxDate,
+    rates: Map.unmodifiable(rates),
+    fxAgeDays: Map.unmodifiable(age),
+    serial: serial,
+  );
+  return _Parsed(snapshot, text, serial: serial, expiresAt: expires, revokedKeys: _revokedKeys(root));
+}
+
+_Parsed<CurrencyCatalog> _parseCurrencies(List<int> bytes) {
+  final (:text, :root) = _decodeRoot(bytes);
+  final (:serial, :expires) = _ratesHeader(root);
+  final list = _list(root['currencies'], 512, (e) {
+    final o = _obj(e);
+    final kind = switch (_enum(o['kind'], const ['fiat', 'crypto', 'metal'])) {
+      'fiat' => CurrencyKind.fiat,
+      'crypto' => CurrencyKind.crypto,
+      _ => CurrencyKind.metal,
+    };
+    final symbol = _text(o['symbol'], 12);
+    final rawNames = _obj(o['names']);
+    if (rawNames.length > 32 || rawNames['en'] == null) throw const _Bad();
+    final names = <String, String>{};
+    for (final n in rawNames.entries) {
+      if (!_langRe.hasMatch(n.key)) throw const _Bad();
+      names[n.key] = _text(n.value, 80);
+    }
+    // No flag (XOF, XDR, the metals): the code tile.
+    final flag = o['flag'];
+    if (flag != null && (flag is! String || !_flagRe.hasMatch(flag))) throw const _Bad();
+    final countries = o['countries'] == null
+        ? <String>[]
+        : _list(o['countries'], 128, (c) => c is String && _countryRe.hasMatch(c) ? c : throw const _Bad());
+    return Currency(
+      code: _currencyCode(o['code']),
+      kind: kind,
+      digits: _int(o['digits'], 0, 8),
+      symbol: symbol,
+      narrow: o['narrow'] == null ? symbol : _text(o['narrow'], 12),
+      flag: flag as String?,
+      names: Map.unmodifiable(names),
+      popular: o['popular'] == null ? null : _int(o['popular'], 1, 100000),
+      countries: List.unmodifiable(countries),
+    );
+  });
+  if (list.isEmpty) throw const _Bad();
+  _unique(list.map((c) => c.code));
+  return _Parsed(CurrencyCatalog(list, serial: serial), text, serial: serial, expiresAt: expires, revokedKeys: _revokedKeys(root));
+}
+
+const _historyRanges = ['1d', '7d', '30d', '1y', 'all'];
+const _historyMaxPoints = 4096;
+
+_Parsed<RatesHistory> _parseRatesHistory(List<int> bytes) {
+  final (:text, :root) = _decodeRoot(bytes);
+  final (:serial, :expires) = _ratesHeader(root);
+  final raw = _obj(root['series']);
+  final series = <String, HistorySeries>{};
+  for (final e in raw.entries) {
+    if (!_historyRanges.contains(e.key)) throw const _Bad();
+    final o = _obj(e.value);
+    final values = _list(o['v'], _historyMaxPoints, (v) => v == null ? null : _num(v, 0, 1e18));
+    series[e.key] = HistorySeries(step: _int(o['step'], 1, 31536000), start: _int(o['start'], 0, 4102444800), values: List.unmodifiable(values));
+  }
+  final history = RatesHistory(
+    code: _currencyCode(root['code']),
+    asOf: _ts(root['as_of']),
+    expiresAt: expires,
+    serial: serial,
+    series: Map.unmodifiable(series),
+  );
+  return _Parsed(history, text, serial: serial, expiresAt: expires, revokedKeys: _revokedKeys(root));
 }

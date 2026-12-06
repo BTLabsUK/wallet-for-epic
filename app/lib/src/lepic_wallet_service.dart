@@ -28,6 +28,7 @@ import 'history/meta_store.dart';
 import 'history/domain_check_book.dart' show DomainCheckLog;
 import 'history/wallet_history.dart';
 import 'history/payment_rate_note.dart';
+import 'history/tx_rates.dart' show TxRates;
 import 'seed_contacts.dart';
 import 'sealed_text.dart' show isSealedText, sealedExtensionHook;
 import 'advanced.dart' show NetworkMode;
@@ -141,10 +142,10 @@ void logLepicEntry(lepic.LogEntry entry) {
   final written = <(String, String)>{};
   for (final field in entry.fields) {
     if (!written.add((field.name, field.value))) continue;
-    final value = field.name == 'error'
-        ? redactQuoted(field.value)
+    final value = field.name == 'loss'
+        ? (isLossCode(field.value) ? field.value : redacted)
         : lepicKeptFields.contains(field.name)
-        ? field.value
+        ? redactQuoted(field.value)
         : redacted;
     line.write(' ${field.name}=$value');
   }
@@ -260,10 +261,14 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.secretStore => WalletErrorKind.io,
     lepic.WalletErrorKind.foreignWallet => WalletErrorKind.invalidArgument,
     lepic.WalletErrorKind.phraseMismatch => WalletErrorKind.phraseMismatch,
-    // The old core refused a cancel of a payment on chain, and a history file of another
-    // wallet or a damaged one, as invalidArgument; the UI words them from that.
-    lepic.WalletErrorKind.onChain ||
-    lepic.WalletErrorKind.inPool ||
+    // A cancel or recover the node's view refuses: each has its own answer on screen, and
+    // the Cancel flow (`cancel_final.dart`) acts on the kind.
+    lepic.WalletErrorKind.onChain => WalletErrorKind.onChain,
+    lepic.WalletErrorKind.inPool => WalletErrorKind.inPool,
+    lepic.WalletErrorKind.needsSpendBack => WalletErrorKind.needsSpendBack,
+    lepic.WalletErrorKind.poolUnread => WalletErrorKind.poolUnread,
+    lepic.WalletErrorKind.notPosted => WalletErrorKind.notPosted,
+    // A history file of another wallet or a damaged one.
     lepic.WalletErrorKind.foreignAppData ||
     lepic.WalletErrorKind.damagedAppData => WalletErrorKind.invalidArgument,
     // A recovery already open, or a send whose inputs cannot pay one: the screens offer it
@@ -321,7 +326,6 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.changedDuringCancel ||
     lepic.WalletErrorKind.other ||
     lepic.WalletErrorKind.locked ||
-    lepic.WalletErrorKind.notPosted ||
     lepic.WalletErrorKind.panic => WalletErrorKind.other,
   };
   final split =
@@ -474,6 +478,7 @@ WalletSummary _summary(lepic.WalletSummary s) => WalletSummary(
   immature: s.immature,
   locked: s.locked,
   validatedWithNode: s.validatedWithNode,
+  skippedPayments: s.skippedPayments.toInt(),
 );
 
 lepic.HttpExposure _lepicExposure(HttpExposure e) => switch (e) {
@@ -556,6 +561,7 @@ ListenerEvent lepicListenerEvent(lepic.ListenerEvent e) {
     lepic.ListenerEventKind.finalized => ListenerEventKind.finalized,
     lepic.ListenerEventKind.error => ListenerEventKind.error,
     lepic.ListenerEventKind.stopped => ListenerEventKind.stopped,
+    lepic.ListenerEventKind.paused => ListenerEventKind.paused,
   };
   return ListenerEvent(
     kind: kind,
@@ -918,8 +924,12 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool pos
     recoverable: d.recoverable,
     recovery: lepicRecovery(d.recovery),
     relayCancellable: d.relayCancellable,
-    cancelReason: d.cancelledReason == lepic.CancelledReason.recovered
-        ? CancelReason.recovered
+    needsSpendBack: d.needsSpendBack,
+    cancelReason: d.cancelledReason != null
+        ? switch (d.cancelledReason!) {
+            lepic.CancelledReason.recovered => CancelReason.recovered,
+            lepic.CancelledReason.spentElsewhere => CancelReason.spentElsewhere,
+          }
         : d.status == lepic.TxStatus.expired
         ? switch (d.expiredReason) {
             lepic.ExpiredReason.notMined => CancelReason.expiryNotMined,
@@ -969,11 +979,36 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool pos
       null => null,
     },
     nodePost: switch (d.post) {
-      final p? => (reason: p.lastError, nextHeight: p.nextAttemptHeight?.toInt()),
+      final p? => (
+        attempts: p.attempts,
+        // The core counts a full pool as not reached; the app words it by itself.
+        last: switch (p.lastOutcome) {
+          _ when nodePostAnswerOf(p.answer) == NodePostAnswer.overCapacity => NodePostResult.busy,
+          lepic.NodePostOutcome.accepted => NodePostResult.accepted,
+          lepic.NodePostOutcome.refused => NodePostResult.refused,
+          lepic.NodePostOutcome.unreachable => NodePostResult.unreachable,
+        },
+        answer: nodePostAnswerOf(p.answer),
+        reason: p.lastError,
+        lastAtUnix: p.lastAttemptAtMs ~/ 1000,
+        nextHeight: p.nextAttemptHeight?.toInt(),
+        accepted: p.acceptedOnce,
+      ),
       null => null,
     },
   );
 }
+
+/// LEPIC's class of the node's answer to a post as the app's.
+NodePostAnswer nodePostAnswerOf(lepic.NodePostAnswer a) => switch (a) {
+  lepic.NodePostAnswer.accepted => NodePostAnswer.accepted,
+  lepic.NodePostAnswer.alreadyOnChain => NodePostAnswer.alreadyOnChain,
+  lepic.NodePostAnswer.spentInputs => NodePostAnswer.spentInputs,
+  lepic.NodePostAnswer.overCapacity => NodePostAnswer.overCapacity,
+  lepic.NodePostAnswer.chainUnread => NodePostAnswer.chainUnread,
+  lepic.NodePostAnswer.refused => NodePostAnswer.refused,
+  lepic.NodePostAnswer.unreachable => NodePostAnswer.unreachable,
+};
 
 /// Where an imported transaction came from and how the blockchain judged it, in words.
 String importedDetail(lepic.TransactionDetails d, lepic.ImportedTx imported) {
@@ -1956,6 +1991,23 @@ class LepicWalletSession
   DateTime? get lastActivityAtOpen => _lastActivityAtOpen;
   DateTime? _lastActivityAtOpen;
 
+  /// Hands [way] to the core, which pushes every transaction by it. The core opens on stem
+  /// and stores nothing: every open hands the stored way here (`SessionNotifier.open`, the
+  /// desktop's `_handPostWay`), and so does every change of the setting.
+  @override
+  Future<void> setPostWay(PostWay way) async {
+    _wallet.setPushPropagation(propagation: way == PostWay.fluff ? lepic.Propagation.fluff : lepic.Propagation.stem);
+    _postWay = way;
+  }
+
+  /// The "Post payments" way the core was last given, for the app's own post of a finished
+  /// payment ([postFinished]); "Quietly first", as the core opens, until then.
+  PostWay _postWay = PostWay.stem;
+
+  /// The way the core pushes by now, read back from it.
+  @visibleForTesting
+  PostWay get corePostWay => _wallet.pushPropagation() == lepic.Propagation.fluff ? PostWay.fluff : PostWay.stem;
+
   /// The least time between two saves of the activity record: refresh runs often.
   static const _activityEvery = Duration(minutes: 1);
   DateTime? _activitySavedAt;
@@ -1978,6 +2030,10 @@ class LepicWalletSession
 
   final lepic.EpicWallet _wallet;
   final WalletHistory _history;
+
+  /// The archive (tests: a real-core twin records what a notice records, as [_onWalletEvent]).
+  @visibleForTesting
+  WalletHistory get history => _history;
 
   @override
   void dispose() {
@@ -2243,8 +2299,33 @@ class LepicWalletSession
       _guard(() => _wallet.confirmPinChange(sealedPassword: sealedPassword));
 
   @override
-  Future<void> cancelTransaction({required int txId}) =>
-      _guard(() => _wallet.cancelTransaction(txId: txId));
+  Future<CancelOutcome> cancelTransaction({required int txId}) => _guard(() async {
+    return _cancelOutcomeOf(await _wallet.cancelTransaction(txId: txId));
+  });
+
+  static CancelOutcome _cancelOutcomeOf(lepic.CancelOutcome o) => switch (o) {
+    lepic.CancelOutcome.cancelled => CancelOutcome.cancelled,
+    lepic.CancelOutcome.alreadyCancelled => CancelOutcome.alreadyCancelled,
+    lepic.CancelOutcome.spentElsewhere => CancelOutcome.spentElsewhere,
+  };
+
+  static ScanAction _scanActionOf(lepic.ConflictAction a) => switch (a) {
+    lepic.ConflictAction.listed => ScanAction.listed,
+    lepic.ConflictAction.cancelled => ScanAction.cancelled,
+    lepic.ConflictAction.confirmed => ScanAction.confirmed,
+    lepic.ConflictAction.spendingBack => ScanAction.spendingBack,
+    lepic.ConflictAction.kept => ScanAction.kept,
+  };
+
+  static ScanKept _scanKeptOf(lepic.ScanKeptReason k) => switch (k) {
+    lepic.ScanKeptReason.inPool => ScanKept.inPool,
+    lepic.ScanKeptReason.poolUnread => ScanKept.poolUnread,
+    lepic.ScanKeptReason.nodeUnread => ScanKept.nodeUnread,
+    lepic.ScanKeptReason.recoveryOpen => ScanKept.recoveryOpen,
+    lepic.ScanKeptReason.spendBackRefused => ScanKept.spendBackRefused,
+    lepic.ScanKeptReason.spendBackFailed => ScanKept.spendBackFailed,
+    lepic.ScanKeptReason.changed => ScanKept.changed,
+  };
 
   @override
   Future<RelayCancel> relayCancelTransaction({required int txId}) => _guard(() async {
@@ -2257,12 +2338,29 @@ class LepicWalletSession
     };
   });
 
+  /// Posts a finished send again. Logs one line per post: the node's answer the core recorded
+  /// on a refusal, or that the node took it.
   @override
-  Future<void> repostTransaction({required String key}) =>
-      _nodeGuard('repost', () async {
-        final txId = await _txIdOf(key);
-        return _posted(() => _wallet.repostTransaction(txId: txId), txId: txId);
-      });
+  Future<void> repostTransaction({required String key}) async {
+    final txId = await _guard(() => _txIdOf(key));
+    try {
+      await _guard(() => _posted(() => _wallet.repostTransaction(txId: txId), txId: txId));
+    } on WalletError catch (e) {
+      logWarn('wallet', 'repost: ${e.kind.name}, answer ${await _postAnswerName(txId)}');
+      rethrow;
+    }
+    logInfo('wallet', 'repost: accepted');
+  }
+
+  /// The name of the node's last answer to a post of [txId] the core recorded, for a log line.
+  Future<String> _postAnswerName(int txId) async {
+    try {
+      final post = (await _wallet.transaction(txId: txId)).post;
+      return post == null ? 'none' : nodePostAnswerOf(post.answer).name;
+    } catch (_) {
+      return 'unread';
+    }
+  }
 
   // The cold flow (Kill switch). The finished payment's text is LEPIC's (its finishedPayment
   // getter: the stored S3, or an issued invoice's I3); reading and posting one is
@@ -2281,20 +2379,16 @@ class LepicWalletSession
       NetGate.checkNode('post finished');
       throw const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'post finished: no node');
     }
-    await pushFinishedPayment(text, nodeUrl: node, nodeApiSecret: nodeApiSecret);
+    await pushFinishedPayment(text, nodeUrl: node, fluff: _postWay == PostWay.fluff, nodeApiSecret: nodeApiSecret);
   }
 
   @override
-  Future<void> recoverTransaction({required String key}) => _nodeNetGuard('recover', () async {
-    try {
-      await _wallet.recoverTransaction(txId: await _txIdOf(key));
-    } on lepic.WalletError catch (e) {
-      // The node holds the send: it can no longer be recovered.
-      if (e.kind == lepic.WalletErrorKind.onChain || e.kind == lepic.WalletErrorKind.inPool) {
-        throw WalletError(kind: WalletErrorKind.notRecoverable, message: e.message);
-      }
-      rethrow;
-    }
+  Future<RecoverOutcome> recoverTransaction({required String key}) => _nodeNetGuard('recover', () async {
+    final result = await _wallet.recoverTransaction(txId: await _txIdOf(key));
+    return switch (result.outcome) {
+      lepic.RecoverOutcome.recovering => RecoverOutcome.recovering,
+      lepic.RecoverOutcome.spentElsewhere => RecoverOutcome.spentElsewhere,
+    };
   });
 
   /// The amount [estimateMax] last returned. A send of exactly the wallet's current maximum is
@@ -2488,8 +2582,9 @@ class LepicWalletSession
   void dropNodeConnections() {
     try {
       _wallet.dropNodeConnections();
-    } catch (_) {
+    } catch (error) {
       // A locked wallet has nothing to drop.
+      logInfo('node', 'connections not dropped: ${error.runtimeType}');
     }
   }
 
@@ -2507,27 +2602,6 @@ class LepicWalletSession
           readyForTxs: tip.readyForTxs,
         );
       });
-
-  @override
-  Future<SelfSentTx> spendOutputsToSelf({
-    required List<String> commitments,
-    required BigInt minimumConfirmations,
-    int outputs = 1,
-  }) => _nodeGuard('spend to self', () async {
-    if (commitments.any(heldOutputs.contains)) _noneHeld('spend to self');
-    return lepicSelfSentTx(
-      await _wallet.sendToSelf(
-        request: lepic.SelfSendRequest(
-          inputs: lepic.SelfInputs.named,
-          named: commitments,
-          outputs: lepic.SelfOutputs.count,
-          count: outputs,
-          amounts: Uint64List(0),
-        ),
-        minimumConfirmations: minimumConfirmations,
-      ),
-    );
-  });
 
   @override
   Future<TxEntry> finalizeAndPost({required String slateJson}) =>
@@ -2574,12 +2648,30 @@ class LepicWalletSession
     }
   }
 
+  /// [resend], a send again of payment [txId]. LEPIC refuses it once a recovery of the payment
+  /// is stored, open or failed (send.rs resendable_slate, NotResendable; the contact outbox
+  /// answers UnknownTransaction): that refusal says so ([WalletErrorKind.resendRecovered]).
+  Future<T> _resendOf<T>(int? txId, Future<T> Function() resend) async {
+    try {
+      return await resend();
+    } on lepic.WalletError catch (error) {
+      if (txId != null &&
+          (error.kind == lepic.WalletErrorKind.invalidArgument || error.kind == lepic.WalletErrorKind.noSlateToSend)) {
+        final recovery = await _wallet.transaction(txId: txId).then((d) => d.recovery, onError: (Object _) => null);
+        if (recovery != null) {
+          throw const WalletError(kind: WalletErrorKind.resendRecovered, message: 'a recovery of this payment is stored');
+        }
+      }
+      rethrow;
+    }
+  }
+
   @override
   Future<void> resendEpicbox({required String key}) => _epicboxGuard('resend over Epicbox', () async {
     final txId = await _txIdOf(key);
     _sending++;
     try {
-      await _wallet.resendEpicbox(txId: txId);
+      await _resendOf(txId, () => _wallet.resendEpicbox(txId: txId));
     } finally {
       _sending--;
     }
@@ -2615,6 +2707,7 @@ class LepicWalletSession
     lepic.EpicboxSessionState.connecting => PushState.connecting,
     lepic.EpicboxSessionState.attached => PushState.attached,
     lepic.EpicboxSessionState.reconnecting => PushState.reconnecting,
+    lepic.EpicboxSessionState.paused => PushState.paused,
     lepic.EpicboxSessionState.notOffered => PushState.notOffered,
     lepic.EpicboxSessionState.stopped => PushState.stopped,
   };
@@ -2634,6 +2727,21 @@ class LepicWalletSession
   @override
   Future<void> stopListener() async {
     if (!_wallet.isDisposed) _guardSync(_wallet.stopListener);
+  }
+
+  @override
+  Future<void> pauseNetwork() async {
+    if (!_wallet.isDisposed) _guardSync(_wallet.pauseNetwork);
+  }
+
+  @override
+  Future<void> resumeNetwork() async {
+    if (!_wallet.isDisposed) _guardSync(_wallet.resumeNetwork);
+  }
+
+  @override
+  Future<void> reconnectNetwork() async {
+    if (!_wallet.isDisposed) _guardSync(_wallet.reconnectNetwork);
   }
 
   @override
@@ -2668,11 +2776,11 @@ class LepicWalletSession
   }) => _nodeGuard('resend over HTTP', () async {
     final to = await _directUrl(url, 'resend over HTTP');
     final tx = await _counted(
-      () => _directWhenLocal(to, () => _wallet.resendHttp(
+      () => _resendOf(txId, () => _directWhenLocal(to, () => _wallet.resendHttp(
         txId: txId,
         url: to,
         allowPlainHttp: allowPlainHttp,
-      )),
+      ))),
     );
     return HttpSent(txId: tx.txId, slateId: tx.slateId, posted: tx.posted);
   });
@@ -2780,8 +2888,8 @@ class LepicWalletSession
   }
 
   @override
-  Future<bool> epicboxOverTor() async =>
-      !_wallet.isDisposed && _guardSync(_wallet.epicboxOverTor);
+  Future<bool> epicboxThroughTor() async =>
+      !_wallet.isDisposed && _guardSync(_wallet.epicboxThroughTor);
 
   @override
   Future<void> setOnionRoutes(List<TorOnionRoute> routes) async {
@@ -2856,7 +2964,7 @@ class LepicWalletSession
   Future<HttpSent> resendTor({required int txId, required String onion}) =>
       _netGuard('resend over Tor', () async {
         final tx = await _counted(
-          () => _wallet.resendTor(txId: txId, onion: onion),
+          () => _resendOf(txId, () => _wallet.resendTor(txId: txId, onion: onion)),
         );
         return HttpSent(txId: tx.txId, slateId: tx.slateId, posted: tx.posted);
       });
@@ -2894,6 +3002,30 @@ class LepicWalletSession
                 revived: r.revived.toInt(),
                 unlocked: r.unlocked.toInt(),
                 deleted: r.deleted.toInt(),
+                report: switch (r.report) {
+                  final rep? => ScanReport(
+                    decided: rep.decided,
+                    onChain: rep.onChain,
+                    conflicts: [
+                      for (final c in rep.conflicts)
+                        ScanConflict(
+                          txId: c.txId,
+                          change: c.change,
+                          locked: c.locked,
+                          action: _scanActionOf(c.action),
+                          cancelled: switch (c.cancelled) {
+                            final o? => _cancelOutcomeOf(o),
+                            null => null,
+                          },
+                          kept: switch (c.kept) {
+                            final k? => _scanKeptOf(k),
+                            null => null,
+                          },
+                        ),
+                    ],
+                  ),
+                  null => null,
+                },
               ),
               null => null,
             },
@@ -2949,6 +3081,8 @@ class LepicWalletSession
       await for (final p in _guardStream(_wallet.refresh())) {
         final summary = p.summary == null ? null : _summary(p.summary!);
         if (summary != null && summary.validatedWithNode) _recordActivity(summary.lastConfirmedHeight);
+        // A partial refresh: the next one decides the payments left. Shown by both platforms.
+        if (summary != null && summary.partial) logWarn('sync', 'refresh partial: ${summary.skippedPayments} payments not checked');
         yield RefreshProgress(percent: p.percent, message: p.message, summary: summary);
       }
     } on WalletError catch (error) {
@@ -3116,12 +3250,13 @@ class LepicWalletSession
   });
 
   @override
-  Future<String> exportHistoryCsv() => _guard(() async {
+  Future<String> exportHistoryCsv({TxRates? rates}) => _guard(() async {
     final summary = await _wallet.summary(refresh: false);
     return _history.csv(
       await _live(),
       summary.lastConfirmedHeight,
       target: summary.minimumConfirmations.toInt(),
+      rates: rates,
     );
   });
 
@@ -3308,7 +3443,10 @@ class LepicWalletSession
           if (!_invoiceEvents.isClosed) _invoiceEvents.add(InvoiceEvent(kind: InvoiceEventKind.received, slateId: slate));
           return;
         case lepic.WalletEventKind.outboxDelivered || lepic.WalletEventKind.outboxStuck:
-          if (_history.paidInvoiceRecord(slate) != null) {
+          // Only an answer still on its way moves: a delivery report that comes after the
+          // issuer posted the payment (or withdrew the invoice) must not set it back.
+          final status = _history.paidInvoiceRecord(slate)?.status;
+          if (status == InvoiceStatus.replied || status == InvoiceStatus.replyFailed) {
             await _history.setPaidInvoiceStatus(
               slate,
               e.kind == lepic.WalletEventKind.outboxDelivered ? InvoiceStatus.replied : InvoiceStatus.replyFailed,
@@ -3331,7 +3469,8 @@ class LepicWalletSession
             kernelExcess: event.kernelExcess,
           );
           // A payment answered without a contact's reply record (a shop's checkout request,
-          // another in-person request): LEPIC saw the issuer's post in the node pool.
+          // another in-person request): no contact sends it a notice, so LEPIC raised this from
+          // this wallet's own look in the node's pool.
           if (!moved && await _paidInvoice(event.slateId) != null) {
             await _history.putPaidInvoice(
               event.slateId,
@@ -3476,16 +3615,12 @@ class LepicWalletSession
   });
 
   /// Expires invoices on both sides: waiting ones to pay are deleted, issued ones cancelled,
-  /// each with its event. A failure is logged only; the next collect sweeps again.
+  /// each with its event. A failure is logged only; the next collect sweeps again. The payments
+  /// it lists as cancellable are left as they are: Cancel is already offered on every payment in
+  /// no block, and the invoice's time only changes the words around it (overdue).
   Future<void> _sweep() async {
     try {
-      final sweep = await _wallet.sweepInvoices(expirySecs: _expirySecs);
-      if (sweep.cancellable.isNotEmpty) {
-        logInfo(
-          'invoices',
-          '${sweep.cancellable.length} invoice payments past their time to live',
-        );
-      }
+      await _wallet.sweepInvoices(expirySecs: _expirySecs);
     } on lepic.WalletError catch (error) {
       logWarn('invoices', 'invoice sweep failed: ${error.kind.name}');
     }
@@ -3554,7 +3689,7 @@ class LepicWalletSession
         for (final c in await _wallet.contacts()) {
           final entry = (await _wallet.contactOutbox(contactId: c.contactId)).where((o) => o.slateId == slateId).firstOrNull;
           if (entry == null) continue;
-          await _wallet.contactOutboxResend(id: entry.id, relayMode: lepicRelayMode());
+          await _resendOf(paid.txId, () => _wallet.contactOutboxResend(id: entry.id, relayMode: lepicRelayMode()));
           await _history.setPaidInvoiceStatus(slateId, InvoiceStatus.replied);
           return paid.withStatus(InvoiceStatus.replied);
         }
@@ -3659,8 +3794,9 @@ class LepicWalletSession
     if (_txContacts.containsKey(txId)) return _txContacts[txId];
     try {
       return _txContacts[txId] = await _wallet.contactOfTransaction(txId: txId);
-    } on lepic.WalletError catch (_) {
+    } on lepic.WalletError catch (error) {
       // Shown without its contact; asked again next time.
+      logInfo('contacts', 'contact of a payment not read: ${error.kind.name}');
       return null;
     }
   }

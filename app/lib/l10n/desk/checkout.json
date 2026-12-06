@@ -162,33 +162,33 @@
   "@deskCoRefusedTitle": {
     "description": "Title shown when the shop refused the answer."
   },
-  "deskCoRefusedFinalized": "The shop already took another answer for this order. Your payment was cancelled. Nothing was paid.",
+  "deskCoRefusedFinalized": "The shop already took another answer for this order.",
   "@deskCoRefusedFinalized": {
     "description": "The shop refused: the order was paid by another answer."
   },
-  "deskCoRefusedExpired": "The request expired before the shop got the answer. Your payment was cancelled. Nothing was paid.",
+  "deskCoRefusedExpired": "The request expired before the shop got the answer.",
   "@deskCoRefusedExpired": {
     "description": "The shop refused: the request had expired."
   },
-  "deskCoRefusedSpent": "The coins of this payment were spent elsewhere. Your payment was cancelled. Nothing was paid.",
+  "deskCoRefusedSpent": "The coins of this payment were spent elsewhere.",
   "@deskCoRefusedSpent": {
     "description": "The shop refused: the payment's coins are already spent."
   },
-  "deskCoRefusedBad": "The shop could not use this answer. Your payment was cancelled. Nothing was paid.",
+  "deskCoRefusedBad": "The shop could not use this answer.",
   "@deskCoRefusedBad": {
     "description": "The shop refused: the answer was not valid for the order."
   },
-  "deskCoRefusedCancelled": "The shop cancelled this request. Your payment was cancelled. Nothing was paid.",
+  "deskCoRefusedCancelled": "The shop cancelled this request.",
   "@deskCoRefusedCancelled": {
     "description": "The shop refused: it had cancelled the request before the answer arrived."
   },
-  "deskCoRefusedOther": "The shop refused the payment. Your payment was cancelled. Nothing was paid.",
+  "deskCoRefusedOther": "The shop refused the payment.",
   "@deskCoRefusedOther": {
     "description": "The shop refused for a reason the wallet does not know."
   },
-  "deskCoCancelFailed": "The wallet could not cancel the payment. Cancel it in Activity to free your funds.",
+  "deskCoCancelFailed": "The wallet could not recover the coins. Try Recover coins in Activity, or wait: the coins come back to the balance when the payment expires.",
   "@deskCoCancelFailed": {
-    "description": "Shown under a refusal when cancelling the payment failed."
+    "description": "Shown on the in-person checkout when recovering the coins of the signed payment failed. \"Recover coins\" is txDetailsRecoverCoins; \"Activity\" is historyTitle."
   },
   "deskCoCancelPayment": "Cancel payment",
   "@deskCoCancelPayment": {
@@ -198,9 +198,13 @@
   "@deskCoCancelled": {
     "description": "Shown after the payer cancelled a payment whose answer did not reach the shop."
   },
-  "deskCoTorOnly": "The shop cannot be reached while the wallet uses Tor only. Cancel the payment to free your funds.",
+  "deskCoCoinsBackAtExpiry": "If you do not recover them, the coins come back to the balance when the payment expires.",
+  "@deskCoCoinsBackAtExpiry": {
+    "description": "One line on the refused in-person checkout, under the shop's reason, next to the Recover coins button (txDetailsRecoverCoins): the coins of the refused payment return by themselves when it expires."
+  },
+  "deskCoTorOnly": "The shop cannot be reached while the wallet uses Tor only. Recover coins frees your funds now for the network fee, or they come back when the payment expires.",
   "@deskCoTorOnly": {
-    "description": "Shown when the shop's only address can't be used because the wallet sends everything over Tor (the \"Tor only\" mode). Retry cannot help; the payer can cancel."
+    "description": "Shown when the shop's only address can't be used because the wallet sends everything over Tor (the \"Tor only\" mode). Retry cannot help; the payer can recover the coins (txDetailsRecoverCoins) for the network fee, or wait for the payment to expire."
   },
   "deskCoPaymentTo": "Payment to {domain}",
   "@deskCoPaymentTo": {
@@ -221,11 +225,11 @@
   },
   "deskCoStatusPosted": "Posted by the shop",
   "@deskCoStatusPosted": {
-    "description": "Status of a checkout payment once the shop's wallet has sent it to the network and before it is in a block. The network holds it; not confirmed yet."
+    "description": "Status of a checkout payment once this wallet found it in the node's pool: the shop's wallet sent it to the network. Not in a block yet. The shop sends no notice, so this is this wallet's own finding."
   },
   "deskCoPosted": "{domain} posted the payment. Waiting for it to go into a block.",
   "@deskCoPosted": {
-    "description": "Payment details line once the shop (named by its checked web domain) has sent the payment to the network, before the first block.",
+    "description": "Payment details line once this wallet found the payment in the node's pool: the shop (named by its checked web domain) sent it to the network. Before the first block. This wallet's own finding; the shop sends no notice.",
     "placeholders": {
       "domain": {
         "type": "String"
@@ -234,7 +238,7 @@
   },
   "deskCoPostedUnknown": "The shop posted the payment. Waiting for it to go into a block.",
   "@deskCoPostedUnknown": {
-    "description": "Payment details line once a shop with no checked domain has sent the payment to the network, before the first block."
+    "description": "Payment details line once this wallet found the payment in the node's pool: a shop with no checked domain sent it to the network. Before the first block. This wallet's own finding; the shop sends no notice."
   },
   "deskCoStatusRefused": "Refused",
   "@deskCoStatusRefused": {

@@ -67,6 +67,7 @@ Map<String, Object?> deskBackupMap(
   BackupKey.payments: s.payments.toJson(),
   BackupKey.sendStrategy: outputs.strategy.name,
   BackupKey.splitChange: outputs.smartOutputs,
+  BackupKey.postWay: outputs.postWay.name,
   BackupKey.tor: s.torAutostart,
   BackupKey.seenAs: s.pairingSeenAs,
   ...backupHostSettings(hosts),
@@ -176,18 +177,21 @@ class DeskBackupSettingsGlue {
       changed++;
     }
 
-    // The open wallet's Outputs choices.
-    if (v.containsKey(BackupItem.sendStrategy) || v.containsKey(BackupItem.splitChange)) {
+    // The open wallet's send defaults.
+    const sendKeys = [BackupItem.sendStrategy, BackupItem.splitChange, BackupItem.postWay];
+    if (sendKeys.any(v.containsKey)) {
       final now = await read(deskOutputPrefsProvider.future);
       final strategy = v[BackupItem.sendStrategy];
       final split = v[BackupItem.splitChange];
+      final post = v[BackupItem.postWay];
       await read(deskOutputPrefsProvider.notifier).save(
-        OutputPrefs(
-          strategy: strategy is String ? SelectionStrategy.values.byName(strategy) : now.strategy,
-          smartOutputs: split is bool ? split : now.smartOutputs,
+        now.copyWith(
+          strategy: strategy is String ? SelectionStrategy.values.byName(strategy) : null,
+          smartOutputs: split is bool ? split : null,
+          postWay: post is String ? PostWay.parse(post) : null,
         ),
       );
-      changed += [BackupItem.sendStrategy, BackupItem.splitChange].where(v.containsKey).length;
+      changed += sendKeys.where(v.containsKey).length;
     }
 
     final name = v[BackupItem.walletName];

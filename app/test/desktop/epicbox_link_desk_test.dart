@@ -24,10 +24,10 @@ void main() {
       rememberDir: () async => Directory('${support.path}/remember'),
     );
     expect(w.isEpicboxAddress(_address), isTrue);
-    for (final form in ['http://$_address', 'https://$_address/', 'HTTPS://$_address']) {
+    for (final form in ['http://$_address', 'https://$_address/', 'HTTPS://$_address', 'https://$_address:443']) {
       expect(w.isEpicboxAddress(form), isTrue, reason: form);
     }
-    for (final form in ['https://$_address/path', 'https://$_address:443', 'http://192.168.1.5:3415']) {
+    for (final form in ['https://$_address/path', 'http://192.168.1.5:3415']) {
       expect(w.isEpicboxAddress(form), isFalse, reason: form);
     }
   });

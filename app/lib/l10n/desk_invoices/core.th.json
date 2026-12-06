@@ -20,7 +20,6 @@
   "deskInvPayWaiting": "รอชำระ",
   "deskInvPayNotDelivered": "ส่งไม่ถึง",
   "deskInvPayDelivered": "รอส่งเข้าเครือข่าย",
-  "deskInvPayPosted": "ส่งเข้าเครือข่ายโดย {name}",
   "deskInvPayWithdrawnAfterPay": "ถูกเรียกคืนหลังชำระ",
   "deskInvPayPastTtl": "ไม่อยู่บนบล็อกเชน",
   "deskInvPayCancelled": "ยกเลิกแล้ว",
@@ -31,5 +30,6 @@
   "deskInvAdvanced": "ที่อยู่และการหมดอายุ",
   "deskInvFailed": "ไม่สำเร็จ ไม่มีสิ่งใดเปลี่ยนแปลง ลองอีกครั้ง",
   "deskInvHowItWorks": "ใบแจ้งหนี้ทำงานอย่างไร",
-  "deskInvPayStalled": "ค้างอยู่"
+  "deskInvPayStalled": "ค้างอยู่",
+  "deskInvPaySaysPosted": "{name} แจ้งว่าส่งแล้ว"
 }

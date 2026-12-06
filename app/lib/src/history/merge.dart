@@ -66,6 +66,7 @@ String cancelReasonName(CancelReason c) => switch (c) {
   CancelReason.lateAnswer => 'late_answer',
   CancelReason.failed => 'failed',
   CancelReason.recovered => 'recovered',
+  CancelReason.spentElsewhere => 'spent_elsewhere',
 };
 
 CancelReason? cancelReasonFrom(String? s) => switch (s) {
@@ -78,6 +79,7 @@ CancelReason? cancelReasonFrom(String? s) => switch (s) {
   'late_answer' => CancelReason.lateAnswer,
   'failed' => CancelReason.failed,
   'recovered' => CancelReason.recovered,
+  'spent_elsewhere' => CancelReason.spentElsewhere,
   _ => null,
 };
 
@@ -135,6 +137,7 @@ class MergedTx {
       posting = e.posting,
       statusDetail = e.statusDetail,
       recoverable = e.recoverable,
+      needsSpendBack = e.needsSpendBack,
       recovery = e.recovery,
       finalizedAtUnix = e.finalizedAtUnix,
       cancelReason = e.cancelReason,
@@ -151,6 +154,7 @@ class MergedTx {
       unverified = e.unverified,
       epic1Via = e.epic1Via,
       checkout = e.checkout,
+      issuerPosted = e.issuerPosted,
       sentPlain = e.sentPlain,
       delivery = e.delivery,
       nodePost = e.nodePost;
@@ -190,6 +194,7 @@ class MergedTx {
   bool posting;
   String? statusDetail;
   bool recoverable;
+  bool needsSpendBack;
   TxRecovery? recovery;
   int? finalizedAtUnix;
   CancelReason? cancelReason;
@@ -218,6 +223,10 @@ class MergedTx {
 
   /// From [DomainCheckBook.checkouts]: never exported.
   CheckoutMark? checkout;
+
+  /// From [Meta.paidInvoices] (posted), for an invoice payment that is not a checkout: never
+  /// exported.
+  bool issuerPosted;
 
   /// From the live row, else [Meta.plainResends]: never exported.
   bool sentPlain;
@@ -271,6 +280,7 @@ class MergedTx {
     posting: posting,
     statusDetail: statusDetail,
     recoverable: recoverable,
+    needsSpendBack: needsSpendBack,
     recovery: recovery,
     finalizedAtUnix: finalizedAtUnix,
     cancelReason: cancelReason,
@@ -287,6 +297,7 @@ class MergedTx {
     unverified: unverified,
     epic1Via: epic1Via,
     checkout: checkout,
+    issuerPosted: issuerPosted,
     sentPlain: sentPlain,
     delivery: delivery,
     nodePost: nodePost,
@@ -299,8 +310,13 @@ MergedTx _fromLive(TxEntry e, Meta meta) {
   // The saved mark first: it alone tells a payment taken in person from a link's.
   if (e.slateId != null) m.epic1Via = Epic1Via.fromStored(meta.epic1Payments[e.slateId]) ?? m.epic1Via;
   if (e.slateId != null) m.checkout = meta.domainChecks.checkouts[e.slateId] ?? m.checkout;
-  // The shop's post, once the node pool held it: shown until the first block.
-  if (m.checkout != null && e.slateId != null && meta.paidInvoices[e.slateId]?.status == InvoiceStatus.posted) m.checkout = m.checkout!.asPosted();
+  // LEPIC's `invoicePosted`, recorded as the paid invoice's posted status. It comes from a paired
+  // contact's notice or from this wallet's own look in the node's pool. A shop sends no notice,
+  // so a checkout's mark is this wallet's finding. Any other invoice payment's (paired, in
+  // person) may be the requester's word: a label on the row only.
+  final posted = e.slateId != null && meta.paidInvoices[e.slateId]?.status == InvoiceStatus.posted;
+  if (posted && m.checkout != null) m.checkout = m.checkout!.asPosted();
+  if (posted && m.checkout == null && e.flow == TxFlow.invoice && e.kind == TxKind.sent) m.issuerPosted = true;
   if (e.slateId != null && meta.plainResends.contains(e.slateId)) m.sentPlain = true;
   if (e.slateId != null) m.fiatRate = meta.paymentRates[e.slateId];
   final ann = e.slateId == null ? null : meta.annotations[e.slateId];

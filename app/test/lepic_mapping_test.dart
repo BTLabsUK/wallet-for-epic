@@ -13,6 +13,11 @@ import 'package:epic_wallet/src/errors.dart' show describeError, slateRefusalTex
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/mailboxes.dart' show MailboxRefusal, mailboxRefusalOf;
 import 'package:epic_wallet/src/ui/common.dart' show txTitle;
+import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart' show deskTx;
+import 'package:epic_wallet/src/desktop/data/models.dart' show Balance, Tx, TxState;
+import 'package:epic_wallet/src/desktop/data/models.dart' as desk_models show ownChangeOffChain;
+import 'package:epic_wallet/src/ui/home_parts.dart' show ownChangeOffChain;
+import 'package:epic_wallet/src/ui/shell_header.dart' show walletFigure;
 
 /// Fails any native call, so a test proves the adapter refused before reaching LEPIC.
 class _NoNativeWallet implements lepic.EpicWallet {
@@ -70,6 +75,7 @@ class _SendingWallet extends _NoNativeWallet {
     fee: BigInt.one,
     createdAtMs: 1790000000000,
     recoverable: false,
+    needsSpendBack: false,
     undelivered: false,
     flow: lepic.TxFlow.payment,
     messages: [
@@ -184,7 +190,7 @@ void main() {
   group('core wave binding', () {
     test('a call that left a transaction behind keeps its id', () {
       final mapped = mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.notPosted, code: 1, message: 'm', txId: 42));
-      expect(mapped.kind, WalletErrorKind.other);
+      expect(mapped.kind, WalletErrorKind.notPosted);
       expect(mapped.txId, 42);
       expect(mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.other, code: 1, message: 'm')).txId, isNull);
       final tooNew = mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.walletTooNew, code: 113, message: 'newer'));
@@ -356,8 +362,6 @@ void main() {
         WalletErrorKind.io,
       );
       for (final kind in [
-        lepic.WalletErrorKind.onChain,
-        lepic.WalletErrorKind.inPool,
         lepic.WalletErrorKind.foreignAppData,
         lepic.WalletErrorKind.damagedAppData,
       ]) {
@@ -366,6 +370,16 @@ void main() {
           WalletErrorKind.invalidArgument,
           reason: kind.name,
         );
+      }
+      // A cancel or recover the node's view refuses: each has its own app kind.
+      for (final (from, to) in [
+        (lepic.WalletErrorKind.onChain, WalletErrorKind.onChain),
+        (lepic.WalletErrorKind.inPool, WalletErrorKind.inPool),
+        (lepic.WalletErrorKind.needsSpendBack, WalletErrorKind.needsSpendBack),
+        (lepic.WalletErrorKind.poolUnread, WalletErrorKind.poolUnread),
+        (lepic.WalletErrorKind.notPosted, WalletErrorKind.notPosted),
+      ]) {
+        expect(mapLepicError(error(from)).kind, to, reason: from.name);
       }
       expect(
         mapLepicError(error(lepic.WalletErrorKind.invoiceNotFound)).kind,
@@ -407,7 +421,6 @@ void main() {
       for (final kind in [
         lepic.WalletErrorKind.changedDuringCancel,
         lepic.WalletErrorKind.locked,
-        lepic.WalletErrorKind.notPosted,
         lepic.WalletErrorKind.panic,
       ]) {
         expect(mapLepicError(error(kind)).kind, WalletErrorKind.other);
@@ -433,6 +446,7 @@ void main() {
       fee: BigInt.one,
       createdAtMs: 1790000000000,
       recoverable: false,
+      needsSpendBack: false,
       undelivered: undelivered,
       flow: lepic.TxFlow.payment,
       messages: const [],
@@ -453,6 +467,38 @@ void main() {
     // A file send has no delivery to redo.
     expect(lepicTxEntry(send(transport: 'file')).undelivered, isFalse);
     expect(lepicTxEntry(send(status: lepic.TxStatus.cancelled)).undelivered, isFalse);
+  });
+
+  test('a posted send that only a spend back ends, and one whose coins went from another device', () {
+    lepic.TransactionDetails send({bool needsSpendBack = false, lepic.CancelledReason? reason}) => lepic.TransactionDetails(
+      receivedAtEpic1: false,
+      relayCancellable: false,
+      txId: 8,
+      direction: lepic.TxDirection.outgoing,
+      status: reason == null ? lepic.TxStatus.sent : lepic.TxStatus.cancelled,
+      slateId: 'spent-1',
+      transport: 'epicbox',
+      amountCredited: BigInt.zero,
+      amountDebited: BigInt.from(11),
+      fee: BigInt.one,
+      createdAtMs: 1790000000000,
+      recoverable: needsSpendBack,
+      needsSpendBack: needsSpendBack,
+      cancelledReason: reason,
+      undelivered: false,
+      flow: lepic.TxFlow.payment,
+      messages: const [],
+      origin: lepic.TxOrigin.wallet,
+      outputCommits: const [],
+      spentCommits: const [],
+      unverified: false,
+      coinbase: false,
+    );
+    expect(lepicTxEntry(send(needsSpendBack: true)).needsSpendBack, isTrue);
+    expect(lepicTxEntry(send()).needsSpendBack, isFalse);
+    // The core gives the same reason whether a cancel or a refresh closed it.
+    expect(lepicTxEntry(send(reason: lepic.CancelledReason.spentElsewhere)).cancelReason, CancelReason.spentElsewhere);
+    expect(lepicTxEntry(send(reason: lepic.CancelledReason.recovered)).cancelReason, CancelReason.recovered);
   });
 
   test('history keys carry the LEPIC transaction id', () {
@@ -837,6 +883,7 @@ void main() {
       lepic.DeliveryView? delivery,
       lepic.NodePostView? post,
       lepic.ChainReplaced? chainReplaced,
+      int credited = 3,
     }) => lepic.TransactionDetails(
       receivedAtEpic1: false,
       relayCancellable: false,
@@ -848,7 +895,7 @@ void main() {
       direction: direction,
       status: status,
       slateId: slateId,
-      amountCredited: BigInt.from(3),
+      amountCredited: BigInt.from(credited),
       amountDebited: BigInt.from(10),
       fee: BigInt.from(1),
       createdAtMs: 1790000000500,
@@ -858,6 +905,7 @@ void main() {
       counterparty: 'key@relay',
       ttlCutoffHeight: BigInt.from(99),
       recoverable: recoverable,
+      needsSpendBack: false,
       undelivered: false,
       messages: messages,
       flow: flow,
@@ -958,7 +1006,7 @@ void main() {
       expect(of(null), isNull);
     });
 
-    test('the node\'s reply to a finished send and the block of its next post', () {
+    test('the posts of a finished send: the node\'s reply, the count, and the block of its next post', () {
       final row = lepicTxEntry(
         details(
           status: lepic.TxStatus.finalized,
@@ -969,10 +1017,19 @@ void main() {
             lastAttemptAtMs: 1790000600000,
             nextAttemptHeight: BigInt.from(2500120),
             acceptedOnce: false,
+            answer: lepic.NodePostAnswer.refused,
           ),
         ),
       );
-      expect(row.nodePost, (reason: 'Transaction pool full', nextHeight: 2500120));
+      expect(row.nodePost, (
+        attempts: 2,
+        last: NodePostResult.refused,
+        answer: NodePostAnswer.refused,
+        reason: 'Transaction pool full',
+        lastAtUnix: 1790000600,
+        nextHeight: 2500120,
+        accepted: false,
+      ));
       expect(lepicTxEntry(details(status: lepic.TxStatus.finalized)).nodePost, isNull);
     });
 
@@ -1220,6 +1277,36 @@ void main() {
       expect(row.messages, const [
         SlateMessage(role: SlateRole.sender, text: 'hi'),
       ]);
+    });
+
+    // A-04: one phrase on two devices; the other device spent the inputs of a send, and the core
+    // closed it Cancelled (at LEPIC 866e5c4c the record names no reason; the cancel outcome
+    // does). Its change leaves the headline on both platforms: spendable plus what is truly
+    // pending, here the change of the send still open. The summary still carries 2 of a
+    // payment waiting for its sender, so a closed send counted as own change would show.
+    test('A-04: a send closed because its inputs were spent elsewhere leaves the headline', () {
+      final closed = lepicTxEntry(details(status: lepic.TxStatus.cancelled, credited: 2));
+      final open = lepicTxEntry(details(status: lepic.TxStatus.finalized, credited: 3));
+      expect(closed.kind, TxKind.sentCancelled);
+      final summary = WalletSummary(
+        lastConfirmedHeight: BigInt.from(100),
+        minimumConfirmations: BigInt.from(3),
+        total: BigInt.from(12),
+        spendable: BigInt.from(12),
+        awaitingConfirmation: BigInt.zero,
+        awaitingFinalization: BigInt.from(5),
+        immature: BigInt.zero,
+        locked: BigInt.from(10),
+        validatedWithNode: true,
+      );
+      expect(walletFigure(summary, ownChangeOffChain([closed, open])), summary.spendable + BigInt.from(3));
+      expect(walletFigure(summary, ownChangeOffChain([closed])), summary.spendable);
+
+      Tx desk(TxEntry e) => deskTx(e, tip: 100, minConf: 3, fallbackId: 1);
+      const balance = Balance(spendable: 12, awaitingConfirmation: 0, locked: 10, awaitingFinalization: 5);
+      expect(desk(closed).state, TxState.cancelled);
+      expect(balance.figure(desk_models.ownChangeOffChain([desk(closed), desk(open)])), 12 + 3);
+      expect(balance.figure(desk_models.ownChangeOffChain([desk(closed)])), 12);
     });
   });
 

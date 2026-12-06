@@ -159,11 +159,16 @@ BigInt parseEpic(String input) {
 
 /// A fiat amount, cleaned by [normalizeAmountText], to atomic EPIC at [price]; [text] is what
 /// was typed. A fiat amount is an estimate, so a double is fine here, but one too large for it
-/// (Infinity) is refused like any amount above [maxEpicAtomic].
-BigInt fiatToAtomic(String clean, double price, String text) {
+/// (Infinity) is refused like any amount above [maxEpicAtomic]. With [digits], the currency's
+/// decimals, a longer fraction is refused (JPY takes none).
+BigInt fiatToAtomic(String clean, double price, String text, {int? digits}) {
   // `normalizeAmountText` leaves only digits and one dot, so no NaN, Infinity or 1e400.
   if (!RegExp(r'^\d*\.?\d*$').hasMatch(clean) || clean == '.' || clean.isEmpty) {
     throw LocalizedFormatException((l) => l.sendAmountEnterFiatExample, text);
+  }
+  final point = clean.indexOf('.');
+  if (digits != null && point >= 0 && clean.length - point - 1 > digits) {
+    throw LocalizedFormatException((l) => l.amountTooManyDecimals(digits), text);
   }
   final atomic = (double.parse(clean) / price * 100000000).roundToDouble();
   if (!atomic.isFinite || atomic > maxEpicAtomic.toDouble()) {

@@ -8,10 +8,13 @@ import 'package:epic_wallet/src/cancel_final.dart' show CancelResult;
 import 'package:epic_wallet/src/desktop/data/clock.dart';
 import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
+import 'package:epic_wallet/src/desktop/screens/wallet/cancel_note.dart' show DeskCancelHelpLink;
 import 'package:epic_wallet/src/desktop/screens/wallet/tx_detail.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
+import 'package:epic_wallet/src/history/domain_check_book.dart' show CheckoutMark;
 import 'package:epic_wallet/src/secret_store_api.dart';
+import 'package:epic_wallet/src/models.dart' show RecoverOutcome;
 import 'package:epic_wallet/src/wallet_service.dart' as core;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:material_ui/material_ui.dart';
@@ -28,18 +31,25 @@ class _Desk extends MockDeskWallet {
 
   final bool refuse;
   final List<int> cancelled = [];
+  final List<int> recovered = [];
 
   @override
-  Future<CancelResult> cancelTx(int id, {bool spendBack = true}) async {
+  Future<RecoverOutcome> recoverTx(int id) async {
+    recovered.add(id);
+    return super.recoverTx(id);
+  }
+
+  @override
+  Future<CancelResult> cancelTx(int id) async {
     cancelled.add(id);
-    if (refuse) throw const DeskError(cancelRefusedText, cancelRefused: true);
+    if (refuse) throw const DeskError(cancelRefusedText, cancelRefused: true, walletError: core.WalletError(kind: core.WalletErrorKind.inPool, message: 'in pool'));
     return super.cancelTx(id);
   }
 }
 
 final _now = DateTime(2026, 10, 25, 12);
 
-Tx _tx({required bool incoming, TxState state = TxState.posted, bool cancellable = true, bool fromBackup = false, TxMethod method = TxMethod.epicbox, bool notPosted = false, DateTime? created, bool senderPosted = false, bool senderCancelled = false}) => Tx(
+Tx _tx({required bool incoming, TxState state = TxState.posted, bool cancellable = true, bool fromBackup = false, TxMethod method = TxMethod.epicbox, bool notPosted = false, DateTime? created, bool senderPosted = false, bool senderCancelled = false, CheckoutMark? checkout}) => Tx(
   id: 77,
   slateId: 'f0e1d2c3-b4a5-4697-8879-9f3a7c21a0b1',
   direction: incoming ? TxDirection.received : TxDirection.sent,
@@ -54,12 +64,19 @@ Tx _tx({required bool incoming, TxState state = TxState.posted, bool cancellable
   cancellable: cancellable,
   fromBackup: fromBackup,
   notPosted: notPosted,
+  checkout: checkout,
+  flow: checkout == null ? TxFlow.payment : TxFlow.invoice,
+  // The shop holds a checkout payment signed: the core marks it, as a paid invoice.
+  recoverable: checkout != null,
+  needsSpendBack: checkout != null,
 );
 
 Future<void> _pump(WidgetTester tester, Tx tx, _Desk desk) async {
   tester.view.physicalSize = const Size(900, 1400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  // The mock stores the payment, as the core must for the cancel.
+  desk.addTx(tx);
   final container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(desk), deskClockProvider.overrideWithValue(() => _now)]);
   addTearDown(container.dispose);
   await tester.runAsync(() => container.read(deskProvider.notifier).refresh());
@@ -103,26 +120,25 @@ void main() {
       await _end(tester);
     });
 
-    testWidgets('a send only while it waits for the recipient', (tester) async {
+    testWidgets('a send while it is not in a block, as the core flags it', (tester) async {
       await _pump(tester, _tx(incoming: false, state: TxState.waitingRecipient), _Desk());
       expect(_cancelButton, findsOneWidget);
       await _pump(tester, _tx(incoming: false, state: TxState.waitingRecipient, cancellable: false), _Desk());
       expect(_cancelButton, findsNothing, reason: 'the core says no');
       await _pump(tester, _tx(incoming: false, state: TxState.confirming), _Desk());
-      expect(_cancelButton, findsNothing);
+      expect(_cancelButton, findsNothing, reason: 'in a block');
     });
 
-    // A Link send (HTTP or Tor) is finalized and posted in one step: once out, it is a sent
-    // payment like any other, never cancelled in the wallet while the recipient has the coins.
-    testWidgets('a send the node refused stays cancellable', (tester) async {
-      await _pump(tester, _tx(incoming: false, method: TxMethod.tor, cancellable: false, notPosted: true), _Desk());
+    testWidgets('a send the node refused is cancellable', (tester) async {
+      await _pump(tester, _tx(incoming: false, method: TxMethod.tor, notPosted: true), _Desk());
       expect(_cancelButton, findsOneWidget, reason: 'its outputs stay locked otherwise');
     });
 
+    // One Cancel for a posted send too: the core's answer says what follows (cancel_final_test).
     for (final method in [TxMethod.http, TxMethod.tor, TxMethod.epicbox]) {
-      testWidgets('a posted ${method.name} send has no Cancel', (tester) async {
+      testWidgets('a posted ${method.name} send has Cancel', (tester) async {
         await _pump(tester, _tx(incoming: false, method: method), _Desk());
-        expect(_cancelButton, findsNothing);
+        expect(_cancelButton, findsOneWidget);
         await _pump(tester, _tx(incoming: false, method: method, cancellable: false), _Desk());
         expect(_cancelButton, findsNothing);
       });
@@ -152,10 +168,10 @@ void main() {
       await _end(tester);
     });
 
-    testWidgets('while the sender reports it posted: no Cancel, the line says so', (tester) async {
+    testWidgets('while the sender reports it posted: Cancel stays, the badge says the claim', (tester) async {
       await _pump(tester, waiting(ago: const Duration(minutes: 40), senderPosted: true), _Desk());
-      expect(_cancelButton, findsNothing);
-      expect(find.text(_l.txDetailsCancelWhileReported), findsOneWidget);
+      expect(_cancelButton, findsOneWidget);
+      expect(find.byKey(const ValueKey('tx-cancel-hold')), findsNothing);
       expect(find.byKey(const ValueKey('tx-sender-posted')), findsOneWidget);
       await _end(tester);
     });
@@ -182,6 +198,31 @@ void main() {
   });
 
   group('the dialog', () {
+    // A-03: a checkout payment had Cancel only in the open checkout dialog. The shop holds it
+    // signed, so the core marks it needsSpendBack and its one cancel is Recover coins.
+    testWidgets('for a checkout payment offers only Recover coins and ends it by recoverTx', (tester) async {
+      final desk = _Desk();
+      final shop = _tx(incoming: false, state: TxState.waitingRecipient, checkout: const CheckoutMark(domain: 'shop.example'));
+      await _pump(tester, shop, desk);
+      expect(_cancelButton, findsOneWidget);
+      await tester.tap(_cancelButton);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+      expect(find.descendant(of: find.byType(EDialog), matching: find.byType(EButton)), findsNWidgets(2), reason: 'Keep and Recover coins, no third way');
+      expect(find.descendant(of: find.byType(EDialog), matching: find.byType(DeskCancelHelpLink)), findsOneWidget);
+      await tester.tap(find.byKey(deskTxRecoverConfirmKey));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      expect(desk.recovered, [77]);
+      expect(desk.cancelled, isEmpty, reason: 'no plain cancel first');
+      await _pump(tester, _tx(incoming: false, state: TxState.confirmed, checkout: const CheckoutMark(domain: 'shop.example')), _Desk());
+      expect(_cancelButton, findsNothing, reason: 'on chain');
+      await _end(tester);
+    });
+
     testWidgets('for an incoming payment speaks of the payment and the node check', (tester) async {
       final desk = _Desk();
       await _pump(tester, _tx(incoming: true), desk);
@@ -253,12 +294,13 @@ void main() {
   });
 
   group('deskTx', () {
-    core.TxEntry entry({bool cancellable = true, core.TxFlow flow = core.TxFlow.payment}) =>
-        core.fakeTx(id: 7, slateId: 'a1', kind: core.TxKind.received, cancellable: cancellable, flow: flow);
+    core.TxEntry entry({core.TxStatus status = core.TxStatus.awaitingRecipient, core.TxFlow flow = core.TxFlow.payment}) =>
+        core.fakeTx(id: 7, slateId: 'a1', kind: core.TxKind.received, status: status, flow: flow);
 
-    test('carries the core flag; an issued invoice request is not offered', () {
+    test('offered while not in a block, posted included; an issued invoice request is not', () {
       expect(deskTx(entry(), tip: 10, minConf: 3, fallbackId: -1).cancellable, isTrue);
-      expect(deskTx(entry(cancellable: false), tip: 10, minConf: 3, fallbackId: -1).cancellable, isFalse);
+      expect(deskTx(entry(status: core.TxStatus.awaitingConfirmation), tip: 10, minConf: 3, fallbackId: -1).cancellable, isTrue);
+      expect(deskTx(entry(status: core.TxStatus.confirmed), tip: 10, minConf: 3, fallbackId: -1).cancellable, isFalse);
       expect(deskTx(entry(flow: core.TxFlow.invoice), tip: 10, minConf: 3, fallbackId: -1).cancellable, isFalse);
     });
   });
@@ -326,9 +368,10 @@ class _Session extends core.FakeWalletSession {
   final List<int> cancelCalls = [];
 
   @override
-  Future<void> cancelTransaction({required int txId}) async {
+  Future<core.CancelOutcome> cancelTransaction({required int txId}) async {
     cancelCalls.add(txId);
-    if (refuse) throw const core.WalletError(kind: core.WalletErrorKind.invalidArgument, message: 'the node has this payment in its pool');
+    if (refuse) throw const core.WalletError(kind: core.WalletErrorKind.inPool, message: 'the node has this payment in its pool');
     transactionsValue = [core.fakeTx(id: txId, slateId: 'a1', kind: core.TxKind.receivedCancelled, status: core.TxStatus.cancelled)];
+    return core.CancelOutcome.cancelled;
   }
 }

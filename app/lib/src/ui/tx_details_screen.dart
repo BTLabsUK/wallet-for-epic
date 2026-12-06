@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../cancel_final.dart';
 import '../errors.dart';
+import '../log.dart' show logInfo, logWarn;
 import '../l10n.dart';
 import '../providers.dart';
 import 'epic1/epic1_sealed.dart' show Epic1SealedBadge;
@@ -49,7 +50,7 @@ import 'method_names.dart';
 import 'tx_edit_sheet.dart';
 import 'tx_label.dart';
 import 'inline_button.dart';
-import '../amount.dart' show epicFor, epicUnit;
+import '../amount.dart' show epicUnit;
 import '../initials.dart' show nameInitials;
 import '../network_gate.dart' show NetDial, NetGate;
 import '../announcements/announcement_card.dart' show announcementOpenUrlProvider;
@@ -112,6 +113,7 @@ String _cancelledBecause(AppLocalizations l, CancelReason reason) =>
       CancelReason.lateAnswer => l.txDetailsCancelledLateAnswer,
       CancelReason.failed => l.txDetailsCancelledUndelivered,
       CancelReason.recovered => l.txDetailsCancelledRecovered,
+      CancelReason.spentElsewhere => l.cancelSpentElsewhere,
     };
 
 /// Whether the chain has reached the send's expiry height.
@@ -188,7 +190,8 @@ String txExplanation(
     TxPhase.waitingRecipient
         when now != null && invoicePaymentStalled(tx, now) =>
       l.txDetailsStalledBody,
-    // A checkout payment: the shop's server completes it.
+    // A checkout payment: the shop's server completes it. Posted is this wallet's own finding in
+    // the node's pool (CheckoutMark.posted).
     TxPhase.waitingRecipient when tx.checkout?.posted ?? false =>
       tx.checkout!.domain == null ? l.deskCoPostedUnknown : l.deskCoPosted(tx.checkout!.domain!),
     TxPhase.waitingRecipient when tx.checkout != null =>
@@ -216,6 +219,7 @@ String txExplanation(
     // Finished, but the node refused it: it is not on the network.
     TxPhase.confirming when isPostElsewhere(tx) => l.txPostElsewhereKill,
     TxPhase.confirming when tx.repostable && finishedUnderKillKeys.contains(tx.key) => l.txPostElsewhereAfter,
+    TxPhase.confirming when tx.repostable && nodeBusy(tx.nodePost) => l.txDetailsNodeBusy,
     TxPhase.confirming when tx.repostable => l.txDetailsStuckBody,
     // Over HTTP or Tor their wallet took it in the exchange itself: only a block is left.
     TxPhase.confirming when outgoing && height == null && _isDirect(tx) =>
@@ -240,11 +244,13 @@ String txExplanation(
     // The receiver refused it: the core cancelled it, whatever else is recorded.
     TxPhase.cancelled when tx.checkout?.refused ?? false => l.deskCoRefusedDetail,
     TxPhase.cancelled when tx.checkout != null && isExpiryCancel(tx.cancelReason) => l.deskCoExpiredDetail,
+    // Its coins went in a payment from another device with this phrase: both entries say so.
+    TxPhase.cancelled when tx.cancelReason == CancelReason.spentElsewhere => l.cancelSpentElsewhere,
     TxPhase.cancelled when receiverDeclined(tx) => l.txDetailsReceiverDeclined,
     // One the other side could have finished (cancel_final.dart): final once its coins were
-    // spent again, by Cancel's spend back or a later payment. [cancelFinal] is null until known.
+    // spent again, by Recover coins or a later payment. [cancelFinal] is null until known.
     // Release coins is such a cancel too: the same words, so a released send whose coins
-    // stayed in place reads honestly after Stop waiting.
+    // stayed in place reads honestly.
     TxPhase.cancelled when outgoing && tx.cancelReason != null =>
       _cancelledBecause(l, tx.cancelReason!),
     // No recorded reason (cancelled before the wallet kept one): infer it.
@@ -330,6 +336,9 @@ const Key txDetailsRecoveryKey = ValueKey('tx-details-recovery');
 /// The Delivery row, and the node's reply and next try of a payment the network has not taken.
 const Key txDeliveryKey = ValueKey('tx-delivery');
 const Key txNodeReplyKey = ValueKey('tx-node-reply');
+
+/// The node's own text about its latest answer, under Technical details.
+const Key txNodeTextKey = ValueKey('tx-node-text');
 const Key txNextTryKey = ValueKey('tx-next-try');
 
 /// The details' Message rows (the other side's, this wallet's) and the Private note row.
@@ -370,21 +379,24 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
 
   /// Reads the mailbox once for the answer to [tx] and waits for it. True when [tx] still
   /// waits afterwards, so a cancel may go ahead; false when the answer came (the payment goes
-  /// through, a notice says so) or the row is gone.
-  Future<bool> _collectFirst(TxEntry tx) async {
+  /// through, a notice says so) or the row is gone. A read that failed lets the cancel go
+  /// ahead; unless [quiet] (the read on open), a notice says the mailbox was not read.
+  Future<bool> _collectFirst(TxEntry tx, {bool quiet = false}) async {
     if (!answerMayWait(tx)) return true;
     setState(() => _collecting = true);
     try {
-      await ref.read(sendWaitProvider.notifier).collect('cancel');
+      final read = await ref.read(sendWaitProvider.notifier).collect('cancel');
       if (!mounted) return false;
+      if (!read && !quiet) _showMessage(context.l10n.txDetailsMailboxNotRead, level: NoticeLevel.warning);
       final now = await ref.read(homeProvider.future);
       final fresh = now.transactions.where((t) => t.key == tx.key).firstOrNull;
       if (!mounted) return false;
       if (fresh != null && answerMayWait(fresh)) return true;
       _showMessage(context.l10n.txDetailsAnswerCame, level: NoticeLevel.info);
       return false;
-    } catch (_) {
-      // The read failed: the cancel is as before.
+    } catch (error) {
+      // The list was not read again: the cancel is as before.
+      logWarn('tx-details', 'read before cancel failed: ${errorKind(error)}');
       return mounted;
     } finally {
       if (mounted) {
@@ -403,7 +415,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       _collecting = false;
-      await _collectFirst(tx);
+      await _collectFirst(tx, quiet: true);
     });
   }
 
@@ -436,8 +448,9 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     ref.invalidate(nodeTipProvider);
     try {
       await ref.read(homeProvider.notifier).reload();
-    } catch (_) {
+    } catch (error) {
       // The screen shows what it still has.
+      logWarn('tx-details', 'reload failed: ${errorKind(error)}');
     }
   }
 
@@ -532,12 +545,18 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
       );
       await _reload();
     } catch (error) {
-      if (mounted) {
-        _showMessage(
-          describeError(context.l10n, error),
-          level: NoticeLevel.error,
-        );
-      }
+      // The core recorded the node's answer to this post: read it, and show it in words.
+      await _reload();
+      if (!mounted) return;
+      final l = context.l10n;
+      final post = ref.read(homeProvider).value?.transactions.where((t) => t.key == tx.key).firstOrNull?.nodePost;
+      _showMessage(
+        switch (post) {
+          final p? when p.answer != NodePostAnswer.accepted => l.deskErrNodeAnswered(nodeAnswerWord(l, p.answer)),
+          _ => describeError(l, error),
+        },
+        level: NoticeLevel.error,
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -586,27 +605,24 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     }
   }
 
+  /// Asks before a spend back of [tx]'s coins, with its fee on a line of its own: Recover, and
+  /// Cancel when the core says only a spend back ends the payment (a paid invoice among them,
+  /// [paidRequest]: its help is the requests topic). The fee is the core's recover: all its
+  /// coins into one output.
+  Future<bool> _confirmRecover(TxEntry tx, {bool paidRequest = false}) =>
+      confirmRecoverCoins(context, ref.read(sessionProvider), tx, anchor: paidRequest ? HelpAnchor.requests : HelpAnchor.sending);
+
   Future<void> _recoverAsked(TxEntry tx) async {
-    final session0 = ref.read(sessionProvider);
-    final fee = session0 == null ? null : await recoveryFeeOf(session0, tx);
-    if (!mounted) return;
-    final l0 = context.l10n;
-    final yes = await showPlainCancel(
-      context,
-      title: l0.txDetailsRecoverTitle,
-      body: l0.txDetailsRecoverBody,
-      anchor: HelpAnchor.sending,
-      keepLabel: l0.mailboxKeepWaiting,
-      cancelLabel: fee == null ? l0.txDetailsRecoverCoins : keepNumbersWithUnits(l0.txDetailsRecoverCoinsFee(epicFor(l0, fee))),
-    );
-    if (!yes || !mounted) return;
+    if (!await _confirmRecover(tx)) return;
     final session = ref.read(sessionProvider);
     if (session == null) return;
     setState(() => _busy = true);
     try {
-      await ref.read(cancelFinalProvider).recover(session, tx);
+      final outcome = await ref.read(cancelFinalProvider).recover(session, tx);
+      logInfo('cancel', 'recover asked: ${outcome.name}');
       if (!mounted) return;
-      _showMessage(context.l10n.txDetailsRecoverStarted, level: NoticeLevel.info);
+      final result = outcome == RecoverOutcome.spentElsewhere ? CancelResult.spentElsewhere : CancelResult.spendingBack;
+      _showMessage(cancelAnswerText(context.l10n, result)!, level: noticeLevelOf(cancelToneOf(result)));
       await _reload();
     } catch (error) {
       if (mounted) {
@@ -638,33 +654,37 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     final id = tx.id;
     if (id == null) return;
     final receive = !txAmount(tx).outgoing;
-    // A request this wallet paid: the issuer holds a copy it can finish, so the words differ.
+    // The core marks a payment only a spend back ends (posted, or an invoice this wallet paid):
+    // Recover coins asks first, with its fee. Any other payment has one cancel; the core's answer
+    // says what happens next (cancelAsked). A request this wallet paid opens the requests help.
     final paidRequest = !receive &&
         (tx.flow == TxFlow.invoice || (tx.slateId != null && ref.read(paidInvoiceProvider(tx.slateId!)).value != null));
-    // A send both wallets signed: a copy could still reach the network. Either way the user
-    // picks Move coins back (spent back, for a fee) or the free Unlock coins
-    // (cancel_dialog.dart); a plain cancel has one free choice.
-    final signedSend = !receive && !paidRequest && cancelSpendsBack(tx);
+    // The core would refuse the recovery now: say why, with no fee to confirm.
+    final notNow = recoverNotNowText(
+      context.l10n,
+      needsSpendBack: tx.needsSpendBack,
+      recoverable: tx.recoverable,
+      recovery: tx.recovery,
+      paidRequest: paidRequest,
+    );
+    if (notNow != null) {
+      _showMessage(notNow, level: NoticeLevel.info);
+      return;
+    }
     final CancelChoice choice;
-    if (paidRequest || signedSend) {
-      final session0 = ref.read(sessionProvider);
-      final fee = session0 == null ? null : await spendBackFeeOf(session0, tx);
-      if (!mounted) return;
-      final l0 = context.l10n;
-      choice = await showCancelChoices(
-        context,
-        title: l0.txDetailsCancelTitle,
-        body: paidRequest ? l0.txDetailsCancelRequestBody : l0.txDetailsCancelNotPostedBody,
-        anchor: paidRequest ? HelpAnchor.requests : HelpAnchor.sending,
-        keepLabel: l0.txDetailsCancelKeep,
-        fee: fee,
-      );
+    if (tx.needsSpendBack) {
+      choice = CancelChoice.cancelForSure;
     } else {
       final l0 = context.l10n;
       final confirmed = await showPlainCancel(
         context,
         title: l0.txDetailsCancelTitle,
-        body: receive ? l0.txDetailsCancelReceiveBody : l0.txDetailsCancelSendBody,
+        // A send still waiting for the recipient: nothing this wallet signed has left it.
+        body: receive
+            ? l0.txDetailsCancelReceiveBody
+            : tx.status == TxStatus.awaitingRecipient
+            ? l0.txDetailsCancelSendBody
+            : l0.txDetailsCancelNotPostedBody,
         anchor: receive ? HelpAnchor.receiving : HelpAnchor.sending,
         keepLabel: l0.txDetailsCancelKeep,
         cancelLabel: l0.txDetailsCancelPayment,
@@ -678,45 +698,41 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     if (session == null) return;
     setState(() => _busy = true);
     try {
-      final result = await ref.read(cancelFinalProvider).cancel(session, tx, spendBack: choice.spendBack);
-      // The linked devices free its coins at once, not at the next tick.
-      unawaited(ref.read(deviceServiceProvider)?.announceNow());
-      if (!mounted) return;
-      final l = context.l10n;
-      _showMessage(
-        switch (result) {
-          CancelResult.cancelled => l.txDetailsPaymentCancelled,
-          CancelResult.spentBack || CancelResult.spendBackPending => l.txDetailsPaymentCancelled,
-          CancelResult.stoppedWaiting => l.txDetailsStoppedWaiting,
-          CancelResult.alreadyPaid => l.errorPaymentAlreadyWentThrough,
-        },
-        level: switch (result) {
-          CancelResult.spendBackPending || CancelResult.stoppedWaiting || CancelResult.alreadyPaid => NoticeLevel.info,
-          _ => NoticeLevel.success,
+      final cancels = ref.read(cancelFinalProvider);
+      final result = await cancelAsked(
+        cancel: () => cancels.cancel(session, tx),
+        confirmSpendBack: () => _whileAsking(() => _confirmRecover(tx, paidRequest: paidRequest)),
+        spendBack: () => cancels.recover(session, tx),
+        needsSpendBack: tx.needsSpendBack,
+        inBlock: () async {
+          final now = (await session.transactions(refresh: true)).where((t) => t.key == tx.key).firstOrNull;
+          return now != null && (now.confirmed || now.blockHeight != null);
         },
       );
+      // The linked devices free its coins at once, not at the next tick.
+      if (cancelEnded(result)) unawaited(ref.read(deviceServiceProvider)?.announceNow());
+      if (!mounted) return;
+      final l = context.l10n;
+      // An incoming payment the node already has: not a failure, it is on its way; Cancel goes.
+      final onNetwork = receive && (result == CancelResult.onChain || result == CancelResult.inPool);
+      final text = onNetwork ? l.txDetailsCancelRefusedOnNetwork : cancelAnswerText(l, result);
+      if (text != null) _showMessage(text, level: noticeLevelOf(cancelToneOf(result)));
+      if (onNetwork) setState(() => _onNetwork = true);
       await _reload();
     } catch (error) {
       if (!mounted) return;
-      // LEPIC asked the node first and found the kernel in its pool or chain (OnChain,
-      // InPool, mapped to invalidArgument): not a failure, the payment is on its way. The
-      // refresh after it lets the row show that.
-      final onNetwork = receive &&
-          error is WalletError &&
-          error.kind == WalletErrorKind.invalidArgument;
-      _showMessage(
-        onNetwork
-            ? context.l10n.txDetailsCancelRefusedOnNetwork
-            : describeError(context.l10n, error),
-        level: onNetwork ? NoticeLevel.info : NoticeLevel.error,
-      );
-      if (onNetwork) {
-        setState(() => _onNetwork = true);
-        await _reload();
-      }
+      _showMessage(describeError(context.l10n, error), level: NoticeLevel.error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// Runs [ask], a dialog in the middle of a busy action, without the busy state under it.
+  Future<bool> _whileAsking(Future<bool> Function() ask) async {
+    setState(() => _busy = false);
+    final yes = await ask();
+    if (mounted) setState(() => _busy = yes);
+    return yes;
   }
 
   /// Cancel and send to their public Epicbox address (trust policy, an unanswered mailbox send): the waiting send
@@ -733,7 +749,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
     final message = messageBy(tx.messages, SlateRole.sender);
     setState(() => _busy = true);
     try {
-      await ref.read(cancelFinalProvider).cancel(session, tx, spendBack: false);
+      await ref.read(cancelFinalProvider).cancel(session, tx);
       // The linked devices free its coins at once, not at the next tick.
       unawaited(ref.read(deviceServiceProvider)?.announceNow());
       await session.sendEpicbox(amount: amount, minimumConfirmations: minimum, address: address, message: message);
@@ -870,14 +886,12 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
       null => null,
     };
     final ownSteps = paidInvoice?.pairingId != null;
-    // LEPIC never releases an invoice payment early: Cancel comes once its time runs out, as
-    // the Invoice block says; a withdrawn one offers Cancel there.
-    final invoiceHold = paidInvoice != null &&
-        (paidInvoice.status == InvoiceStatus.withdrawn ||
-            now.difference(DateTime.fromMillisecondsSinceEpoch(tx.createdAtUnix * 1000)) < invoiceExpiry);
-    final cancellable = tx.cancellable && tx.id != null && !issued && !invoiceHold;
-    // An incoming payment this wallet signed: for receiveCancelHold after, and while its sender
-    // reports it posted, Cancel stays away and one line says why (incomingCancelOf).
+    // A paid invoice's payment too, whatever its time, the issuer's withdraw or the service's
+    // report: those change only the words in the Invoice block. The confirm says the issuer may
+    // still finish it (_cancel), and the core answers what the cancel does.
+    final cancellable = tx.cancelOffered && !issued;
+    // An incoming payment this wallet signed: for receiveCancelHold after, Cancel stays away and
+    // one line says when it comes (incomingCancelOf).
     final incoming = incomingCancelOf(tx, now: now);
     // A waiting Epicbox send: Cancel comes after one read of the mailbox for their answer.
     _collectOnOpen(tx);
@@ -892,7 +906,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
             null => null,
           }
         : null;
-    _tickWhile(cancelHeld && !incoming.senderReportsPosted);
+    _tickWhile(cancelHeld);
     final t = context.tokens;
     final chain = ref.watch(walletConfigProvider)?.chain;
     // The steps of a payment this wallet made or received; none for the other kinds (a status
@@ -1166,8 +1180,9 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
         ),
       // Where the post of its message stands, while the payment is under way.
       if (tx.delivery case final d? when isPending(tx)) KitKvRow(key: txDeliveryKey, label: l.txDetailsDelivery, value: deliveryWord(l, d)),
-      // Not on the network: the node's words and when the wallet posts it again.
-      if (tx.nodePost?.reason case final r? when stuck) KitKvRow(key: txNodeReplyKey, label: l.txDetailsNodeReply, value: r),
+      // Posted or not, until a block holds it, and after a cancel: the node's latest answer and
+      // the posts; when the wallet posts it again, while it is not on the network.
+      if (tx.nodePost case final p? when isPending(tx) || tx.status == TxStatus.cancelled) KitKvRow(key: txNodeReplyKey, label: l.txDetailsNodeReply, value: nodeAnswer(l, p)),
       if (tx.nodePost?.nextHeight case final h? when stuck) KitKvRow(key: txNextTryKey, label: l.txDetailsNextTry, value: groupDigits(l, h), mono: true),
       // What went from one side of the wallet to the other.
       if (tx.move case final m?) KitKvRow(label: l.txMovedAmount, value: shownEpic(l, m.amount, hidden: hidden, exact: true), mono: true),
@@ -1243,16 +1258,9 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
         ),
       if (checking)
         CancelNote(key: txDetailsCheckingAnswerKey, text: l.txDetailsCheckingAnswer, anchor: HelpAnchor.sending),
-      // Inside the hold, or while the sender reports it posted: no button, the line says when
-      // Cancel comes (receiveCancelHold).
+      // Inside the hold: no button, the line says when Cancel comes (receiveCancelHold).
       if (cancelHeld)
-        CancelNote(
-          key: txDetailsCancelHoldKey,
-          text: incoming.senderReportsPosted
-              ? l.txDetailsCancelWhileReported
-              : l.txDetailsCancelHold(incoming.holdMinutesLeft),
-          anchor: HelpAnchor.receiving,
-        ),
+        CancelNote(key: txDetailsCancelHoldKey, text: l.txDetailsCancelHold(incoming.holdMinutesLeft), anchor: HelpAnchor.receiving),
       if (canSendAgain)
         KitButton(
           label: l.txDetailsSendAgain,
@@ -1348,7 +1356,7 @@ class _TxDetailsScreenState extends ConsumerState<TxDetailsScreen> {
                         for (final notice in notices)
                           Padding(padding: const EdgeInsets.fromLTRB(Kit.gutter, 12, Kit.gutter, 0), child: notice),
                         // The invoice this payment paid, if any.
-                        PaidInvoiceBlock(tx: tx, onCancel: _busy || tx.id == null ? null : () => _cancel(tx)),
+                        PaidInvoiceBlock(tx: tx),
                         // The request this wallet sent, if it is one.
                         IssuedInvoiceBlock(tx: tx),
                         if (tx.source != TxSource.wallet)
@@ -2098,6 +2106,8 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
         if (tx.ttlCutoffHeight case final cutoff? when !isPending(tx))
           KitKvRow(label: l.txDetailsExpiryHeight, value: groupDigits(l, cutoff), mono: true),
         if (tx.id case final id?) KitKvRow(label: l.txDetailsLocalId, value: '$id', mono: true),
+        if (tx.nodePost?.reason case final said? when said.trim().isNotEmpty)
+          KitKvRow(key: txNodeTextKey, label: l.txDetailsNodeText, value: said, mono: true),
       ],
     ];
     if (counterparty != null) {
@@ -2176,7 +2186,7 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
   }
 
   /// The coins the payment used, each with its commitment to copy. Without Advanced › Technical
-  /// details a last row shows the kernel, expiry and local id here only.
+  /// details a last row shows the kernel, expiry, local id and the node's own text here only.
   Future<void> _showCoins(TxEntry tx, {required bool technical}) {
     final l = context.l10n;
     final t = context.tokens;
@@ -2207,6 +2217,8 @@ class _MoreSheetState extends ConsumerState<_MoreSheet> {
                 if (tx.ttlCutoffHeight case final cutoff? when !isPending(tx))
                   KitKvRow(label: l.txDetailsExpiryHeight, value: groupDigits(l, cutoff), mono: true),
                 if (tx.id case final id?) KitKvRow(label: l.txDetailsLocalId, value: '$id', mono: true),
+                if (tx.nodePost?.reason case final said? when said.trim().isNotEmpty)
+                  KitKvRow(key: txNodeTextKey, label: l.txDetailsNodeText, value: said, mono: true),
               ],
               if (!technical && !more)
                 KitKvRow(

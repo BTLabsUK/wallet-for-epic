@@ -16,6 +16,8 @@
   "deskFinNotPostedText": "交易已完成，但节点没有接受。请检查节点，然后重试。",
   "deskFinPickTitle": "回复文件",
   "deskFinPosted": "付款已广播",
+  "deskFinPosting": "正在广播付款",
+  "deskFinPostingText": "付款已完成，节点尚未接收。可在“活动”中查看进度。",
   "deskFinTitle": "完成回复文件",
   "deskFinTryAgain": "重试",
   "deskFinPostedText": "付款已完成并广播到网络。可在“活动”中查看进度。",

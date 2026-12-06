@@ -263,5 +263,10 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
   if (notice != null && notice.isNotEmpty) {
     items.add(NowItem(id: 'notice', icon: EIcons.info, tone: ETone.info, title: notice));
   }
+
+  // 10. The last refresh could not check some payments; the next one tries again.
+  if (status?.partialRefresh ?? false) {
+    items.add(NowItem(id: 'partial', icon: EIcons.info, tone: ETone.warn, title: l.syncPaymentsSkipped));
+  }
   return items;
 }

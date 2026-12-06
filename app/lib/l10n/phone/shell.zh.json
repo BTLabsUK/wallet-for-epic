@@ -23,13 +23,15 @@
   "phoneBackupReminderAction": "立即备份",
   "phoneChangeInMinutes": "约 {minutes} 分钟后可用",
   "phoneChangeAmountInMinutes": "{amount} 约 {minutes} 分钟后可用",
-  "phoneChangeAfterAnswerFrom": "{name} 回复后可用",
-  "phoneChangeAmountAfterAnswerFrom": "{amount} 在 {name} 回复后可用",
-  "phoneChangeAfterAnswer": "收到回复后可用",
-  "phoneChangeAmountAfterAnswer": "{amount} 在收到回复后可用",
-  "phoneChangeAfterAnswers": "收到 {count} 个回复后可用",
-  "phoneChangeAmountAfterAnswers": "{amount} 在收到 {count} 个回复后可用",
   "phoneBalanceAvailableNow": "当前可用",
   "phoneBalanceArriving": "到账中",
-  "phoneBalanceChangeNote": "一笔付款会用掉整枚币。剩余部分在付款进入区块并获得 {target} 个确认后（约 {target} 分钟）退回余额。若付款被取消，全部金额都会退回。"
+  "phoneBalanceChangeNote": "一笔付款会用掉整枚币。剩余部分在付款进入区块并获得 {target} 个确认后（约 {target} 分钟）退回余额。若付款被取消，全部金额都会退回。",
+  "phoneChangeWaitingFor": "等待 {name} 回复",
+  "phoneChangeAmountWaitingFor": "{amount} 等待 {name} 回复",
+  "phoneChangeWaitingAnswer": "等待回复",
+  "phoneChangeAmountWaitingAnswer": "{amount} 等待回复",
+  "phoneChangeWaitingAnswers": "等待 {count} 个回复",
+  "phoneChangeAmountWaitingAnswers": "{amount} 等待 {count} 个回复",
+  "phoneChangeWaitingBlock": "等待区块",
+  "phoneChangeAmountWaitingBlock": "{amount} 等待区块"
 }

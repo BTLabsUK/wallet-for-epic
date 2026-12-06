@@ -122,7 +122,7 @@ void main() {
     final cfg = hostSettings.config;
     for (final e in {
       'status directory': cfg.statusDirectory,
-      'price': cfg.statusPrice,
+      'rates': cfg.ratesLatest,
       'reach/IP': cfg.statusIp,
       'update downloads': cfg.updateDownloads,
       'problem report': cfg.supportReport,

@@ -13,7 +13,7 @@ enum ChangeWait {
   /// The other side has not accepted the send yet: no time can be given.
   reply,
 
-  /// Finalized and posted, not in a block yet: about a block, then the confirmations.
+  /// Finalized and posted, not in a block yet: no time can be given until it is in one.
   block,
 
   /// In a block, confirming.
@@ -21,8 +21,8 @@ enum ChangeWait {
 }
 
 /// One open send with change: the send, the name of its other side ([who], null with none),
-/// its change, what it waits for, the minutes until the change can be spent (null while it
-/// waits for a reply) and its confirmations so far.
+/// its change, what it waits for, the minutes until the change can be spent (null until it is
+/// in a block) and its confirmations so far.
 typedef OpenChange = ({
   TxEntry tx,
   String? who,
@@ -34,8 +34,9 @@ typedef OpenChange = ({
 
 /// The sends among [txs] whose change cannot be spent yet: sends that are not cancelled and
 /// not completed, with change ([TxEntry.amountCredited]). One block is about one minute: in a
-/// block the change needs the confirmations left of [target], at least one; posted it needs a
-/// block and then [target]. Sorted by the soonest, the ones waiting for a reply last.
+/// block the change needs the confirmations left of [target], at least one. Not in a block, no
+/// time is known: a post can wait for a block for any length of time. Sorted by the soonest,
+/// then the ones waiting for a block, the ones waiting for a reply last.
 List<OpenChange> openChange(
   Iterable<TxEntry> txs,
   BigInt? tip, {
@@ -50,7 +51,7 @@ List<OpenChange> openChange(
     final got = txConfirmations(tx, tip) ?? 0;
     final (wait, minutes) = switch (phase) {
       TxPhase.waitingRecipient => (ChangeWait.reply, null),
-      _ when tx.blockHeight == null => (ChangeWait.block, target + 1),
+      _ when tx.blockHeight == null => (ChangeWait.block, null),
       _ => (ChangeWait.confirming, target - got < 1 ? 1 : target - got),
     };
     out.add((
@@ -62,7 +63,7 @@ List<OpenChange> openChange(
       confirmations: got,
     ));
   }
-  int order(OpenChange c) => c.minutes ?? 1 << 30;
+  int order(OpenChange c) => c.minutes ?? (c.wait == ChangeWait.block ? 1 << 29 : 1 << 30);
   // A stable sort: the list's own order breaks ties.
   final indexed = out.indexed.toList()
     ..sort((a, b) {
@@ -97,29 +98,32 @@ String chipName(String name, {int max = 12}) {
 }
 
 /// The send of [sends] (not empty) whose change comes back last: one waiting for an answer
-/// while any does, else the one with the most minutes left. [openChange] sorts it last.
+/// while any does, else one waiting for a block, else the one with the most minutes left.
+/// [openChange] sorts it last.
 OpenChange latestChange(List<OpenChange> sends) => sends.last;
 
-/// When the change of [sends] (not empty) is back in the balance, for Home's chip and the
-/// balance sheet's row: after the answers still awaited, else in about the minutes of the
-/// latest send. With [amount] the words start with it, for a chip beside a figure that holds
-/// more than the change.
+/// What the change of [sends] (not empty) waits for, for Home's chip and the balance sheet's
+/// row: the answers still awaited, else a block, else about the minutes of the latest send.
+/// Only what is known: no time for an answer or a block. With [amount] the words start with
+/// it, for a chip beside a figure that holds more than the change.
 String changeWhen(AppLocalizations l, List<OpenChange> sends, {String? amount}) {
   final waiting = sends.where((c) => c.wait == ChangeWait.reply).toList();
   if (waiting.length > 1) {
     return amount == null
-        ? l.phoneChangeAfterAnswers(waiting.length)
-        : l.phoneChangeAmountAfterAnswers(amount, waiting.length);
+        ? l.phoneChangeWaitingAnswers(waiting.length)
+        : l.phoneChangeAmountWaitingAnswers(amount, waiting.length);
   }
   if (waiting.length == 1) {
     final who = waiting.single.who?.trim();
     if (who == null || who.isEmpty) {
-      return amount == null ? l.phoneChangeAfterAnswer : l.phoneChangeAmountAfterAnswer(amount);
+      return amount == null ? l.phoneChangeWaitingAnswer : l.phoneChangeAmountWaitingAnswer(amount);
     }
     final name = chipName(who);
-    return amount == null ? l.phoneChangeAfterAnswerFrom(name) : l.phoneChangeAmountAfterAnswerFrom(amount, name);
+    return amount == null ? l.phoneChangeWaitingFor(name) : l.phoneChangeAmountWaitingFor(amount, name);
   }
-  final minutes = latestChange(sends).minutes!;
+  final last = latestChange(sends);
+  if (last.wait == ChangeWait.block) return amount == null ? l.phoneChangeWaitingBlock : l.phoneChangeAmountWaitingBlock(amount);
+  final minutes = last.minutes!;
   return amount == null ? l.phoneChangeInMinutes(minutes) : l.phoneChangeAmountInMinutes(amount, minutes);
 }
 

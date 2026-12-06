@@ -119,7 +119,7 @@
   },
   "phoneChangeInMinutes": "Available in about {minutes} min",
   "@phoneChangeInMinutes": {
-    "description": "Info chip under Home's balance and the balance sheet's row: the coins a payment left over are back in the balance, and can be spent, in about this many minutes. Shown when nothing else can be spent; the balance figure already includes them. 'min' is minutes, abbreviated. Keep short.",
+    "description": "Info chip under Home's balance and the balance sheet's row: the coins a payment left over, in a block, are back in the balance, and can be spent, in about this many minutes (the confirmations still needed). Shown when nothing else can be spent; the balance figure already includes them. 'min' is minutes, abbreviated. Keep short.",
     "placeholders": {
       "minutes": {
         "type": "int",
@@ -141,9 +141,9 @@
       }
     }
   },
-  "phoneChangeAfterAnswerFrom": "Available after {name} answers",
-  "@phoneChangeAfterAnswerFrom": {
-    "description": "Info chip under Home's balance and the balance sheet's row: the coins a payment left over are back in the balance once the named contact answers the payment. Keep short.",
+  "phoneChangeWaitingFor": "Waiting for {name} to answer",
+  "@phoneChangeWaitingFor": {
+    "description": "Info chip under Home's balance and the balance sheet's row: the coins a payment left over wait for the named contact to answer the payment. No time is known. Keep short.",
     "placeholders": {
       "name": {
         "type": "String",
@@ -151,9 +151,9 @@
       }
     }
   },
-  "phoneChangeAmountAfterAnswerFrom": "{amount} available after {name} answers",
-  "@phoneChangeAmountAfterAnswerFrom": {
-    "description": "Info chip under Home's balance: as phoneChangeAfterAnswerFrom, when something else can be spent now.",
+  "phoneChangeAmountWaitingFor": "{amount} waiting for {name} to answer",
+  "@phoneChangeAmountWaitingFor": {
+    "description": "Info chip under Home's balance: as phoneChangeWaitingFor, when something else can be spent now.",
     "placeholders": {
       "amount": {
         "type": "String",
@@ -165,13 +165,13 @@
       }
     }
   },
-  "phoneChangeAfterAnswer": "Available after the answer",
-  "@phoneChangeAfterAnswer": {
-    "description": "Info chip under Home's balance and the balance sheet's row: as phoneChangeAfterAnswerFrom, for a payment to an address with no contact name."
+  "phoneChangeWaitingAnswer": "Waiting for an answer",
+  "@phoneChangeWaitingAnswer": {
+    "description": "Info chip under Home's balance and the balance sheet's row: as phoneChangeWaitingFor, for a payment to an address with no contact name."
   },
-  "phoneChangeAmountAfterAnswer": "{amount} available after the answer",
-  "@phoneChangeAmountAfterAnswer": {
-    "description": "Info chip under Home's balance: as phoneChangeAfterAnswer, when something else can be spent now.",
+  "phoneChangeAmountWaitingAnswer": "{amount} waiting for an answer",
+  "@phoneChangeAmountWaitingAnswer": {
+    "description": "Info chip under Home's balance: as phoneChangeWaitingAnswer, when something else can be spent now.",
     "placeholders": {
       "amount": {
         "type": "String",
@@ -179,9 +179,9 @@
       }
     }
   },
-  "phoneChangeAfterAnswers": "Available after {count} answers",
-  "@phoneChangeAfterAnswers": {
-    "description": "Info chip under Home's balance and the balance sheet's row: several payments wait for an answer; their leftover coins are back in the balance after those answers. count is 2 or more.",
+  "phoneChangeWaitingAnswers": "Waiting for {count} answers",
+  "@phoneChangeWaitingAnswers": {
+    "description": "Info chip under Home's balance and the balance sheet's row: several payments wait for an answer; their leftover coins wait with them. count is 2 or more.",
     "placeholders": {
       "count": {
         "type": "int",
@@ -189,9 +189,9 @@
       }
     }
   },
-  "phoneChangeAmountAfterAnswers": "{amount} available after {count} answers",
-  "@phoneChangeAmountAfterAnswers": {
-    "description": "Info chip under Home's balance: as phoneChangeAfterAnswers, when something else can be spent now.",
+  "phoneChangeAmountWaitingAnswers": "{amount} waiting for {count} answers",
+  "@phoneChangeAmountWaitingAnswers": {
+    "description": "Info chip under Home's balance: as phoneChangeWaitingAnswers, when something else can be spent now.",
     "placeholders": {
       "amount": {
         "type": "String",
@@ -200,6 +200,20 @@
       "count": {
         "type": "int",
         "example": "2"
+      }
+    }
+  },
+  "phoneChangeWaitingBlock": "Waiting for a block",
+  "@phoneChangeWaitingBlock": {
+    "description": "Info chip under Home's balance and the balance sheet's row: the coins a payment left over wait for the payment to be in a block. No time is known. Keep short."
+  },
+  "phoneChangeAmountWaitingBlock": "{amount} waiting for a block",
+  "@phoneChangeAmountWaitingBlock": {
+    "description": "Info chip under Home's balance: as phoneChangeWaitingBlock, when something else can be spent now.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
       }
     }
   },

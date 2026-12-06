@@ -74,6 +74,8 @@ void main() {
     expect(text, contains('fallback: off (declined)'));
   });
 
+  // The node's peers are third parties, not hosts the wallet chose: their IP addresses stay
+  // hidden even though the app's own log keeps its hosts in clear since 2026-12-04.
   test('the report attaches the node files with peer addresses cleaned', () {
     final report = buildFeedbackReport(
       message: 'node stuck',
@@ -92,6 +94,7 @@ void main() {
     expect(all, isNot(contains('95.216.12.34')));
     expect(all, isNot(contains('2a01:4f9')));
     expect(all, isNot(contains('8.8.4.4')));
+    expect(all, contains('peer <ip-1>:3414 connected'));
     expect(all, contains('height 3000001'));
   });
 }

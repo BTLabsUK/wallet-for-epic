@@ -1,20 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 /// The payer's dialogs: approve with the wallet password,
-/// decline, cancel a payment. Each reads its own [WidgetRef], so the screenshot tour and other
+/// decline, retry. Each reads its own [WidgetRef], so the screenshot tour and other
 /// screens can open them with a [BuildContext] alone. Owned by the payer part.
 library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../cancel_final.dart' show CancelResult;
 import '../../../send_amount_gate.dart';
 import '../../../trust_ids.dart';
 import '../../desk_l10n.dart';
 import '../../data/invoice_state.dart';
 import '../../widgets/kit.dart';
-import '../../../help/help_content.dart' show HelpAnchor;
-import '../wallet/cancel_note.dart';
 import 'invoice_parts.dart';
 
 /// An invoice or request file of [amount] against the [spendable] balance ([SendAmountGate]):
@@ -43,7 +40,7 @@ void _afterPay(BuildContext context, ProviderContainer c, IncomingInvoice paid) 
   if (paid.state == PayState.notDelivered) {
     showEToast(context, l.deskInvPayerNotDeliveredToast, text: l.deskInvPayerNotDeliveredToastText, tone: ETone.risk);
   } else {
-    showEToast(context, l.invoicePaidNotice(paid.label), tone: ETone.ok);
+    showEToast(context, l.invoicePaidNotice(paid.nameIn(l)), tone: ETone.ok);
   }
 }
 
@@ -154,7 +151,7 @@ class _ApproveDialogState extends ConsumerState<_ApproveDialog> {
     final reason = _final ?? ended;
     final done = reason != null;
     return EDialog(
-      title: l.deskInvPayerApproveTitle(formatEpicL(l, i.amount), formatEpicL(l, i.fee), i.label),
+      title: l.deskInvPayerApproveTitle(formatEpicL(l, i.amount), formatEpicL(l, i.fee), i.nameIn(l)),
       description: (ref.watch(deskAsksPayPasswordProvider) ? l.deskInvPayerApproveText : l.deskInvPayerApproveTextNoPassword)(formatEpicL(l, i.total)),
       icon: EIcons.invoice,
       tone: ETone.gold,
@@ -234,128 +231,13 @@ class _DeclineDialogState extends ConsumerState<_DeclineDialog> {
     final l = context.l10n;
     return EDialog(
       title: l.invoiceDeclineTitle,
-      description: l.invoiceDeclineBody(widget.invoice.label),
+      description: l.invoiceDeclineBody(widget.invoice.nameIn(l)),
       icon: EIcons.closeCircle,
       dismissible: !_busy,
       actions: [
         InvButton(label: l.invoiceDeclineKeep, onPressed: _busy ? null : () => Navigator.of(context).pop(false)),
         InvButton(label: l.invoiceDecline, kind: EBtnKind.danger, busy: _busy, onPressed: _busy ? null : _decline),
       ],
-    );
-  }
-}
-
-/// Cancel payment: always the user's choice; LEPIC asks the node first. The service holds the
-/// signed payment, so the cancel also spends its coins back to this wallet, which makes it
-/// final (cancel_final.dart): one action, no extra step. [shotConfirm] presses Cancel payment
-/// at once (the screenshot tour's error states).
-Future<void> showCancelPaymentDialog(BuildContext context, IncomingInvoice invoice, {bool shotConfirm = false}) async {
-  final done = await showEDialog<CancelResult>(context, builder: (_) => _CancelDialog(invoice: invoice, shotConfirm: shotConfirm));
-  if (done == null || !context.mounted) return;
-  final l = context.l10n;
-  switch (done) {
-    case CancelResult.spentBack:
-      showEToast(context, l.deskInvPayerCancelled, text: l.deskInvPayerSpentText, tone: ETone.ok);
-    case CancelResult.spendBackPending:
-      showEToast(context, l.deskInvPayerCancelled, text: l.deskInvPayerSpendFailedText, tone: ETone.info);
-    case CancelResult.stoppedWaiting:
-      showEToast(context, l.cancelStoppedWaitingTitle, text: l.cancelStoppedWaitingText, tone: ETone.info);
-    case CancelResult.cancelled:
-      showEToast(context, l.deskInvPayerCancelled, text: l.deskInvPayerCancelledText, tone: ETone.ok);
-    case CancelResult.alreadyPaid:
-      showEToast(context, l.errorPaymentAlreadyWentThrough, tone: ETone.info);
-  }
-}
-
-class _CancelDialog extends ConsumerStatefulWidget {
-  const _CancelDialog({required this.invoice, this.shotConfirm = false});
-
-  final IncomingInvoice invoice;
-  final bool shotConfirm;
-
-  @override
-  ConsumerState<_CancelDialog> createState() => _CancelDialogState();
-}
-
-class _CancelDialogState extends ConsumerState<_CancelDialog> {
-  bool _busy = false;
-  String? _error;
-
-  /// The node said it is on its way: nothing to cancel.
-  bool _final = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.shotConfirm) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _cancel();
-      });
-    }
-  }
-
-  /// [spendBack] false is Stop waiting: the coins stay in place, nothing is owed.
-  Future<void> _cancel({bool spendBack = true}) async {
-    final l = context.l10n;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final done = await ref.read(deskInvoicesProvider.notifier).cancelPayment(widget.invoice.slateId, spendBack: spendBack);
-      if (mounted) Navigator.of(context).pop(done);
-    } on InvoiceError catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _final = e.problem == InvoiceProblem.onItsWay;
-        _error = switch (e.problem) {
-          InvoiceProblem.onItsWay => l.deskInvPayerOnItsWay,
-          _ => l.deskInvPayerCannotCheck,
-        };
-      });
-    } on Object {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = l.deskInvPayerCannotCheck;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final i = widget.invoice;
-    return EDialog(
-      title: l.deskInvPayerCancelTitle,
-      description: l.deskInvPayerCancelWho(formatEpicL(l, i.total), i.label),
-      icon: EIcons.cancel,
-      tone: ETone.neutral,
-      dismissible: !_busy,
-      // One calm sentence, then the two ways to cancel, named as their buttons are.
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(l.deskInvPayerCancelText, style: context.ts.body),
-          SizedBox(height: Sp.x4),
-          const DeskCancelChoices(anchor: HelpAnchor.requests),
-          if (_error != null) ...[
-            SizedBox(height: Sp.x3),
-            ENotice(tone: ETone.risk, title: _error!),
-          ],
-        ],
-      ),
-      actions: _final
-          ? [InvButton(label: l.deskInvPayerClose, onPressed: () => Navigator.of(context).pop())]
-          : [
-              InvButton(label: l.deskInvPayerKeepPayment, onPressed: _busy ? null : () => Navigator.of(context).pop()),
-              InvButton(label: l.cancelUnlockOpen, onPressed: _busy ? null : () => _cancel(spendBack: false)),
-              // Named by outcome; moving the coins back is the one primary.
-              InvButton(label: l.cancelMoveBack, kind: EBtnKind.primary, busy: _busy, onPressed: _busy ? null : _cancel),
-            ],
     );
   }
 }
@@ -370,7 +252,7 @@ Future<void> retryPayment(BuildContext context, IncomingInvoice invoice) async {
     if (i.state == PayState.notDelivered) {
       showEToast(context, l.deskInvPayerRetryFailed, text: l.deskInvPayerRetryFailedText, tone: ETone.risk);
     } else {
-      showEToast(context, l.invoicePaidNotice(invoice.label), tone: ETone.ok);
+      showEToast(context, l.invoicePaidNotice(invoice.nameIn(l)), tone: ETone.ok);
     }
   } on Object {
     if (context.mounted) showEToast(context, l.deskInvPayerRetryFailed, text: l.deskInvPayerRetryFailedText, tone: ETone.risk);

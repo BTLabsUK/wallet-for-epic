@@ -88,7 +88,6 @@ class _Harness {
 
   final TorBundle? bundle;
   final FakeWalletSession session;
-  final network = StreamController<bool>.broadcast();
   late ProviderContainer container;
   int done = 0;
 
@@ -120,7 +119,6 @@ class _Harness {
           walletConfigProvider.overrideWith(_Mainnet.new),
           relayDirectoryProvider.overrideWithValue(_NoRelays()),
           torBundleFinderProvider.overrideWithValue(() async => bundle),
-          networkChangesProvider.overrideWithValue(network.stream),
           // pumpAndSettle moves the fake clock by minutes while a spinner turns: the
           // controller's stall and restart timers must not fire on their own here.
           phoneTorTimingProvider.overrideWithValue(
@@ -154,7 +152,6 @@ class _Harness {
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
-      await network.close();
     });
   }
 

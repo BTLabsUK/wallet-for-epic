@@ -51,6 +51,9 @@ void main() {
       expect(c.explorerPage(Chain.floonet, height: 12), 'https://floo-explorer.btlabs.uk/block/12');
       expect(c.statusReach(3415), contains('port=3415'));
       expect(c.localNodeApiPort, isNot(c.localNodeP2pPort));
+      expect(c.sendWait, const Duration(minutes: 30));
+      expect(AppConfig.fromText(_configText.replaceFirst('send_wait_s = 1800', 'send_wait_s = 120')).sendWait,
+          const Duration(seconds: 120));
     });
 
     test('an app-config.toml with the retired watch keys still loads; watch_for_s is capped at 600', () {
@@ -143,20 +146,6 @@ void main() {
           reason: '$bad',
         );
       }
-    });
-
-    test('resume_reconnect_after_s is 60 s as shipped and by default; 5 to 86400 load, 4 and 86401 do not', () {
-      expect(AppConfig.fromText(_configText).resumeReconnectAfter, const Duration(seconds: 60));
-      String after(int n) => _configText.replaceFirst('resume_reconnect_after_s = 60', 'resume_reconnect_after_s = $n');
-      for (final good in [5, 86400]) {
-        expect(AppConfig.fromText(after(good)).resumeReconnectAfter, Duration(seconds: good));
-      }
-      for (final bad in [4, 86401]) {
-        expect(() => AppConfig.fromText(after(bad)), throwsStateError, reason: '$bad');
-      }
-      // A file from before the key: the default.
-      final old = _configText.split('\n').where((l) => !l.startsWith('resume_reconnect_after_s')).join('\n');
-      expect(AppConfig.fromText(old).resumeReconnectAfter, const Duration(seconds: 60));
     });
 
     test('[local_node] sets the built-in node ports; a port under 1024 or equal text is skipped', () {
@@ -285,7 +274,7 @@ void main() {
     });
     test('the whole status site', () {
       final c = without(['[status]']);
-      expect([c.statusDirectory, c.statusIcons, c.statusPrice, c.statusIp, c.statusReach(1)], everyElement(isNull));
+      expect([c.statusDirectory, c.statusIcons, c.statusIp, c.statusReach(1)], everyElement(isNull));
     });
     test('one status address', () {
       final c = without(['icons']);
@@ -293,7 +282,17 @@ void main() {
       expect(c.statusDirectory, isNotNull);
     });
     test('the reach check', () => expect(without(['ip', 'reach', 'reach_timeout_s']).statusIp, isNull));
-    test('the price source', () => expect(without(['source']).priceSource, isNull));
+    test('the rates API', () {
+      final c = without(['[rates]']);
+      expect([c.ratesLatest, c.ratesCurrencies, c.ratesHistory, c.ratesDaily], everyElement(isNull));
+    });
+    test('one rates address', () {
+      final c = without(['currencies']);
+      expect(c.ratesCurrencies, isNull);
+      expect(c.ratesLatest, isNotNull);
+      expect(c.ratesHistory, contains('{code}'));
+      expect(c.ratesDaily, contains('{code}'));
+    });
     test('the update manifests', () {
       final c = AppConfig.fromText(testConfigText().replaceFirst(RegExp(r'manifests = \[[^\]]*\]'), 'manifests = []'));
       expect(c.updateManifests, isEmpty);
@@ -309,7 +308,7 @@ void main() {
       expect(c.linkSource, isNotNull);
     });
     test('a timing key is needed while its address is there', () {
-      expect(() => without(['timeout_s']), throwsStateError, reason: 'status, price, updates, support timeouts with their addresses');
+      expect(() => without(['timeout_s']), throwsStateError, reason: 'status, rates, updates, support timeouts with their addresses');
       expect(() => without(['[status]', 'reach_timeout_s']), returnsNormally);
     });
     test('[contacts] reads as 7 days and 120 s', () {

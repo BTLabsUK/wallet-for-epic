@@ -79,6 +79,14 @@
   "@deskFinPosted": {
     "description": "Toast and result title after the response file was finalized and posted."
   },
+  "deskFinPosting": "Posting the payment",
+  "@deskFinPosting": {
+    "description": "Toast and result title after a response file was finalized while the node has not accepted the payment yet. \"Posted\" shows only once this wallet saw the node accept."
+  },
+  "deskFinPostingText": "The payment is finalized. The node has not taken it yet. Follow it in Activity.",
+  "@deskFinPostingText": {
+    "description": "Text of the result card under deskFinPosting."
+  },
   "deskFinTitle": "Finalize a response file",
   "@deskFinTitle": {
     "description": "Page title of Finalize."

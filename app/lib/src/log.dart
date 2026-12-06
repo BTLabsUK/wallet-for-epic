@@ -240,10 +240,13 @@ void logError(String tag, Object error, [StackTrace? stack]) {
   );
 }
 
-/// Fields of LEPIC's log vocabulary whose values say nothing about keys, amounts or addresses,
-/// as LEPIC's own log ring keeps them (`lepic-telemetry/src/mobile.rs`, `KEPT_FIELDS`), and
-/// the HTTP listener's `port` and `exposure` (local or public), the user's own settings. Any
-/// other field is written as `[redacted]`, and `error` through [redactQuoted].
+/// Fields of LEPIC's log vocabulary whose values the log keeps, as LEPIC's own log ring keeps
+/// them (`lepic-telemetry/src/mobile.rs`, `KEPT_FIELDS`): hosts (`relay`, `peer_relay`, `node`,
+/// `mailbox_host`), reasons and session facts among them, so a report shows where a session
+/// went and why it ended. Also the HTTP listener's `port` and `exposure` (local or public), the
+/// user's own settings. Each value goes through [redactQuoted], then [redact] as every line
+/// does (an address in `owner` keeps its fingerprint). Any other field is written as
+/// `[redacted]`, and `loss` unless it is a code ([isLossCode]).
 const Set<String> lepicKeptFields = {
   'wallet',
   'account',
@@ -252,19 +255,46 @@ const Set<String> lepicKeptFields = {
   'stage',
   'codec',
   'transport',
-  'relay',
-  'node',
   'msg_id',
   'height',
   'attempt',
   'elapsed_ms',
   'retry_in_ms',
   'code',
-  'port',
-  'exposure',
   'error',
   'tag',
+  'reason',
+  'relay',
+  'peer_relay',
+  'node',
+  'mailbox_host',
+  'loss',
+  'group',
+  'owner',
+  'up_s',
+  'rest_s',
+  'mailboxes',
+  'replaced',
+  'refused',
+  'sockets',
+  'via',
+  'state',
+  'outcome',
+  'count',
+  'status',
+  'lepic_version',
+  'mailbox',
+  'port',
+  'exposure',
 };
+
+/// Whether [value], a `loss` field, is a code: lower-case letters and `_`, with at most one
+/// `:` part, up to 32 characters (`is_loss_code` in LEPIC's ring).
+bool isLossCode(String value) {
+  bool word(String part) => RegExp(r'^[a-z_]+$').hasMatch(part);
+  final parts = value.split(':');
+  return value.length <= 32 && parts.length <= 2 && parts.every(word);
+}
 
 /// [error] with every span quoted with `"` or `` ` `` replaced by `[redacted]`, as LEPIC's
 /// ring does (`redact_quoted` in `lepic-telemetry/src/mobile.rs`): decoder errors quote the

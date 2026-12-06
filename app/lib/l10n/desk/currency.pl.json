@@ -1,0 +1,13 @@
+{
+  "deskSetCurrencyHint": "Waluta wartości i ceny EPIC. Ulubione są na górze listy i na stronie ceny EPIC.",
+  "deskSetShowPricesHint": "Pokazuje wartość w wybranej walucie pod kwotami i cenę EPIC na pasku stanu. Ceny zbiera i podpisuje BT Labs. Portfel pobiera jedną listę dla wszystkich walut.",
+  "deskBarNoPrice": "Brak ceny",
+  "deskCurKeyMove": "Przejdź",
+  "deskCurKeyChoose": "Wybierz",
+  "deskCurKeyClose": "Zamknij",
+  "deskPriceKeyRead": "Odczytaj wykres",
+  "deskPriceMarkets": "{count, plural, one{1 rynek} few{{count} rynki} many{{count} rynków} other{{count} rynku}}",
+  "deskCurSearchLabel": "Szukaj walut",
+  "deskSetSynCurrency": "waluta, fiat, pieniądze, kurs wymiany, dolar, euro, funt, jen, złoty, bitcoin",
+  "deskSetSynShowPrices": "cena, wartość, kurs, fiat"
+}

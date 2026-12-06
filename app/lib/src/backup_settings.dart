@@ -9,7 +9,7 @@
 /// {"v": 2, "from": "mobile",
 ///  "theme": "dark", "language": "pl", "helpLanguage": null, "hideBalances": false,
 ///  "autoLock": 15, "advanced": {...}, "payments": {...},
-///  "sendStrategy": "smallest", "splitChange": true, "fiat": "usd", "showFiat": true,
+///  "sendStrategy": "smallest", "splitChange": true, "postWay": "stem", "fiat": "usd", "showFiat": true,
 ///  "tor": false, "seenAs": "Alice",
 ///  "servers": {"node": ["https://...", ...], "epicbox": ["host", "host:port", ...]},
 ///  "online": {"status_site": true, "update_check": true, "price": true,
@@ -37,7 +37,7 @@ import 'dart:ui' show Locale;
 import '../l10n/app_localizations.dart';
 import 'advanced.dart';
 import 'l10n.dart' show appLanguages;
-import 'models.dart' show SelectionStrategy;
+import 'models.dart' show PostWay, SelectionStrategy;
 import 'net/local_address.dart' show isLocalNodeUrl;
 import 'payment_prefs.dart';
 import 'server_list.dart';
@@ -67,6 +67,8 @@ abstract final class BackupKey {
   static const payments = 'payments';
   static const sendStrategy = 'sendStrategy';
   static const splitChange = 'splitChange';
+  /// "Post payments" ([PostWay] by name). Since 26.12; older apps skip it as unknown.
+  static const postWay = 'postWay';
   static const fiat = 'fiat';
   static const showFiat = 'showFiat';
   static const tor = 'tor';
@@ -110,6 +112,7 @@ abstract final class BackupItem {
   static const payments = BackupKey.payments;
   static const sendStrategy = BackupKey.sendStrategy;
   static const splitChange = BackupKey.splitChange;
+  static const postWay = BackupKey.postWay;
   static const fiat = BackupKey.fiat;
   static const showFiat = BackupKey.showFiat;
   static const tor = BackupKey.tor;
@@ -325,7 +328,7 @@ BackupSettingsPlan _plan(
   const known = {
     BackupKey.v, BackupKey.from, BackupKey.theme, BackupKey.language, BackupKey.helpLanguage,
     BackupKey.hideBalances, BackupKey.autoLock, BackupKey.advanced, BackupKey.payments,
-    BackupKey.sendStrategy, BackupKey.splitChange, BackupKey.fiat, BackupKey.showFiat,
+    BackupKey.sendStrategy, BackupKey.splitChange, BackupKey.postWay, BackupKey.fiat, BackupKey.showFiat,
     BackupKey.tor, BackupKey.seenAs, BackupKey.servers, BackupKey.online, BackupKey.desktop,
   };
   for (final k in f.keys) {
@@ -363,6 +366,7 @@ BackupSettingsPlan _plan(
   plain(BackupKey.autoLock, _autoLock);
   plain(BackupKey.sendStrategy, _strategy);
   plain(BackupKey.splitChange, _bool);
+  plain(BackupKey.postWay, _postWay);
   plain(BackupKey.fiat, _fiat);
   plain(BackupKey.showFiat, _bool);
   plain(BackupKey.tor, _bool);
@@ -546,6 +550,7 @@ Object? _autoLock(Object? v) => v == BackupKey.never
     : _absent;
 
 Object? _strategy(Object? v) => SelectionStrategy.values.any((s) => s.name == v) ? v : _absent;
+Object? _postWay(Object? v) => PostWay.values.any((w) => w.name == v) ? v : _absent;
 
 Object? _fiat(Object? v) => v is String && RegExp(r'^[a-z]{2,10}$').hasMatch(v.trim().toLowerCase()) ? v.trim().toLowerCase() : _absent;
 

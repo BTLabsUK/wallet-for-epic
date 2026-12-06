@@ -141,7 +141,6 @@ List<Override> _overrides(_DirectSession session, SecretStore store) => [
   offlineNodePeersProvider.overrideWith((ref) async => null),
   relayDirectoryProvider.overrideWithValue(_NoRelays()),
   torBundleFinderProvider.overrideWithValue(() async => const TorBundle(binary: '/data/app/lib/arm64/libtor.so')),
-  networkChangesProvider.overrideWithValue(const Stream<bool>.empty()),
   phoneTorTimingProvider.overrideWithValue(PhoneTorTiming(backoff: [Duration(hours: 1)], sendWait: Duration(hours: 1))),
 ];
 

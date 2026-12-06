@@ -6,7 +6,8 @@
 # which is Android's versionCode. Windows gets YY.MM.patch.0, Linux and iOS YY.MM.patch.
 #
 # Usage: tools/version.sh set <YY.MM.patch[-rcN]> [rebuild]   write pubspec.yaml and app_version.dart
-#        tools/version.sh core          write coreVersion from LEPIC's Cargo.toml at tools/lepic.rev
+#        tools/version.sh core          write coreVersion from LEPIC's Cargo.toml at tools/lepic.rev,
+#                                       and coreCommit and bindingCommit from the two pin files
 #        tools/version.sh check         every place agrees with pubspec.yaml; non-zero on drift
 #        tools/version.sh show          the numbers per platform
 #        tools/version.sh name|code     pubspec.yaml's version / build number
@@ -38,6 +39,7 @@ pub_code() { local l; l="$(pub_line)"; [[ "$l" == *+* ]] || die "pubspec.yaml ve
 numbers() { local n="${1%%-*}"; echo "$n"; }
 
 dart_const() { sed -n "s/^const String $1 = '\([^']*\)';$/\1/p" "$dart_file"; }
+pin() { tr -d '[:space:]' <"$root/tools/$1.rev"; }
 
 # LEPIC's workspace version at the pin, or nothing when no checkout has the pinned commit.
 lepic_version() {
@@ -62,7 +64,9 @@ case "$cmd" in
     v="$(lepic_version)"
     [[ -n "$v" ]] || die "no LEPIC checkout has the pinned commit ($lepic_repo, app/third_party/lepic)"
     sed -i "s/^const String coreVersion = '[^']*';$/const String coreVersion = '$v';/" "$dart_file"
-    echo "coreVersion: $v"
+    sed -i "s/^const String coreCommit = '[^']*';$/const String coreCommit = '$(pin lepic)';/" "$dart_file"
+    sed -i "s/^const String bindingCommit = '[^']*';$/const String bindingCommit = '$(pin lepic-flutter)';/" "$dart_file"
+    echo "coreVersion: $v, coreCommit: $(pin lepic), bindingCommit: $(pin lepic-flutter)"
     ;;
   name) pub_name ;;
   code) pub_code ;;
@@ -90,6 +94,11 @@ case "$cmd" in
       echo "  skip coreVersion $core: no LEPIC checkout has the pinned commit"
     elif [[ "$core" == "$lepic" ]]; then ok "app_version.dart coreVersion $core (LEPIC at the pin)"
     else bad "app_version.dart coreVersion is $core, LEPIC at the pin is $lepic (tools/version.sh core)"; fi
+    for c in coreCommit:lepic bindingCommit:lepic-flutter; do
+      got="$(dart_const "${c%%:*}")" want="$(pin "${c#*:}")"
+      [[ "$got" == "$want" ]] && ok "app_version.dart ${c%%:*} matches tools/${c#*:}.rev" \
+        || bad "app_version.dart ${c%%:*} is '$got', tools/${c#*:}.rev is $want (tools/version.sh core)"
+    done
     grep -q "^const String deskAppVersion = appVersion;$" "$root/app/lib/src/desktop/data/desk_update.dart" \
       && ok "desk_update.dart deskAppVersion = appVersion" || bad "desk_update.dart deskAppVersion is not appVersion"
     grep -q '^force-version-code-ignoring-abi=true$' "$root/app/android/gradle.properties" \

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /// Feedback reports: what the user wrote, a few facts about the app, and optionally the log:
 /// the files of LEPIC's log ring as they are, redacted at the source ([readLogRing]). The text
-/// and facts are cleaned of secrets and addresses (`support_clean.dart`), as is the newest part
-/// of `wfe.log`, which goes instead where there is no ring (the web) and with the desktop's
+/// and facts are cleaned of secrets (`support_clean.dart`): hosts stay in clear, addresses and
+/// keys go as a 6…4 fingerprint (the owner's decision, 2026-12-04). So is the newest part of
+/// `wfe.log`, which goes instead where there is no ring (the web) and with the desktop's
 /// "Include full details". The preview shows exactly what is shared, saved or sent.
 ///
 /// "Send" seals the report to the developer and posts it to the support intake, the same format
@@ -15,9 +16,12 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'app_info.dart' show appBuildId;
 import 'app_log.dart';
+import 'app_version.dart' show bindingCommit, coreCommit, coreVersion;
 import 'l10n.dart';
 import 'last_session.dart';
+import 'models.dart' show TxEntry, TxFlow, TxNodePost, TxOrigin, TxStatus;
 import 'settings_file/host_settings.dart' show appConfig;
 import 'slate_files.dart';
 import 'node/node_report.dart' show NodeReportData, nodeReportLogBytes;
@@ -63,8 +67,8 @@ final feedbackRingProvider = Provider<Future<List<LogRingFile>?> Function()>(
   (ref) => readLogRing,
 );
 
-/// Facts about the app a report states. Balances, transactions and addresses are never among
-/// them.
+/// Facts about the app a report states. Balances, amounts and addresses are never among
+/// them; payments go only as [payments].
 class FeedbackDetails {
   const FeedbackDetails({
     required this.appVersion,
@@ -73,28 +77,85 @@ class FeedbackDetails {
     required this.node,
     required this.relay,
     required this.sync,
+    this.listener,
     this.logLevel,
+    this.payments = const [],
   });
 
   final String appVersion;
   final String platform;
   final String network;
 
-  /// Host names only, never full URLs.
+  /// Host names (the relay's with its port when not 443), in clear; never full URLs.
   final String node;
   final String relay;
   final String sync;
 
+  /// The Legacy (epicbox) listener: its relay, its state and why it is not connected, when
+  /// known. Null where the screen has none to tell.
+  final String? listener;
+
   /// The log level while the log was written (`normal`, `detailed`); the desktop only.
   final String? logLevel;
+
+  /// The payments not yet in a block, one [paymentFact] line each.
+  final List<String> payments;
 }
+
+/// A payment not yet in a block, in one line of a report: the wallet's own number for it, its
+/// direction and status, the flags its actions follow, and LEPIC's record of its posts to the
+/// node. No amount, address, slate id or message.
+String paymentFact({required int? id, required String kind, required String status, required List<String> flags, TxNodePost? post}) => [
+  '#${id ?? '?'} $kind $status',
+  if (flags.isNotEmpty) '[${flags.join(', ')}]',
+  if (post != null)
+    'node: ${post.attempts} posts, last ${post.last.name} '
+        '${DateTime.fromMillisecondsSinceEpoch(post.lastAtUnix * 1000, isUtc: true).toIso8601String()}'
+        '${post.reason == null ? '' : ' (${post.reason})'}'
+        '${post.nextHeight == null ? '' : ', next at ${post.nextHeight}'}'
+        '${post.accepted ? ', accepted once' : ''}',
+].join(' ');
+
+/// The payments of [txs] not yet in a block, as [paymentFact] lines.
+List<String> openPaymentFacts(Iterable<TxEntry> txs) => [
+  for (final t in txs)
+    if (t.blockHeight == null && (t.status == TxStatus.awaitingRecipient || t.status == TxStatus.awaitingConfirmation))
+      paymentFact(
+        id: t.id,
+        kind: t.kind.name,
+        status: t.status.name,
+        flags: [
+          if (t.flow == TxFlow.invoice) 'invoice',
+          if (t.checkout != null) 'checkout',
+          if (t.origin != TxOrigin.thisWallet) t.origin.name,
+          if (t.kernelExcess != null) 'finalized',
+          if (t.cancellable) 'cancellable',
+          if (t.repostable) 'not posted',
+          if (t.posting) 'posting',
+          if (t.relayCancellable) 'relay cancellable',
+          if (t.recoverable) 'recoverable',
+          if (t.recovery case final r?) 'recovery ${r.state.name}',
+          if (t.undelivered) 'undelivered',
+          if (t.delivery case final d?) 'delivery ${d.name}',
+          if (t.unansweredAtUnix != null) 'unanswered',
+          if (t.senderReportedPostedAtUnix != null) 'sender says posted',
+          if (t.senderReportedCancelledAtUnix != null) 'sender cancelled',
+          if (t.receiverDeclinedAtUnix != null) 'receiver declined',
+          if (t.issuerPosted) 'requester posted',
+          if (t.unverified) 'unverified',
+        ],
+        post: t.nodePost,
+      ),
+];
 
 /// The report. [ring] is LEPIC's log ring, oldest file first, attached as it is: it was
 /// redacted at the source. Without it, [log] is the attached log tail; both are null when the
 /// user turned logs off. The message, the facts and [log] are cleaned here, whatever the caller
-/// did. [fullDetails] ("Include full details") keeps the wallet addresses and amounts [log] holds
-/// ([cleanForReport]), and the report says so; the ring never holds them, so a caller passes
-/// [log] for it.
+/// did. [fullDetails] ("Include full details") is the desktop's choice of the app's own log
+/// over the ring; the caller passes [log] for it, cleaned the same way, and the report says so.
+///
+/// The facts go twice: in the report's head and as [supportFactsFile], its first file, so a
+/// tool that prints only some of the head still shows them all.
 ///
 /// With [lastSession] (the report the "stopped responding last time" notice opens), [ring] and
 /// [log] are the last session's, kept at this start, and go as `app/last-session/...`, with
@@ -111,52 +172,68 @@ SupportReport buildFeedbackReport({
   LastSessionLog? lastSession,
   NodeReportData? node,
 }) {
-  // One set of names for the facts and the log, so the node is the same <host-n> in both; the
-  // message gets its own, as in the GUI.
+  // One set of names for the facts and the log, so an email or long hex is the same <email-n>
+  // or <hex-n> in both; the message gets its own, as in the GUI.
   final ids = CleanIds();
   String clean(String text) => cleanForReport(text, context: context, ids: ids);
+  String cleanNode(String text) => hidePeerIps(clean(text), ids);
   final dir = lastSession == null ? 'app' : 'app/last-session';
   final trace = ring != null || log != null ? lastSession?.trace : null;
+  final facts = {
+    'version': details.appVersion,
+    if (appBuildId.isNotEmpty) 'app commit': appBuildId,
+    'core': '$coreVersion (${_short(coreCommit)})',
+    'binding': _short(bindingCommit),
+    'ui': ui,
+    'platform': clean(details.platform),
+    // Mainnet, the only network a user sees, is never named.
+    if (details.network.toLowerCase() != 'mainnet') 'network': details.network,
+    'node': clean(details.node.trim()),
+    'epicbox': clean(details.relay.trim()),
+    if (details.listener case final l?) 'listener': clean(l),
+    'sync': clean(details.sync),
+    'log level': ?details.logLevel,
+    if (fullDetails && ring == null && log != null) 'log details': 'full',
+    if (lastSession != null) ...{
+      'last session': lastSession.cause,
+      if (lastSession.version case final v? when v.isNotEmpty) 'last session version': v,
+      if (lastSession.endedAt case final at?) 'last session ended': at.toUtc().toIso8601String(),
+    },
+    if (details.payments.isNotEmpty) 'open payments': '${details.payments.length}',
+  };
   return SupportReport(
     created: at,
     description: cleanForReport(message.trim(), context: context),
-    app: {
-      'version': details.appVersion,
-      'ui': ui,
-      'platform': clean(details.platform),
-      // Mainnet, the only network a user sees, is never named.
-      if (details.network.toLowerCase() != 'mainnet') 'network': details.network,
-      'node': cleanHost(details.node, ids),
-      'epicbox': cleanHost(details.relay, ids),
-      'sync': clean(details.sync),
-      'log level': ?details.logLevel,
-      if (fullDetails && ring == null && log != null) 'log details': 'full',
-      if (lastSession != null) ...{
-        'last session': lastSession.cause,
-        if (lastSession.version case final v? when v.isNotEmpty) 'last session version': v,
-        if (lastSession.endedAt case final at?) 'last session ended': at.toUtc().toIso8601String(),
-      },
-    },
+    app: facts,
     files: [
+      SupportFile(
+        name: supportFactsFile,
+        text: [for (final MapEntry(:key, :value) in facts.entries) '$key: $value'].join('\n'),
+      ),
       if (ring != null)
         ...[for (final f in ring) tailFile('$dir/${f.name}', f.text, max: logRingBytes)]
       else if (log != null)
-        tailFile('$dir/wfe.log', cleanForReport(log, context: context, ids: ids, fullDetails: fullDetails), max: feedbackLogBytes),
+        tailFile('$dir/wfe.log', clean(log), max: feedbackLogBytes),
       if (trace != null)
         // The freeze's threads: the main thread is at the start, so the start is what stays.
         _headFile('$dir/trace.txt', clean(trace), feedbackLogBytes),
       // The built-in node: the snapshot, its own log and its output, cleaned like the app's
-      // log (IP addresses and the like become <ip-n>; the node's log names its peers).
+      // log, and its peers' IP addresses as <ip-n>: third parties, not hosts the wallet chose.
       if (node != null && lastSession == null) ...[
-        SupportFile(name: 'node/status.txt', text: clean(node.status)),
+        SupportFile(name: 'node/status.txt', text: cleanNode(node.status)),
         if (node.serverLog.isNotEmpty)
-          tailFile('node/epic-server.log', clean(node.serverLog), max: nodeReportLogBytes),
+          tailFile('node/epic-server.log', cleanNode(node.serverLog), max: nodeReportLogBytes),
         if (node.stdoutTail.isNotEmpty)
-          tailFile('node/stdout.log', clean(node.stdoutTail), max: nodeReportLogBytes),
+          tailFile('node/stdout.log', cleanNode(node.stdoutTail), max: nodeReportLogBytes),
       ],
+      // The payments now, also in a report of the last session.
+      if (details.payments.isNotEmpty) SupportFile(name: 'app/payments.txt', text: clean(details.payments.join('\n'))),
     ],
   );
 }
+
+/// The first 12 characters of a commit.
+String _short(String commit) => commit.length > 12 ? commit.substring(0, 12) : commit;
 
 /// The first [max] bytes of [text], to a whole line, with a note when the rest was left out.
 SupportFile _headFile(String name, String text, int max) {

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: Apache-2.0
-import 'dart:async';
 import 'dart:io';
 
 import 'package:epic_wallet/src/advanced.dart';
@@ -43,7 +42,6 @@ class _Phone {
         secretStoreProvider.overrideWithValue(store),
         walletConfigProvider.overrideWith(_Config.new),
         torBundleFinderProvider.overrideWithValue(() async => _bundle),
-        networkChangesProvider.overrideWithValue(const Stream<bool>.empty()),
       ],
     );
     container.listen(phoneTorProvider, (_, _) {}, fireImmediately: true);

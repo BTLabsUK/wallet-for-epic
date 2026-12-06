@@ -55,12 +55,18 @@ class TxInvoiceBlock extends ConsumerWidget {
       ];
     } else {
       final inv = i!;
+      final who = inv.nameIn(l);
       text = switch (inv.state) {
-        PayState.notDelivered => l.invoiceDetailsReplyFailed(inv.label),
-        PayState.delivered => l.invoiceDetailsReplied(inv.label),
-        PayState.stalled => l.deskInvPayerStalledText,
-        PayState.posted || PayState.confirming || PayState.completed => l.invoiceDetailsPosted(inv.label),
-        PayState.withdrawnAfterPay => l.invoiceDetailsWithdrawn(inv.label),
+        PayState.notDelivered => l.invoiceDetailsReplyFailed(who),
+        // The service's report that it posted is its word; the network's comes from the core.
+        PayState.delivered => inv.servicePosted ? l.invoiceDetailsPosted(who) : l.invoiceDetailsReplied(who),
+        PayState.stalled => inv.servicePosted ? l.invoiceDetailsPostedStalled(who) : l.deskInvPayerStalledText,
+        // Taken by the node, no block yet; in a block, the confirming words below.
+        PayState.posted => l.invoiceDetailsOnNetwork(who),
+        PayState.completed => l.invoiceDetailsConfirmed(who),
+        PayState.withdrawnAfterPay => l.invoiceDetailsWithdrawn(who),
+        // Cancelled with its coins unspent: the requester can still post it (the phone's words).
+        PayState.cancelled when inv.cancelNotFinal => l.cancelStoppedWaitingText,
         _ => payStateWord(context, inv, deskMinConfirmations(ref)).$1,
       };
       actions = [
@@ -69,8 +75,7 @@ class TxInvoiceBlock extends ConsumerWidget {
         // Delivered but never posted: the stored reply goes again.
         if (inv.state == PayState.delivered || inv.state == PayState.stalled)
           InvButton(label: l.deskTxSendAgain, kind: EBtnKind.primary, width: InvW.md, onPressed: () => retryInvoicePayment(context, ref, inv)),
-        if (inv.state.cancellable)
-          InvButton(label: l.deskInvIssuerCancel, kind: EBtnKind.danger, width: InvW.md, onPressed: () => showCancelInvoicePayment(context, ref, inv)),
+        // Cancel is the page's (tx_detail.dart), one per page.
       ];
     }
     return Container(
@@ -90,14 +95,15 @@ class TxInvoiceBlock extends ConsumerWidget {
           ),
           SizedBox(height: Sp.x3),
           Text(text, style: ts.body),
-          if (i?.state == PayState.delivered) ...[
+          if (i?.state == PayState.delivered && !i!.servicePosted) ...[
             SizedBox(height: Sp.x2),
-            Text(l.invoiceDetailsRepliedHelp(i!.label), style: ts.small),
+            Text(l.invoiceDetailsResendHelp(i.nameIn(l)), style: ts.small),
           ],
-          if (i != null) ...[
+          // Billed by only with a name: an invoice by file or QR code names no one.
+          if (i != null && (i.named || (i.message ?? '').isNotEmpty)) ...[
             SizedBox(height: Sp.x3),
             EFacts(labelWidth: 96.u, [
-              (l.deskInvActBilledBy, Text(i.label)),
+              if (i.named) (l.deskInvActBilledBy, Text(i.label)),
               if ((i.message ?? '').isNotEmpty) (l.invoiceOrderIdLabel, Text(cleanInvoiceText(i.message))),
             ]),
           ],

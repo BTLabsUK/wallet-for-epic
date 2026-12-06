@@ -66,10 +66,6 @@
   "@deskInvPayerPastTtlText": {
     "description": "Notice text for a paid invoice past its time and not on chain."
   },
-  "deskInvPayerCancelPayment": "Cancel payment",
-  "@deskInvPayerCancelPayment": {
-    "description": "Button: cancel an invoice payment that did not complete, unlocking the funds."
-  },
   "deskInvPayerSafetyTitle": "Pay only bills you expect",
   "@deskInvPayerSafetyTitle": {
     "description": "Warning panel title on Review invoice: a fake invoice must not be paid."
@@ -282,30 +278,6 @@
   "@deskInvPayerRetryFailedText": {
     "description": "Toast text when Retry failed."
   },
-  "deskInvPayerCancelTitle": "Cancel this payment?",
-  "@deskInvPayerCancelTitle": {
-    "description": "Title of the cancel payment dialog."
-  },
-  "deskInvPayerCancelText": "The recipient can still finish this payment.",
-  "@deskInvPayerCancelText": {
-    "description": "Cancel payment dialog text: the service holds the signed payment. Cancel also spends the coins back to the wallet itself, which makes the old payment impossible to complete; the fee is named on the fee line under it (cancelFeeLine)."
-  },
-  "deskInvPayerCancelWho": "{amount} EPIC to {service}",
-  "@deskInvPayerCancelWho": {
-    "description": "Which payment the cancel dialog is about. amount is formatted.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "service": {
-        "type": "String"
-      }
-    }
-  },
-  "deskInvPayerKeepPayment": "Keep it",
-  "@deskInvPayerKeepPayment": {
-    "description": "Button: close the cancel dialog and keep the payment."
-  },
   "deskInvPayerOnItsWay": "Already on its way: it cannot be cancelled.",
   "@deskInvPayerOnItsWay": {
     "description": "Error: the payment is in the pool or on chain."
@@ -318,21 +290,9 @@
   "@deskInvPayerCancelled": {
     "description": "Toast after a payment was cancelled."
   },
-  "deskInvPayerCancelledText": "The coins are back in the balance.",
-  "@deskInvPayerCancelledText": {
-    "description": "Toast text after a payment was cancelled."
-  },
   "deskInvPayerDeclined": "Invoice declined. Nothing was paid.",
   "@deskInvPayerDeclined": {
     "description": "Toast after the user declined an invoice; it leaves To pay at once."
-  },
-  "deskInvPayerSpentText": "The coins are on the way back to this wallet.",
-  "@deskInvPayerSpentText": {
-    "description": "Toast text after a cancel whose coins were spent back to the wallet itself."
-  },
-  "deskInvPayerSpendFailedText": "The coins could not be moved back yet. The wallet tries again while it is open; until then the payment may still finish.",
-  "@deskInvPayerSpendFailedText": {
-    "description": "Toast text after a cancel whose spend back to the wallet itself failed; the wallet retries while it is open."
   },
   "deskInvPayerLocked": "This invoice cannot be paid: it is locked until a later block. Nothing was paid.",
   "@deskInvPayerLocked": {

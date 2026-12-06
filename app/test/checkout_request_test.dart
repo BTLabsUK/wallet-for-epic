@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Checkout requests (ADR 0068): the invoice link's routing and length, the verdict for each
 // result and source, the domain file's fetch, the key-change warning and its confirm, the
-// caution, a refused link (opened or pasted), a shop's refusal cancelling the payment whatever
-// the mailbox did, and an answer that reached nobody (Retry, or Tor only) with Cancel payment.
+// caution, a refused link (opened or pasted), a shop's refusal (no cancel, Recover coins offered)
+// whatever the mailbox did, and an answer that reached nobody (Retry, or Tor only) with Cancel
+// payment, which the core refuses plainly and which asks Recover coins.
 // The wallet is FakeEpic1.
 import 'dart:async';
 import 'dart:convert';
@@ -18,6 +19,7 @@ import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/scan/incoming_link.dart' show linkTooLong;
 import 'package:epic_wallet/src/scan/scan_checks.dart' show CodeOrigin;
+import 'package:epic_wallet/src/ui/cancel_dialog.dart' show cancelForSureKey, cancelKeepKey;
 import 'package:epic_wallet/src/ui/in_person/checkout_words.dart';
 import 'package:epic_wallet/src/ui/in_person/in_person_entry.dart';
 import 'package:epic_wallet/src/ui/in_person/in_person_screens.dart';
@@ -252,16 +254,32 @@ void main() {
   });
 
   group('phone review', () {
-    late FakeWalletSession session;
+    late _StaleList session;
     late FakeEpic1 fake;
     late DomainFetch fetch;
 
     setUp(() {
-      session = FakeWalletSession();
+      session = _StaleList();
       fake = session.epic1Fake;
       fake.inPersonClaim = _claim;
       // The fake node's tip is 2500000: the request has ten blocks left.
       fake.inPersonCutoff = BigInt.from(2500010);
+      // The wallet stores the payment, as LEPIC does, so Cancel payment finds it. The answer is
+      // signed: the core refuses its plain cancel and only a recovery ends it.
+      fake.onPaid = (slateId, amount) {
+        session.transactionsValue.add(fakeTx(
+          id: 900,
+          slateId: slateId,
+          kind: TxKind.sent,
+          status: TxStatus.awaitingRecipient,
+          amountDebited: amount,
+          cancellable: true,
+          flow: TxFlow.invoice,
+          needsSpendBack: true,
+          recoverable: true,
+        ));
+        return 900;
+      };
       fetch = _fetch();
     });
 
@@ -304,6 +322,13 @@ void main() {
 
     BuildContext home(WidgetTester tester) => tester.element(find.text('home'));
     WidgetRef homeRef(WidgetTester tester) => tester.element(find.byType(Consumer)) as WidgetRef;
+
+    /// Recover coins? is up: it is the details' confirmation; recover.
+    Future<void> confirmRecover(WidgetTester tester) async {
+      expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+      await tester.tap(find.byKey(cancelForSureKey));
+      await frames(tester);
+    }
 
     /// Opens the link, approves it and answers the PIN.
     Future<void> approve(WidgetTester tester) async {
@@ -494,7 +519,7 @@ void main() {
       await close(tester);
     });
 
-    testWidgets('the shop refused the answer: the payment is cancelled and the refusal said plainly', (tester) async {
+    testWidgets('the shop refused the answer: no cancel, the refusal said plainly, Recover coins offered', (tester) async {
       fake.inPersonRoutes = const [
         InPersonRoutePost(
           route: InPersonRoute(method: 'http', value: 'https://pay.shop.example/answer'),
@@ -511,14 +536,21 @@ void main() {
       await frames(tester);
       expect(find.text(_l.deskCoRefusedTitle), findsOneWidget);
       expect(find.text(_l.deskCoRefusedFinalized), findsOneWidget);
-      expect(session.cancelledTxIds, isNotEmpty);
+      expect(find.text(_l.deskCoCoinsBackAtExpiry), findsOneWidget);
+      expect(session.cancelledTxIds, isEmpty);
       final marks = fake.checkoutLog.book.checkouts.values;
       expect(marks.single.refused, isTrue);
       expect(marks.single.why, 'already_finalized');
+      await tester.tap(find.byKey(checkoutRecoverKey));
+      await frames(tester);
+      await confirmRecover(tester);
+      expect(session.recoveredKeys, hasLength(1));
+      expect(session.cancelledTxIds, isEmpty);
+      expect(find.text(_l.txDetailsRecoverStarted), findsOneWidget);
       await close(tester);
     });
 
-    testWidgets('the mailbox took the answer and the shop refused it: still refused and cancelled', (tester) async {
+    testWidgets('the mailbox took the answer and the shop refused it: still refused, no cancel', (tester) async {
       fake.inPersonRoutes = const [
         InPersonRoutePost(route: _mailboxRoute, outcome: InPersonRouteOutcome.accepted),
         InPersonRoutePost(route: _httpRoute, outcome: InPersonRouteOutcome.refused, reason: 'already_finalized'),
@@ -528,12 +560,13 @@ void main() {
       expect(find.text(_l.deskCoRefusedTitle), findsOneWidget);
       expect(find.text(_l.deskCoRefusedFinalized), findsOneWidget);
       expect(find.text(_l.deskCoReference('4821')), findsNothing);
-      expect(session.cancelledTxIds, isNotEmpty);
+      expect(find.byKey(checkoutRecoverKey), findsOneWidget);
+      expect(session.cancelledTxIds, isEmpty);
       expect(fake.checkoutLog.book.checkouts.values.single.refused, isTrue);
       await close(tester);
     });
 
-    testWidgets('an answer that reached nobody: Retry, and Cancel payment frees the funds', (tester) async {
+    testWidgets('an answer that reached nobody: Retry, and Cancel payment asks Recover coins, then recovers', (tester) async {
       fake.inPersonRoutes = const [
         InPersonRoutePost(route: _mailboxRoute, outcome: InPersonRouteOutcome.failed),
         InPersonRoutePost(route: _httpRoute, outcome: InPersonRouteOutcome.failed, reason: 'unreachable'),
@@ -544,12 +577,47 @@ void main() {
       expect(find.text(_l.commonRetry), findsOneWidget);
       expect(find.text(_l.commonClose), findsOneWidget);
       expect(session.cancelledTxIds, isEmpty);
+      // The core refuses the plain cancel of a signed answer.
+      final paid = session.transactionsValue.singleWhere((t) => t.id == 900);
+      await expectLater(session.cancelTransaction(txId: paid.id!), throwsA(isA<WalletError>().having((e) => e.kind, 'kind', WalletErrorKind.needsSpendBack)));
+      session.cancelledTxIds.clear();
+      // Keep waiting leaves the payment as it was.
       await tester.tap(find.byKey(checkoutCancelPaymentKey));
       await frames(tester);
-      expect(session.cancelledTxIds, isNotEmpty);
-      expect(find.text(_l.deskCoCancelled), findsOneWidget);
+      expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+      await tester.tap(find.byKey(cancelKeepKey));
+      await frames(tester);
+      expect(session.recoveredKeys, isEmpty);
+      expect(find.text(_l.deskIpPostFailed), findsOneWidget);
+      await tester.tap(find.byKey(checkoutCancelPaymentKey));
+      await frames(tester);
+      await confirmRecover(tester);
+      expect(session.cancelledTxIds, isEmpty);
+      expect(session.recoveredKeys, [paid.key]);
+      expect(find.text(_l.txDetailsRecoverStarted), findsOneWidget);
       // A cancel by the payer is no refusal.
       expect(fake.checkoutLog.book.checkouts.values.single.refused, isFalse);
+      await close(tester);
+    });
+
+    testWidgets('a payment the list does not hold yet: Cancel payment still asks Recover coins, then recovers', (tester) async {
+      fake.inPersonRoutes = const [
+        InPersonRoutePost(route: _mailboxRoute, outcome: InPersonRouteOutcome.failed),
+        InPersonRoutePost(route: _httpRoute, outcome: InPersonRouteOutcome.failed, reason: 'unreachable'),
+      ];
+      await pump(tester);
+      await approve(tester);
+      expect(find.text(_l.deskIpPostFailed), findsOneWidget);
+      // The wallet's list has not caught up with the payment; the core holds it and refuses
+      // its plain cancel, and the list holds it from then on.
+      session.hiddenUntilCancel = 900;
+      await tester.tap(find.byKey(checkoutCancelPaymentKey));
+      await frames(tester);
+      expect(session.cancelledTxIds, [900]);
+      expect(find.text(_l.deskCoCancelFailed), findsNothing);
+      await confirmRecover(tester);
+      expect(session.recoveredKeys, [session.transactionsValue.singleWhere((t) => t.id == 900).key]);
+      expect(find.text(_l.txDetailsRecoverStarted), findsOneWidget);
       await close(tester);
     });
 
@@ -565,8 +633,9 @@ void main() {
       expect(find.text(_l.commonRetry), findsNothing);
       await tester.tap(find.byKey(checkoutCancelPaymentKey));
       await frames(tester);
-      expect(session.cancelledTxIds, isNotEmpty);
-      expect(find.text(_l.deskCoCancelled), findsOneWidget);
+      await confirmRecover(tester);
+      expect(session.recoveredKeys, hasLength(1));
+      expect(find.text(_l.txDetailsRecoverStarted), findsOneWidget);
       await close(tester);
     });
   });
@@ -593,4 +662,19 @@ void main() {
       expect(posted(const [mailboxDown]).torOnlyUnreachable, isFalse);
     });
   });
+}
+
+/// A wallet whose list misses the payment [hiddenUntilCancel] until the core is asked to cancel it.
+class _StaleList extends FakeWalletSession {
+  int? hiddenUntilCancel;
+
+  @override
+  Future<List<TxEntry>> transactions({required bool refresh}) async =>
+      [for (final tx in await super.transactions(refresh: refresh)) if (tx.id != hiddenUntilCancel) tx];
+
+  @override
+  Future<CancelOutcome> cancelTransaction({required int txId}) {
+    if (txId == hiddenUntilCancel) hiddenUntilCancel = null;
+    return super.cancelTransaction(txId: txId);
+  }
 }

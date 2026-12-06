@@ -66,6 +66,7 @@ class _PostingWallet implements lepic.EpicWallet {
     kernelExcess: status == lepic.TxStatus.sent ? null : '08abc$txId',
     createdAtMs: 1790000000000,
     recoverable: false,
+    needsSpendBack: false,
     undelivered: false,
     flow: lepic.TxFlow.payment,
     messages: const [],

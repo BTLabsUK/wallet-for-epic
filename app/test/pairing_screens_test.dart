@@ -44,6 +44,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'pair_shot_fonts.dart';
 import 'support/contact_pairing.dart';
+import 'package:epic_wallet/src/presence/presence.dart' show presenceProvider;
+
+import 'support/presence_fake.dart';
 
 final AppLocalizations _l = lookupAppLocalizations(const Locale('en'));
 
@@ -102,6 +105,7 @@ class _Harness {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
+          ...phonePresence(),
           walletServiceProvider.overrideWithValue(service),
           secretStoreProvider.overrideWithValue(store),
           updatePlatformProvider.overrideWithValue(null),
@@ -680,10 +684,12 @@ void main() {
 
   });
 
-  testWidgets('the delivery wakes once the notices show and again on each resume, never on pause', (tester) async {
+  testWidgets('the delivery wakes once the notices show; presence wakes it again on each resume, never on pause', (tester) async {
     final h = _Harness();
     await h.pump(tester, const Scaffold(body: PairingNotices()));
     expect(h.api.wakes, [(open: true, quiet: false)]);
+    // The app keeps presence for its life (app.dart); this bare page does not.
+    h.container(tester).listen(presenceProvider, (_, _) {});
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);

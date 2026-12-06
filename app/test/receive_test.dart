@@ -8,6 +8,7 @@ import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/settings_file/host_settings.dart';
 import 'package:epic_wallet/src/slate_files.dart';
+import 'package:epic_wallet/src/ui/address_view.dart' show MarkedAddress;
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/file_exchange_help.dart';
 import 'package:epic_wallet/src/ui/receive_screen.dart';
@@ -396,6 +397,37 @@ void main() {
       await pumpCard(tester, network: 'Floonet');
       expect(tester.takeException(), isNull);
       expect(find.text('Floonet'), findsOneWidget);
+    });
+
+    testWidgets('an epic1 address: the card shows it bare, in full; only the code holds the link', (tester) async {
+      const epic1 = 'epic1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlhq8zx5v6f7c3m9sd4k7ap';
+      tester.view.physicalSize = shareCardSize * shareCardPixelRatio;
+      tester.view.devicePixelRatio = shareCardPixelRatio;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildWalletTheme(protocolLight, Brightness.light),
+          home: Center(
+            child: SizedBox.fromSize(
+              size: shareCardSize,
+              child: ShareCard(
+                address: epic1,
+                qr: 'EPIC:${epic1.toUpperCase()}',
+                headline: 'Pay me in Epic Cash',
+                logo: QrLogo.epic1,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(ShareCard)), shareCardSize);
+      final qr = tester.widget<LogoQr>(find.byType(LogoQr));
+      expect(qr.data, 'EPIC:${epic1.toUpperCase()}');
+      expect(qr.logo, QrLogo.epic1);
+      expect(tester.widget<MarkedAddress>(find.byType(MarkedAddress)).address, epic1);
+      expect(find.textContaining('epic:', findRichText: true), findsNothing);
+      expect(find.textContaining('EPIC:', findRichText: true), findsNothing);
     });
 
     testWidgets('the card names the network off mainnet only', (tester) async {

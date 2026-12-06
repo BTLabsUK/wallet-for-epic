@@ -126,6 +126,7 @@ class Notice {
     this.amount,
     this.action,
     this.secondary,
+    this.link,
     this.persistent = false,
     this.progress,
     this.progressLabel,
@@ -158,6 +159,10 @@ class Notice {
 
   /// A second, quieter button before [action] ("Not now").
   final NoticeAction? secondary;
+
+  /// A link at the end of the words ("View address"), in place of a button: the card keeps to
+  /// its words' lines. Pressing it also closes the notice.
+  final NoticeAction? link;
 
   /// Stays until closed, in Home's slot ([NoticeTier.slot]), instead of passing.
   final bool persistent;
@@ -201,6 +206,7 @@ class Notice {
         title == null &&
         action == null &&
         secondary == null &&
+        link == null &&
         items.isEmpty &&
         progress == null;
     return plain ? NoticeTier.quiet : NoticeTier.card;
@@ -209,7 +215,7 @@ class Notice {
   /// Has a close button: every notice but a plain confirmation.
   bool get closable => tier != NoticeTier.quiet;
 
-  bool get hasAction => action != null || secondary != null || items.isNotEmpty;
+  bool get hasAction => action != null || secondary != null || link != null || items.isNotEmpty;
 
   /// The same level and words: the same notice said again.
   bool sameWords(Notice other) => level == other.level && text == other.text && title == other.title;
@@ -222,6 +228,7 @@ class Notice {
     amount: amount,
     action: action,
     secondary: secondary,
+    link: link,
     persistent: persistent,
     progress: progress,
     progressLabel: progressLabel,
@@ -242,6 +249,7 @@ class Notice {
     amount: amount,
     action: action,
     secondary: secondary,
+    link: link,
     persistent: persistent,
     tag: tag,
     onClose: onClose,
@@ -455,6 +463,7 @@ class NoticeNotifier extends Notifier<NoticeBoard> {
     String? amount,
     NoticeAction? action,
     NoticeAction? secondary,
+    NoticeAction? link,
     bool persistent = false,
     double? progress,
     String? progressLabel,
@@ -477,6 +486,7 @@ class NoticeNotifier extends Notifier<NoticeBoard> {
       amount: amount,
       action: action,
       secondary: secondary,
+      link: link,
       persistent: persistent,
       progress: progress,
       progressLabel: progressLabel,
@@ -919,6 +929,9 @@ const Key noticeItemsKey = ValueKey('notice-items');
 /// The close button of a notice card, for tests.
 const Key noticeCloseKey = ValueKey('notice-close');
 
+/// The link at the end of a notice's words ([Notice.link]), for tests.
+const Key noticeLinkKey = ValueKey('notice-link');
+
 /// How long a digest takes to unfold its items, and to fold them.
 const Duration noticeUnfoldDuration = Motion.expand;
 
@@ -1021,29 +1034,70 @@ class _NoticeCardState extends ConsumerState<NoticeCard> {
     final items = notice.items;
     final action = notice.action;
     final secondary = notice.secondary;
+    final link = notice.link;
     final count = widget.count, of = widget.of;
 
-    final words = Semantics(
-      container: true,
-      liveRegion: widget.live,
-      label: '${noticeLevelLabel(l, notice.level)}: ${[title, ?detail].join('. ')}',
-      child: ExcludeSemantics(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text.rich(
-              _firstLine(title, notice.amount, skin, color, notice.level),
-              maxLines: lines,
-              overflow: TextOverflow.ellipsis,
-              // Words alone are a text, not a title: regular.
-              style: detail == null ? skin.title.copyWith(fontWeight: FontWeight.w400) : skin.title,
+    // Words alone are a text, not a title: regular.
+    final firstStyle = detail == null ? skin.title.copyWith(fontWeight: FontWeight.w400) : skin.title;
+    final words = link == null
+        ? Semantics(
+            container: true,
+            liveRegion: widget.live,
+            label: '${noticeLevelLabel(l, notice.level)}: ${[title, ?detail].join('. ')}',
+            child: ExcludeSemantics(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text.rich(
+                    _firstLine(title, notice.amount, skin, color, notice.level),
+                    maxLines: lines,
+                    overflow: TextOverflow.ellipsis,
+                    style: firstStyle,
+                  ),
+                  if (detail != null) Text(detail, maxLines: lines, overflow: TextOverflow.ellipsis, style: skin.detail),
+                ],
+              ),
             ),
-            if (detail != null) Text(detail, maxLines: lines, overflow: TextOverflow.ellipsis, style: skin.detail),
-          ],
-        ),
-      ),
-    );
+          )
+        // The link ends the last line of words, a stop of its own for the keyboard and the
+        // screen reader; the words before it are read with the level.
+        : Semantics(
+            container: true,
+            liveRegion: widget.live,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (detail != null)
+                  Semantics(
+                    label: '${noticeLevelLabel(l, notice.level)}: $title',
+                    child: ExcludeSemantics(child: Text(title, maxLines: lines, overflow: TextOverflow.ellipsis, style: skin.title)),
+                  ),
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '${detail ?? title} ',
+                        semanticsLabel: detail == null ? '${noticeLevelLabel(l, notice.level)}: $title' : null,
+                      ),
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.baseline,
+                        baseline: TextBaseline.alphabetic,
+                        child: _NoticeLink(
+                          key: noticeLinkKey,
+                          label: link.label,
+                          style: (detail == null ? firstStyle : skin.detail).copyWith(color: color),
+                          onPressed: () => _run(link),
+                        ),
+                      ),
+                    ],
+                  ),
+                  style: detail == null ? firstStyle : skin.detail,
+                ),
+              ],
+            ),
+          );
     final body = Padding(
       padding: EdgeInsets.symmetric(vertical: inner),
       child: Column(
@@ -1208,6 +1262,39 @@ TextSpan _firstLine(String title, String? amount, NoticeSkin skin, Color color, 
       ),
       if (end < title.length) TextSpan(text: title.substring(end)),
     ],
+  );
+}
+
+/// The link at the end of a notice's words: underlined in the level's colour, a keyboard stop
+/// with a focus ring, a link to the screen reader.
+class _NoticeLink extends StatelessWidget {
+  const _NoticeLink({super.key, required this.label, required this.style, required this.onPressed});
+
+  final String label;
+  final TextStyle style;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    link: true,
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+      onTap: onPressed,
+      borderRadius: BorderRadius.circular(4),
+      focusColor: style.color?.withValues(alpha: 0.12),
+      hoverColor: style.color?.withValues(alpha: 0.08),
+      child: Text(
+        label,
+        softWrap: false,
+        style: style.copyWith(
+          fontWeight: FontWeight.w500,
+          decoration: TextDecoration.underline,
+          decorationColor: style.color,
+        ),
+      ),
+      ),
+    ),
   );
 }
 

@@ -4,7 +4,9 @@
 /// one first, raised into Overview's slot ([noticeProvider]) and marked seen as it shows. It
 /// stays there until closed or its action. Not during the tour, and the Tor one only for a
 /// wallet that receives over Tor. The Epicbox server offer is a toast ([DeskRelayNotice],
-/// relay_offer.dart), not a card here.
+/// relay_offer.dart), not a card here. After a restore from the phrase, a notice that the
+/// Epicbox address changed, once, instead ([deskRestoreNoticeProvider]): its words and a link
+/// to Receive, no button.
 library;
 
 import 'dart:async';
@@ -35,6 +37,13 @@ final _dueProvider = Provider<AddressNotice?>((ref) {
   return null;
 });
 
+/// After a restore from the phrase: null when no notice is due; else whether to show it, false
+/// while Legacy Epicbox is off (the notice is dropped).
+final _restoreDueProvider = Provider<bool?>((ref) {
+  if (!(ref.watch(deskRestoreNoticeProvider).value ?? false)) return null;
+  return ref.watch(deskProvider.select((s) => s.settings.payments.epicbox));
+});
+
 /// Whether this opening of the wallet raised its address notice: one per opening.
 final _raisedProvider = NotifierProvider<_Raised, bool>(_Raised.new);
 
@@ -61,8 +70,33 @@ class _DeskShellNoticesState extends ConsumerState<DeskShellNotices> {
   @override
   void initState() {
     super.initState();
+    ref.listenManual(_restoreDueProvider, (_, show) => _raiseRestore(show), fireImmediately: true);
     ref.listenManual(_dueProvider, (_, due) => _raise(due), fireImmediately: true);
-    ref.listenManual(deskTourProvider.select((t) => t.open), (_, _) => _raise(ref.read(_dueProvider)));
+    ref.listenManual(deskTourProvider.select((t) => t.open), (_, _) {
+      _raiseRestore(ref.read(_restoreDueProvider));
+      _raise(ref.read(_dueProvider));
+    });
+  }
+
+  /// After a restore, once: the Legacy Epicbox address may differ from the one saved elsewhere
+  /// (an exchange).
+  void _raiseRestore(bool? show) {
+    if (show == null || ref.read(_raisedProvider) || ref.read(deskTourProvider).open) return;
+    ref.read(_raisedProvider.notifier).mark();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(ref.read(deskRestoreNoticeProvider.notifier).dismiss());
+      if (!show) return;
+      final l = context.l10n;
+      ref.read(noticeProvider.notifier).show(
+        l.deskRestoreAddrText,
+        level: NoticeLevel.info,
+        persistent: true,
+        tag: restoreAddressNoticeTag,
+        link: NoticeAction(l.deskRestoreAddrLink, () => ref.read(deskNavProvider.notifier).go(DeskRoute.receive)),
+        event: true,
+      );
+    });
   }
 
   void _raise(AddressNotice? due) {

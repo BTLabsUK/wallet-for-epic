@@ -265,7 +265,8 @@ ScannedCode _classify(String raw, AddressCheck check) {
     };
     return PairingLink(kind, shared.group(0)!);
   }
-  final text = _firstLine(raw);
+  // `https://` a chat put before a code or an address comes off first ([unwrapAddress]).
+  final text = unwrapAddress(_firstLine(raw));
   if (text.isEmpty) return UnknownCode(text);
   final lower = text.toLowerCase();
   if (lower.startsWith('ur:epic-slate/')) return SlateFrames(text);
@@ -324,21 +325,9 @@ ScannedCode _bare(String text, AddressCheck check) {
   };
 }
 
-/// Strips `mailto:`, an `http(s)://` in front of an Epicbox address and a `/` after it
-/// (Stack Wallet's `formatEpicCashAddress`).
-String _unwrap(String text) {
-  var t = text;
-  if (t.toLowerCase().startsWith('mailto:')) t = t.substring(7);
-  if (t.contains('@') && t.endsWith('/')) t = t.substring(0, t.length - 1);
-  final m = RegExp(r'^https?://', caseSensitive: false).firstMatch(t);
-  if (m != null) {
-    final after = t.substring(m.end);
-    if (RegExp(r'^[1-9A-HJ-NP-Za-km-z]{40,}@[^@/]+$').hasMatch(after)) {
-      return after;
-    }
-  }
-  return t;
-}
+/// Strips `mailto:` (Stack Wallet's `formatEpicCashAddress`); `http(s)://` and the `/` after
+/// an address come off in [parseRecipient].
+String _unwrap(String text) => text.toLowerCase().startsWith('mailto:') ? text.substring(7) : text;
 
 /// [text] as a recipient of the kind its form says, or null when it has no address form, a
 /// host that is not plain ASCII (a look-alike letter could pass for another host), whitespace

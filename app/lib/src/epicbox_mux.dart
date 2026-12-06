@@ -7,9 +7,11 @@
 /// relay and group. A relay without mux/1 falls back by itself (the listener keeps its own
 /// socket) and its session says `notOffered`. With `epicbox.mux` off none of this is called.
 ///
-/// Groups: with Tor on the listener is in group `pay`, apart from the contacts (so a relay
-/// cannot tell the payments address from the contacts by what shares a connection); with Tor
-/// off it is in `main`.
+/// Groups: while the relays are reached through tor the listener is in group `pay`, apart from
+/// the contacts (so a relay cannot tell the payments address from the contacts by what shares a
+/// connection); otherwise it is in `main`. LEPIC says the route
+/// ([WalletSession.epicboxThroughTor]) and picks the contacts' group by the same flag, so both
+/// agree from the first connection.
 library;
 
 import 'dart:async';
@@ -39,8 +41,8 @@ class MuxPolicy {
   static const String payGroup = 'pay';
   static const String mainGroup = 'main';
 
-  /// Tor on: a socket of its own. Tor off: the shared one.
-  MuxGroups groupsFor({required bool overTor}) => MuxGroups(listener: overTor ? payGroup : mainGroup);
+  /// Through tor: a socket of its own. Direct: the shared one.
+  MuxGroups groupsFor({required bool throughTor}) => MuxGroups(listener: throughTor ? payGroup : mainGroup);
 }
 
 /// One open wallet's push sessions: starts the listener through them. Made by [EpicboxMux.of],
@@ -59,22 +61,22 @@ class EpicboxMux {
   final EpicboxPush _push;
   final MuxPolicy policy;
 
-  /// The groups for the Tor setting now. A session that cannot say counts as Tor off.
+  /// The groups for the relays' route now. A session that cannot say counts as direct.
   Future<MuxGroups> groups() async {
-    var overTor = false;
+    var throughTor = false;
     try {
-      overTor = await session.epicboxOverTor();
+      throughTor = await session.epicboxThroughTor();
     } on Object catch (error) {
-      logWarn('mux', 'tor setting unread: ${error.runtimeType}');
+      logWarn('mux', 'tor route unread: ${error.runtimeType}');
     }
-    return policy.groupsFor(overTor: overTor);
+    return policy.groupsFor(throughTor: throughTor);
   }
 
   /// The payments listener through the push session of its group; the stream of
   /// [WalletSession.startListener] when a relay does not offer mux/1 (LEPIC falls back itself).
   Stream<ListenerEvent> startListener() async* {
     final g = await groups();
-    logInfo('mux', 'listener via ${g.listener}');
+    logInfo('mux', 'listener via ${g.listener} (${g.listener == 'pay' ? 'through tor' : 'direct'})');
     yield* _push.startListenerVia(group: g.listener, waitingEveryS: policy.waitingEveryS);
   }
 

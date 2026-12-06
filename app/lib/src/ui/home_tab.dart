@@ -92,6 +92,10 @@ class HomeTab extends ConsumerWidget {
     final restoreUnfinished = ref.watch(restoreScanProvider.select((r) => r.required));
     final importOffer = ref.watch(historyImportOfferProvider);
     final announcement = ref.watch(firstLiveAnnouncementProvider);
+    final slotted = ref.watch(homeSlotVisibleProvider).isNotEmpty;
+    final showError = home.hasError && !home.isLoading;
+    // A card of the page's own follows the slot: the restore, the scan or an error.
+    final carded = restoreUnfinished || importOffer || scan.running || scan.error != null || showError;
     final data = home.value;
     final transactions = watchHistory(ref, data?.transactions ?? const <TxEntry>[]);
     final recent = pendingFirst(transactions).take(recentActivityCount).toList();
@@ -117,9 +121,12 @@ class HomeTab extends ConsumerWidget {
       ],
       // The cards carry the gutter themselves.
       const HomeSlot(),
+      // A card under the slot's card keeps the gap the cards keep between them; Recent's heading
+      // keeps its own.
+      if (slotted && carded) const SizedBox(height: homeCardGap),
       // Passing cards: in the page under the slot's notices, at their margins and width, so a
       // card is never over the logo or the pill.
-      const NoticeLane(gap: homeCardGap),
+      NoticeLane(gap: homeCardGap, lead: slotted && !carded ? homeCardGap : 0),
       // An unfinished restore: its own card, with the scan in it.
       if (restoreUnfinished || importOffer)
         const Padding(padding: EdgeInsets.fromLTRB(Kit.gutter, 0, Kit.gutter, homeCardGap), child: RestoreCard())
@@ -133,7 +140,7 @@ class HomeTab extends ConsumerWidget {
           ),
         ),
       // The recovery phrase reminder is a notice (the shell), not a card.
-      if (home.hasError && !home.isLoading)
+      if (showError)
         Padding(
           padding: const EdgeInsets.fromLTRB(Kit.gutter, 0, Kit.gutter, homeCardGap),
           child: ErrorText(describeError(l, home.error!)),

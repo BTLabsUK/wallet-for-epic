@@ -10,9 +10,10 @@ import '../../boosts.dart' show Boosts;
 import '../../devices/device_model.dart' show DeviceBook;
 import '../../epic1.dart' show Epic1Wallet;
 import '../../epicbox_mux.dart' show EpicboxMux;
+import '../../history/tx_rates.dart' show TxRates;
 import '../../cancel_final.dart' show CancelResult;
 import '../../message_checks.dart' show MessageChecks;
-import '../../models.dart' show FinishedPayment, QrSlateProgress, StoreMigrationProgress;
+import '../../models.dart' show FinishedPayment, QrSlateProgress, RecoverOutcome, StoreMigrationProgress;
 import '../../devices/device_service.dart' show DeviceHost, ForwardKind, ForwardedNotice;
 import '../../pairing_api.dart';
 import '../../wallet_service.dart' show WalletError, WalletSession;
@@ -329,15 +330,15 @@ abstract interface class DeskWalletApi {
 
   /// Finalizes and posts the answer [text] pasted into Send, as [finalizeFile] does a file.
   Future<Tx> finalizeText(String text);
-  /// Cancels a payment; one the other side could still finish also has its coins spent back
-  /// to this wallet (cancel_final.dart), which the result tells; with [spendBack] false (the
-  /// free "Stop waiting") only cancelled.
-  Future<CancelResult> cancelTx(int id, {bool spendBack = true});
-  /// The fee "Recover coins" costs for our send [id]; null when it cannot be told.
+  /// Cancels a payment (cancel_final.dart). The core refuses one that left the wallet, a paid
+  /// invoice among them, with needsSpendBack: only [recoverTx] ends it.
+  Future<CancelResult> cancelTx(int id);
+  /// The fee "Recover coins" costs for our send or paid invoice [id]; null when it cannot be told.
   Future<int?> recoveryFee(int id);
   /// Sends the coins of our send [id] back to this wallet (core `recoverTransaction`). The payment
   /// shows the recovery's confirmations and is cancelled once it has them, unless it completes first.
-  Future<void> recoverTx(int id);
+  /// [RecoverOutcome.spentElsewhere]: another device on the phrase spent its coins; it ended cancelled.
+  Future<RecoverOutcome> recoverTx(int id);
   /// Adds (empty id) or replaces [contact] and returns its id. Only stores: an address is never checked over the network.
   Future<String> saveContact(Contact contact);
   Future<void> deleteContact(String id);
@@ -430,8 +431,9 @@ abstract interface class DeskWalletApi {
   Future<Uint8List> exportHistory();
 
   /// The payments as CSV, newest first; with [from]/[to] only those on those local days
-  /// (inclusive).
-  Future<String> exportHistoryCsv({DateTime? from, DateTime? to});
+  /// (inclusive); [rates] the past prices of the display currency for the rate columns (null:
+  /// those stay empty).
+  Future<String> exportHistoryCsv({DateTime? from, DateTime? to, TxRates? rates});
 
   /// Merges a `.wfeh` of this wallet. A refused file throws a [HistoryFileError]. When the file
   /// disagrees with details the user typed, nothing is written and the answer has
@@ -448,6 +450,10 @@ abstract interface class DeskWalletApi {
   /// Applies the user's choices for [oldHistoryConflicts] (by [ImportConflict.id]: true takes the
   /// old wallet's value, false keeps the user's), or postpones them when null (Cancel).
   Future<void> resolveOldHistory(Map<String, bool>? useOldWallet);
+
+  /// Reads the payments again from the wallet, without asking the node, and tells [changes].
+  /// For a payment made past this API: the in-person and checkout dialogs pay through [epic1].
+  Future<void> relist();
 
   /// Names the payment [key] ([Tx.key]), or removes the name when [label] is null or blank.
   /// At most [txLabelMaxLength] characters. Any payment takes a label.
@@ -538,12 +544,6 @@ abstract interface class DeskWalletApi {
 
   /// Declines a waiting invoice and tells the sender when its wallet can hear it.
   Future<void> declineInvoice(String slateId);
-
-  /// Cancels an invoice's payment once the node says it is neither in the pool nor on the
-  /// chain, and spends the coins it had locked back to this wallet, so the service's signed
-  /// copy can never complete (a network fee; cancel_final.dart). Throws a [DeskError] when the
-  /// network has it, or when the node cannot be asked. With [spendBack] false only cancelled.
-  Future<CancelResult> cancelInvoicePayment(String slateId, {bool spendBack = true});
 
   Future<void> setInvoiceExpiry(Duration expiry);
 

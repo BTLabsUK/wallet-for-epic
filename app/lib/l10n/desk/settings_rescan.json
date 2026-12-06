@@ -27,7 +27,7 @@
   "@deskSetRescanDeleteUnconfirmed": {
     "description": "Settings > Recheck balance: checkbox label."
   },
-  "deskSetRescanDeleteHint": "Also cancels unconfirmed payments and unlocks the coins. A payment already on the way may then fail.",
+  "deskSetRescanDeleteHint": "Also cancels every open payment and unlocks its coins. A payment already posted to the network is cancelled by spending its coins back to this wallet, which costs a fee.",
   "@deskSetRescanDeleteHint": {
     "description": "Settings > Recheck balance: small text under the Delete unconfirmed checkbox."
   },

@@ -17,6 +17,10 @@
 #   tools/lepic.sh xtask <args>      cargo xtask <args> in the shared clone of the pin (vectors verify,
 #                                    upstream-drift); the clone is never moved off the pin
 #   tools/lepic.sh lib               print the path of the Linux library
+#   tools/lepic.sh mock-lib          print the path of the Linux mock library (LEPIC's scripted
+#                                    node, MockChain), built once per pin into the shared cache
+#                                    ~/.cache/wfe-lepic/<pin>-mock/out/ and reused after; the app's
+#                                    real-core tests (app/test/core/) load it as WFE_LEPIC_MOCK_LIB
 #   tools/lepic.sh prebuild          sync, then fill the shared cache for linux; keep two keys
 #   tools/lepic.sh prune-shared      remove shared builds (below) unused for LEPIC_SHARED_DAYS (14)
 #   tools/lepic.sh smoke [--interop] [--stock-relay] [--from-genesis] [--rebuild-snapshot]
@@ -182,6 +186,7 @@ shared_dir="${LEPIC_SHARED_DIR:-$HOME/.cache/wfe-lepic}"
 shared_clone() {
   local variant=tor dir tmp
   case "${WFE_TOR:-1}" in 0|false|off) variant=notor ;; esac
+  [ -z "${1:-}" ] || variant="$1"
   dir="$shared_dir/$rev-$variant"
   if [ ! -d "$dir/.git" ]; then
     mkdir -p "$shared_dir"
@@ -527,6 +532,28 @@ case "${1:-}" in
     ;;
   lib)
     echo "$binding/native/x86_64-unknown-linux-gnu/liblepic_ffi.so"
+    ;;
+  mock-lib)
+    # The scripted-node build (cargo xtask mobile --mock, as the binding's tool/lepic.sh test makes
+    # it) from a shared clone of the pin, in its own target directory. Built output goes to a temp
+    # folder, then one rename; the build log goes to stderr, the path alone to stdout.
+    check_clone "$clone" "$rev"
+    src="$(shared_clone mock)"
+    check_clone "$src" "$rev"
+    lib="$src/out/$linux_triple/liblepic_ffi.so"
+    exec {lock}>>"$src.lock"
+    flock -n "$lock" || { echo "waiting for another build from $src" >&2; flock "$lock"; }
+    touch "$src.used"
+    if ! { [ -f "$lib" ] && (cd "$src/out/$linux_triple" && sha256sum --check --quiet SHA256SUMS); } 2>/dev/null; then
+      echo "LEPIC $rev mock library builds from the shared clone $src" >&2
+      rm -rf -- "$src/out.tmp"
+      (cd "$src" && CARGO_TARGET_DIR="$src/target/mock" \
+        cargo xtask mobile --package --mock --out "$src/out.tmp" --target "$linux_triple") >&2
+      [ -f "$src/out.tmp/$linux_triple/liblepic_ffi.so" ] || { echo "no mock library in $src/out.tmp" >&2; exit 1; }
+      rm -rf -- "$src/out"
+      mv -T "$src/out.tmp" "$src/out"
+    fi
+    echo "$lib"
     ;;
   *)
     sed -n '9,17p' "$0" >&2

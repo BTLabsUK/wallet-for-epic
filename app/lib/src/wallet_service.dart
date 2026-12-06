@@ -13,10 +13,13 @@ import 'package:crypto/crypto.dart';
 
 import 'boosts.dart';
 import 'contact_label.dart';
+import 'core_rules.dart';
+import 'log.dart' show logWarn;
 import 'epic1.dart';
 import 'desktop/data/mock_hosts.dart' show fakeWalletOnion;
 import 'history/domain_check_book.dart' show CheckoutMark;
 import 'history/wallet_history.dart';
+import 'history/tx_rates.dart' show TxRates;
 import 'models.dart';
 import 'finished_payment.dart' show readFinishedPayment;
 import 'network_gate.dart' show NetGate;
@@ -235,6 +238,11 @@ abstract interface class WalletSession {
   /// replaced the record; null when there is none (a new or restored wallet).
   DateTime? get lastActivityAtOpen;
 
+  /// How the wallet's node posts the payments this session posts from now on ("Post payments",
+  /// [PostWay]): every send, and a paid invoice's payment. Set when the session opens and each
+  /// time the setting changes; a payment already posted is not touched.
+  Future<void> setPostWay(PostWay way);
+
   Future<String> mnemonic({required String password});
 
   /// Whether [password] opens this wallet, for an action that asks for it again. The attempt
@@ -277,7 +285,12 @@ abstract interface class WalletSession {
   /// Ends a [changePin] once its text is stored; then only that text opens.
   Future<void> confirmPinChange({required String sealedPassword});
 
-  Future<void> cancelTransaction({required int txId});
+  /// Cancels the payment [txId] after asking the chain: [CancelOutcome] says how it ended.
+  /// Throws [WalletErrorKind.onChain] (it was sent; now confirmed), [WalletErrorKind.inPool]
+  /// (it may still be mined), [WalletErrorKind.needsSpendBack] (a posted send or a paid
+  /// invoice: end it with [recoverTransaction]) and [WalletErrorKind.poolUnread]; nothing
+  /// changed then.
+  Future<CancelOutcome> cancelTransaction({required int txId});
 
   /// Tells the Epicbox relay to cancel the payment [txId], once [TxEntry.relayCancellable]
   /// says it can: the relay refuses further slates of it and the other party's wallet cancels
@@ -312,8 +325,11 @@ abstract interface class WalletSession {
   /// ([TxEntry.recoverable]); its progress shows as [TxEntry.recovery]. The send may still be
   /// mined first; it counts as cancelled once the recovery is confirmed. Refuses with
   /// [WalletErrorKind.recoveryOpen] while a recovery is under way, and with
-  /// [WalletErrorKind.notRecoverable] when the node shows the send on chain or in its pool.
-  Future<void> recoverTransaction({required String key});
+  /// [WalletErrorKind.notRecoverable] when its inputs cannot pay one, and with
+  /// [WalletErrorKind.onChain], [WalletErrorKind.inPool] or [WalletErrorKind.poolUnread] as
+  /// [cancelTransaction] does. [RecoverOutcome.spentElsewhere]: another device spent its inputs,
+  /// and the send ended cancelled.
+  Future<RecoverOutcome> recoverTransaction({required String key});
 
   /// [message], when set, is signed into the slate for the recipient to see; LEPIC cuts it
   /// to [slateMessageMaxBytes]. [options] choose the inputs and change; without them a send
@@ -375,6 +391,20 @@ abstract interface class WalletSession {
   void dropNodeConnections();
 
   Future<void> stopListener();
+
+  /// Every relay socket of the wallet (payments, contacts, the listener) leaves cleanly and
+  /// stays closed; sessions, claims and the subscription stay, and the delivery loop does no
+  /// network work. The listener reports [ListenerEventKind.paused], not a loss. Idempotent;
+  /// nothing when locked. Presence alone calls it.
+  Future<void> pauseNetwork();
+
+  /// Ends [pauseNetwork]: every session connects at once, with no rest, and a delivery tick
+  /// follows. Idempotent. Presence alone calls it.
+  Future<void> resumeNetwork();
+
+  /// For a changed network or sockets that may be dead: every relay socket closes and dials
+  /// again at once. Nothing while paused or locked.
+  Future<void> reconnectNetwork();
 
   /// Sends to the wallet listening at [url], `http(s)://host[:port][/path]`, then finalizes
   /// its answer and posts. Plain `http` to another computer needs [allowPlainHttp], set only
@@ -444,8 +474,10 @@ abstract interface class WalletSession {
   /// [stopTor] without it, or lock, lets the connection go direct again.
   Future<void> expectTor();
 
-  /// Whether Epicbox over Tor is on ([setEpicboxOverTor]).
-  Future<bool> epicboxOverTor();
+  /// Whether the connections to the Epicbox relays go through the wallet's tor now: Epicbox
+  /// over Tor is on ([setEpicboxOverTor]) and tor runs or is expected ([expectTor]). The
+  /// setting alone does not say it. Always false on iOS and in a build without tor.
+  Future<bool> epicboxThroughTor();
 
   /// Node requests and HTTP sends through the wallet's tor while it runs ([on], as the wallet
   /// opens) or directly ([on] false): Tor for payments only, where tor runs for the onion
@@ -579,8 +611,9 @@ abstract interface class WalletSession {
   /// [walletName] where it names wallets, and its [settings] (`backup_settings.dart`).
   Future<Uint8List> exportHistory({String? walletName, Map<String, Object?>? settings});
 
-  /// The transaction list as CSV. Not encrypted, not importable.
-  Future<String> exportHistoryCsv();
+  /// The transaction list as CSV, with [rates] the past prices of the display currency for its
+  /// rate columns (null: those stay empty). Not encrypted, not importable.
+  Future<String> exportHistoryCsv({TxRates? rates});
 
   /// Merges a file from [exportHistory]. A second import of the same file changes nothing. A
   /// file from another wallet throws [WalletError] with [WalletErrorKind.invalidArgument].
@@ -652,18 +685,6 @@ abstract interface class WalletSession {
 
   /// Merges every output with [minimumConfirmations] (up to 500) into one.
   Future<SelfSentTx> consolidateOutputs({required BigInt minimumConfirmations});
-
-  /// Spends exactly the outputs [commitments] names (`WalletOutput.commitment`) into [outputs]
-  /// outputs of this wallet (1 to 10, the amount less the fee in nearly equal parts), locking
-  /// nothing else. It makes a cancelled payment final: the other wallet may hold a signed copy
-  /// that spends them until they are spent here. [WalletErrorKind.invalidArgument] for an empty
-  /// list, an output that is unknown, not spendable or named twice, or a count outside 1–10;
-  /// [WalletErrorKind.notEnoughFunds] when the fee takes it all.
-  Future<SelfSentTx> spendOutputsToSelf({
-    required List<String> commitments,
-    required BigInt minimumConfirmations,
-    int outputs = 1,
-  });
 
   // Invoices over epicbox. Since RFC 0002 an invoice comes only from a paired contact the user
   // allows ([PairingRecord.allowInvoices], verified), sealed and signed in that contact's
@@ -787,7 +808,17 @@ extension DrainEpicboxAt on WalletSession {
 }
 
 /// Where a push session of an Epicbox relay (mux/1) is.
-enum PushState { connecting, attached, reconnecting, notOffered, stopped }
+enum PushState {
+  connecting,
+  attached,
+  reconnecting,
+
+  /// Presence paused the relays: the session keeps its mailboxes and attaches again at the
+  /// resume. Not a lost connection.
+  paused,
+  notOffered,
+  stopped,
+}
 
 /// A push session in use: one relay and group (the app's view of LEPIC's `EpicboxSessionView`).
 class PushSession {
@@ -1602,8 +1633,22 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   final List<String> cancelOrder = [];
 
   /// Thrown by [cancelTransaction] after it records the id, while set: LEPIC refusing a payment
-  /// the network has (`invalidArgument`), or a node it cannot reach.
+  /// the chain or the pool has (`onChain`, `inPool`), a posted send or a paid invoice
+  /// (`needsSpendBack`), or a node it cannot reach.
   WalletError? cancelError;
+
+  /// The node's pool holds every posted send: [cancelTransaction] answers `inPool` for one, as
+  /// LEPIC does after asking the node (lepic-wallet/src/cancel.rs:108).
+  bool poolHolds = false;
+
+  /// What [cancelTransaction] answers when it acted.
+  CancelOutcome cancelOutcome = CancelOutcome.cancelled;
+
+  /// Thrown by [recoverTransaction] after the core's checks, while set.
+  WalletError? recoverError;
+
+  /// What [recoverTransaction] answers when it acted.
+  RecoverOutcome recoverOutcome = RecoverOutcome.recovering;
   final List<BigInt> sentAmounts = [];
 
   /// The message of every [createSendSlate] and [sendEpicbox] call, null when none was given.
@@ -1642,6 +1687,13 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
 
   /// What [lastActivityAtOpen] answers.
   DateTime? lastActivityAtOpenValue;
+
+  /// Every [setPostWay] call, in order; [postWay] is the last one, null before any.
+  final List<PostWay> postWayCalls = [];
+  PostWay? get postWay => postWayCalls.isEmpty ? null : postWayCalls.last;
+
+  @override
+  Future<void> setPostWay(PostWay way) async => postWayCalls.add(way);
 
   @override
   DateTime? get lastActivityAtOpen => lastActivityAtOpenValue;
@@ -1730,12 +1782,39 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   }
 
   @override
-  Future<void> cancelTransaction({required int txId}) async {
+  Future<CancelOutcome> cancelTransaction({required int txId}) async {
     cancelledTxIds.add(txId);
     cancelOrder.add('local $txId');
     if (cancelError case final error?) throw error;
-    // A receive its sender cancelled ends here as in LEPIC, keeping the sender's report.
-    final r = transactionsValue.indexWhere((t) => t.id == txId && senderCancelPending(t));
+    checkKnownTx(known: transactionsValue.any((t) => t.id == txId), id: txId);
+    final stored = transactionsValue.firstWhere((t) => t.id == txId);
+    if (checkCancellable(confirmed: stored.status == TxStatus.confirmed, cancelled: stored.status == TxStatus.cancelled)) {
+      return CancelOutcome.alreadyCancelled;
+    }
+    // LEPIC asks the chain and the node's pool first (lepic-wallet/src/cancel.rs resolve_payment):
+    // coins spent elsewhere end the payment whatever left the wallet, and a row cancelled since
+    // answers alreadyCancelled. Then it refuses a send that left the wallet (left_the_wallet,
+    // cancel.rs:286): posted, finalized with a post the node did not refuse every time
+    // (post_retry.rs refused_every_time), or the payment of an invoice this wallet signed
+    // (signed_invoice_payment), which [TxEntry.needsSpendBack] marks. Only a spend back ends it.
+    final post = stored.nodePost;
+    final leftTheWallet =
+        stored.kind == TxKind.sent &&
+        stored.status == TxStatus.awaitingConfirmation &&
+        ((!stored.repostable && !stored.posting) ||
+            (post != null && !(post.attempts > 0 && !post.accepted && post.last == NodePostResult.refused)));
+    if (poolHolds && leftTheWallet) {
+      throw const WalletError(kind: WalletErrorKind.inPool, message: 'the node pool holds the transaction');
+    }
+    if (leftTheWallet || stored.needsSpendBack) {
+      if (cancelOutcome != CancelOutcome.cancelled) return cancelOutcome;
+      throw const WalletError(kind: WalletErrorKind.needsSpendBack, message: 'only a spend back ends this payment');
+    }
+    // A receive not finalized yet (its sender's cancel reported or not) ends here as in LEPIC,
+    // keeping the sender's report; a second cancel answers alreadyCancelled above.
+    final r = transactionsValue.indexWhere(
+      (t) => t.id == txId && t.kind == TxKind.received && t.status == TxStatus.awaitingConfirmation && t.blockHeight == null,
+    );
     if (r >= 0) {
       final tx = transactionsValue[r];
       transactionsValue[r] = fakeTx(
@@ -1749,15 +1828,16 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
         transport: tx.transport,
         senderReportedCancelledAtUnix: tx.senderReportedCancelledAtUnix,
       );
-      return;
+      return cancelOutcome;
     }
-    // A payment a failed send left behind: cancelling it frees its coins, as in LEPIC.
+    // A payment a failed send left behind: cancelling it frees its coins, as in LEPIC. A send
+    // waiting for its answer ends cancelled too, so a second cancel says alreadyCancelled.
     final i = transactionsValue.indexWhere(
-      (t) => t.id == txId && _undelivered.contains(txId),
+      (t) => t.id == txId && (_undelivered.contains(txId) || (cancelOutcome == CancelOutcome.cancelled && t.status == TxStatus.awaitingRecipient && t.amountDebited > BigInt.zero)),
     );
-    if (i < 0) return;
+    if (i < 0) return cancelOutcome;
     final tx = transactionsValue[i];
-    _undelivered.remove(txId);
+    final undelivered = _undelivered.remove(txId);
     transactionsValue[i] = fakeTx(
       id: tx.id,
       slateId: tx.slateId,
@@ -1770,7 +1850,8 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
       counterparty: tx.counterparty,
       messages: tx.messages,
     );
-    _lock(-tx.amountDebited);
+    if (undelivered) _lock(-tx.amountDebited);
+    return cancelOutcome;
   }
 
   /// Ids of sends that failed with [WalletErrorKind.transportFailed]: stored, inputs locked.
@@ -1831,32 +1912,21 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   /// When set, [repostTransaction] throws it.
   WalletError? repostError;
 
-  /// The next this many [repostTransaction] calls fail with `transportFailed`.
+  /// The next this many [repostTransaction] calls of a payment that can be posted are refused by
+  /// the node: LEPIC's `NotPosted` ([notPostedError]).
   int repostFailures = 0;
 
   @override
   Future<void> repostTransaction({required String key}) async {
     if (repostError != null) throw repostError!;
+    final tx = transactionsValue.where((t) => t.key == key).firstOrNull;
+    checkKnownTx(known: tx != null, id: key);
+    // As LEPIC: a finalized one the node refused, or a posted one not in a block yet.
+    final posted = tx!.kernelExcess != null && tx.status == TxStatus.awaitingConfirmation && tx.blockHeight == null;
+    checkPostable(postable: tx.repostable || posted);
     if (repostFailures > 0) {
       repostFailures--;
-      throw const WalletError(
-        kind: WalletErrorKind.transportFailed,
-        message: 'node refused',
-      );
-    }
-    final tx = transactionsValue.where((t) => t.key == key).firstOrNull;
-    // As LEPIC: a finalized one the node refused, or a posted one not in a block yet.
-    final posted =
-        tx != null &&
-        tx.kernelExcess != null &&
-        tx.status == TxStatus.awaitingConfirmation &&
-        tx.blockHeight == null;
-    if (tx == null || !(tx.repostable || posted)) {
-      throw const WalletError(
-        kind: WalletErrorKind.invalidArgument,
-        message:
-            'only a finalized send that is not confirmed can be posted again',
-      );
+      throw notPostedError;
     }
     repostedKeys.add(key);
   }
@@ -1892,9 +1962,10 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   final List<String> recoveredKeys = [];
 
   @override
-  Future<void> recoverTransaction({required String key}) async {
+  Future<RecoverOutcome> recoverTransaction({required String key}) async {
     final tx = transactionsValue.where((t) => t.key == key).firstOrNull;
-    if (tx == null || !tx.recoverable) {
+    checkKnownTx(known: tx != null, id: key);
+    if (!tx!.recoverable) {
       throw const WalletError(
         kind: WalletErrorKind.notRecoverable,
         message: 'this payment cannot be recovered',
@@ -1902,9 +1973,11 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
     }
     recoveredKeys.add(key);
     cancelOrder.add('recover $key');
+    if (recoverError case final error?) throw error;
     transactionsValue
       ..remove(tx)
       ..add(copyTx(tx, note: tx.note, pairingId: tx.pairingId, recoverable: false, recovery: const TxRecovery(state: RecoveryState.posted, needed: 10)));
+    return recoverOutcome;
   }
 
   @override
@@ -2053,6 +2126,19 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
 
   @override
   Future<void> stopListener() async => listenerStops++;
+
+  /// Every [pauseNetwork], [resumeNetwork] and [reconnectNetwork] call, by name: `pause`,
+  /// `resume`, `reconnect`.
+  final List<String> networkCalls = [];
+
+  @override
+  Future<void> pauseNetwork() async => networkCalls.add('pause');
+
+  @override
+  Future<void> resumeNetwork() async => networkCalls.add('resume');
+
+  @override
+  Future<void> reconnectNetwork() async => networkCalls.add('reconnect');
 
   /// Every [dropNodeConnections] call.
   int nodeConnectionDrops = 0;
@@ -2355,8 +2441,11 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   @override
   Future<void> expectTor() async => routeLog.add('expectTor');
 
+  /// What [epicboxThroughTor] answers: the route LEPIC reports, not the setting.
+  bool epicboxThroughTorValue = false;
+
   @override
-  Future<bool> epicboxOverTor() async => epicboxOverTorValue ?? true;
+  Future<bool> epicboxThroughTor() async => epicboxThroughTorValue;
 
   /// The last [setNodeAndHttpOverTor], or null before any.
   bool? nodeAndHttpOverTorValue;
@@ -2495,13 +2584,31 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
     scanCalls++;
     scanStarts.add(startHeight);
     scanDeleteUnconfirmed = deleteUnconfirmed;
-    return scanStream ?? _scripted(startHeight);
+    return _scan(startHeight, deleteUnconfirmed);
+  }
+
+  /// A scan's stream is being listened to: the core's scan slot is taken.
+  bool _scanning = false;
+
+  Stream<ScanProgress> _scan(BigInt? startHeight, bool deleteUnconfirmed) async* {
+    checkScanStart(startHeight: startHeight, deleteUnconfirmed: deleteUnconfirmed);
+    checkScanFree(running: _scanning);
+    _scanning = true;
+    try {
+      yield* scanStream ?? _scripted(startHeight);
+    } finally {
+      _scanning = false;
+    }
   }
 
   Stream<ScanProgress> _scripted(BigInt? startHeight) async* {
     // No start height: the restore's own start while it is due, as the core does.
     final from = startHeight ?? BigInt.zero;
     for (final event in scanEvents) {
+      // The core reports the open payments only for a scan from the start of the chain.
+      if (event.result?.report != null && from > BigInt.zero) {
+        throw StateError('fake scan: a scan from height $from has no report (lepic ScanResult.report)');
+      }
       if (event.finished && from <= restoreFrom && !event.message.startsWith('Scan failed:')) {
         restoreScanPending = false;
       }
@@ -2784,7 +2891,7 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   );
 
   @override
-  Future<String> exportHistoryCsv() async {
+  Future<String> exportHistoryCsv({TxRates? rates}) async {
     final rows = [
       'date,type,status,amount_epic,fee_epic,counterparty,note,slate_id,kernel,block_height',
       for (final tx in await transactions(refresh: false))
@@ -3168,33 +3275,6 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
     return tx;
   }
 
-  /// The commitments of every [spendOutputsToSelf] call.
-  final List<List<String>> spentToSelf = [];
-
-  /// The output count of every [spendOutputsToSelf] call.
-  final List<int> spentToSelfOutputs = [];
-
-  /// When set, [spendOutputsToSelf] throws it after recording the call.
-  WalletError? spendToSelfError;
-
-  @override
-  Future<SelfSentTx> spendOutputsToSelf({
-    required List<String> commitments,
-    required BigInt minimumConfirmations,
-    int outputs = 1,
-  }) async {
-    if (commitments.isEmpty || commitments.toSet().length != commitments.length || outputs < 1 || outputs > 10) {
-      throw const WalletError(
-        kind: WalletErrorKind.invalidArgument,
-        message: 'name each output once',
-      );
-    }
-    spentToSelf.add([...commitments]);
-    spentToSelfOutputs.add(outputs);
-    if (spendToSelfError case final error?) throw error;
-    return _postSelf(_selfSend(1), 1);
-  }
-
   // Invoices. The fake plays the wallet's half: an invoice parks only from a sender the
   // wallet allows (a verified paired contact with Allow invoices on, [FakePairing]), and issued invoices' states live in [invoiceHistory], as the LEPIC session
   // keeps them. Tests and the tour drive it with [relayInvoice], [relayNotice], [clock] and
@@ -3390,6 +3470,9 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
         numInputs: 1,
         cancellable: true,
         flow: TxFlow.invoice,
+        // As LEPIC marks a payment of an invoice this wallet signed (signed_invoice_payment).
+        recoverable: true,
+        needsSpendBack: true,
       ),
     );
     final json = jsonEncode({'fake_invoice_answer': info.slateId, 'amount': '$amount'});
@@ -3547,8 +3630,10 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
         numInputs: 1,
         counterparty: invoice.senderAddress,
         cancellable: true,
-        // As LEPIC marks an invoice payment.
+        // As LEPIC marks a payment of an invoice this wallet signed (signed_invoice_payment).
         flow: TxFlow.invoice,
+        recoverable: true,
+        needsSpendBack: true,
       ),
     );
     final paid = PaidInvoice(
@@ -3629,6 +3714,9 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
 
   /// Number of [drainPayments] calls.
   int drainPaymentCalls = 0;
+
+  /// Thrown by [drainPayments] when set: the mailbox read failed.
+  Object? drainPaymentsError;
 
   final StreamController<IssuerEvent> issuerEventsController =
       StreamController<IssuerEvent>.broadcast();
@@ -3789,6 +3877,7 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   Future<PaymentsDrainReport> drainPayments() async {
     _requireInvoices('drainPayments');
     drainPaymentCalls++;
+    if (drainPaymentsError case final error?) throw error;
     // The sweep: waiting invoices past their time are cancelled.
     final now = clock();
     for (final i in _requests()) {
@@ -3880,11 +3969,13 @@ TxEntry fakeTx({
   BigInt? ttlCutoffHeight,
   bool cancellable = false,
   bool repostable = false,
+  bool posting = false,
   bool undelivered = false,
   String? statusDetail,
   bool recoverable = false,
   TxRecovery? recovery,
   bool relayCancellable = false,
+  bool needsSpendBack = false,
   int? finalizedAtUnix,
   CancelReason? cancelReason,
   TxFlow flow = TxFlow.payment,
@@ -3900,6 +3991,7 @@ TxEntry fakeTx({
   bool unverified = false,
   Epic1Via? epic1Via,
   CheckoutMark? checkout,
+  bool issuerPosted = false,
   bool sentPlain = false,
   TxDelivery? delivery,
   TxNodePost? nodePost,
@@ -3946,11 +4038,13 @@ TxEntry fakeTx({
     ttlCutoffHeight: ttlCutoffHeight,
     cancellable: cancellable,
     repostable: repostable,
+    posting: posting,
     undelivered: undelivered,
     statusDetail: statusDetail,
     recoverable: recoverable,
     recovery: recovery,
     relayCancellable: relayCancellable,
+    needsSpendBack: needsSpendBack,
     finalizedAtUnix: finalizedAtUnix,
     cancelReason: cancelReason,
     flow: flow,
@@ -3966,6 +4060,7 @@ TxEntry fakeTx({
     unverified: unverified,
     epic1Via: epic1Via,
     checkout: checkout,
+    issuerPosted: issuerPosted,
     sentPlain: sentPlain,
     delivery: delivery,
     nodePost: nodePost,
@@ -4027,6 +4122,7 @@ TxEntry copyTx(
   recoverable: recoverable ?? tx.recoverable,
   recovery: recovery ?? tx.recovery,
   relayCancellable: tx.relayCancellable,
+  needsSpendBack: tx.needsSpendBack,
   finalizedAtUnix: tx.finalizedAtUnix,
   cancelReason: tx.cancelReason,
   flow: tx.flow,
@@ -4051,3 +4147,14 @@ TxEntry copyTx(
   nodePost: tx.nodePost,
   pairingId: pairingId,
 );
+
+/// Hands [way] to [session], when one is open. A session that cannot take it is logged and
+/// left as it is: posting then goes the core's way, and the next open or change tries again.
+Future<void> applyPostWay(WalletSession? session, PostWay way) async {
+  if (session == null) return;
+  try {
+    await session.setPostWay(way);
+  } catch (error) {
+    logWarn('session', 'post way not set: ${error.runtimeType}');
+  }
+}

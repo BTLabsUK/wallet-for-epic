@@ -138,5 +138,6 @@
   "deskErrInputsSpentElsewhere": "Węzeł pokazuje te monety jako już wydane, a ten portfel ich nie wydał. Najpewniej zrobił to inny portfel z tą samą frazą odzyskiwania.",
   "deskErrInputsReorged": "Niedawny blok w sieci został zastąpiony. Twoja płatność zostanie zrealizowana, gdy zostanie ponownie potwierdzona, zwykle w ciągu kilku minut.",
   "deskErrMacKeychain": "macOS nie pozwolił aplikacji odczytać jej zapisanych danych z pęku kluczy. Zamknij BT Wallet i otwórz go ponownie; jeśli macOS zapyta, wpisz hasło logowania do Maca i wybierz „Zawsze pozwalaj”.",
-  "deskErrKeyMissing": "Pliki portfela {name} są na tym komputerze, ale klucza, który je otwiera, brakuje w bezpiecznym magazynie (na Macu w pęku kluczy). Wpisz frazę odzyskiwania portfela, aby otworzyć go ponownie; historia zostaje."
+  "deskErrKeyMissing": "Pliki portfela {name} są na tym komputerze, ale klucza, który je otwiera, brakuje w bezpiecznym magazynie (na Macu w pęku kluczy). Wpisz frazę odzyskiwania portfela, aby otworzyć go ponownie; historia zostaje.",
+  "deskErrNodeAnswered": "Odpowiedź węzła: {answer}"
 }

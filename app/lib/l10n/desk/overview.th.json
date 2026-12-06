@@ -80,5 +80,6 @@
   "deskHomeNotPayer": "{name} ไม่มีกระเป๋าเงินที่จับคู่ไว้ให้ขอ คำขอจะเปิดโดยไม่มีผู้จ่าย",
   "deskOvEmptyHintEpic1": "แชร์ที่อยู่ epic1 เพื่อรับ EPIC ครั้งแรก",
   "deskOvAvailableIn": "{amount} ใช้ได้ในอีกประมาณ {minutes} นาที",
-  "deskOvAvailableAfterAnswer": "{amount} ใช้ได้หลังได้รับคำตอบ"
+  "deskOvWaitingAnswer": "{amount} รอคำตอบ",
+  "deskOvWaitingBlock": "{amount} รอบล็อก"
 }

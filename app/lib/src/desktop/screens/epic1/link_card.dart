@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 /// Receive with epic1 on: the epic1 address panel, the page's main code, and In person among
-/// the other ways. "Ask for an amount" turns the payment link into a request link in place;
-/// Clear and leaving go back. The desktop has no share action: Copy link is the way out.
+/// the other ways. The address is shown and copied bare; its code alone holds the `epic:` link.
+/// "Ask for an amount" makes a request link in place, shown and copied as a link since only it
+/// carries what is asked; Clear and leaving go back. The desktop has no share action: Copy is
+/// the way out.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -63,7 +65,9 @@ class _Epic1ReceivePanelState extends State<Epic1ReceivePanel> {
     final line = widget.line;
     final qr = EQrReveal(
       key: ValueKey('e1-qr-${link.link}'),
-      address: link.link,
+      // The code holds the link (a camera opens the wallet with it); its Copy gives the bare
+      // address, or the request link, which alone carries what is asked.
+      address: request == null ? widget.made.address : link.link,
       qr: link.qr,
       form: QrRevealForm.covered,
       title: request == null ? l.deskRecvQrPayment : l.deskRecvQrRequest,
@@ -85,17 +89,18 @@ class _Epic1ReceivePanelState extends State<Epic1ReceivePanel> {
                 ? null
                 : EButton.ghost(key: const ValueKey('e1-mailboxes'), label: l.deskMbTitle, size: EBtnSize.inline, onPressed: widget.onMailboxes),
           ),
-        SizedBox(height: Sp.x5),
-        Text(request == null ? l.deskE1PaymentLink : l.deskE1RequestLink, style: ts.small),
-        SizedBox(height: Sp.x1),
-        Semantics(
-          label: request == null ? l.deskE1PaymentLink : l.deskE1RequestLink,
-          value: link.link,
-          child: ExcludeSemantics(
-            child: Text(shortMiddle(link.link), key: const ValueKey('e1-link-text'), style: ts.mono(size: Fs.sm), maxLines: 1, overflow: TextOverflow.clip),
-          ),
-        ),
+        // A link shows only for a request: the address above is what a plain payment needs.
         if (request != null) ...[
+          SizedBox(height: Sp.x5),
+          Text(l.deskE1RequestLink, style: ts.small),
+          SizedBox(height: Sp.x1),
+          Semantics(
+            label: l.deskE1RequestLink,
+            value: link.link,
+            child: ExcludeSemantics(
+              child: Text(shortMiddle(link.link), key: const ValueKey('e1-link-text'), style: ts.mono(size: Fs.sm), maxLines: 1, overflow: TextOverflow.clip),
+            ),
+          ),
           SizedBox(height: Sp.x3),
           Row(
             key: const ValueKey('e1-link-asks'),
@@ -119,8 +124,8 @@ class _Epic1ReceivePanelState extends State<Epic1ReceivePanel> {
           children: [
             ECopyButton(
               key: const ValueKey('e1-copy-link'),
-              text: link.link,
-              label: l.deskE1CopyLink,
+              text: request == null ? widget.made.address : link.link,
+              label: request == null ? l.deskTxCopyAddress : l.deskE1CopyLink,
               withLabel: true,
               kind: EBtnKind.primary,
               size: EBtnSize.md,

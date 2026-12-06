@@ -252,7 +252,8 @@ final List<DeskShot> settingsShots = [
   ),
   const DeskShot(id: '23i-receiving-http-public', title: 'Receiving, HTTP from the internet', route: DeskRoute.settingsReceiving, arg: ReceivingShot.httpPublic, height: 1000),
   const DeskShot(id: '23n-transactions-direct-on', title: 'Transactions, Link · HTTP on', route: DeskRoute.settingsReceiving, arg: ReceivingShot.directOn, height: 1200),
-  const DeskShot(id: '23o-transactions-send-options', title: 'Transactions, Send options on', route: DeskRoute.settingsReceiving, arg: ReceivingShot.sendOptions, height: 1400),
+  const DeskShot(id: '23o-transactions-send-options', title: 'Transactions, Send options on', route: DeskRoute.settingsReceiving, arg: ReceivingShot.sendOptions, height: 1900),
+  DeskShot(id: '23p-dlg-posting-help', title: 'Transactions › Post payments, its help', route: DeskRoute.settingsReceiving, arg: ReceivingShot.sendOptions, height: 1000, dialog: (c) => showPostingDialog(c, PostWay.stem)),
   // Network & privacy: the mode, Tor and the servers on one page, tall enough for all three.
   const DeskShot(id: '23j-privacy', title: 'Network & privacy, Normal, Tor off', route: DeskRoute.settingsPrivacy, height: 1000),
   const DeskShot(id: '23k-privacy-tor-starting', title: 'Network & privacy, Tor starting', route: DeskRoute.settingsPrivacy, arg: PrivacyShot.torStarting, height: 1000),

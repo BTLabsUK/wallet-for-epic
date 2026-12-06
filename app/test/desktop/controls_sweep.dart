@@ -7,6 +7,7 @@
 // A press that does nothing, or only shows a toast, fails unless [_allowed] says why. A press
 // that reaches an API method the real wallet (LepicDeskWallet) only stubs fails too.
 import 'package:epic_wallet/src/cancel_final.dart' show CancelResult;
+import 'package:epic_wallet/src/history/tx_rates.dart' show TxRates;
 import 'package:epic_wallet/src/desktop/app/desk_app.dart';
 import 'package:epic_wallet/src/desktop/app/shell.dart';
 import 'package:epic_wallet/src/desktop/app/shots.dart' show DeskShot;
@@ -18,8 +19,10 @@ import 'package:epic_wallet/src/desktop/data/http_address.dart' show HttpReach;
 import 'package:epic_wallet/src/desktop/data/invoices.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/message_checks.dart' show MessageChecks;
-import 'package:epic_wallet/src/models.dart' show FinishedPayment, QrSlateProgress, StoreMigrationProgress;
+import 'package:epic_wallet/src/models.dart' show FinishedPayment, QrSlateProgress, RecoverOutcome, StoreMigrationProgress;
 import 'package:epic_wallet/src/pairing_api.dart' show PairingApi;
+import 'package:epic_wallet/src/providers.dart' show secretStoreProvider;
+import 'package:epic_wallet/src/secret_store_api.dart' show MemorySecretStore;
 import 'package:epic_wallet/src/wallet_service.dart' show WalletSession;
 import 'package:epic_wallet/src/boosts.dart' show Boosts;
 import 'package:epic_wallet/src/epic1.dart' show Epic1Wallet;
@@ -287,11 +290,11 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   Future<Tx> finalizeText(String text) => _r('finalizeText', () => _m.finalizeText(text));
   @override
-  Future<CancelResult> cancelTx(int id, {bool spendBack = true}) => _r('cancelTx', () => _m.cancelTx(id, spendBack: spendBack));
+  Future<CancelResult> cancelTx(int id) => _r('cancelTx', () => _m.cancelTx(id));
   @override
   Future<int?> recoveryFee(int id) => _m.recoveryFee(id);
   @override
-  Future<void> recoverTx(int id) => _r('recoverTx', () => _m.recoverTx(id));
+  Future<RecoverOutcome> recoverTx(int id) => _r('recoverTx', () => _m.recoverTx(id));
   @override
   Future<String> saveContact(Contact contact) => _r('saveContact', () => _m.saveContact(contact));
   @override
@@ -342,7 +345,8 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   Future<Uint8List> exportHistory() => _r('exportHistory', _m.exportHistory);
   @override
-  Future<String> exportHistoryCsv({DateTime? from, DateTime? to}) => _r('exportHistoryCsv', () => _m.exportHistoryCsv(from: from, to: to));
+  Future<String> exportHistoryCsv({DateTime? from, DateTime? to, TxRates? rates}) =>
+      _r('exportHistoryCsv', () => _m.exportHistoryCsv(from: from, to: to, rates: rates));
   @override
   Future<HistoryImport> importHistory(Uint8List data, {Map<String, bool>? useBackup}) => _r('importHistory', () => _m.importHistory(data, useBackup: useBackup));
   @override
@@ -352,6 +356,8 @@ class _Recorder implements DeskWalletApi, MockBacked {
       _r('restoreBackupItems', () => _m.restoreBackupItems(seedsDeleted: seedsDeleted));
   @override
   List<ImportConflict> get oldHistoryConflicts => _m.oldHistoryConflicts;
+  @override
+  Future<void> relist() => _r('relist', _m.relist);
   @override
   Future<void> resolveOldHistory(Map<String, bool>? useOldWallet) => _r('resolveOldHistory', () => _m.resolveOldHistory(useOldWallet));
   @override
@@ -406,9 +412,6 @@ class _Recorder implements DeskWalletApi, MockBacked {
   Future<IncomingInvoice> retryInvoiceReply(String slateId) => _r('retryInvoiceReply', () => _m.retryInvoiceReply(slateId));
   @override
   Future<void> declineInvoice(String slateId) => _r('declineInvoice', () => _m.declineInvoice(slateId));
-  @override
-  Future<CancelResult> cancelInvoicePayment(String slateId, {bool spendBack = true}) =>
-      _r('cancelInvoicePayment', () => _m.cancelInvoicePayment(slateId, spendBack: spendBack));
   // Pairing calls go to the pairing API, not through the recorder.
   @override
   PairingApi get pairing => _m.pairing;
@@ -581,6 +584,8 @@ void sweepControls(List<DeskShot> shots, {List<DeskShot> after = const []}) {
         final container = ProviderContainer(
           overrides: [
             deskApiProvider.overrideWithValue(api),
+            // Show prices is kept in the app's secret store, not in the desk settings.
+            secretStoreProvider.overrideWithValue(MemorySecretStore()),
             deskOpenFolderProvider.overrideWithValue((dir) async {
               folders.add(dir);
               return true;

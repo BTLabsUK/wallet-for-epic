@@ -58,18 +58,19 @@ const Duration postingFor = Duration(seconds: 30);
 bool postingNow(TxEntry tx, DateTime now, BlockWatch? steps) =>
     tx.posting || (tx.repostable && _sinceLastStep(tx, now, steps) < postingFor.inSeconds);
 
-/// Whether [tx] is one the wait note can speak for at [now]: a payment that waits only for a
-/// block. That is a send this wallet finalized, or a payment we answered whose sender reports it
-/// posted ([senderReportsPosted]); any other receive still waits for its sender, and says so. A
-/// send the node refused has its own state (not posted, posted again by itself); an unpaid
-/// request waits for its payer.
-bool _waitsForBlock(TxEntry tx, DateTime now) =>
+/// Whether [tx] is one the wait note can speak for: a payment that waits only for a block, a
+/// send this wallet finalized. A receive waits for its sender until the chain has it, even when
+/// its sender reports it posted ([senderReportsPosted]: a claim), and says so. A send the node
+/// refused has its own state (not posted, posted again by itself); an unpaid request waits for
+/// its payer.
+bool _waitsForBlock(TxEntry tx) =>
     tx.source == TxSource.wallet &&
     tx.status == TxStatus.awaitingConfirmation &&
     tx.blockHeight == null &&
     !tx.repostable &&
     !tx.awaitingPayer &&
-    ((tx.kind == TxKind.sent && tx.kernelExcess != null) || senderReportsPosted(tx, now: now));
+    tx.kind == TxKind.sent &&
+    tx.kernelExcess != null;
 
 /// The tip each waiting payment was first seen at, for one open wallet, to tell "no block came"
 /// from "blocks came without it" once [watchWindow] has passed. In memory: a payment first seen
@@ -104,7 +105,7 @@ class BlockWatch {
     _shape.removeWhere((k, _) => !keys.contains(k));
     _stepAt.removeWhere((k, _) => !keys.contains(k));
     if (tip <= BigInt.zero) return;
-    final waiting = {for (final t in txs) if (_waitsForBlock(t, at)) t.key};
+    final waiting = {for (final t in txs) if (_waitsForBlock(t)) t.key};
     _tipAt.removeWhere((k, _) => !waiting.contains(k));
     for (final k in waiting) {
       _tipAt.putIfAbsent(k, () => tip);
@@ -164,7 +165,7 @@ class BlockWatch {
 
   /// Why [tx] is still not in a block at [now] with the node at [tip], once its window passed.
   BlockWait waitOf(TxEntry tx, {required DateTime now, required BigInt tip}) {
-    if (!_waitsForBlock(tx, now)) return BlockWait.none;
+    if (!_waitsForBlock(tx)) return BlockWait.none;
     if (_sinceLastStep(tx, now, this) < watchWindow.inSeconds) return BlockWait.none;
     final at = _tipAt[tx.key];
     if (at == null || tip <= BigInt.zero) return BlockWait.none;

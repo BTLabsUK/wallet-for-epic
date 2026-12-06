@@ -400,7 +400,9 @@ void main() {
       await h.session.payRequestFile(slateJson: _requestJson, amount: epic(12.5));
       TxEntry tx() => h.session.transactionsValue.firstWhere((t) => t.slateId == 'req-qr-1');
       await h.pump(tester, Scaffold(body: ListView(children: [PaidInvoiceBlock(tx: tx())])));
-      expect(find.text(_l.qrStatusPaidShowing), findsOneWidget);
+      // The page's line follows the payment; the QR code's status line is for the QR code only.
+      expect(find.text(_l.invoiceDetailsReplied(_l.invoiceUnknownRequester)), findsOneWidget);
+      expect(find.text(_l.qrStatusPaidShowing), findsNothing);
       expect(find.text(_l.reqAnswerWaitingHelp), findsOneWidget);
       expect(find.text(_l.txDetailsSendAgain), findsNothing);
 
@@ -421,6 +423,54 @@ void main() {
         flow: TxFlow.invoice,
       );
       expect(await h.session.requestAnswer(slateId: 'req-qr-1'), isNull);
+    });
+
+    // The payment page's block says what the payment is at: waiting for the post, the
+    // requester's word that it posted, and after a cancel no waiting sentence at all.
+    testWidgets('the paid request block follows the payment: waiting, said posted, cancelled', (tester) async {
+      final h = _Harness()..knowRequest();
+      await h.session.payRequestFile(slateJson: _requestJson, amount: epic(12.5));
+      final i = h.session.transactionsValue.indexWhere((t) => t.slateId == 'req-qr-1');
+      final paid = h.session.transactionsValue[i];
+      final who = _l.invoiceUnknownRequester;
+      PaidInvoice record(InvoiceStatus status) => PaidInvoice(slateId: 'req-qr-1', senderAddress: '', amount: epic(12.5), status: status);
+      Future<void> show(TxEntry tx) async {
+        // A fresh tree: the last page's ProviderScope would keep its paid invoice.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await h.pump(tester, Scaffold(body: ListView(children: [PaidInvoiceBlock(tx: tx)])));
+      }
+
+      h.session.paidInvoicesValue['req-qr-1'] = record(InvoiceStatus.replied);
+      await show(paid);
+      expect(find.text(_l.invoiceDetailsReplied(who)), findsOneWidget);
+      expect(find.text(_l.invoiceDetailsPosted(who)), findsNothing);
+
+      h.session.paidInvoicesValue['req-qr-1'] = record(InvoiceStatus.posted);
+      await show(paid);
+      expect(find.text(_l.invoiceDetailsPosted(who)), findsOneWidget);
+      expect(find.text(_l.invoiceDetailsReplied(who)), findsNothing);
+      expect(find.byKey(paidShowAnswerKey), findsOneWidget, reason: 'not on the network yet');
+
+      final cancelled = fakeTx(
+        id: paid.id,
+        slateId: 'req-qr-1',
+        kind: TxKind.sentCancelled,
+        status: TxStatus.cancelled,
+        amountDebited: paid.amountDebited,
+        fee: paid.fee,
+        flow: TxFlow.invoice,
+        cancelReason: CancelReason.user,
+      );
+      h.session.transactionsValue[i] = cancelled;
+      h.session.paidInvoicesValue['req-qr-1'] = record(InvoiceStatus.replied);
+      await show(cancelled);
+      expect(find.text(_l.invoiceDetailsReplied(who)), findsNothing);
+      expect(find.text(_l.invoiceDetailsPosted(who)), findsNothing);
+      expect(find.text(_l.reqAnswerWaitingHelp), findsNothing);
+      expect(find.byKey(paidShowAnswerKey), findsNothing);
+      expect(find.text(_l.txDetailsSendAgain), findsNothing);
+      // Cancelled, or cancelled with its coins unspent: what the desktop's block says.
+      expect(find.text(_l.deskInvPayCancelled).evaluate().length + find.text(_l.cancelStoppedWaitingText).evaluate().length, 1);
     });
 
     testWidgets('a request for another network pays nothing and says so', (tester) async {

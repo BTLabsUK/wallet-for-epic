@@ -13,6 +13,7 @@ import 'package:epic_wallet/src/desktop/screens/wallet/tx_display.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
+import 'package:epic_wallet/src/price.dart' show csvRatesLoaderProvider;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,6 +53,8 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
     overrides: [
       deskApiProvider.overrideWithValue(_api),
       deskHistoryFilesProvider.overrideWithValue(_files),
+      // The CSV export asks for past prices: none here.
+      csvRatesLoaderProvider.overrideWithValue(() async => null),
       deskOpenFolderProvider.overrideWithValue((dir) async {
         _opened.add(dir);
         return true;

@@ -11,7 +11,8 @@ import '../../amount.dart' show AmountFormatException, AmountProblem, AmountSurf
 import '../../amount.dart' as shared show parseEpic;
 import '../../contact_label.dart';
 import '../../history/domain_check_book.dart' show CheckoutMark;
-import '../../models.dart' show CancelReason, DeviceEnding, TxChainReplaced, Epic1Via, TxDelivery, TxMove, TxNodePost, TxRecovery;
+import '../../cancel_final.dart' show CarriesWalletError;
+import '../../models.dart' show CancelReason, DeviceEnding, ScanReport, TxChainReplaced, Epic1Via, TxDelivery, TxMove, TxNodePost, TxRecovery, WalletError;
 import '../../payment_prefs.dart';
 import 'package:flutter/foundation.dart';
 import '../../settings_file/host_settings.dart' show appConfig;
@@ -19,7 +20,7 @@ import '../../settings_file/host_settings.dart' show appConfig;
 import 'package:intl/intl.dart' show NumberFormat;
 
 import '../../l10n.dart' show AppLocalizations, englishStrings, localDigits;
-import '../../models.dart' show ImportConflict, ManualField, SelectionStrategy, SendOptions;
+import '../../models.dart' show ImportConflict, ManualField, PostWay, SelectionStrategy, SendOptions;
 import '../../providers.dart' show defaultMinimumConfirmations;
 import '../../settings.dart' show autoLockDefault;
 import '../../smart_outputs.dart' show smartOutputsDefault;
@@ -28,7 +29,7 @@ import '../../network.dart' show EpicboxRelay;
 import '../../relay_directory.dart' show ServerIcon;
 import '../../watch_mode.dart' show BlockWait;
 
-export '../../models.dart' show ImportConflict, ManualField, SelectionStrategy, SendOptions, txLabelMaxLength, txTransports;
+export '../../models.dart' show ImportConflict, ManualField, PostWay, SelectionStrategy, SendOptions, txLabelMaxLength, txTransports;
 export '../../relay_directory.dart' show ServerIcon;
 export '../../send_summary.dart' show SendEstimate, SendSummary;
 export '../../amount.dart' show AmountFormatException, AmountProblem, AmountSurface, epicUnit, minusSign;
@@ -257,20 +258,33 @@ class SelfSend {
   final int outputCount;
 }
 
-/// The Outputs page's choices for one wallet: the strategy sends use unless Send
-/// overrides it, and whether SmartOutputs splits the change.
+/// The send defaults of one wallet (Settings › Transactions › Sending): the strategy sends use
+/// unless Send overrides it, whether SmartOutputs splits the change, and how payments are
+/// posted ("Post payments").
 @immutable
 class OutputPrefs {
-  const OutputPrefs({this.strategy = SelectionStrategy.smallest, this.smartOutputs = smartOutputsDefault});
+  const OutputPrefs({
+    this.strategy = SelectionStrategy.smallest,
+    this.smartOutputs = smartOutputsDefault,
+    this.postWay = PostWay.stem,
+  });
 
   final SelectionStrategy strategy;
   final bool smartOutputs;
+  final PostWay postWay;
+
+  OutputPrefs copyWith({SelectionStrategy? strategy, bool? smartOutputs, PostWay? postWay}) => OutputPrefs(
+    strategy: strategy ?? this.strategy,
+    smartOutputs: smartOutputs ?? this.smartOutputs,
+    postWay: postWay ?? this.postWay,
+  );
 
   @override
-  bool operator ==(Object other) => other is OutputPrefs && strategy == other.strategy && smartOutputs == other.smartOutputs;
+  bool operator ==(Object other) =>
+      other is OutputPrefs && strategy == other.strategy && smartOutputs == other.smartOutputs && postWay == other.postWay;
 
   @override
-  int get hashCode => Object.hash(strategy, smartOutputs);
+  int get hashCode => Object.hash(strategy, smartOutputs, postWay);
 }
 
 /// [Tx.withManual] without a contact name: the row keeps its own.
@@ -330,6 +344,7 @@ class Tx {
     this.notPosted = false,
     this.posting = false,
     this.recoverable = false,
+    this.needsSpendBack = false,
     this.recovery,
     this.cancelFinal,
     this.undelivered = false,
@@ -516,6 +531,10 @@ class Tx {
   /// coins back to this wallet.
   final bool recoverable;
 
+  /// Only a spend back ends it (core `TxEntry.needsSpendBack`): Cancel asks for \"Recover coins\"
+  /// at once.
+  final bool needsSpendBack;
+
   /// The recovery started for this send, while it runs or after it failed.
   final TxRecovery? recovery;
 
@@ -644,6 +663,7 @@ class Tx {
       notPosted: notPosted,
       posting: posting,
       recoverable: recoverable,
+      needsSpendBack: needsSpendBack,
       recovery: recovery,
       cancelFinal: cancelFinal,
       undelivered: undelivered,
@@ -721,6 +741,7 @@ class Tx {
     notPosted: notPosted,
     posting: posting,
     recoverable: recoverable,
+    needsSpendBack: needsSpendBack,
     recovery: recovery,
     cancelFinal: cancelFinal,
     undelivered: undelivered,
@@ -769,6 +790,10 @@ class Tx {
 
   bool get incoming => direction == TxDirection.received;
   bool get pending => state == TxState.waitingRecipient || state == TxState.posted || state == TxState.confirming;
+
+  /// The node took this payment, or a block has it: only then does it read "Posted". A finalized
+  /// send is [TxState.posted] too, but [notPosted] or [posting] until the node accepts it (A-17).
+  bool get onNetwork => state == TxState.confirming || state == TxState.confirmed || (state == TxState.posted && !notPosted && !posting);
 }
 
 /// What of [Balance.awaitingFinalization] is this wallet's own: the change of a send, and the
@@ -780,11 +805,11 @@ int ownChangeOffChain(Iterable<Tx> txs) => txs
     .fold(0, (sum, t) => sum + t.credited);
 
 /// This wallet's own change on its way back to [Balance.spendable], by where its send is:
-/// [waiting] for the recipient's answer (no time known), [offChain] finalized and not in a
-/// block, [inBlock] in a block and confirming. [minutes] is the longest wait of the timed ones
-/// (a block a minute: the confirmations still needed, plus one for a send not in a block yet);
-/// null when none is timed. Overview and Send name these as available soon, never as
-/// confirming: only coins someone paid this wallet confirm.
+/// [waiting] for the recipient's answer, [offChain] finalized and not in a block, [inBlock] in
+/// a block and confirming. Only [inBlock] has a time: [minutes] is its longest wait (a block a
+/// minute, the confirmations still needed), null when nothing is in a block; a send not in a
+/// block can wait for one for any length of time. Overview and Send name these by what they
+/// wait for, never as confirming: only coins someone paid this wallet confirm.
 ({int waiting, int offChain, int inBlock, int? minutes}) ownChangeBack(Iterable<Tx> txs) {
   var waiting = 0, offChain = 0, inBlock = 0;
   int? minutes;
@@ -795,13 +820,12 @@ int ownChangeOffChain(Iterable<Tx> txs) => txs
       waiting += t.credited;
       continue;
     }
-    final left = t.height == null ? t.confirmationsNeeded + 1 : t.confirmationsNeeded - t.confirmations;
     if (t.height == null) {
       offChain += t.credited;
-    } else {
-      inBlock += t.credited;
+      continue;
     }
-    minutes = max(minutes ?? 1, max(1, left));
+    inBlock += t.credited;
+    minutes = max(minutes ?? 1, max(1, t.confirmationsNeeded - t.confirmations));
   }
   return (waiting: waiting, offChain: offChain, inBlock: inBlock, minutes: minutes);
 }
@@ -1022,6 +1046,7 @@ class ServiceStatus {
     this.notice,
     this.recordsPlain = false,
     this.contactsClosed = false,
+    this.partialRefresh = false,
   });
 
   final NodeServer node;
@@ -1102,6 +1127,10 @@ class ServiceStatus {
   /// so instead of showing an empty list.
   final bool contactsClosed;
 
+  /// The last refresh could not check some payments (the core's skippedPayments); the next
+  /// refresh tries them again.
+  final bool partialRefresh;
+
   // Every field: an equal status is not written again, so a field left out here would never show.
   @override
   bool operator ==(Object other) =>
@@ -1130,7 +1159,8 @@ class ServiceStatus {
       lastUpdate == other.lastUpdate &&
       notice == other.notice &&
       recordsPlain == other.recordsPlain &&
-      contactsClosed == other.contactsClosed;
+      contactsClosed == other.contactsClosed &&
+      partialRefresh == other.partialRefresh;
 
   @override
   int get hashCode => Object.hashAll([
@@ -1159,6 +1189,7 @@ class ServiceStatus {
     notice,
     recordsPlain,
     contactsClosed,
+    partialRefresh,
   ]);
 }
 
@@ -1224,10 +1255,11 @@ class ScanStep {
 /// What a finished rescan did: outputs found on the chain, restored to the wallet, back to
 /// unspent (stored as spent), unlocked (locked by a send that never completed) and deleted
 /// (unconfirmed); the last two only with "Delete unconfirmed". [resumed]: it continued a
-/// stopped scan, and the counts cover only that part.
+/// stopped scan, and the counts cover only that part. [report]: the payments left open, only
+/// for a scan from the start of the chain.
 @immutable
 class ScanCounts {
-  const ScanCounts({this.found = 0, this.restored = 0, this.revived = 0, this.unlocked = 0, this.deleted = 0, this.resumed = false});
+  const ScanCounts({this.found = 0, this.restored = 0, this.revived = 0, this.unlocked = 0, this.deleted = 0, this.resumed = false, this.report});
 
   final int found;
   final int restored;
@@ -1235,6 +1267,7 @@ class ScanCounts {
   final int unlocked;
   final int deleted;
   final bool resumed;
+  final ScanReport? report;
 }
 
 /// The history backup record of the open wallet, for the Backup rows, the export dialog
@@ -1385,13 +1418,13 @@ class HistoryFileError implements Exception {
 }
 
 /// A wallet error, in a short sentence for the screen.
-class DeskError implements Exception {
-  const DeskError(this.message, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false, this.keyMissing = false, this.fileRefusalNamed = false})
+class DeskError implements Exception, CarriesWalletError {
+  const DeskError(this.message, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false, this.keyMissing = false, this.fileRefusalNamed = false, this.walletError})
     : _text = null;
 
   /// An error the user reads in their language: [text] words it when shown ([DeskError.text]),
   /// [message] keeps its English for logs.
-  DeskError.l10n(String Function(AppLocalizations l) text, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false, this.keyMissing = false, this.fileRefusalNamed = false})
+  DeskError.l10n(String Function(AppLocalizations l) text, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false, this.keyMissing = false, this.fileRefusalNamed = false, this.walletError})
     : message = text(englishStrings),
       _text = text;
 
@@ -1450,6 +1483,10 @@ class DeskError implements Exception {
 
   /// A cancel the node refused: it already has the payment.
   final bool cancelRefused;
+
+  /// The core's error behind it, when there is one: Cancel acts on its kind ([cancelAsked]).
+  @override
+  final WalletError? walletError;
 
   /// A payment file the wallet refused for a reason [text] names (a response file for a
   /// payment this wallet did not send, a payment already received or cancelled): a screen
@@ -1669,7 +1706,7 @@ class DeskSettings {
 /// What Send hands over.
 @immutable
 class SendRequest {
-  const SendRequest({required this.method, required this.amount, this.to, this.message, this.sendAll = false, this.dandelion = true, this.allowPlainHttp = false, this.options, this.pairingId, this.sealFor, this.folder});
+  const SendRequest({required this.method, required this.amount, this.to, this.message, this.sendAll = false, this.allowPlainHttp = false, this.options, this.pairingId, this.sealFor, this.folder});
 
   final TxMethod method;
   final int amount;
@@ -1689,9 +1726,6 @@ class SendRequest {
   final String? to;
   final String? message;
   final bool sendAll;
-
-  /// Broadcast through Dandelion++ (stem first); false fluffs it at once.
-  final bool dandelion;
 
   /// The user agreed to send over plain `http` to another computer, unencrypted.
   final bool allowPlainHttp;

@@ -43,6 +43,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/pin_pad.dart';
+import 'support/presence_fake.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'support/send_finders.dart';
@@ -483,6 +484,7 @@ class _AppHarness {
           biometricStoreProvider.overrideWithValue(
             MemoryBiometricStore(available: false),
           ),
+          ...phonePresence(),
           updatePlatformProvider.overrideWithValue(null),
           relayDirectoryProvider.overrideWithValue(_NoRelays()),
           relayProbeProvider.overrideWithValue(FakeRelayProbe()),
@@ -1751,9 +1753,10 @@ void main() {
       expect(h.locked, isFalse);
       await h.finishTrip(tester);
       expect(h.container.read(autoLockHoldProvider), 0);
-      // Receive shares the address it shows: the epic1 one, which comes first.
-      final shown = h.container.read(epic1PublicProvider).value!.link;
-      expect(shown, startsWith('epic:epic1'));
+      // Receive shares the address it shows: the epic1 one, which comes first, bare (no
+      // `epic:` link) since 67d09354b.
+      final shown = h.container.read(epic1PublicProvider).value!.address;
+      expect(shown, startsWith('epic1'));
       expect(h.files.sharedImages.single.text, shown);
 
       // The control: a minute locks an ordinary trip away.

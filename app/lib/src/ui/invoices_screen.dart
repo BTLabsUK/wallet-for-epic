@@ -8,17 +8,15 @@ library;
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import '../help/help_content.dart' show HelpAnchor;
-import 'cancel_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_log.dart';
 import '../log.dart' show logInfo;
 import '../network_gate.dart' show NetGate;
 import '../contacts.dart';
-import '../cancel_final.dart';
 import '../errors.dart';
 import '../pairing_providers.dart';
+import '../presence/presence.dart' show presenceProvider;
 import '../l10n.dart';
 import '../notice_digest.dart';
 import '../providers.dart';
@@ -63,17 +61,21 @@ String? invoiceMessageLine(String? message) {
 }
 
 /// The name of the contact whose pairing sent an invoice: the address-book name, else the
-/// name the contact chose. Never anything the invoice says about itself.
+/// name the contact chose; null when there is none (an invoice by file or QR code names no
+/// one). Never anything the invoice says about itself.
+String? invoicePairingName(Iterable<PairingRecord> pairings, Iterable<Contact> contacts, String? pairingId) {
+  final r = pairings.where((p) => p.id == pairingId).firstOrNull;
+  final name = r == null ? '' : pairingName(r, contacts).trim();
+  return name.isEmpty ? null : name;
+}
+
+/// [invoicePairingName] in words: the unknown requester when there is none.
 String invoiceSenderName(
   AppLocalizations l,
   Iterable<PairingRecord> pairings,
   Iterable<Contact> contacts,
   String? pairingId,
-) {
-  final r = pairings.where((p) => p.id == pairingId).firstOrNull;
-  final name = r == null ? '' : pairingName(r, contacts).trim();
-  return name.isEmpty ? l.invoicesUnnamedService : name;
-}
+) => invoicePairingName(pairings, contacts, pairingId) ?? l.invoiceUnknownRequester;
 
 /// `5 h 12 min left`, `12 min left`, or under a minute.
 String invoiceTimeLeft(AppLocalizations l, Duration left) {
@@ -102,13 +104,11 @@ class InvoicesEntry extends ConsumerStatefulWidget {
 }
 
 class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
-  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
-    onResume: _collect,
-  );
   @override
   void initState() {
     super.initState();
-    _lifecycle;
+    // Each return to the front reads the pending invoices again (presence counts the returns).
+    ref.listenManual(presenceProvider.select((p) => p.returned), (_, _) => unawaited(_collect()));
     // The one notice handler hears them from the wallet's open on; this words them.
     ref.listenManual<WalletNotice?>(walletNoticesProvider, (_, notice) {
       if (notice != null) unawaited(_notify(notice));
@@ -116,12 +116,6 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
     ref.listenManual<IssuerNotice?>(issuerNoticeProvider, (_, notice) {
       if (notice != null) _notifyIssuer(notice.event);
     });
-  }
-
-  @override
-  void dispose() {
-    _lifecycle.dispose();
-    super.dispose();
   }
 
   Future<void> _collect() async {
@@ -166,7 +160,22 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
       case WalletNoticeKind.invoicePosted:
         hold(HeldKind.paid, show: () async {
           final open = await _openPayment(n.slateId);
-          if (mounted) view(l.invoiceNoticePosted, open);
+          // The requester by name, a person as much as a service, as the payment page says it.
+          final session = ref.read(sessionProvider);
+          PaidInvoice? paid;
+          try {
+            paid = session == null ? null : await session.paidInvoice(slateId: n.slateId);
+          } on WalletError {
+            paid = null;
+          }
+          if (!mounted) return;
+          final who = invoiceSenderName(
+            l,
+            ref.read(pairingsProvider).value ?? const [],
+            ref.read(contactsProvider).value ?? const [],
+            paid?.pairingId ?? invoice?.pairingId,
+          );
+          view(l.invoiceDetailsPosted(who), open);
         });
       case WalletNoticeKind.invoiceWithdrawn:
         // Held before the check below: no prompt for an invoice withdrawn in the same run.
@@ -183,18 +192,14 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
                 );
           hold(HeldKind.withdrawn, show: () => view(text, null));
         } else {
-          // Cancel, which asks first, while the payment can still be cancelled; else the way
-          // to its details.
-          final tx = await _findPayment(n.slateId);
+          // The way to the payment: its page offers Cancel while it is in no block, through the
+          // one Cancel flow (cancelAsked).
+          final open = await _openPayment(n.slateId);
           if (!mounted) return;
           notices.show(
             l.invoiceNoticeWithdrawnPaid,
             level: noticeLevelOf(noticeTone(WalletNoticeKind.paidInvoiceWithdrawn, n.certainty)),
-            action: tx == null
-                ? null
-                : tx.cancellable && tx.id != null
-                ? NoticeAction(l.txDetailsCancelPayment, () => _cancelPayment(tx))
-                : NoticeAction(l.homeNoticeView, _detailsOf(tx.key)),
+            action: open == null ? null : NoticeAction(l.homeNoticeView, open),
             event: true,
           );
         }
@@ -347,49 +352,6 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
   Future<VoidCallback?> _openPayment(String slateId) async {
     final tx = await _findPayment(slateId);
     return tx == null ? null : _detailsOf(tx.key);
-  }
-
-  /// Cancels [tx] after the same confirm the details screen asks, never without it.
-  Future<void> _cancelPayment(TxEntry tx) async {
-    final id = tx.id;
-    if (!mounted || id == null) return;
-    // The payment of an invoice: its issuer holds a copy it can finish, so the user picks
-    // Move coins back (spent back, for a fee) or the free Unlock coins (cancel_dialog.dart).
-    final session0 = ref.read(sessionProvider);
-    final fee = session0 == null ? null : await spendBackFeeOf(session0, tx);
-    if (!mounted) return;
-    final choice = await showCancelChoices(
-      context,
-      title: context.l10n.txDetailsCancelTitle,
-      body: context.l10n.txDetailsCancelRequestBody,
-      anchor: HelpAnchor.requests,
-      keepLabel: context.l10n.txDetailsCancelKeep,
-      fee: fee,
-    );
-    if (!choice.cancels || !mounted) return;
-    final session = ref.read(sessionProvider);
-    if (session == null) return;
-    final l = context.l10n;
-    final notices = ref.read(noticeProvider.notifier);
-    try {
-      final result = await ref.read(cancelFinalProvider).cancel(session, tx, spendBack: choice.spendBack);
-      logInfo('invoices', 'payment of a withdrawn invoice cancelled: ${result.name}');
-      notices.show(
-        switch (result) {
-          CancelResult.cancelled => l.txDetailsPaymentCancelled,
-          CancelResult.spentBack || CancelResult.spendBackPending => l.txDetailsPaymentCancelled,
-          CancelResult.stoppedWaiting => l.txDetailsStoppedWaiting,
-          CancelResult.alreadyPaid => l.errorPaymentAlreadyWentThrough,
-        },
-        level: switch (result) {
-          CancelResult.spendBackPending || CancelResult.stoppedWaiting || CancelResult.alreadyPaid => NoticeLevel.info,
-          _ => NoticeLevel.success,
-        },
-      );
-    } catch (error) {
-      notices.show(describeError(l, error), level: NoticeLevel.error);
-    }
-    ref.invalidate(homeProvider);
   }
 
   @override

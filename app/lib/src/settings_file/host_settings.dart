@@ -224,6 +224,21 @@ class AppConfig {
   /// A picture black for this long says Dark until it comes back.
   Duration get cameraDark => Duration(milliseconds: _int('camera.dark_ms'));
 
+  // [presence]
+
+  /// How long an Android phone keeps the relays after the app leaves the front.
+  Duration get presenceLingerAndroid => _s('presence.linger_android_s');
+
+  /// How long an iPhone keeps the relays after the app leaves the front.
+  Duration get presenceLingerIos => _s('presence.linger_ios_s');
+
+  /// How long a tap on Receive keeps the app awake in the background for a payment.
+  Duration get receiveWatch => _s('presence.receive_watch_s');
+
+  /// How long after its creation a send counts as waiting for its answer, and the longest the
+  /// app is kept running for one.
+  Duration get sendWait => _s('presence.send_wait_s');
+
   // [notices]
 
   /// After start and resume, how long server warnings wait (`connection_grace.dart`).
@@ -252,10 +267,6 @@ class AppConfig {
 
   /// A listener socket is left when no Challenge comes within this many of the relay's intervals; 2 to 10.
   int get listenerChallengeRounds => _int('epicbox.listener_challenge_rounds');
-
-  /// Back from the background after this long, the payments drain runs and the listener
-  /// reconnects even when it says connected: its socket may have died meanwhile.
-  Duration get resumeReconnectAfter => _s('epicbox.resume_reconnect_after_s');
 
   /// Push sessions (mux/1) to the Epicbox relays: the listener and the contacts share a socket per
   /// relay and group; a relay without mux/1 keeps today's sockets. False: today's calls exactly.
@@ -289,7 +300,6 @@ class AppConfig {
   Duration get statusFresh => _s('status.fresh_s');
   String? get statusDirectory => _orNull(_text('status.directory'));
   String? get statusIcons => _orNull(_text('status.icons'));
-  String? get statusPrice => _orNull(_text('status.price'));
 
   /// The status server's answer with the address it sees this device at; null: no reach check.
   String? get statusIp => _orNull(_text('status.ip'));
@@ -299,12 +309,23 @@ class AppConfig {
   String? statusReach(int port) => _orNull(_text('status.reach'))?.replaceAll('{port}', '$port');
   Duration get reachTimeout => _s('status.reach_timeout_s');
 
-  // [price]: no source and no status-site price, no fiat value.
-  Duration get priceRefresh => Duration(minutes: _int('price.refresh_min'));
-  Duration get priceTimeout => _s('price.timeout_s');
-  Duration get priceFallbackTimeout => _s('price.fallback_timeout_s');
-  Duration get priceMaxAge => Duration(minutes: _int('price.max_age_min'));
-  String? get priceSource => _orNull(_text('price.source'));
+  // [rates]: no `rates.latest`, no fiat value. Each file's address is null when left out.
+  String? get ratesLatest => _orNull(_text('rates.latest'));
+  String? get ratesCurrencies => _orNull(_text('rates.currencies'));
+
+  /// The history address with `{code}` in it.
+  String? get ratesHistory => _orNull(_text('rates.history'));
+
+  /// The daily prices' address with `{code}` in it (the History CSV's rate columns).
+  String? get ratesDaily => _orNull(_text('rates.daily'));
+  Duration get ratesRefresh => Duration(minutes: _int('rates.refresh_min'));
+  Duration get ratesTimeout => _s('rates.timeout_s');
+
+  /// Older than this, a price is shown as old.
+  Duration get ratesOld => Duration(minutes: _int('rates.old_min'));
+
+  /// Older than this, cached rates are not shown at all.
+  Duration get ratesMaxAge => Duration(hours: _int('rates.max_age_h'));
 
   // [updates]: no manifests, no update check.
   Duration get updatesFirstCheck => _s('updates.first_check_s');
@@ -380,7 +401,6 @@ class AppConfig {
 
   // [payments]
   Duration get watchFor => _s('payments.watch_for_s');
-  List<Duration> get repostWaits => [for (final m in value('payments.repost_waits_min') as List<int>) Duration(minutes: m)];
   List<Duration> get answerResendWaits => [
     for (final m in value('payments.answer_resend_waits_min') as List<int>) Duration(minutes: m),
   ];
@@ -527,8 +547,10 @@ class HostSettings {
   List<OnionRoute> get torOnions => config.torOnions;
   String? get statusDirectory => config.statusDirectory;
   String? get statusIcons => config.statusIcons;
-  String? get statusPrice => config.statusPrice;
-  String? get priceSource => config.priceSource;
+  String? get ratesLatest => config.ratesLatest;
+  String? get ratesCurrencies => config.ratesCurrencies;
+  String? get ratesHistory => config.ratesHistory;
+  String? get ratesDaily => config.ratesDaily;
   List<String> get updateManifests => config.updateManifests;
   String? get updateDownloads => config.updateDownloads;
   String? get releasesPage => config.releasesPage;

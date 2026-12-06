@@ -166,7 +166,6 @@ class _Harness {
   }
 
   final session = _DirectSession();
-  final network = StreamController<bool>.broadcast();
   late ProviderContainer container;
 
   Future<void> pump(
@@ -205,7 +204,6 @@ class _Harness {
           offlineNodePeersProvider.overrideWith((ref) async => peers),
           relayDirectoryProvider.overrideWithValue(_NoRelays()),
           torBundleFinderProvider.overrideWithValue(() async => _bundle),
-          networkChangesProvider.overrideWithValue(network.stream),
           phoneTorTimingProvider.overrideWithValue(
             PhoneTorTiming(
               backoff: [Duration(hours: 1)],
@@ -241,7 +239,6 @@ class _Harness {
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox());
       await tester.pump();
-      await network.close();
     });
   }
 
@@ -1155,19 +1152,13 @@ void main() {
       await _tap(tester, find.text(label));
     }
 
-    testWidgets('Other ways: the Tor address needs Tor, then shows the onion', (tester) async {
+    testWidgets('Other ways: the Tor address shows the onion, Tor started by Link · Tor', (tester) async {
       final h = _Harness();
       await h.pump(tester, body: const ReceiveView(), height: 3600, payments: _directOn);
       expect(find.text(_l.phoneRecvOther), findsOneWidget);
       await openWay(tester, _l.phoneSettingsTorAddress);
-      expect(find.text(_l.receiveDirectNeedsTor), findsOneWidget);
-      expect(find.text(_l.receiveDirectMeanwhileEpic1), findsOneWidget);
-      expect(find.byKey(receiveTorAddressKey), findsNothing);
-      await _tap(tester, find.byKey(receiveTurnOnTorKey));
-      // Epicbox moves onto Tor: the core ends the old listener, as LEPIC's does.
-      h.session.listenerEvents.add(const ListenerEvent(kind: ListenerEventKind.stopped, message: ''));
-      await _settle(tester);
-      expect(h.container.read(phoneTorProvider).receiving, isTrue);
+      expect(find.text(_l.receiveDirectNeedsTor), findsNothing);
+      expect(h.container.read(phoneTorProvider).receiving, isFalse);
       expect(find.byKey(receiveTorAddressKey), findsOneWidget);
       expect(find.text('Tor\u00A0· Starting'), findsOneWidget);
       expect(find.text(_l.receiveTorCaption), findsOneWidget);

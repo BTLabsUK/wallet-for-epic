@@ -54,6 +54,7 @@ class KitRow extends StatelessWidget {
     this.titleMarks = false,
     this.titleWidget,
     this.enabled,
+    this.valueWraps = false,
   });
 
   /// A row with a switch at the end. Tapping the row flips it.
@@ -141,8 +142,8 @@ class KitRow extends StatelessWidget {
   final bool? toggled;
 
   /// How many lines the [subtitle] may take before it ends in an ellipsis: 1 in a list, 2 for the
-  /// consequence line of a settings row.
-  final int subtitleLines;
+  /// consequence line of a settings row; null lets it wrap to as many lines as it needs.
+  final int? subtitleLines;
 
   /// A subtitle that is not plain text (a host in the mono face); [subtitle] is ignored then.
   final Widget? subtitleWidget;
@@ -175,6 +176,10 @@ class KitRow extends StatelessWidget {
   /// has neither (Recheck balance, Delete wallet) while it waits.
   final bool? enabled;
 
+  /// A [value] too wide for its room at the end moves under the title at any text size, never
+  /// cut (a currency's name, which runs long in some languages).
+  final bool valueWraps;
+
   /// The widest a [value] is at the end of the row.
   static const double _valueRoom = 160;
 
@@ -192,8 +197,9 @@ class KitRow extends StatelessWidget {
     final valueStyle = KitType.rowValue.copyWith(color: valueColor ?? t.dim);
     final scaler = MediaQuery.textScalerOf(context);
     // The room at the end was drawn for the plain text size. A larger one that makes the value
-    // wider than it puts the value under the title; at the plain size a long value is cut.
-    final under = value != null && scaler.scale(100) > 100 && _wider(value!, valueStyle, scaler, _valueRoom - (valueIcon == null ? 0 : 20), Directionality.of(context));
+    // wider than it puts the value under the title; at the plain size a long value is cut,
+    // unless the row asks for [valueWraps].
+    final under = value != null && (valueWraps || scaler.scale(100) > 100) && _wider(value!, valueStyle, scaler, _valueRoom - (valueIcon == null ? 0 : 20), Directionality.of(context));
     Widget valueLine(int lines) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -236,7 +242,12 @@ class KitRow extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 3),
                       child:
                           subtitleWidget ??
-                          Text(subtitle!, style: (subtitleLines > 1 ? KitType.rowSubMulti : KitType.rowSub).copyWith(color: t.dim), maxLines: subtitleLines, overflow: TextOverflow.ellipsis),
+                          Text(
+                            subtitle!,
+                            style: (subtitleLines == 1 ? KitType.rowSub : KitType.rowSubMulti).copyWith(color: t.dim),
+                            maxLines: subtitleLines,
+                            overflow: subtitleLines == null ? null : TextOverflow.ellipsis,
+                          ),
                     ),
                   if (under) Padding(padding: const EdgeInsets.only(top: 3), child: valueLine(2)),
                 ],

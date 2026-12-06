@@ -20,6 +20,7 @@ import '../errors.dart';
 import '../l10n.dart';
 import '../network.dart' show chainFileTag;
 import '../pairing_providers.dart' show pairingsProvider;
+import '../price.dart' show csvRatesLoaderProvider;
 import '../providers.dart';
 import '../settings.dart';
 import '../slate_files.dart';
@@ -289,7 +290,8 @@ Future<bool> exportHistoryCsv(BuildContext context, WidgetRef ref) async {
   );
   if (!go || !context.mounted) return false;
   try {
-    final csv = await session.exportHistoryCsv();
+    final rates = await ref.read(csvRatesLoaderProvider)();
+    final csv = await session.exportHistoryCsv(rates: rates);
     if (!context.mounted) return false;
     final name = paymentsFileName(config.chain, ref.read(clockProvider)());
     final saved = await handOverFile(

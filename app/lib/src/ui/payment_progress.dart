@@ -4,6 +4,8 @@
 /// the transaction, the chain's tip and the clock, so a screen and its test see the same steps.
 ///
 /// Sending: Sent → Waiting for Tom → In the network, waiting for a block → Confirmed.
+/// An invoice this wallet paid: Sent → Waiting for the requester to post the payment → network →
+/// Confirmed.
 /// Receiving, as the frame draws it: Arriving → (In the network, waiting for a block) →
 /// Confirming 2 of 6 → Ready to spend. Arriving reads "Arrived" once past, Confirming reads
 /// "Confirmed" once its block is found; the network step joins once the payment is on the network.
@@ -24,7 +26,7 @@ library;
 import '../l10n.dart';
 import '../models.dart';
 import '../network_gate.dart' show NetGate;
-import '../stall_retry.dart' show invoicePaymentStalled;
+import '../stall_retry.dart' show invoiceAnswered, invoicePaymentStalled;
 import '../watch_mode.dart' show BlockWait;
 import 'common.dart';
 import 'finished_not_posted.dart' show isPostElsewhere;
@@ -89,8 +91,12 @@ PaymentProgress? paymentProgress(
   } else if (outgoing) {
     labels = [
       l.phoneProgSent,
-      // The frame's words for the second step: it is the other wallet that answers.
-      name == null ? l.phoneProgWaitingAnswer : l.phoneProgWaitingAnswerNamed(name),
+      // The frame's words for the second step: it is the other wallet that answers. An invoice
+      // this wallet paid waits for the requester to post it: the answer is already sent.
+      if (tx.flow == TxFlow.invoice)
+        name == null ? l.phoneProgWaitingPost : l.phoneProgWaitingPostNamed(name)
+      else
+        name == null ? l.phoneProgWaitingAnswer : l.phoneProgWaitingAnswerNamed(name),
       l.phoneProgNetwork,
       l.txStepConfirmed,
     ];
@@ -118,24 +124,26 @@ PaymentProgress? paymentProgress(
         // It never went out: back to the first step, with the status the wallet already words.
         at = 0;
         reason = txStatusLabel(l, tx, tip, target: target, now: now);
-      } else if (sendUnanswered(tx)) {
-        // It went out and a day passed without an answer: the step stays, the word changes.
+      } else if (sendUnanswered(tx) || tx.checkout != null) {
+        // It went out and a day passed without an answer, or a checkout's shop has it (posted is
+        // this wallet's finding in the pool): the step stays, the word changes.
         at = 1;
         reason = txStatusLabel(l, tx, tip, target: target, now: now);
+      } else if (tx.flow == TxFlow.invoice) {
+        // An invoice this wallet paid: no answer comes back, the requester posts it.
+        at = 1;
+        reason = reserved == null ? null : l.phoneProgSetAside(reserved);
       } else {
         at = 1;
         reason = _waitingReason(l, tx, name, reserved);
       }
     case TxPhase.waitingSender:
       if (senderCancelled(tx)) return null;
-      if (senderReportsPosted(tx, now: now)) {
-        at = 2;
-        network = true;
-        reason = name == null ? l.phoneProgReported : l.phoneProgReportedNamed(name);
-      } else {
-        at = 0;
-        reason = name == null ? l.phoneProgSenderPending : l.phoneProgSenderPendingNamed(name);
-      }
+      // The sender's report that it posted is a claim: the step stays until the chain has it.
+      at = 0;
+      reason = senderReportsPosted(tx, now: now)
+          ? (name == null ? l.phoneProgReported : l.phoneProgReportedNamed(name))
+          : (name == null ? l.phoneProgSenderPending : l.phoneProgSenderPendingNamed(name));
     case TxPhase.confirming:
       if (outgoing && toPostElsewhere(tx, killSwitch: killSwitch)) {
         at = 2;
@@ -146,7 +154,9 @@ PaymentProgress? paymentProgress(
         reason = l.phoneProgPosting;
       } else if (outgoing && (tx.repostable || killSwitch && tx.blockHeight == null)) {
         at = 2;
-        reason = killSwitch ? l.phoneProgKillSwitch : l.phoneProgNotPosted;
+        reason = killSwitch
+            ? l.phoneProgKillSwitch
+            : (nodeBusy(tx.nodePost) ? l.txDetailsNodeBusy : l.phoneProgNotPosted);
       } else if (tx.blockHeight == null || confirmations < 1) {
         at = 2;
         network = true;
@@ -211,7 +221,10 @@ PaymentProgress? paymentProgress(
       for (var i = 0; i < 4; i++)
         if (i != 2 || at >= 2)
         KitStep(
-          title: labels[i],
+          // A send the node has not taken is not in the network: the step says so.
+          title: i == 2 && at == 2 && !network
+              ? (!killSwitch && nodeBusy(tx.nodePost) ? l.txStatusNodeBusy : l.txStatusNotPosted)
+              : labels[i],
           state: i < at ? KitStepState.done : (i == at ? KitStepState.now : KitStepState.later),
           detail: i < at ? times[i] : (i == at ? reason : null),
           network: i == 2,
@@ -250,7 +263,7 @@ String paymentRowWord(
 }) {
   final today = txStatusLabel(l, tx, tip, target: target, now: now, pairedWith: pairedWith);
   return switch (txPhase(tx, tip, target: target)) {
-    TxPhase.waitingRecipient when tx.undelivered || pairedWith != null || sendUnanswered(tx) => today,
+    TxPhase.waitingRecipient when tx.undelivered || tx.checkout != null || pairedWith != null || sendUnanswered(tx) || (invoiceAnswered(tx) && who == null) => today,
     TxPhase.waitingRecipient when now != null && invoicePaymentStalled(tx, now) => today,
     TxPhase.waitingRecipient => who == null ? l.txStatusWaitingRecipient : l.txStatusWaitingFor(who),
     TxPhase.waitingSender when senderCancelled(tx) || pairedWith != null => today,

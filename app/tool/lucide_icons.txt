@@ -81,6 +81,9 @@ hard-drive
 key-round
 wifi
 circle-play
+star
+coins
+chart-spline
 # States
 circle-check
 circle-alert

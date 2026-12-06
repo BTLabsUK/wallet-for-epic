@@ -339,6 +339,10 @@ void main() {
       await tester.ensureVisible(find.byKey(const ValueKey('adv-mode-nodeOnly')));
       await tester.tap(find.byKey(const ValueKey('adv-mode-nodeOnly')));
       await _settle(tester);
+      // The mock wallet has a send waiting over Epicbox: the switch asks first.
+      expect(find.byKey(advModeConfirmKey), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('adv-mode-confirm-switch')));
+      await _settle(tester);
       expect(_advanced.networkMode, NetworkMode.nodeOnly);
       expect(find.textContaining('Epicbox, Link, price and update checks stop now'), findsNothing);
     });
