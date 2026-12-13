@@ -10,7 +10,6 @@ library;
 import 'dart:math';
 
 import '../models.dart' show DeviceEnding, Epic1Via;
-import '../settings_file/host_settings.dart';
 
 /// The most devices one wallet links, this one included: this device and one linked device.
 /// Links are pairwise, so a third device would not hear the other's payments.
@@ -23,8 +22,9 @@ const int maxAskedCoins = 256;
 /// devices of one kind apart in their default names.
 String deviceCode(String deviceId) => deviceId.substring(0, min(4, deviceId.length)).toUpperCase();
 
-/// The most servers a link uses: `epicbox.link_servers` of `app-config.toml`.
-int get maxLinkServers => appConfig.linkServerCount;
+/// The most servers a link may hold. A new link uses one; a link made by an older device holds
+/// two, and a hello that names two is accepted.
+const int maxLinkServers = 2;
 
 /// What a device is, for its icon: said in its hello.
 enum DeviceKind { phone, desktop }
@@ -713,13 +713,3 @@ class DeviceBook {
 }
 
 DateTime? _time(Object? ms) => ms is num ? DateTime.fromMillisecondsSinceEpoch(ms.toInt()) : null;
-
-/// The servers a link proposes: this wallet's Epicbox server, then the others of the first
-/// `epicbox.link_servers` of the Epicbox list ([servers] in tests), [maxLinkServers] in all.
-/// Values as the server list writes them: `host`, or `host:port` off 443.
-List<String> defaultLinkServers({required String ownHost, int ownPort = 443, List<String>? servers}) {
-  final own = ownPort == 443 ? ownHost : '$ownHost:$ownPort';
-  String key(String v) => v.toLowerCase().endsWith(':443') ? v.substring(0, v.length - 4).toLowerCase() : v.toLowerCase();
-  final others = (servers ?? hostSettings.deviceLinkServers).where((v) => key(v) != key(own));
-  return [own, ...others].take(maxLinkServers).toList();
-}

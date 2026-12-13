@@ -155,7 +155,7 @@ Widget _page1(AppLocalizations l) => Column(
       KitPageHeader(backLabel: 'Settings', onBack: _noop, title: 'Security', onHelp: _noop),
       const KitTabTitle('Contacts', trailing: Icon(KitIcons.add)),
       const SizedBox(height: 8),
-      KitSearchField(hint: 'Search or paste an address', onPaste: _noop, onScan: _noop),
+      KitSearchField(controller: TextEditingController(), hint: 'Search or paste an address', onPaste: _noop, onScan: _noop),
       const SizedBox(height: 8),
       KitSearchField(hint: 'Search', controller: TextEditingController(text: 'Northwind')),
       const SizedBox(height: 8),

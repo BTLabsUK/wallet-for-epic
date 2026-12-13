@@ -1,0 +1,216 @@
+{
+  "deskSignInTitle": "Sign in to this site?",
+  "@deskSignInTitle": {
+    "description": "Title of the sheet or dialog that asks to approve a website's sign-in request."
+  },
+  "deskSignInAsks": "Asks to sign in",
+  "@deskSignInAsks": {
+    "description": "Under the site's name in the sign-in sheet: what the site asks for."
+  },
+  "deskSignInSameAccount": "Same account as {primary}",
+  "@deskSignInSameAccount": {
+    "description": "Under the site's name when the site shares its account with another site. {primary} is that site's name, e.g. epicdex.example.",
+    "placeholders": {
+      "primary": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInLead": "The site receives the site key below. It does not see the balance or any payment.",
+  "@deskSignInLead": {
+    "description": "Sign-in sheet: what the site gets when the user signs in."
+  },
+  "deskSignInSiteKey": "Site key",
+  "@deskSignInSiteKey": {
+    "description": "Label of the row with the key a site sees for this wallet (shown shortened)."
+  },
+  "deskSignInKeyThisSite": "Made for this site only",
+  "@deskSignInKeyThisSite": {
+    "description": "Under the Site key row: the key is used for this one site."
+  },
+  "deskSignInKeyFor": "Made for {primary}",
+  "@deskSignInKeyFor": {
+    "description": "Under the Site key row when the site shares the account of another site. {primary} is that site's name.",
+    "placeholders": {
+      "primary": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInFromQr": "Check that the site open in the browser is {site}.",
+  "@deskSignInFromQr": {
+    "description": "Sign-in sheet, shown when the request came from a scanned QR code. {site} is the site's name. One short neutral line, no warning words.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInLocalDev": "Local test site",
+  "@deskSignInLocalDev": {
+    "description": "Small note in the sign-in sheet when the site runs on this computer for testing."
+  },
+  "deskSignInChecking": "Checking the request…",
+  "@deskSignInChecking": {
+    "description": "Sign-in sheet while the request is checked."
+  },
+  "deskSignInAction": "Sign in",
+  "@deskSignInAction": {
+    "description": "Button that approves the sign-in."
+  },
+  "deskSignInSending": "Signing in…",
+  "@deskSignInSending": {
+    "description": "Sign-in sheet while the answer is sent to the site."
+  },
+  "deskSignInTryAgain": "Try again",
+  "@deskSignInTryAgain": {
+    "description": "Button under a sign-in that failed: checks the request again."
+  },
+  "deskSignInDone": "Signed in",
+  "@deskSignInDone": {
+    "description": "Title of the short message after a sign-in; the site's name follows on its own line."
+  },
+  "deskSignInDoneAt": "Signed in to {site}",
+  "@deskSignInDoneAt": {
+    "description": "Short message after a sign-in. {site} is the site's name.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInBrowserFailed": "The browser did not open. Start again on the site.",
+  "@deskSignInBrowserFailed": {
+    "description": "Sign-in sheet when the answer goes back through the browser and the browser could not be opened."
+  },
+  "deskSignInBrowserOff": "This site takes the sign-in through the browser. The browser is off in this network mode.",
+  "@deskSignInBrowserOff": {
+    "description": "Sign-in sheet when the site takes the answer through the browser and the network mode (Tor only) keeps the browser off. Nothing is signed."
+  },
+  "deskSignInUnavailable": "Sign-in is not available in this wallet.",
+  "@deskSignInUnavailable": {
+    "description": "Sign-in sheet when the open wallet cannot sign in to sites."
+  },
+  "deskSignInErrBadLink": "This sign-in link is not valid.",
+  "@deskSignInErrBadLink": {
+    "description": "Error: the sign-in link or code could not be read."
+  },
+  "deskSignInErrExpired": "This sign-in request has expired. Start again on the site.",
+  "@deskSignInErrExpired": {
+    "description": "Error: the sign-in request is too old."
+  },
+  "deskSignInErrWrongNetwork": "This sign-in request is for another network.",
+  "@deskSignInErrWrongNetwork": {
+    "description": "Error: the sign-in request is for another Epic Cash network than the open wallet's. Do not name a network."
+  },
+  "deskSignInErrNotRelated": "{site} is not linked to {primary}. Nothing was sent.",
+  "@deskSignInErrNotRelated": {
+    "description": "Error: the site asked for the account of another site, and that site does not list it. {site} and {primary} are site names.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      },
+      "primary": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInErrNotRelatedPlain": "The site is not linked to the account it asks for. Nothing was sent.",
+  "@deskSignInErrNotRelatedPlain": {
+    "description": "Error: as deskSignInErrNotRelated, when the site names are not known."
+  },
+  "deskSignInErrRelatedDown": "{site} could not be checked with {primary}. Try again.",
+  "@deskSignInErrRelatedDown": {
+    "description": "Error: the wallet could not ask the other site whether the two share an account. {site} and {primary} are site names.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      },
+      "primary": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInErrRelatedDownPlain": "The site could not be checked. Try again.",
+  "@deskSignInErrRelatedDownPlain": {
+    "description": "Error: as deskSignInErrRelatedDown, when the site names are not known."
+  },
+  "deskSignInErrRefused": "The site did not accept the sign-in. Start again on the site.",
+  "@deskSignInErrRefused": {
+    "description": "Error: the site answered the sign-in with a refusal."
+  },
+  "deskSignInErrUnreachable": "The site did not answer. Check the connection and try again.",
+  "@deskSignInErrUnreachable": {
+    "description": "Error: the site could not be reached."
+  },
+  "deskSignInSites": "Sites",
+  "@deskSignInSites": {
+    "description": "Settings > Security: the row, page and dialog that list the websites this wallet signed in to."
+  },
+  "deskSignInSitesLead": "Sites this wallet has signed in to.",
+  "@deskSignInSitesLead": {
+    "description": "Under the Sites title."
+  },
+  "deskSignInSitesEmpty": "No sites yet. A site shows here after the first sign-in.",
+  "@deskSignInSitesEmpty": {
+    "description": "Sites list with nothing in it."
+  },
+  "deskSignInSignedToday": "Signed in today",
+  "@deskSignInSignedToday": {
+    "description": "Under a site in the Sites list: the last sign-in was today."
+  },
+  "deskSignInSignedOn": "Signed in on {date}",
+  "@deskSignInSignedOn": {
+    "description": "Under a site in the Sites list. {date} is the day of the last sign-in, e.g. 12 Nov.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInFirst": "First sign-in",
+  "@deskSignInFirst": {
+    "description": "Label of the row with the time of the first sign-in to a site."
+  },
+  "deskSignInLast": "Last sign-in",
+  "@deskSignInLast": {
+    "description": "Label of the row with the time of the latest sign-in to a site."
+  },
+  "deskSignInRemove": "Remove site",
+  "@deskSignInRemove": {
+    "description": "Button that takes a site off the Sites list."
+  },
+  "deskSignInRemoveShort": "Remove",
+  "@deskSignInRemoveShort": {
+    "description": "Short button on a row of the Sites dialog: takes the site off the list."
+  },
+  "deskSignInRemoveNote": "Removing a site takes it off this list only. The site keeps its own record and asks again at the next sign-in.",
+  "@deskSignInRemoveNote": {
+    "description": "Note in the Sites list and a site's details about what Remove site does."
+  },
+  "deskSignInRemoved": "Removed",
+  "@deskSignInRemoved": {
+    "description": "Title of the short message after a site was removed; the site's name follows on its own line."
+  },
+  "deskSignInRemovedSite": "Removed {site}",
+  "@deskSignInRemovedSite": {
+    "description": "Short message after a site was removed. {site} is the site's name.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInSitesHelpKey": "Each site gets its own site key. Two sites cannot tell from their keys that they belong to the same wallet.",
+  "@deskSignInSitesHelpKey": {
+    "description": "Help text of the Sites page."
+  },
+  "deskSignInSitesView": "View",
+  "@deskSignInSitesView": {
+    "description": "Desktop Settings > Security: button on the Sites row that opens the list."
+  },
+  "deskSignInSitesSynonyms": "sign in, login, log in, website, site key",
+  "@deskSignInSitesSynonyms": {
+    "description": "Search words for the Sites setting, comma separated, lower case."
+  }
+}

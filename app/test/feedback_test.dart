@@ -564,6 +564,18 @@ void main() {
       final h = _Harness()
         ..url = Uri.parse('https://feedback.example.com/in')
         ..lastSession = kept;
+      // Home shows no notices while the wallet is empty.
+      h.session.summaryValue = WalletSummary(
+        lastConfirmedHeight: BigInt.from(10),
+        minimumConfirmations: BigInt.one,
+        total: BigInt.from(100000000),
+        spendable: BigInt.from(100000000),
+        awaitingConfirmation: BigInt.zero,
+        awaitingFinalization: BigInt.zero,
+        immature: BigInt.zero,
+        locked: BigInt.zero,
+        validatedWithNode: true,
+      );
       await h.pump(tester);
       expect(kept.offers, 1);
       final notice = find.byKey(noticeKey);
@@ -585,6 +597,14 @@ void main() {
       expect(trace, isNot(contains(_address)));
       // Once: no second notice for the same end.
       expect(kept.offers, 1);
+    });
+
+    testWidgets('a frozen last session waits while the wallet is empty', (tester) async {
+      final kept = _KeptSession(const LastSessionLog(end: LastSessionEnd.froze, cause: 'anr', version: '26.10.26', ring: []));
+      final h = _Harness()..lastSession = kept;
+      await h.pump(tester);
+      expect(kept.offers, 0);
+      expect(find.text(_l.deskLastSessionFroze), findsNothing);
     });
 
     testWidgets('Node only: Send waits with the reason, sharing the report does not', (

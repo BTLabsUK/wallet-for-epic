@@ -178,7 +178,10 @@ def preflight(engine, step, say):
                 (ok if os.path.isfile(key) else bad)("update signing key present (not read)")
     elif not signer.get("ssh"):
         bad("host.signer: this_machine = false needs ssh and repo")
-    roles = {"windows": "windows" in plats, "web": live}
+    # A Windows build on a GitHub runner needs no Windows machine here (only one kept local does).
+    b = s.get("builds") or {}
+    win_local = not b.get("hosted") or "windows" in str(b.get("local") or "").split(",")
+    roles = {"windows": "windows" in plats and win_local, "web": live}
     for role, needed in roles.items():
         if not needed:
             continue

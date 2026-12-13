@@ -13,7 +13,7 @@ import 'package:epic_wallet/src/desktop/screens/settings/settings_mailboxes.dart
 import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart' show SendArgs;
 import 'package:epic_wallet/src/desktop/screens/wallet/contacts_screen.dart' show ContactsArgs;
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
-import 'package:epic_wallet/src/epic1.dart' show FakeEpic1, MailboxHealth, MailboxProbe, mailboxKey, mailboxMax;
+import 'package:epic_wallet/src/epic1.dart' show FakeEpic1, MailboxHealth, MailboxProbe, mailboxKey;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/models.dart' show Epic1Via, WalletError, WalletErrorKind;
 import 'package:epic_wallet/src/payment_prefs.dart' show PaymentPrefs, ReceiveCode;
@@ -755,11 +755,11 @@ void main() {
         ..mailboxHealth[mailboxKey(_shipped[1])] = const MailboxHealth(failures: 3, lastError: 'timed out'));
       expect(row(_shipped[0], _l.deskSlDefault), findsOneWidget);
       expect(row(_shipped[0], _l.deskMbStateOk), findsOneWidget);
-      expect(row(_shipped[1], _l.deskMbStateDown(3)), findsOneWidget);
-      expect(row(_shipped[1], 'timed out'), findsOneWidget);
+      expect(row('epicmail.net.invalid', _l.deskMbStateDown(3)), findsOneWidget);
+      expect(find.text('timed out'), findsNothing);
       expect(row(_shipped[2], _l.deskMbStateConnecting), findsOneWidget);
       expect(row('mine.example', _l.slAddedByYou), findsOneWidget);
-      expect(find.text(_l.deskMbCount(_shipped.length + 1, mailboxMax)), findsOneWidget);
+      expect(find.text(_l.deskMbCount(_shipped.length + 1)), findsOneWidget);
       expect(find.byWidgetPredicate((w) => w is EInfoHint && w.label == _l.deskMbHelpSem), findsOneWidget);
     });
 

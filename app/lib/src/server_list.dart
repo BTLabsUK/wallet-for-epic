@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart' show immutable, listEquals, setEquals;
 
 import 'network.dart' show EpicboxRelay;
 import 'public_servers.dart' show nodeKey;
+import 'relay_alias.dart';
 import 'relay_directory.dart' show ServerIcon;
 import 'relay_label.dart';
 
@@ -27,9 +28,19 @@ String serverKeyOf(ServerKind kind, String value) => kind == ServerKind.node
     ? (nodeKey(value) ?? value)
     : (EpicboxRelay.parse(value)?.label ?? value);
 
-/// Whether [a] and [b] are the same server of [kind].
-bool sameServer(ServerKind kind, String a, String b) =>
-    serverKeyOf(kind, a) == serverKeyOf(kind, b);
+/// Whether [a] and [b] are the same server of [kind]; a relay's second name is that relay.
+bool sameServer(ServerKind kind, String a, String b) => kind == ServerKind.node
+    ? serverKeyOf(kind, a) == serverKeyOf(kind, b)
+    : relayName(a) == relayName(b);
+
+/// Whether picking [value] changes nothing while [current] is in use. A relay in use under its
+/// second name is the same server with another legacy address, so a pick of it still switches.
+bool sameChoice(ServerKind kind, String value, String current) => serverKeyOf(kind, value) == serverKeyOf(kind, current);
+
+/// The rows of a list of [values], in order: a relay saved under two names is one row, under
+/// the name the app shows.
+List<String> rowsOfServers(ServerKind kind, Iterable<String> values) =>
+    kind == ServerKind.node ? [...values] : [...groupByRelay(values).keys];
 
 /// One kind's list: the values in their order, and the keys of public servers the user removed.
 @immutable
@@ -44,8 +55,11 @@ class ServerList {
   /// stored before this existed hold none.
   final Set<String> added;
 
-  /// Whether the user typed [value] in.
-  bool isAddedByUser(ServerKind kind, String value) => added.contains(serverKeyOf(kind, value));
+  /// Whether the user typed [value] in: every name its server is listed under.
+  bool isAddedByUser(ServerKind kind, String value) {
+    final names = [for (final e in entries) if (sameServer(kind, e, value)) e];
+    return (names.isEmpty ? [value] : names).every((n) => added.contains(serverKeyOf(kind, n)));
+  }
 
   /// The list a first use starts with: [builtIn] in its order, then [carried] (what an older
   /// version's own list held), one row per server.
@@ -99,6 +113,9 @@ class ServerList {
     return entries.any((e) => serverKeyOf(kind, e) == k);
   }
 
+  /// Whether a row is [value]'s server, under this or another of its names.
+  bool hasRow(ServerKind kind, String value) => entries.any((e) => sameServer(kind, e, value));
+
   /// Directory servers seen now: those neither listed nor removed join the end, in order.
   ServerList absorb(ServerKind kind, Iterable<String> public) {
     final out = [...entries];
@@ -134,6 +151,24 @@ class ServerList {
     // [added] keeps the key, so Undo brings the badge back.
     return (list: ServerList(entries: [...entries]..removeAt(i), removed: {...removed, k}, added: added), at: i);
   }
+
+  /// Takes a row out: every name its server is listed under. [was] is for [restoreRow].
+  ({ServerList list, List<({String value, int at})> was}) removeRow(ServerKind kind, String value) {
+    var list = this;
+    final was = <({String value, int at})>[];
+    for (final e in entries) {
+      if (!sameServer(kind, e, value)) continue;
+      final r = list.remove(kind, e);
+      if (r.at == null) continue;
+      list = r.list;
+      was.add((value: e, at: r.at!));
+    }
+    return (list: list, was: was);
+  }
+
+  /// Puts back what [removeRow] took out.
+  ServerList restoreRow(ServerKind kind, List<({String value, int at})> was) =>
+      was.reversed.fold(this, (list, w) => list.add(kind, w.value, at: w.at));
 
   @override
   bool operator ==(Object other) =>

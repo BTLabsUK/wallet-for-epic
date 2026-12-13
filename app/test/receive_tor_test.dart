@@ -275,9 +275,9 @@ void main() {
       expect(find.byKey(receiveAddressKey), findsOneWidget);
       // The address stays; Epicbox reads Off (Node only) and says payments wait on the server.
       expect(find.byKey(receiveEpicboxOffModeKey), findsOneWidget);
-      expect(find.text('Epicbox is off in Node only.'), findsOneWidget);
+      expect(find.text('Mailboxes and Epicbox are off in Node only.'), findsOneWidget);
       expect(find.text('Off (Node only)'), findsOneWidget);
-      expect(find.text('Payments to this address wait on the Epicbox server and arrive when you leave Node only.'), findsOneWidget);
+      expect(find.text('Payments to this address wait on the server and arrive when you leave Node only.'), findsOneWidget);
     });
 
     testWidgets('Link with Tor off: no onion to hand out, the needs-Tor and offline lines', (tester) async {

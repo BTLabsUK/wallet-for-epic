@@ -15,7 +15,6 @@ import 'payment_refusals.dart' show PairingRefusals, PaymentRefusals;
 import 'pairing_text.dart' show pairingName, pairingStrings, unnamedPeerName;
 import 'providers.dart';
 import 'settings.dart';
-import 'settings_file/settings_providers.dart' show hostSettingsProvider;
 import 'trust/policy.dart';
 import 'wallet_service.dart';
 
@@ -32,12 +31,7 @@ final invoiceSessionProvider = Provider<WalletSession?>((ref) {
 final invoicesShownProvider = Provider<bool>((ref) => ref.watch(invoiceSessionProvider) != null);
 
 /// The open wallet's pairing, or [NoPairing] while locked or on a core without it.
-final pairingApiProvider = Provider<PairingApi>((ref) {
-  final session = ref.watch(sessionProvider);
-  final api = session?.pairing ?? const NoPairing();
-  api.setConnectionServers(ref.watch(hostSettingsProvider.select((s) => s.pairingServers)));
-  return api;
-});
+final pairingApiProvider = Provider<PairingApi>((ref) => ref.watch(sessionProvider)?.pairing ?? const NoPairing());
 
 /// Whether this wallet pairs: the screens show Pair, the Pairing block and the trust badges.
 final pairingSupportedProvider = Provider<bool>((ref) => ref.watch(pairingApiProvider).supported);

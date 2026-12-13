@@ -197,6 +197,8 @@ class MainActivity : FlutterFragmentActivity() {
         // --- end system browser ---
         // How the last process ended, for the "stopped responding last time" offer.
         ExitReasons.register(applicationContext, messenger)
+        // The "Payment received" sound.
+        MomentSound.register(applicationContext, messenger)
         val channel = MethodChannel(messenger, "epic_wallet/updater")
         updater = AppUpdater(this, channel).also { channel.setMethodCallHandler(it) }
         // Lifecycle, network state and background holds (PresenceBridge.kt, lib/src/presence/).
@@ -364,8 +366,9 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     /**
-     * The link text an intent brings, or null: a VIEW of an epic: or epiccash: link, or of an
-     * https link of the link page (`/pair` with a fragment), or a SEND of plain text
+     * The link text an intent brings, or null: a VIEW of an epic:, epiccash: or epic-signin:
+     * link, or of an https link of the link page (`/pair` with a fragment, `/signin` with a
+     * query), or a SEND of plain text
      * with no file (a shared message, read by the scan router). Only the data string or the
      * shared text is read, never other extras, and never opened as a file. Any other https
      * link is no business of the wallet.
@@ -375,7 +378,7 @@ class MainActivity : FlutterFragmentActivity() {
             Intent.ACTION_VIEW -> {
                 val data = intent.data ?: return null
                 when (data.scheme?.lowercase()) {
-                    "epic", "epiccash" -> intent.dataString
+                    "epic", "epiccash", "epic-signin" -> intent.dataString
                     "https" -> if (isPageLink(data)) intent.dataString else null
                     else -> null
                 }
@@ -386,10 +389,14 @@ class MainActivity : FlutterFragmentActivity() {
         return if (text.isBlank() || text.length > MAX_LINK_CHARS) null else text
     }
 
-    /** An https link of the link page: path /pair, and the code in the fragment. */
+    /**
+     * An https link of the link page: path /pair with the code in the fragment, or path /signin
+     * with the sign-in request in the query.
+     */
     private fun isPageLink(data: Uri): Boolean {
         val path = data.path?.trimEnd('/')
-        return path == "/pair" && !data.encodedFragment.isNullOrEmpty()
+        return (path == "/pair" && !data.encodedFragment.isNullOrEmpty()) ||
+            (path == "/signin" && !data.encodedQuery.isNullOrEmpty())
     }
 
     private fun isSharedText(intent: Intent): Boolean {
@@ -405,7 +412,7 @@ class MainActivity : FlutterFragmentActivity() {
     /** An intent for the link channel that readLink may refuse: not a file for readIncoming. */
     private fun isLinkScheme(intent: Intent?): Boolean {
         val scheme = intent?.data?.scheme?.lowercase()
-        return intent?.action == Intent.ACTION_VIEW && (scheme == "epic" || scheme == "epiccash" || scheme == "https")
+        return intent?.action == Intent.ACTION_VIEW && (scheme == "epic" || scheme == "epiccash" || scheme == "epic-signin" || scheme == "https")
     }
 
     /** Name and text of a transaction file from a VIEW or SEND intent, or null. */

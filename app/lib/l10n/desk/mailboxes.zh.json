@@ -30,7 +30,7 @@
   "deskMbNoneReachableTitle": "无法连接任何信箱",
   "deskMbNoneReachableText": "付款和消息会等到有信箱响应。",
   "deskMbHelp1": "信箱是一台服务器，它会保存付款和消息，直到本钱包读取。",
-  "deskMbHelp2": "钱包会读取列表中的每个信箱。两个钱包需要有一个共同的信箱才能互相联系。",
+  "deskMbHelp2": "钱包会自行从此列表中选择。两个钱包需要有一个共同的信箱才能互相联系。",
   "deskMbHelp3": "停止响应的信箱会留在列表中，其间由其他信箱传递消息。",
   "deskMbHelp4": "无推送：该信箱没有提供新消息到达时通知钱包的功能。钱包稍后会再询问。",
   "deskMbHelp5": "旧版 Epicbox 地址有自己的服务器设置。",
@@ -43,5 +43,7 @@
   "deskNsmDefaults": "默认信箱",
   "deskNsmAddAndPay": "添加并付款",
   "deskNsmAddAnywayAndPay": "仍然添加并付款",
-  "deskMbCount": "信箱 {n}/{limit}"
+  "deskMbCount": "{n} 个信箱",
+  "deskMbNotEpicmail": "此服务器未运行 Epicmail。",
+  "deskMbNoMatch": "没有匹配的信箱。"
 }

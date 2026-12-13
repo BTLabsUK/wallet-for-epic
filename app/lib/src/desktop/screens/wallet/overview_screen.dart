@@ -17,7 +17,6 @@ import 'price_dialog.dart' show showPriceDialog;
 import '../../../rates/money_format.dart' show MoneyFormat;
 import '../../../trust_ids.dart';
 import '../../app/desk_failover.dart' show deskNodeHealthProvider;
-import '../../app/relay_offer.dart' show DeskRelayNotice;
 import '../../app/shell_notices.dart' show DeskShellNotices;
 import '../../app/tour.dart';
 import '../../data/invoice_state.dart' show deskInvoicesProvider;
@@ -35,6 +34,7 @@ import '../../widgets/kit.dart';
 import '../../widgets/pay_steps.dart' show DeskPaymentSteps, PayAccentBox, PayStepDots, payInFlight, payStepList, payStepNowText;
 import '../invoices/overview_card.dart';
 import '../settings/backup.dart' show HistoryReminder, historyBackupProvider, showHistoryImportOffer;
+import '../transfer/epicbox_notice.dart' show deskEpicboxDownText, deskTurnOnTor;
 import '../settings/prefs.dart' show SettingsJump, settingsPrefsProvider;
 import '../settings/settings_mailboxes.dart' show deskMailboxListProvider;
 import '../../../mailboxes.dart' show noMailboxReachable;
@@ -147,8 +147,9 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
   }
 
   /// Raises and clears the notices of the wallet's state in the slot, as the phone's Home does
-  /// (`state_notices.dart`): the node, the mailboxes and Tor. Each stays while its state holds.
-  void _followStates({required (String, String)? nodeWords, required bool noMailbox, required bool waitingForTor}) {
+  /// (`state_notices.dart`): the node, the mailboxes, the Epicbox server
+  /// and Tor. Each stays while its state holds.
+  void _followStates({required (String, String)? nodeWords, required bool noMailbox, required String? epicboxWords, required VoidCallback? turnOnTor, required bool waitingForTor}) {
     final l = context.l10n;
     // After this frame: a provider is not changed while this screen builds.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -167,6 +168,17 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
           persistent: true,
           tag: noMailboxNoticeTag,
           action: NoticeAction(l.deskMbTitle, () => ref.read(settingsPrefsProvider.notifier).jumpTo(SettingsJump.mailboxes)),
+          event: true,
+        );
+      });
+      spells.follow(epicboxDownNoticeTag, epicboxWords, () {
+        notices.show(
+          epicboxWords!,
+          level: NoticeLevel.warning,
+          persistent: true,
+          tag: epicboxDownNoticeTag,
+          action: NoticeAction(l.serverEpicboxTitle, () => ref.read(settingsPrefsProvider.notifier).jumpTo(SettingsJump.epicbox)),
+          secondary: turnOnTor == null ? null : NoticeAction(l.deskSendTurnOnTor, turnOnTor),
           event: true,
         );
       });
@@ -248,81 +260,93 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     final nodeWords = _nodeWords(nodeDownSaid, nodeUrl);
     if (shot == null) {
       final noMailbox = ref.watch(deskEpic1OnProvider) && noMailboxReachable(ref.watch(deskMailboxListProvider), told: ref.read(deskMailboxListProvider.notifier).told);
-      _followStates(nodeWords: nodeWords, noMailbox: noMailbox, waitingForTor: netBlock == NetBlock.waitingForTor);
+      final status = s.status;
+      // Not for an empty wallet, during the connection grace or while Epicbox waits for Tor, like
+      // the phone's.
+      final epicboxDown =
+          status?.epicboxHealth == ServiceHealth.down &&
+          deskNetBlock(s) == NetBlock.none &&
+          !epicboxWaitsForTor(s.settings, status) &&
+          !ref.watch(connectionGraceProvider) &&
+          (s.balance?.total ?? 0) != 0;
+      _followStates(
+        nodeWords: nodeWords,
+        noMailbox: noMailbox,
+        epicboxWords: epicboxDown ? deskEpicboxDownText(l, status!) : null,
+        turnOnTor: deskTurnOnTor(context, ref, s, status),
+        waitingForTor: netBlock == NetBlock.waitingForTor,
+      );
     }
     final notices = _notices(context, s, restore: restore, shotNode: shot == null ? null : nodeWords);
 
-    // The Epicbox server offer and the move as toasts (item 16), not cards in the layout.
-    return DeskRelayNotice(
-      child: EPage(
-        title: l.deskOvTitle,
-        header: false,
-        width: EPageWidth.full,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Raises the address notice into the slot; draws nothing.
-            const DeskShellNotices(),
-            for (final n in notices) ...[n, gap],
-            // Passing cards go here, in the page: the edge and the width of the notices that
-            // stay, and the balance moves down under them, so a card covers no button.
-            const DeskNoticeLane(),
-            if (shot != null) _ShotNotices(shot: shot, nodeUrl: nodeUrl, restarting: _restarting, onRestartNode: _restartNode),
-            TourTarget(
-              id: 'balance',
-              child: _BalancePanel(
-                balance: loading ? null : balance,
-                empty: empty,
-                hidden: hidden,
-                // Not beside "Cannot reach the node": a refresh still waiting on a node that does
-                // not answer (packets dropped) only ends at its timeout.
-                updating: _refreshing || (!offline && !nodeDown && (shotView.busy || loading || walletSync)),
-                offline: offline,
-                asOfBlock: shotView.asOfBlock,
-                sendBlocked: shotView.sendBlocked || nodeDown,
-                nodeAnswers: !(nodeDown || shotView.nodeTrouble),
-                // While it runs the "Updating" tag is the one indicator; the slot stays, empty,
-                // so nothing moves.
-                refresh: _refreshing
-                    ? SizedBox.square(dimension: Ctl.inline)
-                    : EIconButton(
-                        semanticsId: TrustIds.overviewRefresh,
-                        icon: EIcons.refresh,
-                        size: EBtnSize.inline,
-                        label: netBlock == NetBlock.killSwitch ? l.recheckOffKill : (netBlockReason(l, netBlock) ?? l.deskOvRefresh),
-                        onPressed: netBlock == NetBlock.none ? _refresh : null,
-                      ),
-              ),
+    return EPage(
+      title: l.deskOvTitle,
+      header: false,
+      width: EPageWidth.full,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Raises the address notice into the slot; draws nothing.
+          const DeskShellNotices(),
+          for (final n in notices) ...[n, gap],
+          // Passing cards go here, in the page: the edge and the width of the notices that
+          // stay, and the balance moves down under them, so a card covers no button.
+          const DeskNoticeLane(),
+          if (shot != null) _ShotNotices(shot: shot, nodeUrl: nodeUrl, restarting: _restarting, onRestartNode: _restartNode),
+          TourTarget(
+            id: 'balance',
+            child: _BalancePanel(
+              balance: loading ? null : balance,
+              empty: empty,
+              hidden: hidden,
+              // Not beside "Cannot reach the node": a refresh still waiting on a node that does
+              // not answer (packets dropped) only ends at its timeout.
+              updating: _refreshing || (!offline && !nodeDown && (shotView.busy || loading || walletSync)),
+              offline: offline,
+              asOfBlock: shotView.asOfBlock,
+              sendBlocked: shotView.sendBlocked || nodeDown,
+              nodeAnswers: !(nodeDown || shotView.nodeTrouble),
+              // While it runs the "Updating" tag is the one indicator; the slot stays, empty,
+              // so nothing moves.
+              refresh: _refreshing
+                  ? SizedBox.square(dimension: Ctl.inline)
+                  : EIconButton(
+                      semanticsId: TrustIds.overviewRefresh,
+                      icon: EIcons.refresh,
+                      size: EBtnSize.inline,
+                      label: netBlock == NetBlock.killSwitch ? l.recheckOffKill : (netBlockReason(l, netBlock) ?? l.deskOvRefresh),
+                      onPressed: netBlock == NetBlock.none ? _refresh : null,
+                    ),
             ),
-            // The field: what to pay, typed or pasted (home_field.dart). Not in an empty wallet,
-            // where Receive is the one thing to do.
-            if (!empty) ...[SizedBox(height: Sp.x4), const TourTarget(id: 'field', child: HomeField())],
-            // Something to act on goes first; a quiet card stays below Recent activity.
-            if (invoicesWait) const OverviewInvoicesCard(),
-            // A payment in progress: its steps live.
-            if (txs != null) _InFlight(txs: txs, onOpen: (t) => nav.go(DeskRoute.activity, t.id), onMore: () => nav.go(DeskRoute.activity, const ActivityArgs(pending: true))),
-            // While the restore scan runs, Recent activity shows what it finds, never "No
-            // transactions yet". The contacts used last stand beside it in a window
-            // with the room, under it otherwise.
-            if (restore == null || (s.txs?.isNotEmpty ?? false))
-              LayoutBuilder(
-                builder: (context, box) => box.maxWidth >= Lay.xl && (s.contacts?.isNotEmpty ?? false)
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(child: recent),
-                          // Wide enough that Recent activity's "View all" does not run into the Contacts title.
-                          SizedBox(width: Sp.x10),
-                          SizedBox(width: 340.u, child: const HomeContacts()),
-                        ],
-                      )
-                    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [recent, const HomeContacts()]),
-              ),
-            // The file sends to finish that the card above does not already offer.
-            if (pending - onCard > 0) _PendingFiles(count: pending - onCard),
-            if (!invoicesWait) const OverviewInvoicesCard(),
-          ],
-        ),
+          ),
+          // The field: what to pay, typed or pasted (home_field.dart). Not in an empty wallet,
+          // where Receive is the one thing to do.
+          if (!empty) ...[SizedBox(height: Sp.x4), const TourTarget(id: 'field', child: HomeField())],
+          // Something to act on goes first; a quiet card stays below Recent activity.
+          if (invoicesWait) const OverviewInvoicesCard(),
+          // A payment in progress: its steps live.
+          if (txs != null) _InFlight(txs: txs, onOpen: (t) => nav.go(DeskRoute.activity, t.id), onMore: () => nav.go(DeskRoute.activity, const ActivityArgs(pending: true))),
+          // While the restore scan runs, Recent activity shows what it finds, never "No
+          // transactions yet". The contacts used last stand beside it in a window
+          // with the room, under it otherwise.
+          if (restore == null || (s.txs?.isNotEmpty ?? false))
+            LayoutBuilder(
+              builder: (context, box) => box.maxWidth >= Lay.xl && (s.contacts?.isNotEmpty ?? false)
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: recent),
+                        // Wide enough that Recent activity's "View all" does not run into the Contacts title.
+                        SizedBox(width: Sp.x10),
+                        SizedBox(width: 340.u, child: const HomeContacts()),
+                      ],
+                    )
+                  : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [recent, const HomeContacts()]),
+            ),
+          // The file sends to finish that the card above does not already offer.
+          if (pending - onCard > 0) _PendingFiles(count: pending - onCard),
+          if (!invoicesWait) const OverviewInvoicesCard(),
+        ],
       ),
     );
   }

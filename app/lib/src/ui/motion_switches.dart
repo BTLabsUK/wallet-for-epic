@@ -28,3 +28,8 @@ bool phoneTabsSlide = true;
 /// Whether the picture of how a payment is posted plays (`help/posting_picture.dart`). Off in
 /// widget tests, where it shows its still frame, as with reduced motion. Its own tests turn it on.
 bool postingPictureMoves = true;
+
+/// Whether the hexagon's side travels while the wallet works (`kit/kit_hexagon.dart`), and the
+/// quiet wave leaves the mark while a sent payment waits (`first_payment/send_mark.dart`). Off in
+/// widget tests.
+bool sendHexagonMoves = true;

@@ -14,7 +14,9 @@ import 'kit/kit_headers.dart';
 import 'kit/kit_tokens.dart';
 import 'theme/tokens.dart';
 import 'phone_frame.dart' show phoneFrameBreakpoint;
+import 'pay_arrival.dart' show HoldsArrivals;
 import 'pin.dart';
+import 'set_pin.dart';
 import '../phrase_clipboard.dart';
 import '../secure_screen.dart' show hidePreview;
 import '../trust_ids.dart';
@@ -40,7 +42,7 @@ class BackupScreen extends ConsumerStatefulWidget {
   ConsumerState<BackupScreen> createState() => _BackupScreenState();
 }
 
-class _BackupScreenState extends ConsumerState<BackupScreen> {
+class _BackupScreenState extends ConsumerState<BackupScreen> with HoldsArrivals<BackupScreen> {
   List<String> _words = const [];
   bool _agreed = false;
   bool _asked = false;
@@ -65,6 +67,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
     final phrase = await askPin(
       context,
       reason: usesPassphrase(ref) ? l.backupPassphraseReason : l.backupPinReason,
+      gate: PinGate.phrase,
       action: (pin) => vault.mnemonic(session, config, pin),
     );
     if (!mounted) return;

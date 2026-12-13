@@ -2,9 +2,9 @@
 /// The rules for a paired contact's relay move (`ContactView.requestedRelay`):
 ///
 /// - a domain-backed contact ([isDomainBacked]) asks: the request shows once (a dialog on the
-///   desktop, a sheet on the phone), then waits on the contact page. Accept adds the relay to
-///   the Epicbox servers when it is not listed and moves the contact; Refuse moves nothing and
-///   tells the contact nothing, and that move is never asked again;
+///   desktop, a sheet on the phone), then waits on the contact page. Accept moves the
+///   contact and leaves the Epicbox servers as they are; Refuse moves nothing and tells the
+///   contact nothing, and that move is never asked again;
 /// - any other contact is moved without a word, and the contact page and the pre-send line say
 ///   "moved here" for [relayMoveKeptFor];
 /// - a relay that is not a public DNS name ([isPublicRelayHost]) is never followed, from

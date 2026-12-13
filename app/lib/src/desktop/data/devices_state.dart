@@ -138,18 +138,5 @@ final deskHeldProvider = Provider<List<({String device, int value})>>((ref) {
   return [for (final e in byDevice.entries) (device: e.key, value: e.value)];
 });
 
-/// The servers a link proposes ([defaultLinkServers]): this wallet's Epicbox server, then the
-/// others of the first `epicbox.link_servers` of the Epicbox list.
-List<String> deskDefaultLinkServers({required String ownHost, int ownPort = 443, List<String>? servers}) =>
-    defaultLinkServers(ownHost: ownHost, ownPort: ownPort, servers: servers);
-
-/// [deskDefaultLinkServers] for the open wallet, from its Epicbox address.
-final deskLinkServersProvider = Provider<List<String>>((ref) {
-  final address = ref.watch(deskProvider.select((s) => s.epicboxAddress)) ?? '';
-  final settings = ref.watch(hostSettingsProvider);
-  final at = address.lastIndexOf('@');
-  final server = at < 0 ? settings.epicboxUse : address.substring(at + 1);
-  final colon = server.lastIndexOf(':');
-  final port = colon < 0 ? null : int.tryParse(server.substring(colon + 1));
-  return deskDefaultLinkServers(ownHost: port == null ? server : server.substring(0, colon), ownPort: port ?? 443, servers: settings.deviceLinkServers);
-});
+/// The server a new link starts on: the first of the mailbox list; none for an empty list.
+final deskLinkServersProvider = Provider<List<String>>((ref) => ref.watch(hostSettingsProvider.select((s) => s.deviceLinkServers)));

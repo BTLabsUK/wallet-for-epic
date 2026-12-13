@@ -34,6 +34,7 @@ import 'pairing/pair_incoming.dart' show openPairingLink;
 import 'receive_screen.dart' show scanSlateQr;
 import 'scan_result_sheet.dart';
 import 'scan_screen.dart' show offersQrPayment;
+import 'signin/signin_sheet.dart' show openSignInText;
 import 'slate_file_screen.dart';
 
 /// The methods on in Settings › Transactions, which pick the address a code or a contact
@@ -67,6 +68,9 @@ Future<void> openScannedText(
   required CodeOrigin origin,
   Future<void> Function()? scanAgain,
 }) async {
+  // A site's sign-in request opens its own sheet: nothing is paid.
+  if (await openSignInText(context, text, origin: origin)) return;
+  if (!context.mounted) return;
   // An epic1 thing is paid or opened, or says epic1 is off, with Settings.
   if (await openEpic1Text(context, ref, text, origin: origin)) return;
   if (!context.mounted) return;

@@ -13,7 +13,7 @@ import '../secret_store_api.dart';
 import 'host_settings.dart';
 import 'legacy_import.dart';
 import 'network_mode_file.dart';
-import 'plain_http_nodes.dart' show importLanNodesFile, writePlainHttpNodes;
+import 'plain_http_nodes.dart' show importLanNodesFile, plainHttpKey, writePlainHttpNodes;
 import 'settings_backend.dart' show SettingsBackend;
 import 'settings_controller.dart';
 import 'settings_layout.dart' show settingsKeys;
@@ -137,12 +137,14 @@ Future<SettingsFileController> openAppSettingsOn({
     watch: settingsWatchSupported,
     publishGlobal: true,
   );
-  // The data folder's own file: what 26.10.23 and older kept in the store joins it once.
+  // The data folder's own file: what 26.10.23 and older kept in the store joins it once. A
+  // list the file holds but the app cannot read is not touched: the import waits for a start
+  // that reads it.
   if (devChain == null && shippedText == null) {
-    await importLegacySettings(store, c, walletIds: walletIds);
+    if (c.reads('node.servers') && c.reads('epicbox.servers')) await importLegacySettings(store, c, walletIds: walletIds);
     await importNetworkMode(store, c);
     await foldTorSwitch(store, c);
-    await importLanNodesFile(store, c);
+    if (c.reads('node.servers') && c.reads(plainHttpKey)) await importLanNodesFile(store, c);
   }
   NetGate.set(networkModeIn(c.settings));
   final before = _installed;

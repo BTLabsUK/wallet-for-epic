@@ -12,7 +12,6 @@ import 'connection_state.dart';
 import 'l10n.dart';
 import 'node_failover_phone.dart';
 import 'price.dart' show paymentRateFeedProvider, priceProvider, priceStateOfProvider;
-import 'relay_switch_providers.dart' show relayDrainWatchProvider, relaySwitchProvider;
 import 'providers.dart';
 import 'restore_scan.dart';
 import 'secret_store.dart' show PlatformBiometricStore;
@@ -85,10 +84,6 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     // A wallet rebuilt from its phrase finishes its scan from block 0 by itself, after every
     // unlock (restore_scan.dart); Home shows where it stands.
     ref.listenManual(restoreScanProvider, (_, _) {});
-    // Alive for the app's life: an Epicbox relay down for a while is offered a
-    // one-tap move (never made by itself), and an address left behind is read for 7 days.
-    ref.listenManual(relaySwitchProvider, (_, _) {});
-    ref.listenManual(relayDrainWatchProvider, (_, _) {});
     // Alive for the app's life: BT Labs' signed announcements, fetched on schedule while the
     // switch in Settings › Advanced is on (announcements/announcements_service.dart).
     ref.listenManual(announcementsProvider, (_, _) {});
@@ -221,6 +216,8 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     _awayTimer = null;
     final context = _navigator.currentContext;
     if (context == null || ref.read(sessionProvider) == null) return false;
+    // Nothing to ask for on the way back in.
+    if (ref.read(hasPinProvider).value == false) return false;
     logInfo('session', away ? 'auto-lock in background' : 'auto-lock');
     // Locked in the background while a hold is wanted: the wallet locks as always, and its
     // session stays open for the hold (background_hold.dart).

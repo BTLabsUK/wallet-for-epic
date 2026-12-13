@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import '../../boosts.dart' show Boosts;
 import '../../devices/device_model.dart' show DeviceBook;
 import '../../epic1.dart' show Epic1Wallet;
+import '../../signin/signin.dart' show SignInWallet;
 import '../../epicbox_mux.dart' show EpicboxMux;
 import '../../history/tx_rates.dart' show TxRates;
 import '../../cancel_final.dart' show CancelResult;
@@ -162,8 +163,9 @@ abstract interface class DeskWalletApi {
   Future<bool?> phraseIsOf(String id, List<String> phrase);
 
   /// Restores a wallet from [phrase]. A phrase [walletWithPhrase] knows throws a [DeskError]
-  /// with [DeskError.sameWallet] set and makes nothing.
-  Future<void> restoreWallet({String name = '', required String password, required List<String> phrase, BigInt? startHeight});
+  /// with [DeskError.sameWallet] set and makes nothing. [epicbox] becomes every wallet's Legacy
+  /// Epicbox server once the wallet is made; null, or a restore that failed, writes no server.
+  Future<void> restoreWallet({String name = '', required String password, required List<String> phrase, BigInt? startHeight, String? epicbox});
 
   // Import. Old folders are only read.
   /// Looks where older Epic Wallets and the epic program kept wallets, and starts a new import
@@ -184,10 +186,10 @@ abstract interface class DeskWalletApi {
   Future<ImportedWallet> importOldWallet(String id, {required String oldPassword, String? newPassword});
 
   /// Whether the wallet [id] this run imported keeps the older app's Epicbox server
-  /// ([ImportedWallet.oldRelay]) as its own, which keeps its address; it does from the import
-  /// on. Keep puts the server in the Epicbox list; false goes back to the app's server (a new
-  /// address) and takes the server out of the list again when the import put it there. The
-  /// app's own server and list defaults never change.
+  /// ([ImportedWallet.oldRelay]), which keeps its address. The server is every wallet's: the
+  /// import itself keeps it only when no other wallet is here ([ImportedWallet.asksRelay]
+  /// otherwise). Keep puts the server in the Epicbox list; false goes back to the app's server
+  /// (a new address) and takes the server out of the list again when the import put it there.
   Future<void> keepOldRelay(String id, {required bool keep});
 
   /// Deletes the wallets this run imported. Old folders are unchanged.
@@ -554,6 +556,10 @@ abstract interface class DeskWalletApi {
   /// epic1 payments of the open wallet (`epic1.dart`), shared with the phone: links,
   /// in-person codes. Null while locked or on a core without them.
   Epic1Wallet? get epic1;
+
+  /// Sign in with Epic Cash for the open wallet (`signin/signin.dart`), shared with the phone.
+  /// Null while locked.
+  SignInWallet? get signIn;
 
   /// Checking the relays or the node more often for a while (`boosts.dart`) for the open wallet;
   /// null while locked.

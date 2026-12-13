@@ -38,6 +38,7 @@ import 'contacts_screen.dart';
 import 'invoices_screen.dart';
 import 'net_block.dart';
 import 'pairing/pair_check.dart' show CheckWordsScreen;
+import 'pay_arrival.dart' show HoldsArrivals;
 import 'kit/kit_amount.dart';
 import 'kit/kit_avatar.dart';
 import 'kit/kit_button.dart';
@@ -201,7 +202,7 @@ class InvoiceRequestScreen extends ConsumerStatefulWidget {
   ConsumerState<InvoiceRequestScreen> createState() => _InvoiceRequestScreenState();
 }
 
-class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> {
+class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> with HoldsArrivals<InvoiceRequestScreen> {
   late String? _to = widget.pairingId;
 
   /// "Anyone, with a file" was chosen (true) or another payer was (false); null until the user

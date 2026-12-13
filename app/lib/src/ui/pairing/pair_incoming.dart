@@ -43,6 +43,7 @@ import 'pair_check.dart';
 import 'pairing_clip_offer.dart';
 import 'pairing_notices.dart' show pairingWordsOnScreen;
 import 'pairing_parts.dart';
+import '../pay_arrival.dart' show HoldsArrivals;
 
 /// Keys for tests.
 const Key incomingPairKey = ValueKey('incoming-pair');
@@ -338,7 +339,7 @@ class PairingWaitingScreen extends ConsumerStatefulWidget {
 /// Where the answered code's screen stands.
 enum _Stage { waiting, words, result }
 
-class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> {
+class _PairingWaitingScreenState extends ConsumerState<PairingWaitingScreen> with HoldsArrivals<PairingWaitingScreen> {
   _Stage _stage = _Stage.waiting;
 
   /// The contact's domain when it proved the pairing.
@@ -734,7 +735,7 @@ class FinishCodeScreen extends ConsumerStatefulWidget {
   ConsumerState<FinishCodeScreen> createState() => _FinishCodeScreenState();
 }
 
-class _FinishCodeScreenState extends ConsumerState<FinishCodeScreen> {
+class _FinishCodeScreenState extends ConsumerState<FinishCodeScreen> with HoldsArrivals<FinishCodeScreen> {
   String? _link;
   String? _error;
   bool _onScreen(PairingEvent e) => e.pairingId == widget.pairingId;

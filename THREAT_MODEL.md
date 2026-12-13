@@ -73,6 +73,14 @@ The wallet asks a node (the first one in its server list, `node.epiccash.com` by
 - **Limit.** Code running inside the app on a rooted phone can still ask the Keystore to unseal the key and
   then try every PIN offline. A passphrase instead of the PIN (Settings)
   closes this. Other platforms keep the sealed text in the system's secure storage without that extra layer.
+- A wallet made on a phone has no PIN until its first send or until the user sets one. Until then the app
+  opens without a check, a random secret in the Keystore or Keychain unlocks the wallet, and showing the
+  phrase, setting a PIN and deleting the wallet ask for the phone's screen lock. On a phone without a screen
+  lock, showing the phrase asks for a new PIN first, and deleting asks only for its usual confirmation.
+- Until the recovery phrase is saved, such a wallet keeps a copy of its PIN in the same storage, so a
+  forgotten PIN can be replaced with the phone's screen lock. Saving the phrase deletes the copy.
+- **Limit.** The screen lock is checked by the app, not by the Keystore. Whoever can unlock the phone, or run
+  code inside the app on a rooted phone, can open a wallet in either state.
 - **Screenshots of the recovery phrase are allowed, on purpose**: many people keep their phrase that way.
   Screenshots may sync to cloud photo libraries. Keep the phrase offline if that matters to you. The app hides
   its content in the app switcher (Recents).

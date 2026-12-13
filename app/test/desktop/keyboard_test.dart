@@ -217,7 +217,7 @@ void main() {
     testWidgets('Setup › Epicbox: the server, then Save, then the switch', (tester) async {
       await _open(tester, DeskRoute.setup, arg: SetupStep.epicbox);
       await _focusPanel(tester);
-      expect(_focused(), 'combo:Epicbox server');
+      expect(_focused(), 'combo:Legacy Epicbox server');
       final tabs = <String>[];
       for (var i = 0; i < 2; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);

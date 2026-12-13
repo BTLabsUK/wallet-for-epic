@@ -34,17 +34,22 @@ void main() {
     late FakeWalletService service;
     late WalletVault vault;
 
+    // Whether the data directory holds wallet files.
+    var files = false;
+
     WalletVault makeVault({LegacyFiles? legacyFiles}) => WalletVault(
       store: store,
       biometrics: bio,
       service: service,
       legacyFiles: legacyFiles ?? (_) async => false,
+      walletFiles: (_) => files,
     );
 
     setUp(() {
       store = MemorySecretStore();
       bio = MemoryBiometricStore();
       service = FakeWalletService();
+      files = false;
       vault = makeVault();
     });
 
@@ -104,45 +109,201 @@ void main() {
       expect(pinDelay(1 << 30), maxPinDelay);
     });
 
-    test(
-      'a wallet without sealed text, or sealed text without a wallet, stays',
-      () async {
-        // The app stopped between creating the wallet and storing its sealed text, or the
-        // store did not answer.
-        service.existingWallets.add(dir);
-        expect(await vault.prepare(config), VaultStage.stranded);
-        expect(service.deletedWallets, isEmpty);
-        expect(service.existingWallets, {dir});
+    final exists = isA<WalletError>().having((e) => e.kind, 'kind', WalletErrorKind.walletAlreadyExists);
 
-        // The wallet's entries are not found where they were (a moved directory), but the
-        // sealed text is still there.
+    test('entries without wallet files open the first screen and stay until a wallet is made', () async {
+      store.values['wallet.mainnet.pinSealed'] = fakeSealedPassword('123456');
+      store.values['wallet.mainnet.backedUp'] = '1';
+      final before = Map.of(store.values);
+      expect(await vault.prepare(config), VaultStage.empty);
+      expect(store.values, before);
+      expect(service.deletedWallets, isEmpty);
+
+      await vault.create(config, pin: '654321');
+      expect(store.values['wallet.mainnet.pinSealed'], fakeSealedPassword('654321'));
+      expect(await vault.isBackedUp(Chain.mainnet), isFalse);
+      expect(await vault.prepare(config), VaultStage.ready);
+    });
+
+    test('wallet files without a key here are never replaced by a new wallet', () async {
+      files = true;
+      for (final entry in [false, true]) {
         service.existingWallets.clear();
-        store.values['wallet.mainnet.pinSealed'] = fakeSealedPassword('123456');
-        store.values['wallet.mainnet.backedUp'] = '1';
-        final before = Map.of(store.values);
+        if (entry) service.existingWallets.add(dir);
         expect(await vault.prepare(config), VaultStage.stranded);
-        expect(store.values, before);
+        for (final pin in [null, '123456']) {
+          await expectLater(vault.create(config, pin: pin), throwsA(exists));
+        }
+        expect(store.values, isEmpty);
         expect(service.deletedWallets, isEmpty);
+        expect(service.createdPin, isNull);
+      }
+    });
 
-        // Neither replaces it: a new wallet would overwrite the sealed text.
-        await expectLater(
-          vault.create(config, pin: '123456'),
-          throwsA(
-            isA<WalletError>().having(
-              (e) => e.kind,
-              'kind',
-              WalletErrorKind.walletAlreadyExists,
-            ),
-          ),
-        );
-        expect(store.values, before);
+    test('wallet files without a key open again from their own phrase', () async {
+      files = true;
+      expect(await vault.prepare(config), VaultStage.stranded);
+      await vault.create(config, pin: '123456', mnemonic: service.phrase);
+      expect(service.deletedWallets, isEmpty);
+      expect(service.createdMnemonic, service.phrase);
+      expect(await vault.prepare(config), VaultStage.ready);
+      expect(store.values.keys, isNot(contains('wallet.mainnet.creating')));
+    });
 
-        // Removing it is the user's step (Forgot PIN): delete, then forget.
+    group('without a PIN', () {
+      test('the wallet opens with a hidden secret, and no prompt shows', () async {
+        final created = await vault.create(config, pin: null);
+        final secret = store.values['wallet.mainnet.hiddenPin']!;
+        expect(secret.length, greaterThanOrEqualTo(43));
+        expect(service.createdPin, secret);
+        expect(created.biometrics, isFalse);
+        expect(bio.prompts, 0);
+        expect(store.values.keys, isNot(contains('wallet.mainnet.creating')));
+        expect(await vault.prepare(config), VaultStage.ready);
+        expect(await vault.waitsForFirstPayment(Chain.mainnet), isTrue);
+        expect(await vault.openWithoutPin(config), same(service.session));
+        expect(await vault.mnemonic(service.session, config, secret), service.session.phrase);
+
+        // Only a new wallet: a restore and biometrics need a PIN.
+        await expectLater(vault.create(config, pin: null, mnemonic: service.phrase), throwsA(isA<ArgumentError>()));
+        await expectLater(vault.create(config, pin: null, useBiometrics: true), throwsA(isA<ArgumentError>()));
+
+        await vault.firstPaymentShown(Chain.mainnet);
+        expect(await vault.waitsForFirstPayment(Chain.mainnet), isFalse);
+      });
+
+      test('two wallets never share the secret', () async {
+        await vault.create(config, pin: null);
+        final first = store.values['wallet.mainnet.hiddenPin'];
         await service.deleteWallet(config: config);
         await vault.forget(Chain.mainnet);
+        expect(store.values.keys.where((k) => k.startsWith('wallet.mainnet.')), isEmpty);
+        await vault.create(config, pin: null);
+        expect(store.values['wallet.mainnet.hiddenPin'], isNot(first));
+      });
+
+      test('a creation the app stopped in is undone, and Create works again', () async {
+        store.values.addAll({
+          'wallet.mainnet.creating': '1',
+          'wallet.mainnet.hiddenPin': 'secret',
+          'wallet.mainnet.firstReceive': 'wait',
+        });
+        service.existingWallets.add(dir);
         expect(await vault.prepare(config), VaultStage.empty);
-      },
-    );
+        expect(service.deletedWallets, [dir]);
+        expect(store.values.keys, isNot(contains('wallet.mainnet.hiddenPin')));
+        await vault.create(config, pin: null);
+        expect(await vault.prepare(config), VaultStage.ready);
+
+        // Stopped after the sealed text was stored: the wallet is whole.
+        store.values['wallet.mainnet.creating'] = '1';
+        expect(await vault.prepare(config), VaultStage.ready);
+        expect(store.values.keys, isNot(contains('wallet.mainnet.creating')));
+        expect(service.deletedWallets, hasLength(1));
+      });
+
+      test('setting a PIN replaces the secret; its copy goes when the phrase is saved', () async {
+        final session = (await vault.create(config, pin: null)).session;
+        await expectLater(vault.setPin(session, config, '12345'), throwsA(isA<ArgumentError>()));
+        await vault.setPin(session, config, '123456');
+        expect(await vault.hiddenSecret(Chain.mainnet), isNull);
+        expect(store.values['wallet.mainnet.pinSealed'], fakeSealedPassword('123456'));
+        expect(store.values.keys, isNot(contains('wallet.mainnet.pinSetting')));
+        expect(await vault.unlock(config, '123456'), same(session));
+        expect(await vault.pinResetCopy(Chain.mainnet), '123456');
+
+        await vault.changePin(session, config, currentPin: '123456', newPin: '222222');
+        expect(await vault.pinResetCopy(Chain.mainnet), '222222');
+
+        await vault.markBackedUp(Chain.mainnet);
+        expect(await vault.pinResetCopy(Chain.mainnet), isNull);
+        expect(store.values.keys, isNot(contains('wallet.mainnet.pinReset')));
+        await expectLater(vault.resetPin(config, '333333'), throwsA(isA<PinRejected>()));
+        await vault.unlock(config, '222222');
+      });
+
+      test('a PIN set after the phrase was saved leaves no copy', () async {
+        final session = (await vault.create(config, pin: null)).session;
+        await vault.markBackedUp(Chain.mainnet);
+        await vault.setPin(session, config, '123456');
+        expect(store.values.keys, isNot(contains('wallet.mainnet.pinReset')));
+      });
+
+      test('a forgotten PIN is replaced while the phrase is not saved', () async {
+        final session = (await vault.create(config, pin: null)).session;
+        await vault.setPin(session, config, '123456');
+        expect(await vault.resetPin(config, '654321'), same(session));
+        await vault.unlock(config, '654321');
+        await expectLater(vault.unlock(config, '123456'), throwsA(isA<PinRejected>()));
+        expect(await vault.pinResetCopy(Chain.mainnet), '654321');
+        expect(store.values.keys, isNot(contains('wallet.mainnet.pinResetNext')));
+      });
+
+      test('a PIN change the app stopped in still leaves a copy that opens the wallet', () async {
+        final session = (await vault.create(config, pin: null)).session;
+        await vault.setPin(session, config, '123456');
+        await vault.changePin(session, config, currentPin: '123456', newPin: '222222');
+        // Stopped after the new PIN took over, before its copy did.
+        store.values['wallet.mainnet.pinReset'] = '123456';
+        store.values['wallet.mainnet.pinResetNext'] = '222222';
+        expect(await vault.resetPin(config, '654321'), same(session));
+        await vault.unlock(config, '654321');
+        expect(await vault.pinResetCopy(Chain.mainnet), '654321');
+        // Stopped before the new PIN took over.
+        store.values['wallet.mainnet.pinResetNext'] = '333333';
+        await vault.resetPin(config, '444444');
+        await vault.unlock(config, '444444');
+      });
+
+      test('a second PIN change the app stopped in keeps the copy of the PIN in force', () async {
+        final session = (await vault.create(config, pin: null)).session;
+        await vault.setPin(session, config, '123456');
+        await vault.changePin(session, config, currentPin: '123456', newPin: '222222');
+        // The first change stopped before its copy moved; in the second the new PIN never took over.
+        store.values['wallet.mainnet.pinReset'] = '123456';
+        store.values['wallet.mainnet.pinResetNext'] = '222222';
+        await expectLater(
+          vault.changePin(session, config, currentPin: '999999', newPin: '333333'),
+          throwsA(isA<PinRejected>()),
+        );
+        expect(store.values['wallet.mainnet.pinResetNext'], '222222');
+        await expectLater(
+          vault.changePin(session, config, currentPin: '222222', newPin: '12'),
+          throwsA(isA<ArgumentError>()),
+        );
+        await vault.resetPin(config, '654321');
+        await vault.unlock(config, '654321');
+      });
+
+      test('a PIN refused because one is in force leaves the copy of that one', () async {
+        final session = (await vault.create(config, pin: null)).session;
+        final secret = store.values['wallet.mainnet.hiddenPin']!;
+        await vault.setPin(session, config, '123456');
+        // Stopped before the replaced secret was removed.
+        store.values['wallet.mainnet.hiddenPin'] = secret;
+        store.values['wallet.mainnet.pinSetting'] = '1';
+        await expectLater(vault.setPin(session, config, '222222'), throwsA(isA<PinRejected>()));
+        expect(await vault.hiddenSecret(Chain.mainnet), isNull);
+        expect(await vault.pinResetCopy(Chain.mainnet), '123456');
+      });
+
+      test('a copy that outlived the saved phrase goes at the next unlock', () async {
+        final session = (await vault.create(config, pin: null)).session;
+        await vault.setPin(session, config, '123456');
+        store.values['wallet.mainnet.backedUp'] = '1';
+        await vault.unlock(config, '123456');
+        expect(store.values.keys, isNot(contains('wallet.mainnet.pinReset')));
+      });
+
+      test('a wallet made with a PIN has no hidden secret and no copy', () async {
+        await vault.create(config, pin: '123456');
+        expect(await vault.hiddenSecret(Chain.mainnet), isNull);
+        expect(await vault.pinResetCopy(Chain.mainnet), isNull);
+        expect(await vault.waitsForFirstPayment(Chain.mainnet), isFalse);
+        await vault.changePin(service.session, config, currentPin: '123456', newPin: '654321');
+        expect(await vault.pinResetCopy(Chain.mainnet), isNull);
+      });
+    });
 
     test('leaves a 1.2.x install in place, files and entries', () async {
       final tmp = await Directory.systemTemp.createTemp('wfe-vault-');

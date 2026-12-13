@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/shots.dart';
 import '../../data/mock_wallet.dart' show MockDeskWallet;
 import '../../widgets/kit.dart';
+import '../../widgets/server_question.dart' show askMoveAll;
 import 'create_screen.dart';
 import 'import_warning.dart';
 import 'import_wallets_screen.dart';
@@ -104,6 +105,13 @@ final List<DeskShot> onboardingShots = [
     route: DeskRoute.restore,
     arg: RestoreStep.account,
     dialog: (ctx) => openInfoHint(ctx, title: (l) => l.scanStartInfoTitle),
+  ),
+  DeskShot(
+    id: '03c5-restore-server-question',
+    title: 'Restore: another Epicbox server with other wallets here',
+    route: DeskRoute.restore,
+    arg: RestoreStep.account,
+    dialog: (ctx) => askMoveAll(ctx, server: 'box2.example.org', current: 'box1.example.org', picked: true), // l10n-ok: hosts
   ),
   const DeskShot(id: '03d-restore-restoring', title: 'Restore: restoring', route: DeskRoute.restore, arg: RestoreStep.restoring),
   const DeskShot(id: '03e-restore-failed', title: 'Restore: failed', route: DeskRoute.restore, arg: RestoreStep.failed),

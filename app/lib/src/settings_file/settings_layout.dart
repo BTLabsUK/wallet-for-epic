@@ -318,8 +318,6 @@ const List<SettingsKey> configKeys = [
   SettingsKey('node.local.p2p_port', _port),
   // [epicbox]
   SettingsKey('epicbox.address_default', TextKind(checkEpicboxServer)),
-  SettingsKey('epicbox.pairing_servers', IntKind(min: 1, max: 10)),
-  SettingsKey('epicbox.link_servers', IntKind(min: 1, max: 10)),
   SettingsKey('epicbox.connect_timeout_s', _seconds),
   SettingsKey('epicbox.response_timeout_s', _seconds),
   SettingsKey('epicbox.ping_interval_s', _seconds),
@@ -336,6 +334,8 @@ const List<SettingsKey> configKeys = [
   SettingsKey('epicbox.listener_challenge_rounds', IntKind(min: 2, max: 10), byDefault: 3),
   SettingsKey('epicbox.mux', BoolKind(), byDefault: true),
   SettingsKey('epicbox.mux_waiting_check_s', IntKind(min: 1, max: 86400), byDefault: 300),
+  // A relay's second host name to the one the app shows (`relay_alias.dart`).
+  SettingsKey('epicbox.same_relay', TextMapKind(checkHostName, keyCheck: checkHostName), byDefault: <String, String>{}),
   // [mailboxes]: the default epic1 mailbox list, the CLI's (`lepic-config.toml`).
   SettingsKey('mailboxes.shipped', TextListKind(checkEpicboxServer, minLength: 1)),
   // [http]: the Link · HTTP listener and HTTP sends.
@@ -419,6 +419,7 @@ const List<SettingsKey> configKeys = [
   SettingsKey('import.old_epicbox', TextKind(checkEpicboxServer)),
   SettingsKey('import.renamed_epicbox', TextMapKind(checkEpicboxServer)),
   SettingsKey('import.dead_fallbacks', TextListKind(checkHostName)),
+  SettingsKey('import.epicbox_servers', TextListKind(checkEpicboxServer), byDefault: <String>[]),
   // [report]
   SettingsKey('report.keep_hosts', TextListKind(checkHostName)),
   SettingsKey('report.keep_domains', TextListKind(checkHostName)),

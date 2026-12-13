@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // An Epicbox relay this network blocks (report gwuouzfy): only refused TLS handshakes count,
-// twice in a row, and the relay offered instead is one the monitor saw up.
+// twice in a row.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:epic_wallet/src/network.dart';
-import 'package:epic_wallet/src/public_servers.dart';
 import 'package:epic_wallet/src/relay_block.dart';
-import 'package:epic_wallet/src/relay_directory.dart';
 
 /// Word for word from the phone's log (an internet provider's filter proxy).
 const filtered = 'could not connect to the relay: received fatal alert: CloseNotify';
@@ -48,41 +45,5 @@ void main() {
     expect(watch.failed(filtered), isFalse);
     watch.reset();
     expect(watch.blocked, isFalse);
-  });
-
-  group('relayInstead', () {
-    const blocked = EpicboxRelay(host: 'box.epic.invalid');
-    RelayStatus seen(String host, bool healthy) => RelayStatus(
-      relay: EpicboxRelay(host: host),
-      healthy: healthy,
-      verified: true,
-    );
-
-    test('the first other relay the monitor saw up', () {
-      final public = mergePublicRelays([
-        seen('box.epic.invalid', true),
-        seen('box.stack.invalid', false),
-        seen('box.net.invalid', true),
-        seen('box.pool.invalid', true),
-      ]);
-      expect(relayInstead(blocked, public)?.host, 'box.net.invalid');
-    });
-
-    test('without the monitor, the first other built-in relay', () {
-      expect(relayInstead(blocked, mergePublicRelays(null))?.host, 'box.stack.invalid');
-    });
-
-    test('skips relays this network blocked before; none left is null', () {
-      final public = mergePublicRelays(null);
-      expect(
-        relayInstead(
-          blocked,
-          public,
-          skip: {const EpicboxRelay(host: 'box.stack.invalid')},
-        )?.host,
-        'box.net.invalid',
-      );
-      expect(relayInstead(blocked, public, skip: {for (final r in public) r.relay}), isNull);
-    });
   });
 }

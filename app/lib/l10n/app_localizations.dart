@@ -2444,12 +2444,6 @@ abstract class AppLocalizations {
   /// **'Epicbox connected'**
   String get statusEpicboxOnline;
 
-  /// Status beside the Epicmail logo, also what a screen reader says: this wallet's connection to its Epicbox server is up and that server runs Epicmail (a proper name, BT Labs' relay software; keep it as is).
-  ///
-  /// In en, this message translates to:
-  /// **'Epicmail connected'**
-  String get statusEpicmailOnline;
-
   /// The name Epicmail (a proper name; keep it as is) where the screen would say Epicbox for a relay that runs Epicmail: Receive, status, payment details. A logo stands beside it.
   ///
   /// In en, this message translates to:
@@ -2474,17 +2468,17 @@ abstract class AppLocalizations {
   /// **'Epicbox blocked'**
   String get statusEpicboxBlocked;
 
-  /// Status sheet, Receive and the Epicbox server list: this network refuses every secure connection to {host}, the wallet's Epicbox server (seen as a refused TLS handshake). A filter on the network (a provider's or router's DNS filter) is the usual cause; another server or a private DNS (Android Settings › Private DNS) gets around it. Short, impersonal, never names a provider.
+  /// The wallet's Legacy Epicbox server {host} cannot be reached because this network refuses every secure connection to it (a filter on the network). Shown on Home, Receive, Send and Settings. Short, impersonal, never names a provider.
   ///
   /// In en, this message translates to:
-  /// **'This network blocks {host}. A network filter may be the cause. Try another Epicbox server or a private DNS.'**
+  /// **'This network blocks {host}.'**
   String epicboxBlockedBody(String host);
 
-  /// Button under that sentence: moves the wallet to the Epicbox server {host} in one tap, with no question; the line under it says the address changes.
+  /// The wallet's Legacy Epicbox server {host} does not answer. Shown on Home, Receive, Send and Settings, with a link to the list of Legacy Epicbox servers.
   ///
   /// In en, this message translates to:
-  /// **'Switch to {host}'**
-  String epicboxSwitchTo(String host);
+  /// **'{host} is not answering. The wallet keeps trying.'**
+  String epicboxDownBody(String host);
 
   /// Network status card, Epicbox row: this network blocks the wallet's Epicbox server. One word.
   ///
@@ -2509,12 +2503,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Server: {relay}'**
   String statusRelay(Object relay);
-
-  /// Tooltip sentence of the Epicbox status: this wallet is not connected to its Epicbox server (the relay that carries payments, a proper name) and keeps retrying.
-  ///
-  /// In en, this message translates to:
-  /// **'This wallet is not connected to its Epicbox server and keeps trying.'**
-  String get homeEpicboxOffline;
 
   /// Second sentence of the status line while the app connects to epicbox (the relay service that carries payments, a proper name).
   ///
@@ -2611,12 +2599,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Decline'**
   String get invoiceDecline;
-
-  /// In the PIN dialog after the user approves an invoice.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the PIN to pay this invoice.'**
-  String get invoicePinReason;
 
   /// Title of the dialog that confirms declining an invoice.
   ///
@@ -2957,7 +2939,7 @@ abstract class AppLocalizations {
   /// Caption above the wallet's full epicbox address on the Receive tab; a tap on the card copies the address.
   ///
   /// In en, this message translates to:
-  /// **'Epicbox address'**
+  /// **'Legacy Epicbox address'**
   String get receiveAddressLabel;
 
   /// Receive: caption of the wallet's public epic1 address (shown first, as a code) and of the row that holds it when the Epicbox address is shown instead.
@@ -2971,12 +2953,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'QR code of the epic1 address'**
   String get receiveEpic1QrLabel;
-
-  /// Shown under 'Epicbox offline' on the Receive tab, above a Retry button. epicbox is the relay service that carries payments (a proper name).
-  ///
-  /// In en, this message translates to:
-  /// **'Payments wait on the Epicbox server and arrive when the wallet connects again.'**
-  String get receiveEpicboxOfflineBody;
 
   /// One line at the top of the picture Share sends, above the QR code and the address. Epic Cash is the coin's name.
   ///
@@ -3551,7 +3527,7 @@ abstract class AppLocalizations {
   /// Warning before the recovery phrase is shown: what a screenshot, photo or other copy of the phrase means.
   ///
   /// In en, this message translates to:
-  /// **'Anyone who sees the words, or a photo of them, can take the coins.'**
+  /// **'These words open your wallet. Keep them private.'**
   String get backupCopyWarning;
 
   /// Heading of the consent card shown before the recovery phrase.
@@ -3587,7 +3563,7 @@ abstract class AppLocalizations {
   /// Warning above the recovery phrase. count is 12 or 24.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, other{Write these {count} words on paper, in order. They are the only way to restore this wallet.}}'**
+  /// **'{count, plural, other{Write these {count} words on paper, in order.}}'**
   String backupWriteDown(int count);
 
   /// Screen-reader label of one word of the recovery phrase. The word is always English; number is its position.
@@ -3605,7 +3581,7 @@ abstract class AppLocalizations {
   /// Text of the confirm dialog before the recovery phrase is copied.
   ///
   /// In en, this message translates to:
-  /// **'Anyone with these words can take the coins. Store the copy somewhere safe.'**
+  /// **'These words open your wallet. Keep the copy in a private place.'**
   String get backupCopyBody;
 
   /// Notice after the recovery phrase was copied: the clipboard is cleared after 60 seconds, and when the wallet locks.
@@ -3769,12 +3745,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again'**
   String get launchTryAgain;
-
-  /// Unlock screen notice when the wallet or its sealed PIN text is missing from the store. Nothing is deleted automatically.
-  ///
-  /// In en, this message translates to:
-  /// **'This wallet could not be read. Nothing was deleted. Restart the device and try again. If it still fails, remove the wallet with “Forgot PIN?” and restore it from its recovery phrase.'**
-  String get unlockStranded;
 
   /// Amount field error.
   ///
@@ -4829,7 +4799,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDeleteBody.
   ///
   /// In en, this message translates to:
-  /// **'This removes the wallet, its history and its PIN from this device. Only the recovery phrase can bring the coins back. Without it, they are lost for good.'**
+  /// **'This removes the wallet, its history and its PIN from this device. Its recovery phrase restores it.'**
   String get settingsDeleteBody;
 
   /// Checkbox in the delete dialog.
@@ -5534,12 +5504,6 @@ abstract class AppLocalizations {
   /// **'The recipient’s Epicbox server ({relay}) is not answering.'**
   String sendRelayDown(String relay);
 
-  /// Send, review: this wallet is not connected to its message relay yet; sending is still allowed.
-  ///
-  /// In en, this message translates to:
-  /// **'Not connected yet. You can still send.'**
-  String get sendListenerDown;
-
   /// Send, review: button that switches to paying with a payment file, keeping the amount and note.
   ///
   /// In en, this message translates to:
@@ -6107,7 +6071,7 @@ abstract class AppLocalizations {
   /// Text of the tour card for the Wallet tab; one or two short sentences. Names what the connection sheet lists: the node, the mailbox (the server that carries Epicmail or Epicbox; the word of Settings › Mailboxes) and Tor.
   ///
   /// In en, this message translates to:
-  /// **'The balance, with Send and Receive. The status at the top right shows the connection: tap it for the node, the mailbox and Tor. The latest payments are below.'**
+  /// **'The balance, with Send and Receive. The status at the top right shows the connection: tap it for the node, the mailboxes and Tor. The latest payments are below.'**
   String get tourPhoneWalletText;
 
   /// Title of the tour card for the Send tab (first-unlock tour). Short.
@@ -6229,12 +6193,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sent'**
   String get txStatusSent;
-
-  /// The PIN prompt's reason right before a send is posted. {amount} is the exact amount.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the PIN to send {amount}.'**
-  String sendPinReason(String amount);
 
   /// The PIN prompt's reason right before a payment file is made, which locks the coins. {amount} is the exact amount.
   ///
@@ -6883,6 +6841,12 @@ abstract class AppLocalizations {
   /// **'Epicbox'**
   String get netStatusEpicbox;
 
+  /// Settings row: the server of the Legacy Epicbox address. Never Epicmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy Epicbox'**
+  String get netStatusLegacyEpicbox;
+
   /// Status card row title: Tor on the phone.
   ///
   /// In en, this message translates to:
@@ -7012,7 +6976,7 @@ abstract class AppLocalizations {
   /// Epicbox picker sheet title.
   ///
   /// In en, this message translates to:
-  /// **'Epicbox'**
+  /// **'Legacy Epicbox servers'**
   String get serverEpicboxTitle;
 
   /// The typed node did not answer; {error} says why.
@@ -9764,7 +9728,7 @@ abstract class AppLocalizations {
   /// Title of the Epicbox panel and of its QR code on Receive.
   ///
   /// In en, this message translates to:
-  /// **'Epicbox address'**
+  /// **'Legacy Epicbox address'**
   String get deskRecvEpicboxAddress;
 
   /// Screen reader and tooltip label of the copy button next to the Epicbox address.
@@ -10248,7 +10212,7 @@ abstract class AppLocalizations {
   /// Title of the warning notice on Send when Epicbox receiving is off.
   ///
   /// In en, this message translates to:
-  /// **'Epicbox not connected'**
+  /// **'Epicbox is off'**
   String get deskSendEpicboxOff;
 
   /// Send page notice when Epicbox receiving is off. {method} is the Direct · File tab's own name, exactly as the tab shows it.
@@ -10641,35 +10605,11 @@ abstract class AppLocalizations {
   /// **'Send {amount} EPIC'**
   String deskSendConfirm(String amount);
 
-  /// Toast after the user switched the Epicbox server from the "server not answering" notice. {domain} is the new server's host name.
+  /// Toast after the user picked another Epicbox server. {domain} is the new server's host name.
   ///
   /// In en, this message translates to:
   /// **'Switched to {domain}'**
   String deskSendEpicboxSwitched(String domain);
-
-  /// Toast title when switching the Epicbox server failed; the reason follows as the toast text.
-  ///
-  /// In en, this message translates to:
-  /// **'Not switched'**
-  String get deskSendEpicboxNotSwitched;
-
-  /// Title of the warning notice on Send and Receive when the Epicbox server does not answer.
-  ///
-  /// In en, this message translates to:
-  /// **'Epicbox server not answering'**
-  String get deskSendEpicboxDownTitle;
-
-  /// Text of that notice when no other server is available.
-  ///
-  /// In en, this message translates to:
-  /// **'Payments wait until it is back.'**
-  String get deskSendEpicboxDownWait;
-
-  /// Text of that notice when another server is healthy. {domain} is its host name.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch to {domain}?'**
-  String deskSendEpicboxSwitchTo(String domain);
 
   /// Button next to a file name: open the folder that holds the file in the system's file manager.
   ///
@@ -12276,7 +12216,7 @@ abstract class AppLocalizations {
   /// Text under the balance of an empty wallet while epic1 is off (Settings › Transactions): the legacy Epicbox address is the one to share.
   ///
   /// In en, this message translates to:
-  /// **'Share the Epicbox address to receive the first EPIC.'**
+  /// **'Share the address to receive the first EPIC.'**
   String get deskOvEmptyHint;
 
   /// Small grey text after the dollar value of the whole balance on Overview. Starts with two spaces.
@@ -13935,13 +13875,7 @@ abstract class AppLocalizations {
   /// **'Waits until Tor is connected.'**
   String get deskRailWaitsForTor;
 
-  /// Line in the sidebar Epicbox hover card when the Epicbox server does not answer: incoming payments are held until it is back.
-  ///
-  /// In en, this message translates to:
-  /// **'Payments wait on the Epicbox server.'**
-  String get deskRailPaymentsWait;
-
-  /// Button in the status bar's Epicbox popover: opens that service's receiving settings. {name} is the row's product name, Epicmail or Epicbox; keep it as it is.
+  /// Button in the status bar's Epicbox popover: opens that service's receiving settings. {name} is the row's name, Epicbox or Mailboxes; keep it as it is.
   ///
   /// In en, this message translates to:
   /// **'Open {name}'**
@@ -14760,7 +14694,7 @@ abstract class AppLocalizations {
   /// Detail of the Epicbox status line when the server does not answer. {host} is the Epicbox server.
   ///
   /// In en, this message translates to:
-  /// **'{host}. Payments wait on the Epicbox server.'**
+  /// **'{host}. The wallet keeps trying.'**
   String deskKitMethodEpicboxDown(String host);
 
   /// Detail of the HTTP status line when HTTP is off: how HTTP payments work.
@@ -17069,13 +17003,13 @@ abstract class AppLocalizations {
   /// Settings > Receiving: row title, picker label and screen reader name for the Epicbox server.
   ///
   /// In en, this message translates to:
-  /// **'Epicbox server'**
+  /// **'Legacy Epicbox server'**
   String get deskSetRecvEpicboxServer;
 
-  /// Settings > Receiving: hint under the Epicbox server row.
+  /// The (i) text of the Legacy Epicbox servers in Settings: the server is part of the address, and it changes only when the user picks another.
   ///
   /// In en, this message translates to:
-  /// **'Which server holds payments for this address. Both wallets can use different servers.'**
+  /// **'The server in use is part of your Legacy Epicbox address. Only you change it.'**
   String get deskSetRecvEpicboxServerHint;
 
   /// Settings > Receiving: shown while the Epicbox server is switched.
@@ -17765,7 +17699,7 @@ abstract class AppLocalizations {
   /// Label of the Epicbox server field on the setup's Epicbox step.
   ///
   /// In en, this message translates to:
-  /// **'Epicbox server'**
+  /// **'Legacy Epicbox server'**
   String get deskSetupEpicboxServer;
 
   /// Note under the Node section of the setup's summary when the local node is chosen and a public node is used while it syncs.
@@ -18626,12 +18560,6 @@ abstract class AppLocalizations {
   /// **'{n, plural, one{{n} detail replaced, the rest kept.} other{{n} details replaced, the rest kept.}}'**
   String deskHistImportedReplaced(int n);
 
-  /// Send, review: the recipient's relay (the part of the address after @) is not one the app knows from its public list or the user's servers, so the address may be mistyped. A warning; sending is still allowed. {relay} is its host name.
-  ///
-  /// In en, this message translates to:
-  /// **'{relay} is not a known Epicbox server. Check the address before sending.'**
-  String sendRelayUnknown(String relay);
-
   /// A payment could not be handed to the recipient's relay: it did not answer (a failed Send again). {relay} is the relay's host name, as in the address.
   ///
   /// In en, this message translates to:
@@ -18655,18 +18583,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{relay} did not answer.'**
   String deskErrRelayNoAnswer(String relay);
-
-  /// Send review: title of the warning that the recipient's Epicbox server is not one the app knows.
-  ///
-  /// In en, this message translates to:
-  /// **'Unknown Epicbox server'**
-  String get deskSendRelayUnknownTitle;
-
-  /// Send review: the recipient's Epicbox server (the part of the address after @) is not in the app's public list or among the user's servers, so the address may be mistyped. A warning; sending is still allowed. {relay} is its host name.
-  ///
-  /// In en, this message translates to:
-  /// **'{relay} is not a known Epicbox server. Check the address; sending is still allowed.'**
-  String deskSendRelayUnknownText(String relay);
 
   /// Transaction detail, 'what is happening now' for a payment that was not delivered, naming the relay that did not answer. {relay} is its host name, as in the address.
   ///
@@ -19091,8 +19007,26 @@ abstract class AppLocalizations {
   /// Label of the one field at the top of the Epicbox sheet.
   ///
   /// In en, this message translates to:
-  /// **'Epicbox server'**
+  /// **'Legacy Epicbox server'**
   String get slRelayField;
+
+  /// Under the Legacy Epicbox server choice when a wallet is restored from its phrase, and over its list. An address is <key>@<server>.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the server your old address ends with to keep that address.'**
+  String get slRestoreHint;
+
+  /// Importing a history backup: the Epicbox server the file brings, named before it is used.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy Epicbox server: {server}'**
+  String backupServerLine(String server);
+
+  /// Title of the notice before a history backup file’s settings are used, when they bring another Epicbox server; backupServerLine is its text.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings from this file'**
+  String get backupServerTitle;
 
   /// Placeholder of the Node and Epicbox list field while it is empty: the field filters the list and adds an address that is not listed. The server in use is never shown in it.
   ///
@@ -19109,7 +19043,7 @@ abstract class AppLocalizations {
   /// Neutral line shown where the user chooses another Epicbox server, and in the confirm before a switch: switching gives a new address. Conditional, not a warning; nothing has changed yet.
   ///
   /// In en, this message translates to:
-  /// **'Switching gives you a new Epicbox address.'**
+  /// **'Switching changes the Legacy Epicbox address.'**
   String get slSwitchBody;
 
   /// Button that confirms the Epicbox switch, and the action beside the Added foot line of the Node and Epicbox lists. Short.
@@ -19187,7 +19121,7 @@ abstract class AppLocalizations {
   /// Neutral secondary-text line under the Epicbox list/field, where the user chooses another server: switching gives a new address. Never a warning; the after-switch notices say Share the new one.
   ///
   /// In en, this message translates to:
-  /// **'Switching gives you a new Epicbox address.'**
+  /// **'Switching changes the Legacy Epicbox address.'**
   String get slRelayWarning;
 
   /// Under the field when Add is tapped on text that is no server address. "host" and "host:port" are literal forms; keep them as they are.
@@ -20675,7 +20609,7 @@ abstract class AppLocalizations {
   /// Title of the dialog (desktop) or sheet (phone) when a contact with a proven domain asks to move to another Epicbox relay.
   ///
   /// In en, this message translates to:
-  /// **'{name} moved to a new Epicbox server'**
+  /// **'{name} moved to a new mailbox'**
   String relayMoveTitle(String name);
 
   /// Body of that dialog or sheet.
@@ -20683,12 +20617,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} asks for payments to go through {relay} from now on. Refusing changes nothing, and {name} is not told.'**
   String relayMoveBody(String name, String relay);
-
-  /// Extra line of that dialog or sheet, shown when the relay is not in the user's Epicbox server list. Accept appends it; the server in use does not change.
-  ///
-  /// In en, this message translates to:
-  /// **'Accept also adds {relay} to the Epicbox server list.'**
-  String relayMoveAddsServer(String relay);
 
   /// Button: follow the contact to its new relay.
   ///
@@ -20729,7 +20657,7 @@ abstract class AppLocalizations {
   /// Notice on the contact page (cases file C-05).
   ///
   /// In en, this message translates to:
-  /// **'{name}’s Epicbox server is not answering'**
+  /// **'{name}’s mailbox is not answering'**
   String contactRelayDownTitle(String name);
 
   /// Notice body.
@@ -22007,7 +21935,7 @@ abstract class AppLocalizations {
   /// Transaction detail timeline: step 1 of a payment through the contact's mailbox.
   ///
   /// In en, this message translates to:
-  /// **'Sent through {name}’s Epicbox server'**
+  /// **'Sent through {name}’s mailbox'**
   String txStepSentMailbox(String name);
 
   /// Transaction detail timeline: step 2, the contact's answer.
@@ -22019,7 +21947,7 @@ abstract class AppLocalizations {
   /// Transaction detail timeline: the detail of step 2 while the answer is awaited.
   ///
   /// In en, this message translates to:
-  /// **'Checking {name}’s Epicbox server'**
+  /// **'Checking {name}’s mailbox'**
   String txStepCollecting(String name);
 
   /// Activity row and detail status of a payment through a paired contact's mailbox, waiting for the contact to sign.
@@ -22220,7 +22148,7 @@ abstract class AppLocalizations {
   /// **'The older app received through {old}.'**
   String deskOnbImportRelayLead(String old);
 
-  /// First option (preselected): keep the old server for this wallet.
+  /// First option at Import › Done (preselected, the only wallet here): keep the old server. Also the button of the question deskSlMovesAll that keeps the server in use.
   ///
   /// In en, this message translates to:
   /// **'Keep {old}'**
@@ -22232,7 +22160,7 @@ abstract class AppLocalizations {
   /// **'Same address; the server joins the Epicbox list.'**
   String get deskOnbImportRelayKeepHint;
 
-  /// Second option: the app's Epicbox server; {current} is its host.
+  /// Second option at Import › Done: the app's Epicbox server; {current} is its host. Also the button of the question deskSlMovesAll that moves all wallets to {current}.
   ///
   /// In en, this message translates to:
   /// **'Use {current}'**
@@ -22241,7 +22169,7 @@ abstract class AppLocalizations {
   /// Hint under Use the app's server.
   ///
   /// In en, this message translates to:
-  /// **'New address: payments to the old one do not arrive.'**
+  /// **'The wallet gets a new address.'**
   String get deskOnbImportRelayAppHint;
 
   /// Done-step line per wallet that kept its old password.
@@ -22675,18 +22603,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Blocked'**
   String get deskEpicboxBlockedWord;
-
-  /// Epicbox state line detail, rail tooltip line and notice text when the network blocks the relay. {host} is the relay's host name. Short, two lines at most; never names a provider.
-  ///
-  /// In en, this message translates to:
-  /// **'This network blocks {host}. Try another server or a private DNS.'**
-  String deskEpicboxBlockedShort(String host);
-
-  /// Button of the blocked-relay notice: one tap moves the wallet to another Epicbox server, no confirmation. {host} is that server's host name.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch to {host}'**
-  String deskEpicboxBlockedSwitch(String host);
 
   /// Small link at the bottom of the sidebar: opens Settings › Help.
   ///
@@ -23480,10 +23396,10 @@ abstract class AppLocalizations {
   /// **'This wallet sends the payment straight to the recipient’s wallet, over the internet. The coins are locked.'**
   String get handshakeLink1NoTor;
 
-  /// tourPhoneWalletText in the build without Tor: the connection sheet lists the node and the mailbox.
+  /// tourPhoneWalletText in the build without Tor: the connection sheet lists the node and the mailboxes.
   ///
   /// In en, this message translates to:
-  /// **'The balance, with Send and Receive. The status at the top right shows the connection: tap it for the node and the mailbox. The latest payments are below.'**
+  /// **'The balance, with Send and Receive. The status at the top right shows the connection: tap it for the node and the mailboxes. The latest payments are below.'**
   String get tourPhoneWalletTextNoTor;
 
   /// Settings › Transactions › Link · HTTP info hint in the build without Tor (no 'off while Tor is on').
@@ -24470,12 +24386,6 @@ abstract class AppLocalizations {
   /// **'All payments'**
   String get contactPaymentsAll;
 
-  /// Receive: the Epicbox line while the server does not answer; server is its host name.
-  ///
-  /// In en, this message translates to:
-  /// **'Not connected · {server}'**
-  String receiveEpicboxNotConnected(String server);
-
   /// Restore: the line under the word chips when 12 or 24 known words are typed; count is 12 or 24.
   ///
   /// In en, this message translates to:
@@ -24655,12 +24565,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{file} was edited at the same time; its value for {key} is kept.'**
   String settingsFileConflict(String file, String key);
-
-  /// Notice when the app had to write the settings file while it could not be read: the broken file was kept under a new name and a good one written. {backup} is that name (for example settings.toml.bad-20261029-141500), {file} the file name.
-  ///
-  /// In en, this message translates to:
-  /// **'{file} had errors. It was saved as {backup} and written again.'**
-  String settingsFileBrokenSaved(String file, String backup);
 
   /// Notice when the settings file was deleted while the app ran: it was written again from the settings in use. {file} is the file name.
   ///
@@ -24971,7 +24875,7 @@ abstract class AppLocalizations {
   /// Mode mark popover line for Node only.
   ///
   /// In en, this message translates to:
-  /// **'Only the node in use. Epicbox, Link, updates and price are off.'**
+  /// **'Only the node in use. Mailboxes, Epicbox, Link, updates and price are off.'**
   String get netMarkLineNodeOnly;
 
   /// Mode mark popover line for Kill switch.
@@ -25037,13 +24941,13 @@ abstract class AppLocalizations {
   /// Receive › Epicbox: title of the notice while the mode turns Epicbox off.
   ///
   /// In en, this message translates to:
-  /// **'Epicbox is off in {mode}.'**
+  /// **'Mailboxes and Epicbox are off in {mode}.'**
   String receiveEpicboxOffMode(String mode);
 
   /// Receive › Epicbox: body of that notice.
   ///
   /// In en, this message translates to:
-  /// **'Payments to this address wait on the Epicbox server and arrive when you leave {mode}.'**
+  /// **'Payments to this address wait on the server and arrive when you leave {mode}.'**
   String receiveEpicboxOffModeBody(String mode);
 
   /// Receive › Link: notice while the mode turns Link off.
@@ -25385,7 +25289,7 @@ abstract class AppLocalizations {
   /// Unlock error when the Android Keystore lost the key that seals the PIN key. Forgot PIN must match the pinForgot button text.
   ///
   /// In en, this message translates to:
-  /// **'The PIN can no longer open this wallet. Tap Forgot PIN and restore it from the recovery phrase, plus the passphrase if one was set. The coins stay on the chain.'**
+  /// **'This wallet now opens with its recovery phrase. Tap Forgot PIN and restore it, with the passphrase if one was set.'**
   String get errorPinKeyLost;
 
   /// Unlock error when the Android Keystore refused to release the key that seals the PIN key (for example the phone counts as locked). The wallet is intact; Forgot PIN is hidden while this shows.
@@ -25544,12 +25448,6 @@ abstract class AppLocalizations {
   /// **'Use passphrase instead'**
   String get passphraseUsePassphraseInstead;
 
-  /// invoicePinReason for a wallet that opens with a passphrase instead of the PIN.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the passphrase to pay this invoice.'**
-  String get invoicePassphraseReason;
-
   /// restoreReplacePinReason for a wallet that opens with a passphrase instead of the PIN.
   ///
   /// In en, this message translates to:
@@ -25579,12 +25477,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter the passphrase to delete this wallet.'**
   String get settingsDeletePassphraseReason;
-
-  /// sendPinReason for a wallet that opens with a passphrase instead of the PIN.
-  ///
-  /// In en, this message translates to:
-  /// **'Enter the passphrase to send {amount}.'**
-  String sendPassphraseReason(String amount);
 
   /// sendFilePinReason for a wallet that opens with a passphrase instead of the PIN.
   ///
@@ -25778,30 +25670,6 @@ abstract class AppLocalizations {
   /// **'Open'**
   String get payOpen;
 
-  /// Level 1 Receive: badge on the address after the Epicbox server moved.
-  ///
-  /// In en, this message translates to:
-  /// **'New today'**
-  String get payNewToday;
-
-  /// Level 1 Receive: address label after the Epicbox server moved.
-  ///
-  /// In en, this message translates to:
-  /// **'New address'**
-  String get payNewAddress;
-
-  /// Level 1 Receive: the server now in use.
-  ///
-  /// In en, this message translates to:
-  /// **'Epicbox server: {name}.'**
-  String payServerLine(String name);
-
-  /// Level 1 Receive: after the server moved; does not promise the old address still works.
-  ///
-  /// In en, this message translates to:
-  /// **'Anyone with the old address needs the new one.'**
-  String get payOldAddressLine;
-
   /// Level 1 payment details: when the payment started.
   ///
   /// In en, this message translates to:
@@ -25849,48 +25717,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not reachable · keeps trying'**
   String get statusBoxNotReachable;
-
-  /// Epicbox sheet: another Epicbox server, by name, answers and can take over.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} is ready'**
-  String statusOfferReady(String name);
-
-  /// Epicbox sheet: what switching servers does. Never promise that payments to the old address still arrive.
-  ///
-  /// In en, this message translates to:
-  /// **'Switching gives this wallet a new address on {name}. Anyone with the old address needs the new one.'**
-  String statusOfferBody(String name);
-
-  /// Button: move the wallet to the named Epicbox server.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch to {name}'**
-  String statusSwitchTo(String name);
-
-  /// Button: stay on the current Epicbox server for now.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep waiting'**
-  String get statusKeepWaiting;
-
-  /// Compact warning notice title: the wallet's Epicbox server does not answer (after the connection grace). statusRelayDownShort follows.
-  ///
-  /// In en, this message translates to:
-  /// **'The Epicbox server is not reachable.'**
-  String get statusRelayDownTitle;
-
-  /// Line under statusRelayDownTitle: {name} is another Epicbox server ready to take over; moving to it changes the wallet's address. A Switch button follows.
-  ///
-  /// In en, this message translates to:
-  /// **'{name} can take over; this wallet’s address changes with it.'**
-  String statusRelayDownShort(String name);
-
-  /// Button on the Epicbox notice: move the wallet to the server the notice names.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch'**
-  String get statusSwitch;
 
   /// Success notice after the Epicbox server switch.
   ///
@@ -26011,12 +25837,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'If an amount looks wrong, the wallet reads the chain again.'**
   String get deskStatusRecheckHint;
-
-  /// Level-1 Network and Epicbox status sheets: button that opens the other servers of the list; one tap moves to the picked one.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch server'**
-  String get statusSwitchServer;
 
   /// Notice at start (phone and desktop), after unlock, once: the previous session froze (Android ANR). Offers to send that session's log in a problem report.
   ///
@@ -26723,7 +26543,7 @@ abstract class AppLocalizations {
   /// Topic 2. Paired payments still run over Epicbox: server suggestion and acceptance.
   ///
   /// In en, this message translates to:
-  /// **'Paired payments still run over Epicbox. Pairing suggests an Epicbox server; the wallet accepts it only if it is already in the server list, and asks otherwise. To the server, a paired payment is an encrypted message like any other.'**
+  /// **'Paired payments go through mailboxes. Pairing suggests a server; the wallet accepts it only if it is already in the server list, and asks otherwise. To the server, a paired payment is an encrypted message like any other.'**
   String get helpPairRouteP2;
 
   /// Topic 2. Separate keys, address never shown, who can send an invoice. {paired} is sendRoutePaired.
@@ -27347,7 +27167,7 @@ abstract class AppLocalizations {
   /// Settings row “Epicbox”: its one-line explanation (behind ⓘ on the page, searched and shown under search results).
   ///
   /// In en, this message translates to:
-  /// **'Pay and get paid through an Epicbox server. Most payments go this way. All wallets.'**
+  /// **'Pay and get paid with legacy Epicbox addresses, through an Epicbox server.'**
   String get deskSetRowEpicboxHint;
 
   /// Settings search: other words that find the “Epicbox” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown.
@@ -28739,19 +28559,19 @@ abstract class AppLocalizations {
   /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): the Normal mode in one or two sentences (builds with Tor).
   ///
   /// In en, this message translates to:
-  /// **'Connects directly to the node, Epicbox and the services you use. With Tor on, payments go through Tor.'**
+  /// **'Connects directly to the node, mailboxes, Epicbox and the services you use. With Tor on, payments go through Tor.'**
   String get netModesDescStandard;
 
   /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): the Node only mode in one or two sentences.
   ///
   /// In en, this message translates to:
-  /// **'Only the node in use connects, over Tor while Tor is on. Epicbox, Link, linked devices, price and update checks are off.'**
+  /// **'Only the node in use connects, over Tor while Tor is on. Mailboxes, Epicbox, Link, linked devices, price and update checks are off.'**
   String get netModesDescNodeOnly;
 
   /// The network-modes picture and the ⓘ of Connection mode in the build without Tor: the Node only mode (no Tor).
   ///
   /// In en, this message translates to:
-  /// **'Only the node in use connects. Epicbox, Link, linked devices, price and update checks are off.'**
+  /// **'Only the node in use connects. Mailboxes, Epicbox, Link, linked devices, price and update checks are off.'**
   String get netModesDescNodeOnlyNoTor;
 
   /// The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): the Kill switch mode in one or two sentences.
@@ -30269,7 +30089,7 @@ abstract class AppLocalizations {
   /// Line under the recovery phrase row in This wallet.
   ///
   /// In en, this message translates to:
-  /// **'The only way to get this wallet back'**
+  /// **'Opens this wallet on any device'**
   String get phoneSettingsPhraseLine;
 
   /// Value on the recovery phrase row when the phrase is backed up. A check icon is drawn before it.
@@ -30371,7 +30191,7 @@ abstract class AppLocalizations {
   /// Help sheet of Security, second paragraph.
   ///
   /// In en, this message translates to:
-  /// **'The recovery phrase is the only way to get the wallet back on another device.'**
+  /// **'The recovery phrase opens the wallet on another device.'**
   String get phoneSettingsSecurityHelp2;
 
   /// Help sheet of Security, third paragraph.
@@ -30419,7 +30239,7 @@ abstract class AppLocalizations {
   /// Help sheet of Payments, second paragraph.
   ///
   /// In en, this message translates to:
-  /// **'Epicbox needs both devices online. In person and With a file work without a server.'**
+  /// **'The Epicbox server holds a payment until the recipient’s wallet comes online. In person and With a file work without a server.'**
   String get phoneSettingsPaymentsHelp2;
 
   /// Help sheet of Payments, third paragraph.
@@ -31235,14 +31055,8 @@ abstract class AppLocalizations {
   /// Body of the Forgot PIN sheet on the unlock screen.
   ///
   /// In en, this message translates to:
-  /// **'The PIN cannot be recovered. You can delete this wallet from this device and restore it from its recovery phrase. Without the phrase, its coins are lost for good.'**
+  /// **'Delete this wallet from this device, then restore it from its recovery phrase.'**
   String get phoneUnlockResetBody;
-
-  /// Text under the Welcome title on the first screen.
-  ///
-  /// In en, this message translates to:
-  /// **'No sign-up. The keys stay on this device.'**
-  String get phoneWelcomeBody;
 
   /// Line under the Tor only switch on the first screen.
   ///
@@ -31265,7 +31079,7 @@ abstract class AppLocalizations {
   /// Second line of the PIN help sheet.
   ///
   /// In en, this message translates to:
-  /// **'The PIN cannot be recovered. Keep the recovery phrase safe: with it you can restore the wallet and choose a new PIN.'**
+  /// **'With the recovery phrase you can restore the wallet and choose a new PIN.'**
   String get phoneStartPinHelpLost;
 
   /// Title of the help sheet on the Restore screen.
@@ -32096,12 +31910,6 @@ abstract class AppLocalizations {
   /// **'Want a quick tour of the wallet?'**
   String get phoneTourOffer;
 
-  /// Button on the tour offer toast: starts the tour. One or two words.
-  ///
-  /// In en, this message translates to:
-  /// **'Start tour'**
-  String get phoneTourOfferShow;
-
   /// A step of the finished in-person payment: the other phone read this phone's code.
   ///
   /// In en, this message translates to:
@@ -32189,7 +31997,7 @@ abstract class AppLocalizations {
   /// Line under the Normal connection mode.
   ///
   /// In en, this message translates to:
-  /// **'Connects directly to the node, Epicbox and other services'**
+  /// **'Connects directly to the node, mailboxes, Epicbox and other services'**
   String get phoneSettingsModeNormalLine;
 
   /// Line under the Tor only connection mode.
@@ -32201,7 +32009,7 @@ abstract class AppLocalizations {
   /// Line under the Node only connection mode.
   ///
   /// In en, this message translates to:
-  /// **'Only the node connects. Epicbox, links and price checks are off.'**
+  /// **'Only the node connects. Mailboxes, Epicbox, links and price checks are off.'**
   String get phoneSettingsModeNodeLine;
 
   /// Line under the Kill switch connection mode.
@@ -32287,12 +32095,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Epicbox address'**
   String get phoneSendRouteEpicbox;
-
-  /// The PIN sheet's line before a send; {amount} is the exact amount, {name} the person paid.
-  ///
-  /// In en, this message translates to:
-  /// **'To send {amount} to {name}'**
-  String phoneSendPinReason(String amount, String name);
 
   /// Label of the note row on the Send review sheet.
   ///
@@ -32731,18 +32533,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Left empty, the contact sees {label}.'**
   String phonePairSeenAsEmptyShows(String label);
-
-  /// Home slot card while the recovery phrase is not backed up: what is at risk, in two short sentences. Shown beside a shield icon, two lines at most.
-  ///
-  /// In en, this message translates to:
-  /// **'The recovery phrase is not backed up. Without it, a lost device means a lost wallet.'**
-  String get phoneBackupReminderText;
-
-  /// Gold link under the text of the recovery phrase reminder card on Home: opens the back-up. Two or three words.
-  ///
-  /// In en, this message translates to:
-  /// **'Back up now'**
-  String get phoneBackupReminderAction;
 
   /// Balance sheet: first row, the amount that can be spent now (the figure on Home).
   ///
@@ -33479,7 +33269,7 @@ abstract class AppLocalizations {
   /// Mailboxes help, paragraph 2.
   ///
   /// In en, this message translates to:
-  /// **'The wallet reads every mailbox in the list. Two wallets need one mailbox in common to reach each other.'**
+  /// **'The wallet picks from this list by itself. Two wallets need one mailbox in common to reach each other.'**
   String get deskMbHelp2;
 
   /// Mailboxes help, paragraph 3.
@@ -33608,11 +33398,11 @@ abstract class AppLocalizations {
   /// **'A payment from {who} was refused: too many payments from this sender are waiting for the sender. It can be sent again once some of them complete.'**
   String deskInvNoticePaymentRefusedSenderFrom(String who);
 
-  /// Foot line of the Mailboxes list, phone sheet and desktop Settings: how many mailboxes the list holds, of the most it may hold. {limit} is that maximum (16), so the noun follows it.
+  /// Foot line of the Mailboxes list, phone sheet and desktop Settings: how many mailboxes the list shows.
   ///
   /// In en, this message translates to:
-  /// **'{n} of {limit} mailboxes'**
-  String deskMbCount(int n, int limit);
+  /// **'{n, plural, =1{1 mailbox} other{{n} mailboxes}}'**
+  String deskMbCount(int n);
 
   /// Text of the result card when the response file belongs to a payment this wallet already finalized and posted earlier; shown under the title deskTfAlreadyPosted instead of deskFinPostedText.
   ///
@@ -34037,13 +33827,13 @@ abstract class AppLocalizations {
   /// Body of the warning when the Ask for PIN on payments switch is turned off.
   ///
   /// In en, this message translates to:
-  /// **'Anyone holding this device while the wallet is unlocked can send your EPIC. Unlocking still asks for the PIN.'**
+  /// **'Payments go out without the PIN. Unlocking still asks for it.'**
   String get phoneSettingsPayOffBody;
 
   /// The same body when the wallet uses a passphrase.
   ///
   /// In en, this message translates to:
-  /// **'Anyone holding this device while the wallet is unlocked can send your EPIC. Unlocking still asks for the passphrase.'**
+  /// **'Payments go out without the passphrase. Unlocking still asks for it.'**
   String get phoneSettingsPayOffBodyPassphrase;
 
   /// Cancel button of the warning: the switch stays on.
@@ -34220,16 +34010,16 @@ abstract class AppLocalizations {
   /// **'It unlocks this wallet on this device.'**
   String get phoneLinkSetupPinNote;
 
-  /// Android notification title while the app stays running in the background after an Epicbox send, until the recipient's wallet answers and the payment is finished.
+  /// Android notification title while the app stays running in the background after an Epicbox send, until the recipient's wallet answers and the payment is finished. Android shows a notification for as long as an app works in the background, so the words say what the wallet is doing there, not that a payment was sent.
   ///
   /// In en, this message translates to:
-  /// **'Waiting for payment answer'**
+  /// **'Finishing a payment'**
   String get sendWaitNotificationTitle;
 
-  /// Body of the sendWaitNotificationTitle notification.
+  /// Body of the sendWaitNotificationTitle notification: the wallet is the subject. The closed notification shows about 40 characters, so the reason comes first. The hold is capped at the send-wait deadline, so the text makes no promise about how long it lasts.
   ///
   /// In en, this message translates to:
-  /// **'Your payment finishes when the recipient\'s wallet answers.'**
+  /// **'Waiting for the recipient\'s wallet to answer.'**
   String get sendWaitNotificationText;
 
   /// Name of the Android notification channel for the sendWaitNotificationTitle notification, shown in the system's notification settings.
@@ -34250,7 +34040,7 @@ abstract class AppLocalizations {
   /// **'Checks for incoming payments for up to 15 minutes.'**
   String get receiveWatchNotificationText;
 
-  /// Button on the background notification (waiting for a payment or a payment answer) that ends it and lets the app stop running in the background.
+  /// Button on the background notification (waiting for a payment or finishing one) that ends it and lets the app stop running in the background.
   ///
   /// In en, this message translates to:
   /// **'Stop'**
@@ -34597,6 +34387,480 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'If you do not recover them, the coins come back to the balance when the payment expires.'**
   String get deskCoCoinsBackAtExpiry;
+
+  /// Headline of the full-screen moment when the wallet's first payment arrives; the amount stands under it. Also read out by screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment received'**
+  String get firstPaymentReceived;
+
+  /// No description provided for @paymentSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment sent'**
+  String get paymentSent;
+
+  /// amount: "5 EPIC" under "Approve payment", or just "EPIC" under the figure of "Payment sent".
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} to {name}'**
+  String paymentAmountTo(String amount, String name);
+
+  /// No description provided for @paymentApproveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve payment'**
+  String get paymentApproveTitle;
+
+  /// No description provided for @settingsPaymentAnimations.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment animations'**
+  String get settingsPaymentAnimations;
+
+  /// No description provided for @settingsPaymentSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get settingsPaymentSound;
+
+  /// No description provided for @settingsPaymentHaptics.
+  ///
+  /// In en, this message translates to:
+  /// **'Haptics'**
+  String get settingsPaymentHaptics;
+
+  /// Title of the system's screen lock check (Android).
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm it’s you'**
+  String get screenLockTitle;
+
+  /// Notice: the phone's screen lock check could not run.
+  ///
+  /// In en, this message translates to:
+  /// **'The screen lock did not answer. Try again.'**
+  String get screenLockFailed;
+
+  /// What the system's screen lock check is for.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the recovery phrase'**
+  String get screenLockShowPhrase;
+
+  /// What the system's screen lock check is for.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this wallet'**
+  String get screenLockDelete;
+
+  /// Title, row and button: the wallet has no PIN yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a PIN'**
+  String get setPinTitle;
+
+  /// Title: a new PIN in place of a forgotten one.
+  ///
+  /// In en, this message translates to:
+  /// **'New PIN'**
+  String get setPinNewTitle;
+
+  /// Under "Set a PIN".
+  ///
+  /// In en, this message translates to:
+  /// **'Six digits to open your wallet and approve payments on this phone.'**
+  String get setPinHint;
+
+  /// Offer after a PIN was set, where the kind of biometrics has no name.
+  ///
+  /// In en, this message translates to:
+  /// **'Use biometrics next time'**
+  String get setPinBiometrics;
+
+  /// Offer after a PIN was set; name is Face ID or Touch ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {name} next time'**
+  String setPinBiometricsNamed(String name);
+
+  /// Title: the wallet on this phone opens with its recovery phrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this wallet'**
+  String get unlockRestoreTitle;
+
+  /// Under "Restore this wallet".
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the recovery phrase to open it on this phone.'**
+  String get unlockRestoreBody;
+
+  /// Error: the typed recovery phrase belongs to another wallet than the one on this phone.
+  ///
+  /// In en, this message translates to:
+  /// **'These words are from another wallet. Enter the recovery phrase of the wallet on this phone.'**
+  String get restorePhraseOther;
+
+  /// Title of the first screen: the app's kind. Not translated.
+  ///
+  /// In en, this message translates to:
+  /// **'Epic Wallet'**
+  String get welcomeName;
+
+  /// Under the title of the first screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Private digital cash.'**
+  String get welcomeLine;
+
+  /// The first screen's button; makes the wallet at once.
+  ///
+  /// In en, this message translates to:
+  /// **'Create my wallet'**
+  String get welcomeCreate;
+
+  /// While the wallet is made.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating your wallet'**
+  String get welcomeCreating;
+
+  /// First receive page, right after the wallet was made.
+  ///
+  /// In en, this message translates to:
+  /// **'Your wallet is ready'**
+  String get firstReceiveTitle;
+
+  /// First receive page, under the title.
+  ///
+  /// In en, this message translates to:
+  /// **'Let’s receive your first payment.'**
+  String get firstReceiveBody;
+
+  /// First receive page, under the QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask the sender to scan this code.'**
+  String get firstReceiveHint;
+
+  /// First receive page: nothing has arrived yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the payment'**
+  String get firstReceiveWaiting;
+
+  /// First receive page: a payment is being received.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment coming in'**
+  String get firstReceiveComing;
+
+  /// First receive page: leave it for Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to wallet'**
+  String get firstReceiveGo;
+
+  /// Under Home's balance while it includes coins that are confirming.
+  ///
+  /// In en, this message translates to:
+  /// **'Received. Confirming {count} of {target}.'**
+  String homeReceivedConfirming(String count, String target);
+
+  /// Home card and sheet: what is left to set up, the recovery phrase and the PIN.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish setting up'**
+  String get setupTitle;
+
+  /// Home card: how many of the steps are done.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish setting up, {done} of {total}'**
+  String setupProgress(String done, String total);
+
+  /// Row in Finish setting up.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your recovery phrase'**
+  String get setupPhrase;
+
+  /// Under "Save your recovery phrase".
+  ///
+  /// In en, this message translates to:
+  /// **'24 words that open your wallet on any phone.'**
+  String get setupPhraseLine;
+
+  /// Refusal under the mailbox field: the typed server runs no Epicmail, so it is no mailbox.
+  ///
+  /// In en, this message translates to:
+  /// **'This server does not run Epicmail.'**
+  String get deskMbNotEpicmail;
+
+  /// Stands in for the mailbox rows when the typed filter matches none.
+  ///
+  /// In en, this message translates to:
+  /// **'No mailbox matches.'**
+  String get deskMbNoMatch;
+
+  /// Question before the Epicbox server changes while other wallets are on this computer (the server is shared); buttons deskOnbImportRelayApp and deskOnbImportRelayKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'All wallets on this computer will use {server}.'**
+  String deskSlMovesAll(String server);
+
+  /// Title of the sheet or dialog that asks to approve a website's sign-in request.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to this site?'**
+  String get deskSignInTitle;
+
+  /// Under the site's name in the sign-in sheet: what the site asks for.
+  ///
+  /// In en, this message translates to:
+  /// **'Asks to sign in'**
+  String get deskSignInAsks;
+
+  /// Under the site's name when the site shares its account with another site. {primary} is that site's name, e.g. epicdex.example.
+  ///
+  /// In en, this message translates to:
+  /// **'Same account as {primary}'**
+  String deskSignInSameAccount(String primary);
+
+  /// Sign-in sheet: what the site gets when the user signs in.
+  ///
+  /// In en, this message translates to:
+  /// **'The site receives the site key below. It does not see the balance or any payment.'**
+  String get deskSignInLead;
+
+  /// Label of the row with the key a site sees for this wallet (shown shortened).
+  ///
+  /// In en, this message translates to:
+  /// **'Site key'**
+  String get deskSignInSiteKey;
+
+  /// Under the Site key row: the key is used for this one site.
+  ///
+  /// In en, this message translates to:
+  /// **'Made for this site only'**
+  String get deskSignInKeyThisSite;
+
+  /// Under the Site key row when the site shares the account of another site. {primary} is that site's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Made for {primary}'**
+  String deskSignInKeyFor(String primary);
+
+  /// Sign-in sheet, shown when the request came from a scanned QR code. {site} is the site's name. One short neutral line, no warning words.
+  ///
+  /// In en, this message translates to:
+  /// **'Check that the site open in the browser is {site}.'**
+  String deskSignInFromQr(String site);
+
+  /// Small note in the sign-in sheet when the site runs on this computer for testing.
+  ///
+  /// In en, this message translates to:
+  /// **'Local test site'**
+  String get deskSignInLocalDev;
+
+  /// Sign-in sheet while the request is checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the request…'**
+  String get deskSignInChecking;
+
+  /// Button that approves the sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get deskSignInAction;
+
+  /// Sign-in sheet while the answer is sent to the site.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in…'**
+  String get deskSignInSending;
+
+  /// Button under a sign-in that failed: checks the request again.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get deskSignInTryAgain;
+
+  /// Title of the short message after a sign-in; the site's name follows on its own line.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in'**
+  String get deskSignInDone;
+
+  /// Short message after a sign-in. {site} is the site's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in to {site}'**
+  String deskSignInDoneAt(String site);
+
+  /// Sign-in sheet when the answer goes back through the browser and the browser could not be opened.
+  ///
+  /// In en, this message translates to:
+  /// **'The browser did not open. Start again on the site.'**
+  String get deskSignInBrowserFailed;
+
+  /// Sign-in sheet when the open wallet cannot sign in to sites.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in is not available in this wallet.'**
+  String get deskSignInUnavailable;
+
+  /// Error: the sign-in link or code could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'This sign-in link is not valid.'**
+  String get deskSignInErrBadLink;
+
+  /// Error: the sign-in request is too old.
+  ///
+  /// In en, this message translates to:
+  /// **'This sign-in request has expired. Start again on the site.'**
+  String get deskSignInErrExpired;
+
+  /// Error: the sign-in request is for another Epic Cash network than the open wallet's. Do not name a network.
+  ///
+  /// In en, this message translates to:
+  /// **'This sign-in request is for another network.'**
+  String get deskSignInErrWrongNetwork;
+
+  /// Error: the site asked for the account of another site, and that site does not list it. {site} and {primary} are site names.
+  ///
+  /// In en, this message translates to:
+  /// **'{site} is not linked to {primary}. Nothing was sent.'**
+  String deskSignInErrNotRelated(String site, String primary);
+
+  /// Error: as deskSignInErrNotRelated, when the site names are not known.
+  ///
+  /// In en, this message translates to:
+  /// **'The site is not linked to the account it asks for. Nothing was sent.'**
+  String get deskSignInErrNotRelatedPlain;
+
+  /// Error: the wallet could not ask the other site whether the two share an account. {site} and {primary} are site names.
+  ///
+  /// In en, this message translates to:
+  /// **'{site} could not be checked with {primary}. Try again.'**
+  String deskSignInErrRelatedDown(String site, String primary);
+
+  /// Error: as deskSignInErrRelatedDown, when the site names are not known.
+  ///
+  /// In en, this message translates to:
+  /// **'The site could not be checked. Try again.'**
+  String get deskSignInErrRelatedDownPlain;
+
+  /// Error: the site answered the sign-in with a refusal.
+  ///
+  /// In en, this message translates to:
+  /// **'The site did not accept the sign-in. Start again on the site.'**
+  String get deskSignInErrRefused;
+
+  /// Error: the site could not be reached.
+  ///
+  /// In en, this message translates to:
+  /// **'The site did not answer. Check the connection and try again.'**
+  String get deskSignInErrUnreachable;
+
+  /// Settings > Security: the row, page and dialog that list the websites this wallet signed in to.
+  ///
+  /// In en, this message translates to:
+  /// **'Sites'**
+  String get deskSignInSites;
+
+  /// Under the Sites title.
+  ///
+  /// In en, this message translates to:
+  /// **'Sites this wallet has signed in to.'**
+  String get deskSignInSitesLead;
+
+  /// Sites list with nothing in it.
+  ///
+  /// In en, this message translates to:
+  /// **'No sites yet. A site shows here after the first sign-in.'**
+  String get deskSignInSitesEmpty;
+
+  /// Under a site in the Sites list: the last sign-in was today.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in today'**
+  String get deskSignInSignedToday;
+
+  /// Under a site in the Sites list. {date} is the day of the last sign-in, e.g. 12 Nov.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in on {date}'**
+  String deskSignInSignedOn(String date);
+
+  /// Label of the row with the time of the first sign-in to a site.
+  ///
+  /// In en, this message translates to:
+  /// **'First sign-in'**
+  String get deskSignInFirst;
+
+  /// Label of the row with the time of the latest sign-in to a site.
+  ///
+  /// In en, this message translates to:
+  /// **'Last sign-in'**
+  String get deskSignInLast;
+
+  /// Button that takes a site off the Sites list.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove site'**
+  String get deskSignInRemove;
+
+  /// Short button on a row of the Sites dialog: takes the site off the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get deskSignInRemoveShort;
+
+  /// Note in the Sites list and a site's details about what Remove site does.
+  ///
+  /// In en, this message translates to:
+  /// **'Removing a site takes it off this list only. The site keeps its own record and asks again at the next sign-in.'**
+  String get deskSignInRemoveNote;
+
+  /// Title of the short message after a site was removed; the site's name follows on its own line.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get deskSignInRemoved;
+
+  /// Short message after a site was removed. {site} is the site's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed {site}'**
+  String deskSignInRemovedSite(String site);
+
+  /// Help text of the Sites page.
+  ///
+  /// In en, this message translates to:
+  /// **'Each site gets its own site key. Two sites cannot tell from their keys that they belong to the same wallet.'**
+  String get deskSignInSitesHelpKey;
+
+  /// Desktop Settings > Security: button on the Sites row that opens the list.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get deskSignInSitesView;
+
+  /// Search words for the Sites setting, comma separated, lower case.
+  ///
+  /// In en, this message translates to:
+  /// **'sign in, login, log in, website, site key'**
+  String get deskSignInSitesSynonyms;
+
+  /// Sign-in sheet when the site takes the answer through the browser and the network mode (Tor only) keeps the browser off. Nothing is signed.
+  ///
+  /// In en, this message translates to:
+  /// **'This site takes the sign-in through the browser. The browser is off in this network mode.'**
+  String get deskSignInBrowserOff;
 }
 
 class _AppLocalizationsDelegate

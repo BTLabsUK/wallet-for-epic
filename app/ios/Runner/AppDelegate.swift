@@ -26,6 +26,9 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "PresenceBridge") {
       PresenceBridge.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MomentSound") {
+      MomentSound.register(with: registrar)
+    }
   }
 }
 
@@ -306,7 +309,8 @@ final class SecureScreen: NSObject, FlutterPlugin {
   }
 }
 
-/// Payment links (epic:, epiccash:; CFBundleURLTypes in Info.plist) another app opened, handed to
+/// Payment and sign-in links (epic:, epiccash:, epic-signin:; CFBundleURLTypes in Info.plist)
+/// another app opened, handed to
 /// Dart on `epic_wallet/incoming_link` (lib/src/scan/incoming_link.dart) as MainActivity.kt does:
 /// `link` with the text while Dart listens, else held as the one pending link for `takePending`.
 final class IncomingLink: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate {
@@ -364,6 +368,6 @@ final class IncomingLink: NSObject, FlutterPlugin, FlutterSceneLifeCycleDelegate
 
   private static func isPaymentLink(_ url: URL) -> Bool {
     let scheme = url.scheme?.lowercased()
-    return scheme == "epic" || scheme == "epiccash"
+    return scheme == "epic" || scheme == "epiccash" || scheme == "epic-signin"
   }
 }

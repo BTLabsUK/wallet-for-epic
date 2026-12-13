@@ -23,7 +23,7 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
   final device = phone ? '这台设备' : '这台电脑';
   final secret = phone ? '你的 PIN 码或密码短语' : '钱包密码';
   final nodePlace = phone ? '[[设置 › 网络与隐私 › 节点|Settings › Network & privacy › Node]]' : '[[设置 › 节点|Settings › Node]]';
-  final epicboxPlace = phone ? '[[设置 › 网络与隐私 › Epicbox|Settings › Network & privacy › Epicbox]]' : '[[设置 › 交易 › Epicbox|Settings › Transactions › Epicbox]]';
+  final epicboxPlace = phone ? '[[设置 › 网络与隐私 › 旧版 Epicbox|Settings › Network & privacy › Legacy Epicbox]]' : '[[设置 › 交易 › 旧版 Epicbox 地址|Settings › Transactions › Legacy Epicbox address]]';
   final torPlace = phone ? '[[设置 › 网络与隐私 › 仅 Tor|Settings › Network & privacy › Tor only]]' : '[[设置 › 网络与隐私 › 仅 Tor|Settings › Network & privacy › Tor only]]';
   final netPlace = '[[设置 › 网络与隐私|Settings › Network & privacy]]';
   final cancelPlace = '[[活动|Activity]]（打开该付款，然后点 **取消付款**）';
@@ -67,7 +67,7 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
           const HelpBlock.p('应用打开且节点已同步时才能接收。应用关闭期间发来的付款会在信箱中等待（信箱是一种服务器，就像邮政信箱），并在下次解锁时到账。')
         else
           const HelpBlock.p('解锁后，节点同步完成即自动开始接收。如果有人付款时钱包未打开，信箱服务器会保存这笔付款，钱包在下次解锁时取回。'),
-        HelpBlock.p('**旧版 Epicbox 地址** 用于钱包无法向 epic1 地址付款的付款方。它是一串长代码，以 **@** 和 Epicbox 服务器名称结尾，例如 **…@${hostSettings.epicboxUse}**。${phone ? '“接收”在 epic1 地址下方一行显示它' : '“接收”在 **其他接收方式** 下显示它'}，前提是它的开关已打开（见“付款方式与发送默认设置”）。关闭 epic1 后，“接收”会改为显示 Epicbox 地址。'),
+        HelpBlock.p('**旧版 Epicbox 地址** 用于钱包无法向 epic1 地址付款的付款方。它是一串长代码，以 **@** 和 Epicbox 服务器名称结尾，例如 **…@${hostSettings.epicboxUse}**。${phone ? '“接收”在 epic1 地址下方一行显示它' : '“接收”在 **其他接收方式** 下显示它'}，前提是它的开关已打开（见“付款方式与发送默认设置”）。关闭 epic1 后，“接收”会改为显示 Epicbox 地址。恢复钱包时，选择旧地址末尾的服务器，即可保留该地址。'),
         HelpBlock.p('新付款在发送方钱包完成它之前显示 **等待发送方**，之后显示 **确认中**。经过 $confirmations 个确认后即可花费。'),
         if (!phone) ...[
           HelpBlock.p('地址旁边的**其他接收方式**包含链接方式。通过链接，发送方的钱包直接向这个钱包付款，中间没有服务器，但只在这个钱包打开时可用。那里的**设置**会打开$payPlace。'),
@@ -322,7 +322,7 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
         '窗口底部的指示灯：节点、Epicbox 和其他接收方式，各自显示状态。',
         [
           HelpBlock.p('每个指示灯代表一项服务：**节点**、**Epicbox**，以及开启时的 **链接 · HTTP**${tor ? ' 和 **Tor**' : ''}。颜色表示状态；鼠标指向时会以文字显示名称和状态。'),
-          HelpBlock.p('点击指示灯可查看其状态、正在使用的服务器，以及前往其设置的按钮。当前服务器不再响应时，Epicbox 指示灯还会推荐另一台服务器。'),
+          HelpBlock.p('点击指示灯可查看其状态、正在使用的服务器，以及前往其设置的按钮。'),
           HelpBlock.p('指示灯旁边：当前正在进行的事，例如正在发送的付款，然后是 EPIC 价格和连接模式。窄窗口会保留指示灯，省略名称和价格。'),
         ],
         id: HelpId.statusBar,
@@ -387,6 +387,8 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
       [
         const HelpBlock.p('每笔交易都有双方钱包参与，因此它们的消息需要一个汇合点。Epicbox 服务器就是这个汇合点：它保存发给此钱包的付款，直到钱包上线，并把钱包的回复送回去。消息是加密的，Epicbox 无法花费这些币。'),
         const HelpBlock.p('Epicbox 地址是钱包的公钥，后接 **@** 和其 Epicbox 服务器的名称。'),
+        const HelpBlock.p('**旧版 Epicbox 地址。** 此地址以服务器结尾。钱包使用您选择的服务器，只有在您选择另一个时才会更换。更换服务器会得到另一个地址。'),
+        const HelpBlock.p('**信箱。** 发往您的 epic1 地址的付款经由 Epicmail，通过信箱传递。钱包会自行从列表中选择信箱。可按需添加更多。'),
         if (phone)
           HelpBlock.p('点“钱包”标签页上的 Epicbox 图标，或在$epicboxPlace中设置服务器：服务器会连同状态一起列出。点一个并确认，也可以输入地址来筛选列表或添加服务器。更换服务器会改变 @ 之后的部分，因此请把新地址告诉付款方。其他 Epic Cash 钱包也使用 Epicbox；两个钱包可以使用不同的服务器。')
         else
@@ -503,9 +505,10 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
         else
           const HelpBlock.p('**“节点未同步”：无法发送。** 节点同步完成后即可发送。请稍等，或在[[设置 › 节点|Settings › Node]]中选择另一个节点。'),
         if (phone)
-          const HelpBlock.p('**“Epicbox 未连接”。** 钱包无法连接到它的 Epicbox 服务器。请稍等；如果一直如此，请检查网络连接，或点“钱包”标签页上的 Epicbox 图标，选择另一个服务器。在此期间可以使用“直接 · 文件传输”。')
+          const HelpBlock.p('**“… 无响应。钱包正在继续尝试。”** 钱包无法连接到它的 Epicbox 服务器。请稍等；如果一直如此，请检查网络连接，或点“钱包”标签页上的 Epicbox 图标，选择另一个服务器。在此期间可以使用“直接 · 文件传输”。')
         else
-          HelpBlock.p('**“Epicbox 服务器无响应”。** 钱包无法连接到它的 Epicbox 服务器。请稍等；如果一直如此，请检查网络连接，或在$epicboxPlace中选择另一个服务器。在此期间可以使用“直接 · 文件传输”。'),
+          HelpBlock.p('**“… 无响应。钱包正在继续尝试。”** 钱包无法连接到它的 Epicbox 服务器。请稍等；如果一直如此，请检查网络连接，或在$epicboxPlace中选择另一个服务器。在此期间可以使用“直接 · 文件传输”。'),
+        HelpBlock.p('**“此网络拦截了 …”** 当前使用的网络不允许钱包连接到它的 Epicbox 服务器。换一个网络${tor ? '或**开启 Tor**' : ''}会有帮助。地址保持不变。'),
         HelpBlock.p('**付款显示“等待接收方”。** 接收方的钱包尚未回复。请接收方打开钱包。如果一直没有打开，请在 $cancelPlace 取消付款以解锁币。'),
         if (phone)
           const HelpBlock.p('**付款没有到账。** 查看“钱包”标签页上的状态图标：节点已同步、Epicbox 已连接。更换 Epicbox 服务器后，发送方需要新地址。发送方钱包还必须完成交易；之后它会等待确认。')
@@ -597,7 +600,7 @@ List<HelpTopic> helpTopicsZh(int confirmations, {required HelpPlatform platform,
           '**每个列表的第一个服务器就是正在使用的。**选择某个服务器会把它移到最上面；调整顺序会改变正在使用的服务器。第一个节点没有响应时，会尝试下一个。',
           '**第一个 Epicbox 服务器出现在每个钱包的 Epicbox 地址中。**把另一个移到最上面，每个钱包都会得到新地址；发到旧地址的付款不会到账。',
           '**文件出错时：**继续使用上一次可用的设置，通知会指出出错的行，出错的文件绝不会被覆盖。',
-          '如果文件有错而应用必须写入，会先把该文件另存为 **settings.toml.bad-<time>**，再写入一个正确的文件。',
+          '文件有错时，应用会保持文件原样，并显示需要更正的行。',
           '被删除的文件会重新写出。',
         ]),
       ],

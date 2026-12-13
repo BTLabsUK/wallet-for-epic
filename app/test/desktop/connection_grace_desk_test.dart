@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // The connection grace on the desktop (item 11): during it a server that does not answer reads
 // Connecting on the status icons, and its notice (Epicbox down) waits; after it the notice shows,
-// one line with the switch named by its server.
+// one line with the link to the servers.
 import 'package:epic_wallet/src/connection_grace.dart';
 import 'package:epic_wallet/src/desktop/app/service_rows.dart' show ServiceItem;
 import 'package:epic_wallet/src/desktop/app/status_popover.dart' show graceRailItems;
@@ -54,6 +54,6 @@ void main() {
     expect(find.byKey(const ValueKey('epicbox-down')), findsNothing);
     await tester.pump(const Duration(seconds: 21));
     expect(find.byKey(const ValueKey('epicbox-down')), findsOneWidget);
-    expect(find.text(_l.deskSendEpicboxDownTitle), findsOneWidget);
+    expect(find.textContaining('is not answering. The wallet keeps trying.'), findsOneWidget);
   });
 }

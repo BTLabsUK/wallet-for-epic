@@ -21,7 +21,6 @@ void main() {
     expect(s.nodeUse, '');
     expect(s.epicboxServers, isEmpty);
     expect(s.epicboxUse, '');
-    expect(s.pairingServers, isEmpty);
   });
 
   test('no node: LEPIC gets an address that never answers, https on an RFC 2606 .invalid name', () async {

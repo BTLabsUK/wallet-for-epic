@@ -18,7 +18,6 @@ void main() {
       SettingsNoticeKind.badValue,
       SettingsNoticeKind.unknownKey,
       SettingsNoticeKind.recreated,
-      SettingsNoticeKind.brokenSaved,
       SettingsNoticeKind.conflict,
     ]) {
       expect(settingsNoticeLevel(SettingsNotice(k, file: 'settings.toml')), NoticeLevel.warning, reason: k.name);

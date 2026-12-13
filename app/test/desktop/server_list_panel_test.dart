@@ -339,13 +339,20 @@ void main() {
     // Transactions has the payment methods and Send above the Epicbox panel now: a taller
     // window keeps the panel's foot (Added …, Switch) on screen.
     await show(tester, const SettingsReceivingScreen(arg: ReceivingShot.comboOpen), size: const Size(1280, 1500));
-    const warning = 'Switching gives you a new Epicbox address.';
+    const warning = 'Switching changes the Legacy Epicbox address.';
     expect(find.text(warning), findsOneWidget);
     final before = container.read(deskProvider).status!.epicbox.domain;
     await tap(tester, row('box.stack.invalid'));
     expect(find.byType(EDialog), findsOneWidget);
     expect(find.text('Switch to box.stack.invalid?'), findsOneWidget);
-    expect(find.descendant(of: find.byType(EDialog), matching: find.text(warning)), findsOneWidget);
+    // The mock has other wallets: one dialog says both, and its buttons name the servers.
+    expect(
+      find.descendant(of: find.byType(EDialog), matching: find.text('All wallets on this computer will use box.stack.invalid. $warning')),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(EButton, 'Use box.stack.invalid'), findsOneWidget);
+    expect(find.widgetWithText(EButton, 'Keep $before'), findsOneWidget);
+    expect(container.read(deskProvider).status!.epicbox.domain, before, reason: 'nothing moves before the answer');
     await tap(tester, find.byKey(const ValueKey('server-list-cancel')));
     expect(find.byType(EDialog), findsNothing);
     expect(container.read(deskProvider).status!.epicbox.domain, before, reason: 'Cancel keeps the relay');
@@ -456,7 +463,7 @@ void main() {
       await n.add('a.example');
       await n.add('b.example');
       expect(n.state!.entries, ['a.example', 'b.example']);
-      await n.remove('b.example');
+      await n.removeRow('b.example');
       expect(n.state!.entries, ['a.example']);
       expect(serverListOf(c.read(hostSettingsProvider), ServerKind.relay).entries, n.state!.entries, reason: 'written to the settings');
       expect(c.read(hostSettingsProvider).epicboxUse, 'a.example', reason: 'the first is in use');

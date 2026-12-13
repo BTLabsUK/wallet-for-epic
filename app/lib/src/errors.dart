@@ -180,6 +180,14 @@ String describeError(AppLocalizations l, Object error) {
       WalletErrorKind.needsSpendBack => l.errorNeedsSpendBack,
       WalletErrorKind.poolUnread => l.errorPoolUnread,
       WalletErrorKind.notPosted => l.errorNotPosted,
+      // The sign-in sheet names the sites where the link gives them (signin_flow.dart).
+      WalletErrorKind.signInBadLink => l.deskSignInErrBadLink,
+      WalletErrorKind.signInExpired => l.deskSignInErrExpired,
+      WalletErrorKind.signInWrongNetwork => l.deskSignInErrWrongNetwork,
+      WalletErrorKind.signInNotRelated => l.deskSignInErrNotRelatedPlain,
+      WalletErrorKind.signInRelatedUnavailable => l.deskSignInErrRelatedDownPlain,
+      WalletErrorKind.signInSiteRefused => l.deskSignInErrRefused,
+      WalletErrorKind.signInSiteUnreachable => l.deskSignInErrUnreachable,
       // Flow kinds: the epic1 screens handle them (the answer shown back, keep scanning).
       WalletErrorKind.inPersonNoMailbox ||
       WalletErrorKind.urCodeIncomplete ||

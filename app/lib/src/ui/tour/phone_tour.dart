@@ -1,21 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
-/// The phone's first-unlock tour: coach marks over the real screens, one step per screen. Each
+/// The phone's tour: coach marks over the real screens, one step per screen. Each
 /// step opens its screen (a Home tab, or a screen pushed over Home), lights what matters on it
 /// and says in a line or two what is there; Skip, Back and Next, a step counter, Done on the
 /// last. The card sits at the bottom on every step (a tall lit area is cut short above it), and
 /// at the top only when what a step lights is low on the screen.
 ///
 /// Screens mark what a step lights with [PhoneTourTarget] (`tour_target.dart`); the steps are
-/// in `tour_steps.dart`. [PhoneTourAnchor] wraps Home: once, after the first unlock when Home
-/// is idle, it offers the tour in a notice that stays in Home's slot (Start tour, Not now;
-/// [PhoneTourController.offerIfUnseen]); the tour opens only on Start tour. It shows the overlay over every screen the tour opens. Help › Show the tour again calls [startPhoneTour]. A step
-/// never switches a setting on.
+/// in `tour_steps.dart`. [PhoneTourAnchor] wraps Home and shows the overlay over every screen the
+/// tour opens. Nothing on Home offers it: Settings has a row for it at the top until the tour was
+/// seen to its end or the row was closed, and Help › Show the tour again opens it any time (both
+/// call [startPhoneTour]). A step never switches a setting on.
 library;
 
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,7 +29,6 @@ import '../devices/linked_devices_screen.dart';
 import '../help_screen.dart';
 import '../history_screen.dart';
 import '../invoices_screen.dart';
-import '../notices.dart' show NoticeAction, NoticeLevel, noticeProvider;
 import '../receive_screen.dart' show ReceiveTab, receiveTabProvider;
 import '../settings_sections.dart';
 import '../theme/tokens.dart';
@@ -43,15 +41,9 @@ export 'tour_target.dart';
 /// The visible card, for tests.
 const Key phoneTourCardKey = ValueKey('phone-tour-card');
 
-/// The tag of the tour offer's notice in Home's slot.
-const String phoneTourOfferTag = 'tour-offer';
-
 /// Tests: the steps the overlay shows instead of [phoneTourSteps].
 @visibleForTesting
 List<PhoneTourStep>? debugPhoneTourSteps;
-
-/// How long Home must have been up, idle, before the tour opens by itself.
-const Duration phoneTourStartDelay = Duration(milliseconds: 1200);
 
 /// The fade of the scrim and the rings, in and out alike.
 const Duration _fadeTime = Duration(milliseconds: 220);
@@ -67,7 +59,7 @@ class PhoneTourState {
 }
 
 /// Whether the tour is open, and the seen flag ([AppSettings.phoneTourSeen]): saved when the
-/// tour opens or the offer is answered with Not now or closed; never offered again after that.
+/// tour's last step is done or its row in Settings is closed.
 class PhoneTourController extends Notifier<PhoneTourState> {
   /// Set by the open overlay: one step back, or the end on the first step. System Back asks it.
   VoidCallback? back;
@@ -78,19 +70,8 @@ class PhoneTourController extends Notifier<PhoneTourState> {
   /// False once the container is gone (a test ends, the app exits).
   bool get mounted => ref.mounted;
 
-  /// Opens it now (Help › Show the tour again, the screenshots); saved as seen.
-  void open({int at = 0}) {
-    state = PhoneTourState(open: true, start: at);
-    unawaited(ref.read(appSettingsProvider.notifier).markPhoneTourSeen());
-  }
-
-  /// Whether the tour is to be offered now: unseen by the flag the settings hold. The offer
-  /// marks nothing: Start tour ([open]) saves it as seen, and so do Not now and the close mark.
-  Future<bool> offerIfUnseen() async {
-    if (state.open) return false;
-    final settings = await ref.read(appSettingsProvider.future);
-    return !settings.phoneTourSeen && !state.open;
-  }
+  /// Opens it now (Help › Show the tour again, the screenshots).
+  void open({int at = 0}) => state = PhoneTourState(open: true, start: at);
 
   void close() {
     if (state.open) state = const PhoneTourState();
@@ -104,15 +85,9 @@ final phoneTourProvider =
 void startPhoneTour(WidgetRef ref) =>
     ref.read(phoneTourProvider.notifier).open();
 
-/// Whether Home opens the tour by itself. Not under `flutter test` (the suites pump Home after
-/// an unlock); the tour's own tests turn it on.
-final phoneTourAutoProvider = Provider<bool>(
-  (ref) => kIsWeb || !WidgetsBinding.instance.runtimeType.toString().contains('TestWidgetsFlutterBinding'),
-);
-
 // ---- anchor --------------------------------------------------------------------------------
 
-/// Wraps Home: starts the tour when it is due and shows its overlay on the root overlay, above
+/// Wraps Home: shows the tour's overlay on the root overlay, above
 /// every screen the tour opens. System Back moves the tour one step back (it ends on the first).
 class PhoneTourAnchor extends ConsumerStatefulWidget {
   const PhoneTourAnchor({super.key, required this.child});
@@ -125,66 +100,12 @@ class PhoneTourAnchor extends ConsumerStatefulWidget {
 
 class _PhoneTourAnchorState extends ConsumerState<PhoneTourAnchor> {
   OverlayEntry? _entry;
-  Timer? _timer;
-  int _waits = 0;
-
-  /// The user touched Home before the tour opened.
-  bool _touched = false;
-
-  /// The user went elsewhere (Send, Receive, a screen) before the tour opened: it does not open
-  /// by itself in this run, and stays unseen for Help › Start tour.
-  bool _gaveUp = false;
   late final PhoneTourController _tour = ref.read(phoneTourProvider.notifier);
 
   @override
   void initState() {
     super.initState();
     _tour;
-    if (ref.read(phoneTourAutoProvider)) {
-      _timer = Timer(phoneTourStartDelay, _tryStart);
-    }
-  }
-
-  /// Home idle: its route is the current one (no PIN screen, dialog or sheet over it) on the
-  /// Wallet tab. A payment link opened at unlock moved to Send: the link wins, and the tour
-  /// waits until Wallet shows again. Once the user has tapped their way off Wallet, it does
-  /// not start later.
-  void _tryStart() {
-    if (!mounted || _gaveUp) return;
-    final route = ModalRoute.of(context);
-    if (route == null || !route.isCurrent || ref.read(shellTabProvider) != ShellTab.home) {
-      if (_touched) {
-        _gaveUp = true;
-      } else if (++_waits < 30) {
-        _timer = Timer(const Duration(seconds: 1), _tryStart);
-      }
-      return;
-    }
-    unawaited(_offer());
-  }
-
-  /// Once Home is idle after an unlock, when the saved flag says unseen: a notice that stays in
-  /// Home's slot asks, with Start tour and Not now. Start tour opens the tour; Not now or the
-  /// close mark saves it as seen. It never goes by itself; a lock takes it with the rest of the
-  /// board, and unanswered it is asked again after the next unlock. Help › Start tour opens the
-  /// tour any time.
-  Future<void> _offer() async {
-    if (!await _tour.offerIfUnseen() || !mounted) return;
-    final l = context.l10n;
-    final settings = ref.read(appSettingsProvider.notifier);
-    void seen() => unawaited(settings.markPhoneTourSeen());
-    ref.read(noticeProvider.notifier).show(
-      l.phoneTourOffer,
-      level: NoticeLevel.info,
-      persistent: true,
-      event: true,
-      tag: phoneTourOfferTag,
-      action: NoticeAction(l.phoneTourOfferShow, _tour.open),
-      secondary: NoticeAction(l.pairNotNow, seen),
-      onClose: seen,
-      // Up until answered: it follows a language switch.
-      words: (l) => (text: l.phoneTourOffer, title: null, action: l.phoneTourOfferShow, secondary: l.pairNotNow),
-    );
   }
 
   void _show(int start) {
@@ -211,7 +132,6 @@ class _PhoneTourAnchorState extends ConsumerState<PhoneTourAnchor> {
 
   @override
   void dispose() {
-    _timer?.cancel();
     if (_entry != null) {
       _hide();
       // Home went away (locked, replaced): the tour is over with it.
@@ -231,20 +151,13 @@ class _PhoneTourAnchorState extends ConsumerState<PhoneTourAnchor> {
         _hide();
       }
     });
-    // A tab the user picked before the tour opened (a payment link moves to Send untouched).
-    ref.listen(shellTabProvider, (_, tab) {
-      if (_touched && tab != ShellTab.home) _gaveUp = true;
-    });
     final open = ref.watch(phoneTourProvider.select((s) => s.open));
     return PopScope(
       canPop: !open,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) (_tour.back ?? _tour.close)();
       },
-      child: Listener(
-        onPointerDown: (_) => _touched = true,
-        child: widget.child,
-      ),
+      child: widget.child,
     );
   }
 }
@@ -345,7 +258,13 @@ class _PhoneTourOverlayState extends ConsumerState<PhoneTourOverlay>
 
   void _forward() {
     if (_closing || _shown == null) return;
-    _target >= _steps.length - 1 ? unawaited(_end()) : _go(_target + 1);
+    if (_target < _steps.length - 1) {
+      _go(_target + 1);
+      return;
+    }
+    // Seen to its end: Settings' row for it goes.
+    unawaited(ref.read(appSettingsProvider.notifier).markPhoneTourSeen());
+    unawaited(_end());
   }
 
   void _back() {

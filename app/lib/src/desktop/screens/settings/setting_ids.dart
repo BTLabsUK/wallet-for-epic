@@ -25,6 +25,7 @@ abstract final class SetId {
   static const remembered = 'remembered';
   static const autolock = 'autolock';
   static const payPassword = 'payPassword';
+  static const sites = 'sites';
 
   // Payments
   static const epicbox = 'epicbox';
@@ -110,5 +111,5 @@ abstract final class SetId {
   static const privacyPolicy = 'privacyPolicy';
 
   /// Every id, in the order of the Settings navigation.
-  static const all = [name, exportData, importData, exportCsv, recheckGo, deleteWallet, recheckFrom, recheckDrop, phraseGo, password, remembered, autolock, payPassword, epicbox, epicboxRecv, epicboxServer, epicboxStart, http, httpReach, httpPort, torPay, file, defaultMethod, strategy, splitChange, postWay, confirmations, epic1Payments, pairShop, timeToPay, deviceName, linkDevice, pauseSync, theme, language, currency, showPrices, scale, hideAmounts, systemNotices, nodeServer, failover, myNode, localNode, localStart, netMode, statusSite, advOutputs, advTech, advSendopts, advServers, advHeight, advLocal, advLogs, announcements, walletRows, createWallet, importWallets, restoreWallet, walletFolder, appFiles, logLevel, logFiles, report, tour, setup, updates, website, source, privacyPolicy];
+  static const all = [name, exportData, importData, exportCsv, recheckGo, deleteWallet, recheckFrom, recheckDrop, phraseGo, password, remembered, autolock, payPassword, sites, epicbox, epicboxRecv, epicboxServer, epicboxStart, http, httpReach, httpPort, torPay, file, defaultMethod, strategy, splitChange, postWay, confirmations, epic1Payments, pairShop, timeToPay, deviceName, linkDevice, pauseSync, theme, language, currency, showPrices, scale, hideAmounts, systemNotices, nodeServer, failover, myNode, localNode, localStart, netMode, statusSite, advOutputs, advTech, advSendopts, advServers, advHeight, advLocal, advLogs, announcements, walletRows, createWallet, importWallets, restoreWallet, walletFolder, appFiles, logLevel, logFiles, report, tour, setup, updates, website, source, privacyPolicy];
 }

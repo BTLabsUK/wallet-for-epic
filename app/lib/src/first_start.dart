@@ -114,9 +114,8 @@ class FirstStartNotifier extends Notifier<bool> {
 
   /// [complete] for an app that keeps its settings elsewhere (the desktop): [torOnly] stores
   /// Network mode › Tor only. [pickServers], once the gate opens, moves the fresh install off a
-  /// node or Epicbox server that does not answer from here (`first_run_servers.dart`); wallet
-  /// creation waits for it. Not in Tor only: Tor reaches the servers, whatever this network's
-  /// name lookups refuse.
+  /// node that does not answer from here (`first_run_servers.dart`); wallet creation waits for
+  /// it. Not in Tor only: Tor reaches the nodes, whatever this network's name lookups refuse.
   Future<void> completeWith({
     required bool undercover,
     required Future<void> Function() torOnly,

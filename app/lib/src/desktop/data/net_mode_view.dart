@@ -30,6 +30,11 @@ TorState netTorState(DeskSettings settings, ServiceStatus? status) {
   return settings.advanced.networkMode == NetworkMode.torOnly && tor == TorState.off ? TorState.starting : tor;
 }
 
+/// Epicbox goes through Tor and Tor is not up (starting, or failed): its server is not asked, so
+/// nothing says it does not answer.
+bool epicboxWaitsForTor(DeskSettings settings, ServiceStatus? status) =>
+    const {TorWay.wait, TorWay.blocked}.contains(torWay(TorRoute.epicbox, netTorState(settings, status)));
+
 /// The wallet's tor process as onion sends and the Tor address see it, whoever started it:
 /// the Tor switch (or Tor only), or Link · Tor for payments alone ([torPayWantedIn]).
 TorState deskTorProcess(DeskState st) => torProcessState(st.settings, st.status);

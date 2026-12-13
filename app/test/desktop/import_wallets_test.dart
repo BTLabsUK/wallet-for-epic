@@ -349,6 +349,7 @@ void main() {
       final r = await wallet.importOldWallet((await savings()).id, oldPassword: _old);
       expect(r.oldRelay, box);
       expect(r.appRelay, isNot(box));
+      expect(r.asksRelay, isFalse, reason: 'no other wallet here: the old address stays');
       expect(r.proof.map((p) => p.text), isNot(contains(contains('Epicbox'))), reason: 'the choice replaces the proof line');
       expect(hostSettings.epicboxUse, box);
       expect(listed(), contains(box));
@@ -356,6 +357,21 @@ void main() {
       expect(await wallet.unlock(_old), isTrue);
       expect(service.session.openedConfig!.epicboxDomain, box);
       expect((await wallet.status()).epicbox.domain, box);
+    });
+
+    test('another wallet here: the import writes no server; Keep old moves it, Cancel goes back', () async {
+      await savingsOnBox();
+      await wallet.createWallet(name: 'Main', password: _password);
+      final before = hostSettings;
+      final r = await wallet.importOldWallet((await savings()).id, oldPassword: _old);
+      expect(r.oldRelay, box);
+      expect(r.asksRelay, isTrue);
+      expect(hostSettings, same(before), reason: 'nothing is written before the answer');
+      await wallet.keepOldRelay(r.id, keep: true);
+      expect(hostSettings.epicboxUse, box);
+      await wallet.cancelImport();
+      expect(hostSettings.epicboxUse, before.epicboxUse);
+      expect(listed(), isNot(contains(box)));
     });
 
     test('Use the app\'s server: back on it, the list entry the import added goes again', () async {

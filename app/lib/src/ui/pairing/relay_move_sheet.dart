@@ -11,9 +11,7 @@ import '../../contacts.dart' show contactsProvider;
 import '../../l10n.dart';
 import '../../models.dart';
 import '../../pairing_providers.dart';
-import '../../providers.dart' show networkChoiceProvider;
 import '../../relay_moves.dart';
-import '../../server_list_store.dart';
 import '../../trust_ids.dart';
 import '../kit/kit_button.dart';
 import '../kit/kit_sheet.dart';
@@ -24,25 +22,9 @@ const Key relayMoveSheetKey = ValueKey('relay-move-sheet');
 const Key relayMoveAcceptKey = ValueKey('relay-move-accept');
 const Key relayMoveRefuseKey = ValueKey('relay-move-refuse');
 
-/// Whether [relay] is missing from the Epicbox servers, so Accept adds it.
-bool relayMoveAddsServer(WidgetRef ref, String relay) {
-  final chain = ref.watch(networkChoiceProvider).value?.preset.chain;
-  if (chain == null) return false;
-  final list = ref.watch(serverListProvider((ServerKind.relay, chain))).value;
-  return list != null && !list.has(ServerKind.relay, relayLabelOf(relay));
-}
-
-/// Accept: [relay] joins the Epicbox servers (last, never the one in use) if it is not there,
-/// then the contact moves to it.
-Future<void> acceptPhoneRelayMove(WidgetRef ref, PairingRecord p, String relay) async {
-  final chain = ref.read(networkChoiceProvider).value?.preset.chain;
-  if (chain != null) {
-    final kind = (ServerKind.relay, chain);
-    final list = await ref.read(serverListProvider(kind).future);
-    if (!list.has(ServerKind.relay, relayLabelOf(relay))) await ref.read(serverListProvider(kind).notifier).add(relayLabelOf(relay));
-  }
-  await pairingCall(ref, (api) => api.acceptRelayMove(p.id, relay));
-}
+/// Accept: the contact moves to [relay].
+Future<void> acceptPhoneRelayMove(WidgetRef ref, PairingRecord p, String relay) =>
+    pairingCall(ref, (api) => api.acceptRelayMove(p.id, relay));
 
 /// Refuse: nothing moves and the contact is not told; the same relay is not asked again.
 Future<void> refusePhoneRelayMove(WidgetRef ref, PairingRecord p, String relay) =>
@@ -59,12 +41,10 @@ Future<void> askPhoneRelayMove(BuildContext context, WidgetRef ref, PairingRecor
   if (!context.mounted) return;
   final accept = await showKitSheet<bool>(
     context: context,
-    builder: (_) => Consumer(
-      builder: (context, ref, _) => RelayMoveGuard(
-        pairingId: p.id,
-        relay: relay,
-        child: RelayMoveSheet(name: name, relay: relayLabelOf(relay), addsServer: relayMoveAddsServer(ref, relay)),
-      ),
+    builder: (_) => RelayMoveGuard(
+      pairingId: p.id,
+      relay: relay,
+      child: RelayMoveSheet(name: name, relay: relayLabelOf(relay)),
     ),
   );
   switch (accept) {
@@ -114,19 +94,15 @@ class _RelayMoveGuardState extends ConsumerState<RelayMoveGuard> {
 
 /// The request: who moved, where to, what Refuse means; Accept pops true, Refuse false.
 class RelayMoveSheet extends StatelessWidget {
-  const RelayMoveSheet({super.key, required this.name, required this.relay, required this.addsServer});
+  const RelayMoveSheet({super.key, required this.name, required this.relay});
 
   final String name;
   final String relay;
-
-  /// [relay] is not in the Epicbox servers: Accept adds it, and the sheet says so.
-  final bool addsServer;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final l = context.l10n;
-    final body = KitType.body.copyWith(color: t.dim);
     return KitSheet(
       key: relayMoveSheetKey,
       title: l.relayMoveTitle(name),
@@ -145,13 +121,7 @@ class RelayMoveSheet extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l.relayMoveBody(name, relay), style: body),
-            if (addsServer) ...[const SizedBox(height: 8), Text(l.relayMoveAddsServer(relay), style: body)],
-          ],
-        ),
+        child: Text(l.relayMoveBody(name, relay), style: KitType.body.copyWith(color: t.dim)),
       ),
     );
   }

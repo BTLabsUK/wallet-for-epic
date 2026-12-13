@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../advanced.dart' show AdvancedFeature;
+import '../../../connection_grace.dart' show connectionGraceProvider;
 import '../../../contact_store.dart' show ContactFields;
 import '../../../contacts_file.dart' show encodeContactsFile;
 import '../../app/shots.dart';
@@ -144,6 +145,13 @@ Future<void> Function(ProviderContainer) _newest(int n) => (c) async {
   await c.read(deskProvider.notifier).refresh();
 };
 
+/// This network blocks the wallet's Epicbox server, past the connection grace.
+Future<void> _epicboxBlocked(ProviderContainer c) async {
+  c.read(connectionGraceProvider.notifier).end();
+  mockBehind(c.read(deskApiProvider))?.epicboxBlocked = true;
+  await c.read(deskProvider.notifier).refresh();
+}
+
 /// Adds the mock's payment whose sender reports it posted, and shows it.
 Future<void> _senderPosted(ProviderContainer c, BuildContext _) async {
   mockBehind(c.read(deskApiProvider))?.addSenderPostedShot();
@@ -253,6 +261,7 @@ final List<DeskShot> walletShots = [
   const DeskShot(id: '10-overview-800', title: 'Overview at 800x700, the smallest window', route: DeskRoute.overview, width: 800, height: 700),
   DeskShot(id: '10-overview-narrow', title: 'Overview at 1000x700', route: DeskRoute.overview, width: 1000, height: 700),
   const DeskShot(id: '10b-overview-empty', title: 'Overview, new wallet', route: DeskRoute.overview, arg: OverviewShot.empty),
+  DeskShot(id: '10b-overview-epicbox-blocked', title: 'Overview, this network blocks the Epicbox server', route: DeskRoute.overview, before: _epicboxBlocked),
   // A short history: the BT Labs lattice under Recent activity, at 75 % and 40 %.
   DeskShot(id: '10b-overview-one', title: 'Overview, one payment', route: DeskRoute.overview, before: _newest(1)),
   DeskShot(id: '10b-overview-three', title: 'Overview, three payments', route: DeskRoute.overview, before: _newest(3)),

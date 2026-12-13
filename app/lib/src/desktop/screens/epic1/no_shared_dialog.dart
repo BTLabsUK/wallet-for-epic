@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../epic1.dart';
 import '../../../mailboxes.dart';
+import '../../../relay_alias.dart' show mailboxName;
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
@@ -82,7 +83,7 @@ class _DeskNoSharedMailboxState extends ConsumerState<DeskNoSharedMailbox> {
     final host = check.host!;
     setState(() {
       _busy = true;
-      _testing = host;
+      _testing = mailboxName(host);
       if (!anyway) _probe = null;
     });
     try {
@@ -173,7 +174,8 @@ class _DeskNoSharedMailboxState extends ConsumerState<DeskNoSharedMailbox> {
             SizedBox(height: Sp.x4),
             Text(l.deskNsmDefaults, style: ts.small.copyWith(color: c.dim)),
             SizedBox(height: Sp.x1p5),
-            for (final host in widget.shipped) _DefaultRow(key: deskNoSharedDefaultKey(host), host: host, onTap: _busy ? null : () => _fill(host)),
+            for (final host in widget.shipped)
+              _DefaultRow(key: deskNoSharedDefaultKey(host), host: mailboxName(host), onTap: _busy ? null : () => _fill(mailboxName(host))),
           ],
         ],
       ),

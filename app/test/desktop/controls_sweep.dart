@@ -26,6 +26,7 @@ import 'package:epic_wallet/src/secret_store_api.dart' show MemorySecretStore;
 import 'package:epic_wallet/src/wallet_service.dart' show WalletSession;
 import 'package:epic_wallet/src/boosts.dart' show Boosts;
 import 'package:epic_wallet/src/epic1.dart' show Epic1Wallet;
+import 'package:epic_wallet/src/signin/signin.dart' show SignInWallet;
 import 'package:epic_wallet/src/epicbox_mux.dart' show EpicboxMux;
 import 'package:epic_wallet/src/devices/device_model.dart' show DeviceBook;
 import 'package:epic_wallet/src/devices/device_service.dart' show DeviceHost, ForwardedNotice;
@@ -185,8 +186,8 @@ class _Recorder implements DeskWalletApi, MockBacked {
   Future<void> resetPassword(String id, {required List<String> phrase, required String newPassword}) =>
       _r('resetPassword', () => _m.resetPassword(id, phrase: phrase, newPassword: newPassword));
   @override
-  Future<void> restoreWallet({String name = '', required String password, required List<String> phrase, BigInt? startHeight}) =>
-      _r('restoreWallet', () => _m.restoreWallet(name: name, password: password, phrase: phrase, startHeight: startHeight));
+  Future<void> restoreWallet({String name = '', required String password, required List<String> phrase, BigInt? startHeight, String? epicbox}) =>
+      _r('restoreWallet', () => _m.restoreWallet(name: name, password: password, phrase: phrase, startHeight: startHeight, epicbox: epicbox));
   @override
   Future<List<OldWallet>> findOldWallets() => _r('findOldWallets', _m.findOldWallets);
   @override
@@ -417,6 +418,8 @@ class _Recorder implements DeskWalletApi, MockBacked {
   PairingApi get pairing => _m.pairing;
   @override
   Epic1Wallet? get epic1 => _m.epic1;
+  @override
+  SignInWallet? get signIn => _m.signIn;
   @override
   Boosts? get boosts => _m.boosts;
   @override

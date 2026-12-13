@@ -174,7 +174,7 @@ void main() {
       expect(helpPlaceGoes('Receive'), isTrue);
       expect(helpPlaceGoes('Settings › Security › Back up recovery phrase'), isTrue);
       expect(helpPlaceGoes('Settings › Network & privacy › Node'), isTrue);
-      expect(helpPlaceGoes('Settings › Network & privacy › Epicbox'), isTrue);
+      expect(helpPlaceGoes('Settings › Network & privacy › Legacy Epicbox'), isTrue);
       expect(helpPlaceGoes('Settings › Recovery phrase'), isFalse);
       expect(helpPlaceGoes('Restore from a recovery phrase'), isFalse);
     });

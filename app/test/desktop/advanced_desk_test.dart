@@ -283,7 +283,7 @@ void main() {
     testWidgets('Node only: the address stays, a line says Epicbox is off, the Files panel runs and says the node is used', (tester) async {
       await _open(tester, DeskRoute.receive, advanced: _offline);
       expect(find.byKey(const ValueKey('rx-net-blocked')), findsOneWidget);
-      expect(find.text('Epicbox is off in Node only.'), findsWidgets);
+      expect(find.text('Mailboxes and Epicbox are off in Node only.'), findsWidgets);
       expect(find.text(_l.deskSlSetupEpicboxOn), findsWidgets);
       expect(find.textContaining('Turned off by the connection mode'), findsWidgets);
       expect(find.byKey(tourKey('receive-files')), findsOneWidget);

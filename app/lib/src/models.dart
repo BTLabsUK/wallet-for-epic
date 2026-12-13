@@ -3169,6 +3169,27 @@ enum WalletErrorKind {
   /// shown back), an animated QR code still missing parts (keep scanning).
   inPersonNoMailbox,
   urCodeIncomplete,
+
+  /// Sign in with Epic Cash (`signin/signin.dart`). The text is not a valid sign-in link.
+  signInBadLink,
+
+  /// The sign-in request expired, or expires too far ahead.
+  signInExpired,
+
+  /// The sign-in request is for another network.
+  signInWrongNetwork,
+
+  /// The site the link names as the account's does not list the asking site. Nothing was sent.
+  signInNotRelated,
+
+  /// The list of the site the link names as the account's could not be fetched or read.
+  signInRelatedUnavailable,
+
+  /// The site answered the sign-in with a refusal.
+  signInSiteRefused,
+
+  /// The site could not be reached with the answer.
+  signInSiteUnreachable,
   io,
   other,
 }

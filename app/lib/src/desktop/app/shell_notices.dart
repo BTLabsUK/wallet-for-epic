@@ -3,8 +3,7 @@
 /// (address_notice.dart), as on the phone (`ui/home_screen.dart`): one per opening, the epic1
 /// one first, raised into Overview's slot ([noticeProvider]) and marked seen as it shows. It
 /// stays there until closed or its action. Not during the tour, and the Tor one only for a
-/// wallet that receives over Tor. The Epicbox server offer is a toast ([DeskRelayNotice],
-/// relay_offer.dart), not a card here. After a restore from the phrase, a notice that the
+/// wallet that receives over Tor. After a restore from the phrase, a notice that the
 /// Epicbox address changed, once, instead ([deskRestoreNoticeProvider]): its words and a link
 /// to Receive, no button.
 library;

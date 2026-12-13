@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The status, method and trust glyphs (the Link family is the link), drawn from assets/icons/*.svg
 /// (Tor: Bootstrap Icons, MIT; Epicbox: Carbon, Apache-2.0; Direct · HTTP: Material Symbols,
@@ -13,6 +13,9 @@ abstract final class EpicGlyphs {
   static const http = IconData(0xE002, fontFamily: _family);
   static const node = IconData(0xE003, fontFamily: _family);
   static const link = IconData(0xE004, fontFamily: _family);
+
+  /// The epic1 mailboxes, beside Epicbox's own box.
+  static const mailboxes = Icons.mail_outline;
 
   /// Pairing trust (RFC 0002 17.1): a shield with a check, Verified.
   static const verified = IconData(0xE005, fontFamily: _family);

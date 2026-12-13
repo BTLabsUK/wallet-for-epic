@@ -384,7 +384,7 @@
   "@deskSendTorStartingText": {
     "description": "Text of the notice on Send while Tor connects."
   },
-  "deskSendEpicboxOff": "Epicbox not connected",
+  "deskSendEpicboxOff": "Epicbox is off",
   "@deskSendEpicboxOff": {
     "description": "Title of the warning notice on Send when Epicbox receiving is off."
   },
@@ -715,19 +715,6 @@
   "deskSendMessageTooLongPlain": "The message is too long. Shorten it.",
   "@deskSendMessageTooLongPlain": {
     "description": "Error under the message field on Send when the message is over the limit. No unit."
-  },
-  "deskSendRelayUnknownTitle": "Unknown Epicbox server",
-  "@deskSendRelayUnknownTitle": {
-    "description": "Send review: title of the warning that the recipient's Epicbox server is not one the app knows."
-  },
-  "deskSendRelayUnknownText": "{relay} is not a known Epicbox server. Check the address; sending is still allowed.",
-  "@deskSendRelayUnknownText": {
-    "description": "Send review: the recipient's Epicbox server (the part of the address after @) is not in the app's public list or among the user's servers, so the address may be mistyped. A warning; sending is still allowed. {relay} is its host name.",
-    "placeholders": {
-      "relay": {
-        "type": "String"
-      }
-    }
   },
   "deskSendHintNeedsMethod": "Review needs {method}",
   "@deskSendHintNeedsMethod": {

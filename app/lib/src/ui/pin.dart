@@ -16,11 +16,13 @@ import '../vault.dart';
 import 'common.dart';
 import 'kit/kit_brand_tile.dart';
 import 'kit/kit_button.dart';
+import 'kit/kit_hexagon.dart' show SendingLine;
 import 'kit/kit_icons.dart';
 import 'kit/kit_keypad.dart';
 import 'kit/kit_row.dart' show KitIconWell;
 import 'kit/kit_sheet.dart';
 import 'kit/kit_tokens.dart';
+import 'set_pin.dart';
 import 'theme/fonts.dart' show tabularFigures;
 import 'theme/tokens.dart';
 import 'work_status.dart';
@@ -211,6 +213,7 @@ class PinPad extends StatefulWidget {
     this.titles = const [],
     this.hint,
     this.hintShown = true,
+    this.sending = false,
     required this.digits,
     required this.onChanged,
     required this.onCompleted,
@@ -234,6 +237,10 @@ class PinPad extends StatefulWidget {
   /// The line under the title; it keeps its room while [hintShown] is false.
   final String? hint;
   final bool hintShown;
+
+  /// The payment the PIN approved is being sent: "Sending…" stands in the room of [hint], and the
+  /// keys dim at once.
+  final bool sending;
 
   final String digits;
   final ValueChanged<String> onChanged;
@@ -518,7 +525,11 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
             height: hintRoom,
             width: textWidth,
             alignment: Alignment.topCenter,
-            child: widget.hintShown ? Text(hint, style: hintStyle, textAlign: TextAlign.center) : null,
+            child: widget.sending
+                ? SendingLine(style: hintStyle.copyWith(color: t.text))
+                : widget.hintShown
+                ? Text(hint, style: hintStyle, textAlign: TextAlign.center)
+                : null,
           ),
         ],
         SizedBox(height: dotsGap),
@@ -545,6 +556,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
     final head = LayoutBuilder(builder: _head);
     final keys = PinBusyDim(
       busy: !widget.enabled,
+      sending: widget.sending,
       child: IgnorePointer(
         ignoring: !widget.enabled,
         child: KitKeypad(
@@ -592,11 +604,13 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
 
 /// Dims [child] to 40% while [busy], but only once that has lasted [PinCheckBar.showAfter]:
 /// a check that ends sooner changes nothing on screen. The PIN pad's keys use it, and the
-/// buttons beside the pad that wait with them (Forgot PIN, the sheet's Cancel).
+/// buttons beside the pad that wait with them (Forgot PIN, the sheet's Cancel). While the payment
+/// the PIN approved is [sending], it dims at once.
 class PinBusyDim extends StatefulWidget {
-  const PinBusyDim({super.key, required this.busy, required this.child});
+  const PinBusyDim({super.key, required this.busy, this.sending = false, required this.child});
 
   final bool busy;
+  final bool sending;
   final Widget child;
 
   @override
@@ -637,8 +651,8 @@ class _PinBusyDimState extends State<PinBusyDim> {
 
   @override
   Widget build(BuildContext context) => AnimatedOpacity(
-    opacity: _dim ? 0.4 : 1,
-    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
+    opacity: widget.sending ? 0.38 : (_dim ? 0.4 : 1),
+    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
     child: widget.child,
   );
 }
@@ -841,8 +855,8 @@ class _PinSetupViewState extends ConsumerState<PinSetupView> {
 
 /// The biometrics offer after the PIN (HANDOFF 7.8): a sheet over the PIN screen with the
 /// fingerprint tile, a question, "Use biometrics" and "Not now". Answers true to use them;
-/// false for Not now, the back key or a swipe down.
-Future<bool> showPinBiometricsOffer(BuildContext context) async {
+/// false for Not now, the back key or a swipe down. [question] replaces the one asked at setup.
+Future<bool> showPinBiometricsOffer(BuildContext context, {String? question}) async {
   final use = await showKitSheet<bool>(
     context: context,
     isDismissible: false,
@@ -865,7 +879,7 @@ Future<bool> showPinBiometricsOffer(BuildContext context) async {
             children: [
               Semantics(label: l.pinBiometricsIconLabel, child: KitIconWell(KitIcons.fingerprint, color: t.accent, size: 64, iconSize: 32)),
               const SizedBox(height: 18),
-              Text(l.pinBiometricsQuestion, style: KitType.sheetTitle.copyWith(color: t.text), textAlign: TextAlign.center),
+              Text(question ?? l.pinBiometricsQuestion, style: KitType.sheetTitle.copyWith(color: t.text), textAlign: TextAlign.center),
               const SizedBox(height: 8),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1064,13 +1078,15 @@ bool usesPassphrase(WidgetRef ref) => ref.read(usesPassphraseProvider).value ?? 
 /// Asks for the PIN of the open wallet (or, with [allowBiometrics], its biometric copy) and
 /// runs [action] with it. Returns what [action] returned, or null if the user cancelled. A
 /// wrong PIN ([PinRejected] from [action]) is shown in the sheet and asked again. This is the
-/// one PIN sheet of the app ([showPinSheet]); [reason] is the line under its title.
+/// one PIN sheet of the app ([showPinSheet]); [reason] is the line under its title. A wallet
+/// without a PIN answers through its [gate] instead (`set_pin.dart`).
 Future<T?> askPin<T extends Object>(
   BuildContext context, {
   String? reason,
   bool allowBiometrics = true,
+  PinGate gate = PinGate.payment,
   required Future<T> Function(String pin) action,
-}) => showPinSheet<T>(context, reason: reason, allowBiometrics: allowBiometrics, action: action);
+}) => showPinSheet<T>(context, reason: reason, allowBiometrics: allowBiometrics, gate: gate, action: action);
 
 /// The PIN sheet (HANDOFF 7.8): "Enter your PIN", what it is for, six dots, the wallet's own
 /// keypad (with the biometrics key where the wallet has them) and Cancel. Runs [action] with the
@@ -1078,11 +1094,19 @@ Future<T?> askPin<T extends Object>(
 /// shows under the dots and the sheet asks again; the sheet stays open while [action] runs
 /// (LEPIC may wait up to an hour before it checks a PIN). A wallet that uses a passphrase gets
 /// the passphrase field instead of the keypad.
+///
+/// [title] takes the place of the sheet's own. [sending] sends the payment the PIN approved: it
+/// runs after [action], with the sheet still open and "Sending…" in place of [reason]. It reports
+/// its own errors, and it does not run where no sheet was shown (a wallet that answers without a
+/// PIN): the caller then sends by itself.
 Future<T?> showPinSheet<T extends Object>(
   BuildContext context, {
+  String? title,
   String? reason,
   bool allowBiometrics = true,
+  PinGate gate = PinGate.payment,
   required Future<T> Function(String pin) action,
+  Future<void> Function()? sending,
 }) async {
   // The web preview asks nothing: the fake wallet takes any PIN (previewNoLock is const false
   // in every real build).
@@ -1093,19 +1117,24 @@ Future<T?> showPinSheet<T extends Object>(
       return null;
     }
   }
+  final passed = await passWithoutPin<T>(context, gate: gate, action: action);
+  if (passed != null) return passed.value;
+  if (!context.mounted) return null;
   return showKitSheet<T>(
     context: context,
     enableDrag: false,
-    builder: (_) => _PinSheet<T>(reason: reason, allowBiometrics: allowBiometrics, action: action),
+    builder: (_) => _PinSheet<T>(title: title, reason: reason, allowBiometrics: allowBiometrics, action: action, sending: sending),
   );
 }
 
 class _PinSheet<T extends Object> extends ConsumerStatefulWidget {
-  const _PinSheet({this.reason, required this.allowBiometrics, required this.action});
+  const _PinSheet({this.title, this.reason, required this.allowBiometrics, required this.action, this.sending});
 
+  final String? title;
   final String? reason;
   final bool allowBiometrics;
   final Future<T> Function(String pin) action;
+  final Future<void> Function()? sending;
 
   @override
   ConsumerState<_PinSheet<T>> createState() => _PinSheetState<T>();
@@ -1116,6 +1145,7 @@ class _PinSheetState<T extends Object> extends ConsumerState<_PinSheet<T>> {
   String _digits = '';
   String? _error;
   bool _busy = false;
+  bool _sending = false;
   bool _biometrics = false;
   DateTime? _checkAt;
 
@@ -1165,6 +1195,8 @@ class _PinSheetState<T extends Object> extends ConsumerState<_PinSheet<T>> {
       if (mounted) setState(() => _biometrics = still);
       return;
     }
+    // Closed, or a PIN typed meanwhile is being checked.
+    if (!mounted || _busy) return;
     await _run(pin, biometric: true);
   }
 
@@ -1178,7 +1210,19 @@ class _PinSheetState<T extends Object> extends ConsumerState<_PinSheet<T>> {
     if (mounted) setState(() => _checkAt = checkAt);
     try {
       final result = await widget.action(pin);
-      if (mounted) Navigator.pop(context, result);
+      final sending = widget.sending;
+      // Not under a sheet closed meanwhile, which stays mounted while it slides away.
+      if (sending != null && mounted && (ModalRoute.of(context)?.isActive ?? false)) {
+        setState(() => _sending = true);
+        // The sheet closes whatever happens: asking again here could send twice.
+        try {
+          await sending();
+        } finally {
+          _close(result);
+        }
+      } else {
+        _close(result);
+      }
     } on PinRejected catch (rejection) {
       _clear();
       final config = ref.read(walletConfigProvider);
@@ -1205,6 +1249,17 @@ class _PinSheetState<T extends Object> extends ConsumerState<_PinSheet<T>> {
     }
   }
 
+  /// Closes this sheet, also when something opened over it while a payment was being sent.
+  void _close(T result) {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route == null || route.isCurrent) {
+      Navigator.pop(context, result);
+    } else if (route.isActive) {
+      Navigator.of(context).removeRoute(route, result);
+    }
+  }
+
   void _clear() {
     _passphrase.clear();
     if (mounted) setState(() => _digits = '');
@@ -1222,7 +1277,7 @@ class _PinSheetState<T extends Object> extends ConsumerState<_PinSheet<T>> {
       Semantics(
         header: true,
         child: Text(
-          passphrase ? l.passphrasePromptTitle : l.pinPromptTitle,
+          widget.title ?? (passphrase ? l.passphrasePromptTitle : l.pinPromptTitle),
           style: KitType.sheetTitle.copyWith(color: t.text),
           textAlign: TextAlign.center,
         ),
@@ -1232,12 +1287,14 @@ class _PinSheetState<T extends Object> extends ConsumerState<_PinSheet<T>> {
         // `.lead`: 15 at 1.45, 40 in from the sides.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text(reason, style: KitType.body.copyWith(color: t.dim, height: 1.45), textAlign: TextAlign.center),
+          child: _sending
+              ? SendingLine(style: KitType.body.copyWith(color: t.text, height: 1.45))
+              : Text(reason, style: KitType.body.copyWith(color: t.dim, height: 1.45), textAlign: TextAlign.center),
         ),
       ],
       const SizedBox(height: 26),
     ];
-    final progress = _busy
+    final progress = _busy && !_sending
         ? Column(mainAxisSize: MainAxisSize.min, children: [
             const PinCheckBar(),
             if (checkAt != null) ...[const SizedBox(height: 8), PinWaitNote(until: checkAt)],
@@ -1249,6 +1306,7 @@ class _PinSheetState<T extends Object> extends ConsumerState<_PinSheet<T>> {
       padding: const EdgeInsets.fromLTRB(Kit.gutter, 4, Kit.gutter, 0),
       child: PinBusyDim(
         busy: _busy,
+        sending: _sending,
         child: TrustId(
           TrustIds.pinCancel,
           child: TextButton(
@@ -1309,8 +1367,9 @@ class _PinSheetState<T extends Object> extends ConsumerState<_PinSheet<T>> {
                     Flexible(
                       child: PinPad(
                         sheet: true,
-                        title: l.pinPromptTitle,
+                        title: widget.title ?? l.pinPromptTitle,
                         hint: reason,
+                        sending: _sending,
                         digits: _digits,
                         enabled: !_busy,
                         message: _error,

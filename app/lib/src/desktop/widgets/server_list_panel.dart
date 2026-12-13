@@ -30,14 +30,17 @@ import '../../legacy/gui_rules.dart' show isPrivateHost;
 import '../../net/lan_node_relay.dart' show allowPlainHttpNode, needsPlainHttpConsent;
 import '../../net/local_address.dart' show isLocalNodeUrl;
 import '../../node/node_info.dart' show compareVersions;
+import '../../relay_alias.dart' show relayName;
 import '../../relay_directory.dart' show NodeHealthState;
 import '../../trust_ids.dart';
 import '../../ui/notices.dart' show NoticeLevel, noticeDuration;
+import '../../settings_file/host_settings.dart' show hostSettings;
 import '../../ui/server_tile.dart';
 import '../data/desk_node.dart' show nodeHost;
 import '../data/server_lists.dart';
 import '../desk_l10n.dart';
 import 'kit.dart';
+import 'server_question.dart';
 import 'server_row.dart' show digitsText;
 
 /// What a row shows of one server; what the source does not know is null.
@@ -152,8 +155,8 @@ List<PanelServer> nodePanelRows(List<NodeServer> nodes, {String? released, Map<S
 List<PanelServer> relayPanelRows(List<EpicboxServer> boxes, {String? defaultHost}) => [
   for (final b in boxes)
     PanelServer(
-      value: relayLabel(b),
-      host: relayLabel(b),
+      value: relayName(relayLabel(b)),
+      host: relayName(relayLabel(b)),
       operator: b.operator,
       listedAs: b.listedAs,
       icon: b.icon,
@@ -164,7 +167,7 @@ List<PanelServer> relayPanelRows(List<EpicboxServer> boxes, {String? defaultHost
         ServiceHealth.checking || ServiceHealth.off => null,
       },
       latencyMs: b.health == ServiceHealth.down ? null : b.latencyMs,
-      isDefault: b.domain == defaultHost && b.port == 443,
+      isDefault: defaultHost != null && relayName(relayLabel(b)) == relayName(defaultHost),
     ),
 ];
 
@@ -205,6 +208,7 @@ class ServerListPanel extends ConsumerStatefulWidget {
     this.tone = ETone.ok,
     this.state,
     this.chooseOnly = false,
+    this.restorePick = false,
     this.local,
     this.listNote,
     this.busy = false,
@@ -251,6 +255,11 @@ class ServerListPanel extends ConsumerStatefulWidget {
 
   /// Setup before a wallet exists: a pick chooses, Add tests then chooses; no Switch step.
   final bool chooseOnly;
+
+  /// With [chooseOnly], the server of a wallet being restored: it need not answer, so a typed
+  /// one is chosen as it is, without a test, and the list itself does not change (no add, no
+  /// bin). Rows go by the name: a server's second name ends another legacy address.
+  final bool restorePick;
   final PanelLocalRow? local;
 
   /// Under the rows: where the health comes from.
@@ -373,6 +382,9 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
 
   bool _same(String a, String b) => sameServer(widget.kind, a, b);
 
+  /// Whether the row [a] is the choice [b].
+  bool _sameRow(String a, String b) => widget.restorePick ? sameChoice(widget.kind, a, b) : _same(a, b);
+
   /// Opens the list with the field empty.
   void open() {
     if (_locked || _portal.isShowing || !mounted) return;
@@ -433,15 +445,22 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
   }
 
   PanelServer _row(String value) {
-    final k = serverKeyOf(widget.kind, value);
     for (final s in widget.servers) {
-      if (serverKeyOf(widget.kind, s.value) == k) return s;
+      if (_same(s.value, value)) return s;
     }
     return PanelServer.bare(widget.kind, value);
   }
 
   /// Every listed server in the list's order; the source's while the store is read.
-  List<PanelServer> get _all => [for (final v in _list?.entries ?? widget.source.public) _row(v)];
+  List<PanelServer> get _all {
+    final rows = [for (final v in rowsOfServers(widget.kind, _list?.entries ?? widget.source.public)) _row(v)];
+    final value = widget.value;
+    return [
+      ...rows,
+      // A server typed for a restore is not in the list: its row shows what is selected.
+      if (widget.restorePick && value.isNotEmpty && !rows.any((s) => _sameRow(s.value, value))) PanelServer.bare(widget.kind, value),
+    ];
+  }
 
   List<PanelServer> _shown(List<PanelServer> all) {
     if (!_filtering) return all;
@@ -453,7 +472,7 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
 
   void _pick(String value) {
     if (_locked) return;
-    if (widget.value.isNotEmpty && _same(value, widget.value) && !_overtaking) {
+    if (widget.value.isNotEmpty && sameChoice(widget.kind, value, widget.value) && !_overtaking) {
       collapse();
       return;
     }
@@ -509,6 +528,13 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
   Future<void> _confirmSwitch(String value) async {
     final l = context.l10n;
     collapse();
+    if (await moreWallets(ref)) {
+      if (!mounted) return;
+      final use = await askMoveAll(context, server: panelHost(widget.kind, value), current: widget.value, picked: true);
+      if (use && mounted) await widget.onChoose(value);
+      return;
+    }
+    if (!mounted) return;
     final sure = await showEDialog<bool>(
       context,
       builder: (context) => EDialog(
@@ -540,7 +566,7 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
     if (!_filtering) return;
     final all = _all;
     final value = _typedValue();
-    final listed = value == null ? null : all.where((s) => _same(s.value, value)).firstOrNull;
+    final listed = value == null ? null : all.where((s) => _sameRow(s.value, value)).firstOrNull;
     if (listed != null) return _pick(listed.value);
     final shown = _shown(all);
     if (value == null && shown.length == 1) return _pick(shown.first.value);
@@ -554,7 +580,12 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
       setState(() => _fieldError = l.slNotAnAddress);
       return;
     }
-    if (_all.any((s) => _same(s.value, value))) return _pick(value);
+    if (_all.where((s) => _sameRow(s.value, value)).firstOrNull case final listed?) return _pick(listed.value);
+    if (widget.restorePick) {
+      collapse();
+      await widget.onChoose(value);
+      return;
+    }
     if (_node && needsPlainHttpConsent(value)) {
       if (!await _plainHttpAgreed(value) || !mounted) return;
       await allowPlainHttpNode(value);
@@ -606,19 +637,21 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
 
   Future<void> _remove(PanelServer s) async {
     final l = context.l10n;
-    if (widget.value.isNotEmpty && _same(s.value, widget.value)) {
+    // Setup shows its choice; the server in use is still the settings file's.
+    final use = _node || !widget.chooseOnly ? '' : hostSettings.epicboxUse;
+    if ((widget.value.isNotEmpty && _same(s.value, widget.value)) || (use.isNotEmpty && _same(s.value, use))) {
       _say(l.slInUseSwitchFirst);
       return;
     }
     final hadFocus = _listScope.hasFocus;
     final n = ref.read(deskServerListProvider(widget.kind).notifier);
-    final at = await n.remove(s.value);
+    final was = await n.removeRow(s.value);
     if (!mounted) return;
     if (hadFocus) _field.requestFocus();
     _say(
       l.slRemoved(s.host),
       undo: () async {
-        await n.add(s.value, at: at);
+        await n.restoreRow(was);
         if (mounted) _say(l.slAdded(s.host));
       },
     );
@@ -795,7 +828,7 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
     final filtering = _filtering;
     final shown = _shown(all);
     final typedValue = filtering ? _typedValue() : null;
-    final listed = typedValue != null && all.any((s) => _same(s.value, typedValue));
+    final listed = typedValue != null && all.any((s) => _sameRow(s.value, typedValue));
     // Only a text that parses as host or host:port can be added: with an error shown,
     // the list keeps the error line and the match count alone.
     final addable = filtering && typedValue != null && !listed;
@@ -813,7 +846,7 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
         _AddRow(
           semanticsId: _ids.add,
           host: panelHost(widget.kind, typedValue),
-          note: _node ? l.slAddTestsNode : l.slAddTestsRelay,
+          note: widget.restorePick ? null : (_node ? l.slAddTestsNode : l.slAddTestsRelay),
           busy: _adding != null,
           onTap: _add,
         ),
@@ -827,11 +860,11 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
           icon: serverIconFor(s.icon, s.listedAs ?? s.operator, known),
           // Before a wallet exists nothing is in use: the check marks the choice.
           inUse: !widget.chooseOnly && widget.value.isNotEmpty && _same(s.value, widget.value),
-          selected: selected.isNotEmpty && _same(s.value, selected),
+          selected: selected.isNotEmpty && _sameRow(s.value, selected),
           addedByYou: _list?.isAddedByUser(widget.kind, s.value) ?? false,
           isDefault: s.isDefault,
           onTap: () => _pick(s.value),
-          onRemove: () => _remove(s),
+          onRemove: widget.restorePick ? null : () => _remove(s),
         ),
       if (widget.listNote != null && !filtering)
         Padding(
@@ -846,6 +879,13 @@ class ServerListPanelState extends ConsumerState<ServerListPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (!_node) ...[
+            Semantics(
+              header: true,
+              child: Text(l.serverEpicboxTitle, key: const ValueKey('server-list-title'), style: ts.small.copyWith(color: c.text, fontWeight: FontWeight.w600)),
+            ),
+            SizedBox(height: Sp.x2),
+          ],
           CallbackShortcuts(
             bindings: {
               const SingleActivator(LogicalKeyboardKey.arrowDown): () => _listScope.nextFocus(),
@@ -1061,7 +1101,9 @@ class _Row extends StatelessWidget {
   final bool addedByYou;
 
   final VoidCallback onTap;
-  final VoidCallback onRemove;
+
+  /// Null: the row has no bin.
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -1090,8 +1132,10 @@ class _Row extends StatelessWidget {
       label: [l.deskSetComboUse(s.host), if (isDefault) l.deskSlDefault, if (addedByYou) l.slAddedByYou, for (final f in facts) f.$1].join(', '),
       child: CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.delete): onRemove,
-          const SingleActivator(LogicalKeyboardKey.backspace): onRemove,
+          if (onRemove case final remove?) ...{
+            const SingleActivator(LogicalKeyboardKey.delete): remove,
+            const SingleActivator(LogicalKeyboardKey.backspace): remove,
+          },
         },
         child: EInkWell(
           onTap: onTap,
@@ -1164,7 +1208,7 @@ class _Row extends StatelessWidget {
                   width: 20.u,
                   child: selected ? Icon(EIcons.check, size: Ctl.iconSm, color: s.state == NodeHealthState.healthy ? c.ok : c.dim) : null,
                 ),
-                EIconButton(
+                if (onRemove != null) EIconButton(
                   key: ValueKey('server-row-remove-${s.value}'),
                   icon: EIcons.trash,
                   // The server in use cannot go: switch first.
@@ -1257,7 +1301,7 @@ class _AddRow extends StatelessWidget {
   final String? semanticsId;
 
   final String host;
-  final String note;
+  final String? note;
   final bool busy;
   final VoidCallback onTap;
 
@@ -1300,7 +1344,7 @@ class _AddRow extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: ts.body.copyWith(color: c.text, fontWeight: FontWeight.w600, height: 1.3),
                         ),
-                        Text(note, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts.caption.copyWith(color: c.dim)),
+                        if (note case final note?) Text(note, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts.caption.copyWith(color: c.dim)),
                       ],
                     ),
                   ),

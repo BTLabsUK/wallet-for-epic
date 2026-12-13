@@ -1,29 +1,7 @@
 {
   "deskSendEpicboxSwitched": "Switched to {domain}",
   "@deskSendEpicboxSwitched": {
-    "description": "Toast after the user switched the Epicbox server from the \"server not answering\" notice. {domain} is the new server's host name.",
-    "placeholders": {
-      "domain": {
-        "type": "String",
-        "example": "epicbox.example.org"
-      }
-    }
-  },
-  "deskSendEpicboxNotSwitched": "Not switched",
-  "@deskSendEpicboxNotSwitched": {
-    "description": "Toast title when switching the Epicbox server failed; the reason follows as the toast text."
-  },
-  "deskSendEpicboxDownTitle": "Epicbox server not answering",
-  "@deskSendEpicboxDownTitle": {
-    "description": "Title of the warning notice on Send and Receive when the Epicbox server does not answer."
-  },
-  "deskSendEpicboxDownWait": "Payments wait until it is back.",
-  "@deskSendEpicboxDownWait": {
-    "description": "Text of that notice when no other server is available."
-  },
-  "deskSendEpicboxSwitchTo": "Switch to {domain}?",
-  "@deskSendEpicboxSwitchTo": {
-    "description": "Text of that notice when another server is healthy. {domain} is its host name.",
+    "description": "Toast after the user picked another Epicbox server. {domain} is the new server's host name.",
     "placeholders": {
       "domain": {
         "type": "String",
@@ -228,26 +206,6 @@
   "deskEpicboxBlockedWord": "Blocked",
   "@deskEpicboxBlockedWord": {
     "description": "The word of the Epicbox state line when this network ends the TLS handshake with the relay (a network filter answers for it), in the state colour, before the sentence."
-  },
-  "deskEpicboxBlockedShort": "This network blocks {host}. Try another server or a private DNS.",
-  "@deskEpicboxBlockedShort": {
-    "description": "Epicbox state line detail, rail tooltip line and notice text when the network blocks the relay. {host} is the relay's host name. Short, two lines at most; never names a provider.",
-    "placeholders": {
-      "host": {
-        "type": "String",
-        "example": "epicbox.example.org"
-      }
-    }
-  },
-  "deskEpicboxBlockedSwitch": "Switch to {host}",
-  "@deskEpicboxBlockedSwitch": {
-    "description": "Button of the blocked-relay notice: one tap moves the wallet to another Epicbox server, no confirmation. {host} is that server's host name.",
-    "placeholders": {
-      "host": {
-        "type": "String",
-        "example": "epicbox.example.org"
-      }
-    }
   },
   "deskFinCardTitle": "Finish the payment",
   "@deskFinCardTitle": {

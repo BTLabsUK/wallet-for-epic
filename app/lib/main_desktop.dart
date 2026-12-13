@@ -99,7 +99,7 @@ Future<void> _closeDown(LepicDeskWallet wallet, {bool hurry = false}) => _closin
   );
 }();
 
-/// [args]: the runner's command line; a browser passes an `epic:` or `epiccash:` link there.
+/// [args]: the runner's command line; a browser passes an `epic:`, `epiccash:` or `epic-signin:` link there.
 Future<void> main(List<String> args) async {
   final launch = launchArgumentsProvider.overrideWithValue(List<String>.unmodifiable(args));
   if (_mock) {

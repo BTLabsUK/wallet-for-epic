@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 /// The Epicmail logo, the envelope from Epicmail's own brand files (`assets/brand/epicmail-mark-*.svg`,
 /// copied from the Epicmail repository's `docs/assets`: a dark and a light drawing, two colours
-/// each). Shown where a screen would say Epicbox for a relay that runs Epicmail
-/// (`relay_software.dart`), at the size of the app's other inline icons.
+/// each). Shown beside epic1's connection state, never on the legacy Epicbox side, at the size of
+/// the app's other inline icons.
 library;
 
 import 'package:flutter/widgets.dart';

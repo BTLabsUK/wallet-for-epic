@@ -11,10 +11,12 @@ import '../l10n.dart';
 import '../pin_wrap.dart' show KeyWrapUnavailable, PinKeyLost;
 import '../providers.dart';
 import '../restore_scan.dart' show historyImportOfferProvider;
+import '../screen_lock.dart' show ScreenLockAnswer;
 import '../secret_store_api.dart' show BiometricsChanged;
 import '../trust_ids.dart';
 import '../vault.dart';
 import '../wallet_service.dart';
+import 'centered_body.dart';
 import 'kit/kit_brand_tile.dart';
 import 'kit/kit_button.dart';
 import 'kit/kit_check_row.dart';
@@ -26,15 +28,23 @@ import 'theme/tokens.dart';
 import 'common.dart';
 import 'launch_screen.dart';
 import 'pin.dart';
+import 'restore_screen.dart' show RestoreScreen;
+import 'set_pin.dart';
+import 'theme/brand.dart' show BrandHero;
 import 'wallet_delete.dart';
+import 'work_status.dart';
 
 /// Opens the wallet with the PIN or biometrics.
 class PinUnlockScreen extends ConsumerStatefulWidget {
-  const PinUnlockScreen({super.key, this.stranded = false});
+  const PinUnlockScreen({super.key, this.stranded = false, this.auto = false});
 
-  /// The wallet or its sealed text is missing ([VaultStage.stranded]): a notice says that
-  /// nothing was deleted, and Forgot PIN stays the way to remove it.
+  /// The wallet's files are there but no PIN opens them ([VaultStage.stranded]): its recovery
+  /// phrase does, so the screen offers Restore in place of the keypad.
   final bool stranded;
+
+  /// The wallet has no PIN yet ([WalletVault.hiddenSecret]): it opens by itself, with the look of
+  /// the launch screen. The keypad shows only if a PIN is in force after all.
+  final bool auto;
 
   @override
   ConsumerState<PinUnlockScreen> createState() => _PinUnlockScreenState();
@@ -47,6 +57,10 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
   String? _pinError;
   String? _error;
   bool _busy = false;
+  late bool _auto = widget.auto;
+
+  /// The Keystore lost the PIN key ([PinKeyLost]): no PIN, and no copy of it, opens the wallet.
+  bool _keyLost = false;
 
   /// The step of a Forgot PIN delete under way, for the line under the bar.
   DeleteStep? _deleting;
@@ -90,17 +104,23 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
 
   Future<void> _prepareUnlock() async {
     final config = ref.read(walletConfigProvider);
-    if (config == null) return;
+    if (config == null || widget.stranded) return;
     // Only a cold start or the auto-lock starts biometrics; after Lock wallet the user taps.
     final autoPrompt = ref.read(lockReasonProvider.notifier).takeAutoPrompt();
     final vault = ref.read(vaultProvider);
+    if (_auto) return _openWithoutPin();
     // The count survives a restart; say what the next try costs before it is made.
     var failures = 0;
     try {
       failures = await ref.read(walletServiceProvider).pinFailures(config: config);
     } on PinKeyLost catch (error) {
       // The PIN cannot open this wallet any more: said before a PIN is typed, with Forgot PIN.
-      if (mounted) setState(() => _error = describeError(context.l10n, error));
+      if (mounted) {
+        setState(() {
+          _error = describeError(context.l10n, error);
+          _keyLost = true;
+        });
+      }
       return;
     } catch (error) {
       // A Keystore that cannot answer now: the attempt reads the count again, and biometrics
@@ -154,6 +174,11 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
       (vault, config) => vault.startOverWithBiometricPin(config, found),
     );
   }
+
+  Future<void> _openWithoutPin() => _attempt(
+    (vault, config) => vault.openWithoutPin(config),
+    (vault, config) => vault.startOverWithoutPin(config),
+  );
 
   Future<void> _unlockWithPin(String pin) async {
     await _attempt((vault, config) => vault.unlock(config, pin), (vault, config) => vault.startOver(config, pin));
@@ -240,6 +265,7 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
       if (!mounted) return;
       setState(() {
         _digits = '';
+        _auto = false;
         _biometrics = still;
         _pinError = describePinRejection(l, rejection);
       });
@@ -259,6 +285,7 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
         setState(() {
           _digits = '';
           _error = describeError(l, error);
+          _keyLost = error is PinKeyLost;
         });
       }
     } finally {
@@ -288,11 +315,47 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
     }
   }
 
+  /// Forgot PIN: while the recovery phrase is not saved, the phone's screen lock lets its owner
+  /// choose a new PIN. Otherwise the wallet can go and come back from its phrase ([_remove]).
   Future<void> _forgotPin() async {
     final config = ref.read(walletConfigProvider);
     if (config == null) return;
+    if (!_keyLost) {
+      final l = context.l10n;
+      String? copy;
+      try {
+        copy = await ref.read(vaultProvider).pinResetCopy(config.chain);
+      } on Exception catch (error) {
+        logWarn('unlock', 'reset copy not read: ${error.runtimeType}');
+      }
+      if (!mounted) return;
+      if (copy != null) {
+        final answer = await askScreenLock(context, reason: l.setPinNewTitle);
+        if (!mounted) return;
+        if (answer == ScreenLockAnswer.passed) {
+          final pin = await Navigator.of(context)
+              .push<String>(MaterialPageRoute(builder: (_) => const SetPinScreen(choose: true)));
+          if (pin == null || !mounted) return;
+          Future<WalletSession> reset(WalletVault vault, WalletConfig config, {bool startOver = false}) async {
+            final session = await vault.resetPin(config, pin, startOver: startOver);
+            ref.invalidate(usesPassphraseProvider);
+            return session;
+          }
+
+          return _attempt(reset, (vault, config) => reset(vault, config, startOver: true));
+        }
+        // A screen lock taken off the phone leaves the sheet below.
+        if (answer != ScreenLockAnswer.none) return;
+      }
+    }
+    await _remove(forgot: !_keyLost);
+  }
+
+  Future<void> _remove({bool forgot = false}) async {
+    final config = ref.read(walletConfigProvider);
+    if (config == null) return;
     final l = context.l10n;
-    final confirmed = await showKitSheet<bool>(context: context, builder: (_) => const _ForgotSheet());
+    final confirmed = await showKitSheet<bool>(context: context, builder: (_) => _ForgotSheet(forgot: forgot));
     if (confirmed != true || !mounted) return;
     setState(() {
       _busy = true;
@@ -332,8 +395,68 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
     });
   }
 
+  /// A wallet without a PIN opens: the launch screen's look, so a start shows one screen.
+  Widget _openingBody(BuildContext context) {
+    final l = context.l10n;
+    final error = _error;
+    return SlotScaffold(
+      centered: true,
+      body: CenteredBody(
+        children: [
+          const BrandHero(),
+          const SizedBox(height: 32),
+          if (error == null || _busy) ...[
+            if (_copy != null)
+              StoreCopyLine(progress: _copy!)
+            else ...[
+              const Center(child: CircularProgressIndicator()),
+              const SizedBox(height: 16),
+              WorkStatus(
+                lines: [_deleting == null ? l.workStarting : deleteStepText(l, _deleting!)],
+                showAfter: const Duration(milliseconds: 400),
+              ),
+            ],
+          ] else ...[
+            ErrorText(error),
+            BusyButton(label: l.launchTryAgain, onPressed: _openWithoutPin),
+            if (_keyLost) KitButton(label: l.pinResetDelete, kind: KitButtonKind.ghost, onPressed: _remove, semanticsId: TrustIds.unlockForgot),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// The wallet on this phone opens with its recovery phrase only. Never a way to make a new one
+  /// over it.
+  Widget _restoreBody(BuildContext context) {
+    final l = context.l10n;
+    final t = context.tokens;
+    return SlotScaffold(
+      centered: true,
+      body: CenteredBody(
+        children: [
+          const Center(child: KitBrandTile(size: Kit.brandTileSmall)),
+          const SizedBox(height: 25),
+          Semantics(header: true, child: Text(l.unlockRestoreTitle, style: KitType.unlockTitle.copyWith(color: t.text), textAlign: TextAlign.center)),
+          const SizedBox(height: 8),
+          Text(l.unlockRestoreBody, style: KitType.body.copyWith(color: t.dim, height: 1.45), textAlign: TextAlign.center),
+          const SizedBox(height: 32),
+          if (_error != null) ErrorText(_error!),
+          KitButton(
+            label: l.firstRunRestore,
+            onPressed: _busy ? null : () => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const RestoreScreen())),
+          ),
+          const SizedBox(height: 6),
+          KitButton(label: l.pinResetDelete, kind: KitButtonKind.ghost, onPressed: _busy ? null : _remove, semanticsId: TrustIds.unlockForgot),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.stranded) return _restoreBody(context);
+    if (_auto) return _openingBody(context);
     final l = context.l10n;
     final t = context.tokens;
     final config = ref.watch(walletConfigProvider);
@@ -348,10 +471,6 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
       const SizedBox(height: 34 - 9),
       Semantics(header: true, child: Text(title, style: KitType.unlockTitle.copyWith(color: t.text), textAlign: TextAlign.center)),
       const SizedBox(height: 30),
-      if (widget.stranded) ...[
-        Padding(padding: const EdgeInsets.symmetric(horizontal: Kit.gutter), child: ErrorText(l.unlockStranded)),
-        const SizedBox(height: 16),
-      ],
     ];
     // One slot for the check's bar or the message: nothing around it moves whether a check
     // runs, failed or has not started.
@@ -445,7 +564,6 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
             digits: _digits,
             enabled: !_busy && !_keyRefused,
             message: _pinError ?? _error,
-            notice: widget.stranded ? l.unlockStranded : null,
             messageChild: progress,
             onChanged: (v) => setState(() {
               _digits = v;
@@ -505,10 +623,13 @@ class _PinUnlockScreenState extends ConsumerState<PinUnlockScreen> {
   }
 }
 
-/// Forgot PIN (HANDOFF 7.8): says the PIN cannot be recovered, asks for a tick that the
-/// recovery phrase is at hand, then Keep wallet or Delete wallet. Pops true to delete.
+/// Forgot PIN (HANDOFF 7.8), or Delete wallet without [forgot]: says the phrase brings the wallet
+/// back, asks for a tick that it is at hand, then Keep wallet or Delete wallet. Pops true to
+/// delete.
 class _ForgotSheet extends StatefulWidget {
-  const _ForgotSheet();
+  const _ForgotSheet({required this.forgot});
+
+  final bool forgot;
 
   @override
   State<_ForgotSheet> createState() => _ForgotSheetState();
@@ -522,7 +643,7 @@ class _ForgotSheetState extends State<_ForgotSheet> {
     final l = context.l10n;
     final t = context.tokens;
     return KitSheet(
-      title: l.pinResetTitle,
+      title: widget.forgot ? l.pinResetTitle : l.pinResetDelete,
       primaryLabel: l.pinResetKeep,
       primaryId: TrustIds.unlockResetKeep,
       onPrimary: () => Navigator.pop(context, false),

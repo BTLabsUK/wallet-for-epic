@@ -24,6 +24,7 @@ import '../kit/kit_step_strip.dart';
 import '../kit/kit_tokens.dart';
 import '../qr_scan_screen.dart' show QrFinderOverlay;
 import '../theme/tokens.dart';
+import '../pay_arrival.dart' show HoldsArrivals;
 
 /// What [InPersonScanScreen] read: the [bytes] of a whole QR code, or a plain [text] (a
 /// one-part code, an answer, or what was pasted). [classic] says the animated code was a
@@ -48,7 +49,7 @@ class InPersonScanScreen extends ConsumerStatefulWidget {
   ConsumerState<InPersonScanScreen> createState() => _InPersonScanScreenState();
 }
 
-class _InPersonScanScreenState extends ConsumerState<InPersonScanScreen> {
+class _InPersonScanScreenState extends ConsumerState<InPersonScanScreen> with HoldsArrivals<InPersonScanScreen> {
   late final QrCamera _camera = ref.read(qrCameraFactoryProvider)();
   StreamSubscription<String>? _codes;
   final List<String> _parts = [];

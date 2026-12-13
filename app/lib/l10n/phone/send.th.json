@@ -10,7 +10,6 @@
   "phoneSendWithFile": "ด้วยไฟล์",
   "phoneSendWithFileSub": "ส่งในแอปใดก็ได้ ผู้รับจะส่งไฟล์กลับมา",
   "phoneSendRouteEpicbox": "ที่อยู่ Epicbox",
-  "phoneSendPinReason": "เพื่อส่ง {amount} ให้ {name}",
   "phoneSendAddContact": "บันทึกเป็นผู้ติดต่อ",
   "phoneSendAddressCheck": "ตรวจอักขระหกตัวแรกและหกตัวสุดท้ายกับคนที่คุณจ่ายให้",
   "phoneSendReviewTitle": "ตรวจสอบ",

@@ -2,7 +2,8 @@
 import 'dart:async';
 
 import 'package:epic_wallet/src/errors.dart';
-import 'package:epic_wallet/src/settings.dart' show autoLockHoldProvider;
+import 'package:epic_wallet/src/settings.dart' show appSettingsProvider, autoLockHoldProvider;
+import 'package:epic_wallet/src/ui/history_screen.dart' show HistoryScreen;
 import 'package:epic_wallet/src/ui/restore_card.dart';
 import 'package:epic_wallet/src/ui/restore_screen.dart' show normalizePhrase, restoreRetryKey, restoreScanKey, restoreStopKey;
 import 'package:epic_wallet/src/ui/scan_screen.dart' show FakeQrScanner, qrScannerProvider;
@@ -17,12 +18,18 @@ import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/relay_directory.dart';
 import 'package:epic_wallet/src/pin_wrap.dart' show KeyWrapUnavailable;
+import 'package:epic_wallet/src/screen_lock.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_preflight.dart' show FakeRelayProbe, relayProbeProvider;
 import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/ui/common.dart';
+import 'package:epic_wallet/src/ui/first_payment/first_receive_screen.dart' show firstReceiveGoKey;
+import 'package:epic_wallet/src/ui/first_payment/payment_moment.dart' show PaymentMomentPage;
+import 'package:epic_wallet/src/ui/first_run_screen.dart' show firstRunCreateKey, firstRunMoreKey, firstRunRestoreKey;
+import 'package:epic_wallet/src/ui/home_screen.dart' show HomeScreen;
 import 'package:epic_wallet/src/ui/home_tab.dart' show homeFigureKey, homePillKey;
+import 'package:epic_wallet/src/ui/receive_arriving.dart' show ReceiveArrivalSheet;
 import 'package:epic_wallet/src/ui/network_menu.dart' show networkMenuEpicboxKey;
 import 'package:epic_wallet/src/ui/server_list_sheet.dart'
     show
@@ -32,7 +39,9 @@ import 'package:epic_wallet/src/ui/server_list_sheet.dart'
         serverListRowKey,
         serverListSwitchKey;
 import 'package:epic_wallet/src/ui/shell_header.dart';
+import 'package:epic_wallet/src/ui/tx_details_screen.dart' show TxDetailsScreen;
 import 'package:epic_wallet/src/updater.dart';
+import 'package:epic_wallet/src/vault.dart' show WalletVault;
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,6 +65,9 @@ final _l = englishStrings;
 
 const _mainnetDir = '/fake/wallets/mainnet';
 const _pin = '123456';
+
+/// A sender who is not a contact, as long as a real address.
+const _laterSender = 'esVeVUhWwJT4HcFNwCw8wxqauG3SoQ3aKABLyaXWq6HUZ83es6TA@box.epic.invalid';
 
 BigInt _epic(num value) => BigInt.from((value * 100000000).round());
 
@@ -118,6 +130,12 @@ class _Device {
   final files = FakeSlateFiles();
   FakeQrScanner scanner = FakeQrScanner(supported: false);
 
+  /// The phone's screen lock, which answers with a pass.
+  final lock = MemoryScreenLock();
+
+  /// Whether the data directory holds wallet files.
+  bool walletFiles = false;
+
   /// Calls of the shared-file clean-up a delete runs.
   int cleanups = 0;
 }
@@ -151,6 +169,16 @@ Future<void> _pumpApp(
         ),
         secretStoreProvider.overrideWithValue(device.store),
         biometricStoreProvider.overrideWithValue(device.bio),
+        screenLockProvider.overrideWithValue(device.lock),
+        vaultProvider.overrideWith(
+          (ref) => WalletVault(
+            store: device.store,
+            biometrics: device.bio,
+            service: service,
+            legacyFiles: (_) async => false,
+            walletFiles: (_) => device.walletFiles,
+          ),
+        ),
         updatePlatformProvider.overrideWithValue(null),
         relayDirectoryProvider.overrideWithValue(_FakeRelays()),
         relayProbeProvider.overrideWithValue(FakeRelayProbe()),
@@ -271,6 +299,34 @@ Future<void> _unlockToHome(WidgetTester tester, {bool keepNotices = false}) asyn
   if (!keepNotices) await _clearNotices(tester);
 }
 
+/// More options on the first screen, then Restore.
+Future<void> _openRestore(WidgetTester tester) async {
+  await _tap(tester, find.byKey(firstRunMoreKey));
+  await _tap(tester, find.byKey(firstRunRestoreKey));
+}
+
+/// The setup card's Continue, then its phrase row.
+Future<void> _openBackup(WidgetTester tester) async {
+  await _tapText(tester, _l.commonContinue);
+  await tester.tap(find.text(_l.setupPhrase));
+  await _pumpFrames(tester);
+}
+
+/// A wallet with 5 EPIC to spend and no history.
+FakeWalletSession _coins() => FakeWalletSession(
+  summary: WalletSummary(
+    lastConfirmedHeight: BigInt.from(2499990),
+    minimumConfirmations: BigInt.from(3),
+    total: _epic(5),
+    spendable: _epic(5),
+    awaitingConfirmation: BigInt.zero,
+    awaitingFinalization: BigInt.zero,
+    immature: BigInt.zero,
+    locked: BigInt.zero,
+    validatedWithNode: true,
+  ),
+);
+
 FakeWalletService _existing({FakeWalletSession? session}) =>
     FakeWalletService(existingWallets: {_mainnetDir}, session: session);
 
@@ -317,144 +373,283 @@ FakeWalletSession _fundedSession() => FakeWalletSession(
 
 void main() {
   group('first run', () {
-    testWidgets(
-      'creates the wallet under the PIN, with biometrics holding the PIN',
-      (tester) async {
-        final service = FakeWalletService()..createGate = Completer<void>();
-        final device = _Device(biometrics: true);
-        await _pumpApp(tester, service, device, settle: false);
+    testWidgets('one button makes the wallet with no PIN and no prompt, and opens the code for the first payment', (tester) async {
+      final service = FakeWalletService()..createGate = Completer<void>();
+      final device = _Device(biometrics: true);
+      await _pumpApp(tester, service, device, settle: false);
 
-        expect(find.text(_l.firstRunTitle), findsOneWidget);
-        // Nothing exists before the PIN: LEPIC creates the wallet under it.
-        expect(service.existingWallets, isEmpty);
+      expect(find.text(_l.welcomeName), findsOneWidget);
+      expect(service.existingWallets, isEmpty);
+      await tester.tap(find.byKey(firstRunCreateKey));
+      await tester.pump();
+      await _pumpFrames(tester);
+      expect(find.text(_l.welcomeCreating), findsOneWidget);
+      // In the theme's body text, not Flutter's no-Material fallback (red monospace, double
+      // yellow underline), which 26.11.2 showed here.
+      final drawn = tester
+          .widget<RichText>(find.descendant(of: find.text(_l.welcomeCreating), matching: find.byType(RichText)))
+          .text
+          .style!;
+      expect(drawn.decoration, isNot(TextDecoration.underline));
+      expect(drawn.fontFamily, Theme.of(tester.element(find.text(_l.welcomeCreating))).textTheme.bodyMedium!.fontFamily);
+      expect(find.byKey(firstReceiveGoKey), findsNothing);
 
-        await tester.tap(find.text(_l.firstRunCreate));
+      service.createGate!.complete();
+      await _pumpFrames(tester);
+      expect(find.text(_l.firstReceiveTitle), findsOneWidget);
+      expect(find.text(_l.firstReceiveHint), findsOneWidget);
+      expect(pinPad, findsNothing);
+
+      expect(service.createdConfig?.chain, Chain.mainnet);
+      expect(service.createdConfig?.dataDir, _mainnetDir);
+      expect(service.createdMnemonic, isNull);
+      final secret = device.store.values['wallet.mainnet.hiddenPin']!;
+      expect(service.createdPin, secret);
+      expect(device.store.values['wallet.mainnet.pinSealed'], fakeSealedPassword(secret));
+      expect(device.store.values['wallet.mainnet.firstReceive'], 'wait');
+      expect(device.bio.values, isEmpty);
+      expect(device.bio.prompts, 0);
+      expect(device.lock.reasons, isEmpty);
+
+      // Home, empty: no notices.
+      await tester.tap(find.byKey(firstReceiveGoKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(homeFigureKey), findsOneWidget);
+      expect(find.byKey(noticeKey), findsNothing);
+      // Receive opens the same page while the wallet is empty.
+      await tester.tap(find.text(_l.homeReceiveButton).last);
+      await _pumpFrames(tester);
+      expect(find.text(_l.firstReceiveTitle), findsOneWidget);
+    });
+
+    testWidgets('the first payment: coming in, its page with the message, then Home with the figure confirming', (tester) async {
+      final session = FakeWalletSession();
+      final service = FakeWalletService(session: session);
+      final device = _Device();
+      await _pumpApp(tester, service, device, settle: false);
+      await tester.tap(find.byKey(firstRunCreateKey));
+      await _pumpFrames(tester);
+      expect(find.text(_l.firstReceiveTitle), findsOneWidget);
+      expect(find.text(_l.firstReceiveComing), findsNothing);
+
+      // Signed: not in a block yet.
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      session.transactionsValue = [
+        fakeTx(
+          id: 1,
+          status: TxStatus.awaitingConfirmation,
+          confirmed: false,
+          createdAtUnix: now,
+          amountCredited: _epic(5),
+          messages: const [SlateMessage(role: SlateRole.sender, text: 'from Max')],
+        ),
+      ];
+      session.summaryValue = WalletSummary(
+        lastConfirmedHeight: BigInt.from(2500000),
+        minimumConfirmations: BigInt.from(10),
+        total: BigInt.zero,
+        spendable: BigInt.zero,
+        awaitingConfirmation: BigInt.zero,
+        awaitingFinalization: _epic(5),
+        immature: BigInt.zero,
+        locked: BigInt.zero,
+        validatedWithNode: true,
+      );
+      ProviderScope.containerOf(tester.element(find.text(_l.firstReceiveTitle))).invalidate(homeProvider);
+      await _pumpFrames(tester);
+      expect(find.text(_l.firstReceiveComing), findsOneWidget);
+      expect(find.byType(PaymentMomentPage), findsNothing);
+
+      await _pumpFrames(tester);
+      await _pumpFrames(tester);
+      await _pumpFrames(tester);
+      expect(find.byType(PaymentMomentPage), findsOneWidget);
+      expect(find.text('+5.0'), findsOneWidget);
+      expect(find.textContaining('from Max'), findsOneWidget);
+      // Not with the amounts hidden: it may name one.
+      final display = ProviderScope.containerOf(tester.element(find.byType(PaymentMomentPage))).read(appSettingsProvider.notifier);
+      await display.setHideBalances(true);
+      await _pumpFrames(tester);
+      expect(find.text('+5.0'), findsNothing);
+      expect(find.textContaining('from Max'), findsNothing);
+      await display.setHideBalances(false);
+      await _pumpFrames(tester);
+      expect(find.textContaining('from Max'), findsOneWidget);
+      expect(device.store.values['wallet.mainnet.firstReceive'], isNull);
+
+      // View payment opens it over Home.
+      await tester.tap(find.text(_l.phoneRecvViewPayment));
+      await _pumpFrames(tester);
+      expect(find.byType(PaymentMomentPage), findsNothing);
+      expect(tester.widget<TxDetailsScreen>(find.byType(TxDetailsScreen)).txKey, session.transactionsValue.single.key);
+      Navigator.of(tester.element(find.byType(TxDetailsScreen))).pop();
+      await _pumpFrames(tester);
+      expect(find.byType(TxDetailsScreen), findsNothing);
+      expect(find.text(_l.firstReceiveTitle), findsNothing);
+      expect(find.descendant(of: find.byKey(homeFigureKey), matching: find.textContaining('5', findRichText: true)), findsWidgets);
+      expect(find.textContaining(_l.homeReceivedConfirming('0', '10').split('0').first.trim()), findsOneWidget);
+      expect(find.byKey(noticeKey), findsNothing);
+      expect(find.text(_l.setupTitle), findsNothing);
+      expect(device.lock.reasons, isEmpty);
+
+      // Every later one: its sheet once, over any screen, with its own sound.
+      final sounds = <String>[];
+      const channel = MethodChannel('epic_wallet/moment_sound');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+        sounds.add(call.method);
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+      final app = ProviderScope.containerOf(tester.element(find.byKey(homeFigureKey)));
+      TxEntry later(int id, {bool confirmed = false}) => fakeTx(
+        id: id,
+        status: confirmed ? TxStatus.confirmed : TxStatus.awaitingConfirmation,
+        confirmed: confirmed,
+        createdAtUnix: now + id,
+        amountCredited: _epic(id),
+        counterparty: _laterSender,
+      );
+      Future<void> list(List<TxEntry> txs) async {
+        session.transactionsValue = [...txs, session.transactionsValue.last];
+        app.invalidate(homeProvider);
         await _pumpFrames(tester);
-        await _enterNow(tester, 'PIN', _pin);
-        await _enterNow(tester, _l.pinRepeatLabel, '654321');
-        expect(find.textContaining('do not match'), findsOneWidget);
+      }
 
-        await _enterNow(tester, 'PIN', _pin);
-        await _enterNow(tester, _l.pinRepeatLabel, _pin);
-        expect(find.text(_l.pinBiometricsQuestion), findsOneWidget);
-        await tester.tap(find.text('Use biometrics'));
+      await list([later(2)]);
+      expect(find.byType(ReceiveArrivalSheet), findsOneWidget);
+      expect(find.descendant(of: find.byType(ReceiveArrivalSheet), matching: find.text('+2.0')), findsOneWidget);
+      // Not a contact: its address, short as in the list, without the wallet's own server.
+      expect(find.descendant(of: find.byType(ReceiveArrivalSheet), matching: find.text('EPIC from esVeVU…3es6TA')), findsOneWidget);
+      expect(sounds, ['playLater']);
+      await tester.tap(find.text(_l.commonClose));
+      await _pumpFrames(tester);
+      expect(find.byType(ReceiveArrivalSheet), findsNothing);
+      await list([later(2, confirmed: true)]);
+      expect(find.byType(ReceiveArrivalSheet), findsNothing);
+
+      // Two at once on another tab, behind a dialog: one after the other when it closes.
+      app.read(shellTabProvider.notifier).go(ShellTab.activity);
+      await _pumpFrames(tester);
+      final navigator = Navigator.of(tester.element(find.byType(HomeScreen)));
+      unawaited(showDialog<void>(context: navigator.context, builder: (_) => const Text('asking')));
+      await list([later(4), later(3), later(2, confirmed: true)]);
+      expect(find.text('asking'), findsOneWidget);
+      expect(find.byType(ReceiveArrivalSheet), findsNothing);
+      navigator.pop();
+      await _pumpFrames(tester);
+      expect(find.text('+3.0'), findsWidgets);
+      expect(tester.widget<ReceiveArrivalSheet>(find.byType(ReceiveArrivalSheet)).txKey, later(3).key);
+      await tester.tap(find.text(_l.commonClose));
+      await _pumpFrames(tester);
+      expect(tester.widget<ReceiveArrivalSheet>(find.byType(ReceiveArrivalSheet)).txKey, later(4).key);
+      await tester.tap(find.text(_l.phoneRecvViewPayment));
+      await _pumpFrames(tester);
+      expect(find.byType(ReceiveArrivalSheet), findsNothing);
+      expect(tester.widget<TxDetailsScreen>(find.byType(TxDetailsScreen)).txKey, later(4).key);
+      expect(sounds, ['playLater', 'playLater', 'playLater']);
+      navigator.pop();
+      await _pumpFrames(tester);
+
+      // Two at once, the first one viewed: the second waits until its details are closed.
+      await list([later(6), later(5), later(4), later(3), later(2, confirmed: true)]);
+      expect(tester.widget<ReceiveArrivalSheet>(find.byType(ReceiveArrivalSheet)).txKey, later(5).key);
+      await tester.tap(find.text(_l.phoneRecvViewPayment));
+      await _pumpFrames(tester);
+      await _pumpFrames(tester);
+      expect(find.byType(ReceiveArrivalSheet), findsNothing);
+      expect(tester.widget<TxDetailsScreen>(find.byType(TxDetailsScreen)).txKey, later(5).key);
+      navigator.pop();
+      await _pumpFrames(tester);
+      await _pumpFrames(tester);
+      expect(tester.widget<ReceiveArrivalSheet>(find.byType(ReceiveArrivalSheet)).txKey, later(6).key);
+      await tester.tap(find.text(_l.commonClose));
+      await _pumpFrames(tester);
+      expect(find.byType(ReceiveArrivalSheet), findsNothing);
+
+      // The search field had focus, its keyboard put away: a sheet or a payment opened over it
+      // does not bring the keyboard back when it closes. The search stays.
+      final field = find.descendant(of: find.byType(HistoryScreen), matching: find.byType(EditableText));
+      Future<void> search() async {
+        await tester.enterText(field, 'es');
+        expect(tester.testTextInput.isVisible, isTrue);
+        tester.testTextInput.hide();
         await tester.pump();
-        await tester.pump();
-        expect(find.text(_l.workCreating), findsOneWidget);
-        // In the theme's body text, not Flutter's no-Material fallback (red monospace, double
-        // yellow underline), which 26.11.2 showed here.
-        final drawn = tester
-            .widget<RichText>(find.descendant(of: find.text(_l.workCreating), matching: find.byType(RichText)))
-            .text
-            .style!;
-        final theme = Theme.of(tester.element(find.text(_l.workCreating)));
-        expect(drawn.decoration, isNot(TextDecoration.underline));
-        expect(drawn.fontFamily, theme.textTheme.bodyMedium!.fontFamily);
-        expect(find.byKey(homeFigureKey), findsNothing);
+      }
 
-        service.createGate!.complete();
-        await tester.pumpAndSettle();
-        expect(find.byKey(homeFigureKey), findsOneWidget);
-        expect(find.text(_l.phoneBackupReminderText), findsOneWidget);
-
-        expect(service.createdConfig?.chain, Chain.mainnet);
-        expect(service.createdConfig?.dataDir, _mainnetDir);
-        expect(service.createdMnemonic, isNull);
-        expect(service.createdPin, _pin);
-        // Only the sealed text is stored; the biometric copy is the PIN.
-        expect({...device.store.values}..remove('app.level'), {
-          'wallet.mainnet.pinSealed': fakeSealedPassword(_pin),
-          'wallet.mainnet.pinBiometrics': '1',
-          ...newWalletNoticesSeen('mainnet', null),
-        });
-        expect(device.bio.values, {'wallet.mainnet.pin': _pin});
-      },
-    );
+      await search();
+      await list([later(7), later(6), later(5), later(4), later(3), later(2, confirmed: true)]);
+      await tester.tap(find.text(_l.commonClose));
+      await _pumpFrames(tester);
+      expect(find.byType(ReceiveArrivalSheet), findsNothing);
+      expect(tester.testTextInput.isVisible, isFalse);
+      await search();
+      unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => TxDetailsScreen(txKey: later(7).key))));
+      await _pumpFrames(tester);
+      navigator.pop();
+      await _pumpFrames(tester);
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(tester.widget<EditableText>(field).controller.text, 'es');
+    });
 
     // A fresh install opens Welcome before the launch has chosen a wallet config (nothing
-    // connects until the first step is answered). Create then went to a PIN step with no config,
-    // and the second PIN entry did nothing.
-    testWidgets('a fresh install: Create, the PIN twice, then Home', (tester) async {
+    // connects until the first step is answered).
+    testWidgets('a fresh install: Create makes the wallet with no config chosen yet', (tester) async {
       NetGate.holdFirstStart();
       addTearDown(NetGate.releaseFirstStart);
       final service = FakeWalletService();
-      final device = _Device();
-      await _pumpApp(tester, service, device);
-      await _tapText(tester, _l.firstRunCreate);
-      await _enter(tester, 'PIN', _pin);
-      await _enter(tester, _l.pinRepeatLabel, _pin);
-      await tester.pumpAndSettle();
-      expect(find.byKey(homeFigureKey), findsOneWidget);
+      await _pumpApp(tester, service, _Device());
+      await tester.tap(find.byKey(firstRunCreateKey));
+      await _pumpFrames(tester);
+      expect(find.text(_l.firstReceiveTitle), findsOneWidget);
       expect(service.createdConfig?.dataDir, _mainnetDir);
-      expect(service.createdPin, _pin);
     });
 
-    testWidgets('skips the biometric question where there are none', (
-      tester,
-    ) async {
-      final service = FakeWalletService();
+    testWidgets('a wallet with no PIN opens by itself at the next start', (tester) async {
       final device = _Device();
-      await _pumpApp(tester, service, device);
-      await _tapText(tester, _l.firstRunCreate);
-      await _enter(tester, 'PIN', _pin);
-      await _enter(tester, _l.pinRepeatLabel, _pin);
+      device.store.values['wallet.mainnet.hiddenPin'] = 'secret';
+      device.store.values['wallet.mainnet.pinSealed'] = fakeSealedPassword('secret');
+      device.store.values.addAll(newWalletNoticesSeen('mainnet', null));
+      await _pumpApp(tester, _existing(session: _coins()), device);
+      expect(pinPad, findsNothing);
       expect(find.byKey(homeFigureKey), findsOneWidget);
-      expect(device.bio.values, isEmpty);
-      expect(device.store.values['wallet.mainnet.pinBiometrics'], isNull);
+      expect(device.lock.reasons, isEmpty);
+      expect(find.text(_l.setupProgress('0', '2')), findsOneWidget);
     });
 
-    testWidgets(
-      'a wallet without its sealed text is kept until the user removes it',
-      (tester) async {
-        // The app stopped after LEPIC created the wallet and before the text was stored, or the
-        // store did not answer.
-        final service = _existing();
-        final device = _Device();
-        await _pumpApp(tester, service, device);
+    testWidgets('wallet files without their key: the recovery phrase opens them, and no Create', (tester) async {
+      final service = _existing();
+      final device = _Device()..walletFiles = true;
+      await _pumpApp(tester, service, device);
 
-        expect(find.text(_l.firstRunTitle), findsNothing);
-        expect(find.textContaining('Nothing was deleted'), findsOneWidget);
-        expect(service.deletedWallets, isEmpty);
+      expect(find.text(_l.unlockRestoreTitle), findsOneWidget);
+      expect(find.byKey(firstRunCreateKey), findsNothing);
+      expect(service.deletedWallets, isEmpty);
 
-        // Removing it is the user's step.
-        await _tapText(tester, _l.pinForgot);
-        await _tapText(tester, _l.pinResetConfirm);
-        await _tap(tester, find.widgetWithText(KitButton, _l.pinResetDelete));
-        expect(service.deletedWallets, [_mainnetDir]);
-        expect(find.text(_l.firstRunTitle), findsOneWidget);
-        await _tapText(tester, 'Create a new wallet');
-        await _enter(tester, 'PIN', _pin);
-        await _enter(tester, 'Repeat PIN', _pin);
-        expect(find.byKey(homeFigureKey), findsOneWidget);
-        expect(service.createdPin, _pin);
-        expect(
-          device.store.values['wallet.mainnet.pinSealed'],
-          fakeSealedPassword(_pin),
-        );
-      },
-    );
+      // Removing it is the user's step.
+      await _tapText(tester, _l.pinResetDelete);
+      await _tapText(tester, _l.pinResetConfirm);
+      device.walletFiles = false;
+      await _tap(tester, find.widgetWithText(KitButton, _l.pinResetDelete).last);
+      expect(service.deletedWallets, [_mainnetDir]);
+      expect(find.byKey(firstRunCreateKey), findsOneWidget);
+    });
 
-    testWidgets(
-      'sealed text without its wallet is kept, and nothing is deleted',
-      (tester) async {
-        // The wallet's entries are not where the app looks (a moved data directory).
-        final service = FakeWalletService();
-        final device = _Device(sealedMainnet: true);
-        final before = Map.of(device.store.values);
-        await _pumpApp(tester, service, device);
+    testWidgets('sealed text without its wallet: the first screen, and nothing is deleted', (tester) async {
+      // The wallet's entries are not where the app looks (a moved data directory).
+      final service = FakeWalletService();
+      final device = _Device(sealedMainnet: true);
+      final before = Map.of(device.store.values);
+      await _pumpApp(tester, service, device);
 
-        expect(find.text(_l.firstRunTitle), findsNothing);
-        expect(find.textContaining('Nothing was deleted'), findsOneWidget);
-        // Existing installs are stamped level 3 (today's app) at the first start.
-        expect({...device.store.values}..remove('app.level'), before);
-        expect(service.deletedWallets, isEmpty);
-      },
-    );
+      expect(find.byKey(firstRunCreateKey), findsOneWidget);
+      expect({...device.store.values}..remove('app.level'), before);
+      expect(service.deletedWallets, isEmpty);
+    });
 
     testWidgets('an install of 1.2.x stays, and first run starts beside it', (
       tester,
     ) async {
-      final service = FakeWalletService();
+      final service = FakeWalletService(session: _coins());
       final device = _Device(biometrics: true);
       final old = {
         'wallet.mainnet.sealed': 'sealed by the old core',
@@ -464,25 +659,19 @@ void main() {
       device.bio.values['wallet.mainnet.password'] = 'old password';
       await _pumpApp(tester, service, device);
 
-      expect(find.text(_l.firstRunTitle), findsOneWidget);
       expect(find.text(_l.biometricPromptTitle), findsNothing);
+      await tester.tap(find.byKey(firstRunCreateKey));
+      await _pumpFrames(tester);
+      await tester.tap(find.byKey(firstReceiveGoKey));
+      await tester.pumpAndSettle();
+      expect(find.byKey(homeFigureKey), findsOneWidget);
+      // The old wallet's backed-up flag does not carry over to the new one.
+      expect(find.text(_l.setupProgress('0', '2')), findsOneWidget);
       for (final e in old.entries) {
         expect(device.store.values[e.key], e.value);
       }
       expect(device.bio.values, {'wallet.mainnet.password': 'old password'});
       expect(device.bio.prompts, 0);
-
-      await _tapText(tester, _l.firstRunCreate);
-      await _enter(tester, 'PIN', _pin);
-      await _enter(tester, _l.pinRepeatLabel, _pin);
-      await _tapText(tester, _l.pinBiometricsNotNow);
-      expect(find.byKey(homeFigureKey), findsOneWidget);
-      // The old wallet's backed-up flag does not carry over to the new one.
-      expect(find.text(_l.phoneBackupReminderText), findsOneWidget);
-      for (final e in old.entries) {
-        expect(device.store.values[e.key], e.value);
-      }
-      expect(device.bio.values['wallet.mainnet.password'], 'old password');
     });
 
     testWidgets('Scan QR fills the phrase from its QR code; a code of something else is refused unseen', (tester) async {
@@ -490,7 +679,7 @@ void main() {
       final device = _Device()
         ..scanner = (FakeQrScanner()..codes.addAll(['esNotAPhrase123@box.epic.invalid', service.phrase.toUpperCase()]));
       await _pumpApp(tester, service, device);
-      await _tapText(tester, _l.firstRunRestore);
+      await _openRestore(tester);
       await tester.tap(find.byKey(restoreScanKey));
       await tester.pumpAndSettle();
       expect(find.text(_l.restoreScanNoPhrase), findsOneWidget);
@@ -522,7 +711,7 @@ void main() {
         }
       }
       await _pumpApp(tester, service, _Device());
-      await _tapText(tester, _l.firstRunRestore);
+      await _openRestore(tester);
       await _enter(tester, _l.restorePhraseLabel, '${words.join('\n')} ');
       await _tapText(tester, _l.commonContinue);
       expect(pinPad, findsOneWidget);
@@ -531,10 +720,10 @@ void main() {
     testWidgets('restore creates the wallet from the phrase under the PIN', (
       tester,
     ) async {
-      final service = FakeWalletService();
+      final service = FakeWalletService(session: _coins());
       final device = _Device(advanced: true);
       await _pumpApp(tester, service, device);
-      await _tapText(tester, _l.firstRunRestore);
+      await _openRestore(tester);
 
       // The error and the chips give the place of every word that is not a phrase word,
       // never the word.
@@ -580,7 +769,7 @@ void main() {
       expect(service.createdPin, _pin);
       expect(service.session.scanCalls, 1);
       expect(find.byKey(homeFigureKey), findsOneWidget);
-      expect(find.text(_l.phoneBackupReminderText), findsNothing);
+      expect(find.text(_l.setupProgress('1', '2')), findsNothing);
       expect(
         device.store.values['wallet.mainnet.pinSealed'],
         fakeSealedPassword(_pin),
@@ -607,7 +796,7 @@ void main() {
     // The sheet warns; the confirm says the address will change.
     expect(find.text(_l.slRelayWarning), findsOneWidget);
     await _tap(tester, row);
-    expect(find.text('Switching gives you a new Epicbox address.'), findsWidgets);
+    expect(find.text('Switching changes the Legacy Epicbox address.'), findsWidgets);
     await _tap(tester, find.byKey(serverListCancelKey));
     expect(find.byKey(serverListSwitchKey), findsNothing);
 
@@ -838,7 +1027,7 @@ void main() {
       expect(device.store.values['wallet.mainnet.pinSealed'], isNull);
       // The same clean-up as Settings › Delete.
       expect(device.cleanups, 1);
-      expect(find.text(_l.firstRunTitle), findsOneWidget);
+      expect(find.byKey(firstRunCreateKey), findsOneWidget);
     });
   });
 
@@ -852,8 +1041,8 @@ void main() {
       await _pumpApp(tester, service, _Device(sealedMainnet: true));
       await _unlockToHome(tester);
 
-      // The figure is the balance: 12.5 to spend now and the send's 3.992 change.
-      expect(tester.widget<Text>(find.byKey(homeFigureKey)).textSpan!.toPlainText(), '16.492');
+      // The figure is the balance: 12.5 to spend now, the send's 3.992 change and 1 coming in.
+      expect(tester.widget<Text>(find.byKey(homeFigureKey)).textSpan!.toPlainText(), '17.492');
       final handle = tester.ensureSemantics();
       await tester.pump();
       // Offline shows once it lasts (walletStatusProvider); the connections sheet names it.
@@ -934,13 +1123,12 @@ void main() {
     testWidgets(
       'backup asks for agreement, then the PIN, shows the phrase, Done marks it',
       (tester) async {
-        final service = _existing();
+        final service = _existing(session: _coins());
         final device = _Device(sealedMainnet: true);
         await _pumpApp(tester, service, device);
         await _unlockToHome(tester, keepNotices: true);
 
-        await tester.tap(find.text(_l.phoneBackupReminderAction));
-        await _pumpFrames(tester);
+        await _openBackup(tester);
         // No PIN, and no phrase, until the user agrees to keep any copy private.
         expect(find.text(_l.pinPromptTitle), findsNothing);
         final show = find.widgetWithText(KitButton, _l.backupShowPhrase);
@@ -960,7 +1148,7 @@ void main() {
         await _tapText(tester, _l.commonDone);
 
         expect(find.text(_l.homeBackedUpNotice), findsOneWidget);
-        expect(find.text(_l.phoneBackupReminderText), findsNothing);
+        expect(find.text(_l.setupProgress('1', '2')), findsNothing);
         expect(device.store.values['wallet.mainnet.backedUp'], '1');
       },
     );
@@ -968,11 +1156,10 @@ void main() {
     group('recovery phrase screen', () {
       /// Opens Back up, agrees, enters the PIN. Returns the phrase.
       Future<String> openPhrase(WidgetTester tester) async {
-        final service = _existing();
+        final service = _existing(session: _coins());
         await _pumpApp(tester, service, _Device(sealedMainnet: true));
         await _unlockToHome(tester, keepNotices: true);
-        await tester.tap(find.text(_l.phoneBackupReminderAction));
-        await _pumpFrames(tester);
+        await _openBackup(tester);
         await tester.tap(
           find.text(_l.backupCopyAgree),
         );
@@ -1241,7 +1428,17 @@ void main() {
       });
       handle.dispose();
 
-      session.summaryValue = FakeWalletSession.emptySummary;
+      session.summaryValue = WalletSummary(
+        lastConfirmedHeight: BigInt.from(2499990),
+        minimumConfirmations: BigInt.from(3),
+        total: BigInt.zero,
+        spendable: BigInt.zero,
+        awaitingConfirmation: BigInt.zero,
+        awaitingFinalization: _epic(3),
+        immature: BigInt.zero,
+        locked: BigInt.zero,
+        validatedWithNode: false,
+      );
       session.listenerEvents.add(
         ListenerEvent(
           kind: ListenerEventKind.received,
@@ -1452,7 +1649,7 @@ void main() {
       final session = FakeWalletSession()..scanStream = scan.stream;
       final service = FakeWalletService(session: session);
       await _pumpApp(tester, service, _Device());
-      await _tapText(tester, _l.firstRunRestore);
+      await _openRestore(tester);
       expect(containerOf(tester).read(autoLockHoldProvider), 1);
       await _enter(tester, _l.restorePhraseLabel, service.phrase);
       await _tapText(tester, _l.commonContinue);
@@ -1483,13 +1680,15 @@ void main() {
 
     testWidgets('Back to the phrase after a failed restore puts the phrase back', (tester) async {
       final service = FakeWalletService();
-      await _pumpApp(tester, service, _Device());
-      await _tapText(tester, _l.firstRunRestore);
+      final device = _Device();
+      await _pumpApp(tester, service, device);
+      await _openRestore(tester);
       await _enter(tester, _l.restorePhraseLabel, service.phrase);
       await _tapText(tester, _l.commonContinue);
       expect(find.text(service.phrase), findsNothing);
       // A wallet appears on this network meanwhile: the vault refuses to replace it.
       service.existingWallets.add(_mainnetDir);
+      device.store.values['wallet.mainnet.pinSealed'] = fakeSealedPassword(_pin);
       await _enter(tester, 'PIN', _pin);
       await _enter(tester, 'Repeat PIN', _pin);
       await _tapText(tester, 'Back to the phrase');

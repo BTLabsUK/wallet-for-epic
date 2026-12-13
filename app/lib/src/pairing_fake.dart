@@ -96,12 +96,6 @@ class FakePairing implements PairingApi {
   /// When false, the fake behaves as a core without pairing ([NoPairing]).
   bool enabled = true;
 
-  /// The Connection servers the app last set ([setConnectionServers]); null the defaults.
-  List<String>? connectionServers;
-
-  @override
-  void setConnectionServers(List<String>? hosts) => connectionServers = hosts == null ? null : List.unmodifiable(hosts);
-
   /// The relay moves made, shown and refused, as the wallet's meta file keeps them.
   MoveLog moves = MemoryMoveLog();
 

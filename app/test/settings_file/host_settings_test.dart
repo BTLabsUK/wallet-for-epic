@@ -70,8 +70,8 @@ void main() {
       expect(s.nodeUse, s.nodeUrls.first);
       expect(s.nodeFallback, s.nodeUrls[1]);
       expect(s.epicboxUse, s.epicboxServers.first.label);
-      expect(s.pairingServers, [for (final b in s.epicboxServers.take(s.config.pairingServerCount)) b.label]);
-      expect(s.deviceLinkServers, hasLength(s.config.linkServerCount));
+      expect(s.deviceLinkServers, s.config.mailboxesShipped.take(1));
+      expect(s.config.importEpicboxServers, ['epicbox.btlabs.uk', 'epicbox.stackwallet.com', 'epicbox.epicnet.us', 'epicbox.epiccash.com']);
       expect(s.nodeServers.first.operator, isNotNull, reason: 'operators by domain');
     });
   });
@@ -177,7 +177,23 @@ void main() {
     test('a bad Epicbox server is not used', () {
       final r = readSettings('[epicbox]\nservers = ["a.example.invalid", "b.example.invalid:99999"]\n', shipped: shipped);
       expect(r.issues.single, const ValueIssue('epicbox.servers', 2, ValueProblem.notEpicboxServer));
-      expect(r.settings.epicboxServers, shipped.epicboxServers);
+      expect(r.settings.epicboxServers, isEmpty, reason: "the default server is not the user's");
+    });
+
+    test('a new device link starts on the first of the mailbox list, whatever the Epicbox list holds', () {
+      final defaults = shipped.config.mailboxesShipped;
+      final s = shipped.withValues({
+        'epicbox.servers': const ['own.example.invalid'],
+        'mailboxes.removed': [...defaults.skip(1)],
+        'mailboxes.added': ['${defaults.first}:443', 'mine.example'],
+      });
+      expect(s.deviceLinkServers, [defaults.first]);
+    });
+
+    test('a new device link has no server when the mailbox list is empty', () {
+      final defaults = shipped.config.mailboxesShipped;
+      final s = shipped.withValues({'mailboxes.removed': [...defaults]});
+      expect(s.deviceLinkServers, isEmpty);
     });
 
     test('empty lists are read as none configured, without a crash', () {
@@ -188,8 +204,6 @@ void main() {
       expect(r.settings.nodeFallback, '');
       expect(r.settings.hasEpicbox, isFalse);
       expect(r.settings.epicboxUse, '');
-      expect(r.settings.pairingServers, isEmpty);
-      expect(r.settings.deviceLinkServers, isEmpty);
     });
 
     test('unknown keys are named with their lines; old layouts too', () {

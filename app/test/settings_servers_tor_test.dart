@@ -162,7 +162,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: find.byKey(settingsEpicboxKey), matching: find.text(_l.netStatusEpicbox)),
+        find.descendant(of: find.byKey(settingsEpicboxKey), matching: find.text(_l.netStatusLegacyEpicbox)),
         findsOneWidget,
       );
       expect(
@@ -241,7 +241,7 @@ void main() {
           final row = _row(route);
           expect(row, findsOneWidget);
           // One row per server on the page: the status card's, nothing repeated below it.
-          expect(find.text(route == TorRoute.node ? _l.netStatusNode : _l.netStatusEpicbox), findsOneWidget);
+          expect(find.text(route == TorRoute.node ? _l.netStatusNode : _l.netStatusLegacyEpicbox), findsOneWidget);
           if (word == null) {
             for (final w in ['Over Tor', 'Waiting for Tor']) {
               expect(find.descendant(of: row, matching: find.text(w)), findsNothing);

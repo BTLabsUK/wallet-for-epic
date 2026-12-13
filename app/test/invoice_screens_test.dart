@@ -215,7 +215,7 @@ class _Harness {
   Future<void> approve(WidgetTester tester, {String? pin = _pin}) async {
     await tester.tap(find.text(_l.invoiceApprove));
     await tester.pumpAndSettle();
-    expect(find.text(_l.invoicePinReason), findsOneWidget);
+    expect(find.text(_l.paymentApproveTitle), findsOneWidget);
     if (pin == null) {
       await tester.tap(find.text(_l.commonCancel));
     } else {
@@ -371,7 +371,7 @@ void main() {
       expect(_notice(tester), _l.deskInvNoticeWithdrawn('Anna'));
       await tester.tap(find.text(_l.invoiceApprove));
       await tester.pumpAndSettle();
-      expect(find.text(_l.invoicePinReason), findsNothing);
+      expect(find.text(_l.paymentApproveTitle), findsNothing);
       // The review's header leaves with its close button (the passing notice under the bar has its own).
       await tester.tap(find.descendant(
         of: find.descendant(of: find.byType(KitFlowHeader), matching: find.byType(KitIconButton)),
@@ -660,7 +660,7 @@ void main() {
       expect(approve.onPressed, isNull);
       await tester.tap(find.text(_l.invoiceApprove));
       await tester.pumpAndSettle();
-      expect(find.text(_l.invoicePinReason), findsNothing);
+      expect(find.text(_l.paymentApproveTitle), findsNothing);
       expect(h.session.invoicePayments, 0);
     });
 
@@ -675,7 +675,7 @@ void main() {
         expect(find.text(_l.reqTitle), findsOneWidget);
         await h.approve(tester, pin: '000000');
         expect(
-          find.text(_l.invoicePinReason),
+          find.text(_l.paymentApproveTitle),
           findsOneWidget,
           reason: 'asked again',
         );
@@ -745,7 +745,7 @@ void main() {
       await h.review(tester);
       await tester.tap(find.text(_l.invoiceApprove));
       await tester.pumpAndSettle();
-      expect(find.text(_l.invoicePinReason), findsOneWidget);
+      expect(find.text(_l.paymentApproveTitle), findsOneWidget);
       expect(h.session.invoicePayments, 0);
     });
 
@@ -771,12 +771,12 @@ void main() {
       // Still failing: the error says so and the Retry stays.
       await tester.tap(find.text(_l.invoiceRetry));
       await tester.pumpAndSettle();
-      expect(find.text(_l.invoicePinReason), findsNothing);
+      expect(find.text(_l.paymentApproveTitle), findsNothing);
       expect(find.text(_l.invoiceRetry), findsOneWidget);
       h.session.replyError = null;
       await tester.tap(find.text(_l.invoiceRetry));
       await tester.pumpAndSettle();
-      expect(find.text(_l.invoicePinReason), findsNothing);
+      expect(find.text(_l.paymentApproveTitle), findsNothing);
       expect(h.session.deliveredReplies, ['inv-1']);
       expect(h.session.invoicePayments, 1, reason: 'approved once');
       expect(_notice(tester), _l.invoicePaidNotice('My Exchange'));
@@ -824,7 +824,7 @@ void main() {
       expect(find.text(_l.invoiceGone), findsOneWidget);
       await tester.tap(find.text(_l.invoiceApprove));
       await tester.pumpAndSettle();
-      expect(find.text(_l.invoicePinReason), findsNothing);
+      expect(find.text(_l.paymentApproveTitle), findsNothing);
       expect(h.session.invoicePayments, 0);
     });
   });
@@ -845,7 +845,7 @@ void main() {
     await h.container(tester).read(pendingInvoicesProvider.notifier).refresh();
     await enterPin(tester, _pin);
     await tester.pumpAndSettle();
-    expect(find.text(_l.invoicePinReason), findsNothing);
+    expect(find.text(_l.paymentApproveTitle), findsNothing);
     expect(h.session.invoicePayments, 0);
     expect(find.text(_l.invoiceGone), findsOneWidget);
     // Stopped before payInvoice, so no error from the wallet either.
@@ -941,7 +941,7 @@ void main() {
       h.session.replyError = null;
       await tester.tap(find.text(_l.invoiceRetry));
       await tester.pumpAndSettle();
-      expect(find.text(_l.invoicePinReason), findsNothing);
+      expect(find.text(_l.paymentApproveTitle), findsNothing);
       expect(h.session.deliveredReplies, ['inv-1']);
       expect(h.session.invoicePayments, 1);
       expect(
@@ -965,7 +965,7 @@ void main() {
         expect(find.text(_l.txDetailsCancelPayment), findsOneWidget, reason: 'one Cancel, the page\'s');
         await tester.tap(find.text(_l.txDetailsSendAgain));
         await tester.pumpAndSettle();
-        expect(find.text(_l.invoicePinReason), findsNothing);
+        expect(find.text(_l.paymentApproveTitle), findsNothing);
         expect(h.session.deliveredReplies, ['inv-1', 'inv-1']);
         expect(h.session.invoicePayments, 1);
       },

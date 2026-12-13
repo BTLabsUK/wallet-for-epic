@@ -25,7 +25,6 @@ import '../../providers.dart' show defaultMinimumConfirmations;
 import '../../settings.dart' show autoLockDefault;
 import '../../smart_outputs.dart' show smartOutputsDefault;
 import '../../recipient.dart' show RecipientKind, parseRecipient;
-import '../../network.dart' show EpicboxRelay;
 import '../../relay_directory.dart' show ServerIcon;
 import '../../watch_mode.dart' show BlockWait;
 
@@ -984,7 +983,7 @@ class NodeServer {
 /// One Epicbox relay.
 @immutable
 class EpicboxServer {
-  const EpicboxServer({required this.domain, this.port = 443, this.operator, this.health = ServiceHealth.ok, this.latencyMs, this.icon, this.listedAs, this.epicmail = false});
+  const EpicboxServer({required this.domain, this.port = 443, this.operator, this.health = ServiceHealth.ok, this.latencyMs, this.icon, this.listedAs});
 
   final String domain;
   final int port;
@@ -998,9 +997,6 @@ class EpicboxServer {
   /// The operator's name as the status site lists it (the tile's initials), or null.
   final String? listedAs;
 
-  /// The status site marks it as a relay that runs Epicmail.
-  final bool epicmail;
-
   @override
   bool operator ==(Object other) =>
       other is EpicboxServer &&
@@ -1010,11 +1006,10 @@ class EpicboxServer {
       health == other.health &&
       latencyMs == other.latencyMs &&
       icon == other.icon &&
-      listedAs == other.listedAs &&
-      epicmail == other.epicmail;
+      listedAs == other.listedAs;
 
   @override
-  int get hashCode => Object.hash(domain, port, operator, health, latencyMs, icon, listedAs, epicmail);
+  int get hashCode => Object.hash(domain, port, operator, health, latencyMs, icon, listedAs);
 }
 
 /// What the status rows and the Overview's status card show.
@@ -1037,7 +1032,6 @@ class ServiceStatus {
     this.torSlowStart = false,
     this.epicboxViaTor = false,
     this.epicboxBlocked = false,
-    this.epicboxInstead,
     this.epicboxOwn = false,
     this.syncProgress,
     this.scanning = false,
@@ -1094,11 +1088,8 @@ class ServiceStatus {
 
   /// This network ends the TLS handshake with [epicbox] twice in a row (relay_block.dart): the
   /// relay is up, a filter on the way answers for it. Steady until a connection, a stop or a
-  /// switch of relay; the state line says it and offers [epicboxInstead]. Direct only.
+  /// switch of relay; the state line says it. Direct only.
   final bool epicboxBlocked;
-
-  /// The relay to offer while [epicboxBlocked] (relayInstead); null when none is left.
-  final EpicboxRelay? epicboxInstead;
 
   /// The open wallet has its own Epicbox server (an import that kept the older app's): a
   /// change in Settings applies to this wallet only.
@@ -1151,7 +1142,6 @@ class ServiceStatus {
       torSlowStart == other.torSlowStart &&
       epicboxViaTor == other.epicboxViaTor &&
       epicboxBlocked == other.epicboxBlocked &&
-      epicboxInstead == other.epicboxInstead &&
       epicboxOwn == other.epicboxOwn &&
       syncProgress == other.syncProgress &&
       scanning == other.scanning &&
@@ -1180,7 +1170,6 @@ class ServiceStatus {
     torSlowStart,
     epicboxViaTor,
     epicboxBlocked,
-    epicboxInstead,
     epicboxOwn,
     syncProgress,
     scanning,
@@ -1925,7 +1914,7 @@ class ImportProof {
 /// A wallet the import made: listed, selected, its history due from a scan at the first unlock.
 @immutable
 class ImportedWallet {
-  const ImportedWallet({required this.id, required this.name, required this.proof, this.oldRelay, this.appRelay = '', this.newPassword = false});
+  const ImportedWallet({required this.id, required this.name, required this.proof, this.oldRelay, this.appRelay = '', this.asksRelay = false, this.newPassword = false});
 
   /// The new wallet's list id ([WalletEntry.id]).
   final String id;
@@ -1933,8 +1922,13 @@ class ImportedWallet {
   final List<ImportProof> proof;
 
   /// The older app's Epicbox server (`host`, or `host:port` off 443) when it is not the app's:
-  /// the wallet keeps it unless [DeskWalletApi.keepOldRelay] says otherwise. Null: same server.
+  /// the wallet keeps it unless [asksRelay] is set or [DeskWalletApi.keepOldRelay] says
+  /// otherwise. Null: same server.
   final String? oldRelay;
+
+  /// Other wallets are here and keeping [oldRelay] would move them: nothing was written, and the
+  /// screen asks.
+  final bool asksRelay;
 
   /// The app's Epicbox server, the other choice.
   final String appRelay;

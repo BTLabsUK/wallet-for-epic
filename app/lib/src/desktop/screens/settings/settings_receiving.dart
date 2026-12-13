@@ -27,6 +27,7 @@ import '../wallet/tx_display.dart' show timeOf, whoOf;
 import 'prefs.dart';
 import 'setting_ids.dart';
 import '../../../help/help_content.dart' show HelpId;
+import '../../../relay_alias.dart' show relayName;
 import '../../../ui/help/posting_picture.dart';
 import 'help_pairing.dart' show HelpAt;
 import 'settings_frame.dart';
@@ -38,14 +39,6 @@ import '../../../settings_file/status_site.dart' show statusSiteHost;
 /// Start states of Settings › Transactions (once Receiving), for the tour. [directOn] has the
 /// Direct switch on, [sendOptions] also Advanced › Send options.
 enum ReceivingShot { comboOpen, picked, torOn, torStopped, epicboxDown, httpOn, httpFailed, httpPublic, directOn, sendOptions }
-
-ETone epicboxTone(ServiceHealth h) => switch (h) {
-  ServiceHealth.ok => ETone.ok,
-  ServiceHealth.checking => ETone.info,
-  ServiceHealth.slow => ETone.warn,
-  ServiceHealth.down => ETone.risk,
-  ServiceHealth.off => ETone.neutral,
-};
 
 /// Settings › Transactions, one switch per method: how payments
 /// are made, then Sending and Receiving (Confirmations). Payment methods grouped by family (Epicbox; Link › HTTP, Tor; Direct › File
@@ -371,8 +364,6 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
   /// others by their short name (a segment is a tight place).
   String _startName(AppLocalizations l, MethodKind m) => switch (m) {
     MethodKind.linkHttp || MethodKind.linkTor => MethodIcons.familyName(l, MethodFamily.link),
-    // Mailbox delivery goes by the protocol's name (the stored value stays `epicbox`).
-    MethodKind.epicbox => l.relayNameEpicmail,
     // The short tier: Direct · File.
     _ => MethodIcons.shortName(l, m),
   };
@@ -536,7 +527,7 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
     final ebOff = !s.payments.epicbox;
     final ebLine = ebOff
         ? MethodLine(l.deskKitMethodOff, EState.off, detail: l.netBlockEpicboxOff)
-        : methodStateLine(l, TxMethod.epicbox, status, s, epicmail: statusRelayIsEpicmail(ref, status));
+        : methodStateLine(l, TxMethod.epicbox, status, s);
     final httpLine = methodStateLine(l, TxMethod.http, status, s, reachClosed: ref.watch(deskHttpReachClosedProvider));
     final torPay = _torPay(s);
 
@@ -553,12 +544,12 @@ class _SettingsReceivingScreenState extends ConsumerState<SettingsReceivingScree
           _receivingRow(
             TxMethod.epicbox,
             // The server's hint lived on its own row; the picker is here now, so its ⓘ is too.
-            '${l.deskSetRecvEpicboxText}\n\n${status.epicboxOwn ? l.deskSetRecvEpicboxOwnHint : l.deskSetRecvEpicboxServerHint}',
+            [l.deskSetRecvEpicboxText, l.deskSetRecvEpicboxServerHint, if (status.epicboxOwn) l.deskSetRecvEpicboxOwnHint].join('\n\n'),
             status.epicboxHealth != ServiceHealth.off,
             // The picker names the server: the line keeps its word and any detail beyond the host.
-            ebLine.detail == box.domain ? MethodLine(ebLine.word, ebLine.state, brand: ebLine.brand) : ebLine,
+            ebLine.detail == shownHost(box) ? MethodLine(ebLine.word, ebLine.state) : ebLine,
             anchor: SetId.epicboxRecv,
-            notice: status.epicboxHealth == ServiceHealth.down ? const EpicboxDownNotice(sentence: false) : null,
+            notice: deskTurnOnTor(context, ref, st, status) == null ? null : const EpicboxDownNotice(sentence: false, list: false),
             picker: SetAnchor(id: SetId.epicboxServer, child: serverPanel),
           ),
           _autostart(TxMethod.epicbox, s.epicboxAutostart, (v) => _saveAutostart(s.copyWith(epicboxAutostart: v)), anchor: SetId.epicboxStart),
@@ -768,10 +759,10 @@ class _EpicboxServerPickerState extends ConsumerState<EpicboxServerPicker> {
       kind: ServerKind.relay,
       label: l.deskSetRecvEpicboxServer,
       value: relayLabel(box),
-      fieldText: relayLabel(box),
+      fieldText: relayName(relayLabel(box)),
       fieldSub: box.operator,
-      tone: epicboxTone(status.epicboxHealth),
-      servers: relayPanelRows([...boxes, if (!boxes.any((b) => relayLabel(b) == relayLabel(box))) box], defaultHost: EpicboxRelay.parse(shippedHostSettings.epicboxUse)?.label ?? shippedHostSettings.epicboxUse),
+      state: stateOf(status.epicboxHealth),
+      servers: relayPanelRows([...boxes, if (!boxes.any((b) => sameServer(ServerKind.relay, relayLabel(b), relayLabel(box)))) box], defaultHost: EpicboxRelay.parse(shippedHostSettings.epicboxUse)?.label ?? shippedHostSettings.epicboxUse),
       source: relaySource(boxes, inUse: relayLabel(box)),
       listNote: st.settings.useStatusSite ? l.deskSetRecvListNote(statusSiteHost) : null,
       busy: _switching,

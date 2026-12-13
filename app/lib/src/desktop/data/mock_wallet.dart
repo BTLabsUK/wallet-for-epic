@@ -24,13 +24,13 @@ import '../../advanced.dart' show NetworkMode;
 import '../../devices/device_model.dart' show DeviceBook, HoldState;
 import '../../devices/device_service.dart' show DeviceHost, ForwardedNotice;
 import '../../wallet_service.dart' show OutputCategory, WalletOutput, WalletOutputStatus, fakeAddressSignature;
-import '../../network.dart' show EpicboxRelay;
 import '../../message_checks.dart' show MessageChecks;
 import '../../models.dart' show NodePostAnswer, NodePostResult, CancelOutcome, RecoverOutcome, ScanAction, ScanReport, WalletError, PostRefusal, TxDelivery, Epic1Via, RecoveryState, TxRecovery, KernelLocation, StoreMigrationProgress, DeviceEnding, FinishedPayment, QrSlateProgress, TxEntry, PairingCaps, PairingParty, PairingSlate, PairingState, SealMode, SlatePurpose, maxMinimumConfirmations, minMinimumConfirmations;
 import '../../ui/network_mode_text.dart' show networkModeName;
 import '../../network_gate.dart';
 import '../../boosts.dart' show Boosts, MemoryBoosts;
 import '../../epic1.dart';
+import '../../signin/signin.dart';
 import '../../epicbox_mux.dart' show EpicboxMux;
 import '../../history/tx_rates.dart' show TxRates;
 import '../../pairing_fake.dart';
@@ -137,9 +137,8 @@ class MockDeskWallet implements DeskWalletApi {
   String _epicbox = mockBox;
   bool _listening = true;
 
-  /// The tour and the tests: the network blocks the relay in use, and [epicboxInstead] is the one offered.
+  /// The tour and the tests: the network blocks the relay in use.
   bool epicboxBlocked = false;
-  EpicboxRelay? epicboxInstead;
   bool _http = false;
   int _nextId = 40;
 
@@ -362,6 +361,7 @@ class MockDeskWallet implements DeskWalletApi {
     }
     final name = _oldWallets.where((w) => w.id == id).firstOrNull?.name ?? 'Backup 2024';
     final entry = WalletEntry(id: 'imp-$id', name: name, folder: '~/.epic_cash_desktop/wallets/imp-$id', network: 'mainnet');
+    final others = _wallets.isNotEmpty;
     _wallets.add(entry);
     _current = entry.id;
     _imported.add(entry.id);
@@ -372,6 +372,7 @@ class MockDeskWallet implements DeskWalletApi {
       // Savings used another Epicbox server in the older app.
       oldRelay: id == 'sav' ? 'epicbox.example.org' : null, // l10n-ok: a host
       appRelay: _epicbox,
+      asksRelay: id == 'sav' && others,
       newPassword: newPassword != null,
     );
   }
@@ -579,8 +580,9 @@ class MockDeskWallet implements DeskWalletApi {
   bool checkPhrase(List<String> words) => bip39PhraseValid(words);
 
   @override
-  Future<void> restoreWallet({String name = '', required String password, required List<String> phrase, BigInt? startHeight}) async {
+  Future<void> restoreWallet({String name = '', required String password, required List<String> phrase, BigInt? startHeight, String? epicbox}) async {
     restoreStartHeight = startHeight;
+    restoreEpicbox = epicbox;
     final same = await walletWithPhrase(phrase);
     if (same != null) throw DeskError('This wallet is already here: ${same.name}', sameWallet: same);
     await _wait(3);
@@ -589,6 +591,9 @@ class MockDeskWallet implements DeskWalletApi {
 
   /// The start height the last restore asked for (null: the whole chain).
   BigInt? restoreStartHeight;
+
+  /// The Epicbox server the last restore moves to (null: the one in use stays).
+  String? restoreEpicbox;
 
   /// The new wallet is listed as "Wallet", else the lowest free "Wallet N" from 2 (or [name]),
   /// and is the selected one. Returns its id.
@@ -977,7 +982,6 @@ class MockDeskWallet implements DeskWalletApi {
       epicbox: box,
       epicboxHealth: _listening ? (epicboxBlocked ? ServiceHealth.down : box.health) : ServiceHealth.off,
       epicboxBlocked: _listening && epicboxBlocked,
-      epicboxInstead: _listening && epicboxBlocked ? epicboxInstead : null,
       httpListener: _http ? ServiceHealth.ok : ServiceHealth.off,
       // As the adapter: Link · Tor runs tor for payments alone, outside Node only and Kill switch.
       tor: _torRuns ? ServiceHealth.ok : ServiceHealth.off,
@@ -1829,6 +1833,12 @@ class MockDeskWallet implements DeskWalletApi {
 
   @override
   Epic1Wallet? get epic1 => epic1Fake;
+
+  /// Sign in with Epic Cash, scripted.
+  final FakeSignIn signInFake = FakeSignIn();
+
+  @override
+  SignInWallet? get signIn => signInFake;
 
   @override
   final MemoryBoosts boosts = MemoryBoosts();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-// The first-run tour is offered (a notice with Start tour) only on a fresh install's first run: never after an
-// update of an install that has data (wallets, settings, the first-start answer), whatever older version
-// wrote it, and never on a second launch. Settling it changes nothing else in the store.
+// Settings has a row for the tour on a fresh install, on every launch until the tour was seen or the row
+// closed: never after an update of an install that has data (wallets, settings, the first-start answer),
+// whatever older version wrote it. Settling it changes nothing else in the store.
 import 'package:epic_wallet/src/first_run_tour.dart';
 import 'package:epic_wallet/src/first_start.dart' show firstStartKey, firstStartPending, settleFirstStart;
 import 'package:epic_wallet/src/providers.dart';
@@ -14,18 +14,17 @@ import 'package:flutter_test/flutter_test.dart';
 const _seenKey = AppSettingsNotifier.phoneTourSeenKey;
 
 /// A launch as `main.dart` runs it: the tour settled first, then the first start, then the settings;
-/// returns whether Home's automatic start offered the tour.
+/// returns whether the settings say the tour is unseen.
 Future<bool> _launch(MemorySecretStore store) async {
-  await settlePhoneFirstRunTour(store);
+  final due = await settlePhoneFirstRunTour(store);
   await settleFirstStart(read: store.read, write: store.write);
+  if (due) await keepPhoneTourDue(store);
   final c = ProviderContainer(
     overrides: [secretStoreProvider.overrideWithValue(store), phonePaymentsProvider.overrideWithValue(true)],
     retry: (_, _) => null,
   );
   addTearDown(c.dispose);
-  final opened = await c.read(phoneTourProvider.notifier).offerIfUnseen();
-  await pumpEventQueue();
-  return opened;
+  return !(await c.read(appSettingsProvider.future)).phoneTourSeen;
 }
 
 class _Broken implements SecretStore {
@@ -42,24 +41,17 @@ class _Broken implements SecretStore {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('a fresh install: the tour is offered on the first run, and never on the next', () async {
+  test('a fresh install: the row is there on every launch until the tour was seen', () async {
     final store = MemorySecretStore();
     expect(await _launch(store), isTrue);
-    expect(store.values[_seenKey], isNull, reason: 'the offer marks nothing until it is answered');
-    expect(await _launch(store), isFalse);
-    expect(store.values[_seenKey], 'true', reason: 'the next launch finds an install that ran before');
-  });
-
-  test('a fresh install whose first run never opened it (left Home first): not on the second launch', () async {
-    final store = MemorySecretStore();
-    expect(await settlePhoneFirstRunTour(store), isTrue);
-    await settleFirstStart(read: store.read, write: store.write);
+    expect(store.values[firstStartKey], firstStartPending, reason: 'still a first start');
     store.values['wallet.mainnet.pinSealed'] = 'sealed';
+    expect(await _launch(store), isTrue);
+    store.values[_seenKey] = 'true';
     expect(await _launch(store), isFalse);
-    expect(store.values[_seenKey], 'true');
   });
 
-  group('an update of an install with data never offers it', () {
+  group('an update of an install with data has no row', () {
     // What each older version left without the tour's flag: a wallet from before the tour
     // (26.10.23), settings, the first-start answer.
     for (final (name, key, value) in [
@@ -103,9 +95,5 @@ void main() {
     addTearDown(c.dispose);
     c.read(phoneTourProvider.notifier).open();
     expect(c.read(phoneTourProvider).open, isTrue);
-    // The open saves the tour as seen; the container stays until that is written.
-    await c.read(appSettingsProvider.future);
-    await pumpEventQueue();
-    expect(store.values[_seenKey], 'true');
   });
 }

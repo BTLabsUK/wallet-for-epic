@@ -11,7 +11,7 @@ import 'data_folder_io.dart' show appDataDirectory;
 
 import 'lepic_wallet_service.dart';
 import 'secret_store.dart';
-import 'vault.dart' show LegacyFiles, setAsideLegacyWalletFiles;
+import 'vault.dart' show LegacyFiles, WalletFiles, hasWalletFiles, setAsideLegacyWalletFiles;
 import 'wallet_registry.dart' show WalletRegistry;
 import 'wallet_service.dart';
 import 'windows_dpapi.dart';
@@ -60,6 +60,9 @@ Future<String> defaultWalletDir(Chain chain) async {
 
 /// What an older app left in a wallet directory, set aside at launch; its wallet stays.
 const LegacyFiles legacyWalletFiles = setAsideLegacyWalletFiles;
+
+/// Whether a wallet directory holds a wallet's database.
+const WalletFiles walletFiles = hasWalletFiles;
 
 /// The operating system and its version, for the log.
 String get platformLabel =>

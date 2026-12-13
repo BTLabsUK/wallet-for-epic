@@ -65,7 +65,7 @@ class DeskStatusBar extends ConsumerWidget {
                         builder: (context, items) => Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            for (final i in deskStatusShown(ref, items))
+                            for (final i in items)
                               _StatusLight(item: i, words: wide && (now.isEmpty || box.maxWidth >= _namedWithNow)),
                           ],
                         ),
@@ -97,7 +97,7 @@ class DeskStatusBar extends ConsumerWidget {
 const _nowShown = 2;
 
 /// The width the lights and their names need with a line of what goes on now beside them.
-double get _namedWithNow => 900.u;
+double get _namedWithNow => 1000.u;
 
 /// A cell's side padding.
 EdgeInsets get _cellPad => EdgeInsets.symmetric(horizontal: Sp.x3p5);
@@ -203,6 +203,7 @@ class DeskStartStatusBar extends StatelessWidget {
                 children: [
                   light(l.deskRailNode),
                   light('Epicbox', icon: EIcons.epicbox), // l10n-ok: product name
+                  light(l.deskMbTitle, icon: EIcons.mailboxes),
                   if (DeskFeatures.tor) light('Tor', icon: EIcons.tor), // l10n-ok: product name
                   light(l.methodDirectHttp, icon: EIcons.link),
                 ],

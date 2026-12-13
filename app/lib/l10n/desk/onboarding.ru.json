@@ -144,7 +144,7 @@
   "deskOnbImportRelayKeep": "Оставить {old}",
   "deskOnbImportRelayKeepHint": "Адрес тот же; сервер добавляется в список Epicbox.",
   "deskOnbImportRelayApp": "Использовать {current}",
-  "deskOnbImportRelayAppHint": "Новый адрес: платежи на старый не придут.",
+  "deskOnbImportRelayAppHint": "Кошелёк получит новый адрес.",
   "deskOnbImportUnlockOld": "Разблокировка старым паролем.",
   "deskOnbImportUnlockNew": "Разблокировка новым паролем, выбранным здесь.",
   "deskOnbWelcomeOtherApps": "Из Stack Wallet или Epic Pay: восстановите кошелёк по фразе восстановления.",

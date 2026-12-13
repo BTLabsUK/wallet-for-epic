@@ -9,8 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../devices/phone_devices.dart';
 import '../../l10n.dart';
-import '../../network.dart' show EpicboxRelay;
 import '../../providers.dart' show networkChoiceProvider;
+import '../../relay_alias.dart' show relayName;
 import '../../relay_directory.dart' show relayStatusProvider;
 import '../../settings.dart' show clockProvider;
 import 'device_parts.dart' show openLinkDevice;
@@ -41,7 +41,7 @@ class PhoneSyncStatus extends ConsumerWidget {
     final preset = ref.watch(networkChoiceProvider).value?.preset;
     final relays = preset == null ? null : ref.watch(relayStatusProvider(preset)).value;
     SyncServerState state(String server) {
-      final label = EpicboxRelay.parse(server)?.label ?? server;
+      final label = relayName(server);
       final known = relays?.where((r) => r.relay.label == label).firstOrNull;
       if (known == null) return SyncServerState.unknown;
       return known.healthy ? SyncServerState.answering : SyncServerState.notAnswering;

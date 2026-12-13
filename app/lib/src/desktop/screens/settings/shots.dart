@@ -9,6 +9,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/rendering.dart' show RendererBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../backup_settings.dart' show BackupKey;
+import '../../../settings_file/host_settings.dart' show hostSettings;
 import '../../../trust_ids.dart' show TrustId;
 
 import '../../desk_l10n.dart';
@@ -294,6 +296,8 @@ final List<DeskShot> settingsShots = [
     dialog: (c) => showEDialog<void>(c, builder: (_) => const ExportHistoryDialog(savedShot: '~/Documents/epic-wallet-data-savings-20261022.wfeh')),
   ),
   DeskShot(id: '25h-dlg-import-history', title: 'Import history backup', route: DeskRoute.settingsAccount, dialog: showImportHistoryDialog),
+  DeskShot(id: '25h2-dlg-import-servers', title: 'Import history backup, another Epicbox server, other wallets here', route: DeskRoute.settingsAccount, before: _otherServerFile(), dialog: _chooseBackup),
+  DeskShot(id: '25h3-dlg-import-server-alone', title: 'Import history backup, another Epicbox server, no other wallet', route: DeskRoute.settingsAccount, before: _otherServerFile(alone: true), dialog: _chooseBackup),
   DeskShot(
     id: '25i-dlg-import-history-done',
     title: 'Import history backup, imported',
@@ -557,6 +561,36 @@ void _tapShot(BuildContext context, bool Function(Widget) match) {
   GestureBinding.instance
     ..handlePointerEvent(PointerDownEvent(position: at))
     ..handlePointerEvent(PointerUpEvent(position: at));
+}
+
+/// The next backup file read has another Legacy Epicbox server first; [alone]: one wallet here.
+Future<void> Function(ProviderContainer) _otherServerFile({bool alone = false}) => (c) async {
+  final api = c.read(deskApiProvider) as MockDeskWallet;
+  if (alone) {
+    for (final w in (await api.wallets()).where((w) => !w.current)) {
+      await api.removeWallet(w.id, WalletRemoval.list);
+    }
+  }
+  final mine = await api.backupSettings();
+  api.nextImport = HistoryImport(
+    settings: {
+      ...mine.defaults,
+      BackupKey.servers: {
+        BackupKey.node: hostSettings.nodeUrls,
+        BackupKey.epicbox: ['epicbox.example.org', ...hostSettings.epicboxLabels], // l10n-ok: hosts
+      },
+    },
+  );
+};
+
+/// The import dialog with its Choose file pressed.
+Future<void> _chooseBackup(BuildContext context) async {
+  final label = context.l10n.deskSetBackupChooseFile;
+  final root = Navigator.of(context, rootNavigator: true).overlay!.context;
+  unawaited(showImportHistoryDialog(context));
+  await Future<void>.delayed(const Duration(milliseconds: 400));
+  if (!root.mounted) return;
+  _tapShot(root, (w) => w is EButton && w.label == label);
 }
 
 /// Opens the popover of the [EInfoHint] titled [title] under [root] (the tour's dialog hook).

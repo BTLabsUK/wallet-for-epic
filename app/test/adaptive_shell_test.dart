@@ -27,7 +27,6 @@ import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/ui/theme/brand.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
-import 'package:epic_wallet/src/ui/tour/phone_tour.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:material_ui/material_ui.dart';
@@ -93,7 +92,6 @@ Future<void> _pump(WidgetTester tester, Size size, {TextDirection? direction, Fa
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
-        phoneTourAutoProvider.overrideWithValue(false),
         relayProbeProvider.overrideWithValue(FakeRelayProbe()),
         walletServiceProvider.overrideWithValue(FakeWalletService(session: session)),
         secretStoreProvider.overrideWithValue(store),

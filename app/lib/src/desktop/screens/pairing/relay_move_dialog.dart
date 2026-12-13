@@ -8,11 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../models.dart' show PairingRecord;
 import '../../../relay_moves.dart';
-import '../../../server_list.dart';
 import '../../../ui/pairing/relay_move_sheet.dart' show RelayMoveGuard;
 import '../../app/status_parts.dart' show DeskRelayTile;
 import '../../data/pairing_state.dart';
-import '../../data/server_lists.dart' show deskServerListProvider;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 
@@ -20,21 +18,9 @@ const Key deskRelayMoveDialogKey = ValueKey('desk-relay-move-dialog');
 const Key deskRelayMoveAcceptKey = ValueKey('desk-relay-move-accept');
 const Key deskRelayMoveRefuseKey = ValueKey('desk-relay-move-refuse');
 
-/// Whether [relay] is missing from the Epicbox servers, so Accept adds it.
-bool deskRelayMoveAddsServer(WidgetRef ref, String relay) {
-  final list = ref.watch(deskServerListProvider(ServerKind.relay));
-  return list != null && !list.has(ServerKind.relay, relayLabelOf(relay));
-}
-
-/// Accept: [relay] joins the Epicbox servers (last, never the one in use) if it is not there,
-/// then the contact moves to it.
-Future<void> deskAcceptRelayMove(WidgetRef ref, PairingRecord p, String relay) async {
-  final list = ref.read(deskServerListProvider(ServerKind.relay));
-  if (!(list?.has(ServerKind.relay, relayLabelOf(relay)) ?? false)) {
-    await ref.read(deskServerListProvider(ServerKind.relay).notifier).add(relayLabelOf(relay));
-  }
-  await deskPairingCall(ref, (api) => api.acceptRelayMove(p.id, relay));
-}
+/// Accept: the contact moves to [relay].
+Future<void> deskAcceptRelayMove(WidgetRef ref, PairingRecord p, String relay) =>
+    deskPairingCall(ref, (api) => api.acceptRelayMove(p.id, relay));
 
 /// Refuse: nothing moves and the contact is not told; the same relay is not asked again.
 Future<void> deskRefuseRelayMove(WidgetRef ref, PairingRecord p, String relay) =>
@@ -68,24 +54,22 @@ Future<void> deskAskRelayMove(BuildContext context, WidgetRef ref, PairingRecord
 }
 
 /// The request: who moved, where to, what Refuse means; Accept pops true, Refuse false.
-class DeskRelayMoveDialog extends ConsumerWidget {
+class DeskRelayMoveDialog extends StatelessWidget {
   const DeskRelayMoveDialog({super.key, required this.name, required this.relay});
 
   final String name;
   final String relay;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = context.l10n;
-    final shown = relayLabelOf(relay);
     return EDialog(
       key: deskRelayMoveDialogKey,
       title: l.relayMoveTitle(name),
-      description: l.relayMoveBody(name, shown),
+      description: l.relayMoveBody(name, relayLabelOf(relay)),
       icon: EIcons.epicbox,
       iconWidget: DeskRelayTile(relay: relay, size: 36.u),
       tone: ETone.info,
-      body: deskRelayMoveAddsServer(ref, relay) ? Text(l.relayMoveAddsServer(shown), style: context.ts.bodyDim) : null,
       actions: [
         EButton(key: deskRelayMoveRefuseKey, label: l.relayMoveRefuse, onPressed: () => Navigator.pop(context, false)),
         EButton.primary(key: deskRelayMoveAcceptKey, label: l.relayMoveAccept, onPressed: () => Navigator.pop(context, true)),

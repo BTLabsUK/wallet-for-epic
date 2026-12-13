@@ -15,7 +15,6 @@ String settingsNoticeText(AppLocalizations l, SettingsNotice n) {
     SettingsNoticeKind.badValue => _problemText(l, n.problem ?? ValueProblem.notText, file, line),
     SettingsNoticeKind.unknownKey => l.settingsFileUnknownKey(file, line, key),
     SettingsNoticeKind.conflict => l.settingsFileConflict(file, key),
-    SettingsNoticeKind.brokenSaved => l.settingsFileBrokenSaved(file, n.backup ?? ''),
     SettingsNoticeKind.recreated => l.settingsFileRecreated(file),
     SettingsNoticeKind.writeFailed => l.settingsFileWriteFailed(file),
     SettingsNoticeKind.readFailed => l.settingsFileReadFailed(file),

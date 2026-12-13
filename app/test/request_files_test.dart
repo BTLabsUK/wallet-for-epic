@@ -149,7 +149,7 @@ class _Harness {
   Future<void> approve(WidgetTester tester) async {
     await tester.tap(find.byKey(requestFileApproveKey));
     await tester.pumpAndSettle();
-    expect(find.text(_l.invoicePinReason), findsOneWidget);
+    expect(find.text(_l.paymentApproveTitle), findsOneWidget);
     await enterPin(tester, _pin);
     await tester.pumpAndSettle();
   }

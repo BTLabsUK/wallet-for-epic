@@ -11,10 +11,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../epic1.dart';
 import '../../../mailboxes.dart';
 import '../../../models.dart' show WalletError, WalletErrorKind;
+import '../../../relay_alias.dart' show mailboxName;
 import '../../../settings.dart' show clockProvider;
 import '../../../settings_file/host_settings.dart' show hostSettings;
 import '../../../ui/server_tile.dart';
 import '../../data/desk_errors.dart' show deskErrorText;
+import '../../data/server_look.dart' show relayLookOf;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import '../../widgets/server_list_panel.dart' show deskTileColors;
@@ -35,6 +37,12 @@ const Key deskMailboxesFieldKey = ValueKey('mailboxes-field');
 
 /// The key of the "Add {host}" row, for tests.
 const Key deskMailboxesAddKey = ValueKey('mailboxes-add');
+
+/// The key of the row that suggests adding [host], for tests.
+Key deskMailboxesSuggestKey(String host) => ValueKey('mailboxes-suggest-${mailboxKey(host)}');
+
+/// The key of the line that stands in for the rows when none match, for tests.
+const Key deskMailboxesNoneKey = ValueKey('mailboxes-none');
 
 /// The key of the test's progress block, for tests.
 const Key deskMailboxesProbeKey = ValueKey('mailboxes-probe');
@@ -96,7 +104,7 @@ class _MailboxesGroupState extends ConsumerState<MailboxesGroup> {
 
   Future<void> _add(List<Mailbox> list, {bool anyway = false}) async {
     final wallet = _wallet;
-    final check = checkTypedMailbox(_field.text, list.length);
+    final check = checkTypedMailbox(_field.text, mailboxEntries(list));
     if (check.refusal != null || wallet == null) {
       setState(() => _refusal = check.refusal ?? MailboxRefusal.notAnAddress);
       return;
@@ -104,7 +112,7 @@ class _MailboxesGroupState extends ConsumerState<MailboxesGroup> {
     final host = check.host!;
     setState(() {
       _busy = true;
-      _testing = host;
+      _testing = mailboxName(host);
       if (!anyway) _probe = null;
     });
     final l = context.l10n;
@@ -118,7 +126,7 @@ class _MailboxesGroupState extends ConsumerState<MailboxesGroup> {
       });
       _field.clear();
       _refresh();
-      showEToast(context, l.slAdded(host), tone: ETone.ok);
+      showEToast(context, l.slAdded(mailboxName(host)), tone: ETone.ok);
     } on MailboxProbeFailed catch (e) {
       if (mounted) {
         setState(() {
@@ -137,6 +145,12 @@ class _MailboxesGroupState extends ConsumerState<MailboxesGroup> {
       });
       if (refusal == null) showEToast(context, deskErrorText(e, l), tone: ETone.risk);
     }
+  }
+
+  /// Tests and adds a suggested mailbox, as if it had been typed.
+  void _addSuggested(List<Mailbox> list, String host) {
+    _field.text = host;
+    _add(list);
   }
 
   Future<void> _remove(List<Mailbox> list, Mailbox m) async {
@@ -168,7 +182,7 @@ class _MailboxesGroupState extends ConsumerState<MailboxesGroup> {
       if (ok != true || !mounted) return;
     }
     try {
-      final before = await removeMailboxAndStore(wallet, m.host);
+      final before = await removeMailboxAndStore(wallet, m);
       if (!mounted) return;
       _refresh();
       showEToast(
@@ -206,15 +220,12 @@ class _MailboxesGroupState extends ConsumerState<MailboxesGroup> {
     final list = ref.watch(deskMailboxListProvider);
     final now = ref.watch(clockProvider)();
     final canEdit = _wallet != null;
+    final nodes = ref.watch(deskProvider.select((s) => s.nodes)) ?? const <NodeServer>[];
+    final boxes = ref.watch(deskProvider.select((s) => s.epicboxes)) ?? const <EpicboxServer>[];
     final q = _field.text.trim().toLowerCase();
-    final shown = q.isEmpty
-        ? list
-        : [
-            for (final m in list)
-              if (mailboxKey(m.host).contains(q) || (mailboxOperator(m)?.toLowerCase().contains(q) ?? false)) m,
-          ];
-    final typed = q.isEmpty ? null : checkTypedMailbox(_field.text, list.length).host;
-    final showAdd = canEdit && _testing == null && typed != null && shown.isEmpty;
+    final shown = mailboxesMatching(list, q);
+    final toAdd = q.isEmpty ? null : mailboxToAdd(list, _field.text);
+    final suggested = canEdit && _testing == null ? (mailboxSuggestions(list, q)..remove(toAdd)) : const <String>[];
     final edited = mailboxesEdited(list, hostSettings.config.mailboxesShipped);
 
     return ESetGroup(
@@ -245,7 +256,7 @@ class _MailboxesGroupState extends ConsumerState<MailboxesGroup> {
                 keyboardType: TextInputType.url,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) {
-                  if (q.isNotEmpty && shown.isEmpty) _add(list);
+                  if (toAdd != null || (q.isNotEmpty && shown.isEmpty)) _add(list);
                 },
                 trailing: _field.text.isEmpty || _busy
                     ? null
@@ -258,7 +269,7 @@ class _MailboxesGroupState extends ConsumerState<MailboxesGroup> {
               SizedBox(height: Sp.x2),
               Text(l.deskMbReadsAll, style: ts.caption.copyWith(color: c.dim)),
               SizedBox(height: Sp.x3),
-              if (showAdd) _DeskAddRow(host: typed, onTap: () => _add(list)),
+              if (canEdit && _testing == null && toAdd != null) _DeskAddRow(key: deskMailboxesAddKey, host: toAdd, onTap: () => _add(list)),
               if (_testing != null) ...[
                 DeskMailboxProbe(
                   key: deskMailboxesProbeKey,
@@ -279,15 +290,24 @@ class _MailboxesGroupState extends ConsumerState<MailboxesGroup> {
                 DeskMailboxRow(
                   key: deskMailboxesRowKey(m.host),
                   mailbox: m,
+                  icon: relayLookOf(m.host, nodes, boxes).icon,
                   now: now,
                   last: list.length <= 1,
                   removeKey: deskMailboxesRemoveKey(m.host),
                   onRemove: canEdit ? () => _remove(list, m) : null,
                 ),
+              for (final host in suggested)
+                _DeskAddRow(key: deskMailboxesSuggestKey(host), host: host, onTap: () => _addSuggested(list, host)),
+              if (shown.isEmpty && toAdd == null && suggested.isEmpty && _testing == null && _refusal == null)
+                Padding(
+                  key: deskMailboxesNoneKey,
+                  padding: EdgeInsets.symmetric(vertical: Sp.x2),
+                  child: Semantics(liveRegion: true, child: Text(mailboxNoneText(l, _field.text), style: ts.small.copyWith(color: c.dim))),
+                ),
               SizedBox(height: Sp.x2),
               Row(
                 children: [
-                  Expanded(child: Text(l.deskMbCount(list.length, mailboxMax), style: ts.caption.copyWith(color: c.dim))),
+                  Expanded(child: Text(l.deskMbCount(shown.length), style: ts.caption.copyWith(color: c.dim))),
                   if (edited && canEdit)
                     EButton(
                       key: deskMailboxesResetKey,
@@ -330,8 +350,8 @@ class DeskRefusalLine extends StatelessWidget {
 }
 
 /// A mailbox of the list: its tile and dot, the host with Default or Added by you, its state
-/// in the state's colour, who runs it and when it last answered, the last error while it
-/// fails, and a bin. The bin of the last mailbox shows dim; a press says one must stay.
+/// in the state's colour, who runs it and when it last answered, and a bin. The bin of the last
+/// mailbox shows dim; a press says one must stay.
 class DeskMailboxRow extends StatelessWidget {
   const DeskMailboxRow({
     super.key,
@@ -340,9 +360,13 @@ class DeskMailboxRow extends StatelessWidget {
     required this.last,
     required this.onRemove,
     this.removeKey,
+    this.icon,
   });
 
   final Mailbox mailbox;
+
+  /// The icon the status site holds for it; null for initials.
+  final ServerIcon? icon;
   final DateTime now;
   final bool last;
   final VoidCallback? onRemove;
@@ -361,7 +385,6 @@ class DeskMailboxRow extends StatelessWidget {
       MailboxState.down => c.risk,
       MailboxState.connecting => c.info,
     };
-    final error = m.state == MailboxState.down ? m.health.lastError : null;
     return Container(
       constraints: BoxConstraints(minHeight: 52.u),
       margin: EdgeInsets.only(bottom: Sp.x1),
@@ -373,7 +396,7 @@ class DeskMailboxRow extends StatelessWidget {
             child: ServerTileView(
               operator: mailboxOperator(m),
               host: m.host,
-              icon: null,
+              icon: icon,
               state: mailboxTileState(m.state),
               pulse: m.state == MailboxState.connecting,
               colors: deskTileColors(c),
@@ -401,8 +424,6 @@ class DeskMailboxRow extends StatelessWidget {
                     SizedBox(height: 2.u),
                     Text(mailboxStateText(l, m), style: ts.caption.copyWith(color: stateColor)),
                     Text(mailboxSeenText(l, m, now), style: ts.caption.copyWith(color: c.dim)),
-                    if (error != null && error.isNotEmpty)
-                      Text(error, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts.caption.copyWith(color: c.faint)),
                   ],
                 ),
               ),
@@ -523,9 +544,10 @@ class DeskMailboxProbe extends StatelessWidget {
   }
 }
 
-/// "Add {host}": the first row while the field holds a host the list does not have.
+/// "Add {host}": the first row while the field holds a host the list does not have, and one
+/// after the list per mailbox it could take.
 class _DeskAddRow extends StatelessWidget {
-  const _DeskAddRow({required this.host, required this.onTap});
+  const _DeskAddRow({super.key, required this.host, required this.onTap});
 
   final String host;
   final VoidCallback onTap;
@@ -542,7 +564,6 @@ class _DeskAddRow extends StatelessWidget {
         label: l.slAddRow(host),
         excludeSemantics: true,
         child: EInkWell(
-          key: deskMailboxesAddKey,
           onTap: onTap,
           borderRadius: BorderRadius.circular(Rad.sm),
           focusColor: c.s3,

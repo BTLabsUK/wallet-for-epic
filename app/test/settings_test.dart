@@ -2,7 +2,10 @@
 import 'dart:async';
 import 'dart:io' show File;
 
-import 'package:epic_wallet/src/settings_file/host_settings.dart' show hostSettings;
+import 'package:epic_wallet/src/settings_file/host_settings.dart' show HostSettings, hostSettings;
+import 'package:epic_wallet/src/settings_file/settings_backend.dart' show StoreSettingsBackend;
+import 'package:epic_wallet/src/settings_file/settings_controller.dart' show SettingsFileController;
+import 'package:epic_wallet/src/settings_file/settings_providers.dart' show settingsFileProvider;
 import 'package:epic_wallet/src/app.dart';
 import 'package:epic_wallet/src/app_log.dart' show AppLog, MemoryLogSink;
 import 'package:epic_wallet/src/l10n.dart';
@@ -13,7 +16,7 @@ import 'package:epic_wallet/src/ui/kit/kit_icons.dart';
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/pairing/pair_screen.dart' show pairNameFieldKey;
 import 'package:epic_wallet/src/relay_directory.dart';
-import 'package:epic_wallet/src/address_notice.dart' show newWalletNoticesSeen;
+import 'package:epic_wallet/src/address_notice.dart' show newWalletNoticesSeen, restoreNoticeDue;
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_preflight.dart' show FakeRelayProbe, relayProbeProvider;
 import 'package:epic_wallet/src/settings.dart';
@@ -39,6 +42,7 @@ import 'package:epic_wallet/src/ui/server_list_sheet.dart'
         serverListAddKey,
         serverListFieldKey,
         serverListFootKey,
+        serverListRowKey,
         serverListSwitchKey;
 import 'package:epic_wallet/src/ui/pairing/pair_check.dart' show confirmRemovePairingKey;
 import 'package:epic_wallet/src/ui/settings_invoices.dart';
@@ -63,6 +67,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/pin_pad.dart';
 import 'support/presence_fake.dart';
 import 'support/settings_modes.dart' show useNetworkModeFile;
+import 'support/test_settings.dart' show testConfig, testSettingsText;
 import 'support/tips.dart';
 
 final _l = englishStrings;
@@ -81,6 +86,19 @@ class _FixedPrice implements PriceSource {
 }
 
 /// A fake whose scan runs until the test ends it, and which records the start height.
+/// One EPIC to spend: at 0 Home shows no notices.
+final _withCoins = WalletSummary(
+  lastConfirmedHeight: BigInt.from(100),
+  minimumConfirmations: BigInt.from(10),
+  total: BigInt.from(100000000),
+  spendable: BigInt.from(100000000),
+  awaitingConfirmation: BigInt.zero,
+  awaitingFinalization: BigInt.zero,
+  immature: BigInt.zero,
+  locked: BigInt.zero,
+  validatedWithNode: true,
+);
+
 class _ScanSession extends FakeWalletSession {
   StreamController<ScanProgress>? controller;
   BigInt? lastStart;
@@ -174,6 +192,9 @@ class _Harness {
 
   final store = MemorySecretStore();
 
+  /// The open settings.toml; null: none, as in most tests.
+  SettingsFileController? settingsFile;
+
   /// The phone's installer side; null as off Android.
   UpdatePlatform? updatePlatform;
   final bio = MemoryBiometricStore(available: false);
@@ -202,6 +223,7 @@ class _Harness {
             (chain) async => '/fake/wallets/${chain.name}',
           ),
           secretStoreProvider.overrideWithValue(store),
+          if (settingsFile case final file?) settingsFileProvider.overrideWithValue(file),
           biometricStoreProvider.overrideWithValue(bio),
           updatePlatformProvider.overrideWithValue(updatePlatform),
           updateProvider.overrideWith(() => _ScriptedUpdates(updates)),
@@ -434,7 +456,8 @@ void main() {
     ) async {
       final h = _Harness(sealed: false, walletExists: false);
       await h.pump(tester);
-      await _tapText(tester, _l.firstRunRestore);
+      await _tapKey(tester, firstRunMoreKey);
+      await _tapKey(tester, firstRunRestoreKey);
       await _enter(tester, _l.restorePhraseLabel, h.service.phrase);
       // From the start until the month the wallet was made is picked, with the tip under it.
       await _reveal(tester, find.byKey(ScanStart.changeKey));
@@ -474,6 +497,94 @@ void main() {
       expect(find.text(englishStrings.historyBackupImportedTitle), findsOneWidget);
       await _tapText(tester, 'Done');
       expect(find.byType(RestoreScreen), findsNothing);
+    });
+
+    group('the Legacy Epicbox server', () {
+      const key = 'app.settingsToml';
+      const other = 'box.stack.invalid';
+
+      /// The restore screen of a new install with an open settings.toml, the phrase typed.
+      Future<_Harness> restoring(WidgetTester tester) async {
+        final h = _Harness(sealed: false, walletExists: false);
+        final file = await SettingsFileController.open(
+          backend: StoreSettingsBackend(h.store, writesShippedFirst: true),
+          shippedText: testSettingsText(),
+          config: testConfig(),
+        );
+        h.settingsFile = file;
+        // Not awaited: its queue lives in the test's fake time.
+        addTearDown(() => unawaited(file.close()));
+        expect(h.store.values[key], testSettingsText());
+        await h.pump(tester);
+        await _tapKey(tester, firstRunMoreKey);
+        await _tapKey(tester, firstRunRestoreKey);
+        await _enter(tester, _l.restorePhraseLabel, h.service.phrase);
+        return h;
+      }
+
+      Future<void> pick(WidgetTester tester) async {
+        await _tapKey(tester, restoreServerKey);
+        await tester.tap(find.byKey(serverListRowKey(other)));
+        await tester.pumpAndSettle();
+        expect(find.descendant(of: find.byKey(restoreServerKey), matching: find.text(other)), findsOneWidget);
+      }
+
+      Future<void> finish(WidgetTester tester) async {
+        await _tapText(tester, 'Continue');
+        await _enter(tester, 'PIN', _pin);
+        await _enter(tester, 'Repeat PIN', _pin);
+      }
+
+      testWidgets('left alone: the one in use, and settings.toml stays as it is', (tester) async {
+        final h = await restoring(tester);
+        await _reveal(tester, find.byKey(restoreServerKey));
+        expect(find.descendant(of: find.byKey(restoreServerKey), matching: find.text('box.epic.invalid')), findsOneWidget);
+        expect(find.text(_l.slRestoreHint), findsOneWidget);
+        await finish(tester);
+        expect(find.text(_l.restoreDoneTitle), findsOneWidget);
+        expect(h.service.createdConfig!.epicboxDomain, 'box.epic.invalid');
+        expect(h.store.values[key], testSettingsText());
+      });
+
+      testWidgets('picked: first in settings.toml once the wallet is made, and the wallet listens there', (tester) async {
+        final h = await restoring(tester);
+        await pick(tester);
+        expect(h.store.values[key], testSettingsText(), reason: 'a pick alone writes nothing');
+        await finish(tester);
+        expect(find.text(_l.restoreDoneTitle), findsOneWidget);
+        expect(h.session.openedConfig!.epicboxDomain, other);
+        expect(h.container.read(walletConfigProvider)!.epicboxDomain, other);
+        expect(await restoreNoticeDue(h.store, chain: 'mainnet'), isFalse, reason: 'the old address is kept: nothing changed');
+        // As the next start reads it.
+        expect(HostSettings.fromText(h.store.values[key]!, config: testConfig()).epicboxUse, other);
+      });
+
+      testWidgets('a restore that fails, or is left, writes nothing', (tester) async {
+        final h = await restoring(tester);
+        await pick(tester);
+        await _tapText(tester, 'Continue');
+        h.service.createGate = Completer<void>()
+          ..future.ignore()
+          ..completeError(const WalletError(kind: WalletErrorKind.walletBusy, message: 'busy'));
+        await _enter(tester, 'PIN', _pin);
+        await _enter(tester, 'Repeat PIN', _pin);
+        expect(find.text(_l.restoreDoneTitle), findsNothing);
+        expect(h.service.createdConfig, isNull);
+        expect(h.store.values[key], testSettingsText());
+        await _back(tester);
+        await _back(tester);
+        expect(h.store.values[key], testSettingsText());
+      });
+
+      testWidgets('no server in the list: the row says so and the restore works', (tester) async {
+        final h = await restoring(tester);
+        await h.settingsFile!.setAll({'epicbox.servers': <String>[]});
+        await tester.pumpAndSettle();
+        await _reveal(tester, find.byKey(restoreServerKey));
+        expect(find.descendant(of: find.byKey(restoreServerKey), matching: find.text(_l.deskSlNoEpicboxTitle)), findsOneWidget);
+        await finish(tester);
+        expect(find.text(_l.restoreDoneTitle), findsOneWidget);
+      });
     });
   });
 
@@ -709,6 +820,7 @@ void main() {
       'lock and unlock, while the line stays on Home; a newer version shows again',
       (tester) async {
         final h = _Harness()..updates.offer = _update;
+        h.session.summaryValue = _withCoins;
         await h.pump(tester);
         await h.unlock(tester);
         Finder notice([String version = '1.6.1']) => find.descendant(
@@ -757,6 +869,7 @@ void main() {
       final h = _Harness()
         ..updates.supported = true
         ..updates.offer = _update;
+      h.session.summaryValue = _withCoins;
       await h.pump(tester);
       await h.unlock(tester);
       Finder notice() => find.descendant(
@@ -1177,7 +1290,7 @@ void main() {
       expect(settings.historyExportedAt, {'floonet': 1790000002});
       expect(settings.historyReminderDismissedAt, isEmpty);
       expect(h.container.read(sessionProvider), isNull);
-      expect(find.text(_l.firstRunTitle), findsOneWidget);
+      expect(find.byKey(firstRunCreateKey), findsOneWidget);
     });
   });
 
@@ -1542,13 +1655,12 @@ void main() {
     });
   });
 
-  // Restore is never hidden under the PIN field, where a small phone's keyboard covers it and
-  // the PIN makes a new wallet: the first screen asks Create or Restore before any field, Delete leads back to that choice, and Settings › Wallet
-  // restores through Delete's own warning and PIN.
+  // The first screen has Create and More options, which holds Restore; Delete leads back there,
+  // and Settings › Wallet restores through Delete's own warning and PIN.
   group('restore is a first-class choice', () {
     testWidgets(
-      'first run offers Create and Restore before the PIN, in view at 360×760 and text scale '
-      '1.3 with a keyboard-sized inset',
+      'first run has Create and More options in view at 360×760 and text scale 1.3 with a '
+      'keyboard-sized inset; Restore is one tap behind',
       (tester) async {
         final h = _Harness(sealed: false, walletExists: false);
         tester.platformDispatcher.textScaleFactorTestValue = 1.3;
@@ -1560,35 +1672,19 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(FirstRunScreen), findsOneWidget);
-        expect(find.widgetWithText(TextField, 'PIN'), findsNothing);
-        final create = find.byKey(firstRunCreateKey);
-        final restore = find.byKey(firstRunRestoreKey);
-        expect(find.text(_l.firstRunCreate), findsOneWidget);
-        expect(find.text(_l.firstRunRestore), findsOneWidget);
+        expect(pinPad, findsNothing);
         // Both whole buttons inside the part of the screen the keyboard leaves, unscrolled.
-        for (final button in [create, restore]) {
-          final rect = tester.getRect(button);
+        for (final key in [firstRunCreateKey, firstRunMoreKey]) {
+          final rect = tester.getRect(find.byKey(key));
           expect(rect.top, greaterThanOrEqualTo(0));
           expect(rect.bottom, lessThanOrEqualTo(760 - 300), reason: 'under the keyboard');
           expect(rect.left, greaterThanOrEqualTo(0));
           expect(rect.right, lessThanOrEqualTo(360));
         }
-
-        // Create leads to the PIN; Back returns to the choice; Restore leads to the phrase.
-        await tester.tap(create);
+        tester.view.resetViewInsets();
+        await tester.tap(find.byKey(firstRunMoreKey));
         await tester.pumpAndSettle();
-        expect(pinPad, findsOneWidget);
-        await tester.tap(find.byIcon(KitIcons.back));
-        await tester.pumpAndSettle();
-        expect(create, findsOneWidget);
-        // The system's Back does the same, instead of leaving the app.
-        await tester.tap(create);
-        await tester.pumpAndSettle();
-        await tester.binding.handlePopRoute();
-        await tester.pumpAndSettle();
-        expect(create, findsOneWidget);
-        expect(find.byType(FirstRunScreen), findsOneWidget);
-        await tester.tap(restore);
+        await tester.tap(find.byKey(firstRunRestoreKey));
         await tester.pumpAndSettle();
         expect(find.byType(RestoreScreen), findsOneWidget);
         expect(find.byType(TextField), findsOneWidget);
@@ -1610,8 +1706,9 @@ void main() {
       expect(h.service.deletedWallets, [_mainnetDir]);
       expect(find.byType(FirstRunScreen), findsOneWidget);
       expect(find.byKey(firstRunCreateKey), findsOneWidget);
-      expect(find.byKey(firstRunRestoreKey), findsOneWidget);
       expect(find.widgetWithText(TextField, 'PIN'), findsNothing);
+      await tester.tap(find.byKey(firstRunMoreKey));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(firstRunRestoreKey));
       await tester.pumpAndSettle();
       expect(find.byType(RestoreScreen), findsOneWidget);
@@ -2155,8 +2252,10 @@ void main() {
       await _reveal(tester, find.byKey(settingsEpicboxKey));
       expect(find.textContaining('relay'), findsNothing);
       expect(find.textContaining('Relay'), findsNothing);
-      // "Mailboxes" is the epic1 mailbox list's row; no other line says mailbox.
-      expect(find.textContaining('ailbox'), findsOneWidget);
+      // Mailboxes are named by their own row and by the two connection mode lines, nowhere else.
+      expect(find.text(_l.phoneSettingsModeNormalLine), findsOneWidget);
+      expect(find.text(_l.phoneSettingsModeNodeLine), findsOneWidget);
+      expect(find.textContaining('ailbox'), findsNWidgets(3));
       expect(find.descendant(of: find.byKey(settingsRelaysKey), matching: find.text(_l.deskMbTitle)), findsOneWidget);
     });
 
@@ -2172,7 +2271,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ServerListSheet), findsOneWidget);
       expect(
-        find.descendant(of: find.byType(ServerListSheet), matching: find.text('Epicbox')),
+        find.descendant(of: find.byType(ServerListSheet), matching: find.text('Legacy Epicbox servers')),
         findsOneWidget,
       );
       // The warning names the address, not a relay or a mailbox.
@@ -2188,11 +2287,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       // The confirm says the address changes (the sheet's own warning says it too).
-      expect(find.text('Switching gives you a new Epicbox address.'), findsWidgets);
+      expect(find.text('Switching changes the Legacy Epicbox address.'), findsWidgets);
       expect(find.byKey(serverListSwitchKey), findsOneWidget);
       expect(find.textContaining('relay'), findsNothing);
-      // The one mailbox word is the epic1 Mailboxes row on the page behind.
-      expect(find.textContaining('ailbox'), findsOneWidget);
+      // The mailbox words are on the page behind: the Mailboxes row and the two mode lines.
+      expect(find.textContaining('ailbox'), findsNWidgets(3));
       expect(find.descendant(of: find.byKey(settingsRelaysKey), matching: find.text(_l.deskMbTitle)), findsOneWidget);
     });
   });
@@ -2213,7 +2312,7 @@ void main() {
       // Off: Recheck balance only confirms; Node and Epicbox stay for everyone.
       await h.openSettings(tester, SettingsSection.privacyNetwork);
       final privacy = pageTexts(tester);
-      for (final kept in ['Node', 'Epicbox']) {
+      for (final kept in ['Node', 'Legacy Epicbox']) {
         expect(privacy, contains(kept), reason: kept);
       }
       await h.openSettings(tester, SettingsSection.advanced);
@@ -2312,7 +2411,8 @@ void main() {
       final h = _Harness(sealed: false, walletExists: false);
       h.store.values[firstStartKey] = firstStartDone;
       await h.pump(tester);
-      await _tapText(tester, _l.firstRunRestore);
+      await _tapKey(tester, firstRunMoreKey);
+      await _tapKey(tester, firstRunRestoreKey);
       // The start is a row with its value; the tip sits under it.
       expect(find.descendant(of: find.byKey(ScanStart.changeKey), matching: find.text(_l.restoreScanFromStart)), findsOneWidget);
       expect(find.text(_l.scanStartTip), findsOneWidget);
@@ -2334,7 +2434,8 @@ void main() {
       final h = _Harness(sealed: false, walletExists: false);
       h.store.values[firstStartKey] = firstStartDone;
       await h.pump(tester);
-      await _tapText(tester, _l.firstRunRestore);
+      await _tapKey(tester, firstRunMoreKey);
+      await _tapKey(tester, firstRunRestoreKey);
       // From the start by default: the info sheet has nothing more to offer.
       await _tapKey(tester, ScanStart.infoKey);
       expect(find.text(_l.scanStartInfoTitle), findsOneWidget);
@@ -2370,7 +2471,8 @@ void main() {
       final h = _Harness(sealed: false, walletExists: false);
       h.store.values[firstStartKey] = firstStartDone;
       await h.pump(tester);
-      await _tapText(tester, _l.firstRunRestore);
+      await _tapKey(tester, firstRunMoreKey);
+      await _tapKey(tester, firstRunRestoreKey);
       expect(find.byKey(ScanStart.changeKey), findsOneWidget);
       await _tapKey(tester, ScanStart.changeKey);
       // The month sheet, with the way to a block height under the months.

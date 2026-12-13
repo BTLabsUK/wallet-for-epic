@@ -18,7 +18,8 @@ import 'kit/kit_avatar.dart';
 import 'kit/kit_support.dart';
 import 'kit/kit_tokens.dart';
 import 'payment_progress.dart' show paymentRowWord;
-import 'phone_tx_row.dart' show PhoneProgressMark, paymentInProgress, phoneProgressFraction, phoneRowDay;
+import 'phone_tx_row.dart'
+    show PhoneProgressMark, SentRowLine, paymentInProgress, phoneProgressFraction, phoneRowDay, sentSides;
 import 'theme/epic1_mark.dart' show Epic1Glyph;
 import 'theme/tokens.dart';
 
@@ -126,7 +127,17 @@ class ContactActivityRow extends ConsumerWidget {
                   children: [
                     Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: KitType.rowTitle.copyWith(color: t.text)),
                     const SizedBox(height: 3),
-                    second,
+                    if (outgoing)
+                      SentRowLine(
+                        tx: tx,
+                        sides: sentSides(tx, tip, target: target),
+                        open: open,
+                        status: status,
+                        maxLines: 1,
+                        finished: second,
+                      )
+                    else
+                      second,
                   ],
                 ),
               ),

@@ -83,6 +83,7 @@ final List<SetEntry> settingsRegistry = [
   SetEntry(SetId.remembered, DeskRoute.settingsSecurity, label: (l) => l.deskSetAcctRemembered, hint: (l) => l.deskSetRowRememberedHint, synonyms: (l) => l.deskSetSynRemembered),
   SetEntry(SetId.autolock, DeskRoute.settingsSecurity, label: (l) => l.settingsAutoLock, hint: (l) => l.deskSetRowAutolockHint, synonyms: (l) => l.deskSetSynAutolock),
   SetEntry(SetId.payPassword, DeskRoute.settingsSecurity, label: (l) => l.deskSetAcctPayPassword, hint: (l) => l.deskSetAcctPayPasswordHint, synonyms: (l) => l.deskSetSynPayPassword),
+  SetEntry(SetId.sites, DeskRoute.settingsSecurity, label: (l) => l.deskSignInSites, hint: (l) => l.deskSignInSitesLead, synonyms: (l) => l.deskSignInSitesSynonyms),
   SetEntry(SetId.epicbox, DeskRoute.settingsReceiving, label: (l) => l.deskSetupEpicboxTitle, group: (l) => l.deskSetGrpMethods, hint: (l) => l.deskSetRowEpicboxHint, synonyms: (l) => l.deskSetSynEpicbox),
   SetEntry(SetId.epicboxRecv, DeskRoute.settingsReceiving, label: (l) => l.deskSetRecvReceiving, group: (l) => l.deskSetGrpMethods, synonyms: (l) => l.deskSetSynEpicboxRecv, parent: SetId.epicbox),
   SetEntry(SetId.epicboxServer, DeskRoute.settingsReceiving, label: (l) => l.deskSetRecvEpicboxServer, group: (l) => l.deskSetGrpMethods, hint: (l) => l.deskSetRowEpicboxServerHint, synonyms: (l) => l.deskSetSynEpicboxServer, parent: SetId.epicbox),

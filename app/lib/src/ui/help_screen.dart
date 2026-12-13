@@ -834,7 +834,7 @@ enum HelpPhonePlace { receive, send, activity, outputs, contacts, invoices, sett
 /// The rows of each Settings page that Help names: `Settings › This wallet › Recheck balance`.
 const _settingsPlaces = <String, (HelpPhonePlace, Set<String>)>{
   'Security': (HelpPhonePlace.security, {'Back up recovery phrase'}),
-  'Network & privacy': (HelpPhonePlace.privacyNetwork, {'Tor only', 'Node', 'Epicbox'}),
+  'Network & privacy': (HelpPhonePlace.privacyNetwork, {'Tor only', 'Node', 'Legacy Epicbox'}),
   'This wallet': (HelpPhonePlace.wallet, {'Export wallet data', 'Recheck balance', 'Invoices'}),
   // Linked devices is a row of the Settings page itself, below Network & privacy (item 10).
   'Linked devices': (HelpPhonePlace.linkedDevices, <String>{}),

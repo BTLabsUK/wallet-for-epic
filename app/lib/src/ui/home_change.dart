@@ -3,6 +3,7 @@
 // A send spends whole coins: what is left over comes back as change, and LEPIC counts it as
 // spendable only after the confirmations the balance counts with. Until then Home counts it in
 // the balance and one chip says when it is back, "Available in about 7 min".
+// Payments coming in ([openReceived]) count in the figure from the moment they are signed.
 
 import '../l10n.dart';
 import '../models.dart';
@@ -71,6 +72,37 @@ List<OpenChange> openChange(
       return by != 0 ? by : a.$1.compareTo(b.$1);
     });
   return [for (final (_, c) in indexed) c];
+}
+
+/// How long a signed payment that no block holds counts in Home's figure. One its sender never
+/// finishes leaves the figure after it; the balance sheet still lists it.
+const Duration signedCounts = Duration(hours: 1);
+
+/// The payments coming in among [txs]: the sum of the signed ones no block holds yet, and the
+/// least confirmations of all of them, null with none on the way.
+({BigInt signed, int? confirmations}) openReceived(
+  Iterable<TxEntry> txs,
+  BigInt? tip, {
+  required int target,
+  required DateTime now,
+}) {
+  var signed = BigInt.zero;
+  int? least;
+  for (final tx in txs) {
+    if (tx.kind != TxKind.received || tx.source != TxSource.wallet || senderCancelled(tx)) continue;
+    final phase = txPhase(tx, tip, target: target);
+    if (phase != TxPhase.waitingSender && phase != TxPhase.confirming) continue;
+    var got = 0;
+    if (tx.blockHeight == null) {
+      final age = now.difference(DateTime.fromMillisecondsSinceEpoch(tx.timeUnix * 1000));
+      if (phase == TxPhase.waitingSender && age > signedCounts && !senderReportsPosted(tx, now: now)) continue;
+      signed += tx.amountCredited;
+    } else {
+      got = txConfirmations(tx, tip) ?? 0;
+    }
+    if (least == null || got < least) least = got;
+  }
+  return (signed: signed, confirmations: least);
 }
 
 /// The change of [sends] together.

@@ -76,7 +76,7 @@
   "deskKitMethodOff": "Aus",
   "deskKitMethodEpicboxOffDetail": "Zahlungen an diese Adresse warten auf dem Epicbox-Server.",
   "deskKitMethodSlow": "Langsam",
-  "deskKitMethodEpicboxDown": "{host}. Zahlungen warten auf dem Epicbox-Server.",
+  "deskKitMethodEpicboxDown": "{host}. Die Wallet versucht es weiter.",
   "deskKitMethodHttpOffDetail": "Direkt von einer anderen Wallet, solange diese geöffnet ist.",
   "deskKitMethodHttpInternet": "aus dem Internet, Port {port}",
   "deskKitMethodHttpLocal": "nur dieser Computer (127.0.0.1)",

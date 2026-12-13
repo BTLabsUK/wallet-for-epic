@@ -8,7 +8,7 @@
 //
 //   app/tool/offline_phone.sh            # starts its own AVD on port 5560, stops it after
 //
-// Every check prints one `RC PASS|FAIL | step | evidence` line. Throwaway wallet, PIN 123456;
+// Every check prints one `RC PASS|FAIL | step | evidence` line. Throwaway wallet, no PIN;
 // the recovery phrase is never shown or printed.
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -31,7 +31,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:path_provider/path_provider.dart';
 
-const _pin = '123456';
 const _spinnerWait = int.fromEnvironment('OFFLINE_SPINNER_S', defaultValue: 20);
 
 void record(String step, bool pass, [String evidence = '']) =>
@@ -88,16 +87,6 @@ Future<void> tapText(WidgetTester tester, String t) async {
   await tester.ensureVisible(f.first);
   await tester.tap(f.first, warnIfMissed: false);
   await settle(tester);
-}
-
-Finder fieldF(String label) => find.byWidgetPredicate((w) => w is TextField && (w.decoration?.labelText == label || w.decoration?.hintText == label));
-
-Future<void> typeInto(WidgetTester tester, Finder f, String text) async {
-  await pumpUntil(tester, () => f.evaluate().isNotEmpty, what: '$f');
-  await tester.tap(f.first, warnIfMissed: false);
-  await tester.pump();
-  await tester.enterText(f.first, text);
-  await settle(tester, ms: 300);
 }
 
 final _errors = <String>[];
@@ -166,14 +155,13 @@ void main() {
     ));
     await settle(tester, ms: 1500);
     final c = ProviderScope.containerOf(tester.element(find.byType(WalletApp)));
-    await pumpUntil(tester, () => hasText('Create a new wallet'), timeout: const Duration(minutes: 2), what: 'Welcome');
+    await pumpUntil(tester, () => hasText('Create my wallet'), timeout: const Duration(minutes: 2), what: 'Welcome');
     await look(tester, 'Welcome', waitS: 8);
 
     final t0 = DateTime.now();
-    await tapText(tester, 'Create a new wallet');
-    await typeInto(tester, fieldF('PIN'), _pin);
-    await settle(tester, ms: 600);
-    await typeInto(tester, fieldF('Repeat PIN'), _pin);
+    await tapText(tester, 'Create my wallet');
+    await pumpUntil(tester, () => hasText('Go to wallet'), timeout: const Duration(minutes: 3), what: 'the first-receive page');
+    await tapText(tester, 'Go to wallet');
     var home = true;
     try {
       await pumpUntil(tester, () => find.byKey(balanceFigureKey).evaluate().isNotEmpty, timeout: const Duration(minutes: 3), what: 'home');

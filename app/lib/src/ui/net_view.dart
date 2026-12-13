@@ -6,15 +6,20 @@
 library;
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../advanced.dart';
+import '../connection_state.dart' show walletStatusProvider;
 import '../l10n.dart';
+import '../providers.dart' show sessionProvider;
+import '../settings.dart' show networkModeProvider;
 import 'network_mode_text.dart' show networkModeGlyph;
 import 'status.dart';
 
 /// Where Home's connection pill stands. [paused]: the mode connects to nothing (Kill switch),
-/// which is a choice, not a fault.
-enum HomeConnection { ready, syncing, reconnecting, offline, paused }
+/// which is a choice, not a fault. [connecting]: not connected yet since the wallet opened
+/// ([watchNetHealth]), which is a start, not a loss.
+enum HomeConnection { ready, syncing, connecting, reconnecting, offline, paused }
 
 /// The mark at the start of the pill: the glyph of the mode in force. Null in Normal, where the
 /// pill shows no mode at all.
@@ -38,10 +43,38 @@ HomeConnection netHealth(NetworkMode mode, WalletStatus status) {
   return HomeConnection.ready;
 }
 
+/// Whether the wallet has been connected since it opened. Until then a connection on its way is
+/// the first one.
+final connectedOnceProvider = NotifierProvider<ConnectedOnce, bool>(ConnectedOnce.new);
+
+class ConnectedOnce extends Notifier<bool> {
+  @override
+  bool build() {
+    ref.watch(sessionProvider);
+    bool up() => switch (netHealth(ref.read(networkModeProvider), ref.read(walletStatusProvider))) {
+      HomeConnection.ready || HomeConnection.syncing => true,
+      _ => false,
+    };
+    ref.listen(walletStatusProvider, (_, _) {
+      if (!state && up()) state = true;
+    });
+    return up();
+  }
+}
+
+/// [netHealth] as Home's pill and the rail show it: [HomeConnection.connecting] in place of
+/// reconnecting until the wallet has been connected once.
+HomeConnection watchNetHealth(WidgetRef ref, NetworkMode mode, WalletStatus status) {
+  final once = ref.watch(connectedOnceProvider);
+  final state = netHealth(mode, status);
+  return state == HomeConnection.reconnecting && !once ? HomeConnection.connecting : state;
+}
+
 /// The words Home's pill and the rail's status show for [state]; none while paused.
 String netHealthLabel(AppLocalizations l, HomeConnection state, WalletStatus status) => switch (state) {
   HomeConnection.ready => l.phoneKitReady,
   HomeConnection.syncing => l.phoneHomeSyncing('${(status.node.percent ?? 0).round()}'),
+  HomeConnection.connecting => l.netStatusConnecting,
   HomeConnection.reconnecting => l.phoneKitReconnecting,
   HomeConnection.offline => l.phoneHomeOffline,
   HomeConnection.paused => '',

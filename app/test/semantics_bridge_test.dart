@@ -23,7 +23,6 @@ import 'package:epic_wallet/src/ui/notices.dart';
 import 'package:epic_wallet/src/ui/phone_sheet.dart' show showPhoneSheet;
 import 'package:epic_wallet/src/ui/scan_screen.dart' show FakeQrScanner, qrScannerProvider;
 import 'package:epic_wallet/src/ui/settings_history.dart' show historyFilesProvider;
-import 'package:epic_wallet/src/ui/tour/phone_tour.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:material_ui/material_ui.dart';
@@ -204,7 +203,6 @@ void main() {
         ProviderScope(
           retry: (_, _) => null,
           overrides: [
-            phoneTourAutoProvider.overrideWithValue(false),
             relayProbeProvider.overrideWithValue(FakeRelayProbe()),
             walletServiceProvider.overrideWithValue(service),
             secretStoreProvider.overrideWithValue(store),

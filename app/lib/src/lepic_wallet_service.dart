@@ -56,6 +56,7 @@ import 'core_refusals.dart';
 import 'sealed_file.dart';
 import 'secret_store_api.dart';
 import 'settings_file/host_settings.dart';
+import 'signin/signin.dart';
 import 'wallet_service.dart';
 import 'watch_mode.dart' show postingFor;
 
@@ -305,6 +306,14 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.inPersonNotFound || lepic.WalletErrorKind.epic1NotFound => WalletErrorKind.codeExpired,
     lepic.WalletErrorKind.inPersonNoMailbox => WalletErrorKind.inPersonNoMailbox,
     lepic.WalletErrorKind.urCodeIncomplete => WalletErrorKind.urCodeIncomplete,
+    // Sign in with Epic Cash (`signin/signin.dart`): each has its own line on the approve screen.
+    lepic.WalletErrorKind.signInBadLink => WalletErrorKind.signInBadLink,
+    lepic.WalletErrorKind.signInExpired => WalletErrorKind.signInExpired,
+    lepic.WalletErrorKind.signInWrongNetwork => WalletErrorKind.signInWrongNetwork,
+    lepic.WalletErrorKind.signInNotRelated => WalletErrorKind.signInNotRelated,
+    lepic.WalletErrorKind.signInRelatedUnavailable => WalletErrorKind.signInRelatedUnavailable,
+    lepic.WalletErrorKind.signInSiteRefused => WalletErrorKind.signInSiteRefused,
+    lepic.WalletErrorKind.signInSiteUnreachable => WalletErrorKind.signInSiteUnreachable,
     lepic.WalletErrorKind.epic1CannotPay => WalletErrorKind.epic1CannotPay,
     // The mailbox list (Settings › Mailboxes, the pay step that adds the payee's).
     lepic.WalletErrorKind.mailboxInvalid => WalletErrorKind.invalidArgument,
@@ -1711,6 +1720,16 @@ class LepicWalletService implements WalletService {
     }
   });
 
+  /// The PIN key goes before its count, as LEPIC deletes them: a count gone first would give
+  /// the key fresh tries.
+  @override
+  Future<void> forgetVault({required WalletConfig config}) => _guard(() async {
+    final store = await _storeKeys(config);
+    for (final name in ['vault', 'vault-next', 'pin-key', 'pin-key-pending', 'pin-failures']) {
+      await store.delete('lepic.$name');
+    }
+  });
+
   @override
   Future<void> resetPassword({
     required WalletConfig config,
@@ -1776,7 +1795,7 @@ class LepicAppDataSealer implements AppDataSealer {
 /// An open LEPIC wallet. Public so tests can wrap a stand-in `EpicWallet`; without [history]
 /// it keeps notes and contacts in memory only.
 class LepicWalletSession
-    implements WalletSession, EpicboxDrainAt, ListingKeys, Epic1Capable, EpicboxPush {
+    implements WalletSession, ListingKeys, Epic1Capable, EpicboxPush, SignInCapable {
   LepicWalletSession(
     this._wallet, {
     WalletHistory? history,
@@ -2213,6 +2232,9 @@ class LepicWalletSession
 
   @override
   late final Epic1Wallet epic1Wallet = _LepicEpic1(this);
+
+  @override
+  late final SignInWallet signInWallet = _LepicSignIn(this);
 
   /// The stored row of [txId], as the history shows it. Only its own pairing is asked: the
   /// history takes a row's pairing from that row alone.
@@ -4021,12 +4043,6 @@ class LepicWalletSession
     return _issuerEvents.stream;
   }
 
-  /// Not yet: the pinned LEPIC drains only the configured relay ([lepic.EpicWallet.drainEpicbox]).
-  /// LEPIC (`drain_epicbox_at(domain, port)`) adds it; until then the old relay is not
-  /// read and the drainer skips quietly.
-  @override
-  Future<PaymentsDrainReport?> drainEpicboxAt({required String domain, required int port}) async => null;
-
   @override
   Future<Uint8List> signWithListing(String serviceKeyHex, int generation, String domain, Uint8List message) =>
       _guard(() async {
@@ -4118,6 +4134,39 @@ class _LepicBoosts implements Boosts {
 
   @override
   Stream<void> get changed => _changed.stream;
+}
+
+/// [SignInWallet] on a LEPIC wallet: one per [LepicWalletSession] (`signInWallet`). LEPIC reads
+/// the link, asks the other site when the link names one, signs and delivers; both calls reach
+/// sites, so Node only and Kill switch refuse them here.
+class _LepicSignIn implements SignInWallet {
+  _LepicSignIn(this._s);
+
+  final LepicWalletSession _s;
+
+  @override
+  Future<SignInRequest> check(String link) =>
+      _netGuard('sign in', () async => _request(await _s._wallet.signInCheck(link: link)));
+
+  @override
+  Future<SignInDone> approve(String link) => _netGuard('sign in', () async {
+    final done = await _s._wallet.signInApprove(link: link);
+    return SignInDone(redirectUrl: done.redirectUrl);
+  });
+
+  static SignInRequest _request(lepic.SignInRequest r) => SignInRequest(
+    origin: r.origin,
+    host: r.host,
+    keyOrigin: r.keyOrigin,
+    related: r.related,
+    accountId: r.accountId,
+    expiresAtMs: r.expiresAtMs,
+    returnMode: switch (r.returnMode) {
+      lepic.SignInReturn.post => SignInReturn.post,
+      lepic.SignInReturn.redirect => SignInReturn.redirect,
+    },
+    localDev: r.localDev,
+  );
 }
 
 class _LepicEpic1 implements Epic1Wallet {
@@ -4556,11 +4605,6 @@ class _LepicPairing implements PairingApi {
   lepic.EpicWallet get _w => _s._wallet;
 
   final StreamController<PairingEvent> _events = StreamController<PairingEvent>.broadcast();
-
-  // No meeting relays any more: the standing code and requests use the wallet's own relay
-  // (pairing words are gone), so the Connection servers are not passed to LEPIC.
-  @override
-  void setConnectionServers(List<String>? hosts) {}
 
   /// The contacts' relay moves this wallet made, showed or refused, in the wallet's meta file.
   late final MoveLog _moves = _s._history.relayMoveLog();

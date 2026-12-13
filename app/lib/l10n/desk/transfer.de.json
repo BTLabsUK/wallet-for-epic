@@ -1,9 +1,5 @@
 {
   "deskSendEpicboxSwitched": "Gewechselt zu {domain}",
-  "deskSendEpicboxNotSwitched": "Nicht gewechselt",
-  "deskSendEpicboxDownTitle": "Epicbox-Server antwortet nicht",
-  "deskSendEpicboxDownWait": "Zahlungen warten, bis er wieder erreichbar ist.",
-  "deskSendEpicboxSwitchTo": "Zu {domain} wechseln?",
   "deskFinOpenFolder": "Ordner öffnen",
   "deskFinFolderNotOpened": "Ordner nicht geöffnet",
   "deskFinWrongType": "Keine Antwortdatei",
@@ -49,8 +45,6 @@
   "deskImpChooseText": "Die Wallet signiert sie und speichert eine Antwort für den Absender.",
   "deskImpOpenAnother": "Weitere Datei öffnen",
   "deskEpicboxBlockedWord": "Blockiert",
-  "deskEpicboxBlockedShort": "Dieses Netzwerk blockiert {host}. Versuchen Sie einen anderen Server oder ein privates DNS.",
-  "deskEpicboxBlockedSwitch": "Zu {host} wechseln",
   "deskFinCardTitle": "Zahlung abschließen",
   "deskFinCardLead": "Öffnen Sie die Antwortdatei, die der Empfänger zurückgesendet hat. Die Wallet schließt die Zahlung ab und überträgt sie an das Netzwerk.",
   "deskFinScanLink": "QR-Code der Antwort scannen",

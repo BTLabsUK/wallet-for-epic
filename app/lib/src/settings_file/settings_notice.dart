@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-/// What the settings file tells the app: notices for the person (a bad line, a conflict, a
-/// broken file saved aside) and change events for the code that follows the settings.
+/// What the settings file tells the app: notices for the person (a bad line, a conflict,
+/// a change not saved) and change events for the code that follows the settings.
 library;
 
 import 'host_settings.dart';
@@ -19,24 +19,22 @@ enum SettingsNoticeKind {
   /// The app and a hand edit changed the same key; the file's value was kept.
   conflict,
 
-  /// The app had to write while the file was broken: the broken file was saved as
-  /// [SettingsNotice.backup] and a good one written.
-  brokenSaved,
-
   /// The file was gone and was written again from the settings in use.
   recreated,
 
-  /// The file could not be written; the change holds until the app closes.
+  /// The file could not be written, or has errors and is left as it is; the change holds until
+  /// the app closes.
   writeFailed,
 
-  /// The file could not be read; the built-in settings are in use.
+  /// The file could not be read; the built-in settings are in use, with no Legacy Epicbox
+  /// server.
   readFailed,
 }
 
 /// One notice. The text for the person is `settingsNoticeText` (settings_notice_text.dart),
 /// in the app's language.
 class SettingsNotice {
-  const SettingsNotice(this.kind, {required this.file, this.line, this.key, this.problem, this.backup});
+  const SettingsNotice(this.kind, {required this.file, this.line, this.key, this.problem});
 
   final SettingsNoticeKind kind;
 
@@ -52,9 +50,6 @@ class SettingsNotice {
 
   final ValueProblem? problem;
 
-  /// The name the broken file was saved under (`settings.toml.bad-20261029-141500`).
-  final String? backup;
-
   @override
   bool operator ==(Object other) =>
       other is SettingsNotice &&
@@ -62,11 +57,10 @@ class SettingsNotice {
       other.file == file &&
       other.line == line &&
       other.key == key &&
-      other.problem == problem &&
-      other.backup == backup;
+      other.problem == problem;
 
   @override
-  int get hashCode => Object.hash(kind, file, line, key, problem, backup);
+  int get hashCode => Object.hash(kind, file, line, key, problem);
 
   /// English, for the log.
   @override
@@ -74,7 +68,6 @@ class SettingsNotice {
     '$file${line == null ? '' : ', line $line'}: ${kind.name}',
     ?key,
     ?problem?.name,
-    ?backup,
   ].join(' ');
 }
 

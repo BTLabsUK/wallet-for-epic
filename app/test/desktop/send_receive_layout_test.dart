@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Send and Receive (desktop): Send has no method strip, the address decides the method line, and
 // Review leads to the password and the Payment sent modal, whose line follows the payment (a
-// declined send says so) and whose method is Epicmail for a relay the status site marks. Receive
+// declined send says so). Receive
 // has its switch and the Payment files card with one Open.
 import 'dart:convert' show utf8;
 import 'dart:typed_data' show Uint8List;
@@ -12,6 +12,7 @@ import 'package:epic_wallet/src/desktop/screens/transfer/receive_screen.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
+import 'package:epic_wallet/src/relay_alias.dart' show forgetRelayNames, learnRelaySoftware;
 import 'package:epic_wallet/src/known_relays.dart' show recipientRelay;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/trust_ids.dart';
@@ -33,9 +34,6 @@ class _Wallet extends MockDeskWallet {
   /// receiver: the core's word after a `declined` notice.
   bool declined = false;
 
-  /// Once set, the status site lists the relay of [_to] with its Epicmail mark.
-  bool epicmail = false;
-
   /// Once set, signing a payment file answers as LEPIC does for one signed before.
   bool repeated = false;
 
@@ -48,12 +46,6 @@ class _Wallet extends MockDeskWallet {
     final r = await super.receiveFile(fileName);
     return ReceivedFile(r.tx, r.response, repeated: repeated);
   }
-
-  @override
-  Future<List<EpicboxServer>> epicboxes() async => [
-    ...await super.epicboxes(),
-    if (epicmail) EpicboxServer(domain: recipientRelay(_to)!.host, epicmail: true),
-  ];
 
   @override
   Future<SendResult> send(SendRequest request) {
@@ -148,33 +140,19 @@ void main() {
     expect(find.widgetWithText(EButton, _l.deskSendReview), findsOneWidget);
   });
 
-  testWidgets('an Epicbox payment through a relay the status site marks is named Epicmail', (tester) async {
-    final wallet = await _pump(tester, _send());
-    final via = find.byKey(const ValueKey('send-summary-via'));
-    expect(find.descendant(of: via, matching: find.text(_l.methodEpicbox)), findsOneWidget);
-    expect(find.descendant(of: via, matching: find.byIcon(EIcons.epicbox)), findsNothing);
+  testWidgets('an Epicbox payment is named Epicbox also through a relay that runs Epicmail', (tester) async {
+    learnRelaySoftware(mailboxes: {recipientRelay(_to)!.label}, legacy: const {});
+    addTearDown(forgetRelayNames);
+    await _pump(tester, _send());
+    void named(Finder part) {
+      expect(find.descendant(of: part, matching: find.text(_l.methodEpicbox)), findsOneWidget);
+      expect(find.descendant(of: part, matching: find.textContaining(_l.relayNameEpicmail)), findsNothing);
+    }
 
-    wallet.epicmail = true;
-    await tester.runAsync(() => _container.read(deskProvider.notifier).refresh());
-    await tester.pumpAndSettle();
-    expect(find.descendant(of: via, matching: find.text(_l.relayNameEpicmail)), findsOneWidget);
-    expect(find.descendant(of: via, matching: find.byIcon(EIcons.epicbox)), findsOneWidget);
-    // The line under the address names it the same way.
-    final route = find.byKey(const ValueKey('send-route-epicbox'));
-    expect(find.descendant(of: route, matching: find.text(_l.relayNameEpicmail)), findsOneWidget);
-    expect(find.descendant(of: route, matching: find.text(_l.methodEpicbox)), findsNothing);
-
-    await _reviewAndSend(
-      tester,
-      atReview: () {
-        // Check and send's Via row too.
-        final reviewVia = find.byKey(const ValueKey('send-review-via'));
-        expect(find.descendant(of: reviewVia, matching: find.text(_l.relayNameEpicmail)), findsOneWidget);
-        expect(find.descendant(of: reviewVia, matching: find.text(_l.methodEpicbox)), findsNothing);
-      },
-    );
-    expect(find.descendant(of: _sent, matching: find.text(_l.relayNameEpicmail)), findsOneWidget);
-    expect(find.descendant(of: _sent, matching: find.text(_l.methodEpicbox)), findsNothing);
+    named(find.byKey(const ValueKey('send-summary-via')));
+    named(find.byKey(const ValueKey('send-route-epicbox')));
+    await _reviewAndSend(tester, atReview: () => named(find.byKey(const ValueKey('send-review-via'))));
+    named(_sent);
   });
 
   testWidgets('View in Activity in the modal goes to the payment', (tester) async {

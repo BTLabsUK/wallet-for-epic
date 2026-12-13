@@ -49,13 +49,13 @@ import 'kit/kit_settings.dart' show KitTag;
 import 'pairing/pair_flow.dart' show confirmPairSheet;
 import 'common.dart' show groupDigits;
 import 'help_screen.dart' show HelpButton, HelpId;
-import 'relay_down.dart' show relayMovedNoticeTag, showNewAddress;
+import 'receive_screen.dart' show ReceiveTab, receiveTabProvider;
 import 'notices.dart';
 import 'server_picker.dart'
     show localNodeStatusProvider, networkStatusProvider, publicNodeStatusProvider, relaunchAfterSwitch;
 import 'server_tile.dart';
 import 'status.dart' hide NodeStatus;
-import 'relay_blocked.dart';
+import 'epicbox_down.dart' show EpicboxBlockedNote;
 import 'theme/tokens.dart';
 import 'tor_ui.dart' show TorWayLine;
 import '../settings_file/status_site.dart' show statusSiteHost;
@@ -84,6 +84,33 @@ Future<void> _show(BuildContext context, ServerKind kind) => showPhoneSheet<void
       maxChildSize: 1,
       builder: (context, scroll) =>
           ServerListSheet(kind: kind, scrollController: scroll, sheetController: sheet),
+    );
+  },
+);
+
+/// The Epicbox list as a choice: the server tapped or typed, or null when the sheet is closed.
+/// Nothing is tested, switched to or written; [selected] has the check. For a restore, where the
+/// user picks the server of the old wallet's address: it need not answer.
+Future<String?> chooseEpicboxServer(BuildContext context, {required String selected}) => showPhoneSheet<String>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  builder: (context) {
+    final sheet = DraggableScrollableController();
+    return DraggableScrollableSheet(
+      controller: sheet,
+      expand: false,
+      initialChildSize: 0.85,
+      minChildSize: 0.5,
+      maxChildSize: 1,
+      builder: (context, scroll) => ServerListSheet(
+        kind: ServerKind.relay,
+        scrollController: scroll,
+        sheetController: sheet,
+        chosen: selected,
+        onChosen: (value) => Navigator.of(context).pop(value),
+      ),
     );
   },
 );
@@ -169,6 +196,8 @@ class ServerListSheet extends ConsumerStatefulWidget {
     this.liveSwitch = switchServersLive,
     this.onClose = _closeSheet,
     this.switchTimeout = const Duration(seconds: 45),
+    this.chosen,
+    this.onChosen,
   });
 
   final ServerKind kind;
@@ -179,8 +208,9 @@ class ServerListSheet extends ConsumerStatefulWidget {
   /// matches and Add stay above it.
   final DraggableScrollableController? sheetController;
   final void Function(BuildContext context) afterSave;
-  final Future<bool> Function(WidgetRef ref, {required String nodeUrl, required EpicboxRelay relay})
-  liveSwitch;
+
+  /// Moves the open wallet to the node or the Epicbox server picked; the other one stays.
+  final Future<bool> Function(WidgetRef ref, {String? nodeUrl, EpicboxRelay? relay}) liveSwitch;
 
   /// Called once a switch has connected, after the row says Connected: the sheet closes.
   final void Function(BuildContext context) onClose;
@@ -188,8 +218,23 @@ class ServerListSheet extends ConsumerStatefulWidget {
   /// How long a switch may run before the row says it did not answer and the rows are free again.
   final Duration switchTimeout;
 
+  /// With [onChosen] the list only chooses ([chooseEpicboxServer]): the server selected now.
+  final String? chosen;
+
+  /// Takes the server tapped or typed, as it is; no switch, test, add or remove.
+  final ValueChanged<String>? onChosen;
+
   @override
   ConsumerState<ServerListSheet> createState() => _ServerListSheetState();
+}
+
+/// The tag of the notice after a move to another Epicbox server.
+const String relayMovedNoticeTag = 'relay-moved';
+
+/// Receive, at the Epicbox address the move gave.
+void showNewAddress(WidgetRef ref) {
+  ref.read(receiveTabProvider.notifier).choose(ReceiveTab.epicbox);
+  ref.read(shellFlowProvider.notifier).open(ShellFlow.receive);
 }
 
 void _closeSheet(BuildContext context) => Navigator.of(context).maybePop();
@@ -237,6 +282,8 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
   bool _lineIsNote = false;
 
   bool get _node => widget.kind == ServerKind.node;
+
+  bool get _choosing => widget.onChosen != null;
 
   /// The stable test id for this list's controls (`TrustIds`, lib/src/trust_ids.dart).
   TrustServerIds get _ids => _node ? TrustIds.nodeList : TrustIds.epicboxList;
@@ -298,12 +345,14 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
   /// The value the field holds, as the list stores it, or null when it is not an address.
   String? _typedValue() => typedServerValue(widget.kind, _text);
 
-  bool _same(String a, String b) => sameServer(widget.kind, a, b);
+  /// Whether [a] and [b] are one row. A choice goes by the name: a server's second name ends
+  /// another legacy address.
+  bool _same(String a, String b) => _choosing ? sameChoice(widget.kind, a, b) : sameServer(widget.kind, a, b);
 
   /// The server in use: for nodes the one node failover moved to, if it did, so picking the
   /// chosen node again goes back to it.
   String _current(NetworkChoice choice) =>
-      _node ? (ref.read(nodeFailoverProvider)?.inUse ?? choice.nodeUrl) : choice.relay.label;
+      widget.chosen ?? (_node ? (ref.read(nodeFailoverProvider)?.inUse ?? choice.nodeUrl) : choice.relay.label);
 
   /// A tap on a row: the server in use says so; a node is switched to at once, also while
   /// another switch runs (the row tapped last wins); an Epicbox server asks first, as the
@@ -312,11 +361,15 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
     FocusManager.instance.primaryFocus?.unfocus();
     // One switch at a time: a tap while one runs is ignored (the rows are greyed meanwhile).
     if (_locked) return;
-    if (_same(value, _current(choice))) {
+    if (widget.onChosen case final choose?) {
+      choose(value);
+      return;
+    }
+    if (sameChoice(widget.kind, value, _current(choice))) {
       _say(context.l10n.serverAlreadyInUse, note: true);
       return;
     }
-    if (_node) return _switchTo(value, choice);
+    if (_node) return _switchTo(value);
     final l = context.l10n;
     final host = serverHost(value);
     final sure = await confirmPairSheet(
@@ -329,7 +382,7 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
       actionKey: serverListSwitchKey,
       actionId: TrustIds.serverSwitch,
     );
-    if (sure && mounted && !_locked) await _switchTo(value, choice);
+    if (sure && mounted && !_locked) await _switchTo(value);
   }
 
   /// Done on the field: a listed address is picked, anything else goes to [_add], which says
@@ -370,6 +423,10 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
+    if (widget.onChosen case final choose?) {
+      choose(value);
+      return;
+    }
     if (_node && needsPlainHttpConsent(value)) {
       if (!await _plainHttpAgreed(value) || !mounted) return;
       await allowPlainHttpNode(value);
@@ -439,12 +496,12 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
       return;
     }
     final notifier = ref.read(serverListProvider((widget.kind, choice.preset.chain)).notifier);
-    final at = await notifier.remove(e.value);
+    final was = await notifier.removeRow(e.value);
     if (!mounted) return;
     _say(
       l.slRemoved(e.host),
       action: () async {
-        await notifier.add(e.value, at: at);
+        await notifier.restoreRow(was);
         if (mounted) _say(l.slAdded(e.host));
       },
     );
@@ -454,7 +511,7 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
   /// the sheet closes and a notice says where the wallet is now. Not connected (refused, or no
   /// answer within [ServerListSheet.switchTimeout]): the sheet stays, the rows are free, the
   /// row says it did not answer and the wallet stays on the server it had.
-  Future<void> _switchTo(String value, NetworkChoice choice) async {
+  Future<void> _switchTo(String value) async {
     if (_locked) return;
     final tap = ++_tap;
     _connectedTimer?.cancel();
@@ -476,9 +533,8 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
       }
     }
     try {
-      final nodeUrl = _node ? value : choice.nodeUrl;
-      final relay = _node ? choice.relay : EpicboxRelay.parse(value);
-      if (relay == null) {
+      final relay = _node ? null : EpicboxRelay.parse(value);
+      if (!_node && relay == null) {
         setState(() {
           _busy = false;
           _switching = null;
@@ -486,7 +542,7 @@ class _ServerListSheetState extends ConsumerState<ServerListSheet> {
         return;
       }
       final live = await widget
-          .liveSwitch(ref, nodeUrl: nodeUrl, relay: relay)
+          .liveSwitch(ref, nodeUrl: _node ? value : null, relay: relay)
           .timeout(widget.switchTimeout);
       if (!mounted || tap != _tap) return;
       if (live) {
@@ -583,8 +639,11 @@ OutlineInputBorder _fieldBorder(Color color) =>
       ];
     }
     final public = mergePublicRelays(relays.value, builtIn: builtInRelaysFor(preset));
+    final rows = rowsOfServers(widget.kind, list.entries);
+    final chosen = widget.chosen ?? '';
     return [
-      for (final v in list.entries)
+      // A choice typed in is not in the list: its row shows what is selected.
+      for (final v in [...rows, if (chosen.isNotEmpty && !rows.any((r) => _same(r, chosen))) chosen])
         () {
           final relay = EpicboxRelay.parse(v);
           final p = relay == null ? null : public.where((r) => r.relay == relay).firstOrNull;
@@ -697,8 +756,8 @@ OutlineInputBorder _fieldBorder(Color color) =>
     final nodeLocal = _node && torSkipsLocalNode && isLoopbackUrl(Uri.parse(choice.nodeUrl));
     // The health is the server's; the wallet's own connection to it can be down while the
     // server is up. Then the row in use says so, with Retry, which restarts the listener.
-    final relayNotConnected = !_node && epicboxNotConnected(ref);
-    final relayBlocked = !_node && epicboxBlocked(ref);
+    final relayNotConnected = !_node && !_choosing && epicboxNotConnected(ref);
+    final relayBlocked = !_node && !_choosing && epicboxBlocked(ref);
 
     // The field's helper: what typing does now.
     final String? helper;
@@ -793,9 +852,9 @@ OutlineInputBorder _fieldBorder(Color color) =>
                     else
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Text(l.slRelayWarning, style: KitType.rowSub.copyWith(color: t.dim)),
+                        child: Text(_choosing ? l.slRestoreHint : l.slRelayWarning, style: KitType.rowSub.copyWith(color: t.dim)),
                       ),
-                    if (!nodeLocal) ...[
+                    if (!nodeLocal && !_choosing) ...[
                       const SizedBox(height: 8),
                       TorWayLine(route: _node ? TorRoute.node : TorRoute.epicbox),
                     ],
@@ -809,7 +868,7 @@ OutlineInputBorder _fieldBorder(Color color) =>
       if (showAdd)
         TrustId(_ids.add, child: _AddRow(
           host: addHost,
-          note: _node ? l.slAddTestsNode : l.slAddTestsRelay,
+          note: _choosing ? null : (_node ? l.slAddTestsNode : l.slAddTestsRelay),
           busy: _adding,
           onTap: _locked ? null : () => _add(choice),
         )),
@@ -827,13 +886,15 @@ OutlineInputBorder _fieldBorder(Color color) =>
           // A switch runs: every other row is greyed and does nothing.
           locked: _locked && !(_switching != null && _same(e.value, _switching!)),
           current: _same(e.value, current),
+          blocked: relayBlocked && _same(e.value, current),
+          choosing: _choosing,
           onTap: _locked ? null : () => _pick(e.value, choice),
           onRemove: _locked ? null : () => _remove(e, choice),
         )),
         if (relayBlocked && _same(e.value, current))
           const Padding(
             padding: EdgeInsetsDirectional.only(start: 8, bottom: 4),
-            child: RelayBlockedNote(center: false),
+            child: EpicboxBlockedNote(),
           )
         else if (relayNotConnected &&
             _same(e.value, current) &&
@@ -890,6 +951,8 @@ class _ServerRow extends StatelessWidget {
     this.failed = false,
     this.locked = false,
     required this.current,
+    this.blocked = false,
+    this.choosing = false,
     required this.onTap,
     required this.onRemove,
   });
@@ -912,6 +975,13 @@ class _ServerRow extends StatelessWidget {
 
   /// The server in use: selected, with a check.
   final bool current;
+
+  /// This network blocks the server: it reads as down here, whatever the monitor says.
+  final bool blocked;
+
+  /// A row of a choice ([chooseEpicboxServer]): [current] is the one selected, not the one in
+  /// use, and there is no bin.
+  final bool choosing;
   final VoidCallback? onTap;
   final VoidCallback? onRemove;
 
@@ -920,7 +990,7 @@ class _ServerRow extends StatelessWidget {
     final l = context.l10n;
     final t = context.tokens;
     final e = entry;
-    final state = e.state;
+    final state = blocked ? NodeHealthState.down : e.state;
     final down = state == NodeHealthState.down;
     final unknown = state == null && e.directoryAnswered;
     // One word per state (state_language.dart), as the tile's dot.
@@ -944,7 +1014,7 @@ class _ServerRow extends StatelessWidget {
             : l.netStatusConnecting
       else if (failed)
         l.serverNotResponding
-      else if (current)
+      else if (current && !choosing)
         l.serverCurrent,
       if (tip != null) tip.text,
       if (down && !failed) e.local ? l.serverLocalNotReachablePhone : l.serverNotResponding,
@@ -960,7 +1030,7 @@ class _ServerRow extends StatelessWidget {
     final label = l.serverRowLabel(
       e.host,
       [
-        if (current) l.serverCurrent,
+        if (current && !choosing) l.serverCurrent,
         if (isDefault) l.serverDefault,
         if (addedByYou) l.slAddedByYou,
         healthWord,
@@ -1046,7 +1116,7 @@ class _ServerRow extends StatelessWidget {
                           : null,
                     ),
                     // The server in use cannot go: switch first. Its icon shows so.
-                    IconButton(
+                    if (choosing) const SizedBox(width: 12) else IconButton(
                       key: serverListRemoveKey(e.value),
                       tooltip: current ? l.slSwitchFirst : l.slRemove,
                       padding: EdgeInsets.zero,
@@ -1072,7 +1142,7 @@ class _AddRow extends StatelessWidget {
   const _AddRow({required this.host, required this.note, required this.busy, required this.onTap});
 
   final String host;
-  final String note;
+  final String? note;
   final bool busy;
   final VoidCallback? onTap;
 
@@ -1134,8 +1204,10 @@ class _AddRow extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: KitType.rowTitle.copyWith(color: t.text),
                             ),
-                            const SizedBox(height: 2),
-                            Text(note, style: KitType.rowSub.copyWith(color: t.dim)),
+                            if (note case final note?) ...[
+                              const SizedBox(height: 2),
+                              Text(note, style: KitType.rowSub.copyWith(color: t.dim)),
+                            ],
                           ],
                         ),
                       ),
@@ -1272,7 +1344,7 @@ bool epicboxNotConnected(WidgetRef ref) {
 }
 
 /// Whether this network blocks the open wallet's relay, as the status shows it: then the row in
-/// use says so and offers another relay ([RelayBlockedNote]) instead of [NotConnectedLine].
+/// use says so ([EpicboxBlockedNote]) instead of [NotConnectedLine].
 bool epicboxBlocked(WidgetRef ref) =>
     ref.watch(sessionProvider) != null &&
     ref.watch(walletStatusProvider.select((s) => s.epicbox)) == EpicboxState.blocked;

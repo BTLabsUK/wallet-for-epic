@@ -1566,20 +1566,6 @@ class DeviceService {
     await _put(book.copyWith(holds: [for (final h in book.holds) h.deviceId == deviceId && h.slateId == slateId ? releaseByHand(h, now) : h]));
   }
 
-  /// Proposes [servers] for the link; with no device linked they are the set at once. No screen
-  /// offers it now; the handling of a proposal that comes in stays.
-  Future<void> proposeServers(List<String> servers) async {
-    final set = servers.take(maxLinkServers).toList();
-    if (set.isEmpty) return;
-    if (book.devices.isEmpty) {
-      await _put(book.copyWith(servers: set, serversVersion: book.serversVersion + 1, clearProposal: true));
-      return;
-    }
-    final version = book.serversVersion + 1;
-    await _put(book.copyWith(proposal: ServerProposal(servers: set, version: version, fromHere: true)));
-    await _broadcast(NoticeType.servers, {'set': set, 'version': version});
-  }
-
   /// The user here accepts the other device's proposal.
   Future<void> acceptProposal() async {
     final p = book.proposal;
@@ -1593,23 +1579,12 @@ class DeviceService {
     await _put(book.copyWith(clearProposal: true));
   }
 
-  /// Withdraws this device's own proposal; the others never get its version applied (a later
-  /// proposal takes a higher one).
-  Future<void> cancelProposal() async {
-    final p = book.proposal;
-    if (p == null || !p.fromHere) return;
-    await _put(book.copyWith(clearProposal: true, serversVersion: p.version));
-  }
-
   Future<void> clearRemovedBy() => _put(book.copyWith(clearRemovedBy: true));
 
   // Linking. One device shows a code, the other scans or pastes it. Once the private pairing
   // is made, each side posts its hello by itself (its pictures show as "Linking…", nothing to
   // tap) and checks the other's: the hello's proof needs the wallet's address key, which only
   // a device with the recovery phrase has, and the four pictures are the pairing's own.
-
-  /// The servers a new link starts with: the link's set, else [defaults].
-  List<String> linkServers(List<String> defaults) => book.servers.isNotEmpty ? book.servers : defaults.take(maxLinkServers).toList();
 
   /// No device is linked yet: one can be ([maxLinkedDevices]).
   bool get canLinkMore => book.devices.length < maxLinkedDevices - 1;

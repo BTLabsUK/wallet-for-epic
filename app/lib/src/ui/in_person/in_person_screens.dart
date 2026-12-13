@@ -29,6 +29,7 @@ import '../cancel_dialog.dart' show confirmRecoverCoins;
 import '../common.dart';
 import '../contacts_screen.dart' show LiveFieldError;
 import '../fiat_amount_field.dart';
+import '../first_payment/sent_moment.dart';
 import '../kit/kit_corner_marks.dart';
 import '../kit/kit_button.dart';
 import '../kit/kit_copy.dart';
@@ -47,6 +48,7 @@ import 'in_person_logic.dart';
 import 'in_person_online.dart';
 import 'in_person_scan.dart';
 import '../payment_pin.dart';
+import '../pay_arrival.dart' show HoldsArrivals;
 
 /// The keys of the in-person screens, for tests.
 const Key inPersonAmountKey = ValueKey('in-person-amount');
@@ -67,10 +69,10 @@ Future<bool> inPersonSpendGate(BuildContext context, WidgetRef ref, BigInt amoun
   if (!context.mounted) return false;
   final vault = ref.read(vaultProvider);
   final l = context.l10n;
-  final shown = epicExact(l, amount);
   final approved = await showPinSheet(
     context,
-    reason: usesPassphrase(ref) ? l.sendPassphraseReason(shown) : l.sendPinReason(shown),
+    title: l.paymentApproveTitle,
+    reason: epicExact(l, amount),
     action: (pin) async {
       await vault.checkPin(session, config, pin);
       return true;
@@ -335,7 +337,7 @@ class InPersonCodeScreen extends ConsumerStatefulWidget {
   ConsumerState<InPersonCodeScreen> createState() => _InPersonCodeScreenState();
 }
 
-class _InPersonCodeScreenState extends ConsumerState<InPersonCodeScreen> {
+class _InPersonCodeScreenState extends ConsumerState<InPersonCodeScreen> with HoldsArrivals<InPersonCodeScreen> {
   InPersonCodeWatch get _watch => widget.watch;
 
   String? _takeError;
@@ -367,6 +369,16 @@ class _InPersonCodeScreenState extends ConsumerState<InPersonCodeScreen> {
       _ => false,
     };
     if (mounted) setState(() => _takeError = ok ? null : context.l10n.deskIpNotAnswer);
+  }
+
+  /// "Matches": a payment we posted gets its "Payment sent" moment over the end page.
+  Future<void> _matches() async {
+    await _watch.matches();
+    final amount = _watch.amount;
+    if (!mounted || _watch.phase != InPersonPhase.done || _watch.stage != InPersonStage.send || amount == null) return;
+    final tx = _watch.tx;
+    if (tx != null && (tx.repostable || tx.posting)) return;
+    await showPaymentSent(context, amount: amount);
   }
 
   Future<void> _renew() async {
@@ -527,7 +539,7 @@ class _InPersonCodeScreenState extends ConsumerState<InPersonCodeScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _GoButton(label: l.deskIpMatches, busy: finishing, onPressed: _watch.matches, semanticsId: TrustIds.txIpMatches),
+          _GoButton(label: l.deskIpMatches, busy: finishing, onPressed: _matches, semanticsId: TrustIds.txIpMatches),
           const SizedBox(height: 8),
           KitButton(
             kind: KitButtonKind.quiet,
@@ -884,7 +896,7 @@ const Key checkoutCautionKey = ValueKey('checkout-caution');
 const Key checkoutCancelPaymentKey = ValueKey('checkout-cancel-payment');
 const Key checkoutRecoverKey = ValueKey('checkout-recover');
 
-class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> {
+class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> with HoldsArrivals<InPersonReviewScreen> {
   bool _busy = false;
   Object? _error;
 
@@ -1222,7 +1234,7 @@ class InPersonAnsweredScreen extends ConsumerStatefulWidget {
   ConsumerState<InPersonAnsweredScreen> createState() => _InPersonAnsweredScreenState();
 }
 
-class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen> {
+class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen> with HoldsArrivals<InPersonAnsweredScreen> {
   late final List<String> _parts = ref.read(epic1Provider)?.qrParts(widget.answer.envelope) ?? const [];
   InPersonAnswerPost? _post;
 

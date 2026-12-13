@@ -203,8 +203,9 @@ final inviteInboxProvider = Provider<InviteInbox>((ref) {
   return inbox;
 });
 
-/// A command-line argument that is a link (`epiccash:`, `epic:`), not a flag or a file.
-bool _isLinkArgument(String arg) => RegExp(r'^(epiccash|epic):', caseSensitive: false).hasMatch(arg);
+/// A command-line argument that is a link (`epiccash:`, `epic:`, `epic-signin:`), not a flag or
+/// a file.
+bool _isLinkArgument(String arg) => RegExp(r'^(epiccash|epic|epic-signin):', caseSensitive: false).hasMatch(arg);
 
 /// A link that is no invite (a payment link, a pairing answer) goes to the link notifier, which
 /// the desktop shell reads once a wallet is open.

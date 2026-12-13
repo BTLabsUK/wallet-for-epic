@@ -127,18 +127,18 @@ void main() {
   });
 
   group('Home keeps its cards apart', () {
-    // The slot's card (the restore notice or the tour offer) over the Restore card of a restore
+    // The slot's card (the restore notice or another notice) over the Restore card of a restore
     // that has not finished: never touching, at the gap the cards keep.
     for (final width in [360.0, 412.0]) {
       for (final offer in [false, true]) {
-        testWidgets('${offer ? 'the tour offer' : 'the restore notice'} over the Restore card at $width dp', (tester) async {
+        testWidgets('${offer ? 'another notice' : 'the restore notice'} over the Restore card at $width dp', (tester) async {
           final store = MemorySecretStore()..values.addAll(newWalletNoticesSeen('mainnet', null, restored: !offer));
           final c = await _phoneHome(tester, store, restoring: true, width: width);
           if (offer) {
-            c.read(noticeProvider.notifier).show('Want a quick tour of the wallet?', level: NoticeLevel.info, persistent: true, tag: phoneTourOfferTag, action: NoticeAction('Start tour', () {}));
+            c.read(noticeProvider.notifier).show('Another notice', level: NoticeLevel.info, persistent: true, tag: 'other-notice', action: NoticeAction('Open', () {}));
             await tester.pumpAndSettle();
           }
-          final slot = find.byKey(ValueKey('home-slot-notice-${offer ? phoneTourOfferTag : restoreAddressNoticeTag}'));
+          final slot = find.byKey(ValueKey('home-slot-notice-${offer ? 'other-notice' : restoreAddressNoticeTag}'));
           final restoreCard = find.byType(RestoreCard);
           expect(slot, findsOneWidget);
           expect(restoreCard, findsOneWidget);
@@ -186,6 +186,13 @@ void main() {
       final second = (await w.wallets()).map((e) => e.id).firstWhere((id) => !id.startsWith(WalletRegistry.legacyPrefix));
       expect(await restoreNoticeDue(secrets, chain: 'mainnet', walletId: second), isFalse);
       expect(await restoreNoticeDue(secrets, chain: 'mainnet'), isTrue, reason: 'the restored one still waits for its first opening');
+      await w.dispose();
+    });
+
+    test('a restore on a server the user picked is not marked', () async {
+      final w = wallet();
+      await w.restoreWallet(password: _password, phrase: service.phrase.split(' '), epicbox: 'box2.epic.invalid');
+      expect(await restoreNoticeDue(secrets, chain: 'mainnet'), isFalse);
       await w.dispose();
     });
   });
@@ -278,14 +285,26 @@ Future<ProviderContainer> _phoneHome(WidgetTester tester, MemorySecretStore stor
   tester.view.physicalSize = Size(width, 915) * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  final session = FakeWalletSession();
+  // Coins: at 0 Home shows no notices.
+  final session = FakeWalletSession(
+    summary: WalletSummary(
+      lastConfirmedHeight: BigInt.from(100),
+      minimumConfirmations: BigInt.from(10),
+      total: BigInt.from(100000000),
+      spendable: BigInt.from(100000000),
+      awaitingConfirmation: BigInt.zero,
+      awaitingFinalization: BigInt.zero,
+      immature: BigInt.zero,
+      locked: BigInt.zero,
+      validatedWithNode: true,
+    ),
+  );
   final config = mainnetPreset.config(dataDir: '/fake/wallets', nodeUrl: 'https://node');
   store.values['wallet.${config.chain.name}.backedUp'] = '1';
   store.values[AppSettingsNotifier.phoneTourSeenKey] = 'true';
   final container = ProviderContainer(
     retry: (_, _) => null,
     overrides: [
-      phoneTourAutoProvider.overrideWithValue(false),
       relayProbeProvider.overrideWithValue(FakeRelayProbe()),
       walletServiceProvider.overrideWithValue(FakeWalletService(session: session)),
       secretStoreProvider.overrideWithValue(store),

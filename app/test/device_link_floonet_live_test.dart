@@ -23,6 +23,13 @@
 //             refresh confirms one "Sent from A" row
 //   chain     A pauses its channel and sends: B was not told; once mined its refresh shows
 //             "Sent from another wallet"; A resumes and B still shows the spend once
+//   link1     ONE private pairing on the first of WFE_LINK_SERVERS (give one): the link, no second
+//             pairing, a rename A to B; WFE_MAILBOXES (comma separated, the first is the home) sets the
+//             mailbox list of every wallet instead of the shipped one
+//   notice    B renames itself, A must read it (one notice B to A, timed)
+//   check     both read for a while: no payment, hold or notice applied twice
+//   unlink    A removes the link, B follows; the wallets stay
+//   mailboxes the health of every mailbox of each wallet's list
 //   words     two different MAINNET wallets X and Y pair by words on a Connection servers set
 //             of their own (WFE_MEETING, default epicbox.epicnet.us); Y on another set does
 //             not find them
@@ -50,6 +57,12 @@ final String? _lib = _env['WFE_LEPIC_LIB'];
 final String? _dir = _env['WFE_LIVE_DIR'];
 final String _step = _env['WFE_LIVE_STEP'] ?? '';
 final List<String> _linkServers = (_env['WFE_LINK_SERVERS'] ?? 'epicbox.stackwallet.com,epicbox.epicnet.us').split(',');
+// The wallets' mailbox list instead of the shipped one (comma separated, the first is the home).
+final List<String>? _mailboxes = _env['WFE_MAILBOXES']?.split(',');
+// Every LEPIC log line goes to the output when set (the mailbox each message is posted to and read from).
+final bool _allLogs = (_env['WFE_LEPIC_LOG'] ?? '') == 'all';
+// R's Epicbox address lives on this relay (it must not be the one that is taken down).
+final String _rRelay = _env['WFE_R_RELAY'] ?? 'epicbox.btlabs.uk';
 
 const _node = 'https://floo-node.btlabs.uk';
 const _mainnetNode = 'https://node.btlabs.uk';
@@ -149,7 +162,8 @@ class _Install {
 }
 
 /// The wallet [name], made on first use (from [mnemonic] when given).
-Future<_Install> _wallet(String name, {String? mnemonic, String relay = _relay, bool mainnet = false}) async {
+Future<_Install> _wallet(String name, {String? mnemonic, String? relay, bool mainnet = false}) async {
+  relay ??= name == 'R' ? _rRelay : _relay;
   final store = lepic.lepicSecretStore(_FileStore(File('$_dir/$name.secrets.json')));
   final exists = File('$_dir/$name.secrets.json').existsSync();
   final config = _config(name, relay: relay, mainnet: mainnet);
@@ -157,6 +171,10 @@ Future<_Install> _wallet(String name, {String? mnemonic, String relay = _relay, 
       ? await lepic.EpicWallet.open(runtime: _runtime, config: config, store: store, password: _password)
       : await lepic.EpicWallet.create(runtime: _runtime, config: config, store: store, mnemonic: mnemonic, password: _password);
   final s = LepicWalletSession(w)..nodeUrl = config.nodeUrl;
+  // What the apps do on every open: the mailbox list and the delivery loop.
+  await s.opened();
+  final list = _mailboxes;
+  if (list != null) s.epic1Wallet.setMailboxes(shipped: list, added: const [], removed: const []);
   return _Install(name, s, w);
 }
 
@@ -198,6 +216,16 @@ Future<bool> _answerAndPost(_Install a, _Install r, String slateId) async {
   }, tries: 30, every: const Duration(seconds: 5));
 }
 
+/// The health LEPIC keeps of each mailbox of [w]'s list, for the evidence.
+void _mailboxStatus(_Install w, String when) {
+  for (final m in w.wallet.mailboxList()) {
+    final ok = m.lastSuccessAtMs == null ? '-' : DateTime.fromMillisecondsSinceEpoch(m.lastSuccessAtMs!.toInt(), isUtc: true).toIso8601String().substring(11, 19);
+    _say('${w.name} mailbox $when: ${m.host} ${m.origin.name} push ${m.push} noMux ${m.noMux} failures ${m.failures} last success $ok error ${m.lastError ?? '-'}');
+  }
+}
+
+String _secs(Stopwatch sw) => (sw.elapsedMilliseconds / 1000).toStringAsFixed(1);
+
 /// A and B read their channel [rounds] times.
 Future<void> _settle(_Install a, _Install b, {int rounds = 2}) async {
   for (var i = 0; i < rounds; i++) {
@@ -212,11 +240,11 @@ void main() {
   setUpAll(() async {
     if (skip != null) return;
     await initLepic(libraryPath: _lib);
-    _runtime = lepic.LepicRuntime(logLevel: lepic.LogLevel.info);
+    _runtime = lepic.LepicRuntime(logLevel: _allLogs ? lepic.LogLevel.debug : lepic.LogLevel.info);
     // The app's and LEPIC's lines go to the test output, for the evidence.
     AppLog.use(_EchoSink());
     _runtime.logs().listen((e) {
-      if (e.level == lepic.LogLevel.warn || e.level == lepic.LogLevel.error || e.target.contains('contact') || e.target.contains('pairing')) {
+      if (_allLogs || e.level == lepic.LogLevel.warn || e.level == lepic.LogLevel.error || e.target.contains('contact') || e.target.contains('pairing')) {
         // ignore: avoid_print
         print('LEPIC ${e.level.name} ${e.target} ${e.message} ${e.fields.map((f) => '${f.name}=${f.value}').join(' ')}');
       }
@@ -481,12 +509,13 @@ void main() {
         final freeBefore = await b.session.estimateMax(minimumConfirmations: _oneConf);
         _say('B can send ${_amount(freeBefore.amount)} EPIC before');
         final tx = await _send(a, r, 1, 'device-link hold');
+        final held0 = Stopwatch()..start();
         await a.service.announceNow();
         final aInputs = [for (final o in await a.session.outputs()) if (o.status == WalletOutputStatus.locked && o.txId == tx.id) o.commitment];
         _say('A locked ${aInputs.map(_short).join(',')}; outbox ${a.service.book.outbox.length}');
         final held = await _until(() async => b.service.book.holds.any((h) => h.slateId == tx.slateId && h.state.holds), step: b.sync);
         final h = b.service.book.holds.firstWhere((h) => h.slateId == tx.slateId);
-        _say('B holds: $held; ${_hold(h)}; B session heldOutputs ${b.session.heldOutputs.map(_short).join(',')}');
+        _say('B holds after ${_secs(held0)} s: $held; ${_hold(h)}; B session heldOutputs ${b.session.heldOutputs.map(_short).join(',')}');
         expect(held, isTrue);
         expect(b.session.heldOutputs, containsAll(aInputs));
         try {
@@ -502,17 +531,21 @@ void main() {
         expect(pending.single.deviceName, 'Desktop live');
         // A cancels before R answers.
         await a.session.cancelTransaction(txId: tx.id!);
+        final freed0 = Stopwatch()..start();
         await a.service.announceNow();
         _say('A cancelled tx ${tx.id}; A row ${_row((await a.rows()).firstWhere((t) => t.slateId == tx.slateId))}');
         final freed = await _until(() async => !b.service.book.holds.any((x) => x.slateId == tx.slateId && x.state.holds), step: b.sync);
         final ended = (await b.shown()).where((t) => t.slateId == tx.slateId).toList();
-        _say('B released: $freed; ${_hold(b.service.book.holds.firstWhere((x) => x.slateId == tx.slateId))}; heldOutputs ${b.session.heldOutputs.length}; rows ${ended.map(_row).join(' | ')}');
+        _say('B released after ${_secs(freed0)} s: $freed; ${_hold(b.service.book.holds.firstWhere((x) => x.slateId == tx.slateId))}; heldOutputs ${b.session.heldOutputs.length}; rows ${ended.map(_row).join(' | ')}');
         expect(freed, isTrue);
         expect(b.session.heldOutputs, isEmpty);
         expect(ended.single.kind, TxKind.sentCancelled);
         expect(ended.single.deviceEnding, DeviceEnding.cancelled);
         final freeAfter = await b.session.estimateMax(minimumConfirmations: _oneConf);
         _say('B can send ${_amount(freeAfter.amount)} EPIC after');
+        for (final w in [a, b]) {
+          _mailboxStatus(w, 'after hold');
+        }
         // R's copy of the cancelled payment stays unanswered: R drains only in the next steps,
         // and A refuses an answer to a cancelled send.
         a.dispose();
@@ -528,17 +561,19 @@ void main() {
         await a.refresh();
         await b.refresh();
         final tx = await _send(a, r, 2, 'device-link post');
+        final held0 = Stopwatch()..start();
         await a.service.announceNow();
         final held = await _until(() async => b.service.book.holds.any((h) => h.slateId == tx.slateId && h.state.holds), step: b.sync);
-        _say('B holds: $held');
+        _say('B holds after ${_secs(held0)} s: $held');
         expect(held, isTrue);
         final posted = await _answerAndPost(a, r, tx.slateId!);
         final aRow = (await a.rows()).firstWhere((t) => t.slateId == tx.slateId);
         _say('A posted: $posted; ${_row(aRow)}');
         expect(posted, isTrue);
+        final heard0 = Stopwatch()..start();
         await a.service.announceNow();
         final heard = await _until(() async => b.service.book.holds.any((h) => h.slateId == tx.slateId && h.state == HoldState.posted), step: b.sync);
-        _say('B heard posted: $heard; ${_hold(b.service.book.holds.firstWhere((h) => h.slateId == tx.slateId))}');
+        _say('B heard posted after ${_secs(heard0)} s: $heard; ${_hold(b.service.book.holds.firstWhere((h) => h.slateId == tx.slateId))}');
         // The chain decides: B's own refresh sees the coins spent and merges the rows.
         final confirmed = await _until(() async {
           await b.refresh();
@@ -671,6 +706,121 @@ void main() {
         a.dispose();
         b.dispose();
 
+      case 'link1':
+        // One pairing, home on the first server of WFE_LINK_SERVERS.
+        final a = await _wallet('A');
+        final b = await _wallet('B');
+        await a.service.load();
+        await b.service.load();
+        expect(_linkServers.length, 1, reason: 'WFE_LINK_SERVERS: the home mailbox alone');
+        for (final w in [a, b]) {
+          _mailboxStatus(w, 'before link');
+        }
+        final total = Stopwatch()..start();
+        var lastPhases = '';
+        await a.service.startShowing(_linkServers);
+        final code = a.service.link!.code;
+        _say('A shows the link on ${_linkServers.single} after ${_secs(total)} s: phase ${a.service.link!.phase.name}${a.service.link!.failure != null ? ' failure ${a.service.link!.failure!.name}' : ''}');
+        expect(code, startsWith('epiccash://device-link/1/'));
+        await b.service.startScanned(code!);
+        _say('B read it after ${_secs(total)} s: phase ${b.service.link!.phase.name}, other "${b.service.link!.otherName}", server ${b.service.link!.servers}');
+        final done = await _until(
+          () async => a.service.link?.phase == LinkPhase.done && b.service.link?.phase == LinkPhase.done,
+          step: () async {
+            await _settle(a, b, rounds: 1);
+            final phases = 'A ${a.service.link?.phase.name} B ${b.service.link?.phase.name}';
+            if (phases != lastPhases) _say('link phases after ${_secs(total)} s: $phases');
+            lastPhases = phases;
+          },
+          tries: 60,
+        );
+        _say('both linked after ${_secs(total)} s: $done; A phase ${a.service.link?.phase.name}, B phase ${b.service.link?.phase.name}; A sees ${a.service.book.devices.map((d) => '"${d.name}" ${d.pairings}')}; B sees ${b.service.book.devices.map((d) => '"${d.name}" ${d.pairings}')}');
+        expect(done, isTrue);
+        // No second pairing is made, however long both read.
+        await _until(() async => false, step: () => _settle(a, b, rounds: 1), tries: 10);
+        _say('after a minute: A pairings ${a.service.book.devices.single.pairings} pending ${a.service.book.devices.single.pending.length}; B pairings ${b.service.book.devices.single.pairings} pending ${b.service.book.devices.single.pending.length}; servers A ${a.service.book.servers} B ${b.service.book.servers}');
+        expect(a.service.book.devices.single.pairings.length, 1);
+        expect(b.service.book.devices.single.pairings.length, 1);
+        final rename = Stopwatch()..start();
+        await a.service.renameThis('Desktop live');
+        final seen = await _until(() async => b.service.book.devices.single.name == 'Desktop live', step: () => _settle(a, b, rounds: 1), tries: 40);
+        _say('rename A to B after ${_secs(rename)} s: $seen; B calls A "${b.service.book.devices.single.name}"');
+        expect(seen, isTrue);
+        for (final w in [a, b]) {
+          _mailboxStatus(w, 'after link');
+        }
+        a.dispose();
+        b.dispose();
+
+      case 'notice':
+        final a = await _wallet('A');
+        final b = await _wallet('B');
+        await a.service.load();
+        await b.service.load();
+        final name = 'Phone ${DateTime.now().millisecondsSinceEpoch % 100000}';
+        final sw = Stopwatch()..start();
+        await b.service.renameThis(name);
+        final seen = await _until(() async => a.service.book.devices.single.name == name, step: () => _settle(a, b, rounds: 1), tries: 60);
+        _say('notice B to A ("$name") after ${_secs(sw)} s: $seen; A calls B "${a.service.book.devices.single.name}"');
+        for (final w in [a, b]) {
+          _mailboxStatus(w, 'after notice');
+        }
+        expect(seen, isTrue);
+        a.dispose();
+        b.dispose();
+
+      case 'check':
+        // Both read for a while (WFE_CHECK_ROUNDS reads, 5 s apart): nothing is applied twice.
+        final a = await _wallet('A');
+        final b = await _wallet('B');
+        await a.service.load();
+        await b.service.load();
+        await _until(() async => false, step: () async {
+          await _settle(a, b, rounds: 1);
+          await a.wallet.drainEpicbox().then((_) {}, onError: (_) {});
+        }, tries: int.parse(_env['WFE_CHECK_ROUNDS'] ?? '24'), every: const Duration(seconds: 5));
+        for (final w in [a, b]) {
+          final shown = await w.shown();
+          final bySlate = <String, int>{};
+          for (final t in shown) {
+            if (t.slateId != null) bySlate[t.slateId!] = (bySlate[t.slateId!] ?? 0) + 1;
+          }
+          final holdsBy = <String, int>{};
+          for (final h in w.service.book.holds) {
+            holdsBy[h.slateId] = (holdsBy[h.slateId] ?? 0) + 1;
+          }
+          _say('${w.name} rows per slate ${bySlate.entries.map((e) => '${_short(e.key)}x${e.value}').join(' ')}; holds per slate ${holdsBy.entries.map((e) => '${_short(e.key)}x${e.value}').join(' ')}; holding now ${w.service.book.holds.where((h) => h.state.holds).length}; outbox ${w.service.book.outbox.length}; pairings ${w.service.book.devices.map((d) => d.pairings)}');
+          expect(bySlate.values.every((n) => n == 1), isTrue, reason: '${w.name}: a payment shows twice');
+          expect(holdsBy.values.every((n) => n == 1), isTrue, reason: '${w.name}: a hold twice');
+          _mailboxStatus(w, 'after check');
+        }
+        a.dispose();
+        b.dispose();
+
+      case 'unlink':
+        final a = await _wallet('A');
+        final b = await _wallet('B');
+        await a.service.load();
+        await b.service.load();
+        final other = a.service.book.devices.single.deviceId;
+        await a.service.removeDevice(other);
+        final gone = await _until(() async => b.service.book.devices.isEmpty, step: () => _settle(a, b, rounds: 1), tries: 30);
+        _say('unlinked: A ${a.service.book.devices.length} devices, B ${b.service.book.devices.length} devices (B told: $gone)');
+        if (!gone) await b.service.removeDevice(b.service.book.devices.single.deviceId);
+        for (final w in [a, b]) {
+          _say('${w.name} pairings left in the core: ${[for (final c in await w.wallet.privatePairings()) '${c.contactId} ${c.state.name}'].join(', ')}');
+        }
+        a.dispose();
+        b.dispose();
+
+      case 'mailboxes':
+        for (final name in ['A', 'B', 'R']) {
+          final w = await _wallet(name);
+          await _until(() async => false, tries: 4, every: const Duration(seconds: 2));
+          _mailboxStatus(w, 'now');
+          w.dispose();
+        }
+
       case 'inspect':
         for (final name in ['A', 'B']) {
           final w = await _wallet(name);
@@ -693,7 +843,7 @@ void main() {
         }
 
       default:
-        fail('WFE_LIVE_STEP: setup, probe, fund, link, epic1, hold, post, chain, words or inspect');
+        fail('WFE_LIVE_STEP: setup, probe, fund, link, link1, notice, check, unlink, mailboxes, epic1, hold, post, chain, words or inspect');
     }
   });
 }

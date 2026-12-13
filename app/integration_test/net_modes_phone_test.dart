@@ -3,11 +3,11 @@
 // settings.toml naming Kill switch. The host script (tool/offline_phone.sh with
 // OFFLINE_KILL_PROOF=1) counts every packet the app's uid sends (iptables owner match, DNS
 // included: Android's resolver sends on the asking app's uid); that count is the proof. This
-// test makes the app do what reaches out: start in the mode, create a wallet with the PIN, visit
+// test makes the app do what reaches out: start in the mode, create a wallet, visit
 // the three tabs, call the app's own requests the way their screens do, and sit on Home while
 // its timers run.
 //
-// Throwaway wallet, PIN 123456; the recovery phrase is never shown or printed.
+// Throwaway wallet, no PIN; the recovery phrase is never shown or printed.
 @Tags(['release-check'])
 library;
 
@@ -29,7 +29,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
-const _pin = '123456';
 const _idle = int.fromEnvironment('NET_IDLE_S', defaultValue: 90);
 
 void record(String step, bool pass, [String evidence = '']) =>
@@ -63,16 +62,6 @@ Future<void> tapText(WidgetTester tester, String t) async {
   await settle(tester);
 }
 
-Finder fieldF(String label) => find.byWidgetPredicate((w) => w is TextField && (w.decoration?.labelText == label || w.decoration?.hintText == label));
-
-Future<void> typeInto(WidgetTester tester, Finder f, String text) async {
-  await pumpUntil(tester, () => f.evaluate().isNotEmpty, what: '$f');
-  await tester.tap(f.first, warnIfMissed: false);
-  await tester.pump();
-  await tester.enterText(f.first, text);
-  await settle(tester, ms: 300);
-}
-
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('phone: Kill switch from the first start, network on', (tester) async {
@@ -101,11 +90,10 @@ void main() {
     ));
     await settle(tester, ms: 1500);
     final c = ProviderScope.containerOf(tester.element(find.byType(WalletApp)));
-    await pumpUntil(tester, () => texts().any((t) => t.contains('Create a new wallet')), timeout: const Duration(minutes: 2), what: 'Welcome');
-    await tapText(tester, 'Create a new wallet');
-    await typeInto(tester, fieldF('PIN'), _pin);
-    await settle(tester, ms: 600);
-    await typeInto(tester, fieldF('Repeat PIN'), _pin);
+    await pumpUntil(tester, () => texts().any((t) => t.contains('Create my wallet')), timeout: const Duration(minutes: 2), what: 'Welcome');
+    await tapText(tester, 'Create my wallet');
+    await pumpUntil(tester, () => texts().any((t) => t.contains('Go to wallet')), timeout: const Duration(minutes: 3), what: 'the first-receive page');
+    await tapText(tester, 'Go to wallet');
     await pumpUntil(tester, () => find.byKey(balanceFigureKey).evaluate().isNotEmpty, timeout: const Duration(minutes: 3), what: 'home');
     record('the wallet opens to Home', true);
     for (var i = 0; i < 6 && find.text('Skip').evaluate().isEmpty; i++) {

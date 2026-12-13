@@ -3,6 +3,7 @@ import '../../data/mock_hosts.dart';
 import 'package:flutter/foundation.dart' show ValueKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../connection_grace.dart' show connectionGraceProvider;
 import '../../../tor_routes.dart';
 import '../../app/shots.dart';
 import '../settings/shots.dart' show openInfoHint, tapShotKey, tapShotTrustId;
@@ -38,7 +39,7 @@ final List<DeskShot> transferShots = [
   DeskShot(id: '13x-send-pairing-address', title: 'Send to a paired contact\'s address: the paired address selected', route: DeskRoute.send, arg: SendArgs(recipient: _anna, amount: '12.5', epicboxHealth: ServiceHealth.ok)),
   DeskShot(id: '13z-send-pairing-address-public', title: 'Send to a paired contact\'s address: the user picked the public address', route: DeskRoute.send, arg: SendArgs(recipient: _anna, amount: '12.5', epicboxHealth: ServiceHealth.ok), prepare: (_, ctx) async => tapShotTrustId(ctx, TrustIds.sendRoutePublic)),
   DeskShot(id: '13c-send-epicbox-off', title: 'Send, Epicbox not connected', route: DeskRoute.send, arg: SendArgs(epicboxHealth: ServiceHealth.off)),
-  DeskShot(id: '13d-send-epicbox-down', title: 'Send, Epicbox down', route: DeskRoute.send, arg: SendArgs(epicboxHealth: ServiceHealth.down)),
+  DeskShot(id: '13d-send-epicbox-down', title: 'Send, Epicbox down', route: DeskRoute.send, arg: SendArgs(recipient: _anna, amount: '12.5', epicboxHealth: ServiceHealth.down), before: (c) async => c.read(connectionGraceProvider.notifier).end()),
   DeskShot(id: '13f-send-suggestions', title: 'Send, matching contacts', route: DeskRoute.send, arg: SendArgs(recipient: 'an', suggest: true)),
   DeskShot(id: '13g-send-http', title: 'Send, Link · HTTP', route: DeskRoute.send, arg: const SendArgs(method: TxMethod.http, recipient: 'http://192.168.1.24:3415', amount: '5'), prepare: (c, _) => _linkOn(c)),
   DeskShot(id: '13u-send-http-off', title: 'Send, Link · HTTP off, a contact with only that address', route: DeskRoute.send, arg: const SendArgs(method: TxMethod.http, recipient: 'http://192.168.1.24:3415', amount: '5'), prepare: (c, _) => _linkOff(c)),

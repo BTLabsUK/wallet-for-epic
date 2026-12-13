@@ -8,7 +8,7 @@ import 'package:flutter/semantics.dart' show SemanticsBinding, SemanticsHandle;
 import 'package:flutter_riverpod/misc.dart' show Override;
 
 import 'secret_store_api.dart';
-import 'vault.dart' show LegacyFiles;
+import 'vault.dart' show LegacyFiles, WalletFiles;
 import 'wallet_service.dart';
 import 'web/preview.dart';
 
@@ -46,6 +46,10 @@ Future<String> defaultWalletDir(Chain chain) async =>
 Future<bool> _noLegacyFiles(String dataDir) async => false;
 
 const LegacyFiles legacyWalletFiles = _noLegacyFiles;
+
+bool _noWalletFiles(String dataDir) => false;
+
+const WalletFiles walletFiles = _noWalletFiles;
 
 /// For the log. The browser's own name stays out of it.
 String get platformLabel => 'web';

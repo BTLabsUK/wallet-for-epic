@@ -102,20 +102,8 @@
     "description": "Empty Home: the line under 'Your first payment' in the empty row. Says the payment shows in this place once it comes in. Short, no full stop."
   },
   "phoneTourOffer": "Want a quick tour of the wallet?",
-  "phoneTourOfferShow": "Start tour",
   "@phoneTourOffer": {
     "description": "Toast shown once after the first unlock: offers the wallet tour. Short question."
-  },
-  "@phoneTourOfferShow": {
-    "description": "Button on the tour offer toast: starts the tour. One or two words."
-  },
-  "phoneBackupReminderText": "The recovery phrase is not backed up. Without it, a lost device means a lost wallet.",
-  "phoneBackupReminderAction": "Back up now",
-  "@phoneBackupReminderText": {
-    "description": "Home slot card while the recovery phrase is not backed up: what is at risk, in two short sentences. Shown beside a shield icon, two lines at most."
-  },
-  "@phoneBackupReminderAction": {
-    "description": "Gold link under the text of the recovery phrase reminder card on Home: opens the back-up. Two or three words."
   },
   "phoneChangeInMinutes": "Available in about {minutes} min",
   "@phoneChangeInMinutes": {

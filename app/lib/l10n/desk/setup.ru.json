@@ -27,7 +27,7 @@
   "deskSetupRemoteNodeText": "Любой публичный узел. Готов сразу.",
   "deskSetupLocalNodeText": "Работает на этом компьютере: приватно, но нужны место на диске и первая синхронизация.",
   "deskSetupEpicboxText": "Сервер Epicbox хранит платежи, пока кошелёк не откроется.",
-  "deskSetupEpicboxServer": "Сервер Epicbox",
+  "deskSetupEpicboxServer": "Старый сервер Epicbox",
   "deskSetupSaveStartsFallback": "Сохранение запустит узел; пока он не синхронизирован, его заменяет {node}.",
   "deskSetupSaveStarts": "Сохранение запустит узел. Первая синхронизация занимает несколько часов; кошелёк тем временем откроется.",
   "deskSetupSaveFailedTitle": "Настройки не сохранены",

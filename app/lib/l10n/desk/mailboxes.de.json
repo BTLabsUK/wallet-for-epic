@@ -30,7 +30,7 @@
   "deskMbNoneReachableTitle": "Kein Postfach erreichbar",
   "deskMbNoneReachableText": "Zahlungen und Nachrichten warten, bis eines antwortet.",
   "deskMbHelp1": "Ein Postfach ist ein Server, der Zahlungen und Nachrichten aufbewahrt, bis diese Wallet sie liest.",
-  "deskMbHelp2": "Die Wallet liest jedes Postfach der Liste. Zwei Wallets brauchen ein gemeinsames Postfach, um einander zu erreichen.",
+  "deskMbHelp2": "Die Wallet wählt selbst aus dieser Liste. Zwei Wallets brauchen ein gemeinsames Postfach, um einander zu erreichen.",
   "deskMbHelp3": "Ein Postfach, das nicht mehr antwortet, bleibt in der Liste. Die anderen Postfächer übernehmen die Post so lange.",
   "deskMbHelp4": "Kein Push: Das Postfach hat nicht angeboten, die Wallet über neue Post zu benachrichtigen. Die Wallet fragt später erneut.",
   "deskMbHelp5": "Die alte Epicbox-Adresse hat eine eigene Servereinstellung.",
@@ -43,5 +43,7 @@
   "deskNsmDefaults": "Standard-Postfächer",
   "deskNsmAddAndPay": "Hinzufügen und zahlen",
   "deskNsmAddAnywayAndPay": "Trotzdem hinzufügen und zahlen",
-  "deskMbCount": "{n} von {limit} Postfächern"
+  "deskMbCount": "{n, plural, =1{1 Postfach} other{{n} Postfächer}}",
+  "deskMbNotEpicmail": "Dieser Server nutzt kein Epicmail.",
+  "deskMbNoMatch": "Kein passendes Postfach."
 }

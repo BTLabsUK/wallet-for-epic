@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../trust_ids.dart';
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/method_names.dart';
-import '../../../network.dart' show EpicboxRelay;
 import '../../../network_gate.dart' show NetBlock, NetBlockByMode;
 import '../../../connection_grace.dart' show connectionGraceProvider;
 import '../../data/net_mode_view.dart';
@@ -29,10 +28,10 @@ import 'receive_card.dart';
 import '../../../payment_prefs.dart' show ReceiveCode;
 import '../../../ui/theme/epic1_mark.dart' show Epic1Glyph;
 import '../settings/settings_mailboxes.dart' show deskMailboxListProvider;
-import '../../../mailboxes.dart' show noMailboxReachable;
+import '../../../mailboxes.dart' show MailboxReach, mailboxReach;
 import '../../../ui/network_mode_text.dart' show networkModeName, statusOffByModeWord;
 import '../settings/prefs.dart' show SettingsJump, settingsPrefsProvider;
-import '../../../settings_file/host_settings.dart' show appConfig, hostSettings;
+import '../../../settings_file/host_settings.dart' show appConfig;
 import '../../../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../../../scan/scan_router.dart' show EpicUri;
 import '../../../epic1.dart' show shortMiddle;
@@ -233,7 +232,6 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
       epicbox: s.epicbox,
       epicboxHealth: epicbox,
       epicboxBlocked: blocked || s.epicboxBlocked,
-      epicboxInstead: blocked ? EpicboxRelay(host: hostSettings.epicboxServers.last.host) : s.epicboxInstead, // l10n-ok: tour shot relay
       httpListener: http,
       tor: tor,
       httpProblem: a.http == RxHttp.failed ? HttpProblem.portInUse : s.httpProblem,
@@ -530,21 +528,26 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     final l = context.l10n;
     if (status == null) return null;
     if (deskNetBlock(st).byMode) return MethodLine(statusOffByModeWord(l, deskNetMode(st)), EState.off, detail: l.statusOffByModeDetailNet);
-    return methodStateLine(l, TxMethod.epicbox, status, st.settings, epicmail: statusRelayIsEpicmail(ref, status));
+    return methodStateLine(l, TxMethod.epicbox, status, st.settings);
   }
 
-  /// Whether payments to the epic1 address can arrive: "No mailbox can be reached." while every
-  /// mailbox fails, "Listening for payments" while the listener is connected, its own state
-  /// otherwise.
+  /// Whether payments to the epic1 address can arrive ([mailboxReach]), or the network mode
+  /// holding it.
   MethodLine? _epic1Line(DeskState st, ServiceStatus? status) {
-    if (_noMailbox) return MethodLine(context.l10n.deskRecvNoMailbox, EState.risk);
-    final line = _epicboxLine(st, status);
-    return line == null || line.state != EState.ok ? line : MethodLine(context.l10n.phoneRecvListening, EState.ok, brand: line.brand);
+    final l = context.l10n;
+    if (status == null) return null;
+    if (deskNetBlock(st).byMode) return MethodLine(statusOffByModeWord(l, deskNetMode(st)), EState.off, detail: l.statusOffByModeDetailNet);
+    return switch (_reach) {
+      MailboxReach.listening => MethodLine(l.phoneRecvListening, EState.ok, brand: l.relayNameEpicmail),
+      MailboxReach.connecting => MethodLine(l.deskMbStateConnecting, EState.active),
+      MailboxReach.none => MethodLine(l.deskRecvNoMailbox, EState.risk),
+    };
   }
+
+  MailboxReach get _reach => mailboxReach(ref.watch(deskMailboxListProvider), told: ref.read(deskMailboxListProvider.notifier).told);
 
   /// Every epic1 mailbox fails: the line says so and links to the list.
-  bool get _noMailbox =>
-      noMailboxReachable(ref.watch(deskMailboxListProvider), told: ref.read(deskMailboxListProvider.notifier).told);
+  bool get _noMailbox => !deskNetBlock(ref.read(deskProvider)).byMode && _reach == MailboxReach.none;
 
   /// Invoices: ask a paired contact to pay.
   bool get _invoicesOn => ref.watch(deskInvoicesShownProvider) && ref.watch(deskPairsProvider);

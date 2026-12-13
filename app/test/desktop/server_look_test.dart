@@ -3,7 +3,9 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:epic_wallet/src/desktop/data/models.dart';
+import 'package:epic_wallet/src/desktop/data/server_lists.dart' show shownHost;
 import 'package:epic_wallet/src/desktop/data/server_look.dart';
+import 'package:epic_wallet/src/relay_alias.dart';
 
 ServerIcon icon(String hash) => ServerIcon(hash: hash, urls: {64: Uri.parse('https://status.example/$hash.png')});
 
@@ -49,6 +51,17 @@ void main() {
     expect(relayLookOf('relay.btl.example', nodes, boxes).icon, same(btl));
     expect(relayLookOf('two.btl.example:8443', nodes, boxes).icon, same(btl));
     expect(relayLookOf('unknown.example', nodes, boxes).icon, isNull);
+  });
+
+  test('a relay under its second name takes the listed entry\'s icon', () {
+    learnRelayNames({'epicmail.op.example': 'epicbox.op.example'});
+    addTearDown(forgetRelayNames);
+    final listed = [EpicboxServer(domain: 'epicbox.op.example', operator: 'Op', listedAs: 'Op', icon: btl)];
+    expect(relayLook(const EpicboxServer(domain: 'epicmail.op.example'), const [], listed).icon, same(btl));
+    expect(relayLookOf('epicmail.op.example', const [], listed).icon, same(btl));
+    expect(relayLookOf('epicmail.op.example:8443', const [], listed).icon, isNull);
+    expect(shownHost(const EpicboxServer(domain: 'epicmail.op.example')), 'epicbox.op.example');
+    expect(shownHost(const EpicboxServer(domain: 'epicmail.op.example', port: 8443)), 'epicmail.op.example');
   });
 
   test('no server at all: nothing', () {

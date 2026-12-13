@@ -23,7 +23,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
   final device = phone ? 'tym urządzeniu' : 'tym komputerze';
   final secret = phone ? 'swój PIN lub hasło' : 'hasło portfela';
   final nodePlace = phone ? '[[Ustawienia › Sieć i prywatność › Węzeł|Settings › Network & privacy › Node]]' : '[[Ustawienia › Węzeł|Settings › Node]]';
-  final epicboxPlace = phone ? '[[Ustawienia › Sieć i prywatność › Epicbox|Settings › Network & privacy › Epicbox]]' : '[[Ustawienia › Transakcje › Epicbox|Settings › Transactions › Epicbox]]';
+  final epicboxPlace = phone ? '[[Ustawienia › Sieć i prywatność › Stary Epicbox|Settings › Network & privacy › Legacy Epicbox]]' : '[[Ustawienia › Transakcje › Stary adres Epicbox|Settings › Transactions › Legacy Epicbox address]]';
   final torPlace = phone ? '[[Ustawienia › Sieć i prywatność › Tylko Tor|Settings › Network & privacy › Tor only]]' : '[[Ustawienia › Sieć i prywatność › Tylko Tor|Settings › Network & privacy › Tor only]]';
   final netPlace = '[[Ustawienia › Sieć i prywatność|Settings › Network & privacy]]';
   final cancelPlace = '[[Aktywność|Activity]] (otwórz płatność, potem **Anuluj płatność**)';
@@ -67,7 +67,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
           const HelpBlock.p('Odbieranie działa, gdy aplikacja jest otwarta, a węzeł zsynchronizowany. Płatność wysłana przy zamkniętej aplikacji czeka w skrzynce, czyli na serwerze działającym jak skrytka pocztowa, i dociera po następnym odblokowaniu.')
         else
           const HelpBlock.p('Odbieranie włącza się samo po odblokowaniu, gdy węzeł jest zsynchronizowany. Jeśli portfel jest zamknięty, gdy ktoś płaci, płatność przechowuje serwer skrzynki, a portfel odbiera ją po następnym odblokowaniu.'),
-        HelpBlock.p('**Stary adres Epicbox** jest dla płacącego, którego portfel nie może zapłacić na adres epic1. To długi kod, który kończy się znakiem **@** i nazwą serwera Epicbox, na przykład **…@${hostSettings.epicboxUse}**. ${phone ? 'Odbierz pokazuje go w wierszu pod adresem epic1' : 'Odbierz pokazuje go w sekcji **Inne sposoby odbierania**'}, dopóki jego przełącznik jest włączony (zobacz „Metody płatności i domyślne ustawienia wysyłki”). Gdy epic1 jest wyłączone, Odbierz pokazuje zamiast niego adres Epicbox.'),
+        HelpBlock.p('**Stary adres Epicbox** jest dla płacącego, którego portfel nie może zapłacić na adres epic1. To długi kod, który kończy się znakiem **@** i nazwą serwera Epicbox, na przykład **…@${hostSettings.epicboxUse}**. ${phone ? 'Odbierz pokazuje go w wierszu pod adresem epic1' : 'Odbierz pokazuje go w sekcji **Inne sposoby odbierania**'}, dopóki jego przełącznik jest włączony (zobacz „Metody płatności i domyślne ustawienia wysyłki”). Gdy epic1 jest wyłączone, Odbierz pokazuje zamiast niego adres Epicbox. Przy przywracaniu portfela wybierz serwer, którym kończy się stary adres, aby zachować ten adres.'),
         HelpBlock.p('Nowa płatność ma stan **Czeka na nadawcę**, dopóki portfel nadawcy jej nie zakończy, a potem **Potwierdzanie**. Po osiągnięciu wymaganej liczby potwierdzeń ($confirmations) można ją wydać.'),
         if (!phone) ...[
           HelpBlock.p('**Inne sposoby odbierania**, obok adresu, zawiera Link. Przez Link portfel nadawcy płaci prosto do tego portfela, bez serwera pośrodku, ale tylko gdy ten portfel jest otwarty. **Ustawienia** w tym miejscu otwierają $payPlace.'),
@@ -322,7 +322,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
         'Światła u dołu okna: węzeł, Epicbox i inne sposoby odbierania, każdy ze swoim stanem.',
         [
           HelpBlock.p('Każde światło to jedna usługa: **Węzeł**, **Epicbox**, a gdy są włączone, **Link · HTTP**${tor ? ' i **Tor**' : ''}. Kolor pokazuje stan; po wskazaniu kursorem widać nazwę i stan słowami.'),
-          HelpBlock.p('Kliknięcie światła pokazuje jego stan, używany serwer i przycisk do jego ustawień. Światło Epicbox proponuje też inny serwer, gdy używany przestaje odpowiadać.'),
+          HelpBlock.p('Kliknięcie światła pokazuje jego stan, używany serwer i przycisk do jego ustawień.'),
           HelpBlock.p('Obok świateł: to, co dzieje się teraz, na przykład wysyłana płatność, potem cena EPIC i tryb połączenia. Wąskie okno zostawia światła, a pomija nazwy i cenę.'),
         ],
         id: HelpId.statusBar,
@@ -387,6 +387,8 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
       [
         const HelpBlock.p('Oba portfele biorą udział w każdej transakcji, więc wiadomości między nimi potrzebują miejsca spotkań. Serwer Epicbox jest takim miejscem: przechowuje płatność wysłaną do tego portfela, aż portfel będzie online, i przekazuje odpowiedź portfela. Wiadomości są szyfrowane, a Epicbox nie może wydać monet.'),
         const HelpBlock.p('Adres Epicbox to klucz publiczny portfela, potem **@** i nazwa jego serwera Epicbox.'),
+        const HelpBlock.p('**Stary adres Epicbox.** Ten adres kończy się nazwą serwera. Portfel używa serwera wybranego przez Ciebie i zmienia go tylko wtedy, gdy wybierzesz inny. Inny serwer to inny adres.'),
+        const HelpBlock.p('**Skrzynki.** Płatności na Twój adres epic1 idą przez Epicmail, za pośrednictwem skrzynek. Portfel sam wybiera skrzynki ze swojej listy. W razie potrzeby dodaj kolejne.'),
         if (phone)
           HelpBlock.p('Serwer ustawisz, dotykając ikony Epicbox na karcie Portfel lub w $epicboxPlace: każdy serwer jest wymieniony ze swoim stanem. Dotknij jednego i potwierdź albo wpisz adres, aby przefiltrować listę lub dodać serwer. Wybór innego serwera zmienia część po @, więc przekaż nowy adres osobom, które płacą. Inne portfele Epic Cash też używają Epicbox; dwa portfele mogą używać różnych serwerów.')
         else
@@ -503,9 +505,10 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
         else
           const HelpBlock.p('**„Węzeł niezsynchronizowany”: nie można wysłać.** Wysyłanie będzie możliwe, gdy węzeł nadrobi zaległości. Poczekaj chwilę albo wybierz inny węzeł w [[Ustawienia › Węzeł|Settings › Node]].'),
         if (phone)
-          const HelpBlock.p('**„Epicbox niepołączony”.** Portfel nie może połączyć się ze swoim serwerem Epicbox. Poczekaj chwilę; jeśli to nie minie, sprawdź połączenie albo dotknij ikony Epicbox na karcie Portfel i wybierz inny serwer. W tym czasie działa Bezpośrednio · Przesyłanie pliku.')
+          const HelpBlock.p('**„… nie odpowiada. Portfel próbuje dalej.”** Portfel nie może połączyć się ze swoim serwerem Epicbox. Poczekaj chwilę; jeśli to nie minie, sprawdź połączenie albo dotknij ikony Epicbox na karcie Portfel i wybierz inny serwer. W tym czasie działa Bezpośrednio · Przesyłanie pliku.')
         else
-          HelpBlock.p('**„Serwer Epicbox nie odpowiada”.** Portfel nie może połączyć się ze swoim serwerem Epicbox. Poczekaj chwilę; jeśli to nie minie, sprawdź połączenie albo wybierz inny serwer w $epicboxPlace. W tym czasie działa Bezpośrednio · Przesyłanie pliku.'),
+          HelpBlock.p('**„… nie odpowiada. Portfel próbuje dalej.”** Portfel nie może połączyć się ze swoim serwerem Epicbox. Poczekaj chwilę; jeśli to nie minie, sprawdź połączenie albo wybierz inny serwer w $epicboxPlace. W tym czasie działa Bezpośrednio · Przesyłanie pliku.'),
+        HelpBlock.p('**„Ta sieć blokuje …”** Sieć, z której teraz korzystasz, nie przepuszcza połączenia portfela z jego serwerem Epicbox. Pomaga inna sieć${tor ? ' albo **Włącz Tor**' : ''}. Adres się nie zmienia.'),
         HelpBlock.p('**Płatność ma stan „Czeka na odbiorcę”.** Portfel odbiorcy jeszcze nie odpowiedział. Poproś odbiorcę o otwarcie portfela. Jeśli to nigdy nie nastąpi, anuluj płatność w $cancelPlace, aby odblokować monety.'),
         if (phone)
           const HelpBlock.p('**Płatność nie dotarła.** Sprawdź ikony stanu na karcie Portfel: węzeł zsynchronizowany, Epicbox połączony. Po zmianie serwera Epicbox nadawca potrzebuje nowego adresu. Portfel nadawcy musi też zakończyć transakcję; potem czeka na potwierdzenia.')
@@ -600,7 +603,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
             '**Pierwszy serwer każdej listy jest tym używanym.** Wybrany serwer przechodzi na górę; zmiana kolejności zmienia używany. Gdy pierwszy węzeł nie odpowiada, próbowany jest następny.',
             '**Pierwszy serwer Epicbox jest w adresie Epicbox każdego portfela.** Gdy na górę trafi inny, każdy portfel dostaje nowy adres; płatności wysłane na stary adres nie dochodzą.',
             '**Błąd w pliku:** ostatnie dobre ustawienia pozostają w użyciu, komunikat wskazuje wiersz, a uszkodzony plik nigdy nie jest nadpisywany.',
-            'Gdy aplikacja musi zapisać plik z błędami, najpierw zachowuje go jako **settings.toml.bad-<time>**, a potem zapisuje dobry.',
+            'Plik z błędami aplikacja zostawia bez zmian i pokazuje wiersz do poprawienia.',
             'Usunięty plik jest zapisywany ponownie.',
           ]),
         ],

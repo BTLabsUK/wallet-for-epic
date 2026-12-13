@@ -9,6 +9,7 @@ import 'package:epic_wallet/src/desktop/data/state.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/import_wallets_screen.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/welcome_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
+import 'package:epic_wallet/src/desktop/widgets/kit.dart' show EDialog;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,16 +66,25 @@ void main() {
     await tester.tap(find.text('Keep epicbox.example.org'));
     await _wait(tester);
     expect(api.relayChoices, isEmpty);
-    expect(find.textContaining('payments to the old one do not arrive'), findsOneWidget);
-    await tester.ensureVisible(find.text('Use ${hostSettings.epicboxUse}'));
-    await tester.pump();
-    await tester.tap(find.text('Use ${hostSettings.epicboxUse}'));
-    await _wait(tester);
+    expect(find.textContaining(_l.deskOnbImportRelayAppHint), findsOneWidget);
+    // Several wallets were imported, and the server is one for all of them: each change asks.
+    Future<void> pick(String card, {required bool use}) async {
+      final choices = api.relayChoices.length;
+      await tester.ensureVisible(find.text(card));
+      await tester.pump();
+      await tester.tap(find.text(card));
+      await _wait(tester);
+      expect(find.descendant(of: find.byType(EDialog), matching: find.textContaining('All wallets on this computer will use ')), findsOneWidget);
+      expect(api.relayChoices, hasLength(choices), reason: 'nothing before the answer');
+      await tester.tap(find.byKey(ValueKey(use ? 'server-list-switch' : 'server-list-cancel')));
+      await _wait(tester);
+    }
+
+    await pick('Use ${hostSettings.epicboxUse}', use: false);
+    expect(api.relayChoices, isEmpty, reason: 'Keep changes nothing');
+    await pick('Use ${hostSettings.epicboxUse}', use: true);
     expect(api.relayChoices.single, endsWith(':false'));
-    await tester.ensureVisible(find.text('Keep epicbox.example.org'));
-    await tester.pump();
-    await tester.tap(find.text('Keep epicbox.example.org'));
-    await _wait(tester);
+    await pick('Keep epicbox.example.org', use: true);
     expect(api.relayChoices.last, endsWith(':true'));
     await _end(tester);
   });

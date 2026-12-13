@@ -188,6 +188,8 @@ class HoldService : Service() {
         }
         builder
             .setSmallIcon(R.drawable.ic_stat_wallet)
+            // Follows the system's light or dark mode at the time the notification is built.
+            .setColor(getColor(R.color.notification_accent))
             .setContentTitle(args.title)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

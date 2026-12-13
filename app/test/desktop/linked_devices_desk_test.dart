@@ -31,6 +31,7 @@ import 'package:epic_wallet/src/ui/more_below.dart' show MoreBelowScrollBehavior
 import 'package:epic_wallet/src/ui/pairing/pairing_parts.dart' show WordTiles;
 import 'package:epic_wallet/src/providers.dart' show secretStoreProvider;
 import 'package:epic_wallet/src/secret_store_api.dart';
+import 'package:epic_wallet/src/settings_file/settings_providers.dart' show hostSettingsProvider;
 import 'package:epic_wallet/src/desktop/data/mock_hosts.dart' show mockBox;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -233,6 +234,45 @@ void main() {
     expect(find.byKey(const ValueKey('dev-none')), findsNothing);
     expect(find.byKey(devicesUpdateOtherKey), findsNothing);
     expect(find.byKey(devicesPauseKey), findsOneWidget);
+    await end(tester);
+  });
+
+  testWidgets('a new link starts on the first mailbox whatever servers an earlier link left in the book', (tester) async {
+    final desk = await show(tester, const DevicesSettingsBlock());
+    const old = ['epicbox.epiccash.com', 'epicbox.stackwallet.com'];
+    final first = container.read(hostSettingsProvider).deviceLinkServers;
+    expect(first, hasLength(1));
+    await tester.runAsync(() async {
+      final phone = await MockPhone.create(wallet);
+      await phone.link(desk, servers: old);
+      desk.closeLink(); // as the dialog does when it closes on Linked
+      await desk.unlinkAll();
+    });
+    await settle(tester);
+    expect(desk.book.devices, isEmpty);
+    expect(desk.book.servers, old, reason: 'the old set stays in the book');
+    await tester.tap(find.byKey(devicesLinkKey));
+    await settle(tester);
+    expect(desk.link?.phase, LinkPhase.waiting);
+    expect(desk.link?.servers, first);
+    await end(tester);
+  });
+
+  testWidgets('an empty mailbox list: Show QR code is disabled and the dialog opens on Paste', (tester) async {
+    final desk = await show(tester, const DevicesSettingsBlock());
+    final settings = container.read(hostSettingsProvider);
+    await container.read(hostSettingsProvider.notifier).setAll({
+      'mailboxes.removed': [...settings.config.mailboxesShipped],
+      'mailboxes.added': const <String>[],
+    });
+    await tester.tap(find.byKey(devicesLinkKey));
+    await settle(tester);
+    expect(find.byType(ESpinner), findsNothing);
+    expect(find.byKey(deskLinkPasteFieldKey), findsOneWidget);
+    await tester.tap(find.text(_l.linkShow), warnIfMissed: false);
+    await settle(tester);
+    expect(find.byKey(deskLinkPasteFieldKey), findsOneWidget, reason: 'Show QR code does nothing');
+    expect(desk.link, isNull);
     await end(tester);
   });
 

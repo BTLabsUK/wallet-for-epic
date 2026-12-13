@@ -56,13 +56,14 @@ Future<void> main() async {
     };
     await initWalletBackend();
     final store = createSecretStore();
-    // First, before this run writes a key: an install that ran before never gets the first-run
-    // tour by itself (first_run_tour.dart).
-    await settlePhoneFirstRunTour(store);
+    // First, before this run writes a key: an install that ran before has no row for the tour
+    // in Settings (first_run_tour.dart).
+    final tourDue = await settlePhoneFirstRunTour(store);
     // Before the settings open and before any request: a fresh install opens no connection
     // until its first-start step (the level, Undercover) is answered (levels/first_start.dart).
     // The web builds have no first-start step.
     if (!kIsWeb) await holdUntilFirstStart(store);
+    if (tourDue) await keepPhoneTourDue(store);
     // Before anything reads an address: the settings file (docs/settings-file.md). A dev build
     // on a test network reads that network's own file.
     await _openSettings(store);

@@ -27,7 +27,7 @@
   "deskSetupRemoteNodeText": "โหนดสาธารณะใดก็ได้ ใช้ได้ทันที",
   "deskSetupLocalNodeText": "ทำงานบนคอมพิวเตอร์เครื่องนี้: เป็นส่วนตัว แต่ต้องใช้พื้นที่ดิสก์และการซิงค์ครั้งแรก",
   "deskSetupEpicboxText": "เซิร์ฟเวอร์ Epicbox เก็บการชำระเงินไว้จนกว่ากระเป๋าเงินจะเปิด",
-  "deskSetupEpicboxServer": "เซิร์ฟเวอร์ Epicbox",
+  "deskSetupEpicboxServer": "เซิร์ฟเวอร์ Epicbox แบบเดิม",
   "deskSetupSaveStartsFallback": "บันทึก จะเริ่มโหนด และใช้ {node} แทนจนกว่าจะซิงค์เสร็จ",
   "deskSetupSaveStarts": "บันทึก จะเริ่มโหนด การซิงค์ครั้งแรกใช้เวลาหลายชั่วโมง ระหว่างนั้นกระเป๋าเงินจะเปิดใช้ได้",
   "deskSetupSaveFailedTitle": "ไม่ได้บันทึกการตั้งค่า",

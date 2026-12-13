@@ -174,7 +174,8 @@ void main() {
       expect(c.read(sendWaitProvider).waiting, 1);
       expect(wants().keys, [HoldReason.send]);
       expect(platform.hold?.reason, HoldReason.send);
-      expect(platform.hold?.title, 'Waiting for payment answer');
+      expect(platform.hold?.title, 'Finishing a payment');
+      expect(platform.hold?.text, 'Waiting for the recipient\'s wallet to answer.');
       expect(platform.hold?.until, _now.subtract(const Duration(seconds: 5)).add(sendWaitWindow));
 
       // A file send does not wait.

@@ -13,6 +13,7 @@ import '../../errors.dart';
 import '../../l10n.dart';
 import '../../mailboxes.dart';
 import '../../providers.dart' show epic1Provider;
+import '../../relay_alias.dart' show mailboxName;
 import '../common.dart' show BusyButton;
 import '../kit/kit_button.dart';
 import '../kit/kit_group.dart';
@@ -90,7 +91,7 @@ class _NoSharedMailboxSheetState extends ConsumerState<NoSharedMailboxSheet> {
     final host = check.host!;
     setState(() {
       _busy = true;
-      _testing = host;
+      _testing = mailboxName(host);
       if (!anyway) _probe = null;
     });
     try {
@@ -193,13 +194,14 @@ class _NoSharedMailboxSheetState extends ConsumerState<NoSharedMailboxSheet> {
                 for (final host in widget.shipped)
                   KitRow(
                     key: epic1NoSharedDefaultKey(host),
-                    title: host,
+                    title: mailboxName(host),
                     enabled: !_busy,
                     onTap: _busy
                         ? null
                         : () {
-                            _field.text = host;
-                            _field.selection = TextSelection.collapsed(offset: host.length);
+                            final name = mailboxName(host);
+                            _field.text = name;
+                            _field.selection = TextSelection.collapsed(offset: name.length);
                           },
                   ),
               ],

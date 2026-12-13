@@ -25,6 +25,7 @@ import '../../../history/backup_summary.dart';
 import '../../data/backup_settings_desk.dart';
 import '../../data/pairing_state.dart' show deskPairingCall;
 import '../../widgets/kit.dart';
+import '../../widgets/server_question.dart' show sentences;
 import 'setting_ids.dart';
 import '../devices/link_offer.dart';
 import 'history_conflicts.dart';
@@ -439,17 +440,33 @@ class _ImportHistoryDialogState extends ConsumerState<ImportHistoryDialog> {
         final plan = await planDeskBackupSettings(ref, result);
         if (!mounted) return;
         var takeServers = false;
+        final move = plan.epicboxMove;
+        if (move != null && !plan.asksServers) {
+          // No other wallet here: the file's servers are taken, and this names the one that
+          // ends the Legacy Epicbox address.
+          final l = context.l10n;
+          await showEDialog<void>(
+            context,
+            builder: (ctx) => EDialog(
+              title: l.backupServerTitle,
+              description: l.backupServerLine(move.server),
+              icon: EIcons.epicbox,
+              actions: [EButton.primary(label: l.commonContinue, autofocus: true, onPressed: () => Navigator.pop(ctx))],
+            ),
+          );
+          if (!mounted) return;
+        }
         if (plan.asksServers) {
           final l = context.l10n;
           takeServers = await showEDialog<bool>(
                 context,
                 builder: (ctx) => EDialog(
                   title: l.deskSetBackupServersTitle,
-                  description: l.deskSetBackupServersBody,
+                  description: sentences(l, [l.deskSetBackupServersBody, if (move != null) l.slSwitchBody]),
                   icon: EIcons.settings,
                   actions: [
-                    EButton(label: l.deskSetBackupServersKeep, onPressed: () => Navigator.pop(ctx, false)),
-                    EButton.primary(label: l.deskSetBackupServersUse, onPressed: () => Navigator.pop(ctx, true)),
+                    EButton(label: move == null || move.mine.isEmpty ? l.deskSetBackupServersKeep : l.deskOnbImportRelayKeep(move.mine), onPressed: () => Navigator.pop(ctx, false)),
+                    EButton.primary(label: move == null ? l.deskSetBackupServersUse : l.deskOnbImportRelayApp(move.server), onPressed: () => Navigator.pop(ctx, true)),
                   ],
                 ),
               ) ==

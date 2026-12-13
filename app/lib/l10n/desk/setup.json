@@ -122,7 +122,7 @@
   "@deskSetupEpicboxText": {
     "description": "First paragraph of the setup's Epicbox step."
   },
-  "deskSetupEpicboxServer": "Epicbox server",
+  "deskSetupEpicboxServer": "Legacy Epicbox server",
   "@deskSetupEpicboxServer": {
     "description": "Label of the Epicbox server field on the setup's Epicbox step."
   },

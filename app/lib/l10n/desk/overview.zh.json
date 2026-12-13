@@ -38,7 +38,7 @@
   "deskOvBalance": "余额",
   "deskOvSpendableNow": "现在可用 {amount}",
   "deskOvAsOfBlock": "截至区块 {block}",
-  "deskOvEmptyHint": "分享 Epicbox 地址，接收第一笔 EPIC。",
+  "deskOvEmptyHint": "分享地址，接收第一笔 EPIC。",
   "deskOvFiatNote": "  全部余额",
   "deskOvBreakTotal": "总额",
   "deskOvUpdating": "正在更新",

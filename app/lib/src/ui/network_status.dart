@@ -11,8 +11,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../dev_networks.dart' show devNetworksOf;
 
 import '../l10n.dart';
-import '../epicmail_mark.dart';
-import '../relay_software.dart' show ownRelayIsEpicmail;
 import '../models.dart' show Chain;
 import '../network.dart';
 import '../advanced.dart' show NetworkMode, NetworkModeRestricted;
@@ -22,6 +20,7 @@ import '../phone_tor.dart';
 import '../providers.dart';
 import '../tor_phone.dart';
 import '../net/tor_net.dart' show isLoopbackUrl;
+import '../relay_alias.dart' show relayName;
 import '../tor_routes.dart';
 import 'server_picker.dart';
 import 'kit/kit_group.dart';
@@ -115,11 +114,8 @@ class NetworkStatusCard extends ConsumerWidget {
     // Node failover moved the wallet for this session: the chosen node is named under it.
     final failover = ref.watch(nodeFailoverProvider);
     final relay = config != null
-        ? EpicboxRelay(
-            host: config.epicboxDomain,
-            port: config.epicboxPort,
-          ).label
-        : choice?.relay.label ?? '';
+        ? relayLabel(config)
+        : relayName(choice?.relay.label ?? '');
     // A service the mode turns off is "Off (Node only)": neutral, never red or blue. Node only
     // keeps the node; Kill switch turns both off.
     final pausedFace = (level: SignalLevel.none, color: t.dim, word: statusOffByModeWord(l, mode));
@@ -132,16 +128,16 @@ class NetworkStatusCard extends ConsumerWidget {
           );
     final epicbox = mode.restricted ? pausedFace : epicboxNetFace(context, status.epicbox);
     final nodeWords = nodeStatusWords(context, status.node, config);
-    // The relay says it runs Epicmail: its name and logo stand for "Epicbox" while it is connected.
-    final epicmail = !mode.restricted && status.epicbox == EpicboxState.online && ownRelayIsEpicmail(ref);
-    final epicboxWords = epicboxStatusWords(context, status.epicbox, config, epicmail: epicmail);
+    final epicboxWords = epicboxStatusWords(context, status.epicbox, config);
     final rows = <Widget>[
       _StatusRow(
         key: netStatusEpicboxKey,
-        title: epicmail ? l.relayNameEpicmail : l.netStatusEpicbox,
-        epicmail: epicmail,
+        title: l.netStatusLegacyEpicbox,
         host: relay,
         face: epicbox,
+        note: !mode.restricted && (status.epicbox == EpicboxState.offline || status.epicbox == EpicboxState.blocked)
+            ? epicboxDownText(l, config, blocked: status.epicbox == EpicboxState.blocked)
+            : null,
         spoken: epicboxWords?.label,
         detail: epicboxWords?.detail,
         torWay: way(TorRoute.epicbox),
@@ -198,13 +194,10 @@ class _StatusRow extends StatelessWidget {
     this.detail,
     this.torWay = TorWay.clearnet,
     this.note,
-    this.epicmail = false,
   });
 
-  /// The relay runs Epicmail: the title carries its logo.
-  final bool epicmail;
-
-  /// A line under the host: the node chosen while failover uses another one.
+  /// A line under the host: the node chosen while failover uses another one, or that the Epicbox
+  /// server does not answer or is blocked.
   final String? note;
 
   final String? spoken;
@@ -230,8 +223,8 @@ class _StatusRow extends StatelessWidget {
     final color = torOnly ? tor.color : face.color;
     final lines = <Widget>[
       if (host.isNotEmpty)
-        Text(host, maxLines: 1, overflow: TextOverflow.ellipsis, style: KitType.rowSub.copyWith(fontFamily: t.monoFamily, color: t.dim, fontSize: 12.5)),
-      if (note != null) Text(note!, maxLines: 1, overflow: TextOverflow.ellipsis, style: KitType.rowSub.copyWith(color: t.dim)),
+        Text(host, style: KitType.rowSub.copyWith(fontFamily: t.monoFamily, color: t.dim, fontSize: 12.5)),
+      if (note != null) Text(note!, style: KitType.rowSub.copyWith(color: t.dim)),
       if (tor != null && !torOnly)
         Row(
           mainAxisSize: MainAxisSize.min,
@@ -259,7 +252,6 @@ class _StatusRow extends StatelessWidget {
       onTap: onTap,
       child: KitRow(
         title: title,
-        titleWidget: epicmail ? EpicmailName(style: KitType.rowTitle.copyWith(color: t.text), size: 17, maxLines: 1, overflow: TextOverflow.ellipsis) : null,
         subtitleWidget: lines.isEmpty
             ? null
             : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: lines),

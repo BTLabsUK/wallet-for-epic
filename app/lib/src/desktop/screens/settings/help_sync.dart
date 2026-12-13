@@ -8,7 +8,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../network.dart' show EpicboxRelay;
+import '../../../relay_alias.dart' show relayName;
 import '../../../ui/devices/sync_help.dart';
 import '../../data/devices_state.dart' show deskDeviceClockProvider, deskDeviceViewProvider;
 import '../../data/server_lists.dart' show relayLabel;
@@ -37,8 +37,7 @@ class DeskSyncStatus extends ConsumerWidget {
     final view = ref.watch(deskDeviceViewProvider);
     final boxes = ref.watch(deskProvider.select((s) => s.epicboxes)) ?? const [];
     SyncServerState state(String server) {
-      final label = EpicboxRelay.parse(server)?.label ?? server;
-      final known = boxes.where((b) => relayLabel(b) == label).firstOrNull;
+      final known = boxes.where((b) => relayName(relayLabel(b)) == relayName(server)).firstOrNull;
       return switch (known?.health) {
         ServiceHealth.ok || ServiceHealth.slow => SyncServerState.answering,
         ServiceHealth.down => SyncServerState.notAnswering,

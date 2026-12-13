@@ -3,7 +3,6 @@
   "deskRailConnecting": "Подключение",
   "deskRailOverTor": "Через Tor",
   "deskRailWaitsForTor": "Ждёт подключения Tor.",
-  "deskRailPaymentsWait": "Платежи ждут на сервере Epicbox.",
   "deskRailOpenEpicbox": "Открыть {name}",
   "deskRailStarting": "Запуск",
   "deskRailReceivingInternet": "Принимает · интернет",

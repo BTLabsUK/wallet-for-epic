@@ -289,8 +289,10 @@ void main() {
         summary: _summary(locked: 10, confirming: 7.492),
       );
       await _pump(tester, session, width: 360);
-      // The figure is what can be spent now: nothing; the 7.492 confirming is in a chip.
-      expect(_figure(tester), '0.0');
+      // The figure counts the 7.492 confirming; no payment in the list brought it, so the
+      // line above does not say Received and the chip tells how much is on its way.
+      expect(_figure(tester), '7.492');
+      expect(find.text(l.homeWalletBalance), findsOneWidget);
       // Home says it in two chips: the 7.492 arriving and the 10 held by sends.
       for (final text in [l.phoneHomeArriving(epicFor(l, epic(7.492), unit: false)), l.phoneHomeInSends(epicFor(l, epic(10.0), unit: false))]) {
         expect(find.text(text).hitTestable(), findsOneWidget, reason: text);
@@ -604,7 +606,8 @@ void main() {
       await _pump(tester, session);
       // A finished row says "completed" (its chip, Received, already starts the sentence).
       expect(_rowLabel(tester), isNot(contains('completed,')));
-      expect(find.textContaining(l.txStatusReceived), findsNothing);
+      expect(find.text(l.txStatusReceived), findsNothing);
+      expect(find.text(l.homeReceivedConfirming('0', '3')), findsOneWidget);
       expect(find.textContaining(l.payPosted), findsOneWidget);
       expect(find.text(l.phoneHomeArriving(epicFor(l, epic(2.5), unit: false))), findsOneWidget);
 
@@ -633,8 +636,10 @@ void main() {
         transactions: [received(height: _tip - BigInt.from(3))],
       );
       await _pump(tester, session);
-      expect(find.textContaining(l.payConfirming(1, 3)), findsOneWidget);
-      expect(find.textContaining(l.txStatusReceived), findsNothing);
+      // The row and the line above the balance count the same.
+      expect(find.text(l.homeReceivedConfirming('1', '3')), findsOneWidget);
+      expect(find.textContaining(l.payConfirming(1, 3)), findsNWidgets(2));
+      expect(find.text(l.txStatusReceived), findsNothing);
       // The confirming row asks for faster refreshes; their window runs out before the end.
       await tester.pump(boostMaxWindow);
     });

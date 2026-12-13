@@ -109,6 +109,7 @@ Future<void> importLanNodesFile(SecretStore store, SettingsFileController file) 
       }
       logInfo('settings', 'lan_nodes.json moved to the settings file: ${next.length} node(s)');
     }
+    if (!file.saved) return;
     await store.write(lanNodesMovedKey, jsonEncode({'at': DateTime.now().toUtc().toIso8601String()}));
   } on Object catch (e) {
     logWarn('settings', 'lan_nodes.json not moved: ${e.runtimeType}');

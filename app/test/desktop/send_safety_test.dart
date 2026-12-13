@@ -10,7 +10,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../support/sample_services.dart';
 import 'review_password.dart';
 
 final _l = englishStrings;
@@ -148,39 +147,22 @@ void main() {
     expect(find.text(_l.deskSendReviewAgain), findsNothing);
   });
 
-  testWidgets('a server the app does not know is named in a warning, and the send goes on', (tester) async {
-    await review(tester, recipient: 'esXyz1234567890abcdefghijk@epicbox.stackwalle');
-    expect(find.text(_l.deskSendRelayUnknownTitle), findsOneWidget);
-    expect(find.textContaining('epicbox.stackwalle is not a known Epicbox server'), findsOneWidget);
+  testWidgets('a server the app does not list raises no warning, and the send goes', (tester) async {
+    await review(tester, recipient: 'esXyz1234567890abcdefghijk@mail.example.org');
+    expect(find.descendant(of: find.byType(EDialog), matching: find.byType(ENotice)), findsNothing);
     await enterReviewPassword(tester);
     await tester.tap(find.text('Send 1.0\u00a0EPIC'));
     await pumpSent(tester);
-    expect(wallet.sends, 1, reason: 'a warning, not a block');
+    expect(wallet.sends, 1);
   });
 
-  testWidgets('in a small window the unknown-server warning shows and nothing runs under the password', (tester) async {
+  testWidgets('windows N6: in a small window nothing runs under the password', (tester) async {
     await review(tester, recipient: 'esXyz1234567890abcdefghijk@example.com', message: 'n6-win-relay', size: const Size(803, 691));
     final password = tester.getRect(find.widgetWithText(EField, 'Password'));
     // The facts scroll in the body, which ends above the pinned password field.
     final message = find.descendant(of: find.byType(EDialog), matching: find.text('n6-win-relay'));
     final body = tester.getRect(find.ancestor(of: message, matching: find.byType(Scrollable)).first);
     expect(body.bottom, lessThanOrEqualTo(password.top));
-    // The warning comes first, in view without scrolling.
-    final warning = tester.getRect(find.byKey(const ValueKey('send-review-relay-unknown')));
-    expect(warning.top, greaterThanOrEqualTo(body.top));
-    expect(warning.bottom, lessThanOrEqualTo(body.bottom));
-  });
-
-  testWidgets('a server the app lists raises no warning', (tester) async {
-    await review(tester);
-    expect(find.text(_l.deskSendRelayUnknownTitle), findsNothing);
-  });
-
-  testWidgets('the server of a known service raises no warning', (tester) async {
-    useSampleServices();
-    await review(tester, recipient: 'esXyz1234567890abcdefghijk@$sampleRelay');
-    expect(find.text(_l.deskSendRelayUnknownTitle), findsNothing);
-    expect(find.textContaining('is not a known Epicbox server'), findsNothing);
   });
 
   testWidgets('a plain refusal still offers Review again', (tester) async {

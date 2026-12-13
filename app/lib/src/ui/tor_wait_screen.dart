@@ -8,6 +8,7 @@ import '../phone_tor.dart';
 import '../settings.dart';
 import '../tor_build.dart';
 import 'common.dart';
+import 'home_screen.dart' show openNewWallet;
 import 'theme/brand.dart';
 import 'theme/fonts.dart' show tabularFigures;
 import 'theme/tokens.dart';
@@ -24,11 +25,14 @@ bool shouldWaitForTor(WidgetRef ref) =>
     !ref.read(phoneTorProvider).canSend &&
     ref.read(phoneTorProvider).phase != PhoneTorPhase.unavailable;
 
-/// After the PIN of a new wallet with Undercover on: "Connecting through Tor" until Tor can
+/// After a new wallet is made with Undercover on: "Connecting through Tor" until Tor can
 /// carry the wallet's requests, then Home. Nothing goes around Tor, so where Tor is blocked
 /// the way on is to turn Undercover off (Network mode › Standard).
 class TorWaitScreen extends ConsumerStatefulWidget {
-  const TorWaitScreen({super.key});
+  const TorWaitScreen({super.key, this.firstReceive = false});
+
+  /// A wallet made with one tap: the page of its first payment follows, over Home.
+  final bool firstReceive;
 
   @override
   ConsumerState<TorWaitScreen> createState() => _TorWaitScreenState();
@@ -49,7 +53,7 @@ class _TorWaitScreenState extends ConsumerState<TorWaitScreen> {
   void _home() {
     if (_left || !mounted) return;
     _left = true;
-    goHome(context);
+    widget.firstReceive ? openNewWallet(context) : goHome(context);
   }
 
   Future<void> _turnOff() async {

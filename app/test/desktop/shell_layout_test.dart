@@ -57,7 +57,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byKey(const ValueKey('status-open-epicbox')), findsOneWidget);
     // The button opens the service by the name its light shows; the address is the legacy one.
-    expect(tester.widget<EButton>(find.byKey(const ValueKey('status-open-epicbox'))).label, anyOf('Open Epicmail', 'Open Epicbox'));
+    expect(tester.widget<EButton>(find.byKey(const ValueKey('status-open-epicbox'))).label, 'Open Epicbox');
     expect(find.descendant(of: find.byKey(const ValueKey('status-pop-epicbox')), matching: find.text('Legacy Epicbox address')), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('status-pop-epicbox')), matching: find.text('Address')), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);

@@ -43,6 +43,7 @@ import 'pairing/pair_check.dart' show attachPairingTo, confirmRemovePairing, pic
 import 'pairing/pair_incoming.dart' show confirmCancelPairing;
 import 'pairing/pair_screen.dart';
 import 'pairing/pairing_parts.dart';
+import 'pay_arrival.dart' show HoldsArrivals;
 import '../pairing_text.dart' show pairingEndedRowText;
 import 'scan_screen.dart';
 import 'status_icons.dart';
@@ -971,7 +972,7 @@ class ContactEditScreen extends ConsumerStatefulWidget {
   ConsumerState<ContactEditScreen> createState() => _ContactEditScreenState();
 }
 
-class _ContactEditScreenState extends ConsumerState<ContactEditScreen> {
+class _ContactEditScreenState extends ConsumerState<ContactEditScreen> with HoldsArrivals<ContactEditScreen> {
   late final _name = TextEditingController(text: widget.contact?.name ?? widget.name);
   late final List<_AddressField> _fields = [
     if (widget.contact case final c? when c.addresses.isNotEmpty)

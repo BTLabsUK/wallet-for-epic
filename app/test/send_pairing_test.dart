@@ -309,7 +309,7 @@ void main() {
     const old = 'epicbox.epiccash.com';
     const moved = 'box.example.org';
 
-    testWidgets('a domain-backed contact asks once; Accept adds the relay last and moves it', (tester) async {
+    testWidgets('a domain-backed contact asks once; Accept moves it and adds no server', (tester) async {
       final h = _Harness();
       h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1', relay: old, peerDomain: 'anna.example', domainStatus: DomainStatus.proven, requestedRelay: moved);
       final p = (await h.session.pairing.pairings()).single;
@@ -320,14 +320,12 @@ void main() {
       expect(find.byKey(relayMoveSheetKey), findsOneWidget);
       expect(find.text(_l.relayMoveTitle('Anna')), findsOneWidget);
       expect(find.text(_l.relayMoveBody('Anna', moved)), findsOneWidget);
-      expect(find.text(_l.relayMoveAddsServer(moved)), findsOneWidget);
       await tester.tap(find.byKey(relayMoveAcceptKey));
       await tester.pumpAndSettle();
       expect(h.session.pairing.calls, contains('acceptMove:p1'));
       expect((await h.session.pairing.pairings()).single.homeRelay, moved);
       final hosts = h.container(tester).read(hostSettingsProvider);
-      expect(hosts.epicboxLabels.last, moved);
-      expect(hosts.epicboxUse, isNot(moved), reason: 'never made the one in use');
+      expect(hosts.epicboxLabels, isNot(contains(moved)), reason: 'the list is the user’s');
     });
 
     testWidgets('Refuse moves nothing and adds no server', (tester) async {

@@ -50,7 +50,8 @@ void main() {
     'Export wallet data': {l.settingsExportHistory, l.deskSetBackupExportTitle},
     'Recheck balance': {l.settingsRescan, l.deskSetFrameRescan},
     'Node': {l.deskSetFrameNode, l.serverNodeTitle},
-    'Epicbox': {l.serverEpicboxTitle},
+    'Legacy Epicbox': {l.netStatusLegacyEpicbox},
+    'Legacy Epicbox address': {l.settingsLegacyEpicbox},
     'Privacy': {l.deskSetFramePrivacy},
     'Tor': {l.deskSetPrivTor},
     'This wallet': {l.deskSetFrameThisWallet},
@@ -132,7 +133,7 @@ void main() {
       expect(deskHelpPlace('Settings › Network & privacy › Tor only')!.jump, SettingsJump.network);
       expect(deskHelpPlace('Settings › Network & privacy')!.jump, SettingsJump.network);
       expect(deskHelpPlace('Settings › Privacy › Tor'), isNull, reason: 'one page now');
-      expect(deskHelpPlace('Settings › Transactions › Epicbox')!.jump, SettingsJump.epicbox);
+      expect(deskHelpPlace('Settings › Transactions › Legacy Epicbox address')!.jump, SettingsJump.epicbox);
       // Help names only the Settings places that exist.
       for (final old in ['Settings › This wallet', 'Settings › All wallets', 'Settings › Recheck balance', 'Settings › This wallet › App files', 'Settings › Advanced › Confirmations']) {
         expect(deskHelpPlace(old), isNull, reason: old);

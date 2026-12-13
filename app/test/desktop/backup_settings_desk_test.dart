@@ -87,6 +87,7 @@ void main() {
       final plan = await glue.plan(HistoryImport(settings: settings, walletName: 'Savings'));
       expect(plan.conflicts, isEmpty);
       expect(plan.asksServers, isFalse);
+      expect(plan.epicboxMove, (server: 'box.stack.invalid', mine: 'box.epic.invalid'), reason: 'the screen names it');
       final changed = await glue.apply(plan, takeConflicts: false);
       expect(changed, plan.take.length);
 
@@ -124,6 +125,7 @@ void main() {
       final plan = await glue.plan(HistoryImport(settings: settings));
       expect(plan.asksServers, isTrue);
       expect({for (final i in plan.servers) i.key}, {BackupItem.nodeServers, BackupItem.epicboxServers});
+      expect(plan.epicboxMove, (server: 'box.stack.invalid', mine: 'box.epic.invalid'));
       expect(plan.conflicts, isEmpty);
       expect(await glue.apply(plan, takeConflicts: false), 0);
       final h = c.read(hostSettingsProvider);

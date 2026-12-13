@@ -14,9 +14,12 @@ import 'kit_tokens.dart';
 /// [label] to name another state. [onTap] makes it a button (Home and unlock open the
 /// connections sheet from it); [semanticsId] is its stable test id.
 class KitStatusPill extends StatelessWidget {
-  const KitStatusPill({super.key, required this.ready, this.label, this.onTap, this.semanticsId, this.modeMark, this.modeName, this.showState = true});
+  const KitStatusPill({super.key, required this.ready, this.connecting = false, this.label, this.onTap, this.semanticsId, this.modeMark, this.modeName, this.showState = true});
 
   final bool ready;
+
+  /// The first connection is on its way: blue dot, plain word.
+  final bool connecting;
   final String? label;
   final VoidCallback? onTap;
   final String? semanticsId;
@@ -65,9 +68,9 @@ class KitStatusPill extends StatelessWidget {
           ],
           // Home-busy: a pill that is not ready says so in the dot's colour.
           if (showState) ...[
-            KitConnectionDot(ready: ready),
+            KitConnectionDot(ready: ready, connecting: connecting),
             const SizedBox(width: 8),
-            Flexible(child: Text(word, style: KitType.pill.copyWith(color: ready ? t.dim : t.warn), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            Flexible(child: Text(word, style: KitType.pill.copyWith(color: ready || connecting ? t.dim : t.warn), maxLines: 1, overflow: TextOverflow.ellipsis)),
           ],
         ],
       ),

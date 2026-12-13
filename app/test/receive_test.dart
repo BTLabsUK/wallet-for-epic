@@ -11,6 +11,8 @@ import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/ui/address_view.dart' show MarkedAddress;
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/file_exchange_help.dart';
+import 'package:epic_wallet/src/ui/epicbox_down.dart' show epicboxDownListKey;
+import 'package:epic_wallet/src/ui/server_list_sheet.dart' show ServerListSheet;
 import 'package:epic_wallet/src/ui/receive_screen.dart';
 import 'package:epic_wallet/src/ui/slate_file_screen.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart';
@@ -32,6 +34,8 @@ import 'support/real_time.dart';
 import 'support/tips.dart';
 
 final _l = englishStrings;
+
+const _down = 'box.epic.invalid is not answering. The wallet keeps trying.';
 
 /// A full-length address, as long as a real one.
 /// The address on the Receive card: a rich text whose server sits on its own line.
@@ -319,7 +323,7 @@ void main() {
       expect(
         tester.getSemantics(find.byKey(receiveAddressKey)),
         matchesSemantics(
-          label: 'Epicbox address',
+          label: 'Legacy Epicbox address',
           value: _address,
           isButton: true,
           isLiveRegion: true,
@@ -531,17 +535,16 @@ void main() {
       expect(find.text(_l.commonRetry), findsNothing);
 
       await h.listener(tester, ListenerEventKind.disconnected);
-      expect(find.text('Not connected · box.epic.invalid'), findsOneWidget);
-      expect(find.textContaining('wait on the Epicbox server'), findsOneWidget);
+      expect(find.text(_down), findsOneWidget);
       expect(find.text(_l.commonRetry), findsOneWidget);
 
       await h.listener(tester, ListenerEventKind.connected);
       expect(find.text('Connected · box.epic.invalid'), findsOneWidget);
-      expect(find.textContaining('wait on the Epicbox server'), findsNothing);
+      expect(find.text(_down), findsNothing);
 
       // A stopped listener receives nothing either.
       await h.listener(tester, ListenerEventKind.stopped);
-      expect(find.text('Not connected · box.epic.invalid'), findsOneWidget);
+      expect(find.text(_down), findsOneWidget);
       expect(find.text(_l.commonRetry), findsOneWidget);
     });
 
@@ -596,7 +599,7 @@ void main() {
       await h.session.listenerEvents.close();
       await tester.pumpAndSettle();
       expect(h.container.read(listenerProvider).stopped, isTrue);
-      expect(find.text('Not connected · box.epic.invalid'), findsOneWidget);
+      expect(find.text(_down), findsOneWidget);
       expect(find.text(_l.commonRetry), findsOneWidget);
     });
 
@@ -615,15 +618,14 @@ void main() {
       expect(find.text(_l.commonRetry), findsOneWidget);
     });
 
-    testWidgets('without Advanced the line says Listening and names no server', (tester) async {
+    testWidgets('without Advanced the line says Listening; down, it names the server', (tester) async {
       final h = _Harness();
       await h.pump(tester);
       await h.listener(tester, ListenerEventKind.connected);
       expect(find.text(_l.phoneRecvListening), findsOneWidget);
       expect(find.text('Connected · box.epic.invalid'), findsNothing);
-      expect(find.text('Not connected · box.epic.invalid'), findsNothing);
       await h.listener(tester, ListenerEventKind.disconnected);
-      expect(find.text(_l.statusEpicboxOffline), findsOneWidget);
+      expect(find.text(_down), findsOneWidget);
       expect(find.text(_l.commonRetry), findsOneWidget);
     });
 
@@ -645,7 +647,7 @@ void main() {
     // Report gwuouzfy: a network filter refuses every handshake with box.epic.invalid.
     const refused = 'could not connect to the relay: received fatal alert: CloseNotify';
 
-    testWidgets('blocked by the network: says so and switches to another relay in one tap', (
+    testWidgets('blocked by the network: says so, with the link to the servers', (
       tester,
     ) async {
       final h = _Harness(advanced: true);
@@ -660,28 +662,14 @@ void main() {
         );
       }
       await tester.pumpAndSettle();
-      expect(find.text(_l.statusEpicboxBlocked), findsOneWidget);
-      expect(
-        find.text(
-          'This network blocks box.epic.invalid. A network filter may be the cause. '
-          'Try another Epicbox server or a private DNS.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('This network blocks box.epic.invalid.'), findsOneWidget);
       expect(find.text(_l.commonRetry), findsNothing, reason: 'a restart changes nothing here');
-      expect(find.textContaining('wait on the Epicbox server'), findsNothing);
-      expect(find.text('Switching gives you a new Epicbox address.'), findsOneWidget);
+      expect(find.text(_down), findsNothing);
+      expect(find.textContaining('Switch to'), findsNothing);
 
-      await _tap(tester, find.text('Switch to box.stack.invalid'));
-      expect(h.session.serverSwitches.single.epicboxDomain, 'box.stack.invalid');
-      expect(
-        h.session.serverSwitches.single.nodeUrl,
-        h.container.read(networkChoiceProvider).value!.nodeUrl,
-        reason: 'the node stays',
-      );
-      // The listener moves to the new relay: the old one is stopped first.
-      await tester.pump(listenerStopWait);
-      await tester.pumpAndSettle();
+      await _tap(tester, find.byKey(epicboxDownListKey));
+      expect(find.byType(ServerListSheet), findsOneWidget);
+      expect(h.session.serverSwitches, isEmpty);
     });
 
     testWidgets('one refused handshake, or an ordinary outage, is not blocked', (
@@ -700,8 +688,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pump(statusSettle);
       await tester.pumpAndSettle();
-      expect(find.text('Not connected · box.epic.invalid'), findsOneWidget);
-      expect(find.text(_l.statusEpicboxBlocked), findsNothing);
+      expect(find.text(_down), findsOneWidget);
+      expect(find.textContaining('This network blocks'), findsNothing);
       expect(find.textContaining('Switch to'), findsNothing);
       expect(find.text(_l.commonRetry), findsOneWidget);
     });

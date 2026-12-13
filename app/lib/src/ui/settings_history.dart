@@ -112,13 +112,13 @@ void _say(BuildContext context, String message, {required NoticeLevel level}) {
   ).read(noticeProvider.notifier).show(message, level: level);
 }
 
-Future<void> _tell(BuildContext context, String title, String message) => tellAppDialog(
+Future<void> _tell(BuildContext context, String title, String message, {String? button}) => tellAppDialog(
   context,
   title: title,
   icon: Icons.check_circle_outline,
   tone: DialogTone.ok,
   description: message,
-  closeLabel: context.l10n.commonDone,
+  closeLabel: button ?? context.l10n.commonDone,
 );
 
 enum _Destination { device, share }
@@ -347,6 +347,11 @@ Future<bool> importHistoryBackup(BuildContext context, WidgetRef ref) async {
     if (fileSettings != null && context.mounted) {
       final plan = await planPhoneBackupSettings(ref, fileSettings);
       if (!context.mounted) return true;
+      // The file's servers are taken; this names the one that ends the Legacy Epicbox address.
+      if (plan.epicboxMove case final move?) {
+        await _tell(context, l.backupServerTitle, l.backupServerLine(move.server), button: l.commonContinue);
+        if (!context.mounted) return true;
+      }
       var takeConflicts = false;
       if (plan.conflicts.isNotEmpty) {
         takeConflicts = await _askSettings(context, plan.conflicts.length);

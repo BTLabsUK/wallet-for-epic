@@ -26,6 +26,7 @@ import '../kit/kit_row.dart';
 import '../kit/kit_tokens.dart';
 import '../pairing/pair_flow.dart';
 import '../pairing/pairing_parts.dart' show WordTileSize, WordTiles;
+import '../pay_arrival.dart' show HoldsArrivals;
 import '../scan_screen.dart' show ScanCode, qrScannerProvider;
 import '../../trust_ids.dart';
 import '../theme/tokens.dart';
@@ -66,7 +67,7 @@ class LinkDeviceScreen extends ConsumerStatefulWidget {
   ConsumerState<LinkDeviceScreen> createState() => _LinkDeviceScreenState();
 }
 
-class _LinkDeviceScreenState extends ConsumerState<LinkDeviceScreen> {
+class _LinkDeviceScreenState extends ConsumerState<LinkDeviceScreen> with HoldsArrivals<LinkDeviceScreen> {
   final _paste = TextEditingController();
   bool _busy = false;
   bool _pasting = false;

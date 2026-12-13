@@ -9,18 +9,18 @@ final List<(String, _Start, _Visit)> _framesStart = [
   ('fr-Start-1-Welcome', _Start.firstRun, (t) => t.shot('fr-Start-1-Welcome')),
   (
     'fr-Start-2-Pin',
-    _Start.firstRun,
+    _Start.home,
     (t) async {
-      await t.tapText(t.l.firstRunCreate);
+      await t.push(const SetPinScreen());
       await t.typeOnPad('11');
       await t.shot('fr-Start-2-Pin');
     },
   ),
   (
     'fr-Start-3-Biometrics',
-    _Start.firstRun,
+    _Start.home,
     (t) async {
-      await t.tapText(t.l.firstRunCreate);
+      await t.push(const SetPinScreen());
       await t.enter(t.l.pinLabel, _pin);
       await t.enter(t.l.pinRepeatLabel, _pin);
       await t.shot('fr-Start-3-Biometrics');
@@ -31,7 +31,7 @@ final List<(String, _Start, _Visit)> _framesStart = [
     'fr-Start-6-Restore',
     _Start.firstRun,
     (t) async {
-      await t.tapText(t.l.firstRunRestore);
+      await t.openRestore();
       await t.enter(t.l.restorePhraseLabel, 'abandon account address advance aerobic balance because bicycle capital');
       await t.shot('fr-Start-6-Restore');
     },
@@ -68,7 +68,7 @@ final List<(String, _Start, _Visit)> _framesStart = [
     'fr-Gap-9-Restore-Scan',
     _Start.firstRun,
     (t) async {
-      await t.tapText(t.l.firstRunRestore);
+      await t.openRestore();
       await t.enter(t.l.restorePhraseLabel, t.service.phrase);
       await t.tapText(t.l.commonContinue);
       await t.enter(t.l.pinLabel, _pin);
@@ -83,7 +83,7 @@ final List<(String, _Start, _Visit)> _framesStart = [
     'fr-Gap-10-Restore-Done',
     _Start.firstRun,
     (t) async {
-      await t.tapText(t.l.firstRunRestore);
+      await t.openRestore();
       await t.enter(t.l.restorePhraseLabel, t.service.phrase);
       await t.tapText(t.l.commonContinue);
       await t.enter(t.l.pinLabel, _pin);

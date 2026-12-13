@@ -36,9 +36,6 @@ abstract class SettingsBackend {
   /// Runs [body] holding the lock every writer of this text takes (other processes too).
   Future<T> locked<T>(Future<T> Function() body);
 
-  /// Saves a broken [text] beside the file and returns the name it got.
-  Future<String> saveBroken(String text, DateTime at);
-
   /// Fires when the text may have changed outside this app (a file watcher); null without one.
   Stream<void>? changes();
 }
@@ -56,12 +53,6 @@ Future<T> runQueued<T>(String key, Future<T> Function() body) {
 }
 
 final Map<String, Future<void>> _queues = {};
-
-/// `settings.toml.bad-<yyyyMMdd-HHmmss>` for a broken file saved at [at].
-String brokenName(String fileName, DateTime at) {
-  String two(int n) => n.toString().padLeft(2, '0');
-  return '$fileName.bad-${at.year}${two(at.month)}${two(at.day)}-${two(at.hour)}${two(at.minute)}${two(at.second)}';
-}
 
 /// The settings text as one key of the app's store: the web, where there is no file, and tests.
 class StoreSettingsBackend implements SettingsBackend {
@@ -84,13 +75,6 @@ class StoreSettingsBackend implements SettingsBackend {
 
   @override
   Future<T> locked<T>(Future<T> Function() body) => runQueued('store:$key:${identityHashCode(store)}', body);
-
-  @override
-  Future<String> saveBroken(String text, DateTime at) async {
-    final name = brokenName(fileName, at);
-    await store.write('$key.${name.substring(fileName.length + 1)}', text);
-    return name;
-  }
 
   @override
   Stream<void>? changes() => null;

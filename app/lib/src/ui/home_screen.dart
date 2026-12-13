@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../amount.dart' show epicFor;
 import '../app_task.dart';
 import '../checkout_request.dart' show looksForRequesterPost;
 import '../contacts.dart' show contactNameFor, contactsProvider;
@@ -17,7 +18,9 @@ import '../tor_phone.dart';
 import '../providers.dart';
 import '../scan/incoming_link.dart';
 import '../scan/scan_checks.dart' show CodeOrigin;
+import '../screen_lock.dart' show screenLockProvider;
 import '../settings.dart';
+import '../scan/scan_router.dart' show cleanUntrustedText;
 import '../slate_files.dart';
 import '../trust_ids.dart';
 import '../updater.dart';
@@ -27,10 +30,16 @@ import '../watch_mode.dart';
 import 'common.dart';
 import 'last_session_offer.dart';
 import 'contacts_screen.dart';
+import 'first_payment/first_payment.dart';
+import 'first_payment/first_receive_screen.dart';
+import 'first_payment/payment_moment.dart' show PaymentMomentPage;
+import 'home_slot.dart' show walletEmpty;
 import 'home_tab.dart';
 import 'phone_motion.dart';
 import 'phone_tab_pager.dart';
 import 'kit/kit_icons.dart';
+import 'pay_arrival.dart' show ArrivalDetails, arrivalHolds, isArriving;
+import 'receive_arriving.dart' show showReceiveArrival;
 import 'kit/kit_tab_bar.dart';
 import 'invoices_screen.dart' show InvoicesEntry;
 import 'tx_details_screen.dart';
@@ -41,13 +50,14 @@ import 'scan_route.dart';
 import '../devices/phone_devices.dart' show DeviceLifecycle;
 import 'scan_screen.dart' show ScanCode, qrScannerProvider;
 import 'send_screen.dart' show SendBack, SendView, trackedSendProvider;
+import 'set_pin.dart' show SetPinScreen;
 import 'shell_header.dart';
 import 'settings_screen.dart';
 import 'slate_file_screen.dart';
 import 'status.dart';
 import 'kit/kit_ground.dart' show KitGround;
 import 'tour/phone_tour.dart';
-import 'relay_down.dart' show RelayDownNotices;
+import 'epicbox_down.dart' show EpicboxDownNotices;
 import 'mailbox_notices.dart' show MailboxNotices;
 import 'node_notices.dart' show NodeNotices;
 import '../settings_file/host_settings.dart' show appConfig;
@@ -290,7 +300,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         minConfirmations: data.summary.minimumConfirmations.toInt(),
         now: now,
       );
+      _checkFirstPayment();
+      _seeArrivals(data.transactions);
     }, fireImmediately: true);
+    ref.listenManual(firstPaymentWaitProvider, (_, _) => _checkFirstPayment());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Home opens at start and on every unlock: each is an opening. A resume that needs no
       // unlock checks from `WalletApp`.
@@ -298,14 +311,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _openIncoming();
       _openLink();
       // After unlock, once: the last session froze or crashed, its log can be sent.
-      unawaited(offerLastSessionReport(context, ref));
+      _offerLastSession();
       unawaited(_offerAddressNotice());
       _noteStaleOpen();
+      unawaited(_askForPin());
     });
     // A notice held for the tour comes when it closes: the first run after a restore opens it.
     ref.listenManual(phoneTourProvider.select((t) => t.open), (was, open) {
       if (was == true && !open) unawaited(_offerAddressNotice());
     });
+    // Home shows no notices while the wallet is empty: one that is due waits for coins.
+    ref.listenManual(homeProvider.select(walletEmpty), (was, empty) {
+      if (was != true || empty) return;
+      _offerLastSession();
+      unawaited(_offerAddressNotice());
+    });
+  }
+
+  /// The notice about a last session that froze or closed. It waits while the wallet is empty,
+  /// and for the next opening when the coins are the first payment's.
+  void _offerLastSession() {
+    if (!mounted || walletEmpty(ref.read(homeProvider))) return;
+    if (ref.read(firstMomentProvider) != null || ref.read(firstPaymentWaitProvider).value == true) return;
+    unawaited(offerLastSessionReport(context, ref));
   }
 
   /// A wallet not opened for a while says so, once per open (`stale_open.dart`).
@@ -320,9 +348,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   /// One notice per opening a wallet from before an update sees about an address it changed
   /// (address_notice.dart), the epic1 address first: once, also when closed without its action.
-  /// Not during the tour and never over another notice: it waits until that one closes.
+  /// Not during the tour, not while the wallet is empty, and never over another notice: it waits.
   Future<void> _offerAddressNotice() async {
     if (!mounted || ref.read(phoneTourProvider).open || _addressNoticeOffered) return;
+    if (walletEmpty(ref.read(homeProvider))) return;
     final config = ref.read(walletConfigProvider);
     if (config == null) return;
     final store = ref.read(secretStoreProvider);
@@ -405,6 +434,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  /// A wallet with coins and no PIN on a phone without a screen lock: nothing else can ask who
+  /// opens it, so "Set a PIN" comes up at each opening until one is set. It can be closed.
+  Future<void> _askForPin() async {
+    try {
+      if (await ref.read(hasPinProvider.future) || !mounted) return;
+      if (await ref.read(screenLockProvider).isSet() || !mounted) return;
+      final waits = await ref.read(firstPaymentWaitProvider.future);
+      if (waits || !mounted) return;
+      final home = await ref.read(homeProvider.future);
+      if (!mounted || home.summary.spendable + home.summary.awaitingConfirmation <= BigInt.zero) return;
+      if (ref.read(firstMomentProvider) != null || ModalRoute.of(context)?.isCurrent == false) return;
+      await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const SetPinScreen()));
+    } on Exception catch (e) {
+      logWarn('home', 'PIN not asked for: ${e.runtimeType}');
+    }
+  }
+
   Future<bool> _receivesOverTor() async {
     final prefs = await ref.read(appSettingsProvider.future).then<PaymentPrefs?>((s) => s.payments, onError: (Object _) => null);
     if (!mounted) return false;
@@ -414,6 +460,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _firstTimer?.cancel();
+    _arrivalTimer?.cancel();
     _tip.stop();
     _blockWatch.endBoosts();
     super.dispose();
@@ -459,6 +507,131 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _tip.start();
     _startRefreshTimer();
     _autoRefresh(wake: false);
+    _checkFirstPayment();
+    _checkArrivals();
+  }
+
+  Timer? _firstTimer;
+
+  /// The first-receive page said "Payment coming in" already.
+  bool _firstComing = false;
+
+  /// Opens the page of the first payment, over whatever is in front, once the list has it. The
+  /// first-receive page says it is coming in first; a payment's own screen, with the answer to
+  /// hand over, closes first.
+  void _checkFirstPayment() {
+    if (!mounted || !_inFront || (_firstTimer?.isActive ?? false)) return;
+    if (ref.read(firstMomentProvider) != null || ref.read(firstPaymentWaitProvider).value != true) return;
+    final tx = firstPaymentOf(ref.read(homeProvider).value?.transactions ?? const []);
+    if (tx == null) return;
+    if (slatePaymentScreensOpen > 0) {
+      _firstTimer = Timer(const Duration(milliseconds: 500), _checkFirstPayment);
+    } else if (firstReceiveScreensOpen > 0 && !_firstComing) {
+      _firstComing = true;
+      _firstTimer = Timer(const Duration(milliseconds: 1500), _checkFirstPayment);
+    } else {
+      // After the frame: the list's listeners run while widgets may be building.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openFirstPayment(tx.key));
+      WidgetsBinding.instance.ensureVisualUpdate();
+    }
+  }
+
+  void _openFirstPayment(String txKey) {
+    if (!mounted || ref.read(firstMomentProvider) != null) return;
+    final chain = ref.read(walletConfigProvider)?.chain;
+    if (chain == null) return;
+    ref.read(firstMomentProvider.notifier).shown(txKey);
+    _firstPageOpen = true;
+    unawaited(
+      ref.read(vaultProvider).firstPaymentShown(chain).then<void>(
+        (_) {
+          if (mounted) ref.invalidate(firstPaymentWaitProvider);
+        },
+        onError: (Object e) => logWarn('home', 'first payment mark not saved: ${e.runtimeType}'),
+      ),
+    );
+    unawaited(
+      Navigator.of(context).push(
+        PageRouteBuilder<void>(
+          transitionDuration: const Duration(milliseconds: 140),
+          reverseTransitionDuration: const Duration(milliseconds: 140),
+          pageBuilder: (_, _, _) => _FirstPaymentPage(txKey: txKey),
+          transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
+        ),
+      ).whenComplete(() => _firstPageOpen = false),
+    );
+  }
+
+  bool _firstPageOpen = false;
+
+  /// Payments that were on their way in on a list since Home opened; null before the first list.
+  Set<String>? _arrivalsSeen;
+
+  /// Arrived while the app is in front, their sheet still to open, oldest first.
+  final List<String> _arrivals = [];
+  String? _arrivalOpen;
+  Timer? _arrivalTimer;
+
+  /// Every payment after the first gets its sheet once, when the list first has it signed. One
+  /// that was there when Home opened, or came in while the app was not in front, gets none: its
+  /// notice in Home's slot and its row say it.
+  void _seeArrivals(List<TxEntry> txs) {
+    final coming = txs.where(isArriving).toList()..sort((a, b) => a.timeUnix.compareTo(b.timeUnix));
+    final seen = _arrivalsSeen;
+    if (seen == null) {
+      _arrivalsSeen = {for (final tx in coming) tx.key};
+      return;
+    }
+    for (final tx in coming) {
+      if (seen.add(tx.key) && _inFront && !isFirstPayment(ref, tx.key)) _arrivals.add(tx.key);
+    }
+    _checkArrivals();
+  }
+
+  /// Whether the sheet has to wait: the first payment's page comes first, and a sheet over Send,
+  /// a payment's own screen or a dialog would be what they close when they end.
+  bool get _arrivalsHeld {
+    if (_sendOpen || slatePaymentScreensOpen > 0 || arrivalHolds > 0 || _firstPageOpen) return true;
+    if (ref.read(phoneTourProvider).open) return true;
+    if (ref.read(firstMomentProvider) == null && ref.read(firstPaymentWaitProvider).value == true) return true;
+    Route<Object?>? top;
+    Navigator.of(context).popUntil((route) {
+      top = route;
+      return true;
+    });
+    return top is PopupRoute;
+  }
+
+  /// Whether the sheet says [txKey] arrived, now or next.
+  bool _arrivalSays(String? txKey) =>
+      txKey != null &&
+      (txKey == _arrivalOpen || (_arrivals.contains(txKey) && (_arrivalOpen != null || !_arrivalsHeld)));
+
+  void _checkArrivals() {
+    if (!mounted || _arrivals.isEmpty || !_inFront || (_arrivalTimer?.isActive ?? false)) return;
+    // After the frame: the list's listeners run while widgets may be building.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openArrival());
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _openArrival() {
+    if (!mounted || !_inFront || _arrivalOpen != null || (_arrivalTimer?.isActive ?? false)) return;
+    final txs = ref.read(homeProvider).value?.transactions ?? const <TxEntry>[];
+    _arrivals.removeWhere(
+      (key) => isFirstPayment(ref, key) || !txs.any((t) => t.key == key && t.status != TxStatus.cancelled),
+    );
+    if (_arrivals.isEmpty) return;
+    if (_arrivalsHeld) {
+      _arrivalTimer = Timer(const Duration(milliseconds: 500), _openArrival);
+      return;
+    }
+    final key = _arrivalOpen = _arrivals.removeAt(0);
+    unawaited(
+      showReceiveArrival(context, key).whenComplete(() {
+        _arrivalOpen = null;
+        _checkArrivals();
+      }),
+    );
   }
 
   void _left() {
@@ -590,31 +763,41 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         _sendOpen) {
       return;
     }
-    // The scanned payment's own screen says it is accepted; the notice would cover that.
+    // The scanned payment's own screen says it is accepted, the first payment's page that it
+    // arrived; the notice would cover that.
     if (event.kind == ListenerEventKind.received &&
-        qrPaymentScreensOpen > 0) {
+        (qrPaymentScreensOpen > 0 || isFirstPayment(ref, tx?.key))) {
       return;
     }
     final contacts = ref.read(contactsProvider).value ?? const <Contact>[];
+    final hidden = ref.read(appSettingsProvider).value?.hideBalances ?? false;
     final text = paymentNotice(
       context.l10n,
       event,
       tx,
       contactName: contactNameFor(contacts, tx?.counterparty),
-      hidden: ref.read(appSettingsProvider).value?.hideBalances ?? false,
+      hidden: hidden,
       ownServer: ref.read(walletConfigProvider)?.epicboxDomain,
     );
     final key = tx?.key;
+    // Written by the sender: shown as plain text, and not with the amounts hidden (it may name
+    // one).
+    final message = event.kind == ListenerEventKind.received && tx != null && !hidden
+        ? cleanUntrustedText(messageBy(tx.messages, SlateRole.sender) ?? '')
+        : null;
     _showNotice(
-      text,
+      message ?? text,
+      title: message == null ? null : text,
       level: paymentNoticeLevel(event.kind),
       txKey: key,
       // A failed payment the list does not name yet still has a way in: Activity.
       activity: event.kind == ListenerEventKind.error && event.slateId != null && key == null,
       event: true,
-      // An arriving payment stays until closed, in Home's slot; off Home it also passes once.
+      // An arriving payment stays until closed, in Home's slot; off Home it also passes once,
+      // unless its sheet says it.
       // Its own notice: two payments with the same words do not fold into one View.
       stays: event.kind == ListenerEventKind.received,
+      passes: event.kind != ListenerEventKind.received || !_arrivalSays(key),
       tag: event.kind == ListenerEventKind.received && (event.slateId ?? key) != null ? arrivalNoticeTag(event.slateId ?? key!) : null,
     );
   }
@@ -628,6 +811,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ?.transactions
         .where((t) => t.slateId == event.slateId)
         .firstOrNull;
+    if (isFirstPayment(ref, tx?.key)) return;
     _showNotice(
       senderPostedNotice(
         context.l10n,
@@ -646,10 +830,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void _showNotice(
     String text, {
     required NoticeLevel level,
+    String? title,
     String? txKey,
     bool activity = false,
     bool event = false,
     bool stays = false,
+    bool passes = true,
     String? tag,
   }) {
     final Widget? target = txKey != null
@@ -661,10 +847,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         .read(noticeProvider.notifier)
         .show(
           text,
+          title: title,
           level: level,
           event: event,
           persistent: stays,
           announce: stays,
+          passes: passes,
           tag: tag,
           action: target == null
               ? null
@@ -802,6 +990,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ref.read(updateProvider),
         ref.read(noticeProvider.notifier),
         ref.read(updateProvider.notifier),
+        empty: walletEmpty(ref.read(homeProvider)),
       ),
     );
     final tab = ref.watch(shellTabProvider);
@@ -885,8 +1074,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   const PairingNotices(),
                   // Linked devices' runs (resume, the 5 s reads while on screen).
                   const DeviceLifecycle(child: SizedBox.shrink()),
-                  // The Epicbox relay offer as a notice.
-                  const RelayDownNotices(),
+                  // The Epicbox server not answering or blocked: a notice while it lasts.
+                  const EpicboxDownNotices(),
                   // No epic1 mailbox answers: a warning until one does.
                   const MailboxNotices(),
                   // The node not answering, Tor only waiting for Tor: a notice while it lasts.
@@ -977,9 +1166,10 @@ class _RailStatus extends ConsumerWidget {
     final l = context.l10n;
     final status = watchWalletStatus(ref);
     final mode = ref.watch(networkModeProvider);
-    final state = netHealth(mode, status);
+    final state = watchNetHealth(ref, mode, status);
     return KitRailStatus(
       ready: state == HomeConnection.ready || state == HomeConnection.paused,
+          connecting: state == HomeConnection.connecting,
       label: netHealthLabel(l, state, status),
       modeMark: netModeMark(mode),
       modeName: mode == NetworkMode.standard ? null : networkModeName(l, mode),
@@ -990,13 +1180,62 @@ class _RailStatus extends ConsumerWidget {
   }
 }
 
+/// Home of a wallet just made with one tap, with its first-receive page over it.
+void openNewWallet(BuildContext context) {
+  final navigator = Navigator.of(context);
+  goHome(context);
+  navigator.push(
+    PhoneModalRoute<void>(builder: (_) => const ShellFlowRoute(flow: ShellFlow.receive, newWallet: true)),
+  );
+}
+
+/// The first payment's page, from the list: the sender and the message when there are any.
+/// Close leaves Home with nothing over it; View payment opens the payment on it.
+class _FirstPaymentPage extends ConsumerWidget {
+  const _FirstPaymentPage({required this.txKey});
+
+  final String txKey;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tx = ref.watch(homeProvider.select((h) => h.value?.transactions.where((t) => t.key == txKey).firstOrNull));
+    final hidden = amountDisplay(ref).hidden;
+    // The page writes the unit itself.
+    final amount = switch (tx) {
+      null => '',
+      _ when hidden => hiddenAmount,
+      _ => epicFor(context.l10n, txAmount(tx).amount, signed: true, unit: false),
+    };
+    NavigatorState toHome() {
+      final navigator = Navigator.of(context);
+      ref.read(shellTabProvider.notifier).go(ShellTab.home);
+      popToShell(navigator);
+      return navigator;
+    }
+
+    return PaymentMomentPage(
+      amount: amount,
+      from: tx == null ? null : txPartyShown(ref, tx, name: txPartyName(ref, tx)),
+      // Written by the sender: not with the amounts hidden (it may name one).
+      message: tx == null || hidden ? null : messageBy(tx.messages, SlateRole.sender),
+      onView: () => toHome().push(MaterialPageRoute<void>(builder: (_) => ArrivalDetails(txKey: txKey))),
+      onClose: toHome,
+    );
+  }
+}
+
 /// Send or Receive as a full-screen route over the tab bar: a close button, the balance header
 /// and today's screen. A finished payment closes the route. The Android back takes Send's own
 /// steps back first.
+///
+/// Receive is the first-receive page while a wallet made with one tap has nothing yet.
 class ShellFlowRoute extends ConsumerStatefulWidget {
-  const ShellFlowRoute({super.key, required this.flow});
+  const ShellFlowRoute({super.key, required this.flow, this.newWallet = false});
 
   final ShellFlow flow;
+
+  /// The wallet was just made: the first-receive page, before anything is read.
+  final bool newWallet;
 
   @override
   ConsumerState<ShellFlowRoute> createState() => _ShellFlowRouteState();
@@ -1005,6 +1244,20 @@ class ShellFlowRoute extends ConsumerStatefulWidget {
 class _ShellFlowRouteState extends ConsumerState<ShellFlowRoute> {
   final _sendBack = SendBack();
 
+  /// Decided as the route opens: a payment that arrives does not swap the page under the user.
+  late final bool _first = widget.newWallet || _waitsForFirst();
+
+  bool _waitsForFirst() {
+    if (widget.flow != ShellFlow.receive || ref.read(phoneTourProvider).open) return false;
+    if (ref.read(firstPaymentWaitProvider).value != true) return false;
+    return firstPaymentOf(ref.read(homeProvider).value?.transactions ?? const []) == null;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _first;
+  }
 
   /// A payment is done: the route closes, and the next Send starts with a fresh form.
   void _done() {
@@ -1042,6 +1295,8 @@ class _ShellFlowRouteState extends ConsumerState<ShellFlowRoute> {
         // and keeps its own insets: the review's sheet runs to the screen's edge.
         child: send
             ? SlotScaffold(body: SendView(onDone: _done, back: _sendBack, onPayment: _toPayment))
+            : _first
+            ? const FirstReceiveScreen()
             : const ReceiveScreen(),
       ),
     );
@@ -1069,7 +1324,8 @@ const String updateNoticeTag = 'update';
 /// The cards of an update; the line that stays is Home's slot ([UpdateSlotItem]).
 ///
 /// - available: one card ("Version X is available.", Install) the first time a version is
-///   known, once per version, also across restarts ([UpdateNotifier.dismissNotice] keeps it);
+///   known, once per version, also across restarts ([UpdateNotifier.dismissNotice] keeps it).
+///   None while the wallet is [empty]; the slot's line has it after that;
 /// - failed: an error card (Try again); the slot's line says it too;
 /// - up to date after a check from Settings: the quiet line;
 /// - permission, download and install: no card, the slot's line updates in place;
@@ -1078,8 +1334,9 @@ void showUpdateNotice(
   AppLocalizations l,
   UpdateState state,
   NoticeNotifier notices,
-  UpdateNotifier updater,
-) {
+  UpdateNotifier updater, {
+  bool empty = false,
+}) {
   final update = state.update;
   final version = update?.versionName ?? '';
   switch (state.phase) {
@@ -1091,7 +1348,7 @@ void showUpdateNotice(
       final text = state.text;
       notices.show(text == null ? l.updateUpToDate : text(l), level: text == null ? NoticeLevel.success : NoticeLevel.info, tag: updateNoticeTag);
     case UpdatePhase.available:
-      if (updater.noticeDismissed(version)) return;
+      if (empty || updater.noticeDismissed(version)) return;
       notices.show(
         state.text?.call(l) ?? l.updateAvailable(version),
         level: NoticeLevel.info,

@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-/// The one change an older `settings.toml` needs, made once when the file is opened: the
-/// extra Epicbox servers (`[epicbox] meeting`, gone with the one epic1 address) become
+/// The changes an older `settings.toml` needs, made once when the file is opened.
+///
+/// A file without `epicbox.servers` gets the list of `[import] epicbox_servers`
+/// (`app-config.toml`), which never changes: a new order of the default copy's list does not
+/// move the Legacy Epicbox server of an existing install.
+///
+/// The extra Epicbox servers (`[epicbox] meeting`, gone with the one epic1 address) become
 /// mailboxes the user added (`[mailboxes] added`). A host goes over when Add would take it: a
 /// public server name. Local and private hosts, onion hosts and the default mailboxes do not.
 /// The old key is then deleted, so the file reads with no unknown-key notice.
@@ -17,16 +22,43 @@ const String oldMeetingKey = 'epicbox.meeting';
 /// The most mailboxes a list holds (`mailboxMax` in `epic1.dart`, LEPIC's limit).
 const int _mailboxMax = 16;
 
-/// [text] with the old key moved over, or null when it has none (or cannot be read: the
-/// normal read then reports it). [shipped] is the default mailbox list (`app-config.toml`);
-/// [shippedText], the default copy, gives a new key its comment.
-String? migrateSettingsText(String text, {required List<String> shipped, String? shippedText}) {
-  final Map<String, dynamic> doc;
+/// [text] with both changes made, or null when it needs none (or cannot be read: the normal
+/// read then reports it). [shipped] is the default mailbox list and [epicboxServers] the list
+/// for a file without one (`app-config.toml`); [shippedText], the default copy, gives a new key
+/// its comment.
+String? migrateSettingsText(
+  String text, {
+  required List<String> shipped,
+  required List<String> epicboxServers,
+  String? shippedText,
+}) {
   try {
-    doc = TomlDocument.parse(text).toMap();
+    final moved = _withoutMeeting(text, shipped, shippedText) ?? text;
+    final next = epicboxServers.isEmpty ? moved : withEpicboxServers(moved, epicboxServers, shippedText: shippedText);
+    return next == text ? null : next;
   } on Object {
     return null;
   }
+}
+
+/// [text] with `epicbox.servers` set to [servers] when it lacks the key, else as it is. Also as
+/// it is when the key has no place in it (`epicbox` written as something else). Throws when
+/// [text] is not TOML.
+String withEpicboxServers(String text, List<String> servers, {String? shippedText}) {
+  final epicbox = TomlDocument.parse(text).toMap()['epicbox'];
+  if (epicbox is Map ? epicbox.containsKey('servers') : epicbox != null) return text;
+  try {
+    final next = (TomlEditor(text, shipped: shippedText)..setValue('epicbox.servers', servers)).text;
+    TomlDocument.parse(next);
+    return next;
+  } on Object {
+    return text;
+  }
+}
+
+/// [text] with the old key moved over, or null when it has none.
+String? _withoutMeeting(String text, List<String> shipped, String? shippedText) {
+  final doc = TomlDocument.parse(text).toMap();
   final epicbox = doc['epicbox'];
   if (epicbox is! Map || !epicbox.containsKey('meeting')) return null;
   final old = epicbox['meeting'];

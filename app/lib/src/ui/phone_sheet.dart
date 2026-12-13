@@ -15,7 +15,7 @@ import 'notices.dart' show NoticeScope;
 /// already zero, and a sheet that pads for the keyboard itself keeps doing so. [showDragHandle]
 /// draws the redesign's [KitGrabber] (`.sheet` 10 + `.grab` 5 + 16) instead of Material's 48 band.
 /// A notice raised by what the user does in the sheet shows over it ([NoticeScope]). A screen
-/// reader names the dimmed background Close.
+/// reader names the dimmed background Close. [motion] replaces the sheets' own.
 Future<T?> showPhoneSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -27,12 +27,13 @@ Future<T?> showPhoneSheet<T>({
   Color? backgroundColor,
   ShapeBorder? shape,
   BoxConstraints? constraints,
+  AnimationStyle? motion,
 }) => showModalBottomSheet<T>(
   context: context,
   isScrollControlled: isScrollControlled,
   useSafeArea: useSafeArea,
   showDragHandle: false,
-  sheetAnimationStyle: phoneSheetAnimation(),
+  sheetAnimationStyle: motion ?? phoneSheetAnimation(),
   isDismissible: isDismissible,
   // What a screen reader says on the dimmed background, which closes the sheet: Close, as on
   // the desktop's dialogs (Material's own is the English "Scrim").

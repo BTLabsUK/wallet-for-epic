@@ -8,7 +8,6 @@ import 'package:epic_wallet/src/connection_state.dart';
 import 'package:epic_wallet/src/phone_tor.dart';
 import 'package:epic_wallet/src/presence/presence.dart';
 import 'package:epic_wallet/src/providers.dart';
-import 'package:epic_wallet/src/relay_switch_providers.dart';
 import 'package:epic_wallet/src/send_wait.dart';
 import 'package:epic_wallet/src/settings.dart' show clockProvider;
 import 'package:epic_wallet/src/ui/status.dart';
@@ -65,8 +64,6 @@ class _Rig {
       walletStatusProvider,
       phoneTorProvider,
       nodeRecheckProvider,
-      relaySwitchProvider,
-      relayDrainWatchProvider,
       sendWaitProvider,
     ]) {
       container.listen(p, (_, _) {}, fireImmediately: true);

@@ -40,6 +40,7 @@ import 'qr_scan_screen.dart';
 import 'theme/logo_qr.dart';
 import 'theme/tokens.dart';
 import 'tx_details_screen.dart' show TxDetailsScreen;
+import 'pay_arrival.dart' show HoldsArrivals;
 
 /// How the show screen ended.
 sealed class QrShowResult {
@@ -409,8 +410,7 @@ class QrShowScreen extends ConsumerStatefulWidget {
   ConsumerState<QrShowScreen> createState() => _QrShowScreenState();
 }
 
-class _QrShowScreenState extends ConsumerState<QrShowScreen>
-    with TickerProviderStateMixin, WidgetsBindingObserver {
+class _QrShowScreenState extends ConsumerState<QrShowScreen> with HoldsArrivals<QrShowScreen>, TickerProviderStateMixin, WidgetsBindingObserver {
   QrShowPhase _phase = QrShowPhase.hidden;
   QrFrames? _frames;
   Object? _encodeError;
@@ -728,19 +728,19 @@ class _QrShowScreenState extends ConsumerState<QrShowScreen>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       KitButton(
-                        key: qrNextButtonKey,
-                        label: l.commonDone,
-                        semanticsId: TrustIds.qrshowDone,
-                        onPressed: () => Navigator.of(context).pop(const QrShowDone()),
-                      ),
-                      const SizedBox(height: 6),
-                      KitButton(
                         label: l.phoneRecvViewPayment,
-                        kind: KitButtonKind.ghost,
                         semanticsId: TrustIds.qrshowViewpayment,
                         onPressed: () => Navigator.of(context).push<void>(
                           MaterialPageRoute<void>(builder: (_) => TxDetailsScreen(txKey: tx.key)),
                         ),
+                      ),
+                      const SizedBox(height: 6),
+                      KitButton(
+                        key: qrNextButtonKey,
+                        label: l.commonClose,
+                        kind: KitButtonKind.ghost,
+                        semanticsId: TrustIds.qrshowDone,
+                        onPressed: () => Navigator.of(context).pop(const QrShowDone()),
                       ),
                     ],
                   ),

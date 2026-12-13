@@ -53,6 +53,7 @@ class KitSheet extends StatelessWidget {
     this.actionsTop = 18,
     this.titleGap = 14,
     this.buttonsGap = 10,
+    this.backdrop,
   });
 
   final String? title;
@@ -76,6 +77,9 @@ class KitSheet extends StatelessWidget {
   final double titleGap;
   final double buttonsGap;
 
+  /// Drawn over the sheet's ground and behind all of its content, as large as the sheet.
+  final Widget? backdrop;
+
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
@@ -87,39 +91,47 @@ class KitSheet extends StatelessWidget {
         (secondaryLabel == null
             ? null
             : KitButton(label: secondaryLabel!, onPressed: onSecondary, kind: KitButtonKind.quiet, semanticsId: secondaryId));
-    return ColoredBox(
-      color: t.sheet,
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          // `.sheet` padding-bottom 34 is the home-indicator zone: the SafeArea of
-          // [showPhoneSheet] gives it, and the app gives a phone with no inset 16 (`_BottomGap`).
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const KitGrabber(),
-              if (title != null)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(20, 0, 20, titleGap),
-                  child: Semantics(header: true, child: Text(title!, style: KitType.sheetTitle.copyWith(color: t.text))),
+    final content = SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        // `.sheet` padding-bottom 34 is the home-indicator zone: the SafeArea of
+        // [showPhoneSheet] gives it, and the app gives a phone with no inset 16 (`_BottomGap`).
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const KitGrabber(),
+            if (title != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(20, 0, 20, titleGap),
+                child: Semantics(header: true, child: Text(title!, style: KitType.sheetTitle.copyWith(color: t.text))),
+              ),
+            ?child,
+            if (primaryButton != null || secondaryButton != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(Kit.gutter, actionsTop, Kit.gutter, 0),
+                child: Column(
+                  children: [
+                    ?primaryButton,
+                    if (primaryButton != null && secondaryButton != null) SizedBox(height: buttonsGap),
+                    ?secondaryButton,
+                  ],
                 ),
-              ?child,
-              if (primaryButton != null || secondaryButton != null)
-                Padding(
-                  padding: EdgeInsets.fromLTRB(Kit.gutter, actionsTop, Kit.gutter, 0),
-                  child: Column(
-                    children: [
-                      ?primaryButton,
-                      if (primaryButton != null && secondaryButton != null) SizedBox(height: buttonsGap),
-                      ?secondaryButton,
-                    ],
-                  ),
-                ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
+    );
+    return ColoredBox(
+      color: t.sheet,
+      child: backdrop == null
+          ? content
+          : Stack(
+              children: [
+                Positioned.fill(child: IgnorePointer(child: backdrop)),
+                content,
+              ],
+            ),
     );
   }
 }
@@ -131,8 +143,10 @@ Future<T?> showKitSheet<T>({
   required WidgetBuilder builder,
   bool isDismissible = true,
   bool enableDrag = true,
+  AnimationStyle? motion,
 }) => showPhoneSheet<T>(
   context: context,
+  motion: motion,
   isScrollControlled: true,
   useSafeArea: true,
   isDismissible: isDismissible,

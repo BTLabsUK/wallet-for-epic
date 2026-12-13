@@ -2,7 +2,7 @@
 /// The connection grace (item 11, the owner 2026-11-01): right after the app starts and after it
 /// comes back to the front, connections are only re-establishing. For `[notices]
 /// server_grace_s` of `app-config.toml` (20 s as shipped) no warning about the node, Epicbox or
-/// Tor shows: no toast, banner, notice or switch offer. Only the title-bar status icons (the
+/// Tor shows: no toast, banner or notice. Only the title-bar status icons (the
 /// phone's status chip) say "Connecting". After it, a server still unreachable gets its notice,
 /// compact and on its own page.
 ///

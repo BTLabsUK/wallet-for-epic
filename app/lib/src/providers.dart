@@ -11,6 +11,7 @@ import 'dev_networks.dart';
 import 'server_list_file.dart' show useServerValues;
 import 'settings_file/settings_providers.dart';
 import 'epic1.dart';
+import 'signin/signin.dart';
 import 'epicbox_mux.dart';
 import 'errors.dart';
 import 'l10n.dart' show englishStrings;
@@ -95,6 +96,7 @@ final vaultProvider = Provider<WalletVault>(
     biometrics: ref.watch(biometricStoreProvider),
     service: ref.watch(walletServiceProvider),
     legacyFiles: backend.legacyWalletFiles,
+    walletFiles: backend.walletFiles,
     // A session the lock kept open for a hold (background_hold.dart) is closed before another
     // opens.
     beforeOpen: () => ref.read(backgroundHoldProvider.notifier).closeHeld('open'),
@@ -161,22 +163,23 @@ class NetworkChoiceNotifier extends AsyncNotifier<NetworkChoice> {
   }
 
   /// Moves [nodeUrl] and [relay] to the top of their lists in `settings.toml`: every wallet uses
-  /// the first of each.
+  /// the first of each. A null one stays, and its list is not written.
   Future<void> save(
     NetworkPreset preset,
-    String nodeUrl, {
+    String? nodeUrl, {
     EpicboxRelay? relay,
   }) async {
+    final node = nodeUrl ?? ref.read(hostSettingsProvider).nodeUse;
     final r = relay ?? await relayFor(preset);
-    final values = useServerValues(ref.read(hostSettingsProvider), node: nodeUrl, relay: r.label);
+    final values = useServerValues(ref.read(hostSettingsProvider), node: nodeUrl, relay: relay?.label);
     if (values.isNotEmpty) await ref.read(hostSettingsProvider.notifier).setAll(values);
     logInfo(
       'network',
       // Logs reach support reports: mainnet is never named there.
-      '${preset.chain == Chain.mainnet ? '' : '${preset.chain.name}, '}node ${Uri.tryParse(nodeUrl)?.host ?? '?'}, relay ${r.label}',
+      '${preset.chain == Chain.mainnet ? '' : '${preset.chain.name}, '}node ${Uri.tryParse(node)?.host ?? '?'}, relay ${r.label}',
     );
     state = AsyncData(
-      NetworkChoice(preset: preset, nodeUrl: nodeUrl, relay: r),
+      NetworkChoice(preset: preset, nodeUrl: node, relay: r),
     );
   }
 }
@@ -193,6 +196,15 @@ final usesPassphraseProvider = FutureProvider<bool>((ref) async {
   final chain = ref.watch(walletConfigProvider.select((c) => c?.chain));
   if (chain == null) return false;
   return ref.watch(vaultProvider).usesPassphrase(chain);
+});
+
+/// Whether the open wallet has a PIN or passphrase of its owner ([WalletVault.hiddenSecret]).
+/// Invalidated after one is set; true while not known, so nothing offers to set one early.
+final hasPinProvider = FutureProvider<bool>((ref) async {
+  final chain = ref.watch(walletConfigProvider.select((c) => c?.chain));
+  ref.watch(sessionProvider);
+  if (chain == null) return true;
+  return await ref.watch(vaultProvider).hiddenSecret(chain) == null;
 });
 
 /// Whether the wallet ever had a passphrase ([WalletVault.passphraseEverUsed]): only then does
@@ -236,6 +248,9 @@ final sessionProvider = NotifierProvider<SessionNotifier, WalletSession?>(
 /// The open wallet's epic1 payments (`epic1.dart`), or null while locked or on a core without
 /// them.
 final epic1Provider = Provider<Epic1Wallet?>((ref) => ref.watch(sessionProvider)?.epic1);
+
+/// The open wallet's sign-in calls (`signin/signin.dart`), or null while locked.
+final signInProvider = Provider<SignInWallet?>((ref) => ref.watch(sessionProvider)?.signIn);
 
 /// epic1 is on: the open wallet has epic1 and its switch in Settings › Payments is on
 /// ([PaymentPrefs.epic1], on by default). Send, Home, the scanner and file opening pay and
@@ -371,8 +386,9 @@ class SyncProgressNotifier extends Notifier<int?> {
 /// Balances and the transaction log of the open wallet.
 ///
 /// The first load reads the wallet's own files, so the balance shows at once, then refreshes
-/// against the node in the background ([HomeData.syncing]). Later loads refresh in place,
-/// keeping the figures on screen.
+/// against the node in the background ([HomeData.syncing]). So does the load after a payment
+/// came in ([HomeNotifier.paymentArrived]). Other later loads refresh in place, keeping the
+/// figures on screen.
 final homeProvider = AsyncNotifierProvider.autoDispose<HomeNotifier, HomeData>(
   HomeNotifier.new,
 );
@@ -412,6 +428,10 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
   /// after a reload replaced a build; [_current] tells whether one is still the newest.
   int _build = 0;
 
+  /// A payment came in that no list on show has yet: the next load reads the wallet's own files
+  /// first. Stays set until one of them is shown.
+  bool _arrived = false;
+
   bool _current(int gen) => gen == _build && ref.mounted;
 
   @override
@@ -424,9 +444,8 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     final offline = mode == NetworkMode.killSwitch;
     await _followKillSwitch(session, offline);
     final shown = state.value;
-    if (!offline && shown != null && identical(shown.session, session)) {
-      return _refreshed(session, gen);
-    }
+    final reload = shown != null && identical(shown.session, session);
+    if (!offline && reload && !_arrived) return _refreshed(session, gen);
     final summary = await _withHeld(
       session,
       await session.summary(
@@ -439,9 +458,10 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
       // A newer build replaced this one before it was shown: that one refreshes.
       return HomeData(summary: summary, transactions: transactions, session: session);
     }
+    _arrived = false;
     Future<void>.delayed(Duration.zero, () => _syncInBackground(session, gen));
     // Epicbox resends wait for Node only to end.
-    if (mode != NetworkMode.nodeOnly) unawaited(_retryUndelivered(session, transactions));
+    if (!reload && mode != NetworkMode.nodeOnly) unawaited(_retryUndelivered(session, transactions));
     return HomeData(
       summary: summary,
       transactions: transactions,
@@ -645,6 +665,13 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
   Future<void> reload() async {
     ref.invalidateSelf();
     await future;
+  }
+
+  /// A payment was signed: shows it with the balance from the wallet's own files at once, then
+  /// refreshes against the node. A slow node never holds it up.
+  void paymentArrived() {
+    _arrived = true;
+    ref.invalidateSelf();
   }
 
   /// Reads the list again from the wallet's own files, keeping the balance, so what LEPIC
@@ -1082,10 +1109,6 @@ class ListenerNotifier extends Notifier<ListenerState> {
   /// Counts refused handshakes in a row, for [ListenerState.blocked].
   final RelayBlockWatch _block = RelayBlockWatch();
 
-  /// The relays this network blocked while the wallet was open, so another is offered next
-  /// (relay_block_phone.dart).
-  final Set<EpicboxRelay> blockedRelays = {};
-
   static const String _connecting = 'Connecting to the epicbox relay…';
 
   @override
@@ -1295,10 +1318,6 @@ class ListenerNotifier extends Notifier<ListenerState> {
     }
     final was = state.blocked;
     if (!_block.failed(reason)) return false;
-    final config = ref.read(walletConfigProvider);
-    if (config != null) {
-      blockedRelays.add(EpicboxRelay(host: config.epicboxDomain, port: config.epicboxPort));
-    }
     if (!was) logWarn('listener', 'this network blocks the relay (refused handshake): $reason');
     return true;
   }
@@ -1366,7 +1385,9 @@ class ListenerNotifier extends Notifier<ListenerState> {
           ref.read(receiveWatchProvider.notifier).heard(event);
         }
         // An error about a payment may have changed it too (an expired send is cancelled).
-        if (event.kind != ListenerEventKind.error || event.slateId != null) {
+        if (event.kind == ListenerEventKind.received && ref.exists(homeProvider)) {
+          ref.read(homeProvider.notifier).paymentArrived();
+        } else if (event.kind != ListenerEventKind.error || event.slateId != null) {
           ref.invalidate(homeProvider);
         }
     }

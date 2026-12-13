@@ -68,10 +68,6 @@ abstract interface class PairingApi {
   /// to say.
   Future<PairingRecord?> pairingForContact(String contactId);
 
-  /// Sets the Epicbox servers (`host[:port]`, up to three) of Settings › Advanced › Connection
-  /// servers. Kept for the core's sake; the code carries the wallet's own relay.
-  void setConnectionServers(List<String>? hosts);
-
   /// Settles every contact's waiting relay move by the rules of `relay_moves.dart`: moves a
   /// contact that is not domain-backed to a public relay without a word, and leaves a
   /// domain-backed contact's to the user ([PairingRecord.relayMove]). The contact list does it
@@ -333,9 +329,6 @@ class NoPairing implements PairingApi {
 
   @override
   bool get supported => false;
-
-  @override
-  void setConnectionServers(List<String>? hosts) {}
 
   @override
   Future<void> settleRelayMoves() async {}

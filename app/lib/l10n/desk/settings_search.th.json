@@ -79,7 +79,7 @@
   "deskSetRowAutolockHint": "ล็อกเมื่อไม่มีการกดแป้นหรือขยับเมาส์ ทุกกระเป๋าเงิน",
   "deskSetSynAutolock": "ล็อก, หมดเวลา, ไม่ได้ใช้งาน, ล็อกหน้าจอ",
   "deskSetSynPayPassword": "pin, รหัสผ่าน, ยืนยัน, ส่ง, ชำระ, อนุมัติ, ไม่ใช้รหัสผ่าน",
-  "deskSetRowEpicboxHint": "จ่ายและรับชำระผ่านเซิร์ฟเวอร์ Epicbox การชำระเงินส่วนใหญ่ใช้ทางนี้ ทุกกระเป๋าเงิน",
+  "deskSetRowEpicboxHint": "จ่ายและรับชำระด้วยที่อยู่ Epicbox แบบเดิม ผ่านเซิร์ฟเวอร์ Epicbox",
   "deskSetSynEpicbox": "รีเลย์, เซิร์ฟเวอร์, ที่อยู่, รับ, ส่ง, วิธีการ",
   "deskSetSynEpicboxRecv": "รอรับ, ขาเข้า, รับ",
   "deskSetRowEpicboxServerHint": "ส่วนหนึ่งของที่อยู่กระเป๋าเงินนี้",

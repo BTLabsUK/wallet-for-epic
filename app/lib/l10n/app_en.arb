@@ -1949,10 +1949,6 @@
   "@statusEpicboxOnline": {
     "description": "Status beside the Epicbox icon, also what a screen reader says: this wallet's connection to its Epicbox server (the relay payments arrive through) is up."
   },
-  "statusEpicmailOnline": "Epicmail connected",
-  "@statusEpicmailOnline": {
-    "description": "Status beside the Epicmail logo, also what a screen reader says: this wallet's connection to its Epicbox server is up and that server runs Epicmail (a proper name, BT Labs' relay software; keep it as is)."
-  },
   "relayNameEpicmail": "Epicmail",
   "@relayNameEpicmail": {
     "description": "The name Epicmail (a proper name; keep it as is) where the screen would say Epicbox for a relay that runs Epicmail: Receive, status, payment details. A logo stands beside it."
@@ -1969,9 +1965,9 @@
   "@statusEpicboxBlocked": {
     "description": "Status beside the Epicbox icon, also what a screen reader says: this network (a filter on it) blocks the wallet's Epicbox server, so the wallet cannot connect. Never name a provider."
   },
-  "epicboxBlockedBody": "This network blocks {host}. A network filter may be the cause. Try another Epicbox server or a private DNS.",
+  "epicboxBlockedBody": "This network blocks {host}.",
   "@epicboxBlockedBody": {
-    "description": "Status sheet, Receive and the Epicbox server list: this network refuses every secure connection to {host}, the wallet's Epicbox server (seen as a refused TLS handshake). A filter on the network (a provider's or router's DNS filter) is the usual cause; another server or a private DNS (Android Settings › Private DNS) gets around it. Short, impersonal, never names a provider.",
+    "description": "The wallet's Legacy Epicbox server {host} cannot be reached because this network refuses every secure connection to it (a filter on the network). Shown on Home, Receive, Send and Settings. Short, impersonal, never names a provider.",
     "placeholders": {
       "host": {
         "type": "String",
@@ -1979,9 +1975,9 @@
       }
     }
   },
-  "epicboxSwitchTo": "Switch to {host}",
-  "@epicboxSwitchTo": {
-    "description": "Button under that sentence: moves the wallet to the Epicbox server {host} in one tap, with no question; the line under it says the address changes.",
+  "epicboxDownBody": "{host} is not answering. The wallet keeps trying.",
+  "@epicboxDownBody": {
+    "description": "The wallet's Legacy Epicbox server {host} does not answer. Shown on Home, Receive, Send and Settings, with a link to the list of Legacy Epicbox servers.",
     "placeholders": {
       "host": {
         "type": "String",
@@ -2004,10 +2000,6 @@
   "statusRelay": "Server: {relay}",
   "@statusRelay": {
     "description": "Line in the epicbox status tooltip: the epicbox server as host:port."
-  },
-  "homeEpicboxOffline": "This wallet is not connected to its Epicbox server and keeps trying.",
-  "@homeEpicboxOffline": {
-    "description": "Tooltip sentence of the Epicbox status: this wallet is not connected to its Epicbox server (the relay that carries payments, a proper name) and keeps retrying."
   },
   "homeEpicboxConnecting": "Connecting to Epicbox…",
   "@homeEpicboxConnecting": {
@@ -2108,10 +2100,6 @@
   "invoiceDecline": "Decline",
   "@invoiceDecline": {
     "description": "Button that declines an invoice and tells the service."
-  },
-  "invoicePinReason": "Enter the PIN to pay this invoice.",
-  "@invoicePinReason": {
-    "description": "In the PIN dialog after the user approves an invoice."
   },
   "invoiceDeclineTitle": "Decline this invoice?",
   "@invoiceDeclineTitle": {
@@ -2428,7 +2416,7 @@
   "@receiveQrLabel": {
     "description": "Screen-reader label of the QR code image."
   },
-  "receiveAddressLabel": "Epicbox address",
+  "receiveAddressLabel": "Legacy Epicbox address",
   "@receiveAddressLabel": {
     "description": "Caption above the wallet's full epicbox address on the Receive tab; a tap on the card copies the address."
   },
@@ -2439,10 +2427,6 @@
   "receiveEpic1QrLabel": "QR code of the epic1 address",
   "@receiveEpic1QrLabel": {
     "description": "Receive: spoken name of the QR code of the wallet's public epic1 address."
-  },
-  "receiveEpicboxOfflineBody": "Payments wait on the Epicbox server and arrive when the wallet connects again.",
-  "@receiveEpicboxOfflineBody": {
-    "description": "Shown under 'Epicbox offline' on the Receive tab, above a Retry button. epicbox is the relay service that carries payments (a proper name)."
   },
   "receiveShareCardHeadline": "Pay me in Epic Cash",
   "@receiveShareCardHeadline": {
@@ -2867,7 +2851,7 @@
   "@backupPinReason": {
     "description": "Shown in the PIN prompt before the recovery phrase appears."
   },
-  "backupCopyWarning": "Anyone who sees the words, or a photo of them, can take the coins.",
+  "backupCopyWarning": "These words open your wallet. Keep them private.",
   "@backupCopyWarning": {
     "description": "Warning before the recovery phrase is shown: what a screenshot, photo or other copy of the phrase means."
   },
@@ -2891,7 +2875,7 @@
   "@backupShowPhrase": {
     "description": "Button that asks for the PIN and then shows the recovery phrase."
   },
-  "backupWriteDown": "{count, plural, other{Write these {count} words on paper, in order. They are the only way to restore this wallet.}}",
+  "backupWriteDown": "{count, plural, other{Write these {count} words on paper, in order.}}",
   "@backupWriteDown": {
     "description": "Warning above the recovery phrase. count is 12 or 24.",
     "placeholders": {
@@ -2917,7 +2901,7 @@
   "@backupCopyTitle": {
     "description": "Title of the confirm dialog before the recovery phrase is copied to the clipboard."
   },
-  "backupCopyBody": "Anyone with these words can take the coins. Store the copy somewhere safe.",
+  "backupCopyBody": "These words open your wallet. Keep the copy in a private place.",
   "@backupCopyBody": {
     "description": "Text of the confirm dialog before the recovery phrase is copied."
   },
@@ -3055,10 +3039,6 @@
   "launchTryAgain": "Try again",
   "@launchTryAgain": {
     "description": "Button on the start screen after the wallet could not be found or opened."
-  },
-  "unlockStranded": "This wallet could not be read. Nothing was deleted. Restart the device and try again. If it still fails, remove the wallet with “Forgot PIN?” and restore it from its recovery phrase.",
-  "@unlockStranded": {
-    "description": "Unlock screen notice when the wallet or its sealed PIN text is missing from the store. Nothing is deleted automatically."
   },
   "sendAmountNegative": "The amount cannot be negative.",
   "@sendAmountNegative": {
@@ -3911,7 +3891,7 @@
   "@settingsDeleteTitle": {
     "description": "Title of the delete dialog."
   },
-  "settingsDeleteBody": "This removes the wallet, its history and its PIN from this device. Only the recovery phrase can bring the coins back. Without it, they are lost for good.",
+  "settingsDeleteBody": "This removes the wallet, its history and its PIN from this device. Its recovery phrase restores it.",
   "settingsDeleteHavePhrase": "The recovery phrase is written down",
   "@settingsDeleteHavePhrase": {
     "description": "Checkbox in the delete dialog."
@@ -4441,10 +4421,6 @@
       }
     }
   },
-  "sendListenerDown": "Not connected yet. You can still send.",
-  "@sendListenerDown": {
-    "description": "Send, review: this wallet is not connected to its message relay yet; sending is still allowed."
-  },
   "sendPayWithFile": "Pay with a file instead",
   "@sendPayWithFile": {
     "description": "Send, review: button that switches to paying with a payment file, keeping the amount and note."
@@ -4934,7 +4910,7 @@
   "@tourPhoneWalletTitle": {
     "description": "Title of the tour card for the Wallet tab (first-unlock tour). Short."
   },
-  "tourPhoneWalletText": "The balance, with Send and Receive. The status at the top right shows the connection: tap it for the node, the mailbox and Tor. The latest payments are below.",
+  "tourPhoneWalletText": "The balance, with Send and Receive. The status at the top right shows the connection: tap it for the node, the mailboxes and Tor. The latest payments are below.",
   "@tourPhoneWalletText": {
     "description": "Text of the tour card for the Wallet tab; one or two short sentences. Names what the connection sheet lists: the node, the mailbox (the server that carries Epicmail or Epicbox; the word of Settings › Mailboxes) and Tor."
   },
@@ -5017,16 +4993,6 @@
   "txStatusSent": "Sent",
   "@txStatusSent": {
     "description": "Status word of a completed outgoing payment in lists."
-  },
-  "sendPinReason": "Enter the PIN to send {amount}.",
-  "@sendPinReason": {
-    "description": "The PIN prompt's reason right before a send is posted. {amount} is the exact amount.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "12.5"
-      }
-    }
   },
   "sendFilePinReason": "Enter the PIN to make a payment file for {amount}.",
   "@sendFilePinReason": {
@@ -5614,6 +5580,10 @@
   "@netStatusEpicbox": {
     "description": "Status card row title: the Epicbox relay."
   },
+  "netStatusLegacyEpicbox": "Legacy Epicbox",
+  "@netStatusLegacyEpicbox": {
+    "description": "Settings row: the server of the Legacy Epicbox address. Never Epicmail."
+  },
   "netStatusTor": "Tor",
   "@netStatusTor": {
     "description": "Status card row title: Tor on the phone."
@@ -5709,7 +5679,7 @@
   "@serverNodeTitle": {
     "description": "Node picker sheet title."
   },
-  "serverEpicboxTitle": "Epicbox",
+  "serverEpicboxTitle": "Legacy Epicbox servers",
   "@serverEpicboxTitle": {
     "description": "Epicbox picker sheet title."
   },
@@ -8081,7 +8051,7 @@
   "@deskRecvAddressUnreadable": {
     "description": "Shown instead of an address when the wallet could not read it."
   },
-  "deskRecvEpicboxAddress": "Epicbox address",
+  "deskRecvEpicboxAddress": "Legacy Epicbox address",
   "@deskRecvEpicboxAddress": {
     "description": "Title of the Epicbox panel and of its QR code on Receive."
   },
@@ -8526,7 +8496,7 @@
   "@deskSendTorStartingText": {
     "description": "Text of the notice on Send while Tor connects."
   },
-  "deskSendEpicboxOff": "Epicbox not connected",
+  "deskSendEpicboxOff": "Epicbox is off",
   "@deskSendEpicboxOff": {
     "description": "Title of the warning notice on Send when Epicbox receiving is off."
   },
@@ -8826,29 +8796,7 @@
   },
   "deskSendEpicboxSwitched": "Switched to {domain}",
   "@deskSendEpicboxSwitched": {
-    "description": "Toast after the user switched the Epicbox server from the \"server not answering\" notice. {domain} is the new server's host name.",
-    "placeholders": {
-      "domain": {
-        "type": "String",
-        "example": "epicbox.example.org"
-      }
-    }
-  },
-  "deskSendEpicboxNotSwitched": "Not switched",
-  "@deskSendEpicboxNotSwitched": {
-    "description": "Toast title when switching the Epicbox server failed; the reason follows as the toast text."
-  },
-  "deskSendEpicboxDownTitle": "Epicbox server not answering",
-  "@deskSendEpicboxDownTitle": {
-    "description": "Title of the warning notice on Send and Receive when the Epicbox server does not answer."
-  },
-  "deskSendEpicboxDownWait": "Payments wait until it is back.",
-  "@deskSendEpicboxDownWait": {
-    "description": "Text of that notice when no other server is available."
-  },
-  "deskSendEpicboxSwitchTo": "Switch to {domain}?",
-  "@deskSendEpicboxSwitchTo": {
-    "description": "Text of that notice when another server is healthy. {domain} is its host name.",
+    "description": "Toast after the user picked another Epicbox server. {domain} is the new server's host name.",
     "placeholders": {
       "domain": {
         "type": "String",
@@ -10233,7 +10181,7 @@
       }
     }
   },
-  "deskOvEmptyHint": "Share the Epicbox address to receive the first EPIC.",
+  "deskOvEmptyHint": "Share the address to receive the first EPIC.",
   "@deskOvEmptyHint": {
     "description": "Text under the balance of an empty wallet while epic1 is off (Settings › Transactions): the legacy Epicbox address is the one to share."
   },
@@ -11681,17 +11629,13 @@
   "@deskRailWaitsForTor": {
     "description": "Line in the sidebar Epicbox hover card: Epicbox will connect once Tor is up."
   },
-  "deskRailPaymentsWait": "Payments wait on the Epicbox server.",
-  "@deskRailPaymentsWait": {
-    "description": "Line in the sidebar Epicbox hover card when the Epicbox server does not answer: incoming payments are held until it is back."
-  },
   "deskRailOpenEpicbox": "Open {name}",
   "@deskRailOpenEpicbox": {
-    "description": "Button in the status bar's Epicbox popover: opens that service's receiving settings. {name} is the row's product name, Epicmail or Epicbox; keep it as it is.",
+    "description": "Button in the status bar's Epicbox popover: opens that service's receiving settings. {name} is the row's name, Epicbox or Mailboxes; keep it as it is.",
     "placeholders": {
       "name": {
         "type": "String",
-        "example": "Epicmail"
+        "example": "Epicbox"
       }
     }
   },
@@ -12481,7 +12425,7 @@
   "@deskKitMethodSlow": {
     "description": "Bold status word of the Epicbox status line: the server answers slowly."
   },
-  "deskKitMethodEpicboxDown": "{host}. Payments wait on the Epicbox server.",
+  "deskKitMethodEpicboxDown": "{host}. The wallet keeps trying.",
   "@deskKitMethodEpicboxDown": {
     "description": "Detail of the Epicbox status line when the server does not answer. {host} is the Epicbox server.",
     "placeholders": {
@@ -14540,13 +14484,13 @@
   "@deskSetRecvEpicboxText": {
     "description": "Settings > Receiving: text of the Epicbox receiving row."
   },
-  "deskSetRecvEpicboxServer": "Epicbox server",
+  "deskSetRecvEpicboxServer": "Legacy Epicbox server",
   "@deskSetRecvEpicboxServer": {
     "description": "Settings > Receiving: row title, picker label and screen reader name for the Epicbox server."
   },
-  "deskSetRecvEpicboxServerHint": "Which server holds payments for this address. Both wallets can use different servers.",
+  "deskSetRecvEpicboxServerHint": "The server in use is part of your Legacy Epicbox address. Only you change it.",
   "@deskSetRecvEpicboxServerHint": {
-    "description": "Settings > Receiving: hint under the Epicbox server row."
+    "description": "The (i) text of the Legacy Epicbox servers in Settings: the server is part of the address, and it changes only when the user picks another."
   },
   "deskSetRecvSwitchingServer": "Switching the Epicbox server…",
   "@deskSetRecvSwitchingServer": {
@@ -15072,7 +15016,7 @@
   "@deskSetupEpicboxText": {
     "description": "First paragraph of the setup's Epicbox step."
   },
-  "deskSetupEpicboxServer": "Epicbox server",
+  "deskSetupEpicboxServer": "Legacy Epicbox server",
   "@deskSetupEpicboxServer": {
     "description": "Label of the Epicbox server field on the setup's Epicbox step."
   },
@@ -15813,15 +15757,6 @@
       }
     }
   },
-  "sendRelayUnknown": "{relay} is not a known Epicbox server. Check the address before sending.",
-  "@sendRelayUnknown": {
-    "description": "Send, review: the recipient's relay (the part of the address after @) is not one the app knows from its public list or the user's servers, so the address may be mistyped. A warning; sending is still allowed. {relay} is its host name.",
-    "placeholders": {
-      "relay": {
-        "type": "String"
-      }
-    }
-  },
   "relayNoAnswer": "{relay} did not answer.",
   "@relayNoAnswer": {
     "description": "A payment could not be handed to the recipient's relay: it did not answer (a failed Send again). {relay} is the relay's host name, as in the address.",
@@ -15852,19 +15787,6 @@
   "deskErrRelayNoAnswer": "{relay} did not answer.",
   "@deskErrRelayNoAnswer": {
     "description": "An error message the user reads when Send again to an Epicbox address fails because the recipient's relay did not answer. {relay} is its host name, as in the address.",
-    "placeholders": {
-      "relay": {
-        "type": "String"
-      }
-    }
-  },
-  "deskSendRelayUnknownTitle": "Unknown Epicbox server",
-  "@deskSendRelayUnknownTitle": {
-    "description": "Send review: title of the warning that the recipient's Epicbox server is not one the app knows."
-  },
-  "deskSendRelayUnknownText": "{relay} is not a known Epicbox server. Check the address; sending is still allowed.",
-  "@deskSendRelayUnknownText": {
-    "description": "Send review: the recipient's Epicbox server (the part of the address after @) is not in the app's public list or among the user's servers, so the address may be mistyped. A warning; sending is still allowed. {relay} is its host name.",
     "placeholders": {
       "relay": {
         "type": "String"
@@ -16197,9 +16119,26 @@
   "@slNodeField": {
     "description": "Label of the one field at the top of the Node sheet: it starts empty, filters the list while typed in, and adds an address that is not listed."
   },
-  "slRelayField": "Epicbox server",
+  "slRelayField": "Legacy Epicbox server",
   "@slRelayField": {
     "description": "Label of the one field at the top of the Epicbox sheet."
+  },
+  "slRestoreHint": "Pick the server your old address ends with to keep that address.",
+  "@slRestoreHint": {
+    "description": "Under the Legacy Epicbox server choice when a wallet is restored from its phrase, and over its list. An address is <key>@<server>."
+  },
+  "backupServerLine": "Legacy Epicbox server: {server}",
+  "@backupServerLine": {
+    "description": "Importing a history backup: the Epicbox server the file brings, named before it is used.",
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "backupServerTitle": "Settings from this file",
+  "@backupServerTitle": {
+    "description": "Title of the notice before a history backup file’s settings are used, when they bring another Epicbox server; backupServerLine is its text."
   },
   "slFieldHint": "Paste or type to filter or add",
   "@slFieldHint": {
@@ -16214,7 +16153,7 @@
       }
     }
   },
-  "slSwitchBody": "Switching gives you a new Epicbox address.",
+  "slSwitchBody": "Switching changes the Legacy Epicbox address.",
   "@slSwitchBody": {
     "description": "Neutral line shown where the user chooses another Epicbox server, and in the confirm before a switch: switching gives a new address. Conditional, not a warning; nothing has changed yet."
   },
@@ -16286,7 +16225,7 @@
   "@slInUseSwitchFirst": {
     "description": "Foot line when the remove button of the server in use is tapped."
   },
-  "slRelayWarning": "Switching gives you a new Epicbox address.",
+  "slRelayWarning": "Switching changes the Legacy Epicbox address.",
   "@slRelayWarning": {
     "description": "Neutral secondary-text line under the Epicbox list/field, where the user chooses another server: switching gives a new address. Never a warning; the after-switch notices say Share the new one."
   },
@@ -17648,7 +17587,7 @@
   "@contactDomainRefused": {
     "description": "One word beside a contact’s domain: the domain answered and its file does not name this contact’s key."
   },
-  "relayMoveTitle": "{name} moved to a new Epicbox server",
+  "relayMoveTitle": "{name} moved to a new mailbox",
   "@relayMoveTitle": {
     "description": "Title of the dialog (desktop) or sheet (phone) when a contact with a proven domain asks to move to another Epicbox relay.",
     "placeholders": {
@@ -17666,16 +17605,6 @@
         "type": "String",
         "example": "Corner Shop"
       },
-      "relay": {
-        "type": "String",
-        "example": "relay.example.org"
-      }
-    }
-  },
-  "relayMoveAddsServer": "Accept also adds {relay} to the Epicbox server list.",
-  "@relayMoveAddsServer": {
-    "description": "Extra line of that dialog or sheet, shown when the relay is not in the user's Epicbox server list. Accept appends it; the server in use does not change.",
-    "placeholders": {
       "relay": {
         "type": "String",
         "example": "relay.example.org"
@@ -17730,7 +17659,7 @@
       }
     }
   },
-  "contactRelayDownTitle": "{name}’s Epicbox server is not answering",
+  "contactRelayDownTitle": "{name}’s mailbox is not answering",
   "@contactRelayDownTitle": {
     "description": "Notice on the contact page (cases file C-05).",
     "placeholders": {
@@ -19085,7 +19014,7 @@
       }
     }
   },
-  "txStepSentMailbox": "Sent through {name}’s Epicbox server",
+  "txStepSentMailbox": "Sent through {name}’s mailbox",
   "@txStepSentMailbox": {
     "description": "Transaction detail timeline: step 1 of a payment through the contact's mailbox.",
     "placeholders": {
@@ -19105,7 +19034,7 @@
       }
     }
   },
-  "txStepCollecting": "Checking {name}’s Epicbox server",
+  "txStepCollecting": "Checking {name}’s mailbox",
   "@txStepCollecting": {
     "description": "Transaction detail timeline: the detail of step 2 while the answer is awaited.",
     "placeholders": {
@@ -19271,7 +19200,7 @@
   },
   "deskOnbImportRelayKeep": "Keep {old}",
   "@deskOnbImportRelayKeep": {
-    "description": "First option (preselected): keep the old server for this wallet.",
+    "description": "First option at Import › Done (preselected, the only wallet here): keep the old server. Also the button of the question deskSlMovesAll that keeps the server in use.",
     "placeholders": {
       "old": {
         "type": "String"
@@ -19284,14 +19213,14 @@
   },
   "deskOnbImportRelayApp": "Use {current}",
   "@deskOnbImportRelayApp": {
-    "description": "Second option: the app's Epicbox server; {current} is its host.",
+    "description": "Second option at Import › Done: the app's Epicbox server; {current} is its host. Also the button of the question deskSlMovesAll that moves all wallets to {current}.",
     "placeholders": {
       "current": {
         "type": "String"
       }
     }
   },
-  "deskOnbImportRelayAppHint": "New address: payments to the old one do not arrive.",
+  "deskOnbImportRelayAppHint": "The wallet gets a new address.",
   "@deskOnbImportRelayAppHint": {
     "description": "Hint under Use the app's server."
   },
@@ -19664,26 +19593,6 @@
   "deskEpicboxBlockedWord": "Blocked",
   "@deskEpicboxBlockedWord": {
     "description": "The word of the Epicbox state line when this network ends the TLS handshake with the relay (a network filter answers for it), in the state colour, before the sentence."
-  },
-  "deskEpicboxBlockedShort": "This network blocks {host}. Try another server or a private DNS.",
-  "@deskEpicboxBlockedShort": {
-    "description": "Epicbox state line detail, rail tooltip line and notice text when the network blocks the relay. {host} is the relay's host name. Short, two lines at most; never names a provider.",
-    "placeholders": {
-      "host": {
-        "type": "String",
-        "example": "epicbox.example.org"
-      }
-    }
-  },
-  "deskEpicboxBlockedSwitch": "Switch to {host}",
-  "@deskEpicboxBlockedSwitch": {
-    "description": "Button of the blocked-relay notice: one tap moves the wallet to another Epicbox server, no confirmation. {host} is that server's host name.",
-    "placeholders": {
-      "host": {
-        "type": "String",
-        "example": "epicbox.example.org"
-      }
-    }
   },
   "deskSlotHelp": "Help",
   "@deskSlotHelp": {
@@ -20338,9 +20247,9 @@
   "@handshakeLink1NoTor": {
     "description": "handshakeLink1 in the build without Tor: the same caption without Tor."
   },
-  "tourPhoneWalletTextNoTor": "The balance, with Send and Receive. The status at the top right shows the connection: tap it for the node and the mailbox. The latest payments are below.",
+  "tourPhoneWalletTextNoTor": "The balance, with Send and Receive. The status at the top right shows the connection: tap it for the node and the mailboxes. The latest payments are below.",
   "@tourPhoneWalletTextNoTor": {
-    "description": "tourPhoneWalletText in the build without Tor: the connection sheet lists the node and the mailbox."
+    "description": "tourPhoneWalletText in the build without Tor: the connection sheet lists the node and the mailboxes."
   },
   "deskNoTorSetTxDirectHint": "Pay and get paid wallet to wallet at a web address (http://host:{port}), with no server between. Both wallets must be open. Adds Link · HTTP to Send and its address to Receive. All wallets.",
   "@deskNoTorSetTxDirectHint": {
@@ -21229,18 +21138,8 @@
     "description": "Contact page: shown under the payments heading while there are none with this contact."
   },
   "contactPaymentsAll": "All payments",
-  "receiveEpicboxNotConnected": "Not connected · {server}",
   "@contactPaymentsAll": {
     "description": "Contact page: the button under the newest payments that opens Activity searched by the contact’s name."
-  },
-  "@receiveEpicboxNotConnected": {
-    "description": "Receive: the Epicbox line while the server does not answer; server is its host name.",
-    "placeholders": {
-      "server": {
-        "type": "String",
-        "example": "epicbox.example.org"
-      }
-    }
   },
   "restoreWordsAllOk": "{count, plural, one{The word checks out.} other{All {count} words check out.}}",
   "@restoreWordsAllOk": {
@@ -21522,20 +21421,6 @@
       "key": {
         "type": "String",
         "example": "node.servers"
-      }
-    }
-  },
-  "settingsFileBrokenSaved": "{file} had errors. It was saved as {backup} and written again.",
-  "@settingsFileBrokenSaved": {
-    "description": "Notice when the app had to write the settings file while it could not be read: the broken file was kept under a new name and a good one written. {backup} is that name (for example settings.toml.bad-20261029-141500), {file} the file name.",
-    "placeholders": {
-      "file": {
-        "type": "String",
-        "example": "settings.toml"
-      },
-      "backup": {
-        "type": "String",
-        "example": "settings.toml.bad-20261029-141500"
       }
     }
   },
@@ -21864,7 +21749,7 @@
   "@netMarkLineTorWaiting": {
     "description": "Mode mark popover line for Tor only while Tor is not ready."
   },
-  "netMarkLineNodeOnly": "Only the node in use. Epicbox, Link, updates and price are off.",
+  "netMarkLineNodeOnly": "Only the node in use. Mailboxes, Epicbox, Link, updates and price are off.",
   "@netMarkLineNodeOnly": {
     "description": "Mode mark popover line for Node only."
   },
@@ -21914,7 +21799,7 @@
   "@netBlockWaitingForTorLong": {
     "description": "Send or a similar action while Tor only waits for Tor."
   },
-  "receiveEpicboxOffMode": "Epicbox is off in {mode}.",
+  "receiveEpicboxOffMode": "Mailboxes and Epicbox are off in {mode}.",
   "@receiveEpicboxOffMode": {
     "description": "Receive › Epicbox: title of the notice while the mode turns Epicbox off.",
     "placeholders": {
@@ -21924,7 +21809,7 @@
       }
     }
   },
-  "receiveEpicboxOffModeBody": "Payments to this address wait on the Epicbox server and arrive when you leave {mode}.",
+  "receiveEpicboxOffModeBody": "Payments to this address wait on the server and arrive when you leave {mode}.",
   "@receiveEpicboxOffModeBody": {
     "description": "Receive › Epicbox: body of that notice.",
     "placeholders": {
@@ -22218,7 +22103,7 @@
   "@errorPaymentCancelledCoinsMoved": {
     "description": "Plain reason when the network refuses a late post of a cancelled payment whose coins were spent back (the receiving side's view, and the cancelled payment's own late post). Replaces the node's internal error."
   },
-  "errorPinKeyLost": "The PIN can no longer open this wallet. Tap Forgot PIN and restore it from the recovery phrase, plus the passphrase if one was set. The coins stay on the chain.",
+  "errorPinKeyLost": "This wallet now opens with its recovery phrase. Tap Forgot PIN and restore it, with the passphrase if one was set.",
   "@errorPinKeyLost": {
     "description": "Unlock error when the Android Keystore lost the key that seals the PIN key. Forgot PIN must match the pinForgot button text."
   },
@@ -22367,10 +22252,6 @@
   "@passphraseUsePassphraseInstead": {
     "description": "Small link on the unlock screen that swaps the PIN field for the passphrase field. Shown only to wallets that ever had a passphrase."
   },
-  "invoicePassphraseReason": "Enter the passphrase to pay this invoice.",
-  "@invoicePassphraseReason": {
-    "description": "invoicePinReason for a wallet that opens with a passphrase instead of the PIN."
-  },
   "restoreReplacePassphraseReason": "Enter the passphrase to replace this wallet. The restored wallet keeps the same passphrase.",
   "@restoreReplacePassphraseReason": {
     "description": "restoreReplacePinReason for a wallet that opens with a passphrase instead of the PIN."
@@ -22396,16 +22277,6 @@
   "settingsDeletePassphraseReason": "Enter the passphrase to delete this wallet.",
   "@settingsDeletePassphraseReason": {
     "description": "settingsDeletePinReason for a wallet that opens with a passphrase instead of the PIN."
-  },
-  "sendPassphraseReason": "Enter the passphrase to send {amount}.",
-  "@sendPassphraseReason": {
-    "description": "sendPinReason for a wallet that opens with a passphrase instead of the PIN.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "12.5"
-      }
-    }
   },
   "sendFilePassphraseReason": "Enter the passphrase to make a payment file for {amount}.",
   "@sendFilePassphraseReason": {
@@ -22599,27 +22470,6 @@
   "@payOpen": {
     "description": "Level 1 Receive: opens the arriving payment's details."
   },
-  "payNewToday": "New today",
-  "@payNewToday": {
-    "description": "Level 1 Receive: badge on the address after the Epicbox server moved."
-  },
-  "payNewAddress": "New address",
-  "@payNewAddress": {
-    "description": "Level 1 Receive: address label after the Epicbox server moved."
-  },
-  "payServerLine": "Epicbox server: {name}.",
-  "@payServerLine": {
-    "description": "Level 1 Receive: the server now in use.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "payOldAddressLine": "Anyone with the old address needs the new one.",
-  "@payOldAddressLine": {
-    "description": "Level 1 Receive: after the server moved; does not promise the old address still works."
-  },
   "payStarted": "Started",
   "@payStarted": {
     "description": "Level 1 payment details: when the payment started."
@@ -22659,54 +22509,6 @@
   "statusBoxNotReachable": "Not reachable · keeps trying",
   "@statusBoxNotReachable": {
     "description": "Epicbox sheet state: the Epicbox server does not answer; the wallet keeps retrying."
-  },
-  "statusOfferReady": "{name} is ready",
-  "@statusOfferReady": {
-    "description": "Epicbox sheet: another Epicbox server, by name, answers and can take over.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "statusOfferBody": "Switching gives this wallet a new address on {name}. Anyone with the old address needs the new one.",
-  "@statusOfferBody": {
-    "description": "Epicbox sheet: what switching servers does. Never promise that payments to the old address still arrive.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "statusSwitchTo": "Switch to {name}",
-  "@statusSwitchTo": {
-    "description": "Button: move the wallet to the named Epicbox server.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "statusKeepWaiting": "Keep waiting",
-  "@statusKeepWaiting": {
-    "description": "Button: stay on the current Epicbox server for now."
-  },
-  "statusRelayDownTitle": "The Epicbox server is not reachable.",
-  "@statusRelayDownTitle": {
-    "description": "Compact warning notice title: the wallet's Epicbox server does not answer (after the connection grace). statusRelayDownShort follows."
-  },
-  "statusRelayDownShort": "{name} can take over; this wallet’s address changes with it.",
-  "@statusRelayDownShort": {
-    "description": "Line under statusRelayDownTitle: {name} is another Epicbox server ready to take over; moving to it changes the wallet's address. A Switch button follows.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "statusSwitch": "Switch",
-  "@statusSwitch": {
-    "description": "Button on the Epicbox notice: move the wallet to the server the notice names."
   },
   "statusSwitchedNotice": "Now on {name}. The new address is ready.",
   "@statusSwitchedNotice": {
@@ -22824,10 +22626,6 @@
   "deskStatusRecheckHint": "If an amount looks wrong, the wallet reads the chain again.",
   "@deskStatusRecheckHint": {
     "description": "Desktop Settings › This wallet at the Shallow level: info text of the Recheck balance row, whose Open button opens the Recheck balance page."
-  },
-  "statusSwitchServer": "Switch server",
-  "@statusSwitchServer": {
-    "description": "Level-1 Network and Epicbox status sheets: button that opens the other servers of the list; one tap moves to the picked one."
   },
   "deskLastSessionFroze": "The app stopped responding last time. Send the log?",
   "@deskLastSessionFroze": {
@@ -23520,7 +23318,7 @@
       }
     }
   },
-  "helpPairRouteP2": "Paired payments still run over Epicbox. Pairing suggests an Epicbox server; the wallet accepts it only if it is already in the server list, and asks otherwise. To the server, a paired payment is an encrypted message like any other.",
+  "helpPairRouteP2": "Paired payments go through mailboxes. Pairing suggests a server; the wallet accepts it only if it is already in the server list, and asks otherwise. To the server, a paired payment is an encrypted message like any other.",
   "@helpPairRouteP2": {
     "description": "Topic 2. Paired payments still run over Epicbox: server suggestion and acceptance."
   },
@@ -24021,7 +23819,7 @@
   "@deskSetSynAutolock": {
     "description": "Settings search: other words that find the “Auto-lock” row, comma-separated, lower case. Use words people type in this language (English ones that are used as they are may stay). Not shown."
   },
-  "deskSetRowEpicboxHint": "Pay and get paid through an Epicbox server. Most payments go this way. All wallets.",
+  "deskSetRowEpicboxHint": "Pay and get paid with legacy Epicbox addresses, through an Epicbox server.",
   "@deskSetRowEpicboxHint": {
     "description": "Settings row “Epicbox”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
   },
@@ -25018,15 +24816,15 @@
   "@netModesNo": {
     "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout value of Leaves the device, shown in capitals."
   },
-  "netModesDescStandard": "Connects directly to the node, Epicbox and the services you use. With Tor on, payments go through Tor.",
+  "netModesDescStandard": "Connects directly to the node, mailboxes, Epicbox and the services you use. With Tor on, payments go through Tor.",
   "@netModesDescStandard": {
     "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): the Normal mode in one or two sentences (builds with Tor)."
   },
-  "netModesDescNodeOnly": "Only the node in use connects, over Tor while Tor is on. Epicbox, Link, linked devices, price and update checks are off.",
+  "netModesDescNodeOnly": "Only the node in use connects, over Tor while Tor is on. Mailboxes, Epicbox, Link, linked devices, price and update checks are off.",
   "@netModesDescNodeOnly": {
     "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): the Node only mode in one or two sentences."
   },
-  "netModesDescNodeOnlyNoTor": "Only the node in use connects. Epicbox, Link, linked devices, price and update checks are off.",
+  "netModesDescNodeOnlyNoTor": "Only the node in use connects. Mailboxes, Epicbox, Link, linked devices, price and update checks are off.",
   "@netModesDescNodeOnlyNoTor": {
     "description": "The network-modes picture and the ⓘ of Connection mode in the build without Tor: the Node only mode (no Tor)."
   },
@@ -26342,7 +26140,7 @@
   "@phoneSettingsNoMatch": {
     "description": "Title of the empty state when a Settings search finds nothing."
   },
-  "phoneSettingsPhraseLine": "The only way to get this wallet back",
+  "phoneSettingsPhraseLine": "Opens this wallet on any device",
   "@phoneSettingsPhraseLine": {
     "description": "Line under the recovery phrase row in This wallet."
   },
@@ -26428,7 +26226,7 @@
   "@phoneSettingsSecurityHelp1": {
     "description": "Help sheet of Security, first paragraph."
   },
-  "phoneSettingsSecurityHelp2": "The recovery phrase is the only way to get the wallet back on another device.",
+  "phoneSettingsSecurityHelp2": "The recovery phrase opens the wallet on another device.",
   "@phoneSettingsSecurityHelp2": {
     "description": "Help sheet of Security, second paragraph."
   },
@@ -26460,7 +26258,7 @@
   "@phoneSettingsPaymentsHelp1": {
     "description": "Help sheet of Payments, first paragraph."
   },
-  "phoneSettingsPaymentsHelp2": "Epicbox needs both devices online. In person and With a file work without a server.",
+  "phoneSettingsPaymentsHelp2": "The Epicbox server holds a payment until the recipient’s wallet comes online. In person and With a file work without a server.",
   "@phoneSettingsPaymentsHelp2": {
     "description": "Help sheet of Payments, second paragraph."
   },
@@ -27100,13 +26898,9 @@
   "@phonePinBiometricsBody": {
     "description": "Text of the biometrics offer sheet after choosing a PIN."
   },
-  "phoneUnlockResetBody": "The PIN cannot be recovered. You can delete this wallet from this device and restore it from its recovery phrase. Without the phrase, its coins are lost for good.",
+  "phoneUnlockResetBody": "Delete this wallet from this device, then restore it from its recovery phrase.",
   "@phoneUnlockResetBody": {
     "description": "Body of the Forgot PIN sheet on the unlock screen."
-  },
-  "phoneWelcomeBody": "No sign-up. The keys stay on this device.",
-  "@phoneWelcomeBody": {
-    "description": "Text under the Welcome title on the first screen."
   },
   "phoneWelcomeTorLine": "Connect through Tor from the first second",
   "@phoneWelcomeTorLine": {
@@ -27120,7 +26914,7 @@
   "@phoneStartPinHelpUnlock": {
     "description": "First line of the PIN help sheet."
   },
-  "phoneStartPinHelpLost": "The PIN cannot be recovered. Keep the recovery phrase safe: with it you can restore the wallet and choose a new PIN.",
+  "phoneStartPinHelpLost": "With the recovery phrase you can restore the wallet and choose a new PIN.",
   "@phoneStartPinHelpLost": {
     "description": "Second line of the PIN help sheet."
   },
@@ -27791,12 +27585,8 @@
     "description": "Second part of the line under the method of a payment: the other wallet must be open."
   },
   "phoneTourOffer": "Want a quick tour of the wallet?",
-  "phoneTourOfferShow": "Start tour",
   "@phoneTourOffer": {
     "description": "Toast shown once after the first unlock: offers the wallet tour. Short question."
-  },
-  "@phoneTourOfferShow": {
-    "description": "Button on the tour offer toast: starts the tour. One or two words."
   },
   "phoneQrDoneScanned": "The recipient scanned this code",
   "@phoneQrDoneScanned": {
@@ -27876,7 +27666,7 @@
   "@phoneSettingsFailover": {
     "description": "Switch in Network & privacy: use another node when the chosen one stops answering."
   },
-  "phoneSettingsModeNormalLine": "Connects directly to the node, Epicbox and other services",
+  "phoneSettingsModeNormalLine": "Connects directly to the node, mailboxes, Epicbox and other services",
   "@phoneSettingsModeNormalLine": {
     "description": "Line under the Normal connection mode."
   },
@@ -27884,7 +27674,7 @@
   "@phoneSettingsModeTorLine": {
     "description": "Line under the Tor only connection mode."
   },
-  "phoneSettingsModeNodeLine": "Only the node connects. Epicbox, links and price checks are off.",
+  "phoneSettingsModeNodeLine": "Only the node connects. Mailboxes, Epicbox, links and price checks are off.",
   "@phoneSettingsModeNodeLine": {
     "description": "Line under the Node only connection mode."
   },
@@ -27930,20 +27720,6 @@
   "phoneSendRouteEpicbox": "Epicbox address",
   "@phoneSendRouteEpicbox": {
     "description": "Title of the method row under an Epicbox address on the Send page."
-  },
-  "phoneSendPinReason": "To send {amount} to {name}",
-  "@phoneSendPinReason": {
-    "description": "The PIN sheet's line before a send; {amount} is the exact amount, {name} the person paid.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "12.5 EPIC"
-      },
-      "name": {
-        "type": "String",
-        "example": "Tom"
-      }
-    }
   },
   "phoneSendNoteLabel": "Note",
   "@phoneSendNoteLabel": {
@@ -28289,14 +28065,6 @@
         "example": "Wallet A7F3xy"
       }
     }
-  },
-  "phoneBackupReminderText": "The recovery phrase is not backed up. Without it, a lost device means a lost wallet.",
-  "phoneBackupReminderAction": "Back up now",
-  "@phoneBackupReminderText": {
-    "description": "Home slot card while the recovery phrase is not backed up: what is at risk, in two short sentences. Shown beside a shield icon, two lines at most."
-  },
-  "@phoneBackupReminderAction": {
-    "description": "Gold link under the text of the recovery phrase reminder card on Home: opens the back-up. Two or three words."
   },
   "phoneBalanceAvailableNow": "Available now",
   "@phoneBalanceAvailableNow": {
@@ -28992,7 +28760,7 @@
   "@deskMbHelp1": {
     "description": "Mailboxes help, paragraph 1."
   },
-  "deskMbHelp2": "The wallet reads every mailbox in the list. Two wallets need one mailbox in common to reach each other.",
+  "deskMbHelp2": "The wallet picks from this list by itself. Two wallets need one mailbox in common to reach each other.",
   "@deskMbHelp2": {
     "description": "Mailboxes help, paragraph 2."
   },
@@ -29100,14 +28868,11 @@
       }
     }
   },
-  "deskMbCount": "{n} of {limit} mailboxes",
+  "deskMbCount": "{n, plural, =1{1 mailbox} other{{n} mailboxes}}",
   "@deskMbCount": {
-    "description": "Foot line of the Mailboxes list, phone sheet and desktop Settings: how many mailboxes the list holds, of the most it may hold. {limit} is that maximum (16), so the noun follows it.",
+    "description": "Foot line of the Mailboxes list, phone sheet and desktop Settings: how many mailboxes the list shows.",
     "placeholders": {
       "n": {
-        "type": "int"
-      },
-      "limit": {
         "type": "int"
       }
     }
@@ -29477,11 +29242,11 @@
   "@phoneSettingsPayOffTitlePassphrase": {
     "description": "The same title when the wallet uses a passphrase."
   },
-  "phoneSettingsPayOffBody": "Anyone holding this device while the wallet is unlocked can send your EPIC. Unlocking still asks for the PIN.",
+  "phoneSettingsPayOffBody": "Payments go out without the PIN. Unlocking still asks for it.",
   "@phoneSettingsPayOffBody": {
     "description": "Body of the warning when the Ask for PIN on payments switch is turned off."
   },
-  "phoneSettingsPayOffBodyPassphrase": "Anyone holding this device while the wallet is unlocked can send your EPIC. Unlocking still asks for the passphrase.",
+  "phoneSettingsPayOffBodyPassphrase": "Payments go out without the passphrase. Unlocking still asks for it.",
   "@phoneSettingsPayOffBodyPassphrase": {
     "description": "The same body when the wallet uses a passphrase."
   },
@@ -29611,13 +29376,13 @@
   "@phoneLinkSetupPinNote": {
     "description": "Note under the PIN dots when choosing a PIN while linking to another device at first setup."
   },
-  "sendWaitNotificationTitle": "Waiting for payment answer",
+  "sendWaitNotificationTitle": "Finishing a payment",
   "@sendWaitNotificationTitle": {
-    "description": "Android notification title while the app stays running in the background after an Epicbox send, until the recipient's wallet answers and the payment is finished."
+    "description": "Android notification title while the app stays running in the background after an Epicbox send, until the recipient's wallet answers and the payment is finished. Android shows a notification for as long as an app works in the background, so the words say what the wallet is doing there, not that a payment was sent."
   },
-  "sendWaitNotificationText": "Your payment finishes when the recipient's wallet answers.",
+  "sendWaitNotificationText": "Waiting for the recipient's wallet to answer.",
   "@sendWaitNotificationText": {
-    "description": "Body of the sendWaitNotificationTitle notification."
+    "description": "Body of the sendWaitNotificationTitle notification: the wallet is the subject. The closed notification shows about 40 characters, so the reason comes first. The hold is capped at the send-wait deadline, so the text makes no promise about how long it lasts."
   },
   "sendWaitNotificationChannel": "Waiting for payments",
   "@sendWaitNotificationChannel": {
@@ -29633,7 +29398,7 @@
   },
   "holdNotificationStop": "Stop",
   "@holdNotificationStop": {
-    "description": "Button on the background notification (waiting for a payment or a payment answer) that ends it and lets the app stop running in the background."
+    "description": "Button on the background notification (waiting for a payment or finishing one) that ends it and lets the app stop running in the background."
   },
   "sendWaitingKeepOpen": "Waiting for the recipient's wallet. Keep the app open until it confirms.",
   "@sendWaitingKeepOpen": {
@@ -29988,5 +29753,386 @@
   "deskCoCoinsBackAtExpiry": "If you do not recover them, the coins come back to the balance when the payment expires.",
   "@deskCoCoinsBackAtExpiry": {
     "description": "One line on the refused in-person checkout, under the shop's reason, next to the Recover coins button (txDetailsRecoverCoins): the coins of the refused payment return by themselves when it expires."
+  },
+  "firstPaymentReceived": "Payment received",
+  "paymentSent": "Payment sent",
+  "paymentAmountTo": "{amount} to {name}",
+  "@paymentAmountTo": {
+    "description": "amount: \"5 EPIC\" under \"Approve payment\", or just \"EPIC\" under the figure of \"Payment sent\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentApproveTitle": "Approve payment",
+  "settingsPaymentAnimations": "Payment animations",
+  "settingsPaymentSound": "Sound",
+  "settingsPaymentHaptics": "Haptics",
+  "@firstPaymentReceived": {
+    "description": "Headline of the full-screen moment when the wallet's first payment arrives; the amount stands under it. Also read out by screen readers."
+  },
+  "screenLockTitle": "Confirm it’s you",
+  "@screenLockTitle": {
+    "description": "Title of the system's screen lock check (Android)."
+  },
+  "screenLockFailed": "The screen lock did not answer. Try again.",
+  "@screenLockFailed": {
+    "description": "Notice: the phone's screen lock check could not run."
+  },
+  "screenLockShowPhrase": "Show the recovery phrase",
+  "@screenLockShowPhrase": {
+    "description": "What the system's screen lock check is for."
+  },
+  "screenLockDelete": "Delete this wallet",
+  "@screenLockDelete": {
+    "description": "What the system's screen lock check is for."
+  },
+  "setPinTitle": "Set a PIN",
+  "@setPinTitle": {
+    "description": "Title, row and button: the wallet has no PIN yet."
+  },
+  "setPinNewTitle": "New PIN",
+  "@setPinNewTitle": {
+    "description": "Title: a new PIN in place of a forgotten one."
+  },
+  "setPinHint": "Six digits to open your wallet and approve payments on this phone.",
+  "@setPinHint": {
+    "description": "Under \"Set a PIN\"."
+  },
+  "setPinBiometrics": "Use biometrics next time",
+  "@setPinBiometrics": {
+    "description": "Offer after a PIN was set, where the kind of biometrics has no name."
+  },
+  "setPinBiometricsNamed": "Use {name} next time",
+  "@setPinBiometricsNamed": {
+    "description": "Offer after a PIN was set; name is Face ID or Touch ID.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "unlockRestoreTitle": "Restore this wallet",
+  "@unlockRestoreTitle": {
+    "description": "Title: the wallet on this phone opens with its recovery phrase."
+  },
+  "unlockRestoreBody": "Enter the recovery phrase to open it on this phone.",
+  "@unlockRestoreBody": {
+    "description": "Under \"Restore this wallet\"."
+  },
+  "restorePhraseOther": "These words are from another wallet. Enter the recovery phrase of the wallet on this phone.",
+  "@restorePhraseOther": {
+    "description": "Error: the typed recovery phrase belongs to another wallet than the one on this phone."
+  },
+  "welcomeName": "Epic Wallet",
+  "@welcomeName": {
+    "description": "Title of the first screen: the app's kind. Not translated."
+  },
+  "welcomeLine": "Private digital cash.",
+  "@welcomeLine": {
+    "description": "Under the title of the first screen."
+  },
+  "welcomeCreate": "Create my wallet",
+  "@welcomeCreate": {
+    "description": "The first screen's button; makes the wallet at once."
+  },
+  "welcomeCreating": "Creating your wallet",
+  "@welcomeCreating": {
+    "description": "While the wallet is made."
+  },
+  "firstReceiveTitle": "Your wallet is ready",
+  "@firstReceiveTitle": {
+    "description": "First receive page, right after the wallet was made."
+  },
+  "firstReceiveBody": "Let’s receive your first payment.",
+  "@firstReceiveBody": {
+    "description": "First receive page, under the title."
+  },
+  "firstReceiveHint": "Ask the sender to scan this code.",
+  "@firstReceiveHint": {
+    "description": "First receive page, under the QR code."
+  },
+  "firstReceiveWaiting": "Waiting for the payment",
+  "@firstReceiveWaiting": {
+    "description": "First receive page: nothing has arrived yet."
+  },
+  "firstReceiveComing": "Payment coming in",
+  "@firstReceiveComing": {
+    "description": "First receive page: a payment is being received."
+  },
+  "firstReceiveGo": "Go to wallet",
+  "@firstReceiveGo": {
+    "description": "First receive page: leave it for Home."
+  },
+  "homeReceivedConfirming": "Received. Confirming {count} of {target}.",
+  "@homeReceivedConfirming": {
+    "description": "Under Home's balance while it includes coins that are confirming.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "setupTitle": "Finish setting up",
+  "@setupTitle": {
+    "description": "Home card and sheet: what is left to set up, the recovery phrase and the PIN."
+  },
+  "setupProgress": "Finish setting up, {done} of {total}",
+  "@setupProgress": {
+    "description": "Home card: how many of the steps are done.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "setupPhrase": "Save your recovery phrase",
+  "@setupPhrase": {
+    "description": "Row in Finish setting up."
+  },
+  "setupPhraseLine": "24 words that open your wallet on any phone.",
+  "@setupPhraseLine": {
+    "description": "Under \"Save your recovery phrase\"."
+  },
+  "deskMbNotEpicmail": "This server does not run Epicmail.",
+  "@deskMbNotEpicmail": {
+    "description": "Refusal under the mailbox field: the typed server runs no Epicmail, so it is no mailbox."
+  },
+  "deskMbNoMatch": "No mailbox matches.",
+  "@deskMbNoMatch": {
+    "description": "Stands in for the mailbox rows when the typed filter matches none."
+  },
+  "deskSlMovesAll": "All wallets on this computer will use {server}.",
+  "@deskSlMovesAll": {
+    "description": "Question before the Epicbox server changes while other wallets are on this computer (the server is shared); buttons deskOnbImportRelayApp and deskOnbImportRelayKeep.",
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInTitle": "Sign in to this site?",
+  "@deskSignInTitle": {
+    "description": "Title of the sheet or dialog that asks to approve a website's sign-in request."
+  },
+  "deskSignInAsks": "Asks to sign in",
+  "@deskSignInAsks": {
+    "description": "Under the site's name in the sign-in sheet: what the site asks for."
+  },
+  "deskSignInSameAccount": "Same account as {primary}",
+  "@deskSignInSameAccount": {
+    "description": "Under the site's name when the site shares its account with another site. {primary} is that site's name, e.g. epicdex.example.",
+    "placeholders": {
+      "primary": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInLead": "The site receives the site key below. It does not see the balance or any payment.",
+  "@deskSignInLead": {
+    "description": "Sign-in sheet: what the site gets when the user signs in."
+  },
+  "deskSignInSiteKey": "Site key",
+  "@deskSignInSiteKey": {
+    "description": "Label of the row with the key a site sees for this wallet (shown shortened)."
+  },
+  "deskSignInKeyThisSite": "Made for this site only",
+  "@deskSignInKeyThisSite": {
+    "description": "Under the Site key row: the key is used for this one site."
+  },
+  "deskSignInKeyFor": "Made for {primary}",
+  "@deskSignInKeyFor": {
+    "description": "Under the Site key row when the site shares the account of another site. {primary} is that site's name.",
+    "placeholders": {
+      "primary": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInFromQr": "Check that the site open in the browser is {site}.",
+  "@deskSignInFromQr": {
+    "description": "Sign-in sheet, shown when the request came from a scanned QR code. {site} is the site's name. One short neutral line, no warning words.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInLocalDev": "Local test site",
+  "@deskSignInLocalDev": {
+    "description": "Small note in the sign-in sheet when the site runs on this computer for testing."
+  },
+  "deskSignInChecking": "Checking the request…",
+  "@deskSignInChecking": {
+    "description": "Sign-in sheet while the request is checked."
+  },
+  "deskSignInAction": "Sign in",
+  "@deskSignInAction": {
+    "description": "Button that approves the sign-in."
+  },
+  "deskSignInSending": "Signing in…",
+  "@deskSignInSending": {
+    "description": "Sign-in sheet while the answer is sent to the site."
+  },
+  "deskSignInTryAgain": "Try again",
+  "@deskSignInTryAgain": {
+    "description": "Button under a sign-in that failed: checks the request again."
+  },
+  "deskSignInDone": "Signed in",
+  "@deskSignInDone": {
+    "description": "Title of the short message after a sign-in; the site's name follows on its own line."
+  },
+  "deskSignInDoneAt": "Signed in to {site}",
+  "@deskSignInDoneAt": {
+    "description": "Short message after a sign-in. {site} is the site's name.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInBrowserFailed": "The browser did not open. Start again on the site.",
+  "@deskSignInBrowserFailed": {
+    "description": "Sign-in sheet when the answer goes back through the browser and the browser could not be opened."
+  },
+  "deskSignInUnavailable": "Sign-in is not available in this wallet.",
+  "@deskSignInUnavailable": {
+    "description": "Sign-in sheet when the open wallet cannot sign in to sites."
+  },
+  "deskSignInErrBadLink": "This sign-in link is not valid.",
+  "@deskSignInErrBadLink": {
+    "description": "Error: the sign-in link or code could not be read."
+  },
+  "deskSignInErrExpired": "This sign-in request has expired. Start again on the site.",
+  "@deskSignInErrExpired": {
+    "description": "Error: the sign-in request is too old."
+  },
+  "deskSignInErrWrongNetwork": "This sign-in request is for another network.",
+  "@deskSignInErrWrongNetwork": {
+    "description": "Error: the sign-in request is for another Epic Cash network than the open wallet's. Do not name a network."
+  },
+  "deskSignInErrNotRelated": "{site} is not linked to {primary}. Nothing was sent.",
+  "@deskSignInErrNotRelated": {
+    "description": "Error: the site asked for the account of another site, and that site does not list it. {site} and {primary} are site names.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      },
+      "primary": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInErrNotRelatedPlain": "The site is not linked to the account it asks for. Nothing was sent.",
+  "@deskSignInErrNotRelatedPlain": {
+    "description": "Error: as deskSignInErrNotRelated, when the site names are not known."
+  },
+  "deskSignInErrRelatedDown": "{site} could not be checked with {primary}. Try again.",
+  "@deskSignInErrRelatedDown": {
+    "description": "Error: the wallet could not ask the other site whether the two share an account. {site} and {primary} are site names.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      },
+      "primary": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInErrRelatedDownPlain": "The site could not be checked. Try again.",
+  "@deskSignInErrRelatedDownPlain": {
+    "description": "Error: as deskSignInErrRelatedDown, when the site names are not known."
+  },
+  "deskSignInErrRefused": "The site did not accept the sign-in. Start again on the site.",
+  "@deskSignInErrRefused": {
+    "description": "Error: the site answered the sign-in with a refusal."
+  },
+  "deskSignInErrUnreachable": "The site did not answer. Check the connection and try again.",
+  "@deskSignInErrUnreachable": {
+    "description": "Error: the site could not be reached."
+  },
+  "deskSignInSites": "Sites",
+  "@deskSignInSites": {
+    "description": "Settings > Security: the row, page and dialog that list the websites this wallet signed in to."
+  },
+  "deskSignInSitesLead": "Sites this wallet has signed in to.",
+  "@deskSignInSitesLead": {
+    "description": "Under the Sites title."
+  },
+  "deskSignInSitesEmpty": "No sites yet. A site shows here after the first sign-in.",
+  "@deskSignInSitesEmpty": {
+    "description": "Sites list with nothing in it."
+  },
+  "deskSignInSignedToday": "Signed in today",
+  "@deskSignInSignedToday": {
+    "description": "Under a site in the Sites list: the last sign-in was today."
+  },
+  "deskSignInSignedOn": "Signed in on {date}",
+  "@deskSignInSignedOn": {
+    "description": "Under a site in the Sites list. {date} is the day of the last sign-in, e.g. 12 Nov.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInFirst": "First sign-in",
+  "@deskSignInFirst": {
+    "description": "Label of the row with the time of the first sign-in to a site."
+  },
+  "deskSignInLast": "Last sign-in",
+  "@deskSignInLast": {
+    "description": "Label of the row with the time of the latest sign-in to a site."
+  },
+  "deskSignInRemove": "Remove site",
+  "@deskSignInRemove": {
+    "description": "Button that takes a site off the Sites list."
+  },
+  "deskSignInRemoveShort": "Remove",
+  "@deskSignInRemoveShort": {
+    "description": "Short button on a row of the Sites dialog: takes the site off the list."
+  },
+  "deskSignInRemoveNote": "Removing a site takes it off this list only. The site keeps its own record and asks again at the next sign-in.",
+  "@deskSignInRemoveNote": {
+    "description": "Note in the Sites list and a site's details about what Remove site does."
+  },
+  "deskSignInRemoved": "Removed",
+  "@deskSignInRemoved": {
+    "description": "Title of the short message after a site was removed; the site's name follows on its own line."
+  },
+  "deskSignInRemovedSite": "Removed {site}",
+  "@deskSignInRemovedSite": {
+    "description": "Short message after a site was removed. {site} is the site's name.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSignInSitesHelpKey": "Each site gets its own site key. Two sites cannot tell from their keys that they belong to the same wallet.",
+  "@deskSignInSitesHelpKey": {
+    "description": "Help text of the Sites page."
+  },
+  "deskSignInSitesView": "View",
+  "@deskSignInSitesView": {
+    "description": "Desktop Settings > Security: button on the Sites row that opens the list."
+  },
+  "deskSignInSitesSynonyms": "sign in, login, log in, website, site key",
+  "@deskSignInSitesSynonyms": {
+    "description": "Search words for the Sites setting, comma separated, lower case."
+  },
+  "deskSignInBrowserOff": "This site takes the sign-in through the browser. The browser is off in this network mode.",
+  "@deskSignInBrowserOff": {
+    "description": "Sign-in sheet when the site takes the answer through the browser and the network mode (Tor only) keeps the browser off. Nothing is signed."
   }
 }

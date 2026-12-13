@@ -79,7 +79,7 @@
   "deskSetRowAutolockHint": "Blokuje, gdy nie ma naciśnięć klawiszy ani ruchu myszy. Wszystkie portfele.",
   "deskSetSynAutolock": "blokada, czas, bezczynność, nieaktywność, blokada ekranu",
   "deskSetSynPayPassword": "pin, hasło, potwierdź, wyślij, zapłać, zatwierdź, bez hasła",
-  "deskSetRowEpicboxHint": "Płać i odbieraj płatności przez serwer Epicbox. Tędy idzie większość płatności. Wszystkie portfele.",
+  "deskSetRowEpicboxHint": "Płać i odbieraj płatności starymi adresami Epicbox, przez serwer Epicbox.",
   "deskSetSynEpicbox": "relay, serwer, adres, odbiór, wysyłka, metoda",
   "deskSetSynEpicboxRecv": "nasłuch, przychodzące, odbiór",
   "deskSetRowEpicboxServerHint": "Część adresu tego portfela.",

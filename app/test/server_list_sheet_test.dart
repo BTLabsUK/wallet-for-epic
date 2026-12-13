@@ -167,6 +167,23 @@ ServerIcon _icon(String hash) => ServerIcon(
 
 Uint8List _png(String hash) => File('test/fixtures/icons/$hash-128.png').readAsBytesSync();
 
+/// The settings, with the keys written to them.
+class _Written extends HostSettingsNotifier {
+  _Written(this.start);
+
+  final HostSettings start;
+  final Set<String> keys = {};
+
+  @override
+  HostSettings build() => start;
+
+  @override
+  Future<void> setAll(Map<String, Object> values) async {
+    keys.addAll(values.keys);
+    state = state.withValues(values);
+  }
+}
+
 /// Everything a pump needs; the sheet reads these providers.
 class _Env {
   _Env({
@@ -192,7 +209,7 @@ class _Env {
 
   /// How often the app was restarted (no wallet open) and the live switches asked.
   int saved = 0;
-  final List<({String nodeUrl, String relay})> live = [];
+  final List<({String? nodeUrl, String? relay})> live = [];
 
   /// Whether the fake live switch answers that the open wallet moved.
   bool liveAnswer = false;
@@ -230,10 +247,10 @@ class _Env {
 
   Future<bool> _liveSwitch(
     WidgetRef ref, {
-    required String nodeUrl,
-    required EpicboxRelay relay,
+    String? nodeUrl,
+    EpicboxRelay? relay,
   }) async {
-    live.add((nodeUrl: nodeUrl, relay: relay.label));
+    live.add((nodeUrl: nodeUrl, relay: relay?.label));
     await hold?.future;
     if (liveError != null) throw liveError!;
     if (liveAnswer) return true;
@@ -399,7 +416,7 @@ void main() {
       expect(_confirm(), findsOneWidget);
       expect(find.text('Switch to box.net.invalid?'), findsOneWidget);
       expect(
-        find.descendant(of: _confirm(), matching: find.text('Switching gives you a new Epicbox address.')),
+        find.descendant(of: _confirm(), matching: find.text('Switching changes the Legacy Epicbox address.')),
         findsOneWidget,
       );
       expect(find.byKey(serverListCancelKey), findsOneWidget);
@@ -433,11 +450,11 @@ void main() {
     testWidgets('node: a tap switches at once with no confirm; the foot says so', (tester) async {
       final env = _Env()..liveAnswer = true;
       await _pump(tester, ServerKind.node, env);
-      expect(find.text('Switching gives you a new Epicbox address.'), findsNothing);
+      expect(find.text('Switching changes the Legacy Epicbox address.'), findsNothing);
       await tester.tap(_row(_epicnet));
       await tester.pumpAndSettle();
       expect(_confirm(), findsNothing);
-      expect(env.live.single, (nodeUrl: _epicnet, relay: _stack));
+      expect(env.live.single, (nodeUrl: _epicnet, relay: null));
       expect(_notice(tester), 'Switched to node.net.invalid:3413');
       expect(_fieldText(tester), '');
       await _timers(tester);
@@ -628,6 +645,27 @@ void main() {
       await _timers(tester);
     });
 
+    test('a node pick writes only node.servers, also with no Epicbox server set', () async {
+      for (final boxes in [
+        ['box.one.invalid', 'box.two.invalid'],
+        <String>[],
+      ]) {
+        final written = _Written(
+          hostSettings.withValues({
+            'node.servers': ['https://n1.invalid', 'https://n2.invalid'],
+            'epicbox.servers': boxes,
+          }),
+        );
+        final c = ProviderContainer(
+          overrides: [hostSettingsProvider.overrideWith(() => written), secretStoreProvider.overrideWithValue(MemorySecretStore())],
+        );
+        await c.read(networkChoiceProvider.notifier).save(mainnetPreset, 'https://n2.invalid');
+        expect(written.keys, {'node.servers'});
+        expect(c.read(hostSettingsProvider).nodeUse, 'https://n2.invalid');
+        c.dispose();
+      }
+    });
+
     testWidgets('with a wallet open the switch is live: the sheet is not restarted', (
       tester,
     ) async {
@@ -637,7 +675,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(_confirmSwitch());
       await tester.pumpAndSettle();
-      expect(env.live.single, (nodeUrl: _btlabs, relay: 'box.net.invalid'));
+      expect(env.live.single, (nodeUrl: null, relay: 'box.net.invalid'));
       expect(env.saved, 0);
       // An Epicbox switch gives the new-address notice, not the foot line.
       expect(_foot('Switched to box.net.invalid'), findsNothing);

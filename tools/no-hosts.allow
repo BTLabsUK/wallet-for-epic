@@ -135,6 +135,10 @@ lepic/crates/lepic-cli/src/qr.rs	epicbox\.epiccash\.com
 lepic/crates/lepic-transport/src/epicbox_link.rs	epicbox\.epiccash\.com
 lepic/crates/lepic-wallet/src/legacy_history/import.rs	epicbox\.epiccash\.com
 
+# LEPIC's sign-in unit tests: an origin with a long hyphenated label and a two-letter one, read
+# by the origin and related-file rules. Test input, never dialled.
+lepic/crates/lepic-wallet/src/sign_in.rs	https://fjcnn-syaaa-aaaao-bbvrq-cai\.icp0\.io|"https://a\.b"
+
 # The pair-request string's metadata names Epicbox's default host as an example of the value
 # (words for translators, never dialled).
 app/lib/l10n/app_*	e\.g\. epicbox\.epiccash\.com

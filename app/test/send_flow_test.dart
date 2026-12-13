@@ -286,7 +286,7 @@ void main() {
       expect(_steps(tester, KitStepState.now), [_l.phoneProgWaitingAnswer]);
       // The network step shows once the payment is on the network.
       expect(_steps(tester, KitStepState.later), [_l.txStepConfirmed]);
-      await _tap(tester, find.text(_l.commonDone));
+      await _tap(tester, find.text(_l.commonClose));
       expect(h.done, 1);
     });
 

@@ -8,6 +8,7 @@ import '../../desk_l10n.dart';
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../widgets/kit.dart';
 import '../onboarding/unlock_screen.dart' show rememberWho;
+import '../signin/sites_dialog.dart' show showDeskSignInSites;
 import 'dialogs.dart';
 import 'setting_ids.dart';
 import 'settings_frame.dart';
@@ -17,6 +18,7 @@ enum SecurityShot { autoLockOpen }
 
 /// The button that opens Recovery phrase from Security.
 const settingsPhraseOpenKey = ValueKey('settings-phrase-open');
+const settingsSitesOpenKey = ValueKey('settings-sites-open');
 
 /// Settings › Security, in the phone's order: the recovery phrase (its own page), auto-lock,
 /// the password and this computer's Remember. Delete wallet is under Wallet › Remove.
@@ -103,6 +105,22 @@ class _SettingsSecurityScreenState extends ConsumerState<SettingsSecurityScreen>
                   title: l.deskSetAcctRemembered,
                   hint: l.deskSetAcctRememberedHint(rememberWho(l)),
                   control: ERowControl(child: EButton(label: l.deskSetAcctForget, icon: EIcons.lock, size: EBtnSize.sm, onPressed: _forget)),
+                ),
+              // The sites this wallet has signed in to.
+              if (ref.watch(deskProvider.select((d) => d.account != null)))
+                ESetRow(
+                  anchor: SetId.sites,
+                  title: l.deskSignInSites,
+                  hint: l.deskSignInSitesLead,
+                  control: ERowControl(
+                    child: EButton(
+                      key: settingsSitesOpenKey,
+                      label: l.deskSignInSitesView,
+                      icon: EIcons.web,
+                      size: EBtnSize.sm,
+                      onPressed: () => showDeskSignInSites(context),
+                    ),
+                  ),
                 ),
             ],
           ),

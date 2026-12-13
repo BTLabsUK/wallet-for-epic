@@ -14,6 +14,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../amount.dart' show atomicPerEpic;
 import '../contacts.dart' show contactsProvider;
 import '../devices/device_providers.dart' show withDeviceHistory;
 import '../devices/phone_devices.dart' show phoneDevices;
@@ -26,13 +27,18 @@ import '../trust_ids.dart';
 import '../log.dart' show logWarn;
 import 'backup_screen.dart' show BackupScreen, backedUpProvider;
 import 'common.dart';
+import 'first_payment/first_payment.dart' show firstMomentProvider;
 import 'home_screen.dart' show paymentsNotInBackup, unbackedPayments, updateNoticeTag;
 import 'settings_history.dart' show exportHistoryBackup;
 import 'invoice_review_screen.dart';
 import 'invoices_screen.dart' show invoiceSenderName;
+import 'kit/kit_group.dart';
 import 'kit/kit_icons.dart';
+import 'kit/kit_row.dart';
+import 'kit/kit_sheet.dart';
 import 'kit/kit_slot_card.dart';
 import 'kit/kit_tokens.dart' show Kit;
+import 'set_pin.dart' show setFirstPin;
 import 'theme/tokens.dart';
 import '../updater.dart';
 
@@ -253,15 +259,20 @@ class HistoryBackupSlotItem extends HomeSlotItem {
   }
 }
 
-/// The recovery phrase reminder, as a card of the one notice system (notices.dart) drawn from
-/// the slot's own state: a shield in the warning colour, the words, a "Back up now" button that
-/// opens the back-up, and a × that hides it for [backupReminderEvery]. It stays in the slot
-/// until the phrase is written down.
-class BackupReminderSlotItem extends HomeSlotItem {
-  const BackupReminderSlotItem();
+/// "Finish setting up, 1 of 2": the recovery phrase to save and the PIN to set, as a card of the
+/// one notice system (notices.dart) drawn from the slot's own state. Continue lists both; the ×
+/// hides it for [setupReminderEvery]. See [_setupItem] for when it shows.
+class SetupSlotItem extends HomeSlotItem {
+  const SetupSlotItem({required this.phraseDone, required this.pinDone, required this.closable});
+
+  final bool phraseDone;
+  final bool pinDone;
+
+  /// False from [setupStaysFrom] on: the card stays until both are done.
+  final bool closable;
 
   @override
-  String get id => 'backup-reminder';
+  String get id => 'setup';
 
   @override
   bool get needsYou => false;
@@ -269,6 +280,7 @@ class BackupReminderSlotItem extends HomeSlotItem {
   @override
   Widget build(BuildContext context, WidgetRef ref, HomeSlotPage page) {
     final l = context.l10n;
+    final done = (phraseDone ? 1 : 0) + (pinDone ? 1 : 0);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: Kit.gutter),
       child: Column(
@@ -278,17 +290,68 @@ class BackupReminderSlotItem extends HomeSlotItem {
             // Not in the engine (the id is no notice's): the slot shows it from its own state.
             notice: Notice(
               -1,
-              l.phoneBackupReminderText,
-              level: NoticeLevel.warning,
+              l.setupProgress('$done', '2'),
+              level: NoticeLevel.info,
               icon: KitIcons.security,
               persistent: true,
-              action: NoticeAction(l.phoneBackupReminderAction, () => unawaited(openBackup(context, ref))),
+              action: NoticeAction(l.commonContinue, () => unawaited(_open(context, ref))),
             ),
             // It was there all along: a screen reader reads it in its place.
             live: false,
-            onClose: () => unawaited(ref.read(backupReminderHiddenProvider.notifier).hide()),
+            closable: closable,
+            onClose: () => unawaited(ref.read(setupHiddenProvider.notifier).hide()),
           ),
           KitPageDots(count: page.pages, index: page.page),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _open(BuildContext context, WidgetRef ref) async {
+    final step = await showKitSheet<_SetupStep>(
+      context: context,
+      builder: (_) => _SetupSheet(phraseDone: phraseDone, pinDone: pinDone),
+    );
+    if (!context.mounted) return;
+    switch (step) {
+      case _SetupStep.phrase:
+        await openBackup(context, ref);
+      case _SetupStep.pin:
+        await setFirstPin(context);
+      case null:
+        break;
+    }
+  }
+}
+
+enum _SetupStep { phrase, pin }
+
+class _SetupSheet extends StatelessWidget {
+  const _SetupSheet({required this.phraseDone, required this.pinDone});
+
+  final bool phraseDone;
+  final bool pinDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final t = context.tokens;
+    KitRow row(_SetupStep step, String title, {required bool done, String? line}) => KitRow(
+      size: KitRowSize.list,
+      title: title,
+      subtitle: line,
+      subtitleLines: 2,
+      chevron: !done,
+      trailing: done ? Icon(KitIcons.success, size: 20, color: t.ok, semanticLabel: l.commonDone) : null,
+      onTap: done ? null : () => Navigator.pop(context, step),
+    );
+    return KitSheet(
+      title: l.setupTitle,
+      child: KitGroup(
+        onSheet: true,
+        children: [
+          row(_SetupStep.phrase, l.setupPhrase, done: phraseDone, line: l.setupPhraseLine),
+          row(_SetupStep.pin, l.setPinTitle, done: pinDone),
         ],
       ),
     );
@@ -304,50 +367,94 @@ Future<void> openBackup(BuildContext context, WidgetRef ref) async {
   if (saved == true) notices.show(done, level: NoticeLevel.success);
 }
 
-/// The reminder comes back this long after the user closed it.
-const Duration backupReminderEvery = Duration(days: 1);
+/// The card comes back this long after the user closed it.
+const Duration setupReminderEvery = Duration(hours: 72);
 
-/// When the user closed the phrase reminder on [chain]'s wallet (milliseconds since the epoch).
-/// Stored beside the vault's entries for the chain (`wallet.<chain>.*`), so deleting the wallet
-/// forgets it too.
+/// A balance from which the card comes back at once when it was closed under it.
+final BigInt setupReturnsFrom = BigInt.from(500) * atomicPerEpic;
+
+/// A balance from which the card has no close button.
+final BigInt setupStaysFrom = BigInt.from(3000) * atomicPerEpic;
+
+/// When the user closed the card on [chain]'s wallet (milliseconds since the epoch). Stored
+/// beside the vault's entries for the chain (`wallet.<chain>.*`), so deleting the wallet forgets
+/// it too.
 String backupNoticeKey(Chain chain) => 'wallet.${chain.name}.backupNoticeAt';
 
-/// When the user last closed the phrase reminder, or null. Read again for each session.
-final backupReminderHiddenProvider = AsyncNotifierProvider<BackupReminderHidden, DateTime?>(BackupReminderHidden.new);
+/// Set when the card was last closed with [setupReturnsFrom] or more in the wallet.
+String setupClosedAtLimitKey(Chain chain) => 'wallet.${chain.name}.setupClosedAtLimit';
 
-class BackupReminderHidden extends AsyncNotifier<DateTime?> {
+/// When the user last closed the card and whether that was at the limit, or null. Read again for
+/// each session.
+final setupHiddenProvider = AsyncNotifierProvider<SetupHidden, ({DateTime at, bool atLimit})?>(SetupHidden.new);
+
+class SetupHidden extends AsyncNotifier<({DateTime at, bool atLimit})?> {
   @override
-  Future<DateTime?> build() async {
+  Future<({DateTime at, bool atLimit})?> build() async {
     ref.watch(sessionProvider);
     final config = ref.watch(walletConfigProvider);
     if (config == null) return null;
-    final ms = int.tryParse(await ref.read(secretStoreProvider).read(backupNoticeKey(config.chain)) ?? '');
-    return ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms);
+    final store = ref.read(secretStoreProvider);
+    final ms = int.tryParse(await store.read(backupNoticeKey(config.chain)) ?? '');
+    if (ms == null) return null;
+    final atLimit = await store.read(setupClosedAtLimitKey(config.chain)) != null;
+    return (at: DateTime.fromMillisecondsSinceEpoch(ms), atLimit: atLimit);
   }
 
-  /// Hides the reminder now, and for a day after a restart too.
+  /// Hides the card now, and for [setupReminderEvery] after a restart too.
   Future<void> hide() async {
     final config = ref.read(walletConfigProvider);
     if (config == null) return;
     final now = ref.read(clockProvider)();
-    state = AsyncData(now);
+    final atLimit = _heldCoins(ref.read(homeProvider).value?.summary) >= setupReturnsFrom;
+    state = AsyncData((at: now, atLimit: atLimit));
     try {
-      await ref.read(secretStoreProvider).write(backupNoticeKey(config.chain), '${now.millisecondsSinceEpoch}');
+      final store = ref.read(secretStoreProvider);
+      await store.write(backupNoticeKey(config.chain), '${now.millisecondsSinceEpoch}');
+      if (atLimit) {
+        await store.write(setupClosedAtLimitKey(config.chain), '1');
+      } else {
+        await store.delete(setupClosedAtLimitKey(config.chain));
+      }
     } on Object catch (e) {
-      logWarn('home', 'backup reminder time not saved: ${e.runtimeType}');
+      logWarn('home', 'setup card time not saved: ${e.runtimeType}');
     }
   }
 }
 
-/// The phrase reminder as a slot item, or null: the phrase is written down, the answer is not
-/// known yet, or it was closed less than [backupReminderEvery] ago.
-BackupReminderSlotItem? _backupReminderItem(Ref ref, bool? backedUp) {
-  if (backedUp != false) return null;
-  final hidden = ref.watch(backupReminderHiddenProvider);
-  if (!hidden.hasValue) return null;
-  final at = hidden.value;
-  if (at != null && ref.watch(clockProvider)().difference(at) < backupReminderEvery) return null;
-  return const BackupReminderSlotItem();
+/// The coins the limits count: what can be spent and what is in a block.
+BigInt _heldCoins(WalletSummary? s) => s == null ? BigInt.zero : s.spendable + s.awaitingConfirmation + s.immature;
+
+/// Whether the wallet holds nothing and nothing is on its way, or its balance is not read yet:
+/// Home then shows no notices.
+bool walletEmpty(AsyncValue<HomeData> home) {
+  final s = home.value?.summary;
+  // Right after an unlock it still loads with the locked wallet's error.
+  if (s == null) return home.isLoading || !home.hasError;
+  return [s.spendable, s.awaitingConfirmation, s.awaitingFinalization, s.immature, s.locked].every((v) => v <= BigInt.zero);
+}
+
+/// "Finish setting up" as a slot item, or null: both are done, an answer is not known yet, the
+/// wallet holds no coins, or it was closed less than [setupReminderEvery] ago. Closed under
+/// [setupReturnsFrom], it comes back when the balance gets there; from [setupStaysFrom] it stays.
+/// The first payment has Home to itself until its coins can be spent.
+SetupSlotItem? _setupItem(Ref ref, bool? backedUp) {
+  final hasPin = ref.watch(hasPinProvider).value;
+  final hidden = ref.watch(setupHiddenProvider);
+  final first = ref.watch(firstMomentProvider) != null;
+  final home = ref.watch(homeProvider).value;
+  final summary = home?.summary;
+  if (backedUp == null || hasPin == null || (backedUp && hasPin) || summary == null || !hidden.hasValue) return null;
+  final held = _heldCoins(summary);
+  if (held <= BigInt.zero) return null;
+  // After a send, what is not spendable is the change: the card stays.
+  if (first && summary.spendable <= BigInt.zero && !home!.transactions.any((t) => txAmount(t).outgoing)) return null;
+  final closable = held < setupStaysFrom;
+  final closed = hidden.value;
+  if (closable && closed != null && (closed.atLimit || held < setupReturnsFrom)) {
+    if (ref.watch(clockProvider)().difference(closed.at) < setupReminderEvery) return null;
+  }
+  return SetupSlotItem(phraseDone: backedUp, pinDone: hasPin, closable: closable);
 }
 
 /// The backup reminder as a slot item, or null when none is due. It waits until the phrase is
@@ -380,14 +487,15 @@ HistoryBackupSlotItem? _historyBackupItem(Ref ref, bool? backedUpAnswer) {
   return HistoryBackupSlotItem(chain: chain, count: count, exported: exportedAt != null);
 }
 
-/// Everything the slot could show, needs-you first. Add new kinds here.
+/// Everything the slot could show, needs-you first; nothing while the wallet is empty. Add new
+/// kinds here.
 final homeSlotItemsProvider = Provider<List<HomeSlotItem>>((ref) {
   final invoices = ref.watch(pendingInvoicesProvider).value ?? const <PendingInvoice>[];
   // The one reader of the phrase answer in this chain: two providers reading it separately
   // fail when a screen over Home pauses them and the answer changes meanwhile.
   final backedUp = ref.watch(backedUpProvider).value;
   final backup = _historyBackupItem(ref, backedUp);
-  final phrase = _backupReminderItem(ref, backedUp);
+  final setup = _setupItem(ref, backedUp);
   // Calm cards follow what needs the user, in this order: the wallet's own reminders, then (from
   // the `announcements` branch) the messages from BT Labs.
   // A warning that stays leads: it is the one thing on Home that says something is wrong.
@@ -395,12 +503,13 @@ final homeSlotItemsProvider = Provider<List<HomeSlotItem>>((ref) {
   final notices = slotNotices(board);
   // The update's line follows the notices; it rebuilds on a phase, not on each progress tick.
   final update = ref.watch(updateProvider.select((s) => _updateLine(s, board)));
+  if (walletEmpty(ref.watch(homeProvider))) return const [];
   return [
     for (final n in notices) NoticeSlotItem(n),
     if (update) const UpdateSlotItem(),
     for (final i in invoices) InvoiceSlotItem(i),
     ?backup,
-    ?phrase,
+    ?setup,
   ];
 });
 

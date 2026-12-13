@@ -15,6 +15,7 @@ import '../settings/local_node_dialogs.dart' show showReuseChainDataDialog, fall
 import '../settings/prefs.dart' show settingsPrefsProvider;
 import '../settings/settings_node.dart' show hostOf, nodeUrlOf, serverRows, nodeListNoteText;
 import '../../widgets/server_list_panel.dart';
+import '../../widgets/server_question.dart';
 import '../../data/server_lists.dart';
 import '../../../log.dart';
 import '../../../net/probe_not_run.dart';
@@ -96,6 +97,15 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   late final String _startRelay = EpicboxRelay.parse(hostSettings.epicboxUse)?.label ?? hostSettings.epicboxUse;
   late String _relay = _startRelay;
   bool _epicboxOn = true;
+
+  /// The server in use: the open wallet's, or the settings file's on a first run.
+  String get _relayInUse {
+    final box = _first == null ? ref.read(deskProvider).status?.epicbox : null;
+    return box == null ? _startRelay : relayLabel(box);
+  }
+
+  /// The question about the other wallets is open.
+  bool _asking = false;
   SetupFirstRun? get _first => widget.arg is SetupFirstRun ? widget.arg! as SetupFirstRun : _shot?.first;
   final List<SetupStep> _steps = const [SetupStep.node, SetupStep.epicbox];
 
@@ -138,7 +148,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     super.initState();
     final st = ref.read(deskProvider);
     final api0 = ref.read(deskApiProvider);
-    if (st.status?.epicbox case final b?) _relay = relayLabel(b);
+    // A first run starts from the settings file: a restore may just have changed the server.
+    if (_first == null) _relay = _relayInUse;
     _rerun = ref.read(deskNavProvider.notifier).canBack;
     _wasBuiltin = ref.read(settingsPrefsProvider).builtin;
     final first = _first;
@@ -199,6 +210,24 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   /// Save: the only place that starts the bundled node; the reuse question comes first
   /// when another node left chain data here.
   Future<void> _save() async {
+    if (_asking) return;
+    // Another server moves the other wallets too: asked before anything is saved. Keep saves
+    // the rest.
+    final inUse = _relayInUse;
+    if (_epicboxOn && _relay.isNotEmpty && !sameChoice(ServerKind.relay, _relay, inUse)) {
+      _asking = true;
+      try {
+        if (await moreWallets(ref)) {
+          if (!mounted) return;
+          final use = await askMoveAll(context, server: _relay, current: inUse, picked: true);
+          if (!mounted) return;
+          if (!use) setState(() => _relay = inUse);
+        }
+      } finally {
+        _asking = false;
+      }
+      if (!mounted) return;
+    }
     final local = _local ? _localChoice : null;
     final c = ref.read(deskProvider.notifier);
     final st = ref.read(deskProvider);
@@ -234,7 +263,7 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         if (url != null && (_wasBuiltin || url != (st.status?.node.url ?? _currentNode))) await c.useNode(url);
         prefs.set(ref.read(settingsPrefsProvider).copyWith(builtin: false));
       }
-      if (domain.isNotEmpty && (st.status == null || domain != relayLabel(st.status!.epicbox))) await c.useEpicbox(domain);
+      if (domain.isNotEmpty && domain != inUse) await c.useEpicbox(domain);
       // A first run's wallet is locked: it listens once Unlock opens it (the epicboxOnStart choice).
       if (_first == null) {
         await c.setListening(domain.isNotEmpty);

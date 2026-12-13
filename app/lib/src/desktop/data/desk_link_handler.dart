@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-/// Linux: the entry that lets a browser hand `epic:` and `epiccash:` links to the AppImage. The
-/// desktop file inside an AppImage counts only once something installs it, so the app writes one
-/// of its own at each start, for the path it runs from: an update keeps the path, and a moved
-/// AppImage is written again at its next start. Never set as the default: where the user or
-/// another app chose a handler, that choice stays. A failure costs the links only.
+/// Linux: the entry that lets a browser hand `epic:`, `epiccash:` and `epic-signin:` links to the
+/// AppImage. The desktop file inside an AppImage counts only once something installs it, so the
+/// app writes one of its own at each start, for the path it runs from: an update keeps the path,
+/// and a moved AppImage is written again at its next start. Never set as the default: where the
+/// user or another app chose a handler, that choice stays. A failure costs the links only.
 library;
 
 import 'dart:async';
@@ -23,7 +23,7 @@ Name=$appName
 Exec=${_execQuoted(appImage)} %u
 NoDisplay=true
 Terminal=false
-MimeType=x-scheme-handler/epic;x-scheme-handler/epiccash;
+MimeType=x-scheme-handler/epic;x-scheme-handler/epiccash;x-scheme-handler/epic-signin;
 ''';
 
 /// [path] as one Exec argument: bare when it can be, since xdg-open's fallback on desktops it does

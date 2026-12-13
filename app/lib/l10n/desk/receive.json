@@ -71,7 +71,7 @@
   "@deskRecvAddressUnreadable": {
     "description": "Shown instead of an address when the wallet could not read it."
   },
-  "deskRecvEpicboxAddress": "Epicbox address",
+  "deskRecvEpicboxAddress": "Legacy Epicbox address",
   "@deskRecvEpicboxAddress": {
     "description": "Title of the Epicbox panel and of its QR code on Receive."
   },

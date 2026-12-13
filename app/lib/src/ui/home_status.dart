@@ -13,12 +13,13 @@ import 'status_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n.dart';
-import '../relay_software.dart' show ownRelayIsEpicmail;
 import '../advanced.dart';
 import '../node_failover_phone.dart';
 import '../phone_tor.dart';
 import '../message_checks.dart' show MessageCheck;
+import '../mailboxes.dart' show MailboxReach, mailboxListProvider, mailboxReach;
 import '../providers.dart';
+import 'mailboxes_sheet.dart' show showMailboxesSheet;
 import 'message_check_panel.dart';
 import '../tor_phone.dart';
 import '../tor_routes.dart';
@@ -46,6 +47,9 @@ const Key torIconKey = ValueKey('status-tor');
 
 /// The key of the Direct receive status icon, for tests.
 const Key directIconKey = ValueKey('status-direct');
+
+/// The key of the connections sheet's Mailboxes row, for tests.
+const Key mailboxesStatusKey = ValueKey('status-mailboxes');
 
 /// The keys of the compact row's icons in Send's and Receive's app bar, for tests.
 const Key barNodeIconKey = ValueKey('bar-status-node');
@@ -161,11 +165,13 @@ String statusBrief(String detail, {String? host}) {
   return allStatusEntries(context, ref, bar: bar);
 }
 
-/// Every status in its order. The connections sheet lists these.
+/// Every status in its order. The connections sheet lists these, with the epic1 [mailboxes]
+/// after Epicbox while epic1 is on.
 ({NetworkMode mode, List<StatusEntry> entries}) allStatusEntries(
   BuildContext context,
   WidgetRef ref, {
   required bool bar,
+  bool mailboxes = false,
 }) {
   final l = context.l10n;
   final t = context.tokens;
@@ -192,12 +198,11 @@ String statusBrief(String detail, {String? host}) {
         : '${node.detail}\n${l.nodeFailoverInsteadOf(serverHost(failover.chosen))}',
     way: nodeTorWay(nodeUrl, torState, mode),
   );
-  final epicmail = !mode.restricted && status.epicbox == EpicboxState.online && ownRelayIsEpicmail(ref);
-  final epicbox = epicboxIconFace(context, status.epicbox, config, epicmail: epicmail);
+  final epicbox = epicboxIconFace(context, status.epicbox, config);
   final epicboxTor = underTor(
     context,
     dot: epicbox.dot,
-    label: '${epicmail ? l.relayNameEpicmail : l.netStatusEpicbox}, ${epicbox.word}',
+    label: '${l.netStatusEpicbox}, ${epicbox.word}',
     detail: epicbox.detail,
     way: torWayIn(TorRoute.epicbox, torState, mode),
   );
@@ -222,6 +227,35 @@ String statusBrief(String detail, {String? host}) {
     pulse: false,
     onTap: () => openNetworkSection(context),
   );
+  StatusEntry mailboxEntry() {
+    if (killSwitch || nodeOnly) return off(mailboxesStatusKey, EpicGlyphs.mailboxes, l.deskMbTitle);
+    final list = ref.watch(mailboxListProvider);
+    final (dot, state) = switch (mailboxReach(list, told: ref.read(mailboxListProvider.notifier).told)) {
+      MailboxReach.listening => (StatusDot.ok, ShownState.connected),
+      MailboxReach.connecting => (StatusDot.busy, ShownState.connecting),
+      MailboxReach.none => (StatusDot.bad, ShownState.notConnected),
+    };
+    final face = underTor(
+      context,
+      dot: dot,
+      label: '${l.deskMbTitle}, ${state.word(l)}',
+      detail: state == ShownState.notConnected ? l.deskRecvNoMailbox : l.deskMbCount(list.length),
+      way: torWayIn(TorRoute.epicbox, torState, mode),
+    );
+    return (
+      key: mailboxesStatusKey,
+      icon: EpicGlyphs.mailboxes,
+      enabled: true,
+      dot: face.dot,
+      label: face.label,
+      detail: face.detail,
+      brief: statusBrief(face.detail),
+      actionHint: l.netStatusOpenHint,
+      pulse: false,
+      onTap: () => showMailboxesSheet(context),
+    );
+  }
+
   return (
     mode: mode,
     entries: [
@@ -252,7 +286,7 @@ String statusBrief(String detail, {String? host}) {
           dot: epicboxTor.dot,
           label: epicboxTor.label,
           detail: status.epicbox == null ? l.netStatusTurnOnHint : epicboxTor.detail,
-          brief: statusBrief(status.epicbox == null ? l.netStatusTurnOnHint : epicboxTor.detail, host: config?.epicboxDomain),
+          brief: statusBrief(status.epicbox == null ? l.netStatusTurnOnHint : epicboxTor.detail, host: config == null ? null : relayLabel(config)),
           actionHint: status.epicbox == null ? l.netStatusTurnOnHint : l.netStatusOpenHint,
           pulse: false,
           onTap: status.epicbox == null
@@ -260,6 +294,7 @@ String statusBrief(String detail, {String? host}) {
               : () => showEpicboxPicker(context),
         ),
       ],
+      if (mailboxes && ref.watch(epic1OnProvider)) mailboxEntry(),
       // Tor and Link are always there: off, faint without a dot, a tap opens the switch; on,
       // the dot says how the connection goes.
       if (killSwitch && torShown(tor))
@@ -355,7 +390,7 @@ Future<void> showConnectionsSheet(BuildContext context) => showKitSheet<void>(
 
 /// The connections sheet's body (a [KitSheet]): the network mode's line when one is set, one
 /// [KitRow] per service in a group (its glyph with the state mark, the service and its state
-/// word, one line under them, a chevron), then the message checks.
+/// word, up to two lines under them, a chevron), then the message checks.
 class ConnectionsSheet extends ConsumerWidget {
   const ConnectionsSheet({super.key});
 
@@ -363,7 +398,7 @@ class ConnectionsSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final t = context.tokens;
-    final (:mode, :entries) = allStatusEntries(context, ref, bar: false);
+    final (:mode, :entries) = allStatusEntries(context, ref, bar: false, mailboxes: true);
     return KitSheet(
       key: connectionsSheetKey,
       title: l.connectionsSheetTitle,
@@ -389,6 +424,7 @@ class ConnectionsSheet extends ConsumerWidget {
                   ),
                   title: e.label,
                   subtitle: e.brief,
+                  subtitleLines: 2,
                   chevron: true,
                   onTap: () {
                     Navigator.of(context).pop();

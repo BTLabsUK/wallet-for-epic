@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The colour of the circle behind a notification's small icon: the wallet's text colour,
+         near-black here and off-white in values-night. No gold: gold is the brand only. -->
+    <color name="notification_accent">#211A11</color>
+</resources>

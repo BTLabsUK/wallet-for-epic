@@ -11,5 +11,6 @@
   "deskSlNoNodeTitle": "Kein Node eingerichtet",
   "deskSlNoNodeText": "Die Node-Liste ist leer. Fügen Sie einen Node hinzu, um Guthaben zu prüfen und zu senden.",
   "deskSlNoEpicboxTitle": "Kein Epicbox-Server eingerichtet",
-  "deskSlNoEpicboxText": "Die Liste der Epicbox-Server ist leer. Fügen Sie einen Server hinzu, um eine Epicbox-Adresse zu erhalten."
+  "deskSlNoEpicboxText": "Die Liste der Epicbox-Server ist leer. Fügen Sie einen Server hinzu, um eine Epicbox-Adresse zu erhalten.",
+  "deskSlMovesAll": "Alle Wallets auf diesem Computer verwenden dann {server}."
 }

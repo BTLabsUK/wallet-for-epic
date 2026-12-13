@@ -31,6 +31,7 @@ import 'kit/kit_tokens.dart';
 import 'qr_camera.dart';
 import 'qr_common.dart';
 import 'theme/tokens.dart';
+import 'pay_arrival.dart' show HoldsArrivals;
 
 /// What the scan screen hands back.
 sealed class QrScanResult {
@@ -172,7 +173,7 @@ class QrScanScreen extends ConsumerStatefulWidget {
 
 enum _Notice { none, notSlate, otherPayment }
 
-class _QrScanScreenState extends ConsumerState<QrScanScreen> {
+class _QrScanScreenState extends ConsumerState<QrScanScreen> with HoldsArrivals<QrScanScreen> {
   late final QrCamera _camera = qrPreviewSimulation
       ? SimulatedQrCamera(source: _otherPhone)
       : ref.read(qrCameraFactoryProvider)();

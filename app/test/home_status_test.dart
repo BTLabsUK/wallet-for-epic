@@ -434,7 +434,7 @@ void main() {
       expect(_dot(tester, epicboxStatusKey), t.risk);
       expect(
         _tip_(tester, epicboxStatusKey),
-        startsWith('This wallet is not connected to its Epicbox server and keeps trying.'),
+        startsWith('box.epic.invalid is not answering. The wallet keeps trying.'),
       );
     });
 
@@ -652,7 +652,7 @@ void main() {
       expect(line, findsOneWidget);
       expect(find.descendant(of: line, matching: find.text('Connection mode: Node only')), findsOneWidget);
       expect(_label(tester, networkModeMarkKey), 'Connection mode: Node only');
-      expect(_hint(tester, networkModeMarkKey), 'Only the node in use. Epicbox, Link, updates and price are off.');
+      expect(_hint(tester, networkModeMarkKey), 'Only the node in use. Mailboxes, Epicbox, Link, updates and price are off.');
       expect(find.descendant(of: line, matching: find.text(_l.netMarkChange)), findsOneWidget);
       // Quiet: one line under the title, above the first service row.
       expect(tester.getRect(line).height, lessThanOrEqualTo(40));

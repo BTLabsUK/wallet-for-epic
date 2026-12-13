@@ -70,7 +70,6 @@ import '../../relay_directory.dart';
 import '../../secret_store_api.dart';
 import '../../server_list.dart' show ServerKind;
 import '../../server_list_file.dart';
-import '../../server_list_store.dart' show builtInRelaysFor;
 import '../../node_failover.dart' show nodeProbeBudget;
 import '../../settings_file/host_settings.dart' hide EpicboxServer, NodeServer;
 import '../../settings_file/settings_providers.dart' show DevSettingsMissing, installedSettingsFile, openAppSettings, writeHostSettings;
@@ -87,6 +86,8 @@ import '../../history/export.dart' show historyCsv, historyDamaged, historyNewer
 import '../../history/tx_rates.dart' show TxRates;
 import '../../settings.dart' show HistoryExportSnapshot;
 import '../../epic1.dart' show Epic1Wallet, Epic1Of;
+import '../../signin/signin.dart' show SignInWallet, SignInOf;
+import '../../signin/signin_sites.dart' show SignInSiteStore;
 import '../../boosts.dart' show Boosts, PollDriver, Poller;
 import '../../epicbox_mux.dart' show EpicboxMux, MuxPolicy;
 import '../../wallet_service.dart' as core;
@@ -435,11 +436,6 @@ class LepicDeskWallet implements DeskWalletApi {
   final RelayBlockWatch _blockWatch = RelayBlockWatch();
   bool _epicboxBlocked = false;
 
-  /// The relay to offer while blocked ([relayInstead]); null when none is left.
-  EpicboxRelay? _blockedInstead;
-
-  /// Relays this network blocked since the wallet opened: never offered again.
-  final Set<EpicboxRelay> _blockedRelays = {};
   double? _syncProgress;
   DateTime? _lastUpdate;
   String? _notice;
@@ -576,7 +572,7 @@ class LepicDeskWallet implements DeskWalletApi {
   /// An added wallet's folder is always [reg.WalletRegistry.walletDirOf], rebuilt from its id:
   /// a folder written into wallets.json by hand is never opened.
   Future<core.WalletConfig> _configOf(reg.WalletEntry? entry, {String? nodeUrl, EpicboxRelay? relay}) async {
-    // A fresh install's first wallet is made on the servers first run picked. A config for a
+    // A fresh install's first wallet is made on the node first run picked. A config for a
     // node named here (a node check, first run's own among them) does not wait.
     if (nodeUrl == null) await firstRunServersSettled();
     return _configOfNow(entry, nodeUrl: nodeUrl, relay: relay);
@@ -860,6 +856,8 @@ class LepicDeskWallet implements DeskWalletApi {
           await _store.delete(DeskStore.payPasswordKeyOf(entry.walletId));
           // Its linked devices, keyed as devices_state.dart keys them: by the list's id.
           await DeviceStore(_secrets, chain: _preset.chain == core.Chain.floonet ? core.Chain.floonet : core.Chain.mainnet, walletId: id).clear();
+          // The sites it signed in to, keyed as signin_state.dart keys them.
+          await SignInSiteStore(_secrets, chain: _preset.chain == core.Chain.floonet ? core.Chain.floonet : core.Chain.mainnet, walletId: id).clear();
           await _removeWalletTxt(config.dataDir, legacy: entry.isLegacy);
       }
     } on reg.WalletRegistryException catch (e) {
@@ -1283,16 +1281,16 @@ class LepicDeskWallet implements DeskWalletApi {
     _syncProgress = null;
     _epicboxHealth = ServiceHealth.off;
     _clearBlocked();
-    _blockedRelays.clear();
     session?.dispose();
   }
 
   /// Moves to [nodeUrl] and [relay]: saved under the phone's keys once the wallet opens on
-  /// them, the listener kept as it was. When it does not open, the wallet opens again on the
+  /// them, the listener kept as it was. A null one stays as the open wallet has it and is not
+  /// saved. When it does not open, the wallet opens again on the
   /// old ones and the error says so; when even that fails, the wallet locks
   /// ([DeskError.locked]). Locked: only saved. Callers hold [_nodeLock]; [_switching] is set
   /// before the first await: new payments and scans wait for the switch, those running end first.
-  Future<void> _switchTo({required String nodeUrl, required EpicboxRelay relay, bool save = true}) async {
+  Future<void> _switchTo({String? nodeUrl, EpicboxRelay? relay, bool save = true}) async {
     // The mark comes first: no payment or scan starts from now on (the switch is preferred),
     // so a steady stream of them cannot hold it off. Those under way end, then it runs.
     final switching = _switching = Completer<void>();
@@ -1310,11 +1308,11 @@ class LepicDeskWallet implements DeskWalletApi {
   }
 
   /// [keep] false: the move is for this session only (node failover); nothing is saved.
-  Future<void> _reopenOn({required String nodeUrl, required EpicboxRelay relay, bool keep = true}) async {
+  Future<void> _reopenOn({String? nodeUrl, EpicboxRelay? relay, bool keep = true}) async {
     // Every wallet's: the first of each list in the settings file.
     Future<void> save() async {
       if (!keep) return;
-      final values = useServerValues(hostSettings, node: nodeUrl, relay: relay.label);
+      final values = useServerValues(hostSettings, node: nodeUrl, relay: relay?.label);
       if (values.isNotEmpty) await writeHostSettings(values);
     }
 
@@ -1325,7 +1323,10 @@ class LepicDeskWallet implements DeskWalletApi {
     final listening = _listener != null;
     final http = _http != null;
     final tor = _tor != null;
-    final config = await _makeConfig(nodeUrl: nodeUrl, relay: relay);
+    final config = await _makeConfig(
+      nodeUrl: nodeUrl ?? old.nodeUrl,
+      relay: relay ?? EpicboxRelay(host: old.epicboxDomain, port: old.epicboxPort),
+    );
     await _stopListener();
     await _stopHttp();
     await _stopTor();
@@ -1642,7 +1643,7 @@ class LepicDeskWallet implements DeskWalletApi {
   }
 
   @override
-  Future<void> restoreWallet({String name = '', required String password, required List<String> phrase, BigInt? startHeight}) async {
+  Future<void> restoreWallet({String name = '', required String password, required List<String> phrase, BigInt? startHeight, String? epicbox}) async {
     _checkPassword(password);
     final mnemonic = _mnemonicOf(phrase);
     if (!_service.validateMnemonic(phrase: mnemonic)) throw DeskError.l10n((l) => l.deskErrPhraseInvalid);
@@ -1653,7 +1654,9 @@ class LepicDeskWallet implements DeskWalletApi {
       await _make(name, {'scanPending': true, 'historyOffer': true, if (startHeight != null) 'scanFrom': startHeight.toInt()}, (config) async {
         final session = await _service.create(config: config, mnemonic: mnemonic, password: password, restoreFromHeight: startHeight);
         session.dispose();
-      }, walletFingerprintOf: (_) => _walletFingerprint(mnemonic), restored: true);
+      }, walletFingerprintOf: (_) => _walletFingerprint(mnemonic), restored: epicbox == null);
+      // The server picked for it, before it first listens (it is locked until Unlock).
+      if (epicbox != null && epicbox != _useRelay().label) await writeHostSettings(useServerValues(hostSettings, relay: epicbox));
     } on core.WalletError catch (e) {
       throw _deskError(e);
     }
@@ -1724,6 +1727,7 @@ class LepicDeskWallet implements DeskWalletApi {
   Future<List<OldWallet>> findOldWallets() async {
     _old.clear();
     _imported.clear();
+    _relayBefore = null;
     final scan = await legacy.findLegacyWallets(roots: _legacyRoots());
     logInfo('desk', 'import: ${scan.wallets.length} old wallets found');
     return _describeOld(scan.wallets);
@@ -1832,22 +1836,27 @@ class LepicDeskWallet implements DeskWalletApi {
     final unchanged = await legacy.folderHash(walletData) == before;
     if (!unchanged) logWarn('desk', 'import: the old folder changed during the import');
     logInfo('desk', 'import: wallet made');
-    // The older app's Epicbox server is part of the old address. Kept (for every wallet: the
-    // server is shared) unless the Done step's choice says otherwise (keepOldRelay).
+    // The older app's Epicbox server is part of the old address, and every wallet's (it is
+    // shared). With no other wallet here it is kept, and the Done step can change that. With
+    // others, nothing is written until the user answers (ImportedWallet.asksRelay).
     final relay = await _relay();
     final box = profile.epicboxDomain;
     final old = box == null ? null : EpicboxRelay(host: box, port: profile.epicboxPort ?? 443);
     final otherRelay = old != null && old.label != relay.label;
+    var asks = false;
     if (otherRelay) {
-      _oldRelays[made.id] = old.label;
-      _appRelays[made.id] = relay.label;
-      await keepOldRelay(made.id, keep: true);
+      final id = made.id;
+      _oldRelays[id] = old.label;
+      _appRelays[id] = relay.label;
+      asks = (await _inList()) == null || (await _wallets()).any((e) => e.id != id);
+      if (!asks) await keepOldRelay(id, keep: true);
     }
     return ImportedWallet(
       id: made.id,
       name: made.label,
       oldRelay: otherRelay ? old.label : null,
       appRelay: relay.label,
+      asksRelay: asks,
       newPassword: newPassword != null,
       proof: [
         ImportProof.l10n((l) => l.deskErrProofSeedRead),
@@ -1865,6 +1874,9 @@ class LepicDeskWallet implements DeskWalletApi {
 
   /// The Epicbox server in use before each of those imports: "Use" goes back to it.
   final Map<String, String> _appRelays = {};
+
+  /// The Epicbox server in use before this run's first change: Cancel goes back to it.
+  String? _relayBefore;
 
   /// Servers the import put in the Epicbox list (taken out again by "Use" or Cancel).
   final Set<String> _relaysListed = {};
@@ -1890,7 +1902,10 @@ class LepicDeskWallet implements DeskWalletApi {
     final use = keep ? old : back;
     // In use means first of the list: a server not listed joins it, and goes again with Cancel.
     final wasListed = serverListOf(hostSettings, ServerKind.relay).has(ServerKind.relay, old);
-    if (use != null && use != _useRelay().label) await writeHostSettings(useServerValues(hostSettings, relay: use));
+    if (use != null && use != _useRelay().label) {
+      _relayBefore ??= _useRelay().label;
+      await writeHostSettings(useServerValues(hostSettings, relay: use));
+    }
     logInfo('desk', keep ? 'import: keeps the older Epicbox server' : "import: uses the app's Epicbox server");
     if (keep) {
       if (await _listRelay(old) || !wasListed) _relaysListed.add(old);
@@ -2006,6 +2021,11 @@ class LepicDeskWallet implements DeskWalletApi {
         logWarn('desk', 'import: wallet not removed: ${e.runtimeType}');
       }
       if (_selectedId == id) _selectedId = null;
+    }
+    final before = _relayBefore;
+    _relayBefore = null;
+    if (before != null && before.isNotEmpty && before != _useRelay().label) {
+      await writeHostSettings(useServerValues(hostSettings, relay: before));
     }
     for (final label in [..._relaysListed]) {
       _relaysListed.remove(label);
@@ -2514,7 +2534,6 @@ class LepicDeskWallet implements DeskWalletApi {
       torIncluded: await _findTor() != null,
       epicboxViaTor: _epicboxOverTor && _settings.tor && await _findTor() != null,
       epicboxBlocked: _epicboxBlocked && _epicboxHealth == ServiceHealth.down,
-      epicboxInstead: _epicboxBlocked && _epicboxHealth == ServiceHealth.down ? _blockedInstead : null,
       torSlowStart: _torHealth == ServiceHealth.checking &&
           !_torCanSend &&
           _torStartedAt != null &&
@@ -2634,7 +2653,6 @@ class LepicDeskWallet implements DeskWalletApi {
             latencyMs: r.status?.latencyMs,
             icon: r.status?.icon,
             listedAs: r.status?.operator,
-            epicmail: r.status?.epicmail ?? false,
           ),
       ];
       _boxesAt = DateTime.now();
@@ -3920,7 +3938,7 @@ class LepicDeskWallet implements DeskWalletApi {
     final config = _config;
     if (!core.walletOfflineSessions || _session == null || config == null || config.offline == NetGate.killSwitch) return;
     try {
-      await _nodeLock(() async => _switchTo(nodeUrl: config.nodeUrl, relay: await _relay(), save: false));
+      await _nodeLock(() async => _switchTo(save: false));
     } on Object catch (e) {
       logWarn('desk', 'kill switch reopen: ${e is core.WalletError ? e.kind.name : e.runtimeType}');
     }
@@ -3945,14 +3963,13 @@ class LepicDeskWallet implements DeskWalletApi {
       // A later pick waits behind this one: only the latest runs.
       if (pick != _picks) return null;
       logInfo('desk', 'node ${Uri.tryParse(url)?.host ?? '?'}');
-      final relay = await _relay();
       if (_session != null && _config?.nodeUrl == url) {
         // Already on it (the public node that stood in while the local node synced): only the
         // choice is saved, the wallet is not reopened.
-        final values = useServerValues(hostSettings, node: url, relay: relay.label);
+        final values = useServerValues(hostSettings, node: url);
         if (values.isNotEmpty) await writeHostSettings(values);
       } else {
-        await _switchTo(nodeUrl: url, relay: relay);
+        await _switchTo(nodeUrl: url);
       }
       if (!await _builtInOn()) return null;
       await _secrets.write(builtInNodeSettingKey(preset.chain), 'false');
@@ -3974,7 +3991,7 @@ class LepicDeskWallet implements DeskWalletApi {
       if (_session == null || NetGate.restricted || await _builtInOn()) return;
       if (_config?.nodeUrl == url) return;
       logInfo('desk', 'node failover: ${Uri.tryParse(url)?.host ?? '?'} for this session');
-      await _switchTo(nodeUrl: url, relay: await _relay(), save: false);
+      await _switchTo(nodeUrl: url, save: false);
     });
   }
 
@@ -4019,7 +4036,7 @@ class LepicDeskWallet implements DeskWalletApi {
         final target = await nodeWhileSyncing?.call() ?? node.url;
         if (current != target) {
           try {
-            await _switchTo(nodeUrl: target, relay: await _relay());
+            await _switchTo(nodeUrl: target);
           } on Object {
             if (!await _builtInOn()) await node.stop();
             rethrow;
@@ -4027,7 +4044,7 @@ class LepicDeskWallet implements DeskWalletApi {
           // A lock while reopening returns without moving; a stop while moving undoes it.
           if (await _nodeUrl() != target) throw DeskError.l10n((l) => l.deskErrNotChangedLocked);
           if (!node.wantsRunning) {
-            await _switchTo(nodeUrl: current, relay: await _relay());
+            await _switchTo(nodeUrl: current);
             throw DeskError.l10n((l) => l.deskErrLocalNodeStopped);
           }
           await _secrets.write(_beforeBuiltInKey, current);
@@ -4048,7 +4065,7 @@ class LepicDeskWallet implements DeskWalletApi {
         return;
       }
       final back = await _secrets.read(_beforeBuiltInKey) ?? preset.nodeUrl;
-      if (await _nodeUrl() != back) await _switchTo(nodeUrl: back, relay: await _relay());
+      if (await _nodeUrl() != back) await _switchTo(nodeUrl: back);
       await _secrets.write(builtInNodeSettingKey(preset.chain), 'false');
       logInfo('desk', 'built-in node off');
       await _node?.stop();
@@ -4078,12 +4095,11 @@ class LepicDeskWallet implements DeskWalletApi {
         final publicUrl = want.publicUrl;
         final target = want.usePublic && publicUrl != null ? publicUrl : node.url;
         if (await _nodeUrl() == target) return true;
-        final relay = await _relay();
         // Checked with no await before _switchTo marks the switch: no send slips in between.
         if (_busy > 0) return false;
         logInfo('desk', want.usePublic ? 'node fallback on' : 'node fallback off');
         try {
-          await _switchTo(nodeUrl: target, relay: relay);
+          await _switchTo(nodeUrl: target);
         } on Object catch (e) {
           logWarn('desk', 'node fallback: ${e.runtimeType}');
         }
@@ -4209,7 +4225,7 @@ class LepicDeskWallet implements DeskWalletApi {
     if (relay == null) throw DeskError.l10n((l) => l.deskErrNotServerName);
     logInfo('desk', 'epicbox ${relay.label}');
     await _stopScanForUser();
-    await _nodeLock(() async => _switchTo(nodeUrl: await _nodeUrl(), relay: relay));
+    await _nodeLock(() => _switchTo(relay: relay));
   }
 
   @override
@@ -4272,37 +4288,13 @@ class LepicDeskWallet implements DeskWalletApi {
   void _relayMaybeBlocked(String? reason) {
     if (_epicboxOverTor && _settings.tor) return _clearBlocked();
     if (_epicboxBlocked || !_blockWatch.failed(reason)) return;
-    final c = _config;
-    if (c == null) return;
-    final blocked = EpicboxRelay(host: c.epicboxDomain, port: c.epicboxPort);
     _epicboxBlocked = true;
-    _blockedInstead = null;
-    _blockedRelays.add(blocked);
     logInfo('desk', 'epicbox relay blocked by the network');
-    unawaited(_offerInstead(blocked));
   }
 
   void _clearBlocked() {
     _blockWatch.reset();
     _epicboxBlocked = false;
-    _blockedInstead = null;
-  }
-
-  /// Sets [_blockedInstead]: the first other relay the monitor saw up, else the first built-in
-  /// it did not list; the monitor not answering leaves only the built-in ones.
-  Future<void> _offerInstead(EpicboxRelay blocked) async {
-    List<RelayStatus>? listed;
-    final dir = relayDirectory;
-    if (dir != null && preset.statusChain != null && statusSite.on) {
-      try {
-        listed = await dir.relays(preset.statusChain!).timeout(nodeTimeout);
-      } on Object catch (e) {
-        logWarn('desk', 'epicbox instead: ${e.runtimeType}');
-      }
-    }
-    if (!_epicboxBlocked) return;
-    _blockedInstead = relayInstead(blocked, mergePublicRelays(listed, builtIn: builtInRelaysFor(preset)), skip: _blockedRelays);
-    _changed();
   }
 
   @override
@@ -5802,6 +5794,9 @@ class LepicDeskWallet implements DeskWalletApi {
 
   @override
   Epic1Wallet? get epic1 => _session?.epic1;
+
+  @override
+  SignInWallet? get signIn => _session?.signIn;
 
   @override
   Boosts? get boosts => _session?.boosts;

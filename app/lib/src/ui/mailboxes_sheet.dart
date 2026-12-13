@@ -13,7 +13,10 @@ import '../errors.dart';
 import '../l10n.dart';
 import '../mailboxes.dart';
 import '../models.dart' show WalletError, WalletErrorKind;
-import '../providers.dart' show epic1Provider;
+import '../providers.dart' show epic1Provider, networkChoiceProvider;
+import '../relay_alias.dart' show mailboxName, relayName;
+import '../relay_directory.dart' show RelayStatus, ServerIcon, relayStatusProvider;
+import '../server_list.dart' show serverIconFor;
 import '../settings.dart' show clockProvider;
 import '../settings_file/host_settings.dart' show hostSettings;
 import 'address_view.dart' show HostText;
@@ -37,6 +40,12 @@ const Key mailboxesFieldKey = ValueKey('mailboxes-field');
 
 /// The key of the "Add {host}" row, for tests.
 const Key mailboxesAddKey = ValueKey('mailboxes-add');
+
+/// The key of the row that suggests adding [host], for tests.
+Key mailboxesSuggestKey(String host) => ValueKey('mailboxes-suggest-${mailboxKey(host)}');
+
+/// The key of the line that stands in for the rows when none match, for tests.
+const Key mailboxesNoneKey = ValueKey('mailboxes-none');
 
 /// The key of the test's progress block, for tests.
 const Key mailboxesProbeKey = ValueKey('mailboxes-probe');
@@ -83,6 +92,15 @@ Future<void> showMailboxesHelp(BuildContext context) {
     lines: [l.deskMbHelp1, l.deskMbHelp2, l.deskMbHelp3, l.deskMbHelp4, l.deskMbHelp5],
   );
 }
+
+/// The icon the status site holds for the mailbox at a host, or for its operator.
+final _mailboxIconProvider = Provider.autoDispose.family<ServerIcon?, String>((ref, host) {
+  final preset = ref.watch(networkChoiceProvider).value?.preset;
+  if (preset == null) return null;
+  final relays = ref.watch(relayStatusProvider(preset)).value ?? const <RelayStatus>[];
+  final own = relays.where((r) => relayName(r.relay.label) == relayName(host)).firstOrNull;
+  return serverIconFor(own?.icon, own?.operator, [for (final r in relays) (operator: r.operator, icon: r.icon)]);
+});
 
 class MailboxesSheet extends ConsumerStatefulWidget {
   const MailboxesSheet({super.key, this.scrollController});
@@ -131,7 +149,7 @@ class _MailboxesSheetState extends ConsumerState<MailboxesSheet> {
 
   Future<void> _add(List<Mailbox> list, {bool anyway = false}) async {
     final wallet = ref.read(epic1Provider);
-    final check = checkTypedMailbox(_field.text, list.length);
+    final check = checkTypedMailbox(_field.text, mailboxEntries(list));
     if (check.refusal != null || wallet == null) {
       setState(() => _refusal = check.refusal ?? MailboxRefusal.notAnAddress);
       return;
@@ -139,7 +157,7 @@ class _MailboxesSheetState extends ConsumerState<MailboxesSheet> {
     final host = check.host!;
     setState(() {
       _busy = true;
-      _testing = host;
+      _testing = mailboxName(host);
       if (!anyway) _probe = null;
     });
     final l = context.l10n;
@@ -153,7 +171,7 @@ class _MailboxesSheetState extends ConsumerState<MailboxesSheet> {
       });
       _field.clear();
       _refresh();
-      _notices.show(l.slAdded(host), level: NoticeLevel.success);
+      _notices.show(l.slAdded(mailboxName(host)), level: NoticeLevel.success);
     } on MailboxProbeFailed catch (e) {
       if (mounted) {
         setState(() {
@@ -174,6 +192,12 @@ class _MailboxesSheetState extends ConsumerState<MailboxesSheet> {
     }
   }
 
+  /// Tests and adds a suggested mailbox, as if it had been typed.
+  void _addSuggested(List<Mailbox> list, String host) {
+    _field.text = host;
+    _add(list);
+  }
+
   void _cancelTest() => setState(() {
     _testing = null;
     _probe = null;
@@ -192,7 +216,7 @@ class _MailboxesSheetState extends ConsumerState<MailboxesSheet> {
       if (ok != true || !mounted) return;
     }
     try {
-      final before = await removeMailboxAndStore(wallet, m.host);
+      final before = await removeMailboxAndStore(wallet, m);
       _refresh();
       _notices.show(
         l.slRemoved(m.host),
@@ -225,14 +249,9 @@ class _MailboxesSheetState extends ConsumerState<MailboxesSheet> {
     final now = ref.watch(clockProvider)();
     final canEdit = ref.watch(epic1Provider) != null;
     final q = _field.text.trim().toLowerCase();
-    final shown = q.isEmpty
-        ? list
-        : [
-            for (final m in list)
-              if (mailboxKey(m.host).contains(q) || (mailboxOperator(m)?.toLowerCase().contains(q) ?? false)) m,
-          ];
-    final typed = q.isEmpty ? null : checkTypedMailbox(_field.text, list.length).host;
-    final showAdd = canEdit && _testing == null && typed != null && shown.isEmpty;
+    final shown = mailboxesMatching(list, q);
+    final toAdd = q.isEmpty ? null : mailboxToAdd(list, _field.text);
+    final suggested = canEdit && _testing == null ? (mailboxSuggestions(list, q)..remove(toAdd)) : const <String>[];
     final edited = mailboxesEdited(list, hostSettings.config.mailboxesShipped);
     final foot = MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom;
 
@@ -264,7 +283,7 @@ class _MailboxesSheetState extends ConsumerState<MailboxesSheet> {
             enabled: !_busy,
             refusal: _refusal,
             onSubmitted: (_) {
-              if (q.isNotEmpty && shown.isEmpty) _add(list);
+              if (toAdd != null || (q.isNotEmpty && shown.isEmpty)) _add(list);
             },
           ),
         ),
@@ -277,8 +296,8 @@ class _MailboxesSheetState extends ConsumerState<MailboxesSheet> {
             controller: widget.scrollController,
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             children: [
-              if (showAdd)
-                _AddRow(host: typed, onTap: () => _add(list)),
+              if (canEdit && _testing == null && toAdd != null)
+                _AddRow(key: mailboxesAddKey, host: toAdd, onTap: () => _add(list)),
               if (_testing != null) ...[
                 MailboxProbeBlock(
                   key: mailboxesProbeKey,
@@ -297,15 +316,27 @@ class _MailboxesSheetState extends ConsumerState<MailboxesSheet> {
                 MailboxRow(
                   key: mailboxesRowKey(m.host),
                   mailbox: m,
+                  icon: ref.watch(_mailboxIconProvider(m.host)),
                   now: now,
                   last: list.length <= 1,
                   removeKey: mailboxesRemoveKey(m.host),
                   onRemove: canEdit ? () => _remove(list, m) : null,
                 ),
+              for (final host in suggested)
+                _AddRow(key: mailboxesSuggestKey(host), host: host, onTap: () => _addSuggested(list, host)),
+              if (shown.isEmpty && toAdd == null && suggested.isEmpty && _testing == null && _refusal == null)
+                Padding(
+                  key: mailboxesNoneKey,
+                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(mailboxNoneText(l, _field.text), style: KitType.body.copyWith(color: t.dim)),
+                  ),
+                ),
               const SizedBox(height: 8),
               Row(
                 children: [
-                  Expanded(child: Text(l.deskMbCount(list.length, mailboxMax), style: KitType.rowSub.copyWith(color: t.dim))),
+                  Expanded(child: Text(l.deskMbCount(shown.length), style: KitType.rowSub.copyWith(color: t.dim))),
                   if (edited && canEdit)
                     KitButton(
                       key: mailboxesResetKey,
@@ -418,8 +449,8 @@ class MailboxField extends StatelessWidget {
 }
 
 /// A mailbox of the list: its tile and dot, the host with Default or Added by you, its state
-/// in the state's colour, who runs it and when it last answered, the last error while it
-/// fails, and a bin. The bin of the last mailbox shows dim; a press says one must stay.
+/// in the state's colour, who runs it and when it last answered, and a bin. The bin of the last
+/// mailbox shows dim; a press says one must stay.
 class MailboxRow extends StatelessWidget {
   const MailboxRow({
     super.key,
@@ -428,9 +459,13 @@ class MailboxRow extends StatelessWidget {
     required this.last,
     required this.onRemove,
     this.removeKey,
+    this.icon,
   });
 
   final Mailbox mailbox;
+
+  /// The icon the status site holds for it; null for initials.
+  final ServerIcon? icon;
   final DateTime now;
   final bool last;
   final VoidCallback? onRemove;
@@ -450,7 +485,6 @@ class MailboxRow extends StatelessWidget {
     };
     final state = mailboxStateText(l, m);
     final seen = mailboxSeenText(l, m, now);
-    final error = m.state == MailboxState.down ? m.health.lastError : null;
     final tag = shipped ? l.serverDefault : l.slAddedByYou;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -470,7 +504,7 @@ class MailboxRow extends StatelessWidget {
                   child: ServerTile(
                     operator: mailboxOperator(m),
                     host: m.host,
-                    icon: null,
+                    icon: icon,
                     state: mailboxTileState(m.state),
                     pulse: m.state == MailboxState.connecting,
                   ),
@@ -484,18 +518,16 @@ class MailboxRow extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Flexible(child: HostText(m.host, style: KitType.rowSub.copyWith(color: t.text))),
-                              const SizedBox(width: 8),
-                              Flexible(child: KitTag(tag)),
-                            ],
+                          // The tag goes under a host that needs the line.
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 2,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [HostText(m.host, style: KitType.rowSub.copyWith(color: t.text)), KitTag(tag)],
                           ),
                           const SizedBox(height: 2),
                           Text(state, style: KitType.rowSub.copyWith(color: stateColor)),
                           Text(seen, style: KitType.rowSub.copyWith(color: t.dim)),
-                          if (error != null && error.isNotEmpty)
-                            Text(error, maxLines: 1, overflow: TextOverflow.ellipsis, style: KitType.rowSub.copyWith(color: t.faint)),
                         ],
                       ),
                     ),
@@ -637,9 +669,10 @@ class MailboxProbeBlock extends StatelessWidget {
   }
 }
 
-/// "Add {host}": the first row while the field holds a host the list does not have.
+/// "Add {host}": the first row while the field holds a host the list does not have, and one
+/// after the list per mailbox it could take.
 class _AddRow extends StatelessWidget {
-  const _AddRow({required this.host, required this.onTap});
+  const _AddRow({super.key, required this.host, required this.onTap});
 
   final String host;
   final VoidCallback onTap;
@@ -657,7 +690,6 @@ class _AddRow extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            key: mailboxesAddKey,
             onTap: onTap,
             borderRadius: BorderRadius.circular(Kit.rGroup),
             child: Ink(

@@ -1,47 +1,39 @@
 // SPDX-License-Identifier: Apache-2.0
-/// First run: a fresh install's wallet starts on servers that answer from here. When the
-/// first-start step is answered (`first_start.dart`), before any wallet exists and so
-/// before any address is shown or shared, the node and the Epicbox server in use (the first of
-/// each list of the settings file) are asked, together with the rest of each list, all at once
-/// with a short timeout. One that does not answer gives way to the first of its list that does,
-/// which becomes the one in use (moved to the top of the list, as Switch server does). Nothing
-/// answering, or a probe that could not run, leaves the list as it is.
+/// First run: a fresh install's wallet starts on a node that answers from here. When the
+/// first-start step is answered (`first_start.dart`), before any wallet exists, the nodes of the
+/// settings file are asked all at once with a short timeout. The one in use (the first of the
+/// list) gives way, when it does not answer, to the first that does, which becomes the one in
+/// use (moved to the top of the list, as Switch server does). Nothing answering, or a probe that
+/// could not run, leaves the list as it is.
 ///
-/// Only then: an install that already has a wallet never gets here, and after first run an
-/// Epicbox server is only ever moved by the user (another server is another address). Node
-/// failover stays automatic.
+/// Only then: an install that already has a wallet never gets here; node failover is for the
+/// session (`node_failover.dart`). The Epicbox server is part of the address: a new wallet takes
+/// the first of its list, and only the user changes it.
 ///
-/// Pure Dart: the phone and the desktop pass their own probes and their way to save.
+/// Pure Dart: the phone and the desktop pass their own probe and their way to save.
 library;
 
 import 'dart:async';
 
 import 'log.dart';
 import 'net/probe_not_run.dart';
-import 'network.dart' show EpicboxRelay;
 import 'server_list_file.dart' show useServerValues;
 import 'settings_file/host_settings.dart';
 
 /// How long the whole pick may take: each probe has its own shorter timeout.
 const Duration firstRunPickLimit = Duration(seconds: 10);
 
-/// The servers first run moved to, or null for each that stays.
-typedef FirstRunPick = ({String? node, EpicboxRelay? relay});
-
-/// Asks every node and Epicbox server of [settings]' lists at once ([nodeAnswers],
-/// [relayAnswers]; each true when it answered, false or an error when not, [ProbeNotRun] when
-/// it could not ask) and returns the first of each list that answered, unless the one in use
-/// did or could not be asked.
-Future<FirstRunPick> pickFirstRunServers(
+/// Asks every node of [settings]' list at once ([nodeAnswers]: true when it answered, false or an
+/// error when not, [ProbeNotRun] when it could not ask) and returns the first that answered, or
+/// null when the one in use did or could not be asked: it stays.
+Future<String?> pickFirstRunServers(
   HostSettings settings, {
   required Future<bool> Function(String url) nodeAnswers,
-  required Future<bool> Function(EpicboxRelay relay) relayAnswers,
 }) async {
   final nodes = settings.nodeUrls;
-  final relays = [for (final s in settings.epicboxServers) EpicboxRelay(host: s.host, port: s.port)];
-  Future<bool?> ask<T>(Future<bool> Function(T) probe, T server) async {
+  Future<bool?> ask(String url) async {
     try {
-      return await probe(server).timeout(firstRunPickLimit);
+      return await nodeAnswers(url).timeout(firstRunPickLimit);
     } on ProbeNotRun {
       return null;
     } on Object {
@@ -49,51 +41,33 @@ Future<FirstRunPick> pickFirstRunServers(
     }
   }
 
-  final answers = await Future.wait([
-    Future.wait([for (final n in nodes) ask(nodeAnswers, n)]),
-    Future.wait([for (final r in relays) ask(relayAnswers, r)]),
-  ]);
-  T? first<T>(List<T> list, List<bool?> answered) {
-    // The one in use answered, or could not be asked: it stays.
-    if (list.isEmpty || answered.first != false) return null;
-    for (var i = 1; i < list.length; i++) {
-      if (answered[i] == true) return list[i];
-    }
-    return null;
+  final answered = await Future.wait([for (final n in nodes) ask(n)]);
+  if (nodes.isEmpty || answered.first != false) return null;
+  for (var i = 1; i < nodes.length; i++) {
+    if (answered[i] == true) return nodes[i];
   }
-
-  return (node: first(nodes, answers[0]), relay: first(relays, answers[1]));
+  return null;
 }
 
-/// [pickFirstRunServers], then what it moved to saved through [save] (the settings file's
+/// [pickFirstRunServers], then the node it moved to saved through [save] (the settings file's
 /// values, [useServerValues]). Returns the pick.
-Future<FirstRunPick> moveToAnsweringServers(
+Future<String?> moveToAnsweringServers(
   HostSettings settings, {
   required Future<bool> Function(String url) nodeAnswers,
-  required Future<bool> Function(EpicboxRelay relay) relayAnswers,
   required Future<void> Function(Map<String, Object> values) save,
 }) async {
-  final pick = await pickFirstRunServers(settings, nodeAnswers: nodeAnswers, relayAnswers: relayAnswers);
-  final node = pick.node;
-  final relay = pick.relay;
-  if (node == null && relay == null) {
-    logInfo('network', 'first run: the servers in use answer');
-    return pick;
+  final node = await pickFirstRunServers(settings, nodeAnswers: nodeAnswers);
+  if (node == null) {
+    logInfo('network', 'first run: the node in use stays');
+    return null;
   }
-  final values = useServerValues(settings, node: node, relay: relay?.label);
-  if (values.isNotEmpty) await save(values);
-  logInfo(
-    'network',
-    'first run: ${[
-      if (node != null) 'node ${Uri.tryParse(node)?.host ?? '?'}',
-      if (relay != null) 'Epicbox ${relay.label}',
-    ].join(', ')} in use, the first of the list that answers here',
-  );
-  return pick;
+  await save(useServerValues(settings, node: node));
+  logInfo('network', 'first run: node ${Uri.tryParse(node)?.host ?? '?'} in use, the first of the list that answers here');
+  return node;
 }
 
 /// The pick under way, if first run started one: wallet creation waits for it
-/// ([firstRunServersSettled]) so the new wallet's address is on the server picked.
+/// ([firstRunServersSettled]) so the new wallet opens on the node picked.
 Future<void>? _pending;
 
 /// Runs [pick] as first run's server pick; [firstRunServersSettled] waits for it.

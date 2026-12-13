@@ -207,7 +207,7 @@
       }
     }
   },
-  "deskOvEmptyHint": "Share the Epicbox address to receive the first EPIC.",
+  "deskOvEmptyHint": "Share the address to receive the first EPIC.",
   "@deskOvEmptyHint": {
     "description": "Text under the balance of an empty wallet while epic1 is off (Settings › Transactions): the legacy Epicbox address is the one to share."
   },

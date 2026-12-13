@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// The phone's payment steps (step derivation) and Receive's server line (the New today badge
-// after an Epicbox server move).
+// The phone's payment steps (step derivation) and Receive's status line.
 import 'package:epic_wallet/src/l10n.dart';
-import 'package:epic_wallet/src/relay_switch_providers.dart';
-import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/slate_files.dart';
@@ -33,17 +30,7 @@ class _OpenSession extends SessionNotifier {
   WalletSession? build() => session;
 }
 
-class _Moved extends RelaySwitchResultNotifier {
-  @override
-  RelaySwitchResult? build() => const RelaySwitchResult(
-    from: EpicboxRelay(host: 'old.example'),
-    relay: EpicboxRelay(host: 'new.example'),
-    name: 'Stack Wallet',
-    address: _address,
-  );
-}
-
-Future<void> _pump(WidgetTester tester, Widget screen, {bool moved = false}) async {
+Future<void> _pump(WidgetTester tester, Widget screen) async {
   tester.view.physicalSize = const Size(1080, 3300);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -69,7 +56,6 @@ Future<void> _pump(WidgetTester tester, Widget screen, {bool moved = false}) asy
         slateFilesProvider.overrideWithValue(FakeSlateFiles()),
         qrScannerProvider.overrideWithValue(FakeQrScanner(supported: true)),
         sessionProvider.overrideWith(() => _OpenSession(session)),
-        if (moved) relaySwitchResultProvider.overrideWith(_Moved.new),
         // The classic Epicbox address on top: epic1 made no address here.
         epic1PublicProvider.overrideWith((ref) async => null),
       ],
@@ -184,17 +170,5 @@ void main() {
       find.descendant(of: find.byKey(receiveEpicboxKey), matching: find.textContaining('box.epic.invalid')),
       findsNothing,
     );
-  });
-
-  testWidgets('Receive shows New today and the server line after a server move', (tester) async {
-    await _pump(tester, const SlotScaffold(body: ReceiveView()), moved: true);
-    expect(find.text(_l.payNewToday), findsOneWidget);
-    expect(find.text('Epicbox server: Stack Wallet.'), findsOneWidget);
-    expect(find.text('Anyone with the old address needs the new one.'), findsOneWidget);
-  });
-
-  testWidgets('Receive without a move has no badge', (tester) async {
-    await _pump(tester, const SlotScaffold(body: ReceiveView()));
-    expect(find.text('New today'), findsNothing);
   });
 }

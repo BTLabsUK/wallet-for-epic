@@ -2,8 +2,8 @@
 /// One payment as the phone's Activity list shows it (the Activity frame): an avatar with the
 /// direction badge, the name, a second line, and the amount in the mono face with its value
 /// under it. The second line is the status word with a small mark while the payment is open
-/// (a ring filled by the confirmations, an hourglass while the other side is awaited, a short
-/// arc while it arrives), else the time and the note, or the time and "Sealed".
+/// (a sent payment's hexagon, one side per block; for an incoming one a ring filled by the
+/// confirmations, an hourglass while the other side is awaited, a short arc while it arrives), else the time and the note, or the time and "Sealed".
 ///
 /// Colours follow the owner's rules: incoming amounts are green, a sent amount is plain text,
 /// a cancelled one is grey and struck through, in-progress words are blue. A screen reader
@@ -11,6 +11,7 @@
 /// [TxTile], which stays for Home and the desktop.
 library;
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +26,7 @@ import '../wallet_service.dart';
 import 'address_view.dart' show ShortAddressText;
 import 'common.dart';
 import 'kit/kit_avatar.dart';
+import 'kit/kit_hexagon.dart';
 import 'kit/kit_icons.dart';
 import 'kit/kit_tokens.dart';
 import 'list_detail.dart';
@@ -88,6 +90,91 @@ double? phoneProgressFraction(TxEntry tx, BigInt? tip, {required int target}) =>
       TxPhase.waitingSender => 0.1,
       _ => null,
     };
+
+/// The sides of a sent payment's hexagon: one per block of six, the same share for another count.
+double sentSides(TxEntry tx, BigInt? tip, {required int target}) => switch (txPhase(tx, tip, target: target)) {
+  TxPhase.confirming => 6 * txConfirmedShare(txConfirmations(tx, tip) ?? 0, target),
+  TxPhase.completed => 6,
+  _ => 0,
+};
+
+/// The second line of a sent payment's row: its hexagon and [status] while it is [open], else
+/// [finished]. A payment that confirms while its row is on screen shows the six sides in green
+/// and "Confirmed" first, for [confirmedFor].
+class SentRowLine extends StatefulWidget {
+  const SentRowLine({
+    super.key,
+    required this.tx,
+    required this.sides,
+    required this.open,
+    required this.status,
+    required this.finished,
+    this.maxLines = 2,
+  });
+
+  static const confirmedFor = Duration(milliseconds: 1400);
+
+  final TxEntry tx;
+  final double sides;
+  final bool open;
+  final String status;
+  final Widget finished;
+  final int maxLines;
+
+  @override
+  State<SentRowLine> createState() => _SentRowLineState();
+}
+
+class _SentRowLineState extends State<SentRowLine> {
+  Timer? _confirmed;
+
+  @override
+  void didUpdateWidget(SentRowLine old) {
+    super.didUpdateWidget(old);
+    final same = old.tx.key == widget.tx.key;
+    if (!same || widget.open) {
+      _confirmed?.cancel();
+      _confirmed = null;
+    } else if (old.open && widget.sides == 6) {
+      _confirmed = Timer(SentRowLine.confirmedFor, () => setState(() => _confirmed = null));
+    }
+  }
+
+  @override
+  void dispose() {
+    _confirmed?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final confirmed = _confirmed != null;
+    if (!widget.open && !confirmed) return widget.finished;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        KitHexagon(
+          // Another payment in this place starts its own count.
+          key: ValueKey(widget.tx.key),
+          size: 14,
+          busy: widget.open && widget.tx.posting,
+          sides: widget.sides,
+          color: confirmed ? t.ok : null,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            confirmed ? context.l10n.txStepConfirmed : widget.status,
+            maxLines: widget.maxLines,
+            overflow: TextOverflow.ellipsis,
+            style: KitType.rowSub.copyWith(color: confirmed ? t.ok : t.info),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
 /// The day of a row that has no day header (the frames): "Today 14:48" with its time, then
 /// "Yesterday", the weekday within the week, the day and month this year, the full date before.
@@ -329,7 +416,19 @@ class PhoneTxRow extends ConsumerWidget {
                           },
                         ),
                       ),
-                      IgnorePointer(child: ExcludeSemantics(child: sub)),
+                      IgnorePointer(
+                        child: ExcludeSemantics(
+                          child: outgoing
+                              ? SentRowLine(
+                                  tx: tx,
+                                  sides: sentSides(tx, tip, target: target),
+                                  open: open,
+                                  status: status,
+                                  finished: sub,
+                                )
+                              : sub,
+                        ),
+                      ),
                     ],
                     ),
                   ),

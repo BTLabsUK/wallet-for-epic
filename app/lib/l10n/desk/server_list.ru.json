@@ -11,5 +11,6 @@
   "deskSlNoNodeTitle": "Узел не задан",
   "deskSlNoNodeText": "Список узлов пуст. Добавьте узел, чтобы проверять баланс и отправлять.",
   "deskSlNoEpicboxTitle": "Сервер Epicbox не задан",
-  "deskSlNoEpicboxText": "Список серверов Epicbox пуст. Добавьте сервер, чтобы получить адрес Epicbox."
+  "deskSlNoEpicboxText": "Список серверов Epicbox пуст. Добавьте сервер, чтобы получить адрес Epicbox.",
+  "deskSlMovesAll": "Все кошельки на этом компьютере будут использовать {server}."
 }

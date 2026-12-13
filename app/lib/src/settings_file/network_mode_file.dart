@@ -88,6 +88,7 @@ Future<void> importNetworkMode(SecretStore store, SettingsFileController file) a
       }
       logInfo('settings', 'network mode moved to the settings file: ${old.name}');
     }
+    if (!file.saved) return;
     await store.write(networkModeMovedKey, jsonEncode({'at': DateTime.now().toUtc().toIso8601String()}));
   } on Object catch (e) {
     logWarn('settings', 'network mode not moved: ${e.runtimeType}');
@@ -122,6 +123,7 @@ Future<void> foldTorSwitch(SecretStore store, SettingsFileController file) async
       if (networkModeIn(file.settings) != NetworkMode.torOnly) return;
       logInfo('settings', 'tor switch was on: tor_only');
     }
+    if (!file.saved) return;
     await store.write(torSwitchFoldedKey, jsonEncode({'at': DateTime.now().toUtc().toIso8601String()}));
   } on Object catch (e) {
     logWarn('settings', 'tor switch not mapped: ${e.runtimeType}');

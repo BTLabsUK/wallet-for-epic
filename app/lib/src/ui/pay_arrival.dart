@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-/// Receive: the arrival card for a payment coming in, and the notice that follows an
-/// Epicbox server move (the "New today" badge, the server's name, who needs the new address).
+/// A payment coming in: which payments are, the screens its sheet waits for, and the arrival card.
 library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n.dart';
-import '../relay_switch_providers.dart';
 import '../wallet_service.dart';
 import 'common.dart';
 import 'theme/tokens.dart';
@@ -17,17 +15,55 @@ import 'payment_steps.dart';
 /// Key of the arrival card, for tests.
 const Key payArrivalKey = ValueKey('pay-arrival');
 
-/// The newest incoming payment still on its way in, or null.
-TxEntry? arrivingPayment(Iterable<TxEntry> txs) {
-  TxEntry? best;
-  for (final tx in txs) {
-    if (txAmount(tx).outgoing || tx.status == TxStatus.cancelled || tx.kind == TxKind.coinbase) continue;
+/// Whether [tx] is an incoming payment on its way in: signed here and not yet confirmed.
+bool isArriving(TxEntry tx) =>
+    !txAmount(tx).outgoing &&
+    tx.status != TxStatus.cancelled &&
+    tx.kind != TxKind.coinbase &&
     // A request this wallet sent that nobody has paid: nothing is arriving yet.
-    if (tx.awaitingPayer) continue;
-    if (!isPending(tx) || tx.source != TxSource.wallet) continue;
-    if (best == null || tx.timeUnix > best.timeUnix) best = tx;
+    !tx.awaitingPayer &&
+    isPending(tx) &&
+    tx.source == TxSource.wallet;
+
+/// Screens open that an arrival sheet must not cover ([HoldsArrivals]).
+int arrivalHolds = 0;
+
+/// A screen that closes itself or goes on by itself (a scanner, a payment or pairing step, a new
+/// PIN): the arrival sheet of a payment waits until it is gone. Opened over it, the sheet would be
+/// what such a screen closes. In a pane with its own navigator the screen holds nothing.
+mixin HoldsArrivals<T extends StatefulWidget> on State<T> {
+  late final bool _holds;
+
+  @override
+  void initState() {
+    super.initState();
+    _holds =
+        context.findAncestorStateOfType<NavigatorState>() ==
+        context.findRootAncestorStateOfType<NavigatorState>();
+    if (_holds) arrivalHolds++;
   }
-  return best;
+
+  @override
+  void dispose() {
+    if (_holds) arrivalHolds--;
+    super.dispose();
+  }
+}
+
+/// The details of the payment whose arrival the user chose to view. The sheet of the next one
+/// waits until they are closed.
+class ArrivalDetails extends StatefulWidget {
+  const ArrivalDetails({super.key, required this.txKey});
+
+  final String txKey;
+
+  @override
+  State<ArrivalDetails> createState() => _ArrivalDetailsState();
+}
+
+class _ArrivalDetailsState extends State<ArrivalDetails> with HoldsArrivals {
+  @override
+  Widget build(BuildContext context) => TxDetailsScreen(txKey: widget.txKey);
 }
 
 /// "+12.5 EPIC from Bob · Arriving", with the receiving steps, while a payment comes in.
@@ -78,40 +114,6 @@ class ArrivalCard extends ConsumerWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// After the wallet moved to another Epicbox server: "New today" on the address, the server's
-/// name, and that anyone with the old address needs the new one (the old address is not
-/// promised to keep working).
-class NewAddressBadge extends StatelessWidget {
-  const NewAddressBadge({super.key});
-
-  @override
-  Widget build(BuildContext context) => Align(
-    alignment: AlignmentDirectional.centerStart,
-    child: EBadge(context.l10n.payNewToday, tone: BadgeTone.info),
-  );
-}
-
-/// The two lines under the new address.
-class NewAddressLines extends StatelessWidget {
-  const NewAddressLines({super.key, required this.result});
-
-  final RelaySwitchResult result;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = context.l10n;
-    final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: context.tokens.dim);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(l.payServerLine(result.name), key: const ValueKey('pay-server-line'), style: style),
-        const SizedBox(height: 2),
-        Text(l.payOldAddressLine, style: style),
-      ],
     );
   }
 }

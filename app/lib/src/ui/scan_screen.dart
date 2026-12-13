@@ -12,6 +12,7 @@ import '../scan/scan_router.dart' show looksLikeRecoveryPhrase;
 import 'common.dart';
 import 'scan_result_sheet.dart';
 import 'scanner_backend.dart';
+import 'pay_arrival.dart' show HoldsArrivals;
 
 /// QR scanning needs a camera plugin that exists on Android and iOS only.
 bool get qrScanSupported => !kIsWeb && hostIsPhone;
@@ -91,7 +92,7 @@ class ScanScreen extends ConsumerStatefulWidget {
   ConsumerState<ScanScreen> createState() => _ScanScreenState();
 }
 
-class _ScanScreenState extends ConsumerState<ScanScreen> {
+class _ScanScreenState extends ConsumerState<ScanScreen> with HoldsArrivals<ScanScreen> {
   // Started by hand, so the camera permission prompt runs under the auto-lock hold.
   final _controller = ScannerController();
   StreamSubscription<String>? _codes;

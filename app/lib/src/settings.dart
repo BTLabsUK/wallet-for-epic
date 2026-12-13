@@ -135,6 +135,9 @@ class AppSettings {
     this.showFiat = true,
     this.fiatFavourites = const [],
     this.hideBalances = false,
+    this.paymentAnimations = true,
+    this.paymentSound = true,
+    this.paymentHaptics = true,
     this.autoLockMinutes = autoLockDefault,
     this.historyExportedAt = const {},
     this.historyReminderDismissedAt = const {},
@@ -197,6 +200,14 @@ class AppSettings {
   /// Show amounts as dots.
   final bool hideBalances;
 
+  /// The moving parts of "Payment received" and "Payment sent" on a phone; off, they show as under
+  /// the system's reduced motion.
+  final bool paymentAnimations;
+
+  /// The sound and the tap of a payment received or sent, on a phone.
+  final bool paymentSound;
+  final bool paymentHaptics;
+
   /// Lock this long after the app goes to the background; 0 locks at once, null never.
   final int? autoLockMinutes;
 
@@ -235,6 +246,9 @@ class AppSettings {
     bool? showFiat,
     List<String>? fiatFavourites,
     bool? hideBalances,
+    bool? paymentAnimations,
+    bool? paymentSound,
+    bool? paymentHaptics,
     int? Function()? autoLockMinutes,
     Map<String, int>? historyExportedAt,
     Map<String, int>? historyReminderDismissedAt,
@@ -257,6 +271,9 @@ class AppSettings {
     showFiat: showFiat ?? this.showFiat,
     fiatFavourites: fiatFavourites ?? this.fiatFavourites,
     hideBalances: hideBalances ?? this.hideBalances,
+    paymentAnimations: paymentAnimations ?? this.paymentAnimations,
+    paymentSound: paymentSound ?? this.paymentSound,
+    paymentHaptics: paymentHaptics ?? this.paymentHaptics,
     autoLockMinutes: autoLockMinutes != null
         ? autoLockMinutes()
         : this.autoLockMinutes,
@@ -317,6 +334,9 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
   static const String _showFiatKey = 'app.show_fiat';
   static const String _favouritesKey = 'app.fiat_favourites';
   static const String _hideKey = 'app.hide_balances';
+  static const String _paymentAnimationsKey = 'app.payment_animations';
+  static const String _paymentSoundKey = 'app.payment_sound';
+  static const String _paymentHapticsKey = 'app.payment_haptics';
   static const String _autoLockKey = 'app.auto_lock';
   static const String _languageKey = 'app.language';
   static const String _helpLanguageKey = 'app.helpLanguage';
@@ -364,6 +384,9 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
     final showFiat = await store.read(_showFiatKey);
     final favourites = await store.read(_favouritesKey);
     final hide = await store.read(_hideKey);
+    final paymentAnimations = await store.read(_paymentAnimationsKey);
+    final paymentSound = await store.read(_paymentSoundKey);
+    final paymentHaptics = await store.read(_paymentHapticsKey);
     final autoLock = await store.read(_autoLockKey);
     final language = await store.read(_languageKey);
     final helpLanguage = await store.read(_helpLanguageKey);
@@ -413,6 +436,9 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
       showFiat: showFiat == null ? defaults.showFiat : showFiat == 'true',
       fiatFavourites: decodeFiatFavourites(favourites),
       hideBalances: hide == null ? defaults.hideBalances : hide == 'true',
+      paymentAnimations: paymentAnimations != 'false',
+      paymentSound: paymentSound != 'false',
+      paymentHaptics: paymentHaptics != 'false',
       autoLockMinutes: switch (autoLock) {
         null => defaults.autoLockMinutes,
         _never => null,
@@ -532,6 +558,15 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
 
   Future<void> setHideBalances(bool hide) async =>
       _put(_hideKey, '$hide', (await _current()).copyWith(hideBalances: hide));
+
+  Future<void> setPaymentAnimations(bool on) async =>
+      _put(_paymentAnimationsKey, '$on', (await _current()).copyWith(paymentAnimations: on));
+
+  Future<void> setPaymentSound(bool on) async =>
+      _put(_paymentSoundKey, '$on', (await _current()).copyWith(paymentSound: on));
+
+  Future<void> setPaymentHaptics(bool on) async =>
+      _put(_paymentHapticsKey, '$on', (await _current()).copyWith(paymentHaptics: on));
 
   Future<void> setSendStrategy(SelectionStrategy strategy) async => _put(
     _strategyKey,

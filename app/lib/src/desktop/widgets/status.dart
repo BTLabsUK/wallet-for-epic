@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'package:material_ui/material_ui.dart';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart' show WidgetRef;
 
 import '../../epicmail_mark.dart' show EpicmailMark;
-import '../../network.dart' show EpicboxRelay;
-import '../../relay_software.dart' show relayIsEpicmail;
 import '../../state_language.dart';
 import '../../ui/state_mark.dart' show StateMarkDot;
 import '../../ui/status.dart' show OffSlash, StatusGlyph;
@@ -13,6 +10,7 @@ import '../../ui/warn_pulse.dart';
 
 import '../desk_l10n.dart';
 import '../data/models.dart';
+import '../data/server_lists.dart' show shownHost;
 import '../data/tor_view.dart';
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
@@ -217,7 +215,7 @@ class EMethodIcon extends StatelessWidget {
 
 /// One receiving method's state line: [word] bold in the state colour, then
 /// [detail]. [retry]: the line offers Try again (HTTP) or Retry (Tor). [brand]: the name of the
-/// relay's software (Epicmail), drawn with its logo between the word and the detail.
+/// mailboxes' protocol (Epicmail, the epic1 line), drawn with its logo between the word and the detail.
 @immutable
 class MethodLine {
   const MethodLine(this.word, this.state, {this.detail, this.retry = false, this.brand});
@@ -231,37 +229,22 @@ class MethodLine {
   final bool retry;
   final String? brand;
 
-  /// The same line with [brand] set.
-  MethodLine withBrand(String? brand) => MethodLine(word, state, detail: detail, retry: retry, brand: brand);
-
   /// "Word · Epicmail · detail", for tooltips and screen readers.
   String get text => metaLine([word, brand, detail]);
-}
-
-/// The relay [s] connects to runs Epicmail, as far as it has said (relay_software.dart).
-bool statusRelayIsEpicmail(WidgetRef ref, ServiceStatus? s) {
-  if (s == null || s.epicboxHealth != ServiceHealth.ok || s.epicbox.domain.isEmpty) return false;
-  return relayIsEpicmail(ref, EpicboxRelay(host: s.epicbox.domain.toLowerCase(), port: s.epicbox.port));
 }
 
 /// The state line of [m] for Receive, Settings › Transactions and the status tooltip. One word
 /// per state ([ShownState]): a connection is Connected, a listener Receiving, a Tor address
 /// Reachable; On and Off are only the switches' words (#29). [reachClosed]: the reach check
 /// said the internet does not reach Link · HTTP's port, so the line does not claim it does.
-/// [epicmail]: the Epicbox relay runs Epicmail (relay_software.dart); a connected line names it.
-MethodLine methodStateLine(AppLocalizations l, TxMethod m, ServiceStatus s, DeskSettings settings, {bool reachClosed = false, bool epicmail = false}) {
-  final line = _methodStateLine(l, m, s, settings, reachClosed: reachClosed);
-  return epicmail && m == TxMethod.epicbox && line.state == EState.ok ? line.withBrand(l.relayNameEpicmail) : line;
-}
-
-MethodLine _methodStateLine(AppLocalizations l, TxMethod m, ServiceStatus s, DeskSettings settings, {required bool reachClosed}) {
+MethodLine methodStateLine(AppLocalizations l, TxMethod m, ServiceStatus s, DeskSettings settings, {bool reachClosed = false}) {
   switch (m) {
     case TxMethod.epicbox:
-      final host = s.epicbox.domain;
+      final host = shownHost(s.epicbox);
       // The network ends the handshake with the relay (relay_block.dart): one steady state, not
       // Connecting and Not answering in turn; Retry would only fail again.
       if (s.epicboxBlocked && s.epicboxHealth == ServiceHealth.down) {
-        return MethodLine(l.deskEpicboxBlockedWord, EState.risk, detail: l.deskEpicboxBlockedShort(host));
+        return MethodLine(l.deskEpicboxBlockedWord, EState.risk, detail: l.epicboxBlockedBody(host));
       }
       // With the Tor switch on, Epicbox goes through Tor or waits for it (tor_routes.dart).
       final way = torWay(TorRoute.epicbox, torStateOf(settings, s));

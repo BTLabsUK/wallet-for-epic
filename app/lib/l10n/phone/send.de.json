@@ -10,7 +10,6 @@
   "phoneSendWithFile": "Mit einer Datei",
   "phoneSendWithFileSub": "In einer beliebigen App senden; der Empfänger sendet eine zurück",
   "phoneSendRouteEpicbox": "Epicbox-Adresse",
-  "phoneSendPinReason": "Um {amount} an {name} zu senden",
   "phoneSendAddContact": "Als Kontakt speichern",
   "phoneSendAddressCheck": "Prüfen Sie die ersten und die letzten sechs Zeichen mit der Person, die Sie bezahlen.",
   "phoneSendReviewTitle": "Prüfen",

@@ -99,10 +99,20 @@ Future<void> _pumpLinkOnTop(WidgetTester tester, {LinkFlow? link}) async {
   await _settle(tester);
 }
 
+/// More options on the first screen, then its link row.
+Future<void> _openLinkRow(WidgetTester tester) async {
+  await tester.tap(find.byKey(firstRunMoreKey));
+  await _settle(tester);
+  await tester.tap(find.byKey(firstRunLinkKey));
+  await _settle(tester);
+}
+
 void main() {
-  testWidgets('the third card opens the intro, and Continue opens the restore in link mode', (tester) async {
+  testWidgets('More options opens the intro, and Continue opens the restore in link mode', (tester) async {
     await _pump(tester, const FirstRunScreen());
-    expect(find.byKey(firstRunLinkKey), findsOneWidget);
+    expect(find.byKey(firstRunLinkKey), findsNothing);
+    await tester.tap(find.byKey(firstRunMoreKey));
+    await _settle(tester);
     expect(find.descendant(of: find.byKey(firstRunLinkKey), matching: find.text(_l.linkSetupTitle)), findsOneWidget);
     await tester.tap(find.byKey(firstRunLinkKey));
     await _settle(tester);
@@ -116,10 +126,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Back from the phrase in link mode shows the intro, and Back on the intro shows the three cards', (tester) async {
+  testWidgets('Back from the phrase in link mode shows the intro, and Back on the intro shows the first screen', (tester) async {
     await _pump(tester, const FirstRunScreen());
-    await tester.tap(find.byKey(firstRunLinkKey));
-    await _settle(tester);
+    await _openLinkRow(tester);
     await tester.tap(find.byKey(linkSetupContinueKey));
     await _settle(tester);
     expect(find.byType(RestoreScreen), findsOneWidget);
@@ -136,20 +145,19 @@ void main() {
     await _back(tester);
     await _settle(tester);
     expect(find.byType(LinkSetupIntro), findsNothing);
-    for (final k in [firstRunCreateKey, firstRunRestoreKey, firstRunLinkKey]) {
+    for (final k in [firstRunCreateKey, firstRunMoreKey]) {
       expect(find.byKey(k), findsOneWidget);
     }
   });
 
   testWidgets('Back on the intro stays on the first step', (tester) async {
     await _pump(tester, const FirstRunScreen());
-    await tester.tap(find.byKey(firstRunLinkKey));
-    await _settle(tester);
+    await _openLinkRow(tester);
     await pageBack(tester);
     await _settle(tester);
     expect(find.byType(LinkSetupIntro), findsNothing);
     expect(find.byType(RestoreScreen), findsNothing);
-    expect(find.byKey(firstRunLinkKey), findsOneWidget);
+    expect(find.byKey(firstRunMoreKey), findsOneWidget);
   });
 
   testWidgets('the plain restore has no link lead', (tester) async {

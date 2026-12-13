@@ -43,13 +43,12 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  Future<SettingsFileController> open({bool watch = false, DateTime Function()? clock}) async {
+  Future<SettingsFileController> open({bool watch = false, String? shippedCopy}) async {
     final c = await SettingsFileController.open(
       backend: FileSettingsBackend(dir),
-      shippedText: shippedText,
+      shippedText: shippedCopy ?? shippedText,
       config: config,
       watch: watch,
-      clock: clock ?? DateTime.now,
     );
     opened.add(c);
     return c;
@@ -73,11 +72,13 @@ void main() {
     opened.clear();
 
     // A hand-made short list stays short: no default server joins it.
-    await file.writeAsString('[node]\nservers = ["$_net"]\n');
+    final short = '[node]\nservers = ["$_net"]\n[epicbox]\nservers = ["box.net.invalid"]\n';
+    await file.writeAsString(short);
     final again = await open();
     expect(again.settings.nodeUrls, [_net]);
-    expect(again.settings.epicboxServers, shipped.epicboxServers, reason: 'a missing key reads as the default copy');
-    expect(await file.readAsString(), '[node]\nservers = ["$_net"]\n', reason: 'nothing is written on open');
+    expect(again.settings.epicboxLabels, ['box.net.invalid']);
+    expect(again.settings.value('online.status_site'), shipped.value('online.status_site'), reason: 'a missing key reads as the default copy');
+    expect(await file.readAsString(), short, reason: 'nothing is written on open');
     expect(again.notices, isEmpty);
   });
 
@@ -137,6 +138,16 @@ void main() {
     expect(uses.map((u) => '${u.key} ${u.fromApp}'), ['${UseChange.node} true', '${UseChange.epicbox} true']);
     expect(after, endsWith(shippedText.substring(shippedText.indexOf('[online]'))), reason: 'only the lists moved');
     expect(c.notices, hasLength(1), reason: 'the unknown key is named once');
+  });
+
+  test('the server in use picked again writes nothing; another pick is still first after a restart', () async {
+    final c = await open();
+    await c.setAll(useServerValues(c.settings, relay: c.settings.epicboxUse));
+    expect(await file.readAsString(), shippedText);
+    await c.setAll(useServerValues(c.settings, relay: 'box.stack.invalid'));
+    await c.close();
+    opened.clear();
+    expect((await open()).settings.epicboxUse, 'box.stack.invalid');
   });
 
   test('the built-in node ports: written as [local_node] only while they differ; back at the defaults the section goes', () async {
@@ -257,9 +268,8 @@ void main() {
   });
 
   group('a broken file', () {
-    test('is never rewritten; the last good settings stay; a write saves it aside first', () async {
-      final at = DateTime(2026, 10, 29, 14, 15, 0);
-      final c = await open(clock: () => at);
+    test('while running: the last good settings stay; a change holds for this run, the file keeps its bytes', () async {
+      final c = await open();
       final good = c.settings;
       final text = await file.readAsString();
       final broken = text.replaceFirst('[online]', '[online');
@@ -268,20 +278,100 @@ void main() {
       expect(c.settings, good);
       expect(c.notices.single.kind, SettingsNoticeKind.syntaxError);
       expect(c.notices.single.line, lineOf(broken, '[online'));
-      expect(await file.readAsString(), broken);
-      expect(dir.listSync().map((e) => e.uri.pathSegments.last), isNot(contains(startsWith('settings.toml.bad'))));
       await c.reload();
       expect(c.notices, hasLength(1), reason: 'the same broken text is named once');
 
       await c.set('online.status_site', false);
-      final saved = File('${dir.path}/settings.toml.bad-20261029-141500');
-      expect(await saved.readAsString(), broken);
-      expect(await file.readAsString(), text.replaceFirst('status_site = true', 'status_site = false'));
-      expect(c.notices.last, const SettingsNotice(SettingsNoticeKind.brokenSaved, file: 'settings.toml', backup: 'settings.toml.bad-20261029-141500'));
-      expect(
-        settingsNoticeText(AppLocalizationsEn(), c.notices.last),
-        'settings.toml had errors. It was saved as settings.toml.bad-20261029-141500 and written again.',
-      );
+      expect(c.settings.value('online.status_site'), isFalse);
+      expect(c.settings.epicboxUse, good.epicboxUse);
+      expect(c.saved, isFalse);
+      expect(c.notices.last.kind, SettingsNoticeKind.writeFailed);
+      expect(await file.readAsString(), broken);
+      expect(dir.listSync().map((e) => e.uri.pathSegments.last), isNot(contains(contains('.bad'))));
+
+      // Corrected: taken up, and the next change is written.
+      await file.writeAsString(text);
+      await c.reload();
+      expect(c.settings, good);
+      expect(c.saved, isTrue);
+      await c.set('online.price', false);
+      expect(await file.readAsString(), text.replaceFirst('price = true', 'price = false'));
+    });
+
+    test('not seen before the write: not written over either', () async {
+      final c = await open();
+      final broken = shippedText.replaceFirst('[online]', '[online');
+      await file.writeAsString(broken);
+      await c.setAll(useServerValues(c.settings, relay: 'box.stack.invalid'));
+      expect(await file.readAsString(), broken);
+      expect(c.settings.epicboxUse, 'box.stack.invalid');
+      expect(c.notices.last.kind, SettingsNoticeKind.writeFailed);
+    });
+
+    test('at the start: no Legacy Epicbox server, the rest as shipped; the file keeps its bytes', () async {
+      final text = shippedText.replaceFirst('  "box.epic.invalid",\n', '  "box.own.invalid",\n');
+      final broken = text.replaceFirst('[online]', '[online');
+      await file.writeAsString(broken);
+      final c = await open();
+      expect(c.settings.hasEpicbox, isFalse);
+      expect(c.settings.epicboxUse, '');
+      expect(c.settings.nodeUrls, shipped.nodeUrls);
+      expect(c.settings.value('network.mode'), shipped.value('network.mode'));
+      expect(c.notices.single.kind, SettingsNoticeKind.syntaxError);
+      expect(await file.readAsString(), broken);
+
+      await c.set('online.status_site', false);
+      expect(c.settings.value('online.status_site'), isFalse);
+      expect(c.settings.hasEpicbox, isFalse);
+      expect(c.notices.last.kind, SettingsNoticeKind.writeFailed);
+      expect(await file.readAsString(), broken);
+
+      // Corrected: the file's own server is back, and the next change is written.
+      await file.writeAsString(text);
+      await c.reload();
+      expect(c.settings.epicboxUse, 'box.own.invalid');
+      await c.set('online.price', false);
+      expect(await file.readAsString(), text.replaceFirst('price = true', 'price = false'));
+    });
+
+    test('at the start, corrected and not read again before a write: the file wins over the empty list', () async {
+      final broken = shippedText.replaceFirst('[online]', '[online');
+      await file.writeAsString(broken);
+      final c = await open();
+      await file.writeAsString(shippedText);
+      await c.setAll(useServerValues(c.settings, relay: 'box.stack.invalid'));
+      expect(c.settings.epicboxUse, shipped.epicboxUse);
+      expect(c.notices.last.kind, SettingsNoticeKind.conflict);
+      expect(await file.readAsString(), shippedText);
+    });
+
+    test('that cannot be read at the start: the same', () async {
+      final text = shippedText.replaceFirst('"box.epic.invalid"', '"box.own.invalid"');
+      await file.writeAsString(text);
+      await Process.run('chmod', ['000', file.path]); // a rename over it would still go through
+      final c = await open();
+      expect(c.settings.hasEpicbox, isFalse);
+      expect(c.settings.nodeUrls, shipped.nodeUrls);
+      expect(c.notices.single.kind, SettingsNoticeKind.readFailed);
+      await c.set('online.status_site', false);
+      expect(c.settings.value('online.status_site'), isFalse);
+      expect(c.notices.last.kind, SettingsNoticeKind.writeFailed);
+      await Process.run('chmod', ['600', file.path]);
+      expect(await file.readAsString(), text);
+      await c.reload();
+      expect(c.settings.epicboxUse, 'box.own.invalid');
+    }, testOn: '!windows');
+
+    test('a bad epicbox.servers at the start is no server, and its bytes stay after a write of another key', () async {
+      final bad = shippedText.replaceFirst('"box.epic.invalid"', '"box epic"   ');
+      await file.writeAsString(bad);
+      final c = await open();
+      expect(c.settings.hasEpicbox, isFalse);
+      expect((c.notices.single.key, c.notices.single.problem), ('epicbox.servers', ValueProblem.notEpicboxServer));
+      expect(await file.readAsString(), bad);
+      await c.set('online.status_site', false);
+      expect(await file.readAsString(), bad.replaceFirst('status_site = true', 'status_site = false'));
+      expect(c.settings.hasEpicbox, isFalse);
     });
 
     test('a bad value is skipped with its line; the last good value stays', () async {
@@ -301,6 +391,57 @@ void main() {
         settingsNoticeText(AppLocalizationsEn(), n),
         'settings.toml, line ${n.line}: not a node address. The last good value is in use.',
       );
+    });
+  });
+
+  group('the Legacy Epicbox server stays', () {
+    // A later release's default copy, with another server first.
+    final reordered = shippedText
+        .replaceFirst('"box.epic.invalid"', '"swap"')
+        .replaceFirst('"box.lab.invalid"', '"box.epic.invalid"')
+        .replaceFirst('"swap"', '"box.lab.invalid"');
+    final noServers = shippedText.replaceFirst(RegExp(r'servers = \[\n(?:  "box[^"]*",\n)+\]\n'), '');
+    final files = {
+      'a custom order': shippedText.replaceFirst('  "box.epic.invalid",\n', '  "box.own.invalid",\n  "box.epic.invalid",\n'),
+      'the untouched default': shippedText,
+      'no epicbox.servers': noServers,
+    };
+
+    for (final MapEntry(key: name, value: text) in files.entries) {
+      test('$name, opened after the shipped list was reordered', () async {
+        expect(HostSettings.fromText(reordered, config: config).epicboxUse, 'box.lab.invalid');
+        // The server the file gave before the reorder.
+        final before = HostSettings.fromText(text == noServers ? shippedText : text, config: config).epicboxUse;
+        await file.writeAsString(text);
+        expect((await open(shippedCopy: reordered)).settings.epicboxUse, before);
+      });
+    }
+
+    test('a file without epicbox.servers gets the [import] list once; nothing else changes', () async {
+      await file.writeAsString(noServers);
+      final c = await open(shippedCopy: reordered);
+      expect(c.notices, isEmpty);
+      expect(c.settings.epicboxLabels, config.importEpicboxServers);
+      final after = await file.readAsString();
+      expect(HostSettings.fromText(after, config: config).epicboxLabels, config.importEpicboxServers);
+      for (final line in noServers.split('\n')) {
+        expect(after, contains(line));
+      }
+      await open();
+      expect(await file.readAsString(), after);
+    });
+
+    test('the key taken out while the app runs: the value stays, and the next write puts it back', () async {
+      await file.writeAsString(shippedText);
+      final c = await open(shippedCopy: reordered);
+      await c.setAll(useServerValues(c.settings, relay: 'box.net.invalid'));
+      final own = c.settings.epicboxLabels;
+      await file.writeAsString(noServers);
+      await c.reload();
+      expect(c.settings.epicboxLabels, own);
+      await c.set('online.status_site', false);
+      expect(c.settings.epicboxLabels, own);
+      expect(HostSettings.fromText(await file.readAsString(), config: config).epicboxLabels, own);
     });
   });
 

@@ -10,7 +10,6 @@
   "phoneSendWithFile": "用文件",
   "phoneSendWithFileSub": "用任意应用发送；接收方会发回一个文件",
   "phoneSendRouteEpicbox": "Epicbox 地址",
-  "phoneSendPinReason": "向 {name} 发送 {amount}",
   "phoneSendAddContact": "保存为联系人",
   "phoneSendAddressCheck": "请与接收方核对前六位和后六位字符。",
   "phoneSendReviewTitle": "核对",

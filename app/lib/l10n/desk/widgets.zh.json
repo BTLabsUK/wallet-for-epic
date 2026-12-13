@@ -76,7 +76,7 @@
   "deskKitMethodOff": "关闭",
   "deskKitMethodEpicboxOffDetail": "发往此地址的付款暂存在 Epicbox 服务器上。",
   "deskKitMethodSlow": "较慢",
-  "deskKitMethodEpicboxDown": "{host}。付款暂存在 Epicbox 服务器上。",
+  "deskKitMethodEpicboxDown": "{host}。钱包正在继续尝试。",
   "deskKitMethodHttpOffDetail": "此钱包打开时，直接从另一个钱包接收。",
   "deskKitMethodHttpInternet": "可从互联网访问，端口 {port}",
   "deskKitMethodHttpLocal": "仅限本机（127.0.0.1）",

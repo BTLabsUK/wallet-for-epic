@@ -17,6 +17,7 @@ import 'kit/kit_search_field.dart';
 import 'kit/kit_sheet.dart';
 import 'kit/kit_tokens.dart';
 import 'kit/kit_headers.dart';
+import 'kit/kit_hexagon.dart';
 import 'kit/kit_hero_amount.dart';
 import 'kit/kit_icons.dart';
 import 'kit/kit_kv.dart';
@@ -61,7 +62,8 @@ import '../price.dart';
 import 'fiat_amount_field.dart' show AmountPriceBadge;
 import '../providers.dart';
 import '../connection_state.dart' show walletStatusProvider;
-import 'status.dart' show EpicboxState;
+import 'epicbox_down.dart' show epicboxDownActions;
+import 'status.dart' show EpicboxState, epicboxDownText;
 import '../invite_links.dart' show parseInvite;
 import '../scan/incoming_link.dart' show linkBusyProvider;
 import '../scan/scan_checks.dart';
@@ -93,6 +95,8 @@ import 'common.dart';
 import 'home_change.dart' show changeSum, changeWhen, openChange;
 import 'contacts_screen.dart';
 import 'file_exchange_help.dart';
+import 'first_payment/send_mark.dart';
+import 'first_payment/sent_moment.dart';
 import 'handshake.dart';
 import 'home_parts.dart' show outputsShown;
 import 'help_screen.dart';
@@ -105,6 +109,7 @@ import '../pairing_text.dart' show sendRoutePairedLineOf;
 import 'status_icons.dart';
 import 'net_block.dart';
 import 'payment_gate.dart';
+import 'phone_tx_row.dart' show sentSides;
 import 'pin.dart' show showPinSheet, usesPassphrase;
 import 'qr_scan_screen.dart';
 import 'payment_code_ui.dart';
@@ -181,8 +186,6 @@ const Key sendOpenReplyKey = ValueKey('send-open-reply');
 /// Try again and Cancel payment on the review after a failed Tor send, for tests.
 const Key sendTryAgainKey = ValueKey('send-try-again');
 
-/// The warning that the recipient's relay is not one the app knows, for tests.
-const Key sendUnknownRelayKey = ValueKey('send-unknown-relay');
 const Key sendCancelPaymentKey = ValueKey('send-cancel-payment');
 
 /// "Send to their public Epicbox address" on the review after a failed pairing send, for tests.
@@ -312,6 +315,19 @@ BigInt _pending(WalletSummary s) =>
 
 class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderStateMixin {
   late final SentMove _move = SentMove(_leaveToPayment, vsync: this);
+
+  /// A send runs, or its "Payment sent" moment is up: the page under it neither moves nor leaves.
+  bool _moment = false;
+
+  /// A direct send went out but is not in the wallet's list: no page to follow it on.
+  bool _sentUnlisted = false;
+
+  /// The other wallet answered this send, but the node did not take the payment.
+  bool _unposted = false;
+
+  /// The mark of the sent page, and the wave round it.
+  final _sentMark = GlobalKey();
+  SendWave _sentWave = SendWave.idle;
 
   final _recipient = AddressFieldController();
   final _amount = TextEditingController();
@@ -1577,8 +1593,9 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
 
   /// Every send asks the PIN right before money moves (the desktop asks the password), unless
   /// the wallet pays without the PIN ([skipsPaymentPin]). True once it checked out; false when
-  /// the user cancelled or the wallet is gone.
-  Future<bool> _pinGate(String reason) async {
+  /// the user cancelled or the wallet is gone. [sending] runs with the sheet still open, once
+  /// the PIN is accepted; it does not run where no sheet was shown.
+  Future<bool> _pinGate(String reason, {String? title, Future<void> Function()? sending}) async {
     final session = ref.read(sessionProvider);
     final config = ref.read(walletConfigProvider);
     if (session == null || config == null) return false;
@@ -1592,11 +1609,13 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     try {
       ok = await showPinSheet<bool>(
         context,
+        title: title,
         reason: reason,
         action: (pin) async {
           await vault.checkPin(session, config, pin);
           return true;
         },
+        sending: sending,
       );
     } finally {
       if (mounted) setState(() => _pinShowing = false);
@@ -1611,10 +1630,50 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     if (_asking) return;
     final busy = ref.read(linkBusyProvider.notifier);
     busy.set(true);
+    await _withMoment(() async {
+      try {
+        await _sendReviewed();
+      } finally {
+        busy.set(false);
+      }
+    });
+  }
+
+  /// Runs [send]; a payment it sent gets the "Payment sent" moment over its page.
+  Future<void> _withMoment(Future<void> Function() send) async {
+    _moment = true;
+    _sentUnlisted = false;
+    _unposted = false;
     try {
-      await _sendReviewed();
+      await send();
+      if (!mounted) return;
+      if (_sentUnlisted) return _done();
+      final sent = _sent;
+      // Answered over Tor or HTTP but not posted: the page says so, with no moment before it.
+      if (_stage == SendStage.sent && sent != null && !_unposted && sent.tx.status != TxStatus.cancelled) {
+        await showPaymentSent(context, amount: sent.amount, name: _sentName(sent) ?? shortAddress(sent.to.address));
+      }
     } finally {
-      busy.set(false);
+      _moment = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  /// The moment of a file or QR payment whose reply was posted here, over its steps.
+  Future<void> _fileMoment() async {
+    final tx = _filePosted;
+    if (!mounted || _stage != SendStage.fileSent || tx == null || tx.repostable || tx.posting) return;
+    setState(() => _moment = true);
+    try {
+      final sealedFor = _sealedFor;
+      await showPaymentSent(
+        context,
+        amount: txAmount(tx).amount,
+        name: sealedFor == null ? null : _pairingNameOf(sealedFor.id),
+      );
+    } finally {
+      _moment = false;
+      if (mounted) setState(() {});
     }
   }
 
@@ -1631,15 +1690,29 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     }
     final l = context.l10n;
     final to = parseRecipient(_recipient.text);
+    Future<void>? running;
     _asking = true;
     try {
-      final amountText = epicText(l, reviewed.amount);
-      if (!await _pinGate(usesPassphrase(ref) ? l.sendPassphraseReason(amountText) : l.phoneSendPinReason(amountText, _toName(l)))) {
-        return;
-      }
+      final passed = await _pinGate(
+        l.paymentAmountTo(epicText(l, reviewed.amount), _toName(l)),
+        title: l.paymentApproveTitle,
+        // Over Tor the review says what Tor does, which can take a while: its sheet closes first.
+        sending: to.kind == RecipientKind.tor
+            ? null
+            : () => running = _sendNow(reviewed, to),
+      );
+      // A send that began is seen through, also when something else closed the sheet over it.
+      final begun = running;
+      if (begun != null) return await begun;
+      if (!passed) return;
     } finally {
       _asking = false;
     }
+    await _sendNow(reviewed, to);
+  }
+
+  /// Sends [reviewed] to [to], approved a moment ago.
+  Future<void> _sendNow(FeeEstimate reviewed, Recipient to) async {
     if (!mounted || _stage != SendStage.review || _busy) return;
     // The balance may have moved while the PIN was asked.
     if (!_gateWith(reviewed).ready) {
@@ -1808,6 +1881,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
         session,
         container,
         slateId: sent.slateId,
+        posted: sent.posted,
         amount: amount,
         to: to,
         reviewedFee: reviewed.fee,
@@ -1887,6 +1961,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
         session,
         container,
         slateId: sent.slateId,
+        posted: sent.posted,
         amount: amount,
         to: to,
         reviewedFee: reviewed.fee,
@@ -1896,9 +1971,13 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
   }
 
   /// Delivers the waiting Tor or HTTP payment [_undelivered] again.
-  Future<void> _resendDirect() {
+  Future<void> _resendDirect() async {
     final stuck = _undelivered;
-    if (stuck == null) return Future.value();
+    if (stuck == null || _busy) return;
+    await _withMoment(() => _deliverAgain(stuck));
+  }
+
+  Future<void> _deliverAgain(TxEntry stuck) {
     final to = parseRecipient(_recipient.text);
     final http = to.kind == RecipientKind.http;
     final container = ProviderScope.containerOf(context, listen: false);
@@ -1936,6 +2015,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
         session,
         container,
         slateId: sent.slateId,
+        posted: sent.posted,
         amount: txAmount(stuck).amount,
         to: to,
         reviewedFee: _estimate?.fee,
@@ -1950,11 +2030,13 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     WalletSession session,
     ProviderContainer container, {
     required String slateId,
+    required bool posted,
     required BigInt amount,
     required Recipient to,
     required BigInt? reviewedFee,
     required String note,
   }) async {
+    _unposted = !posted;
     final tx = (await session.transactions(refresh: false))
         .where((t) => t.slateId == slateId)
         .firstOrNull;
@@ -1962,7 +2044,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     if (tx == null) {
       // Sent, but not found by its id: Wallet shows it. Nothing to track from here.
       logWarn('send', 'direct send $slateId not in the wallet\'s payments');
-      if (mounted) _done();
+      _sentUnlisted = true;
       return;
     }
     var noteSaved = true;
@@ -2231,7 +2313,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       setState(() => _error = context.l10n.sendPasteResponseMissing);
       return;
     }
-    await _finalizeText(json);
+    if (await _finalizeText(json)) await _fileMoment();
   }
 
   /// Shows the payment as an animated QR code. Scanning the reply from there finishes and posts
@@ -2246,7 +2328,9 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       finish: (json) => _finalizeText(json, scanned: true),
     );
     if (!mounted) return;
-    if (result is QrShowOpenFile) await _openReply();
+    if (result is QrShowOpenFile) return _openReply();
+    // Posted from the code's own screen, which closed on it.
+    await _fileMoment();
   }
 
   /// Reads the reply with the camera, from the step under the code.
@@ -2257,7 +2341,8 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       finish: (json) => _finalizeText(json, scanned: true),
     );
     if (!mounted) return;
-    if (result is QrScanOpenFile) await _openReply();
+    if (result is QrScanOpenFile) return _openReply();
+    await _fileMoment();
   }
 
   /// Finishes the send with the reply [json]: pasted, or read from a QR code ([scanned]). True
@@ -2328,7 +2413,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
   /// payment is posted and the page has nothing the user should read.
   void _syncMove(BuildContext context) {
     final touring = ref.watch(phoneTourProvider.select((s) => s.open));
-    _moveEnabled = widget.onPayment != null && !touring && !MediaQuery.accessibleNavigationOf(context);
+    _moveEnabled = widget.onPayment != null && !_moment && !touring && !MediaQuery.accessibleNavigationOf(context);
     _movePosted = switch (_stage) {
       SendStage.sent when _sent != null => () {
         final sent = _sent!;
@@ -2689,11 +2774,13 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     // Over a keypad a passing card has its place above the keys: the keys never move.
     final keys = _stage == SendStage.amount || _stage == SendStage.fileAmount;
     // A hand on a sent page keeps it; the steps before tell the move nothing.
-    return SentMoveScope(
+    final page = SentMoveScope(
       move: _move,
       active: _stage == SendStage.sent || _stage == SendStage.fileSent,
       child: _page(_FlowBody(key: ValueKey(_stage), bottom: foot, lane: keys, children: [...children, ?problem])),
     );
+    if (_stage != SendStage.sent) return page;
+    return SendWaves(wave: _sentWave, mark: _sentMark, active: !_moment, child: page);
   }
 
   /// The review (HANDOFF 9, Send-3): a sheet over the amount page, which shows dimmed under it.
@@ -3021,9 +3108,10 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     final reach = target == null ? null : _reach[target.address];
     final reachLines = reach == null ? null : sendReachLines(l, target!, reach);
     final epicboxState = ref.watch(walletStatusProvider.select((s) => s.epicbox));
+    final epicboxBlocked = epicboxState == EpicboxState.blocked;
     final epicboxDown = hold == null &&
         read.kind == RecipientInputKind.epicbox &&
-        (epicboxState == null || epicboxState == EpicboxState.offline);
+        (epicboxState == null || epicboxState == EpicboxState.offline || epicboxBlocked);
     // An http(s) address names its method from the scheme on, while the host is still typed.
     final routeShown = read.isAddress || read.typing != null;
     final saveable = valid && contact == null && _contactName(read.address) == null;
@@ -3175,21 +3263,20 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
             ),
           ),
         ),
-      // Epicbox chosen while its listener is down: say so and offer Retry.
+      // Epicbox chosen while its listener is down: say so, with Retry and the link to the servers (UP-038).
       if (epicboxDown) ...[
         const SizedBox(height: 8),
         InlineNotice(
           key: sendEpicboxDownKey,
           level: NoticeLevel.warning,
           icon: Icons.cloud_off,
-          text: l.statusEpicboxOffline,
-          actions: [
-            TextButton.icon(
-              icon: const Icon(Icons.refresh),
-              label: Text(l.commonRetry),
-              onPressed: () => ref.read(listenerProvider.notifier).restart(),
-            ),
-          ],
+          text: epicboxDownText(l, ref.watch(walletConfigProvider), blocked: epicboxBlocked),
+          actions: epicboxDownActions(
+            context,
+            ref,
+            blocked: epicboxBlocked,
+            onRetry: epicboxBlocked ? null : () => ref.read(listenerProvider.notifier).restart(),
+          ),
         ),
       ],
       _TorNotice(way: _wayOf(_toRoute)),
@@ -4292,14 +4379,6 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
               : l.sendFactOnline,
         ),
       ),
-      // An address whose relay the app does not know may be mistyped: a warning, not a block.
-      if (checks.unknownRelay case final unknown? when !_sendFailed) ...[
-        const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Kit.gutter),
-          child: InlineNotice(key: sendUnknownRelayKey, level: NoticeLevel.warning, text: l.sendRelayUnknown(unknown.label)),
-        ),
-      ],
     ];
   }
 
@@ -4441,7 +4520,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     // A pairing whose keys changed meanwhile holds the send until the words are checked.
     final pairs = _pairingTo == null || (_toPairing()?.paysByMailbox ?? false);
     final canSend =
-        checks.ready &&
+        checks.canSend &&
         !_busy &&
         _goes(way) &&
         _block == NetBlock.none &&
@@ -4467,6 +4546,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
             key: sendTryAgainKey,
             label: l.sendTryAgain,
             busy: _busy,
+            sends: true,
             onPressed: _resendDirect,
           ),
           const SizedBox(height: 6),
@@ -4483,6 +4563,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
             key: sendTryAgainKey,
             label: l.sendTryAgain,
             busy: _busy,
+            sends: true,
             onPressed: _send,
           ),
           const SizedBox(height: 6),
@@ -4562,24 +4643,24 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
           ),
         ] else if (_sendFailed)
           BusyButton(kit: true, semanticsId: TrustIds.commonDone, label: l.commonDone, onPressed: _done)
-        // Their relay is down before any attempt: nothing is stored yet. A known service takes
-        // no file, so its review keeps Send.
+        // Their relay is down before any attempt: nothing is stored yet. Send keeps its place, as
+        // the relay's check can end while a finger is on it or the send runs; the file is the
+        // link below. A known service takes no file, so its review keeps Send.
         else if (relayDown && !_toService) ...[
           BusyButton(
             kit: true,
-            label: l.sendPayWithFile,
-            onPressed: _busy ? null : _toFileRoute,
+            semanticsId: TrustIds.sendConfirm,
+            label: l.sendAnyway,
+            busyLabel: l.sendSending,
+            busy: _busy,
+            sends: true,
+            onPressed: canSend ? _send : null,
           ),
           const SizedBox(height: 6),
           TextButton(
             style: quiet,
-            onPressed: canSend ? _send : null,
-            child: _busy
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(l.sendAnyway),
+            onPressed: _busy ? null : _toFileRoute,
+            child: Text(l.sendPayWithFile),
           ),
         ] else ...[
           BusyButton(
@@ -4588,6 +4669,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
             label: l.sendReviewSendButton(amount),
             busyLabel: l.sendSending,
             busy: _busy,
+            sends: true,
             onPressed: canSend ? _send : null,
           ),
           const SizedBox(height: 6),
@@ -4604,6 +4686,12 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
   Widget _doneAction() =>
       BusyButton(kit: true, semanticsId: TrustIds.commonDone, label: context.l10n.commonDone, onPressed: _done);
 
+  /// The contact or the pairing [sent] went to; null for a plain address.
+  String? _sentName(_Sent sent) => switch (sent.pairingId) {
+    final id? => _pairingNameOf(id),
+    null => _contactName(sent.to.address),
+  };
+
   /// The Sent page (HANDOFF 9, Send-4): "On its way to Tom", the payment's own steps as the
   /// payment page lists them, and what to do when it does not finish.
   List<Widget> _trackerStep(BuildContext context, _Sent sent) {
@@ -4613,14 +4701,18 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     final target = confirmationsTargetOf(ref);
     final tip = tipHeight(ref);
     final track = sendTrackerAt(live, tip, target: target);
+    _sentWave = switch (track) {
+      SendTrack.waitingRecipient => SendWave.waiting,
+      SendTrack.confirming || SendTrack.completed => SendWave.answered,
+      SendTrack.notPosted || SendTrack.cancelled => SendWave.idle,
+    };
     if (track == SendTrack.notPosted) {
       // Finished but not taken by the network: no way back to the form, so it cannot be
       // sent twice.
       _header(context, '', onClose: _done);
       return [NotPostedNotice(tx: live)];
     }
-    final pairingId = sent.pairingId;
-    final name = pairingId != null ? _pairingNameOf(pairingId) : _contactName(sent.to.address);
+    final name = _sentName(sent);
     final who = name ?? shortAddress(sent.to.address);
     final confirmations = txConfirmations(live, tip) ?? 0;
     final waiting = track == SendTrack.waitingRecipient;
@@ -4656,10 +4748,14 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     final noteText = _noteText;
     _header(context, '', onClose: _done);
     return [
-      // Send-4: the ring 36 under the bar (the body's 14 is part of it), the title 28 under it.
-      const SizedBox(height: 22),
-      Center(child: KitResultMark(ok: !cancelled)),
-      const SizedBox(height: 28),
+      if (cancelled) ...[
+        const SizedBox(height: 22),
+        const Center(child: KitResultMark(ok: false)),
+        const SizedBox(height: 28),
+      ] else ...[
+        Center(child: SendMark(key: _sentMark, posting: live.posting)),
+        const SizedBox(height: 14),
+      ],
       Semantics(
         header: true,
         liveRegion: true,
@@ -4670,7 +4766,13 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
               ? l.sendTrackCancelled
               : l.phoneSendOnItsWayTo(who),
           textAlign: TextAlign.center,
-          style: KitType.pageTitle.copyWith(fontSize: 26, letterSpacing: -0.52, color: t.text),
+          // The waves pass behind it.
+          style: KitType.pageTitle.copyWith(
+            fontSize: 26,
+            letterSpacing: -0.52,
+            color: t.text,
+            shadows: [Shadow(color: t.bg, blurRadius: 10), Shadow(color: t.bg, blurRadius: 22)],
+          ),
         ),
       ),
       const SizedBox(height: 8),
@@ -4761,34 +4863,39 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Kit.rButton)),
   );
 
-  /// Done, and a quiet way to the payment's own page.
+  /// The way to the payment's own page, and Close.
   Widget _sentAction(_Sent sent) => _doneWithPayment(sent.tx.key);
 
-  /// The file or QR payment's Done; with the payment posted, the way to its page too.
+  /// The same for the file or QR payment once it is posted; before that, Done.
   Widget _fileSentAction(TxEntry? posted) =>
       posted == null || posted.repostable ? _doneAction() : _doneWithPayment(posted.key);
 
-  /// Done, and "View payment" under it: the ghost button that carries the sign of the sent page's
-  /// move ([SentMoveCue]), since the move goes where that button goes.
+  /// "View payment", then Close, as on a received payment. "View payment" carries the sign of the
+  /// sent page's move ([SentMoveCue]), since the move goes where that button goes.
   Widget _doneWithPayment(String txKey) {
     final l = context.l10n;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        BusyButton(kit: true, semanticsId: TrustIds.commonDone, label: l.commonDone, onPressed: _done),
-        const SizedBox(height: 6),
         SentMoveCue(
           move: _move,
-          color: context.tokens.text.withValues(alpha: 0.1),
+          color: Theme.of(context).colorScheme.onPrimary.withValues(alpha: 0.14),
           radius: Kit.rButton,
-          child: TextButton(
-            style: _ghostStyle(context),
+          child: BusyButton(
+            kit: true,
+            semanticsId: TrustIds.sendViewpayment,
+            label: l.phoneSendViewPayment,
             onPressed: () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(builder: (_) => TxDetailsScreen(txKey: txKey)),
             ),
-            child: TrustId(TrustIds.sendViewpayment, child: Text(l.phoneSendViewPayment)),
           ),
+        ),
+        const SizedBox(height: 6),
+        TextButton(
+          style: _ghostStyle(context),
+          onPressed: _done,
+          child: TrustId(TrustIds.commonDone, child: Text(l.commonClose)),
         ),
       ],
     );
@@ -4837,6 +4944,11 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     final target = confirmationsTargetOf(ref);
     final tip = tipHeight(ref);
     return RoundSteps(
+      current: KitHexagon(
+        size: 24,
+        busy: posted?.posting ?? false,
+        sides: posted == null ? 0 : sentSides(posted, tip, target: target),
+      ),
       steps: switch (posted) {
         final tx? => txTimeline(l, tx, tip, target: target) ?? sendSteps(l, at),
         null => sendSteps(
@@ -5479,38 +5591,39 @@ class _ReadyLine extends ConsumerWidget {
     // While the send runs the button turns (BusyButton), as every busy button in the app does:
     // the line keeps its words beside a still glyph, so one thing moves at a time.
     final still = Icon(Icons.hourglass_empty, size: 18, color: t.dim);
-    final running =
-        checks.node == CheckOutcome.running ||
-        checks.relayOutcome == CheckOutcome.running;
+    // Not the relay's check: it does not hold Send.
+    final running = checks.node == CheckOutcome.running;
     final tor = this.tor;
     final ready = this.ready;
     void retryNode() => ref.invalidate(sendNodeCheckProvider);
     void retryTor() => ref.read(phoneTorProvider.notifier).retry();
     // What stops or warns the send is a notice in the sheet, as the review's other warnings;
     // the rest is the line's quiet status. Checked in the line's own order.
-    final (NoticeLevel, String, VoidCallback?)? warning = switch (()) {
+    final blocked = ref.watch(walletStatusProvider.select((s) => s.epicbox)) == EpicboxState.blocked;
+    List<Widget> retryButton(VoidCallback run) => [TextButton(onPressed: run, child: Text(l.commonRetry))];
+    final (NoticeLevel, String, List<Widget>)? warning = switch (()) {
       _ when sending => null,
-      _ when failed != null => (NoticeLevel.warning, failed, null),
-      _ when checks.node == CheckOutcome.failed => (NoticeLevel.error, l.sendNodeDown, retryNode),
-      _ when relayDown => (NoticeLevel.warning, l.sendRelayDown(checks.relay?.label ?? ''), null),
+      _ when failed != null => (NoticeLevel.warning, failed, const []),
+      _ when checks.node == CheckOutcome.failed => (NoticeLevel.error, l.sendNodeDown, retryButton(retryNode)),
+      _ when relayDown => (NoticeLevel.warning, l.sendRelayDown(checks.relay?.label ?? ''), const []),
       _ when running || way == TorWay.wait => null,
-      _ when way == TorWay.blocked => (NoticeLevel.error, l.torNotConnectedNotice, retryTor),
+      _ when way == TorWay.blocked => (NoticeLevel.error, l.torNotConnectedNotice, retryButton(retryTor)),
       _ when tor != null || http => null,
       _ when checks.listener == CheckOutcome.failed && !viaMailbox => (
         NoticeLevel.warning,
-        l.sendListenerDown,
-        () => ref.read(listenerProvider.notifier).restart(),
+        epicboxDownText(l, ref.watch(walletConfigProvider), blocked: blocked),
+        epicboxDownActions(context, ref, blocked: blocked, onRetry: blocked ? null : () => ref.read(listenerProvider.notifier).restart()),
       ),
       _ => null,
     };
-    if (warning case (final level, final text, final retry)) {
+    if (warning case (final level, final text, final actions)) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: Kit.gutter),
         child: InlineNotice(
           level: level,
           text: text,
           liveRegion: true,
-          actions: [if (retry != null) TextButton(onPressed: retry, child: Text(l.commonRetry))],
+          actions: actions,
         ),
       );
     }

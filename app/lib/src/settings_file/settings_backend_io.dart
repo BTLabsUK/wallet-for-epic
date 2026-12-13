@@ -75,17 +75,6 @@ class FileSettingsBackend implements SettingsBackend {
   }
 
   @override
-  Future<String> saveBroken(String text, DateTime at) async {
-    final base = brokenName(settingsFileName, at);
-    var name = base;
-    for (var n = 2; await File(_path(name)).exists(); n++) {
-      name = '$base-$n';
-    }
-    await File(_path(name)).writeAsString(text, flush: true);
-    return name;
-  }
-
-  @override
   Stream<void>? changes() {
     if (!FileSystemEntity.isWatchSupported) return null;
     bool ours(String path) => path.split(RegExp(r'[\\/]')).last == settingsFileName;

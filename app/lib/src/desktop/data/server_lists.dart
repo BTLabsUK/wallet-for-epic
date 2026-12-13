@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../network.dart' show EpicboxRelay;
+import '../../relay_alias.dart' show shownRelay;
 import '../../server_list.dart';
 import '../../server_list_file.dart';
 import '../../settings_file/settings_providers.dart';
@@ -60,6 +61,9 @@ DeskServerSource relaySource(List<EpicboxServer> boxes, {String? inUse}) => Desk
 /// A relay as the list stores it: `host`, or `host:port` off 443.
 String relayLabel(EpicboxServer b) => EpicboxRelay(host: b.domain, port: b.port).label;
 
+/// [b]'s host as the app shows it (relay_alias.dart); the port decides whether it has another name.
+String shownHost(EpicboxServer b) => shownRelay(EpicboxRelay(host: b.domain, port: b.port)).host;
+
 final deskServerListProvider = NotifierProvider.family<DeskServerListController, ServerList?, ServerKind>(DeskServerListController.new);
 
 /// One kind's list: the settings file's, followed live (a hand edit too).
@@ -79,10 +83,12 @@ class DeskServerListController extends Notifier<ServerList?> {
 
   Future<void> add(String value, {int? at, bool own = false}) async => _set((state ?? const ServerList()).add(kind, value, at: at, own: own));
 
-  /// Takes [value] out and returns where it was, for Undo.
-  Future<int?> remove(String value) async {
-    final r = (state ?? const ServerList()).remove(kind, value);
+  /// Takes [value]'s row out and returns what it held, for [restoreRow].
+  Future<List<({String value, int at})>> removeRow(String value) async {
+    final r = (state ?? const ServerList()).removeRow(kind, value);
     await _set(r.list);
-    return r.at;
+    return r.was;
   }
+
+  Future<void> restoreRow(List<({String value, int at})> was) async => _set((state ?? const ServerList()).restoreRow(kind, was));
 }

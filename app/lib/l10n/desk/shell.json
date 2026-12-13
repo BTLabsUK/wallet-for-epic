@@ -15,17 +15,13 @@
   "@deskRailWaitsForTor": {
     "description": "Line in the sidebar Epicbox hover card: Epicbox will connect once Tor is up."
   },
-  "deskRailPaymentsWait": "Payments wait on the Epicbox server.",
-  "@deskRailPaymentsWait": {
-    "description": "Line in the sidebar Epicbox hover card when the Epicbox server does not answer: incoming payments are held until it is back."
-  },
   "deskRailOpenEpicbox": "Open {name}",
   "@deskRailOpenEpicbox": {
-    "description": "Button in the status bar's Epicbox popover: opens that service's receiving settings. {name} is the row's product name, Epicmail or Epicbox; keep it as it is.",
+    "description": "Button in the status bar's Epicbox popover: opens that service's receiving settings. {name} is the row's name, Epicbox or Mailboxes; keep it as it is.",
     "placeholders": {
       "name": {
         "type": "String",
-        "example": "Epicmail"
+        "example": "Epicbox"
       }
     }
   },

@@ -6,8 +6,9 @@ import 'package:epic_wallet/src/desktop/data/state.dart';
 import 'package:epic_wallet/src/desktop/screens/onboarding/restore_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/motion.dart';
+import 'package:epic_wallet/src/desktop/widgets/server_list_panel.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
-import 'package:epic_wallet/src/desktop/widgets/kit.dart' show EStartMonthField, EStartMonthPicker;
+import 'package:epic_wallet/src/desktop/widgets/kit.dart' show EDialog, EStartMonthField, EStartMonthPicker;
 import 'package:epic_wallet/src/start_month.dart' show StartMonth;
 import 'package:epic_wallet/src/ui/scan_start.dart';
 import 'package:material_ui/material_ui.dart';
@@ -89,9 +90,32 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await _wait(tester, 300);
     await _restore(tester);
+    expect(find.byType(EDialog), findsNothing, reason: 'the server left alone: no question');
     expect(api.restoreStartHeight, isNull);
+    expect(api.restoreEpicbox, isNull);
     await _end(tester);
   });
+
+  for (final use in [false, true]) {
+    testWidgets('another server picked with other wallets here: asked before the restore, ${use ? 'Use moves them' : 'Keep does not'}', (tester) async {
+      final api = await _pump(tester);
+      final wallets = (await tester.runAsync(api.wallets))!.length;
+      await _toAccount(tester);
+      expect(find.text(_l.slRestoreHint), findsOneWidget);
+      final panel = tester.widget<ServerListPanel>(find.byType(ServerListPanel));
+      expect(panel.value, 'box.epic.invalid', reason: 'the server in use is preselected');
+      await panel.onChoose('box.stack.invalid');
+      await tester.pump();
+      await _restore(tester);
+      expect(find.descendant(of: find.byType(EDialog), matching: find.text('${_l.deskSlMovesAll('box.stack.invalid')} ${_l.slSwitchBody}')), findsOneWidget);
+      expect(await tester.runAsync(api.wallets), hasLength(wallets), reason: 'nothing is restored before the answer');
+      await tester.tap(find.byKey(ValueKey(use ? 'server-list-switch' : 'server-list-cancel')));
+      await _wait(tester);
+      expect(await tester.runAsync(api.wallets), hasLength(wallets + 1));
+      expect(api.restoreEpicbox, use ? 'box.stack.invalid' : null);
+      await _end(tester);
+    });
+  }
 
   testWidgets('a picked month is the start, and Scan from the start goes back', (tester) async {
     final api = await _pump(tester);

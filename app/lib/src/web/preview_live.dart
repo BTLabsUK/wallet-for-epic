@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 /// What moves in the web preview's fake wallet, so the live payment timeline and the relay-down
-/// flow can be seen without a server: a send walks signed → posted → confirming →
+/// state can be seen without a server: a send walks signed → posted → confirming →
 /// completed, a payment from Bob arrives a while after Home opens and confirms the same way,
-/// and the fake Epicbox can go quiet and come back on a new address. Nothing here talks to a
+/// and the fake Epicbox goes quiet with `?relaydown`. Nothing here talks to a
 /// network; the pace is that of a presentation, not of the chain.
 library;
 
@@ -18,12 +18,15 @@ const Duration previewBlockEvery = Duration(seconds: 5);
 /// How long after Home opens the payment from Bob arrives.
 const Duration previewArrivalAfter = Duration(seconds: 20);
 
+/// `?relaydown` on the page's URL: the relay is gone as soon as Home opens.
+bool get previewRelayDownAtOnce => Uri.base.queryParameters.containsKey('relaydown');
+
 /// The amount that arrives.
 final BigInt previewArrival = BigInt.from(1250000000);
 
 /// The fake session with a clock of its own: sends and arrivals move through their steps by
-/// timers, the fake node's tip grows with every block, and [dropRelay] / [moveRelay] play the
-/// Epicbox relay going down and the wallet moving to another.
+/// timers, the fake node's tip grows with every block, and [dropRelay] plays the
+/// Epicbox relay going down.
 class PreviewSession extends FakeWalletSession {
   PreviewSession({super.summary, super.transactions, required this.sender, required this.sendersName});
 
@@ -56,6 +59,7 @@ class PreviewSession extends FakeWalletSession {
     if (!_arrivalPlanned) {
       _arrivalPlanned = true;
       _later(previewArrivalAfter, _arrive);
+      if (previewRelayDownAtOnce) _later(const Duration(seconds: 2), dropRelay);
     }
   }
 
@@ -94,21 +98,11 @@ class PreviewSession extends FakeWalletSession {
     retryInMs: 8000,
   );
 
-  /// Whether the relay answers.
-  bool get relayUp => _relayUp;
-
   /// The relay stops answering; the listener reports it, and again on every restart the app tries.
   void dropRelay() {
     if (!_relayUp) return;
     _relayUp = false;
     listenerEvents.add(_disconnected);
-  }
-
-  /// The wallet moved to a relay that answers, under a new address.
-  void moveRelay(String newAddress) {
-    address = newAddress;
-    _relayUp = true;
-    listenerEvents.add(ListenerEvent(kind: ListenerEventKind.connected, message: newAddress));
   }
 
   // A send --------------------------------------------------------------------------------

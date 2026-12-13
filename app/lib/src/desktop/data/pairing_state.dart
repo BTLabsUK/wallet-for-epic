@@ -18,7 +18,6 @@ import '../../pairing_api.dart';
 import '../../l10n.dart' show AppLocalizations;
 import '../../pairing_providers.dart' show repostWaitingSends;
 import '../../pairing_text.dart' show pairingName, pairingStrings, unnamedPeerName;
-import '../../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../../trust/policy.dart';
 import 'invoices.dart' show deskFailureKind;
 import 'models.dart' show Contact, Tx, TxDirection, TxState;
@@ -36,9 +35,7 @@ final deskInvoicesShownProvider = Provider<bool>(
 final deskPairingApiProvider = Provider<PairingApi>((ref) {
   ref.watch(deskProvider.select((s) => s.account));
   ref.watch(deskProvider.select((s) => s.session));
-  final api = ref.watch(deskApiProvider).pairing;
-  api.setConnectionServers(ref.watch(hostSettingsProvider.select((s) => s.pairingServers)));
-  return api;
+  return ref.watch(deskApiProvider).pairing;
 });
 
 /// Whether this wallet pairs: Pair, the Pairing block and the trust badges show.

@@ -4,8 +4,7 @@
 /// gold-ticked tile for Tor and Link), the name with the state as a badge and the server under
 /// it; then the facts as a strip of aligned cells, a note where one is due, and a footer band
 /// that opens the service's settings (`status_parts.dart`). Advanced › Server details adds the
-/// node's height and version. The Epicbox popover carries the server offer
-/// ([DeskRelayOfferPanel]) when there is one.
+/// node's height and version.
 library;
 
 import 'dart:async';
@@ -17,6 +16,7 @@ import '../../l10n.dart' show localInt;
 import '../../network.dart' show EpicboxRelay;
 import '../../ui/common.dart' as common show shortAddress;
 import '../../message_checks.dart' show MessageCheck;
+import '../../relay_alias.dart' show shownRelay;
 import '../data/desk_node.dart';
 import '../data/server_look.dart';
 import '../data/pairing_state.dart' show DeskPairNet, deskPairNetProvider;
@@ -28,20 +28,7 @@ import 'desk_app.dart' show deskNavigatorKey;
 import 'kept_messages_dialog.dart';
 import 'message_check_panel.dart';
 import 'service_rows.dart' show ServiceItem;
-import 'relay_offer.dart';
 import 'status_parts.dart';
-
-/// The items in the bar's order. A server that does not answer while another is ready to take
-/// over is amber, not red (the offer is the way out, as on the phone).
-List<ServiceItem> deskStatusShown(WidgetRef ref, List<ServiceItem> items) {
-  final offer = ref.watch(deskRelayOfferProvider) != null;
-  return [
-    for (final i in items)
-      offer && i.jump == SettingsJump.epicbox && i.state == EState.risk
-            ? ServiceItem(icon: i.icon, name: i.name, word: i.word, state: EState.warn, second: i.second, marker: i.marker, lines: i.lines, note: i.note, open: i.open, jump: i.jump, byMode: i.byMode, standIn: i.standIn)
-            : i,
-  ];
-}
 
 /// [items] during the connection grace ([grace], `connection_grace.dart`): a server that does
 /// not answer yet (the node, Epicbox, Tor) reads Connecting, in progress, with its host and
@@ -129,15 +116,15 @@ class DeskStatusPopover extends ConsumerWidget {
       case SettingsJump.epicbox:
         final address = ref.watch(deskProvider.select((s) => s.epicboxAddress));
         final server = status?.epicbox;
-        final relay = server == null || server.domain.isEmpty ? null : EpicboxRelay(host: server.domain, port: server.port).label;
+        final relay = server == null || server.domain.isEmpty ? null : shownRelay(EpicboxRelay(host: server.domain, port: server.port));
         tile = relay == null
             ? DeskServiceTile(icon: i.icon, state: i.state)
             : () {
                 final look = relayLook(server, nodes, boxes);
-                return DeskServerTile(host: server!.domain, operator: look.operator, icon: look.icon, dimmed: i.state == EState.off);
+                return DeskServerTile(host: relay.host, operator: look.operator, icon: look.icon, dimmed: i.state == EState.off);
               }();
         final modeLine = i.byMode && i.second != i.word;
-        second = modeLine ? i.second : relay;
+        second = modeLine ? i.second : relay?.label;
         secondMono = !modeLine;
         // The address this server holds is the legacy Epicbox one, named as on Receive and
         // shown while that address is on; the epic1 address belongs to the mailboxes.
@@ -204,7 +191,6 @@ class DeskStatusPopover extends ConsumerWidget {
                 child: panel,
               ),
             ),
-          if (i.jump == SettingsJump.epicbox) Padding(padding: EdgeInsets.symmetric(horizontal: Sp.x3), child: DeskRelayOfferPanel(close: close)),
           // The footer band: the settings button.
           Padding(
             padding: EdgeInsets.fromLTRB(Sp.x3, Sp.x3, Sp.x3, Sp.x2),

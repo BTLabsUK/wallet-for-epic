@@ -65,5 +65,14 @@
   "deskSlNoEpicboxText": "The Epicbox server list is empty. Add a server for an Epicbox address.",
   "@deskSlNoEpicboxText": {
     "description": "Under deskSlNoEpicboxTitle; a button to the Epicbox settings follows."
+  },
+  "deskSlMovesAll": "All wallets on this computer will use {server}.",
+  "@deskSlMovesAll": {
+    "description": "Question before the Epicbox server changes while other wallets are on this computer (the server is shared); buttons deskOnbImportRelayApp and deskOnbImportRelayKeep.",
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
   }
 }

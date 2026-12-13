@@ -15,14 +15,11 @@
   "@deskMbReadsAll": {
     "description": "Line under the mailbox field."
   },
-  "deskMbCount": "{n} of {limit} mailboxes",
+  "deskMbCount": "{n, plural, =1{1 mailbox} other{{n} mailboxes}}",
   "@deskMbCount": {
-    "description": "Foot line of the Mailboxes list, phone sheet and desktop Settings: how many mailboxes the list holds, of the most it may hold. {limit} is that maximum (16), so the noun follows it.",
+    "description": "Foot line of the Mailboxes list, phone sheet and desktop Settings: how many mailboxes the list shows.",
     "placeholders": {
       "n": {
-        "type": "int"
-      },
-      "limit": {
         "type": "int"
       }
     }
@@ -167,7 +164,7 @@
   "@deskMbHelp1": {
     "description": "Mailboxes help, paragraph 1."
   },
-  "deskMbHelp2": "The wallet reads every mailbox in the list. Two wallets need one mailbox in common to reach each other.",
+  "deskMbHelp2": "The wallet picks from this list by itself. Two wallets need one mailbox in common to reach each other.",
   "@deskMbHelp2": {
     "description": "Mailboxes help, paragraph 2."
   },
@@ -218,5 +215,13 @@
   "deskNsmAddAnywayAndPay": "Add anyway and pay",
   "@deskNsmAddAnywayAndPay": {
     "description": "Button after a failed mailbox test: add it anyway, then pay again."
+  },
+  "deskMbNotEpicmail": "This server does not run Epicmail.",
+  "@deskMbNotEpicmail": {
+    "description": "Refusal under the mailbox field: the typed server runs no Epicmail, so it is no mailbox."
+  },
+  "deskMbNoMatch": "No mailbox matches.",
+  "@deskMbNoMatch": {
+    "description": "Stands in for the mailbox rows when the typed filter matches none."
   }
 }

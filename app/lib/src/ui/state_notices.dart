@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-/// The notices that stand while a state of the wallet holds (the node not answering, no mailbox
-/// reached, Tor not up yet), the same on the phone and the desktop: raised into Home's slot
+/// The notices that stand while a state of the wallet holds (the node or the Epicbox
+/// server not answering, no mailbox reached, Tor not up yet), the same on the phone and the desktop: raised into Home's slot
 /// ([noticeProvider]) once per spell, tagged, and cleared when the state ends. Closed, one waits
 /// for the next spell. The spells live here, not in the screen raising them, so a screen
 /// opened again does not bring a closed notice back.
@@ -12,6 +12,9 @@ import 'notices.dart';
 
 /// The tag of the node's notice: not answering, or no node in the list.
 const String nodeDownNoticeTag = 'node-down';
+
+/// The tag of the Epicbox server's notice: not answering, or blocked by this network.
+const String epicboxDownNoticeTag = 'epicbox-down';
 
 /// The tag of the notice while Tor only waits for Tor.
 const String waitingForTorNoticeTag = 'waiting-for-tor';

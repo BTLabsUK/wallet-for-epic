@@ -199,9 +199,9 @@ void main() {
         // A node that does not answer is not one that syncs.
         if (r == DeskRoute.send && nodeDown && find.text('Node not synced').evaluate().isNotEmpty) problems.add('send: says "Node not synced" for a node that does not answer');
         if (r == DeskRoute.send && down == _Down.node && find.byKey(const ValueKey('send-node-down')).evaluate().isEmpty) problems.add('send: no "Node not answering" notice');
-        // The state line says "Not answering"; with no other server to offer, no second notice.
-        if ((r == DeskRoute.receive || r == DeskRoute.settingsReceiving) && boxDown && find.text('Epicbox server not answering').evaluate().isNotEmpty) {
-          problems.add('${r.name}: "Epicbox server not answering" twice (state line and notice)');
+        // The state line says the sentence: no notice repeats it.
+        if ((r == DeskRoute.receive || r == DeskRoute.settingsReceiving) && boxDown && find.byKey(const ValueKey('epicbox-down')).evaluate().isNotEmpty) {
+          problems.add('${r.name}: the Epicbox sentence twice (state line and notice)');
         }
       }
       final st = container.read(deskProvider).status;

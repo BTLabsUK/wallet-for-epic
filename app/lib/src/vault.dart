@@ -7,8 +7,14 @@
 /// LEPIC counts wrong PINs and makes later tries wait ([pinDelay]); [PinRejected] reports its
 /// count. Biometrics keep a copy of the PIN in [BiometricStore]. Nothing here logs the
 /// PIN or the sealed text.
+///
+/// A wallet made with one tap has no PIN yet. Until its owner sets one ([WalletVault.setPin]),
+/// a long random secret takes the PIN's place: it is kept in the app's store, on this phone
+/// only, and opens the wallet without asking. While it is there, the phone's screen lock stands
+/// in front of payments, the recovery phrase, a new PIN and deleting the wallet (`ui/pin.dart`).
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -57,10 +63,27 @@ enum VaultStage {
   /// A wallet and its sealed text.
   ready,
 
-  /// A wallet without its sealed text, or sealed text without a wallet: a store that could not
-  /// be read, a data directory that moved, or an app stopped while it created the wallet.
-  /// Nothing is deleted; only the user removes it ([forget] after [WalletService.deleteWallet]).
+  /// Wallet files this phone has no key for, as after a move to a new phone: the recovery
+  /// phrase opens them again ([WalletVault.create] with the phrase). Nothing is deleted and no
+  /// new wallet is made over them; only the user removes them ([WalletVault.forget] after
+  /// [WalletService.deleteWallet]).
   stranded,
+}
+
+/// Whether a wallet directory holds a wallet's database, or a copy of one set aside.
+typedef WalletFiles = bool Function(String dataDir);
+
+/// The database of a wallet in [dataDir] (LEPIC's `lepic` folder), under the names
+/// `lepic_wallet_service.dart` lists: the file, its encrypted successor and their set-aside
+/// copies all start with one of the two. Synchronous for the same reason as
+/// [setAsideLegacyWalletFiles].
+bool hasWalletFiles(String dataDir) {
+  final dir = Directory('$dataDir${Platform.pathSeparator}lepic');
+  if (!dir.existsSync()) return false;
+  return dir.listSync(followLinks: false).any((entry) {
+    final name = entry.path.substring(entry.path.lastIndexOf(Platform.pathSeparator) + 1);
+    return name.startsWith('wallet.sqlite3') || name.startsWith('wallet.enc.sqlite3');
+  });
 }
 
 /// Sets aside what an older app left in a wallet directory that this one would read; returns
@@ -91,8 +114,10 @@ class WalletVault {
     required this.biometrics,
     required this.service,
     LegacyFiles? legacyFiles,
+    WalletFiles? walletFiles,
     Future<void> Function()? beforeOpen,
   }) : _legacyFiles = legacyFiles ?? setAsideLegacyWalletFiles,
+       _walletFiles = walletFiles ?? hasWalletFiles,
        // A named parameter cannot be private.
        // ignore: prefer_initializing_formals
        _beforeOpen = beforeOpen;
@@ -101,6 +126,7 @@ class WalletVault {
   final BiometricStore biometrics;
   final WalletService service;
   final LegacyFiles _legacyFiles;
+  final WalletFiles _walletFiles;
 
   /// Runs before any open or create: closes a session still held after the lock, so two never
   /// hold the same wallet files.
@@ -108,74 +134,251 @@ class WalletVault {
 
   String _key(Chain chain, String name) => 'wallet.${chain.name}.$name';
 
-  /// Says whether [config]'s wallet opens with a PIN. It never deletes a wallet, its sealed
-  /// text or a 1.2.x install's files and entries; the 1.2.x entries use other names and stay.
+  /// Says whether [config]'s wallet opens with a PIN. It never deletes a wallet that was ever
+  /// shown, its sealed text or a 1.2.x install's files and entries; the 1.2.x entries use other
+  /// names and stay. Entries left without any wallet files open nothing: that is [VaultStage.empty].
   Future<VaultStage> prepare(WalletConfig config) async {
     final chain = config.chain;
-    final exists = await service.walletExists(config: config);
-    final sealed = await store.read(_key(chain, 'pinSealed'));
-    if (exists && sealed != null) return VaultStage.ready;
-    if (exists || sealed != null) {
-      logWarn(
-        'vault',
-        exists
-            ? 'the ${chain == Chain.mainnet ? '' : '${chain.name} '}wallet has no sealed text'
-            : 'the ${chain == Chain.mainnet ? '' : '${chain.name} '}sealed text has no wallet',
-      );
+    final name = chain == Chain.mainnet ? '' : '${chain.name} ';
+    final found = await _find(config);
+    if (found.exists && found.sealed) return VaultStage.ready;
+    if (found.files) {
+      logWarn('vault', 'the ${name}wallet files have no key on this device');
       return VaultStage.stranded;
     }
+    if (found.exists || found.sealed) {
+      logWarn('vault', found.exists ? 'a ${name}wallet entry without files' : 'a ${name}sealed text without a wallet');
+    }
     if (await _legacyFiles(config.dataDir)) {
-      logInfo('vault', 'left the ${chain == Chain.mainnet ? '' : '${chain.name} '}wallet of an older app in place');
+      logInfo('vault', 'left the ${name}wallet of an older app in place');
     }
     return VaultStage.empty;
   }
 
+  /// What is there of [config]'s wallet: LEPIC's entry, the sealed text, the files. A [create]
+  /// the app stopped in is undone first: its wallet was never shown and holds nothing.
+  Future<({bool exists, bool sealed, bool files})> _find(WalletConfig config) async {
+    final chain = config.chain;
+    final sealed = await store.read(_key(chain, 'pinSealed')) != null;
+    if (await store.read(_key(chain, 'creating')) != null) {
+      if (!sealed) {
+        logInfo('vault', 'a wallet creation was cut short; starting over');
+        await service.deleteWallet(config: config);
+        await store.delete(_key(chain, 'hiddenPin'));
+      }
+      await store.delete(_key(chain, 'creating'));
+    }
+    return (
+      exists: await service.walletExists(config: config),
+      sealed: sealed,
+      files: _walletFiles(config.dataDir),
+    );
+  }
+
   /// Creates the wallet of [config] under [pin], restoring [mnemonic] if given, and stores its
-  /// sealed text before anything can show the phrase. With [useBiometrics] it also stores the
+  /// sealed text before anything can show the phrase. Without [pin] the wallet is new and opens
+  /// with a hidden secret until [setPin]. With [useBiometrics] it also stores the
   /// biometric copy of the PIN, which prompts. A wallet that already opens with a PIN is never
-  /// replaced: that throws [WalletErrorKind.walletAlreadyExists]. [restoreFromHeight] is where
-  /// the restore's scan starts ([WalletService.createWithPin]).
+  /// replaced: that throws [WalletErrorKind.walletAlreadyExists], and so does a new wallet over
+  /// wallet files ([VaultStage.stranded]); those take only their own [mnemonic].
+  /// [restoreFromHeight] is where the restore's scan starts ([WalletService.createWithPin]).
+  /// [serverPicked]: the user picked the restored wallet's Legacy Epicbox server, so no notice says
+  /// its address changed.
   Future<({WalletSession session, bool biometrics})> create(
     WalletConfig config, {
-    required String pin,
+    required String? pin,
     String? mnemonic,
     BigInt? restoreFromHeight,
     bool useBiometrics = false,
+    bool serverPicked = false,
   }) async {
-    if (!isValidPin(pin)) throw ArgumentError('PIN must be $pinLength digits');
-    if (await prepare(config) != VaultStage.empty) {
+    final chain = config.chain;
+    if (pin == null ? mnemonic != null || useBiometrics : !isValidPin(pin)) {
+      throw ArgumentError('PIN must be $pinLength digits');
+    }
+    final found = await _find(config);
+    if ((found.exists && found.sealed) || (found.files && mnemonic == null)) {
       throw const WalletError(
         kind: WalletErrorKind.walletAlreadyExists,
-        message: 'a wallet or its sealed text exists',
+        message: 'a wallet or its files exist',
       );
     }
+    await _legacyFiles(config.dataDir);
     await _beforeOpen?.call();
-    // Flags of an earlier wallet on this chain would describe the new one.
-    await _clearFlags(config.chain);
-    final created = await service.createWithPin(
-      config: config,
-      mnemonic: mnemonic,
-      pin: pin,
-      restoreFromHeight: restoreFromHeight,
-    );
-    try {
-      await store.write(_key(config.chain, 'pinSealed'), created.sealedPassword);
-    } catch (_) {
-      // Without the text the wallet never opens again; it holds nothing yet.
-      created.session.dispose();
+    if (found.files) {
+      // LEPIC takes the phrase only if it is these files' own; they stay whatever it answers.
+      if (found.exists) await service.forgetVault(config: config);
+    } else if (found.exists || found.sealed) {
+      // Entries that open nothing.
       await service.deleteWallet(config: config);
+      await store.delete(_key(chain, 'pinSealed'));
+    }
+    // Flags of an earlier wallet on this chain would describe the new one.
+    await _clearFlags(chain);
+    final String secret;
+    if (pin != null) {
+      secret = pin;
+    } else {
+      // Stored before the wallet exists, so no wallet is ever sealed under a secret that is lost.
+      secret = _newHiddenSecret();
+      await store.write(_key(chain, 'hiddenPin'), secret);
+      await store.write(_key(chain, 'firstReceive'), 'wait');
+    }
+    if (!found.files) await store.write(_key(chain, 'creating'), '1');
+    final PinWallet created;
+    try {
+      created = await service.createWithPin(
+        config: config,
+        mnemonic: mnemonic,
+        pin: secret,
+        restoreFromHeight: restoreFromHeight,
+      );
+    } on WalletError catch (error) {
+      // LEPIC's answer when the files belong to another phrase's wallet.
+      if (!found.files || error.kind != WalletErrorKind.invalidArgument) rethrow;
+      throw WalletError(kind: WalletErrorKind.phraseMismatch, message: error.message);
+    }
+    try {
+      await store.write(_key(chain, 'pinSealed'), created.sealedPassword);
+      if (!found.files) await store.delete(_key(chain, 'creating'));
+    } catch (_) {
+      // Without the text the wallet never opens again; it holds nothing yet. Files that were
+      // there before stay for the next try.
+      created.session.dispose();
+      if (found.files) {
+        await service.forgetVault(config: config);
+      } else {
+        await service.deleteWallet(config: config);
+        await store.delete(_key(chain, 'pinSealed'));
+      }
       rethrow;
     }
     // Made on this version: the notices about changed addresses are not for it. Restored from
     // the phrase: its Legacy Epicbox address is shown once.
     try {
-      await markNewWalletNoticesSeen(store, chain: config.chain.name, walletId: config.walletId, restored: mnemonic != null);
+      await markNewWalletNoticesSeen(store, chain: chain.name, walletId: config.walletId, restored: mnemonic != null && !serverPicked);
     } on Object catch (e) {
       logWarn('vault', 'address notice markers not saved: ${e.runtimeType}');
     }
-    final bio = useBiometrics && await _storeBiometricPin(config.chain, pin);
+    final bio = useBiometrics && await _storeBiometricPin(chain, secret);
     return (session: created.session, biometrics: bio);
   }
+
+  static String _newHiddenSecret() {
+    final random = Random.secure();
+    return base64Url.encode([for (var i = 0; i < 32; i++) random.nextInt(256)]).replaceAll('=', '');
+  }
+
+  /// The secret that opens [chain]'s wallet while its owner has set no PIN; null once there is
+  /// one, and always for a wallet made or restored with a PIN. Never shown, never logged.
+  Future<String?> hiddenSecret(Chain chain) => store.read(_key(chain, 'hiddenPin'));
+
+  /// Opens a wallet without a PIN ([hiddenSecret]). Throws [PinRejected] when a PIN is in force
+  /// after all ([hiddenSecretRejected]); the keypad asks for it then.
+  Future<WalletSession> openWithoutPin(WalletConfig config) => _withHidden(config, (s) => unlock(config, s));
+
+  /// [startOver] of a wallet without a PIN.
+  Future<WalletSession> startOverWithoutPin(WalletConfig config) => _withHidden(config, (s) => startOver(config, s));
+
+  Future<T> _withHidden<T>(WalletConfig config, Future<T> Function(String secret) call) async {
+    final secret = await hiddenSecret(config.chain);
+    if (secret == null) throw const PinRejected(0);
+    try {
+      return await call(secret);
+    } on PinRejected {
+      await hiddenSecretRejected(config.chain);
+      rethrow;
+    }
+  }
+
+  /// The wallet did not open with its hidden secret. If [setPin] was cut short after the new PIN
+  /// took over, the secret is done with and goes. Otherwise it stays: it may be the only key.
+  Future<void> hiddenSecretRejected(Chain chain) async {
+    if (await store.read(_key(chain, 'pinSetting')) == null) return;
+    await store.delete(_key(chain, 'hiddenPin'));
+    await store.delete(_key(chain, 'pinSetting'));
+  }
+
+  /// The first PIN of a wallet that had none. Until the recovery phrase is saved a copy stays in
+  /// the app's store ([pinResetCopy]).
+  Future<void> setPin(WalletSession session, WalletConfig config, String pin) async {
+    if (!isValidPin(pin)) throw ArgumentError('PIN must be $pinLength digits');
+    final chain = config.chain;
+    await _withHidden(config, (secret) async {
+      // First, so a PIN already in force (a change the app stopped in) keeps its copy.
+      await checkPin(session, config, secret);
+      if (!await isBackedUp(chain)) await store.write(_key(chain, 'pinReset'), pin);
+      // From here the typed PIN may be the one in force, even if the app stops midway.
+      await store.write(_key(chain, 'pinSetting'), '1');
+      await _reseal(session, config, currentPin: secret, newPin: pin);
+    });
+    try {
+      await hiddenSecretRejected(chain);
+    } on Object catch (e) {
+      // The PIN is in force; the next open finds the old secret refused and removes it.
+      logWarn('vault', 'the replaced secret not removed yet: ${e.runtimeType}');
+    }
+  }
+
+  /// The PIN of a wallet whose recovery phrase is not saved yet, for a forgotten PIN: the unlock
+  /// screen uses it behind the phone's screen lock. Null once the phrase is saved, and for every
+  /// wallet that started with a PIN.
+  Future<String?> pinResetCopy(Chain chain) async =>
+      await isBackedUp(chain) ? null : await store.read(_key(chain, 'pinReset'));
+
+  /// Opens the wallet of a forgotten PIN with its copy ([pinResetCopy]) and puts [newPin] in its
+  /// place; the caller has asked for the phone's screen lock. Throws [PinRejected] without a copy
+  /// that opens the wallet. [startOver] opens it with an empty database
+  /// ([WalletService.startOverWithPin]).
+  Future<WalletSession> resetPin(WalletConfig config, String newPin, {bool startOver = false}) async {
+    var copy = await pinResetCopy(config.chain);
+    if (copy == null) throw const PinRejected(0);
+    Future<WalletSession> open(String pin) => startOver ? this.startOver(config, pin) : unlock(config, pin);
+    WalletSession session;
+    try {
+      session = await open(copy);
+    } on PinRejected {
+      // A change the app stopped in: its new PIN may be the one in force.
+      final next = await store.read(_key(config.chain, 'pinResetNext'));
+      try {
+        if (next == null) rethrow;
+        session = await open(next);
+      } on PinRejected {
+        await dropPinResetCopy(config.chain);
+        rethrow;
+      }
+      copy = next;
+    }
+    try {
+      await store.write(_key(config.chain, 'pinReset'), copy);
+      await changePin(session, config, currentPin: copy, newPin: newPin);
+    } catch (_) {
+      session.dispose();
+      rethrow;
+    }
+    return session;
+  }
+
+  /// Removes the copy ([pinResetCopy]), as when it no longer opens the wallet.
+  Future<void> dropPinResetCopy(Chain chain) async {
+    // In this order: [_dropSpentCopy] looks for the second.
+    await store.delete(_key(chain, 'pinResetNext'));
+    await store.delete(_key(chain, 'pinReset'));
+  }
+
+  /// Removes a copy that outlived [markBackedUp], when the app stopped in it.
+  Future<void> _dropSpentCopy(Chain chain) async {
+    try {
+      if (await isBackedUp(chain) && await store.read(_key(chain, 'pinReset')) != null) await dropPinResetCopy(chain);
+    } on Object catch (e) {
+      logWarn('vault', 'the copy for a forgotten PIN not removed yet: ${e.runtimeType}');
+    }
+  }
+
+  /// Whether [chain]'s wallet, made with one tap, has not shown its first payment yet.
+  Future<bool> waitsForFirstPayment(Chain chain) async => await store.read(_key(chain, 'firstReceive')) != null;
+
+  Future<void> firstPaymentShown(Chain chain) => store.delete(_key(chain, 'firstReceive'));
 
   Future<String> _sealed(Chain chain) async {
     final sealed = await store.read(_key(chain, 'pinSealed'));
@@ -220,10 +423,12 @@ class WalletVault {
   Future<WalletSession> unlock(WalletConfig config, String pin) async {
     final sealed = await _sealed(config.chain);
     await _beforeOpen?.call();
-    return _pinCall(
+    final session = await _pinCall(
       config,
       () => service.openWithPin(config: config, pin: pin, sealedPassword: sealed),
     );
+    await _dropSpentCopy(config.chain);
+    return session;
   }
 
   /// Opens the wallet with a new, empty database after an [unlock] found its database
@@ -321,7 +526,27 @@ class WalletVault {
     required String currentPin,
     required String newPin,
   }) async {
+    // The copy for a forgotten PIN follows, where there is one. The new PIN is stored next to it
+    // first: if the app stops midway, one of the two opens the wallet ([resetPin]).
+    final copied = await pinResetCopy(config.chain) != null;
+    if (copied) {
+      // Left by an earlier change the app stopped in: it may be the copy of the PIN in force, so
+      // that one is made sure of before it is replaced.
+      if (await store.read(_key(config.chain, 'pinResetNext')) != null) {
+        await checkPin(session, config, currentPin);
+        await store.write(_key(config.chain, 'pinReset'), currentPin);
+      }
+      await store.write(_key(config.chain, 'pinResetNext'), newPin);
+    }
     await _reseal(session, config, currentPin: currentPin, newPin: newPin);
+    if (copied) {
+      try {
+        await store.write(_key(config.chain, 'pinReset'), newPin);
+        await store.delete(_key(config.chain, 'pinResetNext'));
+      } on Object catch (e) {
+        logWarn('vault', 'the copy for a forgotten PIN not moved yet: ${e.runtimeType}');
+      }
+    }
     if (!await biometricsEnabled(config.chain)) return true;
     if (await _storeBiometricPin(config.chain, newPin)) return true;
     await disableBiometrics(config.chain);
@@ -423,8 +648,11 @@ class WalletVault {
   Future<bool> isBackedUp(Chain chain) async =>
       await store.read(_key(chain, 'backedUp')) == '1';
 
-  Future<void> markBackedUp(Chain chain) =>
-      store.write(_key(chain, 'backedUp'), '1');
+  /// The recovery phrase is saved: from now on only it replaces a forgotten PIN.
+  Future<void> markBackedUp(Chain chain) async {
+    await store.write(_key(chain, 'backedUp'), '1');
+    await dropPinResetCopy(chain);
+  }
 
   /// Deletes everything the app stored for [chain]. The wallet itself, with LEPIC's PIN key
   /// and count, goes with [WalletService.deleteWallet]. Only on the user's request.
@@ -441,7 +669,14 @@ class WalletVault {
       'pinPassphraseEver',
       'payNoPin',
       'backupCardDismissed', // home's former recovery phrase card, still on older installs
-      'backupNoticeAt', // when the recovery phrase reminder was closed (home_slot.dart)
+      'backupNoticeAt', // when "Finish setting up" was closed (home_slot.dart)
+      'setupClosedAtLimit',
+      'hiddenPin',
+      'pinSetting',
+      'pinReset',
+      'pinResetNext',
+      'firstReceive',
+      'creating',
     ]) {
       await store.delete(_key(chain, name));
     }

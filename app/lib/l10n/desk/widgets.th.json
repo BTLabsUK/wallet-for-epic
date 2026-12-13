@@ -76,7 +76,7 @@
   "deskKitMethodOff": "ปิด",
   "deskKitMethodEpicboxOffDetail": "การชำระเงินที่ส่งถึงที่อยู่นี้รออยู่บนเซิร์ฟเวอร์ Epicbox",
   "deskKitMethodSlow": "ช้า",
-  "deskKitMethodEpicboxDown": "{host} การชำระเงินรออยู่บนเซิร์ฟเวอร์ Epicbox",
+  "deskKitMethodEpicboxDown": "{host} กระเป๋าเงินกำลังลองเชื่อมต่อใหม่",
   "deskKitMethodHttpOffDetail": "โดยตรงจากกระเป๋าเงินอื่น ขณะที่กระเป๋าเงินนี้เปิดอยู่",
   "deskKitMethodHttpInternet": "จากอินเทอร์เน็ต พอร์ต {port}",
   "deskKitMethodHttpLocal": "เฉพาะคอมพิวเตอร์เครื่องนี้ (127.0.0.1)",

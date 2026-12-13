@@ -19,6 +19,7 @@ import 'models.dart' show Chain;
 import 'net/http.dart';
 import 'net/tor_switch.dart';
 import 'network.dart';
+import 'relay_alias.dart';
 import 'settings_file/host_settings.dart';
 import 'settings_file/settings_notice.dart' show SettingsChange;
 import 'settings_file/settings_providers.dart' show hostSettingsChanges;
@@ -112,6 +113,7 @@ class RelayStatus {
     this.protocolVersion,
     this.icon,
     this.epicmail = false,
+    this.suggest = true,
   });
 
   final EpicboxRelay relay;
@@ -134,6 +136,10 @@ class RelayStatus {
 
   /// The monitor marks the relay as one that runs Epicmail; false for data without the mark.
   final bool epicmail;
+
+  /// False when the monitor lists the relay with `"suggest": false`: it is not offered as a choice
+  /// (the Mailboxes add field), but stays a mailbox relay for an address typed by hand.
+  final bool suggest;
 }
 
 /// Whether a monitor entry marks its relay as an Epicmail relay: its `software` names Epicmail,
@@ -193,6 +199,8 @@ ServerIcon? parseServerIcon(Object? v) {
 }
 
 /// Parses the monitor's `epicbox` list. Entries without a usable `wss://` endpoint are dropped.
+/// A relay listed under two names (`same_as`, `relay_alias.dart`) is one entry, under the name
+/// the app shows.
 List<RelayStatus> parseRelayStatus(String json) {
   final Object? decoded = jsonDecode(json);
   if (decoded is! Map<String, Object?>) {
@@ -201,6 +209,7 @@ List<RelayStatus> parseRelayStatus(String json) {
   final list = decoded['epicbox'];
   if (list is! List) throw const FormatException('status: no epicbox list');
   final relays = <RelayStatus>[];
+  learnRelayNames(_secondNames(list));
   for (final item in list) {
     if (item is! Map<String, Object?>) continue;
     final endpoint = Uri.tryParse(item['endpoint'] as String? ?? '');
@@ -223,16 +232,63 @@ List<RelayStatus> parseRelayStatus(String json) {
         protocolVersion: item['protocol_version'] as String?,
         icon: parseServerIcon(item['icon']),
         epicmail: _marksEpicmail(item),
+        suggest: item['suggest'] != false,
       ),
     );
   }
+  final once = _oncePerRelay(relays);
+  learnRelaySoftware(
+    mailboxes: {for (final r in once) if (r.healthy && r.epicmail && r.suggest) r.relay.label},
+    legacy: {for (final r in once) if (r.healthy && !r.epicmail) r.relay.label},
+  );
   // Healthy first, then official, then fastest.
-  relays.sort((a, b) {
+  return once..sort((a, b) {
     if (a.healthy != b.healthy) return a.healthy ? -1 : 1;
     if (a.verified != b.verified) return a.verified ? -1 : 1;
     return (a.latencyMs ?? 1 << 30).compareTo(b.latencyMs ?? 1 << 30);
   });
-  return relays;
+}
+
+/// The hosts of [list] whose `same_as` names another entry's host: second name to first name.
+Map<String, String> _secondNames(List<Object?> list) {
+  String? hostOf(Object? item) => switch (item) {
+    {'endpoint': final String endpoint} => Uri.tryParse(endpoint)?.host,
+    _ => null,
+  };
+  final listed = {for (final item in list) ?hostOf(item)};
+  return {
+    for (final item in list)
+      if (item case {'same_as': final String first} when listed.contains(first.toLowerCase()))
+        if (hostOf(item) case final host? when host.isNotEmpty) host: first,
+  };
+}
+
+/// [relays] with one entry per relay: the state is the entry's under the shown name; the marks,
+/// the operator and the icon come from either.
+List<RelayStatus> _oncePerRelay(List<RelayStatus> relays) {
+  final groups = <EpicboxRelay, List<RelayStatus>>{};
+  for (final r in relays) {
+    (groups[shownRelay(r.relay)] ??= []).add(r);
+  }
+  return [
+    for (final MapEntry(key: relay, value: names) in groups.entries)
+      () {
+        final own = names.where((r) => r.relay == relay).firstOrNull ?? names.first;
+        return RelayStatus(
+          relay: relay,
+          healthy: own.healthy,
+          verified: names.any((r) => r.verified),
+          label: own.label,
+          operator: own.operator ?? names.map((r) => r.operator).nonNulls.firstOrNull,
+          latencyMs: own.latencyMs,
+          uptime24h: own.uptime24h,
+          protocolVersion: own.protocolVersion,
+          icon: own.icon ?? names.map((r) => r.icon).nonNulls.firstOrNull,
+          epicmail: names.any((r) => r.epicmail),
+          suggest: names.every((r) => r.suggest),
+        );
+      }(),
+  ];
 }
 
 /// One public node as the monitor last saw it.
@@ -578,7 +634,7 @@ final relayDirectoryProvider = Provider<RelayDirectory>(
 );
 
 /// Relay health for [NetworkPreset.statusChain]. Empty for usernet. A relay the settings list
-/// (Epicbox list, connection servers) may serve both chains, and the monitor may list it under
+/// (the Epicbox list) may serve both chains, and the monitor may list it under
 /// floonet only: on mainnet its floonet entry stands in when the mainnet list has none, so it
 /// does not look dead beside the others. A failed floonet fetch leaves it unknown.
 final relayStatusProvider = FutureProvider.autoDispose
@@ -590,8 +646,7 @@ final relayStatusProvider = FutureProvider.autoDispose
       final list = await directory.relays(chain);
       final settings = hostSettings;
       final ours = {
-        for (final b in settings.epicboxServers) b.host.toLowerCase(),
-        for (final p in settings.pairingServers) ?EpicboxRelay.parse(p)?.host,
+        for (final b in settings.epicboxServers) shownRelay(EpicboxRelay(host: b.host, port: b.port)).host,
       };
       final missing = ours.difference({for (final r in list) r.relay.host.toLowerCase()});
       if (preset.chain != Chain.mainnet || missing.isEmpty) {

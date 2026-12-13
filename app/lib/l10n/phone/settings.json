@@ -7,7 +7,7 @@
   "@phoneSettingsNoMatch": {
     "description": "Title of the empty state when a Settings search finds nothing."
   },
-  "phoneSettingsPhraseLine": "The only way to get this wallet back",
+  "phoneSettingsPhraseLine": "Opens this wallet on any device",
   "@phoneSettingsPhraseLine": {
     "description": "Line under the recovery phrase row in This wallet."
   },
@@ -51,11 +51,11 @@
   "@phoneSettingsPayOffTitlePassphrase": {
     "description": "The same title when the wallet uses a passphrase."
   },
-  "phoneSettingsPayOffBody": "Anyone holding this device while the wallet is unlocked can send your EPIC. Unlocking still asks for the PIN.",
+  "phoneSettingsPayOffBody": "Payments go out without the PIN. Unlocking still asks for it.",
   "@phoneSettingsPayOffBody": {
     "description": "Body of the warning when the Ask for PIN on payments switch is turned off."
   },
-  "phoneSettingsPayOffBodyPassphrase": "Anyone holding this device while the wallet is unlocked can send your EPIC. Unlocking still asks for the passphrase.",
+  "phoneSettingsPayOffBodyPassphrase": "Payments go out without the passphrase. Unlocking still asks for it.",
   "@phoneSettingsPayOffBodyPassphrase": {
     "description": "The same body when the wallet uses a passphrase."
   },
@@ -137,7 +137,7 @@
   "@phoneSettingsSecurityHelp1": {
     "description": "Help sheet of Security, first paragraph."
   },
-  "phoneSettingsSecurityHelp2": "The recovery phrase is the only way to get the wallet back on another device.",
+  "phoneSettingsSecurityHelp2": "The recovery phrase opens the wallet on another device.",
   "@phoneSettingsSecurityHelp2": {
     "description": "Help sheet of Security, second paragraph."
   },
@@ -169,7 +169,7 @@
   "@phoneSettingsPaymentsHelp1": {
     "description": "Help sheet of Payments, first paragraph."
   },
-  "phoneSettingsPaymentsHelp2": "Epicbox needs both devices online. In person and With a file work without a server.",
+  "phoneSettingsPaymentsHelp2": "The Epicbox server holds a payment until the recipient’s wallet comes online. In person and With a file work without a server.",
   "@phoneSettingsPaymentsHelp2": {
     "description": "Help sheet of Payments, second paragraph."
   },
@@ -221,7 +221,7 @@
   "@phoneSettingsFailoverLine": {
     "description": "Line under the Node failover row in Network."
   },
-  "phoneSettingsModeNormalLine": "Connects directly to the node, Epicbox and other services",
+  "phoneSettingsModeNormalLine": "Connects directly to the node, mailboxes, Epicbox and other services",
   "@phoneSettingsModeNormalLine": {
     "description": "Line under the Normal connection mode."
   },
@@ -229,7 +229,7 @@
   "@phoneSettingsModeTorLine": {
     "description": "Line under the Tor only connection mode."
   },
-  "phoneSettingsModeNodeLine": "Only the node connects. Epicbox, links and price checks are off.",
+  "phoneSettingsModeNodeLine": "Only the node connects. Mailboxes, Epicbox, links and price checks are off.",
   "@phoneSettingsModeNodeLine": {
     "description": "Line under the Node only connection mode."
   },

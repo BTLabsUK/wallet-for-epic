@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_log.dart';
 import '../devices/device_store.dart' show DeviceStore;
+import '../signin/signin_sites.dart' show SignInSiteStore;
 import '../devices/phone_devices.dart' show deviceServiceProvider;
 import '../errors.dart';
 import '../l10n.dart';
@@ -147,6 +148,14 @@ Future<void> _delete(WidgetRef ref, WalletConfig config, void Function(DeleteSte
         .timeout(deleteStepLimit);
   } catch (error) {
     logWarn('delete', 'forgetting linked devices failed: ${error.runtimeType}');
+  }
+  try {
+    // The sites it signed in to, keyed as signin_sites.dart keys them.
+    await SignInSiteStore(ref.read(secretStoreProvider), chain: config.chain, walletId: config.walletId)
+        .clear()
+        .timeout(deleteStepLimit);
+  } catch (error) {
+    logWarn('delete', 'forgetting sites failed: ${error.runtimeType}');
   }
   try {
     await ref.read(sharedFilesCleanupProvider)().timeout(deleteStepLimit);

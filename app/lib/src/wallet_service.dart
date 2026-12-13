@@ -26,6 +26,7 @@ import 'network_gate.dart' show NetGate;
 import 'pairing_api.dart';
 import 'pairing_fake.dart';
 import 'settings_file/host_settings.dart' show appConfig, hostSettings, hostSettingsLoaded;
+import 'signin/signin.dart';
 import 'message_checks.dart';
 
 export 'boosts.dart';
@@ -181,6 +182,11 @@ abstract interface class WalletService {
   /// Deletes the wallet files in `config.dataDir`. Every session on it must be disposed first.
   /// Only the recovery phrase can bring the wallet back.
   Future<void> deleteWallet({required WalletConfig config});
+
+  /// Removes the core's entries for the wallet of [config] from the app's store (the encrypted
+  /// seed, the PIN key and its count) and leaves its files. For files whose key is lost, right
+  /// before their recovery phrase opens them again ([createWithPin] with a mnemonic).
+  Future<void> forgetVault({required WalletConfig config});
 
   /// A forgotten password: [mnemonic] must be this wallet's own recovery phrase (the core
   /// checks it against the wallet's database first, [WalletErrorKind.phraseMismatch] for
@@ -787,26 +793,6 @@ abstract interface class WalletSession {
   Stream<IssuerEvent> issuerEvents();
 }
 
-/// A session that can read this wallet's address on a relay other than its own: after the
-/// user moved the wallet to another relay, payments sent to the old address wait there
-/// (`levels/relay_switch.dart`). Optional, so the fakes need nothing: [DrainEpicboxAt.drainEpicboxAt] answers null for a session without it.
-abstract interface class EpicboxDrainAt {
-  /// Reads the messages stored for this wallet's address on [domain]:[port] once, answering
-  /// each through that relay (signs payments to it, finalizes and posts its own sends' answers),
-  /// as [WalletSession.drainPayments] does on the relay in use. Null when the core cannot.
-  Future<PaymentsDrainReport?> drainEpicboxAt({required String domain, required int port});
-}
-
-extension DrainEpicboxAt on WalletSession {
-  /// [EpicboxDrainAt.drainEpicboxAt], or null (unsupported) for a session without it.
-  Future<PaymentsDrainReport?> drainEpicboxAt({required String domain, required int port}) async {
-    // A pattern, not `is`: EpicboxDrainAt is no WalletSession, so `is` does not promote and the
-    // call came back here (26.11.0 froze the UI thread until a StackOverflowError).
-    if (this case final EpicboxDrainAt core) return core.drainEpicboxAt(domain: domain, port: port);
-    return null;
-  }
-}
-
 /// Where a push session of an Epicbox relay (mux/1) is.
 enum PushState {
   connecting,
@@ -888,7 +874,7 @@ abstract interface class EpicboxPush {
 extension PushOf on WalletSession {
   /// The push capability of this session, or null for one without it.
   EpicboxPush? get push {
-    // A pattern, not `is`, as in [DrainEpicboxAt].
+    // A pattern, not `is`: EpicboxPush is no WalletSession, so `is` does not promote.
     if (this case final EpicboxPush core) return core;
     return null;
   }
@@ -915,7 +901,7 @@ typedef ListingDrainResult = ({PaymentsDrainReport? report, WalletError? error})
 extension ListingKeysOf on WalletSession {
   /// The listing keys of this session, or null for one without them.
   ListingKeys? get listingKeys {
-    // A pattern, not `is`, as in [DrainEpicboxAt].
+    // A pattern, not `is`, as in [PushOf].
     if (this case final ListingKeys keys) return keys;
     return null;
   }
@@ -1428,6 +1414,16 @@ class FakeWalletService implements WalletService {
     pinFailureCount = 0;
   }
 
+  /// Folders [forgetVault] was called for.
+  final List<String> forgottenVaults = [];
+
+  @override
+  Future<void> forgetVault({required WalletConfig config}) async {
+    existingWallets.remove(config.dataDir);
+    forgottenVaults.add(config.dataDir);
+    pinFailureCount = 0;
+  }
+
   /// Wrong PINs since the last right one, as LEPIC counts them. The fake never waits.
   int pinFailureCount = 0;
 
@@ -1560,7 +1556,7 @@ String fakeAddressSignature(String key, List<int> message) =>
     '${sha512.convert([...utf8.encode('fake-address-signature/$key/'), ...message])}';
 
 /// Scripted open wallet for tests. Mutate the public fields to shape each scenario.
-class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, EpicboxPush {
+class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, EpicboxPush, SignInCapable {
   FakeWalletSession({
     WalletSummary? summary,
     List<TxEntry>? transactions,
@@ -1580,6 +1576,12 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
 
   @override
   Epic1Wallet? get epic1Wallet => epic1Fake;
+
+  /// Sign in with Epic Cash, scripted (`signin/signin.dart`).
+  FakeSignIn signInFake = FakeSignIn();
+
+  @override
+  SignInWallet? get signInWallet => signInFake;
 
   static final WalletSummary emptySummary = WalletSummary(
     lastConfirmedHeight: BigInt.zero,

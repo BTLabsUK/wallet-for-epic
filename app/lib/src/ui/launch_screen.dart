@@ -72,7 +72,7 @@ class _LaunchScreenState extends ConsumerState<LaunchScreen> {
     if (previewNoLock) return _previewHome(config);
 
     return switch (await ref.read(vaultProvider).prepare(config)) {
-      VaultStage.ready => const PinUnlockScreen(),
+      VaultStage.ready => PinUnlockScreen(auto: await ref.read(vaultProvider).hiddenSecret(chain) != null),
       VaultStage.empty => switch (widget.start) {
         FirstRunStart.create => const FirstRunScreen(startCreating: true),
         FirstRunStart.restore => const RestoreScreen(),

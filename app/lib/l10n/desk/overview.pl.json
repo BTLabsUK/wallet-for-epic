@@ -38,7 +38,7 @@
   "deskOvBalance": "Saldo",
   "deskOvSpendableNow": "{amount} do wydania teraz",
   "deskOvAsOfBlock": "Stan na blok {block}",
-  "deskOvEmptyHint": "Udostępnij adres Epicbox, aby odebrać pierwsze EPIC.",
+  "deskOvEmptyHint": "Udostępnij adres, aby odebrać pierwsze EPIC.",
   "deskOvFiatNote": "  całe saldo",
   "deskOvBreakTotal": "Razem",
   "deskOvUpdating": "Aktualizacja",

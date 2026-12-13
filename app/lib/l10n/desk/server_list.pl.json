@@ -11,5 +11,6 @@
   "deskSlNoNodeTitle": "Brak węzła",
   "deskSlNoNodeText": "Lista węzłów jest pusta. Dodaj węzeł, aby sprawdzać saldo i wysyłać.",
   "deskSlNoEpicboxTitle": "Brak serwera Epicbox",
-  "deskSlNoEpicboxText": "Lista serwerów Epicbox jest pusta. Dodaj serwer, aby mieć adres Epicbox."
+  "deskSlNoEpicboxText": "Lista serwerów Epicbox jest pusta. Dodaj serwer, aby mieć adres Epicbox.",
+  "deskSlMovesAll": "Wszystkie portfele na tym komputerze będą używać serwera {server}."
 }

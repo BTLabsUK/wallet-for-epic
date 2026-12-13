@@ -292,6 +292,25 @@ void main() {
     await end(tester);
   });
 
+  for (final use in [false, true]) {
+    testWidgets('another Epicbox server with other wallets here: Save asks first, ${use ? 'Use moves them' : 'Keep saves the rest'}', (tester) async {
+      await pumpApp(tester, DeskRoute.setup, const SetupFirstRun(UnlockAdded('Wallet 1', id: 'x')));
+      await tester.tap(find.text(_l.commonContinue));
+      await wait(tester, 1000);
+      await tester.widget<ServerListPanel>(find.byType(ServerListPanel)).onChoose('box.stack.invalid');
+      await tester.pump();
+      await tester.tap(find.text(_l.deskSetupSave));
+      await wait(tester, 800);
+      expect(find.descendant(of: find.byType(EDialog), matching: find.textContaining(_l.deskSlMovesAll('box.stack.invalid'))), findsOneWidget);
+      expect(wallet.calls, isEmpty, reason: 'nothing is saved before the answer');
+      await tester.tap(find.byKey(ValueKey(use ? 'server-list-switch' : 'server-list-cancel')));
+      await wait(tester, 800);
+      expect(wallet.calls, contains('node https://fast.example:3413'));
+      expect(wallet.calls.where((c) => c.startsWith('epicbox ')), use ? ['epicbox box.stack.invalid'] : isEmpty);
+      await end(tester);
+    });
+  }
+
   testWidgets('a second wallet starts from the current node and changes nothing when kept', (tester) async {
     await pumpApp(tester, DeskRoute.setup, const SetupFirstRun(UnlockAdded('Wallet 2', id: 'x'), second: true));
     await wait(tester, 800);
@@ -404,7 +423,12 @@ void main() {
       expect(find.text(l.deskSetupResumeLead), findsOneWidget, reason: 'a resumed Setup says so');
       await tester.tap(find.text(_l.commonContinue));
       await wait(tester, 1000);
+      // Only another server is a change that can fail.
+      await tester.widget<ServerListPanel>(find.byType(ServerListPanel)).onChoose('box.stack.invalid');
+      await tester.pump();
       await tester.tap(find.text(_l.deskSetupSave));
+      await wait(tester, 800);
+      await tester.tap(find.byKey(const ValueKey('server-list-switch')));
       await wait(tester, 800);
       expect(container.read(deskNavProvider).route, DeskRoute.setup, reason: 'Save failed: still on the Epicbox step');
       expect(find.text(l.deskSetupSaveFailedTitle), findsOneWidget);

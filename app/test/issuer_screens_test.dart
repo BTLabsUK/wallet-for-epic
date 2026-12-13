@@ -19,6 +19,7 @@ import 'package:epic_wallet/src/ui/receive_code.dart' show requestQrCardKey;
 import 'package:epic_wallet/src/ui/invoices_screen.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart';
 import 'package:epic_wallet/src/ui/kit/kit_keypad.dart';
+import 'package:epic_wallet/src/ui/receive_arriving.dart' show ReceiveArrivalSheet;
 import 'package:epic_wallet/src/ui/receive_screen.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/settings_history.dart';
@@ -367,7 +368,7 @@ void main() {
       expect(segments.selected, {InvoicesSegment.sent});
       expect(find.text(epicText(_l, epic(2.5))), findsOneWidget);
       // Nothing leaves the wallet, so no PIN.
-      expect(find.text(_l.invoicePinReason), findsNothing);
+      expect(find.text(_l.paymentApproveTitle), findsNothing);
       expect(h.session.invoicePayments, 0);
     });
 
@@ -784,6 +785,10 @@ void main() {
     testWidgets('paid is info with View: finalized here, not yet confirmed', (tester) async {
       final (h, request) = await onHome(tester);
       await h.session.payIssued(request.slateId);
+      await tester.pumpAndSettle();
+      // The arrival sheet is over Home; the notice waits under it.
+      expect(find.byType(ReceiveArrivalSheet), findsOneWidget);
+      await tester.tap(find.text(_l.commonClose));
       await tester.pumpAndSettle();
       expect(_notice(tester), _l.issuerNoticePaid);
       // A reported event is never shown as success (wallet_notice.dart).

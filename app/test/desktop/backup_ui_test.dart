@@ -4,6 +4,7 @@
 // row in Activity.
 import 'dart:io';
 
+import 'package:epic_wallet/src/backup_settings.dart' show BackupKey;
 import 'package:epic_wallet/src/desktop/data/files.dart';
 import 'package:epic_wallet/src/desktop/data/history_files.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
@@ -14,6 +15,7 @@ import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/price.dart' show csvRatesLoaderProvider;
+import 'package:epic_wallet/src/settings_file/host_settings.dart' show hostSettings;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -188,6 +190,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(_l.deskSetBackupNothingNew), findsOneWidget);
     expect(find.textContaining('was already here', findRichText: true), findsOneWidget);
+  });
+
+  group('import: a file with another Legacy Epicbox server', () {
+    const other = 'box.stack.invalid';
+
+    Future<void> choose(WidgetTester tester, {required bool alone}) async {
+      await _pump(tester, _opener(showImportHistoryDialog));
+      await tester.runAsync(() async {
+        if (alone) await _api.removeWallet('5a1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f', WalletRemoval.list);
+        final defaults = (await _api.backupSettings()).defaults;
+        _api.nextImport = HistoryImport(settings: {
+          ...defaults,
+          BackupKey.servers: {
+            BackupKey.node: hostSettings.nodeUrls,
+            BackupKey.epicbox: [other, 'box.epic.invalid'],
+          },
+        });
+      });
+      await _open(tester);
+      await tester.tap(find.widgetWithText(EButton, _l.deskSetBackupChooseFile));
+      // The import dialog's spinner turns behind the question: it never settles.
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    Future<String?> server(WidgetTester tester) async => (await tester.runAsync(_api.epicboxAddress))!.split('@').last;
+
+    testWidgets('no other wallet: the server is named, then applied', (tester) async {
+      await choose(tester, alone: true);
+      expect(find.text(_l.backupServerLine(other)), findsOneWidget);
+      expect(await server(tester), 'box.epic.invalid', reason: 'named before it is applied');
+      await tester.tap(find.widgetWithText(EButton, _l.commonContinue));
+      await tester.pumpAndSettle();
+      expect(await server(tester), other);
+    });
+
+    for (final use in [false, true]) {
+      testWidgets('other wallets here: asked first, ${use ? 'Use moves them' : 'Keep does not'}', (tester) async {
+        await choose(tester, alone: false);
+        expect(find.textContaining(_l.slSwitchBody), findsOneWidget);
+        expect(await server(tester), 'box.epic.invalid');
+        await tester.tap(find.widgetWithText(EButton, use ? 'Use $other' : 'Keep box.epic.invalid'));
+        await tester.pumpAndSettle();
+        expect(await server(tester), use ? other : 'box.epic.invalid');
+      });
+    }
   });
 
   testWidgets('import: a refused file shows its title and text above the list', (tester) async {

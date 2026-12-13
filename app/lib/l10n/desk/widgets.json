@@ -538,7 +538,7 @@
   "@deskKitMethodSlow": {
     "description": "Bold status word of the Epicbox status line: the server answers slowly."
   },
-  "deskKitMethodEpicboxDown": "{host}. Payments wait on the Epicbox server.",
+  "deskKitMethodEpicboxDown": "{host}. The wallet keeps trying.",
   "@deskKitMethodEpicboxDown": {
     "description": "Detail of the Epicbox status line when the server does not answer. {host} is the Epicbox server.",
     "placeholders": {

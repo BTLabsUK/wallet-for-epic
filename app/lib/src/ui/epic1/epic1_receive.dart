@@ -7,15 +7,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../amount.dart';
-import '../../connection_state.dart' show walletStatusProvider;
 import '../../trust_ids.dart';
 import '../../epic1.dart';
 import '../../errors.dart';
 import '../../l10n.dart';
 import '../../epicmail_mark.dart';
-import '../../mailboxes.dart' show mailboxListProvider, noMailboxReachable;
+import '../../mailboxes.dart' show MailboxReach, mailboxListProvider, mailboxReach;
 import '../mailboxes_sheet.dart' show showMailboxesSheet;
-import '../../relay_software.dart' show ownRelayIsEpicmail;
 import '../../providers.dart';
 import '../../models.dart' show WalletError, WalletErrorKind;
 import '../fiat_amount_field.dart';
@@ -23,7 +21,6 @@ import '../kit/kit_button.dart';
 import '../kit/kit_chip.dart';
 import '../kit/kit_sheet.dart';
 import '../kit/kit_tokens.dart';
-import '../status.dart' show EpicboxState;
 import '../theme/tokens.dart';
 
 /// Keys for tests and the screenshot tour.
@@ -82,9 +79,9 @@ class Epic1RequestStrip extends StatelessWidget {
   }
 }
 
-/// Whether payments to the epic1 address can arrive: "Listening for payments" with a green dot
-/// while the listener runs; connecting, offline or blocked otherwise. While every mailbox
-/// fails, "No mailbox can be reached." in red and a link to the list.
+/// Whether payments to the epic1 address can arrive ([mailboxReach]): "Connected · Epicmail" with
+/// a green dot while a mailbox answers, connecting before that. While every mailbox fails,
+/// "No mailbox can be reached." in red and a link to the list.
 class Epic1ListeningLine extends ConsumerWidget {
   const Epic1ListeningLine({super.key});
 
@@ -92,19 +89,12 @@ class Epic1ListeningLine extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final t = context.tokens;
-    // As the header shows it: offline only once it lasts; a stopped listener (null) at once.
-    final epicbox = ref.watch(walletStatusProvider.select((s) => s.epicbox));
-    // The relay says it runs Epicmail: "Connected · Epicmail" with its logo, while it is connected.
-    final noMailbox = noMailboxReachable(ref.watch(mailboxListProvider), told: ref.read(mailboxListProvider.notifier).told);
-    final epicmail = !noMailbox && epicbox == EpicboxState.online && ownRelayIsEpicmail(ref);
-    final (String word, Color color) = noMailbox
-        ? (l.deskRecvNoMailbox, t.risk)
-        : switch (epicbox) {
-            EpicboxState.online => (l.phoneRecvListening, t.ok),
-            EpicboxState.blocked => (l.statusEpicboxBlocked, t.risk),
-            null || EpicboxState.offline => (l.statusEpicboxOffline, t.risk),
-            EpicboxState.connecting => (l.statusEpicboxConnecting, t.dim),
-          };
+    final reach = mailboxReach(ref.watch(mailboxListProvider), told: ref.read(mailboxListProvider.notifier).told);
+    final (String word, Color color) = switch (reach) {
+      MailboxReach.listening => (l.phoneRecvListening, t.ok),
+      MailboxReach.connecting => (l.deskMbStateConnecting, t.dim),
+      MailboxReach.none => (l.deskRecvNoMailbox, t.risk),
+    };
     return Semantics(
       container: true,
       liveRegion: true,
@@ -125,11 +115,11 @@ class Epic1ListeningLine extends ConsumerWidget {
           ),
           const SizedBox(width: 9),
           Flexible(
-            child: epicmail
+            child: reach == MailboxReach.listening
                 ? EpicmailName.connected(l, style: KitType.rowSub.copyWith(color: t.dim), size: 14)
-                : Text(word, style: KitType.rowSub.copyWith(color: !noMailbox && epicbox == EpicboxState.online ? t.dim : color)),
+                : Text(word, style: KitType.rowSub.copyWith(color: color)),
           ),
-          if (noMailbox)
+          if (reach == MailboxReach.none)
             TextButton(
               key: epic1MailboxesLinkKey,
               onPressed: () => showMailboxesSheet(context),

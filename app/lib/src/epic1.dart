@@ -15,9 +15,12 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
 import 'history/domain_check_book.dart' show DomainCheckLog, MemoryDomainCheckLog;
+import 'mailbox_list.dart';
 import 'models.dart';
 import 'recipient.dart' show epic1Shaped;
 import 'wallet_service.dart' show WalletSession, fakeTx;
+
+export 'mailbox_list.dart';
 
 /// The stage of an in-person code: a send to receive ([send], S1) or a request to pay
 /// ([request], I1).
@@ -112,9 +115,6 @@ class Epic1Answer {
 /// The most mailboxes a wallet's list holds.
 const int mailboxMax = 16;
 
-/// Where a mailbox of the list comes from: the default list or the user.
-enum MailboxOrigin { shipped, added }
-
 /// What a mailbox row shows: connected with or without push, known to offer no push (the wallet
 /// does not use it), not answering, or not tried yet in this session.
 enum MailboxState { ok, noPush, noMux, down, connecting }
@@ -142,12 +142,17 @@ class MailboxHealth {
 
 /// A mailbox of the wallet's list, from [Epic1Wallet.mailboxes].
 class Mailbox {
-  const Mailbox({required this.host, required this.origin, this.health = const MailboxHealth()});
+  const Mailbox({required this.host, required this.origin, this.health = const MailboxHealth(), this.names = const []});
 
   /// `host`, or `host:port` off 443.
   final String host;
   final MailboxOrigin origin;
   final MailboxHealth health;
+
+  /// Every name the list holds for it: more than [host] when one server is listed twice
+  /// (`mailboxRows`).
+  List<String> get hosts => names.isEmpty ? [host] : names;
+  final List<String> names;
 
   MailboxState get state => switch (health) {
     MailboxHealth(noMux: true) => MailboxState.noMux,
@@ -205,24 +210,6 @@ class NoSharedMailbox extends WalletError {
   const NoSharedMailbox(this.shipped, {super.message = 'no shared mailbox'}) : super(kind: WalletErrorKind.noSharedMailbox);
 
   final List<String> shipped;
-}
-
-/// The form two hosts of a mailbox list are compared in: lower case, without `:443`.
-String mailboxKey(String host) {
-  final h = host.trim().toLowerCase();
-  return h.endsWith(':443') ? h.substring(0, h.length - 4) : h;
-}
-
-/// The list [shipped] plus [added] minus [removed], in that order, each host once.
-List<({String host, MailboxOrigin origin})> mergeMailboxes(List<String> shipped, List<String> added, List<String> removed) {
-  final gone = {for (final h in removed) mailboxKey(h)};
-  final seen = <String>{};
-  return [
-    for (final h in shipped)
-      if (!gone.contains(mailboxKey(h)) && seen.add(mailboxKey(h))) (host: h, origin: MailboxOrigin.shipped),
-    for (final h in added)
-      if (seen.add(mailboxKey(h))) (host: h, origin: MailboxOrigin.added),
-  ];
 }
 
 /// A `.epictx` file or `BEGINEPICTX.` text opened by [Epic1Wallet.openEpictx].
@@ -571,7 +558,7 @@ abstract interface class Epic1Capable {
 extension Epic1Of on WalletSession {
   /// This session's epic1 calls, or null for one without them.
   Epic1Wallet? get epic1 {
-    // A pattern, not `is`, as in DrainEpicboxAt (wallet_service.dart).
+    // A pattern, not `is`, as in PushOf (wallet_service.dart).
     if (this case final Epic1Capable c) return c.epic1Wallet;
     return null;
   }

@@ -17,10 +17,14 @@ StrutStyle _strut(double size) => StrutStyle(fontSize: size, height: 1.25, force
 /// The search or address field (HANDOFF 7.4): 42 tall, radius 13, the quiet fill, a search
 /// glyph, a [hint], and optionally a "Paste" text button and a scan icon at the end. The paste
 /// and scan buttons show when their callbacks are set.
-class KitSearchField extends StatelessWidget {
+///
+/// A page, sheet or dialog opened over it ends the typing: without that the field has focus
+/// again when they close, and the keyboard comes up on its own. The text is the [controller]'s
+/// and stays.
+class KitSearchField extends StatefulWidget {
   const KitSearchField({
     super.key,
-    this.controller,
+    required this.controller,
     this.focusNode,
     required this.hint,
     this.onChanged,
@@ -39,7 +43,7 @@ class KitSearchField extends StatelessWidget {
     this.margin = const EdgeInsets.symmetric(horizontal: Kit.gutter),
   });
 
-  final TextEditingController? controller;
+  final TextEditingController controller;
   final FocusNode? focusNode;
   final String hint;
   final ValueChanged<String>? onChanged;
@@ -62,14 +66,33 @@ class KitSearchField extends StatelessWidget {
   final TextInputType? keyboardType;
   final EdgeInsetsGeometry margin;
 
+  @override
+  State<KitSearchField> createState() => _KitSearchFieldState();
+}
+
+class _KitSearchFieldState extends State<KitSearchField> {
   static const double _hit = 48;
+
+  bool _front = true;
+
+  /// How often something opened over the field. Each time the text field is a new one, so the
+  /// route under it has no focus to give back.
+  int _covered = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final front = ModalRoute.isCurrentOf(context) ?? true;
+    if (_front && !front) _covered++;
+    _front = front;
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
     final l = context.l10n;
     return Padding(
-      padding: margin,
+      padding: widget.margin,
       // The pill is 42 tall; the row around it is 48, so the field is a full touch target.
       child: SizedBox(
         height: _hit,
@@ -84,21 +107,22 @@ class KitSearchField extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(
           children: [
-            ExcludeSemantics(child: Icon(icon, size: 20, color: t.faint)),
+            ExcludeSemantics(child: Icon(widget.icon, size: 20, color: t.faint)),
             const SizedBox(width: 9),
             Expanded(
+              key: ValueKey(_covered),
               child: kitId(
-                semanticsId,
+                widget.semanticsId,
                 TextField(
-                  key: fieldKey,
-                  textInputAction: textInputAction,
-                  keyboardType: keyboardType,
+                  key: widget.fieldKey,
+                  textInputAction: widget.textInputAction,
+                  keyboardType: widget.keyboardType,
                   autocorrect: false,
                   enableSuggestions: false,
-                  controller: controller,
-                  focusNode: focusNode,
-                  onChanged: onChanged,
-                  onSubmitted: onSubmitted,
+                  controller: widget.controller,
+                  focusNode: widget.focusNode,
+                  onChanged: widget.onChanged,
+                  onSubmitted: widget.onSubmitted,
                   style: KitType.body.copyWith(color: t.text),
                   strutStyle: _strut(KitType.body.fontSize ?? 15),
                   cursorColor: t.accent,
@@ -111,20 +135,20 @@ class KitSearchField extends StatelessWidget {
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
-                    hintText: hint,
+                    hintText: widget.hint,
                     hintStyle: KitType.body.copyWith(color: t.faint),
                   ),
                 ),
               ),
             ),
-            if (onPaste != null)
+            if (widget.onPaste != null)
               kitId(
-                pasteId,
+                widget.pasteId,
                 Semantics(
                   button: true,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(Kit.rButtonSmall),
-                    onTap: onPaste,
+                    onTap: widget.onPaste,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: Kit.hitMin - 2, minWidth: Kit.hitMin),
                       child: Center(
@@ -138,10 +162,10 @@ class KitSearchField extends StatelessWidget {
                   ),
                 ),
               ),
-            if (onScan != null)
-              KitIconButton(icon: KitIcons.scan, label: l.sendScanButton, onPressed: onScan, color: t.dim, semanticsId: scanId),
-            if (onClear != null)
-              KitIconButton(icon: KitIcons.close, label: l.historyClearSearch, onPressed: onClear, color: t.faint, bare: true, glyphSize: 18, semanticsId: clearId),
+            if (widget.onScan != null)
+              KitIconButton(icon: KitIcons.scan, label: l.sendScanButton, onPressed: widget.onScan, color: t.dim, semanticsId: widget.scanId),
+            if (widget.onClear != null)
+              KitIconButton(icon: KitIcons.close, label: l.historyClearSearch, onPressed: widget.onClear, color: t.faint, bare: true, glyphSize: 18, semanticsId: widget.clearId),
           ],
         ),
             ),

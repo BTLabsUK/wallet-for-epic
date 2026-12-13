@@ -63,7 +63,7 @@ class _NetworkMenu extends ConsumerWidget {
           ListTile(
             key: networkMenuEpicboxKey,
             leading: const Icon(EpicGlyphs.epicbox),
-            title: Text(l.serverEpicboxTitle),
+            title: Text(l.netStatusLegacyEpicbox),
             onTap: () => Navigator.of(context).pop(_Entry.epicbox),
           ),
           if (devNetworks)

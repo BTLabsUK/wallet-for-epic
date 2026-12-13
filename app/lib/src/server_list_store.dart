@@ -50,16 +50,18 @@ class ServerListNotifier extends AsyncNotifier<ServerList> {
   /// Adds [value] at [at], else last. [own]: the user typed it in.
   Future<void> add(String value, {int? at, bool own = false}) => _apply((l) => l.add(kind, value, at: at, own: own));
 
-  /// Takes [value] out and returns where it was, for Undo.
-  Future<int?> remove(String value) async {
-    int? at;
+  /// Takes [value]'s row out and returns what it held, for [restoreRow].
+  Future<List<({String value, int at})>> removeRow(String value) async {
+    var was = const <({String value, int at})>[];
     await _apply((l) {
-      final r = l.remove(kind, value);
-      at = r.at;
+      final r = l.removeRow(kind, value);
+      was = r.was;
       return r.list;
     });
-    return at;
+    return was;
   }
+
+  Future<void> restoreRow(List<({String value, int at})> was) => _apply((l) => l.restoreRow(kind, was));
 
   /// Replaces the whole list (a settings backup read back).
   Future<void> replace(ServerList list) => _apply((_) => list);

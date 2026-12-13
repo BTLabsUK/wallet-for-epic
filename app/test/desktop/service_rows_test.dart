@@ -100,7 +100,7 @@ void main() {
       for (final e in _fixtures.entries) {
         await show(tester, e.value, refresh: e.value != null);
         final rows = find.byType(ServiceRow);
-        expect(rows, findsNWidgets(3 + (DeskFeatures.tor ? 1 : 0)), reason: e.key);
+        expect(rows, findsNWidgets(4 + (DeskFeatures.tor ? 1 : 0)), reason: e.key);
         for (final r in rows.evaluate()) {
           expect(tester.getSize(find.byWidget(r.widget)).height, 40.u, reason: e.key);
         }

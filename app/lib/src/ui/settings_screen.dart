@@ -5,6 +5,8 @@
 /// The hub is a tab's root (no back link) and also opens over another screen (with one).
 library;
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -37,6 +39,7 @@ import 'settings_sections.dart';
 import 'status.dart' show EpicboxState, NodeState, watchWalletStatus;
 import 'theme/brand.dart' show EpicMark;
 import 'theme/tokens.dart';
+import 'tour/phone_tour.dart' show startPhoneTour;
 
 export 'settings_sections.dart';
 
@@ -50,6 +53,10 @@ Key settingsGroupKey(SettingsSection section) => ValueKey('settings-group-${sect
 
 /// The key of the hub's Help row, for tests.
 const Key settingsHelpKey = ValueKey('settings-group-help');
+
+/// The keys of the hub's tour row and of its close button, for tests.
+const Key settingsTourKey = ValueKey('settings-tour');
+const Key settingsTourCloseKey = ValueKey('settings-tour-close');
 
 /// The key of the hub's search field, for tests.
 const Key settingsSearchKey = ValueKey('settings-search');
@@ -103,6 +110,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final backedUp = ref.watch(backedUpProvider).value ?? true;
     final s = ref.watch(appSettingsProvider).value ?? const AppSettings();
     final biometrics = ref.watch(biometricsProvider).value;
+    final hasPin = ref.watch(hasPinProvider).value ?? true;
     final mode = ref.watch(networkModeProvider);
     final status = watchWalletStatus(ref);
     // A build that cannot link has nothing to open here (the view is null while it loads).
@@ -116,8 +124,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     // One line under each place: what it holds now.
     final lockLine = [
-      if (biometrics?.enabled ?? false) l.phoneSettingsBiometrics else l.phoneSettingsPinWord,
-      if (s.autoLockMinutes case final m?) l.phoneSettingsLocksAfter(autoLockDuration(l, m)),
+      if (!hasPin) l.setPinTitle else if (biometrics?.enabled ?? false) l.phoneSettingsBiometrics else l.phoneSettingsPinWord,
+      if (hasPin) if (s.autoLockMinutes case final m?) l.phoneSettingsLocksAfter(autoLockDuration(l, m)),
     ].join(' · ');
     final payments = s.payments;
     final ways = [
@@ -165,6 +173,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ..._results(l, query, walletOpen: walletOpen, linkedOn: linkedOn)
       else ...[
         if (walletOpen) ...[
+          // The tour, until it was seen to its end or this row was closed.
+          if (!(ref.watch(appSettingsProvider).value?.phoneTourSeen ?? true)) ...[
+            KitGroup(
+              children: [
+                KitRow(
+                  key: settingsTourKey,
+                  size: KitRowSize.list,
+                  leading: KitIconWell(KitIcons.help, color: t.accent, iconSize: 20),
+                  title: l.tourPhoneSemantics,
+                  trailing: KitIconButton(
+                    key: settingsTourCloseKey,
+                    icon: KitIcons.close,
+                    label: l.announcementDismiss,
+                    color: t.dim,
+                    bare: true,
+                    onPressed: () => unawaited(ref.read(appSettingsProvider.notifier).markPhoneTourSeen()),
+                  ),
+                  onTap: () => startPhoneTour(ref),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
           KitGroup(
             children: [
               KitRow(
@@ -310,6 +341,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       (l.settingsChangePin, SettingsSection.security),
       (l.phoneSettingsPassphrase, SettingsSection.security),
       (l.phoneSettingsPayPin, SettingsSection.security),
+      (l.deskSignInSites, SettingsSection.security),
       (l.phoneSettingsLockNow, SettingsSection.security),
       (MethodIcons.groupName(l, MethodKind.epicbox), SettingsSection.transactions),
       (l.phoneSettingsInPerson, SettingsSection.transactions),
@@ -317,6 +349,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       (l.phoneSettingsTorAddress, SettingsSection.transactions),
       (l.outputsStrategy, SettingsSection.transactions),
       (l.settingsInvoices, SettingsSection.transactions),
+      (l.deskMbTitle, SettingsSection.privacyNetwork),
       (l.phoneSettingsExport, SettingsSection.wallet),
       (l.phoneSettingsImport, SettingsSection.wallet),
       (l.phoneSettingsCsv, SettingsSection.wallet),
@@ -330,7 +363,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     (l.settingsCurrency, SettingsSection.display),
     (l.settingsShowPrices, SettingsSection.display),
     (l.phoneSettingsHideAmounts, SettingsSection.display),
-    (l.serverEpicboxTitle, SettingsSection.privacyNetwork),
+    (l.netStatusLegacyEpicbox, SettingsSection.privacyNetwork),
     (l.serverNodeTitle, SettingsSection.privacyNetwork),
     (l.advNodeFailover, SettingsSection.privacyNetwork),
     for (final m in NetworkMode.values) (networkModeName(l, m), SettingsSection.privacyNetwork),
@@ -343,7 +376,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   ];
 }
 
-/// "✓ Recovery phrase backed up" in green, or the warning in its colour with a mark.
+/// "✓ Recovery phrase backed up" in green, or the step still to do, plain.
 class _PhraseLine extends StatelessWidget {
   const _PhraseLine({required this.backedUp});
 
@@ -353,11 +386,11 @@ class _PhraseLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final t = context.tokens;
-    final color = backedUp ? t.ok : t.warn;
+    final color = backedUp ? t.ok : t.dim;
     final text = backedUp ? l.phoneSettingsPhraseBackedUp : l.settingsStateBackUp;
     return Row(
       children: [
-        ExcludeSemantics(child: Icon(backedUp ? KitIcons.check : Icons.error_outline, size: 16, color: color)),
+        ExcludeSemantics(child: Icon(backedUp ? KitIcons.check : KitIcons.security, size: 16, color: color)),
         const SizedBox(width: 6),
         Flexible(child: Text(text, style: KitType.rowSub.copyWith(color: color), maxLines: 1, overflow: TextOverflow.ellipsis)),
       ],

@@ -5,6 +5,7 @@
 library;
 
 import '../../network.dart' show EpicboxRelay;
+import '../../relay_alias.dart' show sameRelay;
 import '../../server_list.dart' show serverIconFor;
 import 'models.dart';
 
@@ -34,11 +35,15 @@ ServerLook nodeLook(NodeServer? n, Iterable<NodeServer> nodes, Iterable<EpicboxS
   return (operator: operator, icon: serverIconFor(node?.icon, operator, knownServerLooks(nodes, boxes)));
 }
 
+/// The list's entry for [relay], whichever of its names each goes by.
+EpicboxServer? _listed(EpicboxRelay relay, Iterable<EpicboxServer> boxes) =>
+    boxes.where((b) => sameRelay(EpicboxRelay(host: b.domain, port: b.port), relay)).firstOrNull;
+
 /// The look of relay [r] (null: none known by that name), as [nodeLook].
 ServerLook relayLook(EpicboxServer? r, Iterable<NodeServer> nodes, Iterable<EpicboxServer> boxes) {
   var box = r;
   if (box != null && box.icon == null && box.listedAs == null) {
-    final listed = boxes.where((o) => o.domain == box!.domain && o.port == box.port).firstOrNull;
+    final listed = _listed(EpicboxRelay(host: box.domain, port: box.port), boxes);
     if (listed != null) box = listed;
   }
   final operator = box?.listedAs ?? box?.operator;
@@ -50,6 +55,6 @@ ServerLook relayLookOf(String relay, Iterable<NodeServer> nodes, Iterable<Epicbo
   final parsed = EpicboxRelay.parse(relay);
   final host = parsed?.host ?? relay;
   final port = parsed?.port ?? 443;
-  final found = boxes.where((b) => b.domain == host && b.port == port).firstOrNull;
+  final found = _listed(EpicboxRelay(host: host, port: port), boxes);
   return relayLook(found ?? EpicboxServer(domain: host, port: port), nodes, boxes);
 }

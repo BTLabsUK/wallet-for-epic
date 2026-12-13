@@ -6,7 +6,7 @@
 /// - [HostSettings]: the user's `settings.toml` (the Node and Epicbox lists, three switches)
 ///   over the [AppConfig] it came with. Immutable, one typed getter per value, every key
 ///   filled (from the file when its value is good, else the last good value, else the default
-///   copy's). The first entry of each list is the one in use.
+///   copy's; a bad Epicbox list with no good one before it is empty). The first entry of each list is the one in use.
 ///
 /// [readSettings] turns a text into one and says what it could not use.
 library;
@@ -14,6 +14,7 @@ library;
 import 'package:toml/toml.dart';
 
 import '../chain.dart';
+import '../mailbox_list.dart';
 import 'settings_layout.dart';
 import 'toml_edit.dart';
 import 'toml_scan.dart';
@@ -254,8 +255,6 @@ class AppConfig {
 
   // [epicbox]
   String get epicboxAddressDefault => _text('epicbox.address_default');
-  int get pairingServerCount => _int('epicbox.pairing_servers');
-  int get linkServerCount => _int('epicbox.link_servers');
 
   // [mailboxes]
 
@@ -385,12 +384,18 @@ class AppConfig {
     return height == null || byBlock == null ? null : byBlock.replaceAll('{height}', '$height');
   }
 
+  /// A relay's second host name to the one the app shows (`relay_alias.dart`).
+  Map<String, String> get epicboxSameRelay => value('epicbox.same_relay') as Map<String, String>;
+
   // [import]
   String get importGuiNode => _text('import.gui_node');
   String get importGuiEpicbox => _text('import.gui_epicbox');
   String get importOldEpicbox => _text('import.old_epicbox');
   Map<String, String> get importRenamedEpicbox => value('import.renamed_epicbox') as Map<String, String>;
   List<String> get importDeadFallbacks => _texts('import.dead_fallbacks');
+
+  /// The Epicbox list a `settings.toml` without one gets (`settings_migrate.dart`).
+  List<String> get importEpicboxServers => _texts('import.epicbox_servers');
 
   // [report]
   List<String> get reportKeepHosts => _texts('report.keep_hosts');
@@ -494,12 +499,6 @@ class HostSettings {
   /// The server of an Epicbox address written without one (`app-config.toml`).
   String get epicboxDefault => config.epicboxAddressDefault;
 
-  /// Where two wallets meet by spoken words: the first `epicbox.pairing_servers` of the list.
-  List<String> get pairingServers => [for (final s in epicboxServers.take(config.pairingServerCount)) s.label];
-
-  /// The servers linked devices use: the first `epicbox.link_servers` of the list.
-  List<String> get deviceLinkServers => [for (final s in epicboxServers.take(config.linkServerCount)) s.label];
-
   // [mailboxes]: the user's edits of the default mailbox list (`mailboxes.dart`).
 
   /// Mailboxes the user added to [AppConfig.mailboxesShipped].
@@ -507,6 +506,13 @@ class HostSettings {
 
   /// Default mailboxes the user removed.
   List<String> get mailboxesRemoved => _texts('mailboxes.removed');
+
+  /// The server a new device link starts on: the first mailbox of the list (`mergeMailboxes`:
+  /// the defaults without the removed ones, then the added ones), written
+  /// as the link names the server of its pairing (`linkServerOf`); none when the list is empty.
+  List<String> get deviceLinkServers => [
+    for (final m in mergeMailboxes(config.mailboxesShipped, mailboxesAdded, mailboxesRemoved).take(1)) mailboxKey(m.host),
+  ];
 
   // [network]: the network mode (`network_mode_file.dart` reads it as a NetworkMode).
 
@@ -793,8 +799,8 @@ Object? rawValue(Map<String, dynamic> doc, String path) {
 }
 
 /// Reads [text] over [shipped] (the default copy, with the configuration in use): a good value
-/// from the file, else [lastGood]'s, else the default copy's; a missing key reads as the
-/// default copy's. Throws [SettingsSyntaxError].
+/// from the file, else [lastGood]'s, else the default copy's. A missing optional key is not set;
+/// another missing key keeps [lastGood]'s value too. Throws [SettingsSyntaxError].
 SettingsRead readSettings(String text, {required HostSettings shipped, HostSettings? lastGood}) {
   final doc = parseSettingsToml(text);
   final scan = TomlScan(text);
@@ -803,7 +809,7 @@ SettingsRead readSettings(String text, {required HostSettings shipped, HostSetti
   for (final key in settingsKeys) {
     final raw = rawValue(doc, key.path);
     if (raw == null) {
-      values[key.path] = shipped.value(key.path);
+      values[key.path] = (key.byDefault == null ? lastGood?.value(key.path) : null) ?? shipped.value(key.path);
       continue;
     }
     final c = checkValue(key.kind, raw);
@@ -813,8 +819,13 @@ SettingsRead readSettings(String text, {required HostSettings shipped, HostSetti
       issues.add(ValueIssue(key.path, _problemLine(scan, key, c), c.problem!));
       // A network mode the app can't read, with no good one before it, fails closed: the user
       // asked for some mode, so nothing connects until the file names one it can read.
+      // An Epicbox list it can't read is no server: the default one is not the user's.
       values[key.path] = lastGood?.value(key.path) ??
-          (key.path == 'network.mode' ? 'kill_switch' : shipped.value(key.path));
+          switch (key.path) {
+            'network.mode' => 'kill_switch',
+            'epicbox.servers' => const <String>[],
+            _ => shipped.value(key.path),
+          };
     }
   }
   return SettingsRead(HostSettings._(values, shipped.config), issues, _unknownKeys(doc, scan), doc);

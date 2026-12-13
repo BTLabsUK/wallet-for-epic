@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
 
-import 'package:epic_wallet/src/known_relays.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/price.dart';
@@ -11,6 +10,7 @@ import 'package:epic_wallet/src/send_preflight.dart';
 import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/file_exchange_help.dart';
+import 'package:epic_wallet/src/ui/kit/kit_hexagon.dart';
 import 'package:epic_wallet/src/ui/kit/kit_icons.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/send_screen.dart';
@@ -590,7 +590,7 @@ void main() {
       expect(find.text(_l.txStepAccepted), findsOneWidget);
       expect(find.text(_l.txStepPosted), findsOneWidget);
       expect(find.byIcon(Icons.check), findsNWidgets(3));
-      expect(find.widgetWithText(FilledButton, _l.commonDone), findsOneWidget);
+      expect(find.widgetWithText(TextButton, _l.commonClose), findsOneWidget);
     });
 
     testWidgets('a file send signs the note in and keeps it', (tester) async {
@@ -860,7 +860,7 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsNothing);
       h.service.pending!.complete(_tip);
       await tester.pumpAndSettle();
-      expect(find.text(_l.sendListenerDown), findsOne);
+      expect(find.textContaining('is not answering. The wallet keeps trying.'), findsOne);
     });
 
     testWidgets('our listener not connected: a quiet line, and it sends', (
@@ -869,7 +869,7 @@ void main() {
       final h = _Harness();
       await h.pump(tester);
       await _review(tester, _bob);
-      expect(find.text(_l.sendListenerDown), findsOne);
+      expect(find.textContaining('is not answering. The wallet keeps trying.'), findsOne);
       expect(_fileButton, findsNothing);
       expect(_enabled(tester, _sendButton), isTrue);
       await _tap(tester, _sendButton);
@@ -886,12 +886,11 @@ void main() {
         await _review(tester, _bob, note: 'For rent');
         await _reveal(tester, find.text("The recipient’s Epicbox server (box.epic.invalid) is not answering."));
         expect(find.text("The recipient’s Epicbox server (box.epic.invalid) is not answering."), findsOneWidget);
-        expect(_sendButton, findsNothing);
-        expect(_enabled(tester, _fileButton), isTrue);
-        // Sending is still possible.
-        expect(find.text(_l.sendAnyway), findsOneWidget);
+        // Send keeps its place; the file is the link below it.
+        expect(_enabled(tester, find.widgetWithText(FilledButton, _l.sendAnyway)), isTrue);
+        expect(_fileButton, findsNothing);
 
-        await _tap(tester, _fileButton);
+        await _tap(tester, find.widgetWithText(TextButton, _l.sendPayWithFile));
         // The list kept its scroll from the review: the file step's title is back at the top.
         await _reveal(tester, find.text(_l.sendFileTitle), delta: -200);
         expect(find.text(_l.sendFileTitle), findsOneWidget);
@@ -1218,21 +1217,14 @@ void main() {
       await tester.pumpAndSettle();
       await answerPin(tester, settle: false);
       await tester.pump(const Duration(milliseconds: 300));
-      // The line and the busy button both say it.
-      expect(find.text(_l.sendSending), findsNWidgets(2));
+      // The PIN sheet stays open and says it, with the hexagon and no round spinner.
+      final line = find.descendant(of: find.byType(SendingLine), matching: find.text(_l.sendSending));
+      expect(line, findsOneWidget);
       // The dim does not close the sheet while it sends.
       await tester.tapAt(const Offset(10, 90));
       await tester.pump();
-      expect(find.text(_l.sendSending), findsNWidgets(2));
-      expect(
-        find.descendant(
-          of: find.byType(FilledButton),
-          matching: find.byType(CircularProgressIndicator),
-        ),
-        findsOneWidget,
-      );
-      // One spinner only: the button's. The Sending… line keeps a still glyph.
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(line, findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       slow.gate.complete();
       await tester.pumpAndSettle();
       expect(find.text(_l.phoneProgWaitingAnswer), findsOneWidget);
@@ -1281,47 +1273,12 @@ void main() {
       expect(find.text(_l.sendReady), findsNothing);
       expect(_fileButton, findsNothing);
       expect(_enabled(tester, _sendButton), isTrue);
-      // a relay the app does not know is named in a warning, and does not block.
-      expect(
-        find.descendant(
-          of: find.byKey(sendUnknownRelayKey),
-          matching: find.text(
-            "relay.example.org is not a known Epicbox server. Check the address before sending.",
-          ),
-        ),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('a relay the app lists, or the user keeps, raises no warning', (
-      tester,
-    ) async {
-      final h = _Harness();
-      await h.pump(tester);
-      await h.connect(tester);
-      await _review(tester, _bob);
-      expect(find.byKey(sendUnknownRelayKey), findsNothing);
-      expect(
-        isKnownRelay(
-          const EpicboxRelay(host: 'Relay.Example.org'),
-          extra: const [EpicboxRelay(host: 'relay.example.org')],
-        ),
-        isTrue,
-      );
-      expect(isKnownRelay(const EpicboxRelay(host: 'epicbox.stackwalle')), isFalse);
-      expect(isKnownRelay(const EpicboxRelay(host: 'box.stack.invalid')), isTrue);
-      expect(isKnownRelay(const EpicboxRelay(host: 'box.net.invalid')), isTrue);
-      expect(isKnownRelay(const EpicboxRelay(host: 'box.epic.invalid', port: 444)), isFalse);
-      // The relay of a known service: not called unknown, and still on no list of servers.
-      expect(isUnknownRelay(const EpicboxRelay(host: sampleRelay)), isTrue);
-      useSampleServices();
-      expect(isUnknownRelay(const EpicboxRelay(host: sampleRelay)), isFalse);
-      expect(isKnownRelay(const EpicboxRelay(host: sampleRelay)), isFalse);
-      expect(isUnknownRelay(const EpicboxRelay(host: 'epicbox.stackwalle')), isTrue);
+      // Any server may be paid: one the app does not list raises no notice.
+      expect(find.byType(InlineNotice), findsNothing);
     });
 
     testWidgets(
-      'an unlisted relay that does not answer offers the file first',
+      'an unlisted relay that does not answer offers the file below Send',
       (tester) async {
         final h = _Harness();
         h.probe = FakeRelayProbe(answer: false);
@@ -1329,9 +1286,9 @@ void main() {
         await h.connect(tester);
         await _review(tester, _carol);
         expect(find.text("The recipient’s Epicbox server (relay.example.org) is not answering."), findsOneWidget);
-        expect(_enabled(tester, _fileButton), isTrue);
-        expect(_sendButton, findsNothing);
-        await _tap(tester, _fileButton);
+        expect(_enabled(tester, find.widgetWithText(FilledButton, _l.sendAnyway)), isTrue);
+        expect(_fileButton, findsNothing);
+        await _tap(tester, find.widgetWithText(TextButton, _l.sendPayWithFile));
         // The list kept its scroll from the review: the file step's title is back at the top.
         await _reveal(tester, find.text(_l.sendFileTitle), delta: -200);
         expect(find.text(_l.sendFileTitle), findsOneWidget);
@@ -1339,7 +1296,7 @@ void main() {
       },
     );
 
-    testWidgets('while the probe runs: a quiet Checking line, Send waits', (
+    testWidgets('a running relay check does not hold Send', (
       tester,
     ) async {
       final h = _Harness();
@@ -1352,13 +1309,35 @@ void main() {
       await tester.tap(continueButton());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text(_l.sendChecking), findsOneWidget);
-      expect(_enabled(tester, _sendButton), isFalse);
+      expect(find.text(_l.sendChecking), findsNothing);
+      expect(_enabled(tester, _sendButton), isTrue);
+      await _tap(tester, _sendButton);
+      expect(h.session.epicboxSends, hasLength(1));
       probe.answer.complete(true);
       await tester.pumpAndSettle();
-      // The phone's review has no "Ready to send" line (the frame shows none): Send itself says it.
-      expect(find.text(_l.sendReady), findsNothing);
-      expect(_enabled(tester, _sendButton), isTrue);
+    });
+
+    testWidgets('a relay check that fails late leaves Send where it was', (
+      tester,
+    ) async {
+      final h = _Harness();
+      final probe = _PendingProbe();
+      h.probe = probe;
+      await h.pump(tester);
+      await h.connect(tester);
+      await _recipient(tester, _carol);
+      await _enter(tester, 'Amount (EPIC)', '1.5');
+      await tester.tap(continueButton());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      final at = tester.getCenter(_sendButton);
+      probe.answer.complete(false);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.widgetWithText(FilledButton, _l.sendAnyway)).contains(at), isTrue);
+      await tester.tapAt(at);
+      await tester.pumpAndSettle();
+      await answerPin(tester);
+      expect(h.session.epicboxSends, hasLength(1));
     });
 
     testWidgets('no monitor answer: the relay itself is probed', (

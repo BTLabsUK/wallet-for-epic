@@ -18,8 +18,8 @@
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>BT Wallet</string>
-	<!-- Payment links (epic:, epiccash:) and invite links (epiccash://pair/..., epiccash://device-link/...),
-	     handed to Dart by IncomingLink in AppDelegate.swift. -->
+	<!-- Payment links (epic:, epiccash:), invite links (epiccash://pair/..., epiccash://device-link/...)
+	     and sign-in links (epic-signin:?...), handed to Dart by IncomingLink in AppDelegate.swift. -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -29,6 +29,7 @@
 			<array>
 				<string>epic</string>
 				<string>epiccash</string>
+				<string>epic-signin</string>
 			</array>
 		</dict>
 	</array>
@@ -39,7 +40,7 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>BT Wallet reads only a picture you choose, such as one with a QR code to scan.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Face ID unlocks your wallet instead of the PIN.</string>
+	<string>Face ID opens your wallet and approves payments.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

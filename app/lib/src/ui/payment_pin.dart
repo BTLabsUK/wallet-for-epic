@@ -23,5 +23,7 @@ Future<bool> skipsPaymentPin(WidgetRef ref) async {
   final session = ref.read(sessionProvider);
   final config = ref.read(walletConfigProvider);
   if (session == null || config == null) return false;
-  return !await ref.read(vaultProvider).paymentsAskPin(config.chain);
+  final vault = ref.read(vaultProvider);
+  // Without a PIN the first payment sets one (set_pin.dart).
+  return !await vault.paymentsAskPin(config.chain) && await vault.hiddenSecret(config.chain) == null;
 }

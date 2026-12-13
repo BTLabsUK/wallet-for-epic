@@ -35,7 +35,6 @@ import 'package:epic_wallet/src/ui/settings_history.dart' show historyFilesProvi
 import 'support/fake_history_files.dart';
 import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/advanced.dart' show AdvancedPrefs;
-import 'package:epic_wallet/src/ui/notices.dart' show noticeProvider;
 import 'package:epic_wallet/src/ui/tour/phone_tour.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -210,7 +209,6 @@ Future<void> _openPhone(WidgetTester tester, Widget home, {bool open = true, boo
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
-        phoneTourAutoProvider.overrideWithValue(tour),
         relayProbeProvider.overrideWithValue(FakeRelayProbe()),
         walletServiceProvider.overrideWithValue(FakeWalletService(session: session)),
         secretStoreProvider.overrideWithValue(store),
@@ -232,7 +230,7 @@ Future<void> _openPhone(WidgetTester tester, Widget home, {bool open = true, boo
   );
   await tester.pumpAndSettle();
   if (tour) {
-    await tester.pump(phoneTourStartDelay + const Duration(milliseconds: 100));
+    ProviderScope.containerOf(tester.element(find.byType(HomeScreen))).read(phoneTourProvider.notifier).open();
     await tester.pumpAndSettle();
   }
 }
@@ -346,13 +344,6 @@ void main() {
         tester,
         () async {
           await _openPhone(tester, const HomeScreen(), tour: true);
-          // The tour is offered in a notice in Home's slot; its card (and Skip) opens on Start tour.
-          // The new wallet's address notices page before it in the slot: the offer's own action.
-          final c = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
-          final offer = c.read(noticeProvider).tagged(phoneTourOfferTag)!;
-          c.read(noticeProvider.notifier).dismiss(offer.id);
-          offer.action!.onPressed();
-          await tester.pumpAndSettle();
         },
         () => _closePhone(tester),
         ['g4.tab.home', 'g4.tab.settings', 'g4.tab.contacts', 'g4.tour.skip'],
@@ -397,7 +388,18 @@ void main() {
         tester,
         () => _openPhone(tester, const FirstRunScreen(), open: false),
         () => _closePhone(tester),
-        ['g4.welcome.create', 'g4.welcome.restore'],
+        ['g4.welcome.create'],
+      );
+      // Restore is a row of More options.
+      await _same(
+        tester,
+        () async {
+          await _openPhone(tester, const FirstRunScreen(), open: false);
+          await tester.tap(find.byKey(firstRunMoreKey));
+          await tester.pumpAndSettle();
+        },
+        () => _closePhone(tester),
+        ['g4.welcome.restore'],
       );
     });
 
@@ -424,7 +426,7 @@ void main() {
 
       await _same(tester, open, () => _closePhone(tester), [
         'g4.restore.phrase', 'g4.restore.start', 'g4.restore.info', 'g4.restore.continue',
-        'g4.restore.paste', 'g4.restore.back', 'g4.restore.help',
+        'g4.restore.paste', 'g4.restore.server', 'g4.restore.back', 'g4.restore.help',
       ]);
       // The month is the shared sheet (its link to the height), the height a field with its way back.
       await _same(tester, () => open(start: true), () => _closePhone(tester), ['g4.restore.by.height']);
@@ -460,7 +462,18 @@ void main() {
         tester,
         () => _openPhone(tester, const FirstRunScreen(), open: false),
         () => _closePhone(tester),
-        ['g4.welcome.create', 'g4.welcome.restore'],
+        ['g4.welcome.create'],
+      );
+      // Restore is a row of More options.
+      await _same(
+        tester,
+        () async {
+          await _openPhone(tester, const FirstRunScreen(), open: false);
+          await tester.tap(find.byKey(firstRunMoreKey));
+          await tester.pumpAndSettle();
+        },
+        () => _closePhone(tester),
+        ['g4.welcome.restore'],
       );
     });
   });

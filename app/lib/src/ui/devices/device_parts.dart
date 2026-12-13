@@ -12,8 +12,8 @@ import '../../devices/device_service.dart';
 import '../../devices/invite_links_api.dart';
 import '../../devices/phone_devices.dart';
 import '../../l10n.dart';
-import '../../providers.dart';
 import '../../settings.dart' show networkModeProvider;
+import '../../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../app_dialog.dart';
 import '../badge.dart';
 import '../inline_button.dart';
@@ -56,15 +56,8 @@ IconData deviceIcon(DeviceKind? kind) => switch (kind) {
   null => Icons.devices_outlined,
 };
 
-/// The servers a new link proposes here: the link's set, else this wallet's server and the
-/// settings' next link server.
-List<String> phoneLinkServers(WidgetRef ref) {
-  final config = ref.read(walletConfigProvider);
-  final defaults = config == null
-      ? const <String>[]
-      : defaultLinkServers(ownHost: config.epicboxDomain, ownPort: config.epicboxPort);
-  return ref.read(deviceServiceProvider)?.linkServers(defaults) ?? defaults;
-}
+/// The server a new link starts on here: the first mailbox of the list; none for an empty list.
+List<String> phoneLinkServers(WidgetRef ref) => ref.read(hostSettingsProvider).deviceLinkServers;
 
 /// Node only or Kill switch is on: mailboxes are off, so the devices do not sync.
 final phoneDevicesOfflineProvider = Provider<bool>((ref) => ref.watch(networkModeProvider).restricted);

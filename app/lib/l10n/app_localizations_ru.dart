@@ -1536,9 +1536,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get statusEpicboxOnline => 'Epicbox подключён';
 
   @override
-  String get statusEpicmailOnline => 'Epicmail подключён';
-
-  @override
   String get relayNameEpicmail => 'Epicmail';
 
   @override
@@ -1552,12 +1549,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String epicboxBlockedBody(String host) {
-    return 'Эта сеть блокирует $host. Причиной может быть сетевой фильтр. Попробуйте другой сервер Epicbox или частный DNS-сервер.';
+    return 'Эта сеть блокирует $host.';
   }
 
   @override
-  String epicboxSwitchTo(String host) {
-    return 'Переключиться на $host';
+  String epicboxDownBody(String host) {
+    return '$host не отвечает. Кошелёк продолжает попытки.';
   }
 
   @override
@@ -1577,10 +1574,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String statusRelay(Object relay) {
     return 'Сервер: $relay';
   }
-
-  @override
-  String get homeEpicboxOffline =>
-      'Этот кошелёк не подключён к своему серверу Epicbox и продолжает попытки.';
 
   @override
   String get homeEpicboxConnecting => 'Подключение к Epicbox…';
@@ -1663,9 +1656,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get invoiceDecline => 'Отклонить';
-
-  @override
-  String get invoicePinReason => 'Введите PIN-код, чтобы оплатить этот счёт.';
 
   @override
   String get invoiceDeclineTitle => 'Отклонить этот счёт?';
@@ -1878,17 +1868,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get receiveQrLabel => 'QR-код адреса этого кошелька';
 
   @override
-  String get receiveAddressLabel => 'Адрес Epicbox';
+  String get receiveAddressLabel => 'Старый адрес Epicbox';
 
   @override
   String get receiveEpic1Label => 'Адрес epic1';
 
   @override
   String get receiveEpic1QrLabel => 'QR-код адреса epic1';
-
-  @override
-  String get receiveEpicboxOfflineBody =>
-      'Платежи ждут на сервере Epicbox и поступят, когда кошелёк снова подключится.';
 
   @override
   String get receiveShareCardHeadline => 'Заплатите мне в Epic Cash';
@@ -2247,7 +2233,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupCopyWarning =>
-      'Любой, кто увидит слова или их фото, сможет забрать монеты.';
+      'Эти слова открывают ваш кошелёк. Храните их при себе.';
 
   @override
   String get backupConsentTitle => 'Прежде чем увидеть фразу';
@@ -2270,14 +2256,10 @@ class AppLocalizationsRu extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Запишите эти $count слова на бумаге по порядку. Только с их помощью можно восстановить этот кошелёк.',
-      many:
-          'Запишите эти $count слов на бумаге по порядку. Только с их помощью можно восстановить этот кошелёк.',
-      few:
-          'Запишите эти $count слова на бумаге по порядку. Только с их помощью можно восстановить этот кошелёк.',
-      one:
-          'Запишите это $count слово на бумаге по порядку. Только с его помощью можно восстановить этот кошелёк.',
+      other: 'Запишите эти $count слова на бумаге по порядку.',
+      many: 'Запишите эти $count слов на бумаге по порядку.',
+      few: 'Запишите эти $count слова на бумаге по порядку.',
+      one: 'Запишите это $count слово на бумаге по порядку.',
     );
     return '$_temp0';
   }
@@ -2292,7 +2274,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupCopyBody =>
-      'Любой, у кого есть эти слова, может забрать монеты. Храните копию в надёжном месте.';
+      'Эти слова открывают ваш кошелёк. Храните копию в личном месте.';
 
   @override
   String get backupCopied =>
@@ -2435,10 +2417,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get launchTryAgain => 'Повторить';
-
-  @override
-  String get unlockStranded =>
-      'Этот кошелёк не удалось прочитать. Ничего не удалено. Перезагрузите устройство и повторите попытку. Если ошибка повторится, удалите кошелёк через «Забыли PIN-код?» и восстановите его по фразе восстановления.';
 
   @override
   String get sendAmountNegative => 'Сумма не может быть отрицательной.';
@@ -3084,7 +3062,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get settingsDeleteBody =>
-      'Кошелёк, его история и PIN-код будут удалены с этого устройства. Вернуть монеты можно только с помощью фразы восстановления. Без неё они будут потеряны навсегда.';
+      'Кошелёк, его история и PIN-код будут удалены с этого устройства. Восстановить его можно по фразе восстановления.';
 
   @override
   String get settingsDeleteHavePhrase => 'Фраза восстановления записана';
@@ -3500,9 +3478,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get sendListenerDown => 'Ещё нет подключения. Отправить можно.';
-
-  @override
   String get sendPayWithFile => 'Оплатить файлом';
 
   @override
@@ -3894,7 +3869,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tourPhoneWalletText =>
-      'Баланс, «Отправить» и «Получить». Статус справа вверху показывает подключение: нажмите на него, чтобы увидеть узел, почтовый ящик и Tor. Ниже — последние платежи.';
+      'Баланс, «Отправить» и «Получить». Статус справа вверху показывает подключение: нажмите на него, чтобы увидеть узел, почтовые ящики и Tor. Ниже — последние платежи.';
 
   @override
   String get tourPhoneSendTitle => 'Отправить';
@@ -3964,11 +3939,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get txStatusSent => 'Отправлено';
-
-  @override
-  String sendPinReason(String amount) {
-    return 'Введите PIN-код, чтобы отправить $amount.';
-  }
 
   @override
   String sendFilePinReason(String amount) {
@@ -4424,6 +4394,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get netStatusEpicbox => 'Epicbox';
 
   @override
+  String get netStatusLegacyEpicbox => 'Старый Epicbox';
+
+  @override
   String get netStatusTor => 'Tor';
 
   @override
@@ -4503,7 +4476,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get serverNodeTitle => 'Узел';
 
   @override
-  String get serverEpicboxTitle => 'Epicbox';
+  String get serverEpicboxTitle => 'Старые серверы Epicbox';
 
   @override
   String serverTestFailed(String error) {
@@ -6279,7 +6252,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось прочитать адрес. Откройте «Получить» снова чуть позже.';
 
   @override
-  String get deskRecvEpicboxAddress => 'Адрес Epicbox';
+  String get deskRecvEpicboxAddress => 'Старый адрес Epicbox';
 
   @override
   String get deskRecvCopyEpicbox => 'Копировать адрес Epicbox';
@@ -6714,7 +6687,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskSendTorStartingText => 'Отправка ждёт Tor.';
 
   @override
-  String get deskSendEpicboxOff => 'Epicbox не подключён';
+  String get deskSendEpicboxOff => 'Epicbox выключен';
 
   @override
   String deskSendEpicboxOffTab(String method) {
@@ -6954,21 +6927,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String deskSendEpicboxSwitched(String domain) {
     return 'Переключено на $domain';
-  }
-
-  @override
-  String get deskSendEpicboxNotSwitched => 'Не переключено';
-
-  @override
-  String get deskSendEpicboxDownTitle => 'Сервер Epicbox не отвечает';
-
-  @override
-  String get deskSendEpicboxDownWait =>
-      'Платежи подождут, пока он снова не заработает.';
-
-  @override
-  String deskSendEpicboxSwitchTo(String domain) {
-    return 'Переключиться на $domain?';
   }
 
   @override
@@ -8050,7 +8008,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskOvEmptyHint =>
-      'Поделитесь адресом Epicbox, чтобы получить первые EPIC.';
+      'Поделитесь адресом, чтобы получить первые EPIC.';
 
   @override
   String get deskOvFiatNote => '  весь баланс';
@@ -9196,9 +9154,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get deskRailWaitsForTor => 'Ждёт подключения Tor.';
 
   @override
-  String get deskRailPaymentsWait => 'Платежи ждут на сервере Epicbox.';
-
-  @override
   String deskRailOpenEpicbox(String name) {
     return 'Открыть $name';
   }
@@ -9777,7 +9732,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String deskKitMethodEpicboxDown(String host) {
-    return '$host. Платежи ждут на сервере Epicbox.';
+    return '$host. Кошелёк продолжает попытки.';
   }
 
   @override
@@ -11282,11 +11237,11 @@ class AppLocalizationsRu extends AppLocalizations {
       'Сервер Epicbox хранит платежи, пока кошелёк не откроется.';
 
   @override
-  String get deskSetRecvEpicboxServer => 'Сервер Epicbox';
+  String get deskSetRecvEpicboxServer => 'Старый сервер Epicbox';
 
   @override
   String get deskSetRecvEpicboxServerHint =>
-      'Какой сервер хранит платежи для этого адреса. У двух кошельков могут быть разные серверы.';
+      'Используемый сервер — часть вашего старого адреса Epicbox. Меняете его только вы.';
 
   @override
   String get deskSetRecvSwitchingServer => 'Переключение сервера Epicbox…';
@@ -11677,7 +11632,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Сервер Epicbox хранит платежи, пока кошелёк не откроется.';
 
   @override
-  String get deskSetupEpicboxServer => 'Сервер Epicbox';
+  String get deskSetupEpicboxServer => 'Старый сервер Epicbox';
 
   @override
   String deskSetupSaveStartsFallback(String node) {
@@ -12245,11 +12200,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String sendRelayUnknown(String relay) {
-    return '$relay — неизвестный сервер Epicbox. Проверьте адрес перед отправкой.';
-  }
-
-  @override
   String relayNoAnswer(String relay) {
     return 'Сервер $relay не ответил.';
   }
@@ -12267,14 +12217,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String deskErrRelayNoAnswer(String relay) {
     return 'Сервер $relay не ответил.';
-  }
-
-  @override
-  String get deskSendRelayUnknownTitle => 'Неизвестный сервер Epicbox';
-
-  @override
-  String deskSendRelayUnknownText(String relay) {
-    return '$relay — неизвестный сервер Epicbox. Проверьте адрес; отправить всё равно можно.';
   }
 
   @override
@@ -12547,7 +12489,19 @@ class AppLocalizationsRu extends AppLocalizations {
   String get slNodeField => 'Адрес узла';
 
   @override
-  String get slRelayField => 'Сервер Epicbox';
+  String get slRelayField => 'Старый сервер Epicbox';
+
+  @override
+  String get slRestoreHint =>
+      'Выберите сервер, которым заканчивается старый адрес, чтобы сохранить этот адрес.';
+
+  @override
+  String backupServerLine(String server) {
+    return 'Старый сервер Epicbox: $server';
+  }
+
+  @override
+  String get backupServerTitle => 'Настройки из этого файла';
 
   @override
   String get slFieldHint => 'Вставьте или введите: поиск или добавление';
@@ -12558,8 +12512,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get slSwitchBody =>
-      'После переключения у вас будет новый адрес Epicbox.';
+  String get slSwitchBody => 'Переключение меняет старый адрес Epicbox.';
 
   @override
   String get slSwitch => 'Переключить';
@@ -12617,8 +12570,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get slInUseSwitchFirst => 'Используется. Сначала переключитесь.';
 
   @override
-  String get slRelayWarning =>
-      'После переключения у вас будет новый адрес Epicbox.';
+  String get slRelayWarning => 'Переключение меняет старый адрес Epicbox.';
 
   @override
   String get slNotAnAddress =>
@@ -13646,17 +13598,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String relayMoveTitle(String name) {
-    return '$name: переход на новый сервер Epicbox';
+    return '$name: переход на новый почтовый ящик';
   }
 
   @override
   String relayMoveBody(String name, String relay) {
     return '$name просит теперь отправлять платежи через $relay. Отказ ничего не изменит, и $name о нём не узнает.';
-  }
-
-  @override
-  String relayMoveAddsServer(String relay) {
-    return '«Принять» также добавит $relay в список серверов Epicbox.';
   }
 
   @override
@@ -13687,12 +13634,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String contactRelayDownTitle(String name) {
-    return 'Сервер Epicbox контакта $name не отвечает';
+    return 'Почтовый ящик контакта $name не отвечает';
   }
 
   @override
   String get contactRelayDownBody =>
-      'Идут повторные попытки. Счета и платежи ждут, пока сервер не ответит.';
+      'Идут повторные попытки. Счета и платежи ждут, пока он не ответит.';
 
   @override
   String get contactRemovePairing => 'Удалить сопряжение';
@@ -14679,7 +14626,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String txStepSentMailbox(String name) {
-    return 'Отправлено через сервер Epicbox контакта $name';
+    return 'Отправлено через почтовый ящик контакта $name';
   }
 
   @override
@@ -14689,7 +14636,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String txStepCollecting(String name) {
-    return 'Проверка сервера Epicbox контакта $name';
+    return 'Проверка почтового ящика контакта $name';
   }
 
   @override
@@ -14823,8 +14770,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get deskOnbImportRelayAppHint =>
-      'Новый адрес: платежи на старый не придут.';
+  String get deskOnbImportRelayAppHint => 'Кошелёк получит новый адрес.';
 
   @override
   String get deskOnbImportUnlockOld => 'Разблокировка старым паролем.';
@@ -15170,16 +15116,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskEpicboxBlockedWord => 'Заблокирован';
-
-  @override
-  String deskEpicboxBlockedShort(String host) {
-    return 'Эта сеть блокирует $host. Выберите другой сервер или частный DNS.';
-  }
-
-  @override
-  String deskEpicboxBlockedSwitch(String host) {
-    return 'Переключиться на $host';
-  }
 
   @override
   String get deskSlotHelp => 'Справка';
@@ -15671,7 +15607,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tourPhoneWalletTextNoTor =>
-      'Баланс, «Отправить» и «Получить». Статус справа вверху показывает подключение: нажмите на него, чтобы увидеть узел и почтовый ящик. Ниже — последние платежи.';
+      'Баланс, «Отправить» и «Получить». Статус справа вверху показывает подключение: нажмите на него, чтобы увидеть узел и почтовые ящики. Ниже — последние платежи.';
 
   @override
   String deskNoTorSetTxDirectHint(String port) {
@@ -16339,11 +16275,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get contactPaymentsAll => 'Все платежи';
 
   @override
-  String receiveEpicboxNotConnected(String server) {
-    return 'Нет подключения · $server';
-  }
-
-  @override
   String restoreWordsAllOk(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -16498,11 +16429,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String settingsFileConflict(String file, String key) {
     return 'Файл $file был изменён в то же время; оставлено его значение $key.';
-  }
-
-  @override
-  String settingsFileBrokenSaved(String file, String backup) {
-    return 'В файле $file были ошибки. Он сохранён как $backup и записан заново.';
   }
 
   @override
@@ -16722,7 +16648,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get netMarkLineNodeOnly =>
-      'Только используемый узел. Epicbox, «Ссылка», обновления и курс выключены.';
+      'Только используемый узел. Почтовые ящики, Epicbox, «Ссылка», обновления и курс выключены.';
 
   @override
   String get netMarkLineKillSwitch =>
@@ -16765,12 +16691,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String receiveEpicboxOffMode(String mode) {
-    return 'Epicbox выключен в режиме «$mode».';
+    return 'Почтовые ящики и Epicbox выключены в режиме «$mode».';
   }
 
   @override
   String receiveEpicboxOffModeBody(String mode) {
-    return 'Платежи на этот адрес ждут на сервере Epicbox и поступят, когда вы выйдете из режима «$mode».';
+    return 'Платежи на этот адрес ждут на сервере и поступят, когда вы выйдете из режима «$mode».';
   }
 
   @override
@@ -16978,7 +16904,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get errorPinKeyLost =>
-      'PIN-код больше не открывает этот кошелёк. Нажмите «Забыли PIN-код?» и восстановите его по фразе восстановления, а также паролю, если он был задан. Монеты остаются в блокчейне.';
+      'Теперь этот кошелёк открывается фразой восстановления. Нажмите «Забыли PIN-код?» и восстановите его, с паролем, если он был задан.';
 
   @override
   String get errorKeystoreRefused =>
@@ -17146,10 +17072,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get passphraseUsePassphraseInstead => 'Ввести пароль';
 
   @override
-  String get invoicePassphraseReason =>
-      'Введите пароль, чтобы оплатить этот счёт.';
-
-  @override
   String get restoreReplacePassphraseReason =>
       'Введите пароль, чтобы заменить этот кошелёк. Восстановленный кошелёк сохранит тот же пароль.';
 
@@ -17169,11 +17091,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get settingsDeletePassphraseReason =>
       'Введите пароль, чтобы удалить этот кошелёк.';
-
-  @override
-  String sendPassphraseReason(String amount) {
-    return 'Введите пароль, чтобы отправить $amount.';
-  }
 
   @override
   String sendFilePassphraseReason(String amount) {
@@ -17310,20 +17227,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get payOpen => 'Открыть';
 
   @override
-  String get payNewToday => 'Новый сегодня';
-
-  @override
-  String get payNewAddress => 'Новый адрес';
-
-  @override
-  String payServerLine(String name) {
-    return 'Сервер Epicbox: $name.';
-  }
-
-  @override
-  String get payOldAddressLine => 'Тем, у кого старый адрес, нужен новый.';
-
-  @override
   String get payStarted => 'Начат';
 
   @override
@@ -17348,35 +17251,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get statusBoxNotReachable => 'Недоступен · продолжает попытки';
-
-  @override
-  String statusOfferReady(String name) {
-    return 'Сервер $name готов';
-  }
-
-  @override
-  String statusOfferBody(String name) {
-    return 'После переключения у кошелька будет новый адрес на сервере $name. Всем, у кого есть старый адрес, понадобится новый.';
-  }
-
-  @override
-  String statusSwitchTo(String name) {
-    return 'Переключиться на $name';
-  }
-
-  @override
-  String get statusKeepWaiting => 'Подождать';
-
-  @override
-  String get statusRelayDownTitle => 'Сервер Epicbox недоступен.';
-
-  @override
-  String statusRelayDownShort(String name) {
-    return 'Сервер $name может его заменить; адрес этого кошелька при этом изменится.';
-  }
-
-  @override
-  String get statusSwitch => 'Переключить';
 
   @override
   String statusSwitchedNotice(String name) {
@@ -17451,9 +17325,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get deskStatusRecheckHint =>
       'Если сумма выглядит неверно, кошелёк заново читает блокчейн.';
-
-  @override
-  String get statusSwitchServer => 'Сменить сервер';
 
   @override
   String get deskLastSessionFroze =>
@@ -17916,7 +17787,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get helpPairRouteP2 =>
-      'Платежи по сопряжению по-прежнему идут через Epicbox. При сопряжении предлагается сервер Epicbox; кошелёк принимает его, только если он уже есть в списке серверов, иначе спрашивает. Для сервера такой платёж — зашифрованное сообщение, как любое другое.';
+      'Платежи по сопряжению идут через почтовые ящики. При сопряжении предлагается сервер; кошелёк принимает его, только если он уже есть в списке серверов, иначе спрашивает. Для сервера такой платёж — зашифрованное сообщение, как любое другое.';
 
   @override
   String helpPairRouteP3(String paired) {
@@ -18315,7 +18186,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskSetRowEpicboxHint =>
-      'Платите и получайте платежи через сервер Epicbox. Так идёт большинство платежей. Все кошельки.';
+      'Платежи со старыми адресами Epicbox, через сервер Epicbox.';
 
   @override
   String get deskSetSynEpicbox =>
@@ -19116,15 +18987,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get netModesDescStandard =>
-      'Подключается напрямую к узлу, Epicbox и сервисам, которыми вы пользуетесь. Если Tor включён, платежи идут через Tor.';
+      'Подключается напрямую к узлу, почтовым ящикам, Epicbox и сервисам, которыми вы пользуетесь. Если Tor включён, платежи идут через Tor.';
 
   @override
   String get netModesDescNodeOnly =>
-      'Подключается только используемый узел, через Tor, если Tor включён. Epicbox, «Ссылка», связанные устройства, проверка курса и обновлений выключены.';
+      'Подключается только используемый узел, через Tor, если Tor включён. Почтовые ящики, Epicbox, «Ссылка», связанные устройства, проверка курса и обновлений выключены.';
 
   @override
   String get netModesDescNodeOnlyNoTor =>
-      'Подключается только используемый узел. Epicbox, «Ссылка», связанные устройства, проверка курса и обновлений выключены.';
+      'Подключается только используемый узел. Почтовые ящики, Epicbox, «Ссылка», связанные устройства, проверка курса и обновлений выключены.';
 
   @override
   String get netModesDescKillSwitch =>
@@ -20057,7 +19928,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneSettingsPhraseLine =>
-      'Единственный способ вернуть этот кошелёк';
+      'Открывает этот кошелёк на любом устройстве';
 
   @override
   String get phoneSettingsBackedUp => 'Сохранена';
@@ -20127,7 +19998,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneSettingsSecurityHelp2 =>
-      'Фраза восстановления — единственный способ вернуть кошелёк на другом устройстве.';
+      'Фраза восстановления открывает кошелёк на другом устройстве.';
 
   @override
   String get phoneSettingsSecurityHelp3 =>
@@ -20157,7 +20028,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneSettingsPaymentsHelp2 =>
-      'Для Epicbox оба устройства должны быть в сети. «Лично» и «Файлом» работают без сервера.';
+      'Сервер Epicbox хранит платёж, пока кошелёк получателя не появится в сети. «Лично» и «Файлом» работают без сервера.';
 
   @override
   String get phoneSettingsPaymentsHelp3 =>
@@ -20644,11 +20515,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneUnlockResetBody =>
-      'PIN-код нельзя восстановить. Вы можете удалить этот кошелёк с устройства и восстановить его по фразе восстановления. Без фразы его монеты будут потеряны навсегда.';
-
-  @override
-  String get phoneWelcomeBody =>
-      'Без регистрации. Ключи остаются на этом устройстве.';
+      'Удалите этот кошелёк с устройства, затем восстановите его по фразе восстановления.';
 
   @override
   String get phoneWelcomeTorLine => 'Подключаться через Tor с первой секунды';
@@ -20662,7 +20529,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneStartPinHelpLost =>
-      'PIN-код нельзя восстановить. Храните фразу восстановления в надёжном месте: по ней можно восстановить кошелёк и задать новый PIN-код.';
+      'С фразой восстановления можно восстановить кошелёк и выбрать новый PIN-код.';
 
   @override
   String get phoneRestoreHelpTitle => 'Восстановление кошелька';
@@ -21148,9 +21015,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get phoneTourOffer => 'Показать, как устроен кошелёк?';
 
   @override
-  String get phoneTourOfferShow => 'Начать тур';
-
-  @override
   String get phoneQrDoneScanned => 'Получатель отсканировал этот код';
 
   @override
@@ -21203,14 +21067,14 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneSettingsModeNormalLine =>
-      'Подключается напрямую к узлу, Epicbox и другим сервисам';
+      'Подключается напрямую к узлу, почтовым ящикам, Epicbox и другим сервисам';
 
   @override
   String get phoneSettingsModeTorLine => 'Всё идёт через Tor. Медленнее.';
 
   @override
   String get phoneSettingsModeNodeLine =>
-      'Подключение только к узлу. Epicbox, ссылки и проверка цен отключены.';
+      'Подключение только к узлу. Почтовые ящики, Epicbox, ссылки и проверка цен отключены.';
 
   @override
   String get phoneSettingsModeKillLine =>
@@ -21267,11 +21131,6 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneSendRouteEpicbox => 'Адрес Epicbox';
-
-  @override
-  String phoneSendPinReason(String amount, String name) {
-    return 'Отправка $amount получателю $name';
-  }
 
   @override
   String get phoneSendNoteLabel => 'Заметка';
@@ -21528,13 +21387,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String phonePairSeenAsEmptyShows(String label) {
     return 'Если оставить пустым, контакт увидит $label.';
   }
-
-  @override
-  String get phoneBackupReminderText =>
-      'Фраза восстановления не сохранена. Без неё потеря устройства означает потерю кошелька.';
-
-  @override
-  String get phoneBackupReminderAction => 'Сохранить сейчас';
 
   @override
   String get phoneBalanceAvailableNow => 'Доступно сейчас';
@@ -22000,7 +21852,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get deskMbHelp2 =>
-      'Кошелёк читает каждый ящик из списка. Двум кошелькам нужен один общий ящик, чтобы связаться друг с другом.';
+      'Кошелёк сам выбирает из этого списка. Двум кошелькам нужен один общий ящик, чтобы связаться друг с другом.';
 
   @override
   String get deskMbHelp3 =>
@@ -22082,8 +21934,8 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String deskMbCount(int n, int limit) {
-    return 'Почтовых ящиков: $n из $limit';
+  String deskMbCount(int n) {
+    return 'Почтовых ящиков: $n';
   }
 
   @override
@@ -22358,11 +22210,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get phoneSettingsPayOffBody =>
-      'Любой, у кого в руках это устройство с разблокированным кошельком, сможет отправить ваши EPIC. Для разблокировки PIN-код по-прежнему нужен.';
+      'Платежи отправляются без PIN-кода. Для разблокировки он по-прежнему нужен.';
 
   @override
   String get phoneSettingsPayOffBodyPassphrase =>
-      'Любой, у кого в руках это устройство с разблокированным кошельком, сможет отправить ваши EPIC. Для разблокировки пароль по-прежнему нужен.';
+      'Платежи отправляются без пароля. Для разблокировки он по-прежнему нужен.';
 
   @override
   String get phoneSettingsPayOffKeep => 'Оставить запрос';
@@ -22465,11 +22317,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Он открывает этот кошелёк на этом устройстве.';
 
   @override
-  String get sendWaitNotificationTitle => 'Ожидание ответа по платежу';
+  String get sendWaitNotificationTitle => 'Завершение платежа';
 
   @override
-  String get sendWaitNotificationText =>
-      'Платёж завершится, когда кошелёк получателя ответит.';
+  String get sendWaitNotificationText => 'Ожидание ответа кошелька получателя.';
 
   @override
   String get sendWaitNotificationChannel => 'Ожидание платежей';
@@ -22714,4 +22565,285 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get deskCoCoinsBackAtExpiry =>
       'Если не вернуть монеты, они вернутся на баланс, когда истечёт срок платежа.';
+
+  @override
+  String get firstPaymentReceived => 'Платёж получен';
+
+  @override
+  String get paymentSent => 'Платёж отправлен';
+
+  @override
+  String paymentAmountTo(String amount, String name) {
+    return '$amount получателю $name';
+  }
+
+  @override
+  String get paymentApproveTitle => 'Подтвердите платёж';
+
+  @override
+  String get settingsPaymentAnimations => 'Анимация платежей';
+
+  @override
+  String get settingsPaymentSound => 'Звук';
+
+  @override
+  String get settingsPaymentHaptics => 'Вибрация';
+
+  @override
+  String get screenLockTitle => 'Подтвердите, что это вы';
+
+  @override
+  String get screenLockFailed =>
+      'Блокировка экрана не ответила. Попробуйте ещё раз.';
+
+  @override
+  String get screenLockShowPhrase => 'Показать фразу восстановления';
+
+  @override
+  String get screenLockDelete => 'Удалить этот кошелёк';
+
+  @override
+  String get setPinTitle => 'Задайте PIN-код';
+
+  @override
+  String get setPinNewTitle => 'Новый PIN-код';
+
+  @override
+  String get setPinHint =>
+      'Шесть цифр, чтобы открывать кошелёк и подтверждать платежи на этом телефоне.';
+
+  @override
+  String get setPinBiometrics => 'В следующий раз использовать биометрию';
+
+  @override
+  String setPinBiometricsNamed(String name) {
+    return 'В следующий раз использовать $name';
+  }
+
+  @override
+  String get unlockRestoreTitle => 'Восстановите этот кошелёк';
+
+  @override
+  String get unlockRestoreBody =>
+      'Введите фразу восстановления, чтобы открыть его на этом телефоне.';
+
+  @override
+  String get restorePhraseOther =>
+      'Эти слова от другого кошелька. Введите фразу восстановления кошелька на этом телефоне.';
+
+  @override
+  String get welcomeName => 'Epic Wallet';
+
+  @override
+  String get welcomeLine => 'Приватные цифровые наличные.';
+
+  @override
+  String get welcomeCreate => 'Создать мой кошелёк';
+
+  @override
+  String get welcomeCreating => 'Создаётся ваш кошелёк';
+
+  @override
+  String get firstReceiveTitle => 'Ваш кошелёк готов';
+
+  @override
+  String get firstReceiveBody => 'Получите свой первый платёж.';
+
+  @override
+  String get firstReceiveHint =>
+      'Попросите отправителя отсканировать этот код.';
+
+  @override
+  String get firstReceiveWaiting => 'Ожидание платежа';
+
+  @override
+  String get firstReceiveComing => 'Платёж поступает';
+
+  @override
+  String get firstReceiveGo => 'Перейти в кошелёк';
+
+  @override
+  String homeReceivedConfirming(String count, String target) {
+    return 'Получено. Подтверждение $count из $target.';
+  }
+
+  @override
+  String get setupTitle => 'Завершите настройку';
+
+  @override
+  String setupProgress(String done, String total) {
+    return 'Завершите настройку, $done из $total';
+  }
+
+  @override
+  String get setupPhrase => 'Сохраните фразу восстановления';
+
+  @override
+  String get setupPhraseLine =>
+      '24 слова, которые открывают ваш кошелёк на любом телефоне.';
+
+  @override
+  String get deskMbNotEpicmail => 'На этом сервере нет Epicmail.';
+
+  @override
+  String get deskMbNoMatch => 'Подходящих ящиков нет.';
+
+  @override
+  String deskSlMovesAll(String server) {
+    return 'Все кошельки на этом компьютере будут использовать $server.';
+  }
+
+  @override
+  String get deskSignInTitle => 'Войти на этот сайт?';
+
+  @override
+  String get deskSignInAsks => 'Просит войти';
+
+  @override
+  String deskSignInSameAccount(String primary) {
+    return 'Та же учётная запись, что у $primary';
+  }
+
+  @override
+  String get deskSignInLead =>
+      'Сайт получает ключ сайта ниже. Баланс и платежи он не видит.';
+
+  @override
+  String get deskSignInSiteKey => 'Ключ сайта';
+
+  @override
+  String get deskSignInKeyThisSite => 'Создан только для этого сайта';
+
+  @override
+  String deskSignInKeyFor(String primary) {
+    return 'Создан для $primary';
+  }
+
+  @override
+  String deskSignInFromQr(String site) {
+    return 'Проверьте, что в браузере открыт сайт $site.';
+  }
+
+  @override
+  String get deskSignInLocalDev => 'Локальный тестовый сайт';
+
+  @override
+  String get deskSignInChecking => 'Проверка запроса…';
+
+  @override
+  String get deskSignInAction => 'Войти';
+
+  @override
+  String get deskSignInSending => 'Вход…';
+
+  @override
+  String get deskSignInTryAgain => 'Повторить';
+
+  @override
+  String get deskSignInDone => 'Вход выполнен';
+
+  @override
+  String deskSignInDoneAt(String site) {
+    return 'Вход выполнен: $site';
+  }
+
+  @override
+  String get deskSignInBrowserFailed =>
+      'Браузер не открылся. Начните заново на сайте.';
+
+  @override
+  String get deskSignInUnavailable => 'Вход недоступен в этом кошельке.';
+
+  @override
+  String get deskSignInErrBadLink => 'Эта ссылка для входа недействительна.';
+
+  @override
+  String get deskSignInErrExpired =>
+      'Срок этого запроса на вход истёк. Начните заново на сайте.';
+
+  @override
+  String get deskSignInErrWrongNetwork =>
+      'Этот запрос на вход относится к другой сети.';
+
+  @override
+  String deskSignInErrNotRelated(String site, String primary) {
+    return '$site не связан с $primary. Ничего не отправлено.';
+  }
+
+  @override
+  String get deskSignInErrNotRelatedPlain =>
+      'Сайт не связан с учётной записью, которую запрашивает. Ничего не отправлено.';
+
+  @override
+  String deskSignInErrRelatedDown(String site, String primary) {
+    return 'Не удалось проверить $site через $primary. Повторите попытку.';
+  }
+
+  @override
+  String get deskSignInErrRelatedDownPlain =>
+      'Не удалось проверить сайт. Повторите попытку.';
+
+  @override
+  String get deskSignInErrRefused =>
+      'Сайт не принял вход. Начните заново на сайте.';
+
+  @override
+  String get deskSignInErrUnreachable =>
+      'Сайт не ответил. Проверьте соединение и повторите попытку.';
+
+  @override
+  String get deskSignInSites => 'Сайты';
+
+  @override
+  String get deskSignInSitesLead => 'Сайты, на которые входил этот кошелёк.';
+
+  @override
+  String get deskSignInSitesEmpty =>
+      'Сайтов пока нет. Сайт появится здесь после первого входа.';
+
+  @override
+  String get deskSignInSignedToday => 'Вход сегодня';
+
+  @override
+  String deskSignInSignedOn(String date) {
+    return 'Вход $date';
+  }
+
+  @override
+  String get deskSignInFirst => 'Первый вход';
+
+  @override
+  String get deskSignInLast => 'Последний вход';
+
+  @override
+  String get deskSignInRemove => 'Удалить сайт';
+
+  @override
+  String get deskSignInRemoveShort => 'Удалить';
+
+  @override
+  String get deskSignInRemoveNote =>
+      'Удаление убирает сайт только из этого списка. Сайт хранит собственную запись и при следующем входе спросит снова.';
+
+  @override
+  String get deskSignInRemoved => 'Удалено';
+
+  @override
+  String deskSignInRemovedSite(String site) {
+    return 'Удалено: $site';
+  }
+
+  @override
+  String get deskSignInSitesHelpKey =>
+      'Каждый сайт получает собственный ключ сайта. По ключам два сайта не определят, что они относятся к одному кошельку.';
+
+  @override
+  String get deskSignInSitesView => 'Открыть';
+
+  @override
+  String get deskSignInSitesSynonyms => 'вход, войти, логин, сайт, ключ сайта';
+
+  @override
+  String get deskSignInBrowserOff =>
+      'Этот сайт принимает вход через браузер. В этом режиме сети браузер выключен.';
 }

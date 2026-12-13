@@ -26,11 +26,12 @@ bool HasScheme(const std::string& arg, const std::string& scheme) {
   return true;
 }
 
-// An epic: or epiccash: link on the command line (the registry's "%1",
+// An epic:, epiccash: or epic-signin: link on the command line (the registry's "%1",
 // installer\epic_wallet.iss).
 bool IsLinkArgument(const std::string& arg) {
   return arg.size() <= FlutterWindow::kMaxLinkChars &&
-         (HasScheme(arg, "epic:") || HasScheme(arg, "epiccash:"));
+         (HasScheme(arg, "epic:") || HasScheme(arg, "epiccash:") ||
+          HasScheme(arg, "epic-signin:"));
 }
 }  // namespace
 

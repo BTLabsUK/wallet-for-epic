@@ -51,9 +51,7 @@ import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/tor_licence.dart';
 import 'package:epic_wallet/src/tor_location.dart';
 import 'package:epic_wallet/src/ui/backup_screen.dart';
-import 'package:epic_wallet/src/relay_switch.dart' show RelaySwitchOffer;
-import 'package:epic_wallet/src/relay_switch_providers.dart'
-    show RelaySwitchNotifier, RelaySwitchResult, relaySwitchProvider, relaySwitchResultProvider;
+import 'package:epic_wallet/src/ui/first_run_screen.dart' show firstRunMoreKey, firstRunRestoreKey;
 import 'package:epic_wallet/src/ui/kit/kit_keypad.dart' show KitKeypad;
 import 'package:epic_wallet/src/ui/home_tab.dart' show homeFigureKey;
 import 'package:epic_wallet/src/ui/feedback_screen.dart';
@@ -235,29 +233,6 @@ class _Relays implements RelayDirectory, NodeDirectory, NetworkDirectory {
     forked: false,
     healthScore: 90,
   );
-}
-
-/// The relay-down offer of level 1: Epicbox has been quiet, the next relay is ready. Switch moves
-/// the wallet, as the real one does, and Receive then names the new server. It starts with no
-/// offer and [show] raises it once the shell is up, as the 2-minute watch does: an offer standing
-/// at the first frame makes RelayDownNotices read the localizations in initState (app bug, see
-/// the l12 visit).
-class _TourOffer extends RelaySwitchNotifier {
-  static final _from = EpicboxRelay(host: mockBox);
-  static final _to = EpicboxRelay(host: mockBoxAt(1));
-
-  @override
-  RelaySwitchOffer? build() => null;
-
-  void show() => state = RelaySwitchOffer(from: _from, to: _to, name: mockBoxAt(1), address: _address('moved'));
-
-  @override
-  Future<RelaySwitchResult?> accept(WidgetRef widgetRef) async {
-    state = null;
-    final result = RelaySwitchResult(from: _from, relay: _to, name: mockBoxAt(1), address: _address('moved'));
-    ref.read(relaySwitchResultProvider.notifier).set(result);
-    return result;
-  }
 }
 
 class _Price implements PriceSource {
@@ -478,9 +453,6 @@ class _Tour {
   /// The wallet opens in epic1 mode (its epic1 switch was on at unlock).
   bool epic1 = false;
 
-  /// A relay offer standing from the start (level 1), as the notice shows it.
-  bool relayOffer = false;
-
   /// Development builds' network chooser.
   bool devNetworks = false;
 
@@ -573,7 +545,6 @@ class _Tour {
             paymentRefusalsProvider.overrideWith((ref) => ref.watch(pairingRefusalsProvider)),
             if (lastSession) lastSessionProvider.overrideWithValue(_FakeLastSession()),
             if (devNetworks) devNetworksProvider.overrideWithValue(true),
-            if (relayOffer) relaySwitchProvider.overrideWith(_TourOffer.new),
             // The pictures show the notices at once, not after the connection grace (item 11).
             connectionGraceLengthProvider.overrideWithValue(Duration.zero),
             walletServiceProvider.overrideWithValue(service),
@@ -746,6 +717,12 @@ class _Tour {
   }
 
   Future<void> tapText(String text) => tap(find.text(text));
+
+  /// Restore, from the Welcome page's More options.
+  Future<void> openRestore() async {
+    await tap(find.byKey(firstRunMoreKey));
+    await tap(find.byKey(firstRunRestoreKey));
+  }
 
   /// Opens Receive. The tour's wallet has a payment on its way, so the arriving sheet opens over
   /// Receive; it is closed here (the l16 shot keeps it).
@@ -1298,7 +1275,7 @@ final List<(String, _Start, _Visit)> _visits = [
     await t.shot('fm-core-onboarding-restore-replace');
   }),
   ('onboarding.restore-pin', _Start.firstRun, (t) async {
-    await t.tapText(t.l.firstRunRestore);
+    await t.openRestore();
     await t.enter(t.l.restorePhraseLabel, t.service.phrase);
     await t.tapText(t.l.commonContinue);
     await t.shot('fm-core-onboarding-restore-pin');

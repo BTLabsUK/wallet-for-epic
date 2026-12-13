@@ -441,7 +441,7 @@ void main() {
     Future<PairingRecord> anna(WidgetTester tester) async =>
         (await tester.runAsync(() async => (await _pairing.pairings()).firstWhere((p) => p.id == mockAnnaPairing)))!;
 
-    testWidgets('the dialog: Accept adds the relay last and moves Anna', (tester) async {
+    testWidgets('the dialog: Accept moves Anna and adds no server', (tester) async {
       await _open(tester, const _AskDesk());
       await asking(tester);
       expect((await anna(tester)).relayMove, RelayMoveState.ask);
@@ -450,14 +450,12 @@ void main() {
       expect(find.byKey(deskRelayMoveDialogKey), findsOneWidget);
       expect(find.text(_l.relayMoveTitle('Anna Kowalska')), findsOneWidget);
       expect(find.text(_l.relayMoveBody('Anna Kowalska', moved)), findsOneWidget);
-      expect(find.text(_l.relayMoveAddsServer(moved)), findsOneWidget);
       await tester.tap(find.byKey(deskRelayMoveAcceptKey));
       await _real(tester);
       expect(_fake.calls, contains('acceptMove:$mockAnnaPairing'));
       expect((await anna(tester)).homeRelay, moved);
       final hosts = _c.read(hostSettingsProvider);
-      expect(hosts.epicboxLabels.last, moved);
-      expect(hosts.epicboxUse, isNot(moved), reason: 'never made the one in use');
+      expect(hosts.epicboxLabels, isNot(contains(moved)), reason: 'the list is the user’s');
     });
 
     testWidgets('the dialog: Refuse moves nothing and adds no server', (tester) async {

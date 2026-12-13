@@ -323,6 +323,19 @@ class _FakeUpdates extends UpdateNotifier {
   Future<void> install() async => installs++;
 }
 
+/// Its refresh waits for [hold], as against a slow node.
+class _SlowNodeSession extends FakeWalletSession {
+  _SlowNodeSession({super.summary, super.transactions});
+
+  Completer<void>? hold;
+
+  @override
+  Stream<RefreshProgress> refresh({required BigInt minimumConfirmations}) async* {
+    await hold?.future;
+    yield* super.refresh(minimumConfirmations: minimumConfirmations);
+  }
+}
+
 class _Harness {
   _Harness({
     List<TxEntry>? transactions,
@@ -2094,6 +2107,36 @@ void main() {
       expect(find.text('Rent share'), findsOneWidget);
     });
 
+    testWidgets('a signed payment shows at once, with its message, while the node is slow', (tester) async {
+      final session = _SlowNodeSession(summary: _summary(), transactions: _transactions());
+      final h = _Harness(session: session, still: true);
+      await h.pump(tester);
+      final c = ProviderScope.containerOf(tester.element(find.byType(HomeScreen)));
+      final before = c.read(homeProvider).value!.transactions.length;
+      session.hold = Completer<void>();
+      session.transactionsValue.add(
+        fakeTx(
+          id: 9,
+          slateId: 'small',
+          status: TxStatus.awaitingConfirmation,
+          amountCredited: epic(2),
+          messages: const [SlateMessage(role: SlateRole.sender, text: 'For lunch')],
+        ),
+      );
+      session.listenerEvents.add(
+        ListenerEvent(kind: ListenerEventKind.received, slateId: 'small', message: 'raw', amount: epic(2)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(c.read(homeProvider).value!.transactions.length, before + 1);
+      expect(find.text('For lunch'), findsWidgets);
+      expect(find.textContaining('on the way'), findsOneWidget);
+      session.hold!.complete();
+      session.hold = null;
+      await tester.pumpAndSettle();
+      expect(c.read(homeProvider).value!.syncing, isFalse);
+    });
+
     // The tester's report: "A payment is on the way." stayed after the payment completed.
     testWidgets('the notice of a payment on its way goes once the payment is confirmed', (
       tester,
@@ -2192,7 +2235,7 @@ void main() {
       expect((await _statusWord(tester, epicboxStatusKey)), 'Epicbox, Not connected');
       expect(
         await _statusTip(tester, epicboxStatusKey),
-        contains('This wallet is not connected to its Epicbox server and keeps trying'),
+        contains('box.epic.invalid is not answering. The wallet keeps trying.'),
       );
       expect(find.textContaining('connection reset'), findsNothing);
     });
@@ -2441,14 +2484,14 @@ void main() {
       expect(find.textContaining('receive payments'), findsNothing);
     });
 
-    testWidgets('the phrase reminder is a card in the slot with the notices\' look, not a notice raised', (tester) async {
+    testWidgets('Finish setting up is a card in the slot with the notices\' look, not a notice raised', (tester) async {
       final h = _Harness(transactions: _backlog());
       _reminderDue(h);
       h.store.values.remove('wallet.mainnet.backedUp');
       await h.pump(tester);
       final card = find.byKey(noticeKey);
-      expect(find.descendant(of: card, matching: find.text(_l.phoneBackupReminderText)), findsOneWidget);
-      expect(find.descendant(of: card, matching: find.text(_l.phoneBackupReminderAction)), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.text(_l.setupProgress('1', '2'))), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.text(_l.commonContinue)), findsOneWidget);
       expect(ProviderScope.containerOf(tester.element(find.byType(HomeScreen))).read(noticeProvider).all, isEmpty);
       // Nothing is stored just by showing it.
       expect(h.store.values['wallet.mainnet.backupNoticeAt'], isNull);
@@ -2458,7 +2501,7 @@ void main() {
       // It stays on the next opening, and the day after.
       await tester.pumpWidget(const SizedBox());
       await h.pump(tester);
-      expect(find.text(_l.phoneBackupReminderText), findsOneWidget);
+      expect(find.text(_l.setupProgress('1', '2')), findsOneWidget);
     });
 
     testWidgets('the slot turns to a payment that arrives, not to an older one when the newest is closed', (tester) async {
@@ -2478,32 +2521,73 @@ void main() {
       // elsewhere: the page stays.
       await tester.fling(find.byType(HomeSlot), const Offset(-300, 0), 1000);
       await tester.pumpAndSettle();
-      expect(find.text(_l.phoneBackupReminderText), findsOneWidget);
+      expect(find.text(_l.setupProgress('1', '2')), findsOneWidget);
       notices.dismiss(newest);
       await tester.pumpAndSettle();
-      expect(find.text(_l.phoneBackupReminderText), findsOneWidget);
+      expect(find.text(_l.setupProgress('1', '2')), findsOneWidget);
       expect(find.text('5 EPIC arrived'), findsNothing);
     });
 
-    testWidgets('the cross hides the phrase reminder for a day, then it comes back', (tester) async {
+    testWidgets('the cross hides Finish setting up for 72 hours, then it comes back', (tester) async {
       final h = _Harness(transactions: _backlog());
       _reminderDue(h);
       h.store.values.remove('wallet.mainnet.backedUp');
       await h.pump(tester);
       await _tap(tester, find.byIcon(KitIcons.close));
-      expect(find.text(_l.phoneBackupReminderText), findsNothing);
+      expect(find.text(_l.setupProgress('1', '2')), findsNothing);
       expect(h.store.values['wallet.mainnet.backupNoticeAt'], '${_now.millisecondsSinceEpoch}');
 
-      // Not on the next opening the same day.
+      // Not on the next opening, nor two days later.
       await tester.pumpWidget(const SizedBox());
       await h.pump(tester);
-      expect(find.text(_l.phoneBackupReminderText), findsNothing);
+      expect(find.text(_l.setupProgress('1', '2')), findsNothing);
+      h.store.values['wallet.mainnet.backupNoticeAt'] = '${_now.subtract(const Duration(days: 2)).millisecondsSinceEpoch}';
+      await tester.pumpWidget(const SizedBox());
+      await h.pump(tester);
+      expect(find.text(_l.setupProgress('1', '2')), findsNothing);
 
-      // A day later it comes back.
-      h.store.values['wallet.mainnet.backupNoticeAt'] = '${_now.subtract(const Duration(days: 1)).millisecondsSinceEpoch}';
+      h.store.values['wallet.mainnet.backupNoticeAt'] = '${_now.subtract(const Duration(hours: 72)).millisecondsSinceEpoch}';
       await tester.pumpWidget(const SizedBox());
       await h.pump(tester);
-      expect(find.text(_l.phoneBackupReminderText), findsOneWidget);
+      expect(find.text(_l.setupProgress('1', '2')), findsOneWidget);
+    });
+
+    testWidgets('the card closed under 500 EPIC is back at 500, and from 3,000 it has no cross', (tester) async {
+      var closed = false;
+      final card = find.text(_l.setupProgress('1', '2'));
+      final h = _Harness(session: FakeWalletSession(summary: _summary(spendable: epic(499)), transactions: _backlog()));
+      h.store.values.remove('wallet.mainnet.backedUp');
+      await h.pump(tester);
+      expect(card, findsOneWidget);
+      await _tap(tester, find.byIcon(KitIcons.close));
+      expect(card, findsNothing);
+
+      Future<void> reopen(num balance) async {
+        final next = _Harness(session: FakeWalletSession(summary: _summary(spendable: epic(balance)), transactions: _backlog()));
+        next.store.values
+          ..clear()
+          ..addAll(h.store.values);
+        await tester.pumpWidget(const SizedBox());
+        await next.pump(tester);
+        if (find.byIcon(KitIcons.close).evaluate().isNotEmpty) {
+          expect(card, findsOneWidget);
+          await _tap(tester, find.byIcon(KitIcons.close));
+          expect(card, findsNothing);
+          closed = true;
+        }
+        h.store.values.addAll(next.store.values);
+      }
+
+      await reopen(499);
+      expect(closed, isFalse, reason: 'still within 72 hours');
+      await reopen(500);
+      expect(closed, isTrue, reason: 'back at 500');
+      closed = false;
+      await reopen(600);
+      expect(closed, isFalse, reason: 'closed at 500 or more: 72 hours again');
+      await reopen(3000);
+      expect(card, findsOneWidget);
+      expect(find.byIcon(KitIcons.close), findsNothing);
     });
 
     testWidgets('a backed up phrase never shows the reminder', (tester) async {
@@ -2511,7 +2595,7 @@ void main() {
       _reminderDue(h);
       h.store.values['wallet.mainnet.backedUp'] = '1';
       await h.pump(tester);
-      expect(find.text(_l.phoneBackupReminderText), findsNothing);
+      expect(find.text(_l.setupProgress('1', '2')), findsNothing);
       expect(find.byKey(noticeKey), findsNothing);
     });
 
@@ -2546,7 +2630,7 @@ void main() {
       created!.session.dispose();
       await h.pump(tester);
       expect(find.text(_l.torAddressChangedTitle), findsNothing);
-      expect(find.text(_l.phoneBackupReminderText), findsOneWidget);
+      expect(find.text(_l.setupProgress('1', '2')), findsOneWidget);
     });
 
     testWidgets('a wallet from before the update sees one line, once; the phrase reminder is in the slot', (
@@ -2567,12 +2651,12 @@ void main() {
       await tester.pumpAndSettle();
       // The slot's card is the reminder's now.
       expect(find.text(_l.torAddressChangedTitle), findsNothing);
-      expect(find.descendant(of: notice, matching: find.text(_l.phoneBackupReminderText)), findsOneWidget);
+      expect(find.descendant(of: notice, matching: find.text(_l.setupProgress('1', '2'))), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox());
       await h.pump(tester);
       expect(find.text(_l.torAddressChangedTitle), findsNothing);
-      expect(find.text(_l.phoneBackupReminderText), findsOneWidget);
+      expect(find.text(_l.setupProgress('1', '2')), findsOneWidget);
     });
 
     testWidgets('a wallet with epic1 sees it too: it is not held back', (tester) async {
@@ -3922,7 +4006,7 @@ void main() {
       _reminderDue(h);
       h.store.values.remove('wallet.mainnet.backedUp');
       await h.pump(tester);
-      expect(find.text(_l.phoneBackupReminderText), findsOneWidget);
+      expect(find.text(_l.setupProgress('1', '2')), findsOneWidget);
       expect(find.text(reminder), findsNothing);
     });
 
@@ -4311,14 +4395,14 @@ void main() {
       expect(find.text(_l.receiveFileTitle), findsNothing);
     });
 
-    testWidgets('Done after a payment goes to Wallet with a fresh form', (
+    testWidgets('Close after a payment goes to Wallet with a fresh form', (
       tester,
     ) async {
       final h = _Harness(still: true);
       await h.pump(tester, const HomeScreen(), 1, const Size(1080, 2340));
       await _sendOne(tester, payee);
       expect(find.byType(KitSteps), findsOneWidget);
-      await _tap(tester, find.text(_l.commonDone));
+      await _tap(tester, find.text(_l.commonClose));
       expect(_selectedTab(tester), ShellWhere.home);
       await _tab(tester, _l.homeSendButton);
       expect(_toField(tester), isEmpty);
@@ -4338,7 +4422,7 @@ void main() {
         await tester.pumpAndSettle();
         // The tracker stays.
         expect(find.byType(KitSteps), findsOneWidget);
-        await _tap(tester, find.text(_l.commonDone));
+        await _tap(tester, find.text(_l.commonClose));
         await _tab(tester, _l.homeSendButton);
         expect(_toField(tester), carol);
 

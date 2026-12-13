@@ -223,6 +223,18 @@ class BackupSettingsPlan {
   /// The servers question: keep this computer's, or use the backup's.
   bool get asksServers => servers.isNotEmpty;
 
+  /// The Legacy Epicbox server the file would put in use (`server`) instead of the one here
+  /// (`mine`, '' with none): the first of its list. Null when the first stays the same.
+  ({String server, String mine})? get epicboxMove {
+    for (final i in [...take, ...servers]) {
+      if (i.key != BackupItem.epicboxServers) continue;
+      final server = (i.backup! as List<String>).first;
+      final mine = (i.mine! as List<String>).firstOrNull ?? '';
+      return sameChoice(ServerKind.relay, server, mine) ? null : (server: server, mine: mine);
+    }
+    return null;
+  }
+
   /// Nothing would change.
   bool get isEmpty => take.isEmpty && conflicts.isEmpty && servers.isEmpty;
 

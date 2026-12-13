@@ -35,10 +35,11 @@ static gboolean has_scheme(const gchar* arg, const gchar* scheme) {
   return g_ascii_strncasecmp(arg, scheme, length) == 0 && strlen(arg) > length;
 }
 
-// An epic: or epiccash: link (the desktop file's %u, a browser's hand-off).
+// An epic:, epiccash: or epic-signin: link (the desktop file's %u, a browser's hand-off).
 static gboolean is_link_argument(const gchar* arg) {
   return arg != nullptr && strlen(arg) <= kMaxLinkChars &&
-         (has_scheme(arg, "epic:") || has_scheme(arg, "epiccash:"));
+         (has_scheme(arg, "epic:") || has_scheme(arg, "epiccash:") ||
+          has_scheme(arg, "epic-signin:"));
 }
 
 static void link_method_cb(FlMethodChannel* channel, FlMethodCall* call, gpointer user_data) {

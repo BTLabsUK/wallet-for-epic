@@ -244,6 +244,39 @@ void main() {
     });
   });
 
+  group('sign in with Epic Cash', () {
+    test('each refusal of a sign-in keeps its kind and reads the same on phone and desktop', () {
+      final l = englishStrings;
+      WalletError e(lepic.WalletErrorKind k, int code) => mapLepicError(lepic.WalletError(kind: k, code: code, message: 'm'));
+      final cases = [
+        (lepic.WalletErrorKind.signInBadLink, 129, WalletErrorKind.signInBadLink, l.deskSignInErrBadLink),
+        (lepic.WalletErrorKind.signInExpired, 130, WalletErrorKind.signInExpired, l.deskSignInErrExpired),
+        (lepic.WalletErrorKind.signInWrongNetwork, 131, WalletErrorKind.signInWrongNetwork, l.deskSignInErrWrongNetwork),
+        (lepic.WalletErrorKind.signInNotRelated, 132, WalletErrorKind.signInNotRelated, l.deskSignInErrNotRelatedPlain),
+        (
+          lepic.WalletErrorKind.signInRelatedUnavailable,
+          133,
+          WalletErrorKind.signInRelatedUnavailable,
+          l.deskSignInErrRelatedDownPlain,
+        ),
+        (lepic.WalletErrorKind.signInSiteRefused, 134, WalletErrorKind.signInSiteRefused, l.deskSignInErrRefused),
+        (lepic.WalletErrorKind.signInSiteUnreachable, 135, WalletErrorKind.signInSiteUnreachable, l.deskSignInErrUnreachable),
+      ];
+      for (final (from, code, kind, text) in cases) {
+        final err = e(from, code);
+        expect(err.kind, kind);
+        expect(describeError(l, err), text);
+        expect(deskErrorText(err, l), text);
+        // The chain's name is never part of a line a user reads.
+        expect(text.toLowerCase(), isNot(contains('floo')));
+        expect(text.toLowerCase(), isNot(contains('mainnet')));
+      }
+      // A session that is offline refuses a sign-in that needs the network with the kind every
+      // other call gets.
+      expect(e(lepic.WalletErrorKind.offline, 0).kind, WalletErrorKind.networkOff);
+    });
+  });
+
   group('0.6.0 binding', () {
     test('an epic1 address or link of 0.5 has the older version line, with or without its mailbox', () {
       for (final mailbox in [null, 'box.example:8443']) {

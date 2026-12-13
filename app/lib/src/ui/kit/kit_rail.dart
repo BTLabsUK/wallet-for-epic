@@ -138,6 +138,7 @@ class KitRailStatus extends StatelessWidget {
   const KitRailStatus({
     super.key,
     required this.ready,
+    this.connecting = false,
     required this.label,
     required this.onTap,
     this.modeMark,
@@ -147,6 +148,9 @@ class KitRailStatus extends StatelessWidget {
   });
 
   final bool ready;
+
+  /// The first connection is on its way: blue dot, plain word.
+  final bool connecting;
   final String label;
   final VoidCallback onTap;
   final IconData? modeMark;
@@ -183,7 +187,7 @@ class KitRailStatus extends StatelessWidget {
                       children: [
                         if (mode) Icon(modeMark, size: KitStatusPill.modeMarkSize, color: t.dim),
                         if (mode && showState) const SizedBox(width: 8),
-                        if (showState) KitConnectionDot(ready: ready),
+                        if (showState) KitConnectionDot(ready: ready, connecting: connecting),
                       ],
                     ),
                   ),
@@ -191,7 +195,7 @@ class KitRailStatus extends StatelessWidget {
                     const SizedBox(height: 5),
                     Text(
                       label,
-                      style: KitType.tabLabel.copyWith(color: ready ? t.dim : t.warn),
+                      style: KitType.tabLabel.copyWith(color: ready || connecting ? t.dim : t.warn),
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,

@@ -79,7 +79,7 @@
   "deskSetRowAutolockHint": "Sperrt, wenn keine Taste gedrückt und die Maus nicht bewegt wird. Alle Wallets.",
   "deskSetSynAutolock": "sperre, zeitlimit, leerlauf, inaktivität, bildschirmsperre",
   "deskSetSynPayPassword": "pin, passwort, bestätigen, senden, zahlen, freigeben, ohne passwort",
-  "deskSetRowEpicboxHint": "Zahlen und Zahlungen erhalten über einen Epicbox-Server. Die meisten Zahlungen laufen so. Alle Wallets.",
+  "deskSetRowEpicboxHint": "Mit alten Epicbox-Adressen zahlen und Zahlungen erhalten, über einen Epicbox-Server.",
   "deskSetSynEpicbox": "relay, server, adresse, empfangen, senden, methode",
   "deskSetSynEpicboxRecv": "lauschen, eingehend, empfangen",
   "deskSetRowEpicboxServerHint": "Teil der Adresse dieser Wallet.",

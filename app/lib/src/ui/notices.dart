@@ -456,6 +456,7 @@ class NoticeNotifier extends Notifier<NoticeBoard> {
   /// A [persistent] notice with [announce] is news the user should not miss wherever they are
   /// (a payment arrived): raised while Home is not on show it also passes once as a card, for
   /// its level's time, then waits in Home's slot. Closed as a card, it is closed for good.
+  /// [passes] false leaves the card out: something else in front says it.
   int show(
     String text, {
     required NoticeLevel level,
@@ -474,6 +475,7 @@ class NoticeNotifier extends Notifier<NoticeBoard> {
     Object? scope,
     bool event = false,
     bool announce = false,
+    bool passes = true,
     NoticeWords Function(AppLocalizations l)? words,
   }) {
     // What stays is Home's, whatever is open.
@@ -515,14 +517,14 @@ class NoticeNotifier extends Notifier<NoticeBoard> {
       // Said again, the clock starts over; an update that only moves the progress keeps its time.
       if (tag == null || !old.sameWords(next)) _left.remove(old.id);
       // News said again while Home is not on show passes again.
-      if (next.announce && !_home && !_cards.any((n) => n.passing && n.id == next.id)) _fileCard(next._passing());
+      if (next.announce && passes && !_home && !_cards.any((n) => n.passing && n.id == next.id)) _fileCard(next._passing());
       _latest = old.id;
       _publish();
       return old.id;
     }
     if (old != null) _take(old);
     final notice = make(++_nextId);
-    _file(notice);
+    _file(notice, passes: passes);
     _latest = notice.id;
     _publish();
     return notice.id;
@@ -683,7 +685,7 @@ class NoticeNotifier extends Notifier<NoticeBoard> {
     _left.remove(notice.id);
   }
 
-  void _file(Notice notice) {
+  void _file(Notice notice, {bool passes = true}) {
     if (notice.scope != null) {
       // One at a time inside a dialog: the newest.
       _scoped.removeWhere((n) => identical(n.scope, notice.scope));
@@ -702,7 +704,7 @@ class NoticeNotifier extends Notifier<NoticeBoard> {
             _take(news[i]);
           }
           // Not on Home: it also passes once where the user is.
-          if (!_home) _fileCard(notice._passing());
+          if (passes && !_home) _fileCard(notice._passing());
         }
       case NoticeTier.card:
         _fileCard(notice);
@@ -952,7 +954,7 @@ const double noticeStayNarrow = 480;
 /// at it, pressing it or focusing it holds the clocks; a swipe closes it where [swipe] is on
 /// (the phone). [count] and [of] say "1 of 3" when more cards wait behind the one on show.
 class NoticeCard extends ConsumerStatefulWidget {
-  const NoticeCard({super.key, required this.notice, this.skin, this.count, this.of, this.swipe = false, this.live = true, this.onClose});
+  const NoticeCard({super.key, required this.notice, this.skin, this.count, this.of, this.swipe = false, this.live = true, this.closable = true, this.onClose});
 
   final Notice notice;
 
@@ -964,6 +966,9 @@ class NoticeCard extends ConsumerStatefulWidget {
 
   /// Whether a screen reader hears it arrive.
   final bool live;
+
+  /// Whether the card has the close button its notice has.
+  final bool closable;
 
   /// The close button's own doing, for a card a screen draws from its own state (a warning in
   /// Home's slot that is not in the engine); left out, the engine closes the notice.
@@ -1155,7 +1160,7 @@ class _NoticeCardState extends ConsumerState<NoticeCard> {
     final actions = buttons.isEmpty
         ? null
         : Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: buttons);
-    final close = notice.closable
+    final close = notice.closable && widget.closable
         ? _NoticeIconButton(key: noticeCloseKey, icon: KitIcons.close, label: l.commonClose, skin: skin, onPressed: _close)
         : null;
 

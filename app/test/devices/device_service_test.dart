@@ -12,9 +12,11 @@ import 'package:epic_wallet/src/devices/device_model.dart';
 import 'package:epic_wallet/src/devices/device_service.dart';
 import 'package:epic_wallet/src/devices/device_wire.dart';
 import 'package:epic_wallet/src/pairing_fake.dart';
+import 'package:epic_wallet/src/settings_file/host_settings.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/test_settings.dart';
 import 'two_devices.dart';
 
 const _s1 = 'epicbox.epiccash.com';
@@ -268,6 +270,50 @@ void main() {
       expect(() => b.pairing.postPayload(id: contact.id, bytes: const [1]), throwsA(isA<WalletError>()));
     });
 
+    test('a new link ends with one server and one pairing, and no pair2 is sent', () async {
+      await linkBoth(a, b, servers: hostSettings.deviceLinkServers);
+      await settle(a, b, rounds: 6);
+      for (final side in [a, b]) {
+        expect(side.service.book.servers, hostSettings.deviceLinkServers);
+        expect(side.service.book.servers, hasLength(1));
+        expect(side.service.book.devices.single.pairings, hasLength(1));
+        expect(side.service.book.devices.single.pending, isEmpty);
+        expect(side.pairing.posted.where((p) => utf8.decode(p.bytes).contains('"pair2')), isEmpty);
+        expect(side.pairing.calls.where((c) => c == 'makePrivateInvite'), hasLength(side == a ? 1 : 0));
+      }
+    });
+
+    test('a first mailbox written in upper case with :443 links on the server its pairing names', () async {
+      final servers = hostSettings.withValues({
+        'mailboxes.removed': [...hostSettings.config.mailboxesShipped],
+        'mailboxes.added': const ['Mine.Example:443'],
+      }).deviceLinkServers;
+      await linkBoth(a, b, servers: servers);
+      await settle(a, b, rounds: 6);
+      for (final side in [a, b]) {
+        final device = side.service.book.devices.single;
+        final record = (await side.pairing.privatePairings()).singleWhere((r) => r.id == device.pairings.values.single);
+        expect(side.service.book.servers, [linkServerOf(record.homeRelay)]);
+        expect(device.pairings.keys, side.service.book.servers);
+        expect(device.pending, isEmpty);
+        expect(side.pairing.calls.where((c) => c == 'makePrivateInvite'), hasLength(side == a ? 1 : 0), reason: 'no second invite');
+      }
+    });
+
+    test('a hello with two servers from an older device is accepted and its pair2 answered', () async {
+      await linkBoth(a, b, servers: [_s1, _s2]);
+      await settle(a, b, rounds: 6);
+      expect(b.service.book.servers, [_s1, _s2]);
+      expect(a.service.book.devices.single.pairings.keys, unorderedEquals([_s1, _s2]));
+      expect(b.service.book.devices.single.pairings.keys, unorderedEquals([_s1, _s2]));
+      final pair2 = [
+        for (final side in [a, b]) ...side.pairing.posted.where((p) => utf8.decode(p.bytes).contains('"pair2"')),
+      ];
+      expect(pair2, isNotEmpty);
+      expect(a.service.book.devices.single.pending, isEmpty);
+      expect(b.service.book.devices.single.pending, isEmpty);
+    });
+
     test('a second server is paired over the checked channel', () async {
       await linkBoth(a, b, servers: [_s1, _s2]);
       await settle(a, b, rounds: 4);
@@ -432,17 +478,24 @@ void main() {
       expect(told, greaterThan(0));
     });
 
-    test('a server change from the other device waits for the user here', () async {
-      await a.service.proposeServers([_s2]);
-      await settle(a, b);
+    test('a server change an older device proposes waits for the user here, and accepting it is told', () async {
+      _inject(a, b, _env(a, _anySeq, 'servers', {'set': [_s2], 'version': b.service.book.serversVersion + 1}));
+      await b.sync();
       expect(b.service.book.servers, [_s1]);
       expect(b.service.book.proposal!.servers, [_s2]);
+      expect(b.service.book.proposal!.fromHere, isFalse);
       await b.service.acceptProposal();
-      await settle(a, b, rounds: 5);
-      expect(a.service.book.servers, [_s2]);
       expect(b.service.book.servers, [_s2]);
-      expect(a.service.book.devices.single.pairings.keys, [_s2]);
-      expect(b.service.book.devices.single.pairings.keys, [_s2]);
+      expect(b.service.book.proposal, isNull);
+      expect(b.pairing.posted.where((p) => utf8.decode(p.bytes).contains('"serversOk"')), hasLength(1));
+    });
+
+    test('a proposal the user here declines changes nothing', () async {
+      _inject(a, b, _env(a, _anySeq, 'servers', {'set': [_s2], 'version': b.service.book.serversVersion + 1}));
+      await b.sync();
+      await b.service.declineProposal();
+      expect(b.service.book.servers, [_s1]);
+      expect(b.service.book.proposal, isNull);
     });
   });
 
@@ -692,5 +745,34 @@ void main() {
     expect(a.pairing.posted.where((p) => utf8.decode(p.bytes).contains('"send"')), hasLength(2));
     await b.sync();
     expect(b.service.book.holds, hasLength(1));
+  });
+
+  test('an existing link opened after an update, and after a Legacy Epicbox server change: the same servers and pairings, nothing posted', () async {
+    await linkBoth(a, b, servers: [_s1, _s2]);
+    await settle(a, b, rounds: 4);
+    final stored = await a.store.read(a.service.store.key);
+    final linked = a.service.book.devices.single.pairings;
+    expect(linked.keys, unorderedEquals([_s1, _s2]));
+    a.service.dispose();
+    addTearDown(() => hostSettings = testSettings());
+
+    for (final servers in [hostSettings.epicboxLabels, const ['own.example.invalid', 'box.net.invalid']]) {
+      hostSettings = hostSettings.withValues({'epicbox.servers': servers});
+      final posted = a.pairing.posted.length, invites = a.pairing.calls.where((c) => c == 'makePrivateInvite').length;
+      final opened = DeviceService(host: SessionDeviceHost(a.session), store: a.service.store, defaultName: 'Desktop', clock: clock.call);
+      await opened.load();
+      for (var i = 0; i < 3; i++) {
+        await opened.sync(DeviceSyncTrigger.tick);
+        await b.sync();
+      }
+      expect(opened.book.servers, [_s1, _s2]);
+      expect(opened.book.devices.single.pairings, linked);
+      expect(opened.book.proposal, isNull);
+      expect(b.service.book.proposal, isNull);
+      expect(a.pairing.posted, hasLength(posted));
+      expect(a.pairing.calls.where((c) => c == 'makePrivateInvite'), hasLength(invites));
+      expect(await a.store.read(a.service.store.key), stored);
+      opened.dispose();
+    }
   });
 }

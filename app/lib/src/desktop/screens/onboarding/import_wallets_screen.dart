@@ -10,6 +10,7 @@ import '../../../l10n.dart' show localDay, localDigits;
 import '../../desk_l10n.dart';
 import '../../data/api.dart';
 import '../../widgets/kit.dart';
+import '../../widgets/server_question.dart';
 import 'onboarding_parts.dart';
 import '../../../settings_file/host_settings.dart' show hostSettings;
 
@@ -61,7 +62,8 @@ class _ImportWalletsScreenState extends ConsumerState<ImportWalletsScreen> {
   final Map<String, ImportedWallet> _done = {};
   final Set<String> _skipped = {};
 
-  /// The wallets that keep the older app's Epicbox server (all of them at first).
+  /// Whether a wallet keeps the older app's Epicbox server, by id. It does at first when no other
+  /// wallet is here; otherwise [_askRelay] asks.
   final Map<String, bool> _keepRelay = {};
 
   final _old = TextEditingController();
@@ -209,9 +211,10 @@ class _ImportWalletsScreenState extends ConsumerState<ImportWalletsScreen> {
       if (!mounted) return;
       setState(() {
         _done[w.id] = r;
-        if (r.oldRelay != null) _keepRelay[w.id] = true;
+        _keepRelay[r.id] = !r.asksRelay;
         _clearPasswords();
       });
+      if (r.oldRelay != null && r.asksRelay) await _askRelay(r);
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {
@@ -229,6 +232,25 @@ class _ImportWalletsScreenState extends ConsumerState<ImportWalletsScreen> {
     _repeat.clear();
     _needNew = false;
     _error = null;
+  }
+
+  /// Other wallets are here: the older app's server would move them too, so nothing is written
+  /// until the user says Use. Keep, or closing the dialog, leaves the server in use.
+  Future<void> _askRelay(ImportedWallet r) async {
+    final old = r.oldRelay!;
+    final use = await askMoveAll(context, server: old, current: r.appRelay, lead: context.l10n.deskOnbImportRelayLead(old));
+    if (use && mounted) await _chooseRelay(r.id, true);
+  }
+
+  /// The Done step's choice. With more than one wallet imported it moves them all: asked first.
+  Future<void> _pickRelay(ImportedWallet r, bool keep) async {
+    final now = _keepRelay[r.id] ?? true;
+    if (now == keep) return;
+    if (_done.length > 1) {
+      final old = r.oldRelay!;
+      if (!await askMoveAll(context, server: keep ? old : r.appRelay, current: now ? old : r.appRelay, picked: true) || !mounted) return;
+    }
+    await _chooseRelay(r.id, keep);
   }
 
   /// Keep or Use for [id]'s Epicbox server; the list follows ([DeskWalletApi.keepOldRelay]).
@@ -813,7 +835,8 @@ class _ImportWalletsScreenState extends ConsumerState<ImportWalletsScreen> {
                     padding: EdgeInsets.only(top: Sp.x2, left: Ctl.icon + Sp.x3),
                     child: Text(r.newPassword ? l.deskOnbImportUnlockNew : l.deskOnbImportUnlockOld, style: ts.small),
                   ),
-                  if (r.oldRelay != null) _relayChoice(context, r),
+                  // Once a question came at an import (_askRelay), its answer stands for all.
+                  if (r.oldRelay != null && !_done.values.any((d) => d.asksRelay)) _relayChoice(context, r),
                 ],
               ),
             ),
@@ -850,14 +873,14 @@ extension on _ImportWalletsScreenState {
               title: l.deskOnbImportRelayKeep(old),
               description: l.deskOnbImportRelayKeepHint,
               selected: keep,
-              onTap: () => _chooseRelay(r.id, true),
+              onTap: () => _pickRelay(r, true),
             ),
             SizedBox(height: Sp.x2),
             EChoiceCard(
               title: l.deskOnbImportRelayApp(r.appRelay),
               description: l.deskOnbImportRelayAppHint,
               selected: !keep,
-              onTap: () => _chooseRelay(r.id, false),
+              onTap: () => _pickRelay(r, false),
             ),
           ],
         ),

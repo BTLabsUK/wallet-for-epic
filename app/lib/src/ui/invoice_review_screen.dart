@@ -26,6 +26,7 @@ import '../stall_retry.dart' show invoicePaymentStalled, requestAnswerWaiting;
 import '../wallet_service.dart';
 import 'app_dialog.dart';
 import 'common.dart';
+import 'first_payment/sent_moment.dart';
 import 'invoice_rows.dart';
 import 'kit/kit_button.dart';
 import 'kit/kit_group.dart';
@@ -44,11 +45,19 @@ import 'slate_file_screen.dart' show SlateFileResult;
 import 'theme/protocol.dart';
 import 'theme/tokens.dart';
 import 'payment_pin.dart';
+import 'pay_arrival.dart' show HoldsArrivals;
 
 /// Asks for the PIN of the open wallet (or its biometric copy) before an invoice is paid;
 /// skipped when the wallet pays without the PIN ([skipsPaymentPin]). True once it checked
-/// out; false when the user cancelled.
-Future<bool> _invoiceGate(BuildContext context, WidgetRef ref) async {
+/// out; false when the user cancelled. [sending] runs with the sheet still open, where one was
+/// shown.
+Future<bool> _invoiceGate(
+  BuildContext context,
+  WidgetRef ref, {
+  required BigInt amount,
+  required String name,
+  Future<void> Function()? sending,
+}) async {
   final session = ref.read(sessionProvider);
   final config = ref.read(walletConfigProvider);
   if (session == null || config == null) return false;
@@ -56,13 +65,16 @@ Future<bool> _invoiceGate(BuildContext context, WidgetRef ref) async {
   if (await skipsPaymentPin(ref)) return true;
   if (!context.mounted) return false;
   final vault = ref.read(vaultProvider);
+  final l = context.l10n;
   final approved = await showPinSheet(
     context,
-    reason: usesPassphrase(ref) ? context.l10n.invoicePassphraseReason : context.l10n.invoicePinReason,
+    title: l.paymentApproveTitle,
+    reason: l.paymentAmountTo(epicExact(l, amount), name),
     action: (pin) async {
       await vault.checkPin(session, config, pin);
       return true;
     },
+    sending: sending,
   );
   return approved == true;
 }
@@ -87,7 +99,7 @@ class InvoiceReviewScreen extends ConsumerStatefulWidget {
       _InvoiceReviewScreenState();
 }
 
-class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
+class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> with HoldsArrivals<InvoiceReviewScreen> {
   late final Timer _tick = Timer.periodic(
     const Duration(seconds: 1),
     (_) => setState(() {}),
@@ -99,9 +111,12 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
 
   PendingInvoice get _invoice => widget.invoice;
 
+  late final ProviderContainer _container;
+
   @override
   void initState() {
     super.initState();
+    _container = ProviderScope.containerOf(context, listen: false);
     _tick;
   }
 
@@ -111,7 +126,8 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
     super.dispose();
   }
 
-  void _say(String text, NoticeLevel level) => ref
+  // Said through the container: a payment can end after the page is gone.
+  void _say(String text, NoticeLevel level) => _container
       .read(noticeProvider.notifier)
       .show(text, level: level, tag: _invoiceTag(_invoice.slateId));
 
@@ -125,17 +141,37 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
   Future<void> _approve() async {
     final l = context.l10n;
     final service = _service();
-    final container = ProviderScope.containerOf(context, listen: false);
     // Asked on the tap, before the PIN: nothing is paid that does not fit.
     if (!_payGate(ref.read(homeProvider).value?.summary.spendable, _invoice.amount).ready) return;
-    // The gate first, every time: nothing below runs without it.
-    if (!await _invoiceGate(context, ref) || !mounted) return;
+    // The gate first, every time: nothing is paid without it.
+    Future<bool>? running;
+    final passed = await _invoiceGate(
+      context,
+      ref,
+      amount: _invoice.amount,
+      name: service,
+      sending: () => running = _pay(),
+    );
+    // A payment that began is seen through, also when something else closed the sheet over it.
+    final begun = running;
+    if (begun == null && !passed) return;
+    if (!await (begun ?? _pay())) return;
+    if (mounted) await showPaymentSent(context, amount: _invoice.amount, name: service);
+    _say(l.invoicePaidNotice(service), NoticeLevel.success);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  /// Pays the invoice, approved a moment ago. True once the payment is with the service.
+  Future<bool> _pay() async {
+    if (!mounted || _busy) return false;
     final session = ref.read(sessionProvider);
-    if (session == null) return;
+    if (session == null) return false;
+    final l = context.l10n;
+    final container = ProviderScope.containerOf(context, listen: false);
     // Asked again after the PIN: the balance may have moved.
     if (!_payGate(ref.read(homeProvider).value?.summary.spendable, _invoice.amount).ready) {
       setState(() {});
-      return;
+      return false;
     }
     // The time may have run out, or the service withdrawn it, while the PIN was asked.
     final pending = ref.read(pendingInvoicesProvider).value;
@@ -143,7 +179,7 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
         (pending != null &&
             !pending.any((i) => i.slateId == _invoice.slateId))) {
       setState(() {});
-      return;
+      return false;
     }
     setState(() => _busy = true);
     try {
@@ -164,13 +200,13 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
         logWarn('invoices', 'an approved invoice reply was not delivered');
         if (mounted) setState(() => _unsent = paid);
         _say(l.invoiceReplyFailedNotice, NoticeLevel.error);
-        return;
+        return false;
       }
       logInfo('invoices', 'invoice paid');
-      _say(l.invoicePaidNotice(service), NoticeLevel.success);
-      if (mounted) Navigator.of(context).pop();
+      return true;
     } catch (error) {
       _say(describeError(l, error), NoticeLevel.error);
+      return false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -188,6 +224,7 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
         _say(l.invoiceReplyFailedNotice, NoticeLevel.error);
         return;
       }
+      if (mounted) await showPaymentSent(context, amount: _invoice.amount, name: service);
       _say(l.invoicePaidNotice(service), NoticeLevel.success);
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
@@ -270,7 +307,9 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
     final Widget bottom = unsent != null
         ? BusyButton(
             label: l.invoiceRetry,
+            busyLabel: l.sendSending,
             busy: _busy,
+            sends: true,
             onPressed: block == NetBlock.none ? _retry : null,
           )
         // Stacked, the primary over Decline, as every other foot.
@@ -280,7 +319,9 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> {
             children: [
               BusyButton(
                 label: l.invoiceApprove,
+                busyLabel: l.sendSending,
                 busy: _busy,
+                sends: true,
                 onPressed: canAnswer && gate.ready ? _approve : null,
               ),
               const SizedBox(height: 10),
@@ -532,7 +573,7 @@ class RequestFileReviewScreen extends ConsumerStatefulWidget {
   ConsumerState<RequestFileReviewScreen> createState() => _RequestFileReviewScreenState();
 }
 
-class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScreen> {
+class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScreen> with HoldsArrivals<RequestFileReviewScreen> {
   bool _busy = false;
   PaidRequestFile? _paid;
 
@@ -571,7 +612,13 @@ class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScree
     // Asked on the tap, before the PIN: nothing is paid that does not fit.
     if (!_payGate(ref.read(homeProvider).value?.summary.spendable, _info.amount).ready) return;
     // The gate first, every time: nothing below runs without it.
-    if (!await _invoiceGate(context, ref) || !mounted) return;
+    final name = invoiceSenderName(
+      l,
+      ref.read(pairingsProvider).value ?? const [],
+      ref.read(contactsProvider).value ?? const [],
+      widget.pairingId,
+    );
+    if (!await _invoiceGate(context, ref, amount: _info.amount, name: name) || !mounted) return;
     final session = ref.read(sessionProvider);
     if (session == null) return;
     // Asked again after the PIN: the balance may have moved.

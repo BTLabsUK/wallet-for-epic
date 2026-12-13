@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'phone_sheet.dart';
+import 'pay_arrival.dart' show HoldsArrivals;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -138,7 +139,7 @@ class FeedbackScreen extends ConsumerStatefulWidget {
 
 enum _Destination { device, share }
 
-class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
+class _FeedbackScreenState extends ConsumerState<FeedbackScreen> with HoldsArrivals<FeedbackScreen> {
   final _message = TextEditingController();
   bool _prefilled = false;
   bool _attachLogs = true;

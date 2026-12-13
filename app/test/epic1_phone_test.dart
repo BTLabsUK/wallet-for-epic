@@ -9,9 +9,9 @@ import 'package:epic_wallet/src/amount.dart' show epicFor;
 import 'package:epic_wallet/src/btlabs_public.dart' show parseBundledCurrencies;
 import 'package:epic_wallet/src/connection_state.dart' show WalletStatusNotifier, walletStatusProvider;
 import 'package:epic_wallet/src/epic1.dart';
+import 'package:epic_wallet/src/epicmail_mark.dart' show EpicmailName;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/mailboxes.dart' show storeMailboxEdit;
-import 'package:epic_wallet/src/network.dart' show EpicboxRelay;
 import 'package:epic_wallet/src/payment_prefs.dart';
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
@@ -19,7 +19,6 @@ import 'package:epic_wallet/src/rates/rates_models.dart' show CurrencyCatalog;
 import 'package:epic_wallet/src/rates/rates_providers.dart' show CurrencyCatalogNotifier, currencyCatalogProvider;
 import 'package:epic_wallet/src/settings.dart' show appSettingsProvider;
 import 'package:epic_wallet/src/relay_directory.dart';
-import 'package:epic_wallet/src/relay_switch_providers.dart';
 import 'package:epic_wallet/src/send_preflight.dart' show FakeRelayProbe, relayProbeProvider;
 import 'package:epic_wallet/src/settings_file/host_settings.dart' show HostSettings, hostSettings;
 import 'package:epic_wallet/src/slate_files.dart';
@@ -81,16 +80,6 @@ class _Open extends SessionNotifier {
 class _Config extends WalletConfigNotifier {
   @override
   WalletConfig? build() => _config;
-}
-
-class _Moved extends RelaySwitchResultNotifier {
-  @override
-  RelaySwitchResult? build() => const RelaySwitchResult(
-    from: EpicboxRelay(host: 'old.example'),
-    relay: EpicboxRelay(host: 'new.example'),
-    name: 'Stack Wallet',
-    address: 'esmoved@new.example',
-  );
 }
 
 class _NoPrice implements PriceSource {
@@ -509,20 +498,6 @@ void main() {
       expect(_storedCode(c), 'epicbox');
     });
 
-    testWidgets('a moved Epicbox address says so in its row under epic1, and above its code', (tester) async {
-      await _pump(tester, _session(), receive, extra: [relaySwitchResultProvider.overrideWith(_Moved.new)]);
-      expect(_key(receiveEpic1AddressKey), findsOneWidget);
-      final row = _key(receiveOtherCodeKey);
-      expect(find.descendant(of: row, matching: find.text(_l.payNewAddress)), findsOneWidget);
-      expect(find.descendant(of: row, matching: find.text(_l.payNewToday)), findsOneWidget);
-      expect(find.descendant(of: row, matching: find.byKey(const ValueKey('pay-server-line'))), findsOneWidget);
-
-      await _tap(tester, _key(receiveShowCodeKey));
-      expect(_key(receiveAddressKey), findsOneWidget);
-      expect(find.text(_l.payNewToday), findsOneWidget);
-      expect(find.descendant(of: _key(receiveOtherCodeKey), matching: find.text(_l.payNewToday)), findsNothing);
-    });
-
     testWidgets('Legacy Epicbox address off: the epic1 address alone, no row under it', (tester) async {
       final session = _session();
       await _pump(tester, session, receive, payments: PaymentPrefs.defaults.copyWith(epicbox: false));
@@ -556,18 +531,24 @@ void main() {
       expect(_key(epic1RequestInPersonKey), findsOneWidget);
     });
 
-    testWidgets('the listening line follows the listener', (tester) async {
-      String line(WidgetTester tester) =>
-          tester.widget<Text>(find.descendant(of: _key(epic1ListeningKey), matching: find.byType(Text))).data!;
-      for (final (state, word) in [
-        (EpicboxState.online, _l.phoneRecvListening),
-        (EpicboxState.connecting, _l.statusEpicboxConnecting),
-        (EpicboxState.offline, _l.statusEpicboxOffline),
-        (null, _l.statusEpicboxOffline),
-        (EpicboxState.blocked, _l.statusEpicboxBlocked),
+    testWidgets('the listening line follows the mailboxes, whatever the Epicbox server does', (tester) async {
+      const host = 'one.example';
+      final answered = DateTime.now();
+      for (final (health, word) in [
+        (MailboxHealth(push: true, lastSuccess: answered), null),
+        (MailboxHealth(push: false, lastSuccess: answered), null),
+        (const MailboxHealth(), _l.deskMbStateConnecting),
+        (const MailboxHealth(failures: 3), _l.deskRecvNoMailbox),
       ]) {
-        await _pump(tester, _session(), receive, extra: [walletStatusProvider.overrideWith(() => _Epicbox(state))]);
-        expect(line(tester), word, reason: '$state');
+        final session = _session();
+        session.epic1Fake
+          ..mailboxShipped = [host]
+          ..mailboxHealth[mailboxKey(host)] = health;
+        await _pump(tester, session, receive, extra: [walletStatusProvider.overrideWith(() => _Epicbox(EpicboxState.offline))]);
+        Finder inLine(Finder f) => find.descendant(of: _key(epic1ListeningKey), matching: f);
+        // Null: "Connected · Epicmail".
+        expect(inLine(find.byType(EpicmailName)), word == null ? findsOneWidget : findsNothing);
+        if (word != null) expect(inLine(find.text(word)), findsOneWidget);
         await tester.pumpWidget(const SizedBox());
       }
     });
@@ -890,11 +871,11 @@ void main() {
       await _tap(tester, find.text('open'));
       expect(row(_shipped[0], _l.serverDefault), findsOneWidget);
       expect(row(_shipped[0], _l.deskMbStateOk), findsOneWidget);
-      expect(row(_shipped[1], _l.deskMbStateDown(3)), findsOneWidget);
-      expect(row(_shipped[1], 'timed out'), findsOneWidget);
+      expect(row('epicmail.net.invalid', _l.deskMbStateDown(3)), findsOneWidget);
+      expect(find.text('timed out'), findsNothing);
       expect(row(_shipped[2], _l.deskMbStateConnecting), findsOneWidget);
       expect(row('mine.example', _l.slAddedByYou), findsOneWidget);
-      expect(find.text(_l.deskMbCount(_shipped.length + 1, mailboxMax)), findsOneWidget);
+      expect(find.text(_l.deskMbCount(_shipped.length + 1)), findsOneWidget);
     });
 
     testWidgets('add: a typed host is tested, added and stored; a failed test asks before Add anyway', (tester) async {

@@ -27,7 +27,7 @@
   "deskSetupRemoteNodeText": "Dowolny węzeł publiczny. Gotowy od razu.",
   "deskSetupLocalNodeText": "Działa na tym komputerze: prywatnie, ale wymaga miejsca na dysku i pierwszej synchronizacji.",
   "deskSetupEpicboxText": "Serwer Epicbox przechowuje płatności, dopóki portfel się nie otworzy.",
-  "deskSetupEpicboxServer": "Serwer Epicbox",
+  "deskSetupEpicboxServer": "Stary serwer Epicbox",
   "deskSetupSaveStartsFallback": "Zapisanie uruchomi węzeł; do czasu synchronizacji zastąpi go węzeł {node}.",
   "deskSetupSaveStarts": "Zapisanie uruchomi węzeł. Pierwsza synchronizacja trwa godzinami; portfel otworzy się w międzyczasie.",
   "deskSetupSaveFailedTitle": "Nie zapisano ustawień",

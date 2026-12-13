@@ -14,7 +14,7 @@
   "deskRecvTagStarting": "Startet",
   "deskRecvTagNotReachable": "Nicht erreichbar",
   "deskRecvAddressUnreadable": "Die Adresse konnte nicht gelesen werden. Öffnen Sie Empfangen gleich noch einmal.",
-  "deskRecvEpicboxAddress": "Epicbox-Adresse",
+  "deskRecvEpicboxAddress": "Alte Epicbox-Adresse",
   "deskRecvCopyEpicbox": "Epicbox-Adresse kopieren",
   "deskRecvCopyEpic1": "epic1-Adresse kopieren",
   "deskRecvEpicboxIntro": "Teilen Sie sie, um bezahlt zu werden.",

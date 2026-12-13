@@ -41,6 +41,7 @@ import 'kit/kit_tokens.dart';
 import 'kit/kit_steps.dart' show KitStep, KitStepState;
 import 'list_detail.dart';
 import '../network_gate.dart' show NetGate;
+import 'pay_arrival.dart' show arrivalHolds;
 import 'payment_progress.dart' show paymentProgress;
 import '../amount.dart' show displayEpic, minusSign;
 import 'phone_tx_row.dart' show paymentInProgress;
@@ -493,6 +494,8 @@ class _ContactPageState extends ConsumerState<ContactPage> {
     );
     if (!sure || !mounted) return;
     final notices = ref.read(noticeProvider.notifier);
+    // The page closes itself: no arrival sheet over it until then.
+    arrivalHolds++;
     try {
       // Deleting a paired contact removes its pairing (C-19).
       if (pairing != null) await pairingCall(ref, (api) => api.removePairing(pairing.id));
@@ -501,6 +504,8 @@ class _ContactPageState extends ConsumerState<ContactPage> {
       if (mounted) Navigator.pop(context);
     } catch (error) {
       notices.show(describeError(l, error), level: NoticeLevel.error);
+    } finally {
+      arrivalHolds--;
     }
   }
 

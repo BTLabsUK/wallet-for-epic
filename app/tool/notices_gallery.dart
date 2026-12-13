@@ -215,7 +215,7 @@ class _PhoneColumn extends ConsumerWidget {
           OutlinedButton(
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: () {},
-            child: Text(l.statusSwitchServer),
+            child: Text(l.serverEpicboxTitle),
           ),
           const SizedBox(height: 8),
           TextButton(

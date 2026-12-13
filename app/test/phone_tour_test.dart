@@ -10,26 +10,20 @@ import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/address_notice.dart' show newWalletNoticesSeen;
 import 'package:epic_wallet/src/price.dart';
-import 'package:epic_wallet/src/scan/incoming_link.dart' show incomingLinkProvider;
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_preflight.dart';
 import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/slate_files.dart';
-import 'package:epic_wallet/src/ui/common.dart' show goHome;
 import 'package:epic_wallet/src/ui/devices/linked_devices_screen.dart';
 import 'package:epic_wallet/src/ui/help_screen.dart';
 import 'package:epic_wallet/src/ui/history_screen.dart';
-import 'package:epic_wallet/src/ui/home_slot.dart' show HomeSlot;
 import 'package:epic_wallet/src/ui/home_screen.dart';
 import 'package:epic_wallet/src/ui/invoices_screen.dart';
-import 'package:epic_wallet/src/ui/notices.dart' show NoticeTier, noticeCloseKey, noticeKey, noticeProvider;
-import 'package:epic_wallet/src/ui/pin.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/settings_history.dart';
-import 'package:epic_wallet/src/ui/settings_pin.dart';
 import 'support/fake_history_files.dart';
-import 'package:epic_wallet/src/ui/settings_sections.dart';
+import 'package:epic_wallet/src/ui/settings_screen.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
 import 'package:epic_wallet/src/ui/tour/phone_tour.dart';
@@ -86,7 +80,6 @@ class _Rig {
 Future<_Rig> _pump(
   WidgetTester tester, {
   Size size = const Size(412, 915),
-  bool auto = true,
   bool seen = false,
   bool invoices = true,
   bool funded = true,
@@ -114,7 +107,6 @@ Future<_Rig> _pump(
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
-        phoneTourAutoProvider.overrideWithValue(auto),
         relayProbeProvider.overrideWithValue(FakeRelayProbe()),
         walletServiceProvider.overrideWithValue(FakeWalletService(session: session)),
         secretStoreProvider.overrideWithValue(store),
@@ -150,18 +142,9 @@ Future<_Rig> _pump(
   return _Rig(store, container);
 }
 
-/// Home has been idle for the start delay: the tour is offered in a notice in Home's slot.
-Future<void> _startAuto(WidgetTester tester) async {
-  await tester.pump(phoneTourStartDelay + const Duration(milliseconds: 100));
-  await tester.pumpAndSettle();
-}
-
-Finder get _offer => find.text(_l.phoneTourOffer);
-
-/// The offer, then Start tour: the tour is open.
+/// The tour, open on its first step as Settings' row and Help open it.
 Future<void> _startTour(WidgetTester tester) async {
-  await _startAuto(tester);
-  await tester.tap(find.text(_l.phoneTourOfferShow));
+  ProviderScope.containerOf(tester.element(find.byType(HomeScreen))).read(phoneTourProvider.notifier).open();
   await tester.pumpAndSettle();
 }
 
@@ -247,160 +230,52 @@ void main() {
     });
   });
 
-  group('start', () {
-    testWidgets('is offered after the first unlock in Home\'s slot, unseen until answered; Start tour opens it on Wallet', (tester) async {
-      final rig = await _pump(tester);
-      expect(_offer, findsNothing, reason: 'not before Home has been idle');
-      await _startAuto(tester);
-      expect(_offer, findsOneWidget);
-      expect(find.descendant(of: find.byType(HomeSlot), matching: _offer), findsOneWidget, reason: 'it stays in Home\'s slot');
-      final notice = rig.container.read(noticeProvider).tagged(phoneTourOfferTag)!;
-      expect(notice.tier, NoticeTier.slot);
-      expect(_overlay, findsNothing, reason: 'the notice asks; it does not open the tour');
-      expect(rig.store.values[AppSettingsNotifier.phoneTourSeenKey], isNull, reason: 'seen only once answered');
-      await tester.tap(find.text(_l.phoneTourOfferShow));
+  group('the row in Settings', () {
+    Future<void> settings(WidgetTester tester) async {
+      ProviderScope.containerOf(tester.element(find.byType(HomeScreen))).read(shellTabProvider.notifier).go(ShellTab.settings);
       await tester.pumpAndSettle();
-      expect(_overlay, findsOneWidget);
-      expect(_offer, findsNothing);
-      expect(_counter(tester), '1 of 9');
-      expect(_inTour(find.text('Wallet')), findsOneWidget);
-      expect(rig.store.values[AppSettingsNotifier.phoneTourSeenKey], 'true');
-      expect(tester.takeException(), isNull);
-    });
+    }
 
-    testWidgets('the offer left alone stays: it never goes by itself', (tester) async {
+    testWidgets('Home never offers the tour; the row opens it and stays after Skip', (tester) async {
       final rig = await _pump(tester);
-      await _startAuto(tester);
       await tester.pump(const Duration(seconds: 30));
       await tester.pumpAndSettle();
-      expect(_offer, findsOneWidget);
+      expect(find.text(_l.tourPhoneSemantics), findsNothing);
       expect(_overlay, findsNothing);
-      expect(rig.store.values[AppSettingsNotifier.phoneTourSeenKey], isNull);
-      rig.container.read(noticeProvider.notifier).clear();
-    });
-
-    testWidgets('Not now puts the offer away; the tour stays unopened and seen', (tester) async {
-      final rig = await _pump(tester);
-      await _startAuto(tester);
-      await tester.tap(find.text(_l.pairNotNow));
+      await settings(tester);
+      await tester.tap(find.byKey(settingsTourKey));
       await tester.pumpAndSettle();
-      expect(_offer, findsNothing);
-      expect(_overlay, findsNothing);
-      expect(rig.store.values[AppSettingsNotifier.phoneTourSeenKey], 'true');
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('the close mark puts the offer away; the tour stays unopened and seen', (tester) async {
-      final rig = await _pump(tester);
-      await _startAuto(tester);
-      expect(_offer, findsOneWidget);
-      await tester.tap(find.descendant(of: find.byKey(noticeKey), matching: find.byKey(noticeCloseKey)));
-      await tester.pumpAndSettle();
-      expect(_offer, findsNothing);
-      expect(_overlay, findsNothing);
-      expect(rig.store.values[AppSettingsNotifier.phoneTourSeenKey], 'true');
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('unanswered, a lock takes the offer and the next unlock asks again', (tester) async {
-      final rig = await _pump(tester);
-      await _startAuto(tester);
-      expect(_offer, findsOneWidget);
-      // A lock clears the board; the next unlock is a new Home.
-      rig.container.read(noticeProvider.notifier).clear();
-      goHome(tester.element(find.byType(HomeScreen)));
-      await tester.pumpAndSettle();
-      expect(_offer, findsNothing);
-      await _startAuto(tester);
-      expect(_offer, findsOneWidget);
-      rig.container.read(noticeProvider.notifier).clear();
-    });
-
-    testWidgets('the offer stays on Home: a PIN step opened over it shows only its pad', (tester) async {
-      final rig = await _pump(tester);
-      await _startAuto(tester);
-      expect(_offer, findsOneWidget);
-      unawaited(Navigator.of(tester.element(find.byType(HomeScreen))).push(MaterialPageRoute<void>(builder: (_) => const ChangePinScreen())));
-      await tester.pumpAndSettle();
-      expect(find.byType(PinPad), findsOneWidget);
-      expect(_offer, findsNothing);
-      Navigator.of(tester.element(find.byType(ChangePinScreen))).pop();
-      await tester.pumpAndSettle();
-      expect(_offer, findsOneWidget);
-      expect(tester.takeException(), isNull);
-      rig.container.read(noticeProvider.notifier).clear();
-    });
-
-    testWidgets('no offer when it was seen', (tester) async {
-      await _pump(tester, seen: true);
-      await _startAuto(tester);
-      expect(_offer, findsNothing);
-      expect(_overlay, findsNothing);
-    });
-
-    testWidgets('is off in the other suites by default (the flag is the test harness switch)', (tester) async {
-      await _pump(tester, auto: false);
-      await _startAuto(tester);
-      expect(_offer, findsNothing);
-      expect(_overlay, findsNothing);
-    });
-
-    testWidgets('a payment link opened at the first unlock wins: Send stays, the offer waits for Wallet', (tester) async {
-      final rig = await _pump(tester);
-      rig.container.read(incomingLinkProvider.notifier).deliver('epic:${'b' * 52}@epicbox.epiccash.com?amount=0.4');
-      await tester.pumpAndSettle();
-      expect(shellWhere(tester), ShellWhere.send);
-      await _startAuto(tester);
-      expect(_offer, findsNothing);
-      expect(shellWhere(tester), ShellWhere.send);
-      // Back on Wallet, Home is idle again: the offer comes.
-      await closeShellFlow(tester);
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pumpAndSettle();
-      expect(_offer, findsOneWidget);
-      rig.container.read(noticeProvider.notifier).clear();
-    });
-
-    testWidgets('no offer over a dialog; it comes once the dialog is closed', (tester) async {
-      final rig = await _pump(tester);
-      unawaited(
-        showDialog<void>(
-          context: tester.element(find.byType(HomeScreen)),
-          builder: (_) => const AlertDialog(title: Text('Backup reminder')),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.pump(phoneTourStartDelay + const Duration(milliseconds: 100));
-      await tester.pumpAndSettle();
-      expect(_offer, findsNothing);
-      Navigator.of(tester.element(find.text('Backup reminder'))).pop();
-      await tester.pumpAndSettle();
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pumpAndSettle();
-      expect(_offer, findsOneWidget);
-      rig.container.read(noticeProvider.notifier).clear();
-    });
-
-    testWidgets('Skip ends it, marks it seen and lands on Wallet; it does not come back', (tester) async {
-      final rig = await _pump(tester);
-      await _startTour(tester);
+      expect(_counter(tester), '1 of 9');
       await _tap(tester, _l.tourPhoneNext);
       await _tap(tester, _l.tourPhoneSkip);
       expect(_overlay, findsNothing);
       expect(shellWhere(tester), ShellWhere.home);
-      expect(rig.store.values[AppSettingsNotifier.phoneTourSeenKey], 'true');
-      // Another unlock: a new Home, the saved flag says seen.
-      goHome(tester.element(find.byType(HomeScreen)));
+      expect(rig.store.values[AppSettingsNotifier.phoneTourSeenKey], isNull);
+      await settings(tester);
+      expect(find.byKey(settingsTourKey), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('its close button takes it away for good', (tester) async {
+      final rig = await _pump(tester);
+      await settings(tester);
+      await tester.tap(find.byKey(settingsTourCloseKey));
       await tester.pumpAndSettle();
-      await _startAuto(tester);
-      expect(_offer, findsNothing);
+      expect(find.byKey(settingsTourKey), findsNothing);
       expect(_overlay, findsNothing);
+      expect(rig.store.values[AppSettingsNotifier.phoneTourSeenKey], 'true');
+    });
+
+    testWidgets('no row when the tour was seen', (tester) async {
+      await _pump(tester, seen: true);
+      await settings(tester);
+      expect(find.byKey(settingsTourKey), findsNothing);
     });
   });
 
   group('steps open the right screens', () {
-    testWidgets('Next walks all nine, Back walks back, Done lands on Wallet', (tester) async {
-      await _pump(tester);
+    testWidgets('Next walks all nine, Back walks back, Done lands on Wallet and saves it as seen', (tester) async {
+      final rig = await _pump(tester);
       await _startTour(tester);
       final steps = phoneTourSteps(invoices: true);
 
@@ -457,6 +332,7 @@ void main() {
       expect(find.byType(HelpScreen), findsNothing);
       expect(shellWhere(tester), ShellWhere.home);
       expect(find.byType(HomeScreen), findsOneWidget);
+      expect(rig.store.values[AppSettingsNotifier.phoneTourSeenKey], 'true');
     });
 
     testWidgets('Back from a screen step closes that screen and returns to the tab', (tester) async {
@@ -555,7 +431,6 @@ void main() {
   group('Show the tour again', () {
     testWidgets('Help starts it from the first step, also when it was seen', (tester) async {
       await _pump(tester, seen: true);
-      await _startAuto(tester);
       expect(_overlay, findsNothing);
       unawaited(openHelp(tester.element(find.byType(HomeScreen))));
       await tester.pumpAndSettle();
@@ -645,9 +520,7 @@ void main() {
 
     testWidgets('reduced motion: the card is there at once, no fade to wait for', (tester) async {
       await _pump(tester, still: true);
-      await tester.pump(phoneTourStartDelay + const Duration(milliseconds: 100));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(_l.phoneTourOfferShow));
+      ProviderScope.containerOf(tester.element(find.byType(HomeScreen))).read(phoneTourProvider.notifier).open();
       // A few frames to place it, none to fade it in.
       for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 16));

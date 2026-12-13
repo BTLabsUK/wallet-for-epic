@@ -1289,7 +1289,7 @@ void main() {
       _l.phoneTourOffer,
       level: NoticeLevel.info,
       persistent: true,
-      words: (l) => (text: l.phoneTourOffer, title: null, action: l.phoneTourOfferShow, secondary: l.pairNotNow),
+      words: (l) => (text: l.phoneTourOffer, title: null, action: l.deskSetHelpTourStart, secondary: l.pairNotNow),
     );
     await tester.pumpAndSettle();
     expect(find.text(_l.phoneTourOffer), findsOneWidget);

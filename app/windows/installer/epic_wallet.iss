@@ -158,6 +158,12 @@ Root: HKCU; Subkey: "Software\Classes\epiccash"; ValueType: string; ValueName: "
 Root: HKCU; Subkey: "Software\Classes\epiccash"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
 Root: HKCU; Subkey: "Software\Classes\epiccash\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"",0"
 Root: HKCU; Subkey: "Software\Classes\epiccash\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""
+; Sign-in links a site shows (epic-signin:?...): the app opens its sign-in dialog and signs nothing
+; until Sign in is pressed (lib\src\signin). Per user; the uninstall removes the whole key.
+Root: HKCU; Subkey: "Software\Classes\epic-signin"; ValueType: string; ValueName: ""; ValueData: "URL:Epic Cash sign-in"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\epic-signin"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\epic-signin\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"",0"
+Root: HKCU; Subkey: "Software\Classes\epic-signin\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""
 ; Payment links (epic:<address>?...). Another app may own this name: EpicSchemeFree leaves that
 ; one alone, and the uninstall removes the key only when it is still ours (CurUninstallStepChanged),
 ; so no uninsdeletekey. Every entry asks EpicSchemeFree again: the command goes first, or the

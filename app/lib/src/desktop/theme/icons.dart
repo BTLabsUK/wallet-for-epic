@@ -51,6 +51,7 @@ abstract final class EIcons {
   static const antenna = Icons.cell_tower;
   // One glyph per receive/send method, shared with the phone.
   static const epicbox = MethodIcons.epicbox;
+  static const mailboxes = EpicGlyphs.mailboxes;
   static const http = MethodIcons.http;
   static const tor = MethodIcons.tor;
   static const link = MethodIcons.link;

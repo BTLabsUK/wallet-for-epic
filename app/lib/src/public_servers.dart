@@ -6,6 +6,7 @@
 library;
 
 import 'network.dart';
+import 'relay_alias.dart';
 import 'relay_directory.dart';
 import 'settings_file/host_settings.dart';
 import 'settings_file/settings_layout.dart' show hostOf;
@@ -74,17 +75,18 @@ List<PublicNode> mergePublicNodes(List<NodeStatus>? listed, {List<PublicNode>? b
 }
 
 /// [builtIn] in its order with the monitor's view of each, then relays only the monitor lists,
-/// in its order. One row per host and port.
+/// in its order. One row per relay, under the name the app shows (`relay_alias.dart`).
 List<PublicRelay> mergePublicRelays(List<RelayStatus>? listed, {List<PublicRelay>? builtIn}) {
   final byRelay = <EpicboxRelay, RelayStatus>{};
   for (final s in listed ?? const <RelayStatus>[]) {
-    byRelay.putIfAbsent(s.relay, () => s);
+    byRelay.putIfAbsent(shownRelay(s.relay), () => s);
   }
   final out = <PublicRelay>[];
   final seen = <EpicboxRelay>{};
   for (final r in builtIn ?? builtInRelays) {
-    if (!seen.add(r.relay)) continue;
-    out.add(PublicRelay(relay: r.relay, operator: r.operator, status: byRelay[r.relay]));
+    final relay = shownRelay(r.relay);
+    if (!seen.add(relay)) continue;
+    out.add(PublicRelay(relay: relay, operator: r.operator, status: byRelay[relay]));
   }
   for (final MapEntry(key: relay, value: s) in byRelay.entries) {
     if (!seen.add(relay)) continue;

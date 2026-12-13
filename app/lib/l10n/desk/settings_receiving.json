@@ -68,13 +68,13 @@
   "@deskSetRecvEpicboxText": {
     "description": "Settings > Receiving: text of the Epicbox receiving row."
   },
-  "deskSetRecvEpicboxServer": "Epicbox server",
+  "deskSetRecvEpicboxServer": "Legacy Epicbox server",
   "@deskSetRecvEpicboxServer": {
     "description": "Settings > Receiving: row title, picker label and screen reader name for the Epicbox server."
   },
-  "deskSetRecvEpicboxServerHint": "Which server holds payments for this address. Both wallets can use different servers.",
+  "deskSetRecvEpicboxServerHint": "The server in use is part of your Legacy Epicbox address. Only you change it.",
   "@deskSetRecvEpicboxServerHint": {
-    "description": "Settings > Receiving: hint under the Epicbox server row."
+    "description": "The (i) text of the Legacy Epicbox servers in Settings: the server is part of the address, and it changes only when the user picks another."
   },
   "deskSetRecvEpicboxOwnHint": "This wallet has its own Epicbox server, kept from the older app. A change here applies to this wallet only.",
   "@deskSetRecvEpicboxOwnHint": {

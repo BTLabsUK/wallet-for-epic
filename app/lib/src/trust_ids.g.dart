@@ -252,6 +252,9 @@ abstract final class TrustIds {
   static const appearanceCurrency = 'g4.appearance.currency';
   static const appearanceShowPrices = 'g4.appearance.showPrices';
   static const appearanceHideAmounts = 'g4.appearance.hideAmounts';
+  static const appearancePaymentAnimations = 'g4.appearance.paymentAnimations';
+  static const appearancePaymentSound = 'g4.appearance.paymentSound';
+  static const appearancePaymentHaptics = 'g4.appearance.paymentHaptics';
   static const walletPhrase = 'g4.wallet.phrase';
   static const walletExport = 'g4.wallet.export';
   static const walletImport = 'g4.wallet.import';
@@ -534,6 +537,7 @@ abstract final class TrustIds {
   static const unlockResetDelete = 'g4.unlock.reset-delete';
   static const unlockResetCheck = 'g4.unlock.reset-check';
   static const restorePaste = 'g4.restore.paste';
+  static const restoreServer = 'g4.restore.server';
   static const restoreBackToPhrase = 'g4.restore.back-to-phrase';
   static const restoreBack = 'g4.restore.back';
   static const restoreHelp = 'g4.restore.help';
@@ -819,6 +823,9 @@ abstract final class TrustIds {
     'g4.appearance.currency',
     'g4.appearance.showPrices',
     'g4.appearance.hideAmounts',
+    'g4.appearance.paymentAnimations',
+    'g4.appearance.paymentSound',
+    'g4.appearance.paymentHaptics',
     'g4.wallet.phrase',
     'g4.wallet.export',
     'g4.wallet.import',
@@ -1101,6 +1108,7 @@ abstract final class TrustIds {
     'g4.unlock.reset-delete',
     'g4.unlock.reset-check',
     'g4.restore.paste',
+    'g4.restore.server',
     'g4.restore.back-to-phrase',
     'g4.restore.back',
     'g4.restore.help',

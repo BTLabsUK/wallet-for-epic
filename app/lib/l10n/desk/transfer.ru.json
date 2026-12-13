@@ -1,9 +1,5 @@
 {
   "deskSendEpicboxSwitched": "Переключено на {domain}",
-  "deskSendEpicboxNotSwitched": "Не переключено",
-  "deskSendEpicboxDownTitle": "Сервер Epicbox не отвечает",
-  "deskSendEpicboxDownWait": "Платежи подождут, пока он снова не заработает.",
-  "deskSendEpicboxSwitchTo": "Переключиться на {domain}?",
   "deskFinOpenFolder": "Открыть папку",
   "deskFinFolderNotOpened": "Папка не открыта",
   "deskFinWrongType": "Это не файл ответа",
@@ -49,8 +45,6 @@
   "deskImpChooseText": "Кошелёк подпишет его и сохранит ответ для отправителя.",
   "deskImpOpenAnother": "Открыть другой файл",
   "deskEpicboxBlockedWord": "Заблокирован",
-  "deskEpicboxBlockedShort": "Эта сеть блокирует {host}. Выберите другой сервер или частный DNS.",
-  "deskEpicboxBlockedSwitch": "Переключиться на {host}",
   "deskFinCardTitle": "Завершить платёж",
   "deskFinCardLead": "Откройте файл ответа, который вернул получатель. Кошелёк завершит платёж и опубликует его в сети.",
   "deskFinScanLink": "Сканировать QR-код ответа",

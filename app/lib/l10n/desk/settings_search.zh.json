@@ -79,7 +79,7 @@
   "deskSetRowAutolockHint": "无按键或鼠标移动时锁定。所有钱包。",
   "deskSetSynAutolock": "锁定, 超时, 空闲, 无操作, 锁屏",
   "deskSetSynPayPassword": "pin, 密码, 确认, 发送, 付款, 批准, 免密",
-  "deskSetRowEpicboxHint": "通过 Epicbox 服务器付款和收款。大多数付款都通过这种方式。所有钱包。",
+  "deskSetRowEpicboxHint": "使用旧版 Epicbox 地址，通过 Epicbox 服务器付款和收款。",
   "deskSetSynEpicbox": "中继, 服务器, 地址, 接收, 发送, 方式",
   "deskSetSynEpicboxRecv": "监听, 传入, 接收",
   "deskSetRowEpicboxServerHint": "此钱包地址的一部分。",

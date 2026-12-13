@@ -217,7 +217,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
   final device = phone ? 'this device' : 'this computer';
   final secret = phone ? 'the PIN or passphrase' : 'the wallet password';
   final nodePlace = phone ? '[[Settings › Network & privacy › Node]]' : '[[Settings › Node]]';
-  final epicboxPlace = phone ? '[[Settings › Network & privacy › Epicbox]]' : '[[Settings › Transactions › Epicbox]]';
+  final epicboxPlace = phone ? '[[Settings › Network & privacy › Legacy Epicbox]]' : '[[Settings › Transactions › Legacy Epicbox address]]';
   final torPlace = phone ? '[[Settings › Network & privacy › Tor only]]' : '[[Settings › Network & privacy › Tor only]]';
   final netPlace = '[[Settings › Network & privacy]]';
   final cancelPlace = '[[Activity]] (open the payment, then **Cancel payment**)';
@@ -261,7 +261,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
           const HelpBlock.p('Receiving works while the app is open and the node is synced. A payment sent while the app is closed waits in a mailbox, a server like a post-office box, and arrives at the next unlock.')
         else
           const HelpBlock.p('Receiving starts by itself after unlock, once the node is synced. If the wallet is closed when someone pays, a mailbox server holds the payment, and the wallet collects it at the next unlock.'),
-        HelpBlock.p('The **Legacy Epicbox address** is for a payer whose wallet cannot pay an epic1 address. It is a long code that ends in **@** and the name of the Epicbox server, for example **…@${hostSettings.epicboxUse}**. ${phone ? 'Receive shows it in the row under the epic1 address' : 'Receive shows it under **Other ways to receive**'} while its switch is on (see “Payment methods and send defaults”). With epic1 off, Receive shows the Epicbox address instead.'),
+        HelpBlock.p('The **Legacy Epicbox address** is for a payer whose wallet cannot pay an epic1 address. It is a long code that ends in **@** and the name of the Epicbox server, for example **…@${hostSettings.epicboxUse}**. ${phone ? 'Receive shows it in the row under the epic1 address' : 'Receive shows it under **Other ways to receive**'} while its switch is on (see “Payment methods and send defaults”). With epic1 off, Receive shows the Epicbox address instead. When you restore a wallet, pick the server the old address ends with to keep that address.'),
         HelpBlock.p('A new payment shows **Waiting for sender** until the sender’s wallet finishes it, then **Confirming**. After $confirmations confirmations it can be spent.'),
         if (!phone) ...[
           HelpBlock.p('**Other ways to receive**, beside the address, holds Link. With Link, the sender’s wallet pays this wallet straight, with no server between them, but only while this wallet is open. **Settings** there opens $payPlace.'),
@@ -518,7 +518,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         'The lights at the foot of the window: the node, Epicbox and the other ways to receive, each with its state.',
         [
           HelpBlock.p('Each light is one service: **Node**, **Epicbox**, and while they are on, **Link · HTTP**${tor ? ' and **Tor**' : ''}. Its colour shows the state; pointing at it shows the name and the state in words.'),
-          HelpBlock.p('Click a light for its state, the server in use and a button to its settings. The Epicbox one also offers another server when the one in use stops answering.'),
+          HelpBlock.p('Click a light for its state, the server in use and a button to its settings.'),
           HelpBlock.p('Beside the lights: what is going on now, such as a payment being sent, then the EPIC price and the connection mode. A narrow window keeps the lights and leaves out the names and the price.'),
         ],
         id: HelpId.statusBar,
@@ -583,6 +583,8 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
       [
         const HelpBlock.p('Both wallets take part in every transaction, so the messages between them need a meeting point. An Epicbox server is that meeting point: it holds a payment sent to this wallet until the wallet comes online, and carries the wallet’s answer back. The messages are encrypted, and Epicbox cannot spend the coins.'),
         const HelpBlock.p('The Epicbox address is the wallet’s public key, then **@** and the name of its Epicbox server.'),
+        const HelpBlock.p('**Legacy Epicbox address.** This address ends with a server. The wallet uses the server you chose and changes it only when you pick another. Another server gives another address.'),
+        const HelpBlock.p('**Mailboxes.** Payments to your epic1 address travel over Epicmail, through mailboxes. The wallet picks the mailboxes from its list by itself. Add more as needed.'),
         if (phone)
           HelpBlock.p('The server is set by tapping the Epicbox icon on the Wallet tab, or under $epicboxPlace: each server is listed with its state. Tap one and confirm, or type an address to filter the list or add a server. Choosing another server changes the part after @, so give the new address to the people who pay. Other Epic Cash wallets use Epicbox too; two wallets can use different servers.')
         else
@@ -699,14 +701,15 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
         else
           const HelpBlock.p('**“Node not synced”: cannot send.** Sending opens when the node has caught up. Wait a little, or choose another node under [[Settings › Node]].'),
         if (phone)
-          const HelpBlock.p('**“Epicbox not connected”.** The wallet cannot reach its Epicbox server. Wait a moment; if it stays like this, check the connection or tap the Epicbox icon on the Wallet tab and pick another server. Meanwhile Direct · File Transfer works.')
+          const HelpBlock.p('**“… is not answering. The wallet keeps trying.”** The wallet cannot reach its Epicbox server. Wait a moment; if it stays like this, check the connection or tap the Epicbox icon on the Wallet tab and pick another server. Meanwhile Direct · File Transfer works.')
         else
-          HelpBlock.p('**“Epicbox server not answering”.** The wallet cannot reach its Epicbox server. Wait a moment; if it stays like this, check the connection or pick another server under $epicboxPlace. Meanwhile Direct · File Transfer works.'),
+          HelpBlock.p('**“… is not answering. The wallet keeps trying.”** The wallet cannot reach its Epicbox server. Wait a moment; if it stays like this, check the connection or pick another server under $epicboxPlace. Meanwhile Direct · File Transfer works.'),
+        HelpBlock.p('**“This network blocks …”** The network in use does not let the wallet reach its Epicbox server. Another network${tor ? ' or **Turn on Tor**' : ''} helps. The address stays the same.'),
         HelpBlock.p('**A payment says “Waiting for recipient”.** The recipient’s wallet has not answered yet. Ask the recipient to open it. If that never happens, cancel the payment in $cancelPlace to unlock the coins.'),
         if (phone)
-          const HelpBlock.p('**A payment has not arrived.** Check the status icons on the Wallet tab: the node synced, Epicbox connected. After a change of Epicbox server, the sender needs the new address. The sender’s wallet also has to finish the transaction; then it waits for its confirmations.')
+          const HelpBlock.p('**A payment has not arrived.** Check the status icons on the Wallet tab: the node synced, Epicbox connected. After a change of Epicbox server, the sender needs the new Legacy Epicbox address. The sender’s wallet also has to finish the transaction; then it waits for its confirmations.')
         else
-          const HelpBlock.p('**A payment has not arrived.** Check the status bar: **Node** synced, **Epicbox** connected. After a change of Epicbox server, the sender needs the new address. The sender’s wallet also has to finish the transaction; then it waits for its confirmations.'),
+          const HelpBlock.p('**A payment has not arrived.** Check the status bar: **Node** synced, **Epicbox** connected. After a change of Epicbox server, the sender needs the new Legacy Epicbox address. The sender’s wallet also has to finish the transaction; then it waits for its confirmations.'),
         if (phone && tor)
           const HelpBlock.p('**Tor says “Not connected”.** Tor could not reach its network. Press **Retry** on Receive or Send, or choose another mode under [[Settings › Network & privacy]]; nothing goes out meanwhile.'),
         if (!phone) ...[
@@ -796,7 +799,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
             '**The first server of each list is the one in use.** Picking a server moves it to the top; reordering the list changes the one in use. When the first node does not answer, the next one is tried.',
             '**The first Epicbox server is in the Epicbox address of every wallet.** Moving another one to the top gives each wallet a new address; payments sent to an old address do not arrive.',
             '**An error in the file:** the last good settings stay in use, a notice names the line, and a broken file is never overwritten.',
-            'If the app has to write while the file has errors, it first saves the file as **settings.toml.bad-<time>**, then writes a good one.',
+            'The app leaves a file with errors as it is and shows the line to correct.',
             'A deleted file is written again.',
           ]),
         ],

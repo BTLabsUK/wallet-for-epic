@@ -3,7 +3,6 @@
   "deskRailConnecting": "正在连接",
   "deskRailOverTor": "经由 Tor",
   "deskRailWaitsForTor": "等 Tor 连接后再连接。",
-  "deskRailPaymentsWait": "付款暂存在 Epicbox 服务器上。",
   "deskRailOpenEpicbox": "打开 {name}",
   "deskRailStarting": "正在启动",
   "deskRailReceivingInternet": "接收中 · 互联网",

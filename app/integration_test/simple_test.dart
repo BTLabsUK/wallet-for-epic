@@ -12,10 +12,11 @@ import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/settings_file/settings_providers.dart' show openAppSettings;
 import 'package:epic_wallet/src/updater.dart';
+import 'package:epic_wallet/src/ui/first_payment/first_receive_screen.dart' show firstReceiveGoKey;
+import 'package:epic_wallet/src/ui/first_run_screen.dart' show firstRunCreateKey;
 import 'package:epic_wallet/src/ui/home_screen.dart';
-import 'package:epic_wallet/src/ui/kit/kit_keypad.dart';
-import 'package:epic_wallet/src/ui/pin.dart' show PinPad;
 import 'package:epic_wallet/src/ui/home_tab.dart' show homeFigureKey;
+import 'package:epic_wallet/src/ui/notices.dart' show NoticeCard;
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -57,15 +58,6 @@ Future<void> _pumpUntil(
       );
     }
     await tester.pump(const Duration(milliseconds: 100));
-  }
-}
-
-/// Taps each digit of [pin] on the PIN keypad.
-Future<void> _typePin(WidgetTester tester, String pin) async {
-  final pad = find.descendant(of: find.byType(PinPad), matching: find.byType(KitKeypad));
-  for (final d in pin.split('')) {
-    await tester.tap(find.descendant(of: pad, matching: find.text(d)));
-    await tester.pump();
   }
 }
 
@@ -147,7 +139,7 @@ void main() {
     },
   );
 
-  testWidgets('first run through the real core: PIN, then home', (
+  testWidgets('first run through the real core: no PIN, then home', (
     tester,
   ) async {
     final dir = await _tempDir('ui');
@@ -174,35 +166,27 @@ void main() {
       ),
     );
 
-    // Welcome first: Create a new wallet opens the PIN setup.
-    final create = find.text('Create a new wallet');
+    // Create my wallet asks for nothing and leads to the first-receive page.
+    final create = find.byKey(firstRunCreateKey);
     await _pumpUntil(tester, create);
     await tester.tap(create);
-    await tester.pump();
-    // The PIN is picked on the keypad, then typed again to confirm it.
-    await _pumpUntil(tester, find.text('Choose a 6-digit PIN'));
-    await _typePin(tester, '123456');
-    await _pumpUntil(tester, find.text('Enter the PIN again'));
-    await _typePin(tester, '123456');
+    final go = find.byKey(firstReceiveGoKey);
+    await _pumpUntil(tester, go);
+    await tester.tap(go);
 
     await _pumpUntil(tester, find.byKey(homeFigureKey));
-    // Home's own backup card.
-    expect(
-      find.descendant(
-        of: find.byType(HomeScreen),
-        matching: find.textContaining('The recovery phrase is not backed up'),
-      ),
-      findsOneWidget,
-    );
+    // No notices while the balance is 0.
+    expect(find.byType(NoticeCard), findsNothing);
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(HomeScreen)),
     );
     expect(await store.read('wallet.mainnet.pinSealed'), isNotNull);
     final session = container.read(sessionProvider)!;
-    final phrase = await container
-        .read(vaultProvider)
-        .mnemonic(session, container.read(walletConfigProvider)!, '123456');
+    final vault = container.read(vaultProvider);
+    final config = container.read(walletConfigProvider)!;
+    final secret = await vault.hiddenSecret(config.chain);
+    final phrase = await vault.mnemonic(session, config, secret!);
     expect(phrase.split(' '), hasLength(24));
 
     container.read(sessionProvider.notifier).lock();

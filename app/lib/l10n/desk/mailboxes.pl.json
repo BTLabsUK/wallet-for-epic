@@ -30,7 +30,7 @@
   "deskMbNoneReachableTitle": "Nie można połączyć się z żadną skrzynką",
   "deskMbNoneReachableText": "Płatności i wiadomości czekają, aż któraś odpowie.",
   "deskMbHelp1": "Skrzynka to serwer, który przechowuje płatności i wiadomości, dopóki ten portfel ich nie odczyta.",
-  "deskMbHelp2": "Portfel czyta każdą skrzynkę z listy. Dwa portfele potrzebują jednej wspólnej skrzynki, aby się połączyć.",
+  "deskMbHelp2": "Portfel sam wybiera z tej listy. Dwa portfele potrzebują jednej wspólnej skrzynki, aby się połączyć.",
   "deskMbHelp3": "Skrzynka, która przestaje odpowiadać, zostaje na liście. W tym czasie pocztę obsługują pozostałe skrzynki.",
   "deskMbHelp4": "Bez push: skrzynka nie zaproponowała powiadamiania portfela o nowej poczcie. Portfel zapyta ponownie później.",
   "deskMbHelp5": "Stary adres Epicbox ma własne ustawienie serwera.",
@@ -43,5 +43,7 @@
   "deskNsmDefaults": "Domyślne skrzynki",
   "deskNsmAddAndPay": "Dodaj i zapłać",
   "deskNsmAddAnywayAndPay": "Dodaj mimo to i zapłać",
-  "deskMbCount": "{n} z {limit} skrzynek"
+  "deskMbCount": "{n, plural, one{{n} skrzynka} few{{n} skrzynki} many{{n} skrzynek} other{{n} skrzynki}}",
+  "deskMbNotEpicmail": "Ten serwer nie obsługuje Epicmail.",
+  "deskMbNoMatch": "Brak pasujących skrzynek."
 }

@@ -10,7 +10,6 @@
   "phoneSendWithFile": "Файлом",
   "phoneSendWithFileSub": "Отправьте в любом приложении; получатель пришлёт файл в ответ",
   "phoneSendRouteEpicbox": "Адрес Epicbox",
-  "phoneSendPinReason": "Отправка {amount} получателю {name}",
   "phoneSendAddContact": "Сохранить как контакт",
   "phoneSendAddressCheck": "Сверьте первые и последние шесть символов с тем, кому платите.",
   "phoneSendReviewTitle": "Проверка",

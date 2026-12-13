@@ -41,8 +41,6 @@ p2p_port = 3414
 
 [epicbox]
 address_default = "epicbox.epiccash.com"   # the server of an address written without one
-pairing_servers = 3            # connecting two wallets: the first N of the user's Epicbox list
-link_servers = 2               # linked devices: the first N
 connect_timeout_s = 15
 response_timeout_s = 15
 ping_interval_s = 25
@@ -59,6 +57,8 @@ listener_held_rounds = 8       # a listener with a message held moves to a new c
 listener_challenge_rounds = 3  # a listener socket is left when no Challenge comes within this many of the relay's intervals (180 s when none was seen)
 # mux = true                  # push sessions to the Epicbox relays (mux/1): the listener and the contacts share a socket per relay; false: one socket each, as before
 # mux_waiting_check_s = 300    # a relay re-checks the mailboxes of a waiting session on its own this often (1 to 86400)
+# One relay under two names: the mailbox name, and the one the Legacy Epicbox servers show.
+same_relay = { "epicmail.btlabs.uk" = "epicbox.btlabs.uk", "epicmail.epiccash.com" = "epicbox.epiccash.com", "epicmail.epicnet.us" = "epicbox.epicnet.us", "epicmail.iniaku.my.id" = "epicbox.iniaku.my.id" }
 
 [mailboxes]
 # The default epic1 mailboxes, as the CLI ships them. A wallet reads its list: these plus the
@@ -184,6 +184,9 @@ gui_epicbox = "epicbox.epiccash.com"
 old_epicbox = "epicbox.stackwallet.com"
 renamed_epicbox = { "epicbox.epic.tech" = "epicbox.epiccash.com" }
 dead_fallbacks = ["fastepic.eu", "116.203.211.229"]
+# What a settings.toml without epicbox.servers gets. Never reorder it: the first is the install's
+# Legacy Epicbox server.
+epicbox_servers = ["epicbox.btlabs.uk", "epicbox.stackwallet.com", "epicbox.epicnet.us", "epicbox.epiccash.com"]
 
 [report]
 keep_hosts = ["api.github.com", "objects.githubusercontent.com"]

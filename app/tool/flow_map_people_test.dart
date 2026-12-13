@@ -50,9 +50,6 @@ import 'package:epic_wallet/src/advanced.dart';
 import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/tor_licence.dart';
 import 'package:epic_wallet/src/tor_location.dart';
-import 'package:epic_wallet/src/relay_switch.dart' show RelaySwitchOffer;
-import 'package:epic_wallet/src/relay_switch_providers.dart'
-    show RelaySwitchNotifier, RelaySwitchResult, relaySwitchProvider, relaySwitchResultProvider;
 import 'package:epic_wallet/src/ui/kit/kit_keypad.dart' show KitKeypad;
 import 'package:epic_wallet/src/ui/common.dart'
     show epicText;
@@ -242,29 +239,6 @@ class _Relays implements RelayDirectory, NodeDirectory, NetworkDirectory {
     forked: false,
     healthScore: 90,
   );
-}
-
-/// The relay-down offer of level 1: Epicbox has been quiet, the next relay is ready. Switch moves
-/// the wallet, as the real one does, and Receive then names the new server. It starts with no
-/// offer and [show] raises it once the shell is up, as the 2-minute watch does: an offer standing
-/// at the first frame makes RelayDownNotices read the localizations in initState (app bug, see
-/// the l12 visit).
-class _TourOffer extends RelaySwitchNotifier {
-  static final _from = EpicboxRelay(host: mockBox);
-  static final _to = EpicboxRelay(host: mockBoxAt(1));
-
-  @override
-  RelaySwitchOffer? build() => null;
-
-  void show() => state = RelaySwitchOffer(from: _from, to: _to, name: mockBoxAt(1), address: _address('moved'));
-
-  @override
-  Future<RelaySwitchResult?> accept(WidgetRef widgetRef) async {
-    state = null;
-    final result = RelaySwitchResult(from: _from, relay: _to, name: mockBoxAt(1), address: _address('moved'));
-    ref.read(relaySwitchResultProvider.notifier).set(result);
-    return result;
-  }
 }
 
 class _Price implements PriceSource {
@@ -485,9 +459,6 @@ class _Tour {
   /// The wallet opens in epic1 mode (its epic1 switch was on at unlock).
   bool epic1 = false;
 
-  /// A relay offer standing from the start (level 1), as the notice shows it.
-  bool relayOffer = false;
-
   /// The network mode a visit runs in (settings.toml's `[network] mode`); Normal when null.
   NetworkMode? mode;
 
@@ -570,7 +541,6 @@ class _Tour {
             relayProbeProvider.overrideWithValue(FakeRelayProbe()),
             // The app's own refusals, as main.dart sets them: a card that takes no payments.
             paymentRefusalsProvider.overrideWith((ref) => ref.watch(pairingRefusalsProvider)),
-            if (relayOffer) relaySwitchProvider.overrideWith(_TourOffer.new),
             // The pictures show the notices at once, not after the connection grace (item 11).
             connectionGraceLengthProvider.overrideWithValue(Duration.zero),
             walletServiceProvider.overrideWithValue(service),

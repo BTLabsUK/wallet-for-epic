@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-/// The services' status items: Node, then Epicbox, HTTP and Tor, each with a name, one word
+/// The services' status items: Node, then Epicbox, Mailboxes, HTTP and Tor, each with a name, one word
 /// for its state and the lines of its hover card. The status bar draws them as its lights
 /// (`status_bar.dart`), the phone-width top bar as glyphs; a click opens that service's
 /// popover or settings.
@@ -18,6 +18,10 @@ import '../data/net_mode_view.dart';
 import 'desk_failover.dart';
 import 'status_popover.dart' show graceRailItems;
 import '../../connection_grace.dart' show connectionGraceProvider;
+import '../../epic1.dart' show Mailbox;
+import '../../mailboxes.dart' show MailboxReach, mailboxReach;
+import '../../relay_alias.dart' show mailboxName;
+import '../data/server_lists.dart' show shownHost;
 import '../data/node_view.dart';
 import '../data/tor_view.dart' as tor_view;
 import '../data/tor_view.dart' hide isLocalNodeUrl;
@@ -25,6 +29,7 @@ import '../data/node_switch.dart' show deskNodeSwitchProvider, nodeSwitchView;
 import '../../ui/network_mode_text.dart' show statusOffByModeWord;
 import '../screens/settings/prefs.dart';
 import '../screens/settings/settings_http.dart' show httpRun;
+import '../screens/settings/settings_mailboxes.dart' show deskMailboxListProvider;
 import '../widgets/http_reach.dart' show deskHttpReachClosedProvider;
 import '../widgets/kit.dart';
 
@@ -90,13 +95,12 @@ class ServiceItem {
 }
 
 /// The Epicbox, HTTP and Tor rows of a status (null: nothing known yet).
-/// [epicmail]: the Epicbox relay runs Epicmail (relay_software.dart), so its row says so.
-List<ServiceItem> receivingRailItems(AppLocalizations l, ServiceStatus? st, DeskSettings settings, {bool reachClosed = false, bool epicmail = false}) {
+List<ServiceItem> receivingRailItems(AppLocalizations l, ServiceStatus? st, DeskSettings settings, {bool reachClosed = false}) {
   final eb = st?.epicboxHealth ?? ServiceHealth.checking;
-  final ebHost = st?.epicbox.domain;
+  final ebHost = st == null ? null : shownHost(st.epicbox);
   var tor = netTorState(settings, st);
   final ebWay = torWay(TorRoute.epicbox, tor);
-  final ebWaits = eb != ServiceHealth.off && (ebWay == TorWay.wait || ebWay == TorWay.blocked);
+  final ebWaits = eb != ServiceHealth.off && epicboxWaitsForTor(settings, st);
   final blocked = st != null && st.epicboxBlocked && eb == ServiceHealth.down && !ebWaits;
   // One word per state (state_language.dart): a connection is Connected, never On (#29).
   final ebWord = switch (eb) {
@@ -110,8 +114,7 @@ List<ServiceItem> receivingRailItems(AppLocalizations l, ServiceStatus? st, Desk
     ServiceHealth.down => ShownState.notAnswering.word(l),
     ServiceHealth.off => ShownState.off.word(l),
   };
-  // The connected server's own name: Epicmail where it runs Epicmail, else Epicbox.
-  final ebName = epicmail && eb == ServiceHealth.ok ? l.relayNameEpicmail : 'Epicbox'; // l10n-ok: product name
+  const ebName = 'Epicbox'; // l10n-ok: product name
   final items = [
     ServiceItem(
       icon: EIcons.epicbox,
@@ -132,7 +135,7 @@ List<ServiceItem> receivingRailItems(AppLocalizations l, ServiceStatus? st, Desk
         if (eb != ServiceHealth.off && ebHost != null) ebHost,
         if (eb != ServiceHealth.off && ebWay == TorWay.overTor) l.deskRailOverTor,
         if (ebWaits) l.deskRailWaitsForTor,
-        if (blocked) l.deskEpicboxBlockedShort(ebHost ?? '') else if (eb == ServiceHealth.down && !ebWaits) l.deskRailPaymentsWait,
+        if (blocked) l.epicboxBlockedBody(ebHost ?? '') else if (eb == ServiceHealth.down && !ebWaits) l.epicboxDownBody(ebHost ?? ''),
       ],
       open: l.deskRailOpenEpicbox(ebName),
       jump: SettingsJump.epicbox,
@@ -204,6 +207,38 @@ List<ServiceItem> receivingRailItems(AppLocalizations l, ServiceStatus? st, Desk
   // switch turns every service off.
   final mode = settings.advanced.networkMode;
   return mode.restricted ? [for (final i in items) mode == NetworkMode.nodeOnly && i.icon == EIcons.tor ? i : i.offByMode(l, mode)] : items;
+}
+
+/// The epic1 mailboxes' row: the [list] the wallet reads, apart from the Epicbox server of the
+/// legacy address.
+ServiceItem mailboxRailItem(AppLocalizations l, ServiceStatus? st, DeskSettings settings, List<Mailbox> list, {bool told = false}) {
+  final mode = settings.advanced.networkMode;
+  final way = torWay(TorRoute.epicbox, netTorState(settings, st));
+  final reach = mailboxReach(list, told: told);
+  final (shown, state) = switch (reach) {
+    _ when st == null => (ShownState.checking, EState.of(ShownState.checking)),
+    _ when way == TorWay.blocked => (ShownState.notConnected, EState.risk),
+    _ when way == TorWay.wait => (ShownState.waitingTor, EState.active),
+    MailboxReach.listening => (ShownState.connected, EState.ok),
+    MailboxReach.connecting => (ShownState.connecting, EState.active),
+    MailboxReach.none => (ShownState.notConnected, EState.risk),
+  };
+  final waits = way == TorWay.wait || way == TorWay.blocked;
+  final item = ServiceItem(
+    icon: EIcons.mailboxes,
+    name: l.deskMbTitle,
+    word: shown.word(l),
+    state: state,
+    second: l.deskMbCount(list.length),
+    lines: [
+      for (final m in list) mailboxName(m.host),
+      if (way == TorWay.overTor) l.deskRailOverTor,
+      if (waits) l.deskRailWaitsForTor else if (st != null && reach == MailboxReach.none) l.deskRecvNoMailbox,
+    ],
+    open: l.deskRailOpenEpicbox(l.deskMbTitle),
+    jump: SettingsJump.mailboxes,
+  );
+  return mode.restricted ? item.offByMode(l, mode) : item;
 }
 
 /// The Node row from a [NodeView].
@@ -372,7 +407,12 @@ class _ServiceRowsState extends ConsumerState<ServiceRows> {
     final reachClosed = settings.publicMode && httpRun(status) == HttpRun.on && ref.watch(deskHttpReachClosedProvider);
     // Right after the start and a return to the front, servers that do not answer yet read
     // Connecting (item 11, connection_grace.dart).
-    final items = graceRailItems(l, [nodeItem, ...receivingRailItems(l, status, settings, reachClosed: reachClosed, epicmail: statusRelayIsEpicmail(ref, status))], grace: ref.watch(connectionGraceProvider));
+    final receiving = receivingRailItems(l, status, settings, reachClosed: reachClosed);
+    if (ref.watch(deskEpic1OnProvider)) {
+      final list = ref.watch(deskMailboxListProvider);
+      receiving.insert(1, mailboxRailItem(l, status, settings, list, told: ref.read(deskMailboxListProvider.notifier).told));
+    }
+    final items = graceRailItems(l, [nodeItem, ...receiving], grace: ref.watch(connectionGraceProvider));
     if (widget.builder != null) return widget.builder!(context, items);
     return Row(
       mainAxisSize: MainAxisSize.min,

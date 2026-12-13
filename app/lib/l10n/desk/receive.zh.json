@@ -14,7 +14,7 @@
   "deskRecvTagStarting": "正在启动",
   "deskRecvTagNotReachable": "无法访问",
   "deskRecvAddressUnreadable": "无法读取地址。请稍后重新打开“接收”。",
-  "deskRecvEpicboxAddress": "Epicbox 地址",
+  "deskRecvEpicboxAddress": "旧版 Epicbox 地址",
   "deskRecvCopyEpicbox": "复制 Epicbox 地址",
   "deskRecvCopyEpic1": "复制 epic1 地址",
   "deskRecvEpicboxIntro": "分享它即可收款。",

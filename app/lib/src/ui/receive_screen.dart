@@ -14,8 +14,6 @@ import '../epic1.dart' show shortMiddle;
 import '../errors.dart';
 import '../l10n.dart';
 import '../presence/receive_watch.dart' show startReceiveWatch;
-import '../epicmail_mark.dart';
-import '../relay_software.dart' show ownRelayIsEpicmail;
 import '../network_gate.dart';
 import '../payment_prefs.dart';
 import '../phone_tor.dart';
@@ -32,7 +30,6 @@ import 'common.dart';
 import 'in_person/in_person_entry.dart' show openScannedInPerson;
 import 'help_screen.dart';
 import 'invoice_request_screen.dart' show InvoiceRequestScreen;
-import '../relay_switch_providers.dart' show RelaySwitchResult, relaySwitchResultProvider;
 import 'kit/kit_button.dart';
 import 'kit/kit_copy.dart';
 import 'kit/kit_corner_marks.dart';
@@ -42,19 +39,17 @@ import 'kit/kit_help_sheet.dart';
 import 'kit/kit_icons.dart';
 import 'kit/kit_row.dart';
 import 'kit/kit_tokens.dart';
-import 'pay_arrival.dart' show NewAddressBadge, NewAddressLines, arrivingPayment;
 import 'net_block.dart';
 import 'tor_ui.dart';
 import 'network_mode_phone.dart' show openNetworkSection;
 import 'network_mode_text.dart';
-import 'receive_arriving.dart';
 import 'receive_other.dart';
 import 'scan_screen.dart' show offersQrPayment;
 import 'server_picker.dart' show showEpicboxPicker;
 import 'slate_file_screen.dart';
-import 'status.dart' show EpicboxState, offGlyphColor, relayLabel;
+import 'status.dart' show EpicboxState, epicboxDownText, offGlyphColor, relayLabel;
 import 'qr_scan_screen.dart';
-import 'relay_blocked.dart';
+import 'epicbox_down.dart' show epicboxDownActions;
 import 'status_icons.dart';
 import 'theme/advanced.dart';
 import 'theme/brand.dart';
@@ -121,8 +116,7 @@ class ReceiveScreen extends StatelessWidget {
 /// it; Show QR code on that row, or the address's row in Other ways to receive, swaps the two
 /// in the same layout, and the choice is kept (`AppSettings.receiveCode`). Then Issue an invoice
 /// (when the wallet handles invoices) and Other ways to receive (a sheet: the other address, in
-/// person, with a file, Tor address). A payment arriving opens its steps in a sheet over the
-/// screen.
+/// person, with a file, Tor address). Home opens the sheet of an arriving payment over it.
 class ReceiveView extends ConsumerStatefulWidget {
   const ReceiveView({super.key});
 
@@ -131,9 +125,6 @@ class ReceiveView extends ConsumerStatefulWidget {
 }
 
 class _ReceiveViewState extends ConsumerState<ReceiveView> {
-  /// The payment whose sheet was opened last, so one payment opens one sheet.
-  String? _announced;
-
   /// The request link shown in place of the payment link, until Clear or the screen is left.
   /// It is an epic1 link: while it is shown the epic1 code is, whichever address is chosen.
   Epic1Request? _request;
@@ -151,27 +142,7 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
   }
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _announce(arrivingPayment(ref.read(homeProvider).value?.transactions ?? const [])?.key);
-    });
-  }
-
-  void _announce(String? key) {
-    if (key == null || key == _announced) return;
-    // Only the Receive in front: a Receive under another page or tab stays quiet.
-    if (ModalRoute.of(context)?.isCurrent != true || !TickerMode.valuesOf(context).enabled) return;
-    _announced = key;
-    showReceiveArrival(context, key);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    ref.listen(
-      homeProvider.select((h) => arrivingPayment(h.value?.transactions ?? const [])?.key),
-      (_, key) => _announce(key),
-    );
     final l = context.l10n;
     final payments =
         ref.watch(appSettingsProvider.select((s) => s.value?.payments)) ??
@@ -184,9 +155,9 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
     final noServer = ref.watch(hostSettingsProvider.select((h) => h.epicboxServers.isEmpty));
     // Requests go to paired contacts or into a file, both through pairing (RFC 0002).
     final invoices = ref.watch(invoicesShownProvider) && ref.watch(pairingSupportedProvider);
-    final relayMove = ref.watch(relaySwitchResultProvider);
     final value = noServer ? null : address.value;
     final legacy = payments.epicbox ? value : null;
+    final epicboxDown = ref.watch(walletStatusProvider.select((s) => s.epicbox == EpicboxState.offline || s.epicbox == EpicboxState.blocked));
     final made = ref.watch(epic1OnProvider) ? ref.watch(epic1PublicProvider).value : null;
     // The Epicbox code only while it is the one chosen, its address is there and no amount is
     // asked on the epic1 link.
@@ -232,15 +203,16 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
             ),
           ),
           const SizedBox(height: 16),
-          if (offline) _EpicboxOffByMode(mode: ref.watch(networkModeProvider)) else const Epic1ListeningLine(),
+          if (offline) EpicboxOffByMode(mode: ref.watch(networkModeProvider)) else const Epic1ListeningLine(),
           if (legacy != null) ...[
             const SizedBox(height: 16),
             _OtherCodeRow(
               address: legacy,
-              label: relayMove != null ? l.payNewAddress : l.deskSlSetupEpicboxOn,
-              relayMove: relayMove,
+              label: l.deskSlSetupEpicboxOn,
               onShow: () => _showCode(ReceiveCode.epicbox),
             ),
+            // Under its row only while its server is down or blocked.
+            if (!offline && epicboxDown) ...[const SizedBox(height: 16), const _EpicboxLine()],
           ],
         ],
       );
@@ -259,7 +231,6 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
       top = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (relayMove != null) ...[const NewAddressBadge(), const SizedBox(height: 12)],
           PhoneTourTarget(
             id: 'tour-receive-address',
             child: Column(
@@ -270,15 +241,14 @@ class _ReceiveViewState extends ConsumerState<ReceiveView> {
                 ReceiveAddressBlock(
                   key: ValueKey(value),
                   address: value,
-                  label: relayMove != null ? l.payNewAddress : l.receiveAddressLabel,
+                  label: l.receiveAddressLabel,
                   cardKey: receiveAddressKey,
                 ),
               ],
             ),
           ),
-          if (relayMove != null) ...[const SizedBox(height: 8), NewAddressLines(result: relayMove)],
           const SizedBox(height: 16),
-          if (offline) _EpicboxOffByMode(mode: ref.watch(networkModeProvider)) else const _EpicboxLine(),
+          if (offline) EpicboxOffByMode(mode: ref.watch(networkModeProvider)) else const _EpicboxLine(),
           if (made != null) ...[
             const SizedBox(height: 16),
             _OtherCodeRow(address: made.address, label: l.receiveEpic1Label, onShow: () => _showCode(ReceiveCode.epic1)),
@@ -418,14 +388,11 @@ const Key receiveShowCodeKey = ValueKey('receive-show-code');
 /// The address Receive does not show as a code, in one row: what it is, the address cut in the
 /// middle, Copy and Show QR code, which swaps it with the code above and keeps the choice.
 class _OtherCodeRow extends ConsumerWidget {
-  const _OtherCodeRow({required this.address, required this.label, required this.onShow, this.relayMove});
+  const _OtherCodeRow({required this.address, required this.label, required this.onShow});
 
   final String address;
   final String label;
   final VoidCallback onShow;
-
-  /// The Epicbox address moved to another server: the row carries its badge and lines.
-  final RelaySwitchResult? relayMove;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -439,7 +406,6 @@ class _OtherCodeRow extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (relayMove != null) ...[const SizedBox(height: 4), const NewAddressBadge(), const SizedBox(height: 6)],
           Row(
             children: [
               Expanded(
@@ -460,7 +426,6 @@ class _OtherCodeRow extends ConsumerWidget {
               KitCopyIconButton(text: () => address, label: l.commonCopy, color: t.accentText, bare: true, onCopied: () => startReceiveWatch(ref, l)),
             ],
           ),
-          if (relayMove case final move?) ...[const SizedBox(height: 4), NewAddressLines(result: move)],
           // Under the address, so a narrow phone or large text never squeezes it. A ghost has no
           // fill: it moves out by its own side padding, so its label starts on the address's line.
           Transform.translate(
@@ -633,8 +598,8 @@ class _ReceiveAddressBlockState extends ConsumerState<ReceiveAddressBlock> {
 /// The Epicbox line while Node only or Kill switch turns Epicbox off: the status word reads Off
 /// ({mode}), and the address stays shown and copyable above; payments to it wait on the Epicbox
 /// server and arrive when the mode is left.
-class _EpicboxOffByMode extends StatelessWidget {
-  const _EpicboxOffByMode({required this.mode});
+class EpicboxOffByMode extends StatelessWidget {
+  const EpicboxOffByMode({super.key, required this.mode});
 
   final NetworkMode mode;
 
@@ -689,9 +654,8 @@ const Key receiveEpicboxOffModeKey = ValueKey('receive-epicbox-off-mode');
 
 /// Where the epicbox listener stands, in one quiet line under the address: a green dot and
 /// "Listening for payments" (with Advanced server details, "Connected · server", the port only when
-/// it is not 443: one line, the server is not repeated below). Offline or stopped, it says what that means for receiving and offers
-/// Retry, which restarts the listener. Blocked by this network, it says so and offers another
-/// relay in one tap ([RelayBlockedNote]).
+/// it is not 443). Offline, stopped or blocked by this network, the line says so
+/// ([epicboxDownText]) over the link to the servers; Retry restarts a listener that is not blocked.
 class _EpicboxLine extends ConsumerWidget {
   const _EpicboxLine();
 
@@ -706,14 +670,10 @@ class _EpicboxLine extends ConsumerWidget {
     final config = ref.watch(walletConfigProvider);
     // The server is named only with Advanced server details on.
     final host = config == null || !AdvancedOptions.has(context, AdvancedFeature.serverDetails) ? null : relayLabel(config);
-    // The relay says it runs Epicmail: "Connected · Epicmail" with its logo, while it is connected.
-    final epicmail = epicbox == EpicboxState.online && ownRelayIsEpicmail(ref);
     final (String word, Color color) = epicbox == EpicboxState.online
         ? (host != null ? l.receiveEpicboxConnected(host) : l.phoneRecvListening, t.ok)
-        : blocked
-        ? (l.statusEpicboxBlocked, t.risk)
-        : offline
-        ? (host == null ? l.statusEpicboxOffline : l.receiveEpicboxNotConnected(host), t.risk)
+        : offline || blocked
+        ? (epicboxDownText(l, config, blocked: blocked), t.risk)
         : (l.statusEpicboxConnecting, t.dim);
     return Column(
       key: receiveEpicboxKey,
@@ -741,33 +701,22 @@ class _EpicboxLine extends ConsumerWidget {
               const SizedBox(width: 9),
               // Frame: the dot carries the state's colour, the words stay dim.
               Flexible(
-                child: epicmail
-                    ? EpicmailName.connected(l, style: KitType.rowSub.copyWith(color: t.dim), size: 14, server: host)
-                    : Text(word, style: KitType.rowSub.copyWith(color: epicbox == EpicboxState.online ? t.dim : color)),
+                child: Text(word, style: KitType.rowSub.copyWith(color: epicbox == EpicboxState.online ? t.dim : color)),
               ),
             ],
           ),
         )),
-        if (offline) ...[
-          const SizedBox(height: 4),
-          Text(
-            l.receiveEpicboxOfflineBody,
-            textAlign: TextAlign.center,
-            style: KitType.rowSub.copyWith(color: t.dim),
-          ),
-          const SizedBox(height: 8),
-          Center(
-            child: KitButton(
-              label: l.commonRetry,
-              kind: KitButtonKind.quiet,
-              expand: false,
-              icon: KitIcons.refresh,
-              onPressed: () => ref.read(listenerProvider.notifier).restart(),
-              semanticsId: TrustIds.receiveRetry,
+        if (offline || blocked)
+          Wrap(
+            alignment: WrapAlignment.center,
+            children: epicboxDownActions(
+              context,
+              ref,
+              blocked: blocked,
+              onRetry: blocked ? null : () => ref.read(listenerProvider.notifier).restart(),
+              retryId: TrustIds.receiveRetry,
             ),
           ),
-        ],
-        if (blocked) ...[const SizedBox(height: 4), const RelayBlockedNote()],
       ],
     );
   }

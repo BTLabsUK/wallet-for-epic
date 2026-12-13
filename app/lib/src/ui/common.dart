@@ -35,6 +35,7 @@ import 'address_view.dart' show ShortAddressText;
 import 'method_names.dart' show methodKindOfTransport;
 import 'kit/kit_copy.dart' show KitCopyIconButton;
 import 'kit/kit_ground.dart' show KitGround;
+import 'kit/kit_hexagon.dart' show KitHexagon;
 import 'kit/kit_rail.dart' show KitRail;
 import 'kit/kit_tokens.dart' show Kit, KitType;
 import 'motion_switches.dart';
@@ -1116,6 +1117,18 @@ String? txPartyName(WidgetRef ref, TxEntry tx) {
   return name.isEmpty ? null : name;
 }
 
+/// [tx]'s other side as a payment's page names it ("from Sam"): [name] (its [txPartyName]), else
+/// its address cut short as in the list, or null when neither is known.
+String? txPartyShown(WidgetRef ref, TxEntry tx, {required String? name}) {
+  final address = tx.counterparty;
+  return name ?? (address == null ? null : shortAddress(address, ownServer: ownEpicboxServer(ref)));
+}
+
+/// [line], which holds a [txPartyShown], with a short address's server on a line of its own:
+/// together they are wider than a phone, and would break inside the key.
+String serverOnOwnLine(String line) =>
+    line.replaceFirstMapped(RegExp(r'(…[^\s@]{6})@'), (m) => '${m[1]}\n@');
+
 /// The name of the pairing [tx] was exchanged with ([TxEntry.pairingId]), or null; nothing
 /// while Pairing is off.
 String? txPairingName(WidgetRef ref, TxEntry tx) {
@@ -1993,7 +2006,8 @@ class ErrorText extends StatelessWidget {
 }
 
 /// A primary button that shows a spinner beside its words and ignores taps while [busy];
-/// [busyLabel] replaces the words then ("Sending…"), so the state stays readable.
+/// [busyLabel] replaces the words then ("Sending…"), so the state stays readable. [sends] marks the
+/// buttons that send a payment: busy, they carry the hexagon instead of the spinner.
 class BusyButton extends StatelessWidget {
   const BusyButton({
     super.key,
@@ -2003,12 +2017,14 @@ class BusyButton extends StatelessWidget {
     this.busyLabel,
     this.semanticsId,
     this.kit = false,
+    this.sends = false,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool busy;
   final String? busyLabel;
+  final bool sends;
 
   /// The phone's button: 52 tall, the kit's 16 px label (`.btn`).
   final bool kit;
@@ -2018,17 +2034,25 @@ class BusyButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.tokens;
+    final sending = sends && busy;
     return FilledButton(
       onPressed: busy ? null : onPressed,
-      style: kit
-          ? FilledButton.styleFrom(minimumSize: const Size.fromHeight(Kit.button), textStyle: KitType.button)
-          : FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      style: FilledButton.styleFrom(
+        minimumSize: Size.fromHeight(kit ? Kit.button : 48),
+        textStyle: kit ? KitType.button : null,
+        disabledBackgroundColor: sending ? t.surfaceHi : null,
+        disabledForegroundColor: sending ? t.text : null,
+        side: sending ? BorderSide(color: t.lineStrong) : null,
+      ),
       child: TrustId(semanticsId, child: busy
           ? Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 // Under reduced motion a still glyph: a spinner that does not turn is a dot.
-                MediaQuery.disableAnimationsOf(context)
+                sends
+                    ? const KitHexagon(busy: true)
+                    : MediaQuery.disableAnimationsOf(context)
                     ? const Icon(Icons.hourglass_empty, size: 18)
                     : const SizedBox.square(
                         dimension: 18,

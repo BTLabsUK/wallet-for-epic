@@ -11,8 +11,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
 import '../mock_fixtures.dart';
-import '../first_start.dart' show firstStartProvider;
-import '../relay_switch_providers.dart' show relaySwitchProvider;
+import '../first_start.dart' show FirstStartNotifier, firstStartProvider;
 import '../net/http_types.dart' show NetError;
 import '../network.dart';
 import '../history/domain_check_book.dart' show DomainStatus;
@@ -20,11 +19,23 @@ import '../pairing_fake.dart' show fakePairingLink;
 import '../phone_tor.dart';
 import '../relay_directory.dart';
 import '../wallet_service.dart';
-import 'preview_relay.dart';
 import 'preview_live.dart';
 
 /// `--dart-define=WFE_WEB_FAKE=true`: the web app runs on [previewWalletService].
 const bool webFakeBackend = bool.fromEnvironment('WFE_WEB_FAKE');
+
+/// `?relaymove` on the page's URL: a contact has moved relay and a contact with a proven domain asks to.
+bool get previewRelayMove => Uri.base.queryParameters.containsKey('relaymove');
+
+/// `?epic1` on the page's URL: the wallet's payments with Anna went sealed through her pairing.
+bool get previewEpic1 => Uri.base.queryParameters.containsKey('epic1');
+
+/// The first-start step shows on every visit: the preview keeps nothing across a reload (its
+/// wallet is in memory), so a visit is always a fresh install. Answering it hides it.
+class PreviewFirstStart extends FirstStartNotifier {
+  @override
+  bool build() => true;
+}
 
 /// A fresh fake wallet service. The visitor starts at first run; the PIN they choose opens the
 /// preview wallet.
@@ -535,10 +546,9 @@ PreviewSession _previewSession() {
 /// The overrides of a `WFE_WEB_FAKE=true` build: Tor as a played-back controller, so the Tor
 /// row of the status card and Receive's Tor tab can be seen without a tor binary.
 List<Override> previewOverrides() => [
-  // The first-start step (Welcome, then the PIN) on every visit (the fake wallet takes any PIN), and the
-  // relay offer played in seconds.
+  // The first-start step (Welcome, then the PIN) on every visit (the fake wallet
+  // takes any PIN).
   firstStartProvider.overrideWith(PreviewFirstStart.new),
-  relaySwitchProvider.overrideWith(PreviewRelaySwitch.new),
   phoneTorProvider.overrideWith(PreviewPhoneTor.new),
   relayDirectoryProvider.overrideWithValue(const PreviewDirectory()),
 ];

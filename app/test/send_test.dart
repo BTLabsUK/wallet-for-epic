@@ -1309,8 +1309,8 @@ void main() {
       }
       final before = h.session.refreshCalls;
 
-      // Closes the route; the step header has its own Back.
-      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      // Closes the PIN sheet, open while it sends, and the route; the step header has its own Back.
+      tester.state<NavigatorState>(find.byType(Navigator)).popUntil((route) => route.isFirst);
       for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }

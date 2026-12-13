@@ -21,7 +21,7 @@ void main() {
     await registerAppImageLinks(environment: env);
     final text = entry().readAsStringSync();
     expect(text, contains('Exec="${appImage.resolveSymbolicLinksSync()}" %u\n'));
-    expect(text, contains('MimeType=x-scheme-handler/epic;x-scheme-handler/epiccash;\n'));
+    expect(text, contains('MimeType=x-scheme-handler/epic;x-scheme-handler/epiccash;x-scheme-handler/epic-signin;\n'));
     expect(text, contains('NoDisplay=true\n'));
   });
 

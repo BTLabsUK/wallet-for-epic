@@ -14,8 +14,8 @@
 		<string>zh-Hans</string>
 		<string>th</string>
 	</array>
-	<!-- Payment links (epic:<address>?...) and this wallet's own (epiccash://...), handed to
-	     Dart by IncomingLink in AppDelegate.swift. -->
+	<!-- Payment links (epic:<address>?...), this wallet's own (epiccash://...) and sign-in links
+	     (epic-signin:?...), handed to Dart by IncomingLink in AppDelegate.swift. -->
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -25,6 +25,7 @@
 			<array>
 				<string>epic</string>
 				<string>epiccash</string>
+				<string>epic-signin</string>
 			</array>
 		</dict>
 	</array>

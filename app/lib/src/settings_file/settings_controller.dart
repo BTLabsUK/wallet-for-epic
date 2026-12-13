@@ -2,8 +2,8 @@
 /// Keeps the app and `settings.toml` in step, both ways (docs/settings-file.md): writes the
 /// default copy on the first start (nothing is ever merged into an existing file), writes
 /// every change the app makes at once (a per-key merge with hand edits made meanwhile), and on
-/// the desktop reloads the file live when it is edited. A broken file is never rewritten
-/// unless the app must write, and then it is saved aside first.
+/// the desktop reloads the file live when it is edited. A file that cannot be read or parsed
+/// is never written: a change made in the app meanwhile holds for this run only.
 library;
 
 import 'dart:async';
@@ -18,12 +18,14 @@ import 'settings_notice.dart';
 import 'toml_edit.dart';
 
 class SettingsFileController {
-  SettingsFileController._(this.backend, this.shippedText, this.shipped, this._publishGlobal, this._clock)
+  SettingsFileController._(this.backend, this.shippedText, this.shipped, this._publishGlobal)
     : _settings = shipped;
 
   /// Opens the settings: on the first start writes [shippedText] (the default copy) as it is
-  /// (a file backend), then reads; a key the file lacks reads as the default copy's. [config]
-  /// is `app-config.toml`, read-only. With [watch], follows
+  /// (a file backend), then reads; a key the file lacks reads as the default copy's, and a
+  /// missing `epicbox.servers` is written ([migrateSettingsText]). A file that cannot be read or
+  /// parsed leaves the default copy's settings in use with no Legacy Epicbox server. [config] is
+  /// `app-config.toml`, read-only. With [watch], follows
   /// edits of the file ([debounce] after the last change). With [publishGlobal], keeps the
   /// process-wide [hostSettings] current. Throws [StateError] when [shippedText] itself is not
   /// a complete, good file.
@@ -34,10 +36,9 @@ class SettingsFileController {
     bool watch = false,
     bool publishGlobal = false,
     Duration debounce = const Duration(milliseconds: 500),
-    DateTime Function() clock = DateTime.now,
   }) async {
     final shipped = HostSettings.fromText(shippedText, config: config);
-    final c = SettingsFileController._(backend, shippedText, shipped, publishGlobal, clock);
+    final c = SettingsFileController._(backend, shippedText, shipped, publishGlobal);
     if (publishGlobal) {
       hostSettings = shipped;
       shippedHostSettings = shipped;
@@ -59,13 +60,17 @@ class SettingsFileController {
   final HostSettings shipped;
 
   final bool _publishGlobal;
-  final DateTime Function() _clock;
 
   HostSettings _settings;
 
   /// The last good text read or written: the base of the per-key merge. Null while there is
   /// no stored text (the web before its first change, or a file that could not be read).
   String? _base;
+
+  /// The file is there but has not been read this run.
+  bool _unread = false;
+
+  bool _saved = true;
 
   /// A broken text already reported, so the same text is not reported again.
   String? _broken;
@@ -83,6 +88,13 @@ class SettingsFileController {
 
   /// The settings in use.
   HostSettings get settings => _settings;
+
+  /// Whether the settings in use are the file's; false while a change holds for this run only.
+  bool get saved => _saved;
+
+  /// Whether [key]'s value in use is the file's own (or the default for a key it lacks): the
+  /// file was read and the key has no bad value.
+  bool reads(String key) => !_unread && !_issuesShown.any((i) => i.key == key);
 
   /// Every notice of this run, oldest first.
   List<SettingsNotice> get notices => List.unmodifiable(_notices);
@@ -137,32 +149,60 @@ class SettingsFileController {
   Future<void> _open() async {
     String? text;
     try {
-      text = await backend.locked(() async {
-        final t = await backend.read();
-        if (t == null) {
-          if (!backend.writesShippedFirst) return null;
-          await backend.write(shippedText);
-          logInfo('settings', '${backend.fileName} written from the default copy');
-          return shippedText;
-        }
-        // An older file's keys, moved over once and written back (settings_migrate.dart).
-        final migrated = migrateSettingsText(t, shipped: shipped.config.mailboxesShipped, shippedText: shippedText);
-        if (migrated == null) return t;
-        await backend.write(migrated);
-        logInfo('settings', '${backend.fileName}: the extra Epicbox servers moved to [mailboxes]');
-        return migrated;
-      });
+      text = await backend.read();
     } on Object catch (e) {
       logWarn('settings', '${backend.fileName} could not be read: $e');
-      _notice(SettingsNotice(SettingsNoticeKind.readFailed, file: backend.fileName));
+      if (!_unread) _notice(SettingsNotice(SettingsNoticeKind.readFailed, file: backend.fileName));
+      _useUnread();
       return;
     }
-    if (text != null) _take(text);
+    var stored = true;
+    if (text == null ? backend.writesShippedFirst : _migrated(text) != null) {
+      try {
+        text = await backend.locked(() async {
+          final now = await backend.read();
+          final next = now == null ? shippedText : _migrated(now);
+          if (next == null) return now;
+          await backend.write(next);
+          logInfo('settings', '${backend.fileName} written from ${now == null ? 'the default copy' : 'an older file'}');
+          return next;
+        });
+      } on Object catch (e) {
+        // In use all the same; a change made in the app says when it cannot be saved.
+        logWarn('settings', '${backend.fileName} could not be written: $e');
+        text = text == null ? shippedText : _migrated(text);
+        stored = false;
+      }
+    }
+    if (text == null) {
+      _unread = false;
+    } else if (_take(text)) {
+      _saved = stored;
+    } else {
+      _useUnread();
+    }
+  }
+
+  String? _migrated(String text) => migrateSettingsText(
+    text,
+    shipped: shipped.config.mailboxesShipped,
+    epicboxServers: shipped.config.importEpicboxServers,
+    shippedText: shippedText,
+  );
+
+  /// The file is there and cannot be used: no Legacy Epicbox server, as the one it names is not
+  /// known. A second try that fails keeps what the app changed meanwhile.
+  void _useUnread() {
+    if (_unread) return;
+    _unread = true;
+    _saved = false;
+    _use(_settings.withValues({'epicbox.servers': const <String>[]}), const {});
   }
 
   // --- file → app ---------------------------------------------------------------------------
 
   Future<void> _reload() async {
+    if (_unread) return _open();
     String? text;
     try {
       text = await backend.read();
@@ -175,7 +215,7 @@ class SettingsFileController {
       await _recreate();
       return;
     }
-    if (text == _base || text == _broken) return;
+    if ((text == _base && _broken == null) || text == _broken) return;
     _take(text);
   }
 
@@ -193,6 +233,7 @@ class SettingsFileController {
         return;
       }
       _base = written;
+      _saved = true;
       logInfo('settings', '${backend.fileName} was missing, written again');
       _notice(SettingsNotice(SettingsNoticeKind.recreated, file: backend.fileName));
     } on Object catch (e) {
@@ -215,6 +256,8 @@ class SettingsFileController {
       return false;
     }
     _broken = null;
+    _unread = false;
+    _saved = true;
     _base = text;
     final issues = read.issues.toSet();
     for (final i in read.issues) {
@@ -261,11 +304,18 @@ class SettingsFileController {
   // --- app → file ---------------------------------------------------------------------------
 
   Future<void> _write(Map<String, Object> values) async {
+    if (_unread) {
+      final before = _settings;
+      await _open();
+      // The file reads again: what it says otherwise than the settings in use until now stays.
+      if (!_unread) values = {...values}..removeWhere((k, v) => _keptByFile(k, v, before));
+    }
     final wanted = {
       for (final e in values.entries)
         if (!deepEquals(_settings.value(e.key), e.value)) e.key: e.value,
     };
     if (wanted.isEmpty) return;
+    if (_unread) return _useUnsaved(wanted);
     final notes = <SettingsNotice>[];
     final ({String text, Set<String> applied}) result;
     try {
@@ -279,15 +329,8 @@ class SettingsFileController {
           }
           working = _goodText();
         } else {
-          try {
-            fileDoc = parseSettingsToml(text);
-            working = text;
-          } on SettingsSyntaxError {
-            final name = await backend.saveBroken(text, _clock());
-            logWarn('settings', '${backend.fileName} had errors, saved as $name');
-            notes.add(SettingsNotice(SettingsNoticeKind.brokenSaved, file: backend.fileName, backup: name));
-            working = _goodText();
-          }
+          fileDoc = parseSettingsToml(text); // throws: a broken file is not written
+          working = withEpicboxServers(text, _settings.epicboxLabels, shippedText: shippedText);
         }
         final base = _base;
         final baseDoc = base == null || fileDoc == null || text == base ? null : parseSettingsToml(base);
@@ -296,7 +339,9 @@ class SettingsFileController {
         for (final e in wanted.entries) {
           if (baseDoc != null) {
             final fileValue = rawValue(fileDoc!, e.key);
-            if (!deepEquals(fileValue, rawValue(baseDoc, e.key))) {
+            // A required key taken out of the file kept its value: the app's change is written.
+            final gone = fileValue == null && settingsKeysByPath[e.key]!.byDefault == null;
+            if (!gone && !deepEquals(fileValue, rawValue(baseDoc, e.key))) {
               // A hand edit changed this key too: the file's value stays.
               if (!_sameValue(e.key, fileValue, e.value)) {
                 logWarn('settings', '${backend.fileName} edited at the same time: ${e.key} kept');
@@ -313,13 +358,28 @@ class SettingsFileController {
       });
     } on Object catch (e) {
       logWarn('settings', '${backend.fileName} could not be written: $e');
-      _notice(SettingsNotice(SettingsNoticeKind.writeFailed, file: backend.fileName));
-      _use(_settings.withValues(wanted), wanted.keys.toSet());
-      return;
+      return _useUnsaved(wanted);
     }
     _broken = null;
     _take(result.text, appKeys: result.applied);
     notes.forEach(_notice);
+  }
+
+  /// Uses the app's [wanted] for this run only, and says so.
+  void _useUnsaved(Map<String, Object> wanted) {
+    _saved = false;
+    _notice(SettingsNotice(SettingsNoticeKind.writeFailed, file: backend.fileName));
+    _use(_settings.withValues(wanted), wanted.keys.toSet());
+  }
+
+  /// Whether the file, just read, changed [key] from [before]; names the conflict when its
+  /// value is not the app's [value] either.
+  bool _keptByFile(String key, Object value, HostSettings before) {
+    if (deepEquals(before.value(key), _settings.value(key))) return false;
+    if (!deepEquals(_settings.value(key), value)) {
+      _notice(SettingsNotice(SettingsNoticeKind.conflict, file: backend.fileName, key: key));
+    }
+    return true;
   }
 
   bool _sameValue(String path, Object? raw, Object value) {
@@ -357,7 +417,7 @@ class SettingsFileController {
     for (final k in settingsKeys) {
       if (!deepEquals(from.value(k.path), _settings.value(k.path))) _edit(editor, k.path, _settings.value(k.path));
     }
-    return editor.text;
+    return withEpicboxServers(editor.text, _settings.epicboxLabels, shippedText: shippedText);
   }
 
   void _notice(SettingsNotice n) {

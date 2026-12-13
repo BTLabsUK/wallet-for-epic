@@ -12,6 +12,7 @@ import '../state_language.dart';
 import '../l10n.dart';
 import '../network.dart';
 import '../providers.dart';
+import '../relay_alias.dart' show shownRelay;
 import '../wallet_service.dart';
 import 'state_mark.dart' show StateMarkDot;
 import 'tip.dart';
@@ -227,12 +228,18 @@ _Face _nodeFace(BuildContext context, NodeStatus node, WalletConfig? config) {
   return _Face(icon, word, color, word, detail);
 }
 
+/// The wallet's Epicbox server does not answer, or this network blocks it: the one sentence every
+/// screen says.
+String epicboxDownText(AppLocalizations l, WalletConfig? config, {required bool blocked}) {
+  final host = config == null ? 'Epicbox' : relayLabel(config);
+  return blocked ? l.epicboxBlockedBody(host) : l.epicboxDownBody(host);
+}
+
 _Face _epicboxFace(
   BuildContext context,
   EpicboxState state,
-  WalletConfig? config, {
-  bool epicmail = false,
-}) {
+  WalletConfig? config,
+) {
   final l = context.l10n;
   final t = context.tokens;
   final (
@@ -243,11 +250,9 @@ _Face _epicboxFace(
   ) = switch (state) {
     EpicboxState.online => (
       EpicGlyphs.epicbox,
-      epicmail ? l.statusEpicmailOnline : l.statusEpicboxOnline,
+      l.statusEpicboxOnline,
       t.ok,
-      epicmail
-          ? l.receiveEpicboxConnected(l.relayNameEpicmail)
-          : config == null
+      config == null
           ? l.statusEpicboxOnline
           : l.receiveEpicboxConnected(relayLabel(config)),
     ),
@@ -261,19 +266,19 @@ _Face _epicboxFace(
       EpicGlyphs.epicbox,
       l.statusEpicboxOffline,
       t.risk,
-      l.homeEpicboxOffline,
+      epicboxDownText(l, config, blocked: false),
     ),
     EpicboxState.blocked => (
       EpicGlyphs.epicbox,
       l.statusEpicboxBlocked,
       t.risk,
-      l.epicboxBlockedBody(config == null ? 'Epicbox' : relayLabel(config)),
+      epicboxDownText(l, config, blocked: true),
     ),
   };
   final detail = [
     sentence,
     if (config != null)
-      l.statusRelay('${config.epicboxDomain}:${config.epicboxPort}'),
+      l.statusRelay(_relayHostPort(config)),
   ].join('\n');
   return _Face(icon, word, color, word, detail);
 }
@@ -374,7 +379,7 @@ class _PulseState extends State<Pulse> with SingleTickerProviderStateMixin {
 
 /// The colour of a status's state dot: the service works (green), is busy connecting, syncing
 /// or waiting, or nothing is known yet (blue, in progress), does not work (red), works but is
-/// degraded or needs the user's answer (amber: behind, the level-1 relay offer), or is off
+/// degraded or needs the user's answer (amber: behind), or is off
 /// (faint, slashed). Never the accent. The phone's name for the shared [StateTone]
 /// (state_language.dart): a [ShownState] gives its word and its dot.
 enum StatusDot {
@@ -682,16 +687,15 @@ class _SlashPainter extends CustomPainter {
 ({IconData icon, StatusDot dot, String word, String detail}) epicboxIconFace(
   BuildContext context,
   EpicboxState? state,
-  WalletConfig? config, {
-  bool epicmail = false,
-}) {
+  WalletConfig? config,
+) {
   final l = context.l10n;
   final net = epicboxNetFace(context, state);
   if (state == null) {
     final detail = [
       l.netStatusOff,
       if (config != null)
-        l.statusRelay('${config.epicboxDomain}:${config.epicboxPort}'),
+        l.statusRelay(_relayHostPort(config)),
     ].join('\n');
     return (
       icon: EpicGlyphs.epicbox,
@@ -700,7 +704,7 @@ class _SlashPainter extends CustomPainter {
       detail: detail,
     );
   }
-  final f = _epicboxFace(context, state, config, epicmail: epicmail);
+  final f = _epicboxFace(context, state, config);
   final dot = switch (state) {
     EpicboxState.online => StatusDot.ok,
     EpicboxState.connecting => StatusDot.busy,
@@ -824,7 +828,10 @@ NetFace epicboxNetFace(BuildContext context, EpicboxState? state) {
 
 /// The wallet's relay as addresses write it: the host, with the port only when it is not 443.
 String relayLabel(WalletConfig config) =>
-    EpicboxRelay(host: config.epicboxDomain, port: config.epicboxPort).label;
+    shownRelay(EpicboxRelay(host: config.epicboxDomain, port: config.epicboxPort)).label;
+
+String _relayHostPort(WalletConfig config) =>
+    '${shownRelay(EpicboxRelay(host: config.epicboxDomain, port: config.epicboxPort)).host}:${config.epicboxPort}';
 
 /// A server address as the screen shows it: host:port, the port only when it is not the
 /// scheme's default ([hostPort]). Text that is no address comes back trimmed.
@@ -845,10 +852,9 @@ String serverHost(String url) => hostPort(url);
 ({String label, String detail})? epicboxStatusWords(
   BuildContext context,
   EpicboxState? state,
-  WalletConfig? config, {
-  bool epicmail = false,
-}) {
+  WalletConfig? config,
+) {
   if (state == null) return null;
-  final f = _epicboxFace(context, state, config, epicmail: epicmail);
+  final f = _epicboxFace(context, state, config);
   return (label: f.label, detail: f.detail);
 }

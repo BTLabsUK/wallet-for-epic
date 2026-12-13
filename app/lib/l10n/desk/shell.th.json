@@ -3,7 +3,6 @@
   "deskRailConnecting": "กำลังเชื่อมต่อ",
   "deskRailOverTor": "ผ่าน Tor",
   "deskRailWaitsForTor": "รอจนกว่า Tor จะเชื่อมต่อ",
-  "deskRailPaymentsWait": "การชำระเงินรออยู่บนเซิร์ฟเวอร์ Epicbox",
   "deskRailOpenEpicbox": "เปิด {name}",
   "deskRailStarting": "กำลังเริ่ม",
   "deskRailReceivingInternet": "กำลังรับ · อินเทอร์เน็ต",

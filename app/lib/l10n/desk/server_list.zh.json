@@ -11,5 +11,6 @@
   "deskSlNoNodeTitle": "未设置节点",
   "deskSlNoNodeText": "节点列表为空。添加节点后才能核对余额和发送。",
   "deskSlNoEpicboxTitle": "未设置 Epicbox 服务器",
-  "deskSlNoEpicboxText": "Epicbox 服务器列表为空。添加服务器后才有 Epicbox 地址。"
+  "deskSlNoEpicboxText": "Epicbox 服务器列表为空。添加服务器后才有 Epicbox 地址。",
+  "deskSlMovesAll": "此电脑上的所有钱包都将使用 {server}。"
 }

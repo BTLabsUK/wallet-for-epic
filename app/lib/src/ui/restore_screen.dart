@@ -11,9 +11,12 @@ import '../help/help_content.dart' show HelpId;
 import '../bip39_words.dart';
 import '../first_run_servers_phone.dart';
 import '../l10n.dart';
+import '../network.dart' show EpicboxRelay;
 import '../phrase_problem.dart';
 import '../providers.dart';
 import '../restore_scan.dart';
+import '../server_list.dart' show ServerKind, sameChoice;
+import '../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../trust_ids.dart';
 import '../secure_screen.dart' show hidePreview, keepScreenOn;
 import '../settings.dart' show autoLockHoldProvider;
@@ -28,12 +31,14 @@ import 'kit/kit_headers.dart';
 import 'kit/kit_help_sheet.dart';
 import 'kit/kit_icons.dart';
 import 'kit/kit_progress_ring.dart';
+import 'kit/kit_row.dart';
 import 'kit/kit_tokens.dart';
 import 'first_run_screen.dart' show FirstRunScreen;
 import 'launch_screen.dart';
 import 'pin.dart';
 import 'scan_screen.dart' show offersQrScan, qrScannerProvider;
 import 'scan_start.dart';
+import 'server_list_sheet.dart' show chooseEpicboxServer;
 import 'settings_history.dart';
 import 'settings_sections.dart' show DeleteWalletDialog;
 import 'wallet_delete.dart';
@@ -51,6 +56,9 @@ String normalizePhrase(String input) =>
 
 /// The Scan QR button in the phrase field.
 const Key restoreScanKey = ValueKey('restore-scan-qr');
+
+/// The Legacy Epicbox server row, for tests.
+const Key restoreServerKey = ValueKey('restore-server');
 
 /// Restores a wallet from its recovery phrase, protects it with a PIN, then scans the chain.
 class RestoreScreen extends ConsumerStatefulWidget {
@@ -88,6 +96,10 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
   late final _scanStart = ScanStartController(dates: _datesSupported);
   String _validPhrase = '';
   BigInt? _height;
+
+  /// The Legacy Epicbox server picked for the restored wallet, or null while left alone. It is
+  /// written once the wallet is made, before it first listens.
+  String? _server;
   String? _error;
   bool _busy = false;
 
@@ -193,6 +205,36 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     });
   }
 
+  /// The server in use: the first of the settings file's list, '' when that is empty.
+  String _serverInUse(String use) => EpicboxRelay.parse(use)?.label ?? use;
+
+  /// The server to move the restored wallet to, or null when the one in use stays.
+  EpicboxRelay? _pickedRelay() {
+    final picked = _server;
+    if (widget.link || picked == null || sameChoice(ServerKind.relay, picked, ref.read(hostSettingsProvider).epicboxUse)) return null;
+    return EpicboxRelay.parse(picked);
+  }
+
+  /// [opened] with [relay], when one was picked, as its Epicbox server.
+  static WalletConfig _onRelay(WalletConfig opened, EpicboxRelay? relay) => relay == null
+      ? opened
+      : WalletConfig(
+          dataDir: opened.dataDir,
+          chain: opened.chain,
+          nodeUrl: opened.nodeUrl,
+          nodeApiSecret: opened.nodeApiSecret,
+          epicboxDomain: relay.host,
+          epicboxPort: relay.port,
+          walletId: opened.walletId,
+          offline: opened.offline,
+        );
+
+  Future<void> _pickServer() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final picked = await chooseEpicboxServer(context, selected: _server ?? _serverInUse(ref.read(hostSettingsProvider).epicboxUse));
+    if (picked != null && mounted) setState(() => _server = picked);
+  }
+
   /// Settings › Restore from a phrase, once the phrase checked out: the delete warning and the
   /// PIN, then the old wallet goes and the phrase's wallet comes with the same PIN (and
   /// biometrics when they were on). Cancel at either leaves everything as it was.
@@ -222,6 +264,11 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     if (!mounted) return;
     // Read now: the restore below has to finish even if the screen is gone by then.
     final sessions = ref.read(sessionProvider.notifier);
+    final choices = ref.read(networkChoiceProvider.notifier);
+    final configs = ref.read(walletConfigProvider.notifier);
+    final preset = (await ref.read(networkChoiceProvider.future)).preset;
+    if (!mounted) return;
+    final relay = _pickedRelay();
     _phrase.clear();
     setState(() {
       _validPhrase = phrase;
@@ -250,14 +297,20 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
       // The screen went during the delete: the phrase's wallet still comes, so the phone is
       // never left with none. Home's own scan carries the restore on.
       try {
+        final moved = _onRelay(config, relay);
         final created = await vault.create(
-          config,
+          moved,
           pin: pin,
           mnemonic: phrase,
           restoreFromHeight: startHeight,
           useBiometrics: biometrics,
+          serverPicked: relay != null,
         );
         await vault.markBackedUp(config.chain);
+        if (relay != null) {
+          await choices.save(preset, null, relay: relay);
+          configs.select(moved);
+        }
         await sessions.open(created.session);
       } catch (error) {
         logWarn('restore', 'create after the screen closed failed: ${error.runtimeType}');
@@ -277,8 +330,15 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     try {
       // On the servers first run picked: the restored wallet's address names a relay that
       // answers.
-      final config = await configAfterFirstRunServers(ref);
-      if (config == null || !mounted) return;
+      final opened = await configAfterFirstRunServers(ref);
+      if (opened == null || !mounted) return;
+      final choices = ref.read(networkChoiceProvider.notifier);
+      final configs = ref.read(walletConfigProvider.notifier);
+      final preset = (await ref.read(networkChoiceProvider.future)).preset;
+      if (!mounted) return;
+      // The server the user picked; settings.toml has it once the wallet is made.
+      final relay = _pickedRelay();
+      final config = _onRelay(opened, relay);
       // The vault never replaces a wallet, or sealed text, already on this chain.
       final vault = ref.read(vaultProvider);
       final created = await vault.create(
@@ -287,9 +347,14 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
         mnemonic: _validPhrase,
         restoreFromHeight: _height,
         useBiometrics: useBiometrics,
+        serverPicked: relay != null,
       );
       _validPhrase = '';
       final session = created.session;
+      if (relay != null) {
+        await choices.save(preset, null, relay: relay);
+        configs.select(config);
+      }
       // The user typed the phrase in, so they have it.
       await vault.markBackedUp(config.chain);
       if (useBiometrics && !created.biometrics && mounted) {
@@ -308,7 +373,11 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
       if (widget.link) return _openLinkStep();
       await _scan();
     } catch (error) {
-      if (mounted) setState(() => _error = describeError(l, error));
+      if (mounted) {
+        setState(() => _error = error is WalletError && error.kind == WalletErrorKind.phraseMismatch
+            ? l.restorePhraseOther
+            : describeError(l, error));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -486,6 +555,8 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
                 Padding(padding: const EdgeInsets.fromLTRB(Kit.gutter + 4, 8, Kit.gutter + 4, 0), child: ErrorText(_error!)),
               KitGroupLabel(l.phoneRestoreStartGroup, top: 29),
               ScanStart(controller: _scanStart, ids: ScanStartIds.restore, rowTitle: l.phoneRestoreCreated, note: l.phoneRestoreStartNote, rowMinHeight: 62),
+              // A linked device takes its servers from the other one.
+              if (!widget.link) ..._serverChoice(context),
             ],
           ),
         ),
@@ -499,6 +570,34 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
         ),
       ],
     );
+  }
+
+  /// The Legacy Epicbox server of the restored wallet: the one in use until another is picked.
+  List<Widget> _serverChoice(BuildContext context) {
+    final l = context.l10n;
+    final server = _server ?? _serverInUse(ref.watch(hostSettingsProvider.select((s) => s.epicboxUse)));
+    return [
+      const SizedBox(height: 22),
+      KitGroup(
+        children: [
+          KitRow(
+            key: restoreServerKey,
+            title: l.slRelayField,
+            subtitle: server.isEmpty ? l.deskSlNoEpicboxTitle : server,
+            subtitleLines: 2,
+            chevron: true,
+            size: KitRowSize.settings,
+            minHeight: 62,
+            onTap: _pickServer,
+            semanticsId: TrustIds.restoreServer,
+          ),
+        ],
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Kit.gutter + 4, 8, Kit.gutter + 4, 0),
+        child: Text(l.slRestoreHint, style: KitType.rowSub.copyWith(color: context.tokens.dim)),
+      ),
+    ];
   }
 
   /// The phrase box (`.field.on`): the words in the mono face, Paste and Scan as gold links at

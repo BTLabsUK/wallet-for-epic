@@ -76,7 +76,7 @@
   "deskKitMethodOff": "Wyłączony",
   "deskKitMethodEpicboxOffDetail": "Płatności na ten adres czekają na serwerze Epicbox.",
   "deskKitMethodSlow": "Wolno",
-  "deskKitMethodEpicboxDown": "{host}. Płatności czekają na serwerze Epicbox.",
+  "deskKitMethodEpicboxDown": "{host}. Portfel próbuje dalej.",
   "deskKitMethodHttpOffDetail": "Prosto z innego portfela, gdy ten jest otwarty.",
   "deskKitMethodHttpInternet": "z internetu, port {port}",
   "deskKitMethodHttpLocal": "tylko ten komputer (127.0.0.1)",

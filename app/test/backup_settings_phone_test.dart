@@ -108,6 +108,7 @@ void main() {
     final plan = await apply.plan(settings);
     expect(plan.conflicts, isEmpty);
     expect(plan.servers, isEmpty, reason: 'one wallet on a phone: nothing to ask');
+    expect(plan.epicboxMove?.server, 'box.stack.invalid:8443', reason: 'the screen names it');
     expect(plan.refused, isEmpty, reason: 'the first node is public');
     final changed = await apply.apply(plan, takeConflicts: false);
     expect(changed, plan.take.length);

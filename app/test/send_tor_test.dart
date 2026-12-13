@@ -360,7 +360,7 @@ void main() {
       // An onion needs no "Over Tor" word on the review: the Tor-ready line says it.
       expect(find.text(_l.sendTorReady), findsOneWidget);
       // No epicbox check on a Tor payment.
-      expect(find.text(_l.sendListenerDown), findsNothing);
+      expect(find.textContaining('is not answering. The wallet keeps trying.'), findsNothing);
       expect(find.textContaining('minute'), findsNothing);
 
       h.session.torSendGate = Completer<void>();
@@ -390,7 +390,7 @@ void main() {
       expect(find.textContaining('wfe7q3…abcdid.onion'), findsOneWidget);
       // Tor stays up for the session; nothing was stopped.
       expect(h.session.torStops, 0);
-      await _tap(tester, find.text(_l.commonDone));
+      await _tap(tester, find.text(_l.commonClose));
       expect(h.done, 1);
     });
 
@@ -441,7 +441,7 @@ void main() {
       expect(h.session.torSends.last.txId, isNotNull);
       expect(h.session.transactionsValue, hasLength(1));
       expect(find.byType(KitSteps), findsOneWidget);
-      expect(find.text(_l.commonDone), findsOneWidget);
+      expect(find.text(_l.commonClose), findsOneWidget);
     });
 
     testWidgets('their wallet not reached: Cancel payment frees the coins', (

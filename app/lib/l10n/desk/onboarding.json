@@ -723,7 +723,7 @@
   },
   "deskOnbImportRelayKeep": "Keep {old}",
   "@deskOnbImportRelayKeep": {
-    "description": "First option (preselected): keep the old server for this wallet.",
+    "description": "First option at Import › Done (preselected, the only wallet here): keep the old server. Also the button of the question deskSlMovesAll that keeps the server in use.",
     "placeholders": {
       "old": {
         "type": "String"
@@ -736,14 +736,14 @@
   },
   "deskOnbImportRelayApp": "Use {current}",
   "@deskOnbImportRelayApp": {
-    "description": "Second option: the app's Epicbox server; {current} is its host.",
+    "description": "Second option at Import › Done: the app's Epicbox server; {current} is its host. Also the button of the question deskSlMovesAll that moves all wallets to {current}.",
     "placeholders": {
       "current": {
         "type": "String"
       }
     }
   },
-  "deskOnbImportRelayAppHint": "New address: payments to the old one do not arrive.",
+  "deskOnbImportRelayAppHint": "The wallet gets a new address.",
   "@deskOnbImportRelayAppHint": {
     "description": "Hint under Use the app's server."
   },

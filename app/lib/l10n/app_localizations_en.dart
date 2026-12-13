@@ -1497,9 +1497,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statusEpicboxOnline => 'Epicbox connected';
 
   @override
-  String get statusEpicmailOnline => 'Epicmail connected';
-
-  @override
   String get relayNameEpicmail => 'Epicmail';
 
   @override
@@ -1513,12 +1510,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String epicboxBlockedBody(String host) {
-    return 'This network blocks $host. A network filter may be the cause. Try another Epicbox server or a private DNS.';
+    return 'This network blocks $host.';
   }
 
   @override
-  String epicboxSwitchTo(String host) {
-    return 'Switch to $host';
+  String epicboxDownBody(String host) {
+    return '$host is not answering. The wallet keeps trying.';
   }
 
   @override
@@ -1538,10 +1535,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String statusRelay(Object relay) {
     return 'Server: $relay';
   }
-
-  @override
-  String get homeEpicboxOffline =>
-      'This wallet is not connected to its Epicbox server and keeps trying.';
 
   @override
   String get homeEpicboxConnecting => 'Connecting to Epicbox…';
@@ -1616,9 +1609,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get invoiceDecline => 'Decline';
-
-  @override
-  String get invoicePinReason => 'Enter the PIN to pay this invoice.';
 
   @override
   String get invoiceDeclineTitle => 'Decline this invoice?';
@@ -1832,17 +1822,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get receiveQrLabel => 'QR code of this wallet’s address';
 
   @override
-  String get receiveAddressLabel => 'Epicbox address';
+  String get receiveAddressLabel => 'Legacy Epicbox address';
 
   @override
   String get receiveEpic1Label => 'epic1 address';
 
   @override
   String get receiveEpic1QrLabel => 'QR code of the epic1 address';
-
-  @override
-  String get receiveEpicboxOfflineBody =>
-      'Payments wait on the Epicbox server and arrive when the wallet connects again.';
 
   @override
   String get receiveShareCardHeadline => 'Pay me in Epic Cash';
@@ -2193,7 +2179,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupCopyWarning =>
-      'Anyone who sees the words, or a photo of them, can take the coins.';
+      'These words open your wallet. Keep them private.';
 
   @override
   String get backupConsentTitle => 'Before you see the phrase';
@@ -2216,8 +2202,7 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Write these $count words on paper, in order. They are the only way to restore this wallet.',
+      other: 'Write these $count words on paper, in order.',
     );
     return '$_temp0';
   }
@@ -2232,7 +2217,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupCopyBody =>
-      'Anyone with these words can take the coins. Store the copy somewhere safe.';
+      'These words open your wallet. Keep the copy in a private place.';
 
   @override
   String get backupCopied => 'Copied. The clipboard is cleared in 60 seconds.';
@@ -2361,10 +2346,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get launchTryAgain => 'Try again';
-
-  @override
-  String get unlockStranded =>
-      'This wallet could not be read. Nothing was deleted. Restart the device and try again. If it still fails, remove the wallet with “Forgot PIN?” and restore it from its recovery phrase.';
 
   @override
   String get sendAmountNegative => 'The amount cannot be negative.';
@@ -3005,7 +2986,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDeleteBody =>
-      'This removes the wallet, its history and its PIN from this device. Only the recovery phrase can bring the coins back. Without it, they are lost for good.';
+      'This removes the wallet, its history and its PIN from this device. Its recovery phrase restores it.';
 
   @override
   String get settingsDeleteHavePhrase => 'The recovery phrase is written down';
@@ -3415,9 +3396,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sendListenerDown => 'Not connected yet. You can still send.';
-
-  @override
   String get sendPayWithFile => 'Pay with a file instead';
 
   @override
@@ -3792,7 +3770,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourPhoneWalletText =>
-      'The balance, with Send and Receive. The status at the top right shows the connection: tap it for the node, the mailbox and Tor. The latest payments are below.';
+      'The balance, with Send and Receive. The status at the top right shows the connection: tap it for the node, the mailboxes and Tor. The latest payments are below.';
 
   @override
   String get tourPhoneSendTitle => 'Send';
@@ -3862,11 +3840,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txStatusSent => 'Sent';
-
-  @override
-  String sendPinReason(String amount) {
-    return 'Enter the PIN to send $amount.';
-  }
 
   @override
   String sendFilePinReason(String amount) {
@@ -4305,6 +4278,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get netStatusEpicbox => 'Epicbox';
 
   @override
+  String get netStatusLegacyEpicbox => 'Legacy Epicbox';
+
+  @override
   String get netStatusTor => 'Tor';
 
   @override
@@ -4382,7 +4358,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverNodeTitle => 'Node';
 
   @override
-  String get serverEpicboxTitle => 'Epicbox';
+  String get serverEpicboxTitle => 'Legacy Epicbox servers';
 
   @override
   String serverTestFailed(String error) {
@@ -6117,7 +6093,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The address could not be read. Open Receive again in a moment.';
 
   @override
-  String get deskRecvEpicboxAddress => 'Epicbox address';
+  String get deskRecvEpicboxAddress => 'Legacy Epicbox address';
 
   @override
   String get deskRecvCopyEpicbox => 'Copy Epicbox address';
@@ -6489,7 +6465,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSendTorStartingText => 'Sending waits for Tor.';
 
   @override
-  String get deskSendEpicboxOff => 'Epicbox not connected';
+  String get deskSendEpicboxOff => 'Epicbox is off';
 
   @override
   String deskSendEpicboxOffTab(String method) {
@@ -6724,20 +6700,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String deskSendEpicboxSwitched(String domain) {
     return 'Switched to $domain';
-  }
-
-  @override
-  String get deskSendEpicboxNotSwitched => 'Not switched';
-
-  @override
-  String get deskSendEpicboxDownTitle => 'Epicbox server not answering';
-
-  @override
-  String get deskSendEpicboxDownWait => 'Payments wait until it is back.';
-
-  @override
-  String deskSendEpicboxSwitchTo(String domain) {
-    return 'Switch to $domain?';
   }
 
   @override
@@ -7762,8 +7724,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deskOvEmptyHint =>
-      'Share the Epicbox address to receive the first EPIC.';
+  String get deskOvEmptyHint => 'Share the address to receive the first EPIC.';
 
   @override
   String get deskOvFiatNote => '  whole balance';
@@ -8868,9 +8829,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskRailWaitsForTor => 'Waits until Tor is connected.';
 
   @override
-  String get deskRailPaymentsWait => 'Payments wait on the Epicbox server.';
-
-  @override
   String deskRailOpenEpicbox(String name) {
     return 'Open $name';
   }
@@ -9431,7 +9389,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskKitMethodEpicboxDown(String host) {
-    return '$host. Payments wait on the Epicbox server.';
+    return '$host. The wallet keeps trying.';
   }
 
   @override
@@ -10905,11 +10863,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'The Epicbox server holds payments until the wallet opens.';
 
   @override
-  String get deskSetRecvEpicboxServer => 'Epicbox server';
+  String get deskSetRecvEpicboxServer => 'Legacy Epicbox server';
 
   @override
   String get deskSetRecvEpicboxServerHint =>
-      'Which server holds payments for this address. Both wallets can use different servers.';
+      'The server in use is part of your Legacy Epicbox address. Only you change it.';
 
   @override
   String get deskSetRecvSwitchingServer => 'Switching the Epicbox server…';
@@ -11300,7 +11258,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The Epicbox server holds payments until the wallet opens.';
 
   @override
-  String get deskSetupEpicboxServer => 'Epicbox server';
+  String get deskSetupEpicboxServer => 'Legacy Epicbox server';
 
   @override
   String deskSetupSaveStartsFallback(String node) {
@@ -11851,11 +11809,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String sendRelayUnknown(String relay) {
-    return '$relay is not a known Epicbox server. Check the address before sending.';
-  }
-
-  @override
   String relayNoAnswer(String relay) {
     return '$relay did not answer.';
   }
@@ -11873,14 +11826,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String deskErrRelayNoAnswer(String relay) {
     return '$relay did not answer.';
-  }
-
-  @override
-  String get deskSendRelayUnknownTitle => 'Unknown Epicbox server';
-
-  @override
-  String deskSendRelayUnknownText(String relay) {
-    return '$relay is not a known Epicbox server. Check the address; sending is still allowed.';
   }
 
   @override
@@ -12145,7 +12090,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slNodeField => 'Node address';
 
   @override
-  String get slRelayField => 'Epicbox server';
+  String get slRelayField => 'Legacy Epicbox server';
+
+  @override
+  String get slRestoreHint =>
+      'Pick the server your old address ends with to keep that address.';
+
+  @override
+  String backupServerLine(String server) {
+    return 'Legacy Epicbox server: $server';
+  }
+
+  @override
+  String get backupServerTitle => 'Settings from this file';
 
   @override
   String get slFieldHint => 'Paste or type to filter or add';
@@ -12156,7 +12113,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get slSwitchBody => 'Switching gives you a new Epicbox address.';
+  String get slSwitchBody => 'Switching changes the Legacy Epicbox address.';
 
   @override
   String get slSwitch => 'Switch';
@@ -12211,7 +12168,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get slInUseSwitchFirst => 'In use. Switch first.';
 
   @override
-  String get slRelayWarning => 'Switching gives you a new Epicbox address.';
+  String get slRelayWarning => 'Switching changes the Legacy Epicbox address.';
 
   @override
   String get slNotAnAddress => 'Not a server address. Use host or host:port.';
@@ -13209,17 +13166,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String relayMoveTitle(String name) {
-    return '$name moved to a new Epicbox server';
+    return '$name moved to a new mailbox';
   }
 
   @override
   String relayMoveBody(String name, String relay) {
     return '$name asks for payments to go through $relay from now on. Refusing changes nothing, and $name is not told.';
-  }
-
-  @override
-  String relayMoveAddsServer(String relay) {
-    return 'Accept also adds $relay to the Epicbox server list.';
   }
 
   @override
@@ -13250,7 +13202,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String contactRelayDownTitle(String name) {
-    return '$name’s Epicbox server is not answering';
+    return '$name’s mailbox is not answering';
   }
 
   @override
@@ -14194,7 +14146,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String txStepSentMailbox(String name) {
-    return 'Sent through $name’s Epicbox server';
+    return 'Sent through $name’s mailbox';
   }
 
   @override
@@ -14204,7 +14156,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String txStepCollecting(String name) {
-    return 'Checking $name’s Epicbox server';
+    return 'Checking $name’s mailbox';
   }
 
   @override
@@ -14339,8 +14291,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deskOnbImportRelayAppHint =>
-      'New address: payments to the old one do not arrive.';
+  String get deskOnbImportRelayAppHint => 'The wallet gets a new address.';
 
   @override
   String get deskOnbImportUnlockOld => 'Unlock with the old password.';
@@ -14668,16 +14619,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskEpicboxBlockedWord => 'Blocked';
-
-  @override
-  String deskEpicboxBlockedShort(String host) {
-    return 'This network blocks $host. Try another server or a private DNS.';
-  }
-
-  @override
-  String deskEpicboxBlockedSwitch(String host) {
-    return 'Switch to $host';
-  }
 
   @override
   String get deskSlotHelp => 'Help';
@@ -15157,7 +15098,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourPhoneWalletTextNoTor =>
-      'The balance, with Send and Receive. The status at the top right shows the connection: tap it for the node and the mailbox. The latest payments are below.';
+      'The balance, with Send and Receive. The status at the top right shows the connection: tap it for the node and the mailboxes. The latest payments are below.';
 
   @override
   String deskNoTorSetTxDirectHint(String port) {
@@ -15812,11 +15753,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contactPaymentsAll => 'All payments';
 
   @override
-  String receiveEpicboxNotConnected(String server) {
-    return 'Not connected · $server';
-  }
-
-  @override
   String restoreWordsAllOk(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -15963,11 +15899,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String settingsFileConflict(String file, String key) {
     return '$file was edited at the same time; its value for $key is kept.';
-  }
-
-  @override
-  String settingsFileBrokenSaved(String file, String backup) {
-    return '$file had errors. It was saved as $backup and written again.';
   }
 
   @override
@@ -16182,7 +16113,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get netMarkLineNodeOnly =>
-      'Only the node in use. Epicbox, Link, updates and price are off.';
+      'Only the node in use. Mailboxes, Epicbox, Link, updates and price are off.';
 
   @override
   String get netMarkLineKillSwitch =>
@@ -16224,12 +16155,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String receiveEpicboxOffMode(String mode) {
-    return 'Epicbox is off in $mode.';
+    return 'Mailboxes and Epicbox are off in $mode.';
   }
 
   @override
   String receiveEpicboxOffModeBody(String mode) {
-    return 'Payments to this address wait on the Epicbox server and arrive when you leave $mode.';
+    return 'Payments to this address wait on the server and arrive when you leave $mode.';
   }
 
   @override
@@ -16435,7 +16366,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorPinKeyLost =>
-      'The PIN can no longer open this wallet. Tap Forgot PIN and restore it from the recovery phrase, plus the passphrase if one was set. The coins stay on the chain.';
+      'This wallet now opens with its recovery phrase. Tap Forgot PIN and restore it, with the passphrase if one was set.';
 
   @override
   String get errorKeystoreRefused =>
@@ -16586,10 +16517,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passphraseUsePassphraseInstead => 'Use passphrase instead';
 
   @override
-  String get invoicePassphraseReason =>
-      'Enter the passphrase to pay this invoice.';
-
-  @override
   String get restoreReplacePassphraseReason =>
       'Enter the passphrase to replace this wallet. The restored wallet keeps the same passphrase.';
 
@@ -16609,11 +16536,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsDeletePassphraseReason =>
       'Enter the passphrase to delete this wallet.';
-
-  @override
-  String sendPassphraseReason(String amount) {
-    return 'Enter the passphrase to send $amount.';
-  }
 
   @override
   String sendFilePassphraseReason(String amount) {
@@ -16748,21 +16670,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get payOpen => 'Open';
 
   @override
-  String get payNewToday => 'New today';
-
-  @override
-  String get payNewAddress => 'New address';
-
-  @override
-  String payServerLine(String name) {
-    return 'Epicbox server: $name.';
-  }
-
-  @override
-  String get payOldAddressLine =>
-      'Anyone with the old address needs the new one.';
-
-  @override
   String get payStarted => 'Started';
 
   @override
@@ -16787,35 +16694,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statusBoxNotReachable => 'Not reachable · keeps trying';
-
-  @override
-  String statusOfferReady(String name) {
-    return '$name is ready';
-  }
-
-  @override
-  String statusOfferBody(String name) {
-    return 'Switching gives this wallet a new address on $name. Anyone with the old address needs the new one.';
-  }
-
-  @override
-  String statusSwitchTo(String name) {
-    return 'Switch to $name';
-  }
-
-  @override
-  String get statusKeepWaiting => 'Keep waiting';
-
-  @override
-  String get statusRelayDownTitle => 'The Epicbox server is not reachable.';
-
-  @override
-  String statusRelayDownShort(String name) {
-    return '$name can take over; this wallet’s address changes with it.';
-  }
-
-  @override
-  String get statusSwitch => 'Switch';
 
   @override
   String statusSwitchedNotice(String name) {
@@ -16890,9 +16768,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deskStatusRecheckHint =>
       'If an amount looks wrong, the wallet reads the chain again.';
-
-  @override
-  String get statusSwitchServer => 'Switch server';
 
   @override
   String get deskLastSessionFroze =>
@@ -17349,7 +17224,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPairRouteP2 =>
-      'Paired payments still run over Epicbox. Pairing suggests an Epicbox server; the wallet accepts it only if it is already in the server list, and asks otherwise. To the server, a paired payment is an encrypted message like any other.';
+      'Paired payments go through mailboxes. Pairing suggests a server; the wallet accepts it only if it is already in the server list, and asks otherwise. To the server, a paired payment is an encrypted message like any other.';
 
   @override
   String helpPairRouteP3(String paired) {
@@ -17737,7 +17612,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetRowEpicboxHint =>
-      'Pay and get paid through an Epicbox server. Most payments go this way. All wallets.';
+      'Pay and get paid with legacy Epicbox addresses, through an Epicbox server.';
 
   @override
   String get deskSetSynEpicbox =>
@@ -18520,15 +18395,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get netModesDescStandard =>
-      'Connects directly to the node, Epicbox and the services you use. With Tor on, payments go through Tor.';
+      'Connects directly to the node, mailboxes, Epicbox and the services you use. With Tor on, payments go through Tor.';
 
   @override
   String get netModesDescNodeOnly =>
-      'Only the node in use connects, over Tor while Tor is on. Epicbox, Link, linked devices, price and update checks are off.';
+      'Only the node in use connects, over Tor while Tor is on. Mailboxes, Epicbox, Link, linked devices, price and update checks are off.';
 
   @override
   String get netModesDescNodeOnlyNoTor =>
-      'Only the node in use connects. Epicbox, Link, linked devices, price and update checks are off.';
+      'Only the node in use connects. Mailboxes, Epicbox, Link, linked devices, price and update checks are off.';
 
   @override
   String get netModesDescKillSwitch =>
@@ -19449,7 +19324,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneSettingsNoMatch => 'Nothing found';
 
   @override
-  String get phoneSettingsPhraseLine => 'The only way to get this wallet back';
+  String get phoneSettingsPhraseLine => 'Opens this wallet on any device';
 
   @override
   String get phoneSettingsBackedUp => 'Backed up';
@@ -19517,7 +19392,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneSettingsSecurityHelp2 =>
-      'The recovery phrase is the only way to get the wallet back on another device.';
+      'The recovery phrase opens the wallet on another device.';
 
   @override
   String get phoneSettingsSecurityHelp3 =>
@@ -19547,7 +19422,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneSettingsPaymentsHelp2 =>
-      'Epicbox needs both devices online. In person and With a file work without a server.';
+      'The Epicbox server holds a payment until the recipient’s wallet comes online. In person and With a file work without a server.';
 
   @override
   String get phoneSettingsPaymentsHelp3 =>
@@ -20036,10 +19911,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneUnlockResetBody =>
-      'The PIN cannot be recovered. You can delete this wallet from this device and restore it from its recovery phrase. Without the phrase, its coins are lost for good.';
-
-  @override
-  String get phoneWelcomeBody => 'No sign-up. The keys stay on this device.';
+      'Delete this wallet from this device, then restore it from its recovery phrase.';
 
   @override
   String get phoneWelcomeTorLine => 'Connect through Tor from the first second';
@@ -20053,7 +19925,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneStartPinHelpLost =>
-      'The PIN cannot be recovered. Keep the recovery phrase safe: with it you can restore the wallet and choose a new PIN.';
+      'With the recovery phrase you can restore the wallet and choose a new PIN.';
 
   @override
   String get phoneRestoreHelpTitle => 'Restoring a wallet';
@@ -20535,9 +20407,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneTourOffer => 'Want a quick tour of the wallet?';
 
   @override
-  String get phoneTourOfferShow => 'Start tour';
-
-  @override
   String get phoneQrDoneScanned => 'The recipient scanned this code';
 
   @override
@@ -20591,14 +20460,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneSettingsModeNormalLine =>
-      'Connects directly to the node, Epicbox and other services';
+      'Connects directly to the node, mailboxes, Epicbox and other services';
 
   @override
   String get phoneSettingsModeTorLine => 'Everything goes through Tor. Slower.';
 
   @override
   String get phoneSettingsModeNodeLine =>
-      'Only the node connects. Epicbox, links and price checks are off.';
+      'Only the node connects. Mailboxes, Epicbox, links and price checks are off.';
 
   @override
   String get phoneSettingsModeKillLine =>
@@ -20653,11 +20522,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneSendRouteEpicbox => 'Epicbox address';
-
-  @override
-  String phoneSendPinReason(String amount, String name) {
-    return 'To send $amount to $name';
-  }
 
   @override
   String get phoneSendNoteLabel => 'Note';
@@ -20913,13 +20777,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String phonePairSeenAsEmptyShows(String label) {
     return 'Left empty, the contact sees $label.';
   }
-
-  @override
-  String get phoneBackupReminderText =>
-      'The recovery phrase is not backed up. Without it, a lost device means a lost wallet.';
-
-  @override
-  String get phoneBackupReminderAction => 'Back up now';
 
   @override
   String get phoneBalanceAvailableNow => 'Available now';
@@ -21382,7 +21239,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskMbHelp2 =>
-      'The wallet reads every mailbox in the list. Two wallets need one mailbox in common to reach each other.';
+      'The wallet picks from this list by itself. Two wallets need one mailbox in common to reach each other.';
 
   @override
   String get deskMbHelp3 =>
@@ -21464,8 +21321,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String deskMbCount(int n, int limit) {
-    return '$n of $limit mailboxes';
+  String deskMbCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n mailboxes',
+      one: '1 mailbox',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -21738,11 +21601,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneSettingsPayOffBody =>
-      'Anyone holding this device while the wallet is unlocked can send your EPIC. Unlocking still asks for the PIN.';
+      'Payments go out without the PIN. Unlocking still asks for it.';
 
   @override
   String get phoneSettingsPayOffBodyPassphrase =>
-      'Anyone holding this device while the wallet is unlocked can send your EPIC. Unlocking still asks for the passphrase.';
+      'Payments go out without the passphrase. Unlocking still asks for it.';
 
   @override
   String get phoneSettingsPayOffKeep => 'Keep asking';
@@ -21845,11 +21708,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneLinkSetupPinNote => 'It unlocks this wallet on this device.';
 
   @override
-  String get sendWaitNotificationTitle => 'Waiting for payment answer';
+  String get sendWaitNotificationTitle => 'Finishing a payment';
 
   @override
   String get sendWaitNotificationText =>
-      'Your payment finishes when the recipient\'s wallet answers.';
+      'Waiting for the recipient\'s wallet to answer.';
 
   @override
   String get sendWaitNotificationChannel => 'Waiting for payments';
@@ -22093,4 +21956,284 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deskCoCoinsBackAtExpiry =>
       'If you do not recover them, the coins come back to the balance when the payment expires.';
+
+  @override
+  String get firstPaymentReceived => 'Payment received';
+
+  @override
+  String get paymentSent => 'Payment sent';
+
+  @override
+  String paymentAmountTo(String amount, String name) {
+    return '$amount to $name';
+  }
+
+  @override
+  String get paymentApproveTitle => 'Approve payment';
+
+  @override
+  String get settingsPaymentAnimations => 'Payment animations';
+
+  @override
+  String get settingsPaymentSound => 'Sound';
+
+  @override
+  String get settingsPaymentHaptics => 'Haptics';
+
+  @override
+  String get screenLockTitle => 'Confirm it’s you';
+
+  @override
+  String get screenLockFailed => 'The screen lock did not answer. Try again.';
+
+  @override
+  String get screenLockShowPhrase => 'Show the recovery phrase';
+
+  @override
+  String get screenLockDelete => 'Delete this wallet';
+
+  @override
+  String get setPinTitle => 'Set a PIN';
+
+  @override
+  String get setPinNewTitle => 'New PIN';
+
+  @override
+  String get setPinHint =>
+      'Six digits to open your wallet and approve payments on this phone.';
+
+  @override
+  String get setPinBiometrics => 'Use biometrics next time';
+
+  @override
+  String setPinBiometricsNamed(String name) {
+    return 'Use $name next time';
+  }
+
+  @override
+  String get unlockRestoreTitle => 'Restore this wallet';
+
+  @override
+  String get unlockRestoreBody =>
+      'Enter the recovery phrase to open it on this phone.';
+
+  @override
+  String get restorePhraseOther =>
+      'These words are from another wallet. Enter the recovery phrase of the wallet on this phone.';
+
+  @override
+  String get welcomeName => 'Epic Wallet';
+
+  @override
+  String get welcomeLine => 'Private digital cash.';
+
+  @override
+  String get welcomeCreate => 'Create my wallet';
+
+  @override
+  String get welcomeCreating => 'Creating your wallet';
+
+  @override
+  String get firstReceiveTitle => 'Your wallet is ready';
+
+  @override
+  String get firstReceiveBody => 'Let’s receive your first payment.';
+
+  @override
+  String get firstReceiveHint => 'Ask the sender to scan this code.';
+
+  @override
+  String get firstReceiveWaiting => 'Waiting for the payment';
+
+  @override
+  String get firstReceiveComing => 'Payment coming in';
+
+  @override
+  String get firstReceiveGo => 'Go to wallet';
+
+  @override
+  String homeReceivedConfirming(String count, String target) {
+    return 'Received. Confirming $count of $target.';
+  }
+
+  @override
+  String get setupTitle => 'Finish setting up';
+
+  @override
+  String setupProgress(String done, String total) {
+    return 'Finish setting up, $done of $total';
+  }
+
+  @override
+  String get setupPhrase => 'Save your recovery phrase';
+
+  @override
+  String get setupPhraseLine => '24 words that open your wallet on any phone.';
+
+  @override
+  String get deskMbNotEpicmail => 'This server does not run Epicmail.';
+
+  @override
+  String get deskMbNoMatch => 'No mailbox matches.';
+
+  @override
+  String deskSlMovesAll(String server) {
+    return 'All wallets on this computer will use $server.';
+  }
+
+  @override
+  String get deskSignInTitle => 'Sign in to this site?';
+
+  @override
+  String get deskSignInAsks => 'Asks to sign in';
+
+  @override
+  String deskSignInSameAccount(String primary) {
+    return 'Same account as $primary';
+  }
+
+  @override
+  String get deskSignInLead =>
+      'The site receives the site key below. It does not see the balance or any payment.';
+
+  @override
+  String get deskSignInSiteKey => 'Site key';
+
+  @override
+  String get deskSignInKeyThisSite => 'Made for this site only';
+
+  @override
+  String deskSignInKeyFor(String primary) {
+    return 'Made for $primary';
+  }
+
+  @override
+  String deskSignInFromQr(String site) {
+    return 'Check that the site open in the browser is $site.';
+  }
+
+  @override
+  String get deskSignInLocalDev => 'Local test site';
+
+  @override
+  String get deskSignInChecking => 'Checking the request…';
+
+  @override
+  String get deskSignInAction => 'Sign in';
+
+  @override
+  String get deskSignInSending => 'Signing in…';
+
+  @override
+  String get deskSignInTryAgain => 'Try again';
+
+  @override
+  String get deskSignInDone => 'Signed in';
+
+  @override
+  String deskSignInDoneAt(String site) {
+    return 'Signed in to $site';
+  }
+
+  @override
+  String get deskSignInBrowserFailed =>
+      'The browser did not open. Start again on the site.';
+
+  @override
+  String get deskSignInUnavailable =>
+      'Sign-in is not available in this wallet.';
+
+  @override
+  String get deskSignInErrBadLink => 'This sign-in link is not valid.';
+
+  @override
+  String get deskSignInErrExpired =>
+      'This sign-in request has expired. Start again on the site.';
+
+  @override
+  String get deskSignInErrWrongNetwork =>
+      'This sign-in request is for another network.';
+
+  @override
+  String deskSignInErrNotRelated(String site, String primary) {
+    return '$site is not linked to $primary. Nothing was sent.';
+  }
+
+  @override
+  String get deskSignInErrNotRelatedPlain =>
+      'The site is not linked to the account it asks for. Nothing was sent.';
+
+  @override
+  String deskSignInErrRelatedDown(String site, String primary) {
+    return '$site could not be checked with $primary. Try again.';
+  }
+
+  @override
+  String get deskSignInErrRelatedDownPlain =>
+      'The site could not be checked. Try again.';
+
+  @override
+  String get deskSignInErrRefused =>
+      'The site did not accept the sign-in. Start again on the site.';
+
+  @override
+  String get deskSignInErrUnreachable =>
+      'The site did not answer. Check the connection and try again.';
+
+  @override
+  String get deskSignInSites => 'Sites';
+
+  @override
+  String get deskSignInSitesLead => 'Sites this wallet has signed in to.';
+
+  @override
+  String get deskSignInSitesEmpty =>
+      'No sites yet. A site shows here after the first sign-in.';
+
+  @override
+  String get deskSignInSignedToday => 'Signed in today';
+
+  @override
+  String deskSignInSignedOn(String date) {
+    return 'Signed in on $date';
+  }
+
+  @override
+  String get deskSignInFirst => 'First sign-in';
+
+  @override
+  String get deskSignInLast => 'Last sign-in';
+
+  @override
+  String get deskSignInRemove => 'Remove site';
+
+  @override
+  String get deskSignInRemoveShort => 'Remove';
+
+  @override
+  String get deskSignInRemoveNote =>
+      'Removing a site takes it off this list only. The site keeps its own record and asks again at the next sign-in.';
+
+  @override
+  String get deskSignInRemoved => 'Removed';
+
+  @override
+  String deskSignInRemovedSite(String site) {
+    return 'Removed $site';
+  }
+
+  @override
+  String get deskSignInSitesHelpKey =>
+      'Each site gets its own site key. Two sites cannot tell from their keys that they belong to the same wallet.';
+
+  @override
+  String get deskSignInSitesView => 'View';
+
+  @override
+  String get deskSignInSitesSynonyms =>
+      'sign in, login, log in, website, site key';
+
+  @override
+  String get deskSignInBrowserOff =>
+      'This site takes the sign-in through the browser. The browser is off in this network mode.';
 }

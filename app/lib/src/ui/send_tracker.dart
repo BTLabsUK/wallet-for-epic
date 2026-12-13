@@ -57,9 +57,12 @@ const int sendPulseBreaths = 5;
 /// Steps with round markers joined by a rail: done filled, current a ring with a slow pulse
 /// (still under reduced motion), later hollow. The current step's label is a live region.
 class RoundSteps extends StatelessWidget {
-  const RoundSteps({super.key, required this.steps});
+  const RoundSteps({super.key, required this.steps, this.current});
 
   final List<TimelineStep> steps;
+
+  /// The current step's marker in place of the ring, 24 square (a sent payment's hexagon).
+  final Widget? current;
 
   @override
   Widget build(BuildContext context) {
@@ -78,7 +81,10 @@ class RoundSteps extends StatelessWidget {
                   width: 28,
                   child: Column(
                     children: [
-                      _RoundMark(state: step.state),
+                      if (current case final mark? when step.state == TimelineState.current)
+                        SizedBox.square(dimension: 28, child: Center(child: mark))
+                      else
+                        _RoundMark(state: step.state),
                       if (i < steps.length - 1)
                         Expanded(
                           child: Container(

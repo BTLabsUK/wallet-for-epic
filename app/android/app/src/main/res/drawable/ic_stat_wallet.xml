@@ -1,19 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The status-bar icon of the "Waiting for payment answer" notification (SendWaitService.kt):
-     the mark of ic_launcher_monochrome.xml, cropped to its shape. -->
+<!-- The small icon of every Android notification (HoldService.kt, and the push build's
+     AppPushService.kt): the launcher mark redrawn for 24 dp, with fewer and thicker bars so
+     it stays readable in the status bar. Android tints it; only the alpha counts. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="40"
     android:viewportHeight="40">
-    <group android:translateX="-34" android:translateY="-34.6">
-        <path android:fillColor="#FFFFFFFF" android:pathData="M46.833,42.907L54.001,38.768L61.17,42.907L61.17,46.334L54.001,42.195L46.833,46.334z" />
-        <path android:fillColor="#FFFFFFFF" android:pathData="M38.893,42.424L46.261,46.678L47.819,51.004L40.451,46.75z" />
-        <path android:fillColor="#FFFFFFFF" android:pathData="M69.109,42.424L61.741,46.678L60.183,51.004L67.552,46.75z" />
-        <path android:fillColor="#FFFFFFFF" android:pathData="M48.261,51.506L54.001,54.82L59.742,51.506L58.184,55.832L54.001,58.247L49.818,55.832z" />
-        <path android:fillColor="#FFFFFFFF" android:pathData="M35.694,48.821L43.748,53.471L45.306,57.798L37.252,53.147z" />
-        <path android:fillColor="#FFFFFFFF" android:pathData="M72.308,48.821L64.254,53.471L62.697,57.798L70.75,53.147z" />
-        <path android:fillColor="#FFFFFFFF" android:pathData="M45.348,58.246L49.803,60.818L54.001,58.394L58.2,60.818L62.655,58.246L61.097,62.572L58.2,64.245L54.001,61.822L49.803,64.245L46.905,62.572z" />
-        <path android:fillColor="#FFFFFFFF" android:pathData="M49.974,64.7L54.001,67.025L58.028,64.7L56.47,69.027L54.001,70.452L51.532,69.027z" />
-    </group>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M12.600,7.673L20.000,3.400L27.400,7.673L27.400,11.673L20.000,7.400L12.600,11.673z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M4.600,6.900L11.700,11.000L13.500,16.000L6.400,11.900z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M35.400,6.900L28.300,11.000L26.500,16.000L33.600,11.900z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M1.200,13.900L9.200,18.520L11.000,23.500L3.000,18.880z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M38.800,13.900L30.800,18.520L29.000,23.500L37.000,18.880z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M13.600,17.300L20.000,21.000L26.400,17.300L24.600,22.300L20.000,24.960L15.400,22.300z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M11.600,25.200L20.000,30.050L28.400,25.200L26.400,30.750L20.000,34.450L13.600,30.750z" />
 </vector>

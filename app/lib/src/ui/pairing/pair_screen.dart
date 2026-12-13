@@ -40,6 +40,7 @@ import 'pair_flow.dart';
 import 'pairing_clip_offer.dart';
 import 'pairing_notices.dart' show pairingWordsOnScreen;
 import 'pairing_parts.dart';
+import '../pay_arrival.dart' show HoldsArrivals;
 
 /// Keys for tests.
 const Key pairShareKey = ValueKey('pair-share');
@@ -71,7 +72,7 @@ class PairScreen extends ConsumerStatefulWidget {
   ConsumerState<PairScreen> createState() => _PairScreenState();
 }
 
-class _PairScreenState extends ConsumerState<PairScreen> {
+class _PairScreenState extends ConsumerState<PairScreen> with HoldsArrivals<PairScreen> {
   PairingRecord? _code;
   String? _error;
   bool _busy = false;

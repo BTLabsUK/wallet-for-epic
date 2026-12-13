@@ -13,6 +13,7 @@ import 'package:epic_wallet/src/desktop/screens/onboarding/reset_password_screen
 import 'package:epic_wallet/src/desktop/screens/settings/dialogs.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/secret_store_api.dart';
+import 'package:epic_wallet/src/settings_file/host_settings.dart' show hostSettings;
 import 'package:epic_wallet/src/wallet_registry.dart' show WalletRegistry;
 import 'package:epic_wallet/src/wallet_service.dart' as core;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
@@ -150,7 +151,12 @@ void main() {
 
     test('a failed restore of the first wallet takes back what the core wrote, and its note', () async {
       service.failCreate = true;
-      await expectLater(wallet.restoreWallet(password: _password, phrase: _other.split(' ')), throwsA(isA<DeskError>()));
+      final settings = hostSettings;
+      await expectLater(
+        wallet.restoreWallet(password: _password, phrase: _other.split(' '), epicbox: 'box.stack.invalid'),
+        throwsA(isA<DeskError>()),
+      );
+      expect(hostSettings, same(settings), reason: 'the picked server is written once the wallet is made');
       expect(service.deletedWallets, ['${support.path}/wallets/mainnet']);
       expect(await secrets.read('desk.wallet.mainnet'), isNull);
       expect(await wallet.wallets(), isEmpty);

@@ -144,7 +144,7 @@
   "deskOnbImportRelayKeep": "ใช้ {old} ต่อไป",
   "deskOnbImportRelayKeepHint": "ที่อยู่เดิม เซิร์ฟเวอร์จะถูกเพิ่มในรายการ Epicbox",
   "deskOnbImportRelayApp": "ใช้ {current}",
-  "deskOnbImportRelayAppHint": "ที่อยู่ใหม่: การชำระเงินที่ส่งไปที่อยู่เดิมจะมาไม่ถึง",
+  "deskOnbImportRelayAppHint": "กระเป๋าเงินจะได้ที่อยู่ใหม่",
   "deskOnbImportUnlockOld": "ปลดล็อกด้วยรหัสผ่านเดิม",
   "deskOnbImportUnlockNew": "ปลดล็อกด้วยรหัสผ่านใหม่ที่ตั้งไว้ที่นี่",
   "deskOnbWelcomeOtherApps": "มาจาก Stack Wallet หรือ Epic Pay: กู้คืนด้วยวลีกู้คืน",

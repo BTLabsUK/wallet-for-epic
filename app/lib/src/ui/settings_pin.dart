@@ -15,6 +15,7 @@ import 'common.dart';
 import 'info_hint.dart';
 import 'pin.dart';
 import 'theme/brand.dart';
+import 'pay_arrival.dart' show HoldsArrivals;
 
 /// Asks for the current PIN, then a new one twice. Pops true when the PIN changed. With
 /// [passphrase], the new one is a passphrase ([isValidPassphrase]) that replaces the PIN.
@@ -27,7 +28,7 @@ class ChangePinScreen extends ConsumerStatefulWidget {
   ConsumerState<ChangePinScreen> createState() => _ChangePinScreenState();
 }
 
-class _ChangePinScreenState extends ConsumerState<ChangePinScreen> {
+class _ChangePinScreenState extends ConsumerState<ChangePinScreen> with HoldsArrivals<ChangePinScreen> {
   final _current = TextEditingController();
   String _digits = '';
   String? _currentPin;

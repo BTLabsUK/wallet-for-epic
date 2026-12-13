@@ -144,7 +144,7 @@
   "deskOnbImportRelayKeep": "保留 {old}",
   "deskOnbImportRelayKeepHint": "地址不变；该服务器加入 Epicbox 列表。",
   "deskOnbImportRelayApp": "使用 {current}",
-  "deskOnbImportRelayAppHint": "新地址：发往旧地址的付款不会到达。",
+  "deskOnbImportRelayAppHint": "钱包会有新地址。",
   "deskOnbImportUnlockOld": "用旧密码解锁。",
   "deskOnbImportUnlockNew": "用在此设置的新密码解锁。",
   "deskOnbWelcomeOtherApps": "来自 Stack Wallet 或 Epic Pay：请用助记词恢复。",

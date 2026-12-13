@@ -144,7 +144,7 @@
   "deskOnbImportRelayKeep": "Zachowaj {old}",
   "deskOnbImportRelayKeepHint": "Ten sam adres; serwer trafia na listę Epicbox.",
   "deskOnbImportRelayApp": "Użyj serwera {current}",
-  "deskOnbImportRelayAppHint": "Nowy adres: płatności na stary nie dotrą.",
+  "deskOnbImportRelayAppHint": "Portfel dostaje nowy adres.",
   "deskOnbImportUnlockOld": "Odblokuj starym hasłem.",
   "deskOnbImportUnlockNew": "Odblokuj nowym hasłem wybranym tutaj.",
   "deskOnbWelcomeOtherApps": "Ze Stack Wallet lub Epic Pay: przywróć z frazy odzyskiwania.",

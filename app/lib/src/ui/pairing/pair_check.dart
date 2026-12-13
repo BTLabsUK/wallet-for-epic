@@ -42,6 +42,7 @@ import 'add_to_contacts_button.dart';
 import 'pairing_notices.dart' show pairingWordsOnScreen;
 import 'pair_allow_row.dart';
 import 'pairing_parts.dart';
+import '../pay_arrival.dart' show HoldsArrivals;
 
 /// Keys for tests.
 const Key checkMatchKey = ValueKey('check-match');
@@ -149,7 +150,7 @@ class CheckWordsScreen extends ConsumerStatefulWidget {
   ConsumerState<CheckWordsScreen> createState() => _CheckWordsScreenState();
 }
 
-class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> {
+class _CheckWordsScreenState extends ConsumerState<CheckWordsScreen> with HoldsArrivals<CheckWordsScreen> {
   bool _busy = false;
   bool _left = false;
 
@@ -382,7 +383,7 @@ class PairingResultScreen extends ConsumerStatefulWidget {
   ConsumerState<PairingResultScreen> createState() => _PairingResultScreenState();
 }
 
-class _PairingResultScreenState extends ConsumerState<PairingResultScreen> {
+class _PairingResultScreenState extends ConsumerState<PairingResultScreen> with HoldsArrivals<PairingResultScreen> {
   bool _busy = false;
 
   /// The contact the user attached it to: when its key check finds the old keys, LEPIC folds

@@ -7,8 +7,6 @@
 /// dropped websocket), so only an alert during the handshake counts, and only twice in a row.
 library;
 
-import 'network.dart';
-import 'public_servers.dart';
 import 'relay_refused.dart';
 
 export 'relay_refused.dart';
@@ -27,22 +25,4 @@ class RelayBlockWatch {
   }
 
   void reset() => _refused = 0;
-}
-
-/// The relay to offer instead of [blocked], from [public] in its order: the first other one
-/// the monitor last saw up, else the first it did not list; never one it saw down, nor one in
-/// [skip] (relays this network blocked before). Null when none is left.
-EpicboxRelay? relayInstead(
-  EpicboxRelay blocked,
-  List<PublicRelay> public, {
-  Set<EpicboxRelay> skip = const {},
-}) {
-  bool same(EpicboxRelay a, EpicboxRelay b) =>
-      a.host.toLowerCase() == b.host.toLowerCase() && a.port == b.port;
-  final others = [
-    for (final r in public)
-      if (!same(r.relay, blocked) && !skip.any((s) => same(s, r.relay))) r,
-  ];
-  return others.where((r) => r.status?.healthy == true).firstOrNull?.relay ??
-      others.where((r) => r.status == null).firstOrNull?.relay;
 }

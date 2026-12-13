@@ -61,7 +61,7 @@ final serverSwitcherProvider = Provider<ServerSwitcher>((ref) {
 });
 
 /// Saves [nodeUrl] and [relay] as the servers of the current network and moves the open wallet
-/// onto them: LEPIC reconnects the node, the listener moves to a new relay once the payment in
+/// onto them; a null one stays as the open wallet has it and is not saved. LEPIC reconnects the node, the listener moves to a new relay once the payment in
 /// hand is answered, and the wallet stays unlocked. Payments under way finish first.
 ///
 /// [nodeApiSecret] goes to the node for this session only; the phone keeps no node secret.
@@ -72,9 +72,9 @@ final serverSwitcherProvider = Provider<ServerSwitcher>((ref) {
 /// returns true and changes nothing. A new node is a pick: node failover drops what it was doing.
 Future<bool> switchServersLive(
   WidgetRef ref, {
-  required String nodeUrl,
+  String? nodeUrl,
   String? nodeApiSecret,
-  required EpicboxRelay relay,
+  EpicboxRelay? relay,
 }) async {
   // The screen that asked may close before the switch ends (it waits for a payment in hand):
   // the wallet's state is updated through the container, which outlives it.
@@ -87,7 +87,7 @@ Future<bool> switchServersLive(
     await notifier.save(choice.preset, nodeUrl, relay: relay);
     return false;
   }
-  if (!sameServer(ServerKind.node, nodeUrl, opened.nodeUrl) && container.exists(nodeFailoverWatchProvider)) {
+  if (nodeUrl != null && !sameServer(ServerKind.node, nodeUrl, opened.nodeUrl) && container.exists(nodeFailoverWatchProvider)) {
     container.read(nodeFailoverWatchProvider.notifier).userPicked();
   }
   return container.read(serverSwitcherProvider).user(() async {
@@ -103,18 +103,18 @@ Future<bool> _switchLive(
   WalletSession session,
   NetworkPreset preset,
   WalletConfig opened,
-  String nodeUrl,
+  String? nodeUrl,
   String? nodeApiSecret,
-  EpicboxRelay relay,
+  EpicboxRelay? relay,
 ) async {
   final notifier = container.read(networkChoiceProvider.notifier);
   final next = WalletConfig(
     dataDir: opened.dataDir,
     chain: opened.chain,
-    nodeUrl: nodeUrl,
-    nodeApiSecret: nodeApiSecret,
-    epicboxDomain: relay.host,
-    epicboxPort: relay.port,
+    nodeUrl: nodeUrl ?? opened.nodeUrl,
+    nodeApiSecret: nodeUrl == null ? opened.nodeApiSecret : nodeApiSecret,
+    epicboxDomain: relay?.host ?? opened.epicboxDomain,
+    epicboxPort: relay?.port ?? opened.epicboxPort,
     walletId: opened.walletId,
     offline: opened.offline,
   );
@@ -123,11 +123,11 @@ Future<bool> _switchLive(
       next.epicboxPort != opened.epicboxPort;
   // A scan running goes on after the switch, which cancels it.
   await container.read(scanProvider.notifier).duringSwitch(() => session.setServers(config: next));
-  // Both servers move to the top of their lists: the first entry is the one in use.
+  // Each server picked moves to the top of its list: the first entry is the one in use.
   await notifier.save(preset, nodeUrl, relay: relay);
   logInfo(
     'network',
-    'switched live: node ${Uri.tryParse(nodeUrl)?.host ?? '?'}, relay ${relay.label}',
+    'switched live: node ${Uri.tryParse(next.nodeUrl)?.host ?? '?'}, relay ${next.epicboxDomain}',
   );
   // The session may have been locked while the switch ran; then the next open reads the save.
   if (container.read(sessionProvider) != session) return true;

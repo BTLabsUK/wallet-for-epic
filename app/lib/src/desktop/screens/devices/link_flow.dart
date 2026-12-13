@@ -103,7 +103,7 @@ class _DeskLinkDialogState extends ConsumerState<DeskLinkDialog> {
     } else if (running != null) {
       // A link already under way: the dialog shows it, as it is.
       _tab = running.role == LinkRole.scans ? _Tab.paste : _Tab.show;
-    } else if (widget.paste) {
+    } else if (widget.paste || ref.read(deskLinkServersProvider).isEmpty) {
       _tab = _Tab.paste;
     } else {
       // The invite is made only while Show code is visible.
@@ -133,7 +133,12 @@ class _DeskLinkDialogState extends ConsumerState<DeskLinkDialog> {
     final service = _service;
     if (service == null) return;
     final servers = ref.read(deskLinkServersProvider);
-    await service.startShowing(service.linkServers(servers));
+    if (servers.isEmpty) {
+      // No mailbox to show a code on: only a pasted code can link.
+      if (mounted) setState(() => _tab = _Tab.paste);
+      return;
+    }
+    await service.startShowing(servers);
   }
 
   Future<void> _answer() async {
@@ -258,7 +263,7 @@ class _DeskLinkDialogState extends ConsumerState<DeskLinkDialog> {
                 value: _tab,
                 onChanged: (t) => unawaited(_switch(t)),
                 segments: [
-                  ESegment(_Tab.show, l.linkShow),
+                  ESegment(_Tab.show, l.linkShow, enabled: ref.watch(deskLinkServersProvider).isNotEmpty),
                   ESegment(_Tab.paste, l.linkPaste, semanticsId: TrustIds.linkTabPaste),
                 ],
               ),

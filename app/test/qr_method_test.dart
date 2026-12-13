@@ -755,12 +755,12 @@ void main() {
       await tester.pump();
       // Posted: the done card counts the confirmations.
       expect(find.text(_l.payConfirmingOf(1, 3)), findsOneWidget);
-      // Posted: the hidden card and its Show again give way to the done card, Done is primary.
+      // Posted: the hidden card and its Show again give way to the done card, View payment is primary.
       expect(find.byKey(qrDoneCardKey), findsOneWidget);
       expect(find.text(_l.qrShowAgain), findsNothing);
       expect(find.byKey(qrShowButtonKey), findsNothing);
       expect(find.byKey(qrNextButtonKey), findsOneWidget);
-      expect(tester.widget<KitButton>(find.byKey(qrNextButtonKey)).kind, KitButtonKind.gold);
+      expect(tester.widget<KitButton>(find.byKey(qrNextButtonKey)).kind, KitButtonKind.ghost);
       h.session.transactionsValue = [
         fakeTx(
           slateId: 'slate-1',
@@ -774,7 +774,7 @@ void main() {
       expect(find.text(_l.qrStatusReceived), findsOneWidget);
       expect(find.byKey(qrDoneCardKey), findsOneWidget);
 
-      // Done closes the reply and the payment screen behind it.
+      // Close leaves the reply and the payment screen behind it.
       await tester.tap(find.byKey(qrNextButtonKey));
       await tester.pumpAndSettle();
       expect(find.text(_l.qrShowTitleReply), findsNothing);

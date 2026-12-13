@@ -23,7 +23,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
   final device = phone ? 'diesem Gerät' : 'diesem Computer';
   final secret = phone ? 'die PIN oder Passphrase' : 'das Wallet-Passwort';
   final nodePlace = phone ? '[[Einstellungen › Netzwerk & Datenschutz › Node|Settings › Network & privacy › Node]]' : '[[Einstellungen › Node|Settings › Node]]';
-  final epicboxPlace = phone ? '[[Einstellungen › Netzwerk & Datenschutz › Epicbox|Settings › Network & privacy › Epicbox]]' : '[[Einstellungen › Transaktionen › Epicbox|Settings › Transactions › Epicbox]]';
+  final epicboxPlace = phone ? '[[Einstellungen › Netzwerk & Datenschutz › Alte Epicbox|Settings › Network & privacy › Legacy Epicbox]]' : '[[Einstellungen › Transaktionen › Alte Epicbox-Adresse|Settings › Transactions › Legacy Epicbox address]]';
   final torPlace = phone ? '[[Einstellungen › Netzwerk & Datenschutz › Nur Tor|Settings › Network & privacy › Tor only]]' : '[[Einstellungen › Netzwerk & Datenschutz › Nur Tor|Settings › Network & privacy › Tor only]]';
   final netPlace = '[[Einstellungen › Netzwerk & Datenschutz|Settings › Network & privacy]]';
   final cancelPlace = '[[Aktivität|Activity]] (die Zahlung öffnen, dann **Zahlung stornieren**)';
@@ -67,7 +67,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
           const HelpBlock.p('Empfangen funktioniert, solange die App geöffnet und der Node synchronisiert ist. Eine Zahlung, die bei geschlossener App gesendet wird, wartet in einem Postfach, einem Server wie ein Postschließfach, und kommt beim nächsten Entsperren an.')
         else
           const HelpBlock.p('Der Empfang startet nach dem Entsperren von selbst, sobald der Node synchronisiert ist. Ist die Wallet beim Bezahlen geschlossen, hält ein Postfach-Server die Zahlung bereit, und die Wallet holt sie beim nächsten Entsperren ab.'),
-        HelpBlock.p('Die **Alte Epicbox-Adresse** ist für Zahler, deren Wallet nicht an eine epic1-Adresse zahlen kann. Sie ist ein langer Code, der auf **@** und den Namen des Epicbox-Servers endet, zum Beispiel **…@${hostSettings.epicboxUse}**. ${phone ? 'Empfangen zeigt sie in der Zeile unter der epic1-Adresse' : 'Empfangen zeigt sie unter **Weitere Empfangswege**'}, solange ihr Schalter an ist (siehe „Zahlungsmethoden und Zahlungsvorgaben“). Ist epic1 aus, zeigt Empfangen stattdessen die Epicbox-Adresse.'),
+        HelpBlock.p('Die **Alte Epicbox-Adresse** ist für Zahler, deren Wallet nicht an eine epic1-Adresse zahlen kann. Sie ist ein langer Code, der auf **@** und den Namen des Epicbox-Servers endet, zum Beispiel **…@${hostSettings.epicboxUse}**. ${phone ? 'Empfangen zeigt sie in der Zeile unter der epic1-Adresse' : 'Empfangen zeigt sie unter **Weitere Empfangswege**'}, solange ihr Schalter an ist (siehe „Zahlungsmethoden und Zahlungsvorgaben“). Ist epic1 aus, zeigt Empfangen stattdessen die Epicbox-Adresse. Wählen Sie beim Wiederherstellen einer Wallet den Server, auf den die alte Adresse endet, um diese Adresse zu behalten.'),
         HelpBlock.p('Eine neue Zahlung zeigt **Wartet auf Absender**, bis die Wallet des Absenders sie abschließt, dann **Wird bestätigt**. Ab der $confirmations. Bestätigung ist sie verfügbar.'),
         if (!phone) ...[
           HelpBlock.p('**Weitere Empfangswege**, neben der Adresse, enthält Link. Mit Link zahlt die Wallet des Absenders direkt an diese Wallet, ohne Server dazwischen, aber nur, solange diese Wallet geöffnet ist. **Einstellungen** dort öffnet $payPlace.'),
@@ -322,7 +322,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
         'Die Lichter am unteren Fensterrand: der Node, Epicbox und die anderen Empfangswege, jeweils mit ihrem Zustand.',
         [
           HelpBlock.p('Jedes Licht ist ein Dienst: **Node**, **Epicbox** und, solange sie an sind, **Link · HTTP**${tor ? ' und **Tor**' : ''}. Die Farbe zeigt den Zustand; zeigt der Mauszeiger darauf, stehen Name und Zustand in Worten da.'),
-          HelpBlock.p('Ein Klick auf ein Licht zeigt seinen Zustand, den verwendeten Server und eine Schaltfläche zu seinen Einstellungen. Das Epicbox-Licht bietet außerdem einen anderen Server an, wenn der verwendete nicht mehr antwortet.'),
+          HelpBlock.p('Ein Klick auf ein Licht zeigt seinen Zustand, den verwendeten Server und eine Schaltfläche zu seinen Einstellungen.'),
           HelpBlock.p('Neben den Lichtern: was gerade läuft, etwa eine Zahlung, die gesendet wird, dann der EPIC-Kurs und der Verbindungsmodus. Ein schmales Fenster behält die Lichter und lässt die Namen und den Kurs weg.'),
         ],
         id: HelpId.statusBar,
@@ -387,6 +387,8 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
       [
         const HelpBlock.p('Beide Wallets wirken an jeder Transaktion mit, daher brauchen die Nachrichten zwischen ihnen einen Treffpunkt. Ein Epicbox-Server ist dieser Treffpunkt: Er hält eine an diese Wallet gesendete Zahlung bereit, bis die Wallet online kommt, und bringt die Antwort der Wallet zurück. Die Nachrichten sind verschlüsselt, und Epicbox kann die Coins nicht ausgeben.'),
         const HelpBlock.p('Die Epicbox-Adresse ist der öffentliche Schlüssel der Wallet, dann **@** und der Name ihres Epicbox-Servers.'),
+        const HelpBlock.p('**Alte Epicbox-Adresse.** Diese Adresse endet mit einem Server. Die Wallet nutzt den Server, den Sie gewählt haben, und wechselt ihn nur, wenn Sie einen anderen wählen. Ein anderer Server ergibt eine andere Adresse.'),
+        const HelpBlock.p('**Postfächer.** Zahlungen an Ihre epic1-Adresse laufen über Epicmail, durch Postfächer. Die Wallet wählt die Postfächer selbst aus ihrer Liste. Fügen Sie bei Bedarf weitere hinzu.'),
         if (phone)
           HelpBlock.p('Den Server legen Sie mit einem Tipp auf das Epicbox-Symbol im Tab Wallet fest oder unter $epicboxPlace: Jeder Server ist mit seinem Zustand aufgelistet. Tippen Sie auf einen und bestätigen Sie, oder geben Sie eine Adresse ein, um die Liste zu filtern oder einen Server hinzuzufügen. Ein anderer Server ändert den Teil nach @, geben Sie die neue Adresse also den Personen, die bezahlen. Andere Epic-Cash-Wallets nutzen ebenfalls Epicbox; zwei Wallets können verschiedene Server nutzen.')
         else
@@ -503,9 +505,10 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
         else
           const HelpBlock.p('**„Node nicht synchronisiert“: Senden nicht möglich.** Senden ist möglich, sobald der Node aufgeholt hat. Warten Sie kurz oder wählen Sie unter [[Einstellungen › Node|Settings › Node]] einen anderen Node.'),
         if (phone)
-          const HelpBlock.p('**„Epicbox nicht verbunden“.** Die Wallet erreicht ihren Epicbox-Server nicht. Warten Sie einen Moment; bleibt es so, prüfen Sie die Verbindung oder tippen Sie im Tab Wallet auf das Epicbox-Symbol und wählen Sie einen anderen Server. In der Zwischenzeit funktioniert Direkt · Dateiübertragung.')
+          const HelpBlock.p('**„… antwortet nicht. Die Wallet versucht es weiter.“** Die Wallet erreicht ihren Epicbox-Server nicht. Warten Sie einen Moment; bleibt es so, prüfen Sie die Verbindung oder tippen Sie im Tab Wallet auf das Epicbox-Symbol und wählen Sie einen anderen Server. In der Zwischenzeit funktioniert Direkt · Dateiübertragung.')
         else
-          HelpBlock.p('**„Epicbox-Server antwortet nicht“.** Die Wallet erreicht ihren Epicbox-Server nicht. Warten Sie einen Moment; bleibt es so, prüfen Sie die Verbindung oder wählen Sie unter $epicboxPlace einen anderen Server. In der Zwischenzeit funktioniert Direkt · Dateiübertragung.'),
+          HelpBlock.p('**„… antwortet nicht. Die Wallet versucht es weiter.“** Die Wallet erreicht ihren Epicbox-Server nicht. Warten Sie einen Moment; bleibt es so, prüfen Sie die Verbindung oder wählen Sie unter $epicboxPlace einen anderen Server. In der Zwischenzeit funktioniert Direkt · Dateiübertragung.'),
+        HelpBlock.p('**„Dieses Netzwerk blockiert …“** Das Netzwerk, das Sie gerade nutzen, lässt die Wallet ihren Epicbox-Server nicht erreichen. Ein anderes Netzwerk${tor ? ' oder **Tor einschalten**' : ''} hilft. Die Adresse bleibt gleich.'),
         HelpBlock.p('**Eine Zahlung zeigt „Wartet auf Empfänger“.** Die Wallet des Empfängers hat noch nicht geantwortet. Bitten Sie den Empfänger, sie zu öffnen. Geschieht das nie, stornieren Sie die Zahlung unter $cancelPlace, um die Coins freizugeben.'),
         if (phone)
           const HelpBlock.p('**Eine Zahlung ist nicht angekommen.** Prüfen Sie die Statussymbole im Tab Wallet: Node synchronisiert, Epicbox verbunden. Nach einem Wechsel des Epicbox-Servers braucht der Absender die neue Adresse. Außerdem muss die Wallet des Absenders die Transaktion abschließen; danach wartet sie auf ihre Bestätigungen.')
@@ -600,7 +603,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
             '**Der erste Server jeder Liste ist der verwendete.** Wählen Sie einen Server, rückt er nach oben; eine neue Reihenfolge ändert den verwendeten. Antwortet der erste Node nicht, wird der nächste versucht.',
             '**Der erste Epicbox-Server steht in der Epicbox-Adresse jeder Wallet.** Rückt ein anderer nach oben, bekommt jede Wallet eine neue Adresse; Zahlungen an eine alte Adresse kommen nicht an.',
             '**Ein Fehler in der Datei:** Die letzten guten Einstellungen bleiben in Gebrauch, ein Hinweis nennt die Zeile, und eine fehlerhafte Datei wird nie überschrieben.',
-            'Muss die App schreiben, während die Datei Fehler hat, speichert sie die Datei zuerst als **settings.toml.bad-<time>** und schreibt dann eine gute.',
+            'Eine Datei mit Fehlern lässt die App, wie sie ist, und zeigt die Zeile, die zu korrigieren ist.',
             'Eine gelöschte Datei wird neu geschrieben.',
           ]),
         ],

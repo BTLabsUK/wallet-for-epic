@@ -10,16 +10,14 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'known_relays.dart';
-
 export 'known_relays.dart' show recipientRelay;
 import 'log.dart';
 import 'net/tor_switch.dart';
 import 'net/ws_probe.dart';
 import 'network.dart';
 import 'providers.dart';
+import 'relay_alias.dart' show sameRelay;
 import 'relay_directory.dart';
-import 'server_list_store.dart' show ServerKind, serverListProvider;
 import 'wallet_service.dart';
 import 'settings_file/host_settings.dart' show appConfig;
 
@@ -45,7 +43,6 @@ class SendPreflight {
     required this.listener,
     this.relay,
     this.relayOutcome,
-    this.unknownRelay,
   });
 
   final CheckOutcome node;
@@ -55,16 +52,9 @@ class SendPreflight {
   final EpicboxRelay? relay;
   final CheckOutcome? relayOutcome;
 
-  /// The recipient's relay when the app does not know it ([isUnknownRelay]): a warning that the
-  /// address may be mistyped, never a block.
-  final EpicboxRelay? unknownRelay;
-
-  /// Confirm is allowed only once the node has answered.
+  /// Confirm is allowed once the node has answered. The relay check never holds it: a relay the
+  /// monitor does not list is paid as any other, without waiting for its handshake.
   bool get canSend => node == CheckOutcome.passed;
-
-  /// [canSend], and the recipient's relay has been checked: their relay is known before
-  /// anything is sent.
-  bool get ready => canSend && relayOutcome != CheckOutcome.running;
 
   /// An epicbox check failed: the send is allowed, with a warning.
   bool get warns =>
@@ -80,7 +70,6 @@ SendPreflight sendPreflight({
   required AsyncValue<List<RelayStatus>> relays,
   required EpicboxRelay? relay,
   AsyncValue<bool>? probe,
-  Iterable<EpicboxRelay> known = const [],
 }) {
   final nodeOutcome = node.isLoading
       ? CheckOutcome.running
@@ -92,7 +81,7 @@ SendPreflight sendPreflight({
     if (relays.isLoading) {
       relayOutcome = CheckOutcome.running;
     } else if (relays.hasValue && !relays.hasError) {
-      final listed = relays.requireValue.where((r) => r.relay == relay);
+      final listed = relays.requireValue.where((r) => sameRelay(r.relay, relay));
       if (listed.isNotEmpty) {
         relayOutcome = listed.first.healthy
             ? CheckOutcome.passed
@@ -116,11 +105,6 @@ SendPreflight sendPreflight({
     listener: listener.shownConnected ? CheckOutcome.passed : CheckOutcome.failed,
     relay: relayOutcome == null ? null : relay,
     relayOutcome: relayOutcome,
-    // Not while the monitor's list is still coming: it may well list it.
-    unknownRelay:
-        relay == null || relays.isLoading || !isUnknownRelay(relay, extra: known)
-        ? null
-        : relay,
   );
 }
 
@@ -234,20 +218,11 @@ final sendPreflightProvider = Provider.autoDispose
           : ref.watch(relayStatusProvider(preset));
       // Probed only when the monitor has nothing to say about it.
       final listed =
+          relay != null &&
           relays.hasValue &&
           !relays.hasError &&
-          relays.requireValue.any((r) => r.relay == relay);
-      final mine = config == null
-          ? const <String>[]
-          : ref.watch(serverListProvider((ServerKind.relay, config.chain))).value?.entries ?? const <String>[];
+          relays.requireValue.any((r) => sameRelay(r.relay, relay));
       return sendPreflight(
-        known: [
-          if (relays.hasValue && !relays.hasError)
-            for (final r in relays.requireValue) r.relay,
-          for (final label in mine) ?EpicboxRelay.parse(label),
-          if (config != null)
-            EpicboxRelay(host: config.epicboxDomain, port: config.epicboxPort),
-        ],
         node: ref.watch(sendNodeCheckProvider),
         listener: ref.watch(listenerProvider),
         relays: relays,

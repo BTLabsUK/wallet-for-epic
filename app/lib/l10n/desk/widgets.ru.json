@@ -76,7 +76,7 @@
   "deskKitMethodOff": "Выкл.",
   "deskKitMethodEpicboxOffDetail": "Платежи на этот адрес ждут на сервере Epicbox.",
   "deskKitMethodSlow": "Медленно",
-  "deskKitMethodEpicboxDown": "{host}. Платежи ждут на сервере Epicbox.",
+  "deskKitMethodEpicboxDown": "{host}. Кошелёк продолжает попытки.",
   "deskKitMethodHttpOffDetail": "Напрямую из другого кошелька, пока этот открыт.",
   "deskKitMethodHttpInternet": "из интернета, порт {port}",
   "deskKitMethodHttpLocal": "только этот компьютер (127.0.0.1)",

@@ -38,7 +38,7 @@
   "deskOvBalance": "Баланс",
   "deskOvSpendableNow": "{amount} доступно сейчас",
   "deskOvAsOfBlock": "На блоке {block}",
-  "deskOvEmptyHint": "Поделитесь адресом Epicbox, чтобы получить первые EPIC.",
+  "deskOvEmptyHint": "Поделитесь адресом, чтобы получить первые EPIC.",
   "deskOvFiatNote": "  весь баланс",
   "deskOvBreakTotal": "Всего",
   "deskOvUpdating": "Обновление",

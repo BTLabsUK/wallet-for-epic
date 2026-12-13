@@ -5,6 +5,8 @@
 // payment's page comes over the Send route on a phone, and shows beside Activity's list in two
 // panes.
 
+import 'dart:async';
+
 import 'package:epic_wallet/src/address_notice.dart' show newWalletNoticesSeen;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
@@ -21,7 +23,9 @@ import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/tor_build.dart';
 import 'package:epic_wallet/src/tor_location.dart';
 import 'package:epic_wallet/src/ui/common.dart';
+import 'package:epic_wallet/src/ui/first_payment/sent_moment.dart';
 import 'package:epic_wallet/src/ui/home_screen.dart';
+import 'package:epic_wallet/src/ui/kit/kit_hexagon.dart' show SendingLine;
 import 'package:epic_wallet/src/ui/list_detail.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/send_screen.dart';
@@ -92,6 +96,9 @@ class _Mainnet extends WalletConfigNotifier {
 class _DirectSession extends FakeWalletSession {
   _DirectSession() : super(summary: _summary());
 
+  /// Holds an HTTP send back until it completes.
+  Completer<void>? httpHold;
+
   @override
   Future<HttpSent> sendHttp({
     required BigInt amount,
@@ -109,6 +116,7 @@ class _DirectSession extends FakeWalletSession {
       message: message,
       options: options,
     );
+    await httpHold?.future;
     final i = transactionsValue.indexWhere((t) => t.id == sent.txId);
     final tx = transactionsValue[i];
     transactionsValue[i] = fakeTx(
@@ -116,6 +124,8 @@ class _DirectSession extends FakeWalletSession {
       slateId: tx.slateId,
       kind: TxKind.sent,
       status: TxStatus.awaitingConfirmation,
+      // Right after the node refused it LEPIC's row can still read as posting.
+      posting: !sent.posted,
       createdAtUnix: tx.createdAtUnix,
       amountDebited: tx.amountDebited,
       fee: tx.fee,
@@ -184,9 +194,9 @@ Future<void> _enter(WidgetTester tester, String label, String text) async {
 
 final Finder _sendButton = find.text('Send 1.0 EPIC');
 
-/// To, amount and the review, then Send, and on until the sent page shows: its count has not
-/// started yet when this returns.
-Future<void> _sendTo(WidgetTester tester, String address) async {
+/// To, amount and the review, then Send and the PIN, and on until "Payment sent" has played and
+/// left, or [rounds] went by. Whether it played.
+Future<bool> _sendReviewed(WidgetTester tester, String address, {int rounds = 100}) async {
   await _enter(tester, 'To', address);
   await _tap(tester, continueButton());
   await _enter(tester, 'Amount (EPIC)', '1');
@@ -194,11 +204,29 @@ Future<void> _sendTo(WidgetTester tester, String address) async {
   expect(_sendButton, findsOneWidget);
   await _reach(tester, _sendButton);
   await tester.tap(_sendButton);
-  for (var i = 0; i < 100 && find.text(_l.phoneSendViewPayment).evaluate().isEmpty; i++) {
+  return _untilMoment(tester, rounds: rounds);
+}
+
+/// On until "Payment sent" has played and left, or [rounds] went by. Whether it played.
+Future<bool> _untilMoment(WidgetTester tester, {int rounds = 100}) async {
+  final moment = find.byType(SentMomentPage);
+  var played = false;
+  for (var i = 0; i < rounds && !(played && moment.evaluate().isEmpty); i++) {
+    played = played || moment.evaluate().isNotEmpty;
     await tester.pump(const Duration(milliseconds: 100));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
     if (pinAsked.evaluate().isNotEmpty) await answerPin(tester, settle: false);
   }
+  return played;
+}
+
+/// Sends to [address], on until "Payment sent" has left the sent page: its count starts as this
+/// returns.
+Future<void> _sendTo(WidgetTester tester, String address) async {
+  expect(await _sendReviewed(tester, address), isTrue);
+  // The page is told the moment is over, then the count takes its first frame.
+  await tester.pump();
+  await tester.pump();
   expect(find.text(_l.phoneSendViewPayment), findsOneWidget);
 }
 
@@ -267,7 +295,6 @@ Future<(_DirectSession, ProviderContainer)> _pumpShell(WidgetTester tester, Size
       retry: (_, _) => null,
       overrides: [
         ..._overrides(session, _store()),
-        phoneTourAutoProvider.overrideWithValue(false),
         biometricStoreProvider.overrideWithValue(MemoryBiometricStore()),
         updatePlatformProvider.overrideWithValue(null),
         historyFilesProvider.overrideWithValue(FakeHistoryFiles()),
@@ -311,6 +338,28 @@ void main() {
       expect(moves, isEmpty);
       await _pastDwell(tester);
       expect(moves, [session.sentKey]);
+    });
+
+    testWidgets('answered but not posted: no "Payment sent" moment', (tester) async {
+      final session = await _pumpSend(tester, onPayment: (_) {});
+      session.httpPosted = false;
+      expect(await _sendReviewed(tester, _https), isFalse);
+      expect(session.httpSends, hasLength(1));
+      expect(_sendButton, findsNothing);
+    });
+
+    testWidgets('the PIN sheet closed from outside during the send: one send, seen through to its page', (tester) async {
+      final session = await _pumpSend(tester, onPayment: (_) {});
+      final hold = session.httpHold = Completer<void>();
+      expect(await _sendReviewed(tester, _https, rounds: 20), isFalse);
+      expect(find.byType(SendingLine), findsOneWidget);
+      Navigator.of(tester.element(find.byType(SendView))).popUntil((route) => route.isFirst);
+      await _settle(tester);
+      expect((pinAsked.evaluate().length, session.httpSends.length), (0, 1));
+      hold.complete();
+      expect(await _untilMoment(tester), isTrue);
+      expect(find.text(_l.phoneSendViewPayment), findsOneWidget);
+      expect(session.httpSends, hasLength(1));
     });
 
     testWidgets('a touch on the page keeps it', (tester) async {

@@ -9,10 +9,15 @@ import '../../desk_l10n.dart';
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../../data_folder_io.dart' show desktopDataFolder, desktopDataFolderName;
 import '../../../log.dart';
+import '../../../network.dart' show EpicboxRelay;
 import '../../../secret_store_api.dart' show SecretProtectError;
+import '../../../settings_file/host_settings.dart' show hostSettings;
 import '../../../trust_ids.dart';
 import '../../../ui/scan_start.dart';
+import '../../data/server_lists.dart';
 import '../../widgets/kit.dart';
+import '../../widgets/server_list_panel.dart';
+import '../../widgets/server_question.dart';
 import '../scan/desk_scan.dart';
 
 import 'onboarding_parts.dart';
@@ -83,6 +88,18 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
   bool _locking = false;
   String? _failure;
 
+  /// The Legacy Epicbox server in use ('' with none set), and the one the restored wallet gets:
+  /// the same until the user picks another. Written once the wallet is made.
+  late final String _startServer = EpicboxRelay.parse(hostSettings.epicboxUse)?.label ?? hostSettings.epicboxUse;
+  late String _server = _startServer;
+  List<EpicboxServer>? _boxes;
+
+  /// The pick the question about the other wallets was answered for: Try again does not repeat it.
+  String? _agreed;
+  bool _asking = false;
+
+  bool get _otherServer => !_link && !sameChoice(ServerKind.relay, _server, _startServer);
+
   /// The shots' failed step: the permission failure, worded in build (initState has no l10n).
   bool _permissionDenied = false;
 
@@ -95,6 +112,11 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
     _scanStart = ScanStartController(dates: _datesOk);
     final api = ref.read(deskApiProvider);
     _entry = PhraseEntry(check: api.checkPhrase)..addListener(_onEntry);
+    if (!_link) {
+      api.epicboxes().then((b) {
+        if (mounted) setState(() => _boxes = b);
+      }, onError: (Object _) {});
+    }
     final sample = _sampleArg;
     if (sample != null) {
       if (sample.typing) {
@@ -175,7 +197,29 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
     ref.read(deskNavProvider.notifier).reset(DeskRoute.unlock, UnlockPick(wallet.id));
   }
 
+  /// With other wallets here a picked server moves them too, so the user is asked first. Keep,
+  /// or closing the dialog, restores on the server in use. False when the screen went meanwhile.
+  Future<bool> _serverAgreed() async {
+    if (!_otherServer || _agreed == _server) return true;
+    if (await moreWallets(ref, than: 0)) {
+      if (!mounted) return false;
+      final use = await askMoveAll(context, server: _server, current: _startServer, picked: true);
+      if (!mounted) return false;
+      if (!use) setState(() => _server = _startServer);
+    }
+    _agreed = _server;
+    return mounted;
+  }
+
   Future<void> _restore() async {
+    if (_asking) return;
+    _asking = true;
+    try {
+      if (!await _serverAgreed()) return;
+    } finally {
+      _asking = false;
+    }
+    if (!mounted) return;
     final open = ref.read(deskProvider).account != null;
     setState(() {
       _step = RestoreStep.restoring;
@@ -191,8 +235,10 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
         password: _password.text,
         phrase: _entry.phrase,
         startHeight: _scanStart.start,
+        epicbox: _otherServer ? _server : null,
       );
       if (!mounted) return;
+      if (_otherServer) ref.invalidate(deskServerListProvider(ServerKind.relay));
       if (open) {
         setState(() => _locking = true);
         await ref.read(deskProvider.notifier).lock();
@@ -281,6 +327,8 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
                 ),
                 SizedBox(height: Sp.x4),
                 ScanStart(controller: _scanStart, ids: ScanStartIds.restore),
+                // A linked device takes its servers from the other one.
+                if (!_link) ...[SizedBox(height: Sp.x4), _serverChoice(context)],
               ],
             ),
           ),
@@ -289,6 +337,33 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
         // Typed words hold Back, so a thumb button never throws them away.
         return DeskStepBack(onBack: _entry.filled > 0 ? () {} : null, child: _wordsStep(context, nav));
     }
+  }
+
+  /// The Legacy Epicbox server of the restored wallet, with the list Setup and Settings use.
+  Widget _serverChoice(BuildContext context) {
+    final l = context.l10n;
+    final boxes = _boxes ?? const <EpicboxServer>[];
+    final rows = relayPanelRows(boxes, defaultHost: _startServer);
+    final row = rows.where((r) => r.value == _server).firstOrNull;
+    return EField(
+      label: l.slRelayField,
+      help: l.slRestoreHint,
+      child: ServerListPanel(
+        kind: ServerKind.relay,
+        label: l.slRelayField,
+        value: _server,
+        fieldText: _server.isEmpty ? l.deskSlNoEpicboxTitle : _server,
+        fieldSub: row?.operator,
+        tone: ETone.neutral,
+        servers: [...rows, if (row == null && _server.isNotEmpty) PanelServer.bare(ServerKind.relay, _server)],
+        source: relaySource(boxes, inUse: _startServer),
+        chooseOnly: true,
+        restorePick: true,
+        keepBelow: Ctl.md + Sp.x8,
+        onChoose: (v) async => setState(() => _server = v),
+        onTest: (_) async => null,
+      ),
+    );
   }
 
   /// The track: two steps, three when linking (the third is the link dialog that follows).

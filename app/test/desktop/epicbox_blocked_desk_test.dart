@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // A network that ends the TLS handshake with the Epicbox relay (relay_block.dart) reads as
 // blocked on the desktop: the wallet counts the listener's refused handshakes (direct only),
-// the status shows one steady state with the relay to offer, Receive says it with one button
-// that switches at once, and an ordinary failure, a connection or Tor clear or never set it.
+// the status shows one steady state, Receive says it with the link to the servers, and an
+// ordinary failure, a connection or Tor clear or never set it.
 // LepicDeskWallet over FakeWalletSession for the state; MockDeskWallet for the screen. The
 // password is a throwaway test value.
 import 'dart:io';
@@ -69,7 +69,7 @@ void main() {
       await pumpEventQueue();
     }
 
-    test('two refused handshakes in a row: blocked, with another relay to offer', () async {
+    test('two refused handshakes in a row: blocked', () async {
       await emit(_disconnected(_refused));
       expect((await wallet.status()).epicboxBlocked, isFalse, reason: 'one is not enough');
       await emit(_disconnected(_refused));
@@ -77,8 +77,6 @@ void main() {
       expect(s.epicboxBlocked, isTrue);
       expect(s.epicboxHealth, ServiceHealth.down);
       expect(s.epicbox.domain, defaultEpicboxHost);
-      expect(s.epicboxInstead, isNotNull);
-      expect(s.epicboxInstead!.host, isNot(defaultEpicboxHost));
     });
 
     test('an ordinary failure never reads as blocked', () async {
@@ -88,7 +86,6 @@ void main() {
       final s = await wallet.status();
       expect(s.epicboxBlocked, isFalse);
       expect(s.epicboxHealth, ServiceHealth.down);
-      expect(s.epicboxInstead, isNull);
     });
 
     test('a refused handshake between other failures does not add up', () async {
@@ -164,27 +161,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('blocked: the word and sentence, one button, the address caption; a tap switches at once', (tester) async {
+    testWidgets('blocked: the sentence and the link to the servers; nothing switches', (tester) async {
       wallet.epicboxBlocked = true;
-      wallet.epicboxInstead = const EpicboxRelay(host: 'box.stack.invalid');
       await show(tester);
-      expect(_epicboxLine(_l.deskEpicboxBlockedWord), findsOneWidget);
-      expect(_epicboxLine('This network blocks box.epic.invalid. Try another server'), findsOneWidget);
-      expect(find.widgetWithText(EButton, 'Switch to box.stack.invalid'), findsOneWidget);
-      expect(find.text(_l.slSwitchBody), findsOneWidget);
-      expect(find.text('Not answering', findRichText: true), findsNothing);
+      expect(_epicboxLine('This network blocks box.epic.invalid.'), findsOneWidget);
+      expect(find.textContaining('Switch to'), findsNothing);
       expect(find.textContaining(_l.commonRetry, findRichText: true), findsNothing);
-      await tester.tap(find.widgetWithText(EButton, 'Switch to box.stack.invalid'));
+      await tester.tap(find.byKey(const ValueKey('epicbox-down-list')).first);
       await tester.pumpAndSettle();
-      expect(wallet.used, ['box.stack.invalid']);
-      expect(find.textContaining(_l.deskEpicboxBlockedWord, findRichText: true), findsNothing);
-    });
-
-    testWidgets('blocked with no other relay left: the sentence, no button', (tester) async {
-      wallet.epicboxBlocked = true;
-      await show(tester);
-      expect(_epicboxLine(_l.deskEpicboxBlockedWord), findsOneWidget);
-      expect(find.byType(EButton).evaluate().where((e) => (e.widget as EButton).label.startsWith('Switch to')), isEmpty);
+      expect(wallet.used, isEmpty);
+      expect(container.read(deskNavProvider).route, DeskRoute.settingsReceiving);
     });
 
     testWidgets('not blocked: the ordinary down notice stays as it was', (tester) async {

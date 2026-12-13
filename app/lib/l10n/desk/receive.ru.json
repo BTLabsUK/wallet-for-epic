@@ -14,7 +14,7 @@
   "deskRecvTagStarting": "Запуск",
   "deskRecvTagNotReachable": "Недоступен",
   "deskRecvAddressUnreadable": "Не удалось прочитать адрес. Откройте «Получить» снова чуть позже.",
-  "deskRecvEpicboxAddress": "Адрес Epicbox",
+  "deskRecvEpicboxAddress": "Старый адрес Epicbox",
   "deskRecvCopyEpicbox": "Копировать адрес Epicbox",
   "deskRecvCopyEpic1": "Копировать адрес epic1",
   "deskRecvEpicboxIntro": "Поделитесь им, чтобы получить платёж.",

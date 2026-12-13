@@ -12,9 +12,7 @@ import '../../../amount.dart' show exactDecimals;
 import '../../../l10n.dart' show LocalizedFormatException, localDecimal;
 import '../../../pairing_text.dart' show inviteSourceOf, sendRoutePairedLineOf, sendRoutePublicLineOf, sendRouteReasonText, sendRouteServerDownText;
 import '../../../providers.dart' show defaultMinimumConfirmations;
-import '../../../known_relays.dart';
 import '../../../log.dart';
-import '../../../network.dart' show EpicboxRelay;
 import '../../../devices/device_link_code.dart' show isDeviceLinkText;
 import '../../../trust_ids.dart';
 import '../../data/devices_state.dart' show deskHeldProvider, deskLinkedDevicesOnProvider;
@@ -57,7 +55,7 @@ import 'qr_payment.dart';
 import 'send_advanced.dart';
 import '../settings/prefs.dart' show SettingsJump, settingsPrefsProvider;
 import '../settings/settings_advanced.dart' show advancedHas, AdvancedFeature, confirmNetworkModeSwitch;
-import '../../data/method_names.dart' show methodKindOf, relayListedAsEpicmail;
+import '../../data/method_names.dart' show methodKindOf;
 import '../../../payment_refusals.dart' show paymentRefusalsProvider;
 import '../../../scan/scan_router.dart';
 import 'payment_sent.dart';
@@ -66,6 +64,8 @@ import 'send_code.dart';
 import '../../../epic1.dart' show looksLikeEpic1Link, looksLikeEpictx;
 import '../../../checkout_request.dart' show CheckoutSource, looksLikeInvoiceLink;
 import '../in_person/in_person_entry.dart' show openDeskInvoiceLink;
+import '../../../signin/signin_link.dart' show parseSignInLink;
+import '../signin/signin_dialog.dart' show openDeskSignIn;
 import '../../../recipient.dart' show RecipientKind, epic1Bare, epic1Shaped, unwrapAddress;
 import '../../../ui/method_names.dart' show recipientMethodWord;
 import '../epic1/epic1_files.dart' show openDeskEpictx, showEpic1OffStop;
@@ -152,7 +152,6 @@ class _Draft {
     this.strategy = SelectionStrategy.smallest,
     this.defaultStrategy = SelectionStrategy.smallest,
     this.extraFee = 0,
-    this.unknownRelay,
     this.code,
     this.pairingId,
     this.sealFor,
@@ -192,10 +191,6 @@ class _Draft {
   final SendOptions? options;
   final SelectionStrategy strategy;
   final SelectionStrategy defaultStrategy;
-
-  /// The recipient's Epicbox server when the app does not know it: the review warns that the
-  /// address may be mistyped. A warning, not a block.
-  final EpicboxRelay? unknownRelay;
 
   /// What splitting the change adds to the fee.
   final int extraFee;
@@ -1146,6 +1141,12 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       unawaited(showDeskLinkDevice(context, pasted: text));
       return true;
     }
+    // A site's sign-in request is no payment code: it opens its dialog.
+    if (parseSignInLink(text) case final signIn?) {
+      setState(() => _to.text = _lastTo);
+      unawaited(openDeskSignIn(context, signIn, fromQr: origin == CodeOrigin.qr));
+      return true;
+    }
     // A checkout request link opens its review: opened or pasted, only with a checked domain;
     // read from a QR code, with the caution when the domain cannot be checked.
     if (looksLikeInvoiceLink(text)) {
@@ -1592,21 +1593,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     final contacts = st.contacts;
     final n = _amountNano;
     final code = _method == TxMethod.file ? null : _codeNow;
-    // The relay in the address, when the app knows no such server: the public list, the
-    // monitor's, the one this wallet is on, and a known service's.
-    final addressRelay = _method == TxMethod.epicbox ? recipientRelay(_read.address) : null;
-    final own = st.status?.epicbox;
-    final unknownRelay =
-        addressRelay != null &&
-            isUnknownRelay(
-              addressRelay,
-              extra: [
-                for (final b in st.epicboxes ?? const <EpicboxServer>[]) EpicboxRelay(host: b.domain, port: b.port),
-                if (own != null) EpicboxRelay(host: own.domain, port: own.port),
-              ],
-            )
-        ? addressRelay
-        : null;
     _Draft draftOf(SmartSendPlan? plan) {
       final balance = ref.read(deskProvider).balance;
       final viaPairing = _viaPairing;
@@ -1629,7 +1615,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         strategy: _strategy,
         defaultStrategy: _prefs.strategy,
         extraFee: plan == null ? 0 : plan.estimate.fee - plan.base.fee,
-        unknownRelay: unknownRelay,
         code: code,
         confirmations: balance?.minConfirmations ?? defaultMinimumConfirmations,
         route: _method == TxMethod.file || viaPairing ? null : _read,
@@ -1653,7 +1638,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       dismissible: false,
       builder: (_) => _ReviewDialog(
         draft: draft,
-        epicmail: draft.method == TxMethod.epicbox && relayListedAsEpicmail(ref.read(deskProvider).epicboxes, _relayOf(ref.read(deskProvider), draft.route)),
         startBusy: startBusy,
         checkPassword: asks ? api.checkPassword : null,
         // The core chooses the inputs again when it sends: an output that finished confirming
@@ -1724,8 +1708,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   /// method of [route] (Epicbox for a pairing's mailbox, which has none).
   Future<void> _showSent(Tx tx, {String? name, String? to, RecipientInput? route}) {
     final l = context.l10n;
-    final st = ref.read(deskProvider);
-    final epicmail = tx.method == TxMethod.epicbox && relayListedAsEpicmail(st.epicboxes, _relayOf(st, route));
     return showPaymentSent(
       context,
       txId: tx.id,
@@ -1733,18 +1715,10 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       sent: tx,
       name: name,
       address: to,
-      method: epicmail ? l.relayNameEpicmail : (route == null ? l.methodEpicbox : sendMethodName(l, route)),
+      method: route == null ? l.methodEpicbox : sendMethodName(l, route),
       methodIcon: route == null ? EIcons.epicbox : _RouteLine.iconOf(route),
       mark: tx.method == TxMethod.epicbox ? EIcons.epicbox : null,
     );
-  }
-
-  /// The relay an Epicbox payment goes through: the one in the address [to], or the wallet's
-  /// own for a pairing's mailbox (no address); null for any other method.
-  EpicboxRelay? _relayOf(DeskState st, RecipientInput? to) {
-    if (to != null) return to.kind == RecipientInputKind.epicbox ? recipientRelay(to.address) : null;
-    final own = st.status?.epicbox;
-    return own == null ? null : EpicboxRelay(host: own.domain, port: own.port);
   }
 
   /// After a failed send through the pairing: the same payment to the contact's public
@@ -2162,9 +2136,9 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     if (_byEpicbox && eb == ServiceHealth.down) return const EpicboxDownNotice();
     if (_epicboxBlocked(st)) {
       return ENotice(
-        title: l.deskSendEpicboxOff,
+        title: _epicboxHealth(st) == ServiceHealth.off ? l.deskSendEpicboxOff : l.statusEpicboxConnecting,
         // A known service takes no file: its notice names no other way.
-        text: _toService ? null : l.deskSendEpicboxOffTab(MethodIcons.shortName(l, MethodKind.directFile)),
+        text: _toService || _epicboxHealth(st) != ServiceHealth.off ? null : l.deskSendEpicboxOffTab(MethodIcons.shortName(l, MethodKind.directFile)),
         tone: ETone.warn,
         icon: EIcons.antenna,
         actions: [
@@ -2497,7 +2471,6 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     add(_RouteLine(
       key: ValueKey('send-route-${r.kind.name}'),
       to: r,
-      epicmail: relayListedAsEpicmail(st.epicboxes, _relayOf(st, r)),
       tag: sendRouteTag(l, r, phone: false, overTor: hold == null && sendOverTor(r, mode: mode, torOn: _torOn(st))),
       torStarts: hold == null && _torStarts(st),
       change: others.length < 2
@@ -2687,10 +2660,8 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         _ => r.contacted,
       }),
     };
-    final epicmail = !_file && relayListedAsEpicmail(st.epicboxes, _relayOf(st, _viaPairing ? null : r));
     return SendSummaryPanel(
-      via: epicmail ? l.relayNameEpicmail : via,
-      viaIcon: epicmail ? EIcons.epicbox : null,
+      via: via,
       viaSub: viaSub,
       to: _viaPairing ? ref.watch(deskPairingNameProvider(_pairingId!)) : _contactOf(st.contacts)?.name,
       amount: n,
@@ -2732,7 +2703,6 @@ class SendSummaryPanel extends StatelessWidget {
     this.reviewTip,
     this.titleTrailing,
     this.via,
-    this.viaIcon,
     this.viaSub,
     this.to,
     this.summary,
@@ -2753,10 +2723,8 @@ class SendSummaryPanel extends StatelessWidget {
   /// At the end of the title's band (the epic1 logo for a payment link).
   final Widget? titleTrailing;
 
-  /// The method this send goes by, its glyph before the name, and under it where it goes;
-  /// null hides the row.
+  /// The method this send goes by, and under it where it goes; null hides the row.
   final String? via;
-  final IconData? viaIcon;
   final String? viaSub;
 
   /// Whom it goes to, when a contact or a pairing names it: under the amount.
@@ -2848,13 +2816,7 @@ class SendSummaryPanel extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (viaIcon != null) ...[Icon(viaIcon, size: Ctl.iconSm, color: c.dim), SizedBox(width: Sp.x1)],
-                              Flexible(child: Text(via!, style: ts.body, textAlign: TextAlign.end)),
-                            ],
-                          ),
+                          Text(via!, style: ts.body, textAlign: TextAlign.end),
                           if (viaSub != null && viaSub!.isNotEmpty)
                             Text(viaSub!, style: ts.mono(size: Fs.xs, color: c.dim), textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis),
                         ],
@@ -2910,14 +2872,11 @@ class _MethodGlyph extends StatelessWidget {
 /// Over Tor), the host exactly as it will be contacted (the host in bold), "Tor starts when you
 /// send." for an onion while the Tor switch is off, and [change] for a contact's other addresses.
 class _RouteLine extends StatelessWidget {
-  const _RouteLine({super.key, required this.to, this.tag, this.torStarts = false, this.change, this.epicmail = false});
+  const _RouteLine({super.key, required this.to, this.tag, this.torStarts = false, this.change});
 
   final RecipientInput to;
   final String? tag;
   final bool torStarts;
-
-  /// The relay in the address is one the status site marks as Epicmail: the line says so.
-  final bool epicmail;
   final Widget? change;
 
   /// Where the line's text starts: the lines under it line up with it.
@@ -2934,7 +2893,7 @@ class _RouteLine extends StatelessWidget {
     final c = context.dc;
     final ts = context.ts;
     final l = context.l10n;
-    final name = epicmail && to.kind == RecipientInputKind.epicbox ? l.relayNameEpicmail : sendMethodName(l, to);
+    final name = sendMethodName(l, to);
     final mono = ts.mono(size: Fs.xs, color: c.dim);
     final bold = mono.copyWith(color: c.text, fontWeight: FontWeight.w600);
     final where = switch (to.urlKind ?? to.kind) {
@@ -3317,12 +3276,9 @@ class _Suggestions extends StatelessWidget {
 }
 
 class _ReviewDialog extends StatefulWidget {
-  const _ReviewDialog({required this.draft, required this.onConfirm, this.startBusy = false, this.checkPassword, this.recheck, this.epicmail = false});
+  const _ReviewDialog({required this.draft, required this.onConfirm, this.startBusy = false, this.checkPassword, this.recheck});
 
   final _Draft draft;
-
-  /// An Epicbox send through a relay the status site marks as Epicmail: Via says Epicmail.
-  final bool epicmail;
   final Future<SendResult> Function(_Draft draft) onConfirm;
   final bool startBusy;
 
@@ -3475,16 +3431,6 @@ class _ReviewDialogState extends State<_ReviewDialog> {
             ENotice(key: const ValueKey('send-review-below-minimum'), tone: ETone.warn, title: l.sendBelowMinimumTitle, text: l.sendBelowMinimum(epicTextL(l, minimum))),
             SizedBox(height: Sp.x3),
           ],
-          // Windows: under the facts, a long review hid this one under the password field.
-          if (d.unknownRelay case final unknown? when !_busy) ...[
-            ENotice(
-              key: const ValueKey('send-review-relay-unknown'),
-              tone: ETone.warn,
-              title: l.deskSendRelayUnknownTitle,
-              text: l.deskSendRelayUnknownText(unknown.label),
-            ),
-            SizedBox(height: Sp.x3),
-          ],
           if (_feeWas != null && !_busy) ...[
             ENotice(
               tone: ETone.warn,
@@ -3561,7 +3507,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    d.method == TxMethod.epicbox && widget.epicmail ? l.relayNameEpicmail : (route != null && route.isAddress ? sendMethodName(l, route) : via),
+                    route != null && route.isAddress ? sendMethodName(l, route) : via,
                     style: ts.body,
                   ),
                   if (d.method != TxMethod.file) Text(d.method == TxMethod.epicbox ? l.sendFactOffline : l.sendFactOnline, style: ts.small),

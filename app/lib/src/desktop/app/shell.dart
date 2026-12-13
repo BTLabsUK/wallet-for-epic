@@ -37,6 +37,8 @@ import '../../scan/incoming_link.dart' show incomingLinkProvider, linkBusyProvid
 import '../../scan/scan_checks.dart' show CodeOrigin;
 import '../../checkout_request.dart' show looksLikeInvoiceLink;
 import '../screens/in_person/in_person_entry.dart' show openDeskInvoiceLink;
+import '../../signin/signin_link.dart' show parseSignInLink;
+import '../screens/signin/signin_dialog.dart' show openDeskSignIn;
 import '../screens/transfer/send_screen.dart' show SendArgs;
 import '../../ui/pairing/invite_links.dart';
 import '../data/desk_errors.dart' show deskErrorText;
@@ -126,6 +128,11 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     }
     final link = ref.read(incomingLinkProvider.notifier).take();
     if (link == null) return;
+    // A site's sign-in request opens its dialog over the current screen.
+    if (parseSignInLink(link.text) case final signIn?) {
+      unawaited(openDeskSignIn(context, signIn));
+      return;
+    }
     // A shop's checkout request opens its own review over the current screen (ADR 0068).
     if (looksLikeInvoiceLink(link.text)) {
       unawaited(openDeskInvoiceLink(context, link.text));

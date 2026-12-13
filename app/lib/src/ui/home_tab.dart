@@ -51,7 +51,7 @@ import 'kit/kit_tokens.dart';
 import 'phone_tx_row.dart';
 import 'restore_card.dart';
 import 'restore_screen.dart' show ScanProgressView;
-import 'shell_header.dart' show balanceSheetKey, comingIn;
+import 'shell_header.dart' show balanceSheetKey;
 import 'status.dart';
 import 'theme/brand.dart';
 import 'theme/tokens.dart';
@@ -91,7 +91,8 @@ class HomeTab extends ConsumerWidget {
     final scan = ref.watch(scanProvider);
     final restoreUnfinished = ref.watch(restoreScanProvider.select((r) => r.required));
     final importOffer = ref.watch(historyImportOfferProvider);
-    final announcement = ref.watch(firstLiveAnnouncementProvider);
+    final live = ref.watch(firstLiveAnnouncementProvider);
+    final announcement = walletEmpty(home) ? null : live;
     final slotted = ref.watch(homeSlotVisibleProvider).isNotEmpty;
     final showError = home.hasError && !home.isLoading;
     // A card of the page's own follows the slot: the restore, the scan or an error.
@@ -336,7 +337,7 @@ class _HomeHeader extends ConsumerWidget {
     final l = context.l10n;
     final status = watchWalletStatus(ref);
     final mode = ref.watch(networkModeProvider);
-    final state = netHealth(mode, status);
+    final state = watchNetHealth(ref, mode, status);
     final label = netHealthLabel(l, state, status);
     // `.bar`: 44 tall at the safe area's top, 16 in; the logo, a spacer, the pill.
     return SizedBox(
@@ -359,6 +360,7 @@ class _HomeHeader extends ConsumerWidget {
                   child: KitStatusPill(
                     key: homePillKey,
                     ready: state == HomeConnection.ready || state == HomeConnection.paused,
+          connecting: state == HomeConnection.connecting,
                     label: label,
                     modeMark: netModeMark(mode),
                     modeName: mode == NetworkMode.standard ? null : networkModeName(l, mode),
@@ -403,18 +405,36 @@ class _Balance extends ConsumerWidget {
     final target = confirmationsTargetOf(ref);
     final sends = openChange(transactions, tipHeight(ref), target: target, nameOf: (tx) => txPartyName(ref, tx));
     final change = changeSum(sends);
-    // With change on its way back, Home shows the balance with it and the chip says when it is
-    // back; else what can be spent now.
-    final figure = summary == null ? null : summary.spendable + change;
     final free = summary?.spendable ?? BigInt.zero;
-    final arriving = summary == null ? BigInt.zero : _clampZero(comingIn(summary) - changeInBlock(sends));
+    final open = openReceived(transactions, tipHeight(ref), target: target, now: ref.watch(clockProvider)());
+    var signed = BigInt.zero;
+    var received = BigInt.zero;
+    if (summary != null) {
+      final inBlock = changeInBlock(sends);
+      final offered = _clampZero(summary.awaitingFinalization - (change - inBlock));
+      signed = open.signed < offered ? open.signed : offered;
+      received = _clampZero(summary.awaitingConfirmation - inBlock) + signed;
+    }
+    // Home shows the balance with the payments coming in, from the moment they are signed, and
+    // with the change on its way back; the line above says the first are confirming and the
+    // chip says when the change is back.
+    final figure = summary == null ? null : free + change + received;
+    final count = math.min(open.confirmations ?? 0, target);
+    // Coins confirming that no listed payment brought (another wallet of the same phrase sent).
+    final listed = open.confirmations != null;
+    // Beside coins of its own the figure does not say how much is new: a chip does.
+    final newBeside = lastKnown || !listed || free + change > BigInt.zero ? received : BigInt.zero;
+    final arriving = newBeside + (summary?.immature ?? BigInt.zero);
+    final settled = figure == null || figure <= BigInt.zero || received <= BigInt.zero
+        ? 1.0
+        : 1 - math.max(received / figure, _settlingLeast) * (1 - (target <= 0 ? 1 : count / target));
     final inSends = change > BigInt.zero ? BigInt.zero : summary?.locked ?? BigInt.zero;
     void openSheet() {
       final s = summary;
       if (s == null) return;
       showKitSheet<void>(
         context: context,
-        builder: (_) => BalanceSheet(summary: s, hidden: hidden, sends: sends, target: target),
+        builder: (_) => BalanceSheet(summary: s, hidden: hidden, sends: sends, target: target, signed: signed),
       );
     }
 
@@ -447,7 +467,9 @@ class _Balance extends ConsumerWidget {
           child: Text(
             lastKnown
                 ? l.phoneHomeBalanceLastKnown
-                : change > BigInt.zero
+                : received > BigInt.zero && listed
+                ? l.homeReceivedConfirming('$count', '$target')
+                : change + received > BigInt.zero
                 ? l.homeWalletBalance
                 : l.phoneKitAvailable,
             maxLines: 1,
@@ -460,7 +482,7 @@ class _Balance extends ConsumerWidget {
     );
     final Widget figureWidget = figure == null
         ? const _FigurePlaceholder()
-        : _Figure(balance: figure, hidden: hidden, onTap: openSheet, label: l.phoneHomeBalanceSheetHint);
+        : _Figure(balance: figure, received: received, settled: settled, hidden: hidden, onTap: openSheet, label: l.phoneHomeBalanceSheetHint);
     final chips = <Widget>[
       if (!hidden && change > BigInt.zero)
         kitId(
@@ -477,7 +499,7 @@ class _Balance extends ConsumerWidget {
       if (!hidden && arriving > BigInt.zero)
         KitChip(
           l.phoneHomeArriving(epicFor(l, arriving, unit: false)),
-          leading: const PhoneProgressMark(fraction: 2 / 3, size: 13),
+          leading: PhoneProgressMark(fraction: newBeside > BigInt.zero ? (count / math.max(target, 1)).clamp(0.1, 1.0) : 2 / 3, size: 13),
           info: true,
           onGround: true,
           onTap: openSheet,
@@ -555,11 +577,15 @@ class _FigurePlaceholder extends StatelessWidget {
 }
 
 /// The figure at 50 with its fraction dimmed and the gold EPIC at its top right. It keeps to
-/// one line: a long figure shrinks.
+/// one line: a long figure shrinks. While coins in it are confirming, the part past [settled]
+/// (0 to 1, from its start) is drawn lighter and fills in with each confirmation. When
+/// [received], the coins coming in, grows, a light passes over the figure once.
 class _Figure extends StatelessWidget {
-  const _Figure({required this.balance, required this.hidden, required this.onTap, required this.label});
+  const _Figure({required this.balance, required this.received, required this.settled, required this.hidden, required this.onTap, required this.label});
 
   final BigInt balance;
+  final BigInt received;
+  final double settled;
   final bool hidden;
   final VoidCallback onTap;
   final String label;
@@ -598,22 +624,29 @@ class _Figure extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(text: whole),
-                          if (fraction.isNotEmpty)
-                            TextSpan(
-                              text: fraction,
-                              style: TextStyle(color: t.text.withValues(alpha: KitType.homeBalanceFraction)),
-                            ),
-                        ],
+                    _ArrivalLight(
+                      received: received,
+                      hidden: hidden,
+                      child: _Settling(
+                        settled: hidden ? 1 : settled,
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(text: whole),
+                              if (fraction.isNotEmpty)
+                                TextSpan(
+                                  text: fraction,
+                                  style: TextStyle(color: t.text.withValues(alpha: KitType.homeBalanceFraction)),
+                                ),
+                            ],
+                          ),
+                          key: homeFigureKey,
+                          maxLines: 1,
+                          softWrap: false,
+                          textScaler: TextScaler.noScaling,
+                          style: base,
+                        ),
                       ),
-                      key: homeFigureKey,
-                      maxLines: 1,
-                      softWrap: false,
-                      textScaler: TextScaler.noScaling,
-                      style: base,
                     ),
                     Padding(
                       padding: const EdgeInsetsDirectional.only(start: 8, top: 6),
@@ -630,6 +663,126 @@ class _Figure extends StatelessWidget {
   }
 }
 
+/// The least share of the figure drawn lighter before the first confirmation, so a small payment
+/// into a large balance shows too.
+const double _settlingLeast = 0.3;
+
+/// Passes a gold light over [child] once, from its start, when [received] grows. Under another
+/// page, sheet or dialog it waits until [child] is in front. None with animations removed or the amounts [hidden].
+class _ArrivalLight extends StatefulWidget {
+  const _ArrivalLight({required this.received, required this.hidden, required this.child});
+
+  final BigInt received;
+  final bool hidden;
+  final Widget child;
+
+  @override
+  State<_ArrivalLight> createState() => _ArrivalLightState();
+}
+
+class _ArrivalLightState extends State<_ArrivalLight> with SingleTickerProviderStateMixin {
+  late final AnimationController _at = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+  bool _due = false;
+
+  /// Half the light's width, as a share of the figure's.
+  static const double _half = 0.35;
+
+  @override
+  void didUpdateWidget(_ArrivalLight old) {
+    super.didUpdateWidget(old);
+    if (widget.received > old.received) _due = true;
+    _play();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _play();
+  }
+
+  void _play() {
+    final seen = TickerMode.valuesOf(context).enabled && (ModalRoute.isCurrentOf(context) ?? true);
+    final still = MediaQuery.disableAnimationsOf(context);
+    // The payment's sheet opens a frame after the figure grows: the light comes when it closes.
+    if (!seen && _at.isAnimating) {
+      _at.reset();
+      _due = true;
+    }
+    if (!_due || !seen) return;
+    _due = false;
+    if (!still && !widget.hidden) _at.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _at.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final light = context.tokens.accentText;
+    return AnimatedBuilder(
+      animation: _at,
+      child: widget.child,
+      builder: (_, child) => ShaderMask(
+        blendMode: BlendMode.srcATop,
+        shaderCallback: (rect) {
+          final mid = _at.isAnimating ? Curves.easeInOut.transform(_at.value) * (1 + 2 * _half) - _half : -_half;
+          final clear = light.withValues(alpha: 0);
+          // Past either end the light is off the figure.
+          double alpha(double x) => (1 - (x - mid).abs() / _half).clamp(0, 1);
+          final stops = [0.0, (mid - _half).clamp(0.0, 1.0), mid.clamp(0.0, 1.0), (mid + _half).clamp(0.0, 1.0), 1.0];
+          return LinearGradient(
+            begin: AlignmentDirectional.centerStart,
+            end: AlignmentDirectional.centerEnd,
+            colors: [for (final x in stops) Color.lerp(clear, light, alpha(x))!],
+            stops: stops,
+          ).createShader(rect, textDirection: Directionality.of(context));
+        },
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Draws [child] whole up to [settled] of its width and lighter after it. The edge moves when
+/// [settled] does, and stands still otherwise.
+class _Settling extends StatelessWidget {
+  const _Settling({required this.settled, required this.child});
+
+  final double settled;
+  final Widget child;
+
+  static const double _light = 0.6;
+  static const double _edge = 0.08;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(end: settled.clamp(0, 1)),
+    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 600),
+    curve: Curves.easeOut,
+    child: child,
+    builder: (_, at, child) => ShaderMask(
+      blendMode: BlendMode.dstIn,
+      // Only the alpha counts. At 1 the edge is past the end: all of it whole.
+      shaderCallback: (rect) {
+        final start = at * (1 + _edge) - _edge;
+        return LinearGradient(
+          begin: AlignmentDirectional.centerStart,
+          end: AlignmentDirectional.centerEnd,
+          colors: [
+            Colors.black,
+            at >= 1 ? Colors.black : Colors.black.withValues(alpha: _light),
+          ],
+          stops: [start.clamp(0, 1), (start + _edge).clamp(0, 1)],
+        ).createShader(rect, textDirection: Directionality.of(context));
+      },
+      child: child,
+    ),
+  );
+}
+
 /// The balance sheet: what can be spent now; the change of open sends in one row that says
 /// when it is back ([changeWhen]); the other balances that are not zero (payments
 /// arriving, offered, mining rewards, coins a send holds when it has no change); and the total
@@ -641,6 +794,7 @@ class BalanceSheet extends StatelessWidget {
     required this.hidden,
     this.sends = const [],
     this.target = 6,
+    this.signed,
   });
 
   final WalletSummary summary;
@@ -652,14 +806,18 @@ class BalanceSheet extends StatelessWidget {
   /// The confirmations the balance counts with.
   final int target;
 
+  /// Payments coming in that are signed and in no block yet ([openReceived]): part of Arriving.
+  final BigInt? signed;
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final t = context.tokens;
     final change = changeSum(sends);
     final inBlock = changeInBlock(sends);
-    final arriving = _clampZero(summary.awaitingConfirmation - inBlock);
-    final offered = _clampZero(summary.awaitingFinalization - (change - inBlock));
+    final signed = this.signed ?? BigInt.zero;
+    final arriving = _clampZero(summary.awaitingConfirmation - inBlock) + signed;
+    final offered = _clampZero(summary.awaitingFinalization - (change - inBlock) - signed);
     // While change confirms, the coins its sends hold are spent: only what is held for a
     // linked device stays in.
     final held = change > BigInt.zero ? summary.held ?? BigInt.zero : summary.locked;

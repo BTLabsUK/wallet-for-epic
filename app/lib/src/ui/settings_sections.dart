@@ -34,6 +34,7 @@ import '../settings.dart';
 import '../tor_phone.dart';
 import '../tor_routes.dart';
 import '../help/help_content.dart' show HelpId;
+import '../relay_alias.dart' show relayName;
 import '../trust_ids.dart';
 import '../updater.dart';
 import '../wallet_service.dart';
@@ -57,12 +58,14 @@ import 'network_status.dart';
 import 'home_parts.dart' show outputsShown;
 import 'outputs_screen.dart';
 import 'pin.dart';
+import 'set_pin.dart';
 import 'restore_screen.dart' show RestoreScreen;
 import 'scan_start.dart';
 import 'mailboxes_sheet.dart' show showMailboxesSheet;
 import 'server_picker.dart' show showEpicboxPicker, showNodePicker;
 import 'settings_history.dart';
 import 'settings_invoices.dart';
+import 'signin/signin_sites_screen.dart' show SignInSitesScreen;
 import 'settings_pin.dart';
 import 'kit/kit_copy.dart';
 import 'kit/kit_group.dart';
@@ -167,6 +170,9 @@ String advancedFeatureName(AppLocalizations l, AdvancedFeature f) => switch (f) 
   AdvancedFeature.invoices => l.invoicesTitle,
   AdvancedFeature.linkedDevices => l.expLinkedDevices,
 };
+
+/// The key of the Sites row on the Security page, for tests.
+const Key settingsSitesRowKey = ValueKey('settings-sites');
 
 /// The key of the Servers header on the Network & privacy page, for tests.
 const Key settingsServersKey = ValueKey('settings-servers');
@@ -352,6 +358,9 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
       if (mounted) {
         _say(context.l10n.settingsBiometricsOff, level: NoticeLevel.success);
       }
+    } else if (ref.read(hasPinProvider).value == false) {
+      // Setting the PIN offers them.
+      await setFirstPin(context);
     } else {
       final ok = await askPin(
         context,
@@ -463,6 +472,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           ? context.l10n.settingsDeletePassphraseReason
           : context.l10n.settingsDeletePinReason,
       allowBiometrics: false,
+      gate: PinGate.delete,
       action: (pin) async {
         await vault.checkPin(session, config, pin);
         return true;
@@ -606,6 +616,8 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     final t = context.tokens;
     final minutes = s.autoLockMinutes;
     final passphrase = ref.watch(usesPassphraseProvider).value ?? false;
+    final pin = ref.watch(hasPinProvider).value; // null while it is read: no row for either
+    final hasPin = pin ?? false;
     return [
       KitGroup(
         dividerInset: Kit.dividerInsetPlain,
@@ -635,15 +647,24 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
               onChanged: _setBiometrics,
               semanticsId: TrustIds.securityBiometrics,
             ),
-          KitRow(
-            size: KitRowSize.settings,
-            title: l.settingsAutoLock,
-            value: autoLockValue(l, minutes),
-            chevron: true,
-            semanticsId: TrustIds.securityAutoLock,
-            onTap: () => _pickAutoLock(s),
-          ),
-          if (!previewNoLock)
+          if (pin == false)
+            KitRow(
+              size: KitRowSize.settings,
+              title: l.setPinTitle,
+              chevron: true,
+              semanticsId: TrustIds.securityChangePin,
+              onTap: () => unawaited(setFirstPin(context)),
+            ),
+          if (hasPin)
+            KitRow(
+              size: KitRowSize.settings,
+              title: l.settingsAutoLock,
+              value: autoLockValue(l, minutes),
+              chevron: true,
+              semanticsId: TrustIds.securityAutoLock,
+              onTap: () => _pickAutoLock(s),
+            ),
+          if (!previewNoLock && hasPin)
             KitRow(
               size: KitRowSize.settings,
               title: l.settingsChangePin,
@@ -652,7 +673,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
               onTap: () => _push(const ChangePinScreen()),
             ),
           // Optional: a passphrase in place of the 6-digit PIN. Change PIN goes back to a PIN.
-          if (!previewNoLock)
+          if (!previewNoLock && hasPin)
             KitRow(
               size: KitRowSize.list,
               title: l.phoneSettingsPassphrase,
@@ -664,8 +685,8 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
             ),
         ],
       ),
-      if (minutes != null) KitFootnote(l.phoneSettingsAutoLockFootnote(autoLockDuration(l, minutes))),
-      if (!previewNoLock) ...[
+      if (minutes != null && hasPin) KitFootnote(l.phoneSettingsAutoLockFootnote(autoLockDuration(l, minutes))),
+      if (!previewNoLock && hasPin) ...[
         KitGroupLabel(l.phoneSettingsPayments),
         KitGroup(
           dividerInset: Kit.dividerInsetPlain,
@@ -680,7 +701,21 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
           ],
         ),
       ],
-      if (!previewNoLock) ...[
+      // The sites this wallet has signed in to.
+      const SizedBox(height: 22),
+      KitGroup(
+        dividerInset: Kit.dividerInsetPlain,
+        children: [
+          KitRow(
+            key: settingsSitesRowKey,
+            size: KitRowSize.settings,
+            title: l.deskSignInSites,
+            chevron: true,
+            onTap: () => _push(const SignInSitesScreen()),
+          ),
+        ],
+      ),
+      if (!previewNoLock && hasPin) ...[
         const SizedBox(height: 22),
         KitGroup(
           dividerInset: Kit.dividerInsetPlain,
@@ -745,10 +780,10 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
             KitRow(
               key: settingsEpicboxKey,
               size: KitRowSize.settings,
-              title: l.serverEpicboxTitle,
+              title: l.netStatusLegacyEpicbox,
               subtitleWidget: withTorWay(
                 switch (network?.relay.label ?? (config == null ? null : EpicboxRelay(host: config.epicboxDomain, port: config.epicboxPort).label)) {
-                  final host? => HostText(host, style: TextStyle(color: dim)),
+                  final host? => HostText(relayName(host), style: TextStyle(color: dim)),
                   null => Text(l.commonUnknown),
                 },
                 torWayIn(TorRoute.epicbox, torState, mode),
@@ -1239,7 +1274,8 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     ];
   }
 
-  /// Appearance: theme, language and currency as pickers, then the two display switches.
+  /// Appearance: theme, language and currency as pickers, the two display switches, then the
+  /// switches of "Payment received" and "Payment sent".
   List<Widget> _display(AppLocalizations l) {
     final s = ref.watch(appSettingsProvider).value ?? const AppSettings();
     // No price source in app-config.toml, or `[online] price` off in settings.toml: no rows.
@@ -1301,6 +1337,33 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
             value: s.hideBalances,
             onChanged: _settings.setHideBalances,
             semanticsId: TrustIds.appearanceHideAmounts,
+          ),
+        ],
+      ),
+      KitGroupLabel(l.phoneSettingsPayments),
+      KitGroup(
+        dividerInset: Kit.dividerInsetPlain,
+        children: [
+          KitRow.toggle(
+            size: KitRowSize.list,
+            title: l.settingsPaymentAnimations,
+            value: s.paymentAnimations,
+            onChanged: _settings.setPaymentAnimations,
+            semanticsId: TrustIds.appearancePaymentAnimations,
+          ),
+          KitRow.toggle(
+            size: KitRowSize.list,
+            title: l.settingsPaymentSound,
+            value: s.paymentSound,
+            onChanged: _settings.setPaymentSound,
+            semanticsId: TrustIds.appearancePaymentSound,
+          ),
+          KitRow.toggle(
+            size: KitRowSize.list,
+            title: l.settingsPaymentHaptics,
+            value: s.paymentHaptics,
+            onChanged: _settings.setPaymentHaptics,
+            semanticsId: TrustIds.appearancePaymentHaptics,
           ),
         ],
       ),

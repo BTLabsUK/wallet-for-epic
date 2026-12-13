@@ -36,6 +36,7 @@ import 'kit/kit_sheet.dart' show KitSheet;
 import 'kit/kit_step_strip.dart';
 import 'kit/kit_tokens.dart';
 import '../epic1.dart' show looksLikeEpictx;
+import 'first_payment/sent_moment.dart';
 import 'epic1/epic1_common.dart' show epic1ModeSettingsKey, openEpic1Settings;
 import 'in_person/in_person_entry.dart' show openInPersonText;
 import 'in_person/in_person_logic.dart' show readInPersonText;
@@ -67,6 +68,10 @@ const Key requestAnswerUnknownKey = ValueKey('slate-request-answer-unknown');
 /// notice to itself: the screen already says the payment is accepted, and the notice would
 /// cover its headline. A plain counter: a provider cannot change in a widget's life cycle.
 int qrPaymentScreensOpen = 0;
+
+/// Payment screens on show, read or scanned: the first payment's page waits until they close, so
+/// it never covers the answer.
+int slatePaymentScreensOpen = 0;
 
 /// One transaction file: shows what it is, then signs it (a send to us) or finalizes it (the
 /// answer to our send). Opened from Receive (a file or pasted text), from Send's second step,
@@ -168,12 +173,14 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
   @override
   void initState() {
     super.initState();
+    slatePaymentScreensOpen++;
     if (widget.scanned) qrPaymentScreensOpen++;
     _read();
   }
 
   @override
   void dispose() {
+    slatePaymentScreensOpen--;
     if (widget.scanned) qrPaymentScreensOpen--;
     super.dispose();
   }
@@ -458,9 +465,10 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
   /// The answer sealed for [_sealedFrom], when the payment came sealed.
   String? _sealedAnswer;
 
-  Future<void> _finalize() {
+  Future<void> _finalize() async {
+    if (_busy) return;
     final hold = ref.read(autoLockHoldProvider.notifier);
-    return _run((session) async {
+    await _run((session) async {
       final sealedText = _sealedText;
       final answer = _info?.stage == SlateStage.requestAnswer;
       final TxEntry tx;
@@ -478,6 +486,10 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
       if (mounted) setState(() => _posted = tx);
       return true;
     });
+    final posted = _posted;
+    // The answer to our own request is money coming in.
+    if (!mounted || posted == null || posted.repostable || posted.posting || _info!.stage == SlateStage.requestAnswer) return;
+    await showPaymentSent(context, amount: _info!.amount);
   }
 
   /// The reply as an animated QR for the sender; Done there closes this screen too.
