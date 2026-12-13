@@ -68,7 +68,7 @@ import '../../tor_routes.dart';
 import '../../relay_block.dart';
 import '../../relay_directory.dart';
 import '../../secret_store_api.dart';
-import '../../server_list.dart' show ServerKind;
+import '../../server_list.dart' show ServerKind, sameChoice;
 import '../../server_list_file.dart';
 import '../../node_failover.dart' show nodeProbeBudget;
 import '../../settings_file/host_settings.dart' hide EpicboxServer, NodeServer;
@@ -1660,7 +1660,7 @@ class LepicDeskWallet implements DeskWalletApi {
         session.dispose();
       }, walletFingerprintOf: (_) => _walletFingerprint(mnemonic), restored: epicbox == null);
       // The server picked for it, before it first listens (it is locked until Unlock).
-      if (epicbox != null && epicbox != _useRelay().label) await writeHostSettings(useServerValues(hostSettings, relay: epicbox));
+      if (epicbox != null && !sameChoice(ServerKind.relay, epicbox, hostSettings.epicboxUse)) await writeHostSettings(useServerValues(hostSettings, relay: epicbox));
     } on core.WalletError catch (e) {
       throw _deskError(e);
     }

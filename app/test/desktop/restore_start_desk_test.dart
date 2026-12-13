@@ -92,7 +92,7 @@ void main() {
     await _restore(tester);
     expect(find.byType(EDialog), findsNothing, reason: 'the server left alone: no question');
     expect(api.restoreStartHeight, isNull);
-    expect(api.restoreEpicbox, isNull);
+    expect(api.restoreEpicbox, 'box.epic.invalid', reason: 'restored on the server shown');
     await _end(tester);
   });
 
@@ -112,7 +112,7 @@ void main() {
       await tester.tap(find.byKey(ValueKey(use ? 'server-list-switch' : 'server-list-cancel')));
       await _wait(tester);
       expect(await tester.runAsync(api.wallets), hasLength(wallets + 1));
-      expect(api.restoreEpicbox, use ? 'box.stack.invalid' : null);
+      expect(api.restoreEpicbox, use ? 'box.stack.invalid' : isNull, reason: 'Keep: not on the server picked, so the address notice is due');
       await _end(tester);
     });
   }

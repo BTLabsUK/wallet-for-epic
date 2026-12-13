@@ -52,7 +52,7 @@ Future<void> markAddressNoticeSeen(SecretStore store, AddressNotice notice, {req
 
 /// At creation or restore: a wallet made on this version sees none of the notices above. A wallet
 /// restored from its phrase ([restored]) sees the restore notice once; a new one never does, nor
-/// one restored on a server the user picked for it.
+/// one restored on a server the user picked or kept for it.
 Future<void> markNewWalletNoticesSeen(SecretStore store, {required String chain, String? walletId, bool restored = false}) async {
   for (final n in AddressNotice.values) {
     await markAddressNoticeSeen(store, n, chain: chain, walletId: walletId);

@@ -98,6 +98,9 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
   String? _agreed;
   bool _asking = false;
 
+  /// Another server was picked and Keep answered: the wallet's address is not on the one kept.
+  bool _kept = false;
+
   bool get _otherServer => !_link && !sameChoice(ServerKind.relay, _server, _startServer);
 
   /// The shots' failed step: the permission failure, worded in build (initState has no l10n).
@@ -205,7 +208,12 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
       if (!mounted) return false;
       final use = await askMoveAll(context, server: _server, current: _startServer, picked: true);
       if (!mounted) return false;
-      if (!use) setState(() => _server = _startServer);
+      if (!use) {
+        setState(() {
+          _server = _startServer;
+          _kept = true;
+        });
+      }
     }
     _agreed = _server;
     return mounted;
@@ -235,7 +243,8 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
         password: _password.text,
         phrase: _entry.phrase,
         startHeight: _scanStart.start,
-        epicbox: _otherServer ? _server : null,
+        // The server shown, or picked and used: the restored address is on it.
+        epicbox: _link || _kept ? null : _server,
       );
       if (!mounted) return;
       if (_otherServer) ref.invalidate(deskServerListProvider(ServerKind.relay));
@@ -360,7 +369,10 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> with PhrasePaste<
         chooseOnly: true,
         restorePick: true,
         keepBelow: Ctl.md + Sp.x8,
-        onChoose: (v) async => setState(() => _server = v),
+        onChoose: (v) async => setState(() {
+          _server = v;
+          _kept = false;
+        }),
         onTest: (_) async => null,
       ),
     );

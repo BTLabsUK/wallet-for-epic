@@ -182,8 +182,8 @@ class WalletVault {
   /// replaced: that throws [WalletErrorKind.walletAlreadyExists], and so does a new wallet over
   /// wallet files ([VaultStage.stranded]); those take only their own [mnemonic].
   /// [restoreFromHeight] is where the restore's scan starts ([WalletService.createWithPin]).
-  /// [serverPicked]: the user picked the restored wallet's Legacy Epicbox server, so no notice says
-  /// its address changed.
+  /// [serverPicked]: the user picked or kept the restored wallet's Legacy Epicbox server, so no
+  /// notice says its address changed.
   Future<({WalletSession session, bool biometrics})> create(
     WalletConfig config, {
     required String? pin,

@@ -544,6 +544,7 @@ void main() {
         expect(find.text(_l.restoreDoneTitle), findsOneWidget);
         expect(h.service.createdConfig!.epicboxDomain, 'box.epic.invalid');
         expect(h.store.values[key], testSettingsText());
+        expect(await restoreNoticeDue(h.store, chain: 'mainnet'), isFalse, reason: 'restored on the server shown: the old address is kept');
       });
 
       testWidgets('picked: first in settings.toml once the wallet is made, and the wallet listens there', (tester) async {

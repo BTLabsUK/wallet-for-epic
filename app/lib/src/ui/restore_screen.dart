@@ -304,7 +304,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
           mnemonic: phrase,
           restoreFromHeight: startHeight,
           useBiometrics: biometrics,
-          serverPicked: relay != null,
+          serverPicked: !widget.link,
         );
         await vault.markBackedUp(config.chain);
         if (relay != null) {
@@ -347,7 +347,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
         mnemonic: _validPhrase,
         restoreFromHeight: _height,
         useBiometrics: useBiometrics,
-        serverPicked: relay != null,
+        serverPicked: !widget.link,
       );
       _validPhrase = '';
       final session = created.session;

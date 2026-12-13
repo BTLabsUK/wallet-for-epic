@@ -165,6 +165,7 @@ abstract interface class DeskWalletApi {
   /// Restores a wallet from [phrase]. A phrase [walletWithPhrase] knows throws a [DeskError]
   /// with [DeskError.sameWallet] set and makes nothing. [epicbox] becomes every wallet's Legacy
   /// Epicbox server once the wallet is made; null, or a restore that failed, writes no server.
+  /// Given (picked or kept), no notice says the restored address changed.
   Future<void> restoreWallet({String name = '', required String password, required List<String> phrase, BigInt? startHeight, String? epicbox});
 
   // Import. Old folders are only read.
