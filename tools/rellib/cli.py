@@ -262,7 +262,8 @@ class App:
 
     def build_id(self, commit):
         """WFE_BUILD_ID: the published short commit when the commit is published, else the local one."""
-        return hosted.build_id_for(commit, hosted.conf(self.pipeline)["commit_map"])
+        c = hosted.conf(self.pipeline)
+        return hosted.build_id_for(commit, c["commit_map"], c["public_map"])
 
     def cmd_plan(self, a):
         commit, scope, prev, warns = self.resolve(a)

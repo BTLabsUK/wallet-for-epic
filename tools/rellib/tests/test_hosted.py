@@ -33,6 +33,8 @@ bin = "relmsg"
 [hosted]
 gh_config = "{tmp}/gh"
 commit_map = "{tmp}/commit-map"
+public_map = "{tmp}/public-map"
+lepic_public_map = "{tmp}/lepic.public-map"
 state = "{tmp}/dispatches.jsonl"
 backup_dir = "{tmp}/backup"
 ramp_until = ""
@@ -450,6 +452,16 @@ class HostedTest(Base):
         self.assertEqual(hosted.build_id_for(LOCAL, os.path.join(self.tmp, "commit-map")), PUB[:7])
         self.assertEqual(hosted.build_id_for("f" * 40, os.path.join(self.tmp, "commit-map")), "f" * 7)
         self.assertIsNone(hosted.published_of("f" * 40, os.path.join(self.tmp, "nope")))
+        # Release snapshots: the public map names the public and the filtered commit.
+        pm = os.path.join(self.tmp, "public-map")
+        with open(pm, "w") as f:
+            f.write(f"local public filtered\n{'a' * 40} {'9' * 40} {'8' * 40}\n{'a' * 40} {'b' * 40} {'c' * 40}\n")
+        c = {"public_map": pm, "commit_map": os.path.join(self.tmp, "commit-map")}
+        self.assertEqual(hosted.twin_of("a" * 40, c), ("b" * 40, "c" * 40))
+        self.assertEqual(hosted.twin_of(LOCAL, c), (PUB, None))
+        self.assertEqual(hosted.twin_of("f" * 40, c), (None, None))
+        self.assertEqual(hosted.build_id_for("a" * 40, os.path.join(self.tmp, "commit-map"), pm), "b" * 7)
+        self.assertEqual(hosted.build_id_for(LOCAL, os.path.join(self.tmp, "commit-map"), pm), PUB[:7])
         self.assertEqual(hosted.kind_of({"test": True}), "dev")
         self.assertEqual(hosted.kind_of({"test": False, "target": "live"}), "release")
         jobs = [job("android", "notor"), job("android", "tor")]

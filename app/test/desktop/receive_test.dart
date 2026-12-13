@@ -103,7 +103,7 @@ void main() {
     // The one Show QR code is the epic1 address's among the other ways, which swaps epic1 back in.
     expect(find.text(_l.deskKitQrShow), findsOneWidget);
     expect(find.text(_l.deskKitQrHide), findsNothing);
-    expect(find.text('QR code: Epicbox address'), findsOneWidget);
+    expect(find.text(_l.deskKitQrOf(_l.deskRecvEpicboxAddress)), findsOneWidget);
   });
 
   _testWidgets('Ask for amount makes the Epicbox code a link with the amount; closing it brings the address back', (tester) async {

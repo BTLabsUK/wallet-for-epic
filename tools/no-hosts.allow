@@ -144,3 +144,7 @@ lepic/crates/lepic-wallet/src/sign_in.rs	https://fjcnn-syaaa-aaaao-bbvrq-cai\.ic
 app/lib/l10n/app_*	e\.g\. epicbox\.epiccash\.com
 app/lib/l10n/desk/*	e\.g\. epicbox\.epiccash\.com
 app/lib/l10n/app_localizations.dart	e\.g\. epicbox\.epiccash\.com
+
+# LEPIC: a sign-in test's list of origins that must be refused (a numeric top-level name), never
+# dialled.
+lepic/crates/lepic-wallet/src/sign_in.rs	https://example\.123

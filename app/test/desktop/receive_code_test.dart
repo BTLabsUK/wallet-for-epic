@@ -6,6 +6,7 @@ import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/receive_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
+import 'package:epic_wallet/src/epic1.dart' show MailboxHealth, mailboxKey;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/payment_prefs.dart' show ReceiveCode;
 import 'package:material_ui/material_ui.dart';
@@ -76,6 +77,18 @@ Future<void> _top(WidgetTester tester) async {
   await tester.pump();
 }
 
+/// The mock wallet with one mailbox that answers: the epic1 side shows its listening line, as
+/// the Legacy Epicbox side shows its server's. Without a mailbox the epic1 line says none can be
+/// reached (an empty list counts as none since 3a88b15ac), a longer line than the other's.
+MockDeskWallet _answering() {
+  const host = 'box.example.org';
+  final wallet = MockDeskWallet(delay: Duration.zero);
+  wallet.epic1Fake
+    ..mailboxShipped = const [host]
+    ..mailboxHealth[mailboxKey(host)] = MailboxHealth(push: true, lastSuccess: DateTime(2026, 11, 20));
+  return wallet;
+}
+
 Finder _segment(String label) => find.descendant(of: find.byKey(_switch), matching: find.text(label));
 
 ReceiveCode _switchOn(WidgetTester tester) => tester.widget<ESegmented<ReceiveCode>>(find.byKey(_switch)).value;
@@ -108,7 +121,7 @@ void main() {
   testWidgets('the switch in the card head swaps the address both ways; the card, its code and the other ways stay in place', (tester) async {
     // Wide enough for the test font's "Legacy Epicbox address" on one line beside the switch, as
     // the app's fonts set it at any desktop width.
-    final c = await _pump(tester, MockDeskWallet(delay: Duration.zero), width: 1800);
+    final c = await _pump(tester, _answering(), width: 1800);
     _expectEpic1(tester, c);
     await _top(tester);
     final card = tester.getRect(find.byKey(_epic1Card));

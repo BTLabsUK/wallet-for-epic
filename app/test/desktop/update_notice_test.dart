@@ -25,6 +25,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../pair_shot_fonts.dart';
+
 final _l = englishStrings;
 
 const _v = '99.1.0';
@@ -88,6 +90,9 @@ class _Fake extends DeskUpdateController {
 }
 
 void main() {
+  // The app's fonts: the 1024 px case measures whether the line fits as the user sees it. The
+  // test font draws every glyph a full em wide, about twice Montserrat.
+  setUpAll(loadShotFonts);
   late _Fake fake;
   late List<String> opened;
   late int quits;

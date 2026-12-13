@@ -34,6 +34,7 @@ WORKFLOW_PATH = ".github/workflows/build.yml"
 DEFAULTS = {
     "repo": "BTLabsUK/wallet-for-epic", "workflow": "build.yml", "gh_config": "~/.config/gh-btlabs",
     "account": "btlabs-uk", "commit_map": "~/publish/wallet-for-epic.commit-map",
+    "public_map": "~/publish/wallet-for-epic.public-map", "lepic_public_map": "~/publish/lepic.public-map",
     "state": "/tmp/epic-build/rel/hosted-dispatches.jsonl", "backup_dir": "/tmp/epic-build/hosted-backup", "max_per_day": 8, "ramp_until": "",
     "ramp_max_per_day": 2, "poll": "30s", "find_wait": "120s", "waves": [],
     "deadline": {"android": "90m", "linux": "90m", "windows": "105m"},
@@ -52,7 +53,7 @@ def conf(pipeline):
     raw = dict(getattr(pipeline, "data", {}).get("hosted", {}))
     c = {**DEFAULTS, **raw}
     c["deadline"] = {**DEFAULTS["deadline"], **raw.get("deadline", {})}
-    for k in ("gh_config", "commit_map", "state", "backup_dir"):
+    for k in ("gh_config", "commit_map", "public_map", "lepic_public_map", "state", "backup_dir"):
         c[k] = expand(c[k])
     out = dict(c)
     out["deadline_s"] = {p: parse_duration(v) for p, v in c["deadline"].items()}
@@ -101,10 +102,36 @@ def published_of(commit, map_path):
     return None
 
 
-def build_id_for(commit, map_path):
+def public_of(commit, public_map):
+    """(public commit, filtered commit) of a local commit from <repo>.public-map ("local public
+    filtered" lines, written by publish-github.sh since wallet-for-epic goes public as release
+    snapshots), or (None, None). The last line wins (a re-publish appends a new one)."""
+    found = (None, None)
+    try:
+        with open(public_map, encoding="utf-8") as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) == 3 and parts[0] == commit:
+                    found = (parts[1], parts[2])
+    except OSError:
+        pass
+    return found
+
+
+def twin_of(commit, c):
+    """(public commit, filtered commit or None): the snapshot line's twin first, else the
+    commit-map's (published with its history, before the snapshots)."""
+    pub, filtered = public_of(commit, c["public_map"])
+    if pub:
+        return pub, filtered
+    return published_of(commit, c["commit_map"]), None
+
+
+def build_id_for(commit, map_path, public_map=None):
     """WFE_BUILD_ID (the About line): the published short commit when the release commit is
     published, else the local short commit."""
-    pub = published_of(commit, map_path)
+    pub = public_of(commit, public_map)[0] if public_map else None
+    pub = pub or published_of(commit, map_path)
     return (pub or commit)[:7]
 
 
@@ -219,9 +246,10 @@ def preflight_checks(engine, ok, bad):
         bad("tool gh (hosted builds)")
         return
     ok("tool gh")
-    pub = published_of(info["commit"], c["commit_map"])
+    pub, filtered = twin_of(info["commit"], c)
     if not pub:
-        bad(f"hosted builds: {info['commit'][:12]} is not in {c['commit_map']} (not published): {push}")
+        bad(f"hosted builds: {info['commit'][:12]} is in neither {c['public_map']} nor {c['commit_map']} "
+            f"(not published): {push}")
         return
     ok(f"hosted builds: {info['commit'][:12]} is published as {pub[:12]}")
     why = account_problem(c)
@@ -244,8 +272,11 @@ def preflight_checks(engine, ok, bad):
         bad(f"hosted builds: no {tool} (the build-input check; it comes with the publish kit's hosted-builds change)")
         return
     try:
-        p = subprocess.run(["python3", tool, info["commit"], "--json"], capture_output=True, text=True, timeout=900,
-                           cwd=engine.repo)
+        # A snapshot's public commit has its filtered commit's tree: buildcheck reads the filtered
+        # mirror at that commit, and LEPIC through its public map (both as publish-github.sh does).
+        extra = ["--published-commit", filtered, "--lepic-public-map", c["lepic_public_map"]] if filtered else []
+        p = subprocess.run(["python3", tool, info["commit"], "--json", *extra], capture_output=True, text=True,
+                           timeout=900, cwd=engine.repo)
     except subprocess.TimeoutExpired:
         bad("hosted builds: buildcheck.py did not finish in 900 s")
         return
@@ -258,8 +289,8 @@ def preflight_checks(engine, ok, bad):
         bad(f"hosted builds: buildcheck.py {info['commit'][:12]}: exit {p.returncode}: {what} "
             f"(python3 tools/publish/bin/buildcheck.py {info['commit'][:12]})")
         return
-    if res.get("published") and res["published"] != pub:
-        bad(f"hosted builds: buildcheck names {res['published'][:12]}, the commit-map {pub[:12]}")
+    if res.get("published") and res["published"] != (filtered or pub):
+        bad(f"hosted builds: buildcheck names {res['published'][:12]}, the map {(filtered or pub)[:12]}")
         return
     ok("buildcheck: the published build inputs are the local ones")
     why = cap_problem(c)
