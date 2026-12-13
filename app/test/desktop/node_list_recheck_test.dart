@@ -29,13 +29,19 @@ class _Chain extends core.FakeWalletService {
   final dead = <String>{};
   final hung = <String>{};
 
+  /// Checks waiting on a hung node now.
+  int hanging = 0;
+
   /// A block arrives after this many more answers.
   int? blockAfter;
 
   @override
   Future<core.NodeTip> nodeAnswer(core.WalletConfig config) async {
     asked.add(config.nodeUrl);
-    if (hung.contains(config.nodeUrl)) await Completer<void>().future;
+    if (hung.contains(config.nodeUrl)) {
+      hanging++;
+      await Completer<void>().future;
+    }
     if (dead.contains(config.nodeUrl)) throw StateError('connection refused');
     final answer = core.NodeTip(height: BigInt.from(height), nodeVersion: '4.1.1');
     final left = blockAfter == null ? null : blockAfter! - 1;
@@ -72,10 +78,16 @@ void main() {
     await pumpEventQueue();
   }
 
-  /// The list once every check it started is in.
+  /// The list once every check it started is in (but those on a hung node). A check is real
+  /// async work, so a cold or loaded run can need more than a few turns of the event queue
+  /// (G2 of 26.12.2); the wait is bounded.
   Future<List<NodeServer>> settled() async {
     await wallet.nodes();
     await pumpEventQueue(times: 50);
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    while (wallet.nodeChecksInFlight > chain.hanging && DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
     return wallet.nodes();
   }
 

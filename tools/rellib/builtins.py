@@ -142,8 +142,13 @@ def preflight(engine, step, say):
         tools += ["docker"]
     if engine.relmsg and engine.relmsg.enabled:
         tools.append(engine.relmsg.bin)
+    # G2's integration tests unlock a throwaway keyring (tools/check.sh); screens and screens-diff
+    # read and write images with Pillow.
+    tools += ["gnome-keyring-daemon"]
     for t in tools:
         (ok if shutil.which(t) else bad)(f"tool {t}")
+    rc, _ = sh(["python3", "-c", "import PIL"], lambda *a: None, timeout=30)
+    (ok if rc == 0 else bad)("python3 Pillow (python3-pil: screens, screens-diff)")
     if s["publish"]["target"] == "live" and not info.get("test"):
         # publish-source (tools/publish-github.sh) and publish-manifests (tools/publish-update-json.sh)
         # rewrite history with it, after the gate; a broken install there strands a half-published release.

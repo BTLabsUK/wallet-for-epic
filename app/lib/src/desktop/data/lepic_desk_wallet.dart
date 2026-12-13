@@ -505,6 +505,10 @@ class LepicDeskWallet implements DeskWalletApi {
   @visibleForTesting
   core.WalletSession get openSession => _open;
 
+  /// How many node checks [nodes] started are not in yet (tests wait for them).
+  @visibleForTesting
+  int get nodeChecksInFlight => _checking.length;
+
   void _changed() {
     _followTor();
     _watchBlocks();
