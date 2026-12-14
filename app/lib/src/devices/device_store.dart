@@ -23,8 +23,10 @@ class DeviceStore {
   bool _unreadable = false;
 
   /// The stored book, or a fresh one named [defaultName] (a new device id) when there is none
-  /// or it does not read; [withCode] adds the new id's short code to the name.
-  Future<DeviceBook> load({required String defaultName, String Function(String name, String code)? withCode}) async {
+  /// or it does not read; [withCode] adds the new id's short code to the name. With [keep]
+  /// (the wallet's own service) a fresh book is saved when nothing was stored, so the device keeps
+  /// its id and name from one open to the next; a read-only peek leaves the store as it was.
+  Future<DeviceBook> load({required String defaultName, String Function(String name, String code)? withCode, bool keep = false}) async {
     final String? raw;
     try {
       raw = await _store.read(key);
@@ -43,8 +45,18 @@ class DeviceStore {
         // Falls through to a fresh book.
       }
       logWarn('devices', 'stored linked devices did not read; starting fresh');
+      return DeviceBook.fresh(defaultName, withCode: withCode);
     }
-    return DeviceBook.fresh(defaultName, withCode: withCode);
+    // Kept at once: a device not linked yet must not get a new id and name each time the
+    // wallet opens, or the name shown here differs from the one the other device saw.
+    final fresh = DeviceBook.fresh(defaultName, withCode: withCode);
+    if (!keep) return fresh;
+    try {
+      await save(fresh);
+    } catch (e) {
+      logWarn('devices', 'new device name not saved: ${e.runtimeType}');
+    }
+    return fresh;
   }
 
   Future<void> save(DeviceBook book) async {

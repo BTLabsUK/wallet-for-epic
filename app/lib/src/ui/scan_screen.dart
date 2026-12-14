@@ -143,7 +143,13 @@ class _ScanScreenState extends ConsumerState<ScanScreen> with HoldsArrivals<Scan
             errorBuilder: (context, error) =>
                 _ScanError(error: error, onRetry: _start),
           ),
-          const IgnorePointer(child: _Viewfinder()),
+          // While the camera does not work, its error draws the frame with its words inside.
+          ListenableBuilder(
+            listenable: _controller,
+            builder: (_, _) => _controller.error != null
+                ? const SizedBox.shrink()
+                : const IgnorePointer(child: _Viewfinder()),
+          ),
           Align(
             alignment: Alignment.bottomCenter,
             child: SafeArea(
@@ -172,10 +178,16 @@ class _ScanScreenState extends ConsumerState<ScanScreen> with HoldsArrivals<Scan
   }
 }
 
+/// The frame of the scanner: where to hold the code, or the camera's error inside it.
+const Key scanFrameKey = ValueKey('scan-frame');
+
 /// A square frame in the middle of the camera view, showing where to hold the code. Only a
 /// guide: codes are read anywhere in the picture.
 class _Viewfinder extends StatelessWidget {
-  const _Viewfinder();
+  const _Viewfinder({this.child});
+
+  /// Shown inside the frame, which grows taller when it needs to.
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {
@@ -193,12 +205,17 @@ class _Viewfinder extends StatelessWidget {
               borderRadius: BorderRadius.circular(18),
             ),
             child: Container(
+              key: scanFrameKey,
               width: side,
-              height: side,
+              // Square while it only aims; taller when its error needs the room.
+              constraints: BoxConstraints(minHeight: side, maxHeight: child == null ? side : double.infinity),
+              padding: const EdgeInsets.all(16),
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 border: Border.all(color: Colors.white, width: 3),
                 borderRadius: BorderRadius.circular(16),
               ),
+              child: child,
             ),
           ),
         );
@@ -221,9 +238,9 @@ class _ScanError extends StatelessWidget {
     return ColoredBox(
       color: theme.colorScheme.surface,
       child: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Column(
+          child: _Viewfinder(child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
@@ -244,7 +261,7 @@ class _ScanError extends StatelessWidget {
                 child: Text(l.scanQrBack),
               ),
             ],
-          ),
+          )),
         ),
       ),
     );

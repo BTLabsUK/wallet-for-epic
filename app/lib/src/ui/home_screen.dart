@@ -77,6 +77,7 @@ import 'net_view.dart';
 import 'network_mode_text.dart' show networkModeName;
 import '../pairing_providers.dart' show pairingApiProvider, pairingCall;
 import '../stale_open.dart';
+import '../signin/signin_link.dart' show looksLikeSignInLink;
 import 'invite_link_gate.dart';
 
 /// How often home refreshes against the node while it is on screen and the app is in front.
@@ -704,8 +705,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  /// Opens a payment link another app handed over, once the wallet is open. Over another
-  /// screen it waits for the user's Open, so nothing in progress is closed.
+  /// Opens a link another app handed over, once the wallet is open. Over another screen a
+  /// payment link waits for the user's Open, so nothing in progress is closed.
   void _openLink() {
     final link = ref.read(incomingLinkProvider.notifier).take();
     if (link == null || !mounted) return;
@@ -714,7 +715,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _openLinkText(String text) async {
     if (!mounted) return;
-    if (ModalRoute.of(context)?.isCurrent ?? true) {
+    // A sign-in link opens its sheet over any screen: a sheet closes nothing, and the link is
+    // never a payment link.
+    if ((ModalRoute.of(context)?.isCurrent ?? true) || looksLikeSignInLink(text)) {
       unawaited(openScannedText(context, ref, text, origin: CodeOrigin.link));
       return;
     }

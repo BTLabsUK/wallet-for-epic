@@ -32,6 +32,7 @@ import 'package:epic_wallet/src/ui/scan_result_sheet.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/send_screen.dart';
 import 'package:epic_wallet/src/ui/settings_history.dart';
+import 'package:epic_wallet/src/ui/signin/signin_sheet.dart' show signInSheetKey;
 import '../support/fake_history_files.dart';
 import 'package:epic_wallet/src/ui/slate_file_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
@@ -994,6 +995,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened, ['epiccash://pair/1/AAAA']);
       expect(find.text(_l.linkWaitingNotice), findsNothing);
+      expect(h.container.read(incomingLinkProvider), isNull);
+    });
+
+    testWidgets('under another screen, a sign-in link opens its sheet, not Payment link', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      unawaited(
+        Navigator.of(tester.element(find.byType(HomeScreen))).push(
+          MaterialPageRoute<void>(builder: (_) => const SlotScaffold(body: Text('another screen'))),
+        ),
+      );
+      await tester.pumpAndSettle();
+      h.container.read(incomingLinkProvider.notifier).deliver(
+        'epic-signin:?v=1&origin=https%3A%2F%2Fshop.example&net=mainnet&nonce=abc123'
+        '&exp=2026-12-10T12%3A00%3A00Z&cb=https%3A%2F%2Fshop.example%2Fsignin%2Fdone',
+      );
+      // Never pumpAndSettle: the sheet's check ring does not settle.
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text(_l.linkWaitingNotice), findsNothing);
+      expect(find.byKey(signInSheetKey), findsOneWidget);
+      // Nothing closed under the sheet.
+      expect(find.text('another screen', skipOffstage: false), findsOneWidget);
       expect(h.container.read(incomingLinkProvider), isNull);
     });
 

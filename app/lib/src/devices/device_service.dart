@@ -368,8 +368,6 @@ class DeviceService {
     },
   );
 
-  /// Ends the boost a link under way holds; null without one.
-  void Function()? _endLinkBoost;
   bool _foreground = false;
   bool _disposed = false;
 
@@ -399,7 +397,7 @@ class DeviceService {
   bool get supported => _api.privateSupported;
 
   Future<void> load() async {
-    _book ??= await store.load(defaultName: defaultName, withCode: nameWithCode);
+    _book ??= await store.load(defaultName: defaultName, withCode: nameWithCode, keep: true);
     host.heldOutputs = book.heldCommitments;
     _changed();
     // The apps set the foreground before the book is read: with devices linked already (a
@@ -424,7 +422,6 @@ class DeviceService {
     _disposed = true;
     if (!_ready.isCompleted) _ready.complete();
     _driver.stop();
-    _endLinkBoost?.call();
     _changes.close();
     _forwarded.close();
   }
@@ -466,13 +463,16 @@ class DeviceService {
     if (now) unawaited(sync(DeviceSyncTrigger.resume));
   }
 
+  /// The wait before the next read of the channel now.
+  Duration get readEvery => _driver.wait;
+
   /// A link is being made.
   bool get _linking => _link != null && _link!.phase != LinkPhase.done && _link!.phase != LinkPhase.failed;
 
   /// Runs the read while in the foreground with a device linked or a link under way, from now.
   void _schedule() {
     if (!_foreground || _disposed || !(_linking || book.devices.isNotEmpty || book.removing.isNotEmpty)) return _driver.stop();
-    _driver.base = _pace ?? deviceSyncEvery;
+    _driver.base = _linking ? boostMinInterval : (_pace ?? deviceSyncEvery);
     _driver.start();
   }
 
@@ -1589,14 +1589,12 @@ class DeviceService {
   /// No device is linked yet: one can be ([maxLinkedDevices]).
   bool get canLinkMore => book.devices.length < maxLinkedDevices - 1;
 
+  // A link reads at [boostMinInterval] through this service's own tick (its read wakes the
+  // core's delivery once). Boosting the core's delivery loop as well would read each mailbox
+  // twice per interval, past the relays' budget of reads a minute; the hello then waits for
+  // the next minute.
   void _setLink(LinkFlow? flow) {
     _link = flow;
-    if (_linking) {
-      _endLinkBoost ??= boostRelays(host.boosts, boostMinInterval);
-    } else {
-      _endLinkBoost?.call();
-      _endLinkBoost = null;
-    }
     _changed();
     _schedule();
   }
