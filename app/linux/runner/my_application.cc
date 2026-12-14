@@ -29,15 +29,19 @@ struct _MyApplication {
 // to 4096 (lib/src/scan/incoming_link.dart).
 static const gsize kMaxLinkChars = 8192;
 
+// The action a second start hands its link to the running app with (string parameter).
+static const gchar kOpenLinkAction[] = "open-link";
+
 // Whether arg starts with scheme (with its colon, any case) and has more after it.
 static gboolean has_scheme(const gchar* arg, const gchar* scheme) {
   const gsize length = strlen(scheme);
   return g_ascii_strncasecmp(arg, scheme, length) == 0 && strlen(arg) > length;
 }
 
-// An epic:, epiccash: or epic-signin: link (the desktop file's %u, a browser's hand-off).
+// An epic:, epiccash: or epic-signin: link (the desktop file's %u, a browser's hand-off), in
+// UTF-8 (a GVariant string and a Dart string need it).
 static gboolean is_link_argument(const gchar* arg) {
-  return arg != nullptr && strlen(arg) <= kMaxLinkChars &&
+  return arg != nullptr && strlen(arg) <= kMaxLinkChars && g_utf8_validate(arg, -1, nullptr) &&
          (has_scheme(arg, "epic:") || has_scheme(arg, "epiccash:") ||
           has_scheme(arg, "epic-signin:"));
 }
@@ -367,15 +371,15 @@ static gboolean my_application_local_command_line(GApplication* application,
     return TRUE;
   }
 
-  // A second start with a link (a browser): the running app gets it through
-  // open, which also brings its window to the front. A first start passes it to Dart as an
-  // argument instead.
+  // A second start with a link (a browser): the running app gets it through the open-link
+  // action, which also brings its window to the front. A first start passes it to Dart as an
+  // argument instead. The link goes over as the string it came as: g_application_open's GFile
+  // turned "epic-signin:?v=1&..." into "epic-signin:///?v=1&...", which no parser takes.
   if (g_application_get_is_remote(application)) {
     for (gchar** arg = self->dart_entrypoint_arguments; arg != nullptr && *arg != nullptr; arg++) {
       if (is_link_argument(*arg)) {
-        g_autoptr(GFile) file = g_file_new_for_uri(*arg);
-        GFile* files[] = {file};
-        g_application_open(application, files, 1, "");
+        g_action_group_activate_action(G_ACTION_GROUP(application), kOpenLinkAction,
+                                       g_variant_new_string(*arg));
         *exit_status = 0;
         return TRUE;
       }
@@ -388,22 +392,16 @@ static gboolean my_application_local_command_line(GApplication* application,
   return TRUE;
 }
 
-// Implements GApplication::open: the link a second start handed over (above).
-static void my_application_open(GApplication* application, GFile** files, gint n_files,
-                                const gchar* hint) {
-  MyApplication* self = MY_APPLICATION(application);
-  for (gint i = 0; i < n_files; i++) {
-    g_autofree gchar* uri = g_file_get_uri(files[i]);
-    if (is_link_argument(uri)) {
-      deliver_link(self, uri);
-      break;
-    }
-  }
-  GList* windows = gtk_application_get_windows(GTK_APPLICATION(application));
+// The open-link action: the link a second start handed over (above).
+static void open_link_activated(GSimpleAction* action, GVariant* parameter, gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  const gchar* link = g_variant_get_string(parameter, nullptr);
+  if (is_link_argument(link)) deliver_link(self, link);
+  GList* windows = gtk_application_get_windows(GTK_APPLICATION(self));
   if (windows != nullptr) {
     gtk_window_present(GTK_WINDOW(windows->data));
   } else {
-    g_application_activate(application);
+    g_application_activate(G_APPLICATION(self));
   }
 }
 
@@ -415,6 +413,10 @@ static void my_application_startup(GApplication* application) {
 
   G_APPLICATION_CLASS(my_application_parent_class)->startup(application);
   take_over_atk_key_listeners();
+
+  g_autoptr(GSimpleAction) open_link = g_simple_action_new(kOpenLinkAction, G_VARIANT_TYPE_STRING);
+  g_signal_connect(open_link, "activate", G_CALLBACK(open_link_activated), application);
+  g_action_map_add_action(G_ACTION_MAP(application), G_ACTION(open_link));
 }
 
 // Implements GApplication::shutdown.
@@ -442,7 +444,6 @@ static void my_application_class_init(MyApplicationClass* klass) {
   G_APPLICATION_CLASS(klass)->local_command_line =
       my_application_local_command_line;
   G_APPLICATION_CLASS(klass)->startup = my_application_startup;
-  G_APPLICATION_CLASS(klass)->open = my_application_open;
   G_APPLICATION_CLASS(klass)->shutdown = my_application_shutdown;
   G_OBJECT_CLASS(klass)->dispose = my_application_dispose;
 }
@@ -457,6 +458,5 @@ MyApplication* my_application_new() {
   g_set_prgname(APPLICATION_ID);
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
-                                     "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_HANDLES_OPEN, nullptr));
+                                     "application-id", APPLICATION_ID, nullptr));
 }
