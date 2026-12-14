@@ -111,7 +111,10 @@ class ScannerController extends ChangeNotifier implements CameraHolder {
   /// This controller started zxing's worker and has not stopped it.
   bool _reading = false;
   String? _last;
-  late final _lifecycle = ScannerLifecycle(onPause: _pause, onResume: start);
+  /// The app left the front while a start was under way: the permission prompt, which on
+  /// Android makes the app inactive and then resumed.
+  bool _leftWhileStarting = false;
+  late final _lifecycle = ScannerLifecycle(onPause: _pause, onResume: _resume);
 
   ScannerError? get error => _error;
 
@@ -199,7 +202,22 @@ class ScannerController extends ChangeNotifier implements CameraHolder {
   /// Gives the camera back while the app is in the background: the system takes it, and the
   /// old controller shows black from then on. [ScannerLifecycle] starts it again on return.
   /// Not while a start is under way: the permission prompt itself makes the app inactive.
-  Future<void> _pause() => _starting ? Future.value() : _release();
+  Future<void> _pause() {
+    if (!_starting) return _release();
+    _leftWhileStarting = true;
+    return Future.value();
+  }
+
+  /// Starts the camera again on return, unless the trip away was the permission prompt: that
+  /// start has its answer, and a refusal shown as [error] would otherwise ask again at once,
+  /// over and over (Android removes an app that opens the prompt that fast).
+  Future<void> _resume() {
+    if (_leftWhileStarting) {
+      _leftWhileStarting = false;
+      return Future.value();
+    }
+    return start();
+  }
 
   /// A later scanner takes the camera: this one gives it back and no longer restarts on
   /// its own. Its screen is closing; Try again or a new start takes the camera back.

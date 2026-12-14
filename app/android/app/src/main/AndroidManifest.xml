@@ -104,7 +104,7 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="epic-signin"/>
             </intent-filter>
-            <!-- App Links: the link page's https invite (/pair#1/...) and the https form of a
+            <!-- App Links: the link page's https invites (/pair#1/..., /link#...) and the https form of a
                  sign-in link (/signin?...) open the wallet when the site's
                  /.well-known/assetlinks.json names it. This host is the one host the app names
                  (tools/check-no-hosts.sh); the wallet reads the fragment or the query and never
@@ -116,6 +116,7 @@
                 <data android:scheme="https"/>
                 <data android:host="epiccash.btlabs.uk"/>
                 <data android:path="/pair"/>
+                <data android:path="/link"/>
                 <data android:path="/signin"/>
             </intent-filter>
             <!-- Text shared to the wallet (a link or a message with one in it): the scan router reads it. -->

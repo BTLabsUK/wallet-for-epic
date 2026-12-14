@@ -120,8 +120,8 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
         // Back on Home: the app goes to the background, as Android 12+ does for a launcher's
-        // first screen. Finishing the activity would end the Flutter engine while the wallet
-        // core keeps the wallet open in this process, and the next engine could not open it.
+        // first screen. Finishing the activity would end the process (onDestroy), and the
+        // next start would ask for the PIN again.
         MethodChannel(messenger, "epic_wallet/app_task")
             .setMethodCallHandler { call, result ->
                 if (call.method == "toBack") {
@@ -367,7 +367,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     /**
      * The link text an intent brings, or null: a VIEW of an epic:, epiccash: or epic-signin:
-     * link, or of an https link of the link page (`/pair` with a fragment, `/signin` with a
+     * link, or of an https link of the link page (`/pair` or `/link` with a fragment, `/signin` with a
      * query), or a SEND of plain text
      * with no file (a shared message, read by the scan router). Only the data string or the
      * shared text is read, never other extras, and never opened as a file. Any other https
@@ -390,12 +390,12 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     /**
-     * An https link of the link page: path /pair with the code in the fragment, or path /signin
+     * An https link of the link page: path /pair or /link with the code in the fragment, or path /signin
      * with the sign-in request in the query.
      */
     private fun isPageLink(data: Uri): Boolean {
         val path = data.path?.trimEnd('/')
-        return (path == "/pair" && !data.encodedFragment.isNullOrEmpty()) ||
+        return ((path == "/pair" || path == "/link") && !data.encodedFragment.isNullOrEmpty()) ||
             (path == "/signin" && !data.encodedQuery.isNullOrEmpty())
     }
 
@@ -474,10 +474,17 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onDestroy() {
         // The Flutter engine goes with the activity: nothing would collect any more.
-        if (isFinishing) PresenceBridge.onFinish(this)
+        val ending = !isChangingConfigurations
+        if (ending) PresenceBridge.onFinish(this)
         updater?.detach()
         updater = null
         PresenceBridge.detach(this)
         super.onDestroy()
+        // The wallet core keeps an opened wallet in this process, not in the engine that just
+        // ended. A process kept alive (the app swiped away, or its task removed by Android)
+        // left the wallet open with no one to lock it, and the next start's unlock found it
+        // busy until a force stop. Ending the process lets the next start open it afresh, as
+        // HoldService.onTaskRemoved does.
+        if (ending) android.os.Process.killProcess(android.os.Process.myPid())
     }
 }

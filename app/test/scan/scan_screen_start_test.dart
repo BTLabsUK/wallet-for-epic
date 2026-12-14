@@ -2,6 +2,8 @@
 // The phone's QR scanner starts its camera after the first frame: the start holds auto-lock,
 // a provider, which a build must not change (a debug build threw there, and the camera never
 // opened).
+import 'dart:async';
+
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/scanner_backend.dart' show CameraTurns;
@@ -67,5 +69,57 @@ void main() {
     }
     // One frame: the one drawn over the camera picture is not drawn as well.
     expect(find.byKey(scanFrameKey), findsOneWidget);
+  });
+
+  // 26.12.2 Android test: with the camera refused, Link a device's scanner asked again and
+  // again (three permission prompts in 140 ms) until Android removed the app's task. The
+  // prompt makes the app inactive and then resumed, and the resume restarted the camera,
+  // which asked again.
+  testWidgets('a refused camera is asked for once, and the screen says so', (tester) async {
+    CameraTurns.reset();
+    var asked = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/camera'), (
+      call,
+    ) async {
+      switch (call.method) {
+        case 'availableCameras':
+          return <Object?>[
+            {'name': '0', 'lensFacing': 'back', 'sensorOrientation': 90},
+          ];
+        case 'create':
+          // Android's permission prompt: the app leaves the front, the user refuses, and the
+          // app comes back after the refusal reached the plugin.
+          asked++;
+          tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+          Timer(const Duration(milliseconds: 50), () {
+            tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+          });
+          throw PlatformException(code: 'CameraAccessDenied', message: 'Camera access permission was denied.');
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('plugins.flutter.io/camera'), null));
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ScanScreen(),
+        ),
+      ),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(asked, 1, reason: 'the camera permission was asked for again');
+    expect(find.text(englishStrings.scanQrCameraDenied), findsOneWidget);
+
+    // Try again asks once more, and again only once.
+    await tester.tap(find.text(englishStrings.scanQrTryAgain));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(asked, 2);
+    expect(find.text(englishStrings.scanQrCameraDenied), findsOneWidget);
   });
 }

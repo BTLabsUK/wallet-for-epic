@@ -135,7 +135,7 @@ object PresenceBridge {
         if (mode == HoldService.Mode.HOLD) holdEvent("ended", reason, "front")
     }
 
-    /** The activity finishes: its engine goes, nothing would run in the background. */
+    /** The activity ends: its engine goes, and the process with it (MainActivity.onDestroy). */
     fun onFinish(context: Context) {
         HoldService.stop(context)
     }
