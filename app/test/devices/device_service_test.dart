@@ -146,6 +146,28 @@ void main() {
       expect(b.service.link!.phase, LinkPhase.done);
     });
 
+    // A Mac with an iPhone, 26.12.2: the phone said linked at once, the Mac a minute later. The
+    // core took the phone's answer in its own read, between two of the app's; the phone's hello
+    // came before the Mac checked the words, and the relay held it back for a minute.
+    test("the showing device checks the words as soon as its core takes the answer: the other's hello is not held", () async {
+      a.pairing.holdEarlyPayloads = true;
+      await a.service.load();
+      await b.service.load();
+      await a.service.startShowing(const [_s1]);
+      await b.service.startScanned(a.service.link!.code!);
+      await pumpEventQueue();
+      // A's core reads by itself and takes B's answer; the app's next read is 5 s away.
+      await a.pairing.deliveryWake();
+      await pumpEventQueue();
+      // B is paired and posts its hello; A's core reads it.
+      await b.sync();
+      await a.pairing.deliveryWake();
+      await a.sync();
+      expect(a.service.link!.phase, LinkPhase.done);
+      await b.sync();
+      expect(b.service.link!.phase, LinkPhase.done);
+    });
+
     test("the other device's hello does not come: the link gives up after a while, as not reached", () async {
       await showAndScan(a, b);
       clock.now = clock.now.add(linkHelloWait + const Duration(seconds: 1));

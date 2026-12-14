@@ -378,6 +378,7 @@ class FakePairing implements PairingApi {
       t.cancel();
     }
     _events.close();
+    _privatePaired.close();
   }
 
   // Test and preview hooks: the other side.
@@ -1414,6 +1415,14 @@ class FakePairing implements PairingApi {
   /// The server of each answered private pairing, named on its record once it is made.
   final Map<String, String> _answeredOn = {};
 
+  final StreamController<String> _privatePaired = StreamController<String>.broadcast();
+
+  /// As LEPIC's relay: a payload that comes before this side checked the words of its private
+  /// pairing stays there for [relayHold], then comes again. Off: it is taken once paired.
+  bool holdEarlyPayloads = false;
+  static const relayHold = Duration(seconds: 60);
+  final Map<_PrivateMail, DateTime> _heldUntil = {};
+
   /// Every payload posted, in order: (pairing id, bytes). Tests read it.
   final List<({String id, List<int> bytes})> posted = [];
 
@@ -1447,6 +1456,9 @@ class FakePairing implements PairingApi {
 
   @override
   Future<List<PairingRecord>> privatePairings() async => enabled ? [...privateRecords] : const [];
+
+  @override
+  Stream<String> privatePaired() => _privatePaired.stream;
 
   @override
   Future<PairingRecord> makePrivateInvite({required String name, required String homeRelay, Duration expiry = privateInviteExpiry}) async {
@@ -1528,13 +1540,24 @@ class FakePairing implements PairingApi {
           if (r.state != PairingState.pendingInvite) continue;
           _peers[r.id] = (fake: m.from!, id: m.fromId!);
           _putPrivate(r.copyWith(state: PairingState.paired, name: m.name, sas: fakeSasWords('private:${m.token}')));
+          if (!_privatePaired.isClosed) _privatePaired.add(r.id);
           _deliver(m.from!, _PrivateMail.confirm(to: m.fromId!, from: this, fromId: r.id, token: m.token!));
         case _MailKind.confirm:
           if (r.state != PairingState.pendingReply) continue;
           _peers[r.id] = (fake: m.from!, id: m.fromId!);
           _putPrivate(r.copyWith(state: PairingState.paired, sas: fakeSasWords('private:${m.token}'), homeRelay: _answeredOn.remove(r.id)));
+          if (!_privatePaired.isClosed) _privatePaired.add(r.id);
         case _MailKind.payload:
           if (!r.state.isPaired) continue;
+          if (holdEarlyPayloads) {
+            final until = _heldUntil[m];
+            if (until != null ? now.isBefore(until) : r.state != PairingState.verified) {
+              _heldUntil[m] = until ?? now.add(relayHold);
+              _inbox.add(m);
+              continue;
+            }
+            _heldUntil.remove(m);
+          }
           _payloads.add(PairingPayload(id: privateNet._next('payload'), pairingId: r.id, bytes: m.bytes!, receivedAt: clock()));
         case _MailKind.unpaired:
           _putPrivate(r.copyWith(state: PairingState.ended, endedReason: PairingEndReason.unpaired, endedAt: clock()));

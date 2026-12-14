@@ -4605,6 +4605,7 @@ class _LepicPairing implements PairingApi {
   lepic.EpicWallet get _w => _s._wallet;
 
   final StreamController<PairingEvent> _events = StreamController<PairingEvent>.broadcast();
+  final StreamController<String> _privatePaired = StreamController<String>.broadcast();
 
   /// The contacts' relay moves this wallet made, showed or refused, in the wallet's meta file.
   late final MoveLog _moves = _s._history.relayMoveLog();
@@ -5493,6 +5494,9 @@ class _LepicPairing implements PairingApi {
       _record(c, inviter: _privateLinks.containsKey(c.contactId), inviteLink: _privateLinks[c.contactId], way: PairingWay.link);
 
   @override
+  Stream<String> privatePaired() => _privatePaired.stream;
+
+  @override
   Future<List<PairingRecord>> privatePairings() => _call(() async {
     final all = [for (final c in await _w.privatePairings()) _privateRecord(c)];
     return all.reversed.toList();
@@ -5611,8 +5615,12 @@ class _LepicPairing implements PairingApi {
     if (kind == null || _events.isClosed) return;
     // A linked device's pairing (the private class) is no contact: the link flow and the
     // device service show its news. As a contact notice it offered a words check with no
-    // contact behind it.
-    if (id != null && (_privateLinks.containsKey(id) || (await _w.privatePairings()).any((c) => c.contactId == id))) return;
+    // contact behind it. That it was made goes to the device service ([privatePaired]).
+    if (id != null && (_privateLinks.containsKey(id) || (await _w.privatePairings()).any((c) => c.contactId == id))) {
+      final made = kind == PairingEventKind.replied || kind == PairingEventKind.confirmed;
+      if (made && !_privatePaired.isClosed) _privatePaired.add(id);
+      return;
+    }
     // The relay's contact: the event names the relay, the app the contact whose it is.
     var contact = id;
     if (contact == null && e.relay != null) {
@@ -5646,7 +5654,10 @@ class _LepicPairing implements PairingApi {
     if (!_events.isClosed) _events.add(const PairingEvent(PairingEventKind.eventsMissed));
   }
 
-  void close() => _events.close();
+  void close() {
+    _events.close();
+    _privatePaired.close();
+  }
 
   /// The pairings for the `.wfeh` backup (RFC 9.5): LEPIC's own document, which holds no
   /// secret.

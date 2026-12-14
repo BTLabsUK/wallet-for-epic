@@ -295,6 +295,11 @@ abstract interface class PairingApi {
   /// Every private pairing of this wallet, pending ones included, newest first.
   Future<List<PairingRecord>> privatePairings();
 
+  /// The ids of the private pairings the core just made: the reply to this wallet's link code
+  /// taken, or the confirm of its answer. The words are checked at once on it: a payload that
+  /// comes before the check stays on the relay, which offers it again only a minute later.
+  Stream<String> privatePaired();
+
   /// Makes a private invite on [homeRelay] (a server `host[:port]`), shown as [name] to the
   /// device that answers it within [expiry]. Returns the pending record; its
   /// [PairingRecord.inviteLink] is what the QR or the pasted text carries.
@@ -469,6 +474,9 @@ class NoPairing implements PairingApi {
 
   @override
   Future<List<PairingRecord>> privatePairings() async => const [];
+
+  @override
+  Stream<String> privatePaired() => const Stream.empty();
 
   @override
   Future<PairingRecord> makePrivateInvite({required String name, required String homeRelay, Duration expiry = privateInviteExpiry}) async =>

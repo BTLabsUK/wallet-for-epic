@@ -370,6 +370,7 @@ class DeviceService {
 
   bool _foreground = false;
   bool _disposed = false;
+  StreamSubscription<String>? _paired;
 
   /// Done once the book is read ([load]) or the service is let go.
   final Completer<void> _ready = Completer<void>();
@@ -398,6 +399,7 @@ class DeviceService {
 
   Future<void> load() async {
     _book ??= await store.load(defaultName: defaultName, withCode: nameWithCode, keep: true);
+    _paired ??= _api.privatePaired().listen(_onPaired);
     host.heldOutputs = book.heldCommitments;
     _changed();
     // The apps set the foreground before the book is read: with devices linked already (a
@@ -422,6 +424,7 @@ class DeviceService {
     _disposed = true;
     if (!_ready.isCompleted) _ready.complete();
     _driver.stop();
+    unawaited(_paired?.cancel());
     _changes.close();
     _forwarded.close();
   }
@@ -1655,11 +1658,23 @@ class DeviceService {
     _ => LinkFailure.unreachable,
   };
 
+  /// The core made the link's pairing in a read of its own: the words are checked and the hello
+  /// posted now, not at the next tick. The other device's hello follows within a second or two,
+  /// and one that comes before the check stays on the relay for a minute.
+  void _onPaired(String id) {
+    final flow = _link;
+    if (_disposed || flow == null || flow.pairingId != id || flow.phase != LinkPhase.waiting) return;
+    unawaited(_pollLink().catchError((Object e) => logWarn('devices', 'link not checked: ${_kind(e)}')));
+  }
+
   Future<void> _pollLink() async {
     final flow = _link;
     final id = flow?.pairingId;
     if (flow == null || id == null || flow.phase == LinkPhase.done || flow.phase == LinkPhase.failed) return;
     final r = await _privateRecord(id);
+    // A read and the core's news of the pairing ([_onPaired]) can both get here: the first goes on.
+    // A read the service was let go during posts nothing.
+    if (_disposed || !identical(_link, flow)) return;
     final now = _clock();
     if (r == null || r.removedByPeer) {
       if (r != null) await _unpair(id);
