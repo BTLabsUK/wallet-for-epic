@@ -45,7 +45,6 @@
   "deskConSaveFailed": "联系人未保存",
   "deskConSave": "保存联系人",
   "deskConDeleteTitle": "删除 {name}？",
-  "deskConDeleteBody": "删除此联系人；过去的付款仍保留在“活动”中。此操作无法撤销。",
   "deskConKeep": "保留联系人",
   "deskConDeleteAction": "删除联系人",
   "deskConPickForPairing": "配对将添加到你选择的联系人。",

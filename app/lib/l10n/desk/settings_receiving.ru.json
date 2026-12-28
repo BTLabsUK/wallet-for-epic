@@ -11,7 +11,6 @@
   "deskSetRecvMethodAutostart": "{method}: запускать с кошельком",
   "deskSetRecvEpicboxText": "Сервер Epicbox хранит платежи, пока кошелёк не откроется.",
   "deskSetRecvEpicboxServer": "Старый сервер Epicbox",
-  "deskSetRecvEpicboxServerHint": "Используемый сервер — часть вашего старого адреса Epicbox. Меняете его только вы.",
   "deskSetRecvEpicboxOwnHint": "У этого кошелька собственный сервер Epicbox, перенесённый из старого приложения. Изменение здесь действует только для этого кошелька.",
   "deskSetRecvSwitchingServer": "Переключение сервера Epicbox…",
   "deskSetRecvListNote": "Состояние по данным {site}.",
@@ -38,7 +37,6 @@
   "deskSetHttpTurnOnTor": "Включить Tor",
   "deskSetHttpExposed": "Открыт только API приёма. Обычный HTTP не шифруется.",
   "deskSetHttpBackLocal": "Снова только локально",
-  "deskSetRecvEpboxOffSent": "Отправлен {time} · ждёт ответа",
   "deskSetRecvEpboxOffNote": "Платежи на старый адрес Epicbox ждут на сервере, пока он снова не будет включён.",
   "deskSetRecvEpboxKeepOn": "Не выключать"
 }

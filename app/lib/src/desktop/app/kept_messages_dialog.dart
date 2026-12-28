@@ -33,54 +33,12 @@ class DeskKeptMessagesDialog extends ConsumerStatefulWidget {
   ConsumerState<DeskKeptMessagesDialog> createState() => _DeskKeptMessagesDialogState();
 }
 
-/// The last result on one message: read, still kept, or failed.
-typedef _Result = ({String text, ETone tone});
-
-class _DeskKeptMessagesDialogState extends ConsumerState<DeskKeptMessagesDialog> {
-  List<KeptMessage>? _kept;
-  bool _loadFailed = false;
-  final Map<String, _Result> _results = {};
-  final Set<String> _busy = {};
-  _Result? _gone;
+class _DeskKeptMessagesDialogState extends ConsumerState<DeskKeptMessagesDialog> with KeptMessagesList {
+  @override
+  PairingApi get keptApi => ref.read(deskPairingApiProvider);
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final kept = await ref.read(deskPairingApiProvider).keptMessages();
-      if (mounted) setState(() => _kept = kept);
-    } on Object {
-      if (mounted) setState(() => _loadFailed = true);
-    }
-  }
-
-  Future<void> _retry(KeptMessage m) async {
-    final l = context.l10n;
-    setState(() => _busy.add(m.id));
-    try {
-      await deskPairingCall(ref, (api) => api.retryKept(id: m.id));
-      final kept = await ref.read(deskPairingApiProvider).keptMessages();
-      if (!mounted) return;
-      final still = kept.any((k) => k.id == m.id);
-      setState(() {
-        _kept = kept;
-        if (still) {
-          _results[m.id] = (text: l.msgKeptStillKept, tone: ETone.warn);
-        } else {
-          _results.remove(m.id);
-          _gone = (text: l.msgKeptRetried, tone: ETone.ok);
-        }
-      });
-    } on Object {
-      if (mounted) setState(() => _results[m.id] = (text: l.msgKeptActionFailed, tone: ETone.risk));
-    } finally {
-      if (mounted) setState(() => _busy.remove(m.id));
-    }
-  }
+  Future<Object?> keptCall(Future<Object?> Function(PairingApi api) action) => deskPairingCall(ref, action);
 
   Future<void> _remove(KeptMessage m) async {
     final l = context.l10n;
@@ -88,7 +46,7 @@ class _DeskKeptMessagesDialogState extends ConsumerState<DeskKeptMessagesDialog>
       context,
       builder: (context) => EDialog(
         title: l.msgKeptRemoveTitle,
-        description: l.msgKeptRemoveBody,
+        description: keptRemoveText(l, m),
         icon: EIcons.trash,
         tone: ETone.risk,
         actions: [
@@ -97,17 +55,7 @@ class _DeskKeptMessagesDialogState extends ConsumerState<DeskKeptMessagesDialog>
         ],
       ),
     );
-    if (sure != true || !mounted) return;
-    setState(() => _busy.add(m.id));
-    try {
-      await deskPairingCall(ref, (api) => api.removeKept(m.id));
-      final kept = await ref.read(deskPairingApiProvider).keptMessages();
-      if (mounted) setState(() => _kept = kept);
-    } on Object {
-      if (mounted) setState(() => _results[m.id] = (text: l.msgKeptActionFailed, tone: ETone.risk));
-    } finally {
-      if (mounted) setState(() => _busy.remove(m.id));
-    }
+    if (sure == true && mounted) await remove(m);
   }
 
   String? _addressOf(String contactId) => ref.read(deskPairingByIdProvider(contactId))?.paymentsAddress;
@@ -115,10 +63,10 @@ class _DeskKeptMessagesDialogState extends ConsumerState<DeskKeptMessagesDialog>
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final kept = _kept;
+    final kept = this.kept;
     final days = appConfig.number('contacts.quarantine_keep_days');
     final Widget body;
-    if (_loadFailed) {
+    if (loadFailed) {
       body = ENotice(title: l.msgKeptLoadFailed, tone: ETone.risk);
     } else if (kept == null) {
       body = Padding(padding: EdgeInsets.symmetric(vertical: Sp.x4), child: const Center(child: ESpinner()));
@@ -127,7 +75,7 @@ class _DeskKeptMessagesDialogState extends ConsumerState<DeskKeptMessagesDialog>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_gone case final g?) ...[ENotice(title: g.text, tone: g.tone), SizedBox(height: Sp.x3)],
+          if (retried) ...[ENotice(title: l.msgKeptRetried, tone: ETone.ok), SizedBox(height: Sp.x3)],
           if (kept.isEmpty)
             Text(l.msgKeptEmpty, style: context.ts.bodyDim)
           else
@@ -136,9 +84,9 @@ class _DeskKeptMessagesDialogState extends ConsumerState<DeskKeptMessagesDialog>
               _KeptCard(
                 key: ValueKey(m.id),
                 message: m,
-                busy: _busy.contains(m.id),
-                result: _results[m.id],
-                onRetry: () => _retry(m),
+                busy: busy.contains(m.id),
+                result: results[m.id],
+                onRetry: () => retry(m),
                 onRemove: () => _remove(m),
               ),
             ],
@@ -173,7 +121,7 @@ class _KeptCard extends ConsumerWidget {
 
   final KeptMessage message;
   final bool busy;
-  final _Result? result;
+  final ({String text, bool failed})? result;
   final VoidCallback onRetry;
   final VoidCallback onRemove;
 
@@ -196,7 +144,7 @@ class _KeptCard extends ConsumerWidget {
           Text([keptFrom(l, name), keptArrived(l, m)].join(' · '), style: ts.small),
           SizedBox(height: Sp.x2),
           Text(keptWhy(l, m), style: ts.body),
-          if (result case final r?) ...[SizedBox(height: Sp.x2), ENotice(title: r.text, tone: r.tone)],
+          if (result case final r?) ...[SizedBox(height: Sp.x2), ENotice(title: r.text, tone: r.failed ? ETone.risk : ETone.warn)],
           SizedBox(height: Sp.x3),
           Wrap(
             spacing: Sp.x2,

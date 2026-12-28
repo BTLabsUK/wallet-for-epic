@@ -56,10 +56,15 @@ void main() {
     expect(noticeTone(WalletNoticeKind.contactRequest, NoticeCertainty.reported), NoticeTone.neutral);
     expect(noticeTone(WalletNoticeKind.issuerPaid, NoticeCertainty.reported), NoticeTone.neutral);
     expect(noticeTone(WalletNoticeKind.unknownSendAnswer, NoticeCertainty.reported), NoticeTone.warning);
+    expect(_event(InvoiceEventKind.unknownAnswerRefused).tone, NoticeTone.warning);
     expect(_event(InvoiceEventKind.posted).tone, NoticeTone.neutral);
     // The wallet erases a declined send and stores nothing of a refused payment: no row says it.
     expect(_event(InvoiceEventKind.paymentDeclined).tone, NoticeTone.warning);
     expect(_event(InvoiceEventKind.paymentRefused).tone, NoticeTone.warning);
+  });
+
+  test('an invoice payment this wallet has no row of is not known to be posted', () async {
+    expect(await paidNotPosted(_session, 's1'), isTrue);
   });
 
   test('a refused payment keeps the limit that was full and is only shown', () async {

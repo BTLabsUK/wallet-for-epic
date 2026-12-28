@@ -1,0 +1,20 @@
+{
+  "advConfirmationsLowNote": "确认数越少越快，但越不安全。",
+  "msgKeptWhyCap": "还有太多收款未完成。等部分完成后再试。",
+  "msgKeptWhyRefused": "此钱包拒绝了这笔付款：它已过期或此前已收到。",
+  "msgKeptRemoveTitle": "移除这条消息？",
+  "msgKeptRemoveBody": "它会从此设备删除。发送方不会收到通知。",
+  "relayMoveBody": "{name} 请求今后经 {relay} 付款。",
+  "advModeConfirmBody": "{count, plural, other{有 {count} 笔付款正在等待接收方。它们会暂停，离开“{mode}”后继续。}}",
+  "statusQuietArriving": "+{amount} 即将到账",
+  "mailboxResendTitle": "取消并发送到公开 Epicbox 地址",
+  "mailboxResendTitleShort": "取消并发送到公开地址",
+  "mailboxResendBody": "等待中的付款将被取消，相同金额将作为普通付款发送到 {name} 的公开 Epicbox 地址。",
+  "mailboxResendAction": "取消并发送",
+  "mailboxKeepWaiting": "继续等待",
+  "mailboxResent": "已取消并发送到公开 Epicbox 地址。",
+  "mailboxResendNotSent": "旧付款已取消。新付款未发送。",
+  "mailboxResendFeeNow": "旧付款已取消。新付款未发送：网络手续费现在是 {fee}。如需新付款，请使用“发送”。",
+  "mailboxResendStored": "旧付款已取消。新付款保留在“活动”中。",
+  "msgKeptRemoveAnswer": "它可能包含对一笔付款的回复。该回复会一并删除。"
+}

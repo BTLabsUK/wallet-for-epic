@@ -86,7 +86,6 @@ send_request_timeout_s = 60
 [tor]
 start_backoff_s = [2, 10, 30, 60]
 send_wait_s = 180              # a send, and the app's own requests at start, wait this long for Tor
-onion_retry_s = 30             # an onion not reached is tried once more after this
 bootstrap_timeout_s = 120
 cold_bootstrap_timeout_s = 240
 stall_timeout_s = 60
@@ -213,7 +212,6 @@ early_notice_max_age_s = 604800
 [payments]
 # How long the node is boosted from a payment's step (posted, finalized) or block; 181 to 600.
 watch_for_s = 300              # stays above the 3 min the network holds a new transaction
-answer_resend_waits_min = [2, 5, 10]
 
 [contacts]
 # Opening a wallet not opened for more than this many days says so and checks the paired contacts.

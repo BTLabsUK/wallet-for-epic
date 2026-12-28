@@ -1,0 +1,6 @@
+{
+  "phoneRecvWaitingPaid": "Waiting to be paid",
+  "@phoneRecvWaitingPaid": {
+    "description": "Status line under a request code that nobody has paid yet."
+  }
+}

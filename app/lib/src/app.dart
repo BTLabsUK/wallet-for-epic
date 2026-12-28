@@ -48,8 +48,8 @@ class _WalletAppState extends ConsumerState<WalletApp> {
   /// When the app last left the front with a wallet open, until it locks or returns.
   DateTime? _leftAt;
 
-  /// The timeout passed while a scan was running; lock once it ends.
-  bool _lockAfterScan = false;
+  /// The timeout passed while a scan or a payment was running; lock once it ends.
+  bool _lockDue = false;
 
   /// Runs while the app is away with a wallet open: Android keeps the process, and with it the
   /// session and its listener, so the wallet closes when the auto-lock time passes there. iOS
@@ -114,7 +114,7 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     if (ref.exists(priceProvider)) ref.read(priceProvider.notifier).paused();
     if (_leftAt == null &&
         ref.read(sessionProvider) != null &&
-        ref.read(autoLockHoldProvider) == 0) {
+        !ref.read(autoLockHoldProvider.notifier).onTrip) {
       _leftAt = ref.read(clockProvider)();
       _armAwayTimer();
     }
@@ -122,18 +122,19 @@ class _WalletAppState extends ConsumerState<WalletApp> {
 
   /// Presence asks on return, after closing a kept session and before it touches the network:
   /// true when the wallet locked. [away] is presence's count; the auto-lock counts from
-  /// [_leftAt], which a picker or the scanner (the auto-lock hold) never sets.
+  /// [_leftAt], which a picker or the scanner ([AutoLockHold.onTrip]) never sets. A running
+  /// payment is not cut: the lock follows its end ([_onHoldEnded]).
   Future<bool> _lockCheck(Duration away) async {
     _awayTimer?.cancel();
     _awayTimer = null;
     if (!mounted) return false;
-    if (ref.read(autoLockHoldProvider) > 0) {
+    if (ref.read(autoLockHoldProvider.notifier).onTrip) {
       _leftAt = null;
       return false;
     }
     if (!_timedOut()) return false;
-    if (ref.read(scanProvider).running) {
-      _lockAfterScan = true;
+    if (ref.read(autoLockHoldProvider) > 0 || ref.read(scanProvider.notifier).holdsLock) {
+      _lockDue = true;
       return false;
     }
     // The unlock that follows checks for an update.
@@ -147,7 +148,7 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     // An update that waited for the install permission carries on, lock or no lock.
     unawaited(ref.read(updateProvider.notifier).resumed());
     ref.read(nodeFailoverWatchProvider.notifier).resumed();
-    _resumeScan();
+    ref.read(scanProvider.notifier).resume();
     if (ref.exists(priceProvider)) ref.read(priceProvider.notifier).resumed();
     // The price's state is read off the clock again: its timer stood still while away.
     ref.invalidate(priceStateOfProvider);
@@ -156,20 +157,8 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     _leftAt = null;
   }
 
-  /// A scan the background paused goes on, with a note: Settings shows a Recheck only as a
-  /// thin bar, so the progress line alone would not say it.
-  void _resumeScan() {
-    final paused = ref.read(scanProvider).paused;
-    ref.read(scanProvider.notifier).resume();
-    final context = _navigator.currentContext;
-    if (!paused || context == null) return;
-    ref
-        .read(noticeProvider.notifier)
-        .show(context.l10n.scanResumedNotice, level: NoticeLevel.info, event: true);
-  }
-
   /// Opening the app again without an unlock looks for an update, as start and unlock do
-  /// (home). Coming back from a picker or the scanner (the auto-lock hold) is not an opening.
+  /// (home). Coming back from a picker or the scanner is not an opening.
   void _checkForUpdate() {
     if (ref.read(sessionProvider) == null) return;
     unawaited(ref.read(updateProvider.notifier).checkOnOpening());
@@ -195,22 +184,43 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     _awayTimer = Timer(Duration(minutes: minutes), _lockAway);
   }
 
-  /// The auto-lock time passed in the background. A scan is not cut: it locks once it ends,
-  /// as after a return ([_onScanEnded], and the check on return).
+  /// The auto-lock time passed in the background. A payment or a scan is not cut: it locks
+  /// once that ends ([_onHoldEnded], [_onScanEnded], and the check on return). A recheck the app
+  /// started by itself does not hold it ([ScanNotifier.recheckByItself]).
   void _lockAway() {
     _awayTimer = null;
     if (_leftAt == null || ref.read(autoLockHoldProvider) > 0) return;
-    if (ref.read(scanProvider).running) return;
+    if (ref.read(scanProvider.notifier).holdsLock) return;
     _lock(away: true);
   }
 
   void _onScanEnded() {
-    if (_lockAfterScan || (_leftAt != null && _timedOut())) _lock();
+    if (!_due) return;
+    // A payment is under way: the lock follows its end ([_onHoldEnded]).
+    if (ref.read(autoLockHoldProvider) > 0) {
+      _lockDue = true;
+      return;
+    }
+    _lock();
   }
+
+  /// The last auto-lock hold ended: a lock it held up comes now, once the code that waited for
+  /// the held call has run.
+  void _onHoldEnded() {
+    if (!_due) return;
+    Timer.run(() {
+      if (!mounted || !_due) return;
+      if (ref.read(autoLockHoldProvider) > 0 || ref.read(scanProvider.notifier).holdsLock) return;
+      _lock(away: ref.read(presenceProvider).presence != Presence.front);
+    });
+  }
+
+  /// A lock waits for a scan or a payment to end, or the time away has passed by now.
+  bool get _due => _lockDue || (_leftAt != null && _timedOut());
 
   /// Locks the wallet; true when it did.
   bool _lock({bool away = false}) {
-    _lockAfterScan = false;
+    _lockDue = false;
     _leftAt = null;
     _awayTimer?.cancel();
     _awayTimer = null;
@@ -231,10 +241,13 @@ class _WalletAppState extends ConsumerState<WalletApp> {
     ref.listen(scanProvider.select((s) => s.running), (was, running) {
       if (was == true && !running) _onScanEnded();
     });
+    ref.listen(autoLockHoldProvider, (_, holds) {
+      if (holds == 0) _onHoldEnded();
+    });
     ref.listen(sessionProvider, (_, session) {
       if (session == null) {
         _leftAt = null;
-        _lockAfterScan = false;
+        _lockDue = false;
         _awayTimer?.cancel();
         _awayTimer = null;
       }

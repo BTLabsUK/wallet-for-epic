@@ -12,7 +12,8 @@ import '../../amount.dart' as shared show parseEpic;
 import '../../contact_label.dart';
 import '../../history/domain_check_book.dart' show CheckoutMark;
 import '../../cancel_final.dart' show CarriesWalletError;
-import '../../models.dart' show CancelReason, DeviceEnding, ScanReport, TxChainReplaced, Epic1Via, TxDelivery, TxMove, TxNodePost, TxRecovery, WalletError;
+import '../../models.dart' show CancelReason, DeviceEnding, ScanReport, TxChainReplaced, Epic1Via, TxDelivery, TxMove, TxNodePost, TxRecovery, WalletError, nodeSilent;
+import '../../network_gate.dart' show NetGate;
 import '../../payment_prefs.dart';
 import 'package:flutter/foundation.dart';
 import '../../settings_file/host_settings.dart' show appConfig;
@@ -346,7 +347,8 @@ class Tx {
     this.needsSpendBack = false,
     this.recovery,
     this.cancelFinal,
-    this.undelivered = false,
+    this.canSendAgain = false,
+    this.openDelivery,
     this.confirmedAt,
     this.startedAt,
     this.detail,
@@ -495,9 +497,13 @@ class Tx {
   /// `TxEntry.sealed`): the "Sealed with epic1" mark.
   final bool sealed;
 
-  /// Sent or received as a slate file here: [TxMethod.file], no epic1 exchange, and not a
+  /// Sent or received as a slate file here: [TxMethod.file], no mailbox or epic1 exchange, and not a
   /// linked device's payment (its file, and its Finalize, are on that device).
-  bool get byFile => method == TxMethod.file && epic1Via == null && deviceName == null;
+  bool get byFile => method == TxMethod.file && delivery == null && epic1Via == null && deviceName == null;
+
+  /// A file send that waits for the recipient's response file. A paid request is finished by
+  /// whoever asked: no file comes back here.
+  bool get waitsForFile => byFile && !incoming && !isInvoice && state == TxState.waitingRecipient;
 
   /// A received output a scan found with no transaction record (another copy of the seed).
   final bool foundByScan;
@@ -542,9 +548,11 @@ class Tx {
   /// (cancel_final.dart). Null for every other row.
   final bool? cancelFinal;
 
-  /// An Epicbox, HTTP or Tor send no attempt has delivered: [DeskWalletApi.resendTx] sends
-  /// it again. Never set for the send being made right now.
-  final bool undelivered;
+  /// [core.TxEntry.openDelivery].
+  final TxDelivery? openDelivery;
+
+  /// As [core.TxEntry.canSendAgain]: [DeskWalletApi.resendTx] sends it again.
+  final bool canSendAgain;
 
   /// An incoming Epicbox payment still waiting for its sender, whose sender reports it posted
   /// the transaction, under an hour ago (the core's `senderReportsPosted`). The sender's word
@@ -665,7 +673,8 @@ class Tx {
       needsSpendBack: needsSpendBack,
       recovery: recovery,
       cancelFinal: cancelFinal,
-      undelivered: undelivered,
+      canSendAgain: canSendAgain,
+      openDelivery: openDelivery,
       confirmedAt: confirmedAt,
       startedAt: startedAt,
       detail: detail,
@@ -743,7 +752,8 @@ class Tx {
     needsSpendBack: needsSpendBack,
     recovery: recovery,
     cancelFinal: cancelFinal,
-    undelivered: undelivered,
+    canSendAgain: canSendAgain,
+    openDelivery: openDelivery,
     confirmedAt: confirmedAt,
     startedAt: startedAt,
     detail: detail,
@@ -790,17 +800,34 @@ class Tx {
   bool get incoming => direction == TxDirection.received;
   bool get pending => state == TxState.waitingRecipient || state == TxState.posted || state == TxState.confirming;
 
+  /// Signed by this wallet and in no block, as [core.TxEntry.signedUnmined].
+  bool get signedUnmined =>
+      !fromBackup &&
+      (state == TxState.waitingRecipient || state == TxState.posted) &&
+      (needsSpendBack || (!incoming && state == TxState.posted));
+
+  /// [signedUnmined] with its cutoff reached at the chain's height [tip].
+  bool signedPastLimit(int? tip) => signedUnmined && tip != null && expiryHeight != null && tip >= expiryHeight!;
+
+  /// Its own coins are on their way back, as [core.TxEntry.recovering].
+  bool get recovering => (recovery?.open ?? false) && pending && height == null;
+
+  /// Finished under Kill switch and not known to be posted, as [core.toPostElsewhere].
+  bool get postElsewhere => NetGate.killSwitch && notPosted && !recovering && !nodeSilent(nodePost);
+
   /// The node took this payment, or a block has it: only then does it read "Posted". A finalized
-  /// send is [TxState.posted] too, but [notPosted] or [posting] until the node accepts it (A-17).
-  bool get onNetwork => state == TxState.confirming || state == TxState.confirmed || (state == TxState.posted && !notPosted && !posting);
+  /// send is [TxState.posted] too, but [notPosted] or [posting] until the node accepts it (A-17), and
+  /// one whose block was replaced is [TxState.confirming] though the node may have dropped it.
+  bool get onNetwork => state == TxState.confirmed || height != null || ((state == TxState.posted || state == TxState.confirming) && !notPosted && !posting);
 }
 
 /// What of [Balance.awaitingFinalization] is this wallet's own: the change of a send, and the
 /// receiving side of a split or consolidation, while not in a block. The core counts the
 /// change there and the coins it comes from in [Balance.locked], so it is never money waiting
-/// for a sender, and Total leaves it out until the block.
+/// for a sender, and Total leaves it out until the block. The change of a payment whose coins
+/// are being recovered it counts nowhere.
 int ownChangeOffChain(Iterable<Tx> txs) => txs
-    .where((t) => t.height == null && t.state != TxState.cancelled && !t.coinbase && (!t.incoming || t.toSelf))
+    .where((t) => t.height == null && t.state != TxState.cancelled && !t.recovering && !t.coinbase && (!t.incoming || t.toSelf))
     .fold(0, (sum, t) => sum + t.credited);
 
 /// This wallet's own change on its way back to [Balance.spendable], by where its send is:
@@ -813,7 +840,7 @@ int ownChangeOffChain(Iterable<Tx> txs) => txs
   var waiting = 0, offChain = 0, inBlock = 0;
   int? minutes;
   for (final t in txs) {
-    if (t.credited <= 0 || t.coinbase || (t.incoming && !t.toSelf)) continue;
+    if (t.credited <= 0 || t.recovering || t.coinbase || (t.incoming && !t.toSelf)) continue;
     if (t.state != TxState.waitingRecipient && t.state != TxState.posted && t.state != TxState.confirming) continue;
     if (t.height == null && t.state == TxState.waitingRecipient) {
       waiting += t.credited;
@@ -1035,12 +1062,12 @@ class ServiceStatus {
     this.epicboxOwn = false,
     this.syncProgress,
     this.scanning = false,
+    this.scanByItself = false,
     this.restoreScan,
     this.lastUpdate,
     this.notice,
     this.recordsPlain = false,
     this.contactsClosed = false,
-    this.partialRefresh = false,
   });
 
   final NodeServer node;
@@ -1102,6 +1129,9 @@ class ServiceStatus {
   /// it, or an idle computer would stop a restore at every lock and never finish it.
   final bool scanning;
 
+  /// [scanning] is a recheck the app started by itself: auto-lock does not wait for it.
+  final bool scanByItself;
+
   /// The scan a restore or a rebuilt database still owes: null once the core says the scan
   /// from block 0 finished. Receiving and sending wait for it.
   final RestoreScan? restoreScan;
@@ -1118,9 +1148,6 @@ class ServiceStatus {
   /// so instead of showing an empty list.
   final bool contactsClosed;
 
-  /// The last refresh could not check some payments (the core's skippedPayments); the next
-  /// refresh tries them again.
-  final bool partialRefresh;
 
   // Every field: an equal status is not written again, so a field left out here would never show.
   @override
@@ -1145,12 +1172,12 @@ class ServiceStatus {
       epicboxOwn == other.epicboxOwn &&
       syncProgress == other.syncProgress &&
       scanning == other.scanning &&
+      scanByItself == other.scanByItself &&
       restoreScan == other.restoreScan &&
       lastUpdate == other.lastUpdate &&
       notice == other.notice &&
       recordsPlain == other.recordsPlain &&
-      contactsClosed == other.contactsClosed &&
-      partialRefresh == other.partialRefresh;
+      contactsClosed == other.contactsClosed;
 
   @override
   int get hashCode => Object.hashAll([
@@ -1173,12 +1200,12 @@ class ServiceStatus {
     epicboxOwn,
     syncProgress,
     scanning,
+    scanByItself,
     restoreScan,
     lastUpdate,
     notice,
     recordsPlain,
     contactsClosed,
-    partialRefresh,
   ]);
 }
 
@@ -1408,12 +1435,12 @@ class HistoryFileError implements Exception {
 
 /// A wallet error, in a short sentence for the screen.
 class DeskError implements Exception, CarriesWalletError {
-  const DeskError(this.message, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false, this.keyMissing = false, this.fileRefusalNamed = false, this.walletError})
+  const DeskError(this.message, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false, this.keyMissing = false, this.fileRefusalNamed = false, this.signedNotSaved = false, this.walletError})
     : _text = null;
 
   /// An error the user reads in their language: [text] words it when shown ([DeskError.text]),
   /// [message] keeps its English for logs.
-  DeskError.l10n(String Function(AppLocalizations l) text, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false, this.keyMissing = false, this.fileRefusalNamed = false, this.walletError})
+  DeskError.l10n(String Function(AppLocalizations l) text, {this.wrongPassword = false, this.locked = false, this.newPasswordNeeded = false, this.sameWallet, this.unbuildable = false, this.notPostedTx, this.wrongPhrase = false, this.resetUnverifiable = false, this.notEnoughFunds = false, this.nothingToMerge = false, this.nodeUnreachable = false, this.unreadable = false, this.wrongType = false, this.unsupported = false, this.cancelRefused = false, this.keyMissing = false, this.fileRefusalNamed = false, this.signedNotSaved = false, this.walletError})
     : message = text(englishStrings),
       _text = text;
 
@@ -1482,6 +1509,9 @@ class DeskError implements Exception, CarriesWalletError {
   /// shows [text] alone, without its own lead.
   final bool fileRefusalNamed;
 
+  /// A payment signed and stored whose response file could not be written.
+  final bool signedNotSaved;
+
   /// Unlock: the wallet's files are there but the secret store (the keychain on macOS) no
   /// longer holds its vault. The recovery phrase seals a new one ([DeskWallet.resetPassword]).
   final bool keyMissing;
@@ -1521,6 +1551,7 @@ class DeskSettings {
     this.helpLanguage,
     this.hideAmounts = false,
     this.systemNotices = true,
+    this.showCancelled = true,
     this.directHttp = false,
     this.tor = false,
     this.publicMode = false,
@@ -1572,6 +1603,9 @@ class DeskSettings {
 
   /// An arriving payment also shows as the system's own notification while the window is not in front.
   final bool systemNotices;
+
+  /// Cancelled payments stay in Activity's All list.
+  final bool showCancelled;
 
   /// The HTTP listener switch: on, it runs while receiving is on. Not saved: at unlock it is
   /// what Start with the wallet says.
@@ -1642,6 +1676,7 @@ class DeskSettings {
     String? Function()? helpLanguage,
     bool? hideAmounts,
     bool? systemNotices,
+    bool? showCancelled,
     bool? directHttp,
     bool? tor,
     bool? publicMode,
@@ -1669,6 +1704,7 @@ class DeskSettings {
     helpLanguage: helpLanguage != null ? helpLanguage() : this.helpLanguage,
     hideAmounts: hideAmounts ?? this.hideAmounts,
     systemNotices: systemNotices ?? this.systemNotices,
+    showCancelled: showCancelled ?? this.showCancelled,
     directHttp: directHttp ?? this.directHttp,
     tor: tor ?? this.tor,
     publicMode: publicMode ?? this.publicMode,
@@ -1747,10 +1783,10 @@ final class SendFileReady extends SendResult {
 }
 
 final class SendFailed extends SendResult {
-  const SendFailed(this.message, {this.inActivity = false, this.chooseFolder = false}) : _word = null;
+  const SendFailed(this.message, {this.inActivity = false, this.chooseFolder = false, this.walletError}) : _word = null;
 
   /// A failure the user reads in their language: [text] words it, [message] keeps its English.
-  SendFailed.l10n(String Function(AppLocalizations l) word, {this.inActivity = false, this.chooseFolder = false}) : message = word(englishStrings), _word = word;
+  SendFailed.l10n(String Function(AppLocalizations l) word, {this.inActivity = false, this.chooseFolder = false, this.walletError}) : message = word(englishStrings), _word = word;
 
   /// English, for logs and tests.
   final String message;
@@ -1761,6 +1797,9 @@ final class SendFailed extends SendResult {
 
   /// The payment may exist already (waiting in Activity): sending again could pay twice.
   final bool inActivity;
+
+  /// The refusal by the approval itself (`refusedByApproval`): nothing was sent by this call.
+  final WalletError? walletError;
 
   /// A file send whose file could not be written, nothing sent: Send offers another folder
   /// ([SendRequest.folder]).

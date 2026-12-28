@@ -5,10 +5,11 @@
 /// whole on the core after every open (`LepicWalletSession.opened`); the core keeps its health.
 library;
 
-import 'dart:async' show StreamSubscription, scheduleMicrotask;
+import 'dart:async' show StreamSubscription, Timer, scheduleMicrotask;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'connection_state.dart' show nodeSettle, nodeSettleProvider;
 import 'epic1.dart';
 import 'l10n.dart';
 import 'models.dart' show WalletError, WalletErrorKind;
@@ -262,15 +263,29 @@ class MailboxListNotifier extends Notifier<List<Mailbox>> {
   Epic1Wallet? _wallet;
   StreamSubscription<void>? _sub;
 
+  /// Runs while no mailbox answers and [noneReachable] is not yet true.
+  Timer? _down;
+
+  /// No mailbox of the list has answered for [nodeSettle]. The first failure alone is a blip:
+  /// until then the list reads connecting.
+  bool get noneReachable => _noneReachable;
+  bool _noneReachable = false;
+
   @override
   List<Mailbox> build() {
     final wallet = _wallet = _walletOf(ref);
+    _noneReachable = false;
+    ref.onDispose(() {
+      _down?.cancel();
+      _down = null;
+    });
     _sub?.cancel();
     _sub = null;
     ref.onDispose(() => _sub?.cancel());
     // The status site named a server anew: the rows follow. Later, as it may say so mid-build.
     void news() => scheduleMicrotask(() {
-      if (ref.mounted) ref.invalidateSelf();
+      if (!ref.mounted) return;
+      wallet == null ? ref.invalidateSelf() : state = _read(wallet);
     });
     relayNews.addListener(news);
     ref.onDispose(() => relayNews.removeListener(news));
@@ -285,11 +300,6 @@ class MailboxListNotifier extends Notifier<List<Mailbox>> {
     return _read(wallet);
   }
 
-  /// The wallet said no mailbox of the list answers, as of the last read
-  /// ([Epic1Wallet.noneReachable]).
-  bool get told => _told;
-  bool _told = false;
-
   /// Reads the list again now (after an add or a remove).
   void refresh() {
     final wallet = _wallet;
@@ -297,22 +307,37 @@ class MailboxListNotifier extends Notifier<List<Mailbox>> {
   }
 
   List<Mailbox> _read(Epic1Wallet wallet) {
+    var rows = const <Mailbox>[];
     try {
-      _told = wallet.noneReachable();
-      return mailboxRows(wallet.mailboxes());
+      rows = mailboxRows(wallet.mailboxes());
+      // A connected mailbox outranks the wallet's word, which can predate it.
+      _settle(
+        rows.isNotEmpty &&
+            !rows.any(_answers) &&
+            (wallet.noneReachable() || rows.every((m) => m.state == MailboxState.down)),
+      );
     } on Exception {
-      return const [];
+      // Read again on the next change; until then a known outage stands.
+    }
+    return rows;
+  }
+
+  void _settle(bool down) {
+    final window = ref.read(nodeSettleProvider);
+    if (!down || window <= Duration.zero) {
+      _down?.cancel();
+      _down = null;
+      _noneReachable = down;
+    } else if (!_noneReachable) {
+      _down ??= Timer(window, () {
+        _down = null;
+        if (!ref.mounted) return;
+        _noneReachable = true;
+        state = [...state];
+      });
     }
   }
 }
-
-/// No mailbox of [list] answers: the wallet [told] so, or every one is failing. Home warns and
-/// Receive says so; it clears by itself when one answers. A connected mailbox outranks [told]:
-/// the wallet's word can predate mailboxes that connected later without a mailboxBack.
-bool noMailboxReachable(List<Mailbox> list, {bool told = false}) =>
-    list.isNotEmpty &&
-    !list.any(_answers) &&
-    (told || list.every((m) => m.state == MailboxState.down));
 
 /// It carries payments; without push they arrive a little later.
 bool _answers(Mailbox m) => m.state == MailboxState.ok || m.state == MailboxState.noPush;
@@ -321,7 +346,7 @@ bool _answers(Mailbox m) => m.state == MailboxState.ok || m.state == MailboxStat
 /// Legacy Epicbox address has its own server and switch.
 enum MailboxReach { listening, connecting, none }
 
-MailboxReach mailboxReach(List<Mailbox> list, {bool told = false}) => list.isEmpty || noMailboxReachable(list, told: told)
+MailboxReach mailboxReach(List<Mailbox> list, {bool noneReachable = false}) => list.isEmpty || noneReachable
     ? MailboxReach.none
     : list.any(_answers)
     ? MailboxReach.listening

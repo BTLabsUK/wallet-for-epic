@@ -114,7 +114,7 @@ void main() {
         h.event(async, ListenerEventKind.disconnected, reason: reason);
         expect(h.state.blocked, isFalse, reason: reason);
       }
-      async.elapse(statusSettle);
+      async.elapse(nodeSettle);
       expect(h.shown, EpicboxState.offline);
       h.dispose();
     });

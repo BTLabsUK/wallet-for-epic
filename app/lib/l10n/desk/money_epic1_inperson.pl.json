@@ -1,0 +1,20 @@
+{
+  "deskIpActivityShows": "W Aktywności zobaczysz, czy płatność została zapisana.",
+  "deskIpCheckPayer": "Czy urządzenie płacącego pokazuje {code}?",
+  "deskIpMatches": "Zgadza się",
+  "deskIpSent": "Wysłano",
+  "deskIpNoServer": "Ten kod nie podaje serwera dla odpowiedzi. Płatność czeka w Aktywności.",
+  "deskIpAnswerUnsent": "Drugie urządzenie nie potwierdziło odpowiedzi. Wyślij ją ponownie; nic nie jest płacone dwa razy.",
+  "deskIpStepPosting": "Wysyłanie odpowiedzi…",
+  "deskIpStepSent": "Odpowiedź wysłana",
+  "deskIpStepReceived": "Odpowiedź odebrana",
+  "deskIpStepCancelled": "Anulowano",
+  "deskIpOnlineCancel": "Anuluj odpowiedź online",
+  "deskIpWaiting": "Oczekiwanie na odpowiedź…",
+  "deskIpCheckOther": "Czy drugie urządzenie pokazuje {code}?",
+  "deskIpDifferent": "Inny",
+  "deskIpCheckTitle": "Kod kontrolny",
+  "deskIpCheckLead": "Drugie urządzenie musi pokazać ten sam kod.",
+  "deskIpStepFailed": "Nie udało się wysłać",
+  "deskIpStepDown": "Niedostępny. Ponawianie."
+}

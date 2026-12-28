@@ -7,12 +7,20 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../cancel_final.dart' show CancelResult;
+import '../../../epic1.dart' show InPersonAnswerMade;
+import '../../../errors.dart' show cancelFailedText;
+import '../../../help/help_content.dart' show HelpAnchor;
+import '../../../trust_ids.dart';
+import '../../../ui/in_person/checkout_words.dart' show checkoutRouteRefusalWords;
 import '../../../ui/in_person/in_person_logic.dart';
 import '../../../ui/in_person/in_person_online.dart'
-    show inPersonOnlineCancellable, inPersonOnlineDot, inPersonOnlineLineText, inPersonOnlineStepText;
+    show cancelInPersonAsked, inPersonEndText, inPersonOnlineCancellable, inPersonOnlineDot, inPersonOnlineLineText, inPersonOnlineStepText;
 import '../../../ui/status.dart' show StatusDot;
+import '../../app/payment_outcome.dart';
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
+import '../wallet/tx_detail.dart' show confirmDeskRecover;
 
 /// The status line, for tests.
 const Key deskInPersonOnlineKey = ValueKey('desk-ip-online');
@@ -23,6 +31,9 @@ const Key deskInPersonOnlineCancelKey = ValueKey('desk-ip-online-cancel');
 /// The dialog's step value, for tests.
 const Key deskInPersonOnlineStepKey = ValueKey('desk-ip-online-step');
 
+/// Recover coins of a payment whose answer was refused or is posted no more, for tests.
+const Key deskCheckoutRecoverKey = ValueKey('desk-checkout-recover');
+
 /// The desktop state of [step]'s dot.
 EState deskInPersonOnlineState(InPersonOnlineStep step) => switch (inPersonOnlineDot(step)) {
   StatusDot.busy => EState.active,
@@ -32,11 +43,77 @@ EState deskInPersonOnlineState(InPersonOnlineStep step) => switch (inPersonOnlin
   StatusDot.off => EState.off,
 };
 
-/// The answering side's step words: a failed post did not go through.
-String _stepText(AppLocalizations l, InPersonOnline online) =>
-    online is InPersonAnswerPost && online.step == InPersonOnlineStep.failed
-    ? l.deskIpStepFailed
-    : inPersonOnlineStepText(l, online.step);
+/// Tells how the payment [made] ended, its dialog gone: [post] is how its answer went, null when
+/// there was no way to send one.
+void tellInPersonPaid(DeskPaymentOutcome outcome, InPersonAnswerMade made, InPersonAnswerPost? post) {
+  if (post != null && post.ended != null) {
+    if (post.ended == InPersonEnd.paid) return outcome.sent(txId: made.txId);
+    outcome.tell((l) => (title: inPersonEndText(l, post), text: null, tone: ETone.warn), txId: made.txId);
+  } else if (post?.refusal case final refusal?) {
+    outcome.tell((l) => (title: l.deskCoRefusedTitle, text: checkoutRouteRefusalWords(l, refusal.reason), tone: ETone.risk), txId: made.txId);
+  } else if (post?.checkCode != null) {
+    outcome.sent(txId: made.txId);
+  } else {
+    outcome.tell((l) => (title: l.deskInvPayerNotDeliveredToast, text: l.deskPaySentBody, tone: ETone.risk), txId: made.txId);
+  }
+}
+
+/// Cancel payment and Recover coins ([cancelInPersonAsked]). Activity and the linked devices see
+/// the change at once.
+Future<CancelResult?> cancelDeskInPerson(BuildContext context, WidgetRef ref, int txId) async {
+  final n = ref.read(deskProvider.notifier);
+  // Read from the wallet: the rows shown may not hold the payment yet.
+  final tx = (await ref.read(deskApiProvider).transactions()).where((t) => t.id == txId).firstOrNull;
+  if (!context.mounted) return null;
+  return cancelInPersonAsked(
+    context.l10n,
+    tx == null ? null : (needsSpendBack: tx.needsSpendBack, recoverable: tx.recoverable, recovery: tx.recovery),
+    tell: (why) => showEToast(context, why, tone: ETone.info),
+    cancel: () => n.cancelTx(txId),
+    confirmSpendBack: () async => await confirmDeskRecover(context, ref, txId, anchor: HelpAnchor.requests) && context.mounted,
+    spendBack: () => n.recoverTx(txId),
+  );
+}
+
+/// An answer posted no more: what became of its payment, with Recover coins while that can still
+/// end it.
+class DeskInPersonEndedDialog extends StatelessWidget {
+  const DeskInPersonEndedDialog({super.key, required this.title, required this.post});
+
+  final String title;
+  final InPersonAnswerPost post;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final close = post.cancelling ? null : () => Navigator.of(context).pop();
+    return EDialog(
+      title: title,
+      tone: post.ended == InPersonEnd.paid ? ETone.ok : ETone.neutral,
+      icon: switch (post.ended!) {
+        InPersonEnd.paid => EIcons.check,
+        InPersonEnd.cancelled => EIcons.cancel,
+        InPersonEnd.open || InPersonEnd.unknown => EIcons.info,
+      },
+      description: inPersonEndText(l, post),
+      dismissible: false,
+      body: post.cancelFailed
+          ? ENotice(tone: ETone.risk, icon: EIcons.error, title: cancelFailedText(l, post.cancelRefusal, l.deskCoCancelFailed))
+          : null,
+      actions: [
+        if (post.canRecover)
+          EButton(
+            key: deskCheckoutRecoverKey,
+            semanticsId: TrustIds.payCancel,
+            label: l.txDetailsRecoverCoins,
+            busy: post.cancelling,
+            onPressed: post.cancelling ? null : post.cancelPayment,
+          ),
+        EButton.primary(semanticsId: TrustIds.txIpDone, label: l.commonDone, onPressed: close),
+      ],
+    );
+  }
+}
 
 /// One quiet line: the Epicbox glyph with its state dot and the step. A click opens
 /// [showDeskInPersonOnlineDialog].
@@ -128,7 +205,7 @@ class _OnlineDialog extends ConsumerWidget {
                       children: [
                         EStateDot(deskInPersonOnlineState(step)),
                         SizedBox(width: Sp.x2),
-                        Expanded(child: Text(_stepText(l, online), key: deskInPersonOnlineStepKey, style: ts.body)),
+                        Expanded(child: Text(inPersonOnlineStepText(l, online), key: deskInPersonOnlineStepKey, style: ts.body)),
                       ],
                     ),
                   ),

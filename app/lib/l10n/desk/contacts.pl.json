@@ -45,7 +45,6 @@
   "deskConSaveFailed": "Nie zapisano kontaktu",
   "deskConSave": "Zapisz kontakt",
   "deskConDeleteTitle": "Usunąć kontakt {name}?",
-  "deskConDeleteBody": "Usuwa kontakt; wcześniejsze płatności zostają w Aktywności. Tego nie można cofnąć.",
   "deskConKeep": "Zachowaj kontakt",
   "deskConDeleteAction": "Usuń kontakt",
   "deskConPickForPairing": "Parowanie zostanie dodane do wybranego kontaktu.",

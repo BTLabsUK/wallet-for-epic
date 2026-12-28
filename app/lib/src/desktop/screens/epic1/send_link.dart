@@ -15,18 +15,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../amount.dart' as shared show formatEpic;
 import '../../../epic1.dart';
+import '../../../epic1_paying.dart';
+import '../../../cancel_final.dart' show neededFeeOf;
+import '../../../errors.dart' show leftWaiting;
 import '../../../l10n.dart' show LocalizedFormatException, localDecimal;
 import '../../../log.dart';
-import '../../../models.dart' show WalletError, WalletErrorKind;
+import '../../../models.dart' show SendOptions, WalletError, WalletErrorKind;
 import '../../../providers.dart' show defaultMinimumConfirmations;
 import '../../../recipient.dart' show RecipientKind, epic1AsLink, unwrapAddress;
 import '../../../scan/scan_router.dart';
 import '../../../settings_file/host_settings.dart' show hostSettings;
 import '../../../trust_ids.dart';
+import '../../../wallet/approval.dart';
 import '../../../ui/theme/epic1_mark.dart';
 import '../../../ui/method_names.dart' show recipientMethodWord;
-import '../../data/desk_errors.dart' show deskErrorText;
+import '../../data/desk_errors.dart' show deskErrorText, deskPaymentErrorText;
 import '../../data/pairing_state.dart' show deskContactPairingProvider, deskPairsProvider;
+import '../../app/desk_fee_retry.dart';
+import '../../app/payment_outcome.dart' show DeskPaymentOutcome, deskPaymentOutcomeProvider;
 import '../../app/tour.dart' show TourTarget;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
@@ -38,6 +44,7 @@ import '../transfer/file_panels.dart' show ResultGlyph, ResultPanel;
 import '../transfer/import_tx_screen.dart' show ImportArgs;
 import '../transfer/payment_sent.dart';
 import '../transfer/send_screen.dart' show DeskContactAddressMenu, SendArgs, SendSummaryPanel;
+import '../wallet/tx_display.dart' show statusOf;
 import 'epic1_files.dart';
 import 'no_shared_dialog.dart' show showDeskNoSharedMailbox;
 
@@ -60,7 +67,19 @@ class Epic1SendPage extends ConsumerStatefulWidget {
   ConsumerState<Epic1SendPage> createState() => _Epic1SendPageState();
 }
 
-class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
+/// One approved payment: the [link] as read, its [info], the [amount], its [fee] and the [message].
+class _Approved {
+  const _Approved({required this.link, required this.info, required this.amount, required this.fee, required this.message, required this.approval});
+
+  final String link;
+  final Epic1LinkInfo info;
+  final int amount;
+  final int fee;
+  final String message;
+  final Approval approval;
+}
+
+class _Epic1SendPageState extends ConsumerState<Epic1SendPage> with FeeRetry<Epic1SendPage>, DeskFeeRetry<Epic1SendPage> {
   final _to = TextEditingController();
   final _amount = TextEditingController();
   final _message = TextEditingController();
@@ -68,10 +87,16 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
   String Function(AppLocalizations l)? _error;
   String? _amountError;
   bool _reading = false;
+
+  /// The last [_read]: a slower one before it changes nothing.
+  int _readAsked = 0;
   String? _link;
   Epic1LinkInfo? _info;
   _Step _step = _Step.form;
   bool _busy = false;
+
+  /// Review was pressed and waits for the fee.
+  bool _reviewing = false;
 
   /// The contact paid by its epic1 link: [Epic1SendPage.contact] or one picked here.
   Contact? _contact;
@@ -79,10 +104,16 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
   /// The network fee for the amount, as Send estimates it; null until it comes.
   int? _fee;
   int _feeAsked = 0;
+
+  /// Why the last estimate failed; null while one is on its way or came.
+  Object? _feeError;
   Epic1Payment? _pay;
 
-  /// The amount of [_pay], as sent.
-  int _paid = 0;
+  /// What was approved, from the review to the end of the payment and on the page after it. While
+  /// [_paying] nothing else is reviewed or paid.
+  _Approved? _approved;
+  bool _paying = false;
+  final _approvals = Approvals();
 
   /// The Payment sent modal is on screen.
   bool _sentShown = false;
@@ -153,7 +184,10 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
     }
     setState(() {
       _error = null;
-      if (_link != null && text.trim() != _link) {
+      if (_reading || (_link != null && text.trim() != _link)) {
+        // A read on its way is of the text before.
+        _readAsked++;
+        _reading = false;
         _link = null;
         _info = null;
       }
@@ -199,6 +233,7 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
   Future<void> _read(String link) async {
     final e1 = _e1;
     if (e1 == null) return;
+    final ask = ++_readAsked;
     setState(() {
       _reading = true;
       _info = null;
@@ -208,10 +243,10 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
     try {
       info = await e1.readLink(link);
     } on Object catch (e) {
-      if (mounted) _fail((l) => deskErrorText(e, l));
+      if (mounted && ask == _readAsked) _fail((l) => deskErrorText(e, l));
       return;
     }
-    if (!mounted) return;
+    if (!mounted || ask != _readAsked) return;
     if (info.amount case final asked?) _amount.text = localDecimal(context.l10n, shared.formatEpic(asked));
     _message.text = info.message ?? '';
     setState(() {
@@ -220,6 +255,7 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
       _info = info;
       _amountError = null;
     });
+    feeSettled();
     unawaited(_estimate());
   }
 
@@ -268,19 +304,28 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
     }
   }
 
+  @override
+  bool get canRetryFee => _step == _Step.form && !_busy && !_reading && !_reviewing;
+
+  @override
+  void clearFeeError() => _feeError = null;
+
   /// Estimates the fee for the amount shown, as Send does; the last ask wins.
   Future<void> _estimate() async {
     final n = _shownNano;
     final ask = ++_feeAsked;
-    if (n <= 0) {
-      if (_fee != null) setState(() => _fee = null);
-      return;
-    }
+    // The fee shown is the amount before's.
+    if (_fee != null || _feeError != null) setState(() => _fee = _feeError = null);
+    if (n <= 0) return feeSettled();
     try {
       final fee = await ref.read(deskApiProvider).estimateFee(n);
-      if (mounted && ask == _feeAsked) setState(() => _fee = fee);
-    } on Object {
-      if (mounted && ask == _feeAsked) setState(() => _fee = null);
+      if (!mounted || ask != _feeAsked) return;
+      feeSettled();
+      setState(() => _fee = fee);
+    } on Object catch (e) {
+      if (!mounted || ask != _feeAsked) return;
+      setState(() => _feeError = e);
+      feeFailed(e, _estimate);
     }
   }
 
@@ -289,25 +334,64 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
       unawaited(_open(_to.text));
       return;
     }
-    if (_nano() == null) return;
-    unawaited(_openReview());
+    final nano = _nano();
+    if (nano != null) unawaited(_openReview(nano));
   }
 
   /// The review over the form: to whom, the amount, the message, the fee and the total. Send
   /// asks the wallet's password first, as every send does, unless Ask for password on
   /// payments is off.
-  Future<void> _openReview() async {
-    final info = _info!;
-    final message = _message.text.trim();
+  Future<void> _openReview(int nano) async {
+    // The one place a payment starts, whatever pressed for it: one at a time,
+    // and none from the old form once it is paid.
+    if (_paying || _step != _Step.form) return;
+    final link = _link!;
+    _paying = true;
+    try {
+      // The review always shows the fee: without one it does not open.
+      final fee = _fee ?? await _askFee();
+      if (fee == null || !mounted || _step != _Step.form || _link != link || _shownNano != nano) return;
+      final approval = _approvals.give('$nano $link', maxFee: BigInt.from(fee));
+      await _reviewAndPay(_Approved(link: link, info: _info!, amount: nano, fee: fee, message: _message.text.trim(), approval: approval));
+    } finally {
+      _paying = false;
+    }
+  }
+
+  /// The fee asked for Review; null, with the reason told, when it did not come.
+  Future<int?> _askFee() async {
+    setState(() => _reviewing = true);
+    try {
+      await _estimate();
+    } finally {
+      if (mounted) setState(() => _reviewing = false);
+    }
+    if (!mounted) return null;
+    if (_feeError case final why?) showEToast(context, deskErrorText(why, context.l10n), tone: ETone.risk);
+    return _fee;
+  }
+
+  /// The review dialog of [asked], open until its payment ended, then what came of it. On the
+  /// second try after "No shared mailbox" ([retry]) it was approved already and pays at once.
+  Future<void> _reviewAndPay(_Approved asked, {bool retry = false}) async {
+    final _Approved(:info, amount: nano, :fee, :message) = asked;
     final api = ref.read(deskApiProvider);
     final asks = ref.read(deskAsksPayPasswordProvider);
-    final send = await showEDialog<bool>(
+    // The app may close the page while the payment runs: how it ended is said all the same.
+    final outcome = ref.read(deskPaymentOutcomeProvider.notifier).begin();
+    final desk = ref.read(deskProvider.notifier);
+    Future<Epic1Payment?>? running;
+    await showEDialog<void>(
       context,
       builder: (ctx) {
         final l = ctx.l10n;
-        final nano = parseEpicIn(l, _amount.text.trim());
         return _E1Review(
           checkPassword: asks ? api.checkPassword : null,
+          startBusy: retry,
+          onSend: () async {
+            // The page is gone: nothing is paid.
+            if (mounted) await (running = _payLink(asked));
+          },
           facts: EFacts([
             (
               l.deskE1To,
@@ -318,70 +402,124 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
             ),
             (l.deskSendAmount, EMoney(nano, surface: AmountSurface.exact)),
             if (message.isNotEmpty) (l.deskSendFactMessage, Text(message)),
-            if (_fee case final fee?) ...[
-              (l.deskSendNetworkFee, EMoney(fee, surface: AmountSurface.exact)),
-              (l.deskSendTotal, EMoney(nano + fee, surface: AmountSurface.exact, weight: FontWeight.w600)),
-            ],
+            (l.deskSendNetworkFee, EMoney(fee, surface: AmountSurface.exact)),
+            (l.deskSendTotal, EMoney(nano + fee, surface: AmountSurface.exact, weight: FontWeight.w600)),
           ], labelWidth: 100.u),
         );
       },
     );
-    if (send == true && mounted) await _send();
+    if (running case final pays?) await _paid(asked, pays, retry: retry, outcome: outcome, desk: desk);
   }
 
-  /// Pays the link; [retry] on the second try after "No shared mailbox".
-  Future<void> _send({bool retry = false}) async {
+  /// Pays what was [approved], whatever the form says since; null, with nothing done, while the
+  /// same link is being paid.
+  Future<Epic1Payment?> _payLink(_Approved approved) async {
     final e1 = _e1;
-    final info = _info;
-    final link = _link;
-    final amount = _nano();
-    if (e1 == null || info == null || link == null || amount == null) return;
+    if (e1 == null) return null;
     setState(() => _busy = true);
     final conf = ref.read(deskProvider).balance?.minConfirmations ?? defaultMinimumConfirmations;
+    return ref
+        .read(epic1PayingProvider.notifier)
+        .once(
+          approved.link,
+          () => e1.payLink(
+            link: approved.link,
+            amount: BigInt.from(approved.amount),
+            minimumConfirmations: BigInt.from(conf),
+            message: approved.message,
+            options: SendOptions.approved(null, approved.approval),
+          ),
+        );
+  }
+
+  /// Lists the payment at once: paid through [Epic1Wallet], the wallet's list does not have it yet.
+  static Future<void> _list(DeskController desk) async {
     try {
-      final p = await e1.payLink(
-        link: link,
-        amount: BigInt.from(amount),
-        minimumConfirmations: BigInt.from(conf),
-        message: _message.text,
-      );
-      if (!mounted) return;
+      await desk.api.relist();
+    } on Object catch (e) {
+      logWarn('epic1', 'payment not listed: ${e.runtimeType}');
+    }
+    await desk.refresh();
+  }
+
+  /// What came of the payment [pays] of what was [approved]; [retry] on the second try after
+  /// "No shared mailbox". With the page gone, or behind a lock, [outcome] says it.
+  Future<void> _paid(
+    _Approved approved,
+    Future<Epic1Payment?> pays, {
+    required bool retry,
+    required DeskPaymentOutcome outcome,
+    required DeskController desk,
+  }) async {
+    try {
+      final p = await pays;
+      if (p == null) return;
+      _approvals.ended();
+      if (!mounted || !outcome.pageTells(mounted)) {
+        if (outcome.pageTells(true)) unawaited(_list(desk));
+        outcome.sent(txId: p.txId, delivered: p.delivered);
+        _emptyBehindLock();
+        return;
+      }
       setState(() {
         _pay = p;
-        _paid = amount;
+        _approved = approved;
         _step = _Step.waiting;
       });
-      unawaited(ref.read(deskProvider.notifier).refresh());
-      unawaited(_showSent(p));
-    } on WalletError catch (e) {
-      if (e.kind == WalletErrorKind.noSharedMailbox && !retry) {
-        if (mounted) setState(() => _busy = false);
-        // Nothing was sent: add the recipient's mailbox, then pay again.
-        if (mounted) await _addMailboxAndPay(e1, e);
-      } else if (mounted) {
-        showEToast(context, deskErrorText(e, context.l10n), tone: ETone.risk);
-      }
+      unawaited(_list(desk));
+      unawaited(_showSent(p, approved));
     } on Object catch (e) {
-      if (mounted) showEToast(context, deskErrorText(e, context.l10n), tone: ETone.risk);
+      final waits = leftWaiting(e);
+      if (!mounted || !outcome.pageTells(mounted)) {
+        if (waits && outcome.pageTells(true)) unawaited(_list(desk));
+        outcome.failed((l) => deskPaymentErrorText(e, l), inActivity: waits);
+        if (waits) _emptyBehindLock();
+      } else if (e is WalletError && e.kind == WalletErrorKind.noSharedMailbox && !retry) {
+        setState(() => _busy = false);
+        // Nothing was sent: add the recipient's mailbox, then pay again.
+        await _addMailboxAndPay(e, approved);
+      } else {
+        showEToast(context, deskPaymentErrorText(e, context.l10n), tone: ETone.risk);
+        // Not paid: the next review shows what it costs now.
+        if (neededFeeOf(e) case final fee?) setState(() => _fee = fee.toInt());
+        if (waits) {
+          _approvals.ended();
+          // The payment is in Activity: this form would make a second one.
+          unawaited(_list(desk));
+          _start();
+        }
+      }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() => _busy = false);
+        // Back on the form without a fee: asked again.
+        if (_step == _Step.form && _fee == null) unawaited(_estimate());
+      }
     }
   }
 
-  /// "No shared mailbox": the step that adds the recipient's mailbox; paid again once it is in
-  /// the list. Left, the form stays as it was.
-  Future<void> _addMailboxAndPay(Epic1Wallet e1, WalletError e) async {
+  /// The payment ended during a lock. Should that lock fail, Send is open again: empty, as the
+  /// filled form would make a second payment. Unlock, once open, stays.
+  void _emptyBehindLock() {
+    if (mounted && ref.read(deskNavProvider).route == DeskRoute.send) _start();
+  }
+
+  /// "No shared mailbox": the step that adds the recipient's mailbox; what was reviewed is
+  /// paid again once it is in the list. Left, the form stays as it was.
+  Future<void> _addMailboxAndPay(WalletError e, _Approved approved) async {
+    final e1 = _e1;
+    if (e1 == null) return;
     final shipped = e is NoSharedMailbox && e.shipped.isNotEmpty ? e.shipped : hostSettings.config.mailboxesShipped;
     final host = await showDeskNoSharedMailbox(context, wallet: e1, shipped: shipped);
     if (host == null || !mounted) return;
     showEToast(context, context.l10n.slAdded(host), tone: ETone.ok);
-    await _send(retry: true);
+    await _reviewAndPay(approved, retry: true);
   }
 
   /// The Payment sent modal for [p], over the waiting page.
-  Future<void> _showSent(Epic1Payment p) async {
+  Future<void> _showSent(Epic1Payment p, _Approved approved) async {
     _sentShown = true;
-    await showPaymentSent(context, txId: p.txId, amount: _paid, address: p.address, method: _kind(context.l10n, _info!), epic1Link: true);
+    await showPaymentSent(context, txId: p.txId, amount: approved.amount, address: p.address, method: _kind(context.l10n, approved.info), epic1Link: true, delivered: p.delivered);
     _sentShown = false;
     // Answered meanwhile: Send's start, unless the modal left for Activity.
     if (mounted && _answered && ref.read(deskNavProvider).route == DeskRoute.send) _start();
@@ -450,6 +588,7 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    listenFeeRetry();
     // The payment's row in the list says when it was answered or cancelled.
     Tx? rowOf(List<Tx>? txs) => _pay == null ? null : txs?.where((t) => t.id == _pay!.txId).firstOrNull;
     final tx = rowOf(ref.watch(deskProvider.select((s) => s.txs)));
@@ -607,6 +746,7 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: (_) {
             setState(() => _amountError = null);
+            feeSettled();
             unawaited(_estimate());
           },
           onSubmitted: (_) => _review(),
@@ -629,17 +769,19 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
         ),
       ),
     ]);
+    // Also while this link is paid from a page left meanwhile.
+    final busy = _busy || ref.watch(epic1PayingProvider.select((links) => links.contains(_link)));
     final summary = SendSummaryPanel(
       titleTrailing: info == null ? null : Epic1Mark(fontSize: Fs.md, color: c.text),
       to: info == null ? null : shortMiddle(info.address, keep: 18),
       amount: n,
       fee: n > 0 ? _fee : null,
-      feeLoading: n > 0 && _fee == null,
+      feeLoading: n > 0 && _fee == null && _feeError == null,
       spendable: st.balance?.spendable,
       updating: st.status?.syncProgress != null,
-      hint: error != null || _amountError != null ? l.deskSendHintFix : (info == null ? l.deskE1SendFieldHint : l.deskSendNothingLeaves),
-      reviewing: _reading || _busy,
-      onReview: empty || _reading || _busy || (info != null && n <= 0) ? null : _review,
+      hint: error != null || _amountError != null ? l.deskSendHintFix : (info == null ? l.deskE1SendFieldHint : (_reviewing ? l.deskSendHintChecking : l.deskSendNothingLeaves)),
+      reviewing: _reading || _reviewing || busy,
+      onReview: empty || _reading || _reviewing || busy || (info != null && n <= 0) ? null : _review,
       reviewLabel: l.deskE1Review,
       reviewKey: const ValueKey('e1-review'),
       reviewId: TrustIds.e1Review,
@@ -663,19 +805,22 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
     final l = context.l10n;
     final c = context.dc;
     final ts = context.ts;
-    final message = _message.text.trim();
+    final _Approved(:info, amount: paid, :message) = _approved!;
+    final row = ref.watch(deskProvider.select((s) => s.txs?.where((t) => t.id == p.txId).firstOrNull));
+    // Not delivered, or not known to be: only Send again, on its page, sends it.
+    final unsent = row?.canSendAgain ?? !p.delivered;
     return Align(
       alignment: AlignmentDirectional.topStart,
       child: EModalCard(
         key: const ValueKey('e1-waiting'),
         width: 560.u,
-        tone: ETone.info,
+        tone: unsent ? ETone.warn : ETone.info,
         epic1Mark: true,
         heading: Semantics(
           header: true,
-          child: Text(l.deskE1Waiting, style: ts.h2, textAlign: TextAlign.center),
+          child: Text(!unsent ? l.deskE1Waiting : (row == null ? l.deskTxSendUnconfirmed : statusOf(l, row).$1), style: ts.h2, textAlign: TextAlign.center),
         ),
-        lead: l.deskPaySentBody,
+        lead: !unsent ? l.deskPaySentBody : l.txDetailsNotDeliveredBody,
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -692,18 +837,18 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Epic1ShortAddress(p.address),
-                        Text(_kind(l, _info!), style: ts.small, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(_kind(l, info), style: ts.small, maxLines: 1, overflow: TextOverflow.ellipsis),
                       ],
                     ),
                   ),
                   SizedBox(width: Sp.x3),
-                  EMoney(-_paid, sign: true, color: c.txSent, size: Fs.lg),
+                  EMoney(-paid, sign: true, color: c.txSent, size: Fs.lg),
                 ],
               ),
             ),
             SizedBox(height: Sp.x3),
             EFacts([
-              (l.deskSendAmount, EMoney(_paid, surface: AmountSurface.exact)),
+              (l.deskSendAmount, EMoney(paid, surface: AmountSurface.exact)),
               if (message.isNotEmpty) (l.deskSendFactMessage, Text(message)),
             ], labelWidth: 100.u),
           ],
@@ -716,6 +861,12 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> {
             icon: EIcons.lock,
             onPressed: _busy ? null : () => unawaited(_cancel()),
           ),
+          if (unsent)
+            EButton(
+              key: const ValueKey('e1-waiting-view'),
+              label: l.deskSendViewTx,
+              onPressed: _busy ? null : () => ref.read(deskNavProvider.notifier).go(DeskRoute.activity, p.txId),
+            ),
           EButton.primary(key: const ValueKey('e1-waiting-done'), label: l.deskE1Done, onPressed: _busy ? null : _start),
         ],
       ),
@@ -839,13 +990,15 @@ class _BlocksPainter extends CustomPainter {
   bool shouldRepaint(_BlocksPainter old) => old.color != color || old.shown != shown || old.block != block || old.gap != gap;
 }
 
-/// The epic1 review: [facts], then the wallet's password; Send closes it with true once the
-/// password is right, Back with false. With [checkPassword] null (Ask for password on
-/// payments off) there is no password field and Send closes it with true at once.
+/// The epic1 review: [facts], then the wallet's password; Send runs [onSend] once the password
+/// is right and closes it when that ended, Back closes it. With [checkPassword] null (Ask for
+/// password on payments off) there is no password field. [startBusy] sends at once.
 class _E1Review extends StatefulWidget {
-  const _E1Review({required this.facts, required this.checkPassword});
+  const _E1Review({required this.facts, required this.checkPassword, required this.onSend, this.startBusy = false});
 
   final Widget facts;
+  final Future<void> Function() onSend;
+  final bool startBusy;
   final Future<bool> Function(String password)? checkPassword;
 
   @override
@@ -854,11 +1007,18 @@ class _E1Review extends StatefulWidget {
 
 class _E1ReviewState extends State<_E1Review> {
   final _password = TextEditingController(text: deskNoLock ? 'demo' : '');
-  bool _busy = false;
+  late bool _busy = widget.startBusy;
   String? _wrong;
 
-  bool get _asks => widget.checkPassword != null;
+  bool get _asks => widget.checkPassword != null && !widget.startBusy;
   bool get _ready => !_busy && (!_asks || _password.text.isNotEmpty);
+
+  @override
+  void initState() {
+    super.initState();
+    // Not while the dialog is built: paying changes the page and the providers.
+    if (widget.startBusy) scheduleMicrotask(_send);
+  }
 
   @override
   void dispose() {
@@ -869,15 +1029,11 @@ class _E1ReviewState extends State<_E1Review> {
 
   Future<void> _go() async {
     if (!_ready) return;
-    final check = widget.checkPassword;
-    if (check == null) {
-      Navigator.of(context).pop(true);
-      return;
-    }
     setState(() => _busy = true);
+    if (!_asks) return _send();
     bool ok;
     try {
-      ok = await check(_password.text);
+      ok = await widget.checkPassword!(_password.text);
     } on Object catch (e) {
       logWarn('desk', 'epic1 send password check ended with ${e.runtimeType}');
       ok = false;
@@ -892,14 +1048,33 @@ class _E1ReviewState extends State<_E1Review> {
       return;
     }
     _password.clear();
-    Navigator.of(context).pop(true);
+    await _send();
+  }
+
+  /// Sends, then closes this dialog, also when another one opened over it meanwhile (Close asked
+  /// "A send is in progress"): only this route goes.
+  Future<void> _send() async {
+    try {
+      await widget.onSend();
+    } on Object {
+      // The page tells it, once this dialog is closed.
+    }
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    final nav = Navigator.of(context);
+    if (route == null || route.isCurrent) {
+      nav.pop();
+    } else {
+      nav.removeRoute(route);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    return EDialog(
+    final dialog = EDialog(
       key: const ValueKey('e1-review-panel'),
+      dismissible: !_busy,
       title: l.deskE1ReviewTitle,
       epic1Mark: true,
       body: widget.facts,
@@ -919,7 +1094,7 @@ class _E1ReviewState extends State<_E1Review> {
         ),
       ),
       actions: [
-        EButton(key: const ValueKey('e1-back'), label: l.deskE1Back, onPressed: _busy ? null : () => Navigator.of(context).pop(false)),
+        EButton(key: const ValueKey('e1-back'), label: l.deskE1Back, onPressed: _busy ? null : () => Navigator.of(context).pop()),
         EButton.primary(
           key: const ValueKey('e1-send'),
           semanticsId: TrustIds.e1Send,
@@ -930,5 +1105,7 @@ class _E1ReviewState extends State<_E1Review> {
         ),
       ],
     );
+    // Nor by a click beside it.
+    return PopScope(canPop: !_busy, child: dialog);
   }
 }

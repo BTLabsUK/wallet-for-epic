@@ -30,7 +30,7 @@ import 'kit/kit_hexagon.dart';
 import 'kit/kit_icons.dart';
 import 'kit/kit_tokens.dart';
 import 'list_detail.dart';
-import 'payment_progress.dart' show paymentRowWord;
+import 'payment_steps.dart' show paymentStepWord;
 import 'theme/epic1_mark.dart' show Epic1Glyph;
 import 'theme/tokens.dart';
 import 'tx_details_screen.dart' show TxDetailsScreen;
@@ -255,7 +255,7 @@ class PhoneTxRow extends ConsumerWidget {
     final time = dated ? phoneRowDay(l, localTime(tx.timeUnix), now) : localClock(l, localTime(tx.timeUnix));
     final sealed = tx.sealed;
     final status = open
-        ? paymentRowWord(
+        ? paymentStepWord(
             l,
             tx,
             tip,

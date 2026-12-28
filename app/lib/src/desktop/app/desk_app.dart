@@ -16,6 +16,7 @@ import '../widgets/kit.dart';
 import 'screens.dart';
 import 'auto_lock.dart';
 import 'close_guard.dart';
+import 'payment_outcome.dart' show deskPaymentOutcomeProvider;
 import 'tray/desk_tray.dart';
 import 'status_bar.dart' show DeskStartStatusBar;
 import 'title_bar.dart';
@@ -119,6 +120,7 @@ class _DeskRootState extends ConsumerState<DeskRoot> {
       ref.read(deskNavProvider.notifier).reset(DeskRoute.unlock, message);
       Future.microtask(() => ref.read(deskClosedProvider.notifier).set(null));
     });
+    ref.listen(deskProvider.select((s) => s.account?.id), (_, _) => ref.read(deskPaymentOutcomeProvider.notifier).walletChanged());
     final at = ref.watch(deskNavProvider);
     final child = at.route.bare
         // A Scaffold, so toasts (showEToast) show on the first-run screens too.

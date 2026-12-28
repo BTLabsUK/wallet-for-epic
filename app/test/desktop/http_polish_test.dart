@@ -76,6 +76,8 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.runAsync(() => container.read(deskProvider.notifier).refresh());
       await tester.runAsync(() => advancedOn(container));
+      // The app is on Send: from the start screen the page would count as gone, and a notice tells.
+      container.read(deskNavProvider.notifier).reset(DeskRoute.send, args);
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,

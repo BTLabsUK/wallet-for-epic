@@ -182,7 +182,8 @@ void main() {
       await _settle(tester);
       await tester.enterText(find.byKey(deskInPersonAmountKey), '1.5');
       await tester.enterText(find.byKey(deskInPersonPasswordKey), 'secret');
-      await tester.pump();
+      // The button waits for the fee.
+      await _settle(tester);
       await tester.tap(find.text(_l.deskIpMakeCode));
       await _settle(tester);
       return fake;

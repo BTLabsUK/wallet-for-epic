@@ -28,6 +28,7 @@ class _Wallet extends MockDeskWallet {
 /// A wallet whose chain scan runs while [scanning] (a restore's first scan, Recheck balance).
 class _Scanning extends _Wallet {
   bool scanning = true;
+  bool byItself = false;
 
   @override
   Future<ServiceStatus> status() async {
@@ -41,6 +42,7 @@ class _Scanning extends _Wallet {
       httpListener: s.httpListener,
       tor: s.tor,
       scanning: scanning,
+      scanByItself: byItself,
     );
   }
 }
@@ -88,6 +90,13 @@ void main() {
     expect(api.locks, 0, reason: 'a restore must finish its first scan');
     api.scanning = false;
     await tester.runAsync(() => container.read(deskProvider.notifier).refresh());
+    await _idle(tester, const Duration(minutes: 15));
+    expect(api.locks, 1);
+  });
+
+  testWidgets('a recheck the app started by itself does not hold the lock', (tester) async {
+    final api = _Scanning()..byItself = true;
+    await _open(tester, api);
     await _idle(tester, const Duration(minutes: 15));
     expect(api.locks, 1);
   });

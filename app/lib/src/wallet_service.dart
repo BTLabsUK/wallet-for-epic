@@ -298,9 +298,10 @@ abstract interface class WalletSession {
   /// changed then.
   Future<CancelOutcome> cancelTransaction({required int txId});
 
-  /// Tells the Epicbox relay to cancel the payment [txId], once [TxEntry.relayCancellable]
-  /// says it can: the relay refuses further slates of it and the other party's wallet cancels
-  /// it too. Nothing changes here: call [cancelTransaction] after any outcome. Throws when the
+  /// Tells the Epicbox relay to cancel the payment [txId], when [TxEntry.relayCancellable] said
+  /// it can: the relay refuses further slates of it and tells the other party, whose wallet does
+  /// not cancel it by itself. Nothing changes here: call it after [cancelTransaction] cancelled
+  /// the payment, with the row read before (`cancelTellingRelay`). Throws when the
   /// relay could not be asked (`transportFailed`), `unsupported` without a relay, and
   /// `invalidArgument` for an unknown payment.
   Future<RelayCancel> relayCancelTransaction({required int txId});
@@ -310,7 +311,8 @@ abstract interface class WalletSession {
   Future<void> repostTransaction({required String key});
 
   /// The finished payment [txId] (a send finalized here and not posted, [toPostElsewhere]) as
-  /// text to post from a device that is online: a file's or a QR's contents.
+  /// text to post from a device that is online: a file's or a QR's contents. From then on only
+  /// [recoverTransaction] ends it ([TxEntry.needsSpendBack]).
   /// `invalidArgument` for a transaction that is not one.
   Future<String> finishedPaymentText({required int txId});
 
@@ -322,10 +324,11 @@ abstract interface class WalletSession {
   /// refuses it (`NetBlocked`).
   Future<void> postFinished(String text);
 
-  /// Delivers the slate of the Epicbox send [key] again, to the address it was sent to
-  /// ([TxEntry.undelivered]). `invalidArgument` for a send that is not an Epicbox send waiting
-  /// for its answer; `transportFailed` when the relay refuses again.
-  Future<void> resendEpicbox({required String key});
+  /// Sends the payment [key] again, the same one to the same recipient
+  /// ([TxEntry.canSendAgain]): over Epicbox, or to the mailboxes of its contact or epic1
+  /// address. False when no server confirmed it, so it may have arrived. `invalidArgument` for
+  /// a payment that does not wait for its recipient; `transportFailed` when Epicbox fails again.
+  Future<bool> sendAgain({required String key});
 
   /// Spends the inputs of the finished send [key] back to this wallet and pushes that
   /// ([TxEntry.recoverable]); its progress shows as [TxEntry.recovery]. The send may still be
@@ -511,9 +514,8 @@ abstract interface class WalletSession {
 
   /// Sends to the wallet at [onion] over Tor, then finalizes its answer and posts, as
   /// [sendHttp]. Needs tor connected, else [WalletErrorKind.torNotRunning] and nothing is
-  /// stored. Reaching an onion that is not online takes up to about 150 seconds, and is tried
-  /// once more after `[tor] onion_retry_s`, before [WalletErrorKind.onionUnreachable]; that, `torNotRunning`
-  /// after the start and
+  /// stored. Reaching an onion that is not online takes up to about 150 seconds before
+  /// [WalletErrorKind.onionUnreachable]; that, `torNotRunning` after the start and
   /// `transportFailed` leave the send stored as waiting: [resendTor] or cancel it.
   Future<HttpSent> sendTor({
     required BigInt amount,
@@ -657,6 +659,12 @@ abstract interface class WalletSession {
   Set<String> get heldOutputs;
   set heldOutputs(Set<String> commitments);
 
+  /// Asked before every call of this session that spends, whatever the method, before it reads
+  /// [heldOutputs]: the linked devices are read here (`DeviceService.beforeSend`). Best effort:
+  /// a failure is ignored and the payment goes on. Null asks nobody.
+  Future<void> Function()? get beforeSpend;
+  set beforeSpend(Future<void> Function()? ask);
+
   /// Where the node's chain holds the kernel with excess [excessHex] (66 hex characters),
   /// looked up from [minHeight] (the core keeps it between one and the tip) to the tip; null
   /// when the chain does not hold it. Read only: for the payments a linked device makes with
@@ -681,16 +689,18 @@ abstract interface class WalletSession {
   /// Splits the wallet's funds into [outputs] outputs of nearly equal value,
   /// [minSplitOutputs] to [maxSplitOutputs]. [WalletErrorKind.invalidArgument] for a count
   /// outside that, [WalletErrorKind.notEnoughFunds] when the outputs cannot pay the fee.
+  /// [approval] is what the user approved, as [SendOptions.approval] is for a send.
   Future<SelfSentTx> splitOutputs({
     required int outputs,
     required BigInt minimumConfirmations,
+    Approval? approval,
   });
 
   /// The fee and inputs of [consolidateOutputs] now, with nothing locked.
   Future<FeeEstimate> estimateConsolidate({required BigInt minimumConfirmations});
 
   /// Merges every output with [minimumConfirmations] (up to 500) into one.
-  Future<SelfSentTx> consolidateOutputs({required BigInt minimumConfirmations});
+  Future<SelfSentTx> consolidateOutputs({required BigInt minimumConfirmations, Approval? approval});
 
   // Invoices over epicbox. Since RFC 0002 an invoice comes only from a paired contact the user
   // allows ([PairingRecord.allowInvoices], verified), sealed and signed in that contact's
@@ -715,8 +725,9 @@ abstract interface class WalletSession {
   /// [WalletErrorKind.paymentExpired] once its time ran out, and
   /// [WalletErrorKind.invoiceLockedAboveTip], [WalletErrorKind.notEnoughFunds] and
   /// [WalletErrorKind.nodeUnreachable]; nothing is stored then. Throws
-  /// [invoicesUnsupported] when [supportsRequestFiles] is false.
-  Future<PaidRequestFile> payRequestFile({required String slateJson, required BigInt amount});
+  /// [invoicesUnsupported] when [supportsRequestFiles] is false. [maxFee] is the fee the user
+  /// saw: one that costs more is not paid ([WalletErrorKind.feeAboveMaximum]).
+  Future<PaidRequestFile> payRequestFile({required String slateJson, required BigInt amount, BigInt? maxFee});
 
   /// The answer [payRequestFile] made for the request [slateId], while its payment still waits
   /// for whoever asked, so it can be shown again; null once the payment is posted, cancelled
@@ -744,10 +755,12 @@ abstract interface class WalletSession {
   /// Call it only after the user approved behind the PIN or biometric gate.
   ///
   /// A reply that cannot be delivered does not undo the payment: the result has status
-  /// [InvoiceStatus.replyFailed], and [resendInvoiceReply] delivers it later.
+  /// [InvoiceStatus.replyFailed], and [resendInvoiceReply] delivers it later. [maxFee] as in
+  /// [payRequestFile].
   Future<PaidInvoice> payInvoice({
     required String slateId,
     required BigInt amount,
+    BigInt? maxFee,
   });
 
   /// Sends the stored reply of a paid invoice again. Signs nothing; the user's approval
@@ -1666,7 +1679,8 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   int listenerStarts = 0;
   int listenerStops = 0;
 
-  /// When set, sends throw it.
+  /// When set, sends throw it. With a [WalletError.txId] the send is stored first with its coins
+  /// locked, whatever the kind, as LEPIC does when it names one.
   WalletError? sendError;
 
   @override
@@ -1796,9 +1810,10 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
     // LEPIC asks the chain and the node's pool first (lepic-wallet/src/cancel.rs resolve_payment):
     // coins spent elsewhere end the payment whatever left the wallet, and a row cancelled since
     // answers alreadyCancelled. Then it refuses a send that left the wallet (left_the_wallet,
-    // cancel.rs:286): posted, finalized with a post the node did not refuse every time
-    // (post_retry.rs refused_every_time), or the payment of an invoice this wallet signed
-    // (signed_invoice_payment), which [TxEntry.needsSpendBack] marks. Only a spend back ends it.
+    // cancel.rs): posted, finalized with a post the node did not refuse every time
+    // (post_record.rs refused_every_time), finalized and given out ([finishedPaymentText]), or the
+    // payment of an invoice this wallet signed (signed_invoice_payment), which
+    // [TxEntry.needsSpendBack] marks. Only a spend back ends it.
     final post = stored.nodePost;
     final leftTheWallet =
         stored.kind == TxKind.sent &&
@@ -1899,7 +1914,15 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   });
 
   @override
-  Future<String> finishedPaymentText({required int txId}) async => fakeFinishedText(txId);
+  Future<String> finishedPaymentText({required int txId}) async {
+    // LEPIC records that the payment was given out: only a spend back ends it from then on.
+    final i = transactionsValue.indexWhere((t) => t.id == txId);
+    if (i >= 0) {
+      final tx = transactionsValue[i];
+      transactionsValue[i] = copyTx(tx, note: tx.note, pairingId: tx.pairingId, recoverable: true, needsSpendBack: true);
+    }
+    return fakeFinishedText(txId);
+  }
 
   @override
   Future<FinishedPayment> inspectFinished(String text) async => readFinishedPayment(text).payment;
@@ -1933,24 +1956,28 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
     repostedKeys.add(key);
   }
 
-  /// Keys passed to [resendEpicbox].
+  /// Keys passed to [sendAgain].
   final List<String> resentEpicboxKeys = [];
 
-  /// When set, [resendEpicbox] throws it.
+  /// When set, [sendAgain] throws it.
   WalletError? resendEpicboxError;
 
+  /// What [sendAgain] answers.
+  bool sendAgainConfirmed = true;
+
   @override
-  Future<void> resendEpicbox({required String key}) async {
+  Future<bool> sendAgain({required String key}) async {
     if (resendEpicboxError != null) throw resendEpicboxError!;
     final tx = transactionsValue.where((t) => t.key == key).firstOrNull;
-    if (tx == null || !(tx.undelivered || _undelivered.contains(tx.id))) {
+    if (tx == null || !(tx.canSendAgain || _undelivered.contains(tx.id))) {
       throw const WalletError(
         kind: WalletErrorKind.invalidArgument,
         message: 'not an epicbox send waiting for its answer',
       );
     }
     resentEpicboxKeys.add(key);
-    _delivered(tx);
+    if (sendAgainConfirmed) _delivered(tx);
+    return sendAgainConfirmed;
   }
 
   void _delivered(TxEntry tx) {
@@ -1978,7 +2005,7 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
     if (recoverError case final error?) throw error;
     transactionsValue
       ..remove(tx)
-      ..add(copyTx(tx, note: tx.note, pairingId: tx.pairingId, recoverable: false, recovery: const TxRecovery(state: RecoveryState.posted, needed: 10)));
+      ..add(copyTx(tx, note: tx.note, pairingId: tx.pairingId, recoverable: recoverOutcome != RecoverOutcome.recovering, recovery: TxRecovery(state: switch (recoverOutcome) { RecoverOutcome.uncertain => RecoveryState.uncertain, RecoverOutcome.refused => RecoveryState.failed, _ => RecoveryState.posted }, needed: 10)));
     return recoverOutcome;
   }
 
@@ -1990,9 +2017,11 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
     SendOptions? options,
   }) async {
     _checkFunds(amount);
+    _checkApproval(options?.approval, _plannedFee(amount, options));
     sentAmounts.add(amount);
     sentMessages.add(message);
-    sentOptions.add(options);
+    sentOptions.add(options?.plan);
+    _approved(options?.approval, transactionsValue.where((t) => t.slateId == sendSlate.slateId).firstOrNull?.id);
     return sendSlate;
   }
 
@@ -2019,6 +2048,7 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
     SendOptions? options,
   }) async {
     estimateOptions.add(options);
+    if (feeError case final error?) throw error;
     if (outputsValue.isNotEmpty) {
       return _select(amount, options ?? SendOptions.standard);
     }
@@ -2096,14 +2126,16 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
     SendOptions? options,
   }) async {
     final error = sendError;
-    if (error != null && error.kind != WalletErrorKind.transportFailed) {
+    if (error != null && error.kind != WalletErrorKind.transportFailed && error.txId == null) {
       throw error;
     }
     _checkFunds(amount);
+    _checkApproval(options?.approval, _plannedFee(amount, options));
     epicboxSends.add((amount: amount, to: address));
     sentMessages.add(message);
-    sentOptions.add(options);
+    sentOptions.add(options?.plan);
     final tx = _pendingSend(amount, to: address, message: message);
+    _approved(options?.approval, tx.id);
     if (error != null) {
       // Like LEPIC: the payment is built and stored with its inputs locked before the relay
       // refuses it, so the error leaves a waiting payment behind.
@@ -2292,14 +2324,16 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
     SendOptions? options,
   }) async {
     _checkHttpUrl(url, allowPlainHttp);
-    sentOptions.add(options);
+    sentOptions.add(options?.plan);
     final error = sendError;
     if (error != null &&
         error.kind != WalletErrorKind.transportFailed &&
+        error.txId == null &&
         !storeBeforeError) {
       throw error;
     }
     _checkFunds(amount);
+    _checkApproval(options?.approval, _plannedFee(amount, options));
     httpSends.add((
       amount: amount,
       txId: null,
@@ -2314,6 +2348,7 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
       repostable: !httpPosted,
     );
     transactionsValue.add(pending);
+    _approved(options?.approval, pending.id);
     _lock(amount + fee);
     if (error != null) {
       _undelivered.add(pending.id!);
@@ -2528,10 +2563,11 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
       WalletErrorKind.transportFailed,
       WalletErrorKind.torNotRunning,
     };
-    if (error != null && !stores.contains(error.kind) && !storeBeforeError) {
+    if (error != null && !stores.contains(error.kind) && error.txId == null && !storeBeforeError) {
       throw error;
     }
     _checkFunds(amount);
+    _checkApproval(options?.approval, _plannedFee(amount, options));
     torSends.add((amount: amount, txId: null, onion: onion));
     sentMessages.add(message);
     final pending = _pendingSend(
@@ -2541,6 +2577,7 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
       repostable: !httpPosted,
     );
     transactionsValue.add(pending);
+    _approved(options?.approval, pending.id);
     _lock(amount + fee);
     torEvents.add(const TorEvent(kind: TorEventKind.sending));
     await torSendGate?.future;
@@ -3040,6 +3077,7 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   Future<FeeEstimate> estimateMax({
     required BigInt minimumConfirmations,
   }) async {
+    if (feeError case final error?) throw error;
     final spendable = summaryValue.spendable - _heldSpendable;
     if (spendable <= fee) {
       throw const WalletError(
@@ -3074,6 +3112,9 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   @override
   Set<String> heldOutputs = const {};
 
+  @override
+  Future<void> Function()? beforeSpend;
+
   /// The kernels the fake chain holds: excess → where ([kernelOnChain]).
   Map<String, KernelLocation> kernelsOnChain = {};
 
@@ -3101,7 +3142,48 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
 
   /// The options of every [estimateFee] call, and of every send, null when none were given.
   final List<SendOptions?> estimateOptions = [];
+
+  /// When set, [estimateFee] and [estimateMax] throw it.
+  WalletError? feeError;
   final List<SendOptions?> sentOptions = [];
+
+  /// The approval each payment was given, in order, refused ones included; null for none.
+  final List<Approval?> approvals = [];
+
+  /// The [fee] LEPIC finds when it builds a payment, after the estimate said [fee]; null: the same.
+  BigInt? builtFee;
+
+  final Map<String, int?> _approvedTx = {};
+
+  /// Refuses what LEPIC refuses of [approval] before it stores anything: a slate id a payment
+  /// has, naming that payment, and a fee above the most it allows. After a cancelled payment the
+  /// approval is another one, as the app has it (`_approved` in lepic_wallet_service.dart).
+  void _checkApproval(Approval? approval, BigInt planned) {
+    approvals.add(approval);
+    if (approval == null) return;
+    if (_approvedTx.containsKey(approval.slateId)) {
+      final txId = _approvedTx[approval.slateId];
+      if (!transactionsValue.any((t) => t.id == txId && t.status == TxStatus.cancelled)) {
+        throw WalletError(kind: WalletErrorKind.slateIdTaken, message: 'a transaction with this slate id exists', txId: txId);
+      }
+      approval.renew();
+    }
+    _checkMaxFee(approval.maxFee, planned);
+  }
+
+  void _checkMaxFee(BigInt? maxFee, BigInt planned) {
+    final needed = planned - fee + (builtFee ?? fee);
+    if (maxFee == null || needed <= maxFee) return;
+    throw WalletError(kind: WalletErrorKind.feeAboveMaximum, message: 'the fee is above the maximum', neededFee: needed);
+  }
+
+  /// The payment [txId] took the slate id of [approval], or of the approval [options] carry.
+  void _approved(Approval? approval, int? txId) {
+    if (approval != null) _approvedTx[approval.slateId] = txId;
+  }
+
+  BigInt _plannedFee(BigInt amount, SendOptions? options) =>
+      outputsValue.isEmpty ? fee : _select(amount, options?.plan ?? SendOptions.standard).fee;
 
   /// The output count of every [splitOutputs] call, and the number of [consolidateOutputs]
   /// calls.
@@ -3254,10 +3336,13 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   Future<SelfSentTx> splitOutputs({
     required int outputs,
     required BigInt minimumConfirmations,
+    Approval? approval,
   }) async {
     _checkSplit(outputs);
     final e = _selfSend(outputs);
+    _checkApproval(approval, e.fee);
     final tx = _postSelf(e, outputs);
+    _approved(approval, tx.txId);
     splits.add(outputs);
     return tx;
   }
@@ -3270,9 +3355,12 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   @override
   Future<SelfSentTx> consolidateOutputs({
     required BigInt minimumConfirmations,
+    Approval? approval,
   }) async {
     final e = _selfSend(1);
+    _checkApproval(approval, e.fee);
     final tx = _postSelf(e, 1);
+    _approved(approval, tx.txId);
     consolidations++;
     return tx;
   }
@@ -3438,6 +3526,9 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   @override
   bool get supportsRequestFiles => invoicesSupported && requestFilesSupported;
 
+  /// The most each [payInvoice] and [payRequestFile] allowed as fee, in order.
+  final List<BigInt?> maxFees = [];
+
   /// Request files [payRequestFile] paid, by slate id, as LEPIC refuses a second payment.
   final Map<String, PaidRequestFile> paidRequestFiles = {};
 
@@ -3445,7 +3536,7 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   WalletError? payRequestFileError;
 
   @override
-  Future<PaidRequestFile> payRequestFile({required String slateJson, required BigInt amount}) async {
+  Future<PaidRequestFile> payRequestFile({required String slateJson, required BigInt amount, BigInt? maxFee}) async {
     if (!supportsRequestFiles) throw invoicesUnsupported('payRequestFile');
     final info = node?.slateInfos[slateJson];
     if (info == null || info.stage != SlateStage.request) {
@@ -3459,6 +3550,8 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
     }
     if (payRequestFileError != null) throw payRequestFileError!;
     _checkFunds(amount);
+    maxFees.add(maxFee);
+    _checkMaxFee(maxFee, _plannedFee(amount, null));
     final txId = 400 + paidRequestFiles.length;
     transactionsValue.add(
       fakeTx(
@@ -3600,6 +3693,7 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   Future<PaidInvoice> payInvoice({
     required String slateId,
     required BigInt amount,
+    BigInt? maxFee,
   }) async {
     _requireInvoices('payInvoice');
     _sweepExpired();
@@ -3617,6 +3711,8 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
       );
     }
     _checkFunds(amount);
+    maxFees.add(maxFee);
+    _checkMaxFee(maxFee, _plannedFee(amount, null));
     invoicePayments++;
     pendingInvoicesValue.remove(slateId);
     final txId = 200 + invoicePayments;
@@ -3738,7 +3834,7 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
 
   /// Moves the request [slateId] to [state] once, with its transaction as LEPIC moves it:
   /// paid stays incoming, any other end is cancelled.
-  Future<void> _settleIssued(String slateId, IssuedInvoiceState state) async {
+  Future<void> _settleIssued(String slateId, IssuedInvoiceState state, {bool posted = true, bool posting = false}) async {
     final kind = issuerEventFor(state);
     final issued = _request(slateId);
     if (kind == null || issued == null) return;
@@ -3756,6 +3852,8 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
       counterparty: t.counterparty,
       messages: t.messages,
       flow: TxFlow.invoice,
+      repostable: paid && !posted,
+      posting: posting,
     );
     issuerEventsController.add(
       IssuerEvent(
@@ -3897,8 +3995,10 @@ class FakeWalletSession implements WalletSession, ListingKeys, Epic1Capable, Epi
   }
 
   /// The payer paid [slateId]; the wallet finalized and posted it.
-  Future<void> payIssued(String slateId) =>
-      _settleIssued(slateId, IssuedInvoiceState.paid);
+  /// With [posted] false the node did not take the payment; with [posting] its post is not
+  /// known to have ended.
+  Future<void> payIssued(String slateId, {bool posted = true, bool posting = false}) =>
+      _settleIssued(slateId, IssuedInvoiceState.paid, posted: posted, posting: posting);
 
   /// The payer declined [slateId]; the wallet withdraws it, as the LEPIC session does.
   Future<void> declineIssued(String slateId) =>
@@ -4089,6 +4189,7 @@ TxEntry copyTx(
   int? manualEditedAtUnix,
   String? pairingId,
   bool? recoverable,
+  bool? needsSpendBack,
   TxRecovery? recovery,
 }) => TxEntry(
   key: tx.key,
@@ -4124,7 +4225,7 @@ TxEntry copyTx(
   recoverable: recoverable ?? tx.recoverable,
   recovery: recovery ?? tx.recovery,
   relayCancellable: tx.relayCancellable,
-  needsSpendBack: tx.needsSpendBack,
+  needsSpendBack: needsSpendBack ?? tx.needsSpendBack,
   finalizedAtUnix: tx.finalizedAtUnix,
   cancelReason: tx.cancelReason,
   flow: tx.flow,

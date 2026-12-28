@@ -1,6 +1,0 @@
-{
-  "deskSendNothingLeaves": "Nothing leaves until you press Send. After that it cannot be taken back.",
-  "@deskSendNothingLeaves": {
-    "description": "Line under the Send button on Send at the Shallow level, and under the title of the password dialog that follows."
-  }
-}

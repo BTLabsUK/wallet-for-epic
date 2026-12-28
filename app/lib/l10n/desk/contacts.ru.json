@@ -45,7 +45,6 @@
   "deskConSaveFailed": "Контакт не сохранён",
   "deskConSave": "Сохранить контакт",
   "deskConDeleteTitle": "Удалить контакт «{name}»?",
-  "deskConDeleteBody": "Удаляет контакт; прошлые платежи остаются в «Активности». Это нельзя отменить.",
   "deskConKeep": "Оставить",
   "deskConDeleteAction": "Удалить контакт",
   "deskConPickForPairing": "Сопряжение будет добавлено к выбранному контакту.",

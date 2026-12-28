@@ -28,6 +28,7 @@ import 'kit/kit_help_sheet.dart';
 import 'kit/kit_icons.dart';
 import 'kit/kit_search_field.dart';
 import 'kit/kit_segmented.dart';
+import 'kit/kit_support.dart' show kitId;
 import 'kit/kit_tokens.dart';
 import '../trust_ids.dart';
 import 'phone_tx_row.dart';
@@ -37,7 +38,8 @@ import 'tour/tour_target.dart';
 enum HistoryFilter { all, sent, received, pending, cancelled }
 
 /// The filters the segmented control offers, in the frame's order. Pending finds an open
-/// payment to cancel; Cancelled stays a value only, as a cancelled payment stays in the list, greyed.
+/// payment to cancel; Cancelled stays a value only: All lists a cancelled payment, greyed, unless Show
+/// cancelled is off.
 const _segmentFilters = [HistoryFilter.all, HistoryFilter.received, HistoryFilter.sent, HistoryFilter.pending];
 
 /// The filter's chip label.
@@ -50,8 +52,9 @@ String historyFilterLabel(AppLocalizations l, HistoryFilter filter) =>
       HistoryFilter.cancelled => l.historyFilterCancelled,
     };
 
-/// What the list says when [filter] matches none of the wallet's payments. Every payment
-/// passes [HistoryFilter.all], so that case only says the wallet has none.
+/// What the list says when [filter] matches none of the wallet's payments. Under
+/// [HistoryFilter.all] only cancelled payments can be left out, which has its own message, so that
+/// case only says the wallet has none.
 String _noneUnder(AppLocalizations l, HistoryFilter filter) => switch (filter) {
   HistoryFilter.all => l.historyEmpty,
   HistoryFilter.sent => l.historyNoSent,
@@ -64,9 +67,9 @@ bool _outgoing(TxEntry tx) =>
     tx.kind == TxKind.sent || tx.kind == TxKind.sentCancelled;
 
 /// Whether [tx] belongs under [filter]. Sent and Received leave out cancelled transactions,
-/// which have their own filter.
-bool matchesFilter(TxEntry tx, HistoryFilter filter) => switch (filter) {
-  HistoryFilter.all => true,
+/// which have their own filter; All does with [showCancelled] false.
+bool matchesFilter(TxEntry tx, HistoryFilter filter, {bool showCancelled = true}) => switch (filter) {
+  HistoryFilter.all => showCancelled || tx.status != TxStatus.cancelled,
   HistoryFilter.sent => _outgoing(tx) && tx.status != TxStatus.cancelled,
   HistoryFilter.received => !_outgoing(tx) && tx.status != TxStatus.cancelled,
   HistoryFilter.pending => isPending(tx),
@@ -122,18 +125,20 @@ class HistoryRow extends HistoryItem {
 }
 
 /// The history list as flat items for a lazy list: the payments of [txs] that pass [filter] and
-/// [query], grouped as in [groupHistory]. [contactName] names a counterparty for the search.
+/// [query], grouped as in [groupHistory]. [showCancelled] as in [matchesFilter]. [contactName] names
+/// a counterparty for the search.
 List<HistoryItem> historyItems(
   AppLocalizations l,
   Iterable<TxEntry> txs, {
   required HistoryFilter filter,
   required String query,
   required DateTime now,
+  bool showCancelled = true,
   String? Function(String? address)? contactName,
 }) {
   final shown = [
-    for (final tx in txs)
-      if (matchesFilter(tx, filter) &&
+    for (final tx in activityRows(txs, (t) => (id: t.id, recovery: t.recovery)))
+      if (matchesFilter(tx, filter, showCancelled: showCancelled) &&
           matchesQuery(
             tx,
             query,
@@ -180,6 +185,9 @@ const Key historyMenuKey = ValueKey('history-menu');
 
 /// The key of the menu's Post a finished payment entry, for tests.
 const Key historyPostFinishedKey = ValueKey('history-post-finished');
+
+/// The key of the menu's Show cancelled entry, for tests.
+const Key historyShowCancelledKey = ValueKey('history-show-cancelled');
 
 /// The id a driver finds a filter segment by.
 String historyFilterId(HistoryFilter filter) => switch (filter) {
@@ -257,6 +265,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     List<TxEntry> all,
     List<Contact>? contacts,
     DateTime now,
+    bool showCancelled,
   ) {
     final key = (
       l.localeName,
@@ -265,6 +274,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       _filter,
       _query,
       DateTime(now.year, now.month, now.day),
+      showCancelled,
     );
     if (key != _itemsKey) {
       _itemsKey = key;
@@ -274,6 +284,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         filter: _filter,
         query: _query,
         now: now,
+        showCancelled: showCancelled,
         contactName: contacts == null
             ? null
             : (address) => contactNameFor(contacts, address),
@@ -293,7 +304,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
   }
 
-  Widget _menu(BuildContext context) {
+  void _setShowCancelled(bool on) => unawaited(ref.read(appSettingsProvider.notifier).setShowCancelled(on));
+
+  Widget _menu(BuildContext context, {required bool showCancelled}) {
     final l = context.l10n;
     final t = context.tokens;
     return PopupMenuButton<String>(
@@ -309,9 +322,28 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         decoration: BoxDecoration(color: t.fill, borderRadius: BorderRadius.circular(Kit.rIconButton)),
         child: Icon(KitIcons.more, size: 20, color: t.text),
       ),
-      onSelected: (value) => value == 'help' ? _help() : openPostFinished(context),
+      onSelected: (value) => switch (value) {
+        'help' => _help(),
+        'show-cancelled' => _setShowCancelled(!showCancelled),
+        _ => openPostFinished(context),
+      },
       itemBuilder: (_) => [
-        PopupMenuItem<String>(value: 'help', child: Text(l.sendHelp)),
+        PopupMenuItem<String>(
+          key: historyShowCancelledKey,
+          value: 'show-cancelled',
+          child: Semantics(
+            checked: showCancelled,
+            child: Row(
+              children: [
+                Expanded(child: Text(l.historyShowCancelled)),
+                const SizedBox(width: 12),
+                // Its room stays when off, so the menu keeps its width.
+                Icon(KitIcons.check, size: 20, color: showCancelled ? t.text : Colors.transparent),
+              ],
+            ),
+          ),
+        ),
+        PopupMenuItem<String>(value: 'help', child: kitId(TrustIds.activityHelp, Text(l.sendHelp))),
         PopupMenuItem<String>(key: historyPostFinishedKey, value: 'post-finished', child: Text(l.postFinishedTitle)),
       ],
     );
@@ -324,19 +356,30 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final home = ref.watch(homeProvider);
     final contacts = ref.watch(contactsProvider).value;
     final now = ref.watch(clockProvider)();
+    final showCancelled = ref.watch(appSettingsProvider.select((s) => s.value?.showCancelled ?? true));
     final rows = home.value?.transactions;
     // With the payments the linked devices make.
     final all = rows == null ? null : watchHistory(ref, rows);
     final items = all == null
         ? const <HistoryItem>[]
-        : _itemsFor(l, all, contacts, now);
+        : _itemsFor(l, all, contacts, now, showCancelled);
     final searching = _query.trim().isNotEmpty;
+    // Nothing listed only because the setting leaves the cancelled ones out.
+    final onlyHidden =
+        !showCancelled &&
+        _filter == HistoryFilter.all &&
+        items.isEmpty &&
+        (all ?? const []).any(
+          (tx) => matchesQuery(tx, _query, contactName: contacts == null ? null : contactNameFor(contacts, tx.counterparty)),
+        );
 
     final String? empty;
     if (all == null) {
       empty = null;
     } else if (all.isEmpty) {
       empty = l.historyEmpty;
+    } else if (onlyHidden) {
+      empty = l.historyCancelledHidden;
     } else if (items.isEmpty) {
       empty = searching ? l.historyNoMatch(_query.trim()) : _noneUnder(l, _filter);
     } else {
@@ -349,16 +392,15 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             backLabel: l.phoneKitBack,
             onBack: () => Navigator.of(context).maybePop(),
             title: l.historyTitle,
-            onHelp: _help,
             backId: TrustIds.activityBack,
-            helpId: TrustIds.activityHelp,
+            trailing: _menu(context, showCancelled: showCancelled),
           )
         // `.ttl` is 44 tall at 4 below the safe area; the kit's title is taller so the menu
         // button keeps its touch target.
         : Container(
             height: 44,
             margin: const EdgeInsets.only(top: 4),
-            child: OverflowBox(maxHeight: Kit.flowHeader + 12, child: KitTabTitle(l.historyTitle, trailing: _menu(context), lane: false)),
+            child: OverflowBox(maxHeight: Kit.flowHeader + 12, child: KitTabTitle(l.historyTitle, trailing: _menu(context, showCancelled: showCancelled), lane: false)),
           );
 
     return SlotScaffold(
@@ -436,13 +478,24 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                           child: SizedBox(
                             height: math.max(box.remainingPaintExtent, 320),
                             child: KitEmptyState(
-                          icon: searching ? Icons.search_off_rounded : KitIcons.activity,
+                          icon: searching && !onlyHidden ? Icons.search_off_rounded : KitIcons.activity,
                           title: all != null && all.isEmpty ? l.phoneActEmptyTitle : l.phoneActNoneTitle,
                           message: empty,
                           // The way out of a search that matches nothing, as on the desktop.
-                          actionLabel: searching ? l.historyClearSearch : null,
-                          onAction: searching ? _clearSearch : null,
-                          actionId: TrustIds.activityClearSearch,
+                          actionLabel: onlyHidden
+                              ? l.historyShowCancelled
+                              : searching
+                              ? l.historyClearSearch
+                              : null,
+                          onAction: onlyHidden
+                              ? () => _setShowCancelled(true)
+                              : searching
+                              ? _clearSearch
+                              : null,
+                          actionId: onlyHidden ? null : TrustIds.activityClearSearch,
+                          secondLabel: onlyHidden && searching ? l.historyClearSearch : null,
+                          onSecond: _clearSearch,
+                          secondId: TrustIds.activityClearSearch,
                             ),
                           ),
                         ),

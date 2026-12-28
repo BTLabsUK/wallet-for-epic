@@ -4,17 +4,10 @@
   "deskSlotScanWaits": "扫描正在等待网络",
   "deskSlotScanStopped": "扫描已停止",
   "deskSlotTryAgain": "重试",
-  "deskSlotSending": "正在发送付款",
-  "deskSlotPaymentOut": "付款途中",
-  "deskSlotPaymentIn": "付款到账中",
-  "deskSlotPaymentsOut": "付款途中",
-  "deskSlotPaymentsMoving": "付款确认中",
-  "deskSlotOf": "{done}/{needed}",
   "deskSlotWaitingBlock": "等待区块",
   "deskSlotNodeStarting": "本地节点正在启动",
   "deskSlotNodeSyncing": "本地节点正在同步",
   "deskSlotOpenRecheck": "打开“重新核对余额”",
   "deskSlotOpenSend": "打开“发送”",
-  "deskSlotOpenActivity": "在“活动”中打开",
-  "deskSlotNotPosted": "付款未广播"
+  "deskSlotOpenActivity": "在“活动”中打开"
 }

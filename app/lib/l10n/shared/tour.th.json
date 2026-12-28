@@ -1,0 +1,15 @@
+{
+  "tourPhoneSemantics": "ทัวร์กระเป๋าเงิน",
+  "tourPhoneCounter": "{current} จาก {total}",
+  "tourPhoneSkip": "ข้ามทัวร์",
+  "tourPhoneBack": "ย้อนกลับ",
+  "tourPhoneNext": "ถัดไป",
+  "tourPhoneWalletTitle": "กระเป๋าเงิน",
+  "tourPhoneSendTitle": "ส่ง",
+  "tourPhoneReceiveTitle": "รับ",
+  "tourPhoneActivityTitle": "ประวัติ",
+  "tourPhoneInvoicesTitle": "ใบแจ้งหนี้",
+  "tourPhoneAdvancedTitle": "ขั้นสูง",
+  "tourPhoneHelpTitle": "ความช่วยเหลือ",
+  "tourPhoneShowAgain": "แสดงทัวร์อีกครั้ง"
+}

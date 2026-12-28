@@ -1,15 +1,7 @@
 {
-  "phonePinChooseHint": "It unlocks the wallet and approves payments.",
-  "@phonePinChooseHint": {
-    "description": "Hint under the title of the first PIN step."
-  },
   "phonePinBiometricsBody": "Face or fingerprint, whichever this device has. The PIN still works.",
   "@phonePinBiometricsBody": {
     "description": "Text of the biometrics offer sheet after choosing a PIN."
-  },
-  "phoneUnlockResetBody": "Delete this wallet from this device, then restore it from its recovery phrase.",
-  "@phoneUnlockResetBody": {
-    "description": "Body of the Forgot PIN sheet on the unlock screen."
   },
   "phoneWelcomeTorLine": "Connect through Tor from the first second",
   "@phoneWelcomeTorLine": {
@@ -19,21 +11,9 @@
   "@phoneStartPinHelpTitle": {
     "description": "Title of the help sheet on the PIN step of the first start."
   },
-  "phoneStartPinHelpUnlock": "The PIN unlocks the wallet on this device and approves every payment. It never leaves the device.",
-  "@phoneStartPinHelpUnlock": {
-    "description": "First line of the PIN help sheet."
-  },
-  "phoneStartPinHelpLost": "With the recovery phrase you can restore the wallet and choose a new PIN.",
-  "@phoneStartPinHelpLost": {
-    "description": "Second line of the PIN help sheet."
-  },
   "phoneRestoreHelpTitle": "Restoring a wallet",
   "@phoneRestoreHelpTitle": {
     "description": "Title of the help sheet on the Restore screen."
-  },
-  "phoneRestoreHelpPhrase": "The recovery phrase brings back the balance. Type its words, paste them or scan its code.",
-  "@phoneRestoreHelpPhrase": {
-    "description": "First line of the Restore help sheet."
   },
   "phoneRestoreHelpStart": "Pick the month you made the wallet. Not sure? An earlier month finds more and takes longer.",
   "@phoneRestoreHelpStart": {
@@ -75,15 +55,11 @@
   "@phoneRestoreLookingFrom": {
     "description": "Row that shows where the restore search started."
   },
-  "phoneRestoreScanNote": "Sending and receiving open when the search ends. If you stop, it carries on from Home.",
-  "@phoneRestoreScanNote": {
-    "description": "Dim note under the restore progress."
-  },
   "phoneRestoreStoppedTitle": "The search stopped",
   "@phoneRestoreStoppedTitle": {
     "description": "Heading when the restore search stopped before the end."
   },
-  "phoneRestoreDoneBody": "The recovery phrase brought back the balance. History, contacts and settings come back from a wallet data file, if you exported one.",
+  "phoneRestoreDoneBody": "The balance is back. A wallet data file also brings back history, contacts and settings.",
   "@phoneRestoreDoneBody": {
     "description": "Text under the Your wallet is restored heading."
   },
@@ -167,10 +143,6 @@
   "@phoneQrHoldHint": {
     "description": "Line under a shown QR code: where to point the other phone."
   },
-  "phoneQrReplyShowing": "The payment is made when the payer scans it. It then shows in Activity.",
-  "@phoneQrReplyShowing": {
-    "description": "Dim line under the receiver's answer code while it is shown."
-  },
   "phoneQrAimAnswer": "Point at the answer code on the other device.",
   "@phoneQrAimAnswer": {
     "description": "Line under the camera when the payer scans the answer on the other phone."
@@ -182,14 +154,6 @@
   "phoneQrHelpTitle": "Paying in person",
   "@phoneQrHelpTitle": {
     "description": "Title of the help sheet of the QR screens."
-  },
-  "phoneQrDoneTitlePaid": "Paid in person",
-  "@phoneQrDoneTitlePaid": {
-    "description": "Headline once the payment made with QR codes is posted."
-  },
-  "phoneQrDoneTitleReceived": "Received in person",
-  "@phoneQrDoneTitleReceived": {
-    "description": "Headline once the payment received with QR codes is posted."
   },
   "phoneQrDoneScanned": "The recipient scanned this code",
   "@phoneQrDoneScanned": {
@@ -218,20 +182,6 @@
   "phoneQrDoneRecipientScanned": "The recipient scanned the answer code",
   "@phoneQrDoneRecipientScanned": {
     "description": "A step of the finished in-person payment of a request: the requester's phone read this phone's answer."
-  },
-  "phoneQrDoneFinishes": "It finishes by itself. You can put the device away.",
-  "@phoneQrDoneFinishes": {
-    "description": "The line under the step in progress on the finished in-person payment page."
-  },
-  "phoneQrPaidWhen": "{amount} is paid when the answer is read.",
-  "@phoneQrPaidWhen": {
-    "description": "Dim line under the camera when the payer scans the answer: what happens on a good read.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "12.5 EPIC"
-      }
-    }
   },
   "phoneQrShowMine": "Show the code again",
   "@phoneQrShowMine": {
@@ -289,14 +239,6 @@
   "@phoneFileShareReply": {
     "description": "Gold button: hand the reply file to another app."
   },
-  "phoneFileSendHint": "Send it in any app. The recipient opens it and sends a response file back.",
-  "@phoneFileSendHint": {
-    "description": "Info line under the payment file's buttons."
-  },
-  "phoneFileReplyHint": "Send it back the same way it came. The payment is made when the payer opens it.",
-  "@phoneFileReplyHint": {
-    "description": "Info line under the reply file's buttons."
-  },
   "phoneFileWhenReply": "When the response file arrives",
   "@phoneFileWhenReply": {
     "description": "Small label above the row that opens the reply."
@@ -304,16 +246,6 @@
   "phoneFileOpenReplySub": "A file, or pasted text",
   "@phoneFileOpenReplySub": {
     "description": "Subtitle of the row that opens the other wallet's reply."
-  },
-  "phoneFileHeld": "{amount} is set aside until then. You can leave this screen; the payment waits in Activity.",
-  "@phoneFileHeld": {
-    "description": "Dim line under the open-reply row: the money is held, and the payer may leave.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "12.5 EPIC"
-      }
-    }
   },
   "phoneFileOpenIntro": "Someone sent you a payment file. Open it here to see the payment and accept it.",
   "@phoneFileOpenIntro": {
@@ -335,7 +267,7 @@
   "@phoneFilePasteTextSub": {
     "description": "Subtitle of the Paste its text row."
   },
-  "phoneFileOpenNote": "Opening a file accepts nothing yet. You see who it is from and how much first.",
+  "phoneFileOpenNote": "The payer and the amount show first.",
   "@phoneFileOpenNote": {
     "description": "Dim line under the receiver's two rows."
   },
@@ -346,14 +278,6 @@
   "phoneAcceptNote": "Note",
   "@phoneAcceptNote": {
     "description": "Label of the sender's message row."
-  },
-  "phoneAcceptHintQr": "Accept it, then show the answer code to the payer. Nothing arrives until the payer scans it.",
-  "@phoneAcceptHintQr": {
-    "description": "Info line on the incoming payment page, in person."
-  },
-  "phoneAcceptHintFile": "Accept it, then send the response file back. Nothing arrives until the payer opens it.",
-  "@phoneAcceptHintFile": {
-    "description": "Info line on the incoming payment page, with a file."
   },
   "phoneAcceptAccept": "Accept",
   "@phoneAcceptAccept": {
@@ -376,7 +300,7 @@
       }
     }
   },
-  "phoneRestoreStartNote": "The search for coins starts from this month. If unsure, pick an earlier one: a later one can miss coins. An older month means a longer search.",
+  "phoneRestoreStartNote": "The search for coins starts from this month. If unsure, pick an earlier one.",
   "@phoneRestoreStartNote": {
     "description": "Help text under the Wallet created row on the Restore screen."
   }

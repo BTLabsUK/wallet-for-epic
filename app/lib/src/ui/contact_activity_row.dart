@@ -17,7 +17,7 @@ import 'common.dart';
 import 'kit/kit_avatar.dart';
 import 'kit/kit_support.dart';
 import 'kit/kit_tokens.dart';
-import 'payment_progress.dart' show paymentRowWord;
+import 'payment_steps.dart' show paymentStepWord;
 import 'phone_tx_row.dart'
     show PhoneProgressMark, SentRowLine, paymentInProgress, phoneProgressFraction, phoneRowDay, sentSides;
 import 'theme/epic1_mark.dart' show Epic1Glyph;
@@ -51,7 +51,7 @@ class ContactActivityRow extends ConsumerWidget {
     if (open && !outgoing && arriving > 1) {
       status = l.phoneContactsArriving(arriving);
     } else if (open) {
-      status = paymentRowWord(l, tx, tip, target: target, now: now, who: name, pairedWith: txMailboxName(ref, tx));
+      status = paymentStepWord(l, tx, tip, target: target, now: now, who: name, pairedWith: txMailboxName(ref, tx));
     } else if (tx.status == TxStatus.confirmed) {
       // A finished payment names who paid whom.
       status = outgoing ? l.phoneContactsYouPaid : l.phoneContactsPaidYou;

@@ -17,8 +17,9 @@ Thank you for helping. Bug reports, translations and code are all welcome.
 3. Before you open a pull request, run `tools/check.sh` from the repository root: it checks
    LEPIC at the pin, runs the analyzer and the tests your change reaches (`tools/t`, which you
    can also run alone; `tools/t --list` shows which and why). See [docs/TESTING.md](docs/TESTING.md). How a release runs: [docs/HOW-A-RELEASE-RUNS.md](docs/HOW-A-RELEASE-RUNS.md).
-4. User-facing text goes through the ARB files in `app/lib/l10n/` (English in `app_en.arb`); run
-   `tools/l10n sync` after editing them. It adds your keys to the other languages in English and
+4. User-facing text goes into the source files in `app/lib/l10n/` (`shared/`, `desk/`, `phone/`;
+   payment and key texts in a `money_*` file, see `tools/money-paths.txt`), never into an `.arb` file;
+   run `tools/l10n sync` after editing them. It adds your keys to the other languages in English and
    lists them in `app/lib/l10n/untranslated.json`; `l10n_quality_test` stays red until they are
    translated, which a maintainer may do.
 5. Tests that need the network stay opt-in (they skip without their environment variables).

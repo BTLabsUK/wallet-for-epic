@@ -61,7 +61,7 @@ bool postingNow(TxEntry tx, DateTime now, BlockWatch? steps) =>
 /// Whether [tx] is one the wait note can speak for: a payment that waits only for a block, a
 /// send this wallet finalized. A receive waits for its sender until the chain has it, even when
 /// its sender reports it posted ([senderReportsPosted]: a claim), and says so. A send the node
-/// refused has its own state (not posted, posted again by itself); an unpaid request waits for
+/// refused has its own state (not posted, posted again by the user); an unpaid request waits for
 /// its payer.
 bool _waitsForBlock(TxEntry tx) =>
     tx.source == TxSource.wallet &&

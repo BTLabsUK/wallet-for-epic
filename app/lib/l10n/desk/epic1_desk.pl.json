@@ -1,11 +1,10 @@
 {
   "deskE1SetSwitch": "epic1",
-  "deskE1SetInfo": "Płać i odbieraj płatności przez adres epic1 tego portfela i jego linki, osobiście i plikami epic1. Na stronie Odbierz adres epic1 jest pierwszy. Gdy wyłączone, żadne z nich się nie otwiera. Wszystkie portfele.",
+  "deskE1SetInfo": "Płać i odbieraj płatności przez adres epic1, linki epic1 i pliki epic1 tego portfela, także osobiście. Dotyczy wszystkich portfeli.",
   "deskE1SetSyn": "epic1, zapieczętowane, linki, osobiście, kody",
   "deskE1LinkTitle": "Link epic1",
   "deskE1CopyLink": "Kopiuj link",
   "deskE1MakeLink": "Utwórz link",
-  "deskE1LinkAsks": "Prosi o {amount}",
   "deskE1AnyAmount": "Dowolna kwota",
   "deskE1InPerson": "Osobiście",
   "deskE1InPersonSub": "Kod, który płacący odczytuje z tego ekranu.",
@@ -17,9 +16,6 @@
   "deskE1ReviewTitle": "Sprawdź płatność",
   "deskE1To": "Do",
   "deskE1Send": "Wyślij",
-  "deskE1Waiting": "Oczekiwanie na odbiorcę",
-  "deskE1CancelUnlock": "Anuluj i odblokuj",
-  "deskE1Cancelled": "Płatność anulowana",
   "deskE1Done": "Gotowe",
   "deskE1PayInPerson": "Zapłać osobiście",
   "deskE1Back": "Wstecz"

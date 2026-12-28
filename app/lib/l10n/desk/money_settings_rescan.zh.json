@@ -1,0 +1,9 @@
+{
+  "deskSetRescanDeleteUnconfirmed": "删除未确认的付款",
+  "deskSetRescanCancelled": "未确认的付款已取消，这些币已解锁。",
+  "deskSetRescanNotDeleted": "未确认的付款没有取消。让扫描完整结束即可取消它们。",
+  "deskSetRescanBefore": "之前的余额",
+  "deskSetRescanAfter": "之后的余额",
+  "deskSetRescanDeleteHint": "同时取消未完成的付款。取消其中一些需要支付网络手续费。",
+  "deskSetRescanNoneFound": "没有找到未确认的付款。"
+}

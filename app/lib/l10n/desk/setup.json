@@ -136,7 +136,7 @@
       }
     }
   },
-  "deskSetupSaveStarts": "Save starts the node. The first sync takes hours; the wallet opens meanwhile.",
+  "deskSetupSaveStarts": "Save starts the node. The wallet can be used while it syncs.",
   "@deskSetupSaveStarts": {
     "description": "Note under the Node section of the setup's summary when the local node is chosen and the wallet waits for it."
   },
@@ -154,7 +154,7 @@
       }
     }
   },
-  "deskSetupResumeLead": "Setup was not finished last time. The wallet reads the chain and sends through an Epic node.",
+  "deskSetupResumeLead": "Setup was not finished last time. Choose the node to connect to.",
   "@deskSetupResumeLead": {
     "description": "Lead under the title of the setup's node step when the app was closed before a first-run setup was saved and setup starts again. Second sentence is deskSetupNodeLead."
   }

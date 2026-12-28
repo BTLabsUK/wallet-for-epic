@@ -8,7 +8,6 @@ import 'dart:convert';
 import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart' show deskTx;
 import 'package:epic_wallet/src/desktop/data/models.dart' show TxState;
 import 'package:epic_wallet/src/devices/device_history.dart';
-import 'package:epic_wallet/src/devices/device_locks.dart';
 import 'package:epic_wallet/src/devices/device_model.dart';
 import 'package:epic_wallet/src/devices/device_store.dart';
 import 'package:epic_wallet/src/pairing_fake.dart';
@@ -304,7 +303,7 @@ void main() {
       expect(b.service.book.holds.firstWhere((h) => h.slateId == 'pay-1').replaced, isTrue);
     });
 
-    test('sent again with other coins and no word on the first: once its kernel stays off chain, its coin is free', () async {
+    test('sent again with other coins and no word on the first: it may still be mined, its coin stays held', () async {
       a.session.transactionsValue = [_payRow('pay-1', tx: 7, kernel: _k1)];
       _coins(a, {2: 7}, change: {20: 7});
       await settle(a, b);
@@ -315,11 +314,10 @@ void main() {
       b.session.kernelsOnChain = {_k2: const KernelLocation(height: 1002, mmrIndex: 1)};
       _tip(b, 1003);
       await b.sync();
-      expect(b.service.book.holds.firstWhere((h) => h.slateId == 'pay-1').state, HoldState.posted, reason: 'too early to say');
-      _tip(b, 1000 + holdKernelAbsentBlocks);
+      _tip(b, 9000);
       await b.sync();
-      expect(b.service.book.holds.firstWhere((h) => h.slateId == 'pay-1').state, HoldState.timedOut);
-      expect(b.session.heldOutputs, isNot(contains(cm(2))));
+      expect(b.service.book.holds.firstWhere((h) => h.slateId == 'pay-1').state, HoldState.posted);
+      expect(b.session.heldOutputs, contains(cm(2)));
       expect(b.service.book.holds.firstWhere((h) => h.slateId == 'pay-2').minedHeight, 1002);
     });
   });
@@ -363,25 +361,17 @@ void main() {
       _tip(b, 9000);
     });
 
-    test('posted, its kernel never mined, its coin unspent: it ends on open', () async {
-      await stored();
-      await b.service.load();
-      await b.sync();
-      expect(b.service.book.holds.single.state, HoldState.timedOut);
-      expect(b.session.heldOutputs, isEmpty);
-      final row = (await _history(b)).single;
-      expect(row.status, TxStatus.cancelled);
-      expect(row.deviceEnding, DeviceEnding.expired);
-      expect(storedHold()['state'], 'timedOut');
-    });
-
-    test('the same with no kernel lookup to be had: the posted fallback counts from when it was posted', () async {
-      b.session.kernelLookupWorks = false;
-      await stored();
-      await b.service.load();
-      await b.sync();
-      expect(b.service.book.holds.single.state, HoldState.timedOut);
-    });
+    for (final works in [true, false]) {
+      test('posted, not mined, its coin unspent${works ? '' : ', no kernel lookup to be had'}: it stays held', () async {
+        b.session.kernelLookupWorks = works;
+        await stored();
+        await b.service.load();
+        await b.sync();
+        expect(b.service.book.holds.single.state, HoldState.posted);
+        expect(b.session.heldOutputs, contains(cm(2)));
+        expect((await _history(b)).single.deviceEnding, isNull);
+      });
+    }
 
     test('its kernel is on chain: confirmed at its block, written in place', () async {
       b.session.kernelsOnChain = {_k1: const KernelLocation(height: 8990, mmrIndex: 3)};

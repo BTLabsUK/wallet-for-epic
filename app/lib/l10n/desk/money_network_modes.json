@@ -1,0 +1,12 @@
+{
+  "deskFinNotPostedKillBody": "{amount} is finished. Kill switch is on, so post it from an online device: Receive › Payment files › Open.",
+  "@deskFinNotPostedKillBody": {
+    "description": "Body of that screen (desktop).",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "12.5"
+      }
+    }
+  }
+}

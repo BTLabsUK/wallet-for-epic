@@ -52,14 +52,23 @@ void main() {
     );
   }
 
-  PaymentMomentPage page({String amount = '+5', String? from, String? message}) =>
+  PaymentMomentPage page({String amount = '+5', String title = 'Payment received', String? from, String? message}) =>
       PaymentMomentPage(
         amount: amount,
+        title: title,
         from: from,
         message: message,
         onView: () => viewed++,
         onClose: () => closed++,
       );
+
+  testWidgets('not confirmed yet, it says Receiving payment, shown and spoken', (tester) async {
+    await show(tester, page(title: 'Receiving payment'));
+    expect(find.text('Receiving payment'), findsOneWidget);
+    expect(find.text('Payment received'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp(r'^Receiving payment, \+5 EPIC')), findsOneWidget);
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('the amount, the sender, the message and the buttons are there at once; one press counts', (tester) async {
     await show(tester, page(from: 'Max', message: 'For lunch'));

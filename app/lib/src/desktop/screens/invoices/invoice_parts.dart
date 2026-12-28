@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../l10n.dart' show deliveryWord;
 import '../../desk_l10n.dart';
 import '../../data/invoice_state.dart';
 import '../../widgets/kit.dart';
@@ -72,16 +73,18 @@ class InvButton extends StatelessWidget {
 (String, ETone) requestStateWord(BuildContext context, IssuedRequest r, int needed) {
   final l = context.l10n;
   return switch (r.state) {
-    RequestState.waiting => (l.deskInvReqWaiting, ETone.neutral),
-    RequestState.paid => (l.deskInvReqPaid, ETone.info),
+    RequestState.waiting => (r.notDelivered ? deliveryWord(l, r.delivery!) : l.txStatusWaitingPayer, ETone.neutral),
+    RequestState.paid => (l.deskTxStatusWaitingBlock, ETone.info),
     RequestState.confirming =>
-      r.confirmations == 0 ? (l.deskInvReqPosted, ETone.info) : (l.deskInvConfirming(r.confirmations, needed), ETone.info),
+      r.confirmations == 0 ? (l.deskTxStatusWaitingBlock, ETone.info) : (l.payConfirmingOf(r.confirmations, needed), ETone.info),
     RequestState.completed => (l.deskInvCompleted, ETone.ok),
-    RequestState.notPosted => (l.deskInvReqNotPosted, ETone.risk),
+    RequestState.notPosted => (l.txStatusNotPosted, ETone.risk),
+    RequestState.posting => (l.postFinishedPosting, ETone.info),
     RequestState.declined => (l.deskInvDeclined, ETone.warn),
     RequestState.expired => (l.deskInvExpired, ETone.neutral),
     RequestState.withdrawn => (l.deskInvWithdrawn, ETone.neutral),
-    RequestState.cancelled => (l.deskInvPayCancelled, ETone.neutral),
+    RequestState.cancelled => (l.txStatusCancelled, ETone.neutral),
+    RequestState.unchecked => (l.stateUnchecked, ETone.neutral),
   };
 }
 
@@ -91,17 +94,20 @@ class InvButton extends StatelessWidget {
   final l = context.l10n;
   return switch (i.state) {
     PayState.waiting => (l.deskInvPayWaiting, ETone.info),
-    PayState.notDelivered => (l.deskInvPayNotDelivered, ETone.risk),
+    PayState.sending => (l.sendSending, ETone.neutral),
+    PayState.notDelivered => (l.txStatusNotDelivered, ETone.risk),
     // The service's report that it posted: its word, as a label; with no name, the requester's.
     PayState.delivered when i.servicePosted => (i.named ? l.deskInvPaySaysPosted(i.label) : l.txStatusRequesterPosted, ETone.neutral),
     PayState.delivered => (l.deskInvPayDelivered, ETone.neutral),
-    PayState.stalled => (l.deskInvPayStalled, ETone.risk),
-    PayState.posted => (l.deskInvReqPosted, ETone.info),
-    PayState.confirming => (l.deskInvConfirming(i.confirmations, needed), ETone.neutral),
+    PayState.stalled => (l.txStatusStalled, ETone.risk),
+    PayState.posted => (l.deskTxStatusWaitingBlock, ETone.info),
+    PayState.confirming => (l.payConfirmingOf(i.confirmations, needed), ETone.info),
     PayState.completed => (l.deskInvCompleted, ETone.ok),
     PayState.withdrawnAfterPay => (l.deskInvPayWithdrawnAfterPay, ETone.warn),
-    PayState.pastTtl => (l.deskInvPayPastTtl, ETone.warn),
-    PayState.cancelled => (l.deskInvPayCancelled, ETone.neutral),
+    PayState.pastTtl => (l.deskInvPayNotInBlock, ETone.warn),
+    PayState.recovering => (l.txStatusRecovering, ETone.info),
+    PayState.recoverAgain => (l.txStatusRecoverAgain, ETone.warn),
+    PayState.cancelled => (l.txStatusCancelled, ETone.neutral),
     PayState.declined => (l.deskInvDeclined, ETone.neutral),
     PayState.expired => (l.deskInvExpired, ETone.neutral),
     PayState.withdrawn => (l.deskInvWithdrawn, ETone.neutral),
@@ -205,10 +211,32 @@ class _InvRevealState extends State<InvReveal> {
 }
 
 /// Why a received invoice can no longer be paid, naming who sent it.
-String deskInvoiceEndedText(AppLocalizations l, IncomingInvoice i) => switch (i.state) {
-  PayState.withdrawn => i.named ? l.deskInvNoticeWithdrawn(i.label) : l.invoiceNoticeWithdrawn,
-  PayState.expired || PayState.waiting => l.invoiceExpired,
-  PayState.declined => l.deskInvPayerDeclinedText,
-  _ when i.state.paid => l.deskInvPayerPaid,
-  _ => l.invoiceGone,
-};
+String deskInvoiceEndedText(BuildContext context, IncomingInvoice i, int needed) {
+  final l = context.l10n;
+  return switch (i.state) {
+    PayState.withdrawn => i.named ? l.deskInvNoticeWithdrawn(i.label) : l.invoiceNoticeWithdrawn,
+    PayState.expired || PayState.waiting => l.invoiceExpired,
+    PayState.declined => l.deskInvPayerDeclinedText,
+    _ when i.state.paid => paidInvoiceText(context, i, needed),
+    _ => l.invoiceGone,
+  };
+}
+
+/// Where a paid invoice stands, in one sentence: its payment's block and its read-only review.
+String paidInvoiceText(BuildContext context, IncomingInvoice i, int needed) {
+  final l = context.l10n;
+  final who = i.nameIn(l);
+  return switch (i.state) {
+    PayState.notDelivered => l.invoiceDetailsReplyFailed(who),
+    // The service's report that it posted is its word; the network's comes from the core.
+    PayState.delivered => i.servicePosted ? l.invoiceDetailsPosted(who) : l.invoiceDetailsReplied(who),
+    PayState.stalled => l.deskInvPayerStalledText,
+    // Taken by the node, no block yet; in a block, the confirming words below.
+    PayState.posted => l.invoiceDetailsOnNetwork(who),
+    PayState.completed => l.invoiceDetailsConfirmed(who),
+    PayState.withdrawnAfterPay => l.invoiceDetailsWithdrawn(who),
+    // Cancelled with its coins unspent: the requester can still post it (the phone's words).
+    PayState.cancelled when i.cancelNotFinal => l.cancelStoppedWaitingText,
+    _ => payStateWord(context, i, needed).$1,
+  };
+}

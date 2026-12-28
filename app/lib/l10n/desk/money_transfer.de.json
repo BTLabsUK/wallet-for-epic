@@ -1,0 +1,17 @@
+{
+  "deskFinWrongTypeText": "Die Datei ist keine Antwortdatei. Wählen Sie die Datei, die der Empfänger zurückgeschickt hat.",
+  "deskFinFailed": "Abschließen fehlgeschlagen",
+  "deskFinNotPosted": "Nicht übertragen",
+  "deskFinPosted": "Zahlung übertragen",
+  "deskFinPosting": "Zahlung wird übertragen",
+  "deskFinPostingText": "Der Node hat die Zahlung noch nicht angenommen. Verfolgen Sie sie unter Aktivität.",
+  "deskFinPostedText": "An das Netzwerk übertragen. Verfolgen Sie sie unter Aktivität.",
+  "deskImpNoticeTitle": "Signieren gibt nichts aus",
+  "deskImpNoticeText": "Schicken Sie die Antwortdatei auf demselben Weg an den Absender zurück, auf dem die Datei kam.",
+  "deskImpSavedText": "Schicken Sie die Antwortdatei an den Absender zurück. Die EPIC kommen an, sobald der Absender die Zahlung abschließt.",
+  "deskFinPostedBeforeText": "Diese Zahlung wurde bereits übertragen. Es wurde nichts erneut gesendet. Verfolgen Sie sie unter Aktivität.",
+  "deskImpSignedBeforeText": "Diese Zahlungsdatei wurde bereits signiert. Dieselbe Antwort ist als {file} gespeichert.",
+  "deskFinFailedText": "Die Wallet konnte diese Datei nicht abschließen. Sie gehört vielleicht zu einer anderen Transaktion oder ist bereits abgeschlossen.",
+  "deskImpFailedText": "Die Wallet konnte diese Datei nicht signieren. Sie ist vielleicht für eine andere Wallet oder schon verwendet.",
+  "deskImpFailedDetail": "Die Wallet konnte diese Datei nicht signieren. Sie ist vielleicht für eine andere Wallet oder schon verwendet. {detail}."
+}

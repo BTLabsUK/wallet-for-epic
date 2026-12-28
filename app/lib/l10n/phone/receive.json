@@ -139,10 +139,6 @@
       }
     }
   },
-  "phoneRecvWaitingPaid": "Waiting to be paid",
-  "@phoneRecvWaitingPaid": {
-    "description": "Status line under a request code that nobody has paid yet."
-  },
   "phoneRecvViewPayment": "View payment",
   "@phoneRecvViewPayment": {
     "description": "Button on the sheet for an arriving payment: opens the payment page."

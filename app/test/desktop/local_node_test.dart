@@ -329,8 +329,8 @@ void main() {
     expect(stuck.marker, 'not syncing');
     expect(stuck.state, EState.warn, reason: 'the public node serves meanwhile');
     expect(stuck.standIn?.tip(englishStrings), 'Using node.lab.invalid · the local node is not syncing');
-    expect(stuck.standIn?.note(englishStrings), 'The local node is not syncing: no progress for 15 min. A restart often gets it going again.');
-    expect(stuck.lines, contains('The local node is not syncing: no progress for 15 min. A restart often gets it going again.'));
+    expect(stuck.standIn?.note(englishStrings), 'No progress for 15 min. Restart the node.');
+    expect(stuck.lines, contains('No progress for 15 min. Restart the node.'));
 
     expect(localNodeView(englishStrings, s).standIn, isNull, reason: 'no fallback, no stand-in');
 

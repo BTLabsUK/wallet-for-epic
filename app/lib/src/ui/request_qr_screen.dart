@@ -118,7 +118,8 @@ class _RequestQrScreenState extends ConsumerState<RequestQrScreen> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final t = context.tokens;
-    final posted = _posted;
+    // The receipt: where the payment stands, from the wallet's history.
+    final posted = _posted == null ? null : liveRow(ref, _posted!);
     final canPost = _canPost;
     final message = widget.message;
 
@@ -126,25 +127,22 @@ class _RequestQrScreenState extends ConsumerState<RequestQrScreen> {
       return RequestPlainPage(
         title: l.qrShowTitleRequest,
         bottom: [KitButton(label: l.commonDone, onPressed: () => Navigator.pop(context), semanticsId: TrustIds.receiveCodeDone)],
-        children: [NotPostedNotice(tx: posted)],
+        children: [NotPostedNotice(tx: posted, amount: widget.amount)],
       );
     }
 
     if (posted != null) {
-      // The receipt: where the payment stands, from the wallet's history.
-      final tx =
-          ref.watch(homeProvider.select((h) => h.value?.transactions))?.where((x) => x.slateId == widget.slate.slateId).firstOrNull ?? posted;
       final status = qrShowStatus(
         l,
         reply: false,
         role: QrShowRole.request,
         phase: QrShowPhase.hidden,
-        tx: tx,
+        tx: posted,
         tip: tipHeight(ref),
         target: confirmationsTargetOf(ref),
       );
       return RequestPlainPage(
-        title: l.reqQrPaidTitle,
+        title: posted.onNetwork ? l.reqQrPaidTitle : l.qrShowTitleRequest,
         bottom: [
           KitButton(key: requestQrNewKey, label: l.reqQrNew, icon: KitIcons.add, onPressed: _newRequest),
           KitButton(label: l.commonDone, kind: KitButtonKind.quiet, onPressed: () => Navigator.pop(context), semanticsId: TrustIds.receiveCodeDone),
@@ -153,13 +151,20 @@ class _RequestQrScreenState extends ConsumerState<RequestQrScreen> {
           Row(
             key: requestQrPaidKey,
             children: [
-              Icon(KitIcons.check, color: t.ok, size: 28),
-              const SizedBox(width: 12),
+              if (posted.onNetwork) ...[
+                Icon(KitIcons.check, color: t.ok, size: 28),
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: Semantics(
                   header: true,
                   liveRegion: true,
-                  child: Text(l.reqQrPaidHeadline(epicExact(l, widget.amount)), style: KitType.rowTitle.copyWith(color: t.text)),
+                  child: Text(
+                    posted.onNetwork
+                        ? l.reqQrPaidHeadline(epicExact(l, widget.amount))
+                        : txStatusLabel(l, posted, tipHeight(ref), target: confirmationsTargetOf(ref)),
+                    style: KitType.rowTitle.copyWith(color: t.text),
+                  ),
                 ),
               ),
             ],
@@ -171,8 +176,10 @@ class _RequestQrScreenState extends ConsumerState<RequestQrScreen> {
               padding: const EdgeInsets.only(top: 12),
               child: Text(message, maxLines: 3, overflow: TextOverflow.ellipsis, style: KitType.body.copyWith(color: t.text)),
             ),
-          const SizedBox(height: 16),
-          RequestStatusLine(text: status.text, ok: status.tone == QrStatusTone.ok),
+          if (posted.onNetwork) ...[
+            const SizedBox(height: 16),
+            RequestStatusLine(text: status.text, ok: status.tone == QrStatusTone.ok),
+          ],
         ],
       );
     }
@@ -225,14 +232,22 @@ Future<RequestAnswer> finishRequestAnswer(ProviderContainer c, {required String 
   if (info.stage != SlateStage.requestAnswer) return (tx: null, error: (AppLocalizations l) => l.qrScanNotReply);
   final TxEntry tx;
   try {
-    tx = await c.read(autoLockHoldProvider.notifier).during(() => session.finalizeAndPost(slateJson: json));
+    tx = await c.read(autoLockHoldProvider.notifier).payment(() => session.finalizeAndPost(slateJson: json));
   } catch (error) {
     logWarn('invoices', 'QR request answer refused: ${describeError(englishStrings, error)}');
+    // Another payer's answer was finished first: this one never posts.
+    IssuedInvoice? paid;
+    if (error case WalletError(kind: WalletErrorKind.invoiceAlreadyPaid)) {
+      try {
+        paid = await session.issuedInvoice(slateId: slateId);
+      } on WalletError catch (e) {
+        logWarn('invoices', 'request not read: ${e.kind.name}');
+      }
+    }
     return (
       tx: null,
       error: switch (error) {
-        // Another payer's answer was finished first: this one never posts.
-        WalletError(kind: WalletErrorKind.invoiceAlreadyPaid) => (AppLocalizations l) => l.reqQrAlreadyPaid,
+        WalletError(kind: WalletErrorKind.invoiceAlreadyPaid) => (AppLocalizations l) => issuedAnswerRefusal(l, paid, scanned: true) ?? l.reqFileEnded,
         _ => requestFileRefusal(error) ?? (AppLocalizations l) => describeError(l, error),
       },
     );

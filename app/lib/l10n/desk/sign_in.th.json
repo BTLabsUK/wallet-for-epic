@@ -20,7 +20,7 @@
   "deskSignInErrBadLink": "ลิงก์ลงชื่อเข้าใช้นี้ไม่ถูกต้อง",
   "deskSignInErrExpired": "คำขอลงชื่อเข้าใช้นี้หมดอายุแล้ว เริ่มใหม่ที่เว็บไซต์",
   "deskSignInErrWrongNetwork": "คำขอลงชื่อเข้าใช้นี้เป็นของเครือข่ายอื่น",
-  "deskSignInErrNotRelated": "{site} ไม่ได้เชื่อมกับ {primary} ไม่มีการส่งข้อมูลใด",
+  "deskSignInErrNotRelated": "{site} ไม่ได้เชื่อมกับ {primary} ไม่ได้ส่งสิ่งใด",
   "deskSignInErrNotRelatedPlain": "เว็บไซต์ไม่ได้เชื่อมกับบัญชีที่ขอ ไม่มีการส่งข้อมูลใด",
   "deskSignInErrRelatedDown": "ตรวจสอบ {site} กับ {primary} ไม่ได้ ลองอีกครั้ง",
   "deskSignInErrRelatedDownPlain": "ตรวจสอบเว็บไซต์ไม่ได้ ลองอีกครั้ง",

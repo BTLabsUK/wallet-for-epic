@@ -124,6 +124,42 @@ void lockWallet(
   );
 }
 
+/// Says how an action ended that may outlast the open wallet ([lockWallet] clears the notices):
+/// at once while a wallet is open, else once this one is open again, so nothing of it shows over
+/// the unlock screen. Take it before the action starts. In memory only: the payment itself is in
+/// Activity.
+///
+/// A payment holds a due lock up, so the lock can follow its end at once and clear what was said:
+/// a lock within [_noticeRead] has it said again, once, when this wallet is open again.
+void Function(String text, {required NoticeLevel level}) noticeWhenOpen(ProviderContainer container) {
+  final wallet = container.read(walletConfigProvider)?.dataDir;
+  return (text, {required level}) {
+    bool open() => container.read(sessionProvider) != null && container.read(walletConfigProvider)?.dataDir == wallet;
+    void show() => container.read(noticeProvider.notifier).show(text, level: level);
+    void showOnceOpen() {
+      late final ProviderSubscription<WalletSession?> waiting;
+      waiting = container.listen(sessionProvider, (_, _) {
+        if (!open()) return;
+        waiting.close();
+        show();
+      });
+    }
+
+    if (!open()) return showOnceOpen();
+    show();
+    final clock = container.read(clockProvider);
+    final shown = clock();
+    late final ProviderSubscription<WalletSession?> locked;
+    locked = container.listen(sessionProvider, (_, session) {
+      locked.close();
+      if (session == null && clock().difference(shown) < _noticeRead) showOnceOpen();
+    });
+  };
+}
+
+/// How long a notice was on screen before the user can be taken to have read it.
+const _noticeRead = Duration(seconds: 3);
+
 /// Copies [text]; false when the clipboard refused it. No notice: the control that copied says
 /// Copied in place (`KitCopyButton`, `KitCopyIconButton`, `KitCopy` in `kit/kit_copy.dart`).
 /// Never use this for the recovery phrase.
@@ -580,6 +616,7 @@ String? _specialTitle(
   if (tx.move case final m?) return moveTitle(l, m);
   if (tx.origin == TxOrigin.linkedDevice) return l.txSentFromDevice(tx.deviceName ?? '');
   if (tx.kind == TxKind.coinbase) return l.txMiningReward;
+  if (tx.toSelf) return l.deskTxThisWallet;
   // A shop's checkout request: the checked domain, or that the requester is unknown.
   if (tx.checkout case final c?) {
     final domain = c.domain;
@@ -610,12 +647,13 @@ String _directionNoun(AppLocalizations l, TxEntry tx) => tx.epic1Via != null
     ? l.txPaymentRequest
     : l.txIncomingPayment;
 
-/// A pending record that came only from a history backup: this wallet has nothing of its own
-/// to say how it ended, so it is neither pending nor done.
+/// A record that came only from a history backup, pending there or a request paid there: this
+/// wallet has nothing of its own to say how it ended, so it is neither pending nor done.
 bool isFromBackupUnknown(TxEntry tx) =>
     tx.source == TxSource.imported &&
     (tx.status == TxStatus.awaitingRecipient ||
-        tx.status == TxStatus.awaitingConfirmation);
+        tx.status == TxStatus.awaitingConfirmation ||
+        (tx.isRequest && tx.status == TxStatus.confirmed && paidStanding(tx) == PaidStanding.unchecked));
 
 /// Not final yet: waiting for the other side or for the chain.
 bool isPending(TxEntry tx) =>
@@ -690,6 +728,7 @@ TxPhase txPhase(TxEntry tx, BigInt? tip, {int? target}) {
     TxStatus.awaitingConfirmation when tx.isRequest => TxPhase.confirming,
     TxStatus.awaitingConfirmation
         when tx.blockHeight == null &&
+            !tx.toSelf &&
             (tx.kind == TxKind.received ||
                 tx.kind == TxKind.receivedCancelled) =>
       TxPhase.waitingSender,
@@ -700,6 +739,20 @@ TxPhase txPhase(TxEntry tx, BigInt? tip, {int? target}) {
     TxStatus.confirmed => TxPhase.completed,
   };
 }
+
+/// Whether Activity calls the incoming [tx] Received ([txStatusLabel]): until then it is on its
+/// way, and it can still be cancelled.
+bool paymentReceived(TxEntry tx, BigInt? tip, {required int target}) =>
+    !isReportedReceive(tx) && txPhase(tx, tip, target: target) == TxPhase.completed;
+
+/// The title of the arrival sheet and of the first payment's page. A payment cancelled while they
+/// are open is no longer on its way.
+String arrivalTitle(AppLocalizations l, TxEntry tx, BigInt? tip, {required int target}) =>
+    tx.status == TxStatus.cancelled || senderCancelled(tx)
+        ? l.txDetailsPaymentCancelled
+        : paymentReceived(tx, tip, target: target)
+        ? l.firstPaymentReceived
+        : l.paymentReceiving;
 
 /// Whether [tx] is a mining reward whose output's lock height is past [tip] (null tip: not
 /// known to be).
@@ -720,6 +773,10 @@ int? rewardMaturityOf(TxEntry tx) =>
         ? (tx.rewardLockHeight! - tx.blockHeight!).toInt()
         : null;
 
+/// [tx] as the wallet's history has it now; as it was given while the history does not have it.
+TxEntry liveRow(WidgetRef ref, TxEntry tx) =>
+    ref.watch(homeProvider.select((h) => h.value?.transactions))?.where((x) => x.slateId != null && x.slateId == tx.slateId).firstOrNull ?? tx;
+
 /// `Waiting for recipient`, `Confirming 1/3`, `Completed`, …; `Waiting for Anna` for a
 /// payment to or from the paired contact [pairedWith] through its mailbox ([txMailboxName]).
 /// When [tx] was made, from its creation time.
@@ -736,12 +793,14 @@ String txStatusLabel(
   // The linked device's word: pending until this install's chain check finds it, never the
   // sender's wait.
   _ when isReportedReceive(tx) => l.historySectionPending,
+  // Its coins are on their way back: how the payment stood says nothing now.
+  _ when tx.recovering => recoveringWord(l, tx.recovery),
+  TxPhase.waitingRecipient || TxPhase.waitingSender || TxPhase.waitingPayer when tx.openDelivery != null => deliveryWord(l, tx.openDelivery!),
   // A checkout payment: the shop completes it, refuses it, or lets it expire.
-  TxPhase.waitingRecipient when (tx.checkout?.posted ?? false) && !tx.undelivered => l.deskCoStatusPosted,
-  TxPhase.waitingRecipient when tx.checkout != null && !tx.undelivered => l.deskCoStatusWaiting,
+  TxPhase.waitingRecipient when tx.checkout?.posted ?? false => l.deskCoStatusPosted,
+  TxPhase.waitingRecipient when tx.checkout != null => l.deskCoStatusWaiting,
   TxPhase.cancelled when tx.checkout?.refused ?? false => l.deskCoStatusRefused,
   TxPhase.cancelled when tx.checkout != null && isExpiryCancel(tx.cancelReason) => l.deskCoStatusExpired,
-  TxPhase.waitingRecipient when tx.undelivered => l.txStatusNotDelivered,
   TxPhase.waitingRecipient when now != null && invoicePaymentStalled(tx, now) =>
     l.txStatusStalled,
   // The requester's word, not the network's: the payment moves on only when this wallet sees it.
@@ -767,16 +826,15 @@ String txStatusLabel(
   TxPhase.waitingPayer => l.txStatusWaitingPayer,
   // Finished under Kill switch: a device that is online posts it.
   TxPhase.confirming when isPostElsewhere(tx) => l.txPostElsewhere,
-  // Finished, but the node refused it: not on the network until it is posted again.
-  // The node's pool was full: the wallet posts it again by itself.
-  TxPhase.confirming when tx.repostable && nodeBusy(tx.nodePost) => l.txStatusNodeBusy,
-  TxPhase.confirming when tx.repostable => l.txStatusNotPosted,
+  // Finished, and not seen on the network: the node refused it, was busy or gave no answer.
+  TxPhase.confirming when tx.repostable => notPostedTitle(l, tx.nodePost),
   // Finished moments ago and its post may still be under way: no warning yet.
-  TxPhase.confirming when tx.posting => l.postFinishedPosting,
+  TxPhase.confirming when tx.posting => postingWord(l, tx.nodePost, l.postFinishedPosting),
+  TxPhase.confirming when (txConfirmations(tx, tip) ?? 0) == 0 => l.deskTxStatusWaitingBlock,
   TxPhase.confirming when NetGate.killSwitch => l.lastKnownConfirming(
-    l.txStatusConfirming(txConfirmations(tx, tip) ?? 0, target ?? confirmationsTarget),
+    l.payConfirmingOf(txConfirmations(tx, tip) ?? 0, target ?? confirmationsTarget),
   ),
-  TxPhase.confirming => l.txStatusConfirming(
+  TxPhase.confirming => l.payConfirmingOf(
     txConfirmations(tx, tip) ?? 0,
     target ?? confirmationsTarget,
   ),
@@ -958,19 +1016,21 @@ List<TimelineStep>? txTimeline(
   String? held,
 }) {
   // Another wallet made it: this wallet saw only the coins move, so there are no steps.
-  if (tx.source != TxSource.wallet || tx.kind == TxKind.coinbase || tx.origin == TxOrigin.otherWallet) return null;
+  if (tx.source != TxSource.wallet || tx.kind == TxKind.coinbase || tx.origin == TxOrigin.otherWallet || tx.recovering) return null;
   final phase = txPhase(tx, tip, target: target);
-  final confirming = l.txStatusConfirming(
-    txConfirmations(tx, tip) ?? 0,
-    target ?? confirmationsTarget,
-  );
+  final confirming = switch (txConfirmations(tx, tip) ?? 0) {
+    0 => l.txStepConfirming,
+    final n => l.payConfirmingOf(n, target ?? confirmationsTarget),
+  };
   // Each step: label once done, label while current, label before it is reached. The same
   // five names in every state, as the desktop lists them: the status card above
   // says what the wallet waits for; the current Confirming step carries its count.
   final List<(String, String, String)> steps;
   final int? at;
+  // Not in the network yet: the step under way says so ("Not on the network", "Posting…").
+  final posted = tx.repostable || tx.posting ? txStatusLabel(l, tx, tip, target: target, now: now) : l.txStepPosted;
   if (_outgoingKind(tx)) {
-    steps = _sendLabels(l, confirming);
+    steps = _sendLabels(l, confirming, posted);
     at = switch (phase) {
       TxPhase.waitingRecipient => 1,
       TxPhase.confirming when tx.repostable || tx.posting => 2,
@@ -982,8 +1042,8 @@ List<TimelineStep>? txTimeline(
     // Nothing arrives before the payer pays.
     steps = [
       (l.txStepRequested, l.txStepRequested, l.txStepRequested),
-      (l.txStepPaid, l.txStepPaid, l.txStepPaid),
-      (l.txStepConfirmed, confirming, l.txStepConfirming),
+      (tx.notOnNetwork ? l.deskIpStepReceived : l.txStepPaid, l.txStepPaid, l.txStepPaid),
+      (l.txStepConfirmed, tx.notOnNetwork ? txStatusLabel(l, tx, tip, target: target, now: now) : confirming, l.txStepConfirming),
       (l.txStatusCompleted, l.txStatusCompleted, l.txStatusCompleted),
     ];
     at = switch (phase) {
@@ -1027,23 +1087,24 @@ List<TimelineStep>? txTimeline(
       ..._stepsAt(steps, at).skip(2),
     ];
   }
-  if (_outgoingKind(tx)) return sendSteps(l, at, confirming: confirming, waiting: waiting, held: held);
+  if (_outgoingKind(tx)) return sendSteps(l, at, confirming: confirming, posted: posted, waiting: waiting, held: held);
   return _stepsAt(steps, at);
 }
 
 /// An outgoing payment's five steps, the same for every method and screen: Payment
 /// started, Recipient signed, Posted to the network, Confirming, Completed. [at] is the current
 /// step (5 when all are done); [confirming] the Confirming step's words while current ("2 of 6
-/// confirmations"). [waiting] is the sub-line of a current "Recipient signed", [held] that of
+/// confirmations"), [posted] the Posted step's while current. [waiting] is the sub-line of a current "Recipient signed", [held] that of
 /// the first step until the payment is posted.
 List<TimelineStep> sendSteps(
   AppLocalizations l,
   int at, {
   String? confirming,
+  String? posted,
   String? waiting,
   String? held,
 }) => [
-  for (final (i, step) in _stepsAt(_sendLabels(l, confirming ?? l.txStepConfirming), at).indexed)
+  for (final (i, step) in _stepsAt(_sendLabels(l, confirming ?? l.txStepConfirming, posted ?? l.txStepPosted), at).indexed)
     switch (i) {
       0 when held != null && at < 3 => TimelineStep(step.label, step.state, detail: held),
       1 when waiting != null && at == 1 => TimelineStep(step.label, step.state, detail: waiting),
@@ -1052,10 +1113,10 @@ List<TimelineStep> sendSteps(
 ];
 
 /// The outgoing steps' labels once done, while current, before reached.
-List<(String, String, String)> _sendLabels(AppLocalizations l, String confirming) => [
+List<(String, String, String)> _sendLabels(AppLocalizations l, String confirming, String posted) => [
   (l.txStepStarted, l.txStepStarted, l.txStepStarted),
   (l.txStepAccepted, l.txStepAccepted, l.txStepAccepted),
-  (l.txStepPosted, l.txStepPosted, l.txStepPosted),
+  (l.txStepPosted, posted, l.txStepPosted),
   (l.txStepConfirmed, confirming, l.txStepConfirming),
   (l.txStatusCompleted, l.txStatusCompleted, l.txStatusCompleted),
 ];
@@ -1144,6 +1205,7 @@ String? txPairingName(WidgetRef ref, TxEntry tx) {
 /// waiting for its answer, as each ask reads the wallet's payments, and [any] asks for any
 /// such send (one detail page).
 String? txMailboxName(WidgetRef ref, TxEntry tx, {bool any = false}) {
+  if (tx.sealedFile) return null;
   if (tx.pairingId != null) return txPairingName(ref, tx);
   final slate = tx.slateId;
   if (slate == null || tx.counterparty != null || tx.kind != TxKind.sent) return null;
@@ -1718,7 +1780,7 @@ String txSpokenLabel(
     what = l.txSpokenRestoredFunds(amount);
   } else {
     final cancelled = tx.status == TxStatus.cancelled;
-    final pending = !cancelled && isPending(tx);
+    final pending = !cancelled && (isPending(tx) || isFromBackupUnknown(tx));
     // No name and no address: the path it took, when known ("via file").
     final via = who == null ? _spokenVia(tx) : null;
     final v = via == null ? '' : viaPhrase(l, via);

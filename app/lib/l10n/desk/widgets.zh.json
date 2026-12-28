@@ -1,8 +1,5 @@
 {
   "deskKitUnknown": "未知",
-  "deskKitRingCancelled": "已取消",
-  "deskKitRingConfirmed": "已确认",
-  "deskKitRingProgress": "{confirmations, plural, other{{confirmations}/{needed} 个确认}}",
   "deskKitHiddenAmount": "金额已隐藏",
   "deskKitChooseFile": "选择文件",
   "deskKitNeedAction": "{label}，{count, plural, other{{count} 项待处理}}",
@@ -94,7 +91,7 @@
   "deskKitChipStarting": "Tor 启动中",
   "deskKitChipNotConnected": "Tor 未连接",
   "deskKitChipNotOverTor": "不使用 Tor",
-  "deskKitPasswordNote": "在本设备上根据长度、常见词语、姓名和模式估算；假设攻击者使用高速硬件，每秒尝试 100,000 次猜测。仅供参考，不作保证。",
+  "deskKitPasswordNote": "在本设备上估算，按每秒 100,000 次猜测计算。",
   "deskKitPasswordNoteLabel": "时间如何估算",
   "deskKitPasswordRule": "{count, plural, other{至少 {count} 个字符}}",
   "deskKitInfoLabel": "更多信息",

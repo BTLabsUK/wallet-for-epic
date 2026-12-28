@@ -1138,9 +1138,17 @@ class FakePairing implements PairingApi {
   static const _armorHead = 'BEGINEPICSEALED. ';
   static const _armorFoot = '. ENDEPICSEALED.';
 
+  /// When set, [sealSlate] throws it.
+  WalletError? sealError;
+
+  /// Called at every [sealSlate], before it answers.
+  void Function()? onSeal;
+
   @override
   Future<String> sealSlate({required String id, required String slateJson}) async {
     _require('sealSlate');
+    onSeal?.call();
+    if (sealError case final error?) throw error;
     final r = _get(id);
     _needsLive(r);
     if (!r.seals) throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'not sealing for this contact');
@@ -1208,15 +1216,23 @@ class FakePairing implements PairingApi {
     // with no address takes it too.
     if (s == null || !r.paysByMailbox) throw pairingUnsupported('sendViaMailbox');
     calls.add('sendViaMailbox');
-    // The post failed: LEPIC cancels the payment it made, so nothing is left holding coins.
-    if (s.sendError case final error?) throw error;
-    final tx = await s.sendEpicbox(
-      amount: amount,
-      minimumConfirmations: minimumConfirmations,
-      address: r.paymentsAddress ?? '',
-      message: message,
-      options: options,
-    );
+    // The post failed: LEPIC cancels the payment it made, so nothing is left holding coins,
+    // unless its cancel failed too: the error then names the payment that is left.
+    if (s.sendError case final error? when error.txId == null) throw error;
+    final TxEntry tx;
+    try {
+      tx = await s.sendEpicbox(
+        amount: amount,
+        minimumConfirmations: minimumConfirmations,
+        address: r.paymentsAddress ?? '',
+        message: message,
+        options: options,
+      );
+    } on WalletError catch (error) {
+      final left = s.transactionsValue.indexWhere((t) => t.id != null && t.id == error.txId);
+      if (left >= 0) s.transactionsValue[left] = s.transactionsValue[left].withPairing(id);
+      rethrow;
+    }
     if (tx.slateId case final slateId?) slates[slateId] = PairingSlate(pairingId: id, purpose: SlatePurpose.payment);
     // The row carries its pairing, as LEPIC's does, and waits for the recipient in the list.
     final marked = tx.withPairing(id);
@@ -1273,13 +1289,13 @@ class FakePairing implements PairingApi {
   }
 
   @override
-  Future<PaidSealedRequest> paySealedRequest(String text, {required BigInt amount}) async {
+  Future<PaidSealedRequest> paySealedRequest(String text, {required BigInt amount, BigInt? maxFee}) async {
     _require('paySealedRequest');
     final inside = _inside(text);
     final s = session;
     if (s == null) throw pairingUnsupported('paySealedRequest');
     calls.add('paySealedRequest');
-    final paid = await s.payRequestFile(slateJson: inside.slateJson, amount: amount);
+    final paid = await s.payRequestFile(slateJson: inside.slateJson, amount: amount, maxFee: maxFee);
     final sealed = _get(inside.id).seals ? await sealSlate(id: inside.id, slateJson: paid.json) : null;
     if (sealed == null) return PaidSealedRequest(paid: paid, sealed: false);
     return PaidSealedRequest(
@@ -1291,12 +1307,6 @@ class FakePairing implements PairingApi {
   /// Plain slates a paired contact sent, by their text: [openSlate] names the pairing, as the
   /// engine does from the slate's payment proof.
   final Map<String, String> plainFrom = {};
-
-  @override
-  Future<void> repostViaMailbox(String txKey) async {
-    _require('repostViaMailbox');
-    calls.add('repost:$txKey');
-  }
 
   /// Pairings an import brought in as used on another device.
   int importedOtherDevice = 0;

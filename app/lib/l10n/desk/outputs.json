@@ -11,10 +11,6 @@
   "@deskOutRefresh": {
     "description": "Tooltip of the icon button on Outputs that asks the node for new data; also the button when the list could not be loaded."
   },
-  "deskOutLockedNote": "Locked outputs are being spent by a transaction in progress. The change shows under Locked in sends and is not in Total until the transaction completes, so Total counts the coins once.",
-  "@deskOutLockedNote": {
-    "description": "Small note under the balance tiles on Outputs, shown while some outputs are locked."
-  },
   "deskOutIntro": "Outputs are the pieces the balance is made of. A payment spends whole outputs and returns the change as a new one.",
   "@deskOutIntro": {
     "description": "Intro paragraph on the Outputs page."
@@ -53,20 +49,6 @@
       }
     }
   },
-  "deskOutSplitSpendsFee": "{count, plural, one{Spends {count} output. Fee at least {fee} EPIC.} other{Spends {count} outputs. Fee at least {fee} EPIC.}}",
-  "@deskOutSplitSpendsFee": {
-    "description": "Note on the Split card: how many outputs a split would spend and the lowest fee.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "2"
-      },
-      "fee": {
-        "type": "String",
-        "example": "0.004"
-      }
-    }
-  },
   "deskOutConsNothing": "Nothing to consolidate yet.",
   "@deskOutConsNothing": {
     "description": "Note on the Consolidate card when there are no spendable outputs."
@@ -82,20 +64,6 @@
       "count": {
         "type": "int",
         "example": "3"
-      }
-    }
-  },
-  "deskOutConsIntoFee": "{count, plural, one{{count} output into 1. Fee {fee} EPIC.} other{{count} outputs into 1. Fee {fee} EPIC.}}",
-  "@deskOutConsIntoFee": {
-    "description": "Note on the Consolidate card: how many outputs a consolidation merges into one, and its fee.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "3"
-      },
-      "fee": {
-        "type": "String",
-        "example": "0.004"
       }
     }
   },
@@ -234,10 +202,6 @@
   "deskOutSplitChangeTitle": "Split change",
   "@deskOutSplitChangeTitle": {
     "description": "Setting title in the Defaults panel (a switch); also its screen reader label."
-  },
-  "deskOutSplitChangeText": "When a payment would leave fewer than 3 spendable outputs and its change is at least 1 EPIC, the change comes back as up to 4 outputs of at least 0.5 EPIC each. Costs 0.004 EPIC per extra output.",
-  "@deskOutSplitChangeText": {
-    "description": "Setting description under 'Split change'."
   },
   "deskOutColValue": "Value",
   "@deskOutColValue": {
@@ -381,116 +345,6 @@
       }
     }
   },
-  "deskOutSplitSpentPart": "{count, plural, one{{count} output ({amount} EPIC)} other{{count} outputs ({amount} EPIC)}}",
-  "@deskOutSplitSpentPart": {
-    "description": "Bold part of the Split and Consolidate dialog text: how many outputs are spent and what they hold.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "2"
-      },
-      "amount": {
-        "type": "String",
-        "example": "3.5"
-      }
-    }
-  },
-  "deskOutSplitMadePart": "{count} outputs of about {amount} EPIC",
-  "@deskOutSplitMadePart": {
-    "description": "Bold part of the Split dialog text: how many outputs are made and the size of each.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "4"
-      },
-      "amount": {
-        "type": "String",
-        "example": "0.8750"
-      }
-    }
-  },
-  "deskOutConsMadePart": "one output of {amount} EPIC",
-  "@deskOutConsMadePart": {
-    "description": "Bold part of the Consolidate dialog text: the single output that is made.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "3.5"
-      }
-    }
-  },
-  "deskOutSplitDialogText": "Spends {spent} and makes {made} each. Everything spendable is locked for {blocks, plural, one{1 confirmation} other{{blocks} confirmations}}.",
-  "@deskOutSplitDialogText": {
-    "description": "Paragraph in the Split dialog. The two placeholders are shown in bold; keep them as whole pieces. {blocks} is the wallet's minimum confirmations (Settings > Advanced): blocks until the change confirms.",
-    "placeholders": {
-      "spent": {
-        "type": "String",
-        "example": "2 outputs (3.5 EPIC)"
-      },
-      "made": {
-        "type": "String",
-        "example": "4 outputs of about 0.8750 EPIC"
-      },
-      "blocks": {
-        "type": "int",
-        "example": "6"
-      }
-    }
-  },
-  "deskOutConsDialogText": "Spends {spent} and makes {made}. Everything spendable is locked for {blocks, plural, one{1 confirmation} other{{blocks} confirmations}}.",
-  "@deskOutConsDialogText": {
-    "description": "Paragraph in the Consolidate dialog. The two placeholders are shown in bold; keep them as whole pieces. {blocks} is the wallet's minimum confirmations (Settings > Advanced): blocks until the change confirms.",
-    "placeholders": {
-      "spent": {
-        "type": "String",
-        "example": "3 outputs (3.5 EPIC)"
-      },
-      "made": {
-        "type": "String",
-        "example": "one output of 3.4 EPIC"
-      },
-      "blocks": {
-        "type": "int",
-        "example": "6"
-      }
-    }
-  },
-  "deskOutFactFee": "Network fee",
-  "@deskOutFactFee": {
-    "description": "Label in the dialog's facts list: the fee of the transaction."
-  },
-  "deskOutFactEach": "Each output",
-  "@deskOutFactEach": {
-    "description": "Label in the Split dialog's facts list: the size of every new output."
-  },
-  "deskOutFactAbout": "about {amount} EPIC",
-  "@deskOutFactAbout": {
-    "description": "Value in the Split dialog's facts list.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "0.8750"
-      }
-    }
-  },
-  "deskOutFactLocked": "Locked",
-  "@deskOutFactLocked": {
-    "description": "Label in the dialog's facts list: the amount locked while the transaction confirms."
-  },
-  "deskOutFactLockedValue": "{amount} EPIC, {blocks, plural, one{1 confirmation} other{{blocks} confirmations}}. Nothing stays spendable.",
-  "@deskOutFactLockedValue": {
-    "description": "Value in the dialog's facts list: how much is locked and for how long. {blocks} is the wallet's minimum confirmations (Settings > Advanced): blocks until the change confirms.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "3.5"
-      },
-      "blocks": {
-        "type": "int",
-        "example": "6"
-      }
-    }
-  },
   "deskOutMakeLabel": "Outputs to make",
   "@deskOutMakeLabel": {
     "description": "Label of the number stepper in the Split dialog; also its screen reader label."
@@ -537,92 +391,6 @@
   "@deskOutConsolidateButton": {
     "description": "Primary button of the Consolidate dialog."
   },
-  "deskOutPostingSplit": "Building and posting the split. Keep the app open.",
-  "@deskOutPostingSplit": {
-    "description": "Line with a spinner in the Split dialog while the transaction is built and sent."
-  },
-  "deskOutPostingCons": "Building and posting the consolidate. Keep the app open.",
-  "@deskOutPostingCons": {
-    "description": "Line with a spinner in the Consolidate dialog while the transaction is built and sent."
-  },
-  "deskOutSplitPosted": "Split posted",
-  "@deskOutSplitPosted": {
-    "description": "Title of the green notice in the Split dialog when it worked."
-  },
-  "deskOutConsPosted": "Consolidation posted",
-  "@deskOutConsPosted": {
-    "description": "Title of the green notice in the Consolidate dialog when it worked."
-  },
-  "deskOutSplitDoneText": "{count, plural, one{{count} output of about {amount} EPIC, confirming. Locked for {blocks, plural, one{1 confirmation} other{{blocks} confirmations}}.} other{{count} outputs of about {amount} EPIC, confirming. Locked for {blocks, plural, one{1 confirmation} other{{blocks} confirmations}}.}}",
-  "@deskOutSplitDoneText": {
-    "description": "Text of the green notice in the Split dialog when it worked. {blocks} is the wallet's minimum confirmations (Settings > Advanced): blocks until the change confirms.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "4"
-      },
-      "amount": {
-        "type": "String",
-        "example": "0.8750"
-      },
-      "blocks": {
-        "type": "int",
-        "example": "6"
-      }
-    }
-  },
-  "deskOutConsDoneText": "One output of {amount} EPIC, confirming. Locked for {blocks, plural, one{1 confirmation} other{{blocks} confirmations}}.",
-  "@deskOutConsDoneText": {
-    "description": "Text of the green notice in the Consolidate dialog when it worked. {blocks} is the wallet's minimum confirmations (Settings > Advanced): blocks until the change confirms.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "3.4"
-      },
-      "blocks": {
-        "type": "int",
-        "example": "6"
-      }
-    }
-  },
-  "deskOutNotPostedTitle": "Not posted",
-  "@deskOutNotPostedTitle": {
-    "description": "Title of the red notice when the node did not take the transaction."
-  },
-  "deskOutNotPostedSplit": "The split was built and stored, but the node did not take it. Post it again, or cancel it to unlock the outputs.",
-  "@deskOutNotPostedSplit": {
-    "description": "Text of the red notice in the Split dialog when the node did not take the transaction."
-  },
-  "deskOutNotPostedCons": "The consolidate was built and stored, but the node did not take it. Post it again, or cancel it to unlock the outputs.",
-  "@deskOutNotPostedCons": {
-    "description": "Text of the red notice in the Consolidate dialog when the node did not take the transaction."
-  },
-  "deskOutCancelSplit": "Cancel the split",
-  "@deskOutCancelSplit": {
-    "description": "Button in the Split dialog: cancel the stored transaction. Short."
-  },
-  "deskOutCancelCons": "Cancel the consolidate",
-  "@deskOutCancelCons": {
-    "description": "Button in the Consolidate dialog: cancel the stored transaction. Short."
-  },
-  "deskOutPostAgain": "Post again",
-  "@deskOutPostAgain": {
-    "description": "Primary button: send the stored transaction to the node again. Short."
-  },
-  "deskOutNotDoneTitle": "Not done",
-  "@deskOutNotDoneTitle": {
-    "description": "Title of the red notice in the dialog when it failed."
-  },
-  "deskOutNotDoneText": "{error}. The outputs are unchanged.",
-  "@deskOutNotDoneText": {
-    "description": "Text of the red notice in the dialog when it failed; error is the reason (a sentence without final full stop).",
-    "placeholders": {
-      "error": {
-        "type": "String",
-        "example": "Not enough funds"
-      }
-    }
-  },
   "deskOutSomethingWrong": "Something went wrong",
   "@deskOutSomethingWrong": {
     "description": "Reason shown when nothing more is known about why the split or consolidate failed."
@@ -630,14 +398,6 @@
   "deskOutTryAgain": "Try again",
   "@deskOutTryAgain": {
     "description": "Primary button of the failure state in the dialog. Short."
-  },
-  "deskOutToastNotPosted": "Not posted",
-  "@deskOutToastNotPosted": {
-    "description": "Title of the toast when posting again failed; the reason follows as its text."
-  },
-  "deskOutToastNotCancelled": "Not cancelled",
-  "@deskOutToastNotCancelled": {
-    "description": "Title of the toast when cancelling the stored transaction failed; the reason follows as its text."
   },
   "deskOutSplitDialogTitle": "Split outputs",
   "@deskOutSplitDialogTitle": {

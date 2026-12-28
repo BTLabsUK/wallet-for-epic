@@ -6,6 +6,7 @@ library;
 
 import 'dart:typed_data';
 
+
 import '../../boosts.dart' show Boosts;
 import '../../devices/device_model.dart' show DeviceBook;
 import '../../epic1.dart' show Epic1Wallet;
@@ -14,7 +15,7 @@ import '../../epicbox_mux.dart' show EpicboxMux;
 import '../../history/tx_rates.dart' show TxRates;
 import '../../cancel_final.dart' show CancelResult;
 import '../../message_checks.dart' show MessageChecks;
-import '../../models.dart' show FinishedPayment, QrSlateProgress, RecoverOutcome, StoreMigrationProgress;
+import '../../models.dart' show Approval, FinishedPayment, QrSlateProgress, RecoverOutcome, StoreMigrationProgress;
 import '../../devices/device_service.dart' show DeviceHost, ForwardKind, ForwardedNotice;
 import '../../pairing_api.dart';
 import '../../wallet_service.dart' show WalletError, WalletSession;
@@ -23,6 +24,7 @@ import 'backup_settings_desk.dart' show DeskBackupSettings;
 import 'http_address.dart';
 import 'invoices.dart';
 import 'models.dart';
+import 'payments_out.dart';
 
 abstract interface class DeskWalletApi {
   /// Payments the listener accepts while the wallet is open, one event each (the phone's
@@ -267,11 +269,12 @@ abstract interface class DeskWalletApi {
 
   /// The fee and inputs of splitting the spendable balance into [outputs] outputs (2 to 10).
   Future<SendEstimate> estimateSplit(int outputs);
-  Future<SelfSend> splitOutputs(int outputs);
+  /// [approval] is what the user approved in the dialog, here and in [consolidateOutputs].
+  Future<SelfSend> splitOutputs(int outputs, {Approval? approval});
 
   /// The fee and inputs of merging every spendable output into one.
   Future<SendEstimate> estimateConsolidate();
-  Future<SelfSend> consolidateOutputs();
+  Future<SelfSend> consolidateOutputs({Approval? approval});
 
   /// Posts again a split or consolidate the node did not take ([DeskError.notPostedTx]).
   /// Throws a [DeskError] when the node refuses it again.
@@ -301,9 +304,10 @@ abstract interface class DeskWalletApi {
   /// Posts the finished payment [text] through the node in use; Kill switch refuses it.
   Future<void> postFinished(String text);
 
-  /// Sends the undelivered send [id] again over its method ([Tx.undelivered]): to the same
-  /// Epicbox address, URL or onion. Throws a [DeskError] when it fails again.
-  Future<void> resendTx(int id);
+  /// Sends the payment [id] again over its method ([Tx.canSendAgain]): to the same Epicbox
+  /// address, URL, onion, contact or epic1 address. False when no server confirmed it, so it may
+  /// have arrived. Throws a [DeskError] when it fails again.
+  Future<bool> resendTx(int id);
   Future<SendResult> send(SendRequest request);
 
   Future<ReceivedFile> receiveFile(String fileName);
@@ -325,7 +329,8 @@ abstract interface class DeskWalletApi {
   /// Review's Approve) for its own amount, and writes the answer beside the file, or in the
   /// app's files folder. Throws an [InvoiceError] as [payInvoice] does. [password] null only
   /// with Ask for password on payments off ([DeskSettings.askPayPassword]); refused otherwise.
-  Future<ReceivedFile> payRequestFile(RequestFile file, {required String? password});
+  /// [maxFee] is the fee the review showed: one that costs more is not paid.
+  Future<ReceivedFile> payRequestFile(RequestFile file, {required String? password, BigInt? maxFee});
 
   /// A transaction file's [text] pasted into Send is an answer to one of this wallet's sends
   /// (the response to finalize), not a send to sign. False when it cannot be read.
@@ -539,8 +544,9 @@ abstract interface class DeskWalletApi {
   /// Pays a waiting invoice: checks [password], signs for the invoice's own [amount] and sends
   /// the reply to the contact's mailbox. The only caller is Review's Approve. A reply
   /// that did not reach the relay comes back as [PayState.notDelivered], stored and locked.
-  /// [password] null only with Ask for password on payments off; refused otherwise.
-  Future<IncomingInvoice> payInvoice(String slateId, {required int amount, required String? password});
+  /// [password] null only with Ask for password on payments off; refused otherwise. [maxFee] as
+  /// in [payRequestFile].
+  Future<IncomingInvoice> payInvoice(String slateId, {required int amount, required String? password, BigInt? maxFee});
 
   /// Sends the stored reply of a [PayState.notDelivered] payment again; signs nothing.
   Future<IncomingInvoice> retryInvoiceReply(String slateId);
@@ -556,7 +562,13 @@ abstract interface class DeskWalletApi {
 
   /// epic1 payments of the open wallet (`epic1.dart`), shared with the phone: links,
   /// in-person codes. Null while locked or on a core without them.
+  /// Its calls that make, answer or finish a payment count as [busy].
   Epic1Wallet? get epic1;
+
+  /// The calls that send, post or cancel a payment, while they run: closing the app asks while
+  /// one does (`deskSendingProvider`). The wallet counts them itself, whoever makes the call;
+  /// [send] and [payInvoice] are counted by their callers, from the checks before them on.
+  PaymentsOut get payingOut;
 
   /// Sign in with Epic Cash for the open wallet (`signin/signin.dart`), shared with the phone.
   /// Null while locked.
@@ -588,6 +600,11 @@ abstract interface class DeskWalletApi {
   /// Where the wallet hands the notices that reached this device only, for the linked device
   /// (a payer's `posted` or `cancelled` report, a contact's request to pay); null for none.
   set noticeForwarder(NoticeForwarder? forward);
+
+  /// What every payment of the open wallet waits for before it chooses coins
+  /// ([WalletSession.beforeSpend]): one read of the linked devices. Asked inside the paying call,
+  /// so a lock, a node move and closing the app wait for it with the payment; null for none.
+  set beforeSpend(Future<void> Function()? ask);
 
   /// A notice the linked device passed on ([DeviceService.forwarded]): the lists are read
   /// again, a request to pay is announced.

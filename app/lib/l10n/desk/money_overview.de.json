@@ -1,0 +1,14 @@
+{
+  "deskOvCantReachNodeText": "Die Guthaben sind möglicherweise nicht aktuell. Prüfen Sie den Node oder wählen Sie in den Node-Einstellungen einen anderen.",
+  "deskOvSpendableNow": "{amount} jetzt verfügbar",
+  "deskOvPendingFiles": "{count, plural, one{{count} Zahlung per Datei abzuschließen} other{{count} Zahlungen per Datei abzuschließen}}",
+  "deskHomeSendTo": "An {name} {amount} senden",
+  "deskHomeSendAmount": "{amount} senden",
+  "deskHomeRequestFrom": "{amount} von {name} anfordern",
+  "deskHomeRequestAmount": "{amount} anfordern",
+  "deskHomeOver": "Mehr als verfügbar ({spendable})",
+  "deskHomeFee": "Gebühr {fee} · Guthaben danach {after}",
+  "deskOvAvailableIn": "{amount} in ca. {minutes} Min. verfügbar",
+  "deskOvWaitingAnswer": "{amount} warten auf eine Antwort",
+  "deskOvWaitingBlock": "{amount} warten auf einen Block"
+}

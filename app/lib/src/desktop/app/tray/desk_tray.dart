@@ -28,7 +28,7 @@ import '../../widgets/kit.dart';
 import '../close_guard.dart';
 import '../desk_app.dart' show deskNavigatorKey;
 import '../desk_window.dart';
-import '../shell.dart' show lockWallet;
+import '../shell.dart' show lockOrTell;
 import 'tray_host.dart';
 import 'tray_icon.dart';
 import 'tray_menu.dart';
@@ -225,7 +225,7 @@ class _DeskTrayState extends ConsumerState<DeskTray> {
       case TrayIds.open:
         await _open();
       case TrayIds.lock:
-        if (!ref.read(deskNavProvider).route.bare) await lockWallet(ref);
+        if (!ref.read(deskNavProvider).route.bare) await lockOrTell(ref);
       case TrayIds.quit:
         // A send running: the window comes back and asks, as its close does.
         if (ref.read(deskSendingProvider) > 0) await _open();

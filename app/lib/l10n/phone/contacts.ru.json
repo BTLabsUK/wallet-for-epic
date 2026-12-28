@@ -2,13 +2,8 @@
   "phoneContactsSearchHint": "Поиск или вставка адреса",
   "phoneContactsAtoZ": "А–Я",
   "phoneContactsNoPayments": "Платежей пока нет",
-  "phoneContactsAsks": "Просит {amount}",
   "phoneContactsFaces": "Контакты",
   "phoneContactPaired": "Сопряжён · платежи запечатаны",
   "phoneContactRequest": "Запросить",
-  "phoneContactsYouPaid": "Вы заплатили",
-  "phoneContactsPaidYou": "Вам заплатили",
-  "phoneContactsArriving": "Платежей в пути: {count}",
-  "phoneContactsNow": "Сейчас",
-  "phoneContactsWaitingAnswer": "Ожидание ответа кошелька получателя {who}"
+  "phoneContactsNow": "Сейчас"
 }

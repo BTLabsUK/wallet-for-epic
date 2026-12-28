@@ -2,7 +2,6 @@
   "phoneKitReady": "Готов",
   "phoneKitReconnecting": "Переподключение",
   "phoneKitAvailable": "Доступно",
-  "phoneKitLeaves": "Останется {amount} после комиссии {fee}",
   "phoneKitBack": "Назад",
   "phoneKitDeleteDigit": "Удалить последнюю цифру",
   "phoneKitPinDigits": "Введено цифр: {count} из {total}",

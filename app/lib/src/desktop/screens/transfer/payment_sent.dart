@@ -9,6 +9,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../l10n.dart' show notPostedText, notPostedTitle;
 import '../../../trust_ids.dart';
 import '../../../ui/epic1/epic1_sealed.dart' show epic1SealedKey;
 import '../../../ui/sent_move.dart';
@@ -41,6 +42,7 @@ Future<void> showPaymentSent(
   IconData? methodIcon,
   IconData? mark,
   bool epic1Link = false,
+  bool delivered = true,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
   return navigator.push<void>(
@@ -58,6 +60,7 @@ Future<void> showPaymentSent(
         methodIcon: methodIcon,
         mark: mark,
         epic1Link: epic1Link,
+        delivered: delivered,
       ),
     ),
   );
@@ -82,6 +85,7 @@ class _PaymentSent extends ConsumerStatefulWidget {
     required this.methodIcon,
     required this.mark,
     required this.epic1Link,
+    required this.delivered,
   });
 
   final int txId;
@@ -93,6 +97,9 @@ class _PaymentSent extends ConsumerStatefulWidget {
   final IconData? methodIcon;
   final IconData? mark;
   final bool epic1Link;
+
+  /// False when the call said that no server took it; its row, once listed, says how it stands.
+  final bool delivered;
 
   @override
   ConsumerState<_PaymentSent> createState() => _PaymentSentState();
@@ -167,15 +174,36 @@ class _PaymentSentState extends ConsumerState<_PaymentSent> with SingleTickerPro
     // The payment as the wallet lists it now, so the line moves on its own.
     final live = _row(ref.watch(deskProvider.select((s) => s.txs)));
     // The node refused the post: the modal says so, as the row does.
-    final refused = live != null && deskShowsNotPosted(l, live);
-    void close() => Navigator.of(context).pop();
+    final refused = live != null && deskShowsNotPosted(live);
+    // Not delivered, or not known to be: the row's word, never Payment sent.
+    final unsent = live == null ? !widget.delivered : live.state == TxState.waitingRecipient && live.canSendAgain;
+    final cancelled = live?.state == TxState.cancelled;
+    // Pressed again while the modal closes: the page under it stays.
+    bool close() {
+      if (ModalRoute.of(context)?.isCurrent != true) return false;
+      Navigator.of(context).pop();
+      return true;
+    }
+
     final dialog = EDialog(
       key: const ValueKey('payment-sent'),
-      tone: refused ? ETone.warn : ETone.ok,
+      tone: refused || unsent ? ETone.warn : (cancelled ? ETone.neutral : ETone.ok),
       icon: mark,
       epic1Mark: epic1Link,
-      title: refused ? l.deskSlotNotPosted : l.deskPaySentTitle,
-      description: refused ? l.deskTxNowNotPosted : l.deskPaySentBody,
+      title: refused
+          ? notPostedTitle(l, live.nodePost, other: l.deskSlotNotPosted)
+          : unsent
+          ? (live == null ? l.deskTxSendUnconfirmed : statusOf(l, live).$1)
+          : cancelled
+          ? l.deskE1Cancelled
+          : l.deskPaySentTitle,
+      description: refused
+          ? notPostedText(l, live.nodePost, pays: true)
+          : unsent
+          ? l.txDetailsNotDeliveredBody
+          : cancelled
+          ? null
+          : l.deskPaySentBody,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -211,7 +239,7 @@ class _PaymentSentState extends ConsumerState<_PaymentSent> with SingleTickerPro
             ),
           ),
           SizedBox(height: Sp.x4),
-          _Now(tx: live, name: name),
+          if (live != null || !unsent) _Now(tx: live, name: name),
           if (live != null && deskShowsSealed(ref, live)) ...[
             SizedBox(height: Sp.x3),
             Center(
@@ -232,8 +260,7 @@ class _PaymentSentState extends ConsumerState<_PaymentSent> with SingleTickerPro
           move: _move,
           label: l.deskSendViewTx,
           onPressed: () {
-            close();
-            nav.go(DeskRoute.activity, txId);
+            if (close()) nav.go(DeskRoute.activity, txId);
           },
         ),
         EButton.primary(key: const ValueKey('payment-sent-done'), semanticsId: TrustIds.sendSentDone, label: l.commonDone, autofocus: true, onPressed: close),
@@ -282,7 +309,7 @@ class _Now extends StatelessWidget {
     final (String words, bool busy) = switch (t) {
       null => (waiting, true),
       _ when done => (l.deskTxStepSpendable, false),
-      Tx(state: TxState.waitingRecipient, undelivered: false) => (waiting, true),
+      Tx(state: TxState.waitingRecipient, canSendAgain: false) => (waiting, true),
       // No block has it yet: posted, never "Confirming 0".
       final Tx p when (p.state == TxState.posted || p.state == TxState.confirming) && p.confirmations <= 0 && PayFacts.of(p).posted => (l.deskPaySentPosted, true),
       // The row's word; under way when the row counts it so.

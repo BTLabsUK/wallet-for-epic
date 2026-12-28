@@ -49,6 +49,7 @@ void main() {
         secrets: MemorySecretStore(),
         filesDir: () async => support,
         nodePoll: const Duration(hours: 1),
+        epicboxSettle: const Duration(milliseconds: 100),
         torBundle: () async => const TorBundle(binary: '/app/bin/tor-bundle/tor', libDir: '/app/bin/tor-bundle'),
         torFeature: true,
       );
@@ -79,10 +80,29 @@ void main() {
       expect(s.epicbox.domain, defaultEpicboxHost);
     });
 
+    test('a drop reads checking until it lasts, and a reconnect in time never reads down', () async {
+      const connected = core.ListenerEvent(kind: core.ListenerEventKind.connected, message: 'listening');
+      final seen = <ServiceHealth>[];
+      Future<void> look() async => seen.add((await wallet.status()).epicboxHealth);
+      await emit(connected);
+      await look();
+      await emit(_disconnected('timed out'));
+      await look();
+      await emit(connected);
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      await look();
+      await emit(_disconnected('timed out'));
+      await look();
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      await look();
+      expect(seen, [ServiceHealth.ok, ServiceHealth.checking, ServiceHealth.ok, ServiceHealth.checking, ServiceHealth.down]);
+    });
+
     test('an ordinary failure never reads as blocked', () async {
       for (var i = 0; i < 4; i++) {
         await emit(_disconnected('could not connect to the relay: Connection refused (os error 111)'));
       }
+      await Future<void>.delayed(const Duration(milliseconds: 150));
       final s = await wallet.status();
       expect(s.epicboxBlocked, isFalse);
       expect(s.epicboxHealth, ServiceHealth.down);

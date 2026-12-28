@@ -59,7 +59,12 @@ enum WalletNoticeKind {
   /// An answer to a send this install did not make arrived. Unverified.
   unknownSendAnswer,
 
-  /// Another install on the same phrase completed a payment this one was receiving too.
+  /// As those two, but too many already wait for the other install: it was not kept. Unverified.
+  unknownAnswerRefused,
+
+  /// The sender's coins of a payment this wallet was receiving were spent in another
+  /// transaction: the sender recovered them, or completed the answer of another install on this
+  /// phrase. The core cannot tell which.
   receiveSuperseded,
 
   /// The sender of a payment this wallet answered reports it posted.
@@ -105,6 +110,7 @@ const _warnings = {
   WalletNoticeKind.paidInvoiceWithdrawn,
   WalletNoticeKind.unknownInvoicePayment,
   WalletNoticeKind.unknownSendAnswer,
+  WalletNoticeKind.unknownAnswerRefused,
   WalletNoticeKind.paymentDeclined,
   WalletNoticeKind.paymentRefused,
   WalletNoticeKind.issuerDeclined,
@@ -171,6 +177,7 @@ class WalletNotice {
       InvoiceEventKind.expired => WalletNoticeKind.invoiceExpired,
       InvoiceEventKind.unknownInvoicePayment => WalletNoticeKind.unknownInvoicePayment,
       InvoiceEventKind.unknownSendAnswer => WalletNoticeKind.unknownSendAnswer,
+      InvoiceEventKind.unknownAnswerRefused => WalletNoticeKind.unknownAnswerRefused,
       InvoiceEventKind.receiveSuperseded => WalletNoticeKind.receiveSuperseded,
       InvoiceEventKind.paymentPosted => WalletNoticeKind.paymentPosted,
       InvoiceEventKind.paymentCancelled => WalletNoticeKind.paymentCancelled,
@@ -318,5 +325,18 @@ class WalletNoticeHandler {
       }
     }
     return cancelled;
+  }
+}
+
+/// Whether the payment of the invoice [slateId] is not known to be on the network
+/// ([paidStanding]) or not readable; null when it was cancelled since. The core reports it as
+/// paid all the same, so both platforms ask when the notice shows.
+Future<bool?> paidNotPosted(WalletSession session, String slateId) async {
+  try {
+    final found = {for (final t in await session.transactions(refresh: false)) if (t.slateId == slateId) paidStanding(t)};
+    return found.contains(PaidStanding.cancelled) ? null : found.length != 1 || found.single != PaidStanding.onNetwork;
+  } on WalletError catch (e) {
+    logWarn('invoices', 'payment not read for a notice: ${e.kind.name}');
+    return true;
   }
 }

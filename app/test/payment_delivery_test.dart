@@ -44,10 +44,10 @@ TxEntry _linkSend(String slateId, {TxDelivery delivery = TxDelivery.uncertain}) 
 );
 
 /// The node refused the latest of two posts of a finished send.
-const TxNodePost _refusedPost = (attempts: 2, last: NodePostResult.refused, answer: NodePostAnswer.refused, reason: 'Transaction pool full', lastAtUnix: 1790000600, nextHeight: 2500120, accepted: false);
+const TxNodePost _refusedPost = (attempts: 2, last: NodePostResult.refused, answer: NodePostAnswer.refused, reason: 'Transaction pool full', lastAtUnix: 1790000600, accepted: false);
 
 /// The node took the only post of a finished send; LEPIC posts it again after some blocks.
-const TxNodePost _acceptedPost = (attempts: 1, last: NodePostResult.accepted, answer: NodePostAnswer.accepted, reason: null, lastAtUnix: 1790000600, nextHeight: 2500130, accepted: true);
+const TxNodePost _acceptedPost = (attempts: 1, last: NodePostResult.accepted, answer: NodePostAnswer.accepted, reason: null, lastAtUnix: 1790000600, accepted: true);
 
 /// A finished send the node refused: its reply and the block of the next post.
 TxEntry _refused() => fakeTx(
@@ -199,7 +199,8 @@ void main() {
       session.transactionsValue.add(_linkSend(paid.slateId));
       await _phone(tester, session, 's:${paid.slateId}');
       expect(find.text(_l.txDetailsDelivery), findsOneWidget);
-      expect(find.text(_l.txDeliveryUncertain), findsOneWidget);
+      // The status and the Delivery row say it in the same words.
+      expect(find.text(_l.deskTxSendUnconfirmed), findsNWidgets(2));
     });
 
     for (final (delivery, word) in [(TxDelivery.sent, _l.txStatusSent), (TxDelivery.waiting, _l.txDeliveryWaiting)]) {
@@ -209,10 +210,9 @@ void main() {
       });
     }
 
-    testWidgets('the node refused it: its reply and the block of the next post', (tester) async {
+    testWidgets('the node refused it: its reply, and no block at which it would go out by itself', (tester) async {
       await _phone(tester, FakeWalletSession(transactions: [_refused()]), 's:refused-1');
       expect(tester.widget<KitKvRow>(find.byKey(txNodeReplyKey)).value, '${_l.txNodeRefused} · 2 posts');
-      expect(tester.widget<KitKvRow>(find.byKey(txNextTryKey)).value, '2,500,120');
     });
 
     testWidgets('the node\'s own text: only under Technical details', (tester) async {
@@ -236,10 +236,9 @@ void main() {
       expect(tester.widget<KitKvRow>(find.byKey(txNodeReplyKey)).value, '${_l.txNodeRefused} · 2 posts');
     });
 
-    testWidgets('posted: the node\'s answer and the posts, no next post', (tester) async {
+    testWidgets('posted: the node\'s answer and the posts', (tester) async {
       await _phone(tester, FakeWalletSession(transactions: [_posted()]), 's:posted-1');
       expect(tester.widget<KitKvRow>(find.byKey(txNodeReplyKey)).value, 'Accepted · 1 post');
-      expect(find.byKey(txNextTryKey), findsNothing);
     });
 
     for (final (answer, word) in [
@@ -250,7 +249,7 @@ void main() {
     ]) {
       testWidgets('the node answered ${answer.name}: its class in words, never its raw text', (tester) async {
         final tx = _refused();
-        final post = (attempts: 2, last: NodePostResult.refused, answer: answer, reason: 'raw node text', lastAtUnix: 1790000600, nextHeight: 2500120, accepted: false);
+        final post = (attempts: 2, last: NodePostResult.refused, answer: answer, reason: 'raw node text', lastAtUnix: 1790000600, accepted: false);
         await _phone(tester, FakeWalletSession(transactions: [fakeTx(id: tx.id, slateId: tx.slateId, kind: tx.kind, status: tx.status, createdAtUnix: tx.createdAtUnix, amountDebited: tx.amountDebited, fee: tx.fee, finalizedAtUnix: tx.finalizedAtUnix, repostable: true, nodePost: post)]), 's:refused-1');
         expect(tester.widget<KitKvRow>(find.byKey(txNodeReplyKey)).value, '$word · 2 posts');
       });
@@ -324,7 +323,7 @@ void main() {
       await _end(tester);
     });
 
-    testWidgets('the node refused it: its reply and the block of the next post', (tester) async {
+    testWidgets('the node refused it: its reply, and no block at which it would go out by itself', (tester) async {
       await _desk(
         tester,
         (_) async => Tx(
@@ -341,7 +340,6 @@ void main() {
         ),
       );
       expect(_deskText(tester, deskTxNodeReplyKey), '${_l.txNodeRefused} · 2 posts');
-      expect(_deskText(tester, deskTxNextTryKey), '2,500,120');
       expect(find.byKey(deskTxDeliveryKey), findsNothing);
       // The node's own text: only with the technical rows (More).
       await tester.tap(find.byKey(const ValueKey('tx-more')));
@@ -369,7 +367,7 @@ void main() {
       await _end(tester);
     });
 
-    testWidgets('posted: the node\'s answer and the posts, no next post', (tester) async {
+    testWidgets('posted: the node\'s answer and the posts', (tester) async {
       await _desk(
         tester,
         (_) async => Tx(
@@ -385,7 +383,6 @@ void main() {
         ),
       );
       expect(_deskText(tester, deskTxNodeReplyKey), 'Accepted · 1 post');
-      expect(find.byKey(deskTxNextTryKey), findsNothing);
       await _end(tester);
     });
 

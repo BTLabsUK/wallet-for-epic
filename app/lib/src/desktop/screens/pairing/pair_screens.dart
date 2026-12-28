@@ -34,6 +34,7 @@ import '../../../pairing_text.dart';
 import '../../../boosts.dart' show boostRelays;
 import '../../../trust_ids.dart';
 import '../../../ui/key_picture.dart';
+import '../../data/open_payments_desk.dart';
 import '../../../ui/pairing/invite_links.dart';
 import '../../../trust/policy.dart' show statedAutomated;
 import '../../../ui/pairing/pairing_notices.dart' show pairingWordsOnScreen;
@@ -1107,19 +1108,23 @@ Future<bool> deskConfirmCancelPairing(BuildContext context, String name) async {
 Future<void> showDeskPairWithContact(BuildContext context, WidgetRef ref, Contact contact) async =>
     ref.read(deskNavProvider.notifier).go(DeskRoute.pair, contact);
 
-Future<bool> deskConfirmRemovePairing(BuildContext context, String name) async {
+Future<bool> deskConfirmRemovePairing(BuildContext context, String name, {required String pairing}) async {
   final l = context.l10n;
-  final sure = await showEDialog<bool>(
+  final sure = await askWithCount(
     context,
-    builder: (ctx) => EDialog(
-      title: l.contactRemovePairingTitle(name),
-      description: l.contactRemovePairingBody(name),
-      tone: ETone.risk,
-      icon: EIcons.trash,
-      actions: [
-        EButton(label: l.contactKeep, onPressed: () => Navigator.pop(ctx, false)),
-        EButton(key: deskConfirmRemovePairingKey, semanticsId: TrustIds.pairContactRemoveok, label: l.contactRemove, kind: EBtnKind.danger, onPressed: () => Navigator.pop(ctx, true)),
-      ],
+    () => readDeskOpenPayments(context, pairings: {pairing}),
+    (open) => showEDialog<bool>(
+      context,
+      builder: (ctx) => EDialog(
+        title: l.contactRemovePairingTitle(name),
+        description: withOpenPayments(l.contactRemovePairingBody(name), open, (n) => l.openPaymentsWith(name, n)),
+        tone: ETone.risk,
+        icon: EIcons.trash,
+        actions: [
+          EButton(label: l.contactKeep, onPressed: () => Navigator.pop(ctx, false)),
+          EButton(key: deskConfirmRemovePairingKey, semanticsId: TrustIds.pairContactRemoveok, label: l.contactRemove, kind: EBtnKind.danger, onPressed: () => Navigator.pop(ctx, true)),
+        ],
+      ),
     ),
   );
   return sure ?? false;

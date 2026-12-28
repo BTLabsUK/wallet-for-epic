@@ -39,11 +39,24 @@ Future<void> _real(WidgetTester tester, [int ms = 400]) async {
   }
 }
 
+/// The pairings an open send goes through, one each.
+List<String> _openThrough = const [];
+
+/// The mock with a send through each of [_openThrough].
+class _Rows extends MockDeskWallet {
+  @override
+  Future<List<Tx>> transactions() async => [
+    ...await super.transactions(),
+    for (final (i, p) in _openThrough.indexed)
+      Tx(id: 900 + i, slateId: 'slate-$i', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.epicbox, amount: 100000000, fee: 0, created: DateTime(2026), pairingId: p),
+  ];
+}
+
 Future<void> _open(WidgetTester tester, Widget screen, {Size size = const Size(1280, 1100)}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  _c = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(MockDeskWallet())]);
+  _c = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(_Rows())]);
   addTearDown(_c.dispose);
   await tester.runAsync(() => _c.read(deskProvider.notifier).refresh());
   _c.read(deskInvoicesProvider);
@@ -380,12 +393,51 @@ void main() {
     // The contact on its own page, where Delete is a button (the pane folds it into ⋯).
     await _contact(tester, 'c1', size: const Size(900, 1100));
     await tester.tap(find.text(_l.deskConDelete));
-    await tester.pump(const Duration(milliseconds: 400));
+    await _real(tester, 800);
     expect(find.textContaining(_l.contactDeletePaired('Anna Kowalska')), findsOneWidget);
     await tester.tap(find.text(_l.deskConDeleteAction));
     await _real(tester, 800);
     expect(_c.read(deskProvider).contacts!.any((x) => x.id == 'c1'), isFalse);
     expect(await tester.runAsync(() => _pairing.pairing(mockAnnaPairing)), isNull);
+  });
+
+  testWidgets('Remove pairing and Delete name the open payments with that contact', (tester) async {
+    _openThrough = [mockAnnaPairing, mockAnnaPairing, 'other'];
+    addTearDown(() => _openThrough = const []);
+    await _contact(tester, 'c1', size: const Size(900, 1100));
+    await tester.ensureVisible(find.byKey(deskContactRemovePairingKey));
+    await tester.tap(find.byKey(deskContactRemovePairingKey));
+    await _real(tester, 800);
+    expect(find.text('${_l.contactRemovePairingBody('Anna Kowalska')}\n\n${_l.openPaymentsWith('Anna Kowalska', 2)}'), findsOneWidget);
+    await tester.tap(find.text(_l.contactKeep));
+    await _real(tester);
+    await tester.ensureVisible(find.text(_l.deskConDelete));
+    await tester.tap(find.text(_l.deskConDelete));
+    await _real(tester, 800);
+    expect(find.textContaining(_l.openPaymentsWith('Anna Kowalska', 2)), findsOneWidget);
+  });
+
+  testWidgets('Delete names the open payments of the contact\'s earlier pairing too', (tester) async {
+    _openThrough = [mockAnnaPairing, 'p-old', 'other'];
+    addTearDown(() => _openThrough = const []);
+    await _contact(tester, 'c1', size: const Size(900, 1100));
+    _fake.seedPaired(id: 'p-old', name: 'Anna', contactId: 'c1');
+    _c.invalidate(deskPairingsProvider);
+    await _real(tester);
+    await tester.ensureVisible(find.text(_l.deskConDelete));
+    await tester.tap(find.text(_l.deskConDelete));
+    await _real(tester, 800);
+    expect(find.textContaining(_l.openPaymentsWith('Anna Kowalska', 2)), findsOneWidget);
+  });
+
+  testWidgets('keys changed: the notice names the open payments with that contact', (tester) async {
+    await _contact(tester, 'c9');
+    final p = _c.read(deskPairingsProvider).value!.firstWhere((r) => r.contactId == 'c9');
+    _openThrough = [p.id, 'other'];
+    addTearDown(() => _openThrough = const []);
+    await tester.runAsync(() => _c.read(deskProvider.notifier).refresh());
+    await _real(tester);
+    expect(find.text('${_l.contactKeysChangedBody}\n\n${_l.openPaymentsWith('Marta W.', 1)}'), findsOneWidget);
   });
 
   testWidgets('keys back: the contact page docks the notice until OK', (tester) async {

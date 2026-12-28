@@ -1,0 +1,21 @@
+{
+  "deskInvIssuerAmountCap": "มากกว่า EPIC ทั้งหมดที่จะมีอยู่",
+  "deskInvIssuerAmountHelp": "ไม่มีสิ่งใดออกจากกระเป๋าเงินนี้ ผู้จ่ายจ่ายจำนวนนี้บวกค่าธรรมเนียม",
+  "deskInvIssuerNotDelivered": "ใบแจ้งหนี้ไปไม่ถึงเซิร์ฟเวอร์ Epicbox ไม่ได้ส่งสิ่งใด ลองอีกครั้ง",
+  "deskInvIssuerFailed": "ไม่ได้ส่งใบแจ้งหนี้ ลองอีกครั้ง",
+  "deskInvIssuerStepPaid": "ชำระแล้ว",
+  "deskInvIssuerStepConfirming": "กำลังยืนยัน",
+  "deskInvIssuerEnded": "ใบแจ้งหนี้นี้สิ้นสุดโดยไม่มีการชำระ",
+  "deskInvIssuerWithdrawn": "เรียกคืนใบแจ้งหนี้แล้ว",
+  "deskInvIssuerReposted": "ส่งเข้าเครือข่ายอีกครั้งแล้ว",
+  "deskInvIssuerNotPostedText": "ลงนามแล้ว แต่โหนดยังไม่ยืนยัน",
+  "deskInvIssuerCancelBody": "การชำระเงินจะมาไม่ถึง เหรียญยังคงถูกล็อกในกระเป๋าเงินของ {payer} จนกว่าจะยกเลิกที่นั่น",
+  "deskInvIssuerLate": "มีการชำระเงินมาถึงหลังใบแจ้งหนี้นี้สิ้นสุด และถูกปฏิเสธ",
+  "deskInvIssuerPaidText": "{payer} ชำระแล้ว กระเป๋าเงินนี้ทำการชำระเงินให้เสร็จและส่งเข้าเครือข่ายแล้ว",
+  "deskInvIssuerNotSentText": "รอกล่องข้อความของ {payer}",
+  "deskInvIssuerWaitingText": "ส่งถึงแล้ว รอ {payer} อนุมัติ",
+  "deskInvIssuerWaitingInPerson": "รอคำตอบจากกระเป๋าเงินอีกฝ่าย ไม่มีการชำระเงินจนกว่ากระเป๋าเงินนั้นจะอนุมัติ",
+  "deskInvIssuerWithdrawBody": "{payer} จะชำระไม่ได้อีก",
+  "deskInvIssuerCancel": "ยกเลิกการชำระเงิน",
+  "deskInvIssuerCancelTitle": "ยกเลิกการชำระเงินนี้ไหม?"
+}

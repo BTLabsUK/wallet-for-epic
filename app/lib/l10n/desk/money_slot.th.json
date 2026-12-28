@@ -1,0 +1,10 @@
+{
+  "deskSlotSending": "กำลังส่งการชำระเงิน",
+  "deskSlotPaymentOut": "การชำระเงินอยู่ระหว่างทาง",
+  "deskSlotPaymentIn": "การชำระเงินกำลังเข้ามา",
+  "deskSlotPaymentsOut": "{count, plural, other{การชำระเงิน {count} รายการอยู่ระหว่างทาง}}",
+  "deskSlotPaymentsIn": "{count, plural, other{การชำระเงิน {count} รายการกำลังเข้ามา}}",
+  "deskSlotPaymentsMoving": "{count, plural, other{กำลังยืนยันการชำระเงิน {count} รายการ}}",
+  "deskSlotOf": "กำลังยืนยัน {done} จาก {needed}",
+  "deskSlotNotPosted": "การชำระเงินไม่อยู่ในเครือข่าย"
+}

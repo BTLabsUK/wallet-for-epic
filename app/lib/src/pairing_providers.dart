@@ -10,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'advanced.dart' show NetworkMode;
 import 'contacts.dart';
-import 'log.dart' show logWarn;
 import 'payment_refusals.dart' show PairingRefusals, PaymentRefusals;
 import 'pairing_text.dart' show pairingName, pairingStrings, unnamedPeerName;
 import 'providers.dart';
@@ -147,25 +146,6 @@ final heldSendsProvider = Provider.family<List<TxEntry>, String>((ref, pairingId
     if (tx.pairingId == pairingId && tx.status == TxStatus.awaitingRecipient && tx.cancellable) tx,
 ]);
 
-/// The keys of the sends through the pairing [pairingId] still waiting for the recipient:
-/// outgoing, awaitingRecipient; answered, cancelled and confirmed ones are not in it.
-List<String> waitingSendKeys(Iterable<TxEntry> txs, String pairingId) => [
-  for (final t in txs)
-    if (t.pairingId == pairingId && t.kind == TxKind.sent && t.status == TxStatus.awaitingRecipient) t.key,
-];
-
-/// Posts each of [txKeys] again to the contact's new mailbox once its keys came back (RFC 10.5).
-/// A failure is logged and never shown: the 24 h card still applies.
-Future<void> repostWaitingSends(PairingApi api, Iterable<String> txKeys) async {
-  for (final key in txKeys) {
-    try {
-      await api.repostViaMailbox(key);
-    } on Object catch (e) {
-      logWarn('pairing', 'repost of a waiting send failed: ${e.runtimeType}');
-    }
-  }
-}
-
 /// The pairings whose keys a re-pair found again this session (RFC 7.8): their contact page
 /// docks "keys are back" until OK. [PairingNotices] keeps it listening.
 final keysBackProvider = NotifierProvider<KeysBack, Set<String>>(KeysBack.new);
@@ -177,8 +157,6 @@ class KeysBack extends Notifier<Set<String>> {
       final id = e.pairingId;
       if (e.kind == PairingEventKind.keysRestored && id != null) {
         state = {...state, id};
-        final keys = waitingSendKeys(ref.read(homeProvider).value?.transactions ?? const <TxEntry>[], id);
-        if (keys.isNotEmpty) unawaited(repostWaitingSends(ref.read(pairingApiProvider), keys));
       }
     });
     ref.onDispose(sub.cancel);
@@ -257,12 +235,14 @@ final contactRelationshipProvider = Provider.family<Relationship, String>((ref, 
   );
 });
 
-/// Runs [call] on the open wallet's pairing, then reloads the records.
+/// Runs [call] on the open wallet's pairing, then reloads the records. The page that asked may be
+/// closed meanwhile: what the call answers stands all the same.
 Future<T> pairingCall<T>(WidgetRef ref, Future<T> Function(PairingApi api) call) async {
+  final container = ProviderScope.containerOf(ref.context, listen: false);
   try {
     return await call(ref.read(pairingApiProvider));
   } finally {
-    unawaited(ref.read(pairingsProvider.notifier).reload());
+    unawaited(container.read(pairingsProvider.notifier).reload());
   }
 }
 

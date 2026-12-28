@@ -1,0 +1,21 @@
+{
+  "deskInvIssuerAmountCap": "Mehr als alle EPIC, die es je geben wird.",
+  "deskInvIssuerAmountHelp": "Nichts verlässt diese Wallet: Der Zahler zahlt diesen Betrag plus die Gebühr.",
+  "deskInvIssuerNotDelivered": "Die Rechnung hat den Epicbox-Server nicht erreicht. Es wurde nichts gesendet. Versuchen Sie es erneut.",
+  "deskInvIssuerFailed": "Die Rechnung wurde nicht gesendet. Versuchen Sie es erneut.",
+  "deskInvIssuerStepPaid": "Bezahlt",
+  "deskInvIssuerStepConfirming": "Wird bestätigt",
+  "deskInvIssuerEnded": "Diese Rechnung endete unbezahlt.",
+  "deskInvIssuerWithdrawn": "Rechnung zurückgezogen.",
+  "deskInvIssuerReposted": "Zahlung erneut übertragen.",
+  "deskInvIssuerNotPostedText": "Signiert, aber vom Node nicht bestätigt.",
+  "deskInvIssuerCancelBody": "Sie kommt dann nicht an. Die Coins bleiben in der Wallet von {payer} gesperrt, bis dort storniert wird.",
+  "deskInvIssuerLate": "Nach dem Ende dieser Rechnung kam eine Zahlung an und wurde abgewiesen.",
+  "deskInvIssuerPaidText": "{payer} hat bezahlt. Diese Wallet hat die Zahlung abgeschlossen und übertragen.",
+  "deskInvIssuerNotSentText": "Wartet auf das Postfach von {payer}.",
+  "deskInvIssuerWaitingText": "Zugestellt. Wartet auf die Zustimmung von {payer}.",
+  "deskInvIssuerWaitingInPerson": "Warten auf die Antwort der anderen Wallet. Es wird nichts bezahlt, bis sie zustimmt.",
+  "deskInvIssuerWithdrawBody": "{payer} kann sie dann nicht mehr bezahlen.",
+  "deskInvIssuerCancel": "Zahlung stornieren",
+  "deskInvIssuerCancelTitle": "Diese Zahlung stornieren?"
+}

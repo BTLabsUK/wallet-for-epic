@@ -27,6 +27,25 @@ late ProviderContainer _c;
 late MockDeskWallet _mock;
 late MockDeskHistoryFiles _saves;
 
+/// The payer's answer arrives while the withdrawal runs: the wallet refuses it.
+class _AnsweredWallet extends MockDeskWallet {
+  _AnsweredWallet() : super(delay: Duration.zero);
+
+  bool answered = false;
+
+  @override
+  Future<void> withdrawRequest(String slateId) async {
+    answered = true;
+    throw const InvoiceError(InvoiceProblem.alreadyAnswered, 'x');
+  }
+
+  @override
+  Future<InvoiceBook> invoices() async {
+    final book = await super.invoices();
+    return answered ? InvoiceBook(now: book.now, toPay: book.toPay, sent: [for (final r in book.sent) r.byFile ? r.copyWith(state: RequestState.confirming) : r]) : book;
+  }
+}
+
 class _PickRequest implements DeskFiles {
   @override
   Future<String?> pickSlate({required String title}) async => '/home/alex/mail/request-12.5.slate';
@@ -35,18 +54,19 @@ class _PickRequest implements DeskFiles {
   Future<List<PickedSlate>> pickSlates({required String title}) async => const [];
 }
 
-Future<void> _real(WidgetTester tester, [int ms = 400]) async {
-  await tester.runAsync(() => Future<void>.delayed(Duration(milliseconds: ms)));
-  for (var i = 0; i < 5; i++) {
+/// Lets real async work run between frames; the mock answers without a delay.
+Future<void> _real(WidgetTester tester, [int rounds = 5]) async {
+  for (var i = 0; i < rounds; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await tester.pump(const Duration(milliseconds: 300));
   }
 }
 
-Future<void> _open(WidgetTester tester, Widget screen, {bool requestFiles = true}) async {
+Future<void> _open(WidgetTester tester, Widget screen, {bool requestFiles = true, MockDeskWallet? wallet}) async {
   tester.view.physicalSize = const Size(1280, 1400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  _mock = MockDeskWallet(delay: Duration.zero)..supportsRequestFiles = requestFiles;
+  _mock = (wallet ?? MockDeskWallet(delay: Duration.zero))..supportsRequestFiles = requestFiles;
   _saves = MockDeskHistoryFiles();
   _c = ProviderContainer(
     overrides: [
@@ -80,7 +100,7 @@ Future<void> _create(WidgetTester tester, String amount) async {
   await tester.enterText(find.descendant(of: find.widgetWithText(EField, _l.deskInvIssuerAmount), matching: find.byType(EditableText)), amount);
   await tester.pump();
   await tester.tap(find.byKey(deskRequestCreateKey));
-  await _real(tester, 1200);
+  await _real(tester, 10);
 }
 
 void main() {
@@ -96,7 +116,7 @@ void main() {
       await tester.enterText(find.descendant(of: find.widgetWithText(EField, _l.deskInvIssuerAmount), matching: find.byType(EditableText)), '42.5');
       await tester.pump();
       await tester.tap(find.byKey(deskRequestCreateKey));
-      await _real(tester, 1200);
+      await _real(tester, 10);
       expect(find.byKey(deskRequestFileDoneKey), findsOneWidget);
       expect(find.text(_l.reqCreatedTitle), findsOneWidget);
       expect(find.text(_l.reqCreatedLead), findsOneWidget);
@@ -227,6 +247,28 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    // Audit DESK-32: withdrawing said that nothing was paid, though the payer had answered.
+    testWidgets('Withdraw as the answer arrives says how the invoice stands', (tester) async {
+      await _open(tester, const IssueInvoiceScreen(), wallet: _AnsweredWallet());
+      await _create(tester, '3');
+      final made = (await tester.runAsync(_mock.invoices))!.sent.singleWhere((r) => r.byFile);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: _c,
+          child: MaterialApp(theme: buildDeskTheme(Brightness.dark), home: Scaffold(body: SingleChildScrollView(child: RequestDetail(key: ValueKey(made.slateId), request: made, now: DateTime.now())))),
+        ),
+      );
+      await _real(tester);
+      await tester.tap(find.widgetWithText(InvButton, _l.deskInvIssuerWithdraw));
+      await _real(tester);
+      await tester.tap(find.descendant(of: find.byType(EDialog), matching: find.text(_l.deskInvIssuerWithdraw)));
+      await _real(tester);
+      expect(find.text(_l.deskFinPostedText), findsOneWidget);
+      expect(find.text(_l.deskInvFailed), findsNothing);
+      expect(find.text(_l.deskInvIssuerWithdrawn), findsNothing);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
     testWidgets('without request files on the core: no item for anyone, no Create invoice', (tester) async {
       await _open(tester, const IssueInvoiceScreen(), requestFiles: false);
       await tester.tap(find.byType(ESelect<String>));
@@ -251,7 +293,7 @@ void main() {
       final field = find.descendant(of: find.byType(EDialog), matching: find.byType(EditableText));
       await tester.enterText(field, 'correct horse');
       await tester.tap(find.widgetWithText(InvButton, _l.deskInvPayerPay));
-      await _real(tester, 2000);
+      await _real(tester, 10);
       expect(find.text(_l.reqAnswerTitle), findsOneWidget);
       expect(find.text(_l.reqAnswerLead), findsOneWidget);
       // Money left: the page no longer says signing spends nothing, nor offers to sign.
@@ -282,7 +324,7 @@ void main() {
       await tester.runAsync(() => _mock.payRequestFile(file, password: 'x'));
       await tester.tap(find.text(_l.deskFinChooseFile));
       await _real(tester);
-      expect(find.text(_l.reqFileAlreadyPaid), findsOneWidget);
+      expect(find.text(_l.deskInvPayerAlreadyAnswered), findsOneWidget);
       expect(find.byKey(deskRequestFileApproveKey), findsNothing);
     });
   });

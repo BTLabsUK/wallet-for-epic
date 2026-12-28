@@ -1,0 +1,20 @@
+{
+  "advConfirmationsLowNote": "Mniej potwierdzeń to szybciej, ale mniej bezpiecznie.",
+  "msgKeptWhyCap": "Zbyt wiele przychodzących płatności nadal nie jest zakończonych. Spróbuj ponownie, gdy część się zakończy.",
+  "msgKeptWhyRefused": "Ten portfel nie przyjął płatności: wygasła lub została już odebrana.",
+  "msgKeptRemoveTitle": "Usunąć tę wiadomość?",
+  "msgKeptRemoveBody": "Zostanie usunięta z tego urządzenia. Nadawca nie dostanie informacji.",
+  "relayMoveBody": "{name} prosi, żeby płatności szły od teraz przez serwer {relay}.",
+  "advModeConfirmBody": "{count, plural, one{{count} płatność czeka na odbiorcę. Zostaje wstrzymana i wznawia się po wyjściu z trybu „{mode}”.} few{{count} płatności czekają na odbiorcę. Zostają wstrzymane i wznawiają się po wyjściu z trybu „{mode}”.} many{{count} płatności czeka na odbiorcę. Zostają wstrzymane i wznawiają się po wyjściu z trybu „{mode}”.} other{{count} płatności czeka na odbiorcę. Zostają wstrzymane i wznawiają się po wyjściu z trybu „{mode}”.}}",
+  "statusQuietArriving": "+{amount} nadchodzi",
+  "mailboxResendTitle": "Anuluj i wyślij na publiczny adres Epicbox",
+  "mailboxResendTitleShort": "Anuluj i wyślij na publiczny adres",
+  "mailboxResendBody": "Oczekująca płatność zostaje anulowana, a ta sama kwota trafia jako zwykła płatność na publiczny adres Epicbox kontaktu {name}.",
+  "mailboxResendAction": "Anuluj i wyślij",
+  "mailboxKeepWaiting": "Czekaj dalej",
+  "mailboxResent": "Anulowano i wysłano na publiczny adres Epicbox.",
+  "mailboxResendNotSent": "Stara płatność jest anulowana. Nowej nie wysłano.",
+  "mailboxResendFeeNow": "Stara płatność jest anulowana. Nowej nie wysłano: opłata sieciowa wynosi teraz {fee}. Aby wysłać nową płatność, użyj „Wyślij”.",
+  "mailboxResendStored": "Stara płatność jest anulowana. Nowa czeka w Aktywności.",
+  "msgKeptRemoveAnswer": "Może zawierać odpowiedź na płatność. Ta odpowiedź zostanie usunięta razem z nią."
+}

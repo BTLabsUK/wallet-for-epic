@@ -223,10 +223,6 @@
       }
     }
   },
-  "deskConDeleteBody": "Removes the contact; past payments stay in Activity. This cannot be undone.",
-  "@deskConDeleteBody": {
-    "description": "Body of the dialog that asks before deleting a contact."
-  },
   "deskConKeep": "Keep contact",
   "@deskConKeep": {
     "description": "Button in the delete dialog: do not delete. Short."

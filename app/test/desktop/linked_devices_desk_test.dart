@@ -13,6 +13,7 @@ import 'package:epic_wallet/src/desktop/data/mock_devices.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/app/desk_app.dart' show DeskTextScaler;
 import 'package:epic_wallet/src/desktop/screens/devices/link_flow.dart';
+import 'package:epic_wallet/src/desktop/screens/settings/dialogs.dart' show showDeleteWalletDialog;
 import 'package:epic_wallet/src/desktop/screens/settings/settings_devices.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/settings_frame.dart' show SettingsColumn;
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
@@ -504,6 +505,35 @@ void main() {
     expect(find.textContaining('Phone still has the wallet and can pay from it'), findsOneWidget);
     await tester.tap(find.byKey(devicesRemoveConfirmKey));
     await settle(tester);
+    expect(desk.book.devices, isEmpty);
+    await end(tester);
+  });
+
+  testWidgets('Delete wallet unlinks the devices only once the password is right', (tester) async {
+    final desk = await show(tester, Builder(builder: (context) => TextButton(onPressed: () => showDeleteWalletDialog(context), child: const Text('open'))));
+    final phone = await linkedPhone(tester, desk);
+    await settle(tester);
+    final id = container.read(deskProvider).account!.id;
+    await tester.tap(find.text('open'));
+    await settle(tester, 10);
+    Future<void> delete(String password) async {
+      await tester.enterText(find.descendant(of: find.byType(Dialog), matching: find.byType(EditableText)), password);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(EButton, 'Delete wallet'));
+      await settle(tester, 20);
+    }
+
+    await tester.tap(find.byType(ECheckbox));
+    await tester.pump();
+    await delete('wrong');
+    expect(find.text(_l.deskErrWrongPassword), findsOneWidget);
+    expect(container.read(deskProvider).account?.id, id, reason: 'the wallet stays');
+    expect(desk.book.devices, hasLength(1), reason: 'and so does its linked device');
+    expect(phone.service.book.devices, hasLength(1));
+
+    await delete('secret-pass');
+    expect(find.byType(Dialog), findsNothing);
+    expect((await tester.runAsync(wallet.wallets))!.map((w) => w.id), isNot(contains(id)));
     expect(desk.book.devices, isEmpty);
     await end(tester);
   });

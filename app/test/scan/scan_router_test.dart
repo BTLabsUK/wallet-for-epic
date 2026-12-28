@@ -197,11 +197,11 @@ void main() {
       expect(_pay('epic:$_e?message=100%25%20sure').note, '100% sure');
     });
 
-    test('18 a bad escape drops the note only', () {
+    test('18 a bad escape drops the note only, and says so', () {
       final p = _pay('epic:$_e?message=%ZZ&amount=1');
       expect(p.note, isNull);
       expect(p.amount, _atomic(1));
-      expect(p.problems, isEmpty);
+      expect(p.problems, {RequestProblem.noteUnreadable});
     });
 
     test('19 no address is not an Epic code', () {
@@ -415,6 +415,25 @@ void main() {
       expect(looksLikeRecoveryPhrase(phrase.split(' ').skip(1).join(' ')), isFalse);
       expect(looksLikeRecoveryPhrase('send me some epic tomorrow please'), isFalse);
       expect(looksLikeRecoveryPhrase(_e), isFalse);
+    });
+    test('a Stack Wallet phrase code (JSON) unwraps to its words and is read as a phrase', () {
+      final words = phrase.split(' ');
+      final json = '{"mnemonic":[${words.map((w) => '"$w"').join(',')}]}';
+      expect(phraseCodeText(json), phrase);
+      expect(phraseCodeText(' {\n  "mnemonic" : [\n ${words.map((w) => '"$w"').join(',\n ')}\n ]\n}\n'), phrase);
+      expect(phraseCodeText('{"mnemonic":"$phrase"}'), phrase);
+      expect(phraseCodeText('{"mnemonic":[${words.take(12).map((w) => '"$w"').join(',')}]}'), words.take(12).join(' '));
+      expect(looksLikeRecoveryPhrase(json), isTrue);
+      expect(classifyScan(json, check: _check), isA<RecoveryPhraseCode>());
+    });
+    test('other text, other JSON and broken JSON come back as they are', () {
+      const broken = '{"mnemonic":["abandon","abandon"';
+      for (final text in [phrase, 'abandon, ability, able', broken, '{"words":["abandon"]}', '{"mnemonic":[1,2]}', '{"mnemonic":[]}', '["abandon"]']) {
+        expect(phraseCodeText(text), text, reason: text);
+      }
+      expect(looksLikeRecoveryPhrase(broken), isFalse);
+      final words = phrase.split(' ');
+      expect(looksLikeRecoveryPhrase('{"mnemonic":[${words.take(23).map((w) => '"$w"').join(',')}]}'), isTrue, reason: 'a mnemonic code is never shown, whatever its count');
     });
   });
 

@@ -1,0 +1,477 @@
+{
+  "pairChangedTitle": "This invite was changed on the way",
+  "@pairChangedTitle": {
+    "description": "Outcome when the commitment does not match."
+  },
+  "pairChangedBody": "Nothing was stored. Pair again, in person or with a fresh invite from {name}.",
+  "@pairChangedBody": {
+    "description": "Outcome body.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairSecondReplyTitle": "Another wallet also answered this invite",
+  "@pairSecondReplyTitle": {
+    "description": "Docked notice when a used invite gets a second answer; its action opens Pending invites.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "sasTitle": "Check the words",
+  "@sasTitle": {
+    "description": "Screen and dialog title; also the Help topic and the contact-page action."
+  },
+  "sasLead": "{name}’s wallet shows the same four. Compare them.",
+  "@sasLead": {
+    "description": "Lead of the check.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "sasLeadExchange": "The {name} page shows the same four. Compare them, then confirm on both sides.",
+  "@sasLeadExchange": {
+    "description": "Lead when pairing with a service that shows the words on its site.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "sasMatch": "They match",
+  "@sasMatch": {
+    "description": "Primary button."
+  },
+  "sasNoMatch": "They do not match",
+  "@sasNoMatch": {
+    "description": "Outlined button."
+  },
+  "sasMatchedTitle": "{name} is verified",
+  "@sasMatchedTitle": {
+    "description": "Result title.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "sasMatchedBody": "Payment files with {name} are sealed from now on.",
+  "@sasMatchedBody": {
+    "description": "Result body.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "sasNoMatchTitle": "The words do not match",
+  "@sasNoMatchTitle": {
+    "description": "Dialog title."
+  },
+  "sasNoMatchBody": "The pairing ends on both sides. Pair again with a fresh invite.",
+  "@sasNoMatchBody": {
+    "description": "Dialog body (cases file)."
+  },
+  "sasSkippedTitle": "Paired with {name}",
+  "@sasSkippedTitle": {
+    "description": "Result title after Skip.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "sasSkippedBody": "Payment files with {name} are sealed. Check the words on {name}’s contact page to allow invoices.",
+  "@sasSkippedBody": {
+    "description": "Result body after Skip.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "trustVerified": "Verified",
+  "@trustVerified": {
+    "description": "Badge text."
+  },
+  "trustPaired": "Paired, not verified",
+  "@trustPaired": {
+    "description": "Badge text."
+  },
+  "trustPairedShort": "Paired",
+  "@trustPairedShort": {
+    "description": "Badge text at narrow width."
+  },
+  "trustKeysChanged": "Keys changed",
+  "@trustKeysChanged": {
+    "description": "Badge text."
+  },
+  "contactWordsChecked": "Verified {date}",
+  "@contactWordsChecked": {
+    "description": "Desktop status row subtitle.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "26 Oct, 09:41"
+      }
+    }
+  },
+  "contactSealPayments": "Seal payment files",
+  "@contactSealPayments": {
+    "description": "Switch label. Label only; the info icon explains."
+  },
+  "contactCheckWordsFirst": "Verify first",
+  "@contactCheckWordsFirst": {
+    "description": "Under a disabled Allow invoices switch."
+  },
+  "contactKeysChangedTitle": "{name}’s keys changed",
+  "@contactKeysChangedTitle": {
+    "description": "Notice title (binding text from the review).",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "contactKeysChangedBody": "This can be a new wallet or another person. Verify the contact again.",
+  "@contactKeysChangedBody": {
+    "description": "Notice body under the keys-changed title (binding text from the review; the app cannot know the contact's pronoun, so English says they/their). Languages without a safe pronoun use none."
+  },
+  "contactKeepOldKeys": "Keep the old keys",
+  "@contactKeepOldKeys": {
+    "description": "Button."
+  },
+  "contactUseNewKeys": "Use the new keys",
+  "@contactUseNewKeys": {
+    "description": "Button."
+  },
+  "addrKeepOld": "Keep the old one",
+  "@addrKeepOld": {
+    "description": "Button under the duplicate-type error."
+  },
+  "addrReplace": "Replace it",
+  "@addrReplace": {
+    "description": "Button under the duplicate-type error."
+  },
+  "sasDialogTitle": "Check the words with {name}",
+  "@sasDialogTitle": {
+    "description": "Desktop dialog title of the words check.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairOtherAddressBody": "{name} has an Epicbox address this pairing cannot confirm.",
+  "@pairOtherAddressBody": {
+    "description": "Text of that dialog, and a line on the contact page when an older pairing sits on such a contact. \"Confirm\": the pairing did not bring this address, so it cannot vouch for it.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairOtherAddress": "This contact has an Epicbox address this pairing cannot confirm.",
+  "@pairOtherAddress": {
+    "description": "The same refusal as one line, where no contact name is at hand (an error toast)."
+  },
+  "contactsExportHolds": "The file holds names, notes and addresses. No keys or pairings.",
+  "@contactsExportHolds": {
+    "description": "One line on the Export contacts sheet (phone) and dialog (desktop): what the contacts file holds and what it never holds."
+  },
+  "contactSendKeysChanged": "Verify the contact before sending.",
+  "@contactSendKeysChanged": {
+    "description": "Line under a disabled Send on the page of a pairing-only contact whose keys changed."
+  },
+  "devicesHeld": "Set aside",
+  "@devicesHeld": {
+    "description": "Linked devices page: the heading over money set aside for another device's payments."
+  },
+  "devicesHeldBy": "For a payment on {name}",
+  "@devicesHeldBy": {
+    "description": "On an output and in the set-aside list: another device's payment is using this money.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesRelease": "Release",
+  "@devicesRelease": {
+    "description": "Button: free coins another device holds, on this device only."
+  },
+  "devicesReleaseTitle": "Release this amount?",
+  "@devicesReleaseTitle": {
+    "description": "Title of the confirm before releasing set-aside money by hand."
+  },
+  "devicesReleaseBody": "{name} may still finish this payment. If it does, a payment made here with the same coins fails.",
+  "@devicesReleaseBody": {
+    "description": "Body of the confirm before releasing set-aside money by hand.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesReleased": "Released on this device.",
+  "@devicesReleased": {
+    "description": "Notice after releasing held coins by hand."
+  },
+  "devicesRemoveBody": "This device and {name} stop sharing payments. {name} still has the wallet and can pay from it. If someone else has that device, move the coins to a new wallet.",
+  "@devicesRemoveBody": {
+    "description": "Body of the confirm before removing a linked device. Must say plainly that removing does not protect the money.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesMoneyNote": "Any device with the recovery phrase can pay from this wallet.",
+  "@devicesMoneyNote": {
+    "description": "Footnote of the Linked devices page."
+  },
+  "devicesReleasedRow": "Released here · {name} may still send it",
+  "@devicesReleasedRow": {
+    "description": "Status line of a history row: this device released coins another linked device's payment held; that device may still send the payment.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesEndCancelled": "Cancelled on {name}",
+  "@devicesEndCancelled": {
+    "description": "Status of a linked device's payment that device cancelled.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesEndFailed": "Failed on {name}",
+  "@devicesEndFailed": {
+    "description": "Status of a linked device's payment that failed on that device.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesEndExpired": "Expired on {name}",
+  "@devicesEndExpired": {
+    "description": "Status of a linked device's payment that ran out of time.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesEndLineCancelled": "{name} cancelled this payment. Nothing was paid.",
+  "@devicesEndLineCancelled": {
+    "description": "Details line of a payment the other device cancelled.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesEndLineExpired": "{name} did not finish this payment in time. The coins are back in the balance.",
+  "@devicesEndLineExpired": {
+    "description": "Details line of a payment that ran out of time.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesWhyNotDelivered": "{name} could not deliver it to the recipient. The coins are back in the balance.",
+  "@devicesWhyNotDelivered": {
+    "description": "Details line of a payment that failed because it never reached the recipient.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesWhyRefused": "It could not reach the recipient. The amount can be spent again.",
+  "@devicesWhyRefused": {
+    "description": "Details line of a payment the recipient's server refused."
+  },
+  "devicesWhyInputsSpent": "Its coins were spent in another payment.",
+  "@devicesWhyInputsSpent": {
+    "description": "Details line of a payment that failed because its money had been spent already."
+  },
+  "devicesWhyOther": "{name} could not complete it. The amount can be spent again.",
+  "@devicesWhyOther": {
+    "description": "Details line of a payment that failed for no reason the other device named.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesStatusInfo": "This status comes from {name}. What the network confirms is final.",
+  "@devicesStatusInfo": {
+    "description": "The explanation behind the info mark on a row or details whose status comes from another linked device's notice.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairEndedMismatch": "You reported the words do not match.",
+  "@pairEndedMismatch": {
+    "description": "Ended reason: this side pressed They do not match."
+  },
+  "pairEndedPeerMismatch": "{name} reported the words do not match.",
+  "@pairEndedPeerMismatch": {
+    "description": "Ended reason: the other side pressed They do not match.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairEndedRowPeerMismatch": "Reported the words do not match.",
+  "@pairEndedRowPeerMismatch": {
+    "description": "Ended reason under the other wallet's name (a contacts row): it pressed They do not match. The name is the title above; not repeated."
+  },
+  "pairAddressNotConfirmed": "Address not confirmed by pairing.",
+  "@pairAddressNotConfirmed": {
+    "description": "Contact page, pairing block: a pairing made before addresses were proven (Paired or Verified) does not confirm the contact's payments address. Offered with Pair again."
+  },
+  "pairHeldSend": "Waiting for recipient",
+  "@pairHeldSend": {
+    "description": "Ended block: a sealed send held in that mailbox, with Cancel."
+  },
+  "pairProvesOther": "{name}’s wallet proves another address",
+  "@pairProvesOther": {
+    "description": "Pairing block: a later card proved another address than the contact’s.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairUpdateAddress": "Update the contact’s address",
+  "@pairUpdateAddress": {
+    "description": "Pairing block: writes the newly proven address into the contact."
+  },
+  "pairOtherWalletTitle": "This answer came from another wallet.",
+  "@pairOtherWalletTitle": {
+    "description": "A request’s answer proved another key. Nothing was stored."
+  },
+  "pairKindDiffersTitle": "This answer does not match the invite.",
+  "@pairKindDiffersTitle": {
+    "description": "An invite's answer names another contact kind than the invite did. Nothing was stored."
+  },
+  "pairKindDiffersBody": "It names another kind of contact than the invite. Nothing was stored. Pair again.",
+  "@pairKindDiffersBody": {
+    "description": "Second line of pairKindDiffersTitle."
+  },
+  "pairRefusesInvoicesBody": "Nothing was sent. Ask for a payment to this wallet’s address instead.",
+  "@pairRefusesInvoicesBody": {
+    "description": "Second line under pairRefusesInvoices: what to do instead."
+  },
+  "pairNotVerified": "This contact is not verified yet.",
+  "@pairNotVerified": {
+    "description": "Invoice to a contact refused: invoices go only between verified contacts."
+  },
+  "pairNotVerifiedTitle": "{name} is not verified yet.",
+  "@pairNotVerifiedTitle": {
+    "description": "Invoice to a named contact refused: invoices go only between verified contacts.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairNotVerifiedBody": "Nothing was sent. Invoices go only between verified contacts. Verify each other first.",
+  "@pairNotVerifiedBody": {
+    "description": "Second line under pairNotVerified: what to do. Verify is the glossary word for the four-word check."
+  },
+  "linkSetupStepPhrase": "Enter the recovery phrase of the wallet on the other device",
+  "@linkSetupStepPhrase": {
+    "description": "Step 1 on the Link to another device intro screen."
+  },
+  "devicesForwardedInvoice": "{name} received a request to pay. Pay it there.",
+  "@devicesForwardedInvoice": {
+    "description": "Notice when a contact’s request to pay arrived on the linked device {name}; it can be paid only there.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Desktop"
+      }
+    }
+  },
+  "contactDeletePaired": "Deleting {name} also removes the pairing. Sealed payments and invoices from {name} stop.",
+  "@contactDeletePaired": {
+    "description": "Extra line in the delete confirm of a paired contact.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "linkSetupPhraseLead": "It is the same wallet, so it opens with the same recovery phrase. The other device shows the phrase in Settings.",
+  "@linkSetupPhraseLead": {
+    "description": "Lead of the recovery phrase step when linking to another device at first setup: why the phrase is needed and where to find it."
+  },
+  "sasAllowInvoicesHint": "{name}’s wallet can send invoices. Nothing is paid without the PIN.",
+  "@sasAllowInvoicesHint": {
+    "description": "Under Allow invoices on the result screen.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "sasAllowInvoicesHintDesktop": "{name}’s wallet can ask you to pay. Nothing is paid without the wallet password.",
+  "@sasAllowInvoicesHintDesktop": {
+    "description": "Under Allow invoices on the desktop result while it is on.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "contactAllowInfoDesktop": "{name}’s wallet can send invoices to this wallet. Each one waits under Invoices for approval with the wallet password.",
+  "@contactAllowInfoDesktop": {
+    "description": "contactAllowInfo on the desktop, which pays with the wallet password, not a PIN.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "contactAllowInfo": "{name}’s wallet can send invoices to this wallet. Each one waits under Invoices for approval with the PIN.",
+  "@contactAllowInfo": {
+    "description": "Info sheet / tooltip for Allow invoices.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  }
+}

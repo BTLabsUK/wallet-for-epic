@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import 'dart:async';
 
+import 'package:epic_wallet/src/connection_state.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/price.dart';
@@ -8,12 +9,14 @@ import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/relay_directory.dart';
 import 'package:epic_wallet/src/send_preflight.dart';
 import 'package:epic_wallet/src/slate_files.dart';
+import 'package:epic_wallet/src/ui/tx_details_screen.dart';
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/file_exchange_help.dart';
 import 'package:epic_wallet/src/ui/kit/kit_hexagon.dart';
 import 'package:epic_wallet/src/ui/kit/kit_icons.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
 import 'package:epic_wallet/src/ui/send_screen.dart';
+import 'package:epic_wallet/src/ui/status.dart' as shown;
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:material_ui/material_ui.dart';
@@ -335,10 +338,29 @@ Future<void> _reveal(WidgetTester tester, Finder finder, {double delta = 200}) =
       .first,
 );
 
+class _Epicbox extends Notifier<shown.EpicboxState?> {
+  @override
+  shown.EpicboxState? build() => shown.EpicboxState.connecting;
+
+  void set(shown.EpicboxState? to) => state = to;
+}
+
+class _Status extends WalletStatusNotifier {
+  _Status(this.epicbox);
+  final NotifierProvider<_Epicbox, shown.EpicboxState?> epicbox;
+
+  @override
+  shown.WalletStatus build() => (node: const shown.NodeStatus(shown.NodeState.online), epicbox: ref.watch(epicbox));
+}
+
+class _Listener extends ListenerNotifier {
+  @override
+  ListenerState build() => const ListenerState();
+}
+
 void main() {
   group('sendPreflight', () {
-    const connected = ListenerState(connected: true);
-    const connecting = ListenerState();
+    const connected = CheckOutcome.passed;
     final healthy = AsyncData([_status(_bobRelay, healthy: true)]);
 
     test(
@@ -366,22 +388,38 @@ void main() {
       },
     );
 
-    test('a listener that is not connected warns without blocking', () {
-      for (final listener in [
-        connecting,
-        const ListenerState(lost: true),
-        const ListenerState(stopped: true),
-      ]) {
+    test('a listener that is not connected warns without blocking; one that connects does not warn', () {
+      for (final (listener, warns) in [(CheckOutcome.running, false), (CheckOutcome.failed, true)]) {
         final checks = sendPreflight(
           node: AsyncData(_tip),
           listener: listener,
           relays: healthy,
           relay: _bobRelay,
         );
-        expect(checks.listener, CheckOutcome.failed);
-        expect(checks.warns, isTrue);
+        expect(checks.warns, warns);
         expect(checks.canSend, isTrue);
       }
+    });
+
+    test('the Epicbox check runs while it connects and fails only once the loss is known', () {
+      final status = NotifierProvider<_Epicbox, shown.EpicboxState?>(_Epicbox.new);
+      final container = ProviderContainer(
+        overrides: [
+          walletStatusProvider.overrideWith(() => _Status(status)),
+          listenerProvider.overrideWith(_Listener.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(epicboxCheckProvider, (_, _) {});
+      final seen = [
+        for (final s in [shown.EpicboxState.connecting, shown.EpicboxState.online, shown.EpicboxState.connecting, shown.EpicboxState.offline, shown.EpicboxState.blocked, null])
+          () {
+            container.read(status.notifier).set(s);
+            return container.read(epicboxCheckProvider);
+          }(),
+      ];
+      const running = CheckOutcome.running, failed = CheckOutcome.failed;
+      expect(seen, [running, connected, running, failed, failed, failed]);
     });
 
     test('the recipient relay: healthy passes, unhealthy warns', () {
@@ -593,6 +631,23 @@ void main() {
       expect(find.widgetWithText(TextButton, _l.commonClose), findsOneWidget);
     });
 
+    testWidgets('a fee that rose makes no file: the new one shows, and the next press makes it', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await chooseWay(tester);
+      await _enter(tester, 'Amount (EPIC)', '1.5');
+      final risen = h.session.builtFee = h.session.fee + BigInt.from(300000);
+      await _tap(tester, find.text(_l.sendMakeFile));
+      expect(h.session.sentAmounts, isEmpty);
+      expect(h.files.shared, isEmpty);
+      await _reveal(tester, find.textContaining('Not sent: the network fee'));
+      expect(find.text(_l.errorFeeAboveMaximum(epicExact(_l, risen))), findsOneWidget);
+      await _tap(tester, find.text(_l.sendMakeFile));
+      expect(h.session.sentAmounts, [epic(1.5)]);
+      expect(h.session.approvals.map((a) => a!.maxFee), [h.session.fee, risen]);
+      expect(h.session.approvals.map((a) => a!.slateId).toSet(), hasLength(1));
+    });
+
     testWidgets('a file send signs the note in and keeps it', (tester) async {
       final h = _Harness();
       await h.pump(tester);
@@ -656,6 +711,36 @@ void main() {
       await _tap(tester, _sendButton);
       expect(h.session.epicboxSends.single.to, _bob);
     });
+
+    // Audit DESK-41: a send whose result was unclear, typed again, made a second payment unsaid.
+    for (final (name, to, amount, status, named) in [
+      ('to the same recipient', _bob, 1.5, TxStatus.awaitingRecipient, true),
+      ('to the same recipient, finished', _bob, 1.5, TxStatus.awaitingConfirmation, true),
+      ('of another amount', _bob, 2, TxStatus.awaitingRecipient, false),
+      ('to someone else', _carol, 1.5, TxStatus.awaitingRecipient, false),
+      ('already confirmed', _bob, 1.5, TxStatus.confirmed, false),
+    ]) {
+      testWidgets('a payment of this amount $name: the review ${named ? 'names it' : 'says nothing'}, and Send still sends', (tester) async {
+        final h = _Harness();
+        h.relays.list = [_status(_bobRelay, healthy: true)];
+        h.session.transactionsValue = [
+          fakeTx(id: 41, slateId: 'open', kind: TxKind.sent, status: status, amountDebited: epic(amount) + epic(0.008), fee: epic(0.008), counterparty: to),
+        ];
+        await h.pump(tester);
+        await h.connect(tester);
+        await _review(tester, _bob);
+        expect(find.text(_l.sendRepeatOpen), named ? findsOneWidget : findsNothing);
+        if (named) {
+          await _tap(tester, find.descendant(of: find.byKey(sendReviewRepeatKey), matching: find.text(_l.deskSendViewTx)));
+          expect(tester.widget<TxDetailsScreen>(find.byType(TxDetailsScreen)).txKey, h.session.transactionsValue.single.key);
+          tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+          await tester.pumpAndSettle();
+        }
+        await _tap(tester, _sendButton);
+        expect(h.session.epicboxSends.single.to, _bob);
+        expect(find.text(_l.sendRepeatOpen), findsNothing, reason: 'the payment just made is not its own repeat');
+      });
+    }
 
     testWidgets('the hint names no one for an address with no name', (tester) async {
       final h = _Harness();
@@ -860,7 +945,7 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsNothing);
       h.service.pending!.complete(_tip);
       await tester.pumpAndSettle();
-      expect(find.textContaining('is not answering. The wallet keeps trying.'), findsOne);
+      expect(find.textContaining('is not answering. The wallet keeps trying.'), findsNothing);
     });
 
     testWidgets('our listener not connected: a quiet line, and it sends', (
@@ -869,6 +954,12 @@ void main() {
       final h = _Harness();
       await h.pump(tester);
       await _review(tester, _bob);
+      // Still connecting: nothing to say yet.
+      expect(find.textContaining('is not answering. The wallet keeps trying.'), findsNothing);
+      h.session.listenerEvents.add(const ListenerEvent(kind: ListenerEventKind.disconnected, message: ''));
+      await tester.pump();
+      await tester.pump(nodeSettle);
+      await tester.pumpAndSettle();
       expect(find.textContaining('is not answering. The wallet keeps trying.'), findsOne);
       expect(_fileButton, findsNothing);
       expect(_enabled(tester, _sendButton), isTrue);
@@ -946,8 +1037,7 @@ void main() {
         expect(byTip(_l.scanQrBack), findsNothing);
         // The message block above pushes the line down: scroll to it.
         final refused = find.text(
-          'The recipient’s Epicbox server (box.epic.invalid) refused it. The amount stays locked until '
-          'cancelled, or for up to 7 days.',
+          'The recipient’s Epicbox server (box.epic.invalid) refused it. Cancel it in Activity to free the coins.',
         );
         await tester.scrollUntilVisible(refused, 100, scrollable: find.byType(Scrollable).last);
         expect(refused, findsOneWidget);
@@ -1054,7 +1144,7 @@ void main() {
       await _review(tester, _bob);
       await _tap(tester, _sendButton);
       final refused = find.text(
-        'The mailbox my.box.invalid refused it. The amount stays locked until cancelled, or for up to 7 days.\n'
+        'The mailbox my.box.invalid refused it. Cancel it in Activity to free the coins.\n'
         'The server asked to wait 20 seconds before the next try.',
       );
       await tester.scrollUntilVisible(refused, 100, scrollable: find.byType(Scrollable).last);
@@ -1123,7 +1213,7 @@ void main() {
         await _tap(tester, _sendButton);
         expect(
           find.text(
-            "The recipient’s Epicbox server (box.epic.invalid) refused it. Check Wallet before sending again.",
+            "The recipient’s Epicbox server (box.epic.invalid) refused it. Check Activity before sending again.",
           ),
           findsOneWidget,
         );
@@ -1202,6 +1292,42 @@ void main() {
       // Still the held payment, with no way to a second send.
       expect(find.text(_l.sendCancelAndFile), findsOneWidget);
       expect(h.session.epicboxSends, hasLength(1));
+    });
+
+    testWidgets('a fee that rose since the review sends nothing: the new one shows, and the next press sends it once', (tester) async {
+      final h = _Harness();
+      h.relays.list = [_status(_bobRelay, healthy: true)];
+      await h.pump(tester);
+      await h.connect(tester);
+      await _review(tester, _bob);
+      final risen = h.session.builtFee = h.session.fee + BigInt.from(300000);
+      await _tap(tester, _sendButton);
+      expect(h.session.epicboxSends, isEmpty);
+      await _reveal(tester, find.textContaining('Not sent: the network fee'));
+      expect(find.text(_l.errorFeeAboveMaximum(epicExact(_l, risen))), findsOneWidget);
+      await _tap(tester, _sendButton);
+      expect(h.session.epicboxSends, hasLength(1));
+      final [refused, sent] = h.session.approvals;
+      expect(refused!.maxFee, h.session.fee);
+      expect(sent!.maxFee, risen);
+      expect(sent.slateId, refused.slateId, reason: 'one payment, approved again');
+    });
+
+    testWidgets('a payment an earlier press made: no second Send and no cancel, the way to Activity', (tester) async {
+      final h = _Harness();
+      h.relays.list = [_status(_bobRelay, healthy: true)];
+      await h.pump(tester);
+      await h.connect(tester);
+      await _review(tester, _bob);
+      h.session.sendError = const WalletError(kind: WalletErrorKind.slateIdTaken, message: 'taken', txId: 7);
+      await _tap(tester, _sendButton);
+      await _reveal(tester, find.byKey(sendMadeAlreadyKey));
+      expect(find.text(_l.errorPaymentMadeAlready), findsOneWidget);
+      expect(_sendButton, findsNothing);
+      expect(_fileButton, findsNothing);
+      expect(find.byKey(sendTryAgainKey), findsNothing);
+      expect(find.byKey(sendCancelPaymentKey), findsNothing);
+      expect(h.session.cancelledTxIds, isEmpty);
     });
 
     testWidgets('Review shows that it is sending, and Back waits', (

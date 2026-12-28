@@ -1,0 +1,13 @@
+{
+  "deskOvRestoreRunning": "Wyszukiwanie monet tego portfela. Odbieranie i wysyłanie będą dostępne, gdy skanowanie się zakończy.",
+  "deskOvRestoreAfterHeight": "Monety po bloku {height} są już widoczne. Odbieranie i wysyłanie będą dostępne, gdy skanowanie się zakończy.",
+  "deskOvRestoreFailed": "Skanowanie zatrzymało się przed końcem. Odbieranie i wysyłanie będą dostępne, gdy się zakończy.",
+  "deskOnbForgotFailedTitle": "Nie zmieniono hasła",
+  "deskOnbForgotFailedLead": "Obecne hasło nadal otwiera portfel.",
+  "deskOnbForgotLead": "Fraza odzyskiwania portfela {name} zastępuje jego hasło. Historia, notatki i etykiety zostają; skanowanie nie jest potrzebne.",
+  "deskOnbForgotPasswordLead": "Fraza się zgadza. Wybierz nowe hasło, które odblokuje ten portfel na tym komputerze.",
+  "deskOnbForgotOtherWallet": "Ta fraza należy do innego portfela, nie do portfela {name}.",
+  "deskOvRestoredImportBody": "Saldo wróciło. Plik danych tego portfela przywraca historię, kontakty, faktury i ustawienia.",
+  "deskOnbForgotNoCheck": "Nic w plikach tego portfela nie pozwala potwierdzić frazy, więc hasło zostaje.",
+  "deskOnbForgotRestoreHint": "Zamiast tego przywróć go z frazy: {name} znika z listy, a jego pliki zostają na tym komputerze."
+}

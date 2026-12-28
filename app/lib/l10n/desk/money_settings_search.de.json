@@ -1,0 +1,11 @@
+{
+  "deskSetRowExportDataInfo": "Nur eine Wallet mit dieser Wiederherstellungsphrase kann die Datei öffnen.",
+  "deskSetRowDeleteWalletHint": "Löscht Schlüssel und Datenbank der Wallet von diesem Computer.",
+  "deskSetRowRecheckDropHint": "Storniert auch unbestätigte Zahlungen. Eine Zahlung, die unterwegs ist, kann dann fehlschlagen.",
+  "deskSetRowPhraseGoHint": "Die 24 Wörter, die diese Wallet wiederherstellen.",
+  "deskSetRowRememberedHint": "Öffnet beim Start ohne Passwort. Beim Senden wird es weiter abgefragt.",
+  "deskSetRowStrategyInfo": "Mehr verbrauchte Outputs bedeuten eine höhere Gebühr.",
+  "deskSetRowSplitChangeInfo": "Nur wenn eine Zahlung weniger als 3 verfügbare Outputs übrig ließe und das Wechselgeld mindestens 1 EPIC beträgt. Jeder zusätzliche Output kostet 0,004 EPIC.",
+  "deskSetRowExportDataHint": "Verlauf, Kontakte, Rechnungen und Einstellungen in einer verschlüsselten Datei.",
+  "deskSetRowImportDataHint": "Holt Verlauf, Kontakte, Rechnungen und Einstellungen aus einem Export zurück."
+}

@@ -1,0 +1,15 @@
+{
+  "tourPhoneSemantics": "钱包导览",
+  "tourPhoneCounter": "{current}/{total}",
+  "tourPhoneSkip": "跳过导览",
+  "tourPhoneBack": "上一步",
+  "tourPhoneNext": "下一步",
+  "tourPhoneWalletTitle": "钱包",
+  "tourPhoneSendTitle": "发送",
+  "tourPhoneReceiveTitle": "接收",
+  "tourPhoneActivityTitle": "活动",
+  "tourPhoneInvoicesTitle": "账单",
+  "tourPhoneAdvancedTitle": "高级",
+  "tourPhoneHelpTitle": "帮助",
+  "tourPhoneShowAgain": "再次查看导览"
+}

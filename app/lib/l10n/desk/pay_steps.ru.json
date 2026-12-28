@@ -1,14 +1,3 @@
 {
-  "deskPayOnEpicbox": "На Epicbox",
-  "deskPayOnItsWayTo": "Идёт к контакту {name}",
-  "deskPaySendingInPerson": "Отправка лично",
-  "deskPayArrivingFrom": "Поступает от контакта {name}",
-  "deskPaySendingVia": "Отправка {via}",
-  "deskPayArrivingVia": "Поступает {via}",
-  "deskPayStartedAt": "{amount} EPIC · начат {time}",
-  "deskPayTileConfirming": "Ещё подтверждается",
-  "deskPayTileMining": "Свежие с майнинга",
-  "deskPayTileAwaiting": "Ждёт ответа",
-  "deskPayTileLocked": "Отложено для отправок",
   "deskPayMaturing": "Свежие с майнинга, пока недоступны"
 }

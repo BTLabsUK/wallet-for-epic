@@ -49,7 +49,7 @@ class _Desk extends MockDeskWallet {
 
 final _now = DateTime(2026, 10, 25, 12);
 
-Tx _tx({required bool incoming, TxState state = TxState.posted, bool cancellable = true, bool fromBackup = false, TxMethod method = TxMethod.epicbox, bool notPosted = false, DateTime? created, bool senderPosted = false, bool senderCancelled = false, CheckoutMark? checkout}) => Tx(
+Tx _tx({required bool incoming, TxState state = TxState.posted, bool cancellable = true, bool fromBackup = false, TxMethod method = TxMethod.epicbox, bool notPosted = false, DateTime? created, bool senderPosted = false, bool senderCancelled = false, CheckoutMark? checkout, bool toSelf = false}) => Tx(
   id: 77,
   slateId: 'f0e1d2c3-b4a5-4697-8879-9f3a7c21a0b1',
   direction: incoming ? TxDirection.received : TxDirection.sent,
@@ -65,6 +65,7 @@ Tx _tx({required bool incoming, TxState state = TxState.posted, bool cancellable
   fromBackup: fromBackup,
   notPosted: notPosted,
   checkout: checkout,
+  toSelf: toSelf,
   flow: checkout == null ? TxFlow.payment : TxFlow.invoice,
   // The shop holds a checkout payment signed: the core marks it, as a paid invoice.
   recoverable: checkout != null,
@@ -159,6 +160,14 @@ void main() {
       await _end(tester);
     });
 
+    testWidgets("a recovery's own coins: no Cancel, and no line about a sender", (tester) async {
+      // The row's own flag says no (TxEntry.open), as the real wallet gives it.
+      await _pump(tester, _tx(incoming: true, state: TxState.posted, created: _now.subtract(const Duration(minutes: 5)), cancellable: false, toSelf: true), _Desk());
+      expect(_cancelButton, findsNothing);
+      expect(find.byKey(const ValueKey('tx-cancel-hold')), findsNothing);
+      await _end(tester);
+    });
+
     testWidgets('after the hold: a quiet Cancel, no small print', (tester) async {
       await _pump(tester, waiting(ago: const Duration(minutes: 40)), _Desk());
       expect(_cancelButton, findsOneWidget);
@@ -231,9 +240,7 @@ void main() {
       expect(find.text('Cancel this payment?'), findsOneWidget);
       // The phone's words: never spendable, so nothing "leaves your balance".
       expect(find.textContaining('leaves your balance'), findsNothing);
-      expect(find.textContaining('Nothing has arrived yet'), findsOneWidget);
       expect(find.textContaining('If the sender still sends it'), findsOneWidget);
-      expect(find.textContaining('shows as received'), findsOneWidget);
       expect(find.textContaining('week'), findsNothing);
       expect(find.textContaining('locked amount'), findsNothing);
       await tester.tap(find.text(_l.deskTxCancelKeep));

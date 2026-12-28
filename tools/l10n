@@ -3,10 +3,14 @@
 """tools/l10n: keeps every translation at the English template's keys (tools/tlib/l10n.py).
 
   tools/l10n sync [--no-gen]   add missing keys (as English, listed in lib/l10n/untranslated.json),
-                               drop stale ones, merge the desktop fragments, run gen-l10n
+                               drop stale ones, merge the fragments, run gen-l10n
   tools/l10n check             print what is out of step and the file to edit; exit 1 if anything
+  tools/l10n generated         sync a copy and exit 1 if any file under app/lib/l10n differs (a
+                               generated file edited by hand, or a source not synced)
 
-After adding or renaming a string in app_en.arb or a desk/ fragment: tools/l10n sync, then
+Add or change a string in a fragment (lib/l10n/shared, desk, desk_invoices, phone), never in an
+.arb file; payment and key texts go in a money_<part> file (the rule: tools/money-paths.txt).
+Then: tools/l10n sync, then
 translate what it lists, then tools/l10n sync again (it clears translated keys from the list).
 """
 import os
@@ -27,10 +31,23 @@ def toolchain_env():
 
 
 def main(argv):
-    if not argv or argv[0] not in ("sync", "check") or argv[0] == "check" and len(argv) > 1 \
+    if not argv or argv[0] not in ("sync", "check", "generated") or argv[0] != "sync" and len(argv) > 1 \
             or argv[0] == "sync" and argv[1:] not in ([], ["--no-gen"]):
         print(__doc__.strip(), file=sys.stderr)
         return 2
+    if argv[0] == "generated":
+        try:
+            stale = l10n.stale_generated(ROOT, env=toolchain_env())
+        except (ValueError, subprocess.CalledProcessError) as e:
+            print(f"tools/l10n: {e}", file=sys.stderr)
+            return 2
+        for p in stale:
+            print(f"out of step with its sources: {p}")
+        if stale:
+            print("run tools/l10n sync and commit what it writes; do not edit generated files")
+        else:
+            print("tools/l10n generated: every file matches its sources")
+        return 1 if stale else 0
     s = l10n.Strings(ROOT)
     if argv[0] == "sync":
         try:

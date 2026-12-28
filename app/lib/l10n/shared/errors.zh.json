@@ -1,0 +1,23 @@
+{
+  "errorWalletAlreadyExists": "此网络已有钱包。",
+  "errorWalletNotFound": "未找到此网络的钱包。",
+  "errorNodeUnreachable": "无法连接节点。请检查节点地址和网络连接。",
+  "errorInvalidInput": "输入无效。",
+  "errorTorNotRunning": "Tor 未连接。",
+  "errorChainBusy": "钱包仍在另一个网络上处理任务。请稍后再试，或重新打开应用。",
+  "errorWalletBusy": "钱包仍在完成一项任务。请稍后再试。",
+  "errorIo": "无法读取或写入钱包文件。",
+  "errorOther": "钱包错误。",
+  "errorScanFailed": "扫描失败。",
+  "errorUnexpected": "发生意外错误，请重试。",
+  "errorHistoryNotOurs": "此文件不是本应用的钱包数据文件。",
+  "errorHistoryNewer": "此钱包数据文件由更新版本的应用创建。",
+  "errorHistoryDamaged": "此钱包数据文件已损坏。",
+  "errorHistoryOtherWallet": "此文件属于另一个钱包。",
+  "errorHistoryOtherNetwork": "此钱包数据文件来自另一个网络。",
+  "errorDatabaseDamaged": "钱包数据库已损坏。",
+  "errorSlateTooLarge": "输出过多。请在“输出”页面将它们合并，然后再次发送。",
+  "errorKeystoreRefused": "设备未提供钱包密钥。请先用设备自身的 PIN 码或指纹解锁设备，然后重试。",
+  "errorBiometricsChanged": "此设备上的指纹或面容已更改。生物识别解锁已关闭，你可以在“设置”中重新开启。",
+  "errorStoreWrongKey": "无法用此助记词打开此钱包的记录。未做任何更改。"
+}

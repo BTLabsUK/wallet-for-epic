@@ -1,0 +1,7 @@
+{
+  "phoneContactsAsks": "ขอ {amount}",
+  "phoneContactsYouPaid": "คุณจ่ายแล้ว",
+  "phoneContactsPaidYou": "จ่ายให้คุณแล้ว",
+  "phoneContactsArriving": "การชำระเงิน {count} รายการกำลังมาถึง",
+  "phoneContactsWaitingAnswer": "กำลังรอกระเป๋าเงินของ {who} ตอบ"
+}

@@ -1,0 +1,107 @@
+{
+  "advConfirmationsLowNote": "Fewer confirmations are faster but less safe.",
+  "@advConfirmationsLowNote": {
+    "description": "Quiet note under the Confirmations row while the count is below the default. Factual, no alarm."
+  },
+  "msgKeptWhyCap": "Too many incoming payments are still unfinished. Try again when some have finished.",
+  "@msgKeptWhyCap": {
+    "description": "Why a message was not read: over the limit of unfinished incoming payments."
+  },
+  "msgKeptWhyRefused": "This wallet refused the payment: it had expired or was already received.",
+  "@msgKeptWhyRefused": {
+    "description": "Why a message was not read: the wallet refused to receive the payment."
+  },
+  "msgKeptRemoveTitle": "Remove this message?",
+  "@msgKeptRemoveTitle": {
+    "description": "Title of the confirm before deleting a kept message."
+  },
+  "msgKeptRemoveBody": "It is deleted from this device. The sender is not told.",
+  "@msgKeptRemoveBody": {
+    "description": "Text of the confirm before deleting a kept message."
+  },
+  "relayMoveBody": "{name} asks for payments to go through {relay} from now on.",
+  "@relayMoveBody": {
+    "description": "Body of that dialog or sheet.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Corner Shop"
+      },
+      "relay": {
+        "type": "String",
+        "example": "relay.example.org"
+      }
+    }
+  },
+  "advModeConfirmBody": "{count, plural, one{1 payment is waiting for the recipient. It pauses and continues when you leave {mode}.} other{{count} payments are waiting for the recipient. They pause and continue when you leave {mode}.}}",
+  "@advModeConfirmBody": {
+    "description": "Body of that confirmation.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      },
+      "mode": {
+        "type": "String",
+        "example": "Kill switch"
+      }
+    }
+  },
+  "statusQuietArriving": "+{amount} arriving",
+  "@statusQuietArriving": {
+    "description": "Level 1 quiet line under the balance: money on its way in.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "mailboxResendTitle": "Cancel and send to the public Epicbox address",
+  "@mailboxResendTitle": {
+    "description": "Button and dialog title: cancel an unanswered mailbox send and send the same amount to the contact's Epicbox address as an ordinary payment."
+  },
+  "mailboxResendTitleShort": "Cancel and send to the public address",
+  "@mailboxResendTitleShort": {
+    "description": "Short form of the Cancel and send to their public Epicbox address button, used only where the full text does not fit."
+  },
+  "mailboxResendBody": "The waiting payment is cancelled and the same amount goes to {name}’s public Epicbox address as an ordinary payment.",
+  "@mailboxResendBody": {
+    "description": "Body of the Cancel and send to their public Epicbox address confirm dialog.",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "mailboxResendAction": "Cancel and send",
+  "@mailboxResendAction": {
+    "description": "The confirming button of the Cancel and send to their public Epicbox address dialog."
+  },
+  "mailboxKeepWaiting": "Keep waiting",
+  "@mailboxKeepWaiting": {
+    "description": "The closing button of the Cancel and send to their public Epicbox address dialog and of the unanswered mailbox send's details: nothing changes."
+  },
+  "mailboxResent": "Cancelled and sent to the public Epicbox address.",
+  "@mailboxResent": {
+    "description": "Notice after Cancel and send to their public Epicbox address finished: the old send is cancelled and the new one is on its way."
+  },
+  "mailboxResendNotSent": "The old payment is cancelled. The new one was not sent.",
+  "@mailboxResendNotSent": {
+    "description": "Heading of the notice when Cancel and send to their public Epicbox address cancelled the waiting payment and the new payment was not sent. The reason is the text under it."
+  },
+  "mailboxResendFeeNow": "The old payment is cancelled. The new one was not sent: the network fee is now {fee}. Use Send for a new payment.",
+  "@mailboxResendFeeNow": {
+    "description": "Notice when Cancel and send to their public Epicbox address cancelled the waiting payment and the new payment was not sent because its network fee is higher than the old one's. Send is the name of the action (homeSendButton, deskShellNavSend). {fee} is the fee now, with its unit (e.g. 0.0080 EPIC).",
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "mailboxResendStored": "The old payment is cancelled. The new one waits in Activity.",
+  "@mailboxResendStored": {
+    "description": "Heading of the notice when Cancel and send to their public Epicbox address cancelled the waiting payment and the new payment is stored, but not delivered or not known to be. The reason is the text under it."
+  },
+  "msgKeptRemoveAnswer": "It may hold the answer to a payment. That answer is deleted with it.",
+  "@msgKeptRemoveAnswer": {
+    "description": "Added to msgKeptRemoveBody when the kept message may hold a payment answer the wallet could not read."
+  }
+}

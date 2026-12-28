@@ -24,7 +24,7 @@ const _s2 = 'epicbox.stackwallet.com';
 
 /// [side]'s own send [slate] spending coin 2 (3 EPIC, fee included, as LEPIC lists it),
 /// [cancelled] or not.
-void _send(Side side, String slate, {int tx = 7, int coinNo = 2, bool cancelled = false, CancelReason reason = CancelReason.user, int? cutoff}) {
+void _send(Side side, String slate, {int tx = 7, int coinNo = 2, bool cancelled = false, CancelReason reason = CancelReason.user, int? cutoff, bool paidInvoice = false}) {
   side.session.transactionsValue = [
     fakeTx(
       id: tx,
@@ -36,6 +36,9 @@ void _send(Side side, String slate, {int tx = 7, int coinNo = 2, bool cancelled 
       counterparty: 'esBob@epicbox.epiccash.com',
       cancelReason: cancelled ? reason : null,
       ttlCutoffHeight: cutoff == null ? null : BigInt.from(cutoff),
+      flow: paidInvoice ? TxFlow.invoice : TxFlow.payment,
+      needsSpendBack: paidInvoice && !cancelled,
+      kernelExcess: paidInvoice ? '09${'5' * 64}' : null,
     ),
   ];
   side.session.outputsValue = [
@@ -364,11 +367,109 @@ void main() {
       expect(b.session.epicboxSends, isEmpty);
     });
 
-    test('a send for coins this wallet does not hold is dropped', () async {
+    // Audit report 15: told as posted while the post was still running.
+    test('a send still posting is told finished; posted once the node has it, or as it was told long ago', () async {
+      Future<AnnouncedState?> told({bool posting = false, TxNodePost? post}) async {
+        a.session.transactionsValue = [
+          fakeTx(id: 7, slateId: 'pay-1', kind: TxKind.sent, status: TxStatus.awaitingConfirmation, amountDebited: BigInt.from(300000000), fee: BigInt.from(800000), posting: posting, nodePost: post, kernelExcess: '09${'5' * 64}'),
+        ];
+        await settle(a, b);
+        return a.service.book.announced['pay-1'];
+      }
+
+      _send(a, 'pay-1');
+      await settle(a, b);
+      expect(await told(posting: true), AnnouncedState.finalized);
+      expect(await told(), AnnouncedState.posted);
+      expect(await told(posting: true, post: uncheckedPost), AnnouncedState.posted);
+    });
+
+    test('a send for coins this wallet does not hold gives no hold', () async {
       final seq = _anySeq + 1;
       _inject(a, b, _env(a, seq, 'send', {'slateId': 'x', 'inputs': [cm(99)], 'amount': '5'}));
       await b.sync();
       expect(b.service.book.holds, isEmpty);
+    });
+
+    group('a send read before the scan that finds its coins', () {
+      /// The scan of [b] finds coin [no], worth [epic].
+      void scanFinds(int no, int epic) => b.session.outputsValue = [...b.session.outputsValue, coin(no, epic)];
+
+      Future<void> notice(int seq, String type, Map<String, Object?> body) async {
+        _inject(a, b, _env(a, seq, type, body));
+        await b.sync();
+      }
+
+      test('holds them once they are there', () async {
+        await notice(_anySeq, 'send', {'slateId': 'x', 'inputs': [cm(4)], 'amount': '100000000'});
+        expect(b.session.heldOutputs, isEmpty);
+        scanFinds(4, 4);
+        await b.sync();
+        expect(b.service.book.holds.single.state, HoldState.held);
+        expect(b.session.heldOutputs, {cm(4)});
+        await b.sync();
+        expect(b.service.book.holds, hasLength(1));
+      });
+
+      test('with some of its coins known, holds them all once the others are there', () async {
+        // Coin 2 is 3 EPIC; the payment is 6.
+        await notice(_anySeq, 'send', {'slateId': 'x', 'inputs': [cm(2), cm(4)], 'amount': '600000000'});
+        expect(b.service.book.holds, isEmpty);
+        scanFinds(4, 4);
+        await b.sync();
+        expect(b.session.heldOutputs, {cm(2), cm(4)});
+      });
+
+      test('takes the status that came meanwhile', () async {
+        await notice(_anySeq, 'send', {'slateId': 'x', 'inputs': [cm(4)], 'amount': '100000000'});
+        await notice(_anySeq + 1, 'status', {'slateId': 'x', 'state': 'posted', 'height': 1000});
+        scanFinds(4, 4);
+        await b.sync();
+        expect(b.service.book.holds.single.state, HoldState.posted);
+        expect(b.session.heldOutputs, {cm(4)});
+      });
+
+      test('holds nothing once the payment ended', () async {
+        await notice(_anySeq, 'send', {'slateId': 'x', 'inputs': [cm(4)], 'amount': '100000000'});
+        await notice(_anySeq + 1, 'status', {'slateId': 'x', 'state': 'cancelled'});
+        scanFinds(4, 4);
+        await b.sync();
+        expect(b.service.book.holds, isEmpty);
+        expect(b.session.heldOutputs, isEmpty);
+      });
+
+      test('holds nothing for a payment larger than its coins, all of them known', () async {
+        await notice(_anySeq, 'send', {'slateId': 'x', 'inputs': [cm(2)], 'amount': '600000000'});
+        scanFinds(4, 4);
+        await b.sync();
+        expect(b.service.book.holds, isEmpty);
+      });
+
+      test('holds nothing once the device is removed', () async {
+        await notice(_anySeq, 'send', {'slateId': 'x', 'inputs': [cm(4)], 'amount': '100000000'});
+        await b.service.removeDevice(a.service.book.deviceId);
+        scanFinds(4, 4);
+        await b.sync();
+        expect(b.service.book.holds, isEmpty);
+      });
+
+      test('ages from when it was read', () async {
+        await notice(_anySeq, 'send', {'slateId': 'x', 'inputs': [cm(4)], 'amount': '100000000'});
+        clock.now = clock.now.add(holdMaxAge);
+        scanFinds(4, 4);
+        await b.sync();
+        expect(b.session.heldOutputs, isEmpty);
+      });
+
+      test('keeps within the open holds a device may have', () async {
+        for (var i = 0; i < maxOpenHoldsPerDevice + 1; i++) {
+          _inject(a, b, _env(a, _anySeq + i, 'send', {'slateId': 'x$i', 'inputs': [cm(4)], 'amount': '100000000'}));
+        }
+        await b.sync();
+        scanFinds(4, 4);
+        await b.sync();
+        expect(b.service.book.holds, hasLength(maxOpenHoldsPerDevice));
+      });
     });
 
     test('a release for a payment the device never held is dropped', () async {
@@ -715,6 +816,30 @@ void main() {
       await b.service.setPaused(false);
       await settle(a, b);
       expect(b.service.book.holds.single.state, HoldState.expired);
+    });
+
+    test('A paid an invoice: signed, so B keeps its coins held past the cutoff until A says it ended', () async {
+      _send(a, 'pay-1', cutoff: 1100, paidInvoice: true);
+      await settle(a, b);
+      expect(b.service.book.holds.single.kernel, isNotNull);
+      b.session.summaryValue = WalletSummary(
+        lastConfirmedHeight: BigInt.from(9000),
+        minimumConfirmations: BigInt.from(10),
+        total: BigInt.from(1000000000),
+        spendable: BigInt.from(1000000000),
+        awaitingConfirmation: BigInt.zero,
+        awaitingFinalization: BigInt.zero,
+        immature: BigInt.zero,
+        locked: BigInt.zero,
+        validatedWithNode: true,
+      );
+      clock.now = clock.now.add(const Duration(days: 8));
+      await b.sync();
+      expect(b.service.book.holds.single.state, HoldState.held);
+      expect(b.session.heldOutputs, {cm(2)});
+      _send(a, 'pay-1', cutoff: 1100, paidInvoice: true, cancelled: true, reason: CancelReason.recovered);
+      await settle(a, b);
+      expect(b.session.heldOutputs, isEmpty);
     });
 
     test('B offline: Release by hand works before any fallback', () async {

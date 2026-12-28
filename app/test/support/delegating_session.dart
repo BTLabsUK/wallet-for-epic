@@ -106,8 +106,8 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
       _inner.repostTransaction(key: key);
 
   @override
-  Future<void> resendEpicbox({required String key}) =>
-      _inner.resendEpicbox(key: key);
+  Future<bool> sendAgain({required String key}) =>
+      _inner.sendAgain(key: key);
 
   @override
   Future<String> finishedPaymentText({required int txId}) => _inner.finishedPaymentText(txId: txId);
@@ -407,6 +407,12 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
   set heldOutputs(Set<String> commitments) => _inner.heldOutputs = commitments;
 
   @override
+  Future<void> Function()? get beforeSpend => _inner.beforeSpend;
+
+  @override
+  set beforeSpend(Future<void> Function()? ask) => _inner.beforeSpend = ask;
+
+  @override
   Future<KernelLocation?> kernelOnChain(String excessHex, {int? minHeight}) =>
       _inner.kernelOnChain(excessHex, minHeight: minHeight);
 
@@ -426,9 +432,11 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
   Future<SelfSentTx> splitOutputs({
     required int outputs,
     required BigInt minimumConfirmations,
+    Approval? approval,
   }) => _inner.splitOutputs(
     outputs: outputs,
     minimumConfirmations: minimumConfirmations,
+    approval: approval,
   );
 
   @override
@@ -439,7 +447,8 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
   @override
   Future<SelfSentTx> consolidateOutputs({
     required BigInt minimumConfirmations,
-  }) => _inner.consolidateOutputs(minimumConfirmations: minimumConfirmations);
+    Approval? approval,
+  }) => _inner.consolidateOutputs(minimumConfirmations: minimumConfirmations, approval: approval);
 
   @override
   Future<void> setServers({required WalletConfig config}) =>
@@ -472,11 +481,12 @@ class DelegatingWalletSession implements WalletSession, ListingKeys, EpicboxPush
   Future<PaidInvoice> payInvoice({
     required String slateId,
     required BigInt amount,
-  }) => _inner.payInvoice(slateId: slateId, amount: amount);
+    BigInt? maxFee,
+  }) => _inner.payInvoice(slateId: slateId, amount: amount, maxFee: maxFee);
 
   @override
-  Future<PaidRequestFile> payRequestFile({required String slateJson, required BigInt amount}) =>
-      _inner.payRequestFile(slateJson: slateJson, amount: amount);
+  Future<PaidRequestFile> payRequestFile({required String slateJson, required BigInt amount, BigInt? maxFee}) =>
+      _inner.payRequestFile(slateJson: slateJson, amount: amount, maxFee: maxFee);
 
   @override
   Future<String?> requestAnswer({required String slateId}) => _inner.requestAnswer(slateId: slateId);

@@ -2,13 +2,8 @@
   "phoneContactsSearchHint": "ค้นหา หรือวางที่อยู่",
   "phoneContactsAtoZ": "ก ถึง ฮ",
   "phoneContactsNoPayments": "ยังไม่มีการชำระเงิน",
-  "phoneContactsAsks": "ขอ {amount}",
   "phoneContactsFaces": "ผู้ติดต่อ",
   "phoneContactPaired": "จับคู่แล้ว · การชำระเงินถูกปิดผนึก",
   "phoneContactRequest": "ขอชำระ",
-  "phoneContactsYouPaid": "คุณจ่ายแล้ว",
-  "phoneContactsPaidYou": "จ่ายให้คุณแล้ว",
-  "phoneContactsArriving": "การชำระเงิน {count} รายการกำลังมาถึง",
-  "phoneContactsNow": "ตอนนี้",
-  "phoneContactsWaitingAnswer": "กำลังรอกระเป๋าเงินของ {who} ตอบ"
+  "phoneContactsNow": "ตอนนี้"
 }

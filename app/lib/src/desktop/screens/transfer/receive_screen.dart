@@ -544,7 +544,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
     };
   }
 
-  MailboxReach get _reach => mailboxReach(ref.watch(deskMailboxListProvider), told: ref.read(deskMailboxListProvider.notifier).told);
+  MailboxReach get _reach => mailboxReach(ref.watch(deskMailboxListProvider), noneReachable: ref.read(deskMailboxListProvider.notifier).noneReachable);
 
   /// Every epic1 mailbox fails: the line says so and links to the list.
   bool get _noMailbox => !deskNetBlock(ref.read(deskProvider)).byMode && _reach == MailboxReach.none;
@@ -752,7 +752,7 @@ class _ReceiveScreenState extends ConsumerState<ReceiveScreen> {
   Tx? _arriving(DeskState st) {
     Tx? best;
     for (final t in st.txs ?? const <Tx>[]) {
-      if (t.direction != TxDirection.received || t.coinbase || t.otherWallet) continue;
+      if (t.direction != TxDirection.received || t.coinbase || t.otherWallet || t.toSelf) continue;
       if (t.state == TxState.confirmed || t.state == TxState.cancelled) continue;
       if (t.flow == TxFlow.invoice && t.state == TxState.waitingRecipient) continue;
       if (best == null || t.created.isAfter(best.created)) best = t;

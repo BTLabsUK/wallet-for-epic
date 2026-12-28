@@ -52,14 +52,15 @@ void main() {
     final steps = payStepList(l, t, name: 'Bob');
     expect(steps.where((s) => s.state == PayStepState.now), hasLength(1));
     expect(steps.indexWhere((s) => s.state == PayStepState.now), 2, reason: 'Posted is the step under way');
-    expect(steps.every((s) => s.sub != l.deskTxStatusNotPosted), isTrue);
+    expect(steps[2].title, l.postFinishedPosting, reason: 'never named posted before it is');
+    expect(steps.every((s) => s.sub != l.txStatusNotPosted), isTrue);
   });
 
-  test('a first post that fails and a retry that succeeds: posting, then posted, never Not posted', () {
+  test('the first post still running, then taken: posting, then posted, never Not posted', () {
     final words = [
       for (final e in [_finalized(posting: true), _finalized()]) statusOf(l, desk(e)).$1,
     ];
-    expect(words, isNot(contains(l.deskTxStatusNotPosted)));
+    expect(words, isNot(contains(l.txStatusNotPosted)));
     expect(words.last, l.deskTxStatusWaitingBlock);
     expect(desk(_finalized()).onNetwork, isTrue);
   });
@@ -68,13 +69,15 @@ void main() {
     final t = desk(_finalized(repostable: true));
     expect(t.notPosted, isTrue);
     expect(t.onNetwork, isFalse);
-    expect(statusOf(l, t), (l.deskTxStatusNotPosted, ETone.warn));
+    expect(statusOf(l, t), (l.txStatusNotPosted, ETone.warn));
+    expect(payStepList(l, t, name: 'Bob')[2].title, l.txStatusNotPosted);
+    expect(payStepList(l, desk(_finalized()), name: 'Bob')[2].title, l.txStepPosted);
   });
 
-  test('a node with a full pool reads busy, the wallet trying again, never Not posted', () {
-    const busy = (attempts: 1, last: core.NodePostResult.busy, answer: core.NodePostAnswer.overCapacity, reason: null, lastAtUnix: 1790000600, nextHeight: 2500120, accepted: false);
-    final t = desk(_finalized(repostable: true, nodePost: busy));
+  test('a node with a full pool did not take the payment: Not on the network', () {
+    const full = (attempts: 1, last: core.NodePostResult.refused, answer: core.NodePostAnswer.overCapacity, reason: null, lastAtUnix: 1790000600, accepted: false);
+    final t = desk(_finalized(repostable: true, nodePost: full));
     expect(t.notPosted, isTrue);
-    expect(statusOf(l, t), (l.txStatusNodeBusy, ETone.info));
+    expect(statusOf(l, t), (l.txStatusNotPosted, ETone.warn));
   });
 }

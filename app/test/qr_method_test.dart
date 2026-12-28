@@ -407,7 +407,7 @@ void main() {
       );
       expect(
         say(QrShowPhase.showing, reply: true, tx: posted),
-        'Posted. Confirming 1/3',
+        _l.payConfirmingOf(1, 3),
       );
       final done = received(TxStatus.confirmed, height: BigInt.from(98));
       final status = qrShowStatus(
@@ -550,7 +550,7 @@ void main() {
       await tester.pump(qrPostedFor);
       await tester.pumpAndSettle();
       expect(h.session.finalizedSlates, [_replyJson]);
-      expect(find.text('Confirming 0/3'), findsOneWidget);
+      expect(find.text(_l.txStepConfirming), findsOneWidget);
       expect(find.text(_l.txStepPosted), findsOneWidget);
     });
 
@@ -739,7 +739,7 @@ void main() {
       await tester.pump();
       expect(
         find.text(
-          'Payment received. Waiting for the sender to scan and post it.',
+          'Waiting for the sender to scan and post the payment.',
         ),
         findsOneWidget,
       );
@@ -755,6 +755,8 @@ void main() {
       await tester.pump();
       // Posted: the done card counts the confirmations.
       expect(find.text(_l.payConfirmingOf(1, 3)), findsOneWidget);
+      expect(find.text(_l.paymentReceiving), findsOneWidget);
+      expect(find.text(_l.phoneQrDoneTitleReceived), findsNothing);
       // Posted: the hidden card and its Show again give way to the done card, View payment is primary.
       expect(find.byKey(qrDoneCardKey), findsOneWidget);
       expect(find.text(_l.qrShowAgain), findsNothing);
@@ -773,6 +775,8 @@ void main() {
       await tester.pump();
       expect(find.text(_l.qrStatusReceived), findsOneWidget);
       expect(find.byKey(qrDoneCardKey), findsOneWidget);
+      expect(find.text(_l.phoneQrDoneTitleReceived), findsOneWidget);
+      expect(find.text(_l.paymentReceiving), findsNothing);
 
       // Close leaves the reply and the payment screen behind it.
       await tester.tap(find.byKey(qrNextButtonKey));

@@ -36,7 +36,6 @@ class NodeStatus {
     this.height,
     this.validated = true,
     this.behind,
-    this.partial = false,
   });
 
   final NodeState state;
@@ -58,10 +57,6 @@ class NodeStatus {
   /// but is behind, so the refresh skips it. Set only with [validated] false; it reads
   /// "Behind N", not "Not answering", and node failover leaves it as it leaves one that is down.
   final int? behind;
-
-  /// The node answered, but the refresh could not check every payment
-  /// ([WalletSummary.partial]): online, in the warning colour, and the next refresh tries again.
-  final bool partial;
 }
 
 /// The header's two statuses. [epicbox] is null when the listener does not run.
@@ -127,7 +122,7 @@ WalletStatus walletStatus({
       behind: behind,
     );
   } else if (answer != null) {
-    node = NodeStatus(NodeState.online, tip: answer, height: checked, partial: summary?.partial ?? false);
+    node = NodeStatus(NodeState.online, tip: answer, height: checked);
   } else {
     node = NodeStatus(NodeState.connecting, height: checked);
   }
@@ -168,12 +163,6 @@ _Face _nodeFace(BuildContext context, NodeStatus node, WalletConfig? config) {
     Color color,
     String sentence,
   ) = switch (node.state) {
-    NodeState.online when node.partial => (
-      EpicGlyphs.node,
-      l.statusNodeOnline,
-      t.warn,
-      l.syncPaymentsSkipped,
-    ),
     NodeState.online => (
       EpicGlyphs.node,
       l.statusNodeOnline,

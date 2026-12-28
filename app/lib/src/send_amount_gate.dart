@@ -61,6 +61,15 @@ class SendAmountGate {
     return const SendAmountGate._(null);
   }
 
+  /// The gate of an invoice or a payment request of [amount]: its amount is fixed, so the
+  /// [spendable] balance decides, with the [fee] once it is known.
+  factory SendAmountGate.request({required int amount, required int? spendable, required int? fee}) => SendAmountGate.check(
+    amount: amount,
+    spendable: spendable,
+    estimate: fee == null ? null : (amount: amount, fee: fee),
+    needsEstimate: false,
+  );
+
   /// What holds the payment; null when it may go on.
   final SendAmountBlock? block;
 

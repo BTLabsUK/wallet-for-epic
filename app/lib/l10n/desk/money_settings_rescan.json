@@ -1,0 +1,30 @@
+{
+  "deskSetRescanDeleteUnconfirmed": "Delete unconfirmed",
+  "@deskSetRescanDeleteUnconfirmed": {
+    "description": "Settings > Recheck balance: checkbox label."
+  },
+  "deskSetRescanDeleteHint": "Also cancels open payments. Some cost a network fee to cancel.",
+  "@deskSetRescanDeleteHint": {
+    "description": "Settings > Recheck balance: small text under the Delete unconfirmed checkbox, and the text of the confirm that follows."
+  },
+  "deskSetRescanCancelled": "Unconfirmed payments were cancelled and the coins unlocked.",
+  "@deskSetRescanCancelled": {
+    "description": "Settings > Recheck balance: result sentence after Delete unconfirmed."
+  },
+  "deskSetRescanNotDeleted": "Unconfirmed payments were not cancelled. Let a scan finish to cancel them.",
+  "@deskSetRescanNotDeleted": {
+    "description": "Settings > Recheck balance: result sentence after a stopped scan with Delete unconfirmed; follows another sentence after a space."
+  },
+  "deskSetRescanBefore": "Balance before",
+  "@deskSetRescanBefore": {
+    "description": "Settings > Recheck balance: label of a fact in the result card."
+  },
+  "deskSetRescanAfter": "Balance after",
+  "@deskSetRescanAfter": {
+    "description": "Settings > Recheck balance: label of a fact in the result card."
+  },
+  "deskSetRescanNoneFound": "No unconfirmed payment was found.",
+  "@deskSetRescanNoneFound": {
+    "description": "Settings > Recheck balance: result sentence after Delete unconfirmed found nothing."
+  }
+}

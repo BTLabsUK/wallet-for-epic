@@ -1,0 +1,72 @@
+{
+  "deskFinWrongTypeText": "The file is not a response file. Choose the file the recipient sent back.",
+  "@deskFinWrongTypeText": {
+    "description": "Text of that notice."
+  },
+  "deskFinFailed": "Finalizing failed",
+  "@deskFinFailed": {
+    "description": "Title of the error notice on the Finalize page: the wallet could not finalize the file."
+  },
+  "deskFinNotPosted": "Not posted",
+  "@deskFinNotPosted": {
+    "description": "Title of the error notice on the Finalize page: the node did not accept the finalized transaction."
+  },
+  "deskFinPosted": "Payment posted",
+  "@deskFinPosted": {
+    "description": "Toast and result title after the response file was finalized and posted."
+  },
+  "deskFinPosting": "Posting the payment",
+  "@deskFinPosting": {
+    "description": "Toast and result title after a response file was finalized while the node has not accepted the payment yet. \"Posted\" shows only once this wallet saw the node accept."
+  },
+  "deskFinPostingText": "The node has not taken the payment yet. Follow it in Activity.",
+  "@deskFinPostingText": {
+    "description": "Text of the result card under deskFinPosting."
+  },
+  "deskFinPostedText": "Posted to the network. Follow it in Activity.",
+  "@deskFinPostedText": {
+    "description": "Text of the result card after finalizing."
+  },
+  "deskFinPostedBeforeText": "This payment was already posted. Nothing was sent again. Follow it in Activity.",
+  "@deskFinPostedBeforeText": {
+    "description": "Text of the result card when the response file belongs to a payment this wallet already finalized and posted earlier; shown under the title deskTfAlreadyPosted instead of deskFinPostedText."
+  },
+  "deskImpNoticeTitle": "Signing does not spend anything",
+  "@deskImpNoticeTitle": {
+    "description": "Title of the info notice at the top of the Sign a transaction file page."
+  },
+  "deskImpNoticeText": "Send the response file back to the sender the same way the file came.",
+  "@deskImpNoticeText": {
+    "description": "Sign a transaction file: the line under 'Signing does not spend anything'. Impersonal: the file's way back is the way it came."
+  },
+  "deskImpSavedText": "Send the response file back to the sender. The EPIC arrives once the sender finalizes it.",
+  "@deskImpSavedText": {
+    "description": "Text of the result card after signing."
+  },
+  "deskImpSignedBeforeText": "This payment file was signed before. The same response is saved as {file}.",
+  "@deskImpSignedBeforeText": {
+    "description": "Text of the result card when the payment file was already signed by this wallet earlier; shown instead of deskImpSavedText. Nothing new is received, the same response file is written again. {file} is the response file's name.",
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "deskFinFailedText": "The wallet could not finalize this file. It may belong to another transaction or be finalized already.",
+  "@deskFinFailedText": {
+    "description": "Text of that notice."
+  },
+  "deskImpFailedText": "The wallet could not sign this file. It may be for another wallet or already used.",
+  "@deskImpFailedText": {
+    "description": "Text of that notice."
+  },
+  "deskImpFailedDetail": "The wallet could not sign this file. It may be for another wallet or already used. {detail}.",
+  "@deskImpFailedDetail": {
+    "description": "Text of that notice when the wallet gave its own reason. {detail} is that reason, a short sentence without its final full stop.",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  }
+}

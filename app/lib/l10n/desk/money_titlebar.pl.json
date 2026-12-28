@@ -1,0 +1,6 @@
+{
+  "deskBarSendRunningTitle": "Trwa wysyłanie płatności",
+  "deskBarCancelRunningTitle": "Trwa anulowanie płatności",
+  "deskBarStaysOpen": "Płatność nie została zakończona. Aplikacja pozostaje otwarta.",
+  "deskBarSendRunningBody": "Aplikację można zamknąć, gdy to się zakończy."
+}

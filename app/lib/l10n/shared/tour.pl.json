@@ -1,0 +1,15 @@
+{
+  "tourPhoneSemantics": "Przewodnik po portfelu",
+  "tourPhoneCounter": "{current} z {total}",
+  "tourPhoneSkip": "Pomiń przewodnik",
+  "tourPhoneBack": "Wstecz",
+  "tourPhoneNext": "Dalej",
+  "tourPhoneWalletTitle": "Portfel",
+  "tourPhoneSendTitle": "Wyślij",
+  "tourPhoneReceiveTitle": "Odbierz",
+  "tourPhoneActivityTitle": "Aktywność",
+  "tourPhoneInvoicesTitle": "Faktury",
+  "tourPhoneAdvancedTitle": "Zaawansowane",
+  "tourPhoneHelpTitle": "Pomoc",
+  "tourPhoneShowAgain": "Pokaż przewodnik ponownie"
+}

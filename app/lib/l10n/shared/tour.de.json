@@ -1,0 +1,15 @@
+{
+  "tourPhoneSemantics": "Wallet-Tour",
+  "tourPhoneCounter": "{current} von {total}",
+  "tourPhoneSkip": "Tour überspringen",
+  "tourPhoneBack": "Zurück",
+  "tourPhoneNext": "Weiter",
+  "tourPhoneWalletTitle": "Wallet",
+  "tourPhoneSendTitle": "Senden",
+  "tourPhoneReceiveTitle": "Empfangen",
+  "tourPhoneActivityTitle": "Aktivität",
+  "tourPhoneInvoicesTitle": "Rechnungen",
+  "tourPhoneAdvancedTitle": "Erweitert",
+  "tourPhoneHelpTitle": "Hilfe",
+  "tourPhoneShowAgain": "Tour erneut zeigen"
+}

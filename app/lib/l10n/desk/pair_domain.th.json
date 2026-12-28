@@ -1,7 +1,4 @@
 {
   "deskPairDomainChecking": "กำลังตรวจสอบ {domain}…",
-  "deskPairDomainVerifiedBody": "{domain} ยืนยันว่านี่คือกระเป๋าเงินของ {name} ไม่ต้องเปรียบเทียบคำ",
-  "deskPairVerifiedByDomain": "ยืนยันผ่าน {domain}",
-  "deskPairDomainCheckingNote": "หาก {domain} ยืนยันกระเป๋าเงินนี้ ไม่ต้องเปรียบเทียบคำ",
-  "deskPairDomainRefused": "{domain} ไม่ยืนยันกระเป๋าเงินนี้"
+  "deskPairDomainCheckingNote": "หาก {domain} ยืนยันกระเป๋าเงินนี้ ไม่ต้องเปรียบเทียบคำ"
 }

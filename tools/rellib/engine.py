@@ -240,7 +240,7 @@ class Engine:
         rkey, result = self.try_reuse(step, log)
         for t in range(0 if result else tries):
             try:
-                if step.kind in ("builtin", "gate") or (step.kind == "publish" and self.info.get("target") == "scratch"):
+                if step.kind in ("builtin", "gate") or ((step.kind == "publish" or (step.publish and step.scratch)) and self.info.get("target") == "scratch"):
                     result = builtins.run(self, step, log)
                 elif step.kind == "handoff":
                     result = self.exec_handoff(step, log)

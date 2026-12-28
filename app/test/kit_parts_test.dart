@@ -10,6 +10,7 @@ import 'package:epic_wallet/src/ui/kit/kit_icons.dart';
 import 'package:epic_wallet/src/ui/kit/kit_slot_card.dart';
 import 'package:epic_wallet/src/ui/kit/kit_row.dart';
 import 'package:epic_wallet/src/ui/kit/kit_sheet.dart';
+import 'package:epic_wallet/src/ui/kit/kit_tab_bar.dart';
 import 'package:epic_wallet/src/ui/kit/kit_tokens.dart';
 import 'package:epic_wallet/src/ui/theme/fonts.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
@@ -59,6 +60,23 @@ void main() {
       final text = tester.renderObject<RenderParagraph>(find.text('Send the whole payment through the other address'));
       final lines = text.getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset: text.text.toPlainText().length)).map((b) => b.top.round()).toSet();
       expect(lines.length, 2, reason: 'two lines, centred');
+    });
+
+    testWidgets('a long word shrinks to a narrow button or tab, it is not cut', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          Column(
+            children: [
+              const SizedBox(width: 96, child: KitButton(label: 'Получить', icon: KitIcons.receive, onPressed: _noop)),
+              SizedBox(width: 60, child: KitTab(item: const KitTabItem(icon: KitIcons.settings, iconOn: KitIcons.settings, label: 'Einstellungen'), selected: false, onTap: _noop)),
+            ],
+          ),
+        ),
+      );
+      for (final label in ['Получить', 'Einstellungen']) {
+        expect(tester.renderObject<RenderParagraph>(find.text(label)).didExceedMaxLines, isFalse, reason: label);
+      }
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a short label at text scale 1 stays on one line at the frame height', (tester) async {

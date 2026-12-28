@@ -7,10 +7,6 @@
   "@deskSetDlgPwTitle": {
     "description": "Change password dialog: title and primary button."
   },
-  "deskSetDlgPwDescPlain": "From now on the new password unlocks this wallet, and this computer no longer remembers it.",
-  "@deskSetDlgPwDescPlain": {
-    "description": "Description of the Change password dialog: the new password takes over, and the wallet is no longer remembered on this computer (the Remember switch turns off). Plain words, no switch name."
-  },
   "deskSetDlgPwCurrent": "Current password",
   "@deskSetDlgPwCurrent": {
     "description": "Change password dialog: label and screen reader name of the field."
@@ -26,28 +22,6 @@
   "deskSetDlgPwRepeat": "Repeat new password",
   "@deskSetDlgPwRepeat": {
     "description": "Change password dialog: label and screen reader name of the field."
-  },
-  "deskSetDlgRemoveToastList": "{name} removed from the list",
-  "@deskSetDlgRemoveToastList": {
-    "description": "Toast title after a wallet was removed from the list. {name} is the wallet name.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "deskSetDlgRemoveToastDeleted": "{name} deleted",
-  "@deskSetDlgRemoveToastDeleted": {
-    "description": "Toast title after a wallet was deleted. {name} is the wallet name.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "deskSetDlgRemoveFilesKept": "Files kept.",
-  "@deskSetDlgRemoveFilesKept": {
-    "description": "Toast text after a wallet was removed from the list only."
   },
   "deskSetDlgRemoveTitle": "Remove {name}?",
   "@deskSetDlgRemoveTitle": {
@@ -66,56 +40,13 @@
   "@deskSetDlgRemoveFromList": {
     "description": "Remove wallet dialog: choice title and button label; the wallet’s files stay on the computer."
   },
-  "deskSetDlgRemoveFromListHint": "Files stay in {folder}; Add a wallet brings it back.",
-  "@deskSetDlgRemoveFromListHint": {
-    "description": "Remove wallet dialog: explanation of Remove from list. {folder} is a folder path. \"All wallets\" is the Settings page.",
-    "placeholders": {
-      "folder": {
-        "type": "String"
-      }
-    }
-  },
-  "deskSetDlgDeleteWallet": "Delete wallet",
-  "@deskSetDlgDeleteWallet": {
-    "description": "Remove wallet and Delete wallet dialogs: choice title and danger button label."
-  },
-  "deskSetDlgRemoveDeleteHint": "Deletes its keys and database from {folder}. Only the recovery phrase restores it; without it the coins are lost.",
-  "@deskSetDlgRemoveDeleteHint": {
-    "description": "Remove wallet dialog: explanation of Delete wallet. {folder} is a folder path.",
-    "placeholders": {
-      "folder": {
-        "type": "String"
-      }
-    }
-  },
-  "deskSetDlgRemoveUnlockHintSecurity": "To delete its files as well, unlock this wallet and use Delete wallet under Settings › Wallet.",
-  "@deskSetDlgRemoveUnlockHintSecurity": {
-    "description": "Remove wallet dialog: shown for a locked wallet. \"Settings › Security\" is a menu path (the Security page, where Delete wallet is)."
-  },
   "deskSetDlgRemoveUnlock": "Unlock this wallet",
   "@deskSetDlgRemoveUnlock": {
     "description": "Remove wallet dialog: link that locks the open wallet and opens Unlock with this wallet selected."
   },
-  "deskSetDlgRemoveIrreversible": "Cannot be undone",
-  "@deskSetDlgRemoveIrreversible": {
-    "description": "Remove wallet dialog: title of the warning shown for Delete wallet."
-  },
-  "deskSetDlgRemoveIrreversibleBody": "Only the recovery phrase restores the wallet; without it the coins are lost for good.",
-  "@deskSetDlgRemoveIrreversibleBody": {
-    "description": "Remove wallet dialog: text of the warning."
-  },
   "deskSetDlgRemoveName": "Wallet name",
   "@deskSetDlgRemoveName": {
     "description": "Remove wallet dialog: label and screen reader name of the confirmation field."
-  },
-  "deskSetDlgRemoveTypeName": "Type {name} to confirm.",
-  "@deskSetDlgRemoveTypeName": {
-    "description": "Remove wallet dialog: help under the confirmation field. {name} is the wallet name to type.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
   },
   "deskSetDlgRemoveNameMismatch": "Name does not match",
   "@deskSetDlgRemoveNameMismatch": {
@@ -125,10 +56,6 @@
   "@deskSetDlgPassword": {
     "description": "Remove and Delete wallet dialogs: label of the password field."
   },
-  "deskSetDlgPhraseWritten": "The recovery phrase is written down",
-  "@deskSetDlgPhraseWritten": {
-    "description": "Remove and Delete wallet dialogs: checkbox label confirming the recovery phrase is saved."
-  },
   "deskSetDlgRemoving": "Removing…",
   "@deskSetDlgRemoving": {
     "description": "Remove wallet dialog: shown while the wallet is removed."
@@ -136,13 +63,5 @@
   "deskSetDlgWalletLocked": "The wallet is locked",
   "@deskSetDlgWalletLocked": {
     "description": "Error when an action needs the open wallet but it is locked."
-  },
-  "deskSetDlgDeleteTitle": "Delete this wallet?",
-  "@deskSetDlgDeleteTitle": {
-    "description": "Delete wallet dialog: title."
-  },
-  "deskSetDlgDeleteDesc": "Deletes the wallet and its seed from this computer. Only the recovery phrase restores it; without it the coins are lost.",
-  "@deskSetDlgDeleteDesc": {
-    "description": "Delete wallet dialog: description under the title."
   }
 }

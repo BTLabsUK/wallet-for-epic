@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// The settled statuses (walletStatusProvider): node offline, node syncing and Epicbox offline
-// show only once they have lasted statusSettle (5 s); a shorter node drop or refresh shows
+// The settled statuses (walletStatusProvider): node syncing shows only once it has lasted
+// statusSettle (5 s), node and Epicbox offline only after nodeSettle (25 s); a shorter node drop or refresh shows
 // nothing, an Epicbox drop reads connecting meanwhile, and a way back shows at once. Driven by a
 // fake raw status on a fake clock.
 
@@ -42,7 +42,7 @@ class _Tor extends PhoneTor {
 }
 
 class _Harness {
-  _Harness(FakeAsync async, {Duration settle = Duration.zero}) : _async = async {
+  _Harness(FakeAsync async, {Duration settle = nodeSettle}) : _async = async {
     container = ProviderContainer(
       overrides: [
         rawWalletStatusProvider.overrideWith((ref) => ref.watch(_raw)),
@@ -109,7 +109,7 @@ void main() {
         expect(h.shown.epicbox, EpicboxState.online);
         // Once up over Tor, a later drop is an outage again.
         h.set(epicbox: EpicboxState.offline);
-        h.elapse(statusSettle + _s);
+        h.elapse(nodeSettle + _s);
         expect(h.shown.epicbox, EpicboxState.offline);
       });
     });
@@ -124,7 +124,7 @@ void main() {
         h.set(epicbox: EpicboxState.offline);
         h.elapse(torRelayGrace - _s);
         expect(h.shown.epicbox, EpicboxState.connecting);
-        h.elapse(_s + statusSettle + _s);
+        h.elapse(_s + nodeSettle + _s);
         expect(h.shown.epicbox, EpicboxState.offline);
       });
     });
@@ -144,12 +144,14 @@ void main() {
       });
     });
 
-    test('a 10 s drop reads connecting, offline from 5 s on, and the reconnect at once', () {
+    test('a drop reads connecting until it lasts 25 s, then offline, and the reconnect at once', () {
       fakeAsync((async) {
         final h = _Harness(async);
         h.set(epicbox: EpicboxState.offline);
-        h.elapse(_s * 4);
-        expect(h.shown.epicbox, EpicboxState.connecting);
+        for (var i = 1; i < nodeSettle.inSeconds; i++) {
+          h.elapse(_s);
+          expect(h.shown.epicbox, EpicboxState.connecting, reason: '$i s after the drop');
+        }
         h.elapse(_s);
         expect(h.shown.epicbox, EpicboxState.offline);
         h.elapse(_s * 5);
@@ -160,7 +162,7 @@ void main() {
       });
     });
 
-    test('a first connection that fails is Connecting for 5 s, then offline', () {
+    test('a first connection that fails is Connecting for 25 s, then offline', () {
       fakeAsync((async) {
         final container = ProviderContainer(
           overrides: [rawWalletStatusProvider.overrideWith((ref) => ref.watch(_raw))],
@@ -168,7 +170,7 @@ void main() {
         container.read(_raw.notifier).set(epicbox: EpicboxState.offline);
         container.listen(walletStatusProvider, (_, _) {}, fireImmediately: true);
         expect(container.read(walletStatusProvider).epicbox, EpicboxState.connecting);
-        async.elapse(statusSettle);
+        async.elapse(nodeSettle);
         expect(container.read(walletStatusProvider).epicbox, EpicboxState.offline);
         container.dispose();
       });
@@ -201,7 +203,7 @@ void main() {
 
     test('a 10 s drop shows offline from 5 s on, and the way back at once', () {
       fakeAsync((async) {
-        final h = _Harness(async);
+        final h = _Harness(async, settle: Duration.zero);
         h.set(node: _offline);
         h.elapse(_s * 4);
         expect(h.shown.node.state, NodeState.online);
@@ -278,7 +280,7 @@ void main() {
         h.set(node: _offline);
         h.elapse(_s * 3);
         h.set(epicbox: EpicboxState.offline);
-        h.elapse(_s * 2);
+        h.elapse(nodeSettle - _s * 3);
         expect(h.shown.node.state, NodeState.offline);
         expect(h.shown.epicbox, EpicboxState.connecting);
         h.elapse(_s * 3);
@@ -302,7 +304,7 @@ void main() {
       h.set(epicbox: EpicboxState.online);
       expect(status(), isEmpty, reason: 'a blip says nothing');
       h.set(epicbox: EpicboxState.offline, node: _offline);
-      h.elapse(statusSettle);
+      h.elapse(nodeSettle);
       h.set(epicbox: EpicboxState.online, node: _online);
       final lines = status().toList();
       expect(lines, hasLength(4));

@@ -1,0 +1,23 @@
+{
+  "deskSetBackupExportHint": "ประวัติการชำระเงิน ผู้ติดต่อ ใบแจ้งหนี้ และการตั้งค่า ในไฟล์ที่เปิดได้เฉพาะกระเป๋าเงินที่มีวลีกู้คืนนี้",
+  "deskSetBackupImportHint": "นำประวัติการชำระเงิน ผู้ติดต่อ ใบแจ้งหนี้ และการตั้งค่ากลับมาจากไฟล์ข้อมูลกระเป๋าเงิน ไม่มีอะไรถูกลบ",
+  "deskSetBackupCsvHint": "ตารางธรรมดาสำหรับสเปรดชีต ไม่ได้เข้ารหัส และนำเข้ากลับไม่ได้",
+  "deskSetBackupInFileSub": "ใครจ่ายอะไร ค่าธรรมเนียม โน้ต และป้ายกำกับ; ใบแจ้งหนี้; การตั้งค่า",
+  "deskSetBackupNotInValue": "วลีกู้คืน คีย์ รหัสผ่าน",
+  "deskSetBackupOpensWithValue": "กระเป๋าเงินนี้ หรือกระเป๋าเงินที่กู้คืนจากวลีกู้คืนเดียวกัน",
+  "deskSetBackupExportDesc": "ไฟล์ที่มีประวัติการชำระเงิน ผู้ติดต่อ ใบแจ้งหนี้ และการตั้งค่าของกระเป๋าเงินนี้",
+  "deskSetBackupBringsBackValue": "รายละเอียดและโน้ตของการชำระเงิน การชำระเงินเก่าที่หายไปจากรายการ ผู้ติดต่อ ใบแจ้งหนี้ และการตั้งค่า",
+  "deskSetBackupNeedsValue": "ไฟล์จากกระเป๋าเงินนี้ (วลีกู้คืนเดียวกัน) กู้คืนกระเป๋าเงินจากวลีก่อน",
+  "deskSetBackupImportDesc": "นำประวัติการชำระเงิน ผู้ติดต่อ ใบแจ้งหนี้ และการตั้งค่าของกระเป๋าเงินนี้กลับมา ข้อมูลที่มีอยู่ยังคงอยู่",
+  "deskSetBackupNotEncrypted": "ไม่ได้เข้ารหัส",
+  "deskSetBackupNotEncryptedBody": "ใครมีไฟล์ก็อ่านจำนวน วันที่ ที่อยู่ และโน้ตได้",
+  "deskSetBackupReminderNever": "{count, plural, other{การชำระเงิน {count} รายการยังไม่อยู่ในข้อมูลกระเป๋าเงินที่ส่งออก}}",
+  "deskSetBackupReminderChanged": "{count, plural, other{การชำระเงิน {count} รายการเป็นรายการใหม่หรือเปลี่ยนไปตั้งแต่ส่งออกข้อมูลกระเป๋าเงินครั้งล่าสุด}}",
+  "deskSetBackupReminderBody": "ไฟล์ข้อมูลกระเป๋าเงินเก็บรายละเอียดการชำระเงิน วลีกู้คืนใช้กู้คืนยอดคงเหลือ",
+  "deskSetBackupLastExportSince": "ส่งออกล่าสุด {when} · {count, plural, other{การชำระเงินใหม่ {count} รายการ}}",
+  "deskSetBackupInFileCounts": "{payments, plural, other{การชำระเงิน {payments} รายการ}}, {contacts, plural, other{ผู้ติดต่อ {contacts} ราย}}",
+  "deskSetBackupInFile": "ในไฟล์",
+  "deskSetBackupNotIn": "ไม่มีในไฟล์",
+  "deskSetBackupOpensWith": "เปิดได้ด้วย",
+  "deskSetBackupFileNote": "ไฟล์เก็บทุกอย่างถึงปัจจุบัน"
+}

@@ -1,0 +1,132 @@
+{
+  "deskOvCantReachNodeText": "Balances may be out of date. Check the node, or choose another in Node settings.",
+  "@deskOvCantReachNodeText": {
+    "description": "Text of the notice that the node does not answer."
+  },
+  "deskOvSpendableNow": "{amount} spendable now",
+  "@deskOvSpendableNow": {
+    "description": "Line under Overview's big balance while part of it is still confirming (the change of a send, a payment in a block): what Send can use now. amount is the EPIC amount with its unit.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.0 EPIC"
+      }
+    }
+  },
+  "deskOvPendingFiles": "{count, plural, one{{count} file payment to finalize} other{{count} file payments to finalize}}",
+  "@deskOvPendingFiles": {
+    "description": "Title of a notice on Overview: file payments waiting for the recipient's response file.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "deskHomeSendTo": "Send {amount} to {name}",
+  "@deskHomeSendTo": {
+    "description": "Preview line under Home's field: what Enter opens. The amount reads like '5 EPIC'.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "5 EPIC"
+      },
+      "name": {
+        "type": "String",
+        "example": "BT Labs"
+      }
+    }
+  },
+  "deskHomeSendAmount": "Send {amount}",
+  "@deskHomeSendAmount": {
+    "description": "Preview line under Home's field: Send opens with this amount, the recipient still to pick.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "5 EPIC"
+      }
+    }
+  },
+  "deskHomeRequestFrom": "Request {amount} from {name}",
+  "@deskHomeRequestFrom": {
+    "description": "Preview line under Home's field: Request opens with this amount for this contact.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "5 EPIC"
+      },
+      "name": {
+        "type": "String",
+        "example": "BT Labs"
+      }
+    }
+  },
+  "deskHomeRequestAmount": "Request {amount}",
+  "@deskHomeRequestAmount": {
+    "description": "Preview line under Home's field: Request opens with this amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "5 EPIC"
+      }
+    }
+  },
+  "deskHomeOver": "More than spendable ({spendable})",
+  "@deskHomeOver": {
+    "description": "Line under Home's field: the amount is over what can be spent. Enter does nothing.",
+    "placeholders": {
+      "spendable": {
+        "type": "String",
+        "example": "100 EPIC"
+      }
+    }
+  },
+  "deskHomeFee": "Fee {fee} · Balance after {after}",
+  "@deskHomeFee": {
+    "description": "Line under Home's field: the network fee of the send and the balance left after it.",
+    "placeholders": {
+      "fee": {
+        "type": "String",
+        "example": "0.0075 EPIC"
+      },
+      "after": {
+        "type": "String",
+        "example": "94.9925 EPIC"
+      }
+    }
+  },
+  "deskOvAvailableIn": "{amount} available in about {minutes} min",
+  "@deskOvAvailableIn": {
+    "description": "Line under Overview's big balance: the change of this wallet's own sends that are in a block, spendable again in about this many minutes (the confirmations still needed). Never call it confirming. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522 EPIC"
+      },
+      "minutes": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "deskOvWaitingAnswer": "{amount} waiting for an answer",
+  "@deskOvWaitingAnswer": {
+    "description": "Line under Overview's big balance: the change of this wallet's own sends that wait for the recipient's answer. No time is known. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522 EPIC"
+      }
+    }
+  },
+  "deskOvWaitingBlock": "{amount} waiting for a block",
+  "@deskOvWaitingBlock": {
+    "description": "Line under Overview's big balance and Send's amount field: the change of this wallet's own sends that are finalized and not in a block yet. No time is known. amount is the EPIC amount with its unit, or dots when amounts are hidden.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  }
+}

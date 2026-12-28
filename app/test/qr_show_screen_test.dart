@@ -354,7 +354,7 @@ void main() {
     // No countdown or timer: the code is still there a minute later.
     await _tick(tester, 60);
     expect(find.textContaining('Part '), findsOneWidget);
-    expect(find.text(_l.qrTimedOutBody), findsNothing);
+    expect(find.text(_l.deskQrTimedOutBody), findsNothing);
     expect(find.text(_l.commonDone), findsOneWidget);
     await tester.tap(find.byKey(qrNextButtonKey));
     await tester.pump(const Duration(milliseconds: 400));

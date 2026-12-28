@@ -17,6 +17,7 @@ import 'desk_store.dart';
 import 'mock_wallet.dart';
 import 'node_switch.dart' show NodeSwitchStep, deskNodePicksProvider, deskNodeSwitchProvider;
 import 'models.dart';
+import 'payments_out.dart';
 import '../../providers.dart' show defaultMinimumConfirmations, messageCheckStream;
 import '../../relay_directory.dart' show statusSite;
 import '../../settings_file/network_mode_file.dart' show networkModeIn, saveNetworkMode;
@@ -70,8 +71,7 @@ class DeskState {
   final int session;
 
   /// File sends waiting for the recipient's response: the Activity badge.
-  int get pendingFiles =>
-      (txs ?? const []).where((t) => t.byFile && t.state == TxState.waitingRecipient && !t.incoming).length;
+  int get pendingFiles => (txs ?? const []).where((t) => t.waitsForFile).length;
 
   DeskState copyWith({
     WalletAccount? account,
@@ -230,14 +230,16 @@ class DeskController extends Notifier<DeskState> {
   }
 
   /// Removes a wallet ([WalletRemoval]); the open one is locked first, and the app shows
-  /// Unlock or Welcome after.
-  Future<void> removeWallet(String id, WalletRemoval mode, {String? password}) async {
+  /// Unlock or Welcome after. [beforeDelete] runs once the password is right, before anything
+  /// is removed.
+  Future<void> removeWallet(String id, WalletRemoval mode, {String? password, Future<void> Function()? beforeDelete}) async {
     final open = state.account != null && state.account?.id == id;
     // The password is checked before anything locks: a typo stays in the Delete dialog.
     if (open && mode == WalletRemoval.delete) {
       if (password == null || password.isEmpty) throw DeskError.l10n((l) => l.deskErrEnterPassword);
       if (!await api.checkPassword(password)) throw DeskError.l10n((l) => l.deskErrWrongPassword, wrongPassword: true);
     }
+    await beforeDelete?.call();
     try {
       await api.removeWallet(id, mode, password: password);
     } finally {
@@ -601,15 +603,11 @@ class DeskController extends Notifier<DeskState> {
   int get sending => ref.read(deskSendingProvider);
 
   Future<SendResult> send(SendRequest r) async {
-    // One read of the other devices before coins are chosen (at most 3 s): what they hold is left out.
-    final devices = ref.read(deskDeviceHandleProvider).service;
-    // Counted from here on, so a Quit waits for it (the read of the other devices is part of it).
-    final result = await ref.read(deskSendingProvider.notifier).during(() async {
-      await devices?.beforeSend();
-      return api.send(r);
-    });
-    // The other devices hear of it at once, not at the next tick.
-    if (devices != null) unawaited(devices.announceNow());
+    // Counted, so a Quit waits for it. The linked devices are asked and told by their service
+    // ([deskDeviceServiceProvider]), as for every payment.
+    final result = await ref
+        .read(deskSendingProvider.notifier)
+        .during(() => api.send(r), failed: (r) => r is SendFailed || r is SendDone && r.tx.notPosted);
     // The lists catch up; a failure here does not change what happened to the payment.
     try {
       final txs = await api.transactions();
@@ -621,10 +619,11 @@ class DeskController extends Notifier<DeskState> {
     return result;
   }
 
-  Future<void> resendTx(int id) async {
-    await api.resendTx(id);
+  Future<bool> resendTx(int id) async {
+    final confirmed = await api.resendTx(id);
     final txs = await api.transactions();
     state = state.copyWith(txs: txs);
+    return confirmed;
   }
 
   /// Stores the open wallet's minimum confirmations and takes the balance and payments counted
@@ -647,8 +646,13 @@ class DeskController extends Notifier<DeskState> {
     // The other devices free its coins at once, not at the next tick.
     final devices = ref.read(deskDeviceHandleProvider).service;
     if (devices != null) unawaited(devices.announceNow());
-    final txs = await api.transactions();
-    state = state.copyWith(txs: txs);
+    // The list catches up; a failure here does not change how the cancel ended.
+    try {
+      final txs = await api.transactions();
+      state = state.copyWith(txs: txs);
+    } on Object {
+      // Locked meanwhile; the next refresh shows it.
+    }
     return result;
   }
 
@@ -795,20 +799,28 @@ class DeskClosed extends Notifier<String?> {
 
 final deskClosedProvider = NotifierProvider<DeskClosed, String?>(DeskClosed.new);
 
-/// Payments on their way out of this wallet (Send, paying an invoice): closing waits for them.
+/// The payments of this wallet being sent, posted or cancelled now ([DeskWalletApi.payingOut]):
+/// closing waits for them.
 class DeskSending extends Notifier<int> {
   @override
-  int build() => 0;
-
-  /// Runs [send], counted while it runs.
-  Future<T> during<T>(Future<T> Function() send) async {
-    state++;
-    try {
-      return await send();
-    } finally {
-      state--;
-    }
+  int build() {
+    final paying = _paying;
+    void changed() => state = paying.running;
+    paying.addListener(changed);
+    ref.onDispose(() => paying.removeListener(changed));
+    return paying.running;
   }
+
+  PaymentsOut get _paying => ref.read(deskApiProvider).payingOut;
+
+  /// Those that send or post; the others only cancel.
+  int get payments => _paying.sending;
+
+  /// How many have failed so far ([PaymentsOut.failures]).
+  int get failures => _paying.failures;
+
+  /// Runs [send], counted while it runs ([PaymentsOut.during]).
+  Future<T> during<T>(Future<T> Function() send, {bool Function(T result)? failed}) => _paying.during(send, failed: failed);
 }
 
 final deskSendingProvider = NotifierProvider<DeskSending, int>(DeskSending.new);

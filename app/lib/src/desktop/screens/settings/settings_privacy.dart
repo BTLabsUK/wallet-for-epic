@@ -67,7 +67,7 @@ class PrivacyGroup extends ConsumerWidget {
         ESetRow(
           anchor: SetId.statusSite,
           title: l.deskSetPrivUseStatus(statusSiteHost),
-          hint: l.deskSetPrivUseStatusHint,
+          hint: l.settingsUseStatusSiteSubtitle,
           control: ESwitch(
             value: s.useStatusSite,
             semanticLabel: l.deskSetPrivUseStatus(statusSiteHost),

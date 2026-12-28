@@ -68,6 +68,9 @@ enum RequestProblem {
   /// A part was longer than its limit.
   tooLong,
 
+  /// The message for the recipient is not readable text (a broken escape, bad UTF-8).
+  noteUnreadable,
+
   /// The minimum is not a valid amount.
   minimumInvalid,
 }
@@ -197,10 +200,31 @@ final class RecoveryPhraseCode extends ScannedCode {
   const RecoveryPhraseCode();
 }
 
-/// Whether [text] is a recovery phrase: 12, 15, 18, 21 or 24 words apart by spaces or commas,
-/// all but two at most in the word list (a typo still counts, so it is never shown).
+/// The words of a phrase code apart by spaces when [text] is a JSON object whose `mnemonic` is
+/// a list of strings or one string (Stack Wallet's phrase QR: `{"mnemonic":["w1",...]}`);
+/// any other text comes back as it is. The words are checked by the caller as typed ones are.
+String phraseCodeText(String text) {
+  final t = text.trim();
+  if (!t.startsWith('{') || t.length > maxScanLength) return text;
+  try {
+    final json = jsonDecode(t);
+    if (json is! Map) return text;
+    final m = json['mnemonic'];
+    if (m is String) return m;
+    if (m is List && m.isNotEmpty && m.every((w) => w is String)) return m.join(' ');
+  } on FormatException {
+    // Not JSON: the text as it is.
+  }
+  return text;
+}
+
+/// Whether [text] is a recovery phrase: 12, 15, 18, 21 or 24 words apart by spaces or commas
+/// (or a [phraseCodeText] JSON code of them), all but two at most in the word list (a typo
+/// still counts, so it is never shown). A JSON code with a `mnemonic` is one whatever its count.
 bool looksLikeRecoveryPhrase(String text) {
-  final words = text.trim().toLowerCase().split(RegExp(r'[\s,]+'));
+  final unwrapped = phraseCodeText(text);
+  if (!identical(unwrapped, text)) return true;
+  final words = unwrapped.trim().toLowerCase().split(RegExp(r'[\s,]+'));
   if (!const {12, 15, 18, 21, 24}.contains(words.length)) return false;
   if (!words.every(RegExp(r'^[a-z]+$').hasMatch)) return false;
   return words.where(bip39Words.contains).length >= words.length - 2;
@@ -398,7 +422,11 @@ ScannedCode _payment(String text, String rest, AddressCheck check) {
       continue;
     }
     final value = _decodeOnce(raw);
-    if (value == null) continue;
+    if (value == null) {
+      // The payer is told, as for a note that is too long: it may be what names their account.
+      if (name == noteName) problems.add(RequestProblem.noteUnreadable);
+      continue;
+    }
     switch (name) {
       case 'amount':
         final (atomic, problem) = parseUriAmount(value);

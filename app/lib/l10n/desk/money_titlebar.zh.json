@@ -1,0 +1,6 @@
+{
+  "deskBarSendRunningTitle": "正在发送一笔付款",
+  "deskBarCancelRunningTitle": "正在取消一笔付款",
+  "deskBarStaysOpen": "有一笔付款未完成。应用保持打开。",
+  "deskBarSendRunningBody": "完成后即可关闭应用。"
+}

@@ -16,12 +16,13 @@ import '../data/desk_update.dart' show DeskUpdatePhase, DeskUpdateState, deskUpd
 import '../data/desk_update_apply.dart' show deskUpdateApplierProvider;
 import '../data/node_view.dart' show localNodeView, digits, syncPercent;
 import 'desk_failover.dart' show deskFailoverProvider;
-import '../../l10n.dart' show localInt;
+import '../../l10n.dart' show localInt, notPostedTitle, postingWord, recoveringWord;
+import '../../models.dart' show RecoveryState, nodeUnchecked;
 import '../../tor_build.dart' show inAppUpdates;
 import '../desk_l10n.dart';
 import '../screens/settings/prefs.dart';
 import '../widgets/kit.dart';
-import 'desk_app.dart' show deskNavigatorKey;
+import 'shell.dart' show deskNavHeld;
 import 'update_notice.dart' show deskUpdateAct, deskUpdateWords;
 
 /// One thing that goes on.
@@ -97,7 +98,8 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
   final items = <NowItem>[];
   final status = s.status;
   void go(DeskRoute r, [Object? arg]) {
-    deskNavigatorKey.currentState?.popUntil((r) => r.isFirst);
+    // Never closes an open dialog: a payment's review says how the payment ended.
+    if (deskNavHeld(ref)) return;
     nav.go(r, arg);
   }
 
@@ -161,38 +163,75 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
     }
   }
   // 4. A send under way.
-  if (ref.watch(deskSendingProvider) > 0) {
+  if (ref.watch(deskSendingProvider) > 0 && ref.read(deskSendingProvider.notifier).payments > 0) {
     items.add(NowItem(id: 'sending', icon: EIcons.send, tone: ETone.info, title: l.deskSlotSending, progress: -1, hint: DeskRoute.send == here ? null : l.deskSlotOpenSend, onTap: to(DeskRoute.send)));
   }
-  // 5. Payments posted and confirming (never a mining reward, which matures for a day).
+  // 5. Payments posted and confirming (never a mining reward, which matures for a day). Payments
+  //    still waiting for the other side are Activity's: they can wait for days or never come.
+  //    One payment says its confirmations ("Confirming 5 of 6"); several say how many there are
+  //    ("2 payments arriving"), never one payment's count, and the bar is the least advanced one's.
+  //    A payment whose coins are recovered has its own item below, for itself and the recovery's
+  //    two entries.
+  final recovered = (s.txs ?? const <Tx>[]).where((t) => t.recovery != null).toList();
   final moving = [
     for (final t in s.txs ?? const <Tx>[])
-      if (!t.coinbase && (t.state == TxState.posted || t.state == TxState.confirming)) t,
+      if (!t.coinbase && !t.recovering && !(t.incoming && t.toSelf) && !recovered.any((r) => r.recovery!.owns(t.id)) && (t.state == TxState.posted || t.state == TxState.confirming)) t,
   ]..sort((a, b) => b.created.compareTo(a.created));
   if (moving.isNotEmpty) {
-    final t = moving.first;
+    // The node refused a payment: that payment takes the slot, however many are moving. A paid
+    // invoice is not posted until a node took its payment, as its row says.
+    final refusedTx = moving.where((m) => m.state == TxState.posted && (m.notPosted || m.isInvoice && m.posting && !nodeUnchecked(m.nodePost)));
+    final refused = refusedTx.isNotEmpty;
+    final t = refused ? refusedTx.first : moving.first;
+    final n = moving.length;
     final sent = moving.where((m) => m.direction == TxDirection.sent).length;
+    double share(Tx m) {
+      final needed = m.confirmationsNeeded <= 0 ? 1 : m.confirmationsNeeded;
+      return m.state == TxState.posted ? 0 : m.confirmations.clamp(0, needed) / needed;
+    }
+
     final needed = t.confirmationsNeeded <= 0 ? 1 : t.confirmationsNeeded;
     final done = t.state == TxState.posted ? 0 : t.confirmations.clamp(0, needed);
-    // The node refused the payment: the slot says so instead of "on its way".
-    final refused = moving.length == 1 && t.state == TxState.posted && t.notPosted;
-    final count = l.deskSlotOf(localInt(l, done), localInt(l, needed));
     items.add(
       NowItem(
         id: 'payment',
         icon: t.direction == TxDirection.sent ? EIcons.send : EIcons.receive,
         tone: refused ? ETone.warn : ETone.info,
         title: refused
-            ? l.deskSlotNotPosted
-            : moving.length > 1
-            ? (sent == moving.length ? l.deskSlotPaymentsOut : l.deskSlotPaymentsMoving)
+            ? notPostedTitle(l, t.nodePost, other: l.deskSlotNotPosted)
+            : n > 1
+            ? (sent == n ? l.deskSlotPaymentsOut(n) : (sent == 0 ? l.deskSlotPaymentsIn(n) : l.deskSlotPaymentsMoving(n)))
             : t.direction == TxDirection.sent
             ? l.deskSlotPaymentOut
             : l.deskSlotPaymentIn,
-        detail: refused ? l.deskTxBroadcastAgain : (t.state == TxState.posted ? l.deskSlotWaitingBlock : count),
+        detail: refused
+            ? l.deskTxBroadcastAgain
+            : n > 1
+            ? null
+            : (t.state == TxState.posted ? (t.posting ? postingWord(l, t.nodePost, l.postFinishedPosting) : l.deskSlotWaitingBlock) : l.deskSlotOf(localInt(l, done), localInt(l, needed))),
         // Subject on line one, state on line two: nothing cut.
         stacked: true,
-        progress: done / needed,
+        progress: moving.map(share).reduce((a, b) => a < b ? a : b),
+        hint: DeskRoute.activity == here ? null : l.deskSlotOpenActivity, onTap: to(DeskRoute.activity, t.id),
+      ),
+    );
+  }
+  if (recovered.where((t) => t.recovering).firstOrNull case final t?) {
+    final r = t.recovery!;
+    final confirming = r.state == RecoveryState.confirming;
+    items.add(
+      NowItem(
+        id: 'recovery',
+        icon: EIcons.receive,
+        tone: r.state == RecoveryState.uncertain ? ETone.warn : ETone.info,
+        title: recoveringWord(l, r),
+        detail: confirming
+            ? l.deskSlotOf(localInt(l, r.confirmations), localInt(l, r.needed))
+            : r.state == RecoveryState.posted
+            ? l.deskSlotWaitingBlock
+            : null,
+        stacked: true,
+        progress: confirming && r.needed > 0 ? r.confirmations.clamp(0, r.needed) / r.needed : 0,
         hint: DeskRoute.activity == here ? null : l.deskSlotOpenActivity, onTap: to(DeskRoute.activity, t.id),
       ),
     );
@@ -262,11 +301,6 @@ List<NowItem> nowItems(BuildContext context, WidgetRef ref) {
   final notice = status?.notice;
   if (notice != null && notice.isNotEmpty) {
     items.add(NowItem(id: 'notice', icon: EIcons.info, tone: ETone.info, title: notice));
-  }
-
-  // 10. The last refresh could not check some payments; the next one tries again.
-  if (status?.partialRefresh ?? false) {
-    items.add(NowItem(id: 'partial', icon: EIcons.info, tone: ETone.warn, title: l.syncPaymentsSkipped));
   }
   return items;
 }

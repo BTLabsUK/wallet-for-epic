@@ -1,0 +1,1389 @@
+{
+  "torAddressChangedTitle": "Tor address changed",
+  "@torAddressChangedTitle": {
+    "description": "Home: the one-line, one-time notice a wallet from before this update sees: the app's Tor address (its onion) changed with the update. Tor stays 'Tor'."
+  },
+  "statusNodeOnline": "Node online",
+  "@statusNodeOnline": {
+    "description": "Status in the balance header beside an icon, also what a screen reader says: the service (node: the Epic Cash server the wallet reads the chain from; epicbox: the relay payments arrive through) and its state, about two words. The node works."
+  },
+  "statusNodeSyncing": "Node syncing",
+  "@statusNodeSyncing": {
+    "description": "Status in the balance header beside an icon, also what a screen reader says: the service (node: the Epic Cash server the wallet reads the chain from; epicbox: the relay payments arrive through) and its state, about two words. The wallet reads new blocks from the node."
+  },
+  "statusNodeSyncingPercent": "Node syncing {percent}%",
+  "@statusNodeSyncingPercent": {
+    "description": "Status in the balance header beside an icon, also what a screen reader says: the service (node: the Epic Cash server the wallet reads the chain from; epicbox: the relay payments arrive through) and its state, about two words. statusNodeSyncing with how far it got.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "statusNodeConnecting": "Node connecting",
+  "@statusNodeConnecting": {
+    "description": "Status in the balance header beside an icon, also what a screen reader says: the service (node: the Epic Cash server the wallet reads the chain from; epicbox: the relay payments arrive through) and its state, about two words. No answer from the node yet."
+  },
+  "statusNodeOffline": "Node offline",
+  "@statusNodeOffline": {
+    "description": "Status in the balance header beside an icon, also what a screen reader says: the service (node: the Epic Cash server the wallet reads the chain from; epicbox: the relay payments arrive through) and its state, about two words. The node cannot be reached, or did not check the balances."
+  },
+  "statusEpicboxOnline": "Epicbox connected",
+  "@statusEpicboxOnline": {
+    "description": "Status beside the Epicbox icon, also what a screen reader says: this wallet's connection to its Epicbox server (the relay payments arrive through) is up."
+  },
+  "relayNameEpicmail": "Epicmail",
+  "@relayNameEpicmail": {
+    "description": "The name Epicmail (a proper name; keep it as is) where the screen would say Epicbox for a relay that runs Epicmail: Receive, status, payment details. A logo stands beside it."
+  },
+  "statusEpicboxConnecting": "Epicbox connecting",
+  "@statusEpicboxConnecting": {
+    "description": "Status in the balance header beside an icon, also what a screen reader says: the service (node: the Epic Cash server the wallet reads the chain from; epicbox: the relay payments arrive through) and its state, about two words. No connection to the epicbox relay yet."
+  },
+  "statusEpicboxOffline": "Epicbox not connected",
+  "@statusEpicboxOffline": {
+    "description": "Status beside the Epicbox icon, also what a screen reader says: this wallet is not connected to its Epicbox server; it retries. About the wallet's connection, not the server."
+  },
+  "statusEpicboxBlocked": "Epicbox blocked",
+  "@statusEpicboxBlocked": {
+    "description": "Status beside the Epicbox icon, also what a screen reader says: this network (a filter on it) blocks the wallet's Epicbox server, so the wallet cannot connect. Never name a provider."
+  },
+  "epicboxBlockedBody": "This network blocks {host}.",
+  "@epicboxBlockedBody": {
+    "description": "The wallet's Legacy Epicbox server {host} cannot be reached because this network refuses every secure connection to it (a filter on the network). Shown on Home, Receive, Send and Settings. Short, impersonal, never names a provider.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "epicbox.example.org"
+      }
+    }
+  },
+  "epicboxDownBody": "{host} is not answering. The wallet keeps trying.",
+  "@epicboxDownBody": {
+    "description": "The wallet's Legacy Epicbox server {host} does not answer. Shown on Home, Receive, Send and Settings, with a link to the list of Legacy Epicbox servers.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "epicbox.example.org"
+      }
+    }
+  },
+  "netStatusBlocked": "Blocked",
+  "@netStatusBlocked": {
+    "description": "Network status card, Epicbox row: this network blocks the wallet's Epicbox server. One word."
+  },
+  "statusNodeHost": "Node: {host}",
+  "@statusNodeHost": {
+    "description": "Line in the node status tooltip: the node's host name."
+  },
+  "statusNodeVersion": "Node version {version}",
+  "@statusNodeVersion": {
+    "description": "Line in the node status tooltip."
+  },
+  "statusRelay": "Server: {relay}",
+  "@statusRelay": {
+    "description": "Line in the epicbox status tooltip: the epicbox server as host:port."
+  },
+  "advTransactionFiles": "Direct · File Transfer",
+  "@advTransactionFiles": {
+    "description": "Advanced page switch name: transaction files (the File payment method)."
+  },
+  "netPageServers": "Servers",
+  "@netPageServers": {
+    "description": "Settings › Network & privacy: heading of the group with the node and Epicbox servers, the status site switch and Node failover."
+  },
+  "torStateOff": "Tor receiving is off",
+  "@torStateOff": {
+    "description": "Tor status line on Receive: the switch is off, so other wallets cannot reach this one over Tor."
+  },
+  "torStateStarting": "Connecting to Tor… {percent}%",
+  "@torStateStarting": {
+    "description": "Tor status line while tor connects, with the percentage done. Also Send's status while it connects for a payment.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "torStatePublishing": "Publishing this wallet’s Tor address…",
+  "@torStatePublishing": {
+    "description": "Tor status line: connected, the wallet's onion address is being made reachable."
+  },
+  "torStateReady": "Tor receiving is on",
+  "@torStateReady": {
+    "description": "Tor status line: other wallets can reach this one at its Tor address."
+  },
+  "torStateNotReachable": "This wallet’s Tor address is not reachable yet. {reason}",
+  "@torStateNotReachable": {
+    "description": "Tor status line: tor is connected but the wallet's own address cannot be reached; {reason} is one of the torFailure sentences.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "torFailureMissing": "Tor is not included in this app.",
+  "@torFailureMissing": {
+    "description": "Why Tor is not working: this build has no tor binary."
+  },
+  "torFailureStart": "Tor did not start.",
+  "@torFailureStart": {
+    "description": "Why Tor is not working: the tor program did not start."
+  },
+  "torFailureNetwork": "Tor could not connect. Retry, or turn Tor off.",
+  "@torFailureNetwork": {
+    "description": "Why Tor is not working: no progress connecting (offline, or Tor blocked). The line under the switch already says Tor is blocked in some countries, so this does not repeat it."
+  },
+  "torFailureClock": "The device’s clock is wrong. Tor needs the right time.",
+  "@torFailureClock": {
+    "description": "Why Tor is not working: the device's clock is off, which Tor refuses."
+  },
+  "torFailureListener": "The wallet could not open its Tor address.",
+  "@torFailureListener": {
+    "description": "Why Tor is not working for receiving: the wallet's own Tor service did not start."
+  },
+  "torFailureStopped": "Tor stopped.",
+  "@torFailureStopped": {
+    "description": "Why Tor is not working: the tor program exited."
+  },
+  "torFailurePublish": "The Tor address could not be published.",
+  "@torFailurePublish": {
+    "description": "Why Tor is not working for receiving: the onion address was not published in time."
+  },
+  "torFailureKeys": "Tor did not accept the wallet’s address key.",
+  "@torFailureKeys": {
+    "description": "Why Tor is not working for receiving: tor refused the wallet's onion key."
+  },
+  "netStatusNode": "Node",
+  "@netStatusNode": {
+    "description": "Status card row title: the node the wallet uses."
+  },
+  "netStatusEpicbox": "Epicbox",
+  "@netStatusEpicbox": {
+    "description": "Status card row title: the Epicbox relay."
+  },
+  "netStatusLegacyEpicbox": "Legacy Epicbox",
+  "@netStatusLegacyEpicbox": {
+    "description": "Settings row: the server of the Legacy Epicbox address. Never Epicmail."
+  },
+  "netStatusTor": "Tor",
+  "@netStatusTor": {
+    "description": "Status card row title: Tor on the phone."
+  },
+  "netStatusSynced": "Synced",
+  "@netStatusSynced": {
+    "description": "Status card: the node is at the chain tip."
+  },
+  "netStatusSyncing": "Syncing",
+  "@netStatusSyncing": {
+    "description": "Status card: the wallet is syncing with the node, no percent known."
+  },
+  "netStatusSyncingPercent": "Syncing {percent}%",
+  "@netStatusSyncingPercent": {
+    "description": "Status card: syncing with a percent.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "netStatusConnecting": "Connecting",
+  "@netStatusConnecting": {
+    "description": "Status card: no answer yet."
+  },
+  "netStatusBehind": "{count, plural, one{Behind {count}} other{Behind {count}}}",
+  "@netStatusBehind": {
+    "description": "Status card: the node is {count} blocks behind the network.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "netStatusOff": "Off",
+  "@netStatusOff": {
+    "description": "Status card: the service is turned off."
+  },
+  "netStatusConnected": "Connected",
+  "@netStatusConnected": {
+    "description": "State word on the Epicbox row of the network status card and Home's Epicbox icon: this wallet's own connection to its Epicbox server is up (not the server's health)."
+  },
+  "netStatusNotConnected": "Not connected",
+  "@netStatusNotConnected": {
+    "description": "State word on the Epicbox row and Home's Epicbox icon: this wallet is not connected to its Epicbox server (it keeps retrying). About the wallet's connection, not the server's health."
+  },
+  "serverUpNotConnected": "Server up · not connected",
+  "@serverUpNotConnected": {
+    "description": "On the Epicbox server in use in the server list: the monitor says the server is up, but this wallet is not connected to it. A Retry button follows."
+  },
+  "netStatusOn": "On",
+  "@netStatusOn": {
+    "description": "Status card: Tor is connected."
+  },
+  "netStatusTitle": "Network status",
+  "@netStatusTitle": {
+    "description": "Screen reader name of the status card."
+  },
+  "netStatusReachable": "Reachable",
+  "@netStatusReachable": {
+    "description": "Link receive status icon state word: the wallet's Tor address is published and reachable."
+  },
+  "netStatusPublishing": "Publishing…",
+  "@netStatusPublishing": {
+    "description": "Link receive status icon state word: Tor is connected and the address is being published."
+  },
+  "netStatusNotReachable": "Not reachable",
+  "@netStatusNotReachable": {
+    "description": "Link receive status icon state word: the Tor address could not be published."
+  },
+  "netStatusTorOpenHint": "Opens the privacy settings",
+  "@netStatusTorOpenHint": {
+    "description": "Screen reader hint on the Tor status icon: a tap opens Settings › Privacy."
+  },
+  "netStatusDirectOpenHint": "Opens the Link receive address",
+  "@netStatusDirectOpenHint": {
+    "description": "Screen reader hint on the Link receive status icon: a tap opens the Receive tab's Link address."
+  },
+  "netStatusOpenHint": "Shows the servers",
+  "@netStatusOpenHint": {
+    "description": "Screen reader hint on a status card row."
+  },
+  "serverNodeTitle": "Node",
+  "@serverNodeTitle": {
+    "description": "Node picker sheet title."
+  },
+  "serverEpicboxTitle": "Legacy Epicbox servers",
+  "@serverEpicboxTitle": {
+    "description": "Epicbox picker sheet title."
+  },
+  "serverTestFailed": "No answer. {error}",
+  "@serverTestFailed": {
+    "description": "The typed node did not answer; {error} says why.",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "serverHealthUnknown": "{site} not reachable; health unknown",
+  "@serverHealthUnknown": {
+    "description": "Caption under the lists when the monitor did not answer.",
+    "placeholders": {
+      "site": {
+        "type": "String",
+        "example": "status.example.org"
+      }
+    }
+  },
+  "serverAtTip": "synced",
+  "@serverAtTip": {
+    "description": "Node row: the node is at the network tip."
+  },
+  "serverBehindShort": "{count} behind",
+  "@serverBehindShort": {
+    "description": "Node row: blocks behind the tip, as a short number with a minus sign.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "serverBehindLabel": "{count, plural, one{{count} block behind} other{{count} blocks behind}}",
+  "@serverBehindLabel": {
+    "description": "Screen reader: the node is behind the tip.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "serverNotResponding": "Not answering",
+  "@serverNotResponding": {
+    "description": "Row: the server does not answer the monitor."
+  },
+  "serverLocalNotReachable": "Not reachable from this computer",
+  "@serverLocalNotReachable": {
+    "description": "Node list row: a node on this computer or the local network (a 192.168.x, 10.x or .local address) did not answer the app's own check. Says that this device cannot reach it (often the node only listens on its own 127.0.0.1), not that the node is down."
+  },
+  "serverLocalNotReachablePhone": "Not reachable from this device",
+  "@serverLocalNotReachablePhone": {
+    "description": "Phone node list row, the phone wording of serverLocalNotReachable: a node on the local network did not answer this phone's own check. Says that this phone cannot reach it, not that the node is down."
+  },
+  "serverHealthy": "Healthy",
+  "@serverHealthy": {
+    "description": "Screen reader: the monitor saw the server healthy."
+  },
+  "serverDegraded": "Behind",
+  "@serverDegraded": {
+    "description": "Screen reader: the monitor saw the server answer but lag or misbehave."
+  },
+  "serverCurrent": "In use",
+  "@serverCurrent": {
+    "description": "Row trailing word: the server in use."
+  },
+  "serverDefault": "Default",
+  "@serverDefault": {
+    "description": "Tag on the default Epicbox relay."
+  },
+  "serverLatency": "{ms} ms",
+  "@serverLatency": {
+    "description": "Latency in milliseconds, measured by the monitor.",
+    "placeholders": {
+      "ms": {
+        "type": "String"
+      }
+    }
+  },
+  "serverUptime": "{percent}% up",
+  "@serverUptime": {
+    "description": "Relay uptime over the last day.",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "serverAdd": "Add",
+  "@serverAdd": {
+    "description": "Button beside the Other node / Other server field: the typed server joins My nodes or My servers and is offered for a switch."
+  },
+  "serverAlreadyInUse": "Already in use.",
+  "@serverAlreadyInUse": {
+    "description": "Line at the sheet's foot after a tap on the row of the server the wallet uses now: there is nothing to switch to."
+  },
+  "serverFactHeight": "Height",
+  "@serverFactHeight": {
+    "description": "Current node card label: the node's block height."
+  },
+  "serverFactVersion": "Version",
+  "@serverFactVersion": {
+    "description": "Current node card label: the node's version."
+  },
+  "serverFactPeers": "Peers",
+  "@serverFactPeers": {
+    "description": "Current node card label: peers the node is connected to."
+  },
+  "serverFactUptime": "Uptime 24 h",
+  "@serverFactUptime": {
+    "description": "Current node card label: uptime over the last 24 hours."
+  },
+  "serverHeightAtTip": "{height} · synced",
+  "@serverHeightAtTip": {
+    "description": "Current node card: height and at tip.",
+    "placeholders": {
+      "height": {
+        "type": "String"
+      }
+    }
+  },
+  "serverNodesAgree": "Nodes agree on {height}",
+  "@serverNodesAgree": {
+    "description": "Directory line: the height the nodes agree on.",
+    "placeholders": {
+      "height": {
+        "type": "String"
+      }
+    }
+  },
+  "serverNodesUp": "{total, plural, one{{up} of {total} node up} other{{up} of {total} nodes up}}",
+  "@serverNodesUp": {
+    "description": "Directory line: healthy nodes of all nodes.",
+    "placeholders": {
+      "up": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "serverLastBlockSeconds": "{seconds, plural, one{last block {seconds} s ago} other{last block {seconds} s ago}}",
+  "@serverLastBlockSeconds": {
+    "description": "Directory line: age of the last block in seconds.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "serverLastBlockMinutes": "{minutes, plural, one{last block {minutes} min ago} other{last block {minutes} min ago}}",
+  "@serverLastBlockMinutes": {
+    "description": "Directory line: age of the last block in minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "serverCheckedAt": "{site}, checked {time}",
+  "@serverCheckedAt": {
+    "description": "Directory source line with the time of the monitor's last check.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "site": {
+        "type": "String",
+        "example": "status.example.org"
+      }
+    }
+  },
+  "serverRowLabel": "{host}, {facts}",
+  "@serverRowLabel": {
+    "description": "Screen reader label of a server row: host, then its facts.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      },
+      "facts": {
+        "type": "String"
+      }
+    }
+  },
+  "serverSwitched": "Switched to {host}",
+  "@serverSwitched": {
+    "description": "Notice after the node or Epicbox server changed live, without locking the wallet. {host} is the new host.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "torNeeds": "Link · Tor needs Tor.",
+  "@torNeeds": {
+    "description": "Notice under Send's To: an onion address needs Tor, which is off."
+  },
+  "torTurnOff": "Turn Tor off",
+  "@torTurnOff": {
+    "description": "Button that turns the Tor switch off."
+  },
+  "torTurnOffCaption": "Applies to every connection, not only this payment.",
+  "@torTurnOffCaption": {
+    "description": "Caption under the Turn Tor off button on Send (a plain http:// recipient while Tor is on): the button is the app's Tor switch, not a setting for this payment. Short, impersonal."
+  },
+  "torNotConnectedNotice": "Tor is not connected.",
+  "@torNotConnectedNotice": {
+    "description": "Notice on Send while Tor is on but not connected: nothing that needs it goes."
+  },
+  "torWaiting": "Waiting for Tor",
+  "@torWaiting": {
+    "description": "Send's Review button while Tor starts."
+  },
+  "torWordNotConnected": "Not connected",
+  "@torWordNotConnected": {
+    "description": "Tor state word: Tor is on but could not connect."
+  },
+  "torSettingsLink": "Tor settings",
+  "@torSettingsLink": {
+    "description": "Text link on Receive's Link tab to Settings › Privacy."
+  },
+  "torNetworkLabel": "Tor network",
+  "@torNetworkLabel": {
+    "description": "The one Tor switch (Settings › Privacy) and the status card’s Tor row: the label, with no description in the row."
+  },
+  "torNetworkHint": "Network activity goes through the Tor network. To get paid at a Tor address, turn on Link · Tor in Settings › Payments.",
+  "@torNetworkHint": {
+    "description": "Tooltip of the Tor Network switch and status row (its info icon): what the switch does and what Tor is, in plain words. Never list what does not go over Tor."
+  },
+  "netStatusOverTor": "over Tor",
+  "@netStatusOverTor": {
+    "description": "Status card: read out after a service whose connection goes through Tor."
+  },
+  "torWayOver": "Over Tor",
+  "@torWayOver": {
+    "description": "Status card, Settings › Servers and the server lists: this connection (node or Epicbox) goes through Tor now. Same words as desktop's 'Over Tor'."
+  },
+  "torWayWaiting": "Waiting for Tor",
+  "@torWayWaiting": {
+    "description": "Status card, Settings › Servers and the server lists: Tor is on but not connected yet (or not connected at all), so this connection waits for it and never goes on the clearnet meanwhile."
+  },
+  "torWayNotConnected": "Tor is not connected.",
+  "@torWayNotConnected": {
+    "description": "Detail after 'Waiting for Tor' when Tor failed: read out and shown as the row's hint."
+  },
+  "relayNoAnswer": "{relay} did not answer.",
+  "@relayNoAnswer": {
+    "description": "A payment could not be handed to the recipient's relay: it did not answer (a failed Send again). {relay} is the relay's host name, as in the address.",
+    "placeholders": {
+      "relay": {
+        "type": "String"
+      }
+    }
+  },
+  "advTitle": "Advanced",
+  "@advTitle": {
+    "description": "Title of the Advanced page in Settings and its hub row."
+  },
+  "advIntro": "Each switch shows one more part of the wallet, where it belongs.",
+  "@advIntro": {
+    "description": "First line of the Advanced page."
+  },
+  "advOutputs": "Outputs",
+  "@advOutputs": {
+    "description": "Advanced switch: the Outputs page."
+  },
+  "advOutputsHint": "Shows the Outputs page: the coins behind the balance, with split and consolidate.",
+  "@advOutputsHint": {
+    "description": "Info sheet of the Outputs switch."
+  },
+  "advTechnical": "Technical details",
+  "@advTechnical": {
+    "description": "Advanced switch: technical rows on transactions."
+  },
+  "advTechnicalHint": "Shows the technical details of a payment, and in Invoices settings how long an invoice stays payable.",
+  "@advTechnicalHint": {
+    "description": "Info sheet of the Technical details switch."
+  },
+  "advSendOptions": "Send options",
+  "@advSendOptions": {
+    "description": "Advanced switch: strategy and split change on Send."
+  },
+  "advSendOptionsHint": "Shows Strategy for sends, Split change and Post payments in Settings › Payments.",
+  "@advSendOptionsHint": {
+    "description": "Info sheet of the Send options switch."
+  },
+  "advServerDetails": "Server details",
+  "@advServerDetails": {
+    "description": "Advanced switch: hosts, latency, version, height."
+  },
+  "advServerDetailsHint": "Shows hosts, latency, version and block height, and the Epicbox address under Receive.",
+  "@advServerDetailsHint": {
+    "description": "Info sheet of the Server details switch."
+  },
+  "advRecheckHeight": "Recheck from a height",
+  "@advRecheckHeight": {
+    "description": "Advanced switch: recheck balance and restore from a block height or date."
+  },
+  "advRecheckHeightHint": "Lets Recheck balance start from a block height or a date.",
+  "@advRecheckHeightHint": {
+    "description": "Info sheet of the Recheck from a height switch."
+  },
+  "advModeStandard": "All connections",
+  "@advModeStandard": {
+    "description": "The default connection mode, named by what it allows (every connection, directly), as Tor only and Node only are. Settings › Advanced › Network: the mode that connects directly (the default). Also the mode's name in the mode mark and in notes."
+  },
+  "advModeTorOnly": "Tor only",
+  "@advModeTorOnly": {
+    "description": "Network mode: Tor or nothing."
+  },
+  "advReset": "Hide everything again",
+  "@advReset": {
+    "description": "Row at the end of the Advanced page: turns every visibility switch off. The network mode stays."
+  },
+  "advBuiltInNode": "Local node",
+  "@advBuiltInNode": {
+    "description": "Advanced switch (desktop): run a node on this computer."
+  },
+  "advLogs": "Logs",
+  "@advLogs": {
+    "description": "Advanced switch (desktop): logs and diagnostics."
+  },
+  "advNodeFailover": "Switch node automatically",
+  "@advNodeFailover": {
+    "description": "Switch on the Advanced page, under the network modes: on by default."
+  },
+  "advNodeFailoverHint": "Uses the next working node when the one in use stops answering.",
+  "@advNodeFailoverHint": {
+    "description": "Info sheet of the Node failover switch on the Advanced page."
+  },
+  "advBalanceHeader": "Balance",
+  "@advBalanceHeader": {
+    "description": "Advanced page: heading above the Confirmations row. One word."
+  },
+  "advConfirmations": "Confirmations",
+  "@advConfirmations": {
+    "description": "Advanced page row: how many confirmations a received output needs before it can be spent. 1 to 3 words."
+  },
+  "advConfirmationsHint": "How many blocks a received payment waits before its outputs can be spent. {byDefault} by default; any count from {min} to {max}.",
+  "@advConfirmationsHint": {
+    "description": "Info sheet of the Confirmations row on the Advanced page.",
+    "placeholders": {
+      "byDefault": {
+        "type": "int",
+        "example": "6"
+      },
+      "min": {
+        "type": "int",
+        "example": "1"
+      },
+      "max": {
+        "type": "int",
+        "example": "30"
+      }
+    }
+  },
+  "advConfirmationsDefault": "Default",
+  "@advConfirmationsDefault": {
+    "description": "Small tag on the Confirmations row while it is at the default count. One word."
+  },
+  "advConfirmationsReset": "Reset to {count}",
+  "@advConfirmationsReset": {
+    "description": "Button on the Confirmations row, shown when the count is not the default: sets it back. {count} is the default count.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "advConfirmationsFewer": "Fewer confirmations",
+  "@advConfirmationsFewer": {
+    "description": "Screen-reader label of the minus button on the Confirmations row."
+  },
+  "advConfirmationsMore": "More confirmations",
+  "@advConfirmationsMore": {
+    "description": "Screen-reader label of the plus button on the Confirmations row."
+  },
+  "advConfirmationsCount": "{count, plural, one{{count} confirmation} other{{count} confirmations}}",
+  "@advConfirmationsCount": {
+    "description": "Screen-reader value of the Confirmations row: the count it is set to.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "nodeFailoverInsteadOf": "Instead of {host}",
+  "@nodeFailoverInsteadOf": {
+    "description": "Under the node's address on the status card while node failover uses another node: host is the chosen node.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "epic.node.example"
+      }
+    }
+  },
+  "netOfflineNodeHint": "Uses the node to read the chain and post. For the most privacy, use a local node.",
+  "@netOfflineNodeHint": {
+    "description": "Offline mode, under the transaction file and QR Payment actions, which still run: they ask the node in use (a public one too) to read the chain and post. A warning, never a block. Phone info sheet and desktop notice."
+  },
+  "netOfflineNodeLine": "Uses the node",
+  "@netOfflineNodeLine": {
+    "description": "Phone: the short line beside the info icon that opens netOfflineNodeHint, under a file or QR Payment action while Offline. 1-3 words."
+  },
+  "netBlockEpicboxOff": "Legacy Epicbox address is off in the payment settings.",
+  "@netBlockEpicboxOff": {
+    "description": "Reason line under a disabled Epicbox action (Send, Receive, the listener, invoices) while the Epicbox switch on Settings › Transactions is off. Phone and desktop."
+  },
+  "netBlockMethodOff": "{method} is off in the payment settings.",
+  "@netBlockMethodOff": {
+    "description": "Reason line under a disabled action by a payment method whose switch on Settings › Transactions is off. {method} is the method's full name (Link · HTTP, Link · Tor, Direct · QR Payment, Direct · File Transfer). Phone and desktop.",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "msgChecking": "Checking messages",
+  "@msgChecking": {
+    "description": "Status line while the wallet reads its messages (payments address and contacts) and the check takes a moment."
+  },
+  "msgCheckFailedPayments": "Cannot reach Epicbox · payments may wait",
+  "@msgCheckFailedPayments": {
+    "description": "Message check status headline: checks of the payments address on Epicbox kept failing (or a Retry failed), so payments sent to this wallet may wait until it is reached."
+  },
+  "msgCheckFailedContacts": "Cannot reach contacts’ mailboxes · messages may wait",
+  "@msgCheckFailedContacts": {
+    "description": "Message check status headline: checks of the paired contacts' mailboxes kept failing (or a Retry failed), so their messages may wait."
+  },
+  "msgCheckFailedWhatPayments": "Payments address on Epicbox",
+  "@msgCheckFailedWhatPayments": {
+    "description": "Message check details, a failure line: what could not be reached, the payments address on Epicbox. The error follows under it."
+  },
+  "msgCheckFailedWhatContacts": "Contacts’ mailboxes",
+  "@msgCheckFailedWhatContacts": {
+    "description": "Message check details, a failure line: what could not be reached, the paired contacts' mailboxes. The error follows under it."
+  },
+  "msgCheckGroupFailed": "Not reached",
+  "@msgCheckGroupFailed": {
+    "description": "Message check details: small group heading over the checks that could not reach their server."
+  },
+  "msgCheckSumWaiting": "{count, plural, one{{count} waiting} other{{count} waiting}}",
+  "@msgCheckSumWaiting": {
+    "description": "Folded summary of the last message check, one part: messages left on the relay for the next check.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "msgCheckSumProblems": "{count, plural, one{{count} to look at} other{{count} to look at}}",
+  "@msgCheckSumProblems": {
+    "description": "Folded summary of the last message check, one part: messages turned away or not readable, and pairings that did not complete.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "msgCheckShowDetails": "Show details",
+  "@msgCheckShowDetails": {
+    "description": "Chevron that unfolds what the last message check found; also the digest notice's chevron."
+  },
+  "msgCheckHideDetails": "Hide details",
+  "@msgCheckHideDetails": {
+    "description": "The same chevron once the details are open."
+  },
+  "msgCheckGroupWaiting": "Waiting",
+  "@msgCheckGroupWaiting": {
+    "description": "Small heading over the messages left on the relay for the next check."
+  },
+  "msgCheckGroupProblems": "Needs a look",
+  "@msgCheckGroupProblems": {
+    "description": "Small heading over the messages turned away or not readable and the pairings that did not complete."
+  },
+  "msgCheckItemHeld": "{count, plural, one{{count} message left for the next check} other{{count} messages left for the next check}}",
+  "@msgCheckItemHeld": {
+    "description": "Detail of the last message check: messages it left on the relay for a later check.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "msgCheckItemUnreadable": "{count, plural, one{{count} message could not be read} other{{count} messages could not be read}}",
+  "@msgCheckItemUnreadable": {
+    "description": "Detail of the last message check: messages the wallet keeps on this device because it could not take them.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "msgCheckWhyUnreadableOpen": "Kept on this device. Open it to try again or remove it.",
+  "@msgCheckWhyUnreadableOpen": {
+    "description": "Quiet line under msgCheckItemUnreadable: where such a message is; the row opens the list of these messages."
+  },
+  "msgCheckOpenKept": "Show the messages not read",
+  "@msgCheckOpenKept": {
+    "description": "Screen-reader hint and tooltip of the row \"1 message could not be read\": it opens the list of those messages."
+  },
+  "msgKeptTitle": "Messages not read",
+  "@msgKeptTitle": {
+    "description": "Title of the dialog or sheet listing the contact messages the wallet keeps because it could not read them."
+  },
+  "msgKeptIntro": "A paired contact sent these, but this wallet could not read them. They are kept for {days} days.",
+  "@msgKeptIntro": {
+    "description": "Intro of the Messages not read dialog. days is how long they are kept (30 by default).",
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "30"
+      }
+    }
+  },
+  "msgKeptEmpty": "No messages are waiting here now.",
+  "@msgKeptEmpty": {
+    "description": "Messages not read dialog when the list is empty (all were read or removed)."
+  },
+  "msgKeptLoadFailed": "Could not load the messages. Close this and try again.",
+  "@msgKeptLoadFailed": {
+    "description": "Messages not read dialog when the list could not be read."
+  },
+  "msgKeptArrived": "Arrived {when}",
+  "@msgKeptArrived": {
+    "description": "Line of a message not read: when it first arrived. when is a date and time like \"21 Sep 2026, 14:05\".",
+    "placeholders": {
+      "when": {
+        "type": "String",
+        "example": "21 Sep 2026, 14:05"
+      }
+    }
+  },
+  "msgKeptFrom": "From {name}",
+  "@msgKeptFrom": {
+    "description": "Line of a message not read: the paired contact who sent it.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "msgKeptFromUnknown": "From a paired contact",
+  "@msgKeptFromUnknown": {
+    "description": "Line of a message not read whose contact is no longer known."
+  },
+  "msgKeptKindPayment": "Payment",
+  "@msgKeptKindPayment": {
+    "description": "Kind of a message not read: a payment."
+  },
+  "msgKeptKindSlate": "Payment or invoice",
+  "@msgKeptKindSlate": {
+    "description": "Kind of a message not read: a payment or invoice file the wallet could not tell apart."
+  },
+  "msgKeptKindNotice": "Contact message",
+  "@msgKeptKindNotice": {
+    "description": "Kind of a message not read: a notice from a paired contact (not a payment)."
+  },
+  "msgKeptKindUnknown": "Message",
+  "@msgKeptKindUnknown": {
+    "description": "Kind of a message not read when the wallet cannot tell what it is."
+  },
+  "msgKeptWhyHold": "This wallet tried several times and could not finish it.",
+  "@msgKeptWhyHold": {
+    "description": "Why a message was not read: handling it kept failing."
+  },
+  "msgKeptWhySlate": "This app version cannot read it. The sender may use a newer or older version, or it was damaged on the way.",
+  "@msgKeptWhySlate": {
+    "description": "Why a message was not read: a payment or invoice file this version cannot decode."
+  },
+  "msgKeptWhyNotice": "This app version does not know this kind of message. An update may read it.",
+  "@msgKeptWhyNotice": {
+    "description": "Why a message was not read: a contact notice of an unknown kind."
+  },
+  "msgKeptWhyOther": "No reason was recorded.",
+  "@msgKeptWhyOther": {
+    "description": "Why a message was not read, when the reason is not one this version knows."
+  },
+  "msgKeptAdvanced": "For advanced users",
+  "@msgKeptAdvanced": {
+    "description": "Title of the fold with the technical facts of a message not read."
+  },
+  "msgKeptReasonCode": "Reason code",
+  "@msgKeptReasonCode": {
+    "description": "Label in the advanced facts: the reason as the wallet core records it."
+  },
+  "msgKeptTries": "Tries",
+  "@msgKeptTries": {
+    "description": "Label in the advanced facts: how many times the wallet tried to read it."
+  },
+  "msgKeptSize": "Size",
+  "@msgKeptSize": {
+    "description": "Label in the advanced facts: the message size."
+  },
+  "msgKeptSizeBytes": "{count} bytes",
+  "@msgKeptSizeBytes": {
+    "description": "Value of Size in the advanced facts.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2048"
+      }
+    }
+  },
+  "msgKeptMessageId": "Message ID",
+  "@msgKeptMessageId": {
+    "description": "Label in the advanced facts: the kept message's identifier."
+  },
+  "msgKeptContactId": "Contact ID",
+  "@msgKeptContactId": {
+    "description": "Label in the advanced facts: the paired contact's identifier."
+  },
+  "msgKeptAddress": "Address",
+  "@msgKeptAddress": {
+    "description": "Label in the advanced facts: the contact's Epicbox address, shortened."
+  },
+  "msgKeptRetry": "Try again",
+  "@msgKeptRetry": {
+    "description": "Button: read a kept message again."
+  },
+  "msgKeptRemove": "Remove from this device",
+  "@msgKeptRemove": {
+    "description": "Button: delete a kept message from this device."
+  },
+  "msgKeptCopy": "Copy details",
+  "@msgKeptCopy": {
+    "description": "Button: copy the facts of the kept messages, for support."
+  },
+  "msgKeptRetried": "Read. It is no longer kept.",
+  "@msgKeptRetried": {
+    "description": "Result after Try again when the message was read."
+  },
+  "msgKeptStillKept": "Still not read. It stays here.",
+  "@msgKeptStillKept": {
+    "description": "Result after Try again when the message still could not be read."
+  },
+  "msgKeptActionFailed": "That did not work. Nothing changed. Try again.",
+  "@msgKeptActionFailed": {
+    "description": "Result when Try again or Remove failed."
+  },
+  "msgKeptRemoveConfirm": "Remove",
+  "@msgKeptRemoveConfirm": {
+    "description": "Confirm button: delete the kept message."
+  },
+  "relayMoveTitle": "{name} moved to a new mailbox",
+  "@relayMoveTitle": {
+    "description": "Title of the dialog (desktop) or sheet (phone) when a contact with a proven domain asks to move to another Epicbox relay.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Corner Shop"
+      }
+    }
+  },
+  "relayMoveAccept": "Accept",
+  "@relayMoveAccept": {
+    "description": "Button: follow the contact to its new relay."
+  },
+  "relayMoveRefuse": "Refuse",
+  "@relayMoveRefuse": {
+    "description": "Button: stay on the current relay; the contact is not told."
+  },
+  "ownNodeLabel": "Own node · {where}",
+  "@ownNodeLabel": {
+    "description": "Name of the user's own node (on this phone, the home network or a VPN) in the node list and the node box. {where} is ownNodeThisPhone, ownNodeHome or ownNodeVpn.",
+    "placeholders": {
+      "where": {
+        "type": "String"
+      }
+    }
+  },
+  "ownNodeThisPhone": "this device",
+  "@ownNodeThisPhone": {
+    "description": "Where the user's own node runs: on this phone. After 'Your node · '. Lowercase."
+  },
+  "ownNodeHome": "home network",
+  "@ownNodeHome": {
+    "description": "Where the user's own node runs: on the home (local) network. After 'Your node · '. Lowercase."
+  },
+  "ownNodeVpn": "VPN",
+  "@ownNodeVpn": {
+    "description": "Where the user's own node runs: over a VPN such as Tailscale. Keep 'VPN'."
+  },
+  "ownNodeSynced": "Synced",
+  "@ownNodeSynced": {
+    "description": "State word of the user's own node: at the network tip and ready."
+  },
+  "ownNodeSyncing": "Syncing",
+  "@ownNodeSyncing": {
+    "description": "State word of the user's own node: catching up with the network."
+  },
+  "ownNodeBehind": "Behind",
+  "@ownNodeBehind": {
+    "description": "State word of the user's own node: behind the network and not moving."
+  },
+  "ownNodeFactBehind": "Behind",
+  "@ownNodeFactBehind": {
+    "description": "Label of a fact in the own node box: how far behind the network it is."
+  },
+  "ownNodeFactLatency": "Latency",
+  "@ownNodeFactLatency": {
+    "description": "Label of a fact in the own node box: answer time from this phone."
+  },
+  "ownNodeFactAccepts": "Accepts transactions",
+  "@ownNodeFactAccepts": {
+    "description": "Label of a fact in the own node box: whether the node takes new transactions."
+  },
+  "ownNodeFactMempool": "Mempool",
+  "@ownNodeFactMempool": {
+    "description": "Label of a fact in the own node box: transactions waiting in the node's memory pool."
+  },
+  "ownNodeYes": "Yes",
+  "@ownNodeYes": {
+    "description": "Value of 'Accepts transactions': yes."
+  },
+  "ownNodeNotYet": "Not yet",
+  "@ownNodeNotYet": {
+    "description": "Value of 'Accepts transactions': not yet (the node syncs)."
+  },
+  "ownNodeUnknown": "Unknown",
+  "@ownNodeUnknown": {
+    "description": "Value of 'Accepts transactions': the node does not say (older than 4.1.0)."
+  },
+  "ownNodePoolEmpty": "empty",
+  "@ownNodePoolEmpty": {
+    "description": "Value of Mempool: no transaction waits. Lowercase."
+  },
+  "ownNodePoolWaiting": "{count, plural, one{1 waiting} other{{count} waiting}}",
+  "@ownNodePoolWaiting": {
+    "description": "Value of Mempool: this many transactions wait.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ownNodeAskedDirectly": "Asked directly from this device every 15 s",
+  "@ownNodeAskedDirectly": {
+    "description": "Source line under the own node box: the phone asks the node itself every 15 seconds, not the status site."
+  },
+  "syncHelpOtherDevice": "Other device",
+  "@syncHelpOtherDevice": {
+    "description": "Label over the other device in the sync picture of Help › How linked devices work."
+  },
+  "syncHelpServer": "Internet",
+  "@syncHelpServer": {
+    "description": "Label over the middle of the sync picture, between the two devices."
+  },
+  "syncHelpChain": "Network",
+  "@syncHelpChain": {
+    "description": "Label of the network under the sync picture: the word the app uses for the Epic network."
+  },
+  "syncHelpStep1": "A payment is made on this device.",
+  "@syncHelpStep1": {
+    "description": "Sync picture, step 1 caption."
+  },
+  "syncHelpStep2": "It goes to the other device, encrypted. Only the two devices can read it.",
+  "@syncHelpStep2": {
+    "description": "Sync picture, step 2 caption."
+  },
+  "syncHelpStep3": "The other device shows it.",
+  "@syncHelpStep3": {
+    "description": "Sync picture, step 3 caption."
+  },
+  "syncHelpStep4": "The network confirms it. Both devices show it as confirmed.",
+  "@syncHelpStep4": {
+    "description": "Sync picture, step 4 caption."
+  },
+  "syncHelpDiagram": "How linked devices work: a payment made on this device goes to the other device, encrypted; the other device shows it; the network confirms it.",
+  "@syncHelpDiagram": {
+    "description": "Screen reader description of the sync picture."
+  },
+  "syncHelpStatus": "Live status",
+  "@syncHelpStatus": {
+    "description": "Title of the status panel under Help › How linked devices work."
+  },
+  "syncHelpPaused": "Sharing paused",
+  "@syncHelpPaused": {
+    "description": "Status panel: the Pause sharing switch is on."
+  },
+  "netStatusTurnOnHint": "Off. Turn on in Settings › Payments.",
+  "@netStatusTurnOnHint": {
+    "description": "Status icons: tooltip and hint of a payment method that is off; a tap opens the switch."
+  },
+  "netStatusTurnOnHintNet": "Off. Turn on in Settings › Network & privacy.",
+  "@netStatusTurnOnHintNet": {
+    "description": "Home status card: detail of the Tor row while Tor is off; names where the Tor switch is."
+  },
+  "connectionsSheetTitle": "Connections",
+  "@connectionsSheetTitle": {
+    "description": "Title of the sheet a long press on a status icon opens: one row per connection (node, Epicbox, Tor, Link) with its state."
+  },
+  "advModeNodeOnly": "Node only",
+  "@advModeNodeOnly": {
+    "description": "Network mode name: only the node in use stays connected."
+  },
+  "advModeKillSwitch": "Kill switch",
+  "@advModeKillSwitch": {
+    "description": "Network mode name: nothing connects, cold storage."
+  },
+  "advModeStandardHintHere": "Connects directly. Choose Tor only to connect through Tor.",
+  "@advModeStandardHintHere": {
+    "description": "Settings › Network & privacy: info text of the Normal network mode. Tor only, in the same mode list, connects through Tor."
+  },
+  "advModeStandardHintNoTor": "Connects directly to the node and the services you use.",
+  "@advModeStandardHintNoTor": {
+    "description": "Info text of the Normal row in the build without Tor."
+  },
+  "advModeTorOnlyHint": "Everything goes through Tor. Nothing connects until Tor is ready.",
+  "@advModeTorOnlyHint": {
+    "description": "Info text of the Tor only row."
+  },
+  "advModeNodeOnlyHint": "Only the node in use connects. Direct · QR and Direct · File work.",
+  "@advModeNodeOnlyHint": {
+    "description": "Info text of the Node only row (with and without Tor in the build)."
+  },
+  "advModeKillSwitchHint": "Nothing connects. The wallet works offline with the last known balance, and payments go by file or QR code.",
+  "@advModeKillSwitchHint": {
+    "description": "Info text of the Kill switch row."
+  },
+  "advModeConfirmTitle": "Switch to {mode}?",
+  "@advModeConfirmTitle": {
+    "description": "Title of the confirmation before switching to Node only or Kill switch while a send waits.",
+    "placeholders": {
+      "mode": {
+        "type": "String",
+        "example": "Node only"
+      }
+    }
+  },
+  "advModeConfirmSwitch": "Switch",
+  "@advModeConfirmSwitch": {
+    "description": "Confirm button of that confirmation."
+  },
+  "netMarkSemanticsDesk": "Connection mode: {mode}. Shows what it does.",
+  "@netMarkSemanticsDesk": {
+    "description": "Screen reader label of the mode mark in the title bar (desktop).",
+    "placeholders": {
+      "mode": {
+        "type": "String",
+        "example": "Node only"
+      }
+    }
+  },
+  "netMarkLineTorOnly": "Every connection goes through Tor.",
+  "@netMarkLineTorOnly": {
+    "description": "Mode mark popover line for Tor only."
+  },
+  "netMarkLineTorWaiting": "Waiting for Tor. Nothing connects until it is ready.",
+  "@netMarkLineTorWaiting": {
+    "description": "Mode mark popover line for Tor only while Tor is not ready."
+  },
+  "netMarkLineNodeOnly": "Only the node in use. Mailboxes, Epicbox, Link, updates and price are off.",
+  "@netMarkLineNodeOnly": {
+    "description": "Mode mark popover line for Node only."
+  },
+  "netMarkLineKillSwitch": "Nothing connects. Balance and history are as last known.",
+  "@netMarkLineKillSwitch": {
+    "description": "Mode mark popover line for Kill switch."
+  },
+  "netMarkChange": "Change",
+  "@netMarkChange": {
+    "description": "Link on the desktop mode mark's popover and on the phone connections sheet's mode line that opens Settings › Network & privacy › Network."
+  },
+  "statusOffByMode": "Off ({mode})",
+  "@statusOffByMode": {
+    "description": "A service switched off by the network mode: its state word, e.g. Off (Node only).",
+    "placeholders": {
+      "mode": {
+        "type": "String",
+        "example": "Node only"
+      }
+    }
+  },
+  "statusOffByModeDetailNet": "Turned off by the connection mode. Change it in Settings › Network & privacy.",
+  "@statusOffByModeDetailNet": {
+    "description": "Detail of a service the network mode turned off (status icons, Receive). Names the page where the mode is set."
+  },
+  "netBlockEpicboxNodeOnly": "Node only is on: Epicbox is off. Direct · QR Payment and Direct · File Transfer work.",
+  "@netBlockEpicboxNodeOnly": {
+    "description": "Send over Epicbox while Node only is chosen."
+  },
+  "netBlockLinkNodeOnly": "Node only is on: Link is off. Direct · QR Payment and Direct · File Transfer work.",
+  "@netBlockLinkNodeOnly": {
+    "description": "Send over Link while Node only is chosen."
+  },
+  "netBlockSendKillSwitch": "Kill switch is on: nothing connects. Direct · QR Payment and Direct · File Transfer work.",
+  "@netBlockSendKillSwitch": {
+    "description": "Send over Epicbox or Link while Kill switch is chosen."
+  },
+  "netBlockNodeOnly": "Off in Node only.",
+  "@netBlockNodeOnly": {
+    "description": "Generic reason an action is unavailable in Node only."
+  },
+  "netBlockKillSwitch": "Off in Kill switch: nothing connects.",
+  "@netBlockKillSwitch": {
+    "description": "Generic reason an action is unavailable in Kill switch."
+  },
+  "netBlockWaitingForTorLong": "Waiting for Tor. Nothing connects until it is ready.",
+  "@netBlockWaitingForTorLong": {
+    "description": "Send or a similar action while Tor only waits for Tor."
+  },
+  "netChangeLink": "Change",
+  "@netChangeLink": {
+    "description": "Link in a blocked-action note that opens Settings › Advanced › Network."
+  },
+  "netMarkRowLabel": "Connection mode: {mode}",
+  "@netMarkRowLabel": {
+    "description": "Line under the connections sheet's title naming the network mode (phone).",
+    "placeholders": {
+      "mode": {
+        "type": "String",
+        "example": "Node only"
+      }
+    }
+  },
+  "torWaitTitle": "Connecting through Tor",
+  "@torWaitTitle": {
+    "description": "Waiting for Tor after the PIN, with Tor only on: heading."
+  },
+  "torWaitLead": "The first connection through Tor can take a minute.",
+  "@torWaitLead": {
+    "description": "Waiting for Tor: line under the heading."
+  },
+  "torWaitBusy": "Building the circuit…",
+  "@torWaitBusy": {
+    "description": "Waiting for Tor: the busy line."
+  },
+  "torWaitBlocked": "If Tor is blocked where you are, the wallet cannot connect until Tor only is turned off.",
+  "@torWaitBlocked": {
+    "description": "Waiting for Tor: text above the Turn Tor only off button."
+  },
+  "torWaitOff": "Turn Tor only off",
+  "@torWaitOff": {
+    "description": "Waiting for Tor: button that sets the network mode back to standard."
+  },
+  "torWaitOffDone": "Tor only is off. Connecting directly.",
+  "@torWaitOffDone": {
+    "description": "Notice after Turn Tor only off on the Tor wait screen."
+  },
+  "statusStateBehind": "Behind",
+  "@statusStateBehind": {
+    "description": "Level 1 network state: the node answers but is behind the network."
+  },
+  "statusOpensDetails": "Shows details",
+  "@statusOpensDetails": {
+    "description": "Screen-reader hint of a level 1 status icon: a tap opens its details sheet."
+  },
+  "statusNotChecked": "Not checked yet",
+  "@statusNotChecked": {
+    "description": "Network sheet: the wallet could not be checked against the node yet."
+  },
+  "statusSwitchedNotice": "Now on {name}. The new address is ready.",
+  "@statusSwitchedNotice": {
+    "description": "Success notice after the Epicbox server switch.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "statusShowNewAddress": "Show new address",
+  "@statusShowNewAddress": {
+    "description": "Button after a server switch: opens Receive with the new address."
+  },
+  "statusPairNotice": "{name} wants to pair with this wallet.",
+  "@statusPairNotice": {
+    "description": "Level 1 notice: someone sent a pairing request.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mailboxNotAnswered": "Not answered yet",
+  "@mailboxNotAnswered": {
+    "description": "Status of a send through a paired contact's mailbox with no answer after 24 hours (row and details)."
+  },
+  "mailboxNotPickedUp": "Not picked up",
+  "@mailboxNotPickedUp": {
+    "description": "Status of a send through a paired contact's mailbox with no answer after 7 days: the relay has dropped it."
+  },
+  "mailboxNeverPickedUp": "{name}’s wallet never picked this up.",
+  "@mailboxNeverPickedUp": {
+    "description": "Line under the status of a mailbox send unanswered for 7 days.",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "torRelayCaption": "With Tor on, the connection to the Epicbox server goes through Tor.",
+  "@torRelayCaption": {
+    "description": "Caption under the Epicbox row in Settings while Tor is off: what Tor does for Epicbox."
+  },
+  "netModesTitle": "Connection modes",
+  "@netModesTitle": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): title of the sheet (phone) or dialog (desktop) that shows the picture."
+  },
+  "netModesAbout": "About connection modes",
+  "@netModesAbout": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): screen-reader name of the ⓘ beside the Connection mode heading."
+  },
+  "netModesGroup": "Connection mode",
+  "@netModesGroup": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): screen-reader name of the row of mode buttons above the picture. The buttons only show a mode; they never change the wallet's mode."
+  },
+  "netModesTag": "[NET]",
+  "@netModesTag": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): short tag before the picture's caption, monospace, shown in capitals."
+  },
+  "netModesTopology": "Topology",
+  "@netModesTopology": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): caption of the picture, shown in capitals."
+  },
+  "netModesDevice": "Device",
+  "@netModesDevice": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): box for this device (phone or computer) in the picture, shown in capitals; keep it short (about 8 letters)."
+  },
+  "netModesDeviceSub": "this wallet",
+  "@netModesDeviceSub": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): small line under Device in the picture; lower case, short."
+  },
+  "netModesTorSub": "built in",
+  "@netModesTorSub": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): small line under Tor in the picture: Tor ships inside the app; lower case, short."
+  },
+  "netModesEpicboxSub": "server",
+  "@netModesEpicboxSub": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): small line under Epicbox in the picture: Epicbox relays payments between wallets; lower case, short."
+  },
+  "netModesNode": "Node",
+  "@netModesNode": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): box for the Epic Cash node in the picture, and a row name of the readout under it, shown in capitals."
+  },
+  "netModesNodeSub": "node in use",
+  "@netModesNodeSub": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): small line under Node in the picture: the node the wallet uses now (the first of the node list); lower case, short."
+  },
+  "netModesNetwork": "Network",
+  "@netModesNetwork": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): box for the Epic Cash network (the node's peers) in the picture, shown in capitals."
+  },
+  "netModesNetworkSub": "peers",
+  "@netModesNetworkSub": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): small line under Network: the other nodes the node talks to; lower case, short."
+  },
+  "netModesPostElsewhere": "Post elsewhere",
+  "@netModesPostElsewhere": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): small badge under Device in Kill switch, shown in capitals: a finished payment is posted from another device that is online. Short (about 14 letters)."
+  },
+  "netModesLeaves": "Leaves the device",
+  "@netModesLeaves": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout row name, shown in capitals: whether anything goes out of this device to the internet."
+  },
+  "netModesDirect": "Direct",
+  "@netModesDirect": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout value, shown in capitals: the wallet connects straight to it, not through Tor."
+  },
+  "netModesViaTor": "Via Tor",
+  "@netModesViaTor": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout value, shown in capitals: the connection goes through Tor."
+  },
+  "netModesOptional": "Optional",
+  "@netModesOptional": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout value of the Tor row, shown in capitals: Tor is the user's choice (the Tor switch)."
+  },
+  "netModesAllTraffic": "All traffic",
+  "@netModesAllTraffic": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout value of the Tor row in Tor only, shown in capitals: every connection goes through Tor."
+  },
+  "netModesOff": "Off",
+  "@netModesOff": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout value, shown in capitals: not connected in this mode."
+  },
+  "netModesYes": "Yes",
+  "@netModesYes": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout value of Leaves the device, shown in capitals."
+  },
+  "netModesNo": "No",
+  "@netModesNo": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): readout value of Leaves the device, shown in capitals."
+  },
+  "netModesDescStandard": "Connects directly to the node, mailboxes, Epicbox and the services you use. With Tor on, payments go through Tor.",
+  "@netModesDescStandard": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): the Normal mode in one or two sentences (builds with Tor)."
+  },
+  "netModesDescNodeOnly": "Only the node in use connects, over Tor while Tor is on. Mailboxes, Epicbox, Link, linked devices, price and update checks are off.",
+  "@netModesDescNodeOnly": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): the Node only mode in one or two sentences."
+  },
+  "netModesDescNodeOnlyNoTor": "Only the node in use connects. Mailboxes, Epicbox, Link, linked devices, price and update checks are off.",
+  "@netModesDescNodeOnlyNoTor": {
+    "description": "The network-modes picture and the ⓘ of Connection mode in the build without Tor: the Node only mode (no Tor)."
+  },
+  "netModesDescKillSwitch": "Nothing connects, not even the node. Payments are made and finished offline, then posted from a device that is online.",
+  "@netModesDescKillSwitch": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): the Kill switch mode in one or two sentences."
+  },
+  "netModesLiveLinks": "{count, plural, one{1 live link} other{{count} live links}}",
+  "@netModesLiveLinks": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): right end of the caption, shown in capitals: how many connections are up in the mode shown.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "netModesDiagramLabel": "Network topology, {mode} mode: {description}",
+  "@netModesDiagramLabel": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): what a screen reader says for the picture. {mode} is the mode's name (Normal, Tor only, …), {description} its sentence.",
+    "placeholders": {
+      "mode": {
+        "type": "String"
+      },
+      "description": {
+        "type": "String"
+      }
+    }
+  },
+  "netModesModeTag": "[Mode]",
+  "@netModesModeTag": {
+    "description": "The network-modes picture (Help › Network modes, and the ⓘ of Settings › Network & privacy › Connection mode): short tag before the mode name in the readout, monospace, shown in capitals."
+  }
+}

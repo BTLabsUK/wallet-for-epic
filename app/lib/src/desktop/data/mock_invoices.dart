@@ -242,7 +242,7 @@ class InvoiceProto {
     final i = toPay.firstWhere((x) => x.slateId == slateId, orElse: () => throw const InvoiceError(InvoiceProblem.invalid, 'No such invoice'));
     if (password == 'wrong') throw const InvoiceError(InvoiceProblem.wrongPassword, 'Wrong password');
     if (i.state != PayState.waiting) throw const InvoiceError(InvoiceProblem.alreadyAnswered, 'This invoice was already answered.');
-    if (!i.expiresAt.isAfter(now)) throw const InvoiceError(InvoiceProblem.expired, 'This invoice has expired. Nothing was paid.');
+    if (!i.expiresAt.isAfter(now)) throw const InvoiceError(InvoiceProblem.expired, 'This invoice has expired.');
     if (amount != i.amount) throw const InvoiceError(InvoiceProblem.amountMismatch, 'The amount does not match the invoice.');
     if (net == ProtoNet.nodeDown) throw const InvoiceError(InvoiceProblem.nodeDown, 'The node is not answering. Nothing was paid.');
     final paid = i.copyWith(state: net == ProtoNet.relayDown ? PayState.notDelivered : PayState.delivered, txId: _w._nextId++, answeredAt: now);
@@ -486,6 +486,8 @@ class InvoiceProto {
           flow: TxFlow.invoice,
           // In no block: the payment page offers Cancel, as LepicDeskWallet's does.
           cancellable: i.state.cancellable,
+          recoverable: i.state == PayState.notDelivered || i.state == PayState.stalled,
+          recovery: i.state == PayState.recovering ? const TxRecovery(state: RecoveryState.posted, needed: 10) : null,
         ),
       );
     }

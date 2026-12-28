@@ -119,16 +119,6 @@
   "@deskActReceiveFile": {
     "description": "Ghost button in the empty state of Activity: opens the page to import a payment file."
   },
-  "deskTxStatusWaitingFor": "Waiting for {name} to sign",
-  "@deskTxStatusWaitingFor": {
-    "description": "Activity row and detail status of a payment through a paired contact's mailbox, waiting for the contact to sign.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Anna"
-      }
-    }
-  },
   "deskActNoneUnderFilter": "Nothing under this filter",
   "@deskActNoneUnderFilter": {
     "description": "Activity: title of the empty state when the chosen filter (Sent, Pending…) has no payment and nothing was typed in the search."

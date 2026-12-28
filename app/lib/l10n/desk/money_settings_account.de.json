@@ -1,0 +1,8 @@
+{
+  "deskSetAcctRememberedHint": "Öffnet beim Start ohne Passwort, 30 Tage lang ab der Einrichtung. Beim Senden wird das Passwort weiterhin abgefragt. {who}",
+  "deskSetAcctDeleteHint": "Löscht ihre Schlüssel und ihre Datenbank.",
+  "deskSetAcctPayPassword": "Passwort bei Zahlungen abfragen",
+  "deskSetAcctPayPasswordHint": "Vor jedem Senden und jeder Zahlung. Nur diese Wallet.",
+  "deskSetAcctPayOffTitle": "Ohne Passwort bezahlen?",
+  "deskSetAcctPayOffBody": "Wer bei entsperrter Wallet an diesem Computer sitzt, kann EPIC senden. Zum Entsperren wird weiterhin das Passwort abgefragt."
+}

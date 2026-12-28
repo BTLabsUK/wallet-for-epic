@@ -11,7 +11,6 @@
   "deskSetRecvMethodAutostart": "{method}: mit der Wallet starten",
   "deskSetRecvEpicboxText": "Der Epicbox-Server hält Zahlungen, bis die Wallet geöffnet wird.",
   "deskSetRecvEpicboxServer": "Alter Epicbox-Server",
-  "deskSetRecvEpicboxServerHint": "Der verwendete Server ist Teil Ihrer alten Epicbox-Adresse. Nur Sie ändern ihn.",
   "deskSetRecvEpicboxOwnHint": "Diese Wallet hat einen eigenen Epicbox-Server aus der älteren App. Eine Änderung hier gilt nur für diese Wallet.",
   "deskSetRecvSwitchingServer": "Epicbox-Server wird gewechselt…",
   "deskSetRecvListNote": "Status von {site}.",
@@ -38,7 +37,6 @@
   "deskSetHttpTurnOnTor": "Tor einschalten",
   "deskSetHttpExposed": "Nur die Empfangs-API ist erreichbar. Einfaches HTTP ist nicht verschlüsselt.",
   "deskSetHttpBackLocal": "Zurück zu „Nur lokal“",
-  "deskSetRecvEpboxOffSent": "Gesendet {time} · wartet auf die Antwort",
   "deskSetRecvEpboxOffNote": "An die alte Epicbox-Adresse gesendete Zahlungen warten auf dem Server, bis Epicbox an ist.",
   "deskSetRecvEpboxKeepOn": "Anlassen"
 }

@@ -1,0 +1,14 @@
+{
+  "deskSetAdvRecheckHint": "Lets Recheck balance also cancel unconfirmed payments.",
+  "@deskSetAdvRecheckHint": {
+    "description": "Hover card of the Recheck from a height switch on the Advanced page."
+  },
+  "deskNetOfflineNoPeers": "The node has no connection yet. The payment waits.",
+  "@deskNetOfflineNoPeers": {
+    "description": "Notice on Send in the Offline mode when the local node in use has no peers."
+  },
+  "deskSetAdvConfirmationsLowNote": "Fewer confirmations are faster but less safe.",
+  "@deskSetAdvConfirmationsLowNote": {
+    "description": "Quiet note under the Confirmations row while the count is below the default. Factual, no alarm."
+  }
+}

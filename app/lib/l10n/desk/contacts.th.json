@@ -45,7 +45,6 @@
   "deskConSaveFailed": "ไม่ได้บันทึกผู้ติดต่อ",
   "deskConSave": "บันทึกผู้ติดต่อ",
   "deskConDeleteTitle": "ลบ {name} ไหม?",
-  "deskConDeleteBody": "ลบผู้ติดต่อ การชำระเงินที่ผ่านมายังอยู่ในประวัติ ย้อนกลับไม่ได้",
   "deskConKeep": "เก็บผู้ติดต่อไว้",
   "deskConDeleteAction": "ลบผู้ติดต่อ",
   "deskConPickForPairing": "การจับคู่จะเพิ่มไปยังผู้ติดต่อที่คุณเลือก",

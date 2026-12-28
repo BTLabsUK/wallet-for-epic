@@ -1,0 +1,23 @@
+{
+  "deskSetBackupExportHint": "Zahlungsverlauf, Kontakte, Rechnungen und Einstellungen, in einer Datei, die nur eine Wallet mit dieser Wiederherstellungsphrase öffnet.",
+  "deskSetBackupImportHint": "Bringt Zahlungsverlauf, Kontakte, Rechnungen und Einstellungen aus einer Wallet-Datendatei zurück. Nichts wird entfernt.",
+  "deskSetBackupCsvHint": "Eine einfache Tabelle für Tabellenkalkulationen. Nicht verschlüsselt, nicht importierbar.",
+  "deskSetBackupInFileSub": "Wer was gezahlt hat, Gebühren, Notizen und Bezeichnungen; Rechnungen; Einstellungen",
+  "deskSetBackupNotInValue": "Wiederherstellungsphrase, Schlüssel, Passwort",
+  "deskSetBackupOpensWithValue": "Diese Wallet oder eine aus derselben Phrase wiederhergestellte",
+  "deskSetBackupExportDesc": "Eine Datei mit Zahlungsverlauf, Kontakten, Rechnungen und Einstellungen dieser Wallet.",
+  "deskSetBackupBringsBackValue": "Zahlungsdetails und Notizen, ältere Zahlungen, die der Liste fehlen, Kontakte, Rechnungen und Einstellungen",
+  "deskSetBackupNeedsValue": "Eine Datei dieser Wallet (dieselbe Wiederherstellungsphrase). Stellen Sie die Wallet zuerst aus ihrer Phrase wieder her.",
+  "deskSetBackupImportDesc": "Bringt Zahlungsverlauf, Kontakte, Rechnungen und Einstellungen dieser Wallet zurück; vorhandene Einträge bleiben.",
+  "deskSetBackupNotEncrypted": "Nicht verschlüsselt.",
+  "deskSetBackupNotEncryptedBody": "Jeder mit der Datei kann Beträge, Datumsangaben, Adressen und Notizen lesen.",
+  "deskSetBackupReminderNever": "{count, plural, one{1 Zahlung ist in den exportierten Wallet-Daten nicht enthalten.} other{{count} Zahlungen sind in den exportierten Wallet-Daten nicht enthalten.}}",
+  "deskSetBackupReminderChanged": "{count, plural, one{1 Zahlung ist seit dem letzten Export der Wallet-Daten neu oder geändert.} other{{count} Zahlungen sind seit dem letzten Export der Wallet-Daten neu oder geändert.}}",
+  "deskSetBackupReminderBody": "Eine Wallet-Datendatei bewahrt Zahlungsdetails; die Wiederherstellungsphrase stellt das Guthaben wieder her.",
+  "deskSetBackupLastExportSince": "Letzter Export {when} · {count, plural, one{seitdem 1 Zahlung} other{seitdem {count} Zahlungen}}.",
+  "deskSetBackupInFileCounts": "{payments, plural, one{1 Zahlung} other{{payments} Zahlungen}}, {contacts, plural, one{1 Kontakt} other{{contacts} Kontakte}}",
+  "deskSetBackupInFile": "In der Datei",
+  "deskSetBackupNotIn": "Nicht enthalten",
+  "deskSetBackupOpensWith": "Öffnen mit",
+  "deskSetBackupFileNote": "Die Datei enthält alles bis jetzt."
+}

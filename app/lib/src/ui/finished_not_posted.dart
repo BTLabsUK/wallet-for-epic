@@ -6,6 +6,8 @@
 /// a failure. The same buttons sit in the payment's details.
 library;
 
+import 'dart:async' show unawaited;
+
 import 'status.dart' show ResultTile;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -50,9 +52,12 @@ const Key finishedTitleKey = ValueKey('finished-title');
 /// Save file and Show QR for the finished payment [tx], under the auto-lock hold since they
 /// open another app. A core that can't write the text yet says so in a line under the buttons.
 class FinishedPaymentButtons extends ConsumerStatefulWidget {
-  const FinishedPaymentButtons({super.key, required this.tx, this.primarySave = true});
+  const FinishedPaymentButtons({super.key, required this.tx, required this.amount, this.primarySave = true});
 
   final TxEntry tx;
+
+  /// As [NotPostedNotice.amount].
+  final BigInt amount;
 
   /// Whether Save file is the filled button.
   final bool primarySave;
@@ -71,7 +76,11 @@ class _FinishedPaymentButtonsState extends ConsumerState<FinishedPaymentButtons>
     final id = widget.tx.id;
     if (session == null || id == null) return null;
     try {
-      return await session.finishedPaymentText(txId: id);
+      final home = ref.read(homeProvider.notifier);
+      final text = await session.finishedPaymentText(txId: id);
+      // Given out, only Recover coins ends it: the row is read again for its Cancel.
+      unawaited(home.relist());
+      return text;
     } on WalletError catch (e) {
       logWarn('finished', 'finished payment text failed: ${e.kind.name}');
       if (mounted) setState(() => _error = e.kind == WalletErrorKind.unsupported ? l.finishedUnavailable : l.finishedFailed);
@@ -113,7 +122,7 @@ class _FinishedPaymentButtonsState extends ConsumerState<FinishedPaymentButtons>
     try {
       final text = await _text();
       if (text == null || !mounted) return;
-      await showFinishedQr(context, json: text, amount: txAmount(tx).amount, slateId: tx.slateId);
+      await showFinishedQr(context, json: text, amount: widget.amount, slateId: tx.slateId);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -167,9 +176,12 @@ class _FinishedPaymentButtonsState extends ConsumerState<FinishedPaymentButtons>
 /// The result screen after finalizing under Kill switch: "Finished, not posted", what to do
 /// with it and the two buttons.
 class FinishedNotPosted extends StatelessWidget {
-  const FinishedNotPosted({super.key, required this.tx});
+  const FinishedNotPosted({super.key, required this.tx, required this.amount});
 
   final TxEntry tx;
+
+  /// As [NotPostedNotice.amount].
+  final BigInt amount;
 
   @override
   Widget build(BuildContext context) {
@@ -189,7 +201,7 @@ class FinishedNotPosted extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Text(l.finalizeNotPostedBody(epicExact(l, txAmount(tx).amount)), style: theme.textTheme.bodyLarge),
+        Text(l.finalizeNotPostedBody(epicExact(l, amount)), style: theme.textTheme.bodyLarge),
         Align(
           alignment: Alignment.centerLeft,
           child: InlineTextButton(
@@ -199,7 +211,7 @@ class FinishedNotPosted extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        FinishedPaymentButtons(tx: tx),
+        FinishedPaymentButtons(tx: tx, amount: amount),
       ],
     );
   }

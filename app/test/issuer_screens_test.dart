@@ -6,6 +6,7 @@
 import 'dart:async';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
+import 'package:epic_wallet/src/notice_digest.dart';
 import 'package:epic_wallet/src/payment_prefs.dart';
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
@@ -19,6 +20,7 @@ import 'package:epic_wallet/src/ui/receive_code.dart' show requestQrCardKey;
 import 'package:epic_wallet/src/ui/invoices_screen.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart';
 import 'package:epic_wallet/src/ui/kit/kit_keypad.dart';
+import 'package:epic_wallet/src/ui/kit/kit_steps.dart';
 import 'package:epic_wallet/src/ui/receive_arriving.dart' show ReceiveArrivalSheet;
 import 'package:epic_wallet/src/ui/receive_screen.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
@@ -73,8 +75,38 @@ class _NoPrice implements PriceSource {
 class _SlowListSession extends FakeWalletSession {
   _SlowListSession({required super.summary});
 
+  /// A node that does not answer yet: the refresh waits for it.
+  Completer<void>? nodeGate;
+
+  /// Thrown by [transactions] when set.
+  WalletError? readError;
+
+  /// Called with each request once it is kept, before it is given back.
+  void Function(IssuedInvoice request)? onIssued;
+
+  @override
+  Future<IssuedInvoice> issueToContact({required BigInt amount, required String address, String? message}) async {
+    final request = await super.issueToContact(amount: amount, address: address, message: message);
+    onIssued?.call(request);
+    return (await super.issuedInvoices()).singleWhere((i) => i.slateId == request.slateId);
+  }
+
+  /// Number of [issuedInvoices] calls.
+  int listReads = 0;
+
+  @override
+  Stream<RefreshProgress> refresh({required BigInt minimumConfirmations}) async* {
+    if (nodeGate case final gate?) await gate.future;
+    yield* super.refresh(minimumConfirmations: minimumConfirmations);
+  }
+
+  @override
+  Future<List<TxEntry>> transactions({required bool refresh}) async =>
+      readError == null ? super.transactions(refresh: refresh) : throw readError!;
+
   @override
   Future<List<IssuedInvoice>> issuedInvoices() async {
+    listReads++;
     final list = await super.issuedInvoices();
     if (list.any((i) => i.state == IssuedInvoiceState.withdrawn)) {
       await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -94,7 +126,7 @@ class _Harness {
   }
 
   DateTime now = DateTime(2026, 10, 5, 12);
-  final FakeWalletSession session = _SlowListSession(summary: _summary);
+  final _SlowListSession session = _SlowListSession(summary: _summary);
   final store = MemorySecretStore();
   final files = FakeSlateFiles();
   late final service = FakeWalletService(session: session);
@@ -124,6 +156,23 @@ class _Harness {
   /// One request to the payer, as the form sends it.
   Future<IssuedInvoice> issue({num amount = 2.5, String? message}) => session
       .issueToContact(amount: epic(amount), address: _payer, message: message);
+
+  /// [request]'s transaction with its delivery at [delivery], as LEPIC keeps it.
+  void deliver(IssuedInvoice request, TxDelivery delivery) {
+    final txs = session.transactionsValue;
+    final i = txs.indexWhere((t) => t.slateId == request.slateId);
+    txs[i] = fakeTx(
+      id: txs[i].id,
+      slateId: request.slateId,
+      status: TxStatus.awaitingConfirmation,
+      createdAtUnix: txs[i].createdAtUnix,
+      amountCredited: txs[i].amountCredited,
+      counterparty: txs[i].counterparty,
+      cancellable: true,
+      flow: TxFlow.invoice,
+      delivery: delivery,
+    );
+  }
 
   Future<void> pump(
     WidgetTester tester,
@@ -372,6 +421,16 @@ void main() {
       expect(h.session.invoicePayments, 0);
     });
 
+    testWidgets("one the contact's mailbox has not taken is not said to be sent", (tester) async {
+      final h = _Harness()..pairPayer();
+      h.session.onIssued = (r) => h.deliver(r, TxDelivery.waiting);
+      await h.pump(tester, const InvoiceRequestScreen(), tall: true);
+      await h.request(tester);
+      expect(h.session.issuedRequests, hasLength(1));
+      expect(_notice(tester), _l.deskInvIssuerNotSentText('Alice'));
+      expect(_noticeLevel(tester), NoticeLevel.info);
+    });
+
     testWidgets('names the payer and the amount on the Ask button once it is complete', (
       tester,
     ) async {
@@ -428,7 +487,7 @@ void main() {
       expect(find.text(_l.invoicesSentEmpty), findsNothing);
       expect(find.text(shortAddress(_payer)), findsNWidgets(5));
       for (final (amount, state) in [
-        (1, '${_l.invoicesWaitingPayment}\u00a0· ${_l.invoiceTimeLeftHours(24, 0)}'),
+        (1, '${_l.txStatusWaitingPayer}\u00a0· ${_l.invoiceTimeLeftHours(24, 0)}'),
         (2, _l.issuedPaid),
         (3, _l.issuedDeclined),
         (4, _l.issuedWithdrawn),
@@ -447,6 +506,137 @@ void main() {
       // Only the waiting one can be withdrawn.
       expect(find.text(_l.issuedWithdraw), findsOneWidget);
       expect(waiting.withdrawable, isTrue);
+    });
+
+    for (final (delivery, word) in [
+      (TxDelivery.waiting, _l.txDeliveryWaiting),
+      (TxDelivery.uncertain, _l.deskTxSendUnconfirmed),
+      (TxDelivery.failed, _l.txStatusNotDelivered),
+    ]) {
+      testWidgets('a request the mailbox has not taken does not wait for the payer (${delivery.name})', (tester) async {
+        final h = _Harness();
+        final request = await h.issue();
+        h.deliver(request, delivery);
+        await h.pump(tester, const InvoicesScreen(), tall: true);
+        expect(find.textContaining(word, findRichText: true), findsOneWidget);
+        expect(find.textContaining(_l.txStatusWaitingPayer, findRichText: true), findsNothing);
+      });
+    }
+
+    testWidgets('a paid request brought back by a backup, not found on the chain, does not say Paid', (tester) async {
+      final h = _Harness();
+      h.session.transactionsValue = [
+        fakeTx(slateId: 'old', source: TxSource.imported, status: TxStatus.confirmed, blockHeight: BigInt.from(100), amountCredited: epic(2), counterparty: _payer, flow: TxFlow.invoice),
+      ];
+      await h.pump(tester, const InvoicesScreen(), tall: true);
+      expect(_rich(_l.issuedPaid), findsNothing);
+      expect(_rich(_l.stateUnchecked), findsOneWidget);
+    });
+
+    for (final posting in [false, true]) {
+      testWidgets('a paid request whose payment is not on the network does not say Paid (posting: $posting)', (tester) async {
+        final h = _Harness();
+        final request = await h.issue();
+        await h.session.payIssued(request.slateId, posted: posting, posting: posting);
+        await h.pump(tester, const InvoicesScreen(), tall: true);
+        expect(_rich(posting ? _l.postFinishedPosting : _l.txStatusNotPosted), findsOneWidget);
+        expect(_rich(_l.issuedPaid), findsNothing);
+      });
+    }
+
+    for (final posting in [false, true]) {
+      testWidgets('an open list never says Paid before the payment is posted (posting: $posting)', (tester) async {
+        final h = _Harness();
+        final request = await h.issue();
+        await h.pump(tester, const HomeScreen());
+        unawaited(
+          tester.state<NavigatorState>(find.byType(Navigator).first).push(MaterialPageRoute<void>(builder: (_) => const InvoicesScreen())),
+        );
+        await tester.pumpAndSettle();
+        final unposted = posting ? _l.postFinishedPosting : _l.txStatusNotPosted;
+        Finder row(String text) => find.descendant(of: find.byType(InvoicesScreen), matching: _rich(text), skipOffstage: false);
+        final gate = h.session.nodeGate = Completer<void>();
+        await h.session.payIssued(request.slateId, posted: false, posting: posting);
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(row(_l.issuedPaid), findsNothing, reason: 'the node has not answered, step $i');
+        }
+        expect(row(unposted), findsOneWidget);
+        // Read once for each new list home shows, and not while home only loads.
+        final reads = h.session.listReads;
+        var shown = 0;
+        h.container(tester).listen(homeProvider.select((home) => home.value?.transactions), (_, _) => shown++);
+        await tester.pump(const Duration(seconds: 3));
+        expect(shown, 0);
+        expect(h.session.listReads, reads);
+
+        gate.complete();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        expect(row(_l.issuedPaid), findsNothing);
+        expect(row(unposted), findsOneWidget);
+        expect(shown, isPositive);
+        expect(h.session.listReads, reads + shown);
+
+        // The payment is posted, and home reads its list again.
+        final txs = h.session.transactionsValue;
+        final i = txs.indexWhere((t) => t.slateId == request.slateId);
+        txs[i] = fakeTx(
+          id: txs[i].id,
+          slateId: request.slateId,
+          kind: TxKind.received,
+          status: TxStatus.awaitingConfirmation,
+          createdAtUnix: txs[i].createdAtUnix,
+          amountCredited: txs[i].amountCredited,
+          counterparty: txs[i].counterparty,
+          flow: TxFlow.invoice,
+        );
+        await h.container(tester).read(homeProvider.notifier).relist();
+        await tester.pump(const Duration(seconds: 1));
+        expect(row(unposted), findsNothing);
+        expect(row(_l.issuedPaid), findsOneWidget);
+        expect(h.session.listReads, reads + shown);
+      });
+    }
+
+    testWidgets('a paid request whose payment ended says Cancelled, and Paid once it is mined', (tester) async {
+      final h = _Harness();
+      final request = await h.issue();
+      await h.pump(tester, const HomeScreen());
+      unawaited(
+        tester.state<NavigatorState>(find.byType(Navigator).first).push(MaterialPageRoute<void>(builder: (_) => const InvoicesScreen())),
+      );
+      await tester.pumpAndSettle();
+      Finder row(String text) => find.descendant(of: find.byType(InvoicesScreen), matching: _rich(text), skipOffstage: false);
+      await h.session.payIssued(request.slateId, posted: false);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(row(_l.txStatusNotPosted), findsOneWidget);
+
+      Future<void> become(TxKind kind, TxStatus status) async {
+        final txs = h.session.transactionsValue;
+        final i = txs.indexWhere((t) => t.slateId == request.slateId);
+        txs[i] = fakeTx(
+          id: txs[i].id,
+          slateId: request.slateId,
+          kind: kind,
+          status: status,
+          createdAtUnix: txs[i].createdAtUnix,
+          amountCredited: txs[i].amountCredited,
+          counterparty: txs[i].counterparty,
+          flow: TxFlow.invoice,
+        );
+        await h.container(tester).read(homeProvider.notifier).relist();
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      await become(TxKind.receivedCancelled, TxStatus.cancelled);
+      expect(row(_l.issuedPaid), findsNothing);
+      expect(row(_l.txStatusCancelled), findsOneWidget);
+
+      await become(TxKind.received, TxStatus.confirmed);
+      expect(row(_l.txStatusCancelled), findsNothing);
+      expect(row(_l.issuedPaid), findsOneWidget);
     });
 
     testWidgets('counts the time left down', (tester) async {
@@ -687,6 +877,41 @@ void main() {
       }
     });
 
+    testWidgets('a request the mailbox has not taken says so in its details', (tester) async {
+      final h = _Harness();
+      final request = await h.issue();
+      h.deliver(request, TxDelivery.waiting);
+      await details(tester, h, request);
+      expect(find.textContaining(_l.txDeliveryWaiting), findsWidgets);
+      expect(find.textContaining(_l.issuedDetailsWaiting), findsNothing);
+    });
+
+    testWidgets('a request the mailbox has not taken has no done step and does not wait for the payer', (tester) async {
+      final h = _Harness();
+      final request = await h.issue();
+      h.deliver(request, TxDelivery.waiting);
+      await details(tester, h, request);
+      final steps = tester.widget<KitSteps>(find.byType(KitSteps)).steps;
+      expect(steps.first.state, KitStepState.now);
+      expect(steps.first.title, _l.txDeliveryWaiting);
+      await h.pump(tester, Scaffold(body: TxTile(tx: h.session.transactionsValue.single)));
+      expect(find.textContaining(_l.txDeliveryWaiting), findsOneWidget);
+      expect(find.textContaining(_l.txStatusWaitingPayer), findsNothing);
+    });
+
+    testWidgets('a paid request brought back by a backup is not received in its details or its row', (tester) async {
+      final h = _Harness();
+      final tx = fakeTx(slateId: 'old', source: TxSource.imported, status: TxStatus.confirmed, blockHeight: BigInt.from(100), amountCredited: epic(2), counterparty: _payer, flow: TxFlow.invoice);
+      h.session.transactionsValue = [tx];
+      await h.pump(tester, const TxDetailsScreen(txKey: 's:old'), tall: true);
+      expect(find.text(_l.txStatusReceived), findsNothing);
+      expect(find.text(_l.deskTxNowBackup), findsOneWidget);
+      await h.pump(tester, Scaffold(body: TxTile(tx: tx)));
+      expect(find.textContaining(_l.txStatusReceived), findsNothing);
+      expect(find.textContaining(_l.txStatusFromBackup), findsWidgets);
+      expect(tester.getSemantics(find.byKey(ValueKey('tx-${tx.key}'))).label, startsWith(_l.txSpokenReceivingFrom(epicText(_l, epic(2)), shortAddress(_payer, ownServer: 'epicbox.epiccash.com'))));
+    });
+
     testWidgets('a paid request steps on to confirming', (tester) async {
       final h = _Harness();
       final request = await h.issue();
@@ -801,6 +1026,95 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text(_l.phoneProgNetwork), findsOneWidget);
+    });
+
+    testWidgets('paid but not on the network says so and leads to Post again', (tester) async {
+      final (h, request) = await onHome(tester);
+      await h.session.payIssued(request.slateId, posted: false);
+      await tester.pumpAndSettle();
+      if (find.byType(ReceiveArrivalSheet).evaluate().isNotEmpty) {
+        await tester.tap(find.text(_l.commonClose));
+        await tester.pumpAndSettle();
+      }
+      expect(_notice(tester), _l.issuerNoticeNotPosted);
+      await tester.tap(find.descendant(of: find.byKey(noticeKey), matching: find.text(_l.homeNoticeView)));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.txDetailsBroadcastAgain), findsOneWidget);
+    });
+
+    testWidgets('invoices paid in one run: the one not on the network is not counted as paid', (tester) async {
+      final (h, first) = await onHome(tester);
+      final second = await h.issue(amount: 1);
+      final third = await h.issue(amount: 3);
+      final digests = <NoticeDigest>[];
+      final sub = h.session.checks.notices.digests.listen(digests.add);
+      addTearDown(sub.cancel);
+      await h.session.checks.notices.during(() async {
+        await h.session.payIssued(first.slateId);
+        await h.session.payIssued(second.slateId);
+        await h.session.payIssued(third.slateId, posted: false);
+      });
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(digests.single.counts[HeldKind.paid], 2);
+      expect(_notice(tester), _l.issuerNoticeNotPosted);
+    });
+
+    testWidgets('invoices paid in one run: one whose payment was cancelled is not counted as paid', (tester) async {
+      final (h, first) = await onHome(tester);
+      final second = await h.issue(amount: 1);
+      final third = await h.issue(amount: 3);
+      final digests = <NoticeDigest>[];
+      final sub = h.session.checks.notices.digests.listen(digests.add);
+      addTearDown(sub.cancel);
+      await h.session.checks.notices.during(() async {
+        await h.session.payIssued(first.slateId);
+        await h.session.payIssued(second.slateId);
+        await h.session.payIssued(third.slateId, posted: false);
+        final txs = h.session.transactionsValue;
+        final at = txs.indexWhere((t) => t.slateId == third.slateId);
+        txs[at] = fakeTx(id: txs[at].id, slateId: third.slateId, status: TxStatus.cancelled, amountCredited: epic(3), flow: TxFlow.invoice);
+      });
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(digests.single.counts[HeldKind.paid], 2);
+      expect(h.container(tester).read(noticeProvider).all.map((n) => n.text), isNot(contains(_l.issuerNoticeNotPosted)));
+    });
+
+    testWidgets('two invoices not on the network in one run are two notices', (tester) async {
+      final (h, first) = await onHome(tester);
+      final second = await h.issue(amount: 1);
+      await h.session.checks.notices.during(() async {
+        await h.session.payIssued(first.slateId, posted: false);
+        await h.session.payIssued(second.slateId, posted: false);
+      });
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(h.container(tester).read(noticeProvider).all.where((n) => !n.passing && n.text == _l.issuerNoticeNotPosted), hasLength(2));
+    });
+
+    // The core says "paid" of a payment it finished and has not posted, as while the node syncs.
+    testWidgets('paid and not known to be posted yet does not say paid', (tester) async {
+      final (h, request) = await onHome(tester);
+      await h.session.payIssued(request.slateId, posting: true);
+      await tester.pumpAndSettle();
+      if (find.byType(ReceiveArrivalSheet).evaluate().isNotEmpty) {
+        await tester.tap(find.text(_l.commonClose));
+        await tester.pumpAndSettle();
+      }
+      expect(_notice(tester), _l.issuerNoticeNotPosted);
+    });
+
+    testWidgets('paid with a payment that cannot be read does not say paid', (tester) async {
+      final (h, request) = await onHome(tester);
+      h.session.readError = const WalletError(kind: WalletErrorKind.walletBusy, message: 'not read');
+      await h.session.payIssued(request.slateId);
+      await tester.pumpAndSettle();
+      if (find.byType(ReceiveArrivalSheet).evaluate().isNotEmpty) {
+        await tester.tap(find.text(_l.commonClose));
+        await tester.pumpAndSettle();
+      }
+      expect(_notice(tester), _l.issuerNoticeNotPosted);
     });
 
     testWidgets('declined is a warning', (tester) async {

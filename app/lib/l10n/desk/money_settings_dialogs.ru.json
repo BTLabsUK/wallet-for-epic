@@ -1,0 +1,16 @@
+{
+  "deskSetDlgPwDescPlain": "Теперь кошелёк открывается новым паролем, и этот компьютер его больше не запоминает.",
+  "deskSetDlgRemoveDeleteHint": "Удаляет его ключи и базу данных из {folder}. Восстановить его можно только по фразе восстановления.",
+  "deskSetDlgRemoveUnlockHintSecurity": "Чтобы удалить и его файлы, разблокируйте этот кошелёк и выберите «Удалить кошелёк» в разделе «Настройки › Кошелёк».",
+  "deskSetDlgRemoveIrreversibleBody": "Восстановить кошелёк можно только по фразе восстановления.",
+  "deskSetDlgRemoveTypeName": "Введите {name} для подтверждения.",
+  "deskSetDlgPhraseWritten": "Фраза восстановления записана",
+  "deskSetDlgDeleteTitle": "Удалить этот кошелёк?",
+  "deskSetDlgDeleteDesc": "Удаляет кошелёк с этого компьютера. Восстановить его можно только по фразе восстановления.",
+  "deskSetDlgDeleteWallet": "Удалить кошелёк",
+  "deskSetDlgRemoveIrreversible": "Это нельзя отменить",
+  "deskSetDlgRemoveToastList": "Кошелёк {name} убран из списка",
+  "deskSetDlgRemoveToastDeleted": "Кошелёк {name} удалён",
+  "deskSetDlgRemoveFilesKept": "Файлы сохранены.",
+  "deskSetDlgRemoveFromListHint": "Файлы останутся в {folder}; «Добавить кошелёк» вернёт его."
+}

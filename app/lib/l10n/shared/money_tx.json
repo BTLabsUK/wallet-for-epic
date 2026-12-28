@@ -1,0 +1,1078 @@
+{
+  "txMiningReward": "Mining reward",
+  "@txMiningReward": {
+    "description": "A payment created by mining a block (coinbase)."
+  },
+  "txRestoredFunds": "Restored",
+  "@txRestoredFunds": {
+    "description": "Funds the wallet found by scanning the chain after a restore, with no record of who sent them."
+  },
+  "txEditFromHint": "Address",
+  "@txEditFromHint": {
+    "description": "Placeholder of the From field: an address the user typed or picked from contacts."
+  },
+  "txEditFromHelper": "Not verified. For the records only.",
+  "@txEditFromHelper": {
+    "description": "Helper under the From field. Short."
+  },
+  "txOutgoingPayment": "Outgoing payment",
+  "txIncomingPayment": "Incoming payment",
+  "txStatusWaitingRecipient": "Waiting for recipient",
+  "@txStatusWaitingRecipient": {
+    "description": "Status chip: the payment was sent, the recipient has not answered yet. Keep it short."
+  },
+  "txStatusWaitingSender": "Waiting for sender",
+  "@txStatusWaitingSender": {
+    "description": "Status chip: we answered a payment, the sender has not finished it yet. Keep it short."
+  },
+  "txStatusSenderPosted": "Sender says posted",
+  "@txStatusSenderPosted": {
+    "description": "Status of an incoming Epicbox payment whose sender reports that it posted the transaction to the network. The sender's word only: never say received or paid, the blockchain has not confirmed it. Keep it short."
+  },
+  "txStatusRequesterPosted": "Requester says posted",
+  "@txStatusRequesterPosted": {
+    "description": "Status of an invoice payment this wallet made whose requester reports that it posted the transaction. The requester's word only: never say paid or posted as a fact, the wallet has not seen it on the network. Keep it short, like 'Sender says posted'."
+  },
+  "txStatusCompleted": "Completed",
+  "@txStatusCompleted": {
+    "description": "Status chip of a finished payment."
+  },
+  "txStatusCancelled": "Cancelled",
+  "@txStatusCancelled": {
+    "description": "Status chip of a cancelled payment."
+  },
+  "txStatusFromBackup": "Imported",
+  "@txStatusFromBackup": {
+    "description": "Status chip of a pending payment imported from a history backup, which this wallet cannot follow up."
+  },
+  "txIconCancelled": "Cancelled",
+  "@txIconCancelled": {
+    "description": "Screen-reader label of a cancelled payment's icon."
+  },
+  "txIconIncoming": "Incoming",
+  "@txIconIncoming": {
+    "description": "Screen-reader label of an incoming payment's icon."
+  },
+  "txIconOutgoing": "Outgoing",
+  "@txIconOutgoing": {
+    "description": "Screen-reader label of an outgoing payment's icon."
+  },
+  "txSpokenHiddenAmount": "a hidden amount",
+  "@txSpokenHiddenAmount": {
+    "description": "Read by the screen reader in place of the amount when balances are hidden; goes into the {amount} of the txSpoken messages."
+  },
+  "txSpokenMiningReward": "Mining reward of {amount}",
+  "@txSpokenMiningReward": {
+    "description": "Screen-reader text of a payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenRestoredFunds": "Restored: {amount}",
+  "@txSpokenRestoredFunds": {
+    "description": "Screen-reader text of a payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenCancelledSend": "Cancelled send of {amount}",
+  "@txSpokenCancelledSend": {
+    "description": "Screen-reader text of a payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenCancelledSendTo": "Cancelled send of {amount} to {who}",
+  "@txSpokenCancelledSendTo": {
+    "description": "Screen-reader text of a payment row. who is a contact name or a short address.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "txSpokenCancelledReceive": "Cancelled receive of {amount}",
+  "@txSpokenCancelledReceive": {
+    "description": "Screen-reader text of a payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenCancelledReceiveFrom": "Cancelled receive of {amount} from {who}",
+  "@txSpokenCancelledReceiveFrom": {
+    "description": "Screen-reader text of a payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "txSpokenSending": "Sending {amount}",
+  "@txSpokenSending": {
+    "description": "Screen-reader text of a pending outgoing payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenSendingTo": "Sending {amount} to {who}",
+  "@txSpokenSendingTo": {
+    "description": "Screen-reader text of a pending outgoing payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "txSpokenReceiving": "Receiving {amount}",
+  "@txSpokenReceiving": {
+    "description": "Screen-reader text of a pending incoming payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenReceivingFrom": "Receiving {amount} from {who}",
+  "@txSpokenReceivingFrom": {
+    "description": "Screen-reader text of a pending incoming payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "txSpokenSent": "Sent {amount}",
+  "@txSpokenSent": {
+    "description": "Screen-reader text of a finished outgoing payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenSentTo": "Sent {amount} to {who}",
+  "@txSpokenSentTo": {
+    "description": "Screen-reader text of a finished outgoing payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "txSpokenReceived": "Received {amount}",
+  "@txSpokenReceived": {
+    "description": "Screen-reader text of a finished incoming payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txSpokenReceivedFrom": "Received {amount} from {who}",
+  "@txSpokenReceivedFrom": {
+    "description": "Screen-reader text of a finished incoming payment row.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "txDetailsWaitingTooLong": "{days, plural, =1{No answer in 1 day, so this payment can no longer complete. Cancel it to free the coins.} other{No answer in {days} days, so this payment can no longer complete. Cancel it to free the coins.}}",
+  "@txDetailsWaitingTooLong": {
+    "description": "Payment details, status explanation of a send that has waited days for an answer. epicbox is the relay service that carries payments (a proper name).",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsWaitingEpicbox": "Completes when the recipient’s wallet comes online.",
+  "@txDetailsWaitingEpicbox": {
+    "description": "Payment details, status explanation of a send waiting for its recipient. epicbox is the relay service that carries payments (a proper name)."
+  },
+  "txDetailsUnanswered": "No answer for a day. It completes if the wallet answers; cancel it to free the coins.",
+  "@txDetailsUnanswered": {
+    "description": "Payment details (phone and desktop): a payment sent to a legacy Epicbox address that the recipient's wallet has not answered for a day. It still waits and completes if the answer comes; the sender is not told when the recipient's wallet refused it. Cancel frees the coins."
+  },
+  "txDetailsWaitingRecipient": "Waiting for the recipient’s response file.",
+  "@txDetailsWaitingRecipient": {
+    "description": "Payment details, status explanation of a send passed by file or copy and paste. The transaction file holds the slate, the JSON a payment passes between sender and recipient."
+  },
+  "txDetailsWaitingSender": "Waiting for the sender to post it.",
+  "@txDetailsWaitingSender": {
+    "description": "Payment details, status explanation of a receive the sender has not finished yet."
+  },
+  "txDetailsAnswerNotDelivered": "This wallet’s answer did not reach the sender.",
+  "@txDetailsAnswerNotDelivered": {
+    "description": "Payment details of an incoming payment, one line under the status Not delivered: this wallet answered the sender, and the answer did not arrive."
+  },
+  "txDetailsSenderPosted": "The sender says it posted this payment. It completes when the network confirms it.",
+  "@txDetailsSenderPosted": {
+    "description": "Payment details, status explanation of an incoming payment whose sender reports that it posted it. The sender's word only; the blockchain decides."
+  },
+  "txDetailsPublished": "Waiting for the first confirmation.",
+  "@txDetailsPublished": {
+    "description": "Payment details, status explanation of a finished send that is not in a block yet."
+  },
+  "txDetailsPosting": "Posting to the network.",
+  "@txDetailsPosting": {
+    "description": "Payment details, status explanation of a send finalized moments ago whose post to the node is still under way. Never says posted."
+  },
+  "txDetailsWaitingConfirmation": "Waiting for the network to confirm it.",
+  "@txDetailsWaitingConfirmation": {
+    "description": "Payment details, status explanation of a receive that is not in a block yet."
+  },
+  "txDetailsConfirming": "In block {height}. {count} of {target} confirmations.",
+  "@txDetailsConfirming": {
+    "description": "Payment details: the payment is in a block.",
+    "placeholders": {
+      "height": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsCompleted": "Completed.",
+  "@txDetailsCompleted": {
+    "description": "Payment details, status explanation of a finished payment whose block is not known."
+  },
+  "txDetailsCompletedInBlock": "Completed in block {height}.",
+  "@txDetailsCompletedInBlock": {
+    "description": "Payment details, status explanation of a finished payment.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "2,500,120"
+      }
+    }
+  },
+  "txDetailsCancelledReleased": "The coins are back in the balance. Ask the recipient before sending again.",
+  "@txDetailsCancelledReleased": {
+    "description": "Payment details, why a send is cancelled: the user released the funds of a send the network refused."
+  },
+  "txDetailsCancelledRecovered": "The coins are back in the balance.",
+  "@txDetailsCancelledRecovered": {
+    "description": "Why a cancelled send was cancelled: Recover coins sent its coins back to this wallet and the network confirmed that."
+  },
+  "txDetailsRecoverCoins": "Recover coins",
+  "@txDetailsRecoverCoins": {
+    "description": "Last action on a finished send the network has not confirmed: sends its coins back to this wallet. Glossary term 'Recover coins'."
+  },
+  "txDetailsRecoverFee": "Network fee: {fee}",
+  "@txDetailsRecoverFee": {
+    "description": "The line under the confirm text of Recover coins that names what sending the coins back costs: {fee} is an amount with its unit (e.g. 0.0040 EPIC).",
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "txDetailsRecoverTitle": "Recover coins?",
+  "@txDetailsRecoverTitle": {
+    "description": "Title of the confirm before Recover coins."
+  },
+  "txDetailsRecoverBody": "Returns the payment’s coins to this wallet, for a network fee. If the payment completes first, it shows as paid.",
+  "@txDetailsRecoverBody": {
+    "description": "Body of the confirm before Recover coins: the coins go back to this wallet, and the payment may still complete first."
+  },
+  "txDetailsRecoverStarted": "Recovering coins. The payment is cancelled once the network confirms it.",
+  "@txDetailsRecoverStarted": {
+    "description": "Notice after Recover coins was sent to the network."
+  },
+  "txDetailsRecoveryUncertain": "Recovery not confirmed. Press Recover coins again.",
+  "@txDetailsRecoveryUncertain": {
+    "description": "Payment details, and the notice after Recover coins (the button, txDetailsRecoverCoins): the recovery is stored but no node confirmed that it has it. Nothing sends it again by itself."
+  },
+  "txStatusRecovering": "Recovering coins",
+  "@txStatusRecovering": {
+    "description": "Status word of a sent payment whose own coins are being sent back to this wallet (Recover coins), in the list, its page and the status bar. The payment itself is not posted any more."
+  },
+  "txStatusRecoverAgain": "Press Recover coins again",
+  "@txStatusRecoverAgain": {
+    "description": "Status word in lists and the status bar instead of txStatusRecovering when no node confirmed the recovery: the user presses Recover coins (txDetailsRecoverCoins) again. The second sentence of txDetailsRecoveryUncertain, without its full stop."
+  },
+  "txDetailsRecoveryWaiting": "Recovering coins. Waiting for the network.",
+  "@txDetailsRecoveryWaiting": {
+    "description": "Status of an open recovery the chain does not hold yet."
+  },
+  "txDetailsRecoveryConfirming": "Recovering coins: {count} of {needed} confirmations",
+  "@txDetailsRecoveryConfirming": {
+    "description": "Status of an open recovery on chain: {count} confirmations of the {needed} it needs.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "needed": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsRecoveryFailed": "The coins were not recovered. Try again.",
+  "@txDetailsRecoveryFailed": {
+    "description": "Status after a recovery failed: nothing changed."
+  },
+  "txDetailsCancelledNotOnChain": "It did not reach the network in time. Ask the recipient before sending again.",
+  "@txDetailsCancelledNotOnChain": {
+    "description": "Payment details, why a send is cancelled: it was finished but never reached the network, and was cancelled."
+  },
+  "txDetailsCancelledUnanswered": "The recipient did not answer in time. The coins are back in the balance.",
+  "@txDetailsCancelledUnanswered": {
+    "description": "Payment details: a sent payment the recipient never answered within its limit (7 days, 10,080 blocks; a day for a send made by an older version), so the wallet cancelled it by itself."
+  },
+  "txDetailsCancelledLateAnswer": "The answer came too late. The coins are back in the balance.",
+  "@txDetailsCancelledLateAnswer": {
+    "description": "Payment details, why a send is cancelled: the answer came too late."
+  },
+  "txDetailsCancelledRefused": "The network did not accept the payment in time. The coins are back in the balance.",
+  "@txDetailsCancelledRefused": {
+    "description": "Payment details, why a send is cancelled: the node refused every post of it until its expiry."
+  },
+  "txDetailsReorgReopened": "Confirming again.",
+  "@txDetailsReorgReopened": {
+    "description": "Payment details, line under the status: a payment that was confirmed lost its confirmation because the network replaced its block. It is confirming again."
+  },
+  "txDetailsReorgRecent": "Waiting for a block.",
+  "@txDetailsReorgRecent": {
+    "description": "Payment details, line under the status of an incoming payment that is still unconfirmed: the network replaced a recent block, so it may take a few blocks more."
+  },
+  "txDetailsCancelledReorged": "Not sent. The coins for this payment are no longer on the network; the balance is updated.",
+  "@txDetailsCancelledReorged": {
+    "description": "Payment details, why a send is cancelled: a chain reorganisation took its coins and they did not come back before the wait ended. The core corrected the balance."
+  },
+  "txDetailsDelivery": "Delivery",
+  "@txDetailsDelivery": {
+    "description": "Payment details, row label: where the message of a payment to the recipient stands (waiting, sent, may not have arrived, not delivered)."
+  },
+  "txDeliveryWaiting": "Not delivered yet",
+  "@txDeliveryWaiting": {
+    "description": "Payment details, Delivery row value: no server has taken the payment's message yet."
+  },
+  "txDetailsNodeAnswer": "{answer} · {count, plural, =1{1 post} other{{count} posts}}",
+  "@txDetailsNodeAnswer": {
+    "description": "Payment details, value of the Node's answer row: the node's answer to the latest post (its own text, or Accepted, Refused, Not reached), then how many times the wallet posted the payment to the node.",
+    "placeholders": {
+      "answer": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "txNodeAccepted": "Accepted",
+  "@txNodeAccepted": {
+    "description": "Payment details, Node's answer row: the node accepted the latest post of the payment."
+  },
+  "txNodeRefused": "Refused",
+  "@txNodeRefused": {
+    "description": "Payment details, Node's answer row: the node refused the latest post and gave no reason."
+  },
+  "txNodeUnreachable": "Not reached",
+  "@txNodeUnreachable": {
+    "description": "Payment details, Node's answer row: the wallet could not reach the node with the latest post."
+  },
+  "txNodeOnChain": "Already in a block",
+  "@txNodeOnChain": {
+    "description": "Payment details, Node's answer row: the node refused the latest post because the payment is already in a block; it counts as confirmed."
+  },
+  "txNodeSpentInputs": "Coins already spent",
+  "@txNodeSpentInputs": {
+    "description": "Payment details, Node's answer row: the node refused the latest post because coins of the payment were spent by another payment; it is cancelled. Also the status on the payment's row in History when its coins were spent from another device with this recovery phrase."
+  },
+  "txStatusNodeBusy": "Node is full",
+  "@txStatusNodeBusy": {
+    "description": "Node's answer row on the payment page: the node did not take a finished send because its pool of waiting payments is full. Nothing posts it again by itself; Post again is a button."
+  },
+  "txNodeMissing": "Not on the node",
+  "@txNodeMissing": {
+    "description": "Node's answer row on the payment page: the node does not have the payment, and never said that it took it."
+  },
+  "txDetailsNodeMissing": "This payment is not on the network. Post it again; it cannot go through twice.",
+  "@txDetailsNodeMissing": {
+    "description": "Payment details (phone and desktop), the line under Not on the network: the node never said that it took a finished send, and neither its pool nor the chain has it. Post again is a button; nothing posts it by itself."
+  },
+  "txStatusNodeSilent": "No answer from the node",
+  "@txStatusNodeSilent": {
+    "description": "Heading and payment status (phone and desktop): a finished payment was posted and no answer came back from the node, so it may or may not be on the network. Short, like 'Not on the network'."
+  },
+  "txDetailsNodeSilent": "Checking the network. Do not pay again yet.",
+  "@txDetailsNodeSilent": {
+    "description": "Under txStatusNodeSilent (payment page, end of a payment, phone and desktop): a finished payment was posted and no answer came back from the node. Names no button: it also shows where there is none."
+  },
+  "txDetailsNodeSilentOffline": "Checked once you are online. Do not pay again yet.",
+  "@txDetailsNodeSilentOffline": {
+    "description": "Payment details under Kill switch, when the node never answered the post: whether the payment is on the network is not known."
+  },
+  "txDetailsNodeSilentIncoming": "Checking the network.",
+  "@txDetailsNodeSilentIncoming": {
+    "description": "txDetailsNodeSilent for the person being paid: its first sentence alone, as they have nothing to pay."
+  },
+  "txDetailsNodeSilentOfflineIncoming": "Checked once you are online.",
+  "@txDetailsNodeSilentOfflineIncoming": {
+    "description": "txDetailsNodeSilentOffline for the person being paid: its first sentence alone, as they have nothing to pay."
+  },
+  "txDetailsCancelledUndelivered": "The payment was not delivered. The coins are back in the balance.",
+  "@txDetailsCancelledUndelivered": {
+    "description": "Payment details, why a send is cancelled: it never reached the recipient."
+  },
+  "txDetailsCancelledIncoming": "Cancelled. If the sender posts it later, it still arrives.",
+  "@txDetailsCancelledIncoming": {
+    "description": "Payment details, status explanation of a cancelled receive. 'Posts' means the sender publishes it to the network; the wallet keeps looking for it with no end date, so it still arrives whenever that happens."
+  },
+  "txStatusReceiverDeclined": "Declined by the recipient",
+  "@txStatusReceiverDeclined": {
+    "description": "Transaction status (phone list, badge, desktop Activity) of an outgoing payment whose receiver refused it unanswered. The wallet cancelled it."
+  },
+  "txDetailsReceiverDeclined": "The recipient declined this payment. The coins are back in the balance.",
+  "@txDetailsReceiverDeclined": {
+    "description": "Payment details, explanation of an outgoing payment the receiver declined. The wallet cancelled it; the balance is unchanged."
+  },
+  "txDetailsReceiverNote": "Recipient's note: “{note}”",
+  "@txDetailsReceiverNote": {
+    "description": "Payment details, under the status of a payment the recipient declined: the short note the recipient's wallet sent with the refusal. Unchecked plain text.",
+    "placeholders": {
+      "note": {
+        "type": "String",
+        "example": "Order expired"
+      }
+    }
+  },
+  "txStatusSenderCancelled": "Cancelled by the sender",
+  "@txStatusSenderCancelled": {
+    "description": "Transaction status (phone list, badge, desktop Activity) of an incoming payment whose sender reported that it cancelled it. Uses the same 'Cancelled' word as the plain cancelled status."
+  },
+  "txDetailsSenderCancelledWaiting": "The sender cancelled this payment.",
+  "@txDetailsSenderCancelledWaiting": {
+    "description": "Payment details, explanation of an incoming payment whose sender reported cancelling it while this wallet still holds it: the wallet removes it after asking the node that it was never posted."
+  },
+  "txDetailsSenderCancelled": "The sender cancelled this payment. If it was posted before that, it still arrives.",
+  "@txDetailsSenderCancelled": {
+    "description": "Payment details, explanation of an incoming payment the sender cancelled and this wallet then cleared. 'Posted' means published to the network; a late post still arrives."
+  },
+  "txDetailsFromBackup": "Imported from a wallet data file, where it was not finished. Its outcome is not known.",
+  "@txDetailsFromBackup": {
+    "description": "Payment details, status explanation of an unfinished payment imported from a history backup file."
+  },
+  "txDetailsCancelsAtBlock": "Cancels at block {height} if not accepted.",
+  "@txDetailsCancelsAtBlock": {
+    "description": "Payment details, small line under the status of a pending payment, shown when the current block height is not known.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "2,520,000"
+      }
+    }
+  },
+  "txDetailsCancelsAtBlockInMinutes": "Cancels in about {minutes, plural, =1{1 minute} other{{minutes} minutes}} if not accepted.",
+  "@txDetailsCancelsAtBlockInMinutes": {
+    "description": "Details of a payment that waits: if it is not accepted within about this long, it cancels by itself and its coins return to the balance. The block number is in More details.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsCancelsAtBlockInHours": "Cancels in about {hours, plural, =1{1 hour} other{{hours} hours}} if not accepted.",
+  "@txDetailsCancelsAtBlockInHours": {
+    "description": "As txDetailsCancelsAtBlockInMinutes, in hours.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsCancelsAtBlockInDays": "Cancels in about {days, plural, =1{1 day} other{{days} days}} if not accepted.",
+  "@txDetailsCancelsAtBlockInDays": {
+    "description": "As txDetailsCancelsAtBlockInMinutes, in days.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsExpiredAtBlock": "Expired at block {height}.",
+  "@txDetailsExpiredAtBlock": {
+    "description": "Payment details, small line under the status of a pending payment whose limit has passed.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "2,520,000"
+      }
+    }
+  },
+  "txDetailsGone": "This payment is no longer in the wallet.",
+  "txDetailsAmountHidden": "Amount hidden",
+  "@txDetailsAmountHidden": {
+    "description": "Screen-reader label of the amount while balances are hidden."
+  },
+  "txWaitNoNewBlock": "Waiting for the next block to be mined.",
+  "@txWaitNoNewBlock": {
+    "description": "A payment's details, minutes after it should have reached a block: no new block was mined since. The network is slow, nothing is wrong with the payment."
+  },
+  "txWaitNotInBlock": "Not in a block yet.",
+  "@txWaitNotInBlock": {
+    "description": "A payment's details, minutes after it should have reached a block: blocks were mined, but the payment is in none of them yet (it may still be reaching the network, or the sender has not posted it)."
+  },
+  "txDetailsStuckBody": "The network has not taken this payment. Post it again; it cannot go through twice.",
+  "txDetailsBroadcastAgain": "Post again",
+  "@txDetailsBroadcastAgain": {
+    "description": "Button: send the finished payment to the network again."
+  },
+  "txDetailsBroadcastAgainDone": "Posted again.",
+  "@txDetailsBroadcastAgainDone": {
+    "description": "Notice after the payment was sent to the network again."
+  },
+  "txDetailsCancelPayment": "Cancel payment",
+  "@txDetailsCancelPayment": {
+    "description": "Button on the details card and in the confirmation dialog that cancels a pending payment. Other screens tell the user to tap it by this name."
+  },
+  "txDetailsCancelTitle": "Cancel this payment?",
+  "@txDetailsCancelTitle": {
+    "description": "Title of the dialog that confirms cancelling a pending payment."
+  },
+  "txDetailsCancelReceiveBody": "The sender is told. If the sender still sends it, it arrives.",
+  "@txDetailsCancelReceiveBody": {
+    "description": "Cancel dialog text for a pending receive. The wallet tells the sender through the relay when it can. The wallet keeps looking for a cancelled payment with no end date, so one the sender still finishes and posts arrives."
+  },
+  "txDetailsCancelSendBody": "Nothing has been paid yet. Cancelling is free.",
+  "@txDetailsCancelSendBody": {
+    "description": "Body of the dialog that asks before cancelling a send still waiting for the recipient's answer. Certain: nothing can be posted without this wallet's final signature. No fee."
+  },
+  "txDetailsCancelKeep": "Keep",
+  "@txDetailsCancelKeep": {
+    "description": "Cancel dialog button that keeps the payment pending."
+  },
+  "txDetailsPaymentCancelled": "Payment cancelled",
+  "@txDetailsPaymentCancelled": {
+    "description": "Notice after a payment was cancelled."
+  },
+  "txDetailsSentTo": "Sent to",
+  "@txDetailsSentTo": {
+    "description": "Label of the row with the recipient's address."
+  },
+  "txDetailsReceivedFrom": "Received from",
+  "@txDetailsReceivedFrom": {
+    "description": "Label of the row with the sender's address."
+  },
+  "txDetailsSendAgain": "Send again",
+  "@txDetailsSendAgain": {
+    "description": "Button: send the undelivered payment again."
+  },
+  "txDetailsFee": "Fee",
+  "@txDetailsFee": {
+    "description": "Label of a details row: the network fee of a send."
+  },
+  "txDetailsSourceImported": "Imported from a wallet data file. Status not checked on the chain.",
+  "@txDetailsSourceImported": {
+    "description": "Note on a payment that came from a history backup file."
+  },
+  "historyBackupCsvWarning": "This file is not encrypted and cannot be imported. For a backup, use Export wallet data.",
+  "@historyBackupCsvWarning": {
+    "description": "Warning before a CSV export. Export history backup is the name of the settings row that makes the encrypted backup: use the same words as there."
+  },
+  "txStatusWaitingPayer": "Waiting for payer",
+  "@txStatusWaitingPayer": {
+    "description": "Status of a payment request the user sent: the payer has not paid it yet."
+  },
+  "txStepRequested": "Requested",
+  "@txStepRequested": {
+    "description": "Timeline step of a payment request: the user sent the request."
+  },
+  "txStepPaid": "Paid",
+  "@txStepPaid": {
+    "description": "Timeline step of a payment request: the payer paid it and the wallet published the payment."
+  },
+  "txDetailsWaitingPayer": "Arrives when the payer pays the invoice.",
+  "@txDetailsWaitingPayer": {
+    "description": "Details of a payment request the user sent that is not paid yet. Nothing has arrived."
+  },
+  "txDetailsRequestEnded": "This invoice ended unpaid.",
+  "@txDetailsRequestEnded": {
+    "description": "Details of a payment request that ended unpaid: declined, withdrawn, sent back or expired."
+  },
+  "txDetailsRequestedFrom": "Requested from",
+  "@txDetailsRequestedFrom": {
+    "description": "Details label above the address of the person a payment request went to."
+  },
+  "txPaymentRequest": "Requested payment",
+  "@txPaymentRequest": {
+    "description": "Title of a payment request the user sent, when no name or address is known."
+  },
+  "txSpokenRequesting": "Requesting {amount}",
+  "@txSpokenRequesting": {
+    "description": "Screen reader label of a payment request row that is not paid yet. amount is the formatted amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "txSpokenRequestingFrom": "Requesting {amount} from {who}",
+  "@txSpokenRequestingFrom": {
+    "description": "Screen reader label of a payment request row that is not paid yet. amount is the formatted amount, who the contact name or short address.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "txStepStarted": "Payment started",
+  "@txStepStarted": {
+    "description": "Payment details timeline, first step of a send: we created it and set the funds aside."
+  },
+  "txStepAccepted": "Recipient signed",
+  "@txStepAccepted": {
+    "description": "Payment details timeline, a send: the recipient's wallet signed it. Shown once it happened."
+  },
+  "txStepPosted": "Posted to the network",
+  "@txStepPosted": {
+    "description": "Payment details timeline, a send: the finished payment was posted to the chain."
+  },
+  "txStepConfirming": "Confirming",
+  "@txStepConfirming": {
+    "description": "Payment details timeline: the confirmation step, before it has started. Short."
+  },
+  "txStepConfirmed": "Confirmed",
+  "@txStepConfirmed": {
+    "description": "Payment details timeline: the confirmation step, once enough blocks confirmed the payment."
+  },
+  "txStepArrived": "Payment arrived",
+  "@txStepArrived": {
+    "description": "Payment details timeline, first step of an incoming payment: our wallet signed it and sent it back."
+  },
+  "txStepSenderFinished": "Signed and returned",
+  "@txStepSenderFinished": {
+    "description": "Payment details timeline, an incoming payment: the sender finished it and posted it to the chain."
+  },
+  "txStatusReceived": "Received",
+  "@txStatusReceived": {
+    "description": "Status word of a completed incoming payment or mining reward in lists."
+  },
+  "txStatusSent": "Sent",
+  "@txStatusSent": {
+    "description": "Status word of a completed outgoing payment in lists."
+  },
+  "txStatusNotDelivered": "Not delivered",
+  "@txStatusNotDelivered": {
+    "description": "Status chip of a payment no attempt has delivered."
+  },
+  "txDetailsNotDeliveredBody": "Send it again, or cancel it to free the coins.",
+  "@txDetailsNotDeliveredBody": {
+    "description": "Explanation under the status of a payment that was not delivered."
+  },
+  "txDetailsSendAgainDone": "Sent again. It completes when the recipient’s wallet comes online.",
+  "@txDetailsSendAgainDone": {
+    "description": "Notice after the payment was sent again."
+  },
+  "txStatusNotPosted": "Not on the network",
+  "@txStatusNotPosted": {
+    "description": "Status of a finished payment the node refused: it is not on the network until it is broadcast again."
+  },
+  "txStatusStalled": "Stalled",
+  "@txStatusStalled": {
+    "description": "Status of a paid invoice whose payment has not reached the network a while after paying; nothing sends it again by itself."
+  },
+  "txDetailsStalledBody": "The recipient has not posted this payment yet.",
+  "@txDetailsStalledBody": {
+    "description": "Explanation under the status of a stalled invoice payment: the other side has not posted it. There is no button below."
+  },
+  "txEpicboxOffPending": "{count, plural, one{A payment to a legacy Epicbox address is waiting for its answer. It arrives when Legacy Epicbox address is on again.} other{{count} payments to legacy Epicbox addresses are waiting for answers. They arrive when Legacy Epicbox address is on again.}}",
+  "@txEpicboxOffPending": {
+    "description": "Body of the confirm: how many sends over Epicbox still wait for the recipient's reply; the replies come once Epicbox is on again.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsCancelHold": "{minutes, plural, =1{Cancel becomes possible in 1 minute if the sender has not posted it.} other{Cancel becomes possible in {minutes} minutes if the sender has not posted it.}}",
+  "@txDetailsCancelHold": {
+    "description": "After txDetailsAcceptedAgo*, while an incoming payment is inside its 15-minute Cancel hold: when Cancel comes. The sender finalizes and posts in that time.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsCancelRefusedOnNetwork": "Not cancelled: the network already has this payment. It completes once confirmed.",
+  "@txDetailsCancelRefusedOnNetwork": {
+    "description": "Info notice when a cancel of an incoming payment was refused because the node's pool or chain holds it."
+  },
+  "txStatusWaitingFor": "Waiting for {name}",
+  "@txStatusWaitingFor": {
+    "description": "Status of a payment through a paired contact's mailbox, waiting for the contact's answer (row and detail).",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "txStepAnswerFrom": "Answer from {name}",
+  "@txStepAnswerFrom": {
+    "description": "Transaction detail timeline: step 2, the contact's answer.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "txDetailsCancelNotPostedBody": "If the payment still completes, it shows as paid.",
+  "@txDetailsCancelNotPostedBody": {
+    "description": "Body of the dialog that asks before cancelling a send both wallets signed that the node did not take. Cancel also spends the coins back to the wallet itself, which makes the old payment impossible to complete; the fee is named on the fee line under it (cancelFeeLine). LEPIC asks the node first."
+  },
+  "txSentFromOtherWallet": "Paid from another device",
+  "@txSentFromOtherWallet": {
+    "description": "Title of a history row for coins of this wallet that another wallet using the same recovery phrase spent: this wallet has no record of the payment, only that the coins left."
+  },
+  "txSpokenSentFromOtherWallet": "Paid from another device, {amount}",
+  "@txSpokenSentFromOtherWallet": {
+    "description": "Screen-reader text of a history row sent from another wallet. {amount} is the amount that left.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txDetailsOtherWallet": "Paid from another device with this recovery phrase. The amount includes the fee.",
+  "@txDetailsOtherWallet": {
+    "description": "Details of a row sent from another wallet: what it is and what is not known about it."
+  },
+  "txSentFromOtherWalletUnverified": "Paid from another device · unverified",
+  "@txSentFromOtherWalletUnverified": {
+    "description": "Title of a history row sent from another wallet while only the node's answers show it (no completed scan has covered its blocks yet)."
+  },
+  "txDetailsUnverified": "Unverified: so far only the node reports this. Recheck balance to confirm it.",
+  "@txDetailsUnverified": {
+    "description": "Details line of a row sent from another wallet that no completed scan has checked yet: only the node reports it. Recheck balance is the name of the action in Settings."
+  },
+  "txDetailsFeeInAmount": "Included in the amount",
+  "@txDetailsFeeInAmount": {
+    "description": "Value of the fee row of a payment another device with this wallet sent: its fee is part of the amount shown."
+  },
+  "txReceivedByOtherWallet": "Received on another device",
+  "@txReceivedByOtherWallet": {
+    "description": "Title of a history row for coins that another wallet using the same recovery phrase received: this wallet has no record of the payment, only that the coins arrived."
+  },
+  "txSpokenReceivedByOtherWallet": "Received on another device, {amount}",
+  "@txSpokenReceivedByOtherWallet": {
+    "description": "Screen-reader text of a history row received by another wallet. {amount} is the amount that arrived.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txDetailsOtherWalletIn": "Received on another device with this recovery phrase.",
+  "@txDetailsOtherWalletIn": {
+    "description": "Details of a row received by another wallet: what it is and what is not known about it."
+  },
+  "txDeviceRelease": "Release",
+  "@txDeviceRelease": {
+    "description": "Button on the details of a payment a linked device is making: make the money set aside for it spendable again, on this device only."
+  },
+  "txSentFromDevice": "Sent from {device}",
+  "@txSentFromDevice": {
+    "description": "History row title and details heading: a payment another linked device of this wallet made.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "txReceivedOnDevice": "Received on {device}",
+  "@txReceivedOnDevice": {
+    "description": "Title of a history row for coins of this wallet that the linked device received (a payment it received, or the change of its own send). {device} is the device's name.",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "Phone"
+      }
+    }
+  },
+  "txMovedToDevice": "Moved to {device}",
+  "@txMovedToDevice": {
+    "description": "Title of a history row for a payment from this wallet to itself that this device paid and the linked device collected. {device} is the linked device's name.",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "Phone"
+      }
+    }
+  },
+  "txMovedFromDevice": "Moved from {device}",
+  "@txMovedFromDevice": {
+    "description": "Title of a history row for a payment from this wallet to itself that the linked device paid and this device collected. {device} is the linked device's name.",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "Phone"
+      }
+    }
+  },
+  "txMovedWithinDevice": "Moved within {device}",
+  "@txMovedWithinDevice": {
+    "description": "Title of a history row for a payment from this wallet to itself that the linked device both paid and collected. {device} is the linked device's name.",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "Phone"
+      }
+    }
+  },
+  "txMovedAmount": "Moved",
+  "@txMovedAmount": {
+    "description": "Label in a payment's details: the amount that went from one side of the wallet to the other (the wallet is short only the fee)."
+  },
+  "txSpokenReceivedOnDevice": "Received on {device}, {amount}",
+  "@txSpokenReceivedOnDevice": {
+    "description": "Screen-reader text of a history row received on the linked device. {device} is its name, {amount} the amount.",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "Phone"
+      },
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      }
+    }
+  },
+  "txDetailsDeviceIn": "{device} received this payment.",
+  "@txDetailsDeviceIn": {
+    "description": "Details status line of a row the linked device received. {device} is its name.",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "Phone"
+      }
+    }
+  },
+  "txReceivingOnDevice": "Receiving on {device}",
+  "@txReceivingOnDevice": {
+    "description": "Title of a history row for a payment the linked device reports it received, before this device sees it on the chain. Pending, not received yet. {device} is the device's name.",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "Phone"
+      }
+    }
+  },
+  "txDetailsDeviceReports": "{device} is receiving this payment. It counts in the balance once the network confirms it.",
+  "@txDetailsDeviceReports": {
+    "description": "Details status line of a payment the linked device reports it received, before this device sees it on the chain. {device} is its name.",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "Phone"
+      }
+    }
+  },
+  "txPostElsewhere": "To be posted elsewhere",
+  "@txPostElsewhere": {
+    "description": "Transaction state: finished under Kill switch, to be posted by a device that is online."
+  },
+  "txPostElsewhereKill": "Finished under Kill switch. Save it or show the QR, then post it on a device that is online.",
+  "@txPostElsewhereKill": {
+    "description": "Transaction detail notice while Kill switch is chosen."
+  },
+  "txPostElsewhereAfter": "Finished under Kill switch, not on the chain yet. Post it from here, or wait for the device that posted it.",
+  "@txPostElsewhereAfter": {
+    "description": "Transaction detail notice after leaving Kill switch."
+  },
+  "txPostNow": "Post now",
+  "@txPostNow": {
+    "description": "Button: post the finished payment from this device."
+  },
+  "txModeFinishedKill": "Finished under Kill switch",
+  "@txModeFinishedKill": {
+    "description": "Details row value for the mode a payment was finished in."
+  },
+  "txDeviceStatusMadeOn": "Made on {device}.",
+  "@txDeviceStatusMadeOn": {
+    "description": "Status card line of a payment another linked device made.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "txDeviceStatusHeld": "{device} is making this payment. The amount is set aside here until it is done.",
+  "@txDeviceStatusHeld": {
+    "description": "Status card line while the other device's payment has money set aside on this one.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "txSpokenSendingVia": "Sending {amount} {via}",
+  "@txSpokenSendingVia": {
+    "description": "Screen-reader text of a pending outgoing payment row that has no contact name or address; via is how it travels, e.g. 'via file'.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "via": {
+        "type": "String",
+        "example": "via file"
+      }
+    }
+  },
+  "txSpokenReceivingVia": "Receiving {amount} {via}",
+  "@txSpokenReceivingVia": {
+    "description": "Screen-reader text of a pending incoming payment row that has no contact name or address; via is how it travels, e.g. 'via file'.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "via": {
+        "type": "String",
+        "example": "via file"
+      }
+    }
+  },
+  "txSpokenSentVia": "Sent {amount} {via}",
+  "@txSpokenSentVia": {
+    "description": "Screen-reader text of a completed outgoing payment row that has no contact name or address; via is how it travels, e.g. 'via file'.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "via": {
+        "type": "String",
+        "example": "via file"
+      }
+    }
+  },
+  "txSpokenReceivedVia": "Received {amount} {via}",
+  "@txSpokenReceivedVia": {
+    "description": "Screen-reader text of a completed incoming payment row that has no contact name or address; via is how it travels, e.g. 'via file'.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "via": {
+        "type": "String",
+        "example": "via file"
+      }
+    }
+  },
+  "txSpokenCancelledSendVia": "Cancelled send of {amount} {via}",
+  "@txSpokenCancelledSendVia": {
+    "description": "Screen-reader text of a cancelled outgoing payment row that has no contact name or address; via is how it travels, e.g. 'via file'.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "via": {
+        "type": "String",
+        "example": "via file"
+      }
+    }
+  },
+  "txSpokenCancelledReceiveVia": "Cancelled receive of {amount} {via}",
+  "@txSpokenCancelledReceiveVia": {
+    "description": "Screen-reader text of a cancelled incoming payment row that has no contact name or address; via is how it travels, e.g. 'via file'.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "via": {
+        "type": "String",
+        "example": "via file"
+      }
+    }
+  },
+  "txDetailsCheckingAnswer": "Checking for the recipient’s answer…",
+  "@txDetailsCheckingAnswer": {
+    "description": "Payment details of a waiting Epicbox send: shown in place of Cancel while the app reads the relay for the recipient's answer. Cancel shows after it."
+  },
+  "txDetailsAnswerCame": "The recipient’s wallet answered. The payment is going through and cannot be cancelled.",
+  "@txDetailsAnswerCame": {
+    "description": "Notice after Cancel on a waiting Epicbox send when the recipient's answer was found on the relay: the app finishes the payment instead of cancelling."
+  },
+  "historySectionPending": "Pending",
+  "@historySectionPending": {
+    "description": "Heading of the section with unfinished payments, above the sections by day."
+  },
+  "txStepSentMailbox": "Sent through {name}’s mailbox",
+  "@txStepSentMailbox": {
+    "description": "Transaction detail timeline: step 1 of a payment through the contact's mailbox.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "txDetailsMailboxNotRead": "The mailbox could not be read. Try again.",
+  "@txDetailsMailboxNotRead": {
+    "description": "Warning notice after Cancel on a waiting Epicbox send when reading the mailbox for the recipient's answer failed. The cancel dialog still opens; the answer may be waiting unread."
+  }
+}

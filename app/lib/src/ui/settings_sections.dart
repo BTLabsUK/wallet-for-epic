@@ -40,6 +40,7 @@ import '../updater.dart';
 import '../wallet_service.dart';
 import 'about_phone.dart';
 import 'help/posting_help.dart' show showPostingHelp;
+import 'open_payments.dart';
 import 'scan_result_dialog.dart' show showScanResult;
 import 'app_dialog.dart';
 import 'backup_screen.dart';
@@ -425,7 +426,11 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
 
   // Wallet.
 
+  /// The open payments are being counted, or their confirm is up.
+  bool _askingRescan = false;
+
   Future<void> _rescan() async {
+    if (_askingRescan) return;
     final chain = ref.read(walletConfigProvider)?.chain;
     final picked = await showAppDialog<RescanPick>(
       context,
@@ -436,6 +441,14 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
       ),
     );
     if (picked == null || !mounted) return;
+    if (picked.delete) {
+      _askingRescan = true;
+      try {
+        if (!await _confirmRescanDelete() || !mounted) return;
+      } finally {
+        _askingRescan = false;
+      }
+    }
     final ok = await ref.read(scanProvider.notifier).run(startHeight: picked.start, deleteUnconfirmed: picked.delete);
     if (!mounted) return;
     if (!ok) return;
@@ -445,6 +458,22 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     } else {
       _say(context.l10n.settingsRescanFinished, level: NoticeLevel.success);
     }
+  }
+
+  /// Asked when payments are open, or when they cannot be counted.
+  Future<bool> _confirmRescanDelete() async {
+    final open = await readOpenPayments(context);
+    if (!mounted) return false;
+    final l = context.l10n;
+    return open == 0 ||
+        await confirmAppDialog(
+          context,
+          title: l.settingsRescanTitle,
+          icon: Icons.refresh,
+          description: withOpenPayments(l.deskSetRescanDeleteHint, open, l.openPayments),
+          cancelLabel: l.commonCancel,
+          confirmLabel: l.settingsRescanButton,
+        );
   }
 
   /// Deletes this wallet after the warning dialog and the PIN, then starts over on the first
@@ -1061,7 +1090,7 @@ class _SettingsSectionScreenState extends ConsumerState<SettingsSectionScreen> {
     // The row is the name and one line; what the method does is in the page's help sheet.
     Widget methodRow(MethodKind m) {
       final (String title, String? line) = switch (m) {
-        MethodKind.epicbox => (l.settingsLegacyEpicbox, l.phoneSettingsEpicboxLine),
+        MethodKind.epicbox => (l.settingsLegacyEpicbox, l.deskSetTxEpicboxHint),
         MethodKind.directQr => (l.phoneSettingsInPerson, l.phoneSettingsInPersonLine),
         MethodKind.directFile => (l.phoneSettingsWithFile, l.phoneSettingsWithFileLine),
         MethodKind.linkTor => (l.phoneSettingsTorAddress, l.phoneSettingsTorAddressLine),
@@ -1600,6 +1629,7 @@ class _DeleteWalletDialogState extends State<DeleteWalletDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(l.settingsDeleteBody),
+            OpenPaymentsLine(read: readOpenPayments, text: widget.restore ? l.openPaymentsRestore : l.openPayments, padding: const EdgeInsets.only(top: 8)),
             const SizedBox(height: 8),
             // The box first, as every consent in the app: body text, on the body's
             // edge (#65).

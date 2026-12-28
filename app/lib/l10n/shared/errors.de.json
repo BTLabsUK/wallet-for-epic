@@ -1,0 +1,23 @@
+{
+  "errorWalletAlreadyExists": "Für dieses Netzwerk gibt es bereits eine Wallet.",
+  "errorWalletNotFound": "Für dieses Netzwerk wurde keine Wallet gefunden.",
+  "errorNodeUnreachable": "Der Node ist nicht erreichbar. Prüfen Sie die Node-URL und die Internetverbindung.",
+  "errorInvalidInput": "Ungültige Eingabe.",
+  "errorTorNotRunning": "Tor ist nicht verbunden.",
+  "errorChainBusy": "Die Wallet ist im anderen Netzwerk noch beschäftigt. Versuchen Sie es gleich erneut oder öffnen Sie die App neu.",
+  "errorWalletBusy": "Die Wallet schließt noch eine Aufgabe ab. Versuchen Sie es gleich noch einmal.",
+  "errorIo": "Wallet-Dateien konnten nicht gelesen oder geschrieben werden.",
+  "errorOther": "Wallet-Fehler.",
+  "errorScanFailed": "Der Scan ist fehlgeschlagen.",
+  "errorUnexpected": "Unerwarteter Fehler. Versuchen Sie es erneut.",
+  "errorHistoryNotOurs": "Dies ist keine Wallet-Datendatei dieser App.",
+  "errorHistoryNewer": "Diese Wallet-Datendatei wurde mit einer neueren Version der App erstellt.",
+  "errorHistoryDamaged": "Diese Wallet-Datendatei ist beschädigt.",
+  "errorHistoryOtherWallet": "Diese Datei gehört zu einer anderen Wallet.",
+  "errorHistoryOtherNetwork": "Diese Wallet-Datendatei stammt aus einem anderen Netzwerk.",
+  "errorDatabaseDamaged": "Die Wallet-Datenbank ist beschädigt.",
+  "errorSlateTooLarge": "Zu viele Outputs. Führen Sie sie auf der Seite Outputs zusammen und senden Sie dann erneut.",
+  "errorKeystoreRefused": "Das Gerät hat den Wallet-Schlüssel nicht freigegeben. Entsperren Sie das Gerät mit seiner eigenen PIN oder seinem Fingerabdruck und versuchen Sie es dann erneut.",
+  "errorBiometricsChanged": "Fingerabdrücke oder Gesicht auf diesem Gerät haben sich geändert. Die biometrische Entsperrung ist aus; Sie können sie in den Einstellungen wieder einschalten.",
+  "errorStoreWrongKey": "Die Daten dieser Wallet ließen sich mit dieser Phrase nicht öffnen. Nichts wurde geändert."
+}

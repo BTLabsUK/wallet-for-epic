@@ -1,0 +1,14 @@
+{
+  "deskOvCantReachNodeText": "ยอดคงเหลืออาจไม่เป็นปัจจุบัน ตรวจสอบโหนด หรือเลือกโหนดอื่นในการตั้งค่าโหนด",
+  "deskOvSpendableNow": "ใช้ได้ตอนนี้ {amount}",
+  "deskOvPendingFiles": "{count, plural, other{การชำระเงินด้วยไฟล์รอทำให้เสร็จ {count} รายการ}}",
+  "deskHomeSendTo": "ส่ง {amount} ให้ {name}",
+  "deskHomeSendAmount": "ส่ง {amount}",
+  "deskHomeRequestFrom": "ขอ {amount} จาก {name}",
+  "deskHomeRequestAmount": "ขอ {amount}",
+  "deskHomeOver": "มากกว่ายอดที่ใช้ได้ ({spendable})",
+  "deskHomeFee": "ค่าธรรมเนียม {fee} · ยอดคงเหลือหลังส่ง {after}",
+  "deskOvAvailableIn": "{amount} ใช้ได้ในอีกประมาณ {minutes} นาที",
+  "deskOvWaitingAnswer": "{amount} รอคำตอบ",
+  "deskOvWaitingBlock": "{amount} รอบล็อก"
+}

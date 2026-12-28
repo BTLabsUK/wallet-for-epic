@@ -472,6 +472,21 @@ void main() {
       },
     );
 
+    test('a delivery that changes reaches the paid invoice of an open page', () async {
+      start();
+      allow(s, shop, 'Shop');
+      s.relayInvoice(from: shop, slateId: 'i1', amount: eight);
+      await pending();
+      await s.payInvoice(slateId: 'i1', amount: eight);
+      var reads = 0;
+      container.listen(paidInvoiceProvider('i1'), (_, next) => reads += next.isLoading ? 0 : 1);
+      await container.read(paidInvoiceProvider('i1').future);
+      reads = 0;
+      s.invoiceEventsController.add(const InvoiceEvent(kind: InvoiceEventKind.deliveryChanged, slateId: 'i1'));
+      await pumpEventQueue();
+      expect(reads, 1);
+    });
+
     test(
       'without invoices nothing is called and everything is empty',
       () async {

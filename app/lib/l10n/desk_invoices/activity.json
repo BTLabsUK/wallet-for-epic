@@ -42,15 +42,6 @@
       }
     }
   },
-  "deskInvActOverviewAttention": "{count, plural, =1{1 payment needs action: retry or cancel it} other{{count} payments need action: retry or cancel them}}",
-  "@deskInvActOverviewAttention": {
-    "description": "Overview card warning: paid invoices whose payment needs Retry or Cancel.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "deskInvActReview": "Review",
   "@deskInvActReview": {
     "description": "Overview card button: open the invoices to pay."

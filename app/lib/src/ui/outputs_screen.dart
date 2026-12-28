@@ -9,12 +9,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../errors.dart';
 import '../l10n.dart';
+import '../log.dart' show logWarn;
 import '../providers.dart';
 import '../settings.dart';
 import '../smart_outputs.dart';
 import '../devices/phone_devices.dart' show phoneDevices;
+import '../wallet/approval.dart';
+import '../wallet/resending.dart' show ResendingTxs;
+import '../wallet/stored_send.dart' show namingStored;
 import '../wallet_service.dart';
 import 'common.dart';
+import 'fee_retry.dart';
 import 'kit/kit_copy.dart';
 import 'kit/kit_headers.dart';
 import 'kit/kit_icons.dart';
@@ -198,19 +203,23 @@ class _OutputsScreenState extends ConsumerState<OutputsScreen> {
     final nTotalTile = nAll;
     final locked = summary?.locked ?? BigInt.zero;
     final spendable = summary?.spendable ?? BigInt.zero;
+    final wallet = ref.watch(walletConfigProvider)?.dataDir;
+    final running = ref.watch(selfSendingProvider.select((s) => s.contains(wallet)));
     final canSplit =
         list != null &&
         summary != null &&
+        !running &&
         locked == BigInt.zero &&
         spendable >= BigInt.from(nanoEpic);
     final canConsolidate =
         list != null &&
         summary != null &&
+        !running &&
         locked == BigInt.zero &&
         nSpendable >= 2;
     final reason = list == null || summary == null
         ? null
-        : locked > BigInt.zero
+        : locked > BigInt.zero || running
         ? l.outputsWaitLocked(ref.watch(countedConfirmationsProvider).toInt())
         : [
             if (!canSplit) l.outputsSplitNeeds,
@@ -851,9 +860,14 @@ class _OutputSheet extends ConsumerWidget {
   }
 }
 
+/// The wallets (by data folder) with a Split or Combine on its way, from the press of the button
+/// until its post ended. Kept outside the sheets: one closed and opened again meanwhile makes no
+/// second transaction.
+final selfSendingProvider = NotifierProvider<ResendingTxs, Set<String>>(ResendingTxs.new);
+
 /// What both action sheets share: the estimate for the count asked, the PIN gate and the
 /// post. Subclasses say which wallet call they make.
-mixin _SelfSend<T extends ConsumerStatefulWidget> on ConsumerState<T> {
+mixin _SelfSend<T extends ConsumerStatefulWidget> on ConsumerState<T>, FeeRetry<T> {
   FeeEstimate? estimate;
   Object? estimateError;
   bool estimating = true;
@@ -861,7 +875,19 @@ mixin _SelfSend<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   Object? postError;
   int _token = 0;
 
+  /// One sheet makes one transaction, however often its button is pressed.
+  final _approvals = Approvals();
+
+  /// How many outputs it makes: they share the fee.
+  int get count => 1;
+
   Future<FeeEstimate> runEstimate(WalletSession s, BigInt conf);
+
+  @override
+  bool get canRetryFee => !posting;
+
+  @override
+  void clearFeeError() => estimateError = null;
 
   Future<void> estimateNow() async {
     final session = ref.read(sessionProvider);
@@ -874,6 +900,7 @@ mixin _SelfSend<T extends ConsumerStatefulWidget> on ConsumerState<T> {
         ref.read(countedConfirmationsProvider),
       );
       if (!mounted || token != _token) return;
+      feeSettled();
       setState(() {
         estimate = e;
         estimateError = null;
@@ -881,6 +908,7 @@ mixin _SelfSend<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       });
     } catch (error) {
       if (!mounted || token != _token) return;
+      feeFailed(error, estimateNow);
       setState(() {
         estimate = null;
         estimateError = error;
@@ -889,19 +917,62 @@ mixin _SelfSend<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     }
   }
 
-  /// Asks for the PIN (unless the wallet pays without it), then runs [post]; true once it
-  /// posted.
-  Future<bool> gate(
+  /// Whether the sheet is still there: not closed, nor on its way out.
+  bool get _shown => mounted && (ModalRoute.of(context)?.isActive ?? false);
+
+  /// Asks for the PIN (unless the wallet pays without it), then runs [post] and closes the
+  /// sheet. The wallet stays open until the post ended, and how it ended is said also when the
+  /// sheet was closed meanwhile: [started] (in how many blocks it confirms) or the error. An
+  /// error that left the transaction in Activity closes the sheet as well: a second press would
+  /// make a second one.
+  Future<void> gate({
+    required String reason,
+    required String Function(int blocks) started,
+    required Future<void> Function(WalletSession s, BigInt conf, Approval approval) post,
+  }) async {
+    final wallet = ref.read(walletConfigProvider)?.dataDir;
+    if (wallet == null) return;
+    await ref.read(selfSendingProvider.notifier).during(wallet, () => _gate(reason, started, post));
+  }
+
+  /// Reads the balance, the list and the coins again from the wallet's own files, so the screen
+  /// under the sheet shows what the post locked.
+  static Future<void> _reread(ProviderContainer container) async {
+    final home = container.read(homeProvider.notifier);
+    try {
+      await home.resummarize();
+      await home.relist();
+    } on Object catch (e) {
+      logWarn('outputs', 'not read again: ${errorKind(e)}');
+    }
+    container.invalidate(walletOutputsProvider);
+  }
+
+  void _close() {
+    if (!mounted) return;
+    // Not already on its way out; another page may be over it.
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    route.isCurrent ? Navigator.pop(context) : Navigator.of(context).removeRoute(route);
+  }
+
+  Future<void> _gate(
     String reason,
-    Future<void> Function(WalletSession s, BigInt conf) post,
+    String Function(int blocks) started,
+    Future<void> Function(WalletSession s, BigInt conf, Approval approval) post,
   ) async {
     final session = ref.read(sessionProvider);
     final config = ref.read(walletConfigProvider);
-    if (session == null || config == null) return false;
+    if (session == null || config == null) return;
+    final l = context.l10n;
+    final approval = _approvals.give('', maxFee: estimate!.fee);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final say = noticeWhenOpen(container);
+    final hold = ref.read(autoLockHoldProvider.notifier);
     final vault = ref.read(vaultProvider);
     // Ask for PIN on payments off: the sheet's button was the confirm step.
     final skip = await skipsPaymentPin(ref);
-    if (!mounted) return false;
+    if (!mounted) return;
     final ok = skip ||
         await askPin(
           context,
@@ -911,23 +982,42 @@ mixin _SelfSend<T extends ConsumerStatefulWidget> on ConsumerState<T> {
             return true;
           },
         ) == true;
-    if (ok != true || !mounted) return false;
+    if (ok != true || !mounted) return;
+    final conf = ref.read(countedConfirmationsProvider);
     setState(() {
       posting = true;
       postError = null;
     });
     try {
-      await post(session, ref.read(countedConfirmationsProvider));
-      return true;
-    } catch (error) {
-      if (mounted) {
-        setState(() {
-          posting = false;
-          postError = error;
-        });
-      }
-      return false;
+      await hold.payment(() async {
+        try {
+          await namingStored(session, null, () => post(session, conf, approval), toSelf: true);
+        } finally {
+          await _reread(container);
+        }
+      });
+    } catch (thrown) {
+      // One of another kind (a crash in the core) can also come after the transaction was made.
+      final error = thrown is WalletError
+          ? thrown
+          : WalletError(kind: WalletErrorKind.other, message: '$thrown', mayBeStored: true);
+      // Not posted is stored too, whether or not the error names its transaction.
+      final notPosted = error.kind == WalletErrorKind.notPosted;
+      final waits = notPosted || leftWaiting(error);
+      if (waits || !_shown) say(notPosted ? l.deskFinPostingText : paymentErrorText(l, error), level: NoticeLevel.error);
+      if (waits) return _close();
+      if (!_shown) return;
+      setState(() {
+        posting = false;
+        postError = error;
+        if ((estimate, error.neededFee) case (final e?, final fee?)) {
+          estimate = e.atFee(fee, amount: e.amount - (fee - e.fee) ~/ BigInt.from(count));
+        }
+      });
+      return;
     }
+    say(started(conf.toInt()), level: NoticeLevel.success);
+    _close();
   }
 }
 
@@ -994,8 +1084,11 @@ class _SplitSheet extends ConsumerStatefulWidget {
 }
 
 class _SplitSheetState extends ConsumerState<_SplitSheet>
-    with _SelfSend<_SplitSheet> {
+    with FeeRetry<_SplitSheet>, _SelfSend<_SplitSheet> {
   int _count = 4;
+
+  @override
+  int get count => _count;
 
   @override
   void initState() {
@@ -1011,28 +1104,23 @@ class _SplitSheetState extends ConsumerState<_SplitSheet>
     final next = (_count + by).clamp(minSplitOutputs, maxSplitOutputs);
     if (next == _count) return;
     setState(() => _count = next);
+    feeSettled();
     estimateNow();
   }
 
   Future<void> _split() async {
     final l = context.l10n;
     final n = _count;
-    final done = await gate(
-      l.outputsSplitPin,
-      (s, conf) => s.splitOutputs(outputs: n, minimumConfirmations: conf),
+    await gate(
+      reason: l.outputsSplitPin,
+      started: (blocks) => l.outputsSplitStarted(n, blocks),
+      post: (s, conf, approval) => s.splitOutputs(outputs: n, minimumConfirmations: conf, approval: approval),
     );
-    if (!done || !mounted) return;
-    ref
-        .read(noticeProvider.notifier)
-        .show(
-          l.outputsSplitStarted(n, ref.read(countedConfirmationsProvider).toInt()),
-          level: NoticeLevel.success,
-        );
-    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
+    listenFeeRetry();
     final l = context.l10n;
     final t = context.tokens;
     final theme = Theme.of(context);
@@ -1129,7 +1217,7 @@ class _SplitSheetState extends ConsumerState<_SplitSheet>
           ),
       ],
       if (estimateError != null) ErrorText(describeError(l, estimateError!)),
-      if (postError != null) ErrorText(describeError(l, postError!)),
+      if (postError != null) ErrorText(paymentErrorText(l, postError!)),
       const SizedBox(height: 12),
       BusyButton(
         label: l.outputsSplitInto(_count),
@@ -1154,7 +1242,7 @@ class _ConsolidateSheet extends ConsumerStatefulWidget {
 }
 
 class _ConsolidateSheetState extends ConsumerState<_ConsolidateSheet>
-    with _SelfSend<_ConsolidateSheet> {
+    with FeeRetry<_ConsolidateSheet>, _SelfSend<_ConsolidateSheet> {
   @override
   void initState() {
     super.initState();
@@ -1167,22 +1255,16 @@ class _ConsolidateSheetState extends ConsumerState<_ConsolidateSheet>
 
   Future<void> _consolidate() async {
     final l = context.l10n;
-    final done = await gate(
-      l.outputsConsolidatePin,
-      (s, conf) => s.consolidateOutputs(minimumConfirmations: conf),
+    await gate(
+      reason: l.outputsConsolidatePin,
+      started: l.outputsConsolidateStarted,
+      post: (s, conf, approval) => s.consolidateOutputs(minimumConfirmations: conf, approval: approval),
     );
-    if (!done || !mounted) return;
-    ref
-        .read(noticeProvider.notifier)
-        .show(
-          l.outputsConsolidateStarted(ref.read(countedConfirmationsProvider).toInt()),
-          level: NoticeLevel.success,
-        );
-    Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
+    listenFeeRetry();
     final l = context.l10n;
     final t = context.tokens;
     final theme = Theme.of(context);
@@ -1225,7 +1307,7 @@ class _ConsolidateSheetState extends ConsumerState<_ConsolidateSheet>
         ),
       ],
       if (estimateError != null) ErrorText(describeError(l, estimateError!)),
-      if (postError != null) ErrorText(describeError(l, postError!)),
+      if (postError != null) ErrorText(paymentErrorText(l, postError!)),
       const SizedBox(height: 12),
       BusyButton(
         label: l.outputsConsolidateAction,

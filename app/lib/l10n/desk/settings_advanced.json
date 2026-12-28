@@ -11,7 +11,7 @@
   "@deskSetAdvOutputs": {
     "description": "Advanced switch: the Outputs page in the sidebar."
   },
-  "deskSetAdvOutputsHint": "Shows the Outputs tab. It lists the coins the balance is made of and can split or consolidate them. A split or consolidation in progress keeps the tab visible.",
+  "deskSetAdvOutputsHint": "Shows the Outputs tab: the coins behind the balance, with split and consolidate.",
   "@deskSetAdvOutputsHint": {
     "description": "Hover card of the Outputs switch."
   },
@@ -19,7 +19,7 @@
   "@deskSetAdvTechnical": {
     "description": "Advanced switch: technical rows on transactions."
   },
-  "deskSetAdvTechnicalHint": "Shows the Technical details fold on every transaction: kernel, slate ID, commitments and block height. Without it, a More link on a transaction shows them once. In Invoices, shows the Advanced folds.",
+  "deskSetAdvTechnicalHint": "Shows the technical details of every transaction, and the Advanced folds in Invoices.",
   "@deskSetAdvTechnicalHint": {
     "description": "Hover card of the Technical details switch on the Advanced page."
   },
@@ -27,7 +27,7 @@
   "@deskSetAdvSendOptions": {
     "description": "Advanced switch: the Advanced fold on Send."
   },
-  "deskSetAdvSendOptionsHint": "Adds a fold to Send for choosing, per payment, which outputs it spends (Smallest or All) and whether to split the change. Defaults are in Settings › Transactions.",
+  "deskSetAdvSendOptionsHint": "Lets Send choose, per payment, which outputs it spends and whether to split the change.",
   "@deskSetAdvSendOptionsHint": {
     "description": "Hover card of the Send options switch."
   },
@@ -43,15 +43,11 @@
   "@deskSetAdvRecheck": {
     "description": "Advanced switch: recheck balance from a height, delete unconfirmed, restore from a height."
   },
-  "deskSetAdvRecheckHint": "Lets Recheck balance also cancel unconfirmed payments. Restore offers a start block to everyone, whatever this says.",
-  "@deskSetAdvRecheckHint": {
-    "description": "Hover card of the Recheck from a height switch on the Advanced page."
-  },
   "deskSetAdvBuiltInNode": "Local node",
   "@deskSetAdvBuiltInNode": {
     "description": "Advanced switch: the node on this computer."
   },
-  "deskSetAdvBuiltInNodeHint": "Lets this computer run its own node: This computer under Node, its sync panel, and Start node on Home. The chain needs several gigabytes of disk and must sync first. A running node keeps these rows.",
+  "deskSetAdvBuiltInNodeHint": "Lets this computer run its own node. The chain needs several gigabytes of disk and must sync first.",
   "@deskSetAdvBuiltInNodeHint": {
     "description": "Hover card of the Built-in node switch."
   },
@@ -59,17 +55,13 @@
   "@deskSetAdvLogs": {
     "description": "Advanced switch: logs and diagnostics."
   },
-  "deskSetAdvLogsHint": "Shows the Logs group under Files & logs: open the log folder, clear the logs. Report a problem attaches the log either way.",
+  "deskSetAdvLogsHint": "Shows the Logs group under Files & logs: open the log folder, clear the logs.",
   "@deskSetAdvLogsHint": {
     "description": "Hover card of the Logs switch."
   },
   "deskSetAdvNetwork": "Network",
   "@deskSetAdvNetwork": {
     "description": "Title of the network mode group on Settings › Advanced."
-  },
-  "deskSetAdvModeTorOnlyText": "Every connection goes through Tor. Until Tor is ready, nothing connects.",
-  "@deskSetAdvModeTorOnlyText": {
-    "description": "Text under the Tor only mode."
   },
   "deskSetAdvNotInBuild": "Not in this build",
   "@deskSetAdvNotInBuild": {
@@ -88,10 +80,6 @@
       }
     }
   },
-  "deskNetOfflineNoPeers": "The node is not connected to the network: the payment waits on it until it reconnects.",
-  "@deskNetOfflineNoPeers": {
-    "description": "Notice on Send in the Offline mode when the local node in use has no peers."
-  },
   "deskNetSendFileHint": "File Transfer still works.",
   "@deskNetSendFileHint": {
     "description": "Second line of the notice on Send when the network mode holds Epicbox and Link sends."
@@ -104,31 +92,9 @@
   "@deskSetAdvNodeFailover": {
     "description": "Switch on Settings › Advanced, under the network modes: on by default."
   },
-  "deskSetAdvNodeFailoverHint": "When the node in use stops answering or falls behind, the wallet uses the next working node in the list for this session.",
-  "@deskSetAdvNodeFailoverHint": {
-    "description": "Hover card of the Node failover switch on Settings › Advanced."
-  },
   "deskSetAdvConfirmations": "Confirmations",
   "@deskSetAdvConfirmations": {
     "description": "Settings › Advanced row: how many confirmations a received output needs before it can be spent. 1 to 3 words."
-  },
-  "deskSetAdvConfirmationsHint": "How many blocks a received payment waits before its outputs can be spent. {byDefault} by default; any count from {min} to {max}.",
-  "@deskSetAdvConfirmationsHint": {
-    "description": "Hover card of the Confirmations row on Settings › Advanced.",
-    "placeholders": {
-      "byDefault": {
-        "type": "int",
-        "example": "6"
-      },
-      "min": {
-        "type": "int",
-        "example": "1"
-      },
-      "max": {
-        "type": "int",
-        "example": "30"
-      }
-    }
   },
   "deskSetAdvConfirmationsDefault": "Default",
   "@deskSetAdvConfirmationsDefault": {
@@ -151,10 +117,6 @@
   "deskSetAdvConfirmationsMore": "More confirmations",
   "@deskSetAdvConfirmationsMore": {
     "description": "Tooltip and screen-reader label of the plus button on the Confirmations row."
-  },
-  "deskSetAdvConfirmationsLowNote": "Fewer confirmations are faster but less safe.",
-  "@deskSetAdvConfirmationsLowNote": {
-    "description": "Quiet note under the Confirmations row while the count is below the default. Factual, no alarm."
   },
   "deskSetAdvConfirmationsNotSaved": "Confirmations not changed",
   "@deskSetAdvConfirmationsNotSaved": {

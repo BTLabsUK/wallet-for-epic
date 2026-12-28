@@ -1,0 +1,11 @@
+{
+  "phoneSendAddressCheck": "Prüfen Sie die ersten und die letzten sechs Zeichen mit der Person, die Sie bezahlen.",
+  "phoneSendOver": "{amount} mehr, als Sie senden können. Tippen Sie auf „Max.“, um alles zu senden.",
+  "phoneSendMaxNote": "Alles, was Sie haben, abzüglich {fee} Gebühr",
+  "phoneSendMaxNoteNoFee": "Alles, was Sie haben, abzüglich der Gebühr",
+  "phoneSendNotSavedPaid": "Nicht gespeichert · bezahlt am {date}",
+  "phoneSendNoAddressBody": "Erstellen Sie die Zahlung hier, der Empfänger antwortet darauf, und sie ist abgeschlossen. Bis die Antwort zurückkommt, kann sie storniert werden.",
+  "phoneSendOnItsWayTo": "Unterwegs zu {name}",
+  "phoneSendReviewHintOffline": "Die Wallet von {name} kann offline sein. Die Zahlung wird abgeschlossen, sobald sie das nächste Mal geöffnet wird.",
+  "phoneSendReviewHintOfflineNoName": "Die Wallet des Empfängers kann offline sein. Die Zahlung wird abgeschlossen, sobald sie das nächste Mal geöffnet wird."
+}

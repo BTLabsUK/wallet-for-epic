@@ -1,0 +1,11 @@
+{
+  "deskDevHeldAmount": "{amount} EPIC",
+  "@deskDevHeldAmount": {
+    "description": "Title of a held payment row in Settings > Linked devices. {amount} is the number.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  }
+}

@@ -97,4 +97,8 @@ void main() {
     expect(requestStateText(_l, _request(byFile: true)).$1, _l.reqFileLead);
     expect(requestStateText(_l, _request(inPerson: true, byFile: true)).$1, _l.deskInvIssuerWaitingInPerson);
   });
+
+  test('a withdrawn invoice says only that it was withdrawn: its payer may have signed', () {
+    expect(requestStateText(_l, _request(state: RequestState.withdrawn)).$1, _l.issuedDetailsWithdrawn);
+  });
 }

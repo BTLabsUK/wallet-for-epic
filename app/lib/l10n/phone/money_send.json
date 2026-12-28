@@ -1,0 +1,43 @@
+{
+  "phoneSendAddressCheck": "Check the first and last six characters with the person you are paying.",
+  "@phoneSendAddressCheck": {
+    "description": "Hint under a pasted address."
+  },
+  "phoneSendOver": "{amount} more than you can send. Tap Max to send it all.",
+  "@phoneSendOver": {
+    "description": "Line under the red Available bar; {amount} is how much the amount is over."
+  },
+  "phoneSendMaxNote": "Everything you have, less the {fee} fee",
+  "@phoneSendMaxNote": {
+    "description": "Line shown after Max: everything, less the fee."
+  },
+  "phoneSendMaxNoteNoFee": "Everything you have, less the fee",
+  "@phoneSendMaxNoteNoFee": {
+    "description": "Line shown after Max when the fee is not known yet."
+  },
+  "phoneSendNotSavedPaid": "Not saved · paid {date}",
+  "@phoneSendNotSavedPaid": {
+    "description": "Line of a Recent row whose address is not a saved contact; {date} is when it was last paid."
+  },
+  "phoneSendNoAddressBody": "Make the payment here, the recipient answers it, and it is done. It can be cancelled until the answer comes back.",
+  "@phoneSendNoAddressBody": {
+    "description": "Text of the No address sheet."
+  },
+  "phoneSendOnItsWayTo": "On its way to {name}",
+  "@phoneSendOnItsWayTo": {
+    "description": "Title of the Sent page; {name} is the person paid."
+  },
+  "phoneSendReviewHintOffline": "{name}’s wallet can be offline. The payment finishes when it next opens.",
+  "@phoneSendReviewHintOffline": {
+    "description": "Hint under the Send review sheet's rows when the other wallet need not be open; {name} is the person paid.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneSendReviewHintOfflineNoName": "The recipient’s wallet can be offline. The payment finishes when it next opens.",
+  "@phoneSendReviewHintOfflineNoName": {
+    "description": "Same hint when the person paid has no name yet (an address not in the contacts)."
+  }
+}

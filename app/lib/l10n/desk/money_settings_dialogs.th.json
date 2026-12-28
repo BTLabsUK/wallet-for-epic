@@ -1,0 +1,16 @@
+{
+  "deskSetDlgPwDescPlain": "ตั้งแต่นี้รหัสผ่านใหม่จะใช้ปลดล็อกกระเป๋าเงินนี้ และคอมพิวเตอร์เครื่องนี้จะไม่จำไว้อีก",
+  "deskSetDlgRemoveDeleteHint": "ลบคีย์และฐานข้อมูลออกจาก {folder} กู้คืนได้ด้วยวลีกู้คืนเท่านั้น",
+  "deskSetDlgRemoveUnlockHintSecurity": "ถ้าจะลบไฟล์ด้วย ให้ปลดล็อกกระเป๋าเงินนี้ แล้วใช้ ลบกระเป๋าเงิน ที่ การตั้งค่า › กระเป๋าเงิน",
+  "deskSetDlgRemoveIrreversibleBody": "กู้คืนกระเป๋าเงินได้ด้วยวลีกู้คืนเท่านั้น",
+  "deskSetDlgRemoveTypeName": "พิมพ์ {name} เพื่อยืนยัน",
+  "deskSetDlgPhraseWritten": "จดวลีกู้คืนไว้แล้ว",
+  "deskSetDlgDeleteTitle": "ลบกระเป๋าเงินนี้ไหม?",
+  "deskSetDlgDeleteDesc": "ลบกระเป๋าเงินออกจากคอมพิวเตอร์เครื่องนี้ กู้คืนได้ด้วยวลีกู้คืนเท่านั้น",
+  "deskSetDlgDeleteWallet": "ลบกระเป๋าเงิน",
+  "deskSetDlgRemoveIrreversible": "ย้อนกลับไม่ได้",
+  "deskSetDlgRemoveToastList": "นำ {name} ออกจากรายการแล้ว",
+  "deskSetDlgRemoveToastDeleted": "ลบ {name} แล้ว",
+  "deskSetDlgRemoveFilesKept": "เก็บไฟล์ไว้",
+  "deskSetDlgRemoveFromListHint": "ไฟล์ยังอยู่ใน {folder} ใช้ เพิ่มกระเป๋าเงิน เพื่อนำกลับมา"
+}

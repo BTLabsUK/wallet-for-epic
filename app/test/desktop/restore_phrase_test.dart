@@ -280,14 +280,14 @@ void main() {
     _entry(tester).focusField(23);
     await tester.pump();
     await _type(tester, 23, prefix);
-    expect(find.textContaining('check number does not match'), findsNothing, reason: '"$prefix" of "$last" is being typed');
+    expect(find.textContaining('does not check out'), findsNothing, reason: '"$prefix" of "$last" is being typed');
     await _type(tester, 23, last);
     expect(find.text('All 24 words check out.'), findsOneWidget);
     // A wrong last word shows the error once the field is left.
     await _type(tester, 23, prefix);
     _entry(tester).focusField(0);
     await tester.pump();
-    expect(find.textContaining('check number does not match'), findsOneWidget);
+    expect(find.textContaining('does not check out'), findsOneWidget);
   });
 
   testWidgets('a wrong word is marked when focus leaves it and cleared once corrected', (tester) async {
@@ -407,7 +407,7 @@ void main() {
     }
     expect(_focusedOn(tester, 12), isTrue, reason: 'Space after word 12 moves on to 13');
     expect(find.text('12 of 24 words'), findsOneWidget);
-    expect(find.textContaining('12 words so far; the check number does not match.'), findsOneWidget);
+    expect(find.textContaining('12 words so far; they do not check out yet.'), findsOneWidget);
     expect(_continueEnabled(tester), isFalse);
   });
 
@@ -586,6 +586,57 @@ void main() {
     await tester.pump();
     expect(find.text('0 of 24 words'), findsOneWidget);
     expect(_entry(tester).count, isNull);
+  });
+
+  // Scan and Paste both go through takePhrase: a Stack Wallet code fills the grid as its words.
+  for (final (name, text, n) in [
+    ('a Stack Wallet JSON code of 24 words', '{"mnemonic":[${_v24.map((w) => '"$w"').join(', ')}]}', 24),
+    ('a Stack Wallet JSON code of 12 words', '{"mnemonic":[${_v12.map((w) => '"$w"').join(',')}]}', 12),
+    ('24 words apart by commas', _v24.join(','), 24),
+  ]) {
+    testWidgets('$name fills the grid and checks out', (tester) async {
+      await _pump(tester);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.getData') return {'text': text};
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      await tester.tap(find.text(_l.commonPaste));
+      await tester.pump();
+      expect([for (final c in _entry(tester).controllers.take(n)) c.text], n == 24 ? _v24 : _v12);
+      expect(find.text('All $n words check out.'), findsOneWidget);
+      expect(_continueEnabled(tester), isTrue);
+    });
+  }
+
+  testWidgets('a Stack Wallet JSON code of 13 words says what a phrase has', (tester) async {
+    await _pump(tester);
+    final text = '{"mnemonic":[${List.filled(13, '"abandon"').join(',')}]}';
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.getData') return {'text': text};
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    await tester.tap(find.text(_l.commonPaste));
+    await tester.pump();
+    expect(find.text('13 words pasted; a phrase has 12, 15, 18, 21 or 24.'), findsOneWidget);
+    expect(_continueEnabled(tester), isFalse);
+  });
+
+  testWidgets('Ctrl+V of a Stack Wallet JSON code into a field fills the grid', (tester) async {
+    await _pump(tester);
+    await _paste(tester, 5, '{"mnemonic":[\n${_v24.map((w) => '"$w"').join(',\n')}\n]}');
+    expect([for (final c in _entry(tester).controllers) c.text], _v24);
+    expect(find.text('All 24 words check out.'), findsOneWidget);
+    expect(_continueEnabled(tester), isTrue);
+  });
+
+  testWidgets('25 words pasted never pass on their first 24', (tester) async {
+    await _pump(tester);
+    await _paste(tester, 0, [..._v24, 'abandon'].join(' '));
+    expect(find.text('25 words pasted; a phrase has 12, 15, 18, 21 or 24.'), findsOneWidget);
+    expect(find.text('All 24 words check out.'), findsNothing);
+    expect(_continueEnabled(tester), isFalse);
   });
 
   testWidgets('the grid keeps its place and the first field its focus at a narrow width', (tester) async {

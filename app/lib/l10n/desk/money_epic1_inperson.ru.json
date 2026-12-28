@@ -1,0 +1,20 @@
+{
+  "deskIpActivityShows": "В «Активности» видно, сохранён ли платёж.",
+  "deskIpCheckPayer": "Устройство плательщика показывает {code}?",
+  "deskIpMatches": "Совпадает",
+  "deskIpSent": "Отправлено",
+  "deskIpNoServer": "В этом коде нет сервера для ответа. Платёж ждёт в «Активности».",
+  "deskIpAnswerUnsent": "Другое устройство не подтвердило ответ. Отправьте его снова; ничего не оплачивается дважды.",
+  "deskIpStepPosting": "Отправка ответа…",
+  "deskIpStepSent": "Ответ отправлен",
+  "deskIpStepReceived": "Ответ получен",
+  "deskIpStepCancelled": "Отменено",
+  "deskIpOnlineCancel": "Отменить ответ онлайн",
+  "deskIpWaiting": "Ожидание ответа…",
+  "deskIpCheckOther": "Другое устройство показывает {code}?",
+  "deskIpDifferent": "Отличается",
+  "deskIpCheckTitle": "Проверочный код",
+  "deskIpCheckLead": "Другое устройство должно показать тот же код.",
+  "deskIpStepFailed": "Не доставлен",
+  "deskIpStepDown": "Недоступен. Повторная попытка."
+}

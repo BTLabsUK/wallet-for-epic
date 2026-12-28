@@ -192,7 +192,7 @@ void main() {
       expect(find.byKey(networkModeConfirmKey), findsOneWidget);
       expect(find.text('Switch to Kill switch?'), findsOneWidget);
       // The file send does not count: it waits for a file, not for a listener.
-      expect(find.textContaining('1 payment is waiting for the recipient over Epicbox or Link. It pauses and continues when you leave Kill switch. Nothing is cancelled.'), findsOneWidget);
+      expect(find.textContaining('1 payment is waiting for the recipient. It pauses and continues when you leave Kill switch.'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(NetGate.mode, NetworkMode.standard);
@@ -226,7 +226,7 @@ void main() {
     testWidgets('Kill switch: the title, Save file writes <yy-mm-dd>-<id8>-finished.tx, Show QR opens the code', (tester) async {
       NetGate.set(NetworkMode.killSwitch);
       final files = FakeSlateFiles();
-      await _pump(tester, FinishedNotPosted(tx: stuck), session: FakeWalletSession(), files: files);
+      await _pump(tester, FinishedNotPosted(tx: stuck, amount: BigInt.from(1000000000)), session: FakeWalletSession(), files: files);
       expect(find.byKey(finishedTitleKey), findsOneWidget);
       expect(find.text(_l.finalizeNotPostedTitle), findsOneWidget);
       expect(find.textContaining('Kill switch is on, so this device cannot post it'), findsOneWidget);
@@ -236,9 +236,19 @@ void main() {
       expect(find.text(_l.finishedQrTitle), findsWidgets);
     });
 
+    testWidgets('a row that is not read back: the amount the screen knows, on the page and the code', (tester) async {
+      NetGate.set(NetworkMode.killSwitch);
+      final unread = fakeTx(id: 7, slateId: 'abcdef0123456789', kind: TxKind.sent, status: TxStatus.awaitingConfirmation, repostable: true, amountDebited: BigInt.zero, amountCredited: BigInt.zero);
+      await _pump(tester, FinishedNotPosted(tx: unread, amount: BigInt.from(1000000000)), session: FakeWalletSession(), files: FakeSlateFiles());
+      expect(find.text(_l.finalizeNotPostedBody(epicExact(_l, BigInt.from(1000000000)))), findsOneWidget);
+      await _tapKey(tester, finishedQrKey);
+      expect(find.textContaining('10'), findsWidgets);
+      expect(find.textContaining(epicExact(_l, BigInt.zero)), findsNothing);
+    });
+
     testWidgets('a core that cannot write the text yet says so, politely', (tester) async {
       NetGate.set(NetworkMode.killSwitch);
-      await _pump(tester, FinishedNotPosted(tx: stuck), session: _OldCore(), files: FakeSlateFiles());
+      await _pump(tester, FinishedNotPosted(tx: stuck, amount: BigInt.from(1000000000)), session: _OldCore(), files: FakeSlateFiles());
       await _tapKey(tester, finishedSaveKey);
       expect(find.text('This version cannot save a finished payment yet.'), findsOneWidget);
     });
@@ -250,6 +260,19 @@ void main() {
       expect(txStatusLabel(l, stuck, BigInt.from(100)), _l.txPostElsewhere);
       NetGate.set(NetworkMode.standard);
       expect(txStatusLabel(l, stuck, BigInt.from(100)), isNot('To be posted elsewhere'));
+      // Its last post got no answer: the node may have it.
+      final unanswered = fakeTx(
+        id: 7,
+        slateId: 's',
+        kind: TxKind.sent,
+        status: TxStatus.awaitingConfirmation,
+        repostable: true,
+        nodePost: (attempts: 1, last: NodePostResult.unreachable, answer: NodePostAnswer.unreachable, reason: null, lastAtUnix: 1790000600, accepted: false),
+      );
+      expect(toPostElsewhere(unanswered, killSwitch: true), isFalse);
+      NetGate.set(NetworkMode.killSwitch);
+      expect(txStatusLabel(l, unanswered, BigInt.from(100)), _l.txStatusNodeSilent);
+      NetGate.set(NetworkMode.standard);
     });
   });
 
@@ -273,7 +296,7 @@ void main() {
       expect(find.text(_l.postFinishedAmount), findsOneWidget);
       expect(find.text('Fee'), findsOneWidget);
       expect(find.text(_l.postFinishedKernel), findsOneWidget);
-      expect(find.text('Posting puts it on the network. The wallet that made it shows it confirming once it sees it on the chain.'), findsOneWidget);
+      expect(find.text('Posting puts it on the network. The wallet that made it then shows it confirming.'), findsOneWidget);
       await _tapKey(tester, postFinishedPostKey);
       expect(session.postedFinished, hasLength(1));
       expect(find.byKey(postFinishedDoneKey), findsOneWidget);

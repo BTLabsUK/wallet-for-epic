@@ -105,7 +105,7 @@ void main() {
       expect(steps[3].targets, ['invoices-tabs']);
       expect(steps[2].title, _l.deskTourReceiveTitle);
       expect(steps[4].title, _l.deskTourActivityTitle);
-      expect(steps[3].text, 'Pay an invoice someone sent, or issue one to someone who owes you. The tabs switch between the two.');
+      expect(steps[3].text, 'Pay an invoice someone sent, or issue one to someone who owes you.');
     });
 
     test('this build follows the routes: the step is there exactly when DeskRoute.invoices is', () {

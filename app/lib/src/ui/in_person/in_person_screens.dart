@@ -13,15 +13,16 @@ import 'package:intl/intl.dart' show NumberFormat;
 
 import '../../advanced.dart' show NetworkMode;
 import '../../amount.dart';
-import '../../cancel_final.dart' show CancelFinal, CancelResult, cancelAsked;
+import '../../cancel_final.dart' show CancelFinal, CancelResult, cancelEnded, cancelRefusalOf, neededFeeOf;
 import '../../checkout_request.dart';
 import '../../help/help_content.dart' show HelpAnchor;
 import '../../epic1.dart';
 import '../../errors.dart';
 import '../../l10n.dart';
 import '../../models.dart';
+import '../../price.dart' show priceProvider;
 import '../../providers.dart';
-import '../../settings.dart' show networkModeProvider;
+import '../../settings.dart' show autoLockHoldProvider, networkModeProvider;
 import '../../qr_slate.dart' show QrFrames;
 import '../../trust_ids.dart';
 import '../../utf8_limit.dart';
@@ -29,6 +30,7 @@ import '../cancel_dialog.dart' show confirmRecoverCoins;
 import '../common.dart';
 import '../contacts_screen.dart' show LiveFieldError;
 import '../fiat_amount_field.dart';
+import '../pay_fee.dart';
 import '../first_payment/sent_moment.dart';
 import '../kit/kit_corner_marks.dart';
 import '../kit/kit_button.dart';
@@ -40,13 +42,17 @@ import '../kit/kit_icons.dart';
 import '../kit/kit_kv.dart';
 import '../kit/kit_step_strip.dart';
 import '../kit/kit_tokens.dart';
-import '../pin.dart';
+import '../invoice_review_screen.dart' show tellAnswerUnsent;
+import '../slate_file_screen.dart' show NotPostedNotice;
+import '../tx_details_screen.dart' show TxDetailsScreen;
 import '../theme/logo_qr.dart';
 import '../theme/tokens.dart';
 import 'checkout_words.dart';
 import 'in_person_logic.dart';
 import 'in_person_online.dart';
 import 'in_person_scan.dart';
+import '../../wallet/approval.dart';
+import '../../wallet/stored_send.dart' show namingStored;
 import '../payment_pin.dart';
 import '../pay_arrival.dart' show HoldsArrivals;
 
@@ -57,48 +63,46 @@ const Key inPersonQrKey = ValueKey('in-person-qr');
 const Key inPersonAnswerQrKey = ValueKey('in-person-answer-qr');
 const Key inPersonCodeTextKey = ValueKey('in-person-code-text');
 const Key inPersonCheckKey = ValueKey('in-person-check');
+const Key inPersonCheckShowKey = ValueKey('in-person-check-show');
 
-/// Asks the PIN of the open wallet (or its biometric copy) before [amount] is spent, unless
-/// the wallet pays without the PIN ([skipsPaymentPin]). True once it checked out.
-Future<bool> inPersonSpendGate(BuildContext context, WidgetRef ref, BigInt amount) async {
-  final session = ref.read(sessionProvider);
-  final config = ref.read(walletConfigProvider);
-  if (session == null || config == null) return false;
-  // Ask for PIN on payments off: the tap that made the code or paid was the confirm step.
-  if (await skipsPaymentPin(ref)) return true;
-  if (!context.mounted) return false;
-  final vault = ref.read(vaultProvider);
-  final l = context.l10n;
-  final approved = await showPinSheet(
-    context,
-    title: l.paymentApproveTitle,
-    reason: epicExact(l, amount),
-    action: (pin) async {
-      await vault.checkPin(session, config, pin);
-      return true;
-    },
-  );
-  return approved == true;
-}
+/// [paymentGate] before [amount] is spent in person.
+Future<bool> inPersonSpendGate(BuildContext context, WidgetRef ref, BigInt amount) =>
+    paymentGate(context, ref, reason: epicExact(context.l10n, amount));
 
-/// Makes a code of [stage] for [amount]: a send code asks the PIN first. Null when the PIN
-/// was not given. Throws what the wallet refused.
+/// Makes a code of [stage] for [amount]: a send code, paid as in [approval], asks the PIN first.
+/// Null when the PIN was not given. Throws what the wallet refused.
 Future<InPersonCodeMade?> makeInPersonCode(
   BuildContext context,
   WidgetRef ref,
   InPersonStage stage,
   BigInt amount,
-  String? message,
-) async {
+  String? message, {
+  Approval? approval,
+}) async {
   final wallet = ref.read(epic1Provider);
-  if (wallet == null) return null;
-  if (stage == InPersonStage.request) return wallet.inPersonRequest(amount: amount, message: message);
+  final session = ref.read(sessionProvider);
+  if (wallet == null || session == null) return null;
+  final hold = ref.read(autoLockHoldProvider.notifier);
+  if (stage == InPersonStage.request) return hold.payment(() => wallet.inPersonRequest(amount: amount, message: message));
   if (!await inPersonSpendGate(context, ref, amount)) return null;
-  return wallet.inPersonSend(amount: amount, minimumConfirmations: ref.read(countedConfirmationsProvider), message: message);
+  final confirmations = ref.read(countedConfirmationsProvider);
+  return hold.payment(
+    () => namingStored(
+      session,
+      amount,
+      () => wallet.inPersonSend(
+        amount: amount,
+        minimumConfirmations: confirmations,
+        message: message,
+        options: approval == null ? null : SendOptions.approved(null, approval),
+      ),
+    ),
+  );
 }
 
 /// The page of an in-person screen: the flow header (a close mark),
 /// the three-step strip when there is one, a thin progress line for [idle], and the body.
+/// While [busy] it cannot be left: the code or the answer being made shows on it or after it.
 class _InPersonPage extends StatelessWidget {
   const _InPersonPage({
     required this.title,
@@ -107,6 +111,7 @@ class _InPersonPage extends StatelessWidget {
     this.idle,
     this.steps,
     this.current = 0,
+    this.busy = false,
   });
 
   final String title;
@@ -115,20 +120,24 @@ class _InPersonPage extends StatelessWidget {
   final Widget? idle;
   final List<String>? steps;
   final int current;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
     final steps = this.steps;
-    return SlotScaffold(
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            KitFlowHeader(title: title, onLeading: () => Navigator.of(context).maybePop()),
-            if (steps != null) KitStepStrip(labels: steps, current: current),
-            ProgressSlot(idle: idle),
-            Expanded(child: ScreenBody(bottom: bottom, children: children)),
-          ],
+    return PopScope(
+      canPop: !busy,
+      child: SlotScaffold(
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              KitFlowHeader(title: title, showLeading: !busy, onLeading: () => Navigator.of(context).maybePop()),
+              if (steps != null) KitStepStrip(labels: steps, current: current),
+              ProgressSlot(idle: idle),
+              Expanded(child: ScreenBody(bottom: bottom, children: children)),
+            ],
+          ),
         ),
       ),
     );
@@ -180,11 +189,16 @@ class InPersonFormScreen extends ConsumerStatefulWidget {
   ConsumerState<InPersonFormScreen> createState() => _InPersonFormScreenState();
 }
 
-class _InPersonFormScreenState extends ConsumerState<InPersonFormScreen> with FiatAmountField<InPersonFormScreen> {
+class _InPersonFormScreenState extends ConsumerState<InPersonFormScreen>
+    with FiatAmountField<InPersonFormScreen>, FeeRetry<InPersonFormScreen>, PayFee<InPersonFormScreen> {
+  final _approvals = Approvals();
   final _amount = TextEditingController();
   final _message = TextEditingController();
   String? _amountError;
   Object? _error;
+
+  /// A code that failed left its payment in Activity: no second one from here.
+  bool _stored = false;
   bool _busy = false;
 
   @override
@@ -222,8 +236,18 @@ class _InPersonFormScreenState extends ConsumerState<InPersonFormScreen> with Fi
     }
   }
 
+  bool get _pays => widget.stage == InPersonStage.send;
+
   @override
-  void fiatEntryChanged() => setState(() => _amountError = null);
+  ({BigInt amount, BigInt? fee}) get toPay => (amount: _pays ? typedAmount ?? BigInt.zero : BigInt.zero, fee: null);
+
+  @override
+  void fiatEntryChanged() => _amountChanged();
+
+  void _amountChanged() {
+    setState(() => _amountError = null);
+    payAmountChanged();
+  }
 
   BigInt? _parse() {
     final l = context.l10n;
@@ -241,8 +265,13 @@ class _InPersonFormScreenState extends ConsumerState<InPersonFormScreen> with Fi
   }
 
   Future<void> _make() async {
+    // One tap, one code: a second in the same frame makes none.
+    if (_busy || _stored) return;
     final amount = _parse();
     if (amount == null) return;
+    final fee = payFee;
+    if (_pays && fee == null) return;
+    final approval = fee == null ? null : _approvals.give('$amount', maxFee: fee);
     final text = _message.text.trim();
     final message = text.isEmpty ? null : text;
     setState(() {
@@ -250,20 +279,36 @@ class _InPersonFormScreenState extends ConsumerState<InPersonFormScreen> with Fi
       _error = null;
     });
     try {
-      final made = await makeInPersonCode(context, ref, widget.stage, amount, message);
+      final made = await makeInPersonCode(context, ref, widget.stage, amount, message, approval: approval);
       if (!mounted || made == null) return;
       final wallet = ref.read(epic1Provider);
       if (wallet == null) return;
+      final hold = ref.read(autoLockHoldProvider.notifier);
       await Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
           builder: (_) => InPersonCodeScreen(
-            watch: InPersonCodeWatch(wallet: wallet, stage: widget.stage, amount: amount, made: made, boosts: ref.read(sessionProvider)?.boosts),
+            watch: InPersonCodeWatch(
+              wallet: wallet,
+              stage: widget.stage,
+              amount: amount,
+              made: made,
+              boosts: ref.read(sessionProvider)?.boosts,
+              hold: hold.payment,
+            ),
             message: message,
+            fee: fee,
           ),
         ),
       );
     } on Object catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (mounted) {
+        takeNeededFee(e);
+        if (leftWaiting(e)) unawaited(ref.read(homeProvider.notifier).relist());
+        setState(() {
+          _error = e;
+          _stored = leftWaiting(e);
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -271,14 +316,21 @@ class _InPersonFormScreenState extends ConsumerState<InPersonFormScreen> with Fi
 
   @override
   Widget build(BuildContext context) {
+    listenFeeRetry();
+    // A new price moves a typed fiat amount under the same text: the fee shown was the old one's.
+    ref.listen(priceProvider, (_, _) {
+      if (fiatEntry && payFee == null) payAmountChanged();
+    });
     final l = context.l10n;
-    final request = widget.stage == InPersonStage.request;
+    final request = !_pays;
+    final amount = toPay.amount;
     final error = _error;
     final amountError = _amountError;
     return _InPersonPage(
       title: request ? l.deskIpRequestTitle : l.deskIpPayTitle,
+      busy: _busy,
       idle: _busy ? SlotProgress(label: l.deskIpMakeCode) : null,
-      bottom: _GoButton(label: l.deskIpMakeCode, busy: _busy, onPressed: _make, semanticsId: TrustIds.txIpMake),
+      bottom: _GoButton(label: l.deskIpMakeCode, busy: _busy, onPressed: _stored || (amount > BigInt.zero && payFee == null) ? null : _make, semanticsId: TrustIds.txIpMake),
       children: [
         TextField(
           key: inPersonAmountKey,
@@ -288,10 +340,10 @@ class _InPersonFormScreenState extends ConsumerState<InPersonFormScreen> with Fi
           inputFormatters: watchAmountFormatters(),
           textInputAction: TextInputAction.next,
           // The fiat line follows every keystroke.
-          onChanged: (_) => setState(() {
+          onChanged: (_) {
             keptAmount = null;
-            _amountError = null;
-          }),
+            _amountChanged();
+          },
           decoration: InputDecoration(
             labelText: l.sendAmountLabel(watchAmountUnit()),
             error: amountError == null ? null : LiveFieldError(amountError),
@@ -300,6 +352,11 @@ class _InPersonFormScreenState extends ConsumerState<InPersonFormScreen> with Fi
         // "≈ $12.40 [⇅ USD]": the amount in the other unit, and the switch, as on Send's keypad.
         ?watchFiatLine(context),
         const SizedBox(height: 16),
+        if (amount > BigInt.zero) ...[
+          KitGroup(margin: EdgeInsets.zero, children: [KitKvRow(label: l.sendNetworkFee, value: payFeeText(l))]),
+          const SizedBox(height: 16),
+          if (payFeeNotice(l) case final notice?) ...[notice, const SizedBox(height: 16)],
+        ],
         TextField(
           key: inPersonMessageKey,
           controller: _message,
@@ -315,7 +372,7 @@ class _InPersonFormScreenState extends ConsumerState<InPersonFormScreen> with Fi
         ),
         if (error != null) ...[
           const SizedBox(height: 16),
-          InlineNotice(level: NoticeLevel.error, text: describeError(l, error), liveRegion: true),
+          InlineNotice(level: NoticeLevel.error, text: paymentErrorText(l, error, detail: false), liveRegion: true),
         ],
       ],
     );
@@ -325,13 +382,16 @@ class _InPersonFormScreenState extends ConsumerState<InPersonFormScreen> with Fi
 /// A code on screen: covered QR, its text with Copy and its expiry, then the check question
 /// once the other phone answered, and how it ended.
 class InPersonCodeScreen extends ConsumerStatefulWidget {
-  const InPersonCodeScreen({super.key, required this.watch, this.message});
+  const InPersonCodeScreen({super.key, required this.watch, this.message, this.fee});
 
   /// The code and its answers; the screen disposes it.
   final InPersonCodeWatch watch;
 
   /// The message signed into the code, as typed.
   final String? message;
+
+  /// The network fee a send code was approved with.
+  final BigInt? fee;
 
   @override
   ConsumerState<InPersonCodeScreen> createState() => _InPersonCodeScreenState();
@@ -340,9 +400,20 @@ class InPersonCodeScreen extends ConsumerStatefulWidget {
 class _InPersonCodeScreenState extends ConsumerState<InPersonCodeScreen> with HoldsArrivals<InPersonCodeScreen> {
   InPersonCodeWatch get _watch => widget.watch;
 
+  final _approvals = Approvals();
+
+  /// The most a new code may cost: the fee approved before, or the one the last try named.
+  late BigInt? _fee = widget.fee;
   String? _takeError;
   Object? _renewError;
+
+  /// A new code that failed left its payment in Activity: no second one from here.
+  bool _stored = false;
   bool _renewing = false;
+
+  /// The code's payment is being cancelled after "Different"; [_open] says why it was not.
+  bool _cancelling = false;
+  String? _open;
 
   @override
   void dispose() {
@@ -371,9 +442,17 @@ class _InPersonCodeScreenState extends ConsumerState<InPersonCodeScreen> with Ho
     if (mounted) setState(() => _takeError = ok ? null : context.l10n.deskIpNotAnswer);
   }
 
+  /// Reads the shown list again. One nobody shows is gone, and is read when it is shown next.
+  static void _relistHome(ProviderContainer container) {
+    if (container.exists(homeProvider)) unawaited(container.read(homeProvider.notifier).relist());
+  }
+
   /// "Matches": a payment we posted gets its "Payment sent" moment over the end page.
   Future<void> _matches() async {
+    final container = ProviderScope.containerOf(context, listen: false);
     await _watch.matches();
+    // The list, and the end page with it, shows the payment as it is now.
+    _relistHome(container);
     final amount = _watch.amount;
     if (!mounted || _watch.phase != InPersonPhase.done || _watch.stage != InPersonStage.send || amount == null) return;
     final tx = _watch.tx;
@@ -381,18 +460,72 @@ class _InPersonCodeScreenState extends ConsumerState<InPersonCodeScreen> with Ho
     await showPaymentSent(context, amount: amount);
   }
 
+  /// "Different": nothing is posted, and the payment is cancelled, so its coins are free again.
+  Future<void> _different() async {
+    if (_cancelling || _watch.phase != InPersonPhase.check) return;
+    if (!await _watch.different() || !mounted || _watch.stage != InPersonStage.send) return;
+    setState(() => _cancelling = true);
+    final open = await _cancelCode();
+    if (mounted) {
+      setState(() {
+        _cancelling = false;
+        _open = open;
+      });
+    }
+  }
+
+  /// Cancels the payment of the send code on screen ([cancelCodePayment]). Null once it ended,
+  /// else why it did not and that it waits in Activity.
+  Future<String?> _cancelCode() async {
+    final l = context.l10n;
+    final session = ref.read(sessionProvider);
+    if (session == null) return waitsInActivity(l, l.deskErrWalletLocked);
+    final cancels = ref.read(cancelFinalProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    try {
+      final result = await ref
+          .read(autoLockHoldProvider.notifier)
+          .payment(() => cancelCodePayment(cancels, session, slateId: _watch.slateId, txId: _watch.made?.txId));
+      return cancelEnded(result) ? null : notCancelledText(l, result, l.errorNotRecoverable);
+    } on Object catch (e) {
+      return notCancelledText(l, cancelRefusalOf(e), describeError(l, e, detail: false));
+    } finally {
+      _relistHome(container);
+    }
+  }
+
+  /// "Show a new code". The payment of a send code is cancelled first: its coins are locked, and
+  /// two codes for one payment could both be paid.
   Future<void> _renew() async {
     final amount = _watch.amount;
-    if (amount == null) return;
+    if (_renewing || _stored || !_watch.renewable || amount == null) return;
     setState(() {
       _renewing = true;
       _renewError = null;
+      _open = null;
     });
     try {
-      final made = await makeInPersonCode(context, ref, _watch.stage, amount, widget.message);
-      if (made != null) _watch.renew(made);
+      if (_watch.stage == InPersonStage.send) {
+        final open = await _cancelCode();
+        if (!mounted) return;
+        if (open != null) return setState(() => _open = open);
+      }
+      final fee = _fee;
+      final approval = fee == null ? null : _approvals.give('$amount', maxFee: fee);
+      final made = await makeInPersonCode(context, ref, _watch.stage, amount, widget.message, approval: approval);
+      if (made != null) {
+        _approvals.ended();
+        _watch.renew(made);
+      }
     } on Object catch (e) {
-      if (mounted) setState(() => _renewError = e);
+      if (mounted) {
+        _fee = neededFeeOf(e) ?? _fee;
+        if (leftWaiting(e)) unawaited(ref.read(homeProvider.notifier).relist());
+        setState(() {
+          _renewError = e;
+          _stored = leftWaiting(e);
+        });
+      }
     } finally {
       if (mounted) setState(() => _renewing = false);
     }
@@ -410,8 +543,9 @@ class _InPersonCodeScreenState extends ConsumerState<InPersonCodeScreen> with Ho
     final done = KitButton(
       kind: KitButtonKind.quiet,
       label: l.commonClose,
-      onPressed: () => Navigator.pop(context),
+      onPressed: _renewing || _cancelling ? null : () => Navigator.pop(context),
     );
+    final open = _open;
     switch (_watch.phase) {
       case InPersonPhase.waiting:
         return _waiting(context, title);
@@ -419,27 +553,39 @@ class _InPersonCodeScreenState extends ConsumerState<InPersonCodeScreen> with Ho
       case InPersonPhase.finishing:
         return _check(context, title);
       case InPersonPhase.done:
+        return _InPersonFinished(title: title, watch: _watch, close: done);
+      case InPersonPhase.stored:
+        final error = _watch.error!;
         return InPersonEndScreen(
           title: title,
-          headline: _watch.stage == InPersonStage.send ? l.deskIpSent : l.deskIpReceived,
+          headline: finishFailedText(l, error, describeError(l, error, detail: false), pays: !request),
+          icon: KitIcons.clock,
           amount: _watch.amount,
-          ok: true,
+          below: _OpenPayment(watch: _watch),
+          actions: [done],
         );
       case InPersonPhase.stopped:
-        return InPersonEndScreen(title: title, headline: l.deskE1PaymentStopped);
+        // Stopped only once the payment is cancelled: until then, and when that failed, it stands.
+        return InPersonEndScreen(
+          title: title,
+          headline: _cancelling ? l.deskTxCancelling : open ?? l.deskE1PaymentStopped,
+          icon: _cancelling || open != null ? KitIcons.clock : null,
+          busy: _cancelling,
+          below: _cancelling || open == null ? null : _OpenPayment(watch: _watch),
+          actions: [done],
+        );
       case InPersonPhase.sameCode:
       case InPersonPhase.expired:
         final renewError = _renewError;
+        final why = open ?? (renewError == null ? null : paymentErrorText(l, renewError, detail: false));
         return InPersonEndScreen(
           title: title,
           headline: _watch.phase == InPersonPhase.sameCode ? l.deskE1SameCodeTwice : l.deskE1ErrCodeExpired,
           busy: _renewing,
-          below: renewError == null
-              ? null
-              : InlineNotice(level: NoticeLevel.error, text: describeError(l, renewError), liveRegion: true),
+          below: why == null ? null : InlineNotice(level: NoticeLevel.error, text: why, liveRegion: true),
           actions: [
             if (_watch.amount != null) ...[
-              _GoButton(label: l.deskE1ShowNewCode, busy: _renewing, onPressed: _renew, semanticsId: TrustIds.txIpNewcode),
+              _GoButton(label: l.deskE1ShowNewCode, busy: _renewing, onPressed: _stored ? null : _renew, semanticsId: TrustIds.txIpNewcode),
               const SizedBox(height: 8),
             ],
             done,
@@ -534,6 +680,8 @@ class _InPersonCodeScreenState extends ConsumerState<InPersonCodeScreen> with Ho
       title: title,
       steps: _showSteps(l),
       current: 1,
+      // Left now, the page could not say how the payment ended.
+      busy: finishing,
       idle: finishing ? SlotProgress(label: l.deskIpMatches) : null,
       bottom: Column(
         mainAxisSize: MainAxisSize.min,
@@ -544,7 +692,7 @@ class _InPersonCodeScreenState extends ConsumerState<InPersonCodeScreen> with Ho
           KitButton(
             kind: KitButtonKind.quiet,
             label: l.deskIpDifferent,
-            onPressed: finishing ? null : _watch.different,
+            onPressed: finishing ? null : _different,
             semanticsId: TrustIds.txIpDifferent,
           ),
         ],
@@ -554,9 +702,71 @@ class _InPersonCodeScreenState extends ConsumerState<InPersonCodeScreen> with Ho
         InPersonCheck(key: inPersonCheckKey, question: question, code: code),
         if (error != null) ...[
           const SizedBox(height: 16),
-          InlineNotice(level: NoticeLevel.error, text: describeError(l, error), liveRegion: true),
+          InlineNotice(level: NoticeLevel.error, text: describeError(l, error, detail: false), liveRegion: true),
         ],
       ],
+    );
+  }
+}
+
+/// The end of a finished payment: sent (or arriving) only once the network took it, as the wallet
+/// lists it now.
+class _InPersonFinished extends ConsumerWidget {
+  const _InPersonFinished({required this.title, required this.watch, required this.close});
+
+  final String title;
+  final InPersonCodeWatch watch;
+  final Widget close;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final live = ref.watch(homeProvider.select((h) => codePayment(h.value?.transactions, watch.stage, watch.slateId)));
+    // Listed before it was finished, it does not say how that ended.
+    final before = live != null && (live.status == TxStatus.awaitingRecipient || (live.awaitingPayer && !live.repostable && !live.posting));
+    final tx = live == null || before ? watch.tx : live;
+    final pays = watch.stage == InPersonStage.send;
+    if (tx != null && tx.status == TxStatus.cancelled) {
+      return InPersonEndScreen(title: title, headline: l.txStatusCancelled, amount: watch.amount, below: _OpenPayment(watch: watch), actions: [close]);
+    }
+    // The network did not take it: posted again from the payment.
+    if (tx != null && tx.repostable) {
+      return _InPersonPage(title: title, bottom: close, children: [const SizedBox(height: 24), NotPostedNotice(tx: tx, amount: watch.amount ?? txAmount(tx).amount)]);
+    }
+    if (tx != null && tx.posting) {
+      return InPersonEndScreen(
+        title: title,
+        headline: l.deskFinPosting,
+        icon: KitIcons.clock,
+        amount: watch.amount,
+        below: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(l.deskFinPostingText, textAlign: TextAlign.center, style: KitType.body.copyWith(color: context.tokens.dim)),
+            const SizedBox(height: 16),
+            _OpenPayment(watch: watch),
+          ],
+        ),
+        actions: [close],
+      );
+    }
+    return InPersonEndScreen(title: title, headline: pays ? l.deskIpSent : l.paymentReceiving, amount: watch.amount, ok: true);
+  }
+}
+
+/// The way to the payment of a code.
+class _OpenPayment extends ConsumerWidget {
+  const _OpenPayment({required this.watch});
+
+  final InPersonCodeWatch watch;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final key = ref.watch(homeProvider.select((h) => codePayment(h.value?.transactions, watch.stage, watch.slateId)?.key));
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+      onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => TxDetailsScreen(txKey: key ?? 's:${watch.slateId}'))),
+      child: Text(context.l10n.slateOpenPayment),
     );
   }
 }
@@ -621,6 +831,7 @@ class InPersonEndScreen extends StatelessWidget {
     required this.headline,
     this.amount,
     this.ok = false,
+    this.icon,
     this.busy = false,
     this.below,
     this.actions,
@@ -630,6 +841,9 @@ class InPersonEndScreen extends StatelessWidget {
   final String headline;
   final BigInt? amount;
   final bool ok;
+
+  /// Shown for a payment that has not ended, in place of the mark of [ok].
+  final IconData? icon;
   final bool busy;
   final Widget? below;
   final List<Widget>? actions;
@@ -642,6 +856,7 @@ class InPersonEndScreen extends StatelessWidget {
     final below = this.below;
     return _InPersonPage(
       title: title,
+      busy: busy,
       idle: busy ? SlotProgress(label: headline) : null,
       bottom: Column(
         mainAxisSize: MainAxisSize.min,
@@ -666,7 +881,7 @@ class InPersonEndScreen extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(color: t.raised, borderRadius: BorderRadius.circular(Kit.rGroup)),
             child: ExcludeSemantics(
-              child: Icon(ok ? KitIcons.success : Icons.block, size: 34, color: ok ? t.ok : t.risk),
+              child: Icon(icon ?? (ok ? KitIcons.success : Icons.block), size: 34, color: icon != null ? t.info : (ok ? t.ok : t.risk)),
             ),
           ),
         ),
@@ -896,11 +1111,26 @@ const Key checkoutCautionKey = ValueKey('checkout-caution');
 const Key checkoutCancelPaymentKey = ValueKey('checkout-cancel-payment');
 const Key checkoutRecoverKey = ValueKey('checkout-recover');
 
-class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> with HoldsArrivals<InPersonReviewScreen> {
+class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen>
+    with HoldsArrivals<InPersonReviewScreen>, FeeRetry<InPersonReviewScreen>, PayFee<InPersonReviewScreen> {
   bool _busy = false;
+
+  /// From the tap to the end of the answer, the new-key question and the PIN included.
+  bool _going = false;
   Object? _error;
 
+  /// The payment that failed is in Activity: no second one from here.
+  bool _stored = false;
+
   bool get _receive => widget.info.stage == InPersonStage.send;
+
+  @override
+  ({BigInt amount, BigInt? fee}) get toPay => (amount: widget.info.amount, fee: widget.info.fee);
+
+  /// The fee is on screen. A request this wallet paid before needs none: its answer goes out
+  /// again, and nothing is paid.
+  bool get _feeShown =>
+      _receive || payFee != null || (ref.watch(homeProvider).value?.transactions.any((t) => paidBefore(widget.info, t)) ?? false);
 
   /// A checkout request: checked, then Approve or Decline.
   late final bool _checkout =
@@ -916,6 +1146,7 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> wit
   void initState() {
     super.initState();
     if (_checkout) unawaited(_verify());
+    if (!_receive) unawaited(askPayFee());
   }
 
   Future<void> _verify() async {
@@ -953,10 +1184,23 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> wit
   }
 
   Future<void> _go() async {
+    // One answer to the code: a second tap while the first is asked or paid does nothing.
+    if (_going || _stored) return;
+    _going = true;
+    try {
+      await _answer();
+    } finally {
+      _going = false;
+    }
+  }
+
+  Future<void> _answer() async {
     final wallet = ref.read(epic1Provider);
-    if (wallet == null) return;
+    final session = ref.read(sessionProvider);
+    if (wallet == null || session == null) return;
     final info = widget.info;
     final open = _open;
+    final options = SendOptions.approved(null, Approval(payFee ?? BigInt.zero));
     if (_checkout) {
       final domain = open?.domain;
       if (open == null) return;
@@ -965,38 +1209,101 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> wit
     }
     if (!_receive && !await inPersonSpendGate(context, ref, info.amount)) return;
     if (!mounted) return;
+    // The page may be gone when the wallet answers: what follows a payment reads from here.
+    final container = ProviderScope.containerOf(context, listen: false);
+    // Approved for the wallet open at the press: another one, or this one opened anew, is not it.
+    if (!identical(container.read(sessionProvider), session)) return;
     setState(() {
       _busy = true;
       _error = null;
     });
+    final l = context.l10n;
+    void unsent() {
+      if (!_receive && identical(container.read(sessionProvider), session)) tellAnswerUnsent(container, l, info.slateId);
+    }
+
+    final hold = container.read(autoLockHoldProvider.notifier);
     try {
-      final made = _receive
-          ? await wallet.inPersonReceive(widget.code)
-          : await wallet.inPersonPay(
-              widget.code,
-              amount: info.amount,
-              minimumConfirmations: ref.read(countedConfirmationsProvider),
-            );
-      if (open != null) await markCheckoutPaid(wallet, made.slateId, open);
-      // The payment is in the wallet now: Activity lists it at once, not at the next refresh.
-      unawaited(ref.read(homeProvider.notifier).relist());
-      if (!mounted) return;
-      final mailbox = made.mailbox ?? info.mailbox;
-      final torOnly = ref.read(networkModeProvider) == NetworkMode.torOnly;
-      await Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (context) => InPersonAnsweredScreen(
-            title: _checkout ? context.l10n.deskCoTitle : inPersonReviewTitle(context, info.stage),
-            answer: made,
+      Future<void>? answered;
+      // One hold from the payment to the end of its answer's post: the post takes its own
+      // before this one ends.
+      await hold.payment(() async {
+        final made = _receive
+            ? await wallet.inPersonReceive(widget.code)
+            : await namingStored(
+                session,
+                info.amount,
+                () => payInPersonOnce(
+                  info,
+                  pay: () => wallet.inPersonPay(
+                    widget.code,
+                    amount: info.amount,
+                    minimumConfirmations: container.read(countedConfirmationsProvider),
+                    options: options,
+                  ),
+                  rows: () => session.transactions(refresh: false),
+                  paidTo: wallet.checkoutLog.book.checkouts[info.slateId],
+                  domain: open?.domain,
+                ),
+              );
+        // The shop's refusal of a payment made before stays until it takes the answer.
+        final refusedBefore = made.again && (wallet.checkoutLog.book.checkouts[made.slateId]?.refused ?? false);
+        if (open != null && !refusedBefore) await markCheckoutPaid(wallet, made.slateId, open);
+        final mailbox = made.mailbox ?? info.mailbox;
+        final torOnly = container.read(networkModeProvider) == NetworkMode.torOnly;
+        final checkout = open == null
+            ? null
+            : InPersonCheckout(amount: info.amount, domain: open.domain, host: checkoutAnswerHost(info, torOnly: torOnly));
+        // Sent from here, whether or not a screen is there to show it: LEPIC sends again only
+        // an answer that was posted once.
+        InPersonAnswerPost? post;
+        if (mailbox != null || checkout != null) {
+          post = InPersonAnswerPost(
+            wallet: wallet,
+            slateId: made.slateId,
+            txId: made.txId,
+            rows: () => session.transactions(refresh: false),
             mailbox: mailbox,
             cutoff: info.ttlCutoff,
-            receive: _receive,
-            checkout: open == null ? null : InPersonCheckout(amount: info.amount, domain: open.domain, host: checkoutAnswerHost(info, torOnly: torOnly)),
+            host: checkout?.host,
+            onRefused: checkout == null ? null : () => markCheckoutRefused(wallet, made.slateId, post?.refusal?.reason),
+            onSent: open == null || !refusedBefore ? null : () => markCheckoutPaid(wallet, made.slateId, open),
+            onUnsent: unsent,
+            hold: hold.payment,
+            isOpen: () => identical(container.read(sessionProvider), session),
+          );
+          unawaited(post.post());
+        }
+        // The payment is in the wallet now: Activity lists it at once, not at the next refresh.
+        unawaited(container.read(homeProvider.notifier).relist());
+        if (!mounted) {
+          // No page will show how the answer fares.
+          post == null ? unsent() : post.dispose();
+          return;
+        }
+        answered = Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (context) => InPersonAnsweredScreen(
+              title: _checkout ? context.l10n.deskCoTitle : inPersonReviewTitle(context.l10n, info.stage),
+              answer: made,
+              post: post,
+              receive: _receive,
+              checkout: checkout,
+            ),
           ),
-        ),
-      );
+        );
+      });
+      await answered;
     } on Object catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (mounted) {
+        takeNeededFee(e);
+        final stored = !_receive && leftWaiting(e);
+        if (stored) unawaited(ref.read(homeProvider.notifier).relist());
+        setState(() {
+          _error = e;
+          _stored = stored;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1004,35 +1311,37 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> wit
 
   @override
   Widget build(BuildContext context) {
+    listenFeeRetry();
     if (_checkout) return _buildCheckout(context);
     final l = context.l10n;
     final t = context.tokens;
     final info = widget.info;
-    final fee = info.fee;
     final message = info.message;
     final error = _error;
     final label = _receive ? l.deskIpReceiveButton : l.deskIpPayButton;
     return _InPersonPage(
-      title: inPersonReviewTitle(context, info.stage),
+      title: inPersonReviewTitle(context.l10n, info.stage),
       steps: _answerSteps(l),
       current: 1,
+      busy: _busy,
       idle: _busy ? SlotProgress(label: label) : null,
       bottom: _GoButton(
         label: label,
         busy: _busy,
-        onPressed: _go,
+        onPressed: _stored || !_feeShown ? null : _go,
         semanticsId: _receive ? TrustIds.txIpReceive : TrustIds.txIpPay,
       ),
       children: [
         const SizedBox(height: 12),
         _InPersonAmount(info.amount),
-        if (!_receive && fee != null) ...[
+        if (!_receive) ...[
           const SizedBox(height: 12),
           Text(
-            '${l.txDetailsFee}: ${epicExact(l, fee)}',
+            '${l.txDetailsFee}: ${payFeeText(l)}',
             textAlign: TextAlign.center,
             style: KitType.body.copyWith(color: t.dim),
           ),
+          if (payFeeNotice(l) case final notice?) ...[const SizedBox(height: 12), notice],
         ],
         // A payment to us carries the sender's words as the classic sheet does (InPerson-3).
         if (message != null && message.isNotEmpty && _receive) ...[
@@ -1050,7 +1359,7 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> wit
         ],
         if (error != null) ...[
           const SizedBox(height: 16),
-          InlineNotice(level: NoticeLevel.error, text: describeError(l, error), liveRegion: true),
+          InlineNotice(level: NoticeLevel.error, text: _stored ? paymentErrorText(l, error, detail: false) : describeError(l, error, detail: false), liveRegion: true),
         ],
       ],
     );
@@ -1062,7 +1371,6 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> wit
     final t = context.tokens;
     final info = widget.info;
     final open = _open;
-    final fee = info.fee;
     final message = info.message;
     final error = _error;
     final claimed = info.claim?.domain;
@@ -1082,7 +1390,7 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> wit
     final host = checkoutAnswerHost(info, torOnly: torOnly);
     final domain = open?.domain;
     final facts = [
-      if (fee != null) KitKvRow(label: l.deskCoNetworkFee, value: epicExact(l, fee)),
+      KitKvRow(label: l.deskCoNetworkFee, value: payFeeText(l)),
       if (message != null && message.isNotEmpty) KitKvRow(label: l.invoiceOrderIdLabel, value: message),
       if (minutes != null && !expired) KitKvRow(label: l.deskCoExpiresIn(minutes)),
       if (host != null) KitKvRow(label: l.deskCoAnswerGoesTo(host)),
@@ -1094,6 +1402,7 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> wit
         : null;
     return _InPersonPage(
       title: l.deskCoTitle,
+      busy: _busy,
       idle: idle,
       bottom: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1102,13 +1411,13 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> wit
           KitButton(
             key: checkoutApproveKey,
             label: l.deskCoApprove,
-            onPressed: _busy || open == null || expired ? null : _go,
+            onPressed: _busy || _stored || open == null || expired || !_feeShown ? null : _go,
             semanticsId: TrustIds.txIpPay,
           ),
           const SizedBox(height: 8),
           KitButton(
             kind: KitButtonKind.quiet,
-            label: expired ? l.commonClose : l.deskCoDecline,
+            label: expired || _stored ? l.commonClose : l.deskCoDecline,
             onPressed: _busy ? null : () => Navigator.of(context).maybePop(),
             semanticsId: TrustIds.txIpDone,
           ),
@@ -1152,13 +1461,15 @@ class _InPersonReviewScreenState extends ConsumerState<InPersonReviewScreen> wit
             InlineNotice(key: checkoutCautionKey, level: NoticeLevel.warning, text: l.deskCoCaution, liveRegion: true),
           ] else if (domain != null) ...[
             const SizedBox(height: 12),
-            _CheckoutLine(l.deskCoApproveOnlyAt(domain), strong: true),
+            _CheckoutLine(l.deskCoKeyChangedConfirmBody(domain), strong: true),
           ],
         ],
-        if (facts.isNotEmpty) ...[const SizedBox(height: 18), KitGroup(margin: EdgeInsets.zero, children: facts)],
+        const SizedBox(height: 18),
+        KitGroup(margin: EdgeInsets.zero, children: facts),
+        if (payFeeNotice(l) case final notice?) ...[const SizedBox(height: 16), notice],
         if (error != null) ...[
           const SizedBox(height: 16),
-          InlineNotice(level: NoticeLevel.error, text: describeError(l, error), liveRegion: true),
+          InlineNotice(level: NoticeLevel.error, text: _stored ? paymentErrorText(l, error, detail: false) : describeError(l, error, detail: false), liveRegion: true),
         ],
       ],
     );
@@ -1179,10 +1490,6 @@ class _CheckoutLine extends StatelessWidget {
   }
 }
 
-/// The title of the review of a code of [stage]: a send code is received, a request is paid.
-String inPersonReviewTitle(BuildContext context, InPersonStage stage) =>
-    stage == InPersonStage.send ? context.l10n.deskIpReceiveTitle : context.l10n.deskIpPayRequestTitle;
-
 /// What the answer screen of an approved checkout request shows.
 class InPersonCheckout {
   const InPersonCheckout({required this.amount, this.domain, this.host});
@@ -1196,10 +1503,75 @@ class InPersonCheckout {
   final String? host;
 }
 
-/// After answering a code: the answer goes to the code's Epicbox server [mailbox] (the line
+/// The stored answer of [tx] again, on the page of a payment received In Person that waits for
+/// whoever pays.
+class InPersonReceivedAgain extends ConsumerWidget {
+  const InPersonReceivedAgain({super.key, required this.tx});
+
+  final TxEntry tx;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final answer = answerOffered(
+      ref,
+      ref.watch(epic1Provider),
+      tx.slateId,
+      tx.epic1Via,
+      waits: tx.kind == TxKind.received && !tx.isRequest && !tx.toSelf && tx.status == TxStatus.awaitingConfirmation && tx.blockHeight == null,
+    );
+    if (answer == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Kit.gutter, 12, Kit.gutter, 0),
+      child: KitButton(
+        kind: KitButtonKind.quiet,
+        label: answer.byQr ? context.l10n.qrShowReplyAsQr : context.l10n.txDetailsSendAgain,
+        onPressed: () => sendInPersonAgain(context, tx),
+      ),
+    );
+  }
+}
+
+/// Sends the stored answer of [tx] again and shows how it went. One whose code names no server is
+/// shown to scan.
+Future<void> sendInPersonAgain(BuildContext context, TxEntry tx) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final session = container.read(sessionProvider);
+  final wallet = container.read(epic1Provider);
+  final (id, slateId) = (tx.id, tx.slateId);
+  if (session == null || wallet == null || id == null || slateId == null) return;
+  final answer = await storedAnswer(wallet, slateId) ?? InPersonAnswerMade.again(txId: id, slateId: slateId);
+  if (!context.mounted) return;
+  final receive = tx.kind == TxKind.received;
+  final post = answer.byQr
+      ? null
+      : InPersonAnswerPost(
+          wallet: wallet,
+          slateId: slateId,
+          txId: id,
+          rows: () => session.transactions(refresh: false),
+          mailbox: answer.mailbox,
+          cutoff: tx.ttlCutoffHeight ?? BigInt.zero,
+          hold: container.read(autoLockHoldProvider.notifier).payment,
+          isOpen: () => identical(container.read(sessionProvider), session),
+        );
+  unawaited(post?.post());
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (context) => InPersonAnsweredScreen(
+        title: inPersonReviewTitle(context.l10n, receive ? InPersonStage.send : InPersonStage.request),
+        answer: answer,
+        post: post,
+        receive: receive,
+      ),
+    ),
+  );
+  unawaited(container.read(homeProvider.notifier).relist());
+}
+
+/// After answering a code: the answer goes to the code's Epicbox server by [post] (the line
 /// "Sending the answer online…" meanwhile, no QR code), then the check code for the other phone
 /// to compare. Without a server, after a failed post or "Cancel online reply", the answer as a
-/// QR code and text for the other phone to scan or paste.
+/// QR code and text for the other phone to scan or paste, and its check code on a press.
 ///
 /// For a [checkout] the answer goes to the shop's routes too, and the shop completes the payment:
 /// "Approved" and the reference once a route took it; a refusal cancels the payment, and an
@@ -1209,8 +1581,7 @@ class InPersonAnsweredScreen extends ConsumerStatefulWidget {
     super.key,
     required this.title,
     required this.answer,
-    this.mailbox,
-    required this.cutoff,
+    this.post,
     this.receive = false,
     this.checkout,
   });
@@ -1221,11 +1592,9 @@ class InPersonAnsweredScreen extends ConsumerStatefulWidget {
   final String title;
   final InPersonAnswerMade answer;
 
-  /// The server the answer goes to, agreed; null: shown to scan only.
-  final Epic1Host? mailbox;
-
-  /// The block height the code stops working at.
-  final BigInt cutoff;
+  /// The answer on its way, begun with the payment; null: shown to scan only. This screen
+  /// disposes of it.
+  final InPersonAnswerPost? post;
 
   /// The approved checkout request this answers; null for a code between two phones.
   final InPersonCheckout? checkout;
@@ -1236,33 +1605,19 @@ class InPersonAnsweredScreen extends ConsumerStatefulWidget {
 
 class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen> with HoldsArrivals<InPersonAnsweredScreen> {
   late final List<String> _parts = ref.read(epic1Provider)?.qrParts(widget.answer.envelope) ?? const [];
-  InPersonAnswerPost? _post;
+  late final InPersonAnswerPost? _post = widget.post;
+
+  /// "Check code" was pressed: the other phone has the answer on this screen.
+  bool _checkShown = false;
 
   @override
   void initState() {
     super.initState();
-    final wallet = ref.read(epic1Provider);
-    final mailbox = widget.mailbox;
-    final checkout = widget.checkout;
-    if (wallet != null && (mailbox != null || checkout != null)) {
-      _post = InPersonAnswerPost(
-        wallet: wallet,
-        slateId: widget.answer.slateId,
-        mailbox: mailbox,
-        cutoff: widget.cutoff,
-        host: checkout?.host,
-        onRefused: checkout == null ? null : () => markCheckoutRefused(wallet, widget.answer.slateId, _post?.refusal?.reason),
-        onCancelPayment: checkout == null ? null : _cancelPayment,
-      );
-      unawaited(_post!.post());
-    }
+    if (!widget.receive) _post?.onCancelPayment = _cancelPayment;
   }
 
-  /// Cancel payment and Recover coins: the core ends a signed answer only by a recovery, so the
-  /// same Recover coins? as the details asks first, with its fee (cancelAsked). Null when the
-  /// user kept the payment or it cannot be recovered now (a notice says why). A payment the
-  /// list does not hold yet is cancelled by its id, as on the desktop: the core's refusal then
-  /// asks Recover coins, and the recovery reads the row again.
+  /// Cancel payment and Recover coins ([cancelInPersonAsked]). A payment the list does not hold
+  /// yet is cancelled by its id, and the recovery reads the row again.
   Future<CancelResult?> _cancelPayment() async {
     final session = ref.read(sessionProvider);
     if (session == null) throw StateError('no wallet open');
@@ -1270,21 +1625,11 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
     Future<TxEntry?> listed() async => (await session.transactions(refresh: false)).where((t) => t.id == id).firstOrNull;
     var tx = await listed();
     if (!mounted) return null;
-    final notNow = tx == null
-        ? null
-        : recoverNotNowText(
-            context.l10n,
-            needsSpendBack: tx.needsSpendBack,
-            recoverable: tx.recoverable,
-            recovery: tx.recovery,
-            paidRequest: true,
-          );
-    if (notNow != null) {
-      ref.read(noticeProvider.notifier).show(notNow, level: NoticeLevel.info);
-      return null;
-    }
     final cancels = ref.read(cancelFinalProvider);
-    final result = await cancelAsked(
+    return cancelInPersonAsked(
+      context.l10n,
+      tx == null ? null : (needsSpendBack: tx.needsSpendBack, recoverable: tx.recoverable, recovery: tx.recovery),
+      tell: (why) => ref.read(noticeProvider.notifier).show(why, level: NoticeLevel.info),
       cancel: () async {
         final row = tx;
         if (row != null) return cancels.cancel(session, row);
@@ -1300,9 +1645,7 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
         if (row == null) throw StateError('payment not listed');
         return cancels.recover(session, row);
       },
-      needsSpendBack: tx?.needsSpendBack ?? false,
     );
-    return result == CancelResult.keptOpen ? null : result;
   }
 
   @override
@@ -1314,12 +1657,19 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
   @override
   Widget build(BuildContext context) {
     final post = _post;
+    // A checkout's page keeps the shop's word until its payment ended.
+    if (post != null) {
+      ref.listen(homeProvider, (_, _) {
+        if (widget.checkout == null || post.ended != null) unawaited(post.reread());
+      });
+    }
     return post == null ? _build(context) : ListenableBuilder(listenable: post, builder: (context, _) => _build(context));
   }
 
   Widget _build(BuildContext context) {
     final checkout = widget.checkout;
     final post = _post;
+    if (post != null && post.ended != null) return _buildEnded(context, post);
     if (checkout != null && post != null) return _buildCheckout(context, checkout, post);
     final l = context.l10n;
     final t = context.tokens;
@@ -1343,27 +1693,84 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
           const SizedBox(height: 16),
           InPersonCheck(key: inPersonCheckKey, code: checkCode),
         ],
-        if (post != null && step == InPersonOnlineStep.posting) InPersonOnlineLine(online: post),
+        // The line's sheet offers to show the answer instead, which only a new one can.
+        if (post != null && step == InPersonOnlineStep.posting)
+          answer.again
+              ? Text(inPersonOnlineLineText(l, post), textAlign: TextAlign.center, style: KitType.body.copyWith(color: t.dim))
+              : InPersonOnlineLine(online: post),
         if (failed) ...[
           const SizedBox(height: 16),
           InlineNotice(
             level: NoticeLevel.warning,
-            text: l.deskIpPostFailed,
+            text: inPersonPostFailedText(l, post!),
             liveRegion: true,
-            actions: [TextButton(onPressed: post?.post, child: Text(l.commonRetry))],
+            actions: [if (post.canRetry) TextButton(onPressed: post.post, child: Text(l.commonRetry))],
           ),
         ],
-        if (post == null || post.showAnswer) ...[
+        if (!answer.again && (post == null || post.showAnswer)) ...[
           const SizedBox(height: 24),
           Text(l.deskIpAnswerLead, textAlign: TextAlign.center, style: KitType.body.copyWith(color: t.dim)),
           const SizedBox(height: 12),
           InPersonQr(key: inPersonAnswerQrKey, open: widget.receive, parts: _parts, label: l.deskKitQrOf(l.deskIpAnswerOf)),
           const SizedBox(height: 16),
           InPersonCodeText(label: l.deskIpAnswerLabel, text: answer.armored),
+          if (checkCode == null) ...[
+            const SizedBox(height: 24),
+            Text(_checkShown ? l.deskIpCheckLead : l.deskIpCheckAfter, textAlign: TextAlign.center, style: KitType.body.copyWith(color: t.dim)),
+            const SizedBox(height: 12),
+            _checkShown
+                ? InPersonCheck(key: inPersonCheckKey, code: answer.checkCode)
+                : KitButton(
+                    key: inPersonCheckShowKey,
+                    kind: KitButtonKind.quiet,
+                    label: l.deskIpCheckTitle,
+                    onPressed: () => setState(() => _checkShown = true),
+                  ),
+          ],
         ],
       ],
     );
   }
+
+  /// An answer posted no more: what became of its payment, with Recover coins while that can
+  /// still end it.
+  Widget _buildEnded(BuildContext context, InPersonAnswerPost post) {
+    final l = context.l10n;
+    final ended = post.ended!;
+    final open = ended == InPersonEnd.open || ended == InPersonEnd.unknown;
+    return InPersonEndScreen(
+      title: widget.title,
+      ok: ended == InPersonEnd.paid,
+      icon: open ? KitIcons.info : null,
+      headline: inPersonEndText(l, post),
+      amount: open ? null : widget.checkout?.amount,
+      below: post.cancelFailed ? _recoverFailed(l, post) : null,
+      actions: post.canRecover ? _recoverActions(l, post) : null,
+    );
+  }
+
+  Widget _recoverFailed(AppLocalizations l, InPersonAnswerPost post) => InlineNotice(
+    level: NoticeLevel.error,
+    text: cancelFailedText(l, post.cancelRefusal, l.deskCoCancelFailed),
+    liveRegion: true,
+  );
+
+  List<Widget> _recoverActions(AppLocalizations l, InPersonAnswerPost post) => [
+    KitButton(
+      key: checkoutRecoverKey,
+      label: l.txDetailsRecoverCoins,
+      busy: post.cancelling,
+      onPressed: post.cancelling ? null : post.cancelPayment,
+      semanticsId: TrustIds.payCancel,
+    ),
+    const SizedBox(height: 8),
+    KitButton(
+      kind: KitButtonKind.quiet,
+      label: l.commonClose,
+      onPressed: post.cancelling ? null : () => Navigator.pop(context),
+      semanticsId: TrustIds.txIpDone,
+    ),
+  ];
 
   /// A checkout's answer: sending, then approved with the reference, refused, or not sent with
   /// Retry and Cancel payment (in Tor-only mode with a shop that cannot be reached, Cancel
@@ -1373,8 +1780,8 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
     final domain = checkout.domain;
     final refusal = post.refusal;
     final checkCode = post.checkCode;
-    // Refused: the signed answer stays open until it expires, unless the user recovers its coins.
-    if (refusal != null && !post.paymentCancelled) {
+    // Refused: the coins of the signed answer stay locked until the user recovers them.
+    if (refusal != null) {
       return InPersonEndScreen(
         title: widget.title,
         headline: l.deskCoRefusedTitle,
@@ -1383,29 +1790,14 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
           children: [
             _CheckoutLine(checkoutRouteRefusalWords(l, refusal.reason), strong: true),
             const SizedBox(height: 12),
-            _CheckoutLine(l.deskCoCoinsBackAtExpiry),
+            _CheckoutLine(l.signedPastLimitRecover),
             if (post.cancelFailed) ...[
               const SizedBox(height: 16),
-              InlineNotice(level: NoticeLevel.error, text: cancelFailedText(l, post.cancelRefusal, l.deskCoCancelFailed), liveRegion: true),
+              _recoverFailed(l, post),
             ],
           ],
         ),
-        actions: [
-          KitButton(
-            key: checkoutRecoverKey,
-            label: l.txDetailsRecoverCoins,
-            busy: post.cancelling,
-            onPressed: post.cancelling ? null : post.cancelPayment,
-            semanticsId: TrustIds.payCancel,
-          ),
-          const SizedBox(height: 8),
-          KitButton(
-            kind: KitButtonKind.quiet,
-            label: l.commonClose,
-            onPressed: post.cancelling ? null : () => Navigator.pop(context),
-            semanticsId: TrustIds.txIpDone,
-          ),
-        ],
+        actions: _recoverActions(l, post),
       );
     }
     if (checkCode != null) {
@@ -1422,14 +1814,6 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
             _CheckoutLine(l.deskCoShopCompletes),
           ],
         ),
-      );
-    }
-    if (post.paymentCancelled) {
-      final ended = post.cancelResult;
-      return InPersonEndScreen(
-        title: widget.title,
-        headline: ended == null || ended == CancelResult.cancelled ? l.deskCoCancelled : cancelAnswerText(l, ended)!,
-        amount: checkout.amount,
       );
     }
     final failed = post.step == InPersonOnlineStep.failed;
@@ -1470,14 +1854,14 @@ class _InPersonAnsweredScreenState extends ConsumerState<InPersonAnsweredScreen>
           const SizedBox(height: 16),
           InlineNotice(
             level: NoticeLevel.warning,
-            text: torOnly ? l.deskCoTorOnly : l.deskIpPostFailed,
+            text: torOnly ? l.deskCoTorOnly : inPersonPostFailedText(l, post),
             liveRegion: true,
             actions: torOnly || post.cancelling ? const [] : [TextButton(onPressed: post.post, child: Text(l.commonRetry))],
           ),
         ],
         if (post.cancelFailed) ...[
           const SizedBox(height: 16),
-          InlineNotice(level: NoticeLevel.error, text: cancelFailedText(l, post.cancelRefusal, l.deskCoCancelFailed), liveRegion: true),
+          _recoverFailed(l, post),
         ],
       ],
     );

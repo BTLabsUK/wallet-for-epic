@@ -1,0 +1,15 @@
+{
+  "tourPhoneSemantics": "Тур по кошельку",
+  "tourPhoneCounter": "{current} из {total}",
+  "tourPhoneSkip": "Пропустить тур",
+  "tourPhoneBack": "Назад",
+  "tourPhoneNext": "Далее",
+  "tourPhoneWalletTitle": "Кошелёк",
+  "tourPhoneSendTitle": "Отправить",
+  "tourPhoneReceiveTitle": "Получить",
+  "tourPhoneActivityTitle": "Активность",
+  "tourPhoneInvoicesTitle": "Счета",
+  "tourPhoneAdvancedTitle": "Дополнительно",
+  "tourPhoneHelpTitle": "Справка",
+  "tourPhoneShowAgain": "Показать тур снова"
+}

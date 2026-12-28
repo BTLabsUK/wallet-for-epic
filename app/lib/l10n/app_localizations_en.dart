@@ -169,23 +169,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get txManualTag => 'Added by you';
 
   @override
-  String txManualTip(String date) {
-    return 'Added by you on $date. Not from the chain.';
-  }
-
-  @override
-  String get txManualTipNoDate => 'Added by you. Not from the chain.';
-
-  @override
-  String txManualTipFrom(String date) {
-    return 'Added by you on $date. Not from the chain, not verified.';
-  }
-
-  @override
-  String get txManualTipFromNoDate =>
-      'Added by you. Not from the chain, not verified.';
-
-  @override
   String get txEditAddedNotice => 'Details added';
 
   @override
@@ -196,18 +179,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get histConflictTitle => 'Details differ';
-
-  @override
-  String histConflictLead(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other:
-          'The file has different details for $n payments. The current details stay; pick the file’s to replace them.',
-      one: 'The file has different details for 1 payment. The current details stay; pick the file’s to replace them.',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get histConflictMine => 'Current';
@@ -223,17 +194,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get histConflictEmpty => 'empty';
-
-  @override
-  String histImportedReplaced(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n details replaced, the rest kept.',
-      one: '1 detail replaced, the rest kept.',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get txOutgoingPayment => 'Outgoing payment';
@@ -252,11 +212,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txStatusRequesterPosted => 'Requester says posted';
-
-  @override
-  String txStatusConfirming(int count, int target) {
-    return 'Confirming $count/$target';
-  }
 
   @override
   String get txStatusCompleted => 'Completed';
@@ -395,7 +350,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorChainBusy =>
-      'The wallet is still busy on the other network. Wait a moment and try again, or close and reopen the app.';
+      'The wallet is still busy on the other network. Try again in a moment, or reopen the app.';
 
   @override
   String get errorWalletBusy =>
@@ -403,7 +358,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorPaymentExpired =>
-      'The answer to this payment came too late, so the payment was cancelled. Nothing was sent.';
+      'The answer came too late. The payment was cancelled. Nothing was sent.';
+
+  @override
+  String get errorAnswerLateUnknown =>
+      'The answer came too late. Activity shows how this payment stands.';
 
   @override
   String get errorIo => 'Could not read or write wallet files.';
@@ -430,7 +389,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorHistoryOtherWallet =>
-      'This file belongs to a different wallet. Only the wallet restored from the same recovery phrase can open it.';
+      'This file belongs to a different wallet.';
 
   @override
   String get errorHistoryOtherNetwork =>
@@ -466,10 +425,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanResuming => 'Resuming the scan';
-
-  @override
-  String get scanResumedNotice =>
-      'The scan paused while the app was in the background. It goes on from where it stopped.';
 
   @override
   String get languageSetting => 'Language';
@@ -662,7 +617,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pricesInfoBody =>
-      'Prices are collected by BT Labs from exchanges and central banks, and signed. The wallet checks the signature and shows the time of the price it holds. An old price stays until a newer one arrives.\n\nThe wallet downloads one list for all currencies, so the server does not learn the chosen one. The chart asks for the history of the chosen currency.';
+      'Prices are collected and signed by BT Labs. The wallet downloads one list for all currencies; the chart asks for the chosen one.';
 
   @override
   String get currencyShowPricesOff => 'Show prices is off';
@@ -673,107 +628,48 @@ class AppLocalizationsEn extends AppLocalizations {
       days,
       locale: localeName,
       other:
-          'Waiting for $days days. The Epicbox server deletes payments after 7 days, so this one can no longer complete. Cancel it to free the coins, then send again.',
-      one: 'Waiting for 1 day. The Epicbox server deletes payments after 7 days, so this one can no longer complete. Cancel it to free the coins, then send again.',
+          'No answer in $days days, so this payment can no longer complete. Cancel it to free the coins.',
+      one: 'No answer in 1 day, so this payment can no longer complete. Cancel it to free the coins.',
     );
     return '$_temp0';
   }
 
   @override
   String get txDetailsWaitingEpicbox =>
-      'Sent through Epicbox. Completes when the recipient’s wallet comes online; the amount stays locked until then or until cancelled.';
+      'Completes when the recipient’s wallet comes online.';
 
   @override
   String get txDetailsUnanswered =>
-      'No answer for a day. The recipient’s wallet may be offline or may have refused the payment. It still completes if the wallet answers. Cancel it to free the coins.';
+      'No answer for a day. It completes if the wallet answers; cancel it to free the coins.';
 
   @override
   String get txDetailsWaitingRecipient =>
-      'Waiting for the recipient’s response file. The amount stays locked until then or until cancelled.';
+      'Waiting for the recipient’s response file.';
 
   @override
   String get txDetailsWaitingSender => 'Waiting for the sender to post it.';
+
+  @override
+  String get txDetailsAnswerNotDelivered =>
+      'This wallet’s answer did not reach the sender.';
 
   @override
   String get txDetailsSenderPosted =>
       'The sender says it posted this payment. It completes when the network confirms it.';
 
   @override
-  String get txDetailsPublished =>
-      'Posted to the network. Waiting for the first confirmation.';
+  String get txDetailsPublished => 'Waiting for the first confirmation.';
 
   @override
-  String get txDetailsPosting =>
-      'Posting to the network. The node has not answered yet.';
+  String get txDetailsPosting => 'Posting to the network.';
 
   @override
   String get txDetailsWaitingConfirmation =>
       'Waiting for the network to confirm it.';
 
   @override
-  String txDetailsConfirmingMinutes(
-    String height,
-    int count,
-    int target,
-    int minutes,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      target,
-      locale: localeName,
-      other: '$target confirmations',
-      one: '1 confirmation',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      minutes,
-      locale: localeName,
-      other: '$minutes minutes',
-      one: '1 minute',
-    );
-    return 'In block $height. $count of $_temp0; final in about $_temp1.';
-  }
-
-  @override
-  String txDetailsConfirmingHours(
-    String height,
-    int count,
-    int target,
-    int hours,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      target,
-      locale: localeName,
-      other: '$target confirmations',
-      one: '1 confirmation',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      hours,
-      locale: localeName,
-      other: '$hours hours',
-      one: '1 hour',
-    );
-    return 'In block $height. $count of $_temp0; final in about $_temp1.';
-  }
-
-  @override
-  String txDetailsConfirmingDays(
-    String height,
-    int count,
-    int target,
-    int days,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      target,
-      locale: localeName,
-      other: '$target confirmations',
-      one: '1 confirmation',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: '$days days',
-      one: '1 day',
-    );
-    return 'In block $height. $count of $_temp0; final in about $_temp1.';
+  String txDetailsConfirming(String height, int count, int target) {
+    return 'In block $height. $count of $target confirmations.';
   }
 
   @override
@@ -786,11 +682,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsCancelledReleased =>
-      'The network never took it, so its coins were released. Check the recipient did not receive it before sending again.';
+      'The coins are back in the balance. Ask the recipient before sending again.';
 
   @override
   String get txDetailsCancelledRecovered =>
-      'Its coins were recovered to this wallet. It can no longer complete.';
+      'The coins are back in the balance.';
 
   @override
   String get txDetailsRecoverCoins => 'Recover coins';
@@ -805,11 +701,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsRecoverBody =>
-      'This sends the payment’s coins back to this wallet. The payment may still complete first. If it does, it shows as paid.';
+      'Returns the payment’s coins to this wallet, for a network fee. If the payment completes first, it shows as paid.';
 
   @override
   String get txDetailsRecoverStarted =>
       'Recovering coins. The payment is cancelled once the network confirms it.';
+
+  @override
+  String get txDetailsRecoveryUncertain =>
+      'Recovery not confirmed. Press Recover coins again.';
+
+  @override
+  String get txStatusRecovering => 'Recovering coins';
+
+  @override
+  String get txStatusRecoverAgain => 'Press Recover coins again';
 
   @override
   String get txDetailsRecoveryWaiting =>
@@ -822,44 +728,39 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsRecoveryFailed =>
-      'The coins were not recovered. The payment is as it was.';
+      'The coins were not recovered. Try again.';
 
   @override
   String get txDetailsCancelledNotOnChain =>
-      'It did not reach the network in time and was cancelled. Check the recipient did not receive it before sending again.';
+      'It did not reach the network in time. Ask the recipient before sending again.';
 
   @override
   String get txDetailsCancelledUnanswered =>
-      'The coins are back in the balance. The recipient did not answer in time.';
+      'The recipient did not answer in time. The coins are back in the balance.';
 
   @override
   String get txDetailsCancelledLateAnswer =>
-      'The coins are back in the balance. The recipient answered after the time limit.';
+      'The answer came too late. The coins are back in the balance.';
 
   @override
   String get txDetailsCancelledRefused =>
-      'The coins are back in the balance. The network did not accept the payment before it expired.';
+      'The network did not accept the payment in time. The coins are back in the balance.';
 
   @override
-  String get txDetailsReorgReopened =>
-      'Confirming again: a recent block was replaced.';
+  String get txDetailsReorgReopened => 'Confirming again.';
 
   @override
-  String get txDetailsReorgRecent =>
-      'Still on its way. The network replaced a recent block.';
+  String get txDetailsReorgRecent => 'Waiting for a block.';
 
   @override
   String get txDetailsCancelledReorged =>
-      'Not sent: the network replaced a recent block and the coins for this payment did not come back. Your balance has been corrected.';
+      'Not sent. The coins for this payment are no longer on the network; the balance is updated.';
 
   @override
   String get txDetailsDelivery => 'Delivery';
 
   @override
-  String get txDeliveryWaiting => 'Waiting to be sent';
-
-  @override
-  String get txDeliveryUncertain => 'Sent, may not have arrived';
+  String get txDeliveryWaiting => 'Not delivered yet';
 
   @override
   String get txDetailsNodeReply => 'Node’s answer';
@@ -894,21 +795,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get txNodeSpentInputs => 'Coins already spent';
 
   @override
-  String get txStatusNodeBusy => 'Node busy, trying again';
+  String get txStatusNodeBusy => 'Node is full';
 
   @override
-  String get txDetailsNodeBusy =>
-      'The node is busy and has not taken this payment yet. The wallet posts it again by itself.';
+  String get txNodeMissing => 'Not on the node';
+
+  @override
+  String get txDetailsNodeMissing =>
+      'This payment is not on the network. Post it again; it cannot go through twice.';
+
+  @override
+  String get txStatusNodeSilent => 'No answer from the node';
+
+  @override
+  String get txDetailsNodeSilent =>
+      'Checking the network. Do not pay again yet.';
+
+  @override
+  String get txDetailsNodeSilentOffline =>
+      'Checked once you are online. Do not pay again yet.';
+
+  @override
+  String get txDetailsNodeSilentIncoming => 'Checking the network.';
+
+  @override
+  String get txDetailsNodeSilentOfflineIncoming =>
+      'Checked once you are online.';
 
   @override
   String get txNodeChainUnread => 'Node could not read its chain';
 
   @override
-  String get txDetailsNextTry => 'Next try at block';
-
-  @override
   String get txDetailsCancelledUndelivered =>
-      'The coins are back in the balance. The payment could not be delivered.';
+      'The payment was not delivered. The coins are back in the balance.';
 
   @override
   String get txDetailsCancelledIncoming =>
@@ -919,7 +838,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsReceiverDeclined =>
-      'The recipient declined this payment. It was cancelled; the balance has not changed.';
+      'The recipient declined this payment. The coins are back in the balance.';
 
   @override
   String txDetailsReceiverNote(String note) {
@@ -934,7 +853,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsSenderCancelledWaiting =>
-      'The sender cancelled this payment. The wallet clears it here after checking the network.';
+      'The sender cancelled this payment.';
 
   @override
   String get txDetailsSenderCancelled =>
@@ -942,11 +861,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsFromBackup =>
-      'Imported from a wallet data file, where it was not finished. This wallet has no record of its own, so it cannot tell whether it completed. Nothing is locked.';
+      'Imported from a wallet data file, where it was not finished. Its outcome is not known.';
 
   @override
   String txDetailsCancelsAtBlock(String height) {
-    return 'If it is not accepted by block $height, it cancels and the coins return to the balance.';
+    return 'Cancels at block $height if not accepted.';
   }
 
   @override
@@ -957,7 +876,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$minutes minutes',
       one: '1 minute',
     );
-    return 'If it is not accepted within about $_temp0, it cancels and the coins return to the balance.';
+    return 'Cancels in about $_temp0 if not accepted.';
   }
 
   @override
@@ -968,7 +887,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$hours hours',
       one: '1 hour',
     );
-    return 'If it is not accepted within about $_temp0, it cancels and the coins return to the balance.';
+    return 'Cancels in about $_temp0 if not accepted.';
   }
 
   @override
@@ -979,12 +898,12 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$days days',
       one: '1 day',
     );
-    return 'If it is not accepted within about $_temp0, it cancels and the coins return to the balance.';
+    return 'Cancels in about $_temp0 if not accepted.';
   }
 
   @override
   String txDetailsExpiredAtBlock(String height) {
-    return 'Expired at block $height. The wallet cancels it on the next refresh.';
+    return 'Expired at block $height.';
   }
 
   @override
@@ -1003,8 +922,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get txWaitNoNewBlock => 'Waiting for the next block to be mined.';
 
   @override
-  String get txWaitNotInBlock =>
-      'Not in a block yet. It may still be on its way to the network.';
+  String get txWaitNotInBlock => 'Not in a block yet.';
 
   @override
   String get txDetailsStuckBody =>
@@ -1024,11 +942,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsCancelReceiveBody =>
-      'Nothing has arrived yet. The sender is told. If the sender still sends it, it arrives and shows as received.';
+      'The sender is told. If the sender still sends it, it arrives.';
 
   @override
   String get txDetailsCancelSendBody =>
-      'Nothing has been paid yet: cancelling is free and certain.';
+      'Nothing has been paid yet. Cancelling is free.';
 
   @override
   String get txDetailsCancelKeep => 'Keep';
@@ -1148,7 +1066,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsSourceRestored =>
-      'Found on the chain. Sender and fee are not on the chain; import wallet data to add them.';
+      'Found on the chain. Import wallet data to add sender and fee.';
 
   @override
   String get txDetailsSourceImported =>
@@ -1205,6 +1123,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyNoCancelled => 'No cancelled payments.';
+
+  @override
+  String get historyShowCancelled => 'Show cancelled';
+
+  @override
+  String get historyCancelledHidden => 'Cancelled payments are hidden.';
 
   @override
   String historyNoMatch(String query) {
@@ -1269,7 +1193,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historyBackupCsvWarning =>
-      'Not encrypted: anyone with the file can read amounts, dates, addresses and notes. It cannot be imported; for a backup, use Export wallet data.';
+      'This file is not encrypted and cannot be imported. For a backup, use Export wallet data.';
 
   @override
   String get historyBackupCsvConfirm => 'Export CSV';
@@ -1319,6 +1243,24 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String homeNoticeReceivedAmountFrom(String amount, String who) {
     return '$amount from $who on the way.';
+  }
+
+  @override
+  String get homeNoticeArrived => 'Payment received.';
+
+  @override
+  String homeNoticeArrivedFrom(String who) {
+    return 'Payment received from $who.';
+  }
+
+  @override
+  String homeNoticeArrivedAmount(String amount) {
+    return '$amount received.';
+  }
+
+  @override
+  String homeNoticeArrivedAmountFrom(String amount, String who) {
+    return '$amount received from $who.';
   }
 
   @override
@@ -1426,7 +1368,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get balanceNotOnChainHelp =>
-      'Incoming payments the sender has not finished or that are not in a block yet, plus change from payments sent. Not counted until on chain: an offered payment may never arrive.';
+      'Incoming payments and change that are not in a block yet. Counted once they are on the chain.';
 
   @override
   String get homeBalanceLocked => 'Locked by a payment in progress';
@@ -1460,10 +1402,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get homeSyncNotValidated =>
       'Not validated with node. Balances may be out of date.';
-
-  @override
-  String get syncPaymentsSkipped =>
-      'Some payments could not be checked. The wallet tries again.';
 
   @override
   String get homeSyncUpToDate => 'Up to date.';
@@ -1574,10 +1512,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get invoicesChecking => 'Checking for invoices';
 
   @override
-  String get invoicesEmpty =>
-      'No invoices are waiting. When a paired contact you allow asks you to pay, the invoice appears here and nothing is paid until you approve it.';
-
-  @override
   String get invoiceUnknownRequester => 'Unknown requester';
 
   @override
@@ -1615,7 +1549,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String invoiceDeclineBody(String service) {
-    return '$service is told that you declined. Nothing is paid.';
+    return '$service is told that you declined.';
   }
 
   @override
@@ -1626,7 +1560,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String invoicePaidNotice(String service) {
-    return 'Paid. $service now finishes the payment.';
+    return 'Payment signed. $service posts it.';
   }
 
   @override
@@ -1635,12 +1569,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get invoiceReplyFailedBody =>
-      'It is signed and kept on this device. Retry sends it again; you do not approve it again.';
+  String get invoiceReplyFailedBody => 'Retry sends the payment again.';
 
   @override
   String get invoiceReplyFailedNotice =>
-      'The payment could not reach the service. Tap Retry to send it again.';
+      'Not delivered. Tap Retry to send it again.';
 
   @override
   String get invoiceRetry => 'Retry';
@@ -1658,7 +1591,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String invoiceDetailsResendHelp(String service) {
-    return 'If $service has not posted it, send the payment again: nothing is signed twice.';
+    return 'If $service has not posted it, send the payment again. It cannot be paid twice.';
   }
 
   @override
@@ -1672,18 +1605,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String invoiceDetailsPostedStalled(String service) {
-    return '$service says it posted the payment, but it is not on the network yet.';
-  }
-
-  @override
   String invoiceDetailsConfirmed(String service) {
     return 'Paid. The network confirmed the payment to $service.';
   }
 
   @override
   String invoiceDetailsReplyFailed(String service) {
-    return '$service has not received the payment yet. Retry sends it again without a new approval.';
+    return '$service has not received the payment yet. Retry sends it again.';
   }
 
   @override
@@ -1735,7 +1663,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String issuedWithdrawBody(String payer) {
-    return '$payer can no longer pay it. Nothing has been paid, so no coins move. This cannot be undone.';
+    return '$payer can no longer pay it.';
   }
 
   @override
@@ -1748,27 +1676,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get issuedDetailsPayer => 'Requested from';
 
   @override
-  String get issuedDetailsWaiting =>
-      'Waiting for the payer. This wallet finishes the payment when it arrives.';
+  String get issuedDetailsWaiting => 'Waiting for the payer.';
 
   @override
-  String get issuedDetailsPaid =>
-      'Paid. This wallet finished the payment; the network has yet to confirm it.';
+  String get issuedDetailsDeclined => 'The payer declined this invoice.';
 
   @override
-  String get issuedDetailsDeclined =>
-      'The payer declined this invoice, so it was withdrawn. Nothing was paid.';
+  String get issuedDetailsWithdrawn => 'You withdrew this invoice.';
 
   @override
-  String get issuedDetailsWithdrawn =>
-      'You withdrew this invoice. Nothing was paid.';
+  String get issuedDetailsExpired => 'This invoice expired before it was paid.';
 
   @override
-  String get issuedDetailsExpired =>
-      'This invoice expired before it was paid. Nothing was paid.';
+  String get issuerNoticePaid => 'Your invoice is being paid.';
 
   @override
-  String get issuerNoticePaid => 'An invoice you sent was paid.';
+  String get issuerNoticeNotPosted =>
+      'Invoice payment signed. Activity shows its status.';
 
   @override
   String get issuerNoticeDeclined => 'An invoice you sent was declined.';
@@ -1791,11 +1715,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsWaitingPayer =>
-      'You asked for this payment. Nothing has arrived yet: it comes when the payer pays the invoice.';
+      'Arrives when the payer pays the invoice.';
 
   @override
-  String get txDetailsRequestEnded =>
-      'This invoice ended unpaid. Nothing arrived.';
+  String get txDetailsRequestEnded => 'This invoice ended unpaid.';
 
   @override
   String get txDetailsRequestedFrom => 'Requested from';
@@ -1900,7 +1823,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateNeedsReinstall =>
-      'This update is signed with a new key, so it cannot install over this version. Uninstalling removes this wallet from the device, so write down the recovery phrase first. Then uninstall this app and install the new version.';
+      'This update needs a new install, which removes this wallet from the device. Write down the recovery phrase, uninstall this app, then install the new version.';
 
   @override
   String get updateManifestOtherApp =>
@@ -1944,9 +1867,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateCheckFailed => 'Checking for updates failed.';
 
   @override
-  String get setupNetworkSettingsTooltip => 'Node and Epicbox';
-
-  @override
   String get setupNetworkHeading => 'Network';
 
   @override
@@ -1980,9 +1900,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoreDatePickerTitle => 'When did you create the wallet?';
 
   @override
-  String get restorePickMonth => 'Pick the month you created the wallet';
-
-  @override
   String get restorePickMonthShort => 'Pick a month';
 
   @override
@@ -2008,7 +1925,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreUnfinishedRunning =>
-      'Looking for this wallet’s coins. Receiving and sending open when this ends.';
+      'Receiving and sending open when the scan finishes.';
 
   @override
   String get restoreUnfinishedOffline =>
@@ -2016,30 +1933,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreUnfinishedFailed =>
-      'The scan stopped and is retried by itself. Receiving and sending stay closed until it finishes.';
-
-  @override
-  String get errorRestoreScanRequired =>
-      'Restore not finished. Receiving and sending open when the scan shown on Home ends.';
+      'The scan stopped and will retry. Receiving and sending open when it finishes.';
 
   @override
   String get restoreScanStop => 'Stop';
 
   @override
   String get restoreScanStopped =>
-      'Stopped. Receiving and sending open only when this scan finishes; it carries on from Home.';
+      'Stopped. The scan goes on from Home; receiving and sending open when it finishes.';
 
   @override
   String get restoreScanUnfinished =>
-      'The scan stopped before the end. Receiving and sending open only when it finishes: try again here, or open the wallet and it carries on from Home.';
+      'The scan stopped before the end. Try again, or open the wallet and it goes on from Home.';
 
   @override
   String get restoreFinishOnHome =>
-      'Coins after the chosen start are found. A scan from block 0 now finishes the restore on Home; receiving and sending open when it ends.';
+      'Recent coins are found. Receiving and sending open when the scan on Home finishes.';
 
   @override
   String get unlockDatabaseRebuilt =>
-      'A new wallet database was made; the damaged one is kept. Recheck balance brings the coins back; payment details, notes and labels come back only from a wallet data file.';
+      'A new wallet database was made. Recheck balance brings the coins back; a wallet data file brings back payment details, notes and labels.';
 
   @override
   String get dbDamagedWhat =>
@@ -2047,11 +1960,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dbDamagedStartOverText =>
-      'Start over makes a new, empty database for this wallet and rechecks the balance from the first block. The coins come back from the chain.';
+      'Start over makes a new database for this wallet and rechecks the balance from the first block.';
 
   @override
   String get dbDamagedNotInNew =>
-      'Payment history, notes, labels, contacts and open payments are not in the new database. The old file is kept. Payment details, notes and labels come back only from a wallet data file.';
+      'The new database starts without payment history, notes, labels, contacts and open payments. A wallet data file brings back payment details, notes and labels.';
 
   @override
   String get dbDamagedStartOver => 'Start over';
@@ -2065,7 +1978,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreReplaceLead =>
-      'The phrase restores a wallet in place of the one on this device. Nothing changes before the phrase checks out and the replacement is confirmed.';
+      'The phrase restores a wallet in place of the one on this device, after you confirm.';
 
   @override
   String get restoreReplacePinReason =>
@@ -2125,9 +2038,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get firstRunTitle => 'Welcome';
 
   @override
-  String get firstRunCreate => 'Create a new wallet';
-
-  @override
   String get firstRunRestore => 'Restore from phrase';
 
   @override
@@ -2154,9 +2064,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get workOpening => 'Opening wallet…';
-
-  @override
-  String get workCreating => 'Creating wallet…';
 
   @override
   String get workRestoring => 'Restoring wallet…';
@@ -2418,16 +2325,15 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
-      other:
-          'If it is still not completed after $days days, it cancels by itself and the amount unlocks. To stop it sooner, open the payment and tap Cancel payment.',
-      one: 'If it is still not completed after 1 day, it cancels by itself and the amount unlocks. To stop it sooner, open the payment and tap Cancel payment.',
+      other: 'Cancels by itself after $days days without an answer.',
+      one: 'Cancels by itself after 1 day without an answer.',
     );
     return '$_temp0';
   }
 
   @override
   String sendResultFeeChanged(String charged, String reviewed) {
-    return 'The fee charged was $charged, not the $reviewed shown before, because the wallet picked its coins again when sending.';
+    return 'The fee charged was $charged, not the $reviewed shown before.';
   }
 
   @override
@@ -2453,7 +2359,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get slateWrongPayment =>
-      'This response file is for a different payment. Open the response file for this payment.';
+      'This response file is for a different payment.';
 
   @override
   String get slateNotTransactionFile => 'That file is not a payment file.';
@@ -2498,7 +2404,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String slateRepeatedBody(String amount) {
-    return 'You accepted this payment before, so this is the same answer, not a second payment. $amount arrives once the sender finishes it and it is on the chain.';
+    return 'Already accepted; this is the same answer. $amount arrives once the sender finishes it.';
   }
 
   @override
@@ -2534,7 +2440,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get slateNotPostedBody =>
-      'The payment is finished but the network has not taken it yet. Post it again from the payment; do not send it again.';
+      'The network has not taken this payment yet. Post it again in Activity; do not pay again.';
 
   @override
   String get slateOpenPayment => 'Open the payment';
@@ -2592,7 +2498,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get qrHiddenBodyPayment =>
-      'Whoever scans it first can accept this payment. Show it only to the person you are paying.';
+      'Show it only to the person you are paying.';
 
   @override
   String get qrShow => 'Show QR code';
@@ -2634,9 +2540,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String qrTimedOutTitle(int seconds) {
     return 'Hidden after $seconds s';
   }
-
-  @override
-  String get qrTimedOutBody => 'Show it again when the other device is ready.';
 
   @override
   String get qrAwayTitle => 'Hidden while the app was away';
@@ -2796,12 +2699,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get qrStatusReceivedWaiting =>
-      'Payment received. Waiting for the sender to scan and post it.';
-
-  @override
-  String qrStatusPosted(int got, int target) {
-    return 'Posted. Confirming $got/$target';
-  }
+      'Waiting for the sender to scan and post the payment.';
 
   @override
   String get qrStatusReceived => 'Received.';
@@ -2836,13 +2734,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String contactsDeleteTitle(String name) {
     return 'Delete $name?';
   }
-
-  @override
-  String get contactsDeleteBody =>
-      'The address is removed from Contacts. Past payments are not affected.';
-
-  @override
-  String get contactsKeep => 'Keep';
 
   @override
   String get contactsEditTitle => 'Edit contact';
@@ -3057,17 +2948,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get licencesFull => 'All licence texts';
 
   @override
-  String licencesPackageCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count licences',
-      one: '$count licence',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get settingsCopyLink => 'Copy link';
 
   @override
@@ -3075,9 +2955,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsPinEnterCurrent => 'Enter the current PIN';
-
-  @override
-  String get settingsPinCurrentLabel => 'Current PIN';
 
   @override
   String settingsPinChooseNew(int digits) {
@@ -3295,8 +3172,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get postWayLine => 'How a finished payment is handed to the network.';
 
   @override
-  String get postWayHint =>
-      'How a finished payment is handed to the network. Quietly first passes it from node to node, then announces it. At once announces it to every node right away.';
+  String get postWayHint => 'How a finished payment is handed to the network.';
 
   @override
   String get postWayHelpOpen => 'How posting works';
@@ -3407,7 +3283,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sendTrackIfNot => 'What if it never finishes?';
+  String get sendTrackIfNot => 'If it takes longer';
 
   @override
   String get sendTrackCancelled => 'This payment was cancelled.';
@@ -3539,21 +3415,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get handshakeNext => 'Next step';
 
   @override
-  String sendRelayRefused(int days, String relay) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other:
-          'The recipient’s Epicbox server ($relay) refused it. The amount stays locked until cancelled, or for up to $days days.',
-      one:
-          'The recipient’s Epicbox server ($relay) refused it. The amount stays locked until cancelled, or for up to 1 day.',
-    );
-    return '$_temp0';
+  String sendRelayRefused(String relay) {
+    return 'The recipient’s Epicbox server ($relay) refused it. Cancel it in Activity to free the coins.';
   }
 
   @override
   String sendRelayRefusedLost(String relay) {
-    return 'The recipient’s Epicbox server ($relay) refused it. Check Wallet before sending again.';
+    return 'The recipient’s Epicbox server ($relay) refused it. Check Activity before sending again.';
   }
 
   @override
@@ -3562,21 +3430,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String sendMailboxRefused(int days, String relay) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other:
-          'The mailbox $relay refused it. The amount stays locked until cancelled, or for up to $days days.',
-      one:
-          'The mailbox $relay refused it. The amount stays locked until cancelled, or for up to 1 day.',
-    );
-    return '$_temp0';
+  String sendMailboxRefused(String relay) {
+    return 'The mailbox $relay refused it. Cancel it in Activity to free the coins.';
   }
 
   @override
   String sendMailboxRefusedLost(String relay) {
-    return 'The mailbox $relay refused it. Check Wallet before sending again.';
+    return 'The mailbox $relay refused it. Check Activity before sending again.';
   }
 
   @override
@@ -3770,21 +3630,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourPhoneWalletText =>
-      'The balance, with Send and Receive. The status at the top right shows the connection: tap it for the node, the mailboxes and Tor. The latest payments are below.';
+      'The balance, with Send and Receive. The status at the top right shows the connection.';
 
   @override
   String get tourPhoneSendTitle => 'Send';
 
   @override
   String get tourPhoneSendText =>
-      'Paste or scan an address or a link, or pick a contact. Without an address, pay in person with a QR code. More ways: Settings › Payments. A review comes first.';
+      'Paste or scan an address or a link, or pick a contact. Without an address, pay in person with a QR code.';
 
   @override
   String get tourPhoneReceiveTitle => 'Receive';
 
   @override
   String get tourPhoneReceiveText =>
-      'This wallet’s epic1 address, for payments over Epicmail. Share it to get paid. The Legacy Epicbox address is in the row below; payment files are under Other ways to receive.';
+      'Share this wallet’s epic1 address to get paid. The other ways are below it.';
 
   @override
   String get tourPhoneActivityTitle => 'Activity';
@@ -3798,7 +3658,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourPhoneInvoicesText =>
-      'Pay an invoice someone sent, or ask someone for a payment. The tabs switch between the two.';
+      'Pay an invoice someone sent, or ask someone for a payment.';
 
   @override
   String get tourPhoneDevicesText =>
@@ -3908,7 +3768,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get outputsAllText =>
-      'Spends every spendable output and returns one change output. Everything is locked until it confirms; fewer, larger outputs afterwards.';
+      'Spends every spendable output and returns one. Everything is locked until it confirms.';
 
   @override
   String get outputsSplitChange => 'Split change';
@@ -4045,7 +3905,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$blocks confirmations',
       one: '$blocks confirmation',
     );
-    return 'Spends $spent ($amount) and makes $made of about $each each. It is a normal transaction to this wallet: everything spendable stays locked for $_temp0. More outputs let several payments go out without waiting for change.';
+    return 'Spends $spent ($amount) and makes $made of about $each each. Everything spendable is locked for $_temp0.';
   }
 
   @override
@@ -4222,9 +4082,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get invoicesSentEmptyCaption =>
       'An invoice asks someone to pay you an amount.';
-
-  @override
-  String get invoicesWaitingPayment => 'Waiting for payment';
 
   @override
   String get invoicesExpires => 'Expires';
@@ -4609,10 +4466,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Plain http:// does not work with Tor on.';
 
   @override
-  String get receiveTorCaption =>
-      'Some wallets show the address without .onion; both are the same address.';
-
-  @override
   String sendHttpNotReached(int days) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
@@ -4713,24 +4566,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'The lists show what arrived before; the wallet retries.';
 
   @override
-  String get deskInvReqWaiting => 'Waiting for payer';
-
-  @override
-  String get deskInvReqPaid => 'Paid, finalizing';
-
-  @override
-  String get deskInvReqPosted => 'Posted';
-
-  @override
-  String deskInvConfirming(int count, int total) {
-    return 'Confirming $count of $total';
-  }
-
-  @override
   String get deskInvCompleted => 'Completed';
-
-  @override
-  String get deskInvReqNotPosted => 'Not posted';
 
   @override
   String get deskInvDeclined => 'Declined';
@@ -4745,19 +4581,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskInvPayWaiting => 'To pay';
 
   @override
-  String get deskInvPayNotDelivered => 'Not delivered';
-
-  @override
   String get deskInvPayDelivered => 'Waiting to post';
 
   @override
+  String get deskInvPayNotInBlock => 'Not in a block yet';
+
+  @override
   String get deskInvPayWithdrawnAfterPay => 'Withdrawn after paying';
-
-  @override
-  String get deskInvPayPastTtl => 'Not on chain';
-
-  @override
-  String get deskInvPayCancelled => 'Cancelled';
 
   @override
   String get deskInvUnpaid => 'Unpaid';
@@ -4777,7 +4607,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskInvAdvanced => 'Address and expiry';
 
   @override
-  String get deskInvFailed => 'That did not work. Nothing changed; try again.';
+  String get deskInvFailed => 'That did not work. Nothing changed. Try again.';
 
   @override
   String get deskInvHowItWorks => 'How invoices work';
@@ -4814,16 +4644,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deskInvIssuerRelayDown =>
-      'The Epicbox server is not answering, so an invoice cannot go out now.';
-
-  @override
   String get deskInvIssuerNotDelivered =>
       'The invoice did not reach the Epicbox server. Nothing was sent. Try again.';
 
   @override
   String get deskInvIssuerEmpty =>
-      'No invoices issued yet. An invoice asks a contact or a service to pay you; it spends nothing.';
+      'An invoice asks a contact or a service to pay you.';
 
   @override
   String deskInvIssuerTo(String payer) {
@@ -4857,8 +4683,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskInvIssuerStepConfirming => 'Confirming';
 
   @override
-  String get deskInvIssuerEnded =>
-      'This invoice ended unpaid. Nothing arrived.';
+  String get deskInvIssuerEnded => 'This invoice ended unpaid.';
 
   @override
   String get deskInvIssuerWithdraw => 'Withdraw';
@@ -4868,7 +4693,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskInvIssuerWithdrawBody(String payer) {
-    return '$payer can no longer pay it. Nothing has been paid, so no coins move.';
+    return '$payer can no longer pay it.';
   }
 
   @override
@@ -4889,7 +4714,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskInvIssuerNotPostedText =>
-      'The payment is finished but not on the network: the node refused it or could not be reached.';
+      'Signed, but not confirmed by the node.';
 
   @override
   String get deskInvIssuerCancel => 'Cancel payment';
@@ -4904,7 +4729,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskInvIssuerLate =>
-      'A payment arrived after this invoice ended. It was refused; nothing changed.';
+      'A payment arrived after this invoice ended and was refused.';
 
   @override
   String deskInvIssuerPaidText(String payer) {
@@ -4913,7 +4738,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskInvIssuerWaitingText(String payer) {
-    return 'Delivered over Epicbox. Nothing is paid until $payer approves it.';
+    return 'Delivered. Waiting for $payer to approve it.';
   }
 
   @override
@@ -4924,7 +4749,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskInvNoticePaid(String payer, String amount) {
-    return '$payer paid $amount EPIC.';
+    return '$payer is paying $amount EPIC.';
   }
 
   @override
@@ -4947,11 +4772,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskInvNoticeUnknownPayment =>
-      'A payment arrived for an invoice this device did not issue. It stays on the Epicbox server for a day: open this wallet on the other device to finish it.';
+      'A payment arrived for an invoice made on another device. Open this wallet there within a day to finish it.';
 
   @override
   String get deskInvNoticeUnknownAnswer =>
-      'An answer arrived for a payment this device did not send. It stays on the Epicbox server for a day: open this wallet on the other device to finish it.';
+      'An answer arrived for a payment made on another device. Open this wallet there within a day to finish it.';
 
   @override
   String get deskInvPayerWaitingHead => 'Waiting for you';
@@ -4976,7 +4801,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskInvPayerEmptyText =>
-      'Invoices from allowed paired contacts appear here; nothing is paid without approval.';
+      'Invoices from paired contacts appear here.';
 
   @override
   String deskInvPayerNotDeliveredTitle(String service) {
@@ -4985,7 +4810,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskInvPayerNotDeliveredText =>
-      'It is signed and kept on this computer; the EPIC stays locked. Retry sends it again without a second approval.';
+      'The coins stay locked. Retry sends the payment again.';
 
   @override
   String deskInvPayerWithdrawnTitle(String service) {
@@ -4994,23 +4819,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskInvPayerWithdrawnText =>
-      'The payment may never reach the chain. Cancel it to free the coins.';
+      'Recover coins in Activity returns the coins, for a network fee.';
 
   @override
   String deskInvPayerPastTtlTitle(String service) {
-    return 'Payment to $service is not on the chain';
+    return 'Payment to $service is not in a block yet';
   }
 
   @override
   String get deskInvPayerPastTtlText =>
-      'Its time passed and the network has not seen it. Cancel it to free the coins.';
+      'Past its time limit. Recover coins in Activity returns the coins, for a network fee.';
 
   @override
   String get deskInvPayerSafetyTitle => 'Pay only bills you expect';
 
   @override
-  String get deskInvPayerSafetyText =>
-      'An invoice never adds coins to this wallet. Approving it sends coins out.';
+  String get deskInvPayerSafetyText => 'Approving an invoice sends coins out.';
 
   @override
   String deskInvPayerSameBillTitle(String service, String ago) {
@@ -5064,18 +4888,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskInvPayerShort => 'Not enough spendable EPIC';
 
   @override
-  String deskInvPayerShortText(
-    String total,
-    String spendable,
-    int confirmations,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      confirmations,
-      locale: localeName,
-      other: 'after $confirmations confirmations',
-      one: 'after 1 confirmation',
-    );
-    return 'Needed: $total EPIC spendable; available: $spendable EPIC. Coins still confirming count $_temp0.';
+  String deskInvPayerShortText(String total, String spendable) {
+    return 'Needed: $total EPIC; available: $spendable EPIC.';
   }
 
   @override
@@ -5083,15 +4897,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskInvPayerNodeDownText =>
-      'The wallet cannot check the balance, so it cannot pay. Approve works again once the node answers; you can pick another node in Settings › Node.';
+      'The node is not answering. Approve works again once it answers.';
 
   @override
-  String get deskInvPayerPaid =>
-      'This invoice is paid. Nothing more can be paid on it.';
-
-  @override
-  String get deskInvPayerDeclinedText =>
-      'You declined this invoice. Nothing was paid.';
+  String get deskInvPayerDeclinedText => 'You declined this invoice.';
 
   @override
   String get deskInvPayerBack => 'Back to Invoices';
@@ -5141,14 +4950,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskInvPayerNotDeliveredToastText =>
-      'The Epicbox server is not answering. Retry it under Invoices › Pay; no second approval.';
+      'Not delivered. Retry it under Invoices › Pay.';
 
   @override
   String get deskInvPayerRetryFailed => 'Still not delivered';
 
   @override
   String get deskInvPayerRetryFailedText =>
-      'The Epicbox server is not answering. The payment stays signed on this computer.';
+      'The Epicbox server is not answering. Try again later.';
 
   @override
   String get deskInvPayerOnItsWay =>
@@ -5162,11 +4971,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskInvPayerCancelled => 'Payment cancelled';
 
   @override
-  String get deskInvPayerDeclined => 'Invoice declined. Nothing was paid.';
+  String get deskInvPayerDeclined => 'Invoice declined.';
 
   @override
   String get deskInvPayerLocked =>
-      'This invoice cannot be paid: it is locked until a later block. Nothing was paid.';
+      'This invoice cannot be paid yet: it is locked until a later block. Nothing was paid.';
 
   @override
   String get deskInvPayerRelayDownPay =>
@@ -5186,10 +4995,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String deskInvSetHours(int hours) {
     return '$hours hours';
   }
-
-  @override
-  String get deskInvSetReceiveHint =>
-      'Ask a paired contact to pay you, or save the invoice as a file.';
 
   @override
   String get helpButton => 'Help';
@@ -5387,7 +5192,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskErrOnionUnreachable =>
-      'The recipient’s wallet is not reachable over Tor. Epicbox delivers a payment while it is offline';
+      'The recipient’s wallet cannot be reached over Tor. Send over Epicbox instead.';
 
   @override
   String get deskErrWalletBusy => 'Wallet busy. Try again in a moment.';
@@ -5403,9 +5208,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskErrAmountMismatch => 'Amount differs from the invoice';
-
-  @override
-  String get deskErrInvoicePaid => 'Invoice already paid';
 
   @override
   String get deskErrInvoiceLocked => 'Invoice locked until a later block';
@@ -5645,11 +5447,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskErrNotDelivered =>
-      'Not delivered. The payment waits in Activity; cancel it there to free the coins.';
+      'Not delivered. Send it again or cancel it in Activity.';
 
   @override
   String get deskErrInterruptedLock =>
-      'Interrupted by the lock. It may have gone out: check Activity after unlocking.';
+      'Interrupted by the lock. Check Activity before sending again.';
 
   @override
   String deskErrStoredWaits(String detail) {
@@ -6174,9 +5976,9 @@ class AppLocalizationsEn extends AppLocalizations {
       outputs,
       locale: localeName,
       other:
-          'So the next payment does not wait for this one to confirm. Change comes back as $outputs outputs of about $each EPIC instead of one.',
+          'Change comes back as $outputs outputs of about $each EPIC, so the next payment does not wait.',
       one:
-          'So the next payment does not wait for this one to confirm. Change comes back as $outputs output of about $each EPIC instead of one.',
+          'Change comes back as $outputs output of about $each EPIC, so the next payment does not wait.',
     );
     return '$_temp0';
   }
@@ -6270,17 +6072,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String deskSendReviewSetAsideAll(String locked, int blocks) {
-    String _temp0 = intl.Intl.pluralLogic(
-      blocks,
-      locale: localeName,
-      other: '($blocks blocks)',
-      one: '(1 block)',
-    );
-    return 'Everything: $locked EPIC is set aside until this payment confirms $_temp0. Nothing stays spendable.';
-  }
-
-  @override
   String deskSendReviewSetAsideEverything(String locked, int blocks) {
     String _temp0 = intl.Intl.pluralLogic(
       blocks,
@@ -6337,14 +6128,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSendAdvStrategy => 'Strategy for this payment';
 
   @override
-  String get deskSendAdvSmallestText =>
-      'Spends the smallest outputs that cover the amount; the rest stays spendable.';
-
-  @override
-  String get deskSendAdvAllText =>
-      'Spends every spendable output and returns one change output. Everything is locked until it confirms; fewer, larger outputs afterwards.';
-
-  @override
   String get deskSendDefaultTag => 'default';
 
   @override
@@ -6355,7 +6138,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSendAdvSplitText =>
-      'Returns the change as several outputs when few would be left, so the next payment does not wait.';
+      'Returns the change as several outputs, so the next payment does not wait.';
 
   @override
   String get deskSendAdvDefaults => 'For this payment only. Defaults: ';
@@ -6476,10 +6259,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSendEpicboxTurnOn => 'Turn on Legacy Epicbox address';
 
   @override
-  String get deskSendDoneViaEpicbox =>
-      'Handed to Epicbox. Completes when the recipient answers.';
-
-  @override
   String get deskSendViewTx => 'View in Activity';
 
   @override
@@ -6559,9 +6338,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSendMessageHelp => 'The recipient sees it.';
 
   @override
-  String get deskSendHintSent => 'Sent.';
-
-  @override
   String get deskSendHintNode => 'Waiting for the node to sync.';
 
   @override
@@ -6583,7 +6359,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSendHintChecking => 'Checking the fee for this amount.';
 
   @override
-  String get deskSendHintDefault => 'Nothing is sent before the review.';
+  String get deskSendHintDefault => 'The review comes next.';
 
   @override
   String get deskSendReviewWaitTor => 'Waiting for Tor';
@@ -6659,8 +6435,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSendReviewTitle => 'Check and send';
 
   @override
-  String get deskSendReviewDesc =>
-      'A payment cannot be undone once it is posted.';
+  String get deskSendReviewDesc => 'Check the amount and the recipient.';
 
   @override
   String get deskSendFactTo => 'To';
@@ -6680,11 +6455,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSendBusyTor =>
-      'Reaching the recipient’s wallet over Tor… This can take a while. Keep the app open.';
+      'Reaching the recipient’s wallet over Tor… Keep the app open.';
 
   @override
-  String get deskSendBusy =>
-      'Sending. This can take a few seconds; keep this window open.';
+  String get deskSendBusy => 'Sending… Keep this window open.';
 
   @override
   String get deskSendBack => 'Back';
@@ -6733,10 +6507,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskFinNotPosted => 'Not posted';
 
   @override
-  String get deskFinNotPostedText =>
-      'The transaction was finalized but the node did not accept it. Check the node, then try again.';
-
-  @override
   String get deskFinPickTitle => 'Response file';
 
   @override
@@ -6750,7 +6520,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskFinPostedText =>
-      'The payment was finalized and posted to the network. Follow it in Activity.';
+      'Posted to the network. Follow it in Activity.';
 
   @override
   String get deskFinAnother => 'Finalize another file';
@@ -6780,13 +6550,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deskImpUnreadableText =>
       'The file could not be read. It may be damaged or still being copied.';
-
-  @override
-  String get deskImpNoPlace => 'Nothing signed';
-
-  @override
-  String get deskImpNoPlaceText =>
-      'No place was chosen for the response file, so nothing was signed.';
 
   @override
   String get deskImpFailed => 'Signing failed';
@@ -7085,7 +6848,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskConDeleteBody =>
-      'Removes the contact; past payments stay in Activity. This cannot be undone.';
+      'Removes the contact; past payments stay in Activity.';
 
   @override
   String get deskConKeep => 'Keep contact';
@@ -7860,24 +7623,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskTxStatusImmature => 'Maturing';
 
   @override
-  String get deskTxStatusWaitingSender => 'Waiting for sender';
-
-  @override
   String get deskTxStatusWaitingResponseFile => 'Waiting for the response file';
 
   @override
-  String get deskTxStatusWaitingRecipient => 'Waiting for recipient';
-
-  @override
   String get deskTxStatusWaitingBlock => 'Waiting for a block';
-
-  @override
-  String deskTxStatusConfirming(int confirmations, int needed) {
-    return 'Confirming $confirmations/$needed';
-  }
-
-  @override
-  String get deskTxStatusCancelled => 'Cancelled';
 
   @override
   String get deskTxToday => 'today';
@@ -7950,10 +7699,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Maturing. Spendable after $countString confirmations. A reward can be lost if its block is replaced before that.',
-      one:
-          'Maturing. Spendable after $countString confirmation. A reward can be lost if its block is replaced before that.',
+      other: 'Maturing. Spendable after $countString confirmations.',
+      one: 'Maturing. Spendable after $countString confirmation.',
     );
     return '$_temp0';
   }
@@ -7966,8 +7713,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Waiting for the response file. Finalize when it arrives.';
 
   @override
-  String get deskTxNowWaitingRecipient =>
-      'Waiting for the recipient to sign. Nothing leaves the wallet until it is finalized.';
+  String get deskTxNowWaitingRecipient => 'Waiting for the recipient to sign.';
 
   @override
   String get deskTxNowPosted => 'Posted to the network, waiting for a block.';
@@ -8095,7 +7841,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskTxCancelOutgoingBody(String amount, String who) {
-    return '$amount EPIC to $who. Nothing has been paid yet: cancelling is free and certain.';
+    return '$amount EPIC to $who. Nothing has been paid yet. Cancelling is free.';
   }
 
   @override
@@ -8243,7 +7989,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskOnbCreateRevealFirst => 'Reveal the phrase first';
 
   @override
-  String get deskOnbCreateWarn => 'Anyone with these words can take the coins.';
+  String get deskOnbCreateWarn =>
+      'These words open the wallet. Keep them private.';
 
   @override
   String get deskOnbCreateReveal => 'Reveal phrase';
@@ -8260,7 +8007,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskOnbCreateQrWarn =>
-      'Anyone who scans this code can take the coins';
+      'This code opens the wallet. Keep it private.';
 
   @override
   String get deskOnbCreateQrWarnText =>
@@ -8327,7 +8074,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskOnbRestoreChecksumFirm =>
-      'This phrase’s check number does not match. Compare every word with the paper.';
+      'The phrase does not check out. Compare every word with the paper.';
 
   @override
   String deskOnbRestoreChecksumSoFar(int count) {
@@ -8335,9 +8082,9 @@ class AppLocalizationsEn extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count words so far; the check number does not match. Keep typing, or compare every word with the paper.',
+          '$count words so far; they do not check out yet. Keep typing, or compare every word with the paper.',
       one:
-          '$count word so far; the check number does not match. Keep typing, or compare every word with the paper.',
+          '$count word so far; it does not check out yet. Keep typing, or compare every word with the paper.',
     );
     return '$_temp0';
   }
@@ -8966,28 +8713,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskTourOverviewText =>
-      'The balance and what is still confirming, then the latest payments. Send and Receive are here; the rest is in the tabs at the top.';
+      'The balance, what is still confirming, and the latest payments. The rest is in the tabs at the top.';
 
   @override
   String get deskTourSendTitle => 'Send';
 
   @override
   String get deskTourSendText =>
-      'Pay an address, a payment link or a contact, or make a payment file for someone to sign. A review comes before anything leaves.';
+      'Pay an address, a payment link or a contact, or make a payment file for someone to sign.';
 
   @override
   String get deskTourReceiveTitle => 'Receive';
 
   @override
   String get deskTourReceiveText =>
-      'This wallet’s epic1 address, for payments over Epicmail: share it to be paid. The Legacy Epicbox address and payment files are under Other ways to receive.';
+      'Share this wallet’s epic1 address to be paid. The other ways are below it.';
 
   @override
   String get deskTourInvoicesTitle => 'Invoices';
 
   @override
   String get deskTourInvoicesText =>
-      'Pay an invoice someone sent, or issue one to someone who owes you. The tabs switch between the two.';
+      'Pay an invoice someone sent, or issue one to someone who owes you.';
 
   @override
   String get deskTourActivityTitle => 'Activity';
@@ -9451,7 +9198,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskKitPasswordNote =>
-      'Estimated on this device from the length, common words, names and patterns, for an attacker trying 100,000 guesses a second on fast hardware. A guide, not a guarantee.';
+      'Estimated on this device, for 100,000 guesses a second.';
 
   @override
   String get deskKitPasswordNoteLabel => 'How the time is estimated';
@@ -9612,7 +9359,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetBackupExportHint =>
-      'Payment history, contacts, invoices and settings, in a file only a wallet with this recovery phrase opens. The phrase alone brings back the balance, not these.';
+      'Payment history, contacts, invoices and settings, in a file only a wallet with this recovery phrase opens.';
 
   @override
   String get deskSetBackupExporting => 'Exporting…';
@@ -9625,7 +9372,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetBackupImportHint =>
-      'Brings back this wallet’s payment history, contacts, invoices and settings from a wallet data file. Nothing is removed; the same file twice changes nothing.';
+      'Brings back payment history, contacts, invoices and settings from a wallet data file. Nothing is removed.';
 
   @override
   String get deskSetBackupImportButton => 'Import…';
@@ -9846,7 +9593,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetBackupReminderBody =>
-      'A restore from the recovery phrase brings back the balance, not who paid what.';
+      'A wallet data file keeps payment details; the recovery phrase restores the balance.';
 
   @override
   String get deskSetBackupNotNow => 'Not now';
@@ -9907,7 +9654,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskSetDlgRemoveDeleteHint(String folder) {
-    return 'Deletes its keys and database from $folder. Only the recovery phrase restores it; without it the coins are lost.';
+    return 'Deletes its keys and database from $folder. Only the recovery phrase restores it.';
   }
 
   @override
@@ -9918,7 +9665,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetDlgRemoveIrreversibleBody =>
-      'Only the recovery phrase restores the wallet; without it the coins are lost for good.';
+      'Only the recovery phrase restores the wallet.';
 
   @override
   String get deskSetDlgRemoveName => 'Wallet name';
@@ -9948,7 +9695,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetDlgDeleteDesc =>
-      'Deletes the wallet and its seed from this computer. Only the recovery phrase restores it; without it the coins are lost.';
+      'Deletes the wallet from this computer. Only the recovery phrase restores it.';
 
   @override
   String get deskSetFrameTitle => 'Settings';
@@ -10327,7 +10074,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetLndAskNote =>
-      'Asked once. The node and the choice can be changed under Settings › Node › While syncing.';
+      'Change it under Settings › Node › While syncing.';
 
   @override
   String get deskSetLndAskWait => 'Wait for the local node';
@@ -10365,7 +10112,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskSetLndDeleteDescNoSize(String path) {
-    return 'Removes the chain data from $path. The node stops, and the whole chain downloads again on the next start (hours). Wallet keys and history are not touched.';
+    return 'Removes the chain data from $path; the chain downloads again on the next start. Keys and history stay.';
   }
 
   @override
@@ -10401,7 +10148,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetLndReuseDesc =>
-      'Another Epic node left chain data here. The local node can read that folder instead of downloading the chain.';
+      'Another Epic node left chain data here. The local node can use it instead of downloading the chain.';
 
   @override
   String get deskSetLndLooking => 'Looking…';
@@ -10663,7 +10410,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetLogsLevelNormal =>
-      'Normal. Detailed keeps more lines on disk for 24 hours; addresses may appear in the file, reports leave them out.';
+      'Normal. Detailed keeps more lines for 24 hours.';
 
   @override
   String deskSetLogsLevelDetailed(String until) {
@@ -10672,7 +10419,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskSetLogsLevelDetailedCore(String until) {
-    return 'Detailed until $until, then Normal. Addresses may appear in the file; reports leave them out. Wallet core lines get detailed from the next app start.';
+    return 'Detailed until $until, then Normal. Addresses may appear in the file; reports leave them out. Restart the app for full detail.';
   }
 
   @override
@@ -10813,10 +10560,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String deskSetPrivUseStatus(String site) {
     return 'Use $site';
   }
-
-  @override
-  String get deskSetPrivUseStatusHint =>
-      'Shows which nodes and Epicbox servers are online, from a public list on status.btlabs.uk.';
 
   @override
   String deskSetRecvMethodOnFailed(String method) {
@@ -11047,7 +10790,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetRescanDeleteHint =>
-      'Also cancels every open payment and unlocks its coins. A payment already posted to the network is cancelled by spending its coins back to this wallet, which costs a fee.';
+      'Also cancels open payments. Some cost a network fee to cancel.';
 
   @override
   String get deskSetRescanScanning =>
@@ -11086,11 +10829,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetRescanStoppedEarly =>
-      'Stopped before the end. The balance was read again; start again to carry on.';
+      'Stopped before the end. Start again to carry on.';
 
   @override
   String get deskSetRescanNotDeleted =>
-      'Unconfirmed payments were not cancelled: that runs only when a scan completes.';
+      'Unconfirmed payments were not cancelled. Let a scan finish to cancel them.';
 
   @override
   String get deskSetRescanBefore => 'Balance before';
@@ -11267,7 +11010,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetupSaveStarts =>
-      'Save starts the node. The first sync takes hours; the wallet opens meanwhile.';
+      'Save starts the node. The wallet can be used while it syncs.';
 
   @override
   String get deskSetAboutLicencesLead =>
@@ -11297,9 +11040,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetAboutSource => 'Source code';
-
-  @override
-  String get deskSetAboutView => 'View';
 
   @override
   String deskSetAboutChecked(String ago) {
@@ -11509,21 +11249,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskErrSecretProtect =>
-      'Windows could not protect the wallet’s secrets (DPAPI refused), so nothing was saved. Sign in to Windows at this computer with a normal user account, not a remote or service session, then try again.';
+      'Windows could not protect the wallet’s secrets, so nothing was saved. Sign in to Windows at this computer with a normal user account, then try again.';
 
   @override
   String get deskKeyringMissingTitle => 'No keyring found';
 
   @override
   String get deskKeyringMissingText =>
-      'BT Wallet keeps its settings and the wallet’s sealed password in the system keyring, and none answered. Install or start a keyring (GNOME Keyring or KWallet), or use a desktop session that runs one, then choose Retry.';
+      'BT Wallet needs the system keyring, and none answered. Start GNOME Keyring or KWallet, then choose Retry.';
 
   @override
   String get deskKeyringLockedTitle => 'The keyring is locked';
 
   @override
   String get deskKeyringLockedText =>
-      'BT Wallet keeps its settings and the wallet’s sealed password in the system keyring, which is locked. Choose Unlock now to have the system ask for the keyring password, or unlock it another way and choose Retry.';
+      'The system keyring is locked. Choose Unlock now and enter the keyring password, or unlock it another way and choose Retry.';
 
   @override
   String get deskKeyringUnlockNow => 'Unlock now';
@@ -11533,7 +11273,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsNotDeliveredBody =>
-      'This payment did not reach the Epicbox server yet, so the recipient has not received it. The coins stay locked until it is sent again or cancelled.';
+      'Send it again, or cancel it to free the coins.';
 
   @override
   String get txDetailsSendAgainDone =>
@@ -11581,17 +11321,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskErrTxNotFound => 'Transaction not found';
 
   @override
-  String get deskTxNowUndelivered =>
-      'Not delivered. The payment did not reach the Epicbox server, so the recipient has not received it. Send it again, or cancel it to free the coins.';
-
-  @override
-  String get deskTxStatusUndelivered => 'Not delivered';
-
-  @override
   String get deskTxSendAgain => 'Send again';
 
   @override
   String get deskTxNotSent => 'Not sent';
+
+  @override
+  String get deskTxSendUnconfirmed => 'Delivery not confirmed';
 
   @override
   String get deskTxSentAgain => 'Sent again';
@@ -11605,7 +11341,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskSendFeeChangedText(String fee, String was) {
-    return 'The wallet’s outputs changed, so the fee is now $fee EPIC instead of $was EPIC. Check it and send again.';
+    return 'The fee is now $fee EPIC instead of $was EPIC. Check it and send again.';
   }
 
   @override
@@ -11642,20 +11378,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'The recipient has not posted this payment yet.';
 
   @override
-  String get txDetailsNotDeliveredDirectBody =>
-      'This payment did not reach the recipient’s wallet. The coins stay locked until it is sent again or cancelled.';
-
-  @override
   String invoiceDetailsStalled(String service) {
     return '$service has not posted the payment yet.';
   }
-
-  @override
-  String get deskTxStatusNotPosted => 'Not on the network';
-
-  @override
-  String get deskTxNowNotPosted =>
-      'Not on the network. The node did not take this payment. Post it again; it cannot go through twice.';
 
   @override
   String get deskTxBroadcastAgain => 'Post again';
@@ -11664,21 +11389,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskTxBroadcastDone => 'Posted to the network';
 
   @override
-  String deskTxNowUndeliveredDirect(String method) {
-    return 'Not delivered. The recipient’s wallet did not take the payment ($method). Send it again, or cancel it to free the coins.';
-  }
-
-  @override
-  String get deskInvPayStalled => 'Stalled';
-
-  @override
   String deskInvPayerStalledTitle(String service) {
     return 'Payment to $service is stalled';
   }
 
   @override
   String get deskInvPayerStalledText =>
-      'Not delivered: it has not reached the network yet, and the coins stay locked. Send again sends it once more without a second approval.';
+      'Not on the network yet. Send again sends the same payment.';
 
   @override
   String get deskTxLabelAdd => 'Add label';
@@ -11814,13 +11531,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String txDetailsNotDeliveredRelayBody(String relay) {
-    return '$relay did not answer, so the recipient has not received this payment. The coins stay locked until it is sent again or cancelled.';
-  }
-
-  @override
   String deskErrNotDeliveredRelay(String relay) {
-    return 'Not delivered: $relay did not answer. The payment waits in Activity; cancel it there to free the coins.';
+    return 'Not delivered: $relay did not answer. Send it again or cancel it in Activity.';
   }
 
   @override
@@ -11829,13 +11541,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String deskTxNowUndeliveredRelay(String relay) {
-    return 'Not delivered: the Epicbox server $relay did not answer. Send it again, or cancel it to free the coins.';
-  }
-
-  @override
   String get deskInvNoticeReceiveSuperseded =>
-      'Another device with this wallet received a payment this device was also receiving. Recheck balance to see it here.';
+      'A payment did not arrive here. Its sender used the coins in another transaction.';
 
   @override
   String deskHistConflictLeadOldWallet(int n) {
@@ -11910,9 +11617,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskUpdUnfinished => 'Update did not finish. Try again.';
 
   @override
-  String get advExperimental => 'Experimental';
-
-  @override
   String get advTitle => 'Advanced';
 
   @override
@@ -11924,45 +11628,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get advOutputsHint =>
-      'Shows the Outputs page, under This wallet and on Home. It lists the coins the balance is made of and can split or consolidate them. A split or consolidation in progress keeps the page visible.';
+      'Shows the Outputs page: the coins behind the balance, with split and consolidate.';
 
   @override
   String get advTechnical => 'Technical details';
 
   @override
   String get advTechnicalHint =>
-      'Shows the technical rows on a payment’s details: kernel, slate ID, commitments and block height. In Invoices settings, shows how long an invoice stays payable.';
+      'Shows the technical details of a payment, and in Invoices settings how long an invoice stays payable.';
 
   @override
   String get advSendOptions => 'Send options';
 
   @override
   String get advSendOptionsHint =>
-      'Shows Strategy for sends, Split change and Post payments in Settings › Payments: which outputs a payment spends, whether its change is split, and how it is posted. Stays visible while any of them is not at its default.';
+      'Shows Strategy for sends, Split change and Post payments in Settings › Payments.';
 
   @override
   String get advServerDetails => 'Server details';
 
   @override
   String get advServerDetailsHint =>
-      'Shows hosts, latency, version and block height in the server pickers and on the status card, and the Epicbox address under Receive.';
+      'Shows hosts, latency, version and block height, and the Epicbox address under Receive.';
 
   @override
   String get advRecheckHeight => 'Recheck from a height';
 
   @override
   String get advRecheckHeightHint =>
-      'Lets Recheck balance start from a block height or a date instead of the first block. Faster, and the only way to skip early history. Restore always offers the choice.';
+      'Lets Recheck balance start from a block height or a date.';
 
   @override
   String get advModeStandard => 'All connections';
 
   @override
   String get advModeTorOnly => 'Tor only';
-
-  @override
-  String get advModeTorOnlyLine =>
-      'Every connection goes through Tor. Until Tor is ready, nothing connects.';
 
   @override
   String get advReset => 'Hide everything again';
@@ -11984,21 +11684,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetAdvOutputsHint =>
-      'Shows the Outputs tab. It lists the coins the balance is made of and can split or consolidate them. A split or consolidation in progress keeps the tab visible.';
+      'Shows the Outputs tab: the coins behind the balance, with split and consolidate.';
 
   @override
   String get deskSetAdvTechnical => 'Technical details';
 
   @override
   String get deskSetAdvTechnicalHint =>
-      'Shows the Technical details fold on every transaction: kernel, slate ID, commitments and block height. Without it, a More link on a transaction shows them once. In Invoices, shows the Advanced folds.';
+      'Shows the technical details of every transaction, and the Advanced folds in Invoices.';
 
   @override
   String get deskSetAdvSendOptions => 'Send options';
 
   @override
   String get deskSetAdvSendOptionsHint =>
-      'Adds a fold to Send for choosing, per payment, which outputs it spends (Smallest or All) and whether to split the change. Defaults are in Settings › Transactions.';
+      'Lets Send choose, per payment, which outputs it spends and whether to split the change.';
 
   @override
   String get deskSetAdvServerDetails => 'Server details';
@@ -12012,28 +11712,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetAdvRecheckHint =>
-      'Lets Recheck balance also cancel unconfirmed payments. Restore offers a start block to everyone, whatever this says.';
+      'Lets Recheck balance also cancel unconfirmed payments.';
 
   @override
   String get deskSetAdvBuiltInNode => 'Local node';
 
   @override
   String get deskSetAdvBuiltInNodeHint =>
-      'Lets this computer run its own node: This computer under Node, its sync panel, and Start node on Home. The chain needs several gigabytes of disk and must sync first. A running node keeps these rows.';
+      'Lets this computer run its own node. The chain needs several gigabytes of disk and must sync first.';
 
   @override
   String get deskSetAdvLogs => 'Logs';
 
   @override
   String get deskSetAdvLogsHint =>
-      'Shows the Logs group under Files & logs: open the log folder, clear the logs. Report a problem attaches the log either way.';
+      'Shows the Logs group under Files & logs: open the log folder, clear the logs.';
 
   @override
   String get deskSetAdvNetwork => 'Network';
-
-  @override
-  String get deskSetAdvModeTorOnlyText =>
-      'Every connection goes through Tor. Until Tor is ready, nothing connects.';
 
   @override
   String get deskSetAdvNotInBuild => 'Not in this build';
@@ -12054,7 +11750,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetAcctAutoLockHint =>
-      'Locks the wallet after this long without a key press or mouse movement. With Never, only Lock wallet locks it. All wallets.';
+      'Locks the wallet after this long without a key press or mouse movement. All wallets.';
 
   @override
   String restoreScanningFrom(String month) {
@@ -12250,7 +11946,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get advNodeFailoverHint =>
-      'When the node in use stops answering, the wallet uses the next working node in the list for this session.';
+      'Uses the next working node when the one in use stops answering.';
 
   @override
   String get advBalanceHeader => 'Balance';
@@ -12301,17 +11997,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSetAdvNodeFailover => 'Switch node automatically';
 
   @override
-  String get deskSetAdvNodeFailoverHint =>
-      'When the node in use stops answering or falls behind, the wallet uses the next working node in the list for this session.';
-
-  @override
   String deskNodeFailoverInsteadOf(String host) {
     return 'Instead of $host';
   }
-
-  @override
-  String get netOfflineNoPeers =>
-      'The node is not connected to other nodes. The payment waits until it reconnects.';
 
   @override
   String get netOfflineNodeHint =>
@@ -12363,7 +12051,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskNetOfflineNoPeers =>
-      'The node is not connected to the network: the payment waits on it until it reconnects.';
+      'The node has no connection yet. The payment waits.';
 
   @override
   String get deskOutDefaultsMoved =>
@@ -12380,16 +12068,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetTxEpicboxHint =>
-      'Reads and sends to legacy Epicbox addresses. Contacts, linked devices, epic1 links and pairing use mailboxes and keep working when this is off.';
+      'Pay and get paid with legacy Epicbox addresses.';
 
   @override
   String deskSetTxDirectHint(String port) {
-    return 'Wallet-to-wallet payments at a web address (http://host:$port), with no server between. Both wallets must be open; off while Tor is on. Adds Link · HTTP to Send and its address to Receive. All wallets.';
+    return 'Pay and get paid wallet to wallet at a web address (http://host:$port). Both wallets must be open; off while Tor is on. All wallets.';
   }
 
   @override
   String get deskSetTxFileHint =>
-      'Pay and get paid by handing over a payment file, with no network needed. Adds File Transfer to Send and the file steps to Receive. All wallets.';
+      'Pay and get paid with payment files, with no network needed. All wallets.';
 
   @override
   String get deskSetTxStart => 'Default method';
@@ -12421,6 +12109,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'The amount in this code is too large and was ignored.';
 
   @override
+  String get sendCodeNoteUnreadable => 'This code’s message cannot be read.';
+
+  @override
   String get sendCodeTooLong =>
       'Part of this code was too long and was ignored.';
 
@@ -12438,6 +12129,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sendBelowMinimumTitle => 'Below the minimum';
+
+  @override
+  String get sendRepeatOpen =>
+      'A payment of this amount to this recipient is still open.';
 
   @override
   String sendBelowMinimum(String amount) {
@@ -12537,7 +12232,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetupResumeLead =>
-      'Setup was not finished last time. The wallet reads the chain and sends through an Epic node.';
+      'Setup was not finished last time. Choose the node to connect to.';
 
   @override
   String deskErrProofContactsMerged(int count) {
@@ -12590,9 +12285,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deskErrProofContactsFailed =>
       'Not all contacts were saved: the address book could not be written';
-
-  @override
-  String get deskTxStatusSenderPosted => 'Sender says posted';
 
   @override
   String get deskTxNowSenderPosted =>
@@ -12736,7 +12428,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String pairNotCompletedBody(String name) {
-    return '$name’s wallet did not finish the pairing in time. Nothing was kept. Try again.';
+    return '$name’s wallet did not finish the pairing in time. Try again.';
   }
 
   @override
@@ -12863,7 +12555,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String msgKeptIntro(int days) {
-    return 'A paired contact sent these, but this wallet could not read them. They stay on this device for $days days, then are removed.';
+    return 'A paired contact sent these, but this wallet could not read them. They are kept for $days days.';
   }
 
   @override
@@ -12916,7 +12608,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get msgKeptWhyRefused =>
-      'This wallet refused the payment, for example because it had expired or was already received.';
+      'This wallet refused the payment: it had expired or was already received.';
 
   @override
   String get msgKeptWhyOther => 'No reason was recorded.';
@@ -12964,14 +12656,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get msgKeptActionFailed =>
-      'That did not work. Nothing changed; try again.';
+      'That did not work. Nothing changed. Try again.';
 
   @override
   String get msgKeptRemoveTitle => 'Remove this message?';
 
   @override
   String get msgKeptRemoveBody =>
-      'It is deleted from this device and cannot be read later. The sender is not told.';
+      'It is deleted from this device. The sender is not told.';
 
   @override
   String get msgKeptRemoveConfirm => 'Remove';
@@ -13059,7 +12751,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sasNoMatchBody =>
-      'The pairing ends on both sides and nothing sent through it is finished. Pair again with a fresh invite.';
+      'The pairing ends on both sides. Pair again with a fresh invite.';
 
   @override
   String sasSkippedTitle(String name) {
@@ -13068,7 +12760,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sasSkippedBody(String name) {
-    return 'Payment files with $name are sealed. Check the words from $name’s contact page when you can; invoices wait until then.';
+    return 'Payment files with $name are sealed. Check the words on $name’s contact page to allow invoices.';
   }
 
   @override
@@ -13121,7 +12813,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String contactSealTip(String name) {
-    return 'Payment files to $name are sealed so only $name’s wallet can read them. Turn this off only if $name’s wallet cannot open sealed files.';
+    return 'Payment files to $name are sealed so only $name’s wallet can read them. Turn this off if that wallet cannot open them.';
   }
 
   @override
@@ -13129,17 +12821,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String contactAllowInfoDesktop(String name) {
-    return '$name’s wallet can send invoices to this wallet. Each one waits under Invoices for approval with the wallet password. Nothing is paid on its own.';
+    return '$name’s wallet can send invoices to this wallet. Each one waits under Invoices for approval with the wallet password.';
   }
 
   @override
   String contactAllowInfo(String name) {
-    return '$name’s wallet can send invoices to this wallet. Each one waits under Invoices for approval with the PIN. Nothing is paid automatically.';
+    return '$name’s wallet can send invoices to this wallet. Each one waits under Invoices for approval with the PIN.';
   }
 
   @override
   String get contactAllowInfoMore =>
-      'Only a Verified contact can be allowed: verifying rules out a swapped invite.';
+      'Verify the contact first; then invoices can be allowed.';
 
   @override
   String get contactCheckWordsFirst => 'Verify first';
@@ -13171,7 +12863,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String relayMoveBody(String name, String relay) {
-    return '$name asks for payments to go through $relay from now on. Refusing changes nothing, and $name is not told.';
+    return '$name asks for payments to go through $relay from now on.';
   }
 
   @override
@@ -13206,8 +12898,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get contactRelayDownBody =>
-      'Retrying. Invoices and payments wait until it answers.';
+  String get contactRelayDownBody => 'Messages arrive once it answers.';
 
   @override
   String get contactRemovePairing => 'Remove pairing';
@@ -13235,7 +12926,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get contactKeysChangedBody =>
-      'This can mean a different wallet, or someone else using this contact’s name. Verify the contact again.';
+      'This can be a new wallet or another person. Verify the contact again.';
 
   @override
   String get contactKeysChangedStatus => 'Sealing and invoices paused';
@@ -13363,16 +13054,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String reqPaidWaiting(String name) {
-    return 'Paid. Waiting for $name to post';
+    return 'Signed. Waiting for $name to post';
   }
 
   @override
   String get reqPaidWaitingBodyPerson =>
-      'This wallet’s part is done. The recipient’s wallet finishes and posts it; this closes on its own.';
+      'Signed. The recipient’s wallet finishes the payment; this closes on its own.';
 
   @override
   String get reqPaidWaitingBody =>
-      'This wallet’s part is done. The recipient finishes and posts it; this closes on its own.';
+      'Signed. The recipient finishes the payment; this closes on its own.';
 
   @override
   String get reqTlPaid => 'Paid';
@@ -13403,7 +13094,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reqNotPostedBody =>
-      'Send again delivers the same payment once more. It cannot be paid twice.';
+      'Send again sends the same payment. It cannot be paid twice.';
 
   @override
   String get reqSendAgain => 'Send again';
@@ -13412,13 +13103,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String reqUnreachableTitle(String name) {
     return 'Could not reach $name yet';
   }
-
-  @override
-  String get reqUnreachableBody =>
-      'The coins unlock if it is not posted. Delivery keeps retrying.';
-
-  @override
-  String get reqRelayRetrying => 'Server not answering · retrying';
 
   @override
   String reqWithdrewTitle(String name) {
@@ -13883,11 +13567,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPairWhatP1 =>
-      'Pairing links two wallets once: with a request to a contact you have paid over Epicbox, or with an invite, scanned as a QR code or opened as a link. Each wallet keeps a key made for that one contact; nothing is shared with anyone else.';
+      'Pairing links two wallets once: with a request to a contact you have paid over Epicbox, or with an invite, scanned as a QR code or opened as a link.';
 
   @override
   String get helpPairWhatP2 =>
-      'After pairing, payments, payment files and invoices between the two wallets are **sealed**: only the other wallet can read them, and the contact’s identity is checked. Payments to a paired contact are sealed by default; see “Payments after pairing”.';
+      'After that, payments, payment files and invoices between the two wallets are **sealed**: only the other wallet can read them.';
 
   @override
   String get helpPairWhatStep1 => 'Open [[Contacts]] and choose **Pair**.';
@@ -13902,7 +13586,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPairWhatP3 =>
-      'Pairing needs BT Wallet on both sides. A contact that is not paired still gets ordinary payment files and payments to its public Epicbox address.';
+      'Pairing needs BT Wallet on both sides. Other contacts are paid with ordinary payment files or at the public Epicbox address.';
 
   @override
   String get helpPairInvTitle => 'Invoices from paired contacts';
@@ -13917,19 +13601,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPairInvP1 =>
-      'A paired shop, exchange or person can send invoices once allowed: **Allow invoices** on the contact page, or under [[Settings › Invoices]]. The switch works only for a Verified contact.';
+      'Turn on **Allow invoices** on the contact page, or under [[Settings › Invoices]]. The contact must be Verified.';
 
   @override
   String get helpPairInvP2Desktop =>
-      'An invoice shows under [[Invoices › Pay]] with the contact’s name, the amount and a reference. Nothing is paid until approved with the wallet password. An invoice never adds coins to this wallet.';
+      'An invoice shows under [[Invoices › Pay]] with the contact’s name, the amount and a reference. The wallet password approves it.';
 
   @override
   String get helpPairInvP2 =>
-      'An invoice shows under [[Invoices › Pay]] with the contact’s name, the amount and a reference. Nothing is paid until approved with the PIN. An invoice never adds coins to this wallet.';
+      'An invoice shows under [[Invoices › Pay]] with the contact’s name, the amount and a reference. The PIN approves it.';
 
   @override
   String get helpPairInvP3 =>
-      'Turning the switch off is immediate: new invoices from that contact are dropped and open ones are declined.';
+      'Turning the switch off declines open invoices and drops new ones.';
 
   @override
   String get helpPairRestoreTitle => 'What a restore does';
@@ -13940,15 +13624,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPairRestoreP1 =>
-      'With the wallet data file, a restore brings every pairing back unchanged: same keys, same Verified marks, same settings. Contacts notice nothing.';
+      'With the wallet data file, a restore brings every pairing back unchanged: same keys, same Verified marks, same settings.';
 
   @override
   String get helpPairRestoreP2 =>
-      'Without the file, the pairings are gone from this wallet, but the keys are not: they come from the recovery phrase. Pair again with a contact who kept the pairing, and the contact’s wallet finds the same keys, shows that they are back and keeps the Verified mark. On this wallet, Seal payment files and Allow invoices start at their defaults.';
+      'Without the file, pair again with each contact who kept the pairing. The same keys are found and the Verified mark stays. Seal payment files and Allow invoices start at their defaults.';
 
   @override
   String get helpPairRestoreP3 =>
-      'A contact sees **Keys changed** only when the phrase is a different one. That can mean a new wallet, or someone else using the name. Verify again before trusting it.';
+      'A contact sees **Keys changed** only when the phrase is a different one. Verify again then.';
 
   @override
   String get helpPairRestoreP4 =>
@@ -14160,11 +13844,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String deskTxStatusWaitingFor(String name) {
-    return 'Waiting for $name to sign';
-  }
-
-  @override
   String get reqToFile => 'Anyone, with a file or a QR code';
 
   @override
@@ -14227,7 +13906,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reqFromFileWarn =>
-      'Nothing says who made this invoice. Pay it only if you expected it from someone you know.';
+      'Not from a paired contact. Pay it only if you expected it.';
 
   @override
   String get reqApproveSaveAnswer => 'Approve and save response';
@@ -14306,15 +13985,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskOnbImportCloseFirstWindows =>
-      'Close the older Epic Wallet before importing. Whether it is still running cannot be checked on Windows.';
+      'Close the older Epic Wallet before importing.';
 
   @override
   String get deskSetRecvEpicboxOwnHint =>
       'This wallet has its own Epicbox server, kept from the older app. A change here applies to this wallet only.';
-
-  @override
-  String get deskErrRestoreScanRequired =>
-      'Restore not finished. Receiving and sending open when the scan of the chain ends.';
 
   @override
   String get deskSetupSkip => 'Skip setup';
@@ -14324,11 +13999,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskOvRestoreRunning =>
-      'Looking for this wallet’s coins on the chain. Received EPIC shows as it is found; receiving and sending open when the scan finishes.';
+      'Looking for this wallet’s coins. Receiving and sending open when the scan finishes.';
 
   @override
   String deskOvRestoreAfterHeight(String height) {
-    return 'Coins after block $height are in. Earlier blocks are still being checked; sending and receiving open when that finishes.';
+    return 'Coins after block $height are in. Receiving and sending open when the scan finishes.';
   }
 
   @override
@@ -14336,7 +14011,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskOvRestoreFailed =>
-      'The scan stopped before the end. Receiving and sending stay closed until it finishes.';
+      'The scan stopped before the end. Receiving and sending open when it finishes.';
 
   @override
   String get deskOvRestoreProgress => 'Restore scan progress';
@@ -14368,7 +14043,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskOnbForgotOtherWallet(String name) {
-    return 'This phrase belongs to another wallet, not to $name. Nothing was changed.';
+    return 'This phrase belongs to another wallet, not to $name.';
   }
 
   @override
@@ -14404,8 +14079,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get qrShowTitleRequest => 'Invoice';
 
   @override
-  String get qrHiddenBodyRequest =>
-      'Whoever scans it can pay this invoice. Show it only to the person paying.';
+  String get qrHiddenBodyRequest => 'Show it only to the person paying.';
 
   @override
   String get qrStatusRequestHidden => 'Show this to the person paying.';
@@ -14449,14 +14123,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reqQrAlreadyPaid =>
-      'This invoice is already paid. Nothing was taken from this wallet: the second payment stays locked until the payer cancels it in Activity, or it runs out after a day.';
+      'This invoice is already paid. The second payer can recover the coins in Activity, for a network fee.';
 
   @override
   String get reqFromQrTitle => 'Invoice from a QR code';
 
   @override
   String get reqFromQrWarn =>
-      'Not from a paired contact. Nothing in the code says who made it: pay only the person or shop in front of you, and check the amount.';
+      'Not from a paired contact. Check the person or shop and the amount.';
 
   @override
   String get reqApproveShowAnswer => 'Approve and show answer';
@@ -14466,7 +14140,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reqQrAnswerLead =>
-      'The recipient scans the answer and posts the payment. Until then it waits in Activity as “Waiting for recipient”.';
+      'The recipient scans the answer and posts the payment.';
 
   @override
   String get reqExpired =>
@@ -14482,7 +14156,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get reqAnswerWaitingHelp =>
-      'If their scan did not work, show the answer again: nothing is paid twice. If it is never posted, recover the coins.';
+      'If the scan did not work, show the answer again; nothing is paid twice. If the payment is never finished, use Recover coins, for a network fee.';
 
   @override
   String get backupFileHolds =>
@@ -14645,14 +14319,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSlotPaymentIn => 'Payment arriving';
 
   @override
-  String get deskSlotPaymentsOut => 'Payments on the way';
+  String deskSlotPaymentsOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments on the way',
+      one: '$count payment on the way',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get deskSlotPaymentsMoving => 'Payments confirming';
+  String deskSlotPaymentsMoving(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments confirming',
+      one: '$count payment confirming',
+    );
+    return '$_temp0';
+  }
 
   @override
   String deskSlotOf(String done, String needed) {
-    return '$done of $needed';
+    return 'Confirming $done of $needed';
   }
 
   @override
@@ -14720,8 +14410,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskBarSendRunningTitle => 'A payment is being sent';
 
   @override
-  String get deskBarSendRunningBody =>
-      'Closing now would leave the payment’s outcome unknown. The wallet can close by itself once the payment is sent.';
+  String get deskBarSendRunningBody => 'The app can close once it is done.';
 
   @override
   String get deskBarKeepOpen => 'Keep open';
@@ -14730,7 +14419,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskBarCloseAfterSend => 'Close when it finishes';
 
   @override
-  String get deskBarClosesAfterSend => 'Closes when the payment is sent';
+  String get deskBarClosesAfterSend => 'Closes when it finishes';
 
   @override
   String get deskBarClosing => 'Closing';
@@ -14758,14 +14447,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get txDetailsCancelNotPostedBody =>
-      'This payment could still go through later.';
+      'If the payment still completes, it shows as paid.';
 
   @override
   String get cancelMoreInHelp => 'How cancelling works';
 
   @override
   String deskTxCancelNotPostedBody(String amount, String who) {
-    return '$amount EPIC to $who. This payment could still go through later.';
+    return '$amount EPIC to $who. If the payment still completes, it shows as paid.';
   }
 
   @override
@@ -14855,7 +14544,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskOwnAccessHint =>
-      'With the node’s owner secret, this page shows its sync stage and peers and can ban a peer. The secret stays in this computer’s keyring, never in the settings or the wallet data file.';
+      'With the node’s owner secret, this page shows its sync stage and peers and can ban a peer. The secret stays in this computer’s keyring.';
 
   @override
   String get deskOwnAccessNotSet => 'Not set up';
@@ -15098,7 +14787,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourPhoneWalletTextNoTor =>
-      'The balance, with Send and Receive. The status at the top right shows the connection: tap it for the node and the mailboxes. The latest payments are below.';
+      'The balance, with Send and Receive. The status at the top right shows the connection.';
 
   @override
   String deskNoTorSetTxDirectHint(String port) {
@@ -15110,31 +14799,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorInputsSpentElsewhere =>
-      'The node shows these coins already spent, and this device did not spend them. Most likely another device with this wallet did.';
+      'These coins were already spent, most likely by another device with this wallet.';
 
   @override
   String get errorInputsReorged =>
-      'A recent block was replaced on the network. Your payment will go through once it’s confirmed again, usually within minutes.';
+      'This payment’s coins are confirming again. Post it again in Activity after that.';
 
   @override
   String get errorSlateTooLarge =>
-      'Too many outputs for one transaction. Combine them with Consolidate on the Outputs screen, then send again.';
+      'Too many outputs. Consolidate them on the Outputs screen, then send again.';
 
   @override
   String get errorRecoveryOpen =>
       'A recovery of this payment is already under way.';
 
   @override
-  String get errorNotRecoverable =>
-      'This payment can no longer be recovered. It may already be on the network.';
+  String get errorNotRecoverable => 'This payment can no longer be recovered.';
 
   @override
-  String get recoverNotNowRequest =>
-      'The coins cannot be recovered now. Unless the payment completes, they come back to the balance when it expires.';
+  String get recoverNotNowRequest => 'The coins cannot be recovered yet.';
+
+  @override
+  String get signedPastLimit =>
+      'The time limit has passed; the payment can still go through.';
+
+  @override
+  String get signedPastLimitRecover =>
+      'Recover coins returns the coins, for a network fee.';
+
+  @override
+  String get errorRequestPastLimit => 'This request has expired.';
 
   @override
   String get errorResendRecovered =>
-      'A recovery of this payment’s coins was started, so it is not sent again.';
+      'Recover coins was used for this payment, so it is not sent again.';
 
   @override
   String get errorOnChain =>
@@ -15146,14 +14844,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorNeedsSpendBack =>
-      'The other side could still finish this payment. Only sending its coins back to this wallet can cancel it, which costs a fee.';
+      'The other side can still finish this payment. Recover coins returns the coins, for a network fee.';
 
   @override
   String get errorPoolUnread => 'The node did not answer. Nothing was changed.';
 
   @override
   String get errorNotPosted =>
-      'The payment is saved, but the node did not accept it. The wallet posts it again on the next refresh.';
+      'The payment is saved in Activity. Post it again there; do not pay again.';
+
+  @override
+  String errorFeeAboveMaximum(String fee) {
+    return 'Not sent: the network fee is now $fee. Confirm again.';
+  }
+
+  @override
+  String get errorFeeAboveMaximumPlain =>
+      'Not sent: the network fee changed. Confirm again.';
+
+  @override
+  String get errorPaymentMadeAlready =>
+      'This payment was made already. See it in Activity.';
 
   @override
   String get cancelAlreadyCancelled => 'This payment was already cancelled.';
@@ -15169,7 +14880,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanUndecided =>
-      'The node could not be asked about every payment. Run the scan again.';
+      'Some payments could not be checked. Run the scan again.';
 
   @override
   String get scanOpenTitle => 'Unconfirmed payments';
@@ -15211,13 +14922,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanKeptNodeUnread => 'the node could not be asked';
 
   @override
-  String get scanKeptRecoveryOpen => 'a spend back is under way';
+  String get scanKeptRecoveryOpen => 'a recovery is under way';
 
   @override
-  String get scanKeptSpendBackRefused => 'the node refused the spend back';
+  String get scanKeptSpendBackRefused => 'the node refused the recovery';
 
   @override
-  String get scanKeptSpendBackFailed => 'the spend back could not be made';
+  String get scanKeptSpendBackFailed => 'the recovery could not be made';
 
   @override
   String get scanKeptChanged => 'it changed during the scan';
@@ -15228,16 +14939,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deskErrInputsSpentElsewhere =>
-      'The node shows these coins already spent, and this wallet did not spend them. Most likely another wallet with the same recovery phrase did.';
-
-  @override
   String get slAddedByYou => 'Added by you';
-
-  @override
-  String slCount(int n, int limit) {
-    return '$n of $limit';
-  }
 
   @override
   String get slKeepOne => 'Keep at least one.';
@@ -15347,13 +15049,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicesEmptyLine =>
-      'To use this wallet on a second device, set it up there with the same recovery phrase, then link the two here. Both then show every payment.';
+      'Set up this wallet on a second device with the same recovery phrase, then link the two here. Both then show every payment.';
 
   @override
   String get devicesLink => 'Link a device';
-
-  @override
-  String get devicesServers => 'Servers';
 
   @override
   String get devicesPause => 'Pause sharing';
@@ -15385,7 +15084,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String devicesReleaseBody(String name) {
-    return '$name may still finish this payment. Then a payment made here with this money fails; nothing is lost. This affects only this device.';
+    return '$name may still finish this payment. If it does, a payment made here with the same coins fails.';
   }
 
   @override
@@ -15407,7 +15106,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String devicesRemoveBody(String name) {
-    return 'This device and $name stop sharing payments. $name still has the wallet and can pay from it. If it is lost or in someone else’s hands, move the money to a new wallet.';
+    return 'This device and $name stop sharing payments. $name still has the wallet and can pay from it. If someone else has that device, move the coins to a new wallet.';
   }
 
   @override
@@ -15426,7 +15125,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicesMoneyNote =>
-      'Linking does not limit the wallet to these two devices: any device with the recovery phrase can pay from it.';
+      'Any device with the recovery phrase can pay from this wallet.';
 
   @override
   String get devicesLinkedLine =>
@@ -15590,17 +15289,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String devicesEndLineCancelled(String name) {
-    return '$name cancelled this payment. Nothing was paid; the amount can be spent again.';
+    return '$name cancelled this payment. Nothing was paid.';
   }
 
   @override
   String devicesEndLineExpired(String name) {
-    return '$name did not finish this payment in time. The amount can be spent again.';
+    return '$name did not finish this payment in time. The coins are back in the balance.';
   }
 
   @override
   String devicesWhyNotDelivered(String name) {
-    return '$name could not deliver it to the recipient. The amount can be spent again.';
+    return '$name could not deliver it to the recipient. The coins are back in the balance.';
   }
 
   @override
@@ -15609,7 +15308,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get devicesWhyInputsSpent =>
-      'The money it used was spent in another payment first.';
+      'Its coins were spent in another payment.';
 
   @override
   String devicesWhyOther(String name) {
@@ -15656,11 +15355,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetAdvConfirmations => 'Confirmations';
-
-  @override
-  String deskSetAdvConfirmationsHint(int byDefault, int min, int max) {
-    return 'How many blocks a received payment waits before its outputs can be spent. $byDefault by default; any count from $min to $max.';
-  }
 
   @override
   String get deskSetAdvConfirmationsDefault => 'Default';
@@ -15733,7 +15427,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String slPlainHttpBody(String host) {
-    return '$host is in a shared address range: a private tailnet (Tailscale) or the internet provider’s network. Over plain http, anyone on that network can read what the wallet asks this node. Add it only if the address is on a tailnet you control.';
+    return '$host is on a shared network, and plain http is not encrypted. Add it only if the address is on a tailnet you control.';
   }
 
   @override
@@ -15805,7 +15499,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskErrMacKeychain =>
-      'macOS did not let the app read its saved data in the keychain. Quit BT Wallet and open it again; if macOS asks, enter the Mac’s login password and choose Always Allow.';
+      'macOS did not let the app read its saved data. Quit BT Wallet and open it again; if macOS asks, enter the Mac’s login password and choose Always Allow.';
 
   @override
   String get deskUpdOpenDmg => 'Open the disk image';
@@ -16089,9 +15783,9 @@ class AppLocalizationsEn extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count payments are waiting for the recipient over Epicbox or Link. They pause and continue when you leave $mode. Nothing is cancelled.',
+          '$count payments are waiting for the recipient. They pause and continue when you leave $mode.',
       one:
-          '1 payment is waiting for the recipient over Epicbox or Link. It pauses and continues when you leave $mode. Nothing is cancelled.',
+          '1 payment is waiting for the recipient. It pauses and continues when you leave $mode.',
     );
     return '$_temp0';
   }
@@ -16296,7 +15990,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get postFinishedNote =>
-      'Posting puts it on the network. The wallet that made it shows it confirming once it sees it on the chain.';
+      'Posting puts it on the network. The wallet that made it then shows it confirming.';
 
   @override
   String get postFinishedPost => 'Post';
@@ -16309,7 +16003,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get postFinishedDoneBody =>
-      'The node has it. The wallet that made it shows it confirming once it sees it on the chain.';
+      'The node has it. The wallet that made it then shows it confirming.';
 
   @override
   String get postFinishedNotFinished =>
@@ -16319,11 +16013,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get postFinishedFailed => 'The node did not take it. Try again.';
 
   @override
+  String get postFinishedUnknown =>
+      'The node did not answer. Check the payment in the wallet that made it.';
+
+  @override
   String get postFinishedUnreachable => 'The node does not answer.';
 
   @override
   String deskFinNotPostedKillBody(String amount) {
-    return '$amount is finished, but Kill switch is on, so this computer cannot post it. Save or copy it, then post it from an online device: Receive › Payment files › Open.';
+    return '$amount is finished. Kill switch is on, so post it from an online device: Receive › Payment files › Open.';
   }
 
   @override
@@ -16358,11 +16056,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cancelStoppedWaitingText =>
-      'The coins are spendable again. The payment may still finish; if it does, it shows as paid.';
+      'The coins are spendable again. If the payment still completes, it shows as paid.';
 
   @override
   String get errorPaymentCancelledCoinsMoved =>
-      'This payment was cancelled, and its coins were already moved. It can no longer go through.';
+      'This payment was cancelled and can no longer go through.';
 
   @override
   String get errorPinKeyLost =>
@@ -16553,7 +16251,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetReportFullDetailsInfo =>
-      'Sends the app\'s full log instead of the shorter one. Addresses stay shortened and amounts go as ranges; recovery phrases, keys and passwords are removed. Check the preview before sending.';
+      'Sends the full log. Addresses are shortened and amounts go as ranges; recovery phrases, keys and passwords are removed.';
 
   @override
   String get deskOutNoteWaitingRecipient => 'waiting for the recipient';
@@ -16621,7 +16319,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get undercoverHelp =>
-      'Tor only, from the first connection. Every connection goes through Tor; starting takes longer.\n\nNothing has connected yet. Same as Connection mode › Tor only; it can be turned off later in Settings › Network & privacy.';
+      'Every connection goes through Tor, from the first one. Starting takes longer.\n\nSame as Connection mode › Tor only; turn it off in Settings › Network & privacy.';
 
   @override
   String get torWaitTitle => 'Connecting through Tor';
@@ -16645,11 +16343,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get payArriving => 'Arriving';
-
-  @override
-  String payConfirming(int count, int target) {
-    return 'Confirming $count of $target';
-  }
 
   @override
   String payConfirmingOf(int count, int target) {
@@ -16690,12 +16383,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statusNotChecked => 'Not checked yet';
 
   @override
-  String get statusBoxListening => 'Connected · listening for payments';
-
-  @override
-  String get statusBoxNotReachable => 'Not reachable · keeps trying';
-
-  @override
   String statusSwitchedNotice(String name) {
     return 'Now on $name. The new address is ready.';
   }
@@ -16714,14 +16401,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get payPosted => 'Posted';
-
-  @override
   String get deskUndercoverAbout => 'About Tor only';
 
   @override
   String get deskSendNothingLeaves =>
-      'Nothing leaves until you press Send. After that it cannot be taken back.';
+      'The payment goes out when you press Send.';
 
   @override
   String deskPayOnItsWayTo(String name) {
@@ -16898,7 +16582,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String mailboxResendBody(Object name) {
-    return 'The waiting payment is cancelled and the same amount goes to $name’s public Epicbox address as an ordinary payment. Two rows stay in Activity.';
+    return 'The waiting payment is cancelled and the same amount goes to $name’s public Epicbox address as an ordinary payment.';
   }
 
   @override
@@ -16910,6 +16594,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get mailboxResent =>
       'Cancelled and sent to the public Epicbox address.';
+
+  @override
+  String get mailboxResendNotSent =>
+      'The old payment is cancelled. The new one was not sent.';
+
+  @override
+  String mailboxResendFeeNow(String fee) {
+    return 'The old payment is cancelled. The new one was not sent: the network fee is now $fee. Use Send for a new payment.';
+  }
+
+  @override
+  String get mailboxResendStored =>
+      'The old payment is cancelled. The new one waits in Activity.';
 
   @override
   String get torRelayCaption =>
@@ -17224,21 +16921,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPairRouteP2 =>
-      'Paired payments go through mailboxes. Pairing suggests a server; the wallet accepts it only if it is already in the server list, and asks otherwise. To the server, a paired payment is an encrypted message like any other.';
+      'Paired payments go through mailboxes. Pairing suggests a server, and the wallet asks before it adds a new one.';
 
   @override
-  String helpPairRouteP3(String paired) {
-    return 'The option **$paired** uses separate keys, and its address is not shown. Only a paired contact can send you an invoice.';
-  }
+  String get helpPairRouteP3 =>
+      'Paired payments use separate keys. Only a paired contact can send you an invoice.';
 
   @override
-  String helpPairRouteP4(String paired) {
-    return '**Public address** is chosen instead when: the contact last answered from another wallet app; nothing has been heard from the contact in a long while; a payment with **$paired** went unanswered; or the contact’s server is down. A payment that stays unanswered shows **Cancel and send to the public Epicbox address**. The wallet asks first.';
-  }
+  String get helpPairRouteP4 =>
+      '**Public address** is chosen when the contact last answered from another wallet app, has not been heard from in a long while, or the contact’s server is down. An unanswered payment offers **Cancel and send to the public Epicbox address**.';
 
   @override
   String get helpPairRouteP5 =>
-      '**Seal payment files** on the contact page encrypts files sent to that contact. It covers files only; it does not change the address. A contact paired by invite or QR has no public Epicbox address unless you add one in [[Contacts]].';
+      '**Seal payment files** on the contact page encrypts files sent to that contact. A contact paired by invite or QR has a public Epicbox address only once you add one in [[Contacts]].';
 
   @override
   String get helpPairTwoWaysTitle => 'Two ways to pair';
@@ -17248,15 +16943,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPairTwoWaysP1 =>
-      '**Pair with a contact.** On a contact you have paid or been paid by over Epicbox, Pair sends a request to that address. The contact’s wallet shows it when open; one tap answers. Both wallets end Verified without comparing check words: the request and the answer each prove the address already in the other’s Contacts.';
+      '**Pair with a contact.** Pair sends a request to a contact you have paid or been paid by over Epicbox. One tap answers it, and both wallets are Verified without check words.';
 
   @override
   String get helpPairTwoWaysP2 =>
-      '**Pair by invite.** Contacts › Pair shows this wallet’s invite, good for 7 days. The other wallet scans it or opens the link; both finish through a mailbox and then compare the four check words. With Node only on either side, the same screen carries the answer and the confirmation by hand: Share and Paste.';
+      '**Pair by invite.** Contacts › Pair shows an invite, good for 7 days. The other wallet scans it or opens the link; then compare the four check words. With Node only, carry the answer by hand with Share and Paste.';
 
   @override
   String get helpPairTwoWaysP3 =>
-      'A request is sent only to a wallet that has shown it runs BT Wallet: a marked payment between the two addresses within the last 30 days. For anyone else, Pair shows this wallet’s invite.';
+      'A request needs a marked payment between the two addresses within the last 30 days. For anyone else, Pair shows the invite.';
 
   @override
   String get helpPairWhyTitle2 => 'Why check the words';
@@ -17266,19 +16961,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPairWhyP1b =>
-      'After pairing by invite, both wallets show the same four pictures and names. Compare them in person, by voice or on a video call, never in the chat the invite came through: whoever could change the invite could also change that chat.';
+      'After pairing by invite, both wallets show the same four pictures and names. Compare them in person, by voice or on a video call, not in the chat the invite came through.';
 
   @override
   String get helpPairWhyP2b =>
-      '**They match** marks the contact Verified; the other wallet learns of it and shows “confirmed too”. **They do not match** ends the pairing on both sides and nothing sent through it is finished. Choosing it by mistake ends it too: pair again with a fresh invite.';
+      '**They match** marks the contact Verified. **They do not match** ends the pairing on both sides; pair again with a fresh invite.';
 
   @override
   String get helpPairWhyP3b =>
-      'Verified means the contact is the wallet behind the address in Contacts. After a request between two contacts, it is set without check words, because the request and the answer each proved that address.';
+      'Verified means the contact is the wallet behind the address in Contacts. A request between two contacts sets it without check words.';
 
   @override
   String get helpPairWhyP4b =>
-      '“Proven” means a payment marked by both wallets has passed between the two Epicbox addresses within 30 days. A contact answered by another wallet app since then is not proven until the next marked payment.';
+      '“Proven” means a marked payment has passed between the two Epicbox addresses within 30 days.';
 
   @override
   String get pairStandingFootnote =>
@@ -17535,7 +17230,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetRowExportDataInfo =>
-      'Only a wallet with this recovery phrase can open the file. The coins themselves are restored from the recovery phrase.';
+      'Only a wallet with this recovery phrase can open the file.';
 
   @override
   String get deskSetSynExportData => 'backup, save, history, contacts, file';
@@ -17646,10 +17341,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deskSetRowTorPayHint =>
       'Wallet to wallet at this wallet’s Tor address, while both are open. All wallets.';
-
-  @override
-  String get deskSetRowTorPayInfo =>
-      'Tor runs only to send and receive payments at the Tor address. The node, prices and updates keep the setting under Network & privacy.';
 
   @override
   String get deskSetSynTorPay => 'tor, onion, hidden service, privacy, method';
@@ -18479,7 +18170,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskErrKeyMissing(String name) {
-    return 'The files of $name are on this computer, but the key that opens them is missing from secure storage (the keychain on a Mac). Enter the wallet’s recovery phrase to open it again; its history stays.';
+    return 'The key that opens $name is missing from secure storage. Enter the wallet’s recovery phrase to open it again; its history stays.';
   }
 
   @override
@@ -18852,9 +18543,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskIpSent => 'Sent';
 
   @override
-  String get deskIpReceived => 'Received';
-
-  @override
   String get deskIpPasteAnswer => 'Paste answer';
 
   @override
@@ -18890,9 +18578,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskIpScanAim => 'Point the camera at the other device’s code.';
-
-  @override
-  String get deskIpPostFailed => 'The answer did not go through. Try again.';
 
   @override
   String get deskE1PhCopyLink => 'Copy link';
@@ -18939,10 +18624,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskE1PhCancelUnlock => 'Cancel and unlock';
 
   @override
-  String get deskE1PhCancelled =>
-      'Payment cancelled. The coins are free again.';
-
-  @override
   String get deskE1PhSent => 'Sent';
 
   @override
@@ -18953,7 +18634,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskE1SetInfo =>
-      'Pay and get paid with this wallet’s epic1 address and its links, in person and with epic1 files. Receive shows the epic1 address first. When off, none of them open. All wallets.';
+      'Pay and get paid with this wallet’s epic1 address, epic1 links and epic1 files, also in person. Applies to all wallets.';
 
   @override
   String get deskE1SetSyn => 'epic1, sealed, links, in person, codes';
@@ -19171,12 +18852,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskTxCancelOutgoingViaBody(String amount, String via) {
-    return '$amount EPIC $via. Nothing has been paid yet: cancelling is free and certain.';
+    return '$amount EPIC $via. Nothing has been paid yet. Cancelling is free.';
   }
 
   @override
   String deskTxCancelNotPostedViaBody(String amount, String via) {
-    return '$amount EPIC $via. This payment could still go through later.';
+    return '$amount EPIC $via. If the payment still completes, it shows as paid.';
   }
 
   @override
@@ -19220,7 +18901,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetTxQrHint =>
-      'Pay and get paid by showing and scanning a transaction as an animated QR code, with no network needed. On this computer it comes with File Transfer: Show QR code and Scan a code sit beside the file buttons.';
+      'Pay and get paid with an animated QR code, with no network needed. It sits beside the File Transfer buttons.';
 
   @override
   String get deskQrScanImport => 'Or scan the payment or invoice as a QR code.';
@@ -19429,10 +19110,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Coin choice sets which coins a payment spends.';
 
   @override
-  String get phoneSettingsEpicboxLine =>
-      'Reads and sends to legacy Epicbox addresses. Contacts, linked devices, epic1 links and pairing use mailboxes and keep working when this is off.';
-
-  @override
   String get phoneSettingsInPerson => 'In person';
 
   @override
@@ -19549,7 +19226,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneSettingsAppearanceHelp2 =>
-      'Prices are an estimate from an outside source. They never change a payment.';
+      'Prices are an estimate from an outside source.';
 
   @override
   String get phoneSettingsHubInPerson => 'in person';
@@ -19635,9 +19312,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneProgPosting => 'Posting to the network';
-
-  @override
-  String get phoneProgKillSwitch => 'Held back while all connections are off';
 
   @override
   String get phoneProgNotPosted => 'Not posted yet. Post it again.';
@@ -19730,8 +19404,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Payments that are not finished yet stay at the top, under In progress.';
 
   @override
-  String get phoneActHelp3 =>
-      'Tap a payment to see where it stands and what you can do with it.';
+  String get phoneActHelp3 => 'Tap a payment to see its status and options.';
 
   @override
   String get phonePayHelpTitle => 'About a payment';
@@ -19742,7 +19415,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phonePayHelp2 =>
-      'While a payment waits, its coins stay set aside. If it never finishes, you can cancel it.';
+      'While a payment waits, its coins are locked. Cancel it to free them.';
 
   @override
   String get phonePayHelp3 =>
@@ -19767,15 +19440,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get phonePayNever => 'What if it never finishes?';
-
-  @override
   String get phonePayNeverSend =>
-      'While a payment waits, its coins stay locked and nothing is lost. If it never finishes, cancel it and the coins return to the balance.';
+      'While a payment waits, its coins are locked. Cancel it to free them.';
 
   @override
   String get phonePayNeverReceive =>
-      'Nothing is added to the balance until the payment is confirmed. If it never finishes, cancel it here and it is dropped.';
+      'The amount joins the balance once the payment is confirmed. If it never finishes, cancel it here.';
 
   @override
   String get phonePayNote => 'Note';
@@ -19961,15 +19631,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneRestoreLookingFrom => 'Looking from';
 
   @override
-  String get phoneRestoreScanNote =>
-      'Sending and receiving open when the search ends. If you stop, it carries on from Home.';
-
-  @override
   String get phoneRestoreStoppedTitle => 'The search stopped';
 
   @override
   String get phoneRestoreDoneBody =>
-      'The recovery phrase brought back the balance. History, contacts and settings come back from a wallet data file, if you exported one.';
+      'The balance is back. A wallet data file also brings back history, contacts and settings.';
 
   @override
   String phoneStepOf(int n, int total, String title) {
@@ -20095,8 +19761,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneFilePasteTextSub => 'If it arrived as a message';
 
   @override
-  String get phoneFileOpenNote =>
-      'Opening a file accepts nothing yet. You see who it is from and how much first.';
+  String get phoneFileOpenNote => 'The payer and the amount show first.';
 
   @override
   String get phoneAcceptTitle => 'Someone is paying you';
@@ -20215,7 +19880,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String phoneHomeInvoiceBody(String amount) {
-    return '$amount. Nothing is paid until you approve.';
+    return '$amount. Waiting for your approval.';
   }
 
   @override
@@ -20518,7 +20183,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get phoneRestoreStartNote =>
-      'The search for coins starts from this month. If unsure, pick an earlier one: a later one can miss coins. An older month means a longer search.';
+      'The search for coins starts from this month. If unsure, pick an earlier one.';
 
   @override
   String get phoneSendRouteEpicbox => 'Epicbox address';
@@ -20538,8 +20203,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneSendHelpStep1 => 'You choose who and how much';
 
   @override
-  String get phoneSendHelpStep1Sub =>
-      'Nothing leaves this wallet before the review and the PIN.';
+  String get phoneSendHelpStep1Sub => 'The review and the PIN come first.';
 
   @override
   String get phoneSendHelpStep2 => 'The recipient’s wallet answers';
@@ -20666,21 +20330,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSendPickChoose => 'Choose';
 
   @override
-  String get deskLicTitle => 'Licence texts';
-
-  @override
-  String get deskLicDesc =>
-      'BT Wallet and the parts it is built from, each with its licence. Open one to read it in full.';
-
-  @override
-  String deskLicSearch(int count) {
-    return 'Search $count packages';
-  }
-
-  @override
-  String get deskLicNone => 'No package has that in its name.';
-
-  @override
   String get deskSetLndMoveFrom => 'From';
 
   @override
@@ -20734,12 +20383,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskSendPickKeyTake => 'Take the chosen one';
 
   @override
-  String get deskLicEmpty => 'This build carries no licence texts.';
-
-  @override
-  String get deskLicKeyOpen => 'Open the package';
-
-  @override
   String get deskOnbKeyNextCreate => 'Next field, then create';
 
   @override
@@ -20753,7 +20396,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get errorCancelledOnRelay =>
-      'The other side cancelled this payment, so it is cancelled here too.';
+      'The other side cancelled this payment. Cancel it in Activity to free the coins.';
 
   @override
   String get phoneSendMaxNoteNoFee => 'Everything you have, less the fee';
@@ -20786,7 +20429,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String phoneBalanceChangeNote(int target) {
-    return 'A payment uses whole coins. What is left over returns to the balance $target confirmations after the payment is in a block, about $target min. If a payment is cancelled, the full amount returns.';
+    return 'A payment uses whole coins. The change returns to the balance $target confirmations after the payment is in a block.';
   }
 
   @override
@@ -20877,12 +20520,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String reqSealedNotVerified(String name) {
-    return '$name is not verified. Verify $name to be sure the invoice is from $name.';
+    return '$name is not verified. Verify this contact before paying.';
   }
 
   @override
-  String get deskInvIssuerFailed =>
-      'The invoice was not sent. Nothing changed; try again.';
+  String get deskInvIssuerFailed => 'The invoice was not sent. Try again.';
 
   @override
   String get deskKitQrEnlarge => 'Enlarge QR code';
@@ -21045,12 +20687,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get deskNodeCatchingUpNote =>
-      'The local node is catching up. The wallet moves back to it by itself once it is synced.';
+  String get deskNodeCatchingUpNote => 'The local node is catching up.';
 
   @override
   String deskNodeCatchingUpNotePct(String percent) {
-    return 'The local node is catching up $percent. The wallet moves back to it by itself once it is synced.';
+    return 'The local node is catching up $percent.';
   }
 
   @override
@@ -21058,12 +20699,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskNodeNotSyncingNote(int minutes) {
-    return 'The local node is not syncing: no progress for $minutes min. A restart often gets it going again.';
-  }
-
-  @override
-  String deskSetLnodeNotSyncingText(int minutes) {
-    return 'No progress for $minutes min. A restart often gets it going again.';
+    return 'No progress for $minutes min. Restart the node.';
   }
 
   @override
@@ -21224,7 +20860,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskMbLastDefaultText =>
-      'Without a default mailbox, only wallets that list one of this wallet’s mailboxes can pay it. Paying an epic1 link then asks for the recipient’s mailbox.';
+      'Without a default mailbox, only wallets that list one of this wallet’s mailboxes can pay it.';
 
   @override
   String get deskMbNoneReachableTitle => 'No mailbox can be reached';
@@ -21286,11 +20922,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskE1ErrOlderVersion =>
-      'Made by an older version of the app and no longer readable. Use the legacy Epicbox address, or an epic1 address or link from the updated app.';
+      'Made by an older version of the app. Use the legacy Epicbox address, or an epic1 address or link from the updated app.';
 
   @override
   String deskErrNotDeliveredRefused(String relay) {
-    return 'Not delivered: $relay refused it. The payment waits in Activity; cancel it there to free the coins.';
+    return 'Not delivered: $relay refused it. Send it again or cancel it in Activity.';
   }
 
   @override
@@ -21304,20 +20940,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskInvNoticePaymentRefused =>
-      'An incoming payment was refused: this wallet has too many payments waiting for senders to finish. It can be sent again once some of them complete.';
+      'An incoming payment was refused: too many payments are waiting for senders to finish. It can be sent again later.';
 
   @override
   String get deskInvNoticePaymentRefusedSender =>
-      'An incoming payment was refused: too many payments from the same sender are waiting for that sender. It can be sent again once some of them complete.';
+      'An incoming payment was refused: too many payments from the same sender are waiting. It can be sent again later.';
 
   @override
   String deskInvNoticePaymentRefusedFrom(String who) {
-    return 'A payment from $who was refused: this wallet has too many payments waiting for senders to finish. It can be sent again once some of them complete.';
+    return 'A payment from $who was refused: too many payments are waiting for senders to finish. It can be sent again later.';
   }
 
   @override
   String deskInvNoticePaymentRefusedSenderFrom(String who) {
-    return 'A payment from $who was refused: too many payments from this sender are waiting for the sender. It can be sent again once some of them complete.';
+    return 'A payment from $who was refused: too many payments from this sender are waiting. It can be sent again later.';
   }
 
   @override
@@ -21333,11 +20969,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskFinPostedBeforeText =>
-      'This payment was finalized and posted earlier. Nothing was sent again. Follow it in Activity.';
+      'This payment was already posted. Nothing was sent again. Follow it in Activity.';
 
   @override
   String deskImpSignedBeforeText(String file) {
-    return 'This payment file was signed before. The same response was saved again as $file. Send it back to the sender if they do not have it yet.';
+    return 'This payment file was signed before. The same response is saved as $file.';
   }
 
   @override
@@ -21360,13 +20996,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskCoDomainChecked => 'Domain checked';
 
   @override
-  String deskCoApproveOnlyAt(String domain) {
-    return 'Approve only if you are paying at $domain right now.';
-  }
-
-  @override
   String get deskCoCaution =>
-      'This request does not prove which site made it. Approve only if you started this payment yourself.';
+      'The site behind this request is not verified. Approve only a payment you started.';
 
   @override
   String get deskCoAmount => 'Amount';
@@ -21407,7 +21038,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskCoKeyChanged(String domain) {
-    return '$domain signed this request with a new key. A site may change its key, or someone may be pretending to be it.';
+    return '$domain signed this request with a new key. Check that this is the site you are paying.';
   }
 
   @override
@@ -21415,7 +21046,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskCoKeyChangedConfirmBody(String domain) {
-    return 'Approve only if you are paying at $domain right now. The wallet then remembers the new key.';
+    return 'Approve only if you are paying at $domain now.';
   }
 
   @override
@@ -21426,7 +21057,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskCoWhyNoClaim =>
-      'A link must say which site made the request. This one does not. Nothing was paid.';
+      'The link does not say which site made the request. Nothing was paid.';
 
   @override
   String deskCoWhyNotChecked(String domain) {
@@ -21435,7 +21066,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskCoWhyFalseClaim(String domain) {
-    return '$domain did not confirm this request. Someone may be pretending to be the site. Nothing was paid.';
+    return '$domain did not confirm this request. Nothing was paid.';
   }
 
   @override
@@ -21479,7 +21110,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskCoCancelFailed =>
-      'The wallet could not recover the coins. Try Recover coins in Activity, or wait: the coins come back to the balance when the payment expires.';
+      'The coins were not recovered. Try Recover coins in Activity.';
 
   @override
   String deskCoPaymentTo(String domain) {
@@ -21525,11 +21156,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deskCoCancelPayment => 'Cancel payment';
 
   @override
-  String get deskCoCancelled => 'Your payment was cancelled. Nothing was paid.';
+  String get deskCoCancelled => 'Payment cancelled. Nothing was paid.';
 
   @override
   String get deskCoTorOnly =>
-      'The shop cannot be reached while the wallet uses Tor only. Recover coins frees your funds now for the network fee, or they come back when the payment expires.';
+      'The shop cannot be reached with Tor only. Recover coins returns the coins, for a network fee.';
 
   @override
   String get deskCoRefusedCancelled => 'The shop cancelled this request.';
@@ -21575,7 +21206,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetAcctPayOffBody =>
-      'Anyone at this computer while the wallet is unlocked can send your EPIC. Unlocking still asks for the password.';
+      'Anyone at this computer while the wallet is unlocked can send EPIC. Unlocking still asks for the password.';
 
   @override
   String get deskSetAcctPayOffKeep => 'Keep asking';
@@ -21712,7 +21343,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sendWaitNotificationText =>
-      'Waiting for the recipient\'s wallet to answer.';
+      'Waiting for the recipient’s wallet to answer.';
 
   @override
   String get sendWaitNotificationChannel => 'Waiting for payments';
@@ -21729,22 +21360,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sendWaitingKeepOpen =>
-      'Waiting for the recipient\'s wallet. Keep the app open until it confirms.';
+      'Waiting for the recipient’s wallet. Keep the app open until it confirms.';
 
   @override
-  String get txDetailsCheckingAnswer => 'Checking for the recipient\'s answer…';
+  String get txDetailsCheckingAnswer => 'Checking for the recipient’s answer…';
 
   @override
   String get txDetailsAnswerCame =>
-      'The recipient\'s wallet answered. The payment is going through, so it can\'t be cancelled.';
+      'The recipient’s wallet answered. The payment is going through and cannot be cancelled.';
 
   @override
   String get txDetailsMailboxNotRead =>
-      'The mailbox could not be read. An answer may still be there.';
-
-  @override
-  String get deskErrInputsReorged =>
-      'A recent block was replaced on the network. Your payment will go through once it’s confirmed again, usually within minutes.';
+      'The mailbox could not be read. Try again.';
 
   @override
   String phoneChangeInMinutes(int minutes) {
@@ -21799,7 +21426,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deskInvNoticeSendDeclinedNote(String note) {
-    return 'Recipient\'s note: “$note”. The coins are back in the balance.';
+    return 'Recipient’s note: “$note”. The coins are back in the balance.';
   }
 
   @override
@@ -21820,11 +21447,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskSetCurrencyHint =>
-      'The currency for values and for the EPIC price. Favourites stay at the top of the list and on the EPIC price page.';
+      'The currency for values and for the EPIC price.';
 
   @override
   String get deskSetShowPricesHint =>
-      'Shows the value in the chosen currency under amounts, and the EPIC price in the status bar. Prices are collected and signed by BT Labs. The wallet downloads one list for all currencies.';
+      'Shows values in the chosen currency and the EPIC price in the status bar. Prices are collected and signed by BT Labs.';
 
   @override
   String get deskBarNoPrice => 'No price';
@@ -21925,7 +21552,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskFinPostingText =>
-      'The payment is finalized. The node has not taken it yet. Follow it in Activity.';
+      'The node has not taken the payment yet. Follow it in Activity.';
 
   @override
   String deskInvPaySaysPosted(String name) {
@@ -21954,8 +21581,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'dandelion, stem, fluff, broadcast, relay, privacy, post, posting, propagation';
 
   @override
-  String get deskCoCoinsBackAtExpiry =>
-      'If you do not recover them, the coins come back to the balance when the payment expires.';
+  String get paymentReceiving => 'Receiving payment';
 
   @override
   String get firstPaymentReceived => 'Payment received';
@@ -22053,7 +21679,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String homeReceivedConfirming(String count, String target) {
-    return 'Received. Confirming $count of $target.';
+    return 'Receiving. Confirming $count of $target.';
   }
 
   @override
@@ -22236,4 +21862,84 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deskSignInBrowserOff =>
       'This site takes the sign-in through the browser. The browser is off in this network mode.';
+
+  @override
+  String deskSlotPaymentsIn(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count payments arriving',
+      one: '$count payment arriving',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskBarCancelRunningTitle => 'A payment is being cancelled';
+
+  @override
+  String get deskBarStaysOpen =>
+      'A payment did not finish. The app stays open.';
+
+  @override
+  String get deskIpNoNewCode => 'No new code was made.';
+
+  @override
+  String openPayments(int n) {
+    return 'Open payments: $n.';
+  }
+
+  @override
+  String openPaymentsRestore(int n) {
+    return 'Open payments: $n. Not listed in the restored wallet.';
+  }
+
+  @override
+  String openPaymentsWith(String name, int n) {
+    return 'Open payments with $name: $n.';
+  }
+
+  @override
+  String get deskIpNoServer =>
+      'This code has no server to answer to. The payment waits in Activity.';
+
+  @override
+  String get deskIpAnswerUnsent =>
+      'The other device has not confirmed the answer. Send it again; nothing is paid twice.';
+
+  @override
+  String deskInvIssuerNotSentText(String payer) {
+    return 'Waiting for $payer’s mailbox.';
+  }
+
+  @override
+  String get deskInvNoticeUnknownRefused =>
+      'Too many answers are waiting for another device, so a new one was not kept. Open this wallet there to finish them. The new one has to be sent again.';
+
+  @override
+  String get sendRepeatOpenRemoved =>
+      'An open payment of this amount went through a removed pairing.';
+
+  @override
+  String get phoneUnlockResetOpen =>
+      'Open payments end with the wallet on this device.';
+
+  @override
+  String get msgKeptRemoveAnswer =>
+      'It may hold the answer to a payment. That answer is deleted with it.';
+
+  @override
+  String get deskErrSignedNotSaved =>
+      'The payment is signed, but the response file could not be saved. Open the same payment again to save it.';
+
+  @override
+  String get deskTfNotOpened => 'Not opened';
+
+  @override
+  String get deskIpActivityShows =>
+      'Activity shows whether the payment was saved.';
+
+  @override
+  String get deskIpCheckAfter =>
+      'Show the check code only once the other device has the answer.';
 }

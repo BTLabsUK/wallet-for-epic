@@ -1,0 +1,5 @@
+{
+  "deskPairDomainVerifiedBody": "{domain} подтверждает, что это кошелёк контакта {name}. Сравнивать слова не нужно.",
+  "deskPairVerifiedByDomain": "Проверено через {domain}",
+  "deskPairDomainRefused": "{domain} не подтверждает этот кошелёк."
+}

@@ -1,0 +1,11 @@
+{
+  "deskSetRowExportDataInfo": "Plik otworzy tylko portfel z tą frazą odzyskiwania.",
+  "deskSetRowDeleteWalletHint": "Usuwa jego klucze i bazę danych z tego komputera.",
+  "deskSetRowRecheckDropHint": "Anuluje też niepotwierdzone płatności. Płatność w drodze może się wtedy nie udać.",
+  "deskSetRowPhraseGoHint": "24 słowa, które przywracają ten portfel.",
+  "deskSetRowRememberedHint": "Otwiera się przy starcie bez hasła. Wysyłka nadal o nie prosi.",
+  "deskSetRowStrategyInfo": "Więcej wydanych wyjść to wyższa opłata.",
+  "deskSetRowSplitChangeInfo": "Tylko gdy płatność zostawiłaby mniej niż 3 wyjścia do wydania, a jej reszta to co najmniej 1 EPIC. Każde dodatkowe wyjście kosztuje 0,004 EPIC.",
+  "deskSetRowExportDataHint": "Historia, kontakty, faktury i ustawienia w jednym zaszyfrowanym pliku.",
+  "deskSetRowImportDataHint": "Przywraca historię, kontakty, faktury i ustawienia z eksportu."
+}

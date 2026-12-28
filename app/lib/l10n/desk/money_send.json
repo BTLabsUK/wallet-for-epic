@@ -1,0 +1,245 @@
+{
+  "deskSendBalanceAfter": "Balance after",
+  "@deskSendBalanceAfter": {
+    "description": "Summary line on Send: the balance left after this payment."
+  },
+  "deskSendSpendableWhile": "Available while this confirms",
+  "@deskSendSpendableWhile": {
+    "description": "Summary line on Send: the amount still spendable while this payment confirms. Plain words, one line."
+  },
+  "deskSendSplitLine": "{outputs, plural, one{Change split into {outputs} output (+{fee} EPIC fee)} other{Change split into {outputs} outputs (+{fee} EPIC fee)}}",
+  "@deskSendSplitLine": {
+    "description": "Summary line on Send when the change comes back as several outputs. {outputs} is the number of change outputs; {fee} the extra network fee, in EPIC.",
+    "placeholders": {
+      "outputs": {
+        "type": "int"
+      },
+      "fee": {
+        "type": "String",
+        "example": "0.012"
+      }
+    }
+  },
+  "deskSendSplitWhy": "{outputs, plural, one{Change comes back as {outputs} output of about {each} EPIC, so the next payment does not wait.} other{Change comes back as {outputs} outputs of about {each} EPIC, so the next payment does not wait.}}",
+  "@deskSendSplitWhy": {
+    "description": "Help text behind the info icon of the split-change line. {outputs} is the number of change outputs; {each} the size of each, in EPIC.",
+    "placeholders": {
+      "outputs": {
+        "type": "int"
+      },
+      "each": {
+        "type": "String",
+        "example": "2.4310"
+      }
+    }
+  },
+  "deskSendLockAll": "{count, plural, one{Everything is locked: 1 output, {amount} EPIC, until {blocks, plural, one{1 confirmation} other{{blocks} confirmations}}.} other{Everything is locked: {count} outputs, {amount} EPIC, until {blocks, plural, one{1 confirmation} other{{blocks} confirmations}}.}}",
+  "@deskSendLockAll": {
+    "description": "Caption under \"Spendable until change confirms\" on Send when every output is locked until the change confirms. {amount} is in EPIC. {blocks} is the wallet's minimum confirmations (Settings > Advanced): blocks until the change confirms.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String",
+        "example": "1,284.73215"
+      },
+      "blocks": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "deskSendLockSome": "{count, plural, one{1 output locked, {amount} EPIC, until {blocks, plural, one{1 confirmation} other{{blocks} confirmations}}.} other{{count} outputs locked, {amount} EPIC, until {blocks, plural, one{1 confirmation} other{{blocks} confirmations}}.}}",
+  "@deskSendLockSome": {
+    "description": "Caption under \"Spendable until change confirms\" on Send: how much is locked until the change confirms. {amount} is in EPIC. {blocks} is the wallet's minimum confirmations (Settings > Advanced): blocks until the change confirms.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String",
+        "example": "34.73215"
+      },
+      "blocks": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "deskSendReviewSetAsideNone": "{locked} EPIC goes out as it is; nothing is set aside.",
+  "@deskSendReviewSetAsideNone": {
+    "description": "Review dialog, fact \"Locks\": the payment uses the exact amount, nothing is set aside to wait for. {locked} is in EPIC.",
+    "placeholders": {
+      "locked": {
+        "type": "String",
+        "example": "34.7321"
+      }
+    }
+  },
+  "deskSendReviewSetAsideEverything": "{locked} EPIC is set aside until this payment confirms {blocks, plural, one{(1 block)} other{({blocks} blocks)}}. Nothing else is spendable meanwhile.",
+  "@deskSendReviewSetAsideEverything": {
+    "description": "Review dialog, fact \"Locks\": all spendable coins are set aside until this payment confirms. {blocks} is the wallet's minimum confirmations.",
+    "placeholders": {
+      "locked": {
+        "type": "String",
+        "example": "34.7321"
+      },
+      "blocks": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "deskSendReviewSetAsideSome": "{locked} EPIC is set aside until this payment confirms {blocks, plural, one{(1 block)} other{({blocks} blocks)}}. {spendable} EPIC stays spendable.",
+  "@deskSendReviewSetAsideSome": {
+    "description": "Review dialog, fact \"Locks\": part of the balance is set aside until this payment confirms, the rest stays spendable. Amounts in EPIC. {blocks} is the wallet's minimum confirmations.",
+    "placeholders": {
+      "locked": {
+        "type": "String",
+        "example": "34.7321"
+      },
+      "blocks": {
+        "type": "int",
+        "example": "6"
+      },
+      "spendable": {
+        "type": "String",
+        "example": "1,250.0000"
+      }
+    }
+  },
+  "deskSendNoAnswer": "The recipient did not answer. Nothing was sent.",
+  "@deskSendNoAnswer": {
+    "description": "Sample failure text on Send (used by the guided tour)."
+  },
+  "deskSendFileReadyTitle": "Payment file ready",
+  "@deskSendFileReadyTitle": {
+    "description": "Result card title on Send after a file send created the transaction file."
+  },
+  "deskSendFileReadyText": "Give this file to the recipient, then finish the payment with the response file that comes back.",
+  "@deskSendFileReadyText": {
+    "description": "Result card text on Send after a file send created the transaction file."
+  },
+  "deskSendFailedTitle": "Send failed",
+  "@deskSendFailedTitle": {
+    "description": "Title of the error notice on Send after a send failed; the reason is the text."
+  },
+  "deskSendAvailable": "Available {amount} EPIC",
+  "@deskSendAvailable": {
+    "description": "Link next to the amount field: the spendable balance; clicking it sends everything. {amount} is a number or hidden dots.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1,234.5"
+      }
+    }
+  },
+  "deskSendAmountSem": "Amount in EPIC",
+  "@deskSendAmountSem": {
+    "description": "Screen reader label of the amount field."
+  },
+  "deskSendConfirmingHidden": "Part of the balance is still confirming and cannot be sent yet.",
+  "@deskSendConfirmingHidden": {
+    "description": "Note under the amount field when amounts are hidden and some balance is still confirming."
+  },
+  "deskSendConfirming": "{amount} EPIC is still confirming and cannot be sent yet.",
+  "@deskSendConfirming": {
+    "description": "Note under the amount field when some balance is still confirming. {amount} is in EPIC.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5"
+      }
+    }
+  },
+  "deskSendNetworkFee": "Network fee",
+  "@deskSendNetworkFee": {
+    "description": "Label of the fee line in the Send summary and in the review dialog."
+  },
+  "deskSendTotal": "Total",
+  "@deskSendTotal": {
+    "description": "Label of the total line in the Send summary and in the review dialog."
+  },
+  "deskSendNotConfirmed": "Not confirmed. Check Activity before sending again.",
+  "@deskSendNotConfirmed": {
+    "description": "Failure text when a send ended with an unknown error; the payment may exist."
+  },
+  "deskSendCheckChars": "Check the highlighted characters against what the recipient gave.",
+  "@deskSendCheckChars": {
+    "description": "Caption under the recipient address in the review dialog."
+  },
+  "deskSendBusy": "Sending… Keep this window open.",
+  "@deskSendBusy": {
+    "description": "Status in the review dialog while a send runs."
+  },
+  "deskSendSending": "Sending",
+  "@deskSendSending": {
+    "description": "Label of the primary button in the review dialog while the send runs."
+  },
+  "deskSendConfirm": "Send {amount} EPIC",
+  "@deskSendConfirm": {
+    "description": "Label of the primary button in the review dialog. {amount} is the amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "12.5"
+      }
+    }
+  },
+  "deskSendFeeChangedTitle": "The fee changed",
+  "@deskSendFeeChangedTitle": {
+    "description": "Title of the notice in the Check and send dialog when the fee moved after the review was opened (an output finished confirming or was locked)."
+  },
+  "deskSendFeeChangedText": "The fee is now {fee} EPIC instead of {was} EPIC. Check it and send again.",
+  "@deskSendFeeChangedText": {
+    "description": "Text of that notice. {fee} is the new network fee, {was} the fee the dialog showed before, both in EPIC.",
+    "placeholders": {
+      "fee": {
+        "type": "String",
+        "example": "0.0110"
+      },
+      "was": {
+        "type": "String",
+        "example": "0.0120"
+      }
+    }
+  },
+  "deskSendAvailableIn": "{amount} EPIC can be sent in about {minutes} min.",
+  "@deskSendAvailableIn": {
+    "description": "Note under Send's amount field: the change of this wallet's own sends that are in a block, spendable again in about this many minutes (the confirmations still needed). {amount} is in EPIC.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "29,095.522"
+      },
+      "minutes": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "deskSendAvailableInHidden": "Part of the balance can be sent in about {minutes} min.",
+  "@deskSendAvailableInHidden": {
+    "description": "deskSendAvailableIn while amounts are hidden.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "deskSendReviewSplit": "{outputs, plural, one{Change split into {outputs} output (+{fee} EPIC).} other{Change split into {outputs} outputs (+{fee} EPIC).}}",
+  "@deskSendReviewSplit": {
+    "description": "Second line of the Network fee in the review dialog when the change is split. {fee} is the extra fee in EPIC.",
+    "placeholders": {
+      "outputs": {
+        "type": "int"
+      },
+      "fee": {
+        "type": "String",
+        "example": "0.012"
+      }
+    }
+  }
+}

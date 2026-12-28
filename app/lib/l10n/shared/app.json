@@ -1,0 +1,1158 @@
+{
+  "commonUnknown": "Unknown",
+  "@commonUnknown": {
+    "description": "Shown where a value (network, relay, version) is not known."
+  },
+  "currencyPerEpic": "1 EPIC",
+  "@currencyPerEpic": {
+    "description": "Caption over the price column of the currency list: each price is the price of 1 EPIC."
+  },
+  "currencyNoRateNow": "No rate now",
+  "@currencyNoRateNow": {
+    "description": "In the price column of a currency that has no exchange rate right now; it cannot be chosen."
+  },
+  "currencyRowLabel": "{name}, {code}, 1 EPIC = {price}",
+  "@currencyRowLabel": {
+    "description": "Screen reader label of a currency row.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Euro"
+      },
+      "code": {
+        "type": "String",
+        "example": "EUR"
+      },
+      "price": {
+        "type": "String",
+        "example": "€0.8413"
+      }
+    }
+  },
+  "currencyShowPricesOff": "Show prices is off",
+  "@currencyShowPricesOff": {
+    "description": "Why the Currency setting cannot be changed: the Show prices switch is off."
+  },
+  "importWarnTitle": "Before you import",
+  "@importWarnTitle": {
+    "description": "Title of the one-time warning shown before the first import of wallets from older software (desktop Import wallets)."
+  },
+  "importWarnEarly": "This is an early version of a new app.",
+  "@importWarnEarly": {
+    "description": "Import warning, sentence 1: the app is new."
+  },
+  "shellWalletTab": "Wallet",
+  "@shellWalletTab": {
+    "description": "Label of the middle tab of the bottom tab bar: balance, reminders and recent payments. Short."
+  },
+  "updateChecking": "Checking for updates…",
+  "@updateChecking": {
+    "description": "Notice at the top of the screen while the app checks for a new version."
+  },
+  "updateUpToDate": "This is the latest version.",
+  "@updateUpToDate": {
+    "description": "Notice at the top of the screen after a check found no new version."
+  },
+  "updateNoInformation": "No update information available.",
+  "@updateNoInformation": {
+    "description": "Notice at the top of the screen after a check: the update server has no information about releases for this app (none published there), so the app cannot say whether a newer version exists."
+  },
+  "updateAvailable": "Version {version} is available.",
+  "@updateAvailable": {
+    "description": "Notice under the app bar; beside it is the Update button.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "1.0.1"
+      }
+    }
+  },
+  "updateDownloading": "Downloading version {version}… {percent}%",
+  "@updateDownloading": {
+    "description": "Notice at the top of the screen while the new version downloads.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "1.0.1"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "updateInstalling": "Installing version {version}…",
+  "@updateInstalling": {
+    "description": "Notice at the top of the screen while Android's installer opens and installs the update.",
+    "placeholders": {
+      "version": {
+        "type": "String",
+        "example": "1.0.1"
+      }
+    }
+  },
+  "updateFailed": "The update failed.",
+  "@updateFailed": {
+    "description": "Notice at the top of the screen when an update failed for no known reason."
+  },
+  "updateInstallButton": "Update",
+  "@updateInstallButton": {
+    "description": "Button that downloads and installs the new version. Short."
+  },
+  "updateTryAgain": "Try again",
+  "@updateTryAgain": {
+    "description": "Button after a failed update check or install. Short."
+  },
+  "updateDownloadProgressLabel": "Download progress",
+  "@updateDownloadProgressLabel": {
+    "description": "Screen-reader label of the progress bar while the new version downloads."
+  },
+  "updateAllowInstalls": "Allow installs from BT Wallet, then return.",
+  "@updateAllowInstalls": {
+    "description": "Settings' update row while Android's screen for allowing installs from this app is open or was just opened; the update carries on by itself once the user allows and comes back. 'BT Wallet' is the app's name, never translated."
+  },
+  "updateInstallCancelled": "The update was not installed. You can try again.",
+  "@updateInstallCancelled": {
+    "description": "Update banner and Settings row after Android's install dialog was closed without installing (Cancel or Back); the banner's and the row's buttons start it again."
+  },
+  "updateNotInstalled": "The update was not installed: {detail}",
+  "@updateNotInstalled": {
+    "description": "Android's installer refused the update. detail is the installer's own message, in English.",
+    "placeholders": {
+      "detail": {
+        "type": "String",
+        "example": "INSTALL_FAILED_UPDATE_INCOMPATIBLE"
+      }
+    }
+  },
+  "updateCannotInstall": "Cannot install the update: {detail}.",
+  "@updateCannotInstall": {
+    "description": "Handing the update to Android's installer failed. detail is the system's own message, in English.",
+    "placeholders": {
+      "detail": {
+        "type": "String",
+        "example": "Permission denied"
+      }
+    }
+  },
+  "updateCannotInstallUnknown": "Cannot install the update: unknown error.",
+  "@updateCannotInstallUnknown": {
+    "description": "Handing the update to Android's installer failed and the system gave no reason."
+  },
+  "updateManifestOtherApp": "The update information is for another app.",
+  "@updateManifestOtherApp": {
+    "description": "The file that describes the new version names a different app."
+  },
+  "updateDownloadHttpFailed": "The download failed (HTTP {status}).",
+  "@updateDownloadHttpFailed": {
+    "description": "The server answered the download with an HTTP error code.",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "updateDownloadTooLarge": "The download is larger than announced.",
+  "updateDownloadDamaged": "The download is damaged (checksum mismatch).",
+  "@updateDownloadDamaged": {
+    "description": "The downloaded file's SHA-256 checksum does not match the one announced, so it is not installed."
+  },
+  "updateDownloadInterrupted": "The download was interrupted.",
+  "updateNoTorDownload": "The update cannot be downloaded over Tor yet. Turn Tor off to download it, or get it from the download page.",
+  "@updateNoTorDownload": {
+    "description": "The in-app update download failed because its server is not reachable over Tor."
+  },
+  "updateServerUnreachable": "Cannot reach the update server.",
+  "updateServerHttpStatus": "The update server answered HTTP {status}.",
+  "@updateServerHttpStatus": {
+    "description": "Checking for updates got an HTTP error code.",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "updateServerTimeout": "The update server did not answer in time.",
+  "updateConnectionFailed": "The connection to the update server failed.",
+  "updateCheckFailed": "Checking for updates failed.",
+  "@updateCheckFailed": {
+    "description": "An update check or install failed for a reason the app does not know."
+  },
+  "workStoppingRecheck": "Stopping the recheck…",
+  "@workStoppingRecheck": {
+    "description": "Status line under a wallet delete's progress: the running balance check is being stopped first."
+  },
+  "workTellingDevices": "Telling linked devices…",
+  "@workTellingDevices": {
+    "description": "Status line under a wallet delete's progress: linked devices are told the wallet goes."
+  },
+  "workRemovingFiles": "Removing wallet files…",
+  "@workRemovingFiles": {
+    "description": "Status line under a wallet delete's progress: the wallet's files are being removed."
+  },
+  "workClearingKeys": "Clearing keys…",
+  "@workClearingKeys": {
+    "description": "Status line under a wallet delete's progress: the PIN key and other stored keys are being cleared."
+  },
+  "workChecking": "Checking…",
+  "@workChecking": {
+    "description": "Status line under the unlock progress: the PIN or passphrase is being checked."
+  },
+  "workOpening": "Opening wallet…",
+  "@workOpening": {
+    "description": "Status line under the unlock progress: the wallet is being opened."
+  },
+  "workRestoring": "Restoring wallet…",
+  "@workRestoring": {
+    "description": "Status line while a wallet is being made from its recovery phrase."
+  },
+  "workStarting": "Starting…",
+  "@workStarting": {
+    "description": "Status line on the launch screen while the app finds the wallet to open."
+  },
+  "launchTryAgain": "Try again",
+  "@launchTryAgain": {
+    "description": "Button on the start screen after the wallet could not be found or opened."
+  },
+  "settingsShowPrices": "Show prices",
+  "@settingsShowPrices": {
+    "description": "Settings switch that turns fiat prices of EPIC on and off."
+  },
+  "settingsPricesOnNotice": "Prices come from BT Labs. The whole price list is fetched, so the chosen currency stays on this device.",
+  "@settingsPricesOnNotice": {
+    "description": "Short notice after prices are turned on. BT Labs is a company name. The whole list of prices is downloaded, so the server does not learn which currency is chosen."
+  },
+  "settingsChangePin": "Change PIN",
+  "@settingsChangePin": {
+    "description": "Settings row that opens the screen for a new 6-digit PIN."
+  },
+  "settingsBiometricsOff": "Biometric unlock turned off",
+  "@settingsBiometricsOff": {
+    "description": "Short notice."
+  },
+  "settingsBiometricsFailed": "Biometric unlock was not set up",
+  "@settingsBiometricsFailed": {
+    "description": "Short notice after turning on biometric unlock failed or was cancelled."
+  },
+  "settingsBiometricsPinReason": "Enter the PIN to turn on biometric unlock.",
+  "@settingsBiometricsPinReason": {
+    "description": "In the PIN dialog shown before biometric unlock is turned on."
+  },
+  "settingsAutoLock": "Auto-lock",
+  "@settingsAutoLock": {
+    "description": "Settings row, and the title of its dialog, that picks when the wallet locks by itself after the app goes to the background."
+  },
+  "settingsBackupPhrase": "Back up recovery phrase",
+  "@settingsBackupPhrase": {
+    "description": "Settings row that shows the 12 or 24 recovery words to write down."
+  },
+  "settingsPhraseConfirmed": "Recovery phrase confirmed",
+  "@settingsPhraseConfirmed": {
+    "description": "Notice after the user proved they wrote down the recovery words."
+  },
+  "settingsSectionHistory": "Wallet data",
+  "@settingsSectionHistory": {
+    "description": "Section heading in settings. The help page refers to it by this name."
+  },
+  "settingsExportHistory": "Export wallet data",
+  "@settingsExportHistory": {
+    "description": "Settings row: save an encrypted copy of payment notes, contacts and dates."
+  },
+  "settingsSectionWallet": "This wallet",
+  "@settingsSectionWallet": {
+    "description": "Section heading in settings."
+  },
+  "settingsContacts": "Contacts",
+  "@settingsContacts": {
+    "description": "Settings row that opens the address book."
+  },
+  "settingsInvoices": "Invoices",
+  "@settingsInvoices": {
+    "description": "Settings › Wallet row that opens the invoice settings: the paired contacts allowed to send invoices."
+  },
+  "settingsRescan": "Recheck balance",
+  "@settingsRescan": {
+    "description": "Settings row: search the blockchain for the wallet's funds again."
+  },
+  "settingsRescanFinished": "Balance rechecked",
+  "@settingsRescanFinished": {
+    "description": "Short notice."
+  },
+  "settingsRescanTitle": "Recheck balance",
+  "@settingsRescanTitle": {
+    "description": "Title of the dialog that starts a new search of the blockchain for the wallet's funds."
+  },
+  "settingsRescanBody": "Checks the chain again for this wallet’s coins.",
+  "settingsRescanButton": "Recheck",
+  "@settingsRescanButton": {
+    "description": "Button that starts the rescan."
+  },
+  "settingsRescanMoreOptions": "More options",
+  "@settingsRescanMoreOptions": {
+    "description": "Recheck balance dialog (phone): a row that folds out the less common options, such as Delete unconfirmed."
+  },
+  "settingsCheckUpdates": "Check for updates",
+  "@settingsCheckUpdates": {
+    "description": "Settings row."
+  },
+  "settingsUpdatesFrom": "Updates come from {store}.",
+  "@settingsUpdatesFrom": {
+    "description": "Settings › About, under the version, in a store build (F-Droid, Google Play) that has no in-app updater: where updates come from. {store} is the store's name, never translated.",
+    "placeholders": {
+      "store": {
+        "type": "String",
+        "example": "F-Droid"
+      }
+    }
+  },
+  "settingsSendFeedback": "Report a problem",
+  "@settingsSendFeedback": {
+    "description": "Settings row that opens the feedback form."
+  },
+  "settingsPinTitle": "Change PIN",
+  "@settingsPinTitle": {
+    "description": "Title of the screen that sets a new 6-digit PIN."
+  },
+  "settingsPinEnterCurrent": "Enter the current PIN",
+  "@settingsPinEnterCurrent": {
+    "description": "Heading above the PIN field."
+  },
+  "settingsPinChooseNew": "{digits, plural, other{Choose a new {digits}-digit PIN}}",
+  "@settingsPinChooseNew": {
+    "description": "Heading above the field for the new PIN.",
+    "placeholders": {
+      "digits": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPinChanged": "PIN changed",
+  "@settingsPinChanged": {
+    "description": "Short notice."
+  },
+  "settingsPinChangedBiometricsOff": "PIN changed. Biometric unlock is off; turn it on again below.",
+  "@settingsPinChangedBiometricsOff": {
+    "description": "Notice after a PIN change when the fingerprint or face prompt that updates biometric unlock was dismissed."
+  },
+  "feedbackMessageMissing": "Write a few words about what happened.",
+  "@feedbackMessageMissing": {
+    "description": "Error under an empty message field."
+  },
+  "feedbackAttachLogs": "Attach logs",
+  "@feedbackAttachLogs": {
+    "description": "Switch: add the app's log to the report."
+  },
+  "feedbackPreviewButton": "What is sent",
+  "@feedbackPreviewButton": {
+    "description": "Button that shows the report's full text. The report itself stays in English."
+  },
+  "feedbackSend": "Send",
+  "@feedbackSend": {
+    "description": "Button that sends the report to the feedback server."
+  },
+  "feedbackShareOrSaveInstead": "Share or save",
+  "@feedbackShareOrSaveInstead": {
+    "description": "Button under Send: hand the report over as a file instead."
+  },
+  "feedbackFileExplanation": "The feedback becomes a text file to share or save.",
+  "@feedbackFileExplanation": {
+    "description": "Shown above the Share or save button in builds without a feedback server."
+  },
+  "feedbackShareOrSave": "Share or save",
+  "@feedbackShareOrSave": {
+    "description": "Button that hands the report over as a text file."
+  },
+  "feedbackShareHint": "Hand the file to another app",
+  "@feedbackShareHint": {
+    "description": "Under Share in the sheet that picks where the report file goes."
+  },
+  "feedbackSaveToDevice": "Save to device",
+  "@feedbackSaveToDevice": {
+    "description": "Choice in the sheet that picks where the report file goes."
+  },
+  "feedbackSaveDialogTitle": "Save feedback",
+  "@feedbackSaveDialogTitle": {
+    "description": "Title of the system dialog that picks where to save the report file (desktop)."
+  },
+  "feedbackSavedFile": "Saved {name}",
+  "@feedbackSavedFile": {
+    "description": "Notice after the report file was saved.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "epic-wallet-feedback-20261001-0905.txt"
+      }
+    }
+  },
+  "feedbackSent": "Feedback sent. Thank you.",
+  "@feedbackSent": {
+    "description": "Notice after the report reached the feedback server."
+  },
+  "feedbackServerAnswered": "The feedback server answered {status}.",
+  "@feedbackServerAnswered": {
+    "description": "Error: the feedback server refused the report. status is an HTTP status code such as 503.",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "feedbackServerNoAnswer": "The feedback server did not answer.",
+  "@feedbackServerNoAnswer": {
+    "description": "Error: the feedback server timed out."
+  },
+  "feedbackServerUnreachable": "Could not reach the feedback server.",
+  "@feedbackServerUnreachable": {
+    "description": "Error: no connection to the feedback server."
+  },
+  "feedbackPreviewTitle": "What is sent",
+  "@feedbackPreviewTitle": {
+    "description": "Title of the screen that shows the report's full text, which stays in English."
+  },
+  "settingsSectionPrivacyNetwork": "Privacy & network",
+  "@settingsSectionPrivacyNetwork": {
+    "description": "Settings group on the phone's Settings hub: the Tor switch, the status site and the node and Epicbox servers."
+  },
+  "settingsSectionNetworkPrivacy": "Network & privacy",
+  "@settingsSectionNetworkPrivacy": {
+    "description": "Settings: the one page with the network mode, Tor, the status site and node failover. The phone's hub row and page title, the desktop's settings section."
+  },
+  "settingsStateBackUp": "Back up the recovery phrase",
+  "@settingsStateBackUp": {
+    "description": "State line under the Security group while the recovery phrase has not been backed up."
+  },
+  "settingsStateJoin": "{a} · {b}",
+  "@settingsStateJoin": {
+    "description": "Two state words on one line under a Settings group, with a middle dot between them.",
+    "placeholders": {
+      "a": {
+        "type": "String",
+        "example": "Tor"
+      },
+      "b": {
+        "type": "String",
+        "example": "Off"
+      }
+    }
+  },
+  "settingsUseStatusSiteSubtitle": "Shows which nodes and Epicbox servers are online, from a public list on status.btlabs.uk.",
+  "@settingsUseStatusSiteSubtitle": {
+    "description": "Info sheet behind the status site switch: what it reads and shows, and what is lost when off. the status site is a web address and stays; BT Labs is a name."
+  },
+  "trackStepDone": "{step}, done",
+  "@trackStepDone": {
+    "description": "Screen readers, a step of a payment's progress that is done. {step} is the step's label.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "trackStepNow": "{step}, now",
+  "@trackStepNow": {
+    "description": "Screen readers, the step of a payment's progress that is happening now.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "trackStepLater": "{step}, later",
+  "@trackStepLater": {
+    "description": "Screen readers, a step of a payment's progress still to come.",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
+  "tourPhoneWalletText": "The balance, with Send and Receive. The status at the top right shows the connection.",
+  "@tourPhoneWalletText": {
+    "description": "Text of the tour card for the Wallet tab; one or two short sentences. Names what the connection sheet lists: the node, the mailbox (the server that carries Epicmail or Epicbox; the word of Settings › Mailboxes) and Tor."
+  },
+  "tourPhoneSendText": "Paste or scan an address or a link, or pick a contact. Without an address, pay in person with a QR code.",
+  "@tourPhoneSendText": {
+    "description": "Text of the tour card for the Send tab. The field takes a name, an address (epic1 or Legacy Epicbox) or a link; the No address? row pays in person with a QR code."
+  },
+  "tourPhoneReceiveText": "Share this wallet’s epic1 address to get paid. The other ways are below it.",
+  "@tourPhoneReceiveText": {
+    "description": "Text of the tour card for Receive. The card points at the epic1 address and its QR code; the row under it is labelled Legacy Epicbox address (deskSlSetupEpicboxOn), and Other ways to receive is the row phoneRecvOther: use the same words as those labels."
+  },
+  "tourPhoneActivityText": "Every payment with its progress and details. Tap one to open it.",
+  "@tourPhoneActivityText": {
+    "description": "Text of the tour card for the Activity screen; one or two short sentences."
+  },
+  "tourPhoneInvoicesText": "Pay an invoice someone sent, or ask someone for a payment.",
+  "@tourPhoneInvoicesText": {
+    "description": "Text of the tour card for the Invoices screen; one or two short sentences."
+  },
+  "tourPhoneDevicesText": "Use this wallet on two devices. Pay from either one; both show every payment. An experiment.",
+  "@tourPhoneDevicesText": {
+    "description": "Text of the tour card for the Linked devices screen; one or two short sentences. Linked devices is an experiment."
+  },
+  "tourPhoneNetworkText": "The connection mode, including Tor only, and the servers the wallet uses. Tap a server to change it.",
+  "@tourPhoneNetworkText": {
+    "description": "Text of the tour card for Settings › Network & privacy (first-unlock tour); one or two short sentences."
+  },
+  "tourPhoneNetworkTextNoTor": "The connection mode and the servers the wallet uses. Tap a server to change it.",
+  "@tourPhoneNetworkTextNoTor": {
+    "description": "tourPhoneNetworkText in the build without Tor: no Tor switch."
+  },
+  "tourAdvancedShowsText": "Outputs and technical details live here. Switch on what you need.",
+  "@tourAdvancedShowsText": {
+    "description": "Text of the tour card for Settings › Advanced on phone and desktop: the switches that show more of the wallet (the network mode is on Network & privacy)."
+  },
+  "tourPhoneHelpText": "Help topics, Report a problem and Show the tour again.",
+  "@tourPhoneHelpText": {
+    "description": "Text of the tour card for the Help screen; names the row that restarts the tour."
+  },
+  "stateReceiving": "Receiving",
+  "@stateReceiving": {
+    "description": "State word of a receive listener that runs (Link · HTTP): it takes payments. Pairs with 'Not receiving'. Short."
+  },
+  "stateUnchecked": "Not checked",
+  "@stateUnchecked": {
+    "description": "State word of a server or service nothing is known of yet: no check has answered, or the status site has nothing on it. Drawn with a blue ring. Short."
+  },
+  "settingsLegacyEpicbox": "Legacy Epicbox address",
+  "@settingsLegacyEpicbox": {
+    "description": "Settings › Payments (phone) and Settings › Transactions › Methods (desktop): name of the switch that turns the legacy Epicbox address on or off. That is the wallet's old index-0 Epicbox address, the one stock wallets use. Contacts, linked devices, epic1 links and pairing use mailboxes and do not depend on it."
+  },
+  "helpShowHandshake": "Show how it works",
+  "@helpShowHandshake": {
+    "description": "Button under the handshake help topic: opens the animated handshake sheet."
+  },
+  "walletDefaultName": "Wallet",
+  "@walletDefaultName": {
+    "description": "Desktop: the name a new wallet gets when none is typed (create and restore). It is stored as the wallet's name and shown in the window header and the wallet list."
+  },
+  "walletDefaultNameNumbered": "Wallet {number}",
+  "@walletDefaultNameNumbered": {
+    "description": "Desktop: the name a new wallet gets when none is typed and a wallet already has the name walletDefaultName. number is 2, 3, … (the lowest free one).",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSectionTransactions": "Transactions",
+  "@settingsSectionTransactions": {
+    "description": "Section heading in settings, and the hub row: how payments are made (the methods, the one Send starts on, the send defaults)."
+  },
+  "commonOpen": "Open",
+  "@commonOpen": {
+    "description": "Button: opens the thing named in the sheet or notice (a transaction file, a payment link)."
+  },
+  "noticeSealedUnopenable": "A message from {name} could not be opened.",
+  "@noticeSealedUnopenable": {
+    "description": "Notice when something in a paired contact's mailbox did not open with this wallet's keys and was dropped.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "noticeUnpaired": "{name} removed the pairing.",
+  "@noticeUnpaired": {
+    "description": "Notice when a paired contact removed the pairing on its side and said so: the paired address no longer works.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pendingTitle": "Pending invites",
+  "@pendingTitle": {
+    "description": "Screen title and the Contacts row."
+  },
+  "openSealedOtherTitle": "This was sealed for another wallet or install",
+  "@openSealedOtherTitle": {
+    "description": "Opening a file that does not match (RFC 9.5)."
+  },
+  "openSealedOtherBody": "It cannot be opened here. Ask the sender to send it again.",
+  "@openSealedOtherBody": {
+    "description": "Body."
+  },
+  "openArrivedUnsealed": "This arrived unsealed.",
+  "@openArrivedUnsealed": {
+    "description": "Docked notice when a paired contact sent plain."
+  },
+  "openArrivedUnsealedBody": "{name} chose plain for this file.",
+  "@openArrivedUnsealedBody": {
+    "description": "Body.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "noticePairingReplied": "{name} answered. Verify together.",
+  "@noticePairingReplied": {
+    "description": "PairingReplied (inviter).",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "noticePairingConfirmed": "Paired with {name}. Verify together.",
+  "@noticePairingConfirmed": {
+    "description": "PairingConfirmed (invitee).",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "noticeRelayDown": "Cannot reach {name}’s Epicbox server.",
+  "@noticeRelayDown": {
+    "description": "Docked notice for HomeRelayUnreachable.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "noticeTooMany": "{name} sent too many invoices.",
+  "@noticeTooMany": {
+    "description": "Docked warning when a contact went over the request cap.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "noticeOpen": "Open",
+  "@noticeOpen": {
+    "description": "Action of a pairing notice that opens its screen."
+  },
+  "noticeCheckWords": "Verify",
+  "@noticeCheckWords": {
+    "description": "Action of the paired notice: opens the words check."
+  },
+  "noticeDigestInvoices": "{count, plural, =1{1 invoice} other{{count} invoices}}",
+  "@noticeDigestInvoices": {
+    "description": "Part of the digest notice: invoices waiting for an answer.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "noticeDigestNew": "{count, plural, one{{count} new update} other{{count} new updates}}",
+  "@noticeDigestNew": {
+    "description": "One notice for all that a check of the messages brought, folded: a tap unfolds one line per kind (noticeDigestInvoices and the like). The count is always two or more.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "helpPairingSection": "Pairing",
+  "@helpPairingSection": {
+    "description": "Help section title."
+  },
+  "helpPairingLede": "Pair once; payments, payment files and invoices with that contact are sealed.",
+  "@helpPairingLede": {
+    "description": "Help section lede."
+  },
+  "helpPairWhatTitle": "What pairing is",
+  "@helpPairWhatTitle": {
+    "description": "Topic 1 title."
+  },
+  "helpPairWhatShort": "Pair once with someone; after that, payments, payment files and invoices between the two wallets are sealed.",
+  "@helpPairWhatShort": {
+    "description": "Topic 1 lede."
+  },
+  "helpPairWhatP1": "Pairing links two wallets once: with a request to a contact you have paid over Epicbox, or with an invite, scanned as a QR code or opened as a link.",
+  "@helpPairWhatP1": {
+    "description": "Topic 1."
+  },
+  "helpPairWhatP2": "After that, payments, payment files and invoices between the two wallets are **sealed**: only the other wallet can read them.",
+  "@helpPairWhatP2": {
+    "description": "Topic 1."
+  },
+  "helpPairWhatStep1": "Open [[Contacts]] and choose **Pair**.",
+  "@helpPairWhatStep1": {
+    "description": "Topic 1 step."
+  },
+  "helpPairWhatStep2": "Pair with a contact, or show an invite for the other wallet to scan.",
+  "@helpPairWhatStep2": {
+    "description": "Topic 1 step."
+  },
+  "helpPairWhatStep3": "Compare the check words with the contact (not needed after a request), then **They match**.",
+  "@helpPairWhatStep3": {
+    "description": "Topic 1 step."
+  },
+  "helpPairWhatP3": "Pairing needs BT Wallet on both sides. Other contacts are paid with ordinary payment files or at the public Epicbox address.",
+  "@helpPairWhatP3": {
+    "description": "Topic 1."
+  },
+  "helpPairInvTitle": "Invoices from paired contacts",
+  "@helpPairInvTitle": {
+    "description": "Topic 4 title."
+  },
+  "helpPairInvShortDesktop": "Only a Verified contact you allow can ask you to pay. Each invoice waits for the wallet password.",
+  "@helpPairInvShortDesktop": {
+    "description": "helpPairInvShort on the desktop, which pays with the wallet password, not a PIN."
+  },
+  "helpPairInvShort": "Only an allowed Verified contact can send invoices. Each invoice waits for approval.",
+  "@helpPairInvShort": {
+    "description": "Topic 4 lede."
+  },
+  "helpPairInvP1": "Turn on **Allow invoices** on the contact page, or under [[Settings › Invoices]]. The contact must be Verified.",
+  "@helpPairInvP1": {
+    "description": "Topic 4."
+  },
+  "helpPairInvP2Desktop": "An invoice shows under [[Invoices › Pay]] with the contact’s name, the amount and a reference. The wallet password approves it.",
+  "@helpPairInvP2Desktop": {
+    "description": "helpPairInvP2 on the desktop, which pays with the wallet password, not a PIN."
+  },
+  "helpPairInvP2": "An invoice shows under [[Invoices › Pay]] with the contact’s name, the amount and a reference. The PIN approves it.",
+  "@helpPairInvP2": {
+    "description": "Topic 4."
+  },
+  "helpPairInvP3": "Turning the switch off declines open invoices and drops new ones.",
+  "@helpPairInvP3": {
+    "description": "Topic 4."
+  },
+  "helpPairRestoreTitle": "What a restore does",
+  "@helpPairRestoreTitle": {
+    "description": "Topic 5 title."
+  },
+  "expPairing": "Pairing",
+  "@expPairing": {
+    "description": "Name of the experimental Pairing switch in Settings › Advanced"
+  },
+  "cancelMoreInHelp": "How cancelling works",
+  "@cancelMoreInHelp": {
+    "description": "Link after the quiet line beside every Cancel button: opens Help › Cancelling a payment at the matching heading. Short."
+  },
+  "tourPhoneWalletTextNoTor": "The balance, with Send and Receive. The status at the top right shows the connection.",
+  "@tourPhoneWalletTextNoTor": {
+    "description": "tourPhoneWalletText in the build without Tor: the connection sheet lists the node and the mailboxes."
+  },
+  "expLinkedDevices": "Linked devices",
+  "@expLinkedDevices": {
+    "description": "Settings › Advanced › Experimental: the switch for linked devices (this wallet on two or more of the user's own devices). Also the page and hub row name."
+  },
+  "expLinkedDevicesHint": "This wallet on two devices: each shows the other’s payments. Experimental.",
+  "@expLinkedDevicesHint": {
+    "description": "The info text of the Linked devices switch."
+  },
+  "pendingCount": "{count, plural, =1{1 pending} other{{count} pending}}",
+  "@pendingCount": {
+    "description": "Under the balance in Send's and Receive's header when the detail line (locked, coming in, not on chain) does not fit: how many such balances there are; a tap opens the balances sheet. Keep it to two words.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFileSyntaxError": "{file}, line {line}: this line cannot be read. The last good settings are in use.",
+  "@settingsFileSyntaxError": {
+    "description": "Notice when the settings file (settings.toml, in the data folder) is not valid TOML after a hand edit: nothing in it is used until it is fixed. {file} is the file name, {line} the line number.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      },
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFileNotText": "{file}, line {line}: not text in double quotes. The last good value is in use.",
+  "@settingsFileNotText": {
+    "description": "Notice when a hand edit of the settings file (settings.toml) left a bad value: a value that must be text in double quotes is something else. That key is skipped and its last good value is used. {file} is the file name, {line} the line number.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      },
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFileNotNumber": "{file}, line {line}: not a whole number. The last good value is in use.",
+  "@settingsFileNotNumber": {
+    "description": "Notice when a hand edit of the settings file (settings.toml) left a bad value: a value that must be a whole number is something else. That key is skipped and its last good value is used. {file} is the file name, {line} the line number.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      },
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFileNotSwitch": "{file}, line {line}: not true or false. The last good value is in use.",
+  "@settingsFileNotSwitch": {
+    "description": "Notice when a hand edit of the settings file (settings.toml) left a bad value: a switch that must be true or false is something else. That key is skipped and its last good value is used. {file} is the file name, {line} the line number.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      },
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFileNotList": "{file}, line {line}: not a list. The last good value is in use.",
+  "@settingsFileNotList": {
+    "description": "Notice when a hand edit of the settings file (settings.toml) left a bad value: a value that must be a list in square brackets is something else. That key is skipped and its last good value is used. {file} is the file name, {line} the line number.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      },
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFileNotNodeAddress": "{file}, line {line}: not a node address. The last good value is in use.",
+  "@settingsFileNotNodeAddress": {
+    "description": "Notice when a hand edit of the settings file (settings.toml) left a bad value: a node's address is not a valid https:// or http:// address of a node. That key is skipped and its last good value is used. {file} is the file name, {line} the line number.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      },
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFileNotEpicboxServer": "{file}, line {line}: not an Epicbox server. The last good value is in use.",
+  "@settingsFileNotEpicboxServer": {
+    "description": "Notice when a hand edit of the settings file (settings.toml) left a bad value: a value that must name an Epicbox server (a host name, optionally with :port) is something else. Epicbox stays in Latin script. That key is skipped and its last good value is used. {file} is the file name, {line} the line number.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      },
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFileNotHostName": "{file}, line {line}: not a host name. The last good value is in use.",
+  "@settingsFileNotHostName": {
+    "description": "Notice when a hand edit of the settings file (settings.toml) left a bad value: a value that must be a host or domain name is something else. That key is skipped and its last good value is used. {file} is the file name, {line} the line number.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      },
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFileNotWebAddress": "{file}, line {line}: not a web address. The last good value is in use.",
+  "@settingsFileNotWebAddress": {
+    "description": "Notice when a hand edit of the settings file (settings.toml) left a bad value: a value that must be a web address (https://…) is something else. That key is skipped and its last good value is used. {file} is the file name, {line} the line number.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      },
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFileNotOnion": "{file}, line {line}: not an onion address. The last good value is in use.",
+  "@settingsFileNotOnion": {
+    "description": "Notice when a hand edit of the settings file (settings.toml) left a bad value: a value that must be a Tor onion address (56 characters and .onion) is something else. That key is skipped and its last good value is used. {file} is the file name, {line} the line number.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      },
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFileNotPort": "{file}, line {line}: not a port number. The last good value is in use.",
+  "@settingsFileNotPort": {
+    "description": "Notice when a hand edit of the settings file (settings.toml) left a bad value: a value that must be a port number (1 to 65535) is something else. That key is skipped and its last good value is used. {file} is the file name, {line} the line number.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      },
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFileNotEpicboxAddress": "{file}, line {line}: not an Epicbox address. The last good value is in use.",
+  "@settingsFileNotEpicboxAddress": {
+    "description": "Notice when a hand edit of the settings file (settings.toml) left a bad value: a value that must be an Epicbox address (es…@server) is something else. Epicbox stays in Latin script. That key is skipped and its last good value is used. {file} is the file name, {line} the line number.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      },
+      "line": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsFileUnknownKey": "{file}, line {line}: unknown key {key}, ignored.",
+  "@settingsFileUnknownKey": {
+    "description": "Notice when the settings file (settings.toml) has a key this version does not know (a newer version's, or a typo). The key stays in the file. {key} is the key as written (for example epicbox.defualt), {file} the file name, {line} the line number.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      },
+      "line": {
+        "type": "int"
+      },
+      "key": {
+        "type": "String",
+        "example": "epicbox.defualt"
+      }
+    }
+  },
+  "settingsFileConflict": "{file} was edited at the same time; its value for {key} is kept.",
+  "@settingsFileConflict": {
+    "description": "Notice when the app changed a setting while the same key was edited by hand in the settings file: the hand edit wins. {key} is the key (for example node.servers), {file} the file name.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      },
+      "key": {
+        "type": "String",
+        "example": "node.servers"
+      }
+    }
+  },
+  "settingsFileRecreated": "{file} was missing and has been written again.",
+  "@settingsFileRecreated": {
+    "description": "Notice when the settings file was deleted while the app ran: it was written again from the settings in use. {file} is the file name.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      }
+    }
+  },
+  "settingsFileWriteFailed": "{file} could not be written. The change applies until the app closes.",
+  "@settingsFileWriteFailed": {
+    "description": "Notice when the settings file could not be saved (no permission, disk full): the change holds only for this run. {file} is the file name.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      }
+    }
+  },
+  "settingsFileReadFailed": "{file} could not be read. The built-in settings are in use.",
+  "@settingsFileReadFailed": {
+    "description": "Notice when the settings file exists but could not be opened (no permission): the settings built into the app are used. {file} is the file name.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "settings.toml"
+      }
+    }
+  },
+  "updatesOffMode": "Update checks are off in {mode}.",
+  "@updatesOffMode": {
+    "description": "About › Updates while Node only, Tor only waiting excluded, or Kill switch.",
+    "placeholders": {
+      "mode": {
+        "type": "String",
+        "example": "Node only"
+      }
+    }
+  },
+  "reportOffMode": "Off in {mode}. Save the report as a file instead.",
+  "@reportOffMode": {
+    "description": "Report a problem: sending is off; the file is the way.",
+    "placeholders": {
+      "mode": {
+        "type": "String",
+        "example": "Node only"
+      }
+    }
+  },
+  "recheckOffKill": "Recheck balance needs the node. Off in Kill switch.",
+  "@recheckOffKill": {
+    "description": "Recheck balance row/button while Kill switch is chosen."
+  },
+  "browserOffTorOnly": "Opens outside Tor. Copy the link instead.",
+  "@browserOffTorOnly": {
+    "description": "Note where a link would open the system browser while Tor only is chosen."
+  },
+  "browserOffMode": "Off in {mode}. Copy the link instead.",
+  "@browserOffMode": {
+    "description": "Note where a link would open the system browser while Node only or Kill switch is chosen.",
+    "placeholders": {
+      "mode": {
+        "type": "String",
+        "example": "Node only"
+      }
+    }
+  },
+  "lastKnownCaption": "Last known",
+  "@lastKnownCaption": {
+    "description": "Pill and caption in Kill switch: the balance and history are the ones seen last."
+  },
+  "lastKnownList": "Last known · Kill switch",
+  "@lastKnownList": {
+    "description": "Caption above the activity list in Kill switch."
+  },
+  "lastKnownConfirming": "{text} · last known",
+  "@lastKnownConfirming": {
+    "description": "A confirming row's text in Kill switch, e.g. Confirming 4/6 · last known.",
+    "placeholders": {
+      "text": {
+        "type": "String",
+        "example": "Confirming 4/6"
+      }
+    }
+  },
+  "coldNeedsOnlineCheck": "Needs one balance check online first.",
+  "@coldNeedsOnlineCheck": {
+    "description": "Note on File Transfer and QR Payment in Kill switch for a wallet that has never refreshed."
+  },
+  "settingsChangePassphrase": "Change passphrase",
+  "@settingsChangePassphrase": {
+    "description": "Settings row when a passphrase is already in use."
+  },
+  "settingsBiometricsPassphraseReason": "Enter the passphrase to turn on biometric unlock.",
+  "@settingsBiometricsPassphraseReason": {
+    "description": "settingsBiometricsPinReason for a wallet that opens with a passphrase instead of the PIN."
+  },
+  "undercoverTitle": "Tor only",
+  "@undercoverTitle": {
+    "description": "Switch on the first onboarding screen (Tor builds only): Connection mode › Tor only from the first connection. Off by default."
+  },
+  "undercoverHelp": "Every connection goes through Tor, from the first one. Starting takes longer.\n\nSame as Connection mode › Tor only; turn it off in Settings › Network & privacy.",
+  "@undercoverHelp": {
+    "description": "Info text of Tor only on the level picker. Names where Tor only is turned off later (Settings › Network & privacy)."
+  },
+  "helpPairRouteTitle": "Payments after pairing",
+  "@helpPairRouteTitle": {
+    "description": "Topic 2 title."
+  },
+  "helpPairRouteShort": "A paired contact can be paid with the option {paired} or at the public Epicbox address.",
+  "@helpPairRouteShort": {
+    "description": "Topic 2 summary. {paired} is sendRoutePaired.",
+    "placeholders": {
+      "paired": {
+        "type": "String",
+        "example": "Paired address"
+      }
+    }
+  },
+  "helpPairRouteP1": "Once paired, a contact gets two options on [[Send]]: **{paired}** and **Public address**. It starts on **{paired}**, and the payment is sealed: only that contact can read it.",
+  "@helpPairRouteP1": {
+    "description": "Topic 2. [[Send]] is the Send tab or page. {paired} is sendRoutePaired.",
+    "placeholders": {
+      "paired": {
+        "type": "String",
+        "example": "Paired address"
+      }
+    }
+  },
+  "helpPairRouteP2": "Paired payments go through mailboxes. Pairing suggests a server, and the wallet asks before it adds a new one.",
+  "@helpPairRouteP2": {
+    "description": "Topic 2. Paired payments still run over Epicbox: server suggestion and acceptance."
+  },
+  "helpPairRouteP3": "Paired payments use separate keys. Only a paired contact can send you an invoice.",
+  "@helpPairRouteP3": {
+    "description": "Topic 2. Separate keys, address never shown, who can send an invoice. {paired} is sendRoutePaired."
+  },
+  "helpPairRouteP4": "**Public address** is chosen when the contact last answered from another wallet app, has not been heard from in a long while, or the contact’s server is down. An unanswered payment offers **Cancel and send to the public Epicbox address**.",
+  "@helpPairRouteP4": {
+    "description": "Topic 2. The cases where Send starts on Public address, and the Cancel and send to their public Epicbox address button."
+  },
+  "helpPairRouteP5": "**Seal payment files** on the contact page encrypts files sent to that contact. A contact paired by invite or QR has a public Epicbox address only once you add one in [[Contacts]].",
+  "@helpPairRouteP5": {
+    "description": "Topic 2. Names the contact page switch contactSealPayments; [[Contacts]] is the Contacts tab or page."
+  },
+  "helpPairTwoWaysTitle": "Two ways to pair",
+  "@helpPairTwoWaysTitle": {
+    "description": "Help topic title."
+  },
+  "helpPairTwoWaysShort": "A request to a contact, or an invite.",
+  "@helpPairTwoWaysShort": {
+    "description": "Help topic lede."
+  },
+  "helpPairTwoWaysP1": "**Pair with a contact.** Pair sends a request to a contact you have paid or been paid by over Epicbox. One tap answers it, and both wallets are Verified without check words.",
+  "@helpPairTwoWaysP1": {
+    "description": "Help: Way 1."
+  },
+  "helpPairTwoWaysP2": "**Pair by invite.** Contacts › Pair shows an invite, good for 7 days. The other wallet scans it or opens the link; then compare the four check words. With Node only, carry the answer by hand with Share and Paste.",
+  "@helpPairTwoWaysP2": {
+    "description": "Help: Way 2."
+  },
+  "helpPairTwoWaysP3": "A request needs a marked payment between the two addresses within the last 30 days. For anyone else, Pair shows the invite.",
+  "@helpPairTwoWaysP3": {
+    "description": "Help: when a request can be sent."
+  },
+  "helpPairWhyTitle2": "Why check the words",
+  "@helpPairWhyTitle2": {
+    "description": "Help topic title (words check)."
+  },
+  "helpPairWhyShort2": "Compare them in person, by voice or video.",
+  "@helpPairWhyShort2": {
+    "description": "Help topic lede."
+  },
+  "helpPairWhyP1b": "After pairing by invite, both wallets show the same four pictures and names. Compare them in person, by voice or on a video call, not in the chat the invite came through.",
+  "@helpPairWhyP1b": {
+    "description": "Help: how to compare."
+  },
+  "helpPairWhyP3b": "Verified means the contact is the wallet behind the address in Contacts. A request between two contacts sets it without check words.",
+  "@helpPairWhyP3b": {
+    "description": "Help: what Verified means."
+  },
+  "helpPairWhyP4b": "“Proven” means a marked payment has passed between the two Epicbox addresses within 30 days.",
+  "@helpPairWhyP4b": {
+    "description": "Help: what proven means."
+  },
+  "holdNotificationStop": "Stop",
+  "@holdNotificationStop": {
+    "description": "Button on the background notification (waiting for a payment or finishing one) that ends it and lets the app stop running in the background."
+  },
+  "welcomeCreate": "Create my wallet",
+  "@welcomeCreate": {
+    "description": "The first screen's button; makes the wallet at once."
+  },
+  "welcomeCreating": "Creating your wallet",
+  "@welcomeCreating": {
+    "description": "While the wallet is made."
+  },
+  "commonClose": "Close",
+  "commonContinue": "Continue",
+  "commonCopy": "Copy",
+  "commonDone": "Done",
+  "commonError": "Error",
+  "@commonError": {
+    "description": "Screen-reader label of the icon in front of an error message."
+  },
+  "commonOk": "OK",
+  "commonPaste": "Paste",
+  "commonRetry": "Retry",
+  "commonSave": "Save",
+  "commonShare": "Share"
+}

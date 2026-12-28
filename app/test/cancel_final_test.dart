@@ -5,26 +5,32 @@
 // coins back to this wallet, and its dialog names the network fee.
 import 'dart:async';
 
+import 'package:epic_wallet/src/advanced.dart' show NetworkMode;
 import 'package:epic_wallet/src/cancel_final.dart';
 import 'package:epic_wallet/src/desktop/data/clock.dart';
 import 'package:epic_wallet/src/errors.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/tx_detail.dart';
-import 'package:epic_wallet/src/desktop/screens/wallet/tx_display.dart' show statusOf;
+import 'package:epic_wallet/src/desktop/screens/wallet/tx_display.dart' show payStatusWithMailbox, statusOf;
+import 'package:epic_wallet/src/desktop/widgets/pay_steps.dart' show payHasSteps;
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart' hide TxFlow;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/log.dart' show AppLog, MemoryLogSink;
+import 'package:epic_wallet/src/network_gate.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_preflight.dart';
 import 'package:epic_wallet/src/sender_cancel.dart';
 import 'package:epic_wallet/src/settings.dart';
+import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/ui/cancel_dialog.dart' show cancelForSureKey, cancelKeepKey;
+import 'package:epic_wallet/src/ui/finished_not_posted.dart' show finishedQrKey, finishedSaveKey;
 import 'package:epic_wallet/src/ui/kit/kit_button.dart' show KitButton;
 import 'package:epic_wallet/src/ui/common.dart' show DangerButton, txStatusLabel;
 import 'package:epic_wallet/src/ui/app_dialog.dart' show DialogButton;
 import 'package:epic_wallet/src/ui/notices.dart';
+import 'package:epic_wallet/src/ui/qr_show_screen.dart' show QrShowScreen;
 import 'package:epic_wallet/src/ui/tx_details_screen.dart';
 import 'package:epic_wallet/src/updater.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
@@ -32,6 +38,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'support/amounts.dart';
+import 'support/settings_modes.dart' show useNetworkModeFile;
 
 final _l = englishStrings;
 final DateTime _now = DateTime(2026, 10, 30, 12);
@@ -41,6 +48,12 @@ final BigInt _tip = BigInt.from(2500000);
 const _coinA = 'aa00000000000000000000000000000000000000000000000000000000000000aa';
 const _coinB = 'bb00000000000000000000000000000000000000000000000000000000000000bb';
 const _other = 'cc00000000000000000000000000000000000000000000000000000000000000cc';
+
+/// The network mode as the settings file holds it and the runtime follows it.
+void _mode(NetworkMode mode) {
+  useNetworkModeFile(mode);
+  NetGate.set(mode);
+}
 
 /// An outgoing payment: an invoice this wallet paid ([TxFlow.invoice]), a send still waiting
 /// for its answer, or with [finalized] one both wallets signed that the node did not take.
@@ -122,18 +135,18 @@ void main() {
       relayCancellable: relay,
     );
 
-    test('a send not yet finalized: relay first, then the local cancel, no spend back', () async {
+    test('a send not yet finalized: cancelled here first, then the relay is told, no spend back', () async {
       final tx = _send(relay: true);
       final s = _session(tx);
       expect(await CancelFinal().cancel(s, tx), CancelResult.cancelled);
-      expect(s.cancelOrder, ['relay 9', 'local 9']);
+      expect(s.cancelOrder, ['local 9', 'relay 9']);
     });
 
-    test('the receiver of a send: relay first, then the local cancel, no spend back', () async {
+    test('the receiver of a send: cancelled here first, then the relay is told, no spend back', () async {
       final tx = received();
       final s = _session(tx);
       expect(await CancelFinal().cancel(s, tx), CancelResult.cancelled);
-      expect(s.cancelOrder, ['relay 4', 'local 4']);
+      expect(s.cancelOrder, ['local 4', 'relay 4']);
     });
 
     test('an invoice paid: the relay is not told, the core refuses the local cancel', () async {
@@ -164,15 +177,31 @@ void main() {
         final tx = _send(relay: true);
         final s = _session(tx)..relayCancelError = error;
         expect(await CancelFinal().cancel(s, tx), CancelResult.cancelled);
-        expect(s.cancelOrder, ['relay 9', 'local 9']);
+        expect(s.cancelOrder, ['local 9', 'relay 9']);
         }
     });
 
-    test('a refused local cancel after the relay was told still fails the cancel', () async {
+    // The relay tells the other party, whose wallet then refuses the payment: told of a cancel
+    // the core refuses, it would end on one side a payment still open on the other.
+    test('a cancel the core refuses: the relay is not told, the payment stays open', () async {
+      for (final kind in [
+        WalletErrorKind.inPool,
+        WalletErrorKind.onChain,
+        WalletErrorKind.nodeUnreachable,
+        WalletErrorKind.invalidArgument,
+      ]) {
+        final tx = _send(relay: true);
+        final s = _session(tx)..cancelError = WalletError(kind: kind, message: 'refused');
+        await expectLater(CancelFinal().cancel(s, tx), throwsA(isA<WalletError>().having((e) => e.kind, 'kind', kind)));
+        expect(s.cancelOrder, ['local 9'], reason: kind.name);
+      }
+    });
+
+    test('a payment already cancelled here: the relay is not told again', () async {
       final tx = _send(relay: true);
-      final s = _session(tx)..cancelError = const WalletError(kind: WalletErrorKind.invalidArgument, message: 'in pool');
-      await expectLater(CancelFinal().cancel(s, tx), throwsA(isA<WalletError>()));
-      expect(s.cancelOrder, ['relay 9', 'local 9']);
+      final s = _session(tx)..cancelOutcome = CancelOutcome.alreadyCancelled;
+      expect(await CancelFinal().cancel(s, tx), CancelResult.alreadyCancelled);
+      expect(s.cancelOrder, ['local 9']);
     });
 
     test('a posted send is refused by the core: only Recover coins ends it', () async {
@@ -429,7 +458,7 @@ void main() {
   });
 
   group('phone', () {
-    Future<FakeWalletSession> pump(WidgetTester tester, TxEntry tx, {bool under = false}) async {
+    Future<FakeWalletSession> pump(WidgetTester tester, TxEntry tx, {bool under = false, FakeSlateFiles? files}) async {
       final session = _session(tx);
       final store = MemorySecretStore();
       store.values['wallet.mainnet.backedUp'] = '1';
@@ -449,6 +478,7 @@ void main() {
             updatePlatformProvider.overrideWithValue(null),
             clockProvider.overrideWithValue(() => _now),
             sessionProvider.overrideWith(() => _Open(session)),
+            if (files != null) slateFilesProvider.overrideWithValue(files),
           ],
           child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -511,6 +541,38 @@ void main() {
       expect(notice(tester), cancelAnswerText(_l, CancelResult.spendingBack));
     });
 
+    group('finished under Kill switch', () {
+      setUp(() => _mode(NetworkMode.killSwitch));
+      tearDown(() => _mode(NetworkMode.standard));
+
+      testWidgets('not given out: a plain Cancel, no Recover coins', (tester) async {
+        await pump(tester, _send(finalized: true));
+        expect(find.byKey(finishedQrKey), findsOneWidget);
+        expect(find.text(_l.txDetailsRecoverCoins), findsNothing);
+        await cancel(tester);
+        expect(find.text(_l.txDetailsRecoverTitle), findsNothing);
+        expect(find.byKey(cancelForSureKey), findsOneWidget);
+      });
+
+      for (final (name, key) in [('the QR code', finishedQrKey), ('the file', finishedSaveKey)]) {
+        testWidgets('given out as $name: Cancel asks Recover coins with its fee', (tester) async {
+          final s = await pump(tester, _send(finalized: true), files: FakeSlateFiles());
+          await tester.ensureVisible(find.byKey(key));
+          await tester.tap(find.byKey(key));
+          await tester.pumpAndSettle();
+          if (key == finishedQrKey) {
+            Navigator.of(tester.element(find.byType(QrShowScreen))).pop();
+            await tester.pumpAndSettle();
+          }
+          expect(find.widgetWithText(KitButton, _l.txDetailsRecoverCoins), findsOneWidget);
+          await cancel(tester);
+          expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+          expect(find.textContaining(_l.txDetailsRecoverFee('|').split('|').first.trim()), findsOneWidget);
+          expect(s.cancelledTxIds, isEmpty);
+        });
+      }
+    });
+
     testWidgets('a send waiting for its answer: certain, no fee, nothing spent', (tester) async {
       await pump(tester, _send());
       await cancel(tester);
@@ -559,10 +621,10 @@ void main() {
       NoticeLevel? level(WidgetTester tester) =>
           ProviderScope.containerOf(tester.element(find.byType(Navigator).first)).read(noticeProvider).latest?.level;
 
-      testWidgets('Cancel and Recover both offered', (tester) async {
+      testWidgets('waiting for its block: Cancel, no Recover coins', (tester) async {
         await pump(tester, posted());
         expect(find.widgetWithText(KitButton, _l.txDetailsCancelPayment), findsOneWidget);
-        expect(find.widgetWithText(KitButton, _l.txDetailsRecoverCoins), findsOneWidget);
+        expect(find.widgetWithText(KitButton, _l.txDetailsRecoverCoins), findsNothing);
       });
 
       // The core never ends a posted send with a plain cancel: it left the wallet
@@ -614,6 +676,42 @@ void main() {
         expect(notice(tester), _l.txDetailsRecoverStarted);
       });
 
+      testWidgets('a spend back the node did not confirm: the notice and the page say so', (tester) async {
+        final s = await cancelPosted(tester, (s) {
+          s
+            ..cancelError = const WalletError(kind: WalletErrorKind.needsSpendBack, message: 'x')
+            ..recoverOutcome = RecoverOutcome.uncertain;
+        });
+        await tester.tap(find.byType(DangerButton).last);
+        await tester.pumpAndSettle();
+        expect(s.recoveredKeys, ['s:pay-1'], reason: 'one press, one recovery');
+        expect(notice(tester), _l.txDetailsRecoveryUncertain);
+        expect(find.text(_l.txDetailsRecoverStarted), findsNothing);
+        expect(find.text(_l.txDetailsRecoveryWaiting), findsNothing);
+        expect(find.text(_l.txDetailsRecoveryUncertain), findsNWidgets(2), reason: 'the notice and the line on the page');
+        // Recover coins stays: a second press sends the same recovery again.
+        final again = find.widgetWithText(KitButton, _l.txDetailsRecoverCoins);
+        await tester.ensureVisible(again);
+        await tester.tap(again);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(DangerButton).last);
+        await tester.pumpAndSettle();
+        expect(s.recoveredKeys, ['s:pay-1', 's:pay-1']);
+      });
+
+      testWidgets('a spend back the node refused: the notice says the payment is as it was', (tester) async {
+        final s = await cancelPosted(tester, (s) {
+          s
+            ..cancelError = const WalletError(kind: WalletErrorKind.needsSpendBack, message: 'x')
+            ..recoverOutcome = RecoverOutcome.refused;
+        });
+        await tester.tap(find.byType(DangerButton).last);
+        await tester.pumpAndSettle();
+        expect(s.recoveredKeys, ['s:pay-1']);
+        expect(notice(tester), _l.txDetailsRecoveryFailed);
+        expect(find.text(_l.txDetailsRecoverStarted), findsNothing);
+      });
+
       testWidgets('needs a spend back, spent elsewhere: ends as the plain cancel', (tester) async {
         final s = await cancelPosted(tester, (s) {
           s
@@ -662,6 +760,7 @@ void main() {
       TxRecovery? recovery,
       CancelReason? reason,
       TxDirection direction = TxDirection.sent,
+      bool notPosted = true,
     }) => Tx(
       id: 77,
       slateId: 'f0e1d2c3-b4a5-4697-8879-9f3a7c21a0b1',
@@ -674,7 +773,7 @@ void main() {
       created: DateTime(2026, 10, 20),
       counterparty: 'esAlice@epicbox.example',
       cancellable: !cancelled,
-      notPosted: !cancelled,
+      notPosted: !cancelled && notPosted,
       cancelFinal: isFinal,
       recoverable: recoverable,
       recovery: recovery,
@@ -699,6 +798,81 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 400));
     }
+
+    group('finished under Kill switch', () {
+      setUp(() => _mode(NetworkMode.killSwitch));
+      tearDown(() => _mode(NetworkMode.standard));
+
+      // The page as Activity shows it: the row the wallet lists now.
+      Future<MockDeskWallet> pumpLive(WidgetTester tester) async {
+        final m = MockDeskWallet(delay: Duration.zero)..addTx(tx());
+        tester.view.physicalSize = const Size(900, 1400);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(m), deskClockProvider.overrideWithValue(() => _now)]);
+        addTearDown(container.dispose);
+        await tester.runAsync(() async {
+          await container.read(deskProvider.notifier).refresh();
+          await container.read(deskProvider.notifier).startLive();
+        });
+        // Going live applies the mock's own settings, Standard.
+        NetGate.set(NetworkMode.killSwitch);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: buildDeskTheme(Brightness.dark),
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: Consumer(builder: (_, ref, _) => TxDetail(tx: ref.watch(deskProvider).txs!.singleWhere((t) => t.id == 77))),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        return m;
+      }
+
+      Future<void> tapCancel(WidgetTester tester) async {
+        await tester.tap(find.widgetWithText(EButton, _l.deskTxCancelOutgoingAction).first);
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      Future<void> done(WidgetTester tester) async {
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 10));
+      }
+
+      testWidgets('not given out: a plain Cancel, no Recover coins', (tester) async {
+        await pumpLive(tester);
+        expect(find.byKey(const ValueKey('tx-finished-qr')), findsOneWidget);
+        expect(find.byKey(deskTxRecoverKey), findsNothing);
+        await tapCancel(tester);
+        expect(find.text(_l.txDetailsRecoverTitle), findsNothing);
+        expect(find.textContaining(_l.deskTxCancelNotPostedBody('1', 'A').split('. ').last), findsOneWidget);
+        await done(tester);
+      });
+
+      testWidgets('given out as a QR code: Cancel asks Recover coins with its fee', (tester) async {
+        final m = await pumpLive(tester);
+        await tester.tap(find.byKey(const ValueKey('tx-finished-qr')));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.byKey(const ValueKey('desk-qr-close')));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+        // The wallet tells the change; the lists follow after their real 400 ms.
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byKey(deskTxRecoverKey), findsOneWidget);
+        await tapCancel(tester);
+        expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
+        expect(tester.widget<Text>(find.byKey(deskTxRecoverFeeKey)).data, contains('0.004'));
+        expect(m.cancelledTxIds, isEmpty);
+        await done(tester);
+      });
+    });
 
     testWidgets('a send both signed: one cancel, it may still go through', (tester) async {
       await pump(tester, tx());
@@ -759,6 +933,27 @@ void main() {
       await pump(tester, tx(recovery: const TxRecovery(state: RecoveryState.confirming, confirmations: 3, needed: 10)));
       expect(find.text(_l.txDetailsRecoveryConfirming(3, 10)), findsOneWidget);
       expect(find.byKey(deskTxRecoverKey), findsNothing);
+      expect(find.text(_l.deskTxCancelOutgoingAction), findsNothing, reason: 'the core refuses a cancel now');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 1));
+    });
+
+    testWidgets('while it runs the payment reads as recovered, with no Post again; failed, as before', (tester) async {
+      final t = tx(recovery: const TxRecovery(state: RecoveryState.posted, needed: 10));
+      await pump(tester, t);
+      expect(statusOf(_l, t), (_l.txStatusRecovering, ETone.info));
+      expect(payStatusWithMailbox(_l, t, null).$1, _l.txStatusRecovering);
+      expect(find.text(_l.txDetailsRecoveryWaiting), findsOneWidget);
+      expect(find.text(_l.deskTxBroadcastAgain), findsNothing);
+      expect(payHasSteps(t), isFalse);
+      final failed = tx(recovery: const TxRecovery(state: RecoveryState.failed));
+      await pump(tester, failed);
+      expect(statusOf(_l, failed).$1, isNot(_l.txStatusRecovering));
+      expect(find.text(_l.deskTxBroadcastAgain), findsWidgets);
+      expect(find.text(_l.txDetailsRecoveryFailed), findsOneWidget);
+      // Posted since: the refusal is over.
+      await pump(tester, tx(recovery: const TxRecovery(state: RecoveryState.failed), notPosted: false));
+      expect(find.text(_l.txDetailsRecoveryFailed), findsNothing);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(milliseconds: 1));
     });
@@ -824,11 +1019,11 @@ void main() {
       String? toast(WidgetTester tester) =>
           ProviderScope.containerOf(tester.element(find.byType(TxDetail))).read(noticeProvider).latest?.text;
 
-      testWidgets('Cancel and Recover both offered', (tester) async {
+      testWidgets('waiting for its block: Cancel, no Recover coins', (tester) async {
         final t = posted();
         await pump(tester, t, api: MockDeskWallet(delay: Duration.zero)..addTx(t));
         expect(find.widgetWithText(EButton, _l.deskTxCancelOutgoingAction), findsOneWidget);
-        expect(find.byKey(deskTxRecoverKey), findsOneWidget);
+        expect(find.byKey(deskTxRecoverKey), findsNothing);
         await done(tester);
       });
 
@@ -894,6 +1089,21 @@ void main() {
         await tester.tap(find.byKey(deskTxRecoverConfirmKey));
         await tester.pump(const Duration(milliseconds: 400));
         expect(toast(tester), _l.txDetailsRecoverStarted);
+        await done(tester);
+      });
+
+      testWidgets('a spend back the node did not confirm: the toast says so', (tester) async {
+        final m = await cancelPosted(tester, (m) {
+          m
+            ..nextCancelRefusal = WalletErrorKind.needsSpendBack
+            ..nextRecoverOutcome = RecoverOutcome.uncertain;
+        });
+        await tester.tap(find.byKey(deskTxRecoverConfirmKey));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(toast(tester), _l.txDetailsRecoveryUncertain);
+        final open = (await tester.runAsync(m.transactions))!.firstWhere((t) => t.recovery != null);
+        expect(open.recovery!.state, RecoveryState.uncertain);
+        expect(open.recoverable, isTrue, reason: 'a second press can send the same recovery again');
         await done(tester);
       });
 

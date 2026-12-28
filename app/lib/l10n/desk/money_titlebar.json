@@ -1,0 +1,18 @@
+{
+  "deskBarSendRunningTitle": "A payment is being sent",
+  "@deskBarSendRunningTitle": {
+    "description": "Dialog title when the window is closed (close button, Alt+F4, Quit) while a payment is being sent."
+  },
+  "deskBarCancelRunningTitle": "A payment is being cancelled",
+  "@deskBarCancelRunningTitle": {
+    "description": "Dialog title when the window is closed (close button, Alt+F4, Quit) while a payment is being cancelled or its coins recovered."
+  },
+  "deskBarStaysOpen": "A payment did not finish. The app stays open.",
+  "@deskBarStaysOpen": {
+    "description": "Toast when 'Close when it finishes' was chosen and one of the running sends or cancels then did not go through: the app does not close by itself any more."
+  },
+  "deskBarSendRunningBody": "The app can close once it is done.",
+  "@deskBarSendRunningBody": {
+    "description": "Dialog text under 'A send is in progress'. There is deliberately no way to close at once."
+  }
+}

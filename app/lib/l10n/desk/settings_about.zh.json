@@ -7,7 +7,6 @@
   "deskSetAboutNode": "节点 {version}",
   "deskSetAboutLicences": "许可证",
   "deskSetAboutSource": "源代码",
-  "deskSetAboutView": "查看",
   "deskSetAboutChecked": "{ago}检查过。",
   "deskSetAboutLatest": "{version} 已是最新版本",
   "deskSetAboutAvailable": "有可用更新：{version}",
@@ -21,11 +20,5 @@
   "deskSetAboutCopyLink": "复制链接",
   "deskSetAboutDownloadPage": "下载页面",
   "deskSetAboutVersionLabel": "版本",
-  "deskSetAboutNodeLabel": "节点",
-  "deskLicTitle": "许可证文本",
-  "deskLicDesc": "BT Wallet 及其构成部分，各附其许可证。打开一项即可阅读全文。",
-  "deskLicSearch": "搜索 {count} 个软件包",
-  "deskLicNone": "没有名称包含此内容的软件包。",
-  "deskLicEmpty": "此版本不含许可证文本。",
-  "deskLicKeyOpen": "打开软件包"
+  "deskSetAboutNodeLabel": "节点"
 }

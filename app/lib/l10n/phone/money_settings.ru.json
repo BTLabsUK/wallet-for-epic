@@ -1,0 +1,23 @@
+{
+  "phoneSettingsPhraseBackedUp": "Фраза восстановления сохранена",
+  "phoneSettingsPayOffBody": "Платежи отправляются без PIN-кода. Для разблокировки он по-прежнему нужен.",
+  "phoneSettingsPayOffBodyPassphrase": "Платежи отправляются без пароля. Для разблокировки он по-прежнему нужен.",
+  "phoneSettingsSecurityHelp2": "Фраза восстановления открывает кошелёк на другом устройстве.",
+  "phoneSettingsSecurityHelp3": "Пароль меняет кошелёк, который открывает фраза. Без него фраза откроет пустой кошелёк.",
+  "phoneSettingsWalletHelp2": "Удаление кошелька убирает его с этого устройства. Вернуть его может только фраза восстановления.",
+  "phoneSettingsPayPassphrase": "Запрашивать пароль при платежах",
+  "phoneSettingsPayOffTitlePassphrase": "Платить без пароля?",
+  "phoneSettingsPayOffPassphraseReason": "Введите пароль, чтобы больше не запрашивать его при платежах.",
+  "phoneSettingsPayPin": "Запрашивать PIN-код при платежах",
+  "phoneSettingsPayPinLine": "Перед каждой отправкой и оплатой",
+  "phoneSettingsPayOffTitle": "Платить без PIN-кода?",
+  "phoneSettingsPayOffKeep": "Оставить запрос",
+  "phoneSettingsPayOffConfirm": "Отключить",
+  "phoneSettingsPayOffPinReason": "Введите PIN-код, чтобы больше не запрашивать его при платежах.",
+  "phoneSettingsPhraseLine": "Открывает этот кошелёк на любом устройстве",
+  "phoneSettingsPassphraseLine": "Более длинный секрет вместо PIN-кода",
+  "phoneSettingsSecurityHelp1": "PIN-код или биометрия разблокируют кошелёк на этом устройстве.",
+  "phoneSettingsWalletHelp1": "Экспорт сохраняет данные кошелька в файл, который хранится у вас.",
+  "phoneSettingsExportLine": "История, контакты и настройки в одном файле",
+  "phoneSettingsRestoreLine": "Заменит этот после проверки его фразы"
+}

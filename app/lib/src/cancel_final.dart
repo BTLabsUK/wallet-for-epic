@@ -47,20 +47,24 @@ Future<BigInt?> recoveryFeeOf(WalletSession session, TxEntry tx) async {
   }
 }
 
-/// Tells the relay that [tx] is cancelled, when [TxEntry.relayCancellable] says it can: the relay
-/// refuses its further slates and the other party's wallet cancels it too. Before the local
-/// cancel, which the caller does next whatever this answers, and never for a payment the core
-/// refuses to cancel ([TxEntry.needsSpendBack]). A relay that cannot be reached is logged and
-/// ignored: the user's cancel goes on.
-Future<void> relayCancelFirst(WalletSession session, TxEntry tx) async {
+/// Cancels [tx] here, then tells the relay when [TxEntry.relayCancellable] says it can: the relay
+/// refuses its further slates and tells the other party, whose wallet does not cancel by itself.
+/// Only after the core cancelled it: the core refuses a payment the chain or the node's pool has, and one the node is
+/// not asked about, and the other side must not hear that such a payment is cancelled. A relay
+/// that cannot be reached is logged and passed over: the payment is cancelled.
+Future<CancelOutcome> cancelTellingRelay(WalletSession session, TxEntry tx) async {
   final id = tx.id;
-  if (id == null || !tx.relayCancellable || tx.needsSpendBack) return;
+  // The core stores every payment of its own with an id; a row without one cannot be named to it.
+  if (id == null) throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'no local id');
+  final outcome = await session.cancelTransaction(txId: id);
+  if (outcome == CancelOutcome.alreadyCancelled || !tx.relayCancellable || tx.needsSpendBack) return outcome;
   try {
-    final outcome = await session.relayCancelTransaction(txId: id);
-    logInfo('cancel', 'relay told of the cancel: ${outcome.name}');
+    final told = await session.relayCancelTransaction(txId: id);
+    logInfo('cancel', 'relay told of the cancel: ${told.name}');
   } on Object catch (e) {
     logWarn('cancel', 'relay not told of the cancel: ${e is WalletError ? e.kind.name : e.runtimeType}');
   }
+  return outcome;
 }
 
 /// A cancelled payment the other side may still complete: an invoice this wallet paid, or a
@@ -113,6 +117,13 @@ enum CancelResult {
   /// The spend back after [needsSpendBack] is posted: the payment ends once it confirms.
   spendingBack,
 
+  /// The spend back is stored, but the node did not confirm that it has it: Recover coins sends
+  /// the same one again.
+  spendBackUncertain,
+
+  /// The node refused the spend back: the payment is as it was.
+  spendBackRefused,
+
   /// The user kept the payment when asked for the spend back.
   keptOpen,
 }
@@ -123,15 +134,24 @@ abstract interface class CarriesWalletError {
   WalletError? get walletError;
 }
 
+/// The wallet's error in [error]: itself, or the one it carries ([CarriesWalletError]).
+WalletError? walletErrorOf(Object error) => switch (error) {
+  final WalletError e => e,
+  final CarriesWalletError c => c.walletError,
+  _ => null,
+};
+
+/// The fee a payment needs that was refused for costing more than the one shown; null for any
+/// other [error].
+BigInt? neededFeeOf(Object error) {
+  final e = walletErrorOf(error);
+  return e?.kind == WalletErrorKind.feeAboveMaximum ? e?.neededFee : null;
+}
+
 /// The [CancelResult] a cancel or spend back refused by the node ended with, from [error]'s
 /// kind; null for any other error, which the caller shows as an error.
 CancelResult? cancelRefusalOf(Object error) {
-  final e = switch (error) {
-    final WalletError e => e,
-    final CarriesWalletError c => c.walletError,
-    _ => null,
-  };
-  return switch (e?.kind) {
+  return switch (walletErrorOf(error)?.kind) {
     WalletErrorKind.onChain => CancelResult.onChain,
     WalletErrorKind.inPool => CancelResult.inPool,
     WalletErrorKind.needsSpendBack => CancelResult.needsSpendBack,
@@ -145,7 +165,9 @@ CancelResult? cancelRefusalOf(Object error) {
 ///
 /// Runs [cancel]. A refusal the node gave ends as its [CancelResult] ([cancelRefusalOf]); any
 /// other error is passed on. On [CancelResult.needsSpendBack] it asks [confirmSpendBack] (the
-/// Recover dialog, with its fee) and then runs [spendBack]: [CancelResult.spendingBack], or
+/// Recover dialog, with its fee) and then runs [spendBack]: [CancelResult.spendingBack],
+/// [CancelResult.spendBackUncertain] when the node did not confirm it,
+/// [CancelResult.spendBackRefused] when it refused it, or
 /// [CancelResult.spentElsewhere] when the coins were spent from another device. The user
 /// keeping the payment ends as [CancelResult.keptOpen].
 ///
@@ -170,14 +192,19 @@ Future<CancelResult> cancelAsked({
     return CancelResult.keptOpen;
   }
   return _refusalOr(
-    () async => switch (await spendBack()) {
-      RecoverOutcome.recovering => CancelResult.spendingBack,
-      RecoverOutcome.spentElsewhere => CancelResult.spentElsewhere,
-    },
+    () async => recoverResult(await spendBack()),
     'spend back asked',
     inBlock,
   );
 }
+
+/// What the page says after Recover coins ended with [outcome].
+CancelResult recoverResult(RecoverOutcome outcome) => switch (outcome) {
+  RecoverOutcome.recovering => CancelResult.spendingBack,
+  RecoverOutcome.uncertain => CancelResult.spendBackUncertain,
+  RecoverOutcome.refused => CancelResult.spendBackRefused,
+  RecoverOutcome.spentElsewhere => CancelResult.spentElsewhere,
+};
 
 /// [run]'s result, or the refusal its error carries, or [CancelResult.onChain] when it failed
 /// and [inBlock] finds the payment in a block; logs [what] with the result class.
@@ -230,18 +257,11 @@ bool cancelEnded(CancelResult result) => switch (result) {
 
 /// The cancels of one open wallet. One per open wallet.
 class CancelFinal {
-  /// Cancels [tx] ([WalletSession.cancelTransaction], whose errors it passes on: nothing changed
-  /// then), after telling the relay ([relayCancelFirst]). A payment that left the wallet is
-  /// refused by the core with [WalletErrorKind.needsSpendBack]; [cancelAsked] then asks for
-  /// [recover]. The relay is not told of such a payment: it stays open.
-  Future<CancelResult> cancel(WalletSession session, TxEntry tx) async {
-    final id = tx.id;
-    if (id == null) {
-      throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'no local id');
-    }
-    await relayCancelFirst(session, tx);
-    return endedBy(await session.cancelTransaction(txId: id)) ?? CancelResult.cancelled;
-  }
+  /// Cancels [tx] and tells the relay ([cancelTellingRelay], whose errors it passes on: nothing
+  /// changed then). A payment that left the wallet is refused by the core with
+  /// [WalletErrorKind.needsSpendBack]; [cancelAsked] then asks for [recover].
+  Future<CancelResult> cancel(WalletSession session, TxEntry tx) async =>
+      endedBy(await cancelTellingRelay(session, tx)) ?? CancelResult.cancelled;
 
   /// The result for a cancel the core ended without this wallet's cancel: already cancelled,
   /// or its coins spent from another device. Null for a plain cancel; nothing is spent back

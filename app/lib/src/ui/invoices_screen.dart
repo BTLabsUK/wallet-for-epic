@@ -12,7 +12,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app_log.dart';
 import '../log.dart' show logInfo;
-import '../network_gate.dart' show NetGate;
 import '../contacts.dart';
 import '../errors.dart';
 import '../pairing_providers.dart';
@@ -135,15 +134,16 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
     final notices = ref.read(noticeProvider.notifier);
     final l = context.l10n;
     final level = noticeLevelOf(n.tone);
-    void view(String text, VoidCallback? open) => notices.show(
+    void view(String text, VoidCallback? open, {String? tag}) => notices.show(
       text,
       level: level,
       action: open == null ? null : NoticeAction(l.homeNoticeView, open),
       event: true,
+      tag: tag,
     );
     // Routine news waits for the end of its run ([NoticeBatch]).
-    void hold(HeldKind kind, {void Function()? show}) =>
-        raiseNotice(ref.read(sessionProvider)?.checks.notices, HeldNotice(kind, slateId: n.slateId, show: show));
+    void hold(HeldKind kind, {void Function()? show, Future<bool> Function()? apart}) =>
+        raiseNotice(ref.read(sessionProvider)?.checks.notices, HeldNotice(kind, slateId: n.slateId, show: show, apart: apart));
     // Who sent it, read before the list drops it.
     final invoice = ref.read(pendingInvoicesProvider).value?.where((i) => i.slateId == n.slateId).firstOrNull;
     switch (n.kind) {
@@ -158,7 +158,8 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
       case WalletNoticeKind.invoiceReceived:
         hold(HeldKind.invoice, show: () => view(l.invoiceNoticeReceived, () => _openInvoice(n.slateId)));
       case WalletNoticeKind.invoicePosted:
-        hold(HeldKind.paid, show: () async {
+        final payer = ref.read(sessionProvider);
+        hold(HeldKind.paid, apart: payer == null ? null : () async => await paidNotPosted(payer, n.slateId) ?? true, show: () async {
           final open = await _openPayment(n.slateId);
           // The requester by name, a person as much as a service, as the payment page says it.
           final session = ref.read(sessionProvider);
@@ -175,7 +176,7 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
             ref.read(contactsProvider).value ?? const [],
             paid?.pairingId ?? invoice?.pairingId,
           );
-          view(l.invoiceDetailsPosted(who), open);
+          view(l.invoiceDetailsPosted(who), open, tag: 'invoice-posted:${n.slateId}');
         });
       case WalletNoticeKind.invoiceWithdrawn:
         // Held before the check below: no prompt for an invoice withdrawn in the same run.
@@ -213,10 +214,12 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
         view(l.deskInvNoticeUnknownPayment, null);
       case WalletNoticeKind.unknownSendAnswer:
         view(l.deskInvNoticeUnknownAnswer, null);
+      case WalletNoticeKind.unknownAnswerRefused:
+        view(l.deskInvNoticeUnknownRefused, null);
       case WalletNoticeKind.receiveSuperseded:
         // The balance may be stale: check it again by itself instead of telling the user to.
         logInfo('invoices', 'a receive was superseded: rechecking the balance');
-        if (!NetGate.killSwitch) unawaited(ref.read(scanProvider.notifier).run());
+        ref.read(scanProvider.notifier).recheckByItself();
       case WalletNoticeKind.paymentCancelled:
         // The row words it.
         hold(HeldKind.cancelled);
@@ -268,17 +271,25 @@ class _InvoicesEntryState extends ConsumerState<InvoicesEntry> {
       _detailsOf('s:${event.slateId}'),
     );
     // Routine news waits for the end of its run ([NoticeBatch]).
-    void hold(HeldKind kind, void Function() show) =>
-        raiseNotice(ref.read(sessionProvider)?.checks.notices, HeldNotice(kind, slateId: event.slateId, show: show));
+    final session = ref.read(sessionProvider);
+    void hold(HeldKind kind, void Function() show, {Future<bool> Function()? apart}) =>
+        raiseNotice(session?.checks.notices, HeldNotice(kind, slateId: event.slateId, show: show, apart: apart));
     switch (event.kind) {
       // Finalized here, not yet confirmed: reported, so not the success level.
       case IssuerEventKind.paid:
-        hold(HeldKind.paid, () => notices.show(
-          l.issuerNoticePaid,
-          level: noticeLevelOf(noticeTone(WalletNoticeKind.issuerPaid, NoticeCertainty.reported)),
-          action: view,
-          event: true,
-        ));
+        hold(HeldKind.paid, () async {
+          final waits = session == null ? false : await paidNotPosted(session, event.slateId);
+          // Cancelled since: its row says so.
+          if (!mounted || waits == null) return;
+          notices.show(
+            waits ? l.issuerNoticeNotPosted : l.issuerNoticePaid,
+            level: noticeLevelOf(noticeTone(WalletNoticeKind.issuerPaid, NoticeCertainty.reported)),
+            action: view,
+            event: true,
+            // One notice per invoice: the same words do not replace another's.
+            tag: 'issuer-paid:${event.slateId}',
+          );
+        }, apart: session == null ? null : () async => await paidNotPosted(session, event.slateId) ?? true);
       case IssuerEventKind.declined:
         notices.show(
           l.issuerNoticeDeclined,
@@ -499,7 +510,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
       InvoicesSegment.toPay when invoices.hasValue && toPay.isEmpty => [
         emptyState(
           icon: Icons.receipt_long_outlined,
-          title: l.invoicesEmpty,
+          title: l.deskInvPayerEmptyText,
           caption: null,
           action: l.invoicesEmptyAction,
           onAction: _pairedContacts,

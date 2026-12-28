@@ -25,7 +25,6 @@
   "deskActEmptyText": "Отправленные и полученные платежи, сначала новые.",
   "deskActShowAddress": "Показать адрес",
   "deskActReceiveFile": "Получить файл",
-  "deskTxStatusWaitingFor": "Ждёт подписи: {name}",
   "deskActNoneUnderFilter": "По этому фильтру ничего нет",
   "deskActSearchHintFull": "Заметка, контакт, адрес или сумма"
 }

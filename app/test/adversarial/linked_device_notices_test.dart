@@ -4,6 +4,7 @@
 // row larger than its coins, steer the link to a server of its choice or spoof what the user
 // reads.
 
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:epic_wallet/src/devices/device_history.dart';
@@ -12,6 +13,7 @@ import 'package:epic_wallet/src/devices/device_model.dart';
 import 'package:epic_wallet/src/devices/device_wire.dart';
 import 'package:epic_wallet/src/pairing_fake.dart';
 import 'package:epic_wallet/src/scan/scan_router.dart' show untrustedTextForbidden;
+import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../devices/two_devices.dart';
@@ -20,6 +22,25 @@ const _s1 = 'epicbox.epiccash.com';
 
 /// One character by code point, so no invisible character sits in this file.
 String _c(int codePoint) => String.fromCharCode(codePoint);
+
+/// No transactions; [onRead] runs as they are read.
+class _ReadList extends ListBase<TxEntry> {
+  _ReadList(this.onRead);
+  final void Function() onRead;
+
+  @override
+  int get length {
+    onRead();
+    return 0;
+  }
+
+  @override
+  set length(int _) {}
+  @override
+  TxEntry operator [](int index) => throw RangeError.index(index, this);
+  @override
+  void operator []=(int index, TxEntry value) {}
+}
 
 void main() {
   late Clock clock;
@@ -38,11 +59,12 @@ void main() {
   });
 
   /// [a] says [type] with [body] to [b], numbered next, through their real pairing.
-  Future<void> say(String type, Map<String, Object?> body, {String? id}) async {
+  /// [read]: whether [b] reads it, and checks the chain, before the next one arrives.
+  Future<void> say(String type, Map<String, Object?> body, {String? id, bool read = true}) async {
     final d = b.service.book.device(a.service.book.deviceId)!;
     final env = {'v': deviceWireVersion, 'type': type, 'id': id ?? randomHexId(), 'seq': ++seq, 'dev': a.service.book.deviceId, 'ts': 1, 'body': body};
     b.pairing.receivePayload(d.pairings.values.first, utf8.encode(jsonEncode(env)));
-    await b.sync();
+    if (read) await b.sync();
   }
 
   // Coins on B: cm(1) 5 EPIC, cm(2) 3 EPIC, cm(3) 2 EPIC.
@@ -64,11 +86,14 @@ void main() {
       expect(b.service.book.holds, hasLength(1));
     });
 
-    test('a_device_holds_at_most_its_cap_of_payments_at_once', () async {
+    test('a_device_holds_at_most_its_cap_of_payments_on_the_same_coins', () async {
       for (var i = 0; i < maxOpenHoldsPerDevice + 5; i++) {
         await say('send', {'slateId': 'p$i', 'inputs': [cm(1)], 'amount': '1'});
       }
       expect(b.service.book.holds.where((h) => h.state.holds), hasLength(maxOpenHoldsPerDevice));
+      // Another coin is held all the same.
+      await say('send', {'slateId': 'other', 'inputs': [cm(2)], 'amount': '1'});
+      expect(b.service.book.heldCommitments, {cm(1), cm(2)});
     });
 
     test('coins_released_by_hand_are_never_held_again_by_a_new_notice', () async {
@@ -78,6 +103,50 @@ void main() {
       expect(b.service.book.heldCommitments, isEmpty);
       await say('send', {'slateId': 'x2', 'inputs': [cm(1)], 'amount': '1'});
       await say('send', {'slateId': 'x3', 'inputs': [cm(2), cm(3)], 'amount': '1'});
+      expect(b.service.book.heldCommitments, isEmpty);
+    });
+
+    test('a_late_status_holds_again_only_what_a_new_payment_could', () async {
+      Future<void> expired(String id, int coin) => say('send', {'slateId': id, 'inputs': [cm(coin)], 'amount': '1', 'cutoffHeight': 0});
+      for (var i = 0; i < maxOpenHoldsPerDevice + 5; i++) {
+        await expired('p$i', 1);
+      }
+      await expired('x', 2);
+      expect(b.service.book.heldCommitments, isEmpty);
+      for (var i = 0; i < maxOpenHoldsPerDevice + 5; i++) {
+        await say('status', {'slateId': 'p$i', 'state': 'posted'});
+      }
+      expect(b.service.book.holds.where((h) => h.state.holds), hasLength(maxOpenHoldsPerDevice));
+      // The user released this coin from the device: a late word on an older payment leaves it.
+      await say('send', {'slateId': 'y', 'inputs': [cm(2)], 'amount': '1'});
+      await b.service.releaseByHandOf(a.service.book.deviceId, 'y');
+      await say('status', {'slateId': 'x', 'state': 'posted'});
+      expect(b.service.book.heldCommitments, {cm(1)});
+    });
+
+    test('coins_this_device_spent_itself_never_confirm_the_other_ones_payment', () async {
+      await say('send', {'slateId': 'x', 'inputs': [cm(1)], 'amount': '1', 'cutoffHeight': 0});
+      b.session.outputsValue = [coin(1, 5, status: WalletOutputStatus.spent)];
+      b.session.transactionsValue = [fakeTx(id: 1, slateId: 'mine', kind: TxKind.sent, status: TxStatus.confirmed, confirmed: true, spentCommits: [cm(1)])];
+      await b.sync();
+      expect(b.service.book.holds.single.state, HoldState.expired);
+      // Unlinked before the next check of the chain: the same.
+      await say('send', {'slateId': 'y', 'inputs': [cm(1)], 'amount': '1', 'cutoffHeight': 5000}, read: false);
+      await say('unlink', const {});
+      expect(b.service.book.holds.last.state, HoldState.unlinked);
+    });
+
+    test('a_release_by_hand_while_a_late_status_is_read_stands', () async {
+      await say('send', {'slateId': 'x', 'inputs': [cm(2)], 'amount': '1', 'cutoffHeight': 0});
+      await say('send', {'slateId': 'y', 'inputs': [cm(2)], 'amount': '1'});
+      var released = false;
+      b.session.transactionsValue = _ReadList(() {
+        if (released || !'${StackTrace.current}'.contains('_onStatus')) return;
+        released = true;
+        b.service.releaseByHandOf(a.service.book.deviceId, 'y');
+      });
+      await say('status', {'slateId': 'x', 'state': 'posted'});
+      expect(released, isTrue);
       expect(b.service.book.heldCommitments, isEmpty);
     });
 

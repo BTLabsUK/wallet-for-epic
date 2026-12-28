@@ -5,7 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../cancel_final.dart' show CancelResult, cancelAsked;
+import '../../../cancel_final.dart' show CancelResult, cancelAsked, neededFeeOf;
+import '../../../errors.dart' show leftWaiting;
+import '../../../network_gate.dart' show NetBlocked, PlainHttpOffWithTor;
+import '../../../wallet/approval.dart';
+import '../../app/payment_outcome.dart';
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
@@ -13,7 +17,15 @@ import 'cancel_note.dart' show showCancelAnswerToast;
 import 'tx_detail.dart' show confirmDeskRecover;
 
 /// Where a Split or Consolidate dialog is.
-enum SelfSendPhase { choose, posting, done, notPosted, failed }
+enum SelfSendPhase { choose, posting, done, notPosted, failed, unclear }
+
+/// Why a split or a consolidation that failed with [error] may still stand, so that it is not
+/// offered again; null when nothing went out. Of an error nobody knows, nothing tells.
+String? _unclearText(Object error, AppLocalizations l) => switch (error) {
+  DeskError() => leftWaiting(error) ? deskErrorText(error, l) : null,
+  NetBlocked() || PlainHttpOffWithTor() => null,
+  _ => l.deskSendNotConfirmed,
+};
 
 /// Opens a dialog at a phase with made-up figures (the screenshot tour).
 class SelfSendShot {
@@ -75,11 +87,17 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
   late SelfSendPhase _phase = widget.shot?.phase ?? SelfSendPhase.choose;
   SelfSend? _sent;
   late int? _txId = widget.shot?.phase == SelfSendPhase.notPosted ? widget.shot!.txId : null;
+
+  /// The node gave no answer to the latest post, so it may have taken it.
+  bool _silent = false;
   bool _goNothing = false;
   String? _errorText;
   bool _busy = false;
   Timer? _debounce;
   int _asked = 0;
+
+  /// One dialog makes one transaction, however often its button is pressed.
+  final _approvals = Approvals();
 
   bool get _split => widget.split;
 
@@ -129,6 +147,7 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
     _asked++;
     setState(() {
       _n = n;
+      _errorText = null;
       _estimating = true;
     });
     _debounce?.cancel();
@@ -145,54 +164,118 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
 
   bool get _canGo => _phase == SelfSendPhase.choose && _est != null && !_tooSmall && !_estimating;
 
+  /// Enter (the numpad's too) confirms from anywhere in the dialog but a button: the focused one takes it. A held
+  /// Enter (the one that opened the dialog) sends nothing.
+  KeyEventResult _onKey(FocusNode _, KeyEvent e) {
+    final enter = [LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter].any((k) => SingleActivator(k, includeRepeats: false).accepts(e, HardwareKeyboard.instance));
+    if (!enter) return KeyEventResult.ignored;
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused != null && Actions.maybeFind<ActivateIntent>(focused) != null) return KeyEventResult.ignored;
+    if (_canGo) _go();
+    return KeyEventResult.handled;
+  }
+
   Future<void> _go() async {
     if (!_canGo) return;
     setState(() {
       _phase = SelfSendPhase.posting;
+      _errorText = null;
       _busy = true;
     });
+    final approval = _approvals.give('', maxFee: BigInt.from(_est!.fee));
     final api = ref.read(deskApiProvider);
+    final outcome = ref.read(deskPaymentOutcomeProvider.notifier).begin();
     try {
-      final s = await (_split ? api.splitOutputs(_n) : api.consolidateOutputs());
+      final s = await (_split ? api.splitOutputs(_n, approval: approval) : api.consolidateOutputs(approval: approval));
+      if (!outcome.pageTells(mounted)) {
+        outcome.tell((l) => (title: _split ? l.deskOutSplitPosted : l.deskOutConsPosted, text: null, tone: ETone.ok), txId: s.txId);
+      }
       if (!mounted) return;
       setState(() {
         _sent = s;
         _phase = SelfSendPhase.done;
       });
     } on DeskError catch (e) {
+      if (!outcome.pageTells(mounted)) _tellNotDone(outcome, e);
       if (!mounted) return;
       setState(() {
         if (e.notPostedTx != null) {
           _txId = e.notPostedTx;
+          _silent = e.nodeUnreachable;
           _phase = SelfSendPhase.notPosted;
         } else {
-          _goNothing = e.nothingToMerge;
-          _errorText = deskErrorText(e, context.l10n);
-          _phase = SelfSendPhase.failed;
+          _notDone(e);
         }
       });
     } on Object catch (e) {
+      if (!outcome.pageTells(mounted)) _tellNotDone(outcome, e);
       if (!mounted) return;
-      setState(() {
-        _goNothing = false;
-        _errorText = deskErrorText(e, context.l10n);
-        _phase = SelfSendPhase.failed;
-      });
+      setState(() => _notDone(e));
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _notDone(Object error) {
+    final l = context.l10n;
+    final unclear = _unclearText(error, l);
+    _goNothing = error is DeskError && error.nothingToMerge;
+    _errorText = unclear ?? deskErrorText(error, l);
+    if (neededFeeOf(error) case final fee?) {
+      _est = _est?.atFee(fee.toInt());
+      _phase = SelfSendPhase.choose;
+      return;
+    }
+    _phase = unclear == null ? SelfSendPhase.failed : SelfSendPhase.unclear;
+  }
+
+  void _viewActivity() {
+    final nav = ref.read(deskNavProvider.notifier);
+    Navigator.of(context).pop();
+    nav.go(DeskRoute.activity);
+  }
+
+  ({String title, String text}) _notPosted(AppLocalizations l, {required bool silent}) => silent
+      ? (title: l.txStatusNodeSilent, text: l.txDetailsNodeSilentIncoming)
+      : (title: l.deskOutNotPostedTitle, text: _split ? l.deskOutNotPostedSplit : l.deskOutNotPostedCons);
+
+  /// Tells that the split or the consolidation failed with [error], this dialog gone.
+  void _tellNotDone(DeskPaymentOutcome outcome, Object error) {
+    if (error is DeskError && error.notPostedTx != null) {
+      outcome.tell(
+        (l) {
+          final (:title, :text) = _notPosted(l, silent: error.nodeUnreachable);
+          return (title: title, text: text, tone: ETone.warn);
+        },
+        txId: error.notPostedTx,
+      );
+    } else if (_unclearText(error, englishStrings) != null) {
+      outcome.failed((l) => _unclearText(error, l)!, inActivity: true);
+    } else {
+      outcome.tell((l) => (title: l.deskOutNotDoneTitle, text: l.deskOutNotDoneText(deskErrorText(error, l)), tone: ETone.risk), inActivity: false);
     }
   }
 
   Future<void> _repost() async {
     final id = _txId;
     if (id == null) return;
+    final outcome = ref.read(deskPaymentOutcomeProvider.notifier).begin();
     setState(() => _busy = true);
     try {
       await ref.read(deskApiProvider).repostTx(id);
-      if (!mounted) return;
-      setState(() => _phase = SelfSendPhase.done);
+      if (!outcome.pageTells(mounted)) {
+        outcome.tell((l) => (title: _split ? l.deskOutSplitPosted : l.deskOutConsPosted, text: null, tone: ETone.ok), txId: id);
+      }
+      if (mounted) setState(() => _phase = SelfSendPhase.done);
     } on Object catch (e) {
-      if (mounted) showEToast(context, context.l10n.deskOutToastNotPosted, text: deskErrorText(e, context.l10n), tone: ETone.risk);
+      final silent = e is DeskError && e.nodeUnreachable;
+      String title(AppLocalizations l) => silent ? l.txStatusNodeSilent : l.deskOutToastNotPosted;
+      if (!outcome.pageTells(mounted)) {
+        outcome.tell((l) => (title: title(l), text: deskErrorText(e, l), tone: ETone.risk), txId: id);
+      } else if (mounted) {
+        setState(() => _silent = silent);
+        showEToast(context, title(context.l10n), text: deskErrorText(e, context.l10n), tone: ETone.risk);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -293,6 +376,7 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
             Row(children: [const ESpinner(), SizedBox(width: Sp.x3), Text(l.deskOutFeeWorking, style: ts.bodyDim)])
           else if (!_notEnough && !_nothing)
             ENotice(title: l.deskOutNoEstimate, text: _estErrorText, tone: ETone.risk),
+          if (_errorText case final changed?) ...[SizedBox(height: Sp.x3), ENotice(tone: ETone.warn, title: changed)],
           if (_tooSmall) ...[
             SizedBox(height: Sp.x2),
             Semantics(
@@ -338,13 +422,8 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
         ];
         actions = [EButton(label: l.commonDone, onPressed: () => Navigator.of(context).pop())];
       case SelfSendPhase.notPosted:
-        body = [
-          ENotice(
-            tone: ETone.risk,
-            title: l.deskOutNotPostedTitle,
-            text: _split ? l.deskOutNotPostedSplit : l.deskOutNotPostedCons,
-          ),
-        ];
+        final (:title, :text) = _notPosted(l, silent: _silent);
+        body = [ENotice(tone: ETone.risk, title: title, text: text)];
         actions = [
           EButton(label: _split ? l.deskOutCancelSplit : l.deskOutCancelCons, kind: EBtnKind.danger, onPressed: _busy ? null : _cancelIt),
           EButton.primary(label: l.deskOutPostAgain, icon: EIcons.refresh, busy: _busy, onPressed: _busy ? null : _repost),
@@ -356,37 +435,40 @@ class _SelfSendDialogState extends ConsumerState<_SelfSendDialog> {
           EButton.primary(
             label: l.deskOutTryAgain,
             onPressed: () {
-              setState(() => _phase = SelfSendPhase.choose);
+              setState(() {
+                _phase = SelfSendPhase.choose;
+                _errorText = null;
+              });
               _estimate();
             },
           ),
+        ];
+      case SelfSendPhase.unclear:
+        body = [ENotice(tone: ETone.risk, title: _errorText ?? l.deskSendNotConfirmed)];
+        actions = [
+          EButton(label: l.commonClose, onPressed: () => Navigator.of(context).pop()),
+          EButton.primary(label: l.deskFinViewActivity, onPressed: _viewActivity),
         ];
     }
 
     final busy = _phase == SelfSendPhase.posting || _busy;
     return PopScope(
       canPop: !busy,
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.enter): () {
-            if (_canGo) _go();
+      child: Focus(
+        autofocus: true,
+        onKeyEvent: _onKey,
+        child: EDialog(
+          title: _split ? l.deskOutSplitDialogTitle : l.deskOutConsDialogTitle,
+          icon: _split ? EIcons.split : EIcons.merge,
+          description: switch (_phase) {
+            SelfSendPhase.posting => l.deskOutPostingDesc,
+            SelfSendPhase.done => l.deskOutDoneDesc,
+            _ => _split ? l.deskOutSplitDesc : l.deskOutConsDesc,
           },
-        },
-        child: Focus(
-          autofocus: true,
-          child: EDialog(
-            title: _split ? l.deskOutSplitDialogTitle : l.deskOutConsDialogTitle,
-            icon: _split ? EIcons.split : EIcons.merge,
-            description: switch (_phase) {
-              SelfSendPhase.posting => l.deskOutPostingDesc,
-              SelfSendPhase.done => l.deskOutDoneDesc,
-              _ => _split ? l.deskOutSplitDesc : l.deskOutConsDesc,
-            },
-            dismissible: !busy,
-            size: DialogWidth.standard,
-            body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: body),
-            actions: actions,
-          ),
+          dismissible: !busy,
+          size: DialogWidth.standard,
+          body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: body),
+          actions: actions,
         ),
       ),
     );

@@ -8,8 +8,8 @@
 /// seen before (by id: the same notice comes once per server) → a body valid for its type → its
 /// handler in [_handlers], as it arrives. Each handler is keyed by slate, device or version and
 /// applies the same however often and in whatever order its notices come: a `send` that comes
-/// after the `status` ending it is ended at once ([_lateStatus]), `servers` keeps the highest
-/// version, a `pair2*` answers the step it names. Anything else is dropped and logged without
+/// after the `status` ending it is ended at once ([_lateStatus]), one whose coins the scan has
+/// not found yet waits for them ([_lateSends]), `servers` keeps the highest version, a `pair2*` answers the step it names. Anything else is dropped and logged without
 /// amounts or addresses. A notice of another wire version marks its device: the user is told
 /// to update it ([LinkedDevice.otherVersion]).
 ///
@@ -171,6 +171,13 @@ const int _seenIdsKept = 200;
 
 /// The `status` notices remembered, until this app closes, for payments not known here yet.
 const int _lateStatusKept = 64;
+
+/// The `send` notices remembered, until this app closes, for coins not known here yet.
+const int _lateSendsKept = 64;
+
+/// This wallet's coins as a `send` notice is checked against: the value of each one listed, and
+/// those the chain shows spent.
+typedef _OwnCoins = ({Map<String, BigInt> value, Set<String> spent});
 
 /// Why a link did not complete.
 enum LinkFailure {
@@ -523,6 +530,7 @@ class DeviceService {
       if (reach) await _handOver();
       // While paused the others hear nothing; once it is off they hear where each payment is.
       if (!book.paused) await _announce();
+      await _retryLateSends();
       await _sweep();
       if (reach) await _askWhose();
       await _dropAnswersTakenThere();
@@ -750,42 +758,73 @@ class DeviceService {
   }
 
   // A linked device is the same wallet's, but what its notices hold is bounded: no more than
-  // [maxOpenHoldsPerDevice] payments at once, never coins the user released from it by hand, and
-  // never a payment larger than the coins it names.
-  Future<void> _onSend(LinkedDevice from, Notice n) async {
-    final slateId = n.body['slateId'] as String;
-    if (book.holds.any((h) => h.deviceId == from.deviceId && h.slateId == slateId)) return;
-    // Coins of this wallet: held or free here, or spent already. A notice can come after the
-    // chain check saw its coins go (late, or the answer to a `whose`): the payment is still the
-    // device's, and its row takes the chain's spend.
-    final value = {
+  // [maxOpenHoldsPerDevice] payments at once on the same coins, never coins the user released from
+  // it by hand, and never a payment larger than the coins it names.
+  Future<void> _onSend(LinkedDevice from, Notice n) async => _takeSend(from, n, await _ownCoins(), at: _clock());
+
+  // Coins of this wallet: held or free here, or spent already. A notice can come after the
+  // chain check saw its coins go (late, or the answer to a `whose`): the payment is still the
+  // device's, and its row takes the chain's spend.
+  Future<_OwnCoins> _ownCoins() async => (
+    value: {
       for (final o in await host.outputs())
         if (o.status == WalletOutputStatus.unspent || o.status == WalletOutputStatus.locked || o.status == WalletOutputStatus.spent)
           o.commitment: o.value,
-    };
+    },
+    spent: (await _spent()).all,
+  );
+
+  /// The `send` notices read before the scan that finds their coins: device id and slate id →
+  /// the notice and when it was read. Its device says it once, so each is tried again on every
+  /// run until its coins are here, its payment ended or [holdMaxAge] passed. In memory only:
+  /// should the app close first, the chain shows those coins spent.
+  final _lateSends = <(String, String), ({Notice notice, DateTime at})>{};
+
+  void _keepSend(LinkedDevice from, Notice n, DateTime at) {
+    _lateSends[(from.deviceId, n.body['slateId'] as String)] = (notice: n, at: at);
+    while (_lateSends.length > _lateSendsKept) {
+      _lateSends.remove(_lateSends.keys.first);
+    }
+  }
+
+  Future<void> _retryLateSends() async {
+    if (_lateSends.isEmpty) return;
+    final coins = await _ownCoins();
+    for (final MapEntry(:key, :value) in [..._lateSends.entries]) {
+      _lateSends.remove(key);
+      final from = book.device(key.$1);
+      if (from == null || !_clock().isBefore(value.at.add(holdMaxAge))) continue;
+      await _takeSend(from, value.notice, coins, at: value.at);
+    }
+  }
+
+  /// Holds the coins of [n], read [at]; keeps it for a later run when they are not all here.
+  Future<void> _takeSend(LinkedDevice from, Notice n, _OwnCoins coins, {required DateTime at}) async {
+    final slateId = n.body['slateId'] as String;
+    if (book.holds.any((h) => h.deviceId == from.deviceId && h.slateId == slateId)) return;
+    final value = coins.value;
     final hold = holdFromSend(
       deviceId: from.deviceId,
       deviceName: from.name,
       body: n.body,
-      own: {...value.keys, ...await _spent()},
-      now: _clock(),
+      own: {...value.keys, ...coins.spent},
+      now: at,
     );
     if (hold == null) {
-      _drop('send notice for coins this wallet does not hold');
+      _keepSend(from, n, at);
       return;
     }
     final mine = [for (final h in book.holds) if (h.deviceId == from.deviceId) h];
-    if (mine.where((h) => h.state.holds).length >= maxOpenHoldsPerDevice) {
-      _drop('send notice past the open holds a device may have');
-      return;
-    }
-    final released = {for (final h in mine) if (h.state == HoldState.byHand) ...h.commitments};
-    if (hold.commitments.any(released.contains)) {
-      _drop('send notice for coins released by hand');
+    if (!mayHold(hold.commitments, mine)) {
+      _drop('send notice for coins released by hand, or past the open holds a device may have');
       return;
     }
     final inputs = hold.commitments.fold(BigInt.zero, (sum, c) => sum + (value[c] ?? BigInt.zero));
     if (hold.amount + (hold.fee ?? BigInt.zero) > inputs) {
+      if ((n.body['inputs'] as List).any((c) => !hold.commitments.contains(c))) {
+        _keepSend(from, n, at);
+        return;
+      }
       _drop('send notice for more than its coins hold');
       return;
     }
@@ -814,9 +853,16 @@ class DeviceService {
     final heard = book.heard[slateId];
     final endsHeard = heard != null && heard.deviceId == from.deviceId && _receiveEnds.contains(n.body['state']);
     if (endsHeard && !heard.ended) _book = book.copyWith(heard: {...book.heard, slateId: heard.copyWith(ended: true)});
+    final height = n.body['height'] as int?;
+    // Read before the book: the user may release a hold or remove a device meanwhile.
+    final spent = await _spent();
+    // A first notice may say posted without a height: the post is counted from now.
+    final tip = height == null && n.body['state'] == 'posted' ? await host.tipHeight() : null;
     // Only the device that held the coins releases them.
     final i = book.holds.indexWhere((h) => h.deviceId == from.deviceId && h.slateId == slateId);
     if (i < 0) {
+      // Ended before its coins were here: nothing left to hold.
+      if (n.body['state'] != 'finalized' && n.body['state'] != 'posted') _lateSends.remove((from.deviceId, slateId));
       if (!endsHeard) {
         logInfo('devices', 'a status came before its payment; kept for it');
         final key = (from.deviceId, slateId);
@@ -827,16 +873,15 @@ class DeviceService {
       }
       return;
     }
-    final height = n.body['height'] as int?;
     final next = applyStatus(
       book.holds[i],
       n.body['state'] as String,
       height: height,
       kernel: n.body['kernel'] as String?,
       why: n.body['why'] as String?,
-      // A first notice may say posted without a height: the post is counted from now.
-      tip: height == null && n.body['state'] == 'posted' ? await host.tipHeight() : null,
-      spent: spentFor(book.holds[i], book.holds, await _spent()),
+      tip: tip,
+      again: mayHold(book.holds[i].commitments, book.holds.where((h) => h.deviceId == from.deviceId)),
+      spent: spentFor(book.holds[i], book.holds, spent.all, own: spent.own),
       now: _clock(),
     );
     _book = book.copyWith(holds: [...book.holds]..[i] = next);
@@ -1303,8 +1348,11 @@ class DeviceService {
       });
     }
     if (r.finalizedAtUnix != null || r.status == TxStatus.awaitingConfirmation) {
-      return r.repostable ? (AnnouncedState.finalized, 'finalized') : (AnnouncedState.posted, 'posted');
+      // One whose post was never recorded was told as posted long ago: not taken back unchecked.
+      return r.notOnNetwork && !nodeUnchecked(r.nodePost) ? (AnnouncedState.finalized, 'finalized') : (AnnouncedState.posted, 'posted');
     }
+    // A paid invoice: signed, and its payee posts it.
+    if (r.needsSpendBack) return (AnnouncedState.finalized, 'finalized');
     return (AnnouncedState.sent, 'sent');
   }
 
@@ -1354,16 +1402,18 @@ class DeviceService {
   // The chain and the clock.
 
   /// Commitments the chain shows spent: this wallet's spent outputs and the inputs of the
-  /// chain check's rows.
-  Future<Set<String>> _spent() async {
-    final spent = <String>{
+  /// chain check's rows; [own] are those this device's own confirmed payments spent.
+  Future<({Set<String> all, Set<String> own})> _spent() async {
+    final all = <String>{
       for (final o in await host.outputs())
         if (o.status == WalletOutputStatus.spent) o.commitment,
     };
+    final own = <String>{};
     for (final r in await host.transactions()) {
-      if (r.origin == TxOrigin.otherWallet) spent.addAll(r.spentCommits);
+      if (r.origin == TxOrigin.otherWallet) all.addAll(r.spentCommits);
+      if (r.origin == TxOrigin.thisWallet && r.confirmed) own.addAll(r.spentCommits);
     }
-    return spent;
+    return (all: all, own: own);
   }
 
   Future<void> _sweep() async {
@@ -1374,7 +1424,8 @@ class DeviceService {
     final now = _clock();
     final tip = await host.tipHeight();
     final kernels = await _lookUpKernels(tip, now);
-    final next = pruneHolds(sweepHolds(book.holds, spent: await _spent(), tip: tip, now: now, kernels: kernels), now);
+    final spent = await _spent();
+    final next = pruneHolds(sweepHolds(book.holds, spent: spent.all, own: spent.own, tip: tip, now: now, kernels: kernels), now);
     await _put(book.copyWith(holds: next));
   }
 
@@ -1489,7 +1540,8 @@ class DeviceService {
     for (final id in d.pairingIds) {
       await _unpair(id);
     }
-    final holds = keepHolds ? book.holds : unlinkHolds(book.holds, deviceId, spent: await _spent(), now: _clock());
+    final spent = await _spent();
+    final holds = keepHolds ? book.holds : unlinkHolds(book.holds, deviceId, spent: spent.all, own: spent.own, now: _clock());
     _book = book.withoutDevice(deviceId).copyWith(holds: holds, clearProposal: true);
   }
 
@@ -1513,7 +1565,8 @@ class DeviceService {
     final d = book.device(deviceId);
     if (d == null) return;
     if (!_reach) {
-      final holds = unlinkHolds(book.holds, deviceId, spent: await _spent(), now: _clock());
+      final spent = await _spent();
+      final holds = unlinkHolds(book.holds, deviceId, spent: spent.all, own: spent.own, now: _clock());
       _book = book.withoutDevice(deviceId).copyWith(removing: [...book.removing, d], holds: holds, clearProposal: true);
     } else {
       await _send(deviceId, NoticeType.unlink, const {});

@@ -1,0 +1,11 @@
+{
+  "deskSetRowExportDataInfo": "只有使用此助记词的钱包能打开该文件。",
+  "deskSetRowDeleteWalletHint": "从这台电脑删除它的密钥和数据库。",
+  "deskSetRowRecheckDropHint": "同时取消未确认的付款。正在途中的付款可能因此失败。",
+  "deskSetRowPhraseGoHint": "恢复此钱包的 24 个单词。",
+  "deskSetRowRememberedHint": "启动时无需密码即可打开。发送时仍需输入。",
+  "deskSetRowStrategyInfo": "花掉的输出越多，手续费越高。",
+  "deskSetRowSplitChangeInfo": "仅当付款后可花费的输出少于 3 个且找零至少 1 EPIC 时。每多一个输出需 0.004 EPIC。",
+  "deskSetRowExportDataHint": "历史、联系人、账单和设置，存于一个加密文件。",
+  "deskSetRowImportDataHint": "从导出文件恢复历史、联系人、账单和设置。"
+}

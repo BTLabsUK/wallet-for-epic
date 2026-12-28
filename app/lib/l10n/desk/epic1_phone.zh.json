@@ -4,7 +4,6 @@
   "deskE1PhAmount": "金额",
   "deskE1PhMessage": "留言（可选）",
   "deskE1PhMakeLink": "生成链接",
-  "deskE1PhLinkAsks": "请求 {amount}",
   "deskE1PhAnyAmount": "任意金额",
   "deskE1PhSettings": "设置",
   "deskE1PhPayInPerson": "当面付款",
@@ -12,9 +11,5 @@
   "deskE1PhTo": "接收方",
   "deskE1PhNote": "留言",
   "deskE1PhSend": "发送",
-  "deskE1PhWaiting": "等待接收方",
-  "deskE1PhCancelUnlock": "取消并解锁",
-  "deskE1PhCancelled": "付款已取消。这些币已释放。",
-  "deskE1PhSent": "已发送",
   "deskE1PhDone": "完成"
 }

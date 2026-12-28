@@ -1,0 +1,18 @@
+{
+  "deskInvNoticePaid": "{payer} bezahlt {amount} EPIC.",
+  "deskInvNoticeDeclined": "{payer} hat die Rechnung abgelehnt.",
+  "deskInvNoticeIssuedExpired": "Eine ausgestellte Rechnung ist unbezahlt abgelaufen.",
+  "deskInvNoticeWithdrawn": "{service} hat eine Rechnung zurückgezogen, bevor Sie sie beantwortet haben.",
+  "deskInvNoticeExpired": "Eine Rechnung ist abgelaufen, bevor Sie sie beantwortet haben.",
+  "deskInvNoticeUnknownPayment": "Eine Zahlung für eine Rechnung von einem anderen Gerät ist eingetroffen. Öffnen Sie diese Wallet dort innerhalb eines Tages, um sie abzuschließen.",
+  "deskInvNoticeUnknownAnswer": "Eine Antwort auf eine Zahlung von einem anderen Gerät ist eingetroffen. Öffnen Sie diese Wallet dort innerhalb eines Tages, um sie abzuschließen.",
+  "deskInvNoticeUnknownRefused": "Es warten zu viele Antworten auf ein anderes Gerät, deshalb wurde eine neue nicht aufbewahrt. Öffnen Sie diese Wallet dort, um sie abzuschließen. Die neue muss erneut gesendet werden.",
+  "deskInvNoticeReceiveSuperseded": "Eine Zahlung ist hier nicht angekommen. Der Absender hat die Coins in einer anderen Transaktion verwendet.",
+  "deskInvNoticeSendDeclined": "Die Coins sind wieder im Guthaben. Der Empfänger hat die Zahlung abgelehnt.",
+  "deskInvNoticeSendDeclinedTitle": "Zahlung vom Empfänger abgelehnt",
+  "deskInvNoticeSendDeclinedNote": "Notiz des Empfängers: „{note}“. Die Coins sind wieder im Guthaben.",
+  "deskInvNoticePaymentRefused": "Eine eingehende Zahlung wurde abgewiesen: Zu viele Zahlungen warten auf den Abschluss durch die Absender. Sie kann später erneut gesendet werden.",
+  "deskInvNoticePaymentRefusedSender": "Eine eingehende Zahlung wurde abgewiesen: Zu viele Zahlungen desselben Absenders warten. Sie kann später erneut gesendet werden.",
+  "deskInvNoticePaymentRefusedFrom": "Eine Zahlung von {who} wurde abgewiesen: Zu viele Zahlungen warten auf den Abschluss durch die Absender. Sie kann später erneut gesendet werden.",
+  "deskInvNoticePaymentRefusedSenderFrom": "Eine Zahlung von {who} wurde abgewiesen: Zu viele Zahlungen dieses Absenders warten. Sie kann später erneut gesendet werden."
+}

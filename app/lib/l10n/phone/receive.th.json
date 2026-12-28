@@ -28,7 +28,6 @@
   "phoneRecvLinkQrLabel": "ที่อยู่ของกระเป๋าเงินนี้พร้อมจำนวน เป็นโค้ด QR",
   "phoneRecvAskFor": "ขอ {amount}",
   "phoneRecvCodeLead": "แสดงโค้ดนี้หรือแชร์ ใครเปิดจะถูกขอ {amount}",
-  "phoneRecvWaitingPaid": "รอการชำระเงิน",
   "phoneRecvViewPayment": "ดูการชำระเงิน",
   "phoneRecvArrivalFrom": "จาก {name}",
   "phoneRecvOtherCodeLine": "แสดงโค้ด QR ของที่อยู่นี้"

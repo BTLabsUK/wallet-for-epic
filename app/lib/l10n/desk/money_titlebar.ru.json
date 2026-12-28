@@ -1,0 +1,6 @@
+{
+  "deskBarSendRunningTitle": "Идёт отправка платежа",
+  "deskBarCancelRunningTitle": "Идёт отмена платежа",
+  "deskBarStaysOpen": "Платёж не завершён. Приложение остаётся открытым.",
+  "deskBarSendRunningBody": "Приложение можно закрыть, когда операция завершится."
+}

@@ -24,6 +24,7 @@ import 'package:epic_wallet/src/secret_store.dart';
 import 'package:epic_wallet/src/send_preflight.dart';
 import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/payment_prefs.dart';
+import 'package:epic_wallet/src/phone_tor.dart';
 import 'package:epic_wallet/src/pairing_providers.dart' show pairingNameProvider, pairingSupportedProvider;
 import 'package:epic_wallet/src/ui/kit/kit_button.dart' show KitButton, KitButtonKind;
 import 'package:epic_wallet/src/ui/kit/kit_icons.dart' show KitIcons;
@@ -34,6 +35,8 @@ import 'package:epic_wallet/src/ui/history_screen.dart';
 import 'package:epic_wallet/src/ui/phone_tx_row.dart';
 import 'package:epic_wallet/src/ui/theme/advanced.dart';
 import 'package:epic_wallet/src/ui/backup_screen.dart' show BackupScreen;
+import 'package:epic_wallet/src/ui/pay_arrival.dart' show isArriving;
+import 'package:epic_wallet/src/ui/receive_arriving.dart' show ReceiveArrivalSheet;
 import 'package:epic_wallet/src/ui/receive_screen.dart';
 import 'package:epic_wallet/src/ui/home_screen.dart';
 import 'package:epic_wallet/src/ui/home_value_line.dart' show HomeValueLine;
@@ -121,13 +124,13 @@ class _Config extends WalletConfigNotifier {
   WalletConfig? build() => config;
 }
 
-WalletSummary _summary({BigInt? spendable}) => WalletSummary(
+WalletSummary _summary({BigInt? spendable, BigInt? waiting}) => WalletSummary(
   lastConfirmedHeight: _tip,
   minimumConfirmations: BigInt.from(3),
   total: (spendable ?? epic(12.5)) + epic(2),
   spendable: spendable ?? epic(12.5),
   awaitingConfirmation: BigInt.zero,
-  awaitingFinalization: BigInt.zero,
+  awaitingFinalization: waiting ?? BigInt.zero,
   immature: BigInt.zero,
   locked: epic(2),
   validatedWithNode: true,
@@ -448,6 +451,15 @@ class _Harness {
   }
 }
 
+/// Tor that is up for sends.
+class _TorUp extends PhoneTor {
+  @override
+  PhoneTorState build() => const PhoneTorState(phase: PhoneTorPhase.ready);
+
+  @override
+  Future<T> whileSending<T>(Future<T> Function() send) => send();
+}
+
 /// The announcements service with a fixed list of live messages; records what the screen does.
 class _FakeAnnouncements extends AnnouncementsNotifier {
   _FakeAnnouncements(this.messages);
@@ -647,13 +659,13 @@ void main() {
       );
       expect(
         label(fakeTx(kind: TxKind.sent, status: TxStatus.awaitingConfirmation)),
-        'Confirming 0/3',
+        'Waiting for a block',
       );
       expect(
         label(
           fakeTx(status: TxStatus.confirmed, blockHeight: _tip - BigInt.one),
         ),
-        'Confirming 2/3',
+        _l.payConfirmingOf(2, 3),
       );
       expect(
         label(
@@ -758,7 +770,7 @@ void main() {
       expect(matchesFilter(tx, HistoryFilter.sent), isTrue);
       expect(
         txExplanation(englishStrings, tx, _tip),
-        contains('Nothing is locked'),
+        _l.txDetailsFromBackup,
       );
     });
 
@@ -770,8 +782,7 @@ void main() {
       );
       expect(
         ttlLine(englishStrings, tx, _tip),
-        'If it is not accepted within about 2 hours, it cancels and the coins '
-        'return to the balance.',
+        'Cancels in about 2 hours if not accepted.',
       );
       expect(
         ttlLine(englishStrings, tx, _tip + BigInt.from(200)),
@@ -785,6 +796,19 @@ void main() {
         ),
         isNull,
       );
+    });
+
+    test('the expiry line of an incoming payment promises no coins back: they are the payer\'s', () {
+      for (final request in [false, true]) {
+        final tx = fakeTx(
+          kind: TxKind.received,
+          status: request ? TxStatus.awaitingConfirmation : TxStatus.awaitingRecipient,
+          ttlCutoffHeight: _tip + BigInt.from(120),
+        );
+        expect(ttlLine(englishStrings, tx, _tip), isNull);
+        expect(ttlLine(englishStrings, tx, null), isNull);
+        expect(ttlLine(englishStrings, tx, _tip + BigInt.from(200)), startsWith('Expired'));
+      }
     });
 
     test('explorer links: the kernel, else the block, once in a block; none before or without an explorer', () {
@@ -845,6 +869,25 @@ void main() {
       expect(find('  '), hasLength(4));
     });
 
+    test('a finished recovery is one row: the payment it recovered', () {
+      List<String> keys(RecoveryState state) => [
+        for (final item in historyItems(
+          englishStrings,
+          [
+            fakeTx(key: 'paid', id: 1, kind: TxKind.sent, status: TxStatus.cancelled, recovery: TxRecovery(state: state, confirmations: 3, needed: 3, sentTxId: 2, receivedTxId: 3)),
+            fakeTx(key: 'out', id: 2, kind: TxKind.sent, transport: 'self'),
+            fakeTx(key: 'in', id: 3, transport: 'self'),
+          ],
+          filter: HistoryFilter.all,
+          query: '',
+          now: _now,
+        ))
+          if (item is HistoryRow) item.tx.key,
+      ];
+      expect(keys(RecoveryState.done), ['paid']);
+      expect(keys(RecoveryState.confirming), hasLength(3));
+    });
+
     testWidgets('groups by day, searches, and filters', (tester) async {
       final h = _Harness();
       await h.pump(tester, const HistoryScreen());
@@ -884,6 +927,64 @@ void main() {
       await _tap(tester, find.text('Received'));
       expect(find.textContaining('+5.0'), findsOneWidget);
       expect(find.text('+7.25'), findsOneWidget);
+    });
+
+    testWidgets('Show cancelled: on at first, off leaves them out of All, and it is remembered', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, const HistoryScreen());
+      expect(find.text('\u22121.0'), findsOneWidget);
+
+      await _tap(tester, find.byKey(historyMenuKey));
+      expect(tester.getSemantics(find.text(_l.historyShowCancelled)), isSemantics(isChecked: true));
+      await _tap(tester, find.byKey(historyShowCancelledKey));
+      expect(find.text('\u22121.0'), findsNothing);
+      expect(find.text('\u22122.0'), findsOneWidget);
+      expect(find.text('+7.25'), findsOneWidget);
+      expect(h.store.values['app.show_cancelled'], 'false');
+
+      // A search that only a hidden payment matches says so.
+      await tester.enterText(find.widgetWithText(TextField, _l.phoneActSearchHint), 'dropped');
+      await tester.pump(searchDebounce);
+      await tester.pumpAndSettle();
+      expect(find.text(_l.historyCancelledHidden), findsOneWidget);
+      // Both ways out: show them, or drop the search.
+      expect(find.text(_l.historyShowCancelled), findsOneWidget);
+      await _tap(tester, find.text(_l.historyClearSearch));
+      expect(find.text(_l.historyCancelledHidden), findsNothing);
+      expect(find.text('\u22122.0'), findsOneWidget);
+      expect(find.text('\u22121.0'), findsNothing);
+
+      // The next start, on the same store.
+      await tester.pumpWidget(const SizedBox());
+      await h.pump(tester, const HistoryScreen());
+      expect(find.text('\u22122.0'), findsOneWidget);
+      expect(find.text('\u22121.0'), findsNothing);
+      await _tap(tester, find.byKey(historyMenuKey));
+      await _tap(tester, find.byKey(historyShowCancelledKey));
+      expect(find.text('\u22121.0'), findsOneWidget);
+    });
+
+    testWidgets('only cancelled payments, hidden: not an empty wallet, and one tap shows them', (tester) async {
+      final h = _Harness(transactions: [_transactions()[2]]);
+      h.store.values['app.show_cancelled'] = 'false';
+      await h.pump(tester, const HistoryScreen());
+      expect(find.text(_l.phoneActEmptyTitle), findsNothing);
+      expect(find.text(_l.historyCancelledHidden), findsOneWidget);
+      // No search to clear.
+      expect(find.text(_l.historyClearSearch), findsNothing);
+      await _tap(tester, find.text(_l.historyShowCancelled));
+      expect(find.text('\u22121.0'), findsOneWidget);
+      expect(find.text(_l.historyCancelledHidden), findsNothing);
+    });
+
+    testWidgets('as a pushed page Activity has the menu with Show cancelled too', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await _tap(tester, find.textContaining('View all'));
+      final page = find.byType(HistoryScreen);
+      expect(page, findsOneWidget);
+      await _tap(tester, find.descendant(of: page, matching: find.byKey(historyMenuKey)));
+      expect(find.byKey(historyShowCancelledKey), findsOneWidget);
     });
 
     testWidgets('empty states in plain words', (tester) async {
@@ -1210,7 +1311,7 @@ void main() {
         await h.pump(tester);
         await _tap(tester, find.byKey(ValueKey('tx-s:$slate')));
         // The page's steps carry the count; a finished payment folds them into one line.
-        expect(find.text(_l.payConfirming(1, 3)), findsOneWidget);
+        expect(find.text(_l.payConfirmingOf(1, 3)), findsOneWidget);
 
         // The core confirms it and the chain grows two blocks, all while the details are open.
         h.session
@@ -1231,7 +1332,7 @@ void main() {
           );
         await tester.pump(autoRefreshInterval);
         await tester.pumpAndSettle();
-        expect(find.text(_l.payConfirming(1, 3)), findsNothing);
+        expect(find.text(_l.payConfirmingOf(1, 3)), findsNothing);
         expect(find.text('Completed'), findsOneWidget);
         await tester.pump(boostMaxWindow); // the payment's boost ends, so no timer outlives the test
       });
@@ -1272,9 +1373,9 @@ void main() {
         of: find.byType(PhoneTxRow),
         matching: find.textContaining(text),
       );
-      expect(row('Confirming 1 of 3'), findsOneWidget);
+      expect(row(_l.payConfirmingOf(1, 3)), findsOneWidget);
 
-      for (final (blocks, word) in [(1, 'Confirming 2 of 3'), (2, null)]) {
+      for (final (blocks, word) in [(1, _l.payConfirmingOf(2, 3)), (2, null)]) {
         final height = _tip + BigInt.from(blocks);
         h.service.nodeTipValue = NodeTip(height: height, nodeVersion: '3.6.0');
         h.session.summaryValue = at(height);
@@ -1334,7 +1435,7 @@ void main() {
         of: find.byType(PhoneTxRow),
         matching: find.textContaining(text),
       );
-      expect(row(_l.payConfirming(1, 6)), findsOneWidget);
+      expect(row(_l.payConfirmingOf(1, 6)), findsOneWidget);
       expect(row('of 10'), findsNothing);
 
       // Four more blocks: 5 of 6, still confirming.
@@ -1343,7 +1444,7 @@ void main() {
       session.summaryValue = at(later, defaultMinimumConfirmations);
       await tester.pump(tipCheckInterval);
       await tester.pumpAndSettle();
-      expect(row(_l.payConfirming(5, 6)), findsOneWidget);
+      expect(row(_l.payConfirmingOf(5, 6)), findsOneWidget);
 
       // The user stores 4 in Settings › Advanced › Confirmations: the next balance carries it
       // and the payment is done.
@@ -1391,7 +1492,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.session.refreshCalls, refreshes + 1, reason: 'one refresh, at the boosted pace');
       expect(
-        find.descendant(of: find.byType(PhoneTxRow), matching: find.textContaining('Confirming 1 of 3')),
+        find.descendant(of: find.byType(PhoneTxRow), matching: find.textContaining(_l.payConfirmingOf(1, 3))),
         findsOneWidget,
       );
       await tester.pump(boostMaxWindow); // the payment's boost ends, so no timer outlives the test
@@ -1634,8 +1735,8 @@ void main() {
     });
 
     // An invoice paid by QR code or file names no one: the page names the unknown requester,
-    // never an empty name, and its waiting step is the requester's post, not an answer.
-    testWidgets('an invoice paid with no name: the unknown requester, waiting for the post', (tester) async {
+    // never an empty name, and its step is the requester's word that it posted, not a wait.
+    testWidgets('an invoice paid with no name: the unknown requester, who says it is posted', (tester) async {
       TxEntry paid(TxStatus status) => fakeTx(
         id: 8,
         slateId: 'qr-req',
@@ -1651,7 +1752,7 @@ void main() {
       );
       final posted = PaidInvoice(slateId: 'qr-req', senderAddress: '', amount: epic(3), status: InvoiceStatus.posted);
 
-      // Not on the network yet: the answer stays offered, the step waits for the post.
+      // Not on the network yet: the answer stays offered, the step says what the requester reported.
       final waiting = _Harness(transactions: [paid(TxStatus.awaitingRecipient)]);
       waiting.session.paidInvoicesValue['qr-req'] = posted;
       await waiting.pump(tester, const TxDetailsScreen(txKey: 's:qr-req'));
@@ -1660,7 +1761,8 @@ void main() {
       expect(find.text(_l.invoiceDetailsPosted(_l.invoiceUnknownRequester)), findsOneWidget);
       expect(find.text(_l.qrStatusPaidShowing), findsNothing);
       expect(find.text(_l.reqAnswerWaitingHelp), findsOneWidget);
-      expect(find.text(_l.phoneProgWaitingPost), findsOneWidget);
+      expect(find.text(_l.txStatusRequesterPosted), findsWidgets);
+      expect(find.text(_l.phoneProgWaitingPost), findsNothing);
       expect(find.text(_l.phoneProgWaitingAnswer), findsNothing);
       expect(find.textContaining(_l.phoneProgAnswersFile), findsNothing);
 
@@ -1833,7 +1935,7 @@ void main() {
       // The network step shows once the payment is on the network.
       expect(find.text(_l.phoneProgNetwork), findsNothing);
       // The line says the time left; the block it cancels at is in More details.
-      expect(find.textContaining('it cancels and the coins return to the balance'), findsOneWidget);
+      expect(find.textContaining('if not accepted.'), findsOneWidget);
       expect(find.textContaining('2,500,120'), findsNothing);
       await _openMore(tester);
       expect(find.text(_l.phoneTxCancelsAtBlock), findsOneWidget);
@@ -1856,14 +1958,8 @@ void main() {
       tester,
     ) async {
       final h = _Harness(transactions: _undeliveredSend());
-      // The retry at start fails (the relay is still down), so the row stays undelivered.
-      h.session.resendEpicboxError = const WalletError(
-        kind: WalletErrorKind.transportFailed,
-        message: 'relay down',
-      );
       await h.pump(tester, const TxDetailsScreen(txKey: 's:send-bob'));
-      expect(h.session.resentEpicboxKeys, isEmpty);
-      h.session.resendEpicboxError = null;
+      expect(h.session.resentEpicboxKeys, isEmpty, reason: 'opening the wallet sends nothing');
       expect(find.text(_l.txStatusNotDelivered), findsOneWidget);
       await _tap(tester, find.widgetWithText(KitButton, _l.txDetailsSendAgain));
       expect(h.session.resentEpicboxKeys, ['s:send-bob']);
@@ -1871,7 +1967,7 @@ void main() {
       expect(find.text(_l.txDetailsCancelPayment), findsOneWidget);
     });
 
-    testWidgets('the relay that did not answer is named, on the row and in the error', (
+    testWidgets('linux-14: a relay that did not answer is called silent', (
       tester,
     ) async {
       final h = _Harness(transactions: _undeliveredSend());
@@ -1881,7 +1977,7 @@ void main() {
       );
       await h.pump(tester, const TxDetailsScreen(txKey: 's:send-bob'));
       expect(
-        find.textContaining('did not answer, so the recipient has not received this payment'),
+        find.text(_l.txDetailsNotDeliveredBody),
         findsOneWidget,
       );
       await _tap(tester, find.widgetWithText(KitButton, _l.txDetailsSendAgain));
@@ -1895,6 +1991,77 @@ void main() {
       expect(find.widgetWithText(KitButton, _l.txDetailsSendAgain), findsOneWidget);
     });
 
+    for (final posted in [true, false]) {
+      testWidgets('an undelivered HTTP payment is sent again by one press, posted: $posted', (
+        tester,
+      ) async {
+        const url = 'https://pay.example.com';
+        final h = _Harness(
+          transactions: [
+            fakeTx(
+              id: 4,
+              slateId: 'send-http',
+              kind: TxKind.sent,
+              status: TxStatus.awaitingRecipient,
+              createdAtUnix: _at(DateTime(2026, 9, 30, 9)),
+              amountCredited: epic(0.992),
+              amountDebited: epic(3),
+              fee: epic(0.008),
+              counterparty: url,
+              transport: 'http',
+              cancellable: true,
+              undelivered: true,
+            ),
+          ],
+        );
+        h.session.httpPosted = posted;
+        await h.pump(tester, const TxDetailsScreen(txKey: 's:send-http'));
+        expect(h.session.httpSends, isEmpty, reason: 'opening the page sends nothing');
+        final again = find.widgetWithText(KitButton, _l.txDetailsSendAgain);
+        await tester.ensureVisible(again);
+        await tester.pumpAndSettle();
+        await tester.tap(again);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(h.session.httpSends, hasLength(1));
+        expect(h.session.httpSends.single.txId, 4);
+        expect(h.session.httpSends.single.url, url);
+        expect(h.session.resentEpicboxKeys, isEmpty);
+        expect(
+          find.descendant(
+            of: find.byKey(posted ? noticeQuietKey : noticeKey),
+            matching: find.text(posted ? _l.sendDeliveredWaitingBlock : _l.phoneProgNotPosted),
+          ),
+          findsOneWidget,
+        );
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(KitButton, _l.txDetailsSendAgain), findsNothing);
+      });
+    }
+
+    testWidgets('an undelivered payment to a bare .onion address is sent again over Tor', (tester) async {
+      final h = _Harness(
+        transactions: [
+          fakeTx(
+            id: 4,
+            slateId: 'send-tor',
+            kind: TxKind.sent,
+            status: TxStatus.awaitingRecipient,
+            amountDebited: epic(3),
+            counterparty: '${'a' * 55}d.onion',
+            transport: 'tor',
+            cancellable: true,
+            undelivered: true,
+          ),
+        ],
+        extraOverrides: [phoneTorProvider.overrideWith(_TorUp.new)],
+      );
+      await h.pump(tester, const TxDetailsScreen(txKey: 's:send-tor'));
+      await _tap(tester, find.widgetWithText(KitButton, _l.txDetailsSendAgain));
+      expect(h.session.torSends.map((s) => s.txId), [4]);
+      expect(h.session.resentEpicboxKeys, isEmpty, reason: 'no mailbox has this payment');
+    });
+
     testWidgets('a send that is not undelivered has no Send again', (
       tester,
     ) async {
@@ -1904,13 +2071,41 @@ void main() {
       expect(find.text(_l.phoneProgWaitingAnswer), findsWidgets);
     });
 
-    testWidgets('opening the wallet sends an undelivered epicbox send again, once', (
+    testWidgets('opening and reading the wallet again sends nothing by itself', (
       tester,
     ) async {
       final h = _Harness(transactions: _undeliveredSend());
       await h.pump(tester);
       await _reload(tester);
+      expect(h.session.resentEpicboxKeys, isEmpty);
+    });
+
+    testWidgets('a contact payment no server confirmed says so and is sent again by a press', (
+      tester,
+    ) async {
+      final h = _Harness(
+        transactions: [
+          fakeTx(
+            id: 4,
+            slateId: 'send-bob',
+            kind: TxKind.sent,
+            status: TxStatus.awaitingRecipient,
+            amountDebited: epic(3),
+            transport: 'epicbox',
+            delivery: TxDelivery.uncertain,
+            cancellable: true,
+            pairingId: 'bob',
+          ),
+        ],
+      );
+      h.session.sendAgainConfirmed = false;
+      await h.pump(tester, const TxDetailsScreen(txKey: 's:send-bob'));
+      expect(find.text(_l.txDetailsNotDeliveredBody), findsOneWidget);
+      expect(find.text(_l.txDetailsCancelPayment), findsOneWidget);
+      expect(h.session.resentEpicboxKeys, isEmpty);
+      await _tap(tester, find.widgetWithText(KitButton, _l.txDetailsSendAgain));
       expect(h.session.resentEpicboxKeys, ['s:send-bob']);
+      expect(find.text(_l.txDetailsSendAgainDone), findsNothing);
     });
 
     testWidgets('restored funds explain what the chain does not keep', (
@@ -1920,7 +2115,7 @@ void main() {
       await h.pump(tester, const TxDetailsScreen(txKey: 'c:restored'));
       expect(find.text(_l.txRestoredFunds), findsOneWidget);
       expect(
-        find.textContaining('Found on the chain. Sender and fee'),
+        find.textContaining('Found on the chain. Import wallet data'),
         findsOneWidget,
       );
       expect(
@@ -2068,6 +2263,17 @@ void main() {
         paymentNotice(englishStrings, received, tx, hidden: true),
         'A payment is on the way.',
       );
+      // Confirmed already: received, no longer on the way.
+      expect(paymentNotice(englishStrings, received, tx, arrived: true), '1.5\u00a0EPIC received.');
+      expect(
+        paymentNotice(englishStrings, received, tx, contactName: 'Alice', arrived: true),
+        '1.5\u00a0EPIC received from Alice.',
+      );
+      expect(paymentNotice(englishStrings, received, tx, hidden: true, arrived: true), 'Payment received.');
+      expect(
+        paymentNotice(englishStrings, received, tx, contactName: 'Alice', hidden: true, arrived: true),
+        'Payment received from Alice.',
+      );
       expect(
         paymentNotice(englishStrings, finalized, tx),
         'Payment to esBobA…567890@box.epic.invalid finished. Confirming.',
@@ -2080,6 +2286,28 @@ void main() {
         paymentNotice(englishStrings, finalized, null),
         'Payment finished. Confirming.',
       );
+      // LEPIC tells the app a payment is finished before it asks the node.
+      TxEntry open({bool posting = false, TxNodePost? node}) => fakeTx(
+        id: 7,
+        slateId: 'to-bob',
+        kind: TxKind.sent,
+        status: TxStatus.awaitingConfirmation,
+        amountCredited: BigInt.zero,
+        amountDebited: epic(1),
+        kernelExcess: '08abc',
+        posting: posting,
+        repostable: !posting,
+        nodePost: node,
+      );
+      const silent = (attempts: 1, last: NodePostResult.unreachable, answer: NodePostAnswer.unreachable, reason: null, lastAtUnix: 1790000600, accepted: false);
+      for (final (tx, says, level) in [
+        (open(posting: true), _l.deskFinPosting, NoticeLevel.info),
+        (open(), _l.txStatusNotPosted, NoticeLevel.warning),
+        (open(node: silent), _l.txStatusNodeSilent, NoticeLevel.warning),
+      ]) {
+        expect(paymentNotice(englishStrings, finalized, tx), says);
+        expect(paymentNoticeLevel(ListenerEventKind.finalized, tx: tx), level);
+      }
     });
 
     testWidgets('a received payment opens its details from the notice', (
@@ -2097,7 +2325,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.text('5.0\u00a0EPIC on the way.'),
+        find.text('5.0\u00a0EPIC received.'),
         findsOneWidget,
       );
       expect(find.textContaining('esAlice'), findsNothing);
@@ -2181,7 +2409,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('on the way'), findsOneWidget);
+      expect(find.textContaining('received'), findsOneWidget);
       final afterReceived = h.session.transactionsCalls;
       h.session.listenerEvents.add(
         const ListenerEvent(
@@ -2191,7 +2419,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('on the way'), findsOneWidget);
+      expect(find.textContaining('received'), findsOneWidget);
       expect(find.textContaining('Already accepted'), findsNothing);
       expect(h.session.transactionsCalls, afterReceived);
       expect(afterReceived, greaterThan(loads));
@@ -2217,6 +2445,71 @@ void main() {
       );
     });
 
+    testWidgets("a recovery's own move of coins is no finished payment", (tester) async {
+      TxEntry move(int id, TxKind kind) => fakeTx(
+        id: id,
+        slateId: 'recovery',
+        kind: kind,
+        status: TxStatus.awaitingConfirmation,
+        createdAtUnix: _at(_now),
+        amountDebited: epic(2),
+        amountCredited: epic(2),
+        transport: 'self',
+      );
+      final paid = fakeTx(
+        id: 90,
+        slateId: 'pay-90',
+        kind: TxKind.sent,
+        status: TxStatus.awaitingConfirmation,
+        createdAtUnix: _at(_now),
+        amountDebited: epic(2),
+        counterparty: _bob,
+        transport: 'epicbox',
+      );
+      final h = _Harness(
+        transactions: [
+          move(92, TxKind.received),
+          move(91, TxKind.sent),
+          copyTx(paid, note: null, recovery: const TxRecovery(state: RecoveryState.uncertain, needed: 5, sentTxId: 91, receivedTxId: 92)),
+        ],
+      );
+      await h.pump(tester);
+      for (final kind in [ListenerEventKind.finalized, ListenerEventKind.received]) {
+        h.session.listenerEvents.add(ListenerEvent(kind: kind, slateId: 'recovery', message: 'raw'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(noticeKey), findsNothing);
+      }
+      // The next payment still has its notice.
+      h.session.listenerEvents.add(const ListenerEvent(kind: ListenerEventKind.finalized, slateId: 'pay-90', message: 'raw'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(noticeKey), findsOneWidget);
+    });
+
+    testWidgets("a recovery's own coins open no arrival sheet and read as nobody's payment", (tester) async {
+      TxEntry move(int id, TxKind kind) => fakeTx(
+        id: id,
+        slateId: 'recovery',
+        kind: kind,
+        status: TxStatus.awaitingConfirmation,
+        createdAtUnix: _at(_now),
+        amountDebited: kind == TxKind.sent ? epic(2) : BigInt.zero,
+        amountCredited: kind == TxKind.sent ? BigInt.zero : epic(1.99),
+        transport: 'self',
+      );
+      final h = _Harness();
+      await h.pump(tester);
+      final own = [move(92, TxKind.received), move(91, TxKind.sent)];
+      h.session
+        ..transactionsValue = [...own, ...h.session.transactionsValue]
+        ..summaryValue = _summary(waiting: epic(1.99));
+      h.session.listenerEvents.add(const ListenerEvent(kind: ListenerEventKind.received, slateId: 'recovery', message: 'raw'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReceiveArrivalSheet), findsNothing);
+      expect(find.text(_l.phoneHomeArriving('1.99')), findsNothing);
+      expect(isArriving(own.first), isFalse);
+      expect(txPhase(own.first, _tip), TxPhase.confirming, reason: 'no sender is waited for');
+    });
+
     testWidgets('a lost relay says it retries', (tester) async {
       final h = _Harness();
       await h.pump(tester);
@@ -2231,7 +2524,7 @@ void main() {
           ),
         );
       await tester.pumpAndSettle();
-      await tester.pump(statusSettle);
+      await tester.pump(nodeSettle);
       expect((await _statusWord(tester, epicboxStatusKey)), 'Epicbox, Not connected');
       expect(
         await _statusTip(tester, epicboxStatusKey),
@@ -2258,7 +2551,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byKey(noticeKey), findsOneWidget);
-      expect(find.textContaining('5.0\u00a0EPIC on the way'), findsOneWidget);
+      expect(find.textContaining('5.0\u00a0EPIC received'), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
       // A toast on top of the page: the balance does not move for it.
       expect(tester.getTopLeft(find.byKey(homeFigureKey)), before);
@@ -3097,8 +3390,7 @@ void main() {
       await h.pump(tester, const TxDetailsScreen(txKey: 's:in'));
       await _tap(tester, find.byKey(txDetailsCancelReceiveKey));
       expect(find.text(_l.txDetailsCancelTitle), findsOneWidget);
-      expect(find.textContaining('Nothing has arrived yet'), findsOneWidget);
-      expect(find.textContaining('shows as received'), findsOneWidget);
+      expect(find.text(_l.txDetailsCancelReceiveBody), findsOneWidget);
       await _tap(tester, find.widgetWithText(DangerButton, 'Cancel payment').last);
       expect(h.session.cancelledTxIds, [7]);
     });
@@ -3107,7 +3399,7 @@ void main() {
       final h = _Harness();
       await h.pump(tester, const TxDetailsScreen(txKey: 's:send-bob'));
       await _tap(tester, find.widgetWithText(KitButton, _l.txDetailsCancelPayment).first);
-      expect(find.textContaining('cancelling is free and certain'), findsOneWidget, reason: 'the dialog only: no quiet line under Cancel');
+      expect(find.textContaining('Cancelling is free.'), findsOneWidget, reason: 'the dialog only: no quiet line under Cancel');
       expect(find.textContaining('rescan'), findsNothing);
     });
 
@@ -3317,9 +3609,7 @@ void main() {
           _tip,
           now: _now,
         ),
-        'Waiting for 16 days. The Epicbox server deletes payments after 7 days, so '
-        'this one can no longer complete. Cancel it to free the coins, then '
-        'send again.',
+        'No answer in 16 days, so this payment can no longer complete. Cancel it to free the coins.',
       );
       // Younger, or with an expiry (the TTL line covers it), or by file: the usual words.
       for (final tx in [
@@ -3353,7 +3643,7 @@ void main() {
       );
       expect(
         txExplanation(englishStrings, finished(repostable: false), _tip),
-        startsWith('Posted to the network'),
+        _l.txDetailsPublished,
       );
     });
 
@@ -3595,8 +3885,7 @@ void main() {
           cancelledSend(finalizedAt: _at(_now), cutoff: _tip - BigInt.one),
           _tip,
         ),
-        'It did not reach the network in time and was cancelled. Check the '
-        'recipient did not receive it before sending again.',
+        'It did not reach the network in time. Ask the recipient before sending again.',
       );
       // Released by the user before the limit: it may still have left the device.
       expect(
@@ -3605,12 +3894,12 @@ void main() {
           cancelledSend(finalizedAt: _at(_now), cutoff: _tip + BigInt.one),
           _tip,
         ),
-        startsWith('The network never took it'),
+        _l.txDetailsCancelledReleased,
       );
       // Unanswered and expired: nothing left the device.
       expect(
         txExplanation(englishStrings, cancelledSend(cutoff: _tip), _tip),
-        endsWith('The recipient did not answer in time.'),
+        endsWith('The recipient did not answer in time. The coins are back in the balance.'),
       );
       // Cancelled by the user.
       expect(
@@ -3715,7 +4004,7 @@ void main() {
             cutoff: _tip - BigInt.one,
           ),
         ),
-        startsWith('The network never took it'),
+        _l.txDetailsCancelledReleased,
       );
       // The core says which of the three ways it expired.
       expect(
@@ -3724,30 +4013,30 @@ void main() {
       );
       expect(
         say(cancelled(CancelReason.expiryRefused, finalizedAt: _at(_now))),
-        endsWith('The network did not accept the payment before it expired.'),
+        endsWith('The network did not accept the payment in time. The coins are back in the balance.'),
       );
       expect(
         say(cancelled(CancelReason.expiry, finalizedAt: _at(_now))),
-        endsWith('The recipient did not answer in time.'),
+        endsWith('The recipient did not answer in time. The coins are back in the balance.'),
       );
       expect(
         say(cancelled(CancelReason.expiry)),
-        endsWith('The recipient did not answer in time.'),
+        endsWith('The recipient did not answer in time. The coins are back in the balance.'),
       );
       expect(
         say(cancelled(CancelReason.lateAnswer, cutoff: _tip - BigInt.one)),
-        endsWith('The recipient answered after the time limit.'),
+        endsWith('The answer came too late. The coins are back in the balance.'),
       );
       expect(
         say(cancelled(CancelReason.failed)),
-        'The coins are back in the balance. The payment could not be delivered.',
+        'The payment was not delivered. The coins are back in the balance.',
       );
       // No recorded reason: the old rule.
       expect(
         say(cancelled(null, cutoff: _tip - BigInt.one)),
-        endsWith('The recipient did not answer in time.'),
+        endsWith('The recipient did not answer in time. The coins are back in the balance.'),
       );
-      expect(say(cancelled(null)), endsWith('Nothing was paid.'));
+      expect(say(cancelled(null)), 'The coins are back in the balance. Nothing was paid.');
       // a cancelled send may have reached the recipient, so it never says
       // nothing was sent.
       for (final r in [
@@ -4336,7 +4625,7 @@ void main() {
       await h.pump(tester);
       h.session.listenerEvents.addError(StateError('relay closed'));
       await tester.pumpAndSettle();
-      await tester.pump(statusSettle);
+      await tester.pump(nodeSettle);
       expect((await _statusWord(tester, epicboxStatusKey)), 'Epicbox, Not connected');
     });
 

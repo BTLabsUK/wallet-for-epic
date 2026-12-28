@@ -1,0 +1,5 @@
+{
+  "deskPairDomainVerifiedBody": "{domain} ยืนยันว่านี่คือกระเป๋าเงินของ {name} ไม่ต้องเปรียบเทียบคำ",
+  "deskPairVerifiedByDomain": "ยืนยันผ่าน {domain}",
+  "deskPairDomainRefused": "{domain} ไม่ยืนยันกระเป๋าเงินนี้"
+}

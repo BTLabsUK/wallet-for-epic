@@ -1,0 +1,64 @@
+{
+  "tourPhoneSemantics": "Wallet tour",
+  "@tourPhoneSemantics": {
+    "description": "Names the tour card for screen readers."
+  },
+  "tourPhoneCounter": "{current} of {total}",
+  "@tourPhoneCounter": {
+    "description": "Step counter on the tour card: this step's number of the total.",
+    "placeholders": {
+      "current": {
+        "type": "int",
+        "example": "3"
+      },
+      "total": {
+        "type": "int",
+        "example": "9"
+      }
+    }
+  },
+  "tourPhoneSkip": "Skip tour",
+  "@tourPhoneSkip": {
+    "description": "Button on the tour card: ends the tour."
+  },
+  "tourPhoneBack": "Back",
+  "@tourPhoneBack": {
+    "description": "Button on the tour card: the previous step."
+  },
+  "tourPhoneNext": "Next",
+  "@tourPhoneNext": {
+    "description": "Button on the tour card: the next step."
+  },
+  "tourPhoneWalletTitle": "Wallet",
+  "@tourPhoneWalletTitle": {
+    "description": "Title of the tour card for the Wallet tab (first-unlock tour). Short."
+  },
+  "tourPhoneSendTitle": "Send",
+  "@tourPhoneSendTitle": {
+    "description": "Title of the tour card for the Send tab (first-unlock tour). Short."
+  },
+  "tourPhoneReceiveTitle": "Receive",
+  "@tourPhoneReceiveTitle": {
+    "description": "Title of the tour card for the Receive tab (first-unlock tour). Short."
+  },
+  "tourPhoneActivityTitle": "Activity",
+  "@tourPhoneActivityTitle": {
+    "description": "Title of the tour card for the Activity screen (first-unlock tour). Short."
+  },
+  "tourPhoneInvoicesTitle": "Invoices",
+  "@tourPhoneInvoicesTitle": {
+    "description": "Title of the tour card for the Invoices screen (first-unlock tour). Short."
+  },
+  "tourPhoneAdvancedTitle": "Advanced",
+  "@tourPhoneAdvancedTitle": {
+    "description": "Title of the tour card for Settings › Advanced (first-unlock tour). Short."
+  },
+  "tourPhoneHelpTitle": "Help",
+  "@tourPhoneHelpTitle": {
+    "description": "Title of the tour card for the Help screen (first-unlock tour). Short."
+  },
+  "tourPhoneShowAgain": "Show the tour again",
+  "@tourPhoneShowAgain": {
+    "description": "Row at the bottom of Help: starts the first-unlock tour again."
+  }
+}

@@ -22,6 +22,8 @@ import 'package:epic_wallet/src/scan/scan_checks.dart' show CodeOrigin;
 import 'package:epic_wallet/src/ui/cancel_dialog.dart' show cancelForSureKey, cancelKeepKey;
 import 'package:epic_wallet/src/ui/in_person/checkout_words.dart';
 import 'package:epic_wallet/src/ui/in_person/in_person_entry.dart';
+import 'package:epic_wallet/src/ui/in_person/in_person_logic.dart';
+import 'package:epic_wallet/src/ui/in_person/in_person_online.dart' show inPersonEndText;
 import 'package:epic_wallet/src/ui/in_person/in_person_screens.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart';
 import 'package:epic_wallet/src/ui/scan_route.dart' show openEpic1Text;
@@ -330,6 +332,19 @@ void main() {
       await frames(tester);
     }
 
+    testWidgets('no PIN asked: Approve tapped twice in one frame pays once', (tester) async {
+      await pump(tester);
+      await ProviderScope.containerOf(home(tester)).read(vaultProvider).setPaymentsAskPin(Chain.mainnet, false);
+      openInvoiceLink(home(tester), _link);
+      await frames(tester);
+      tester.widget<InkWell>(find.descendant(of: find.byKey(checkoutApproveKey), matching: find.byType(InkWell))).onTap!
+        ..call()
+        ..call();
+      await frames(tester);
+      expect(fake.calls.where((c) => c == 'inPersonPay'), hasLength(1));
+      await close(tester);
+    });
+
     /// Opens the link, approves it and answers the PIN.
     Future<void> approve(WidgetTester tester) async {
       openInvoiceLink(home(tester), _link);
@@ -340,6 +355,24 @@ void main() {
       await frames(tester);
     }
 
+    testWidgets('Approve that leaves its payment stored says so, and pays no second time', (tester) async {
+      await pump(tester);
+      await ProviderScope.containerOf(home(tester)).read(vaultProvider).setPaymentsAskPin(Chain.mainnet, false);
+      openInvoiceLink(home(tester), _link);
+      await frames(tester);
+      fake.failNext = const WalletError(kind: WalletErrorKind.io, message: 'disk full', txId: 7);
+      await tester.tap(find.byKey(checkoutApproveKey));
+      await frames(tester);
+      expect(find.textContaining('The payment waits in Activity'), findsOneWidget);
+      expect(find.textContaining('disk full'), findsNothing);
+      expect(tester.widget<KitButton>(find.byKey(checkoutApproveKey)).onPressed, isNull);
+      expect(fake.calls.where((c) => c == 'inPersonPay'), hasLength(1));
+      // Paid and waiting: not a request to decline.
+      expect(find.text(_l.deskCoDecline), findsNothing);
+      expect(find.text(_l.commonClose), findsOneWidget);
+      await close(tester);
+    });
+
     testWidgets('a link of a checked domain: the review, Approve, the shop took it, Reference', (tester) async {
       await pump(tester);
       openInvoiceLink(home(tester), _link);
@@ -347,7 +380,7 @@ void main() {
       expect(find.text(_l.deskCoTitle), findsOneWidget);
       expect(find.text(_l.deskCoRequestedBy('shop.example')), findsOneWidget);
       expect(find.text(_l.deskCoDomainChecked), findsOneWidget);
-      expect(find.text(_l.deskCoApproveOnlyAt('shop.example')), findsOneWidget);
+      expect(find.text(_l.deskCoKeyChangedConfirmBody('shop.example')), findsOneWidget);
       // Said once the shop took the answer, not before.
       expect(find.text(_l.deskCoShopCompletes), findsNothing);
       expect(find.text(_l.deskCoExpiresIn(10)), findsOneWidget);
@@ -536,7 +569,7 @@ void main() {
       await frames(tester);
       expect(find.text(_l.deskCoRefusedTitle), findsOneWidget);
       expect(find.text(_l.deskCoRefusedFinalized), findsOneWidget);
-      expect(find.text(_l.deskCoCoinsBackAtExpiry), findsOneWidget);
+      expect(find.text(_l.signedPastLimitRecover), findsOneWidget);
       expect(session.cancelledTxIds, isEmpty);
       final marks = fake.checkoutLog.book.checkouts.values;
       expect(marks.single.refused, isTrue);
@@ -573,7 +606,7 @@ void main() {
       ];
       await pump(tester);
       await approve(tester);
-      expect(find.text(_l.deskIpPostFailed), findsOneWidget);
+      expect(find.text(_l.deskIpAnswerUnsent), findsOneWidget);
       expect(find.text(_l.commonRetry), findsOneWidget);
       expect(find.text(_l.commonClose), findsOneWidget);
       expect(session.cancelledTxIds, isEmpty);
@@ -588,7 +621,7 @@ void main() {
       await tester.tap(find.byKey(cancelKeepKey));
       await frames(tester);
       expect(session.recoveredKeys, isEmpty);
-      expect(find.text(_l.deskIpPostFailed), findsOneWidget);
+      expect(find.text(_l.deskIpAnswerUnsent), findsOneWidget);
       await tester.tap(find.byKey(checkoutCancelPaymentKey));
       await frames(tester);
       await confirmRecover(tester);
@@ -600,6 +633,258 @@ void main() {
       await close(tester);
     });
 
+    /// The shop's reply to the answer got lost. The payment then stands as [now] while the page
+    /// is open, and Retry asks the core, which refuses to post it.
+    Future<void> retryAfterLostReply(WidgetTester tester, TxEntry? now, {WalletErrorKind refusal = WalletErrorKind.cancelled}) async {
+      fake.inPersonRoutes = const [InPersonRoutePost(route: _httpRoute, outcome: InPersonRouteOutcome.failed, reason: 'timeout')];
+      await pump(tester);
+      await approve(tester);
+      expect(find.text(_l.deskIpAnswerUnsent), findsOneWidget);
+      session.transactionsValue.removeWhere((t) => t.id == 900);
+      if (now != null) session.transactionsValue.add(now);
+      fake.failNext = WalletError(kind: refusal, message: 'ended');
+      await tester.tap(find.text(_l.commonRetry));
+      await frames(tester);
+      expect(fake.failNext, isNull, reason: 'the core was asked');
+      expect(find.text(_l.commonRetry), findsNothing);
+      expect(find.byKey(checkoutCancelPaymentKey), findsNothing);
+      expect(find.byKey(checkoutApproveKey), findsNothing);
+    }
+
+    TxEntry paidRow({TxStatus status = TxStatus.awaitingRecipient, bool recoverable = false, BigInt? blockHeight}) => fakeTx(
+      id: 900,
+      slateId: _firstSlate,
+      kind: status == TxStatus.cancelled ? TxKind.sentCancelled : TxKind.sent,
+      status: status,
+      blockHeight: blockHeight,
+      amountDebited: BigInt.from(100000000),
+      flow: TxFlow.invoice,
+      needsSpendBack: recoverable,
+      recoverable: recoverable,
+    );
+
+    testWidgets('a recovery the node did not confirm: said so, and Recover coins sends it again', (tester) async {
+      fake.inPersonRoutes = const [InPersonRoutePost(route: _httpRoute, outcome: InPersonRouteOutcome.failed, reason: 'unreachable')];
+      session.recoverOutcome = RecoverOutcome.uncertain;
+      await pump(tester);
+      await approve(tester);
+      await tester.tap(find.byKey(checkoutCancelPaymentKey));
+      await frames(tester);
+      await confirmRecover(tester);
+      expect(session.recoveredKeys, hasLength(1));
+      expect(find.text(_l.txDetailsRecoveryUncertain), findsWidgets);
+      expect(find.text(_l.txDetailsRecoverStarted), findsNothing);
+      await tester.tap(find.byKey(checkoutRecoverKey));
+      await frames(tester);
+      await confirmRecover(tester);
+      expect(session.recoveredKeys, hasLength(2));
+      // The node refuses it at the press: the payment is as it was, and can be recovered again.
+      session.recoverOutcome = RecoverOutcome.refused;
+      await tester.tap(find.byKey(checkoutRecoverKey));
+      await frames(tester);
+      await confirmRecover(tester);
+      expect(session.recoveredKeys, hasLength(3));
+      expect(find.text(_l.txDetailsRecoveryFailed), findsWidgets);
+      expect(find.text(_l.txDetailsRecoveryUncertain), findsNothing);
+      expect(find.text(_l.txDetailsRecoverStarted), findsNothing);
+      // It went through after all: the page says cancelled, not the earlier answer.
+      session.transactionsValue
+        ..removeWhere((t) => t.id == 900)
+        ..add(paidRow(status: TxStatus.cancelled));
+      await tester.tap(find.byKey(checkoutRecoverKey));
+      await frames(tester);
+      expect(session.recoveredKeys, hasLength(3));
+      expect(find.text(_l.txDetailsRecoveryUncertain), findsNothing);
+      expect(find.text(_l.deskCoCancelled), findsWidgets);
+      expect(find.byKey(checkoutRecoverKey), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('a lost reply, then the payment is in a block: Retry shows it as paid', (tester) async {
+      await retryAfterLostReply(tester, paidRow(status: TxStatus.confirmed, blockHeight: BigInt.from(2500001)));
+      expect(find.text(_l.deskCoCancelled), findsNothing);
+      expect(find.text(_l.paymentSent), findsOneWidget);
+      expect(find.text(_l.txDetailsRecoverCoins), findsNothing);
+      await close(tester);
+    });
+
+    testWidgets('a lost reply, then the time limit passes: Retry offers Recover coins, and recovers', (tester) async {
+      await retryAfterLostReply(tester, paidRow(recoverable: true));
+      expect(find.text(_l.deskCoCancelled), findsNothing);
+      await tester.tap(find.byKey(checkoutRecoverKey));
+      await frames(tester);
+      await confirmRecover(tester);
+      expect(session.recoveredKeys, hasLength(1));
+      expect(find.text(_l.txDetailsRecoverStarted), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('a lost reply, then the payment is cancelled: Retry says so', (tester) async {
+      await retryAfterLostReply(tester, paidRow(status: TxStatus.cancelled));
+      expect(find.text(_l.deskCoCancelled), findsOneWidget);
+      await close(tester);
+    });
+
+    // The core drops a stored answer once its payment has ended.
+    testWidgets('a lost reply, then in a block and its answer dropped: Retry shows it as paid', (tester) async {
+      await retryAfterLostReply(
+        tester,
+        paidRow(status: TxStatus.confirmed, blockHeight: BigInt.from(2500001)),
+        refusal: WalletErrorKind.codeExpired,
+      );
+      expect(find.text(_l.paymentSent), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('a lost reply, then cancelled and its answer dropped: Retry says so', (tester) async {
+      await retryAfterLostReply(tester, paidRow(status: TxStatus.cancelled), refusal: WalletErrorKind.codeExpired);
+      expect(find.text(_l.deskCoCancelled), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('a lost reply and a payment the list misses: Retry does not call it cancelled', (tester) async {
+      await retryAfterLostReply(tester, null);
+      expect(find.text(_l.deskCoCancelled), findsNothing);
+      expect(find.text(_l.errorPaymentMadeAlready), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('refused by the shop, then in a block all the same: Recover coins shows it as paid', (tester) async {
+      fake.inPersonRoutes = const [InPersonRoutePost(route: _httpRoute, outcome: InPersonRouteOutcome.refused, reason: 'expired')];
+      await pump(tester);
+      await approve(tester);
+      session.transactionsValue
+        ..removeWhere((t) => t.id == 900)
+        ..add(paidRow(status: TxStatus.confirmed, blockHeight: BigInt.from(2500001)));
+      await tester.tap(find.byKey(checkoutRecoverKey));
+      await frames(tester);
+      expect(find.text(_l.paymentSent), findsOneWidget);
+      expect(find.byKey(checkoutRecoverKey), findsNothing);
+      expect(session.recoveredKeys, isEmpty);
+      await close(tester);
+    });
+
+    for (final read in ['is slow', 'fails']) {
+      test('ended and still open, Recover coins while the list $read: the page keeps its text', () async {
+        var pressed = false;
+        final gate = Completer<void>();
+        final wallet = FakeEpic1()..failNext = const WalletError(kind: WalletErrorKind.cancelled, message: 'ended');
+        final post = InPersonAnswerPost(
+          wallet: wallet,
+          slateId: _firstSlate,
+          txId: 900,
+          host: 'shop',
+          cutoff: BigInt.from(100),
+          rows: () async {
+            if (pressed && read == 'fails') throw StateError('the list');
+            if (pressed) await gate.future;
+            return [paidRow(recoverable: true)];
+          },
+          onCancelPayment: () async => null,
+        );
+        await post.post();
+        expect(post.ended, InPersonEnd.open);
+        final text = inPersonEndText(_l, post);
+        pressed = true;
+        final run = post.cancelPayment();
+        await Future<void>.delayed(Duration.zero);
+        expect(inPersonEndText(_l, post), text);
+        gate.complete();
+        await run;
+        expect(inPersonEndText(_l, post), text);
+        expect(post.canRecover, isTrue);
+      });
+    }
+
+    test('ended and still open: a recovery is told as it goes on, and Recover coins returns with it', () async {
+      var now = <TxEntry>[paidRow(recoverable: true)];
+      TxEntry recovering(RecoveryState state) => copyTx(paidRow(recoverable: true), note: null, recovery: TxRecovery(state: state, needed: 10));
+      final post = InPersonAnswerPost(
+        wallet: FakeEpic1()..failNext = const WalletError(kind: WalletErrorKind.cancelled, message: 'ended'),
+        slateId: _firstSlate,
+        txId: 900,
+        host: 'shop',
+        cutoff: BigInt.from(100),
+        rows: () async => now,
+        onCancelPayment: () async => null,
+      );
+      await post.post();
+      now = [recovering(RecoveryState.posted)];
+      await post.reread();
+      expect(inPersonEndText(_l, post), _l.txDetailsRecoveryWaiting);
+      now = [recovering(RecoveryState.uncertain)];
+      await post.reread();
+      expect(inPersonEndText(_l, post), _l.txDetailsRecoveryUncertain);
+      expect(post.canRecover, isTrue);
+      // A list without the payment takes nothing away.
+      now = [];
+      await post.reread();
+      expect(inPersonEndText(_l, post), _l.txDetailsRecoveryUncertain);
+      expect(post.canRecover, isTrue);
+      now = [paidRow(status: TxStatus.cancelled)];
+      await post.reread();
+      expect(post.ended, InPersonEnd.cancelled);
+      expect(post.canRecover, isFalse);
+    });
+
+    /// The request was paid before and its payment still waits: LEPIC makes no second one.
+    /// Its mark is [mark].
+    Future<void> paidBefore(WidgetTester tester, {CheckoutMark? mark}) async {
+      final before = session.epic1Fake = fake = _PaidBefore()
+        ..inPersonClaim = _claim
+        ..inPersonCutoff = fake.inPersonCutoff
+        ..inPersonRoutes = fake.inPersonRoutes;
+      session.transactionsValue.add(fakeTx(
+        id: 900,
+        slateId: _firstSlate,
+        kind: TxKind.sent,
+        status: TxStatus.awaitingRecipient,
+        amountDebited: BigInt.from(100000000),
+        cancellable: true,
+        flow: TxFlow.invoice,
+        needsSpendBack: true,
+        recoverable: true,
+      ));
+      if (mark != null) await before.checkoutLog.markCheckout(_firstSlate, mark);
+      await pump(tester);
+      await approve(tester);
+    }
+
+    testWidgets('a request paid before whose answer was never sent: it is sent, and the approval shows', (tester) async {
+      await paidBefore(tester);
+      expect(find.text(_l.deskCoApproved('shop.example')), findsOneWidget);
+      expect(find.text(_l.deskCoReference('4821')), findsOneWidget);
+      expect(fake.calls.where((c) => c == 'inPersonPay'), hasLength(1));
+      expect(fake.calls.where((c) => c == 'inPersonPost'), hasLength(1));
+      expect(fake.checkoutLog.book.checkouts[_firstSlate], const CheckoutMark(domain: 'shop.example'));
+      await close(tester);
+    });
+
+    testWidgets('the same request opened for another shop: not approved there, and the first shop stays with the payment', (tester) async {
+      const first = CheckoutMark(domain: 'other.example');
+      await paidBefore(tester, mark: first);
+      expect(find.text(_l.deskCoApproved('shop.example')), findsNothing);
+      expect(find.text(_l.deskInvPayerAlreadyAnswered), findsOneWidget);
+      expect(fake.calls.where((c) => c == 'inPersonPost'), isEmpty);
+      expect(fake.checkoutLog.book.checkouts[_firstSlate], first);
+      await close(tester);
+    });
+
+    testWidgets('a request the shop refused before: its refusal is kept while no route takes the answer', (tester) async {
+      fake.inPersonRoutes = const [InPersonRoutePost(route: _httpRoute, outcome: InPersonRouteOutcome.failed, reason: 'unreachable')];
+      const kept = CheckoutMark(domain: 'shop.example', refused: true, why: 'expired');
+      await paidBefore(tester, mark: kept);
+      expect(find.text(_l.deskIpAnswerUnsent), findsOneWidget);
+      expect(fake.checkoutLog.book.checkouts[_firstSlate], kept);
+      // The shop takes it after all: no refusal stays with the payment.
+      fake.inPersonRoutes = const [InPersonRoutePost(route: _httpRoute, outcome: InPersonRouteOutcome.accepted)];
+      await tester.tap(find.text(_l.commonRetry));
+      await frames(tester);
+      expect(find.text(_l.deskCoApproved('shop.example')), findsOneWidget);
+      expect(fake.checkoutLog.book.checkouts[_firstSlate], const CheckoutMark(domain: 'shop.example'));
+      await close(tester);
+    });
+
     testWidgets('a payment the list does not hold yet: Cancel payment still asks Recover coins, then recovers', (tester) async {
       fake.inPersonRoutes = const [
         InPersonRoutePost(route: _mailboxRoute, outcome: InPersonRouteOutcome.failed),
@@ -607,7 +892,7 @@ void main() {
       ];
       await pump(tester);
       await approve(tester);
-      expect(find.text(_l.deskIpPostFailed), findsOneWidget);
+      expect(find.text(_l.deskIpAnswerUnsent), findsOneWidget);
       // The wallet's list has not caught up with the payment; the core holds it and refuses
       // its plain cancel, and the list holds it from then on.
       session.hiddenUntilCancel = 900;
@@ -629,7 +914,7 @@ void main() {
       await pump(tester);
       await approve(tester);
       expect(find.text(_l.deskCoTorOnly), findsOneWidget);
-      expect(find.text(_l.deskIpPostFailed), findsNothing);
+      expect(find.text(_l.deskIpAnswerUnsent), findsNothing);
       expect(find.text(_l.commonRetry), findsNothing);
       await tester.tap(find.byKey(checkoutCancelPaymentKey));
       await frames(tester);
@@ -662,6 +947,18 @@ void main() {
       expect(posted(const [mailboxDown]).torOnlyUnreachable, isFalse);
     });
   });
+}
+
+/// The slate of the first request FakeEpic1 reads.
+const _firstSlate = '00000000-0000-4000-8000-000000000001';
+
+/// Paid the request before: LEPIC makes no second payment of it.
+class _PaidBefore extends FakeEpic1 {
+  @override
+  Future<InPersonAnswerMade> inPersonPay(List<int> code, {required BigInt amount, required BigInt minimumConfirmations, String? message, SendOptions? options}) async {
+    calls.add('inPersonPay');
+    throw const WalletError(kind: WalletErrorKind.invoiceAlreadyPaid, message: 'already paid');
+  }
 }
 
 /// A wallet whose list misses the payment [hiddenUntilCancel] until the core is asked to cancel it.

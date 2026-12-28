@@ -14,9 +14,11 @@ import '../../epic1.dart';
 import '../../l10n.dart';
 import '../../models.dart';
 import '../../providers.dart';
+import '../../settings.dart' show autoLockHoldProvider;
 import '../app_dialog.dart';
 import '../epic1/epic1_common.dart' show showEpic1OffSheet;
 import '../kit/kit_icons.dart';
+import '../tx_details_screen.dart' show TxDetailsScreen;
 import '../work_status.dart';
 import 'in_person_logic.dart';
 import 'in_person_read_busy.dart';
@@ -43,7 +45,7 @@ Future<bool> openInPersonText(BuildContext context, String text) async {
     case null:
       return false;
     case InPersonArmored(:final bytes):
-      return _openAnswer(context, wallet, bytes);
+      return _openAnswer(context, container, wallet, bytes);
     case InPersonBytes(:final bytes, :final fromQr):
       return _openCode(context, container, wallet, bytes, fromQr: fromQr);
     case InPersonPart(:final part):
@@ -164,8 +166,11 @@ Future<bool> _openCode(
     if (!context.mounted) return true;
     // A link carries a shop's request only: a send code in one is no request this wallet pays.
     if (link && info.stage != InPersonStage.request) return false;
+    final session = container.read(sessionProvider);
+    final paid = session == null ? null : await paymentOfRequest(info, () => session.transactions(refresh: false));
+    if (!context.mounted) return true;
     await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => InPersonReviewScreen(code: bytes, info: info, source: source)),
+      MaterialPageRoute<void>(builder: (_) => paid != null ? TxDetailsScreen(txKey: paid.key) : InPersonReviewScreen(code: bytes, info: info, source: source)),
     );
     return true;
   } on WalletError catch (e) {
@@ -181,26 +186,31 @@ Future<bool> _openCode(
       return true;
     }
     refused?.call(e.kind);
-    if (fromQr) return _openAnswer(context, wallet, bytes);
+    if (fromQr) return _openAnswer(context, container, wallet, bytes);
     return false;
   }
 }
 
 /// An answer to a code this wallet showed, taken outside the code's screen: the check.
-Future<bool> _openAnswer(BuildContext context, Epic1Wallet wallet, List<int> bytes) async {
+Future<bool> _openAnswer(BuildContext context, ProviderContainer container, Epic1Wallet wallet, List<int> bytes) async {
   final InPersonTaken taken;
   try {
     taken = await wallet.inPersonTake(bytes);
   } on Object {
     return false;
   }
-  if (!context.mounted) return true;
-  await Navigator.of(context).push<void>(
+  if (context.mounted) await openInPersonCheck(context, wallet, taken);
+  return true;
+}
+
+/// The check code question for the answer [taken]; only its Matches finishes the payment.
+Future<void> openInPersonCheck(BuildContext context, Epic1Wallet wallet, InPersonTaken taken) {
+  final hold = ProviderScope.containerOf(context, listen: false).read(autoLockHoldProvider.notifier);
+  return Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
-      builder: (_) => InPersonCodeScreen(watch: InPersonCodeWatch.answered(wallet: wallet, taken: taken)),
+      builder: (_) => InPersonCodeScreen(watch: InPersonCodeWatch.answered(wallet: wallet, taken: taken, hold: hold.payment)),
     ),
   );
-  return true;
 }
 
 /// The key of the dialog shown while a code is read, for tests.

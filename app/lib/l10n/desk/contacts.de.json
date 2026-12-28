@@ -45,7 +45,6 @@
   "deskConSaveFailed": "Kontakt nicht gespeichert",
   "deskConSave": "Kontakt speichern",
   "deskConDeleteTitle": "{name} löschen?",
-  "deskConDeleteBody": "Entfernt den Kontakt; frühere Zahlungen bleiben unter Aktivität. Das lässt sich nicht rückgängig machen.",
   "deskConKeep": "Kontakt behalten",
   "deskConDeleteAction": "Kontakt löschen",
   "deskConPickForPairing": "Die Kopplung wird dem gewählten Kontakt hinzugefügt.",

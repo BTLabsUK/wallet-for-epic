@@ -33,6 +33,9 @@ class _Wallet extends MockDeskWallet {
   /// The slates of the payments sent through a pairing.
   final Set<String> _paired = {};
 
+  /// Payments listed before the mock's own.
+  List<Tx> open = const [];
+
   @override
   Future<SendResult> send(SendRequest request) async {
     sent.add(request);
@@ -45,6 +48,7 @@ class _Wallet extends MockDeskWallet {
   /// As the core lists it: a payment sent through a pairing is sealed.
   @override
   Future<List<Tx>> transactions() async => [
+    ...open,
     for (final t in await super.transactions())
       if (_paired.contains(t.slateId))
         Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: t.state, method: t.method, amount: t.amount, fee: t.fee, created: t.created, cancellable: t.cancellable, sealed: true)
@@ -68,7 +72,8 @@ void main() {
 
   setUp(() {
     wallet = _Wallet();
-    container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(wallet)]);
+    // On Send: over Unlock, where the app starts, a sent payment is told by a notice, without the modal.
+    container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(wallet), deskStartProvider.overrideWithValue(DeskRoute.send)]);
   });
 
   tearDown(() => container.dispose());
@@ -199,6 +204,26 @@ void main() {
       expect(wallet.sent.single.pairingId, isNull);
       expect(wallet.sent.single.to, anna.address);
     });
+
+    for (final (pairing, whose, line) in [
+      (mockAnnaPairing, 'the pairing of the same contact', _l.sendRepeatOpen),
+      (mockNorthwindPairing, 'the pairing of another contact', null),
+      ('gone', 'a pairing removed since then', _l.sendRepeatOpenRemoved),
+    ]) {
+      testWidgets('an open payment through $whose: the review of the public address ${line == null ? 'says nothing' : 'names it'}', (tester) async {
+        wallet.open = [
+          Tx(id: 41, slateId: 'open', direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.epicbox, amount: nanoPerEpic, fee: 0, created: DateTime(2026, 12), pairingId: pairing),
+        ];
+        final anna = await contact(tester, 'c1');
+        await pump(tester, SendScreen(arg: SendArgs(contact: anna, amount: '1', epicboxHealth: ServiceHealth.ok)));
+        await pickPublic(tester);
+        await tester.tap(find.widgetWithText(EButton, _l.deskSendReview));
+        await tester.pumpAndSettle();
+        for (final text in [_l.sendRepeatOpen, _l.sendRepeatOpenRemoved]) {
+          expect(find.text(text), text == line ? findsOneWidget : findsNothing);
+        }
+      });
+    }
 
     testWidgets('typed address of a paired contact defaults to the pairing too', (tester) async {
       final anna = await contact(tester, 'c1');

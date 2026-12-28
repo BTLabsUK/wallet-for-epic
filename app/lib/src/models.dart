@@ -13,8 +13,10 @@ import 'chain.dart';
 import 'contact_label.dart';
 import 'history/domain_check_book.dart' show CheckoutMark, DomainStatus;
 import 'recipient.dart';
+import 'wallet/approval.dart';
 
 export 'chain.dart';
+export 'wallet/approval.dart' show Approval;
 
 /// Why a payment was cancelled.
 enum CancelReason {
@@ -28,10 +30,12 @@ enum CancelReason {
   /// Its answer never came before its cutoff: no kernel of it can be mined.
   expiry,
 
-  /// It was answered but not mined before its cutoff. Its kernel may still be mined.
+  /// A received payment or an issued request that was answered but not mined before its cutoff.
+  /// Its kernel may still be mined. On a send only from an earlier version: a payment this wallet
+  /// signed keeps its coins past its cutoff ([TxEntry.signedPastLimit]).
   expiryNotMined,
 
-  /// The node refused every post of it until its cutoff. Its coins are spendable again.
+  /// The node refused every post of it until its cutoff. Only from an earlier version.
   expiryRefused,
 
   /// A chain reorganisation took its inputs and they did not come back within the wait. Its
@@ -57,7 +61,10 @@ enum CancelReason {
 /// Where the post of a payment's slate to a route of a payment link or a contact's mailbox
 /// stands ([TxEntry.delivery]).
 enum TxDelivery {
-  /// Waiting to be posted.
+  /// Being posted right now: whether a route takes it is not known yet.
+  sending,
+
+  /// No route took it and it was left for the user to send again.
   waiting,
 
   /// A route took it.
@@ -71,13 +78,38 @@ enum TxDelivery {
 }
 
 /// What the node did with the latest post of a finished send ([TxNodePost.last]): took it,
-/// refused it, was busy (its pool full, [NodePostAnswer.overCapacity]: the wallet posts it again
-/// by itself), or did not answer.
-enum NodePostResult { accepted, refused, busy, unreachable }
+/// did not take it (refused, or its pool was full), or did not answer; or does not have it, which
+/// [TxNodePost.accepted] tells apart: taken and dropped, or never known to be taken. Nothing posts a payment again by itself.
+enum NodePostResult { accepted, refused, unreachable, dropped }
 
-/// The node was busy at the latest post of [p]: the wallet posts it again by itself, so the
-/// screens say so in place of "Not on the network".
-bool nodeBusy(TxNodePost? p) => p?.last == NodePostResult.busy;
+/// Whether the node does not have the payment of [p], and no block has it.
+bool nodeDropped(TxNodePost? p) => p?.last == NodePostResult.dropped;
+
+/// Whether the latest post of a payment went unanswered: the node may have taken it all the same.
+bool nodeSilent(TxNodePost? p) => p?.last == NodePostResult.unreachable;
+
+/// Whether the payment page, phone and desktop, shows Recover coins on a [recoverable] payment: not
+/// while the network has it and it only waits for its block, nor while the issuer of the invoice it
+/// pays says it posted it ([issuerPosted]), unless the node does not have it ([nodePost]) or it was
+/// [givenOut] as a file or code; Cancel payment then leads to Recover coins. Past its time limit it
+/// shows all the same, and while a recovery the node did not confirm can be sent again.
+bool showsRecover({
+  required bool recoverable,
+  required bool onNetwork,
+  required bool issuerPosted,
+  required bool givenOut,
+  required TxNodePost? nodePost,
+  required bool pastLimit,
+  required bool recovering,
+}) => recoverable && (pastLimit || recovering || !(onNetwork || (issuerPosted && !givenOut && !nodeDropped(nodePost))));
+
+/// Stands for the post of a payment the core calls posted without a record of it (an older
+/// version made it, or its block was replaced): the next check of the node writes one.
+const TxNodePost uncheckedPost = (attempts: 0, last: NodePostResult.unreachable, answer: NodePostAnswer.unreachable, reason: null, lastAtUnix: 0, accepted: false);
+
+/// Whether the node was not asked yet about the payment of [p] ([uncheckedPost]); the core's own
+/// record of such a check has no attempts either.
+bool nodeUnchecked(TxNodePost? p) => p == uncheckedPost;
 
 /// What the node's latest answer to a post says, by class ([TxNodePost.answer]); LEPIC's
 /// `NodePostAnswer`.
@@ -91,29 +123,34 @@ enum NodePostAnswer {
   /// Refused: coins of it were spent elsewhere, the payment is cancelled.
   spentInputs,
 
-  /// The node's pool is full; a refresh posts it again.
+  /// The node's pool is full.
   overCapacity,
 
-  /// The node could not read its own chain; a refresh posts it again.
+  /// The node could not read its own chain.
   chainUnread,
 
   /// The pool refused it.
   refused,
 
   /// No answer from the node itself (connection, timeout, proxy, or a text the core does not
-  /// know); a refresh posts it again.
+  /// know).
   unreachable,
+
+  /// The node took it, and neither its pool nor the chain has it any more.
+  dropped,
 }
 
 /// The posts of a finished send to the node ([TxEntry.nodePost]), as LEPIC records them: how
 /// many, what the node did with the latest and its answer's class, when, its text when it
-/// refused it or could not be reached, the block height from which the wallet posts it again
-/// while it is not on the network, and whether the node ever accepted one.
-typedef TxNodePost = ({int attempts, NodePostResult last, NodePostAnswer answer, String? reason, int lastAtUnix, int? nextHeight, bool accepted});
+/// refused it or could not be reached, and whether the node ever accepted one.
+typedef TxNodePost = ({int attempts, NodePostResult last, NodePostAnswer answer, String? reason, int lastAtUnix, bool accepted});
 
 /// Where a recovery of a send stands ([TxEntry.recovery]).
 enum RecoveryState {
-  /// The push was not answered; a refresh pushes it again.
+  /// Its post is under way: no node answered yet.
+  posting,
+
+  /// The push was not answered; the user can recover again.
   uncertain,
 
   /// The node took it.
@@ -142,19 +179,28 @@ class TxRecovery {
   /// Why it failed, for [RecoveryState.failed].
   final String? error;
 
+  /// The ids of its own two entries, the send and the receive of the same coins.
+  final int? sentTxId;
+  final int? receivedTxId;
+
   const TxRecovery({
     required this.state,
     this.confirmations = 0,
     this.needed = 0,
     this.fee,
     this.error,
+    this.sentTxId,
+    this.receivedTxId,
   });
 
   /// True while it can still complete.
   bool get open => state != RecoveryState.done && state != RecoveryState.failed;
 
+  /// Whether the entry [id] is one of its own two: a move of this wallet's coins, not a payment.
+  bool owns(int? id) => id != null && (id == sentTxId || id == receivedTxId);
+
   @override
-  int get hashCode => Object.hash(state, confirmations, needed, fee, error);
+  int get hashCode => Object.hash(state, confirmations, needed, fee, error, sentTxId, receivedTxId);
 
   @override
   bool operator ==(Object other) =>
@@ -163,7 +209,16 @@ class TxRecovery {
       confirmations == other.confirmations &&
       needed == other.needed &&
       fee == other.fee &&
-      error == other.error;
+      error == other.error &&
+      sentTxId == other.sentTxId &&
+      receivedTxId == other.receivedTxId;
+}
+
+/// The rows Activity lists of [rows]: without the two entries of a finished recovery, which are
+/// no payments. The recovered payment's own row tells it.
+List<T> activityRows<T>(Iterable<T> rows, ({int? id, TxRecovery? recovery}) Function(T) of) {
+  final done = rows.map((row) => of(row).recovery).nonNulls.where((r) => r.state == RecoveryState.done).toList();
+  return rows.where((row) => !done.any((r) => r.owns(of(row).id))).toList();
 }
 
 /// What the Epicbox relay answered to a cancel told to it (`relayCancelTransaction`). The
@@ -343,6 +398,17 @@ class FeeEstimate {
   }) : change = change ?? BigInt.zero,
        locked = locked ?? BigInt.zero;
 
+  /// The same payment at [fee]: what it costs now ([WalletError.neededFee]).
+  /// [amount] when the fee comes out of it, as in a split.
+  FeeEstimate atFee(BigInt fee, {BigInt? amount}) => FeeEstimate(
+    amount: amount ?? this.amount,
+    fee: fee,
+    inputCount: inputCount,
+    change: change,
+    locked: locked,
+    changeOutputs: changeOutputs,
+  );
+
   @override
   int get hashCode =>
       amount.hashCode ^
@@ -411,26 +477,49 @@ class SendOptions {
   /// [maxChangeOutputs]; each one adds to the fee. No change makes no change output.
   final int changeOutputs;
 
+  /// What the user approved; null for an estimate.
+  final Approval? approval;
+
+  /// False when [strategy] and [changeOutputs] were not chosen ([SendOptions.approved] without a
+  /// plan): the send picks them as one given no options does.
+  final bool _planned;
+
   const SendOptions({
     this.strategy = SelectionStrategy.smallest,
     this.changeOutputs = 1,
-  });
+  }) : approval = null,
+       _planned = true;
+
+  /// The options of a send the user approved: [plan] as the estimate had it, null included.
+  SendOptions.approved(SendOptions? plan, Approval this.approval)
+    : strategy = plan?.strategy ?? SelectionStrategy.smallest,
+      changeOutputs = plan?.changeOutputs ?? 1,
+      _planned = plan != null;
+
+  /// The choice of inputs and change alone, as an estimate takes it; null when none was made.
+  SendOptions? get plan => !_planned
+      ? null
+      : approval == null
+      ? this
+      : SendOptions(strategy: strategy, changeOutputs: changeOutputs);
 
   /// Smallest, one change output.
   static const SendOptions standard = SendOptions();
 
   @override
-  int get hashCode => strategy.hashCode ^ changeOutputs.hashCode;
+  int get hashCode => strategy.hashCode ^ changeOutputs.hashCode ^ approval.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is SendOptions &&
           strategy == other.strategy &&
-          changeOutputs == other.changeOutputs;
+          changeOutputs == other.changeOutputs &&
+          approval == other.approval &&
+          _planned == other._planned;
 
   @override
-  String toString() => 'SendOptions(${strategy.name}, $changeOutputs)';
+  String toString() => 'SendOptions(${strategy.name}, $changeOutputs${approval == null ? '' : ', $approval'})';
 }
 
 /// An output's state, as `epic-wallet outputs` shows it.
@@ -1852,20 +1941,68 @@ class TxEntry {
   /// True when `cancel_transaction(id)` is allowed.
   final bool cancellable;
 
-  /// True for a finalized send that is not confirmed and has its final transaction stored:
-  /// `repost_transaction(key)` can post it to the node again.
+  /// True for a finished payment the node does not have, as far as the wallet knows: it never
+  /// took it, or no longer holds it. `repost_transaction(key)` posts it again; nothing else does.
   final bool repostable;
 
   /// True for a send LEPIC finalized moments ago and is still posting, as far as the app can
   /// tell: LEPIC records the finalize before its post, so the row reads finalized while the
   /// node is asked. Shown as "Posting…", not "Not on the network"; [repostable] stays false
-  /// until the post has really failed (refused, or still finalized after `postingFor`).
+  /// until the post has really failed (refused, or still finalized after `postingFor`). Also true
+  /// while the node was not asked about a payment yet ([nodeUnchecked]): "Checking…".
   final bool posting;
 
-  /// True for an Epicbox send no attempt has delivered to the relay yet (every attempt failed,
-  /// or the app was killed before the first): [WalletService.resendEpicbox] sends it again.
-  /// Never true for the send being made right now.
+  /// True while this finished payment is not known to be on the network: [repostable] or [posting].
+  bool get notOnNetwork => repostable || posting;
+
+  /// True once the node took this payment or a block has it.
+  bool get onNetwork => status == TxStatus.confirmed || blockHeight != null || (status == TxStatus.awaitingConfirmation && !notOnNetwork);
+
+  /// True while this payment's own coins are on their way back ([recovery]) and no block has the
+  /// payment: it can not be posted again meanwhile (the core refuses it).
+  bool get recovering => (recovery?.open ?? false) && blockHeight == null;
+
+  /// True when both sides are this wallet (a recovery, a split, a consolidation): its own coins
+  /// moving, never a payment coming in.
+  bool get toSelf => transport == 'self';
+
+  /// True for a send no attempt has delivered (every attempt failed, or the app was killed
+  /// before the first): only the user sends it again. Never true for the send being made right
+  /// now, nor for a paid invoice, whose answer has its own state.
   final bool undelivered;
+
+  /// Whether the user can send this payment again: [undelivered], or a payment to a contact or
+  /// an epic1 address of which nothing shows that it arrived.
+  bool get canSendAgain => (undelivered || deliveryUnknown) && !issuerPosted;
+
+  /// What the list, the page and every notice say about getting this payment's latest message
+  /// to the other side ([deliveryWord]); null when there is nothing to say. An answer to a
+  /// received payment is only named once it was given up.
+  TxDelivery? get openDelivery {
+    final open = delivery == TxDelivery.sent ? null : delivery;
+    final senderReported = senderReportedPostedAtUnix != null || senderReportedCancelledAtUnix != null;
+    return switch (status) {
+      TxStatus.awaitingRecipient when issuerPosted => null,
+      TxStatus.awaitingRecipient when undelivered && open != TxDelivery.sending => TxDelivery.failed,
+      TxStatus.awaitingRecipient when open == TxDelivery.sending || deliveryUnknown || (flow == TxFlow.invoice && !(checkout?.refused ?? false)) => open,
+      TxStatus.awaitingConfirmation when awaitingPayer => open,
+      TxStatus.awaitingConfirmation when kind == TxKind.received && open == TxDelivery.failed && blockHeight == null && !senderReported => open,
+      _ => null,
+    };
+  }
+
+  /// A payment this wallet made, no invoice and no row of the archive.
+  bool get _ownPayment => kind == TxKind.sent && source == TxSource.wallet && flow == TxFlow.payment;
+
+  /// A payment to a contact or an epic1 address whose server did not confirm it. A payment to an
+  /// Epicbox address no wallet answered yet ([unansweredAtUnix]) was confirmed.
+  bool get deliveryUnknown =>
+      _ownPayment && status == TxStatus.awaitingRecipient && delivery == TxDelivery.uncertain && unansweredAtUnix == null;
+
+  /// A sealed file made by hand for a paired contact: LEPIC files a payment through the
+  /// contact's mailbox under Epicbox.
+  bool get sealedFile =>
+      _ownPayment && pairingId != null && counterparty == null && transport != 'epicbox' && delivery == null;
 
   /// Why the status is what it is, when that is not obvious, e.g. an imported send that never
   /// reached the chain.
@@ -1885,7 +2022,9 @@ class TxEntry {
 
   /// True when only a spend back ([WalletSession.recoverTransaction], at a fee) ends this
   /// payment: a cancel of it is refused with [WalletErrorKind.needsSpendBack]. A posted send, a
-  /// finalized one the node did not refuse, and both entries of such a send to this wallet.
+  /// finalized one the node did not refuse or that was given out as a file, a QR code or text
+  /// ([WalletSession.finishedPaymentText]), a paid invoice, and both entries of such a send to
+  /// this wallet. Its cutoff does not end it ([signedPastLimit]).
   final bool needsSpendBack;
 
   /// When this wallet finalized the send (unix seconds), if it did.
@@ -1987,12 +2126,30 @@ class TxEntry {
   /// The payment page offers Cancel, phone and desktop: a payment of this wallet's that is not
   /// confirmed or ended and that this wallet has in no block, posted included. What the cancel
   /// does is the core's answer ([cancelAsked], cancel_final.dart), never this row's state.
-  bool get cancelOffered =>
+  bool get cancelOffered => source == TxSource.wallet && open;
+
+  /// The wallet's own list has it as not finished, a payment a scan found included.
+  bool get open =>
       id != null &&
-      source == TxSource.wallet &&
+      source != TxSource.imported &&
       kind != TxKind.coinbase &&
+      // The received side of this wallet's own move: only its sent side can be cancelled.
+      !(toSelf && kind == TxKind.received) &&
       blockHeight == null &&
       (status == TxStatus.awaitingRecipient || status == TxStatus.awaitingConfirmation);
+
+  /// A payment out of this wallet that it signed and that is in no block: it can go through, so
+  /// its coins stay locked until it is mined, recovered or cancelled.
+  bool get signedUnmined =>
+      source == TxSource.wallet &&
+      blockHeight == null &&
+      (status == TxStatus.awaitingRecipient || status == TxStatus.awaitingConfirmation) &&
+      (needsSpendBack || (kind == TxKind.sent && status == TxStatus.awaitingConfirmation));
+
+  /// [signedUnmined] with its cutoff reached at the chain's height [tip]: the core posts or
+  /// delivers it no more, and it can still be mined.
+  bool signedPastLimit(BigInt? tip) =>
+      signedUnmined && tip != null && ttlCutoffHeight != null && tip >= ttlCutoffHeight!;
 
   const TxEntry({
     required this.key,
@@ -2558,8 +2715,10 @@ class TxEntry {
 /// LEPIC stores it so, as one the node refused, when Kill switch finalizes it without a node)
 /// while [killSwitch] holds every connection, so the finished payment is saved or shown to
 /// post it from a device that is online. Out of Kill switch the wallet posts it itself (the
-/// desktop's `Tx.notPosted` is the same flag).
-bool toPostElsewhere(TxEntry tx, {required bool killSwitch}) => killSwitch && tx.repostable && !tx.confirmed;
+/// desktop's `Tx.postElsewhere` is the same test). One posted before without an answer
+/// ([nodeSilent]) may be on the network already, so it is not.
+bool toPostElsewhere(TxEntry tx, {required bool killSwitch}) =>
+    killSwitch && tx.repostable && !tx.confirmed && !tx.recovering && !nodeSilent(tx.nodePost);
 
 /// A finished payment (a send finalized and not posted) read without posting it: what
 /// "Post a finished payment" shows before it posts ([WalletSession.inspectFinished]).
@@ -2700,7 +2859,7 @@ IncomingCancel incomingCancelAt({required DateTime signedAt, required DateTime n
 
 /// How a chain reorganisation touched a transaction (LEPIC `ChainReplaced`).
 enum TxChainReplaced {
-  /// An open send waiting for inputs a reorganisation took. LEPIC posts it again by itself.
+  /// An open send waiting for inputs a reorganisation took. Only the user posts it again.
   inputsReplaced,
 
   /// Confirmed until its block was replaced; open again, with no confirmed height.
@@ -2834,6 +2993,16 @@ class WalletError implements Exception {
   /// failed or its clean-up cancel failed: cancel it or try its step again. Null when none.
   final int? txId;
 
+  /// The payment the failed call left stored and waiting ([txId]): the core sends it later by
+  /// itself, so a second one beside it would pay twice. Null when none waits, also for one the
+  /// recipient cancelled on the relay, and for the earlier payment [WalletErrorKind.slateIdTaken]
+  /// names: this call stored nothing.
+  int? get waitingTxId => kind == WalletErrorKind.cancelledOnRelay || kind == WalletErrorKind.slateIdTaken ? null : txId;
+
+  /// Whether the failed call may have stored its payment with nothing here to tell: the
+  /// payments could not be read after it.
+  final bool mayBeStored;
+
   /// The file a damaged database was moved to, for [WalletErrorKind.damagedDatabase] and
   /// [WalletErrorKind.damagedKept]. Null for every other kind.
   final String? setAside;
@@ -2850,14 +3019,20 @@ class WalletError implements Exception {
   /// [WalletErrorKind.invalidSlate] that is one of them. Null for every other error.
   final SlateRefusal? slateRefusal;
 
+  /// The network fee the payment would cost now, for [WalletErrorKind.feeAboveMaximum]. Null for
+  /// every other error.
+  final BigInt? neededFee;
+
   const WalletError({
     required this.kind,
     required this.message,
     this.txId,
+    this.neededFee,
     this.setAside,
     this.retryAfterSecs,
     this.refusal,
     this.slateRefusal,
+    this.mayBeStored = false,
   });
 
   @override
@@ -2865,10 +3040,12 @@ class WalletError implements Exception {
       kind.hashCode ^
       message.hashCode ^
       txId.hashCode ^
+      mayBeStored.hashCode ^
       setAside.hashCode ^
       retryAfterSecs.hashCode ^
       refusal.hashCode ^
-      slateRefusal.hashCode;
+      slateRefusal.hashCode ^
+      neededFee.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -2878,10 +3055,12 @@ class WalletError implements Exception {
           kind == other.kind &&
           message == other.message &&
           txId == other.txId &&
+          mayBeStored == other.mayBeStored &&
           setAside == other.setAside &&
           retryAfterSecs == other.retryAfterSecs &&
           refusal == other.refusal &&
-          slateRefusal == other.slateRefusal;
+          slateRefusal == other.slateRefusal &&
+          neededFee == other.neededFee;
 
   @override
   String toString() => 'WalletError(${kind.name}): $message';
@@ -2936,8 +3115,15 @@ enum CancelOutcome {
 
 /// How [WalletSession.recoverTransaction] ended.
 enum RecoverOutcome {
-  /// The spend back was built and pushed; [TxEntry.recovery] shows where it stands.
+  /// The node took the spend back; [TxEntry.recovery] shows where it stands.
   recovering,
+
+  /// The spend back is stored, and the node did not confirm that it has it
+  /// ([RecoveryState.uncertain]). Only another press sends it again.
+  uncertain,
+
+  /// The node refused the spend back ([RecoveryState.failed]): the payment is as it was.
+  refused,
 
   /// Another device with this phrase spent a coin of the send: it ended cancelled, and
   /// nothing was left to spend back.
@@ -2992,6 +3178,13 @@ enum WalletErrorKind {
   /// The recipient answered at or too near the payment's 14-day limit. The payment was
   /// cancelled instead of finished: nothing was sent and the funds are unlocked.
   paymentExpired,
+
+  /// A payment this wallet signed is past its cutoff: it is not posted or delivered again, and
+  /// it can still go through ([TxEntry.signedPastLimit]).
+  signedPastLimit,
+
+  /// A paid request of this wallet is past its cutoff: it is not posted again.
+  requestPastLimit,
 
   /// The wallet was rebuilt from its phrase (a restore, or a damaged database) and the scan
   /// from block 0 has not finished yet: no new output key is handed out, so receiving, sending
@@ -3053,7 +3246,7 @@ enum WalletErrorKind {
   inputsSpentElsewhere,
 
   /// A send, finalize or invoice payment was refused because a chain reorganisation took its
-  /// inputs. The send stays open and LEPIC posts it again by itself.
+  /// inputs. The send stays open; only the user posts it again.
   inputsReorged,
 
   /// Posting failed because another payment of this wallet that is on chain already spent its
@@ -3090,6 +3283,9 @@ enum WalletErrorKind {
 
   /// The payment or answer was completed already.
   epic1Finalized,
+
+  /// Another answer to the in-person code has the same check code. Nothing was finished.
+  inPersonSameCode,
 
   /// The link or code is for another network.
   epic1WrongNetwork,
@@ -3165,6 +3361,14 @@ enum WalletErrorKind {
   /// again.
   notPosted,
 
+  /// The payment would cost more than the fee it was approved with: nothing was stored or sent,
+  /// and [WalletError.neededFee] is the fee it needs now.
+  feeAboveMaximum,
+
+  /// The approval this call belongs to made its payment before, and it may be on its way:
+  /// [WalletError.txId] names it when the wallet can tell. This call stored nothing.
+  slateIdTaken,
+
   /// Flow kinds, never shown: an in-person code that names no reply mailbox (the answer is
   /// shown back), an animated QR code still missing parts (keep scanning).
   inPersonNoMailbox,
@@ -3237,6 +3441,35 @@ class StoreMigrationProgress {
 /// The key part of an epicbox address, before `@`. Services are matched on it alone: the
 /// relay checks the signature with the key, never the domain, so the domain proves nothing.
 String epicboxKey(String address) => address.trim().split('@').first;
+
+/// The one of the payments [open] a review of a payment to the address [to] or of the pairing
+/// [pairingId] names: one to the same recipient, the same way or the same one of [contacts] (the
+/// id and addresses of each) by another way. Without one, a payment through a pairing that is
+/// [removed]: nothing says who its recipient was. [paid] is the address and pairing of a payment;
+/// null [pairings] are not read yet.
+({T tx, bool removed})? repeatedPayment<T extends Object>(
+  Iterable<T> open,
+  (String?, String?) Function(T tx) paid,
+  Iterable<(String, List<String>)> contacts,
+  Iterable<PairingRecord>? pairings, {
+  String? to,
+  String? pairingId,
+}) {
+  bool same(String? a, String? b) => a != null && b != null && epicboxKey(a) == epicboxKey(b);
+  PairingRecord? known(String? pairing) => pairings?.where((p) => p.id == pairing).firstOrNull;
+  String? contactOf(String? address, String? pairing) =>
+      known(pairing)?.contactId ?? contacts.where((c) => c.$2.any((a) => same(a, address))).firstOrNull?.$1;
+  final contact = contactOf(to, pairingId);
+  T? gone;
+  for (final tx in open) {
+    final (address, pairing) = paid(tx);
+    if (pairingId != null && pairingId == pairing || same(to, address) || contact != null && contact == contactOf(address, pairing)) {
+      return (tx: tx, removed: false);
+    }
+    if (address == null && pairing != null && pairings != null && known(pairing) == null) gone ??= tx;
+  }
+  return gone == null ? null : (tx: gone, removed: true);
+}
 
 /// The server of an epicbox address (`key@host[:port]`) or of a bare relay (`host[:port]`):
 /// the host alone, lowercased. '' for an empty value.
@@ -3445,9 +3678,14 @@ enum InvoiceEventKind {
   /// Inform only, as [unknownInvoicePayment].
   unknownSendAnswer,
 
-  /// Another install on the same recovery phrase answered the same incoming payment and the
-  /// sender completed that one, so LEPIC ended this install's receive. Its coins are on the
-  /// phrase; a Recheck balance shows them here.
+  /// As [unknownInvoicePayment] or [unknownSendAnswer], but too many already wait for the other
+  /// install, so LEPIC kept nothing: it has to be sent again.
+  unknownAnswerRefused,
+
+  /// The sender's coins of a payment this wallet was receiving were spent in another
+  /// transaction: the sender recovered them, or completed the answer of another install on this
+  /// phrase. The core cannot tell which.
+  /// When it was another install, a Recheck balance shows the coins here.
   receiveSuperseded,
 
   /// Not an invoice: the sender of an ordinary Epicbox payment this wallet answered reports
@@ -3594,6 +3832,34 @@ enum IssuedInvoiceState {
   expired,
 }
 
+/// Where the payment of an invoice called paid stands. Only [onNetwork] is said as paid.
+enum PaidStanding {
+  onNetwork,
+
+  /// Finished and not known to be on the network, or still with the other side.
+  notPosted,
+
+  /// Finished moments ago, and its post may still be under way ([TxEntry.posting]).
+  posting,
+  cancelled,
+
+  /// Not known: paid by a history backup's word only, or the node was not asked yet
+  /// ([nodeUnchecked]).
+  unchecked,
+}
+
+/// Every place that words or counts a paid invoice, of either side, asks here.
+PaidStanding paidStanding(TxEntry tx) {
+  if (tx.status == TxStatus.cancelled) return PaidStanding.cancelled;
+  // Without a local id no scan of this wallet found it.
+  if (tx.source != TxSource.wallet && (tx.id == null || (tx.status != TxStatus.confirmed && tx.blockHeight == null))) {
+    return PaidStanding.unchecked;
+  }
+  if (nodeUnchecked(tx.nodePost)) return PaidStanding.unchecked;
+  if (tx.posting) return PaidStanding.posting;
+  return tx.repostable || tx.status == TxStatus.awaitingRecipient ? PaidStanding.notPosted : PaidStanding.onNetwork;
+}
+
 /// How this phone shared a request for anyone when it made it ([IssuedInvoice.shared]).
 enum RequestShared {
   /// Shown as an In Person code; the answer comes back as a code to scan.
@@ -3636,6 +3902,15 @@ class IssuedInvoice {
   /// made before this was recorded, on another device, or sent to a contact.
   final RequestShared? shared;
 
+  /// How the posts of its payment to the node went ([TxEntry.nodePost]).
+  final TxNodePost? nodePost;
+
+  /// Where its payment stands once [state] is paid ([paidStanding]).
+  final PaidStanding standing;
+
+  /// Where a paired contact's copy stands ([TxEntry.delivery]); null when nothing is queued for it.
+  final TxDelivery? delivery;
+
   const IssuedInvoice({
     required this.slateId,
     required this.txId,
@@ -3647,7 +3922,13 @@ class IssuedInvoice {
     required this.state,
     this.pairingId,
     this.shared,
+    this.nodePost,
+    this.standing = PaidStanding.onNetwork,
+    this.delivery,
   });
+
+  /// It waits, and the contact's mailbox is not known to have it.
+  bool get notDelivered => state == IssuedInvoiceState.waiting && delivery != null && delivery != TxDelivery.sent;
 
   /// Only an unpaid, unanswered invoice this wallet still holds can be withdrawn.
   bool get withdrawable => state == IssuedInvoiceState.waiting && txId != null;
@@ -3676,6 +3957,9 @@ class IssuedInvoice {
     expiresAt: expiresAt,
     state: state ?? this.state,
     shared: shared,
+    nodePost: nodePost,
+    standing: standing,
+    delivery: delivery,
   );
 
   @override
@@ -3689,7 +3973,10 @@ class IssuedInvoice {
       issuedAt.hashCode ^
       expiresAt.hashCode ^
       state.hashCode ^
-      shared.hashCode;
+      shared.hashCode ^
+      nodePost.hashCode ^
+      standing.hashCode ^
+      delivery.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -3704,7 +3991,10 @@ class IssuedInvoice {
           issuedAt == other.issuedAt &&
           expiresAt == other.expiresAt &&
           state == other.state &&
-          shared == other.shared;
+          shared == other.shared &&
+          nodePost == other.nodePost &&
+          standing == other.standing &&
+          delivery == other.delivery;
 }
 
 /// The message the receiver of the money signed into [tx]: the issuer's, in an invoice.
@@ -3751,6 +4041,9 @@ IssuedInvoice? issuedInvoiceOf(TxEntry tx, {IssuedInvoiceState? recorded, Reques
         : recorded,
     pairingId: tx.pairingId,
     shared: shared,
+    nodePost: tx.nodePost,
+    standing: paidStanding(tx),
+    delivery: tx.delivery,
   );
 }
 
@@ -3774,7 +4067,8 @@ List<IssuedInvoice> requestsOf(
 
 /// The invoice [tx] paid, from LEPIC's transaction, or null when it paid none. [status] and
 /// [kernelExcess] are what the app recorded of the reply and the receipt; without a record
-/// the reply is taken as delivered, since LEPIC stored the payment.
+/// the reply is taken as delivered, since LEPIC stored the payment. One still waiting for the
+/// issuer goes by its own delivery: what the mailbox is not known to have is not delivered.
 PaidInvoice? paidInvoiceOf(
   TxEntry tx, {
   InvoiceStatus? status,
@@ -3783,12 +4077,14 @@ PaidInvoice? paidInvoiceOf(
   final slateId = tx.slateId;
   final outgoing = tx.kind == TxKind.sent || tx.kind == TxKind.sentCancelled;
   if (tx.flow != TxFlow.invoice || !outgoing || slateId == null) return null;
+  final undelivered = tx.openDelivery != null && tx.openDelivery != TxDelivery.sending;
+  final reply = status ?? InvoiceStatus.replied;
   return PaidInvoice(
     slateId: slateId,
     senderAddress: tx.counterparty ?? '',
     amount: tx.amountDebited - tx.amountCredited - (tx.fee ?? BigInt.zero),
     message: _receiverMessage(tx),
-    status: status ?? InvoiceStatus.replied,
+    status: undelivered && reply == InvoiceStatus.replied ? InvoiceStatus.replyFailed : reply,
     txId: tx.source == TxSource.wallet ? tx.id : null,
     kernelExcess: kernelExcess,
   );
@@ -4302,9 +4598,6 @@ class PairingRecord {
   /// A payment can go through the contact's mailbox (RFC 9.1): paired or verified (heard, not
   /// ended), and its wallet opens sealed messages. The seal switch plays no part.
   bool get paysByMailbox => (state == PairingState.paired || state == PairingState.verified) && caps.opensSealed;
-
-  /// Waiting for the user to check the words after pairing.
-  bool get awaitsCheck => state == PairingState.paired;
 
   bool expiredAt(DateTime now) => expiresAt != null && !now.isBefore(expiresAt!);
 

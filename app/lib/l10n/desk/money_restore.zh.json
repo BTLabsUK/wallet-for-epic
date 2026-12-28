@@ -1,0 +1,13 @@
+{
+  "deskOvRestoreRunning": "正在查找此钱包的币。扫描完成后即可接收和发送。",
+  "deskOvRestoreAfterHeight": "区块 {height} 之后的币已找到。扫描完成后即可接收和发送。",
+  "deskOvRestoreFailed": "扫描在结束前中断。扫描完成后即可接收和发送。",
+  "deskOnbForgotFailedTitle": "密码未更改",
+  "deskOnbForgotFailedLead": "当前密码仍可打开钱包。",
+  "deskOnbForgotLead": "{name} 的助记词会替换其密码。付款记录、备注和标签保留，无需扫描。",
+  "deskOnbForgotPasswordLead": "助记词核对无误。请设置在这台电脑上解锁此钱包的新密码。",
+  "deskOnbForgotOtherWallet": "此助记词属于另一个钱包，不属于 {name}。",
+  "deskOvRestoredImportBody": "余额已找回。此钱包的钱包数据文件可找回记录、联系人、账单和设置。",
+  "deskOnbForgotNoCheck": "此钱包的文件无法确认该助记词，因此密码保持不变。",
+  "deskOnbForgotRestoreHint": "请改为用助记词恢复：{name} 会从列表中移除，其文件仍保留在这台电脑上。"
+}

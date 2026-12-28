@@ -12,6 +12,7 @@ import '../../../network_gate.dart' show NetBlock;
 import '../../../amount.dart' show epicFor;
 import '../../../models.dart' show ScanConflict, ScanReport;
 import '../../../scan_report_text.dart';
+import '../../data/open_payments_desk.dart';
 import '../../../ui/scan_start.dart';
 import '../wallet/tx_display.dart' show titleOf;
 import '../../widgets/kit.dart';
@@ -40,6 +41,7 @@ class SettingsRescanScreen extends ConsumerStatefulWidget {
 
 class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
   bool _running = false;
+  bool _asking = false;
   bool _stopping = false;
   _End? _end;
   bool _deleteUnconfirmed = false;
@@ -108,9 +110,39 @@ class _SettingsRescanScreenState extends ConsumerState<SettingsRescanScreen> {
     }
   }
 
+  /// Delete unconfirmed asks first when payments are open, or when they cannot be counted.
+  Future<bool> _confirmDelete() async {
+    final open = await readDeskOpenPayments(context);
+    if (!mounted) return false;
+    if (open == 0) return true;
+    final l = context.l10n;
+    final yes = await showEDialog<bool>(
+      context,
+      builder: (ctx) => EDialog(
+        title: l.settingsRescanTitle,
+        description: withOpenPayments(l.deskSetRescanDeleteHint, open, l.openPayments),
+        icon: EIcons.refresh,
+        actions: [
+          EButton(label: l.commonCancel, onPressed: () => Navigator.pop(ctx, false)),
+          EButton.primary(label: l.deskSetRescanRecheck, onPressed: () => Navigator.pop(ctx, true)),
+        ],
+      ),
+    );
+    return yes ?? false;
+  }
+
   Future<void> _start() async {
+    if (_asking) return;
     final l = context.l10n;
     final delete = _deleting;
+    if (delete) {
+      _asking = true;
+      try {
+        if (!await _confirmDelete() || !mounted) return;
+      } finally {
+        _asking = false;
+      }
+    }
     // Block 0 for the start, as the phone: never the core's "a little before the last scan".
     final from = delete ? null : _scanStart.start ?? BigInt.zero;
     setState(() {

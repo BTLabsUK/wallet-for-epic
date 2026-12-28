@@ -1,0 +1,18 @@
+{
+  "deskInvNoticePaid": "{payer} 正在支付 {amount} EPIC。",
+  "deskInvNoticeDeclined": "{payer} 拒绝了这张账单。",
+  "deskInvNoticeIssuedExpired": "你开具的一张账单已过期未付。",
+  "deskInvNoticeWithdrawn": "{service} 在你回复前撤回了一张账单。",
+  "deskInvNoticeExpired": "一张账单在你回复前已过期。",
+  "deskInvNoticeUnknownPayment": "收到一笔付款，对应的账单是在另一台设备上开具的。请在一天内在那台设备上打开此钱包来完成它。",
+  "deskInvNoticeUnknownAnswer": "收到一个回复，对应的付款是在另一台设备上创建的。请在一天内在那台设备上打开此钱包来完成它。",
+  "deskInvNoticeUnknownRefused": "等待另一台设备的回复过多，因此新的回复未保留。请在那台设备上打开此钱包来完成它们。新的回复需要重新发送。",
+  "deskInvNoticeReceiveSuperseded": "有一笔付款未到达此处。发送方已在另一笔交易中使用了这些币。",
+  "deskInvNoticeSendDeclined": "币已退回余额。接收方拒绝了这笔付款。",
+  "deskInvNoticeSendDeclinedTitle": "接收方拒绝了这笔付款",
+  "deskInvNoticeSendDeclinedNote": "接收方备注：“{note}”。这些币已退回余额。",
+  "deskInvNoticePaymentRefused": "一笔收款被拒绝：等待发送方完成的付款过多。稍后可以重新发送。",
+  "deskInvNoticePaymentRefusedSender": "一笔收款被拒绝：同一发送方等待中的付款过多。稍后可以重新发送。",
+  "deskInvNoticePaymentRefusedFrom": "来自 {who} 的一笔付款被拒绝：等待发送方完成的付款过多。稍后可以重新发送。",
+  "deskInvNoticePaymentRefusedSenderFrom": "来自 {who} 的一笔付款被拒绝：该发送方等待中的付款过多。稍后可以重新发送。"
+}

@@ -50,7 +50,7 @@ import 'desk_app.dart' show deskNavigatorKey;
 import 'desk_window.dart';
 
 
-import 'shell.dart' show deskKeys, deskSettingsHome, invoicesShown, lockWallet, deskLockingProvider, outputsShown;
+import 'shell.dart' show deskKeys, deskSettingsHome, invoicesShown, lockOrTell, deskLockingProvider, outputsShown;
 
 import 'tour.dart' show TourTarget;
 
@@ -808,8 +808,8 @@ class _Brand extends ConsumerWidget {
     return DeskBarMenu(
       f10: true,
       children: (context, m) => [
-        if (!deskNoLock) _menuItem(context, key: const ValueKey('bar-menu-lock'), icon: EIcons.lock, label: l.deskBarLock, keys: deskKeys('L'), onPressed: locking ? null : () => lockWallet(ref)),
-        if (canSwitch && !deskNoLock) _menuItem(context, icon: EIcons.swap, label: l.deskShellSwitchWallet, onPressed: locking ? null : () => lockWallet(ref)),
+        if (!deskNoLock) _menuItem(context, key: const ValueKey('bar-menu-lock'), icon: EIcons.lock, label: l.deskBarLock, keys: deskKeys('L'), onPressed: locking ? null : () => lockOrTell(ref)),
+        if (canSwitch && !deskNoLock) _menuItem(context, icon: EIcons.swap, label: l.deskShellSwitchWallet, onPressed: locking ? null : () => lockOrTell(ref)),
         _menuDivider(c),
         _menuItem(context, key: const ValueKey('bar-menu-help'), icon: EIcons.help, label: l.deskSlotHelp, onPressed: () => _go(ref, DeskRoute.settingsHelp)),
         _menuItem(context, key: const ValueKey('bar-menu-report'), icon: EIcons.bug, label: l.deskSetReportTitle, onPressed: _reportProblem),
@@ -944,7 +944,7 @@ class _WalletChip extends ConsumerWidget {
                 ? EBadge(networkName(w.network), tone: ETone.warn)
                 : null,
             // The open one only closes the menu.
-            onPressed: w.id == current ? () {} : locking ? null : () => lockWallet(ref, then: UnlockPick(w.id, switched: true)),
+            onPressed: w.id == current ? () {} : locking ? null : () => lockOrTell(ref, then: UnlockPick(w.id, switched: true)),
           ),
         _menuDivider(c),
         _menuItem(context, icon: EIcons.plus, label: l.deskBarAddWallet, onPressed: () => _go(ref, DeskRoute.settingsWallets)),
@@ -1072,7 +1072,7 @@ class _LockButton extends ConsumerWidget {
     if (ref.watch(deskLockingProvider)) {
       return SizedBox.square(dimension: Ctl.inline, child: Center(child: ESpinner(size: Ctl.iconSm)));
     }
-    final sending = ref.watch(deskSendingProvider) > 0;
+    final sending = ref.watch(deskSendingProvider) > 0 && ref.read(deskSendingProvider.notifier).payments > 0;
     return Center(
       child: EIconButton(
         key: const ValueKey('bar-lock'),
@@ -1080,7 +1080,7 @@ class _LockButton extends ConsumerWidget {
         label: sending ? '${l.deskShellLocksAfterSend} (${deskKeys('L')})' : l.deskShellLockWallet(deskKeys('L')),
         size: EBtnSize.inline,
         color: dim ? c.faint : null,
-        onPressed: () => lockWallet(ref),
+        onPressed: () => lockOrTell(ref),
       ),
     );
   }
@@ -1105,6 +1105,7 @@ class _WindowControls extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final closeAfter = ref.watch(deskCloseAfterSendProvider);
+    if (closeAfter) ref.watch(deskSendingProvider);
     final maxLabel = state.maximized ? l.deskBarRestore : l.deskBarMaximise;
     final closeLabel = closeAfter ? l.deskBarClosesAfterSend : l.deskBarClose;
     void close() => unawaited(deskCloseWindow(ref));

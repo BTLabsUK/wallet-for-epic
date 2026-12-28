@@ -1,0 +1,20 @@
+{
+  "deskIpActivityShows": "ดูในประวัติว่าบันทึกการชำระเงินไว้หรือไม่",
+  "deskIpCheckPayer": "อุปกรณ์ของผู้จ่ายแสดง {code} ไหม?",
+  "deskIpMatches": "ตรงกัน",
+  "deskIpSent": "ส่งแล้ว",
+  "deskIpNoServer": "โค้ดนี้ไม่มีเซิร์ฟเวอร์ให้ส่งคำตอบ การชำระเงินรออยู่ในประวัติ",
+  "deskIpAnswerUnsent": "อุปกรณ์อีกเครื่องยังไม่ยืนยันคำตอบ ส่งอีกครั้ง ไม่มีการจ่ายซ้ำ",
+  "deskIpStepPosting": "กำลังส่งคำตอบ…",
+  "deskIpStepSent": "ส่งคำตอบแล้ว",
+  "deskIpStepReceived": "ได้รับคำตอบแล้ว",
+  "deskIpStepCancelled": "ยกเลิกแล้ว",
+  "deskIpOnlineCancel": "ยกเลิกคำตอบออนไลน์",
+  "deskIpWaiting": "กำลังรอคำตอบ…",
+  "deskIpCheckOther": "อุปกรณ์อีกเครื่องแสดง {code} ไหม?",
+  "deskIpDifferent": "ไม่ตรงกัน",
+  "deskIpCheckTitle": "โค้ดตรวจสอบ",
+  "deskIpCheckLead": "อุปกรณ์อีกเครื่องต้องแสดงโค้ดเดียวกัน",
+  "deskIpStepFailed": "ส่งไม่สำเร็จ",
+  "deskIpStepDown": "เข้าถึงไม่ได้ กำลังลองอีกครั้ง"
+}

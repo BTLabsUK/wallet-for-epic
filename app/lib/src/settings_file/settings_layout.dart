@@ -353,7 +353,6 @@ const List<SettingsKey> configKeys = [
   // [tor]
   SettingsKey('tor.start_backoff_s', IntListKind(min: 1, max: 3600)),
   SettingsKey('tor.send_wait_s', _seconds),
-  SettingsKey('tor.onion_retry_s', _seconds),
   SettingsKey('tor.bootstrap_timeout_s', _seconds),
   SettingsKey('tor.cold_bootstrap_timeout_s', _seconds),
   SettingsKey('tor.stall_timeout_s', _seconds),
@@ -436,7 +435,6 @@ const List<SettingsKey> configKeys = [
   // How long the node is boosted from a payment's step or block; above the 180 s the network
   // holds a new transaction (Dandelion's embargo).
   SettingsKey('payments.watch_for_s', IntKind(min: 181, max: 600)),
-  SettingsKey('payments.answer_resend_waits_min', IntListKind(min: 1, max: 1440)),
   // [contacts]: a wallet not opened for this many days says so on opening
   SettingsKey('contacts.stale_after_days', IntKind(min: 1, max: 3650), byDefault: 7),
   // ... and, after the check, waits this long for the answers

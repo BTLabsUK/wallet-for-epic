@@ -200,13 +200,14 @@ class _ReceiveArrivalSheetState extends ConsumerState<ReceiveArrivalSheet> with 
     final who = cleanUntrustedText(txPartyShown(ref, tx, name: name) ?? '');
     final tip = tipHeight(ref);
     final now = ref.watch(clockProvider)();
+    final target = confirmationsTargetOf(ref);
     final progress = paymentProgress(
       l,
       tx,
       tip,
       now: now,
       who: name,
-      target: confirmationsTargetOf(ref),
+      target: target,
       wait: tip == null ? BlockWait.none : ref.read(blockWatchProvider).waitOf(tx, now: now, tip: tip),
       killSwitch: NetGate.killSwitch,
     );
@@ -224,7 +225,7 @@ class _ReceiveArrivalSheetState extends ConsumerState<ReceiveArrivalSheet> with 
               Semantics(
                 header: true,
                 child: Text(
-                  l.firstPaymentReceived,
+                  arrivalTitle(l, tx, tip, target: target),
                   textAlign: TextAlign.center,
                   style: KitType.sheetTitle.copyWith(color: t.text),
                 ),

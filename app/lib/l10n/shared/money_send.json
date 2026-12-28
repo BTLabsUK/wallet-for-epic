@@ -1,0 +1,1119 @@
+{
+  "amountEnterExample": "Enter an amount such as 1.5",
+  "@amountEnterExample": {
+    "description": "Amount field error. Write the example number with this language's decimal separator."
+  },
+  "amountTooManyDecimals": "{count, plural, =0{Whole numbers only} =1{At most 1 decimal place} other{At most {count} decimal places}}",
+  "@amountTooManyDecimals": {
+    "description": "Amount field error: EPIC has 8 decimal places, a currency its own (count 0: the currency, such as the Japanese yen, has no decimals).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "requestMessageLabel": "Order / Payment ID (optional)",
+  "@requestMessageLabel": {
+    "description": "Label of the optional message field on the request screen."
+  },
+  "requestMessageHelper": "The payer sees it with the invoice.",
+  "@requestMessageHelper": {
+    "description": "Helper text under the request's message field."
+  },
+  "sendAmountNegative": "The amount cannot be negative.",
+  "@sendAmountNegative": {
+    "description": "Amount field error."
+  },
+  "sendAmountAmbiguous": "Write {asWhole} or {asDecimal}, so the amount is clear.",
+  "@sendAmountAmbiguous": {
+    "description": "Amount field error when a typed amount such as '1,234' could be a whole number with a thousands separator or a decimal. asWhole is the whole-number reading, asDecimal the decimal reading in this language's decimal separator.",
+    "placeholders": {
+      "asWhole": {
+        "type": "String",
+        "example": "1234"
+      },
+      "asDecimal": {
+        "type": "String",
+        "example": "1.234"
+      }
+    }
+  },
+  "sendAmountUnclear": "Write the amount without separators, such as 1234.5, so the amount is clear.",
+  "@sendAmountUnclear": {
+    "description": "Amount field error when the thousands separators in a typed amount are misplaced. Write the example number with this language's decimal separator and no thousands separator."
+  },
+  "sendAmountNoPrice": "No price right now. Enter EPIC instead.",
+  "@sendAmountNoPrice": {
+    "description": "Amount field error while entering the amount in a fiat currency and no exchange rate is known. EPIC is the coin's ticker."
+  },
+  "sendAmountEnterFiatExample": "Enter an amount such as 10.50",
+  "@sendAmountEnterFiatExample": {
+    "description": "Amount field error while entering the amount in a fiat currency. Write the example number with this language's decimal separator."
+  },
+  "sendAmountTooLarge": "That is more EPIC than will ever exist. Check the amount.",
+  "@sendAmountTooLarge": {
+    "description": "Amount field error: more than the 21 million EPIC that will ever exist."
+  },
+  "sendAmountZero": "Enter an amount above zero.",
+  "@sendAmountZero": {
+    "description": "Amount field error."
+  },
+  "sendAmountLabel": "Amount ({unit})",
+  "@sendAmountLabel": {
+    "description": "Label of the amount field. unit is EPIC or a currency code.",
+    "placeholders": {
+      "unit": {
+        "type": "String",
+        "example": "EPIC"
+      }
+    }
+  },
+  "sendMax": "Max",
+  "@sendMax": {
+    "description": "Small button inside the amount field that fills in the most that can be sent. Space is tight."
+  },
+  "sendPasteResponseLabel": "Paste the recipient’s response",
+  "@sendPasteResponseLabel": {
+    "description": "Label of the field for the text the recipient sent back."
+  },
+  "sendPasteResponseMissing": "Paste the response text from the recipient.",
+  "@sendPasteResponseMissing": {
+    "description": "Error when finishing a payment with the response field empty."
+  },
+  "slateFinishPayment": "Finish payment",
+  "@slateFinishPayment": {
+    "description": "Button that completes a payment with the recipient's answer and sends it to the network."
+  },
+  "sendResultAutoCancel": "{days, plural, =1{Cancels by itself after 1 day without an answer.} other{Cancels by itself after {days} days without an answer.}}",
+  "@sendResultAutoCancel": {
+    "description": "After an epicbox send. 'Cancel payment' is the button on the payment's details screen; use the same words.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "sendResultFeeChanged": "The fee charged was {charged}, not the {reviewed} shown before.",
+  "@sendResultFeeChanged": {
+    "description": "After a send whose fee differs from the one shown in the review.",
+    "placeholders": {
+      "charged": {
+        "type": "String",
+        "example": "0.012 EPIC"
+      },
+      "reviewed": {
+        "type": "String",
+        "example": "0.008 EPIC"
+      }
+    }
+  },
+  "sendResultNoteNotSaved": "The note could not be saved. You can add it by opening the payment.",
+  "sendReviewTotal": "Total",
+  "@sendReviewTotal": {
+    "description": "Row label in the payment review: amount plus fee. Space is tight (about 9 characters)."
+  },
+  "sendReviewSendButton": "Send {amount}",
+  "@sendReviewSendButton": {
+    "description": "Button in the payment review that sends the payment.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "slateWrongPayment": "This response file is for a different payment.",
+  "slateNotTransactionFile": "That file is not a payment file.",
+  "slateRefusedNotSent": "This response file is for a payment this wallet did not send. Send it back to the sender of the payment file.",
+  "@slateRefusedNotSent": {
+    "description": "Error when a response file is opened in a wallet that did not send its payment: most often the response file this wallet wrote itself, next to the payment file it signed. It belongs to whoever sent the payment file."
+  },
+  "slateRefusedAlready": "This payment was already received or cancelled in this wallet. Ask the sender for a new payment file.",
+  "@slateRefusedAlready": {
+    "description": "Error when a payment file is opened for a payment this wallet already has: received before, or cancelled or expired here. The file cannot be used again."
+  },
+  "slateRefusedCancelled": "This payment was cancelled in this wallet, so the response cannot finish it. To pay, send it again.",
+  "@slateRefusedCancelled": {
+    "description": "Error when the recipient's response (a file, pasted text or a scanned code) is opened for a payment this wallet sent and then cancelled, or that expired. The coins are back in the wallet; the response cannot be used."
+  },
+  "slateFileTooLarge": "That file is too large to be a payment file.",
+  "slatePostedHeadline": "Payment of {amount} posted to the network.",
+  "@slatePostedHeadline": {
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "slatePostedBody": "{count, plural, =1{It shows as Completed after 1 confirmation.} other{It shows as Completed after {count} confirmations.}}",
+  "@slatePostedBody": {
+    "description": "'Completed' is the payment's status chip (txStatusCompleted); use the same word.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "slateRepeatedBody": "Already accepted; this is the same answer. {amount} arrives once the sender finishes it.",
+  "@slateRepeatedBody": {
+    "description": "Body under slateRepeatedHeadline: the payment was accepted before; this is the same answer, not a second payment.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "slateIncomingResponse": "The recipient’s response to this wallet’s payment of {amount} (fee {fee}).",
+  "@slateIncomingResponse": {
+    "description": "A transaction file that answers a payment this wallet started.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      },
+      "fee": {
+        "type": "String",
+        "example": "0.008 EPIC"
+      }
+    }
+  },
+  "slateIncomingResponseHint": "Finish it to send the payment to the network.",
+  "slateNotPostedTitle": "Not on the network yet",
+  "@slateNotPostedTitle": {
+    "description": "Headline when a finished payment was not accepted by the network yet."
+  },
+  "slateNotPostedBody": "The network has not taken this payment yet. Post it again in Activity; do not pay again.",
+  "slateOpenPayment": "Open the payment",
+  "@slateOpenPayment": {
+    "description": "Button that opens the payment's details screen."
+  },
+  "slateWrongPaymentQr": "This answer is for a different payment. Scan the answer for this payment.",
+  "@slateWrongPaymentQr": {
+    "description": "Error when the scanned reply belongs to another payment than the one being finished."
+  },
+  "slateScannedReplyTitle": "Scanned answer",
+  "@slateScannedReplyTitle": {
+    "description": "Heading of the screen that finishes a send with a scanned reply QR."
+  },
+  "slateAcceptedHeadlineQr": "Accepted. Show the answer to the sender.",
+  "@slateAcceptedHeadlineQr": {
+    "description": "Headline after a scanned payment was accepted."
+  },
+  "methodSendQrLine": "Show a code on this screen, then scan the answer code with the camera.",
+  "@methodSendQrLine": {
+    "description": "Plain line of the strip under Send's method selector when QR is chosen."
+  },
+  "methodReceiveQrLine": "Accept the payment, then show an answer code the same way.",
+  "@methodReceiveQrLine": {
+    "description": "Plain line of the strip on Receive's QR tab."
+  },
+  "sendMakeQr": "Make payment QR",
+  "@sendMakeQr": {
+    "description": "Button that makes the payment shown as a QR code."
+  },
+  "sendQrPinReason": "Enter the PIN to make a payment QR for {amount}.",
+  "@sendQrPinReason": {
+    "description": "Why the PIN is asked before a payment QR is made.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "sendQrHint": "Show the code to the recipient’s device, then scan the answer.",
+  "@sendQrHint": {
+    "description": "Hint on Send once the payment QR is made."
+  },
+  "sendCancelRuleQr": "Can be cancelled until the answer is scanned.",
+  "@sendCancelRuleQr": {
+    "description": "Line under the amount on Send's QR way: until when the payment can be cancelled."
+  },
+  "postWayTitle": "Post payments",
+  "@postWayTitle": {
+    "description": "Settings row label on both apps and title of its picker: how this wallet hands finished payments to the network."
+  },
+  "sendStepAmount": "Amount",
+  "@sendStepAmount": {
+    "description": "Send, step 2: heading of the step where the user enters how much."
+  },
+  "sendAddressMissing": "Enter an address.",
+  "@sendAddressMissing": {
+    "description": "Send, step 1: shown when Continue is tapped with an empty address field."
+  },
+  "sendAddressIncomplete": "This address looks incomplete.",
+  "@sendAddressIncomplete": {
+    "description": "Send, step 1: the text looks like the start of an Epic address but is too short or lacks its server part."
+  },
+  "sendAddressNotEpic": "This is not an Epicbox address.",
+  "@sendAddressNotEpic": {
+    "description": "Send, step 1: the text is not a valid Epic address for this network."
+  },
+  "sendNewRecipient": "New recipient",
+  "@sendNewRecipient": {
+    "description": "Send: shown on the recipient card instead of a name when the address is not in the user's contacts."
+  },
+  "sendTo": "To {who}",
+  "@sendTo": {
+    "description": "Send: who the payment goes to, a contact name or a shortened address, above the amount and under it on the tracker.",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "sendNoteHelper": "The recipient sees it.",
+  "@sendNoteHelper": {
+    "description": "Send, step 2: under the note field; the recipient sees the note as well."
+  },
+  "sendReviewMessageKept": "The recipient sees it. A copy is kept as a private note.",
+  "@sendReviewMessageKept": {
+    "description": "Send, review: under the message row. The recipient sees the message, and the sender's history keeps it with the payment (as the private note)."
+  },
+  "sendNetworkFee": "Network fee",
+  "@sendNetworkFee": {
+    "description": "Send, review: label of the row with the network fee."
+  },
+  "sendChecking": "Checking…",
+  "@sendChecking": {
+    "description": "Send, review: the checks of the network and the recipient's relay are running."
+  },
+  "sendReady": "Ready to send",
+  "@sendReady": {
+    "description": "Send, review: every check passed."
+  },
+  "sendNodeDown": "Cannot reach the network right now.",
+  "@sendNodeDown": {
+    "description": "Send, review: the node does not answer, so the payment cannot be sent; a Retry button follows."
+  },
+  "sendRelayDown": "The recipient’s Epicbox server ({relay}) is not answering.",
+  "@sendRelayDown": {
+    "description": "Send, review: the recipient's message relay does not answer, so the payment may not arrive; paying with a file is offered. {relay} is its host name, as in the address (epicbox.example.org).",
+    "placeholders": {
+      "relay": {
+        "type": "String"
+      }
+    }
+  },
+  "sendAnyway": "Send anyway",
+  "@sendAnyway": {
+    "description": "Send, review: sends although the recipient's relay did not answer."
+  },
+  "sendTrackWaitingFor": "Waiting for {name}’s wallet",
+  "@sendTrackWaitingFor": {
+    "description": "Send tracker, step 2 current: the contact's wallet has not signed yet.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sendTrackIfNot": "If it takes longer",
+  "@sendTrackIfNot": {
+    "description": "Send tracker: small expandable row with the automatic cancel rule."
+  },
+  "sendTrackCancelled": "This payment was cancelled.",
+  "@sendTrackCancelled": {
+    "description": "Send tracker: the payment was cancelled or expired."
+  },
+  "sendNoCoins": "No coins to send yet.",
+  "@sendNoCoins": {
+    "description": "Send: empty state when the wallet has no coins at all, spendable or on the way."
+  },
+  "sendFileOnHold": "{amount} locked",
+  "@sendFileOnHold": {
+    "description": "Send, file route tracker: detail under 'File made'; the amount is held until the payment finishes.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sendFileWaitingReply": "Waiting for the response file",
+  "@sendFileWaitingReply": {
+    "description": "Send, file route tracker, current step: waiting for the file the other person sends back."
+  },
+  "sendRelayRefused": "The recipient’s Epicbox server ({relay}) refused it. Cancel it in Activity to free the coins.",
+  "@sendRelayRefused": {
+    "description": "Send, review: the send failed at the recipient's relay; the wallet keeps the payment with its coins on hold until it is cancelled, and cancels it by itself after {days} days. {relay} is the relay's host name, as in the address.",
+    "placeholders": {
+      "relay": {
+        "type": "String"
+      }
+    }
+  },
+  "sendRelayRefusedLost": "The recipient’s Epicbox server ({relay}) refused it. Check Activity before sending again.",
+  "@sendRelayRefusedLost": {
+    "description": "Send, review: the send failed at the recipient's relay and the app could not find the payment it may have left; the user should look in Wallet before trying again. {relay} is the relay's host name, as in the address.",
+    "placeholders": {
+      "relay": {
+        "type": "String"
+      }
+    }
+  },
+  "sendRelayRefusedNothing": "The recipient’s Epicbox server ({relay}) refused it. Nothing was sent.",
+  "@sendRelayRefusedNothing": {
+    "description": "Send, review: the recipient's Epicbox server refused the send and the wallet kept nothing: no payment is stored and no coins are held. {relay} is the server's host name, as in the address.",
+    "placeholders": {
+      "relay": {
+        "type": "String"
+      }
+    }
+  },
+  "sendMailboxRefused": "The mailbox {relay} refused it. Cancel it in Activity to free the coins.",
+  "@sendMailboxRefused": {
+    "description": "Send, review: a mailbox refused the send, and the error named it; it may be one of this wallet's own mailboxes. The wallet keeps the payment with its coins on hold until it is cancelled, and cancels it by itself after {days} days. {relay} is the mailbox's host name (host or host:port).",
+    "placeholders": {
+      "relay": {
+        "type": "String"
+      }
+    }
+  },
+  "sendMailboxRefusedLost": "The mailbox {relay} refused it. Check Activity before sending again.",
+  "@sendMailboxRefusedLost": {
+    "description": "Send, review: a mailbox refused the send, the error named it, and the app could not find the payment it may have left; the user should look in Wallet before trying again. {relay} is the mailbox's host name (host or host:port).",
+    "placeholders": {
+      "relay": {
+        "type": "String"
+      }
+    }
+  },
+  "sendMailboxRefusedNothing": "The mailbox {relay} refused it. Nothing was sent.",
+  "@sendMailboxRefusedNothing": {
+    "description": "Send, review: a mailbox refused the send, the error named it, and the wallet kept nothing: no payment is stored and no coins are held. {relay} is the mailbox's host name (host or host:port).",
+    "placeholders": {
+      "relay": {
+        "type": "String"
+      }
+    }
+  },
+  "sendCancelAndFile": "Cancel and pay with a file",
+  "@sendCancelAndFile": {
+    "description": "Send, review after a failed send: cancels the payment the wallet kept, then pays the same amount with a payment file."
+  },
+  "sendSending": "Sending…",
+  "@sendSending": {
+    "description": "Send, review: the payment is being sent; it can take a while when a relay is slow."
+  },
+  "sendTorReady": "Ready to send over Tor",
+  "@sendTorReady": {
+    "description": "Send, review: tor is connected; the payment can go."
+  },
+  "sendTorReaching": "Reaching the recipient’s wallet over Tor… Keep the app open.",
+  "@sendTorReaching": {
+    "description": "Send, review, while sending over Tor: the recipient's wallet is being contacted. No time promise."
+  },
+  "sendTorNotReached": "{days, plural, =1{The recipient’s wallet was not reached over Tor. The amount stays locked until cancelled, or for up to 1 day.} other{The recipient’s wallet was not reached over Tor. The amount stays locked until cancelled, or for up to {days} days.}}",
+  "@sendTorNotReached": {
+    "description": "Send, review: the recipient's wallet was not reached over Tor; the wallet keeps the payment with its coins on hold until it is cancelled, and cancels it by itself after {days} days. Try again and Cancel payment follow.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "sendTorTryEpicbox": "Epicbox delivers a payment while the recipient’s wallet is offline.",
+  "@sendTorTryEpicbox": {
+    "description": "Send, review: line after sendTorNotReached once the Tor send failed (it was tried twice): Epicbox is the method that works while the recipient's wallet is offline. A pointer only; the method is not changed."
+  },
+  "sendTorNothingSent": "{reason} Nothing was sent.",
+  "@sendTorNothingSent": {
+    "description": "Send, review: tor did not connect before anything was sent; {reason} is one of the torFailure sentences.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "sendTryAgain": "Try again",
+  "@sendTryAgain": {
+    "description": "Button: deliver the waiting payment again over Tor."
+  },
+  "sendCancelPayment": "Cancel payment",
+  "@sendCancelPayment": {
+    "description": "Button: cancel the waiting payment, freeing its coins."
+  },
+  "sendFilePinReason": "Enter the PIN to make a payment file for {amount}.",
+  "@sendFilePinReason": {
+    "description": "The PIN prompt's reason right before a payment file is made, which locks the coins. {amount} is the exact amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "12.5"
+      }
+    }
+  },
+  "sendCancelRuleEpicbox": "Can be cancelled while it waits for the recipient.",
+  "@sendCancelRuleEpicbox": {
+    "description": "Review caption: when an Epicbox send can be cancelled."
+  },
+  "sendCancelRuleDirect": "Cannot be cancelled once the recipient’s wallet accepts it.",
+  "@sendCancelRuleDirect": {
+    "description": "Review caption: an HTTP or Tor send cannot be cancelled once the other wallet accepted it."
+  },
+  "sendCancelRuleFile": "Can be cancelled until you open the response file.",
+  "@sendCancelRuleFile": {
+    "description": "Caption on the payment file step: when a file payment can be cancelled."
+  },
+  "sendHttpReaching": "Reaching the recipient’s wallet… Keep the app open.",
+  "@sendHttpReaching": {
+    "description": "Send, review: an HTTP send is under way."
+  },
+  "sendDeliveredWaitingBlock": "Delivered · Waiting for a block",
+  "@sendDeliveredWaitingBlock": {
+    "description": "Send tracker and payment details: an HTTP or Tor send the other wallet accepted, not in a block yet."
+  },
+  "sendHttpNotReached": "{days, plural, =1{The recipient’s wallet was not reached. The amount stays locked until cancelled, or for up to 1 day.} other{The recipient’s wallet was not reached. The amount stays locked until cancelled, or for up to {days} days.}}",
+  "@sendHttpNotReached": {
+    "description": "Send, review: the recipient's wallet was not reached over HTTP; the payment is kept with its coins on hold until it is cancelled, and cancels itself after {days} days. Try again and Cancel payment follow.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "sendBalanceAfter": "Balance after",
+  "@sendBalanceAfter": {
+    "description": "Send review row: the spendable balance once this send and its fee are out."
+  },
+  "sendAvailableWhileConfirms": "Available while this confirms",
+  "@sendAvailableWhileConfirms": {
+    "description": "Send review row: what stays spendable while this payment confirms. Plain words, one line."
+  },
+  "sendSpendableUntilChangeHint": "The change comes back once the payment confirms.",
+  "@sendSpendableUntilChangeHint": {
+    "description": "Caption under the Spendable until change confirms row."
+  },
+  "sendUsesAllOutputs": "{count, plural, =1{Uses its 1 output · change 1 output} other{Uses all {count} outputs · change 1 output}}",
+  "@sendUsesAllOutputs": {
+    "description": "Line in the payment review when the send spends every spendable output (strategy All) and change comes back: it is always one change output, whatever Split change says.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sendRequestCheck": "Check the amount, then continue.",
+  "@sendRequestCheck": {
+    "description": "Send › amount step: the payment-request banner's text line when nothing in the code was dropped."
+  },
+  "sendAmountCodeAsked": "The code asked for {amount}.",
+  "@sendAmountCodeAsked": {
+    "description": "Helper under the amount field after the user changed the amount a payment code asked for. {amount} is the code's amount with its unit.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "sendCodeAmountInvalid": "The amount in this code is not valid and was ignored.",
+  "@sendCodeAmountInvalid": {
+    "description": "Payment-request banner line: the code's amount was malformed (zero, a sign, a comma, too many decimals) and the amount field was left empty."
+  },
+  "sendCodeAmountTooLarge": "The amount in this code is too large and was ignored.",
+  "@sendCodeAmountTooLarge": {
+    "description": "Payment-request banner line: the code's amount was above the limit and the amount field was left empty."
+  },
+  "payeeNoteLabel": "Message from the recipient",
+  "@payeeNoteLabel": {
+    "description": "Caption over the payee's note as written in a payment code (message)."
+  },
+  "sendNoteRequiredHelper": "The recipient needs this message. Keep it as it is.",
+  "@sendNoteRequiredHelper": {
+    "description": "Send, under the message a payment code requires: the code says the payment needs this message. It can still be changed."
+  },
+  "sendMinimumAmount": "Minimum {amount}",
+  "@sendMinimumAmount": {
+    "description": "Send, under the amount: the least the payment code's recipient takes. {amount} is an amount with its unit.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sendBelowMinimumTitle": "Below the minimum",
+  "@sendBelowMinimumTitle": {
+    "description": "Send: heading of the warning that the amount is under the minimum a payment code gave."
+  },
+  "sendRepeatOpen": "A payment of this amount to this recipient is still open.",
+  "@sendRepeatOpen": {
+    "description": "Send review, one line: an earlier payment of the same amount to the same recipient has not completed. A button beside it opens that payment."
+  },
+  "sendBelowMinimum": "The minimum is {amount}. The recipient may not credit less.",
+  "@sendBelowMinimum": {
+    "description": "Send, amount and review: warning that the amount is under the minimum a payment code gave. Sending is still allowed. {amount} is the minimum with its unit.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sendCodeMinimumInvalid": "The minimum in this code is not valid and was ignored.",
+  "@sendCodeMinimumInvalid": {
+    "description": "Request banner: the minimum in the payment code was not a valid amount and was dropped."
+  },
+  "sendNoteMissingTitle": "Message missing",
+  "@sendNoteMissingTitle": {
+    "description": "Send: heading of the warning that the message is empty while the code or the address expects one. The user may send anyway."
+  },
+  "sendNoteMissingCode": "This code asks for a message. Without it the recipient may not credit the payment.",
+  "@sendNoteMissingCode": {
+    "description": "Send: the warning when a payment code asks for a message and the field is empty. The user may send anyway."
+  },
+  "sendNoteFromCodeHelper": "From the code. The recipient sees it too.",
+  "@sendNoteFromCodeHelper": {
+    "description": "Helper under the Note field when the note was filled from a payment code; the receiver sees the note."
+  },
+  "reqRequests": "{name} requests",
+  "@reqRequests": {
+    "description": "Header line; the amount follows.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "reqSealedSigned": "Sealed to this wallet and signed by {name}",
+  "@reqSealedSigned": {
+    "description": "Desktop line next to the chips.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "reqPaidWaiting": "Signed. Waiting for {name} to post",
+  "@reqPaidWaiting": {
+    "description": "Edge card title after paying.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "reqPaidWaitingBodyPerson": "Signed. The recipient’s wallet finishes the payment; this closes on its own.",
+  "@reqPaidWaitingBodyPerson": {
+    "description": "reqPaidWaitingBody for a request from a paired person rather than an exchange or shop: their wallet, not an exchange, finalizes and posts."
+  },
+  "reqPaidWaitingBody": "Signed. The recipient finishes the payment; this closes on its own.",
+  "@reqPaidWaitingBody": {
+    "description": "Edge card body when the request came from a contact that is not a person. Never name the other side's kind."
+  },
+  "reqTlPaid": "Paid",
+  "@reqTlPaid": {
+    "description": "Timeline step."
+  },
+  "reqTlDelivered": "Delivered over Epicbox",
+  "@reqTlDelivered": {
+    "description": "Timeline step: the payment went over Epicbox."
+  },
+  "reqTlPosted": "Posted by {name}",
+  "@reqTlPosted": {
+    "description": "Timeline step.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "reqTlConfirming": "Confirming",
+  "@reqTlConfirming": {
+    "description": "Timeline step."
+  },
+  "reqTlConfirmingHint": "{n} of {total} confirmations",
+  "@reqTlConfirmingHint": {
+    "description": "Timeline detail.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "reqTlConfirmed": "Confirmed",
+  "@reqTlConfirmed": {
+    "description": "Timeline step."
+  },
+  "reqNotPostedTitle": "{name} has not posted yet",
+  "@reqNotPostedTitle": {
+    "description": "After 2 hours delivered but not posted.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "reqNotPostedBody": "Send again sends the same payment. It cannot be paid twice.",
+  "@reqNotPostedBody": {
+    "description": "Body."
+  },
+  "reqUnreachableTitle": "Could not reach {name} yet",
+  "@reqUnreachableTitle": {
+    "description": "After 24 hours undelivered (cases file).",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "reqWithdrewTitle": "{name} withdrew the invoice",
+  "@reqWithdrewTitle": {
+    "description": "After a signed withdrawn notice.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "reqWithdrewBody": "The coins are unlocked. Nothing was paid.",
+  "@reqWithdrewBody": {
+    "description": "Body when the payment was cancelled."
+  },
+  "reqTwoSame": "{count, plural, =1{{name} sent 1 invoice for {amount} EPIC within 10 minutes. Pay it?} other{{name} sent {count} invoices for {amount} EPIC within 10 minutes. Pay all of them?}}",
+  "@reqTwoSame": {
+    "description": "Docked notice on Review request when requests for the same amount from one contact arrive within 10 minutes.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      },
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String",
+        "example": "250"
+      }
+    }
+  },
+  "sendRoutePaired": "Paired address",
+  "@sendRoutePaired": {
+    "description": "Send, address selector for a paired contact with a public Epicbox address: the first option. A working name; every other string naming it fills a placeholder from sendRoutePairedInline."
+  },
+  "sendRoutePublic": "Public address",
+  "@sendRoutePublic": {
+    "description": "Send, address selector: the second option, the contact’s public Epicbox address."
+  },
+  "sendRoutePairedLine": "Made at pairing. Delivered via {relay}.",
+  "@sendRoutePairedLine": {
+    "description": "Under the selector while the first option is chosen, and the readout for a paired contact with no public address: the address was made when the two paired; the Epicbox server it goes through.",
+    "placeholders": {
+      "relay": {
+        "type": "String",
+        "example": "epicbox.example.org"
+      }
+    }
+  },
+  "sendRoutePairedMovedLine": "Made at pairing. Delivered via {relay}, moved here on {date}.",
+  "@sendRoutePairedMovedLine": {
+    "description": "Same, when the contact moved to this Epicbox server in the last 30 days.",
+    "placeholders": {
+      "relay": {
+        "type": "String",
+        "example": "epicbox.example.org"
+      },
+      "date": {
+        "type": "String",
+        "example": "3 Oct"
+      }
+    }
+  },
+  "sendRoutePublicLine": "{name}’s public Epicbox address.",
+  "@sendRoutePublicLine": {
+    "description": "Under the selector while the second option is chosen.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "sendPublicFallback": "Send to the public Epicbox address",
+  "@sendPublicFallback": {
+    "description": "Button on a failed send to the paired address: send the same payment to the contact’s public Epicbox address."
+  },
+  "reqSent": "Invoice sent to {name}",
+  "@reqSent": {
+    "description": "Notice after Send request.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "sendRecipientPairing": "{name}’s {route}",
+  "@sendRecipientPairing": {
+    "description": "Send recipient card, review and transaction facts: the recipient is a paired contact with no public address, reached through the paired address. {route} is sendRoutePairedInline. Never an address.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      },
+      "route": {
+        "type": "String",
+        "example": "paired address"
+      }
+    }
+  },
+  "reqCreatedTitle": "Invoice created",
+  "@reqCreatedTitle": {
+    "description": "Desktop, New invoice: title of the view after an invoice for anyone was made."
+  },
+  "reqCreatedLead": "Give it to the payer as a file or a QR code. Nothing is paid until the payer’s wallet answers.",
+  "@reqCreatedLead": {
+    "description": "Desktop, New invoice: line under Invoice created, above the File and QR code rows."
+  },
+  "reqHandFileText": "Send the file to the payer. Open the response file here to finish.",
+  "@reqHandFileText": {
+    "description": "Desktop, Invoice created: line under File."
+  },
+  "reqHandQrText": "Show the code to the payer. Scan the answer here to finish.",
+  "@reqHandQrText": {
+    "description": "Desktop, Invoice created: line under QR code."
+  },
+  "reqFileLead": "Send this file to the payer. The payer’s wallet answers with a response file; open it here to finish.",
+  "@reqFileLead": {
+    "description": "Payment request file screen (and the desktop saved panel): what to do with the request file."
+  },
+  "reqFileWaitingCard": "Waiting for the response file. Open it from Receive or by tapping it.",
+  "@reqFileWaitingCard": {
+    "description": "Request details: card on a request saved as a file that waits for its answer."
+  },
+  "reqAnyoneWaitingCard": "Waiting for the answer. Scan the answer code, or open the response file.",
+  "@reqAnyoneWaitingCard": {
+    "description": "Request details: card on a request for anyone that waits for its answer, on a phone that scans answer codes."
+  },
+  "reqCodeWaitingCard": "Waiting for the answer. Scan the answer code.",
+  "@reqCodeWaitingCard": {
+    "description": "Request details: card on a request shown as an In Person QR code that waits for its answer."
+  },
+  "reqFromFileWarn": "Not from a paired contact. Pay it only if you expected it.",
+  "@reqFromFileWarn": {
+    "description": "Review of a payment request opened from a file: the warning card; nothing names who made it."
+  },
+  "reqApproveSaveAnswer": "Approve and save response",
+  "@reqApproveSaveAnswer": {
+    "description": "Review of a payment request opened from a file: the main button; it asks for the PIN, pays and saves the answer file."
+  },
+  "reqAnswerLead": "Send this response file back to the recipient. That wallet finishes and posts the payment.",
+  "@reqAnswerLead": {
+    "description": "After paying a payment request from a file: what to do with the answer file."
+  },
+  "reqFileAlreadyPaid": "This invoice is already paid.",
+  "@reqFileAlreadyPaid": {
+    "description": "A payment request file, or its answer, for a request already paid."
+  },
+  "reqFileEnded": "This invoice has ended.",
+  "@reqFileEnded": {
+    "description": "A payment request file, or its answer, whose time ran out or that was withdrawn."
+  },
+  "slateIncomingRequestAnswer": "The response to the invoice of {amount}.",
+  "@slateIncomingRequestAnswer": {
+    "description": "Transaction file screen: the lead for the payer's answer to a payment request this wallet saved as a file.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "42.5 EPIC"
+      }
+    }
+  },
+  "reqAnswerUnknown": "This answers an invoice this wallet no longer has.",
+  "@reqAnswerUnknown": {
+    "description": "Transaction file screen: an answer to a payment request this wallet does not have (cancelled or never made here)."
+  },
+  "reqQrPaidTitle": "Paid",
+  "@reqQrPaidTitle": {
+    "description": "Title of the merchant's receipt after the reply was scanned and posted."
+  },
+  "reqQrPaidHeadline": "{amount} paid and posted to the network.",
+  "@reqQrPaidHeadline": {
+    "description": "Receipt headline.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "reqQrNew": "New invoice",
+  "@reqQrNew": {
+    "description": "Receipt button: start the next request."
+  },
+  "reqQrAlreadyPaid": "This invoice is already paid. The second payer can recover the coins in Activity, for a network fee.",
+  "@reqQrAlreadyPaid": {
+    "description": "Merchant scanned a second reply to a request already finished."
+  },
+  "reqFromQrWarn": "Not from a paired contact. Check the person or shop and the amount.",
+  "@reqFromQrWarn": {
+    "description": "Warn card on a scanned request."
+  },
+  "reqApproveShowAnswer": "Approve and show answer",
+  "@reqApproveShowAnswer": {
+    "description": "Customer's approve button for a scanned request."
+  },
+  "reqQrAnswerTitle": "Approved",
+  "@reqQrAnswerTitle": {
+    "description": "Customer's page after the reply QR was shown."
+  },
+  "reqQrAnswerLead": "The recipient scans the answer and posts the payment.",
+  "@reqQrAnswerLead": {
+    "description": "Customer's page after the reply QR was shown."
+  },
+  "reqExpired": "This invoice has expired. Ask for a new one. Nothing was paid.",
+  "@reqExpired": {
+    "description": "Customer: the scanned request is past its time."
+  },
+  "reqOtherChain": "This invoice is for another Epic network, or its time limit does not fit this one. Nothing was paid.",
+  "@reqOtherChain": {
+    "description": "Customer: the scanned request's time limit does not fit this network."
+  },
+  "reqQrWrongReply": "This answer is for a different invoice. Scan the answer to this one.",
+  "@reqQrWrongReply": {
+    "description": "Merchant scanned a reply to a different request."
+  },
+  "reqAnswerWaitingHelp": "If the scan did not work, show the answer again; nothing is paid twice. If the payment is never finished, use Recover coins, for a network fee.",
+  "@reqAnswerWaitingHelp": {
+    "description": "Payer's details of a paid request for anyone (QR or file) that waits for whoever asked: Show answer as QR shows the answer again. The page's Cancel payment can be pressed at once; a signed payment ends only by Recover coins (txDetailsRecoverCoins)."
+  },
+  "sendHeldByDevice": "{amount} EPIC is held while {name} makes a payment.",
+  "@sendHeldByDevice": {
+    "description": "Send: part of the balance is held by a payment another linked device is making; {name} is that device’s name.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "finalizeNotPostedTitle": "Finished, not posted",
+  "@finalizeNotPostedTitle": {
+    "description": "Title after finalizing a payment in Kill switch: it is complete, but only a device that is online can post it."
+  },
+  "finalizeNotPostedBody": "{amount} is finished. Kill switch is on, so this device cannot post it: save it or show it as a QR code for a device that is online.",
+  "@finalizeNotPostedBody": {
+    "description": "Body of that screen (phone).",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "12.5"
+      }
+    }
+  },
+  "finishedQrTitle": "Finished payment",
+  "@finishedQrTitle": {
+    "description": "Title of the animated QR screen of a finished payment."
+  },
+  "finishedFailed": "The finished payment could not be read.",
+  "@finishedFailed": {
+    "description": "Shown when making the finished payment text failed."
+  },
+  "postFinishedSummary": "Finished payment",
+  "@postFinishedSummary": {
+    "description": "Heading of the summary card."
+  },
+  "postFinishedAmount": "Amount",
+  "@postFinishedAmount": {
+    "description": "Summary row."
+  },
+  "postFinishedFee": "Fee",
+  "@postFinishedFee": {
+    "description": "Summary row."
+  },
+  "postFinishedNote": "Posting puts it on the network. The wallet that made it then shows it confirming.",
+  "@postFinishedNote": {
+    "description": "Line under the summary."
+  },
+  "postFinishedPost": "Post",
+  "@postFinishedPost": {
+    "description": "Button: post the finished payment."
+  },
+  "postFinishedPosting": "Posting…",
+  "@postFinishedPosting": {
+    "description": "Busy state of that button."
+  },
+  "postFinishedDone": "Posted",
+  "@postFinishedDone": {
+    "description": "Result title: the node took the payment."
+  },
+  "postFinishedDoneBody": "The node has it. The wallet that made it then shows it confirming.",
+  "@postFinishedDoneBody": {
+    "description": "Result body."
+  },
+  "postFinishedNotFinished": "Not a finished payment. Open the file saved under To be posted elsewhere, or scan its QR.",
+  "@postFinishedNotFinished": {
+    "description": "Error when the text is not a finished payment."
+  },
+  "postFinishedFailed": "The node did not take it. Try again.",
+  "@postFinishedFailed": {
+    "description": "Error when the node refused or did not answer."
+  },
+  "postFinishedUnknown": "The node did not answer. Check the payment in the wallet that made it.",
+  "@postFinishedUnknown": {
+    "description": "Error when the node refused the payment and it cannot be told whether the network has it already."
+  },
+  "postFinishedUnreachable": "The node does not answer.",
+  "@postFinishedUnreachable": {
+    "description": "Error when the node did not answer."
+  },
+  "sendQrPassphraseReason": "Enter the passphrase to make a payment code for {amount}.",
+  "@sendQrPassphraseReason": {
+    "description": "sendQrPinReason for a wallet that opens with a passphrase instead of the PIN.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "12.5"
+      }
+    }
+  },
+  "sendFilePassphraseReason": "Enter the passphrase to make a payment file for {amount}.",
+  "@sendFilePassphraseReason": {
+    "description": "sendFilePinReason for a wallet that opens with a passphrase instead of the PIN.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "12.5"
+      }
+    }
+  },
+  "finalizeNotPostedHelp": "Paying from Kill switch",
+  "@finalizeNotPostedHelp": {
+    "description": "Link under the 'finished, not posted' notice; opens Help, Network modes, at the heading 'Paying from Kill switch' (use that heading)."
+  },
+  "payArriving": "Arriving",
+  "@payArriving": {
+    "description": "Level 1-2 row step word: an incoming payment the sender is still finishing."
+  },
+  "payConfirmingOf": "Confirming {count} of {target}",
+  "@payConfirmingOf": {
+    "description": "Status of a payment in a block, short of the wallet's setting, on every row, page and step. No-break spaces keep the count on one line.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "paySigned": "{name} signed",
+  "@paySigned": {
+    "description": "Payment steps, a send: the recipient's wallet signed; name is the contact.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "payArrivalFrom": "{amount} from {name}",
+  "@payArrivalFrom": {
+    "description": "Level 1 Receive: arrival card title, a payment coming in.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "offerLinkThird": "{name} has no record of this payment. A third device has this wallet. Only two can be linked.",
+  "@offerLinkThird": {
+    "description": "In place of the link offer while a device is linked already: the linked device {name} said the payment is none of its own, so a third device on the same recovery phrase made it. Shown for sent and received payments.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Desktop"
+      }
+    }
+  },
+  "sendRouteSemantics": "Sends by {method} to {host}",
+  "@sendRouteSemantics": {
+    "description": "Send: screen reader text of the method line.",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      },
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "sendSendsTo": "Sends to",
+  "@sendSendsTo": {
+    "description": "Send: before the clean form of a typed address, while it is typed."
+  },
+  "sendReachOpenFirst": "The recipient’s wallet has to be open to receive.",
+  "@sendReachOpenFirst": {
+    "description": "Send: under 'No wallet answers'."
+  },
+  "sendReachCheckAddress": "Check the address with the recipient.",
+  "@sendReachCheckAddress": {
+    "description": "Send: under 'answers, but not as an Epic wallet'."
+  },
+  "reqSealedNotVerified": "{name} is not verified. Verify this contact before paying.",
+  "@reqSealedNotVerified": {
+    "description": "Review of a sealed invoice file from a paired contact who is not verified yet; a Verify button (noticeCheckWords) follows.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sendWaitNotificationTitle": "Finishing a payment",
+  "@sendWaitNotificationTitle": {
+    "description": "Android notification title while the app stays running in the background after an Epicbox send, until the recipient's wallet answers and the payment is finished. Android shows a notification for as long as an app works in the background, so the words say what the wallet is doing there, not that a payment was sent."
+  },
+  "sendWaitNotificationText": "Waiting for the recipient’s wallet to answer.",
+  "@sendWaitNotificationText": {
+    "description": "Body of the sendWaitNotificationTitle notification: the wallet is the subject. The closed notification shows about 40 characters, so the reason comes first. The hold is capped at the send-wait deadline, so the text makes no promise about how long it lasts."
+  },
+  "sendWaitNotificationChannel": "Waiting for payments",
+  "@sendWaitNotificationChannel": {
+    "description": "Name of the Android notification channel for the sendWaitNotificationTitle notification, shown in the system's notification settings."
+  },
+  "sendWaitingKeepOpen": "Waiting for the recipient’s wallet. Keep the app open until it confirms.",
+  "@sendWaitingKeepOpen": {
+    "description": "Send tracker, under the steps, while an Epicbox send was delivered to the relay and the recipient's wallet has not answered yet. The payment finishes only when this app collects the answer."
+  },
+  "paymentReceiving": "Receiving payment",
+  "@paymentReceiving": {
+    "description": "Title of an incoming payment not confirmed yet: the arrival sheet, the first payment's page, the in-person done screens and the desktop system notification. firstPaymentReceived takes over once it is confirmed."
+  },
+  "paymentSent": "Payment sent",
+  "paymentAmountTo": "{amount} to {name}",
+  "@paymentAmountTo": {
+    "description": "amount: \"5 EPIC\" under \"Approve payment\", or just \"EPIC\" under the figure of \"Payment sent\".",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentApproveTitle": "Approve payment",
+  "sendRepeatOpenRemoved": "An open payment of this amount went through a removed pairing.",
+  "@sendRepeatOpenRemoved": {
+    "description": "Send review, one line in place of sendRepeatOpen: an earlier payment of the same amount has not completed, and the pairing it went through was removed since, so the wallet cannot tell who the recipient was. A button beside it opens that payment."
+  },
+  "postFinishedOffTor": "Waiting for Tor. Posting needs the node.",
+  "@postFinishedOffTor": {
+    "description": "Post a finished payment while Tor only waits."
+  }
+}

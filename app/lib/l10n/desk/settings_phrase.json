@@ -7,14 +7,6 @@
   "@deskSetPhraseClipboardRefused": {
     "description": "Toast text when the clipboard refused the recovery phrase."
   },
-  "deskSetPhraseCopied": "Phrase copied",
-  "@deskSetPhraseCopied": {
-    "description": "Toast title after the recovery phrase was copied."
-  },
-  "deskSetPhraseCleared": "The clipboard is cleared in 60 s.",
-  "@deskSetPhraseCleared": {
-    "description": "Toast text after the recovery phrase was copied."
-  },
   "deskSetPhraseEnterPassword": "Enter the password.",
   "@deskSetPhraseEnterPassword": {
     "description": "Settings > Recovery phrase: error under the password field when it is empty."
@@ -22,10 +14,6 @@
   "deskSetPhraseWrongPassword": "Wrong password.",
   "@deskSetPhraseWrongPassword": {
     "description": "Settings > Recovery phrase: error under the password field."
-  },
-  "deskSetPhraseIntro": "Write these words on paper, in order. They are the only way to restore this wallet.",
-  "@deskSetPhraseIntro": {
-    "description": "Settings > Recovery phrase: text under the page heading."
   },
   "deskSetPhrasePanel": "Enter the password to show the words",
   "@deskSetPhrasePanel": {
@@ -64,17 +52,5 @@
   "deskSetPhraseBackUp": "Back up the phrase",
   "@deskSetPhraseBackUp": {
     "description": "Settings > Recovery phrase: title of the warning under the words."
-  },
-  "deskSetPhraseBackUpText": "Anyone with these words can take the coins. Check that nobody can see the screen.",
-  "@deskSetPhraseBackUpText": {
-    "description": "Settings > Recovery phrase: text of the warning under the words."
-  },
-  "deskSetPhraseCopyTitle": "Copy the recovery phrase?",
-  "@deskSetPhraseCopyTitle": {
-    "description": "Confirm dialog title before the recovery phrase is copied to the clipboard."
-  },
-  "deskSetPhraseCopyText": "Anyone with these words can take the coins. Store the copy somewhere safe.",
-  "@deskSetPhraseCopyText": {
-    "description": "Confirm dialog text before the recovery phrase is copied to the clipboard."
   }
 }

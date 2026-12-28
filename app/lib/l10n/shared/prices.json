@@ -1,0 +1,230 @@
+{
+  "currencySearchHint": "Name or code",
+  "@currencySearchHint": {
+    "description": "Hint in the search field of the currency list."
+  },
+  "currencyFavourites": "Favourites",
+  "@currencyFavourites": {
+    "description": "Section of the currency list and of the EPIC price page: the currencies the user starred."
+  },
+  "currencyPopular": "Popular",
+  "@currencyPopular": {
+    "description": "Section of the currency list: the most used currencies."
+  },
+  "currencyAll": "All currencies",
+  "@currencyAll": {
+    "description": "Section of the currency list: every national currency, A to Z."
+  },
+  "currencyCrypto": "Cryptocurrencies",
+  "@currencyCrypto": {
+    "description": "Section of the currency list: cryptocurrencies such as Bitcoin."
+  },
+  "currencyMetals": "Metals",
+  "@currencyMetals": {
+    "description": "Section of the currency list: precious metals such as gold, priced per troy ounce."
+  },
+  "currencyFavAdd": "Add {name} to favourites",
+  "@currencyFavAdd": {
+    "description": "Screen reader label of the outline star on a currency row.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Euro"
+      }
+    }
+  },
+  "currencyFavRemove": "Remove {name} from favourites",
+  "@currencyFavRemove": {
+    "description": "Screen reader label of the filled star on a currency row.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Euro"
+      }
+    }
+  },
+  "currencyNoneFound": "No currency found",
+  "@currencyNoneFound": {
+    "description": "Title when a currency search finds nothing."
+  },
+  "currencyNoneFoundHint": "Search by name or code.",
+  "@currencyNoneFoundHint": {
+    "description": "Line under currencyNoneFound."
+  },
+  "currencyChange": "Change currency",
+  "@currencyChange": {
+    "description": "Screen reader label of the currency button on the EPIC price page."
+  },
+  "currencyChoose": "Choose currency",
+  "@currencyChoose": {
+    "description": "Button that opens the currency list."
+  },
+  "currencyFavEdit": "Edit",
+  "@currencyFavEdit": {
+    "description": "Button beside the Favourites heading on the EPIC price page; opens the currency list."
+  },
+  "currencyFavAddRow": "Add favourites",
+  "@currencyFavAddRow": {
+    "description": "Row on the EPIC price page when no currency is starred; opens the currency list."
+  },
+  "priceTitle": "EPIC price",
+  "@priceTitle": {
+    "description": "Title of the page or dialog with the EPIC price and its chart."
+  },
+  "priceOpen": "Open EPIC price",
+  "@priceOpen": {
+    "description": "Screen reader label of a price line that opens the EPIC price page."
+  },
+  "priceNoneNow": "No price right now",
+  "@priceNoneNow": {
+    "description": "In place of a converted value when no usable price is held."
+  },
+  "priceNoRateTitle": "No rate for {name}",
+  "@priceNoRateTitle": {
+    "description": "Title on the EPIC price page when the chosen currency has no exchange rate now.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Venezuelan bolívar"
+      }
+    }
+  },
+  "priceNoRateText": "This currency has no rate right now.",
+  "@priceNoRateText": {
+    "description": "Line under priceNoRateTitle."
+  },
+  "priceNoneTitle": "No price yet",
+  "@priceNoneTitle": {
+    "description": "Title on the EPIC price page when no price was ever loaded."
+  },
+  "priceNoneText": "Prices load when the wallet is online.",
+  "@priceNoneText": {
+    "description": "Line under priceNoneTitle."
+  },
+  "priceSeg1d": "1D",
+  "@priceSeg1d": {
+    "description": "Chart range button: one day. Keep it very short."
+  },
+  "priceSeg7d": "7D",
+  "@priceSeg7d": {
+    "description": "Chart range button: seven days. Keep it very short."
+  },
+  "priceSeg30d": "30D",
+  "@priceSeg30d": {
+    "description": "Chart range button: thirty days. Keep it very short."
+  },
+  "priceSeg1y": "1Y",
+  "@priceSeg1y": {
+    "description": "Chart range button: one year. Keep it very short."
+  },
+  "priceSegAll": "All",
+  "@priceSegAll": {
+    "description": "Chart range button: the whole history. Keep it very short."
+  },
+  "priceRange24h": "24 hours",
+  "@priceRange24h": {
+    "description": "After the price change: the change over the last 24 hours."
+  },
+  "priceRange7d": "7 days",
+  "@priceRange7d": {
+    "description": "After the price change: the change over the last 7 days."
+  },
+  "priceRange30d": "30 days",
+  "@priceRange30d": {
+    "description": "After the price change: the change over the last 30 days."
+  },
+  "priceRange1y": "1 year",
+  "@priceRange1y": {
+    "description": "After the price change: the change over the last year."
+  },
+  "priceRangeAll": "All time",
+  "@priceRangeAll": {
+    "description": "After the price change: the change over the whole history."
+  },
+  "priceChangeUp": "Up {pct}, {range}",
+  "@priceChangeUp": {
+    "description": "Screen reader text of a price rise.",
+    "placeholders": {
+      "pct": {
+        "type": "String",
+        "example": "3.1%"
+      },
+      "range": {
+        "type": "String",
+        "example": "24 hours"
+      }
+    }
+  },
+  "priceChangeDown": "Down {pct}, {range}",
+  "@priceChangeDown": {
+    "description": "Screen reader text of a price fall.",
+    "placeholders": {
+      "pct": {
+        "type": "String",
+        "example": "3.1%"
+      },
+      "range": {
+        "type": "String",
+        "example": "24 hours"
+      }
+    }
+  },
+  "priceBalanceValue": "Balance value",
+  "@priceBalanceValue": {
+    "description": "EPIC price page: what the whole balance is worth in the chosen currency."
+  },
+  "priceHigh": "High",
+  "@priceHigh": {
+    "description": "EPIC price page: the highest price in the chosen range."
+  },
+  "priceLow": "Low",
+  "@priceLow": {
+    "description": "EPIC price page: the lowest price in the chosen range."
+  },
+  "priceVolume24h": "Volume, 24 hours",
+  "@priceVolume24h": {
+    "description": "EPIC price page: the value traded in the last 24 hours."
+  },
+  "priceMarkets": "Markets",
+  "@priceMarkets": {
+    "description": "EPIC price page: how many markets the price comes from."
+  },
+  "priceChartLoading": "Loading chart",
+  "@priceChartLoading": {
+    "description": "In the chart area while the price history loads."
+  },
+  "priceChartNone": "Chart not available",
+  "@priceChartNone": {
+    "description": "In the chart area when the price history could not be loaded."
+  },
+  "priceChartFew": "Not enough data for this range",
+  "@priceChartFew": {
+    "description": "In the chart area when the range has fewer than two prices."
+  },
+  "priceChartLabel": "Price chart, {range}. Low {low}, high {high}, now {now}.",
+  "@priceChartLabel": {
+    "description": "Screen reader label of the price chart.",
+    "placeholders": {
+      "range": {
+        "type": "String",
+        "example": "7 days"
+      },
+      "low": {
+        "type": "String",
+        "example": "$0.9412"
+      },
+      "high": {
+        "type": "String",
+        "example": "$1.019"
+      },
+      "now": {
+        "type": "String",
+        "example": "$0.9782"
+      }
+    }
+  },
+  "priceTryAgain": "Try again",
+  "@priceTryAgain": {
+    "description": "Button under priceChartNone: loads the chart again."
+  }
+}

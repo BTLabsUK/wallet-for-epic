@@ -377,7 +377,7 @@ Future<bool> importHistoryBackup(BuildContext context, WidgetRef ref) async {
             settings: settingsChanged > 0,
             alreadyHere: report.skipped,
           ),
-          if (report.replaced > 0) l.histImportedReplaced(report.replaced),
+          if (report.replaced > 0) l.deskHistImportedReplaced(report.replaced),
         ].join(' '),
       );
     }

@@ -149,13 +149,13 @@ void main() {
       // The settled status follows the raw one a microtask later.
       async.flushMicrotasks();
       expect(r.shown.epicbox, EpicboxState.connecting, reason: 'offline must first last');
-      r.elapse(statusSettle * 4);
+      r.elapse(nodeSettle * 4);
       expect(r.shown.epicbox, EpicboxState.connecting, reason: 'no settle timer runs out of front');
 
       r.life(AppLifecycleState.resumed);
       expect(r.presence.returned, 1);
       expect(r.shown.epicbox, EpicboxState.connecting, reason: 'the return settles again from now');
-      r.elapse(statusSettle - const Duration(seconds: 1));
+      r.elapse(nodeSettle - const Duration(seconds: 1));
       expect(r.shown.epicbox, EpicboxState.connecting);
       r.elapse(const Duration(seconds: 2));
       expect(r.shown.epicbox, EpicboxState.offline);
@@ -198,7 +198,7 @@ void main() {
       expect(r.shown.epicbox, EpicboxState.online, reason: 'no connected event yet: still as before');
 
       r.event(ListenerEventKind.disconnected);
-      r.elapse(statusSettle * 2);
+      r.elapse(nodeSettle * 2);
       expect(r.shown.epicbox, EpicboxState.offline, reason: 'a failed resume reads as a loss');
       r.event(ListenerEventKind.connected);
       r.elapse(const Duration(minutes: 2));
@@ -211,7 +211,7 @@ void main() {
     fakeAsync((async) {
       final r = _Rig(async);
       r.event(ListenerEventKind.disconnected);
-      r.elapse(statusSettle * 2);
+      r.elapse(nodeSettle * 2);
       expect(r.shown.epicbox, EpicboxState.offline);
       r.goAway();
       expect(r.listener.shownConnected, isFalse);

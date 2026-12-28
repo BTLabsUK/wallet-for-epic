@@ -1,0 +1,78 @@
+{
+  "phoneUnlockResetBody": "Delete this wallet from this device, then restore it from its recovery phrase.",
+  "@phoneUnlockResetBody": {
+    "description": "Body of the Forgot PIN sheet on the unlock screen."
+  },
+  "phoneUnlockResetOpen": "Open payments end with the wallet on this device.",
+  "@phoneUnlockResetOpen": {
+    "description": "Forgot PIN and Delete wallet on the locked phone, after phoneUnlockResetBody: payments that are not finished stop when the wallet is deleted. How many there are cannot be read while the wallet is locked."
+  },
+  "phoneStartPinHelpLost": "With the recovery phrase you can restore the wallet and choose a new PIN.",
+  "@phoneStartPinHelpLost": {
+    "description": "Second line of the PIN help sheet."
+  },
+  "phoneRestoreHelpPhrase": "The recovery phrase brings back the balance. Type its words, paste them or scan its code.",
+  "@phoneRestoreHelpPhrase": {
+    "description": "First line of the Restore help sheet."
+  },
+  "phoneQrReplyShowing": "The payment is made when the payer scans it. It then shows in Activity.",
+  "@phoneQrReplyShowing": {
+    "description": "Dim line under the receiver's answer code while it is shown."
+  },
+  "phoneQrDoneTitlePaid": "Paid in person",
+  "@phoneQrDoneTitlePaid": {
+    "description": "Headline once the payment made with QR codes is posted."
+  },
+  "phoneQrDoneTitleReceived": "Received in person",
+  "@phoneQrDoneTitleReceived": {
+    "description": "Headline once the payment received with QR codes is confirmed; paymentReceiving until then."
+  },
+  "phoneQrPaidWhen": "{amount} is paid when the answer is read.",
+  "@phoneQrPaidWhen": {
+    "description": "Dim line under the camera when the payer scans the answer: what happens on a good read.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "12.5 EPIC"
+      }
+    }
+  },
+  "phoneFileSendHint": "Send it in any app. The recipient opens it and sends a response file back.",
+  "@phoneFileSendHint": {
+    "description": "Info line under the payment file's buttons."
+  },
+  "phoneFileReplyHint": "Send it back the same way it came. The payment is made when the payer opens it.",
+  "@phoneFileReplyHint": {
+    "description": "Info line under the reply file's buttons."
+  },
+  "phoneFileHeld": "{amount} is set aside until then. You can leave this screen; the payment waits in Activity.",
+  "@phoneFileHeld": {
+    "description": "Dim line under the open-reply row: the money is held, and the payer may leave.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "12.5 EPIC"
+      }
+    }
+  },
+  "phoneAcceptHintQr": "Accept it, then show the answer code to the payer. Nothing arrives until the payer scans it.",
+  "@phoneAcceptHintQr": {
+    "description": "Info line on the incoming payment page, in person."
+  },
+  "phoneAcceptHintFile": "Accept it, then send the response file back. Nothing arrives until the payer opens it.",
+  "@phoneAcceptHintFile": {
+    "description": "Info line on the incoming payment page, with a file."
+  },
+  "phonePinChooseHint": "It unlocks the wallet and approves payments.",
+  "@phonePinChooseHint": {
+    "description": "Hint under the title of the first PIN step."
+  },
+  "phoneStartPinHelpUnlock": "The PIN unlocks the wallet on this device and approves every payment. It never leaves the device.",
+  "@phoneStartPinHelpUnlock": {
+    "description": "First line of the PIN help sheet."
+  },
+  "phoneQrDoneFinishes": "It finishes by itself. You can put the device away.",
+  "@phoneQrDoneFinishes": {
+    "description": "The line under the step in progress on the finished in-person payment page."
+  }
+}

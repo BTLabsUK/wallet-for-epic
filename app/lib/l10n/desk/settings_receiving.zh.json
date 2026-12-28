@@ -11,7 +11,6 @@
   "deskSetRecvMethodAutostart": "{method}：随钱包启动",
   "deskSetRecvEpicboxText": "Epicbox 服务器会暂存付款，直到钱包打开。",
   "deskSetRecvEpicboxServer": "旧版 Epicbox 服务器",
-  "deskSetRecvEpicboxServerHint": "正在使用的服务器是您的旧版 Epicbox 地址的一部分。只有您能更改它。",
   "deskSetRecvEpicboxOwnHint": "此钱包有自己的 Epicbox 服务器，保留自旧应用。此处的更改只适用于此钱包。",
   "deskSetRecvSwitchingServer": "正在切换 Epicbox 服务器…",
   "deskSetRecvListNote": "状态来自 {site}。",
@@ -38,7 +37,6 @@
   "deskSetHttpTurnOnTor": "开启 Tor",
   "deskSetHttpExposed": "只开放接收 API。明文 HTTP 不加密。",
   "deskSetHttpBackLocal": "改回仅限本机",
-  "deskSetRecvEpboxOffSent": "{time} 已发送 · 等待回复",
   "deskSetRecvEpboxOffNote": "发往旧版 Epicbox 地址的付款会在服务器上等待，直到它再次开启。",
   "deskSetRecvEpboxKeepOn": "保持开启"
 }

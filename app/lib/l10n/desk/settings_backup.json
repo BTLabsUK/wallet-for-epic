@@ -42,18 +42,6 @@
       }
     }
   },
-  "deskSetBackupLastExportSince": "Last export {when} · {count, plural, one{1 payment since} other{{count} payments since}}.",
-  "@deskSetBackupLastExportSince": {
-    "description": "Settings > Backup: line under Export history backup. {when} is a date such as \"today, 14:02\"; count is how many payments are not in that backup.",
-    "placeholders": {
-      "when": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "deskSetBackupWriteFailedHere": "Could not write to the folder: {reason}. Choose another folder.",
   "@deskSetBackupWriteFailedHere": {
     "description": "Error in the Export dialogs when the file could not be saved and the system did not say where. {reason} is the system message.",
@@ -83,10 +71,6 @@
   "@deskSetBackupExportTitle": {
     "description": "Settings > Backup: row title, dialog title and the reminder button for exporting the history backup file."
   },
-  "deskSetBackupExportHint": "Payment history, contacts, invoices and settings, in a file only a wallet with this recovery phrase opens. The phrase alone brings back the balance, not these.",
-  "@deskSetBackupExportHint": {
-    "description": "Settings > Backup: hint under the Export history backup row."
-  },
   "deskSetBackupExporting": "Exporting…",
   "@deskSetBackupExporting": {
     "description": "Settings > Backup: button label while the export dialog is open. Short."
@@ -99,17 +83,9 @@
   "@deskSetBackupImportTitle": {
     "description": "Settings > Backup: row title and dialog title for importing a history backup file."
   },
-  "deskSetBackupImportHint": "Brings back this wallet’s payment history, contacts, invoices and settings from a wallet data file. Nothing is removed; the same file twice changes nothing.",
-  "@deskSetBackupImportHint": {
-    "description": "Settings > Backup: hint under the Import history backup row."
-  },
   "deskSetBackupImportButton": "Import…",
   "@deskSetBackupImportButton": {
     "description": "Settings > Backup: button that opens the import dialog. Short."
-  },
-  "deskSetBackupCsvHint": "A plain table for spreadsheets. Not encrypted, not importable.",
-  "@deskSetBackupCsvHint": {
-    "description": "Settings > Backup: hint under the Payments as CSV row."
   },
   "deskSetBackupSaveDialogTitle": "Save wallet data",
   "@deskSetBackupSaveDialogTitle": {
@@ -119,53 +95,9 @@
   "@deskSetBackupNotSaved": {
     "description": "Export dialogs: title of the error notice when the file could not be saved."
   },
-  "deskSetBackupInFile": "In the file",
-  "@deskSetBackupInFile": {
-    "description": "Export history dialog: label of the row listing what the file holds. Narrow label column (about 100 px)."
-  },
-  "deskSetBackupInFileCounts": "{payments, plural, one{1 payment} other{{payments} payments}}, {contacts, plural, one{1 contact} other{{contacts} contacts}}",
-  "@deskSetBackupInFileCounts": {
-    "description": "Export history dialog: what the file holds, e.g. \"12 payments, 3 contacts\".",
-    "placeholders": {
-      "payments": {
-        "type": "int"
-      },
-      "contacts": {
-        "type": "int"
-      }
-    }
-  },
-  "deskSetBackupInFileSub": "Who paid what, fees, notes and labels; invoices; settings",
-  "@deskSetBackupInFileSub": {
-    "description": "Export history dialog: small text under the counts of what the file holds."
-  },
-  "deskSetBackupNotIn": "Not in it",
-  "@deskSetBackupNotIn": {
-    "description": "Export history dialog: label of the row listing what the file does not hold. Narrow label column."
-  },
-  "deskSetBackupNotInValue": "The recovery phrase, keys, the password",
-  "@deskSetBackupNotInValue": {
-    "description": "Export history dialog: what the file does not contain."
-  },
-  "deskSetBackupOpensWith": "Opens with",
-  "@deskSetBackupOpensWith": {
-    "description": "Export history dialog: label of the row saying which wallet can open the file. Narrow label column."
-  },
-  "deskSetBackupOpensWithValue": "This wallet, or one restored from its recovery phrase",
-  "@deskSetBackupOpensWithValue": {
-    "description": "Export history dialog: which wallets can open the file."
-  },
   "deskSetBackupFile": "File",
   "@deskSetBackupFile": {
     "description": "Export dialog: label of the row with the file name. Narrow label column."
-  },
-  "deskSetBackupFileNote": "The file holds everything up to now.",
-  "@deskSetBackupFileNote": {
-    "description": "Export history dialog: note under the list."
-  },
-  "deskSetBackupExportDesc": "A file with this wallet’s payment history, contacts, invoices and settings.",
-  "@deskSetBackupExportDesc": {
-    "description": "Export history dialog: description under the title."
   },
   "deskSetBackupSaved": "Saved",
   "@deskSetBackupSaved": {
@@ -229,25 +161,13 @@
   "@deskSetBackupBringsBack": {
     "description": "Import dialog: label of the row saying what the import restores. Narrow label column."
   },
-  "deskSetBackupBringsBackValue": "Payment details and notes, older payments the list lost, contacts, invoices and settings",
-  "@deskSetBackupBringsBackValue": {
-    "description": "Import dialog: what the import restores."
-  },
   "deskSetBackupNeeds": "Needs",
   "@deskSetBackupNeeds": {
     "description": "Import dialog: label of the row saying what file is needed. Narrow label column."
   },
-  "deskSetBackupNeedsValue": "A file from this wallet (same recovery phrase). Restore the wallet from its phrase first.",
-  "@deskSetBackupNeedsValue": {
-    "description": "Import dialog: what file the import needs."
-  },
   "deskSetBackupChooseFile": "Choose file…",
   "@deskSetBackupChooseFile": {
     "description": "Import dialog: button that opens the system Open dialog."
-  },
-  "deskSetBackupImportDesc": "Brings back this wallet’s payment history, contacts, invoices and settings; existing records stay.",
-  "@deskSetBackupImportDesc": {
-    "description": "Import history dialog: description under the title."
   },
   "deskSetBackupSaveCsvDialogTitle": "Save payments as CSV",
   "@deskSetBackupSaveCsvDialogTitle": {
@@ -326,36 +246,6 @@
         "type": "String"
       }
     }
-  },
-  "deskSetBackupNotEncrypted": "Not encrypted.",
-  "@deskSetBackupNotEncrypted": {
-    "description": "Export CSV dialog: title of the warning notice."
-  },
-  "deskSetBackupNotEncryptedBody": "Anyone with the file can read amounts, dates, addresses and notes.",
-  "@deskSetBackupNotEncryptedBody": {
-    "description": "Export CSV dialog: text of the warning notice."
-  },
-  "deskSetBackupReminderNever": "{count, plural, one{1 payment is not in the exported wallet data.} other{{count} payments are not in the exported wallet data.}}",
-  "@deskSetBackupReminderNever": {
-    "description": "Reminder on Overview when the history was never backed up. Count is the number of payments.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "deskSetBackupReminderChanged": "{count, plural, one{1 payment is new or changed since the last wallet data export.} other{{count} payments are new or changed since the last wallet data export.}}",
-  "@deskSetBackupReminderChanged": {
-    "description": "Reminder on Overview when payments changed since the last history backup.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "deskSetBackupReminderBody": "A restore from the recovery phrase brings back the balance, not who paid what.",
-  "@deskSetBackupReminderBody": {
-    "description": "Reminder on Overview: text under the title."
   },
   "deskSetBackupNotNow": "Not now",
   "@deskSetBackupNotNow": {

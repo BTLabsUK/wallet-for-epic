@@ -176,10 +176,6 @@
   "@deskShellNotQuitTitle": {
     "description": "Toast title when Quit is pressed while a send is in progress."
   },
-  "deskShellNotQuitBody": "A payment is in progress. Quit again once it finishes.",
-  "@deskShellNotQuitBody": {
-    "description": "Toast body when Quit is pressed while a send is in progress."
-  },
   "deskShellLockedTitle": "Wallet locked",
   "@deskShellLockedTitle": {
     "description": "Toast title after Quit in a build that cannot close the app (the desktop web mock): the wallet was only locked."
@@ -218,7 +214,7 @@
   "@deskTourOverviewTitle": {
     "description": "Title of the tour's first step, on Home: the balance. The page's name, as its tab says it."
   },
-  "deskTourOverviewText": "The balance and what is still confirming, then the latest payments. Send and Receive are here; the rest is in the tabs at the top.",
+  "deskTourOverviewText": "The balance, what is still confirming, and the latest payments. The rest is in the tabs at the top.",
   "@deskTourOverviewText": {
     "description": "Text of the tour card for this page (first-unlock tour); one or two short sentences."
   },
@@ -226,7 +222,7 @@
   "@deskTourSendTitle": {
     "description": "Title of the tour card for this page (first-unlock tour). Short."
   },
-  "deskTourSendText": "Pay an address, a payment link or a contact, or make a payment file for someone to sign. A review comes before anything leaves.",
+  "deskTourSendText": "Pay an address, a payment link or a contact, or make a payment file for someone to sign.",
   "@deskTourSendText": {
     "description": "Text of the Send step of the first-run tour. Names only what is visible by default: the To field takes an address (epic1 or Legacy Epicbox), a payment link or a contact; Pay with a file makes a payment file."
   },
@@ -234,7 +230,7 @@
   "@deskTourReceiveTitle": {
     "description": "Title of the tour card for this page (first-unlock tour). Short."
   },
-  "deskTourReceiveText": "This wallet’s epic1 address, for payments over Epicmail: share it to be paid. The Legacy Epicbox address and payment files are under Other ways to receive.",
+  "deskTourReceiveText": "Share this wallet’s epic1 address to be paid. The other ways are below it.",
   "@deskTourReceiveText": {
     "description": "Text of the Receive step of the first-run tour. The step points at the epic1 address panel; Legacy Epicbox address (deskSlSetupEpicboxOn) and Other ways to receive (deskRecvOtherWays) are labels on the page: use the same words as those labels."
   },
@@ -242,7 +238,7 @@
   "@deskTourInvoicesTitle": {
     "description": "Title of the tour card for this page (first-unlock tour). Short."
   },
-  "deskTourInvoicesText": "Pay an invoice someone sent, or issue one to someone who owes you. The tabs switch between the two.",
+  "deskTourInvoicesText": "Pay an invoice someone sent, or issue one to someone who owes you.",
   "@deskTourInvoicesText": {
     "description": "Text of the tour card for this page (first-unlock tour); one or two short sentences."
   },

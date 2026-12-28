@@ -87,10 +87,6 @@
   "@deskRecvEpicboxIntro": {
     "description": "Intro text of the Epicbox panel on Receive."
   },
-  "deskRecvCheckSix": "When reading it out, check the first six and last six characters.",
-  "@deskRecvCheckSix": {
-    "description": "Caption under the Epicbox address on Receive."
-  },
   "deskRecvAskOpen": "Ask for an amount",
   "@deskRecvAskOpen": {
     "description": "Button on Receive that opens the amount fields; the code then holds the Epicbox address with an amount."
@@ -102,10 +98,6 @@
   "deskRecvAskNote": "Note",
   "@deskRecvAskNote": {
     "description": "Label of the optional note field under Ask for an amount on Receive."
-  },
-  "deskRecvAskHint": "The code now holds this wallet’s address and this amount. Whoever scans or pastes it pays this wallet as usual, with the amount filled in.",
-  "@deskRecvAskHint": {
-    "description": "Line under the amount fields on Receive: what the changed code does."
   },
   "deskRecvAskCopy": "Copy link",
   "@deskRecvAskCopy": {

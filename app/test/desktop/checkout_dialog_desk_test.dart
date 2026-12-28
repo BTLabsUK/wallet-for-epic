@@ -14,17 +14,20 @@ import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/state.dart';
 import 'package:epic_wallet/src/desktop/screens/in_person/checkout_dialog.dart';
 import 'package:epic_wallet/src/desktop/screens/in_person/in_person_entry.dart';
+import 'package:epic_wallet/src/desktop/screens/in_person/in_person_online.dart' show deskCheckoutRecoverKey;
 import 'package:epic_wallet/src/desktop/screens/wallet/tx_detail.dart' show deskTxRecoverConfirmKey;
 import 'package:epic_wallet/src/desktop/data/models.dart' show DeskError, Tx;
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
+import 'package:epic_wallet/src/desktop/widgets/buttons.dart';
 import 'package:epic_wallet/src/domain_check.dart' show DomainFetch;
 import 'package:epic_wallet/src/epic1.dart';
 import 'package:epic_wallet/src/history/domain_check_book.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/mock_fixtures.dart' show mockTip;
+import 'package:epic_wallet/src/models.dart' show RecoverOutcome, RecoveryState, WalletError, WalletErrorKind;
 import 'package:epic_wallet/src/net/http_types.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart' show LogicalKeyboardKey, TextInputAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -128,6 +131,35 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('Approve that leaves its payment stored says so, and pays no second time', (tester) async {
+    await pump(tester);
+    await open(tester);
+    fake.failNext = const WalletError(kind: WalletErrorKind.io, message: 'disk full', txId: 7);
+    await approve(tester);
+    expect(find.textContaining('The payment waits in Activity'), findsOneWidget);
+    expect(tester.widget<EButton>(find.byKey(deskCheckoutApproveKey)).onPressed, isNull);
+    await tester.showKeyboard(find.byKey(deskCheckoutPasswordKey));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await frames(tester, n: 20);
+    expect(fake.calls.where((c) => c == 'inPersonPay'), hasLength(1));
+    // Paid and waiting: not a request to decline.
+    expect(find.text(_l.deskCoDecline), findsNothing);
+    expect(find.text(_l.commonClose), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('Approve pressed twice in one frame pays once', (tester) async {
+    await pump(tester);
+    await open(tester);
+    await tester.enterText(find.byKey(deskCheckoutPasswordKey), 'secret');
+    await tester.pump();
+    await tester.tap(find.byKey(deskCheckoutApproveKey));
+    await tester.tap(find.byKey(deskCheckoutApproveKey));
+    await frames(tester, n: 20);
+    expect(fake.calls.where((c) => c == 'inPersonPay'), hasLength(1));
+    await close(tester);
+  });
+
   testWidgets('while the link is read: the busy dialog, no second read, gone with the review', (tester) async {
     await pump(tester);
     final hold = fake.inPersonReadHold = Completer<void>();
@@ -226,7 +258,7 @@ void main() {
     await approve(tester);
     expect(find.text(_l.deskCoRefusedTitle), findsOneWidget);
     expect(find.text(_l.deskCoRefusedExpired), findsOneWidget);
-    expect(find.text(_l.deskCoCoinsBackAtExpiry), findsOneWidget);
+    expect(find.text(_l.signedPastLimitRecover), findsOneWidget);
     expect(find.text(_l.deskCoReference('4821')), findsNothing);
     expect(mock.cancelledTxIds, isEmpty);
     expect(fake.checkoutLog.book.checkouts.values.single.why, 'expired');
@@ -257,7 +289,7 @@ void main() {
     expect(find.text(_l.txDetailsRecoverTitle), findsOneWidget);
     await tester.tap(find.text(_l.mailboxKeepWaiting));
     await frames(tester, n: 20);
-    expect(find.text(_l.deskIpPostFailed), findsOneWidget);
+    expect(find.text(_l.deskIpAnswerUnsent), findsOneWidget);
     expect((await paidTx(tester)).recovery, isNull);
     // Recovered: the payment ends.
     await tester.tap(find.byKey(deskCheckoutCancelPaymentKey));
@@ -265,6 +297,22 @@ void main() {
     await confirmRecover(tester);
     expect(find.text(_l.txDetailsRecoverStarted), findsOneWidget);
     expect((await paidTx(tester)).recovery, isNotNull);
+    await close(tester);
+  });
+
+  testWidgets('a recovery the node did not confirm: said so, and the payment stays recoverable', (tester) async {
+    await pump(tester);
+    fake.inPersonRoutes = const [InPersonRoutePost(route: _http, outcome: InPersonRouteOutcome.failed, reason: 'unreachable')];
+    await open(tester);
+    await approve(tester);
+    mock.nextRecoverOutcome = RecoverOutcome.uncertain;
+    await tester.tap(find.byKey(deskCheckoutCancelPaymentKey));
+    await frames(tester, n: 20);
+    await confirmRecover(tester);
+    expect(find.text(_l.txDetailsRecoveryUncertain), findsWidgets);
+    // The mock lists no rows for the dialog's Recover coins: checkout_request_test presses it again.
+    final tx = await paidTx(tester);
+    expect((tx.recovery!.state, tx.recoverable), (RecoveryState.uncertain, true));
     await close(tester);
   });
 

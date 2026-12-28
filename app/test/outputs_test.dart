@@ -2,13 +2,16 @@
 // The phone Outputs screen: tiles from the balance, filters, rows,
 // the output sheet, Split and Consolidate behind the PIN, and the strategy pref.
 
+import 'dart:async';
 import 'dart:io';
 
+import 'package:epic_wallet/src/errors.dart';
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
+import 'package:epic_wallet/src/settings.dart' show autoLockHoldProvider;
 import 'package:epic_wallet/src/smart_outputs.dart';
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/info_hint.dart';
@@ -110,21 +113,65 @@ class _Config extends WalletConfigNotifier {
   );
 }
 
+/// A store that answers a moment later while [slow], as a phone's does.
+class _SlowStore extends MemorySecretStore {
+  bool slow = false;
+
+  @override
+  Future<String?> read(String key) async {
+    if (slow) await Future<void>.delayed(const Duration(milliseconds: 20));
+    return super.read(key);
+  }
+}
+
 class _NoPrice implements PriceSource {
   @override
   Future<double?> price(String currency) async => null;
 }
 
-class _Harness {
-  _Harness({List<WalletOutput>? outputs}) {
-    store.values['wallet.mainnet.backedUp'] = '1';
-    store.values['wallet.mainnet.pinSealed'] = fakeSealedPassword(_pin);
-    session.outputsValue = outputs ?? _six();
-    session.owner = service;
+/// A core whose Split and Combine take as long as [hold], then end with [error] when set.
+class _SlowSelfSend extends FakeWalletSession {
+  _SlowSelfSend() : super(summary: _summary());
+
+  final Completer<void> hold = Completer<void>();
+  WalletError? error;
+
+  /// What the wallet stored by the time it ends with [error].
+  List<TxEntry> meanwhile = const [];
+  int asked = 0;
+
+  Future<void> _wait() async {
+    asked++;
+    await hold.future;
+    if (error case final e?) {
+      transactionsValue = [...transactionsValue, ...meanwhile];
+      throw e;
+    }
   }
 
-  final session = FakeWalletSession(summary: _summary());
-  final store = MemorySecretStore();
+  @override
+  Future<SelfSentTx> splitOutputs({required int outputs, required BigInt minimumConfirmations, Approval? approval}) async {
+    await _wait();
+    return super.splitOutputs(outputs: outputs, minimumConfirmations: minimumConfirmations, approval: approval);
+  }
+
+  @override
+  Future<SelfSentTx> consolidateOutputs({required BigInt minimumConfirmations, Approval? approval}) async {
+    await _wait();
+    return super.consolidateOutputs(minimumConfirmations: minimumConfirmations, approval: approval);
+  }
+}
+
+class _Harness {
+  _Harness({List<WalletOutput>? outputs, FakeWalletSession? session}) : session = session ?? FakeWalletSession(summary: _summary()) {
+    store.values['wallet.mainnet.backedUp'] = '1';
+    store.values['wallet.mainnet.pinSealed'] = fakeSealedPassword(_pin);
+    this.session.outputsValue = outputs ?? _six();
+    this.session.owner = service;
+  }
+
+  final FakeWalletSession session;
+  final store = _SlowStore();
   final bio = MemoryBiometricStore();
   late final service = FakeWalletService(session: session);
 
@@ -515,6 +562,230 @@ void main() {
     await enterPin(tester, _pin);
     await tester.pumpAndSettle();
     expect(h.session.consolidations, 1);
+  });
+
+  group('a Split or Combine on its way', () {
+    // A running action draws its progress, so nothing settles.
+    Future<void> frames(WidgetTester tester) async {
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    for (final split in [true, false]) {
+      final name = split ? 'Split' : 'Combine';
+      final open = split ? _l.outputsSplitButton : _l.outputsConsolidateButton;
+      final action = split ? _l.outputsSplitInto(4) : _l.outputsConsolidateAction;
+      final title = split ? _l.outputsSplitTitle : _l.outputsConsolidateTitle;
+      final started = split ? _l.outputsSplitStarted(4, 3) : _l.outputsConsolidateStarted(3);
+
+      testWidgets('$name pressed twice in one frame posts once', (tester) async {
+        final core = _SlowSelfSend();
+        final h = _Harness(session: core);
+        final container = await h.pump(tester, const OutputsScreen());
+        await container.read(vaultProvider).setPaymentsAskPin(Chain.mainnet, false);
+        await tester.tap(find.text(open));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(action));
+        await tester.tap(find.text(action));
+        await frames(tester);
+        expect(core.asked, 1);
+        core.hold.complete();
+        await tester.pumpAndSettle();
+        expect(container.read(noticeProvider).latest?.text, started);
+        expect(find.byType(OutputsScreen), findsOneWidget, reason: 'only the sheet closes');
+      });
+
+      testWidgets('$name at a fee that rose posts nothing: the new fee shows, and the next press posts once', (tester) async {
+        final h = _Harness();
+        final container = await h.pump(tester, const OutputsScreen());
+        await container.read(vaultProvider).setPaymentsAskPin(Chain.mainnet, false);
+        await tester.tap(find.text(open));
+        await tester.pumpAndSettle();
+        h.session.builtFee = h.session.fee + BigInt.from(300000);
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+        expect(h.session.transactionsValue, isEmpty);
+        expect(find.textContaining('Not sent: the network fee'), findsOneWidget);
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+        final [refused, made] = h.session.approvals;
+        expect(made!.maxFee, refused!.maxFee + BigInt.from(300000));
+        expect(made.slateId, refused.slateId);
+        expect(container.read(noticeProvider).latest?.text, started);
+      });
+
+      testWidgets('$name pressed twice asks for one PIN', (tester) async {
+        final core = _SlowSelfSend()..hold.complete();
+        final h = _Harness(session: core);
+        await h.pump(tester, const OutputsScreen());
+        await tester.tap(find.text(open));
+        await tester.pumpAndSettle();
+        h.store.slow = true;
+        await tester.tap(find.text(action));
+        await tester.tap(find.text(action));
+        await tester.pump(const Duration(milliseconds: 100));
+        h.store.slow = false;
+        await tester.pumpAndSettle();
+        await enterPin(tester, _pin);
+        await tester.pumpAndSettle();
+        expect(find.text(split ? _l.outputsSplitPin : _l.outputsConsolidatePin), findsNothing);
+        expect(core.asked, 1);
+      });
+
+      testWidgets('$name holds the auto lock until it ended', (tester) async {
+        final core = _SlowSelfSend();
+        final h = _Harness(session: core);
+        final container = await h.pump(tester, const OutputsScreen());
+        await tester.tap(find.text(open));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+        await enterPin(tester, _pin);
+        await frames(tester);
+        expect(core.asked, 1);
+        expect(container.read(autoLockHoldProvider), 1);
+        core.hold.complete();
+        await tester.pumpAndSettle();
+        expect(container.read(autoLockHoldProvider), 0);
+      });
+
+      for (final (fails, says) in [
+        (null, started),
+        (const WalletError(kind: WalletErrorKind.notPosted, message: 'no node', txId: 5), _l.deskFinPostingText),
+      ]) {
+        testWidgets('$name whose sheet was closed says that it ${fails == null ? 'started' : 'did not go out'}', (tester) async {
+          final core = _SlowSelfSend()..error = fails;
+          final h = _Harness(session: core);
+          final container = await h.pump(tester, const OutputsScreen());
+          await tester.tap(find.text(open));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(action));
+          await tester.pumpAndSettle();
+          await enterPin(tester, _pin);
+          await frames(tester);
+          await tester.binding.handlePopRoute();
+          await frames(tester);
+          expect(find.text(title), findsNothing);
+          core.hold.complete();
+          await tester.pumpAndSettle();
+          expect(container.read(noticeProvider).latest?.text, contains(says));
+          expect(find.byType(OutputsScreen), findsOneWidget);
+        });
+      }
+
+      testWidgets('$name made and not taken by a server closes, and Activity is named', (tester) async {
+        final core = _SlowSelfSend()..error = const WalletError(kind: WalletErrorKind.notPosted, message: 'no node', txId: 5);
+        core.hold.complete();
+        final h = _Harness(session: core);
+        final container = await h.pump(tester, const OutputsScreen());
+        await container.read(vaultProvider).setPaymentsAskPin(Chain.mainnet, false);
+        await tester.tap(find.text(open));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+        expect(find.text(title), findsNothing);
+        expect(container.read(noticeProvider).latest?.text, _l.deskFinPostingText);
+        expect(find.byType(OutputsScreen), findsOneWidget, reason: 'only the sheet closes');
+        expect(core.asked, 1);
+      });
+
+      testWidgets('$name not taken by a server, with no id known, closes with the same words', (tester) async {
+        final core = _SlowSelfSend()..error = const WalletError(kind: WalletErrorKind.notPosted, message: 'no node');
+        core.hold.complete();
+        final h = _Harness(session: core);
+        final container = await h.pump(tester, const OutputsScreen());
+        await container.read(vaultProvider).setPaymentsAskPin(Chain.mainnet, false);
+        await tester.tap(find.text(open));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+        expect(find.text(title), findsNothing);
+        expect(container.read(noticeProvider).latest?.text, _l.deskFinPostingText);
+      });
+
+      const disk = WalletError(kind: WalletErrorKind.io, message: 'disk');
+      TxEntry row(int id, {TxKind kind = TxKind.sent, String? transport = 'self', TxStatus status = TxStatus.awaitingConfirmation}) =>
+          fakeTx(id: id, slateId: 'row-$id', kind: kind, transport: transport, status: status);
+
+      for (final (what, error, rows, says) in [
+        ('whose block was replaced', const WalletError(kind: WalletErrorKind.inputsReorged, message: 'x'), [row(901)], _l.errorInputsReorged),
+        ('that a store error ended once stored', disk, [row(901)], waitsInActivity(_l, describeError(_l, disk))),
+      ]) {
+        testWidgets('$name $what closes, and is not offered again', (tester) async {
+          final core = _SlowSelfSend()
+            ..error = error
+            ..meanwhile = rows;
+          core.hold.complete();
+          final h = _Harness(session: core);
+          final container = await h.pump(tester, const OutputsScreen());
+          await container.read(vaultProvider).setPaymentsAskPin(Chain.mainnet, false);
+          await tester.tap(find.text(open));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(action));
+          await tester.pumpAndSettle();
+          expect(find.text(title), findsNothing);
+          expect(container.read(noticeProvider).latest?.text, says);
+          expect(core.asked, 1);
+        });
+      }
+
+      for (final (what, error, rows) in [
+        ('a store error ended before it was stored', disk, <TxEntry>[]),
+        ('a store error ended while other payments were made', disk, [row(900, kind: TxKind.received), row(901, transport: 'epicbox')]),
+        (
+          'the wallet ended: its coins are spent',
+          const WalletError(kind: WalletErrorKind.inputsSpentElsewhere, message: 'x'),
+          [row(901, status: TxStatus.cancelled)],
+        ),
+      ]) {
+        testWidgets('$name $what: the sheet says why and can ask again', (tester) async {
+          final core = _SlowSelfSend()
+            ..error = error
+            ..meanwhile = rows;
+          core.hold.complete();
+          final h = _Harness(session: core);
+          final container = await h.pump(tester, const OutputsScreen());
+          await container.read(vaultProvider).setPaymentsAskPin(Chain.mainnet, false);
+          await tester.tap(find.text(open));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(action));
+          await tester.pumpAndSettle();
+          expect(find.text(title), findsOneWidget);
+          expect(find.textContaining(describeError(_l, error)), findsOneWidget);
+          expect(core.asked, 1);
+        });
+      }
+
+      testWidgets('$name being posted: the closed sheet does not open again until it ended', (tester) async {
+        final core = _SlowSelfSend()..error = const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'no node');
+        final h = _Harness(session: core);
+        final container = await h.pump(tester, const OutputsScreen());
+        await container.read(vaultProvider).setPaymentsAskPin(Chain.mainnet, false);
+        await tester.tap(find.text(open));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(action));
+        await frames(tester);
+        await tester.binding.handlePopRoute();
+        await frames(tester);
+        expect(find.text(title), findsNothing);
+        final button = find.widgetWithText(OutlinedButton, open);
+        expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
+        await tester.tap(button, warnIfMissed: false);
+        await frames(tester);
+        expect(find.text(title), findsNothing, reason: 'the sheet does not open while one is posted');
+        expect(core.asked, 1);
+        core.hold.complete();
+        await tester.pumpAndSettle();
+        // Nothing was made: it can be pressed again, and that asks again.
+        expect(tester.widget<OutlinedButton>(button).onPressed, isNotNull);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+        expect(core.asked, 2);
+      });
+    }
   });
 
   testWidgets('Consolidate makes one output with Split change on', (tester) async {

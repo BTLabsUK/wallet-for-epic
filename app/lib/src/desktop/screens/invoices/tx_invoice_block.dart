@@ -6,16 +6,15 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../models.dart' show Epic1Via;
 import '../../desk_l10n.dart';
 import '../../data/invoice_state.dart';
 import '../../widgets/kit.dart';
+import '../../../ui/in_person/in_person_online.dart' show inPersonAnswerText;
 import 'invoice_actions.dart';
 import 'invoice_parts.dart';
-import 'issue_tab.dart' show requestStateText;
+import 'issue_tab.dart' show requestView;
 import 'issuer_actions.dart';
-
-/// Scan answer on a waiting request for anyone.
-const Key deskTxScanReplyKey = ValueKey('desk-tx-scan-reply');
 
 class TxInvoiceBlock extends ConsumerWidget {
   const TxInvoiceBlock({super.key, required this.tx});
@@ -33,47 +32,27 @@ class TxInvoiceBlock extends ConsumerWidget {
     final i = tx.incoming ? null : book.invoiceOfTx(tx.id);
     if (r == null && i == null) return const SizedBox.shrink();
     final slate = r?.slateId ?? i!.slateId;
-    final String text;
+    final String? text;
     final List<Widget> actions;
+    // Paid In Person and not posted by the other side: this page alone sends the answer again.
+    final inPerson = tx.epic1Via == Epic1Via.inPerson && const {PayState.sending, PayState.notDelivered, PayState.delivered, PayState.stalled}.contains(i?.state);
     if (r != null) {
-      text = requestStateText(l, r).$1;
-      actions = [
-        // A request for anyone is finished by the payer's answer: read it again here until
-        // the request is paid, withdrawn or expired.
-        if (r.state == RequestState.waiting && r.byFile)
-          InvButton(
-            key: deskTxScanReplyKey,
-            label: l.qrScanReply,
-            kind: EBtnKind.primary,
-            width: InvW.md,
-            onPressed: () => scanRequestReply(context, ref),
-          ),
-        if (r.state == RequestState.waiting)
-          InvButton(label: l.deskInvIssuerWithdraw, kind: EBtnKind.danger, width: InvW.md, onPressed: () => showWithdrawRequest(context, ref, r)),
-        if (r.state == RequestState.notPosted)
-          InvButton(label: l.deskInvIssuerRepost, kind: EBtnKind.primary, width: InvW.md, onPressed: () => repostRequestPayment(context, ref, r)),
-      ];
+      final view = requestView(context, ref, r, onScan: () => scanRequestReply(context, ref));
+      text = view.text;
+      actions = view.actions;
     } else {
       final inv = i!;
-      final who = inv.nameIn(l);
       text = switch (inv.state) {
-        PayState.notDelivered => l.invoiceDetailsReplyFailed(who),
-        // The service's report that it posted is its word; the network's comes from the core.
-        PayState.delivered => inv.servicePosted ? l.invoiceDetailsPosted(who) : l.invoiceDetailsReplied(who),
-        PayState.stalled => inv.servicePosted ? l.invoiceDetailsPostedStalled(who) : l.deskInvPayerStalledText,
-        // Taken by the node, no block yet; in a block, the confirming words below.
-        PayState.posted => l.invoiceDetailsOnNetwork(who),
-        PayState.completed => l.invoiceDetailsConfirmed(who),
-        PayState.withdrawnAfterPay => l.invoiceDetailsWithdrawn(who),
-        // Cancelled with its coins unspent: the requester can still post it (the phone's words).
-        PayState.cancelled when inv.cancelNotFinal => l.cancelStoppedWaitingText,
-        _ => payStateWord(context, inv, deskMinConfirmations(ref)).$1,
+        _ when inPerson => inPersonAnswerText(l, tx.delivery),
+        // The page's own line under this block says it.
+        PayState.recovering || PayState.recoverAgain => null,
+        _ => paidInvoiceText(context, inv, deskMinConfirmations(ref)),
       };
       actions = [
-        if (inv.state == PayState.notDelivered)
+        if (inv.state == PayState.notDelivered && !inPerson)
           InvButton(label: l.invoiceRetry, kind: EBtnKind.primary, width: InvW.md, onPressed: () => retryInvoicePayment(context, ref, inv)),
         // Delivered but never posted: the stored reply goes again.
-        if (inv.state == PayState.delivered || inv.state == PayState.stalled)
+        if (inPerson || (inv.state == PayState.delivered && !inv.servicePosted) || inv.state == PayState.stalled)
           InvButton(label: l.deskTxSendAgain, kind: EBtnKind.primary, width: InvW.md, onPressed: () => retryInvoicePayment(context, ref, inv)),
         // Cancel is the page's (tx_detail.dart), one per page.
       ];
@@ -89,13 +68,12 @@ class TxInvoiceBlock extends ConsumerWidget {
             children: [
               Icon(r != null ? EIcons.request : EIcons.invoice, size: Ctl.iconSm, color: c.dim),
               SizedBox(width: Sp.x2),
-              Expanded(child: Text(l.deskInvActBlock, style: ts.label)),
-              if (r != null) RequestStateTag(r) else PayStateTag(i!),
+              Expanded(child: Text(inPerson ? l.deskE1InPerson : l.deskInvActBlock, style: ts.label)),
+              if (r != null) RequestStateTag(r) else if (!inPerson) PayStateTag(i!),
             ],
           ),
-          SizedBox(height: Sp.x3),
-          Text(text, style: ts.body),
-          if (i?.state == PayState.delivered && !i!.servicePosted) ...[
+          if (text != null) ...[SizedBox(height: Sp.x3), Text(text, style: ts.body)],
+          if (i?.state == PayState.delivered && !i!.servicePosted && !inPerson) ...[
             SizedBox(height: Sp.x2),
             Text(l.invoiceDetailsResendHelp(i.nameIn(l)), style: ts.small),
           ],
@@ -116,7 +94,7 @@ class TxInvoiceBlock extends ConsumerWidget {
               ...actions,
               // Opens the right tab with it selected: Issue for a request, Pay for an invoice
               // (under Paid when To pay no longer lists it).
-              ELink(label: l.deskInvActOpen, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.invoices, slate)),
+              if (!inPerson) ELink(label: l.deskInvActOpen, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.invoices, slate)),
             ],
           ),
         ],

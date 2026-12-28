@@ -8,7 +8,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../kit/kit_button.dart';
 import '../../l10n.dart';
-import '../common.dart' show tipHeight;
+import '../../epic1.dart' show InPersonStage;
+import '../../errors.dart' show cancelAnswerText, describeError, recoverNotNowText, signedPastLimitText;
+import '../../cancel_final.dart' show CancelResult, cancelAsked;
+import '../../models.dart' show RecoverOutcome, TxDelivery, TxRecovery, WalletError, WalletErrorKind, txAmount;
+import '../common.dart' show groupDigits, tipHeight;
 import '../method_icons.dart';
 import '../phone_sheet.dart';
 import '../status.dart';
@@ -32,22 +36,82 @@ StatusDot inPersonOnlineDot(InPersonOnlineStep step) => switch (step) {
   InPersonOnlineStep.cancelled => StatusDot.off,
 };
 
-/// The words of [step] in the details.
-String inPersonOnlineStepText(AppLocalizations l, InPersonOnlineStep step) => switch (step) {
+/// The title of the review of a code of [stage]: a send code is received, a request is paid.
+String inPersonReviewTitle(AppLocalizations l, InPersonStage stage) =>
+    stage == InPersonStage.send ? l.deskIpReceiveTitle : l.deskIpPayRequestTitle;
+
+/// The step of [online] in the details. A failed post of the answering side did not go through; the
+/// code side keeps trying.
+String inPersonOnlineStepText(AppLocalizations l, InPersonOnline online) => switch (online.step) {
   InPersonOnlineStep.posting => l.deskIpStepPosting,
   InPersonOnlineStep.sent => l.deskIpStepSent,
   InPersonOnlineStep.waiting => l.deskIpWaiting,
   InPersonOnlineStep.received => l.deskIpStepReceived,
-  InPersonOnlineStep.failed => l.deskIpStepDown,
+  InPersonOnlineStep.failed => online is InPersonAnswerPost ? l.deskIpStepFailed : l.deskIpStepDown,
   InPersonOnlineStep.cancelled => l.deskIpStepCancelled,
 };
 
-/// The answering side's step words: a failed post did not go through (the code side keeps
-/// trying).
-String _stepText(AppLocalizations l, InPersonOnline online) =>
-    online is InPersonAnswerPost && online.step == InPersonOnlineStep.failed
-    ? l.deskIpStepFailed
-    : inPersonOnlineStepText(l, online.step);
+/// Why [post] failed, on both platforms. Cut off by a lock it is unconfirmed too: the payment is
+/// not cancelled.
+String inPersonPostFailedText(AppLocalizations l, InPersonAnswerPost post) => switch (post.error) {
+  null || WalletError(kind: WalletErrorKind.transportFailed || WalletErrorKind.cancelled) => l.deskIpAnswerUnsent,
+  WalletError(kind: WalletErrorKind.inPersonNoMailbox) => l.deskIpNoServer,
+  final e => describeError(l, e),
+};
+
+/// Cancel payment and Recover coins, on both platforms: the core ends a signed answer only by a
+/// recovery, so the same Recover coins? as the details asks first, with its fee ([cancelAsked]).
+/// Null when the user kept the payment, or it cannot be recovered now ([tell] says why). [row] is
+/// null for a payment the list does not hold yet: the core's refusal of [cancel] then asks.
+Future<CancelResult?> cancelInPersonAsked(
+  AppLocalizations l,
+  ({bool needsSpendBack, bool recoverable, TxRecovery? recovery})? row, {
+  required void Function(String) tell,
+  required Future<CancelResult> Function() cancel,
+  required Future<bool> Function() confirmSpendBack,
+  required Future<RecoverOutcome> Function() spendBack,
+}) async {
+  final needsSpendBack = row?.needsSpendBack ?? false;
+  final notNow = recoverNotNowText(l, needsSpendBack: needsSpendBack, recoverable: row?.recoverable ?? false, recovery: row?.recovery, paidRequest: true);
+  if (notNow != null) {
+    tell(notNow);
+    return null;
+  }
+  final result = await cancelAsked(cancel: cancel, confirmSpendBack: confirmSpendBack, spendBack: spendBack, needsSpendBack: needsSpendBack);
+  return result == CancelResult.keptOpen ? null : result;
+}
+
+/// Where the answer of a paid request stands on the payment's page, on both platforms.
+String inPersonAnswerText(AppLocalizations l, TxDelivery? delivery) =>
+    switch (delivery) {
+      TxDelivery.sent => l.deskIpStepSent,
+      TxDelivery.sending => l.deskIpOnlineSending,
+      _ => l.deskIpAnswerUnsent,
+    };
+
+/// What the pages of both platforms say once an answer is posted no more
+/// ([InPersonAnswerPost.ended]).
+String inPersonEndText(AppLocalizations l, InPersonAnswerPost post) {
+  final payment = post.payment;
+  final received = payment != null && !txAmount(payment).outgoing;
+  return switch (post.ended!) {
+    InPersonEnd.cancelled when received => l.sendTrackCancelled,
+    InPersonEnd.cancelled => switch (post.cancelResult) {
+      null || CancelResult.cancelled => l.deskCoCancelled,
+      final result => cancelAnswerText(l, result)!,
+    },
+    InPersonEnd.paid => received ? l.firstPaymentReceived : l.paymentSent,
+    InPersonEnd.unknown => l.errorPaymentMadeAlready,
+    InPersonEnd.open => recoveryLine(l, payment?.recovery, onNetwork: payment?.onNetwork ?? false) ?? switch (post.cancelResult) {
+      // The list does not show the recovery yet.
+      CancelResult.spendBackUncertain when payment?.recovery == null => l.txDetailsRecoveryUncertain,
+      CancelResult.spendBackRefused when payment?.recovery == null => l.txDetailsRecoveryFailed,
+      _ when received => l.txDetailsExpiredAtBlock(groupDigits(l, post.cutoff)),
+      _ when !post.pastLimit && (payment?.onNetwork ?? false) => l.errorInPool,
+      _ => signedPastLimitText(l, recoverable: post.canRecover),
+    },
+  };
+}
 
 /// "Cancel online reply" is offered: the code side while it waits, the answering side while
 /// it sends.
@@ -201,7 +265,7 @@ class _OnlineSheet extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: Text(_stepText(l, online), key: inPersonOnlineStepKey, style: theme.textTheme.bodyMedium),
+                        child: Text(inPersonOnlineStepText(l, online), key: inPersonOnlineStepKey, style: theme.textTheme.bodyMedium),
                       ),
                     ],
                   ),

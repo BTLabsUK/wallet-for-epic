@@ -12,12 +12,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n.dart';
-import '../network_gate.dart' show NetGate;
 import '../settings.dart' show clockProvider;
 import '../stall_retry.dart' show invoiceAnswered, invoicePaymentStalled;
 import '../wallet_service.dart';
 import 'common.dart';
-import 'finished_not_posted.dart' show isPostElsewhere;
 import 'send_tracker.dart' show RoundSteps;
 import 'theme/protocol.dart' show TimelineState, TimelineStep;
 
@@ -34,21 +32,16 @@ String paymentStepWord(
 }) {
   final today = txStatusLabel(l, tx, tip, target: target, now: now, pairedWith: pairedWith);
   return switch (txPhase(tx, tip, target: target)) {
-    // Not delivered / stalled, a checkout (the shop's mark, this wallet's finding) and a paid
+    _ when tx.recovering || tx.openDelivery != null => today,
+    // Stalled, a checkout (the shop's mark, this wallet's finding) and a paid
     // invoice with no name (the requester posts it) keep their own words.
-    TxPhase.waitingRecipient when tx.undelivered || tx.checkout != null || pairedWith != null || sendUnanswered(tx) || (invoiceAnswered(tx) && who == null) => today,
+    TxPhase.waitingRecipient when tx.checkout != null || pairedWith != null || sendUnanswered(tx) || (invoiceAnswered(tx) && who == null) => today,
     TxPhase.waitingRecipient when now != null && invoicePaymentStalled(tx, now) => today,
     TxPhase.waitingRecipient => who == null ? l.txStatusWaitingRecipient : l.txStatusWaitingFor(who),
     // The sender's word and cancel notes keep theirs; otherwise the payment is on its way in.
     TxPhase.waitingSender when senderCancelled(tx) || pairedWith != null => today,
     TxPhase.waitingSender when now != null && senderReportsPosted(tx, now: now) => today,
     TxPhase.waitingSender => l.payArriving,
-    TxPhase.confirming when isPostElsewhere(tx) || tx.repostable || tx.posting || NetGate.killSwitch => today,
-    // Taken by the network but in no block yet: "Posted", never "Confirming 0 of 3".
-    TxPhase.confirming => switch (txConfirmations(tx, tip) ?? 0) {
-      0 => l.payPosted,
-      final n => l.payConfirming(n, target ?? confirmationsTarget),
-    },
     _ => today,
   };
 }
@@ -82,7 +75,7 @@ List<TimelineStep>? paymentSteps(
 }) {
   final today = txTimeline(l, tx, tip, target: target, now: now, mailbox: mailbox, waiting: waiting, held: held);
   if (today == null) return null;
-  final steps = _plainConfirming(l, today, tx, tip, target: target);
+  final steps = _beforeBlock(l, today, tx, tip);
   if (mailbox != null) return steps;
   // Which step carries which known time: started/arrived = when the record began; posted = when
   // this wallet finalized the send; completed = the block's time.
@@ -107,20 +100,13 @@ List<TimelineStep>? paymentSteps(
   ];
 }
 
-/// [steps] with the Confirming step in one format: "Confirming 2 of 3" while blocks
-/// come in; with none yet the step before it (Posted to the network, or Paid) is the one under
-/// way and Confirming is still to come, so no step ever reads "Confirming 0 of 3".
-List<TimelineStep> _plainConfirming(AppLocalizations l, List<TimelineStep> steps, TxEntry tx, BigInt? tip, {int? target}) {
-  final n = txConfirmations(tx, tip) ?? 0;
-  final t = target ?? confirmationsTarget;
-  final todays = l.txStatusConfirming(n, t);
-  final i = steps.indexWhere((s) => s.label == todays && s.state == TimelineState.current);
+/// [steps] while the payment is in no block yet: the step before Confirming is the one under way
+/// and Confirming is still to come, so no step ever reads "Confirming 0 of 3".
+List<TimelineStep> _beforeBlock(AppLocalizations l, List<TimelineStep> steps, TxEntry tx, BigInt? tip) {
+  if ((txConfirmations(tx, tip) ?? 0) > 0) return steps;
+  final i = steps.indexWhere((s) => s.label == l.txStepConfirming && s.state == TimelineState.current);
   if (i < 0) return steps;
   final out = [...steps];
-  if (n > 0) {
-    out[i] = TimelineStep(l.payConfirming(n, t), TimelineState.current, detail: steps[i].detail);
-    return out;
-  }
   out[i] = TimelineStep(l.txStepConfirming, TimelineState.todo);
   if (i > 0) out[i - 1] = TimelineStep(steps[i - 1].label, TimelineState.current, detail: steps[i - 1].detail);
   return out;

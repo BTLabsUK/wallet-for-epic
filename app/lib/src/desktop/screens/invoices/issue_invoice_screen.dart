@@ -9,7 +9,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../l10n.dart' show LocalizedFormatException;
+import '../../../l10n.dart' show LocalizedFormatException, invoiceNotDelivered;
 import '../../../models.dart' show PairingFailure, PairingRecord, PairingState, WalletError, WalletErrorKind, pairingFailureOf;
 import '../../../network_gate.dart' show NetBlocked;
 import '../../../pairing_text.dart' show pairingFailureBody, pairingFailureText;
@@ -191,11 +191,12 @@ class _IssueInvoiceScreenState extends ConsumerState<IssueInvoiceScreen> {
     final l = context.l10n;
     final name = ref.read(deskPairingNameProvider(to));
     try {
-      await ref
+      final sent = await ref
           .read(deskInvoicesProvider.notifier)
           .request(PaymentRequestDraft(pairingId: to, payerName: name, amount: parseEpicIn(l, _amount.text), message: _msg));
       if (!mounted) return;
-      showEToast(context, l.reqSent(name), tone: ETone.ok);
+      final (text, tone) = sent.notDelivered ? (invoiceNotDelivered(l, sent.delivery!, name), ETone.neutral) : (l.reqSent(name), ETone.ok);
+      showEToast(context, text, tone: tone);
       ref.read(deskNavProvider.notifier).go(DeskRoute.invoices, InvoicesTab.issue);
     } on Object catch (e) {
       if (mounted) {

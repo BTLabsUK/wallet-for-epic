@@ -166,9 +166,9 @@ void main() {
       }
       await tester.tap(find.byKey(const ValueKey('passphrase-hint-info')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('A guide, not a guarantee.'), findsOneWidget);
+      expect(find.textContaining('Estimated on this device'), findsOneWidget);
       await _tapText(tester, 'Close');
-      expect(find.textContaining('A guide, not a guarantee.'), findsNothing);
+      expect(find.textContaining('Estimated on this device'), findsNothing);
       await _tapText(tester, 'Save');
       expect(find.textContaining('at least 10 characters'), findsOneWidget);
       expect(find.byType(ChangePinScreen), findsOneWidget);

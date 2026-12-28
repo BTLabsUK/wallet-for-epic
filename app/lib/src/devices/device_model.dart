@@ -356,7 +356,7 @@ class HeldPayment {
 
   /// How this payment ended without spending its coins, for its row in the history; null while
   /// it is held or once the chain shows it spent. A hold the device ended itself reads as that
-  /// ending; a fallback (past its cutoff, not on chain after posting, seven days) reads Expired.
+  /// ending; a fallback (nobody answered it by its cutoff, or in seven days) reads Expired.
   DeviceEnding? get ending => switch (state) {
     HoldState.held || HoldState.posted || HoldState.spent => null,
     HoldState.byHand || HoldState.unlinked => DeviceEnding.releasedHere,

@@ -1,0 +1,438 @@
+{
+  "appTitle": "BT Wallet",
+  "@appTitle": {
+    "description": "The phone app's product name, in the task switcher and window title. A brand name; do not translate."
+  },
+  "noticeLevelInfo": "Information",
+  "@noticeLevelInfo": {
+    "description": "Said by a screen reader before the text of an info notice, followed by a colon."
+  },
+  "noticeLevelSuccess": "Done",
+  "@noticeLevelSuccess": {
+    "description": "Said by a screen reader before the text of a success notice, followed by a colon."
+  },
+  "noticeLevelWarning": "Warning",
+  "@noticeLevelWarning": {
+    "description": "Said by a screen reader before the text of a warning notice, followed by a colon."
+  },
+  "noticeLevelError": "Error",
+  "@noticeLevelError": {
+    "description": "Said by a screen reader before the text of an error notice, followed by a colon."
+  },
+  "dateWithTime": "{date}, {time}",
+  "@dateWithTime": {
+    "description": "A date or day word followed by a clock time, e.g. '21 Sep 2026, 14:05' or 'Today, 14:05'.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "21 Sep 2026"
+      },
+      "time": {
+        "type": "String",
+        "example": "14:05"
+      }
+    }
+  },
+  "dateToday": "Today",
+  "dateYesterday": "Yesterday",
+  "languageSetting": "Language",
+  "@languageSetting": {
+    "description": "Settings row that picks the app's language."
+  },
+  "languageSystem": "System",
+  "@languageSystem": {
+    "description": "Language choice that follows the phone's language."
+  },
+  "pricesInfoTitle": "Prices",
+  "@pricesInfoTitle": {
+    "description": "Title of the sheet that explains where prices come from."
+  },
+  "pricesInfoBody": "Prices are collected and signed by BT Labs. The wallet downloads one list for all currencies; the chart asks for the chosen one.",
+  "@pricesInfoBody": {
+    "description": "Body of the sheet that explains where prices come from. BT Labs is a company name."
+  },
+  "historyTitle": "Activity",
+  "@historyTitle": {
+    "description": "Title of the screen with every payment."
+  },
+  "historyLoading": "Loading payments",
+  "@historyLoading": {
+    "description": "Screen-reader label of the progress bar while the payment list loads."
+  },
+  "historyClearSearch": "Clear search",
+  "@historyClearSearch": {
+    "description": "Tooltip of the button that empties the search field."
+  },
+  "historyEmpty": "Nothing yet. Payments you send or receive show up here.",
+  "@historyEmpty": {
+    "description": "History screen when the wallet has no payments."
+  },
+  "paneActivityEmpty": "Choose a payment",
+  "@paneActivityEmpty": {
+    "description": "Tablet and wide screens: Activity shows the list of payments on one side and the chosen payment's details on the other. This one short line stands in the empty details side until a payment is chosen. No full stop."
+  },
+  "paneContactsEmpty": "Choose a contact",
+  "@paneContactsEmpty": {
+    "description": "Tablet and wide screens: Contacts shows the list on one side and the chosen contact's page on the other. This one short line stands in the empty side until a contact is chosen. No full stop."
+  },
+  "paneSettingsEmpty": "Choose a section",
+  "@paneSettingsEmpty": {
+    "description": "Tablet and wide screens: Settings shows its sections (General, Security, Network & privacy and so on) on one side and the chosen section's page on the other. This one short line stands in the empty side until a section is chosen. No full stop."
+  },
+  "historyNoSent": "No sent payments.",
+  "@historyNoSent": {
+    "description": "History screen when the Sent filter matches nothing."
+  },
+  "historyNoReceived": "No received payments.",
+  "@historyNoReceived": {
+    "description": "History screen when the Received filter matches nothing."
+  },
+  "historyNoPending": "No pending payments.",
+  "@historyNoPending": {
+    "description": "History screen when the Pending filter matches nothing."
+  },
+  "historyNoCancelled": "No cancelled payments.",
+  "@historyNoCancelled": {
+    "description": "History screen when the Cancelled filter matches nothing."
+  },
+  "shellTitle": "BT Wallet",
+  "@shellTitle": {
+    "description": "App-bar title of the wallet's main page: the app's name. A product name; do not translate."
+  },
+  "homeShowBalances": "Show amounts",
+  "@homeShowBalances": {
+    "description": "Tooltip of the eye button while amounts are hidden."
+  },
+  "homeHideBalances": "Hide amounts",
+  "@homeHideBalances": {
+    "description": "Tooltip of the eye button that hides all amounts."
+  },
+  "percentValue": "{percent}%",
+  "@percentValue": {
+    "description": "A percentage on its own (a progress, an uptime), in the language's own form: no space in English, Chinese and Thai, a no-break space in German, Polish and Russian. {percent} is the number, already in local digits.",
+    "placeholders": {
+      "percent": {
+        "type": "String",
+        "example": "40"
+      }
+    }
+  },
+  "setupNetworkHeading": "Network",
+  "@setupNetworkHeading": {
+    "description": "Heading above the choice of network (development builds only)."
+  },
+  "qrScanTorch": "Torch",
+  "@qrScanTorch": {
+    "description": "Spoken label of the torch button on the camera screen."
+  },
+  "qrScanZoom": "Zoom {factor}×",
+  "@qrScanZoom": {
+    "description": "Spoken label of the zoom button on the camera screen. {factor} is 1 or 2.",
+    "placeholders": {
+      "factor": {
+        "type": "String",
+        "example": "2"
+      }
+    }
+  },
+  "settingsTitle": "Settings",
+  "@settingsTitle": {
+    "description": "Title of the settings screen."
+  },
+  "settingsSectionDisplay": "Appearance",
+  "@settingsSectionDisplay": {
+    "description": "Section heading in settings."
+  },
+  "settingsCurrency": "Currency",
+  "@settingsCurrency": {
+    "description": "Settings row, and the title of its dialog, that picks the currency prices are shown in."
+  },
+  "settingsCurrencyWithCode": "{name} ({code})",
+  "@settingsCurrencyWithCode": {
+    "description": "A display currency: its name and its code.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Euro"
+      },
+      "code": {
+        "type": "String",
+        "example": "EUR"
+      }
+    }
+  },
+  "settingsTheme": "Theme",
+  "@settingsTheme": {
+    "description": "Settings row, and the title of its dialog, that picks light or dark colours."
+  },
+  "settingsThemeSystem": "System",
+  "@settingsThemeSystem": {
+    "description": "Theme choice that follows the phone's light or dark setting."
+  },
+  "settingsThemeLight": "Light",
+  "@settingsThemeLight": {
+    "description": "Theme choice."
+  },
+  "settingsThemeDark": "Dark",
+  "@settingsThemeDark": {
+    "description": "Theme choice."
+  },
+  "settingsSectionSecurity": "Security",
+  "@settingsSectionSecurity": {
+    "description": "Section heading in settings."
+  },
+  "settingsSectionAbout": "About",
+  "@settingsSectionAbout": {
+    "description": "Section heading in settings."
+  },
+  "settingsVersion": "Version",
+  "@settingsVersion": {
+    "description": "Settings row showing the app's version."
+  },
+  "settingsAboutNetwork": "Network",
+  "@settingsAboutNetwork": {
+    "description": "Settings row in About showing which network the wallet is on (development builds only)."
+  },
+  "settingsHelp": "Help",
+  "@settingsHelp": {
+    "description": "Settings row that opens the help page."
+  },
+  "settingsSourceCode": "Source code",
+  "@settingsSourceCode": {
+    "description": "Settings row with the link to the app's source code."
+  },
+  "settingsPrivacyPolicy": "Privacy policy",
+  "@settingsPrivacyPolicy": {
+    "description": "About row (phone and desktop) with the link to BT Labs' privacy policy."
+  },
+  "settingsLicences": "Licences",
+  "@settingsLicences": {
+    "description": "Settings › About row that opens the short Licences screen: the app, Flutter, LEPIC, Tor and the fonts in one line each, with a link to every full text."
+  },
+  "licencesFlutter": "Flutter and its Dart packages: BSD 3-Clause and similar permissive licences.",
+  "@licencesFlutter": {
+    "description": "Licences screen: one line for Flutter and the Dart packages."
+  },
+  "licencesLepic": "LEPIC, the Epic Cash wallet library: Apache-2.0, with the Epic Cash secp256k1-zkp fork (CC0) and Rust crates under MIT or Apache-2.0, among them tokio, rustls, rusqlite and blake2.",
+  "@licencesLepic": {
+    "description": "Licences screen: one line for LEPIC and its key Rust crates. Keep the crate names as they are."
+  },
+  "licencesTor": "Tor: GNU General Public License, version 3. Its source is named below.",
+  "@licencesTor": {
+    "description": "Licences screen: one line for Tor; the English source note with the version and URLs follows it."
+  },
+  "licencesFonts": "Fonts Montserrat, JetBrains Mono, Geist, Geist Mono and Noto Sans Thai: SIL Open Font License 1.1.",
+  "@licencesFonts": {
+    "description": "Licences screen: one line for the bundled fonts. Keep the font names as they are."
+  },
+  "licencesFull": "All licence texts",
+  "@licencesFull": {
+    "description": "Licences screen button that opens the full texts of every licence (Flutter’s licence page)."
+  },
+  "settingsCopyLink": "Copy link",
+  "@settingsCopyLink": {
+    "description": "Screen-reader label of the copy icon on a link row."
+  },
+  "helpTitle": "Help",
+  "@helpTitle": {
+    "description": "Title of the help page."
+  },
+  "feedbackTitle": "Report a problem",
+  "@feedbackTitle": {
+    "description": "Title of the feedback form."
+  },
+  "feedbackIntro": "Describe what went wrong or what could be better.",
+  "@feedbackIntro": {
+    "description": "First line of the feedback form."
+  },
+  "feedbackMessageLabel": "What happened",
+  "@feedbackMessageLabel": {
+    "description": "Label of the message field."
+  },
+  "feedbackThanks": "Thank you for the feedback.",
+  "@feedbackThanks": {
+    "description": "Notice after the report file was handed to another app."
+  },
+  "settingsSectionPrivacy": "Privacy",
+  "@settingsSectionPrivacy": {
+    "description": "Settings section header above the the status site switch."
+  },
+  "settingsSectionHelpFeedback": "Help",
+  "@settingsSectionHelpFeedback": {
+    "description": "Settings group on the phone's Settings hub: opens Help, which starts with Send feedback."
+  },
+  "settingsExperimentTag": "Experiment",
+  "@settingsExperimentTag": {
+    "description": "Small tag after 'Linked devices' on the phone's Settings hub: the feature is an experiment. One word."
+  },
+  "settingsShowTipsAgain": "Show tips again",
+  "@settingsShowTipsAgain": {
+    "description": "Settings row that brings back every guide box the user closed with its X (the method explanations on Send and Receive)."
+  },
+  "settingsShowTipsAgainDone": "Tips will show again",
+  "@settingsShowTipsAgainDone": {
+    "description": "Notice after Show tips again: the closed guide boxes are back."
+  },
+  "tipHide": "Hide tip",
+  "@tipHide": {
+    "description": "Screen reader label of the small X that closes a guide box (for example the method explanation on Send) for good."
+  },
+  "helpButton": "Help",
+  "@helpButton": {
+    "description": "Tooltip of the small ? button that opens one help topic."
+  },
+  "helpSearchHint": "Search help",
+  "@helpSearchHint": {
+    "description": "Hint of the search field at the top of Help."
+  },
+  "helpEnglishOnly": "Help is in English for now.",
+  "@helpEnglishOnly": {
+    "description": "Caption at the top of Help in every language but English: the topics are not translated yet."
+  },
+  "helpLanguageLabel": "Help language",
+  "@helpLanguageLabel": {
+    "description": "Label and tooltip of the switch at the top of Help that picks the language of the help topics only, not the app's (e.g. 'Help language: Deutsch'). Short."
+  },
+  "helpNoMatch": "No help matches “{query}”",
+  "@helpNoMatch": {
+    "description": "Help search with no result. {query} is what was typed.",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "helpMatchCount": "{count, plural, =1{1 topic} other{{count} topics}}",
+  "@helpMatchCount": {
+    "description": "Help search result count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "helpMoreInSection": "More in this section",
+  "@helpMoreInSection": {
+    "description": "Heading over the other topics of the same section at the end of a help topic."
+  },
+  "msgCheckedJustNow": "Checked just now",
+  "@msgCheckedJustNow": {
+    "description": "Status: the last check of the wallet's messages ended less than a minute ago."
+  },
+  "msgCheckedMinutesAgo": "{count, plural, one{Checked {count} min ago} other{Checked {count} min ago}}",
+  "@msgCheckedMinutesAgo": {
+    "description": "Status: when the last message check ended, in minutes (1 to 89).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "msgCheckedHoursAgo": "{count, plural, one{Checked {count} h ago} other{Checked {count} h ago}}",
+  "@msgCheckedHoursAgo": {
+    "description": "Status: when the last message check ended, in hours (under two days).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "msgCheckedDaysAgo": "{count, plural, one{Checked {count} d ago} other{Checked {count} d ago}}",
+  "@msgCheckedDaysAgo": {
+    "description": "Status: when the last message check ended, in days.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "noticeView": "View",
+  "@noticeView": {
+    "description": "Action of a request notice."
+  },
+  "devicesSeenNow": "seen just now",
+  "@devicesSeenNow": {
+    "description": "When a linked device was last heard from: under a minute ago."
+  },
+  "devicesSeenMinutes": "{count, plural, one{seen {count} min ago} other{seen {count} min ago}}",
+  "@devicesSeenMinutes": {
+    "description": "When a linked device was last heard from, in minutes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "devicesSeenHours": "{count, plural, one{seen {count} h ago} other{seen {count} h ago}}",
+  "@devicesSeenHours": {
+    "description": "When a linked device was last heard from, in hours.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "devicesSeenDays": "{count, plural, one{seen {count} d ago} other{seen {count} d ago}}",
+  "@devicesSeenDays": {
+    "description": "When a linked device was last heard from, in days.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statusTip": "{name} · {state}",
+  "@statusTip": {
+    "description": "Level 1 status icon tooltip and spoken label: the service and its state, e.g. Network · OK.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "announcementsTitle": "Announcements",
+  "@announcementsTitle": {
+    "description": "Settings › Advanced: name of the switch for messages from BT Labs (phone row and desktop row)."
+  },
+  "announcementsHint": "Short messages from BT Labs between releases, signed by BT Labs. Off: no checks for them.",
+  "@announcementsHint": {
+    "description": "Settings › Advanced: the explanation behind the info icon of the Announcements switch (phone and desktop)."
+  },
+  "announcementDismiss": "Dismiss",
+  "@announcementDismiss": {
+    "description": "Announcement card: tooltip and screen-reader name of the × that closes a message from BT Labs for good."
+  },
+  "announcementOpensInBrowser": "opens in the browser",
+  "@announcementOpensInBrowser": {
+    "description": "Announcement card: screen-reader addition after the link, said when the link opens an https address in the system browser (lower case, follows the link label and host)."
+  },
+  "settingsPaymentAnimations": "Payment animations",
+  "settingsPaymentSound": "Sound",
+  "settingsPaymentHaptics": "Haptics",
+  "welcomeName": "Epic Wallet",
+  "@welcomeName": {
+    "description": "Title of the first screen: the app's kind. Not translated."
+  },
+  "welcomeLine": "Private digital cash.",
+  "@welcomeLine": {
+    "description": "Under the title of the first screen."
+  },
+  "setupProgress": "Finish setting up, {done} of {total}",
+  "@setupProgress": {
+    "description": "Home card: how many of the steps are done.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  }
+}

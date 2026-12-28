@@ -3,10 +3,6 @@
   "@deskOnbWelcomeAdd": {
     "description": "Title of the Welcome page when the app already has wallets and the user adds another."
   },
-  "deskOnbWelcomeTagline": "Keys and coins stay on this computer, locked with a password.",
-  "@deskOnbWelcomeTagline": {
-    "description": "Line under the app name on the first-run Welcome page."
-  },
   "deskOnbWelcomeCreate": "Create a new wallet",
   "@deskOnbWelcomeCreate": {
     "description": "Title of a choice card on the Welcome page: make a brand new wallet."
@@ -153,25 +149,13 @@
   "@deskOnbCreateTitle": {
     "description": "Title of the password page of the new-wallet flow and label of its primary button."
   },
-  "deskOnbCreateLead": "The password unlocks this wallet on this computer; only the recovery phrase restores the coins.",
-  "@deskOnbCreateLead": {
-    "description": "Text under the title of the password page of the new-wallet flow."
-  },
   "deskOnbCreateTestNote": "A wallet on a test network, not for real EPIC",
   "@deskOnbCreateTestNote": {
     "description": "Note on the password page when a test network is selected; the network's name is shown beside it."
   },
-  "deskOnbCreatePhraseLead": "Write these words on paper, in order. They are the only way to restore this wallet.",
-  "@deskOnbCreatePhraseLead": {
-    "description": "Text under the title of the recovery phrase page."
-  },
   "deskOnbCreateRevealFirst": "Reveal the phrase first",
   "@deskOnbCreateRevealFirst": {
     "description": "Small hint beside the disabled Continue button until the phrase is revealed."
-  },
-  "deskOnbCreateWarn": "Anyone with these words can take the coins.",
-  "@deskOnbCreateWarn": {
-    "description": "Warning box above the recovery words."
   },
   "deskOnbCreateReveal": "Reveal phrase",
   "@deskOnbCreateReveal": {
@@ -189,26 +173,9 @@
   "@deskOnbCreateShowQr": {
     "description": "New wallet, recovery phrase step: button that shows the phrase as a QR code in a dialog. 'Show QR code', never 'Show as a code'."
   },
-  "deskOnbCreateQrWarn": "Anyone who scans this code can take the coins",
-  "@deskOnbCreateQrWarn": {
-    "description": "Warning title above the recovery phrase QR code."
-  },
-  "deskOnbCreateQrWarnText": "Scan it only into another wallet you trust.",
-  "@deskOnbCreateQrWarnText": {
-    "description": "Warning text above the recovery phrase QR code."
-  },
   "deskOnbCreateQrLabel": "Recovery phrase as a QR code",
   "@deskOnbCreateQrLabel": {
     "description": "Screen-reader label of the recovery phrase QR code image."
-  },
-  "deskOnbCreateWritten": "All {count, plural, one{{count} word} other{{count} words}} written down",
-  "@deskOnbCreateWritten": {
-    "description": "Checkbox label the user ticks after writing the recovery phrase down. {count} is the number of words (12 or 24).",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "deskOnbRestoreDone": "Wallet restored.",
   "@deskOnbRestoreDone": {
@@ -276,11 +243,11 @@
       }
     }
   },
-  "deskOnbRestoreChecksumFirm": "This phrase’s check number does not match. Compare every word with the paper.",
+  "deskOnbRestoreChecksumFirm": "The phrase does not check out. Compare every word with the paper.",
   "@deskOnbRestoreChecksumFirm": {
     "description": "Status line under the phrase grid: all words are valid but the checksum is wrong."
   },
-  "deskOnbRestoreChecksumSoFar": "{count, plural, one{{count} word so far; the check number does not match. Keep typing, or compare every word with the paper.} other{{count} words so far; the check number does not match. Keep typing, or compare every word with the paper.}}",
+  "deskOnbRestoreChecksumSoFar": "{count, plural, one{{count} word so far; it does not check out yet. Keep typing, or compare every word with the paper.} other{{count} words so far; they do not check out yet. Keep typing, or compare every word with the paper.}}",
   "@deskOnbRestoreChecksumSoFar": {
     "description": "Status line under the phrase grid while typing: the words so far do not give a valid check number. {count} is how many words are filled.",
     "placeholders": {
@@ -332,14 +299,6 @@
   "deskOnbSameOpen": "Open it",
   "@deskOnbSameOpen": {
     "description": "Primary button of that dialog: go to the existing wallet's unlock. Short."
-  },
-  "deskOnbUnlockWhoWindows": "Anyone who uses this computer as you can open this wallet.",
-  "@deskOnbUnlockWhoWindows": {
-    "description": "Tooltip of the 'Remember on this computer' checkbox on Windows, and part of the Remembered row in Settings: who can open a remembered wallet."
-  },
-  "deskOnbUnlockWho": "Anyone who uses this computer as you can open this wallet.",
-  "@deskOnbUnlockWho": {
-    "description": "Same as the previous message on macOS and Linux (whoever uses the computer as the user)."
   },
   "deskOnbUnlockWrong": "Wrong password. Check Caps Lock and the keyboard layout.",
   "@deskOnbUnlockWrong": {
@@ -730,10 +689,6 @@
       }
     }
   },
-  "deskOnbImportRelayKeepHint": "Same address; the server joins the Epicbox list.",
-  "@deskOnbImportRelayKeepHint": {
-    "description": "Hint under Keep."
-  },
   "deskOnbImportRelayApp": "Use {current}",
   "@deskOnbImportRelayApp": {
     "description": "Second option at Import › Done: the app's Epicbox server; {current} is its host. Also the button of the question deskSlMovesAll that moves all wallets to {current}.",
@@ -742,10 +697,6 @@
         "type": "String"
       }
     }
-  },
-  "deskOnbImportRelayAppHint": "The wallet gets a new address.",
-  "@deskOnbImportRelayAppHint": {
-    "description": "Hint under Use the app's server."
   },
   "deskOnbImportUnlockOld": "Unlock with the old password.",
   "@deskOnbImportUnlockOld": {
@@ -759,7 +710,7 @@
   "@deskOnbWelcomeOtherApps": {
     "description": "One line under the Import tile on Welcome and under deskOnbImportNoneLead on \"No wallets found\" (R31)."
   },
-  "deskOnbImportCloseFirstWindows": "Close the older Epic Wallet before importing. Whether it is still running cannot be checked on Windows.",
+  "deskOnbImportCloseFirstWindows": "Close the older Epic Wallet before importing.",
   "@deskOnbImportCloseFirstWindows": {
     "description": "Line on the Check step (deskOnbImportCheckTitle) on Windows only, where the process check gives no answer (R28)."
   },
@@ -960,10 +911,6 @@
   "deskOnbImportStopTitle": "Stop the import?",
   "@deskOnbImportStopTitle": {
     "description": "Title of the dialog asking whether to stop the import half-way."
-  },
-  "deskOnbImportStopBody": "Wallets imported so far are removed. Old folders are unchanged.",
-  "@deskOnbImportStopBody": {
-    "description": "Body of that dialog."
   },
   "deskOnbImportGoBack": "Go back",
   "@deskOnbImportGoBack": {

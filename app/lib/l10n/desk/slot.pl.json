@@ -4,17 +4,10 @@
   "deskSlotScanWaits": "Skanowanie czeka na sieć",
   "deskSlotScanStopped": "Skanowanie zatrzymane",
   "deskSlotTryAgain": "Spróbuj ponownie",
-  "deskSlotSending": "Wysyłanie płatności",
-  "deskSlotPaymentOut": "Płatność w drodze",
-  "deskSlotPaymentIn": "Płatność nadchodzi",
-  "deskSlotPaymentsOut": "Płatności w drodze",
-  "deskSlotPaymentsMoving": "Potwierdzanie płatności",
-  "deskSlotOf": "{done} z {needed}",
   "deskSlotWaitingBlock": "czeka na blok",
   "deskSlotNodeStarting": "Uruchamianie węzła lokalnego",
   "deskSlotNodeSyncing": "Synchronizacja węzła lokalnego",
   "deskSlotOpenRecheck": "Otwórz stronę Sprawdź saldo",
   "deskSlotOpenSend": "Otwórz stronę Wyślij",
-  "deskSlotOpenActivity": "Otwórz w Aktywności",
-  "deskSlotNotPosted": "Płatność nieopublikowana"
+  "deskSlotOpenActivity": "Otwórz w Aktywności"
 }

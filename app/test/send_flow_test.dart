@@ -213,6 +213,13 @@ void main() {
           repostable: repostable,
         );
 
+    test('a payment whose coins are being recovered is not one to post again', () {
+      final paid = tx(TxStatus.awaitingConfirmation, repostable: true);
+      final recovering = copyTx(paid, note: null, recovery: const TxRecovery(state: RecoveryState.posted, needed: 10));
+      expect(sendTrackerAt(paid, tip, target: 3), SendTrack.notPosted);
+      expect(sendTrackerAt(recovering, tip, target: 3), isNot(SendTrack.notPosted));
+    });
+
     test('follows the payment from their wallet to confirmed', () {
       expect(
         sendTrackerAt(tx(TxStatus.awaitingRecipient), tip, target: 3),

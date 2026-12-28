@@ -1,0 +1,38 @@
+{
+  "deskSetRowExportDataInfo": "Only a wallet with this recovery phrase can open the file.",
+  "@deskSetRowExportDataInfo": {
+    "description": "Settings row “Export wallet data”: the longer explanation behind its ⓘ (searched too)."
+  },
+  "deskSetRowDeleteWalletHint": "Deletes its keys and database from this computer.",
+  "@deskSetRowDeleteWalletHint": {
+    "description": "Settings row “Delete wallet”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
+  },
+  "deskSetRowRecheckDropHint": "Also cancels unconfirmed payments. A payment on its way may then fail.",
+  "@deskSetRowRecheckDropHint": {
+    "description": "Settings row “Delete unconfirmed”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
+  },
+  "deskSetRowPhraseGoHint": "The 24 words that restore this wallet.",
+  "@deskSetRowPhraseGoHint": {
+    "description": "Settings row “Recovery phrase”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
+  },
+  "deskSetRowRememberedHint": "Opens without the password at start. Sends still ask for it.",
+  "@deskSetRowRememberedHint": {
+    "description": "Settings row “Remembered on this computer”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
+  },
+  "deskSetRowStrategyInfo": "More outputs spent means a larger fee.",
+  "@deskSetRowStrategyInfo": {
+    "description": "Settings row “Outputs a send spends”: the longer explanation behind its ⓘ (searched too)."
+  },
+  "deskSetRowSplitChangeInfo": "Only when a payment would leave fewer than 3 spendable outputs and its change is at least 1 EPIC. Each extra output costs 0.004 EPIC.",
+  "@deskSetRowSplitChangeInfo": {
+    "description": "Settings row “Split change”: the longer explanation behind its ⓘ (searched too)."
+  },
+  "deskSetRowExportDataHint": "History, contacts, invoices and settings in one encrypted file.",
+  "@deskSetRowExportDataHint": {
+    "description": "Settings row “Export wallet data”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
+  },
+  "deskSetRowImportDataHint": "Brings back history, contacts, invoices and settings from an export.",
+  "@deskSetRowImportDataHint": {
+    "description": "Settings row “Import wallet data”: its one-line explanation (behind ⓘ on the page, searched and shown under search results)."
+  }
+}

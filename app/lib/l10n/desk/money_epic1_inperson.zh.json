@@ -1,0 +1,20 @@
+{
+  "deskIpActivityShows": "可在“活动”中查看这笔付款是否已保存。",
+  "deskIpCheckPayer": "付款方的设备显示 {code} 吗？",
+  "deskIpMatches": "一致",
+  "deskIpSent": "已发送",
+  "deskIpNoServer": "此码没有可供回复的服务器。付款在“活动”中等待。",
+  "deskIpAnswerUnsent": "对方设备尚未确认收到回复。请重新发送；不会重复付款。",
+  "deskIpStepPosting": "正在发送回复…",
+  "deskIpStepSent": "回复已发送",
+  "deskIpStepReceived": "已收到回复",
+  "deskIpStepCancelled": "已取消",
+  "deskIpOnlineCancel": "取消在线回复",
+  "deskIpWaiting": "正在等待回复…",
+  "deskIpCheckOther": "另一台设备显示 {code} 吗？",
+  "deskIpDifferent": "不一致",
+  "deskIpCheckTitle": "核对代码",
+  "deskIpCheckLead": "另一台设备必须显示相同的代码。",
+  "deskIpStepFailed": "未能送达",
+  "deskIpStepDown": "无法连接，正在重试。"
+}

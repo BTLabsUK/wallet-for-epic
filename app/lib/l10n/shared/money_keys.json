@@ -1,0 +1,466 @@
+{
+  "setupWalletPerNetwork": "Each network has its own wallet. A network without one gets a new wallet.",
+  "restorePhraseLabel": "Recovery phrase",
+  "@restorePhraseLabel": {
+    "description": "Label of the field where the user types the 12 or 24 words."
+  },
+  "restorePhraseHelper": "All the words (12, 15, 18, 21 or 24), separated by spaces.",
+  "@restorePhraseHelper": {
+    "description": "Help under the recovery phrase field. The words themselves are always English."
+  },
+  "restoreStartHeightLabel": "Start height (optional)",
+  "@restoreStartHeightLabel": {
+    "description": "Field label: the block number the scan starts from."
+  },
+  "restoreStartHeightHelper": "Scan from this block. Leave empty to scan the whole chain.",
+  "restoreBackToPhrase": "Back to the phrase",
+  "@restoreBackToPhrase": {
+    "description": "Button after a failed restore that returns to the recovery phrase field."
+  },
+  "restoreDatePickerTitle": "When did you create the wallet?",
+  "@restoreDatePickerTitle": {
+    "description": "Heading of the date picker for the scan's start."
+  },
+  "restoreMonthStart": "Scanning starts from block {height}.",
+  "@restoreMonthStart": {
+    "description": "Under the chosen start month: the block number the scan starts from (just before the 1st of the month).",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "3,712,345"
+      }
+    }
+  },
+  "restoreMonthRecent": "A recent month: coins from before it may be missed.",
+  "@restoreMonthRecent": {
+    "description": "Warning under the chosen start month when it is this month or the previous one."
+  },
+  "restoreUnfinishedTitle": "Restore not finished",
+  "@restoreUnfinishedTitle": {
+    "description": "Heading of the Home card while the core's restore scan has not finished; the state's name everywhere."
+  },
+  "restoreUnfinishedRunning": "Receiving and sending open when the scan finishes.",
+  "@restoreUnfinishedRunning": {
+    "description": "Home card line while the restore scan runs or starts; the bar and the percent line follow."
+  },
+  "restoreUnfinishedOffline": "The scan goes on when Offline is off.",
+  "@restoreUnfinishedOffline": {
+    "description": "Home card line while Offline mode (Advanced) stops the restore scan from running."
+  },
+  "restoreUnfinishedFailed": "The scan stopped and will retry. Receiving and sending open when it finishes.",
+  "@restoreUnfinishedFailed": {
+    "description": "Home card line after the restore scan failed; the described error and a Try again button (launchTryAgain) follow."
+  },
+  "restoreScanStop": "Stop",
+  "@restoreScanStop": {
+    "description": "Button on the restore scan step: stops the scan and keeps the wallet; the scan carries on from Home."
+  },
+  "restoreScanStopped": "Stopped. The scan goes on from Home; receiving and sending open when it finishes.",
+  "@restoreScanStopped": {
+    "description": "Restore scan step after Stop; buttons Try again and Open wallet."
+  },
+  "restoreScanUnfinished": "The scan stopped before the end. Try again, or open the wallet and it goes on from Home.",
+  "@restoreScanUnfinished": {
+    "description": "Restore scan step after a failure; the described error, then Try again and Open wallet."
+  },
+  "restoreFinishOnHome": "Recent coins are found. Receiving and sending open when the scan on Home finishes.",
+  "@restoreFinishOnHome": {
+    "description": "Restore done screen, only after a restore from a date or height: why Home shows a running scan."
+  },
+  "unlockDatabaseRebuilt": "A new wallet database was made. Recheck balance brings the coins back; a wallet data file brings back payment details, notes and labels.",
+  "@unlockDatabaseRebuilt": {
+    "description": "Persistent warning notice after a start over: an unlock found the wallet database damaged, the user chose Start over, the wallet opened with a new database and the app scans from block 0. Also the desktop status notice."
+  },
+  "dbDamagedWhat": "The wallet database could not be read. It was set aside and kept.",
+  "@dbDamagedWhat": {
+    "description": "First paragraph of the sheet (phone) and dialog (desktop) that ask before a start over, when an unlock found the wallet database damaged. The name of the kept file follows."
+  },
+  "dbDamagedStartOverText": "Start over makes a new database for this wallet and rechecks the balance from the first block.",
+  "@dbDamagedStartOverText": {
+    "description": "Second paragraph of the damaged-database sheet and dialog: what the Start over button does. \"Start over\" is the button label (dbDamagedStartOver)."
+  },
+  "dbDamagedNotInNew": "The new database starts without payment history, notes, labels, contacts and open payments. A wallet data file brings back payment details, notes and labels.",
+  "@dbDamagedNotInNew": {
+    "description": "Third paragraph of the damaged-database sheet and dialog: what the new database does not hold."
+  },
+  "dbDamagedStartOver": "Start over",
+  "@dbDamagedStartOver": {
+    "description": "Confirm button of the damaged-database sheet and dialog; Cancel is the other."
+  },
+  "restoreRebuiltImportText": "A wallet data file brings back payment history, contacts, invoices and settings.",
+  "@restoreRebuiltImportText": {
+    "description": "Extra part of the Home card after a start over on a damaged database; buttons Import a history backup / Not now follow."
+  },
+  "restoreReplaceLead": "The phrase restores a wallet in place of the one on this device, after you confirm.",
+  "@restoreReplaceLead": {
+    "description": "Lead line of the Restore screen when opened from Settings › Wallet › Restore from a phrase."
+  },
+  "restoreReplacePinReason": "Enter the PIN to replace this wallet. The restored wallet keeps the same PIN.",
+  "@restoreReplacePinReason": {
+    "description": "PIN prompt reason in Settings › Restore after the warning."
+  },
+  "restorePhraseUnknownWord": "Word {position} is not in the word list.",
+  "@restorePhraseUnknownWord": {
+    "description": "Phrase error: the word at 1-based {position} is not a BIP39 word. Names the number only, never the word. Same text as deskOnbRestoreBadWord.",
+    "placeholders": {
+      "position": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "restorePhraseUnknownWords": "Words {positions} are not in the word list.",
+  "@restorePhraseUnknownWords": {
+    "description": "Status line on the Restore screen when more than one word is not a valid recovery word. {positions} lists their numbers in the phrase, comma-separated; never the words.",
+    "placeholders": {
+      "positions": {
+        "type": "String",
+        "example": "15, 24"
+      }
+    }
+  },
+  "restorePhraseWordCount": "{count, plural, =1{This phrase has 1 word. A recovery phrase has 12, 15, 18, 21 or 24.} other{This phrase has {count} words. A recovery phrase has 12, 15, 18, 21 or 24.}}",
+  "@restorePhraseWordCount": {
+    "description": "Phrase error: wrong number of words; {count} is what was typed.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "23"
+      }
+    }
+  },
+  "restorePhraseChecksum": "Every word is in the word list, but the phrase does not check out. A word is wrong or out of order.",
+  "@restorePhraseChecksum": {
+    "description": "Phrase error: right count, all words known, checksum fails."
+  },
+  "deleteFailedNotice": "Wallet not deleted. {error} Unlock and try again from Settings.",
+  "@deleteFailedNotice": {
+    "description": "Persistent error notice on the launch screen after Settings › Delete this wallet (or Restore from a phrase) could not remove the wallet; {error} is the described core error, a full sentence.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "The wallet is busy. Try again in a moment."
+      }
+    }
+  },
+  "restoreDoneTitle": "Wallet restored",
+  "restoreImportButton": "Import wallet data",
+  "backupTitle": "Recovery phrase",
+  "@backupTitle": {
+    "description": "Title of the screen that shows the 12 or 24 words that restore the wallet."
+  },
+  "backupPinReason": "Enter the PIN to show the recovery phrase.",
+  "@backupPinReason": {
+    "description": "Shown in the PIN prompt before the recovery phrase appears."
+  },
+  "backupCopyWarning": "These words open your wallet. Keep them private.",
+  "@backupCopyWarning": {
+    "description": "Warning before the recovery phrase is shown: what a screenshot, photo or other copy of the phrase means."
+  },
+  "backupConsentTitle": "Before you see the phrase",
+  "@backupConsentTitle": {
+    "description": "Heading of the consent card shown before the recovery phrase."
+  },
+  "backupConsentWhat": "The next screen shows the words that restore this wallet.",
+  "@backupConsentWhat": {
+    "description": "Consent card: what happens next."
+  },
+  "backupCopyAgree": "The phrase stays private",
+  "@backupCopyAgree": {
+    "description": "Checkbox the user ticks before the recovery phrase can be shown."
+  },
+  "backupShowPhrase": "Show recovery phrase",
+  "@backupShowPhrase": {
+    "description": "Button that asks for the PIN and then shows the recovery phrase."
+  },
+  "backupWriteDown": "{count, plural, other{Write these {count} words on paper, in order.}}",
+  "@backupWriteDown": {
+    "description": "Warning above the recovery phrase. count is 12 or 24.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupCopyTitle": "Copy the recovery phrase?",
+  "@backupCopyTitle": {
+    "description": "Title of the confirm dialog before the recovery phrase is copied to the clipboard."
+  },
+  "backupCopyBody": "These words open your wallet. Keep the copy in a private place.",
+  "@backupCopyBody": {
+    "description": "Text of the confirm dialog before the recovery phrase is copied."
+  },
+  "backupCopied": "Copied. The clipboard is cleared in 60 seconds.",
+  "@backupCopied": {
+    "description": "Notice after the recovery phrase was copied: the clipboard is cleared after 60 seconds, and when the wallet locks."
+  },
+  "backupNotCopied": "Not copied. The clipboard refused the text.",
+  "@backupNotCopied": {
+    "description": "Notice when the clipboard refused the recovery phrase."
+  },
+  "unlockTitle": "Unlock wallet",
+  "@unlockTitle": {
+    "description": "Title of the screen that opens the wallet with the PIN or biometrics."
+  },
+  "pinLabel": "PIN",
+  "@pinLabel": {
+    "description": "Label of the 6-digit PIN field."
+  },
+  "pinRepeatLabel": "Repeat PIN",
+  "@pinRepeatLabel": {
+    "description": "Label of the field that confirms a new 6-digit PIN."
+  },
+  "pinChooseTitle": "{digits, plural, other{Choose a {digits}-digit PIN}}",
+  "@pinChooseTitle": {
+    "description": "Heading above the field for a new PIN. digits is 6.",
+    "placeholders": {
+      "digits": {
+        "type": "int"
+      }
+    }
+  },
+  "pinConfirmTitle": "Enter the PIN again",
+  "@pinConfirmTitle": {
+    "description": "Heading above the field that confirms a new PIN."
+  },
+  "pinChooseDifferent": "Choose a different PIN",
+  "@pinChooseDifferent": {
+    "description": "Button that goes back from confirming a new PIN to choosing one."
+  },
+  "pinMismatch": "The PINs do not match. Choose a PIN again.",
+  "pinWrong": "{count, plural, =1{Wrong PIN. 1 try left before a pause.} other{Wrong PIN. {count} tries left before a pause.}}",
+  "@pinWrong": {
+    "description": "Error under the PIN field while tries are still checked at once. After the last one, each try waits before it is checked.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pinWrongWaitSeconds": "{count, plural, =1{Wrong PIN. The next try is checked after 1 second.} other{Wrong PIN. The next try is checked after {count} seconds.}}",
+  "@pinWrongWaitSeconds": {
+    "description": "Error under the PIN field after the free tries are used up: each further try waits before the PIN is checked.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pinWrongWaitMinutes": "{count, plural, =1{Wrong PIN. The next try is checked after 1 minute.} other{Wrong PIN. The next try is checked after {count} minutes.}}",
+  "@pinWrongWaitMinutes": {
+    "description": "Error under the PIN field after the free tries are used up, for waits of two minutes or more.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pinCheckingSeconds": "{count, plural, =1{Checking the PIN in 1 second…} other{Checking the PIN in {count} seconds…}}",
+  "@pinCheckingSeconds": {
+    "description": "Countdown under the PIN field while the wallet waits before it checks a PIN, after repeated wrong PINs.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pinCheckingMinutes": "{count, plural, =1{Checking the PIN in 1 minute…} other{Checking the PIN in {count} minutes…}}",
+  "@pinCheckingMinutes": {
+    "description": "Countdown under the PIN field, for waits of two minutes or more.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pinForgot": "Forgot PIN?",
+  "@pinForgot": {
+    "description": "Button on the unlock screen that explains how to start over."
+  },
+  "pinResetTitle": "Forgot PIN",
+  "@pinResetTitle": {
+    "description": "Title of the dialog that deletes the wallet when the PIN is forgotten."
+  },
+  "pinResetConfirm": "The recovery phrase is written down",
+  "@pinResetConfirm": {
+    "description": "Checkbox the user must tick before the wallet can be deleted."
+  },
+  "pinResetKeep": "Keep wallet",
+  "@pinResetKeep": {
+    "description": "Dialog button that closes without deleting."
+  },
+  "pinResetDelete": "Delete wallet",
+  "@pinResetDelete": {
+    "description": "Dialog button that deletes the wallet from this device."
+  },
+  "restoreScanNoPhrase": "This QR code holds no recovery phrase.",
+  "@restoreScanNoPhrase": {
+    "description": "Error under the recovery phrase field when the scanned QR code holds no recovery phrase."
+  },
+  "backupServerTitle": "Settings from this file",
+  "@backupServerTitle": {
+    "description": "Title of the notice before a history backup file’s settings are used, when they bring another Epicbox server; backupServerLine is its text."
+  },
+  "restoreUseContactsTitle": "Use these contacts on this device?",
+  "@restoreUseContactsTitle": {
+    "description": "Dialog on importing a backup whose pairings were used elsewhere (RFC 9.5)."
+  },
+  "restoreUseHere": "Use here",
+  "@restoreUseHere": {
+    "description": "Dialog primary."
+  },
+  "backupFileHolds": "Holds this wallet’s payment history, contacts, invoices and settings, up to now.",
+  "@backupFileHolds": {
+    "description": "Export of the history backup, sentence 1 (both apps): what the file holds. Shown where the user decides to export."
+  },
+  "backupFileRestoreOrder": "To restore: enter the recovery phrase first, then import this file.",
+  "@backupFileRestoreOrder": {
+    "description": "Export of the history backup, sentence 3: the order of a restore, the phrase first, then this file."
+  },
+  "backupRestoredSummary": "Imported: {items}.",
+  "@backupRestoredSummary": {
+    "description": "The one summary after a history backup import. {items} is a list such as \"12 payments, 5 notes and settings\", joined with backupListSeparator and backupListLastSeparator from the backupRestored… items.",
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "backupRestoredAlreadyHere": "{n, plural, =1{1 record was already here.} other{{n} records were already here.}}",
+  "@backupRestoredAlreadyHere": {
+    "description": "Sentence after backupRestoredSummary: how many records of the backup were in the wallet already.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "recoverNotNowRequest": "The coins cannot be recovered yet.",
+  "@recoverNotNowRequest": {
+    "description": "Shown when Cancel or Recover coins is pressed on a paid request or in-person payment whose coins cannot pay for a recovery now (recoverable is false). Recover coins is txDetailsRecoverCoins."
+  },
+  "restoreWordsAllOk": "{count, plural, one{The word checks out.} other{All {count} words check out.}}",
+  "@restoreWordsAllOk": {
+    "description": "Restore: the line under the word chips when 12 or 24 known words are typed; count is 12 or 24.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "restoreWordsUnknown": "{count, plural, one{1 word is not in the list.} other{{count} words are not in the list.}}",
+  "@restoreWordsUnknown": {
+    "description": "Restore: the line under the word chips when words are not in the recovery word list; count is how many.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "passphraseLabel": "Passphrase",
+  "@passphraseLabel": {
+    "description": "Label of the passphrase field."
+  },
+  "passphraseChoose": "{count, plural, other{Choose a passphrase of at least {count} characters, not only digits}}",
+  "@passphraseChoose": {
+    "description": "Heading and error above the new passphrase field.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "passphraseRepeat": "Repeat the passphrase",
+  "@passphraseRepeat": {
+    "description": "Label of the field that repeats the new passphrase."
+  },
+  "passphraseMismatch": "The two passphrases differ",
+  "@passphraseMismatch": {
+    "description": "Error when the two passphrases differ."
+  },
+  "passphraseSet": "Passphrase set",
+  "@passphraseSet": {
+    "description": "Short notice after the passphrase was set."
+  },
+  "passphraseSetBiometricsOff": "Passphrase set. Turn biometric unlock on again below.",
+  "@passphraseSetBiometricsOff": {
+    "description": "Notice after setting a passphrase when the biometric prompt was dismissed."
+  },
+  "passphraseForgot": "Forgot passphrase?",
+  "@passphraseForgot": {
+    "description": "Link on the unlock screen of a wallet that opens with a passphrase; in place of Forgot PIN."
+  },
+  "passphrasePromptTitle": "Enter the passphrase",
+  "@passphrasePromptTitle": {
+    "description": "Title of the dialog that asks for the passphrase before a sensitive action; in place of Enter your PIN."
+  },
+  "passphraseEnterCurrent": "Enter the current passphrase",
+  "@passphraseEnterCurrent": {
+    "description": "Heading of the first step of the change screen for a wallet that opens with a passphrase."
+  },
+  "passphraseCurrentLabel": "Current passphrase",
+  "@passphraseCurrentLabel": {
+    "description": "Label of the field for the passphrase in use, on the change screen."
+  },
+  "passphraseChooseTitle": "Choose a passphrase",
+  "@passphraseChooseTitle": {
+    "description": "Heading above the two fields of a new passphrase."
+  },
+  "passphraseRules": "{count, plural, other{At least {count} characters and not only digits.}}",
+  "@passphraseRules": {
+    "description": "The rules under the heading of a new passphrase. count is the fewest characters allowed (10).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "restoreReplacePassphraseReason": "Enter the passphrase to replace this wallet. The restored wallet keeps the same passphrase.",
+  "@restoreReplacePassphraseReason": {
+    "description": "restoreReplacePinReason for a wallet that opens with a passphrase instead of the PIN."
+  },
+  "backupPassphraseReason": "Enter the passphrase to show the recovery phrase.",
+  "@backupPassphraseReason": {
+    "description": "backupPinReason for a wallet that opens with a passphrase instead of the PIN."
+  },
+  "passphraseSetTitle": "Set a passphrase",
+  "@passphraseSetTitle": {
+    "description": "App bar title of the screen that replaces the PIN with a passphrase (short: the Settings row says more)."
+  },
+  "screenLockTitle": "Confirm it’s you",
+  "@screenLockTitle": {
+    "description": "Title of the system's screen lock check (Android)."
+  },
+  "screenLockShowPhrase": "Show the recovery phrase",
+  "@screenLockShowPhrase": {
+    "description": "What the system's screen lock check is for."
+  },
+  "screenLockDelete": "Delete this wallet",
+  "@screenLockDelete": {
+    "description": "What the system's screen lock check is for."
+  },
+  "setPinHint": "Six digits to open your wallet and approve payments on this phone.",
+  "@setPinHint": {
+    "description": "Under \"Set a PIN\"."
+  },
+  "unlockRestoreTitle": "Restore this wallet",
+  "@unlockRestoreTitle": {
+    "description": "Title: the wallet on this phone opens with its recovery phrase."
+  },
+  "unlockRestoreBody": "Enter the recovery phrase to open it on this phone.",
+  "@unlockRestoreBody": {
+    "description": "Under \"Restore this wallet\"."
+  },
+  "restorePhraseOther": "These words are from another wallet. Enter the recovery phrase of the wallet on this phone.",
+  "@restorePhraseOther": {
+    "description": "Error: the typed recovery phrase belongs to another wallet than the one on this phone."
+  },
+  "setupPhrase": "Save your recovery phrase",
+  "@setupPhrase": {
+    "description": "Row in Finish setting up."
+  },
+  "setupPhraseLine": "24 words that open your wallet on any phone.",
+  "@setupPhraseLine": {
+    "description": "Under \"Save your recovery phrase\"."
+  }
+}

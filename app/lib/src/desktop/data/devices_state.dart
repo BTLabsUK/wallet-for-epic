@@ -90,6 +90,22 @@ final deskDeviceServiceProvider = Provider<DeviceService?>((ref) {
     api.noticeForwarder = null;
     forwarded.cancel();
   });
+  // Every payment asks the linked device first (at most 3 s), so what it holds is left out...
+  api.beforeSpend = service.beforeSend;
+  // ...and the linked device hears of each one as it ends, not at the next read.
+  final paying = api.payingOut;
+  var sending = paying.sending;
+  void onPaying() {
+    final before = sending;
+    sending = paying.sending;
+    if (sending < before) unawaited(service.announceNow());
+  }
+
+  paying.addListener(onPaying);
+  ref.onDispose(() {
+    api.beforeSpend = null;
+    paying.removeListener(onPaying);
+  });
   // The app runs while it is minimized, and the channel is read the whole time: every 15 s
   // while the window has the focus, every minute while it has not (behind another window,
   // minimized). Back to the front, it is read at once.

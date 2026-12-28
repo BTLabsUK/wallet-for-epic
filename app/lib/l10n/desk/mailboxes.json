@@ -148,7 +148,7 @@
   "@deskMbLastDefaultTitle": {
     "description": "Question before removing the last default mailbox while added ones remain."
   },
-  "deskMbLastDefaultText": "Without a default mailbox, only wallets that list one of this wallet’s mailboxes can pay it. Paying an epic1 link then asks for the recipient’s mailbox.",
+  "deskMbLastDefaultText": "Without a default mailbox, only wallets that list one of this wallet’s mailboxes can pay it.",
   "@deskMbLastDefaultText": {
     "description": "Text of the question before removing the last default mailbox."
   },
@@ -187,10 +187,6 @@
   "deskNsmTitle": "No shared mailbox",
   "@deskNsmTitle": {
     "description": "Title of the step shown when an epic1 payment found no default mailbox in the payer's list."
-  },
-  "deskNsmBody": "Nothing was sent. This wallet lists no default mailbox. Payer and recipient need one mailbox in common.",
-  "@deskNsmBody": {
-    "description": "Text of the no shared mailbox step."
   },
   "deskNsmFieldLabel": "Recipient’s mailbox",
   "@deskNsmFieldLabel": {

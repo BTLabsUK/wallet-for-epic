@@ -5,9 +5,10 @@
 // the attach rules, and the backup.
 import 'package:epic_wallet/src/history/domain_check_book.dart' show DomainStatus;
 import 'package:epic_wallet/src/pairing_fake.dart';
-import 'package:epic_wallet/src/pairing_providers.dart' show repostWaitingSends, waitingSendKeys;
+import 'package:epic_wallet/src/pairing_providers.dart' show keysBackProvider, pairingApiProvider;
 import 'package:epic_wallet/src/trust/policy.dart' show featureStatusNotices;
 import 'package:epic_wallet/src/wallet_service.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Matcher _failure(PairingFailure f) => throwsA(isA<WalletError>().having(pairingFailureOf, 'failure', f));
@@ -375,36 +376,18 @@ void main() {
     expect(const NoPairing().supported, isFalse);
   });
 
-  group('repost when keys come back', () {
-    TxEntry send(String slate, String pairing, {TxStatus status = TxStatus.awaitingRecipient, TxKind kind = TxKind.sent}) =>
-        fakeTx(id: slate.hashCode & 0xffff, slateId: slate, kind: kind, status: status, pairingId: pairing);
-
-    test('keys back reposts waiting sends for that contact only', () async {
-      final txs = [send('a1', 'A'), send('a2', 'A'), send('b1', 'B')];
-      final keys = waitingSendKeys(txs, 'A');
-      await repostWaitingSends(api, keys);
-
-      expect(api.calls.where((c) => c.startsWith('repost:')), ['repost:s:a1', 'repost:s:a2']);
-    });
-
-    test('answered, cancelled and confirmed sends are not reposted', () {
-      final txs = [
-        send('c1', 'A', status: TxStatus.cancelled),
-        send('c2', 'A', status: TxStatus.awaitingConfirmation),
-        send('c3', 'A', status: TxStatus.confirmed),
-        send('c4', 'A', kind: TxKind.sentCancelled, status: TxStatus.cancelled),
-        send('c5', 'A', kind: TxKind.received),
-      ];
-      expect(waitingSendKeys(txs, 'A'), isEmpty);
-    });
-
-    test('a failed repost is skipped and the rest go on', () async {
-      api.enabled = false;
-      await repostWaitingSends(api, ['s:x']);
-      api.enabled = true;
-      await repostWaitingSends(api, ['s:y']);
-      expect(api.calls.where((c) => c.startsWith('repost:')), ['repost:s:y']);
-    });
+  test('keys that come back send no waiting payment again', () async {
+    session.transactionsValue.add(fakeTx(id: 1, slateId: 'a1', kind: TxKind.sent, status: TxStatus.awaitingRecipient, pairingId: 'A'));
+    final code = await api.standingCode(name: 'Alex');
+    api.answerInvite(code.id, name: 'Anna');
+    final container = ProviderContainer(overrides: [pairingApiProvider.overrideWithValue(api)]);
+    addTearDown(container.dispose);
+    container.listen(keysBackProvider, (_, _) {});
+    api.restoreKeys(code.id);
+    await pumpEventQueue();
+    expect(container.read(keysBackProvider), {code.id});
+    expect(session.resentEpicboxKeys, isEmpty);
+    expect(session.repostedKeys, isEmpty);
   });
 
   group('a code whose sender claims a domain', () {

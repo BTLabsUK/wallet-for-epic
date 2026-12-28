@@ -176,15 +176,71 @@ class _PairingWallet implements lepic.EpicWallet {
   Future<String?> contactOfTransaction({required int txId}) async => txId == 42 ? 'bob' : null;
 
   @override
-  Future<lepic.SlateWire> contactPostSlate({
+  Future<bool> contactPostSlate({
     required String contactId,
     required int txId,
     lepic.SlatePurpose? purpose,
     required lepic.ContactRelayMode relayMode,
   }) async {
     reposted.add('$contactId $txId ${purpose?.name}');
+    return confirms;
+  }
+
+  /// Whether a server confirms what [contactPostSlate] and [epic1PostNext] send.
+  bool confirms = true;
+
+  @override
+  Future<lepic.Epic1Paid> epic1PostNext({required String slateId, required lepic.ContactRelayMode relayMode}) async {
+    reposted.add('epic1 $slateId');
+    return lepic.Epic1Paid(
+      txId: 43,
+      slateId: slateId,
+      address: 'epic1x',
+      attempts: const [],
+      posted: confirms ? 0 : null,
+      uncertain: confirms ? null : 0,
+      format: lepic.SlateWire.native,
+    );
+  }
+
+  @override
+  Future<lepic.SlateWire> resendEpicbox({required int txId}) async {
+    reposted.add('epicbox $txId');
     return lepic.SlateWire.native;
   }
+
+  /// The ids of the stored payments.
+  List<int> stored = const [];
+
+  @override
+  Future<List<lepic.TransactionDetails>> transactions() async => [for (final id in stored) await transaction(txId: id)];
+
+  @override
+  Future<lepic.TransactionDetails> transaction({required int txId}) async => lepic.TransactionDetails(
+    receivedAtEpic1: false,
+    relayCancellable: false,
+    txId: txId,
+    direction: lepic.TxDirection.outgoing,
+    status: lepic.TxStatus.sent,
+    slateId: 'slate-$txId',
+    // LEPIC files a contact's payment (42) under epicbox with no address, an epic1 one (43) as a file.
+    transport: txId == 43 ? 'file' : 'epicbox',
+    counterparty: txId == 44 ? 'esAlice@epicbox.example' : null,
+    amountCredited: BigInt.zero,
+    amountDebited: BigInt.from(11),
+    fee: BigInt.one,
+    createdAtMs: 1790000000000,
+    recoverable: false,
+    needsSpendBack: false,
+    undelivered: false,
+    flow: lepic.TxFlow.payment,
+    messages: const [],
+    origin: lepic.TxOrigin.wallet,
+    outputCommits: const [],
+    spentCommits: const [],
+    unverified: false,
+    coinbase: false,
+  );
 
   /// As LEPIC's `check_attach_address`: with an address, the pairing must prove that key.
   @override
@@ -407,6 +463,18 @@ void main() {
     // LEPIC says keys changed itself; no "old keys not checked" notice.
     await _settle();
     expect(seen.where((e) => e.kind == PairingEventKind.keyCheckRefused), isEmpty);
+  });
+
+  test('a payment of a new pairing is the old one\'s once LEPIC merged them', () async {
+    wallet.paired.addAll([_view('old', app: 'book-1'), _view('bob', created: 1792990000000)]);
+    wallet.stored = [42];
+    await session.pairing.attach('bob', 'book-1');
+    expect((await session.transactions(refresh: false)).single.pairingId, 'bob');
+
+    wallet.eventSink.add(const lepic.WalletEvent(kind: lepic.WalletEventKind.contactKeysRestored, contactId: 'old'));
+    await _settle();
+
+    expect((await session.transactions(refresh: false)).single.pairingId, 'old');
   });
 
   // Attaching to a picked contact: LEPIC checks the contact's Epicbox address against the one
@@ -707,11 +775,19 @@ void main() {
     });
   });
 
-  test('adapter maps repostViaMailbox to contactPostSlate', () async {
-    await session.pairing.repostViaMailbox('l:42');
+  test('Send again sends the same payment once over the route it was made for', () async {
+    expect(await session.sendAgain(key: 'l:42'), isTrue);
+    expect(await session.sendAgain(key: 'l:43'), isTrue);
+    expect(await session.sendAgain(key: 'l:44'), isTrue);
 
-    expect(wallet.reposted, ['bob 42 payment']);
-    await expectLater(session.pairing.repostViaMailbox('l:7'), throwsA(isA<WalletError>()));
-    expect(wallet.reposted, hasLength(1));
+    expect(wallet.reposted, ['bob 42 payment', 'epic1 slate-43', 'epicbox 44']);
+  });
+
+  test('Send again no server confirmed is not said delivered', () async {
+    wallet.confirms = false;
+
+    expect(await session.sendAgain(key: 'l:42'), isFalse);
+    expect(await session.sendAgain(key: 'l:43'), isFalse);
+    expect(wallet.reposted, ['bob 42 payment', 'epic1 slate-43']);
   });
 }

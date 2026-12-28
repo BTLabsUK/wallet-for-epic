@@ -1,0 +1,8 @@
+{
+  "deskSetPhraseIntro": "Schreiben Sie diese Wörter der Reihe nach auf Papier. Nur mit ihnen lässt sich diese Wallet wiederherstellen.",
+  "deskSetPhraseBackUpText": "Wer diese Wörter hat, kann die Coins nehmen. Achten Sie darauf, dass niemand den Bildschirm sieht.",
+  "deskSetPhraseCopyText": "Wer diese Wörter hat, kann die Coins nehmen. Bewahren Sie die Kopie sicher auf.",
+  "deskSetPhraseCopied": "Phrase kopiert",
+  "deskSetPhraseCleared": "Die Zwischenablage wird in 60 s geleert.",
+  "deskSetPhraseCopyTitle": "Wiederherstellungsphrase kopieren?"
+}

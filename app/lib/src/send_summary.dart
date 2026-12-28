@@ -25,6 +25,9 @@ class SendEstimate {
       locked = e.locked.toInt(),
       changeOutputs = e.changeOutputs;
 
+  /// The same send at [fee]: what it costs now (`WalletError.neededFee`).
+  SendEstimate atFee(int fee) => SendEstimate(amount: amount, fee: fee, inputCount: inputCount, change: change, locked: locked, changeOutputs: changeOutputs);
+
   /// What the receiver gets; [fee] comes on top.
   final int amount;
   final int fee;

@@ -3,15 +3,6 @@
   "@deskDevPausedOffline": {
     "description": "Under the Pause sharing switch while the app is in Offline mode."
   },
-  "deskDevHeldAmount": "{amount} EPIC",
-  "@deskDevHeldAmount": {
-    "description": "Title of a held payment row in Settings > Linked devices. {amount} is the number.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "deskDevRenameThis": "Rename this computer",
   "@deskDevRenameThis": {
     "description": "Title of the dialog that renames this computer."

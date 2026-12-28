@@ -2,8 +2,12 @@
 """The app's strings: keeps every translation at the English template's keys (tools/l10n).
 
 Where strings live (app/README.md, "Languages"):
-  app/lib/l10n/app_en.arb                      the template: every key, with its description
-  app/lib/l10n/app_<lang>.arb                  each translation
+  app/lib/l10n/app_en.arb                      the template: every key (generated, do not edit)
+  app/lib/l10n/app_<lang>.arb                  each translation (generated, do not edit)
+  app/lib/l10n/shared/<part>[.<lang>].json     the strings of no other group, with their @ entries
+                                               (an @ entry sits in the same part as its key)
+In every folder, a part named money_<part> holds the payment and key texts (tools/money-paths.txt
+says which those are); every other part is ordinary text.
   app/lib/l10n/desk/<part>.json                the desktop's English (`desk*` keys), and
   app/lib/l10n/desk/<part>.<lang>.json         its translations (key: text only)
   app/lib/l10n/desk_invoices/<part>[.<lang>].json   the same for the invoice screens (`deskInv*`)
@@ -11,12 +15,11 @@ Where strings live (app/README.md, "Languages"):
   app/lib/l10n/untranslated.json               {lang: [keys]} still in English, to translate
 
 sync:
-  1. every desk fragment translation gets the keys of its English part (missing ones as the
+  1. every fragment translation gets the keys of its English part (missing ones as the
      English text) and loses the keys its part no longer has; a translation of a part that is
      gone is deleted;
   2. the fragments are merged into the ARB files in place (a key keeps its place, a new one is
-     appended; a `desk*` key with no fragment is dropped, a `deskInv*` key without one stays:
-     a few were added to the ARB files directly; a `phone*` key with no fragment is dropped);
+     appended; a key with no fragment is dropped);
   3. every app_<lang>.arb gets the template's missing keys (as the English text) and loses keys
      the template does not have;
   4. untranslated.json lists every key filled with English that is still the English text;
@@ -24,10 +27,13 @@ sync:
 It changes no translated text. What is left for a person (keys to translate, placeholders that
 differ from the English) is printed with the file to edit.
 """
+import filecmp
 import json
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 
 L10N = os.path.join("app", "lib", "l10n")
 UNTRANSLATED = "untranslated.json"
@@ -45,13 +51,24 @@ def owns_phone(key):
     return key.startswith("phone")
 
 
-# (folder, owns a key, drops an owned key no fragment has)
-GROUPS = (("desk", owns_desk, True), ("desk_invoices", owns_inv, False), ("phone", owns_phone, True))
+def owns_shared(key):
+    return not (owns_desk(key) or owns_inv(key) or owns_phone(key))
+
+
+# (folder, owns a key)
+GROUPS = (("desk", owns_desk), ("desk_invoices", owns_inv), ("phone", owns_phone), ("shared", owns_shared))
 
 
 def load(path):
+    def unique(pairs):
+        data = dict(pairs)
+        if len(data) != len(pairs):
+            keys = [k for k, _ in pairs]
+            raise ValueError(f"{path}: twice in one object: {next(k for k in keys if keys.count(k) > 1)}")
+        return data
+
     with open(path, encoding="utf-8") as f:
-        return json.load(f)
+        return json.load(f, object_pairs_hook=unique)
 
 
 def dump(path, data):
@@ -93,16 +110,21 @@ class Strings:
 
     def where(self, key, locale):
         """The file a person edits to translate `key` into `locale`, relative to app/."""
-        for folder, owns, _ in GROUPS:
+        for folder, owns in GROUPS:
             if owns(key):
                 for part in self.parts(folder):
                     if key in load(self.fragment(folder, part)):
                         return f"lib/l10n/{folder}/{part}.{locale}.json"
-        return f"lib/l10n/app_{locale}.arb"
+        return f"lib/l10n/shared/ (no fragment has {key})"
 
     # -- step 1
     def sync_fragments(self, arbs, filled, removed):
-        for folder, owns, _ in GROUPS:
+        for folder, _ in GROUPS:
+            d = os.path.join(self.dir, folder)
+            for n in sorted(os.listdir(d)) if os.path.isdir(d) else ():
+                if n.endswith(".json") and n.count(".") >= 2 and n.split(".", 1)[1][:-len(".json")] not in self.locales:
+                    raise ValueError(f"{folder}/{n}: no app_<lang>.arb has this language")
+        for folder, _ in GROUPS:
             parts = self.parts(folder)
             for part in parts:
                 english = messages(load(self.fragment(folder, part)))
@@ -111,7 +133,7 @@ class Strings:
                     tr = load(path) if os.path.exists(path) else {}
                     out = {}
                     for k, v in tr.items():
-                        if k.startswith("@") or k in english:
+                        if k.lstrip("@") in english:
                             out[k] = v
                         else:
                             removed.setdefault(locale, []).append(k)
@@ -119,6 +141,8 @@ class Strings:
                         if k not in out:
                             # a translation written straight into the ARB file moves into the fragment
                             have = arbs.get(locale, {}).get(k)
+                            if "@" + k in arbs.get(locale, {}):
+                                out["@" + k] = arbs[locale]["@" + k]
                             if isinstance(have, str) and have != v:
                                 out[k] = have
                             else:
@@ -135,11 +159,14 @@ class Strings:
 
     # -- step 2 (was app/tool/desk_l10n.py)
     def merge_fragments(self, arbs):
-        for folder, owns, drop in GROUPS:
+        for folder, owns in GROUPS:
             parts = self.parts(folder)
             english = {}
             for part in parts:
-                for key, value in load(self.fragment(folder, part)).items():
+                strings = load(self.fragment(folder, part))
+                for key, value in strings.items():
+                    if key.startswith("@") and key[1:] not in strings:
+                        raise ValueError(f"{folder}/{part}.json: {key} has no {key[1:]} in this part")
                     if not owns(key.lstrip("@")):
                         raise ValueError(f"{folder}/{part}.json: {key} does not belong in {folder}/")
                     if key in english:
@@ -154,16 +181,14 @@ class Strings:
                         path = self.fragment(folder, part, locale)
                         if os.path.exists(path):
                             for key, value in load(path).items():
-                                if not key.startswith("@") and key in english:
+                                if key.lstrip("@") in english:
                                     wanted[key] = value
                 out = {}
                 for key, value in data.items():
-                    if not owns(key.lstrip("@")):
+                    if key.startswith("@@") or not owns(key.lstrip("@")):
                         out[key] = value
                     elif key in wanted:
                         out[key] = wanted.pop(key)
-                    elif not drop:
-                        out[key] = value
                 out.update(wanted)
                 arbs[locale] = out
 
@@ -246,6 +271,33 @@ class Strings:
                         for loc in self.locales}
         return {"missing": missing, "extra": extra, "untranslated": untranslated,
                 "placeholders": self.placeholder_problems(arbs)}
+
+
+def stale_generated(root, gen=True, env=None):
+    """The files under app/lib/l10n that a sync of their sources would write differently: a
+    generated file edited by hand, or a source changed without a sync. It works on a copy."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in ("pubspec.yaml", "pubspec.lock", "l10n.yaml", "analysis_options.yaml"):
+            path = os.path.join(root, "app", name)
+            if os.path.exists(path):
+                os.makedirs(os.path.join(tmp, "app"), exist_ok=True)
+                shutil.copy(path, os.path.join(tmp, "app", name))
+        shutil.copytree(os.path.join(root, L10N), os.path.join(tmp, L10N))
+        Strings(tmp).sync(gen=gen, env=env)
+        stale = []
+        for folder, _, names in os.walk(os.path.join(tmp, L10N)):
+            for name in names:
+                made = os.path.join(folder, name)
+                rel = os.path.relpath(made, tmp)
+                have = os.path.join(root, rel)
+                if not os.path.exists(have) or not filecmp.cmp(made, have, shallow=False):
+                    stale.append(rel)
+        for folder, _, names in os.walk(os.path.join(root, L10N)):
+            for name in names:
+                rel = os.path.relpath(os.path.join(folder, name), root)
+                if not os.path.exists(os.path.join(tmp, rel)):
+                    stale.append(rel)
+        return sorted(stale)
 
 
 def placeholders(message):

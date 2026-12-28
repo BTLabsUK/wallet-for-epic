@@ -5,6 +5,7 @@
 // relay move: the sheet, the contact page's lines and the moved date before Send.
 import 'dart:async';
 
+import 'package:epic_wallet/src/amount_format.dart' show formatEpic;
 import 'package:epic_wallet/src/contacts.dart' show contactsProvider;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
@@ -46,6 +47,19 @@ class _NodeService extends FakeWalletService {
 
   @override
   Future<NodeTip> nodeAnswer(WalletConfig config) async => _tip;
+}
+
+/// Answers Max only once [late], when set, is over.
+class _LateMax extends FakeWalletSession {
+  _LateMax({super.summary});
+
+  Future<void> Function()? late;
+
+  @override
+  Future<FeeEstimate> estimateMax({required BigInt minimumConfirmations}) async {
+    await late?.call();
+    return super.estimateMax(minimumConfirmations: minimumConfirmations);
+  }
 }
 
 class _NoRelays implements RelayDirectory {
@@ -90,7 +104,7 @@ class _Harness {
     session.contactsValue.add(Contact(id: 'c1', name: 'Anna', epicbox: address));
   }
 
-  final session = FakeWalletSession(summary: _forty);
+  final session = _LateMax(summary: _forty);
   late final service = _NodeService(session: session);
   final store = sendPinStore();
 
@@ -248,6 +262,22 @@ void main() {
       expect(h.session.epicboxSends.single.amount, epic(1.5));
       expect(find.text(_l.phoneProgSent), findsOneWidget);
     });
+
+    for (final kind in [WalletErrorKind.transportFailed, WalletErrorKind.io]) {
+      testWidgets('a failed send that is still stored is named and can be cancelled (${kind.name})', (tester) async {
+        final h = _Harness();
+        h.session.pairing.seedPaired(id: 'p1', name: 'Anna', contactId: 'c1');
+        // LEPIC could not cancel the payment it made: the error names it (the fake's first id).
+        h.session.sendError = WalletError(kind: kind, message: 'not queued', txId: 101);
+        await h.openSend(tester, 'p1');
+        await _toReview(tester);
+        await _tap(tester, find.widgetWithText(FilledButton, 'Send 1.5\u00a0EPIC'));
+        expect(find.widgetWithText(FilledButton, 'Send 1.5\u00a0EPIC'), findsNothing);
+        expect(find.textContaining(kind == WalletErrorKind.io ? 'The payment waits in Activity' : 'Cancel it in Activity'), findsOneWidget);
+        await _tap(tester, find.text(_l.sendCancelAndFile));
+        expect(h.session.cancelledTxIds, [101]);
+      });
+    }
 
     testWidgets('× goes back to the empty To field', (tester) async {
       final h = _Harness();
@@ -485,6 +515,40 @@ void main() {
       expect(find.text(_l.phoneProgSent), findsOneWidget);
     });
 
+    testWidgets('an open payment through the pairing of a contact with an address: the second review names it', (tester) async {
+      final h = paired();
+      h.session.transactionsValue = [
+        fakeTx(id: 41, slateId: 'open', kind: TxKind.sent, status: TxStatus.awaitingRecipient, amountDebited: epic(1.508), fee: epic(0.008), pairingId: 'p1'),
+      ];
+      await open(tester, h, anna);
+      expect(pairedOn(tester), isTrue);
+      await _toReview(tester);
+      expect(find.text(_l.sendRepeatOpen), findsOneWidget);
+    });
+
+    testWidgets('an open payment through a pairing removed since then: the review names it', (tester) async {
+      final h = paired();
+      h.session.transactionsValue = [
+        fakeTx(id: 41, slateId: 'open', kind: TxKind.sent, status: TxStatus.awaitingRecipient, amountDebited: epic(1.508), fee: epic(0.008), pairingId: 'gone'),
+      ];
+      await open(tester, h, anna);
+      await _toReview(tester);
+      expect(find.text(_l.sendRepeatOpenRemoved), findsOneWidget);
+      expect(find.text(_l.sendRepeatOpen), findsNothing);
+    });
+
+    testWidgets('an open payment through the pairing, then the public address of the contact: the review names it', (tester) async {
+      final h = paired();
+      h.session.transactionsValue = [
+        fakeTx(id: 41, slateId: 'open', kind: TxKind.sent, status: TxStatus.awaitingRecipient, amountDebited: epic(1.508), fee: epic(0.008), pairingId: 'p1'),
+      ];
+      await open(tester, h, anna);
+      await flip(tester);
+      expect(pairedOn(tester), isFalse);
+      await _toReview(tester);
+      expect(find.text(_l.sendRepeatOpen), findsOneWidget);
+    });
+
     testWidgets('Seal off does not hide the selector', (tester) async {
       final h = paired(seal: SealMode.off);
       await open(tester, h, anna);
@@ -632,6 +696,107 @@ void main() {
       expect(h.session.pairing.calls.where((c) => c == 'sendViaMailbox').length, 1);
       expect(h.session.epicboxSends.single, (amount: epic(1.5), to: anna));
       expect(find.byKey(sendPublicFallbackKey), findsNothing);
+    });
+
+    testWidgets('a failed pairing send that is still stored says so; the public address cancels it first', (tester) async {
+      final h = paired();
+      // LEPIC could not cancel the payment it made: the error names it (the fake's first id).
+      h.session.sendError = const WalletError(kind: WalletErrorKind.io, message: 'disk full', txId: 101);
+      await open(tester, h, anna);
+      await _toReview(tester);
+      await _tap(tester, sendButton);
+      final fallback = find.byKey(sendPublicFallbackKey);
+      await _reach(tester, fallback);
+      expect(find.textContaining('The payment waits in Activity'), findsOneWidget);
+      expect(sendButton, findsNothing);
+      h.session.sendError = null;
+      await _tap(tester, fallback);
+      expect(h.session.cancelledTxIds, [101]);
+      // The amount and the fee are the ones on the review: the press was for them.
+      expect(h.session.epicboxSends.skip(1).single, (amount: epic(1.5), to: anna));
+    });
+
+    group('the cancel before Send to their public address changed the payment', () {
+      Finder send(BigInt amount) => find.widgetWithText(FilledButton, 'Send ${formatEpic(amount)}\u00a0EPIC');
+
+      /// Anna's payment failed over the pairing and is still stored; the review offers the
+      /// public address.
+      Future<_Harness> failed(WidgetTester tester, {bool max = false}) async {
+        final h = paired();
+        h.session.sendError = const WalletError(kind: WalletErrorKind.io, message: 'disk full', txId: 101);
+        await open(tester, h, anna);
+        if (max) {
+          await _tap(tester, continueButton());
+          await _tap(tester, find.text('Max'));
+          await _tap(tester, continueButton());
+        } else {
+          await _toReview(tester);
+        }
+        await _tap(tester, max ? send(epic(40) - h.session.fee) : sendButton);
+        await _reach(tester, find.byKey(sendPublicFallbackKey));
+        h.session.sendError = null;
+        return h;
+      }
+
+      /// The press only cancelled: the review waits on the public address for a press of Send.
+      Future<void> waits(WidgetTester tester, _Harness h, BigInt amount) async {
+        await _tap(tester, find.byKey(sendPublicFallbackKey));
+        expect(h.session.cancelledTxIds, [101]);
+        // The fake lists the stored pairing send here too.
+        expect(h.session.epicboxSends, hasLength(1));
+        expect(find.byKey(sendPublicFallbackKey), findsNothing);
+        await _tap(tester, send(amount));
+        expect(h.session.epicboxSends.skip(1).single, (amount: amount, to: anna));
+        expect(h.session.pairing.calls.where((c) => c == 'sendViaMailbox').length, 1);
+      }
+
+      /// 50 came in after the review; the cancel frees the 40 of the payment as well.
+      Future<_Harness> maxGrew(WidgetTester tester) async {
+        final h = await failed(tester, max: true);
+        final before = h.session.summaryValue;
+        h.session.summaryValue = WalletSummary(
+          lastConfirmedHeight: before.lastConfirmedHeight,
+          minimumConfirmations: before.minimumConfirmations,
+          total: epic(50),
+          spendable: epic(50),
+          awaitingConfirmation: BigInt.zero,
+          awaitingFinalization: BigInt.zero,
+          immature: BigInt.zero,
+          locked: BigInt.zero,
+          validatedWithNode: true,
+        );
+        return h;
+      }
+
+      testWidgets('Max is more now', (tester) async {
+        final h = await maxGrew(tester);
+        await waits(tester, h, epic(90) - h.session.fee);
+      });
+
+      // The balance check at Send stopped the larger Max only while the balance on screen was
+      // still the one from before the cancel.
+      testWidgets('Max is more now, and the new balance is there before it', (tester) async {
+        final h = await maxGrew(tester);
+        final container = h.container(tester);
+        h.session.late = () async {
+          while (container.read(homeProvider).value?.summary.spendable != epic(90)) {
+            await Future<void>.delayed(const Duration(milliseconds: 10));
+          }
+        };
+        await waits(tester, h, epic(90) - h.session.fee);
+      });
+
+      testWidgets('the fee is another one', (tester) async {
+        final h = await failed(tester);
+        h.session.fee += BigInt.one;
+        await waits(tester, h, epic(1.5));
+      });
+
+      testWidgets('the fee did not come', (tester) async {
+        final h = await failed(tester);
+        h.session.feeError = const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'no node');
+        await waits(tester, h, epic(1.5));
+      });
     });
 
     testWidgets('changing recipient recomputes the default', (tester) async {

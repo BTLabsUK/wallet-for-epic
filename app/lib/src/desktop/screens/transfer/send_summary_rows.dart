@@ -195,14 +195,12 @@ class SendLockRows extends StatelessWidget {
 
 /// The review dialog's Locks fact (§4.5); [blocks] is the wallet's minimum confirmations. The
 /// review is a commit surface: its amounts are exact ([AmountSurface.exact]).
-String reviewLocks(AppLocalizations l, SendSummary s, SelectionStrategy strategy, int blocks) {
+String reviewLocks(AppLocalizations l, SendSummary s, int blocks) {
   // In plain words: what is set aside and until when, no outputs or change.
   final locked = formatEpicL(l, s.locked, decimals: exactDecimals);
   final String text;
   if (s.noChange) {
     text = l.deskSendReviewSetAsideNone(locked);
-  } else if (strategy == SelectionStrategy.all && s.locksAll) {
-    text = l.deskSendReviewSetAsideAll(locked, blocks);
   } else if (s.locksAll) {
     text = l.deskSendReviewSetAsideEverything(locked, blocks);
   } else {
@@ -231,7 +229,7 @@ String reviewLocks(AppLocalizations l, SendSummary s, SelectionStrategy strategy
         ? keepNumbersWithUnits(l.deskSendReviewSplit(s.changeOutputs, formatEpicL(l, extraFee, decimals: exactDecimals)))
         : null,
     facts: [
-      (l.deskSendFactLocks, Text(reviewLocks(l, s, strategy, blocks))),
+      (l.deskSendFactLocks, Text(reviewLocks(l, s, blocks))),
       if (strategy != defaultStrategy) (l.deskSendFactStrategy, Text(l.deskSendFactStrategyValue(strategyWord(l, strategy)))),
     ],
   );

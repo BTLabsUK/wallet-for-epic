@@ -1246,7 +1246,7 @@ void main() {
         );
         expect(
           englishStrings.updateNeedsReinstall,
-          contains('write down the recovery phrase first'),
+          contains('Write down the recovery phrase, uninstall this app'),
         );
       },
     );

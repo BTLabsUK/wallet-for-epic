@@ -182,7 +182,7 @@ void main() {
       // Once in a block it confirms as any payment, with no trace of the report.
       expect(
         txStatusLabel(_l, _waiting(blockHeight: BigInt.from(999)), tip, now: _now, target: 10),
-        'Confirming 2/10',
+        _l.payConfirmingOf(2, 10),
       );
       final steps = txTimeline(_l, _waiting(), tip, now: _now)!;
       expect(steps[1].label, 'Signed and returned');
@@ -292,7 +292,7 @@ void main() {
     test('a waiting incoming payment waits for its sender; a paid request stays posted', () {
       final tx = deskTx(_waiting(reportedAgo: null), tip: 1000, minConf: 10, fallbackId: -1);
       expect(tx.state, TxState.waitingRecipient);
-      expect(statusOf(_l, tx).$1, _l.deskTxStatusWaitingSender);
+      expect(statusOf(_l, tx).$1, _l.txStatusWaitingSender);
       final request = deskTx(
         fakeTx(slateId: 'r', kind: core.TxKind.received, status: core.TxStatus.awaitingConfirmation, flow: core.TxFlow.invoice),
         tip: 1000,
@@ -313,7 +313,7 @@ void main() {
     test('the steps stay on the sender: a claim never reaches Posted', () {
       final steps = payStepList(_l, deskTx(_waiting(), tip: 1000, minConf: 10, fallbackId: -1, now: _now));
       expect(steps[1].state, PayStepState.now);
-      expect(steps[1].sub, _l.deskTxStatusSenderPosted);
+      expect(steps[1].sub, _l.txStatusSenderPosted);
       expect(steps[2].state, PayStepState.todo);
       expect(steps[2].sub, isNull);
     });
@@ -339,10 +339,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       final badge = tester.widget<EBadge>(find.byKey(const ValueKey('tx-sender-posted')));
       expect(badge.tone, ETone.info);
-      expect(badge.label, _l.deskTxStatusSenderPosted);
+      expect(badge.label, _l.txStatusSenderPosted);
       expect(find.text(_l.deskTxNowSenderPosted), findsOneWidget);
       // The sender's step is current with the report under it; Posted waits for the chain.
-      expect(find.text(_l.deskTxStatusSenderPosted), findsNWidgets(2));
+      expect(find.text(_l.txStatusSenderPosted), findsNWidgets(2));
       expect(find.text(_l.deskTxReceived), findsNothing);
     });
   });

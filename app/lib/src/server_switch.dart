@@ -11,6 +11,7 @@ import 'network.dart';
 import 'node_failover_phone.dart' show nodeFailoverWatchProvider;
 import 'providers.dart';
 import 'server_list.dart' show ServerKind, sameServer;
+import 'settings.dart' show autoLockHoldProvider;
 import 'wallet_service.dart';
 
 /// Runs the open wallet's server switches one at a time. A switch the user asks for while one
@@ -172,6 +173,12 @@ Future<bool> _switchForSession(Ref ref, WalletSession session, WalletConfig open
     walletId: opened.walletId,
     offline: opened.offline,
   );
+  // A payment that started since the engine's own look: the switch would cut its node request.
+  // The end of the payment starts the next try.
+  if (ref.read(autoLockHoldProvider) > 0) {
+    logInfo('network', 'node failover: not now, a payment is under way');
+    return false;
+  }
   await ref.read(scanProvider.notifier).duringSwitch(() => session.setServers(config: next));
   if (!ref.mounted || ref.read(sessionProvider) != session) return false;
   logInfo('network', 'node failover: ${Uri.tryParse(nodeUrl)?.host ?? '?'} for this session');

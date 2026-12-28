@@ -1,11 +1,10 @@
 {
   "deskE1SetSwitch": "epic1",
-  "deskE1SetInfo": "จ่ายและรับชำระด้วยที่อยู่ epic1 ของกระเป๋าเงินนี้และลิงก์ของที่อยู่นั้น แบบพบหน้า และด้วยไฟล์ epic1 หน้า รับ แสดงที่อยู่ epic1 ก่อน เมื่อปิด จะเปิดสิ่งเหล่านี้ไม่ได้ ทุกกระเป๋าเงิน",
+  "deskE1SetInfo": "จ่ายและรับชำระด้วยที่อยู่ epic1 ของกระเป๋าเงินนี้ ลิงก์ epic1 และไฟล์ epic1 รวมถึงแบบพบหน้า ใช้กับทุกกระเป๋าเงิน",
   "deskE1SetSyn": "epic1, ปิดผนึก, ลิงก์, พบหน้า, โค้ด",
   "deskE1LinkTitle": "ลิงก์ epic1",
   "deskE1CopyLink": "คัดลอกลิงก์",
   "deskE1MakeLink": "สร้างลิงก์",
-  "deskE1LinkAsks": "ขอ {amount}",
   "deskE1AnyAmount": "จำนวนใดก็ได้",
   "deskE1InPerson": "พบหน้า",
   "deskE1InPersonSub": "โค้ดที่ผู้จ่ายอ่านจากหน้าจอนี้",
@@ -17,9 +16,6 @@
   "deskE1ReviewTitle": "ตรวจสอบการชำระเงิน",
   "deskE1To": "ถึง",
   "deskE1Send": "ส่ง",
-  "deskE1Waiting": "รอผู้รับ",
-  "deskE1CancelUnlock": "ยกเลิกและปลดล็อก",
-  "deskE1Cancelled": "ยกเลิกการชำระเงินแล้ว",
   "deskE1Done": "เสร็จ",
   "deskE1PayInPerson": "จ่ายแบบพบหน้า",
   "deskE1Back": "ย้อนกลับ"

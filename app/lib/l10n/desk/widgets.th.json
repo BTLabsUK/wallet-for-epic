@@ -1,8 +1,5 @@
 {
   "deskKitUnknown": "ไม่ทราบ",
-  "deskKitRingCancelled": "ยกเลิกแล้ว",
-  "deskKitRingConfirmed": "ยืนยันแล้ว",
-  "deskKitRingProgress": "{confirmations, plural, other{ยืนยันแล้ว {confirmations} จาก {needed} ครั้ง}}",
   "deskKitHiddenAmount": "จำนวนที่ซ่อนไว้",
   "deskKitChooseFile": "เลือกไฟล์",
   "deskKitNeedAction": "{label}, {count, plural, other{ต้องดำเนินการ {count} รายการ}}",
@@ -94,7 +91,7 @@
   "deskKitChipStarting": "Tor กำลังเริ่ม",
   "deskKitChipNotConnected": "Tor ไม่ได้เชื่อมต่อ",
   "deskKitChipNotOverTor": "ไม่ใช้ Tor",
-  "deskKitPasswordNote": "ประเมินบนอุปกรณ์นี้จากความยาว คำที่พบบ่อย ชื่อ และรูปแบบ สำหรับผู้โจมตีที่เดา 100,000 ครั้งต่อวินาทีด้วยฮาร์ดแวร์ความเร็วสูง เป็นแนวทาง ไม่ใช่การรับประกัน",
+  "deskKitPasswordNote": "ประเมินบนอุปกรณ์นี้ ที่การเดา 100,000 ครั้งต่อวินาที",
   "deskKitPasswordNoteLabel": "วิธีประเมินเวลา",
   "deskKitPasswordRule": "{count, plural, other{อย่างน้อย {count} ตัวอักษร}}",
   "deskKitInfoLabel": "ข้อมูลเพิ่มเติม",

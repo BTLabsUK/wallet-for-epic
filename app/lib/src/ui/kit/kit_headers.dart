@@ -184,9 +184,9 @@ class KitFlowHeader extends StatelessWidget {
 }
 
 /// The header of a page inside a tab (HANDOFF 7.4): a gold back link named after the page it
-/// returns to ("‹ Settings"), a "?" on the right, then the 28 [title].
+/// returns to ("‹ Settings"), a "?" or [trailing] on the right, then the 28 [title].
 class KitPageHeader extends StatelessWidget {
-  const KitPageHeader({super.key, required this.backLabel, required this.onBack, this.title, this.onHelp, this.backId, this.helpId, this.tag, this.bottomGap = 20, this.lane = true});
+  const KitPageHeader({super.key, required this.backLabel, required this.onBack, this.title, this.onHelp, this.backId, this.helpId, this.trailing, this.tag, this.bottomGap = 20, this.lane = true});
 
   /// A passing card shows under the header and takes its room there ([NoticeLane.header]).
   final bool lane;
@@ -199,6 +199,9 @@ class KitPageHeader extends StatelessWidget {
   final VoidCallback? onHelp;
   final String? backId;
   final String? helpId;
+
+  /// A button at the end of the back link's row (Activity's menu).
+  final Widget? trailing;
 
   /// The space under the title; a page that opens with a group label asks for less.
   final double bottomGap;
@@ -271,6 +274,7 @@ class KitPageHeader extends StatelessWidget {
                 ),
                 if (onHelp != null)
                   KitIconButton(icon: KitIcons.help, label: context.l10n.sendHelp, onPressed: onHelp, color: t.dim, semanticsId: helpId),
+                ?trailing,
               ],
             ),
           ),

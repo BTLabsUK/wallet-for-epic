@@ -1,0 +1,18 @@
+{
+  "phoneUnlockResetBody": "Löschen Sie diese Wallet von diesem Gerät und stellen Sie sie dann mit ihrer Wiederherstellungsphrase wieder her.",
+  "phoneUnlockResetOpen": "Offene Zahlungen enden mit der Wallet auf diesem Gerät.",
+  "phoneStartPinHelpLost": "Mit der Wiederherstellungsphrase können Sie die Wallet wiederherstellen und eine neue PIN wählen.",
+  "phoneRestoreHelpPhrase": "Die Wiederherstellungsphrase holt das Guthaben zurück. Tippen Sie die Wörter ein, fügen Sie sie ein oder scannen Sie ihren Code.",
+  "phoneQrDoneTitlePaid": "Persönlich bezahlt",
+  "phoneQrDoneTitleReceived": "Persönlich empfangen",
+  "phoneQrPaidWhen": "{amount} werden bezahlt, sobald die Antwort gelesen ist.",
+  "phoneFileSendHint": "Senden Sie sie in einer beliebigen App. Der Empfänger öffnet sie und sendet eine Antwortdatei zurück.",
+  "phoneFileReplyHint": "Senden Sie sie auf demselben Weg zurück, auf dem sie kam. Die Zahlung wird ausgeführt, sobald der Zahler sie öffnet.",
+  "phoneFileHeld": "{amount} sind bis dahin reserviert. Sie können diesen Bildschirm verlassen; die Zahlung wartet unter Aktivität.",
+  "phoneAcceptHintQr": "Nehmen Sie sie an und zeigen Sie dem Zahler dann den Antwortcode. Es kommt nichts an, bis der Zahler ihn scannt.",
+  "phoneAcceptHintFile": "Nehmen Sie sie an und senden Sie dann die Antwortdatei zurück. Es kommt nichts an, bis der Zahler sie öffnet.",
+  "phoneQrReplyShowing": "Die Zahlung wird ausgeführt, sobald der Zahler ihn scannt. Danach erscheint sie unter Aktivität.",
+  "phonePinChooseHint": "Sie entsperrt die Wallet und gibt Zahlungen frei.",
+  "phoneStartPinHelpUnlock": "Die PIN entsperrt die Wallet auf diesem Gerät und gibt jede Zahlung frei. Sie verlässt das Gerät nie.",
+  "phoneQrDoneFinishes": "Die Zahlung wird von selbst abgeschlossen. Sie können das Gerät weglegen."
+}

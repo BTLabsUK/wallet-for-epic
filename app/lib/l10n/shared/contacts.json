@@ -1,0 +1,1792 @@
+{
+  "contactsStaleOpened": "{days, plural, one{Last opened {days} day ago. Checking paired contacts.} other{Last opened {days} days ago. Checking paired contacts.}}",
+  "@contactsStaleOpened": {
+    "description": "Toast when a wallet opens after not being opened for a while: whole days since the last open, and that the paired contacts are being checked.",
+    "placeholders": {
+      "days": {
+        "type": "int",
+        "example": "9"
+      }
+    }
+  },
+  "devicesScanHint": "Point the camera at the QR code on your other device.",
+  "@devicesScanHint": {
+    "description": "Over the camera picture when scanning the other device's QR code to link the two."
+  },
+  "contactsTitle": "Contacts",
+  "@contactsTitle": {
+    "description": "Title of the address book screen."
+  },
+  "contactsPickTitle": "Choose a contact",
+  "@contactsPickTitle": {
+    "description": "Title of the address book when it was opened to pick a recipient."
+  },
+  "contactsAdd": "Add contact",
+  "@contactsAdd": {
+    "description": "Floating button on the address book."
+  },
+  "contactsNameMissing": "Enter a name.",
+  "@contactsNameMissing": {
+    "description": "Error under the contact's name field."
+  },
+  "contactsDeleteTitle": "Delete {name}?",
+  "@contactsDeleteTitle": {
+    "description": "Title of the dialog that confirms deleting a contact.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "contactsEditTitle": "Edit contact",
+  "@contactsEditTitle": {
+    "description": "Screen title."
+  },
+  "contactsNewTitle": "New contact",
+  "@contactsNewTitle": {
+    "description": "Screen title."
+  },
+  "contactsDeleteTooltip": "Delete contact",
+  "@contactsDeleteTooltip": {
+    "description": "Tooltip of the delete icon on the contact screen."
+  },
+  "contactsNameLabel": "Name",
+  "@contactsNameLabel": {
+    "description": "Label of the contact's name field."
+  },
+  "contactsDuplicate": "This address is already saved as {name}.",
+  "@contactsDuplicate": {
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "contactsNoteLabel": "Note (optional)",
+  "@contactsNoteLabel": {
+    "description": "Label of the field for a note on the contact."
+  },
+  "contactsSave": "Save contact",
+  "@contactsSave": {
+    "description": "Button that saves the contact."
+  },
+  "contactsAddressMissing": "Enter an address.",
+  "@contactsAddressMissing": {
+    "description": "Error under a recipient or contact address field left empty."
+  },
+  "contactsUrlIncomplete": "Enter the full wallet URL, such as {example}",
+  "@contactsUrlIncomplete": {
+    "description": "Error under an address field holding an incomplete web address.",
+    "placeholders": {
+      "example": {
+        "type": "String",
+        "example": "http://203.0.113.5:<port>"
+      }
+    }
+  },
+  "contactsAddressInvalidAny": "Not a valid address. Use an Epicbox address (es5x…@server), a Link address (https://…), an onion address (….onion) or an epic1 link (epic:epic1…).",
+  "@contactsAddressInvalidAny": {
+    "description": "Error under an address field that takes an Epicbox, a Link (http/https) or an onion address, when the text is none of them."
+  },
+  "contactsEmptyTitle": "No contacts yet",
+  "@contactsEmptyTitle": {
+    "description": "Contacts: the empty list's heading."
+  },
+  "contactsEmptyCaption": "A contact is a name for an address.",
+  "@contactsEmptyCaption": {
+    "description": "Contacts: one line under the empty list's heading."
+  },
+  "contactsNoMatchQuery": "No contact matches “{query}”",
+  "@contactsNoMatchQuery": {
+    "description": "Contacts: no contact matches the search text.",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "contactTakesNoPayments": "Takes no payments",
+  "@contactTakesNoPayments": {
+    "description": "Second line of a Send contact picker row for a contact that takes no payments, in place of the address."
+  },
+  "contactNoPayments": "No payments",
+  "@contactNoPayments": {
+    "description": "Badge words (with the no-payments mark) on a contact that takes no payments: contact page header, Check the code head row, pairing result."
+  },
+  "contactNoPaymentsNamed": "{name} takes no payments.",
+  "@contactNoPaymentsNamed": {
+    "description": "Send: error under To and late notice when {name} (a contact) takes no payments.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactsSendAction": "Send",
+  "@contactsSendAction": {
+    "description": "Contact sheet: opens Send with this contact as the recipient."
+  },
+  "contactsNoteHeading": "Note",
+  "@contactsNoteHeading": {
+    "description": "Contact sheet: label over the contact's note."
+  },
+  "contactsShowCode": "Show code",
+  "@contactsShowCode": {
+    "description": "Contact sheet: shows the address as a QR code."
+  },
+  "contactsQrLabel": "QR code of {name}’s address",
+  "@contactsQrLabel": {
+    "description": "Contact sheet: screen reader label of the QR code.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "contactsDeleteConfirmBody": "Payments to this address show the address instead of the name after this.",
+  "@contactsDeleteConfirmBody": {
+    "description": "Contact delete confirm: what changes after deleting."
+  },
+  "contactsDeleted": "{name} deleted.",
+  "@contactsDeleted": {
+    "description": "Notice after a contact was deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "linkWaitingPairingNotice": "Pairing link received",
+  "@linkWaitingPairingNotice": {
+    "description": "linkWaitingNotice for a pairing link (an invite, an answer, a confirm or a card) rather than a payment link; its action is commonOpen."
+  },
+  "linkWaitingNotice": "Payment link received",
+  "@linkWaitingNotice": {
+    "description": "Notice when a payment link arrives while another screen is open over home; its action is commonOpen."
+  },
+  "linkFinishCurrentFirst": "Finish the current payment first.",
+  "@linkFinishCurrentFirst": {
+    "description": "Notice when a payment link arrives while Send asks for the PIN or sends; the link is dropped."
+  },
+  "pairTitle": "Pair",
+  "@pairTitle": {
+    "description": "Title of the Pair screen and the Contacts action. The feature is called Pairing; verbs: Pair, Paired, Verified."
+  },
+  "pairWithName": "Pair with {name}",
+  "@pairWithName": {
+    "description": "Button or title for pairing with a named contact or service.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairOfflineHint": "Offline. The invite and the answer travel by hand.",
+  "@pairOfflineHint": {
+    "description": "Subtitle of Online while the wallet is Offline (the invite goes by hand, as with Epicbox off). Also the docked notice on the Pair page and on Pair online."
+  },
+  "pairNotPaired": "Not paired",
+  "@pairNotPaired": {
+    "description": "Contact page: the Pairing block of a contact without a pairing."
+  },
+  "pairNotPairedHint": "Pair to seal payment files and allow invoices.",
+  "@pairNotPairedHint": {
+    "description": "Contact page: under Not paired."
+  },
+  "pairShowMyCode": "Show invite",
+  "@pairShowMyCode": {
+    "description": "Segment 1 of the in-person screen."
+  },
+  "pairExpiresIn": "Invite expires in",
+  "@pairExpiresIn": {
+    "description": "Label of the expiry segments."
+  },
+  "contactsPairHint": "Pair with another wallet to seal payment files and invoices between the two.",
+  "@contactsPairHint": {
+    "description": "Contacts: one line above the list while no contact is paired (and in the empty state), with the How it works link"
+  },
+  "pairInviteMessage": "Pair with me in BT Wallet: {link}",
+  "@pairInviteMessage": {
+    "description": "The shared/copied invite message (replaces pairShareText). Plain text, no web address",
+    "placeholders": {
+      "link": {
+        "type": "String",
+        "example": "epiccash://pair/1/eyJm…b71a"
+      }
+    }
+  },
+  "pairReplyMessage": "My answer to your BT Wallet pairing: {link}",
+  "@pairReplyMessage": {
+    "description": "The shared/copied reply message",
+    "placeholders": {
+      "link": {
+        "type": "String",
+        "example": "epiccash://pair-reply/1/eyJm…b71a"
+      }
+    }
+  },
+  "pairFinishLinkMessage": "Finish the BT Wallet pairing: {link}",
+  "@pairFinishLinkMessage": {
+    "description": "The shared/copied finish message, impersonal (replaces pairFinishMessage)",
+    "placeholders": {
+      "link": {
+        "type": "String",
+        "example": "epiccash://pair-confirm/1/eyJm…b71a"
+      }
+    }
+  },
+  "pairAwaitReplyTitle": "Waiting for the answer",
+  "@pairAwaitReplyTitle": {
+    "description": "Inviter, step 2 title"
+  },
+  "pairAlreadyPaired": "Already paired with {name}.",
+  "@pairAlreadyPaired": {
+    "description": "Notice when a pasted/found reply or finish link belongs to a pairing that already finished (relay was faster)",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairIncomingTitle": "Pair request from {name}",
+  "@pairIncomingTitle": {
+    "description": "Sheet or dialog title when an invite opens; the name is shown bold in the phone sheet. With no name the app passes “Unknown” (commonUnknown).",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairIncomingServer": "Server",
+  "@pairIncomingServer": {
+    "description": "Pair request dialog: fact label; the value is the host of the inviter's Epicbox server, e.g. epicbox.epiccash.com."
+  },
+  "pairIncomingSource": "Source",
+  "@pairIncomingSource": {
+    "description": "Pair request dialog: fact label for how the invite reached this wallet."
+  },
+  "pairIncomingSourceScanned": "Scanned QR",
+  "@pairIncomingSourceScanned": {
+    "description": "Pair request dialog, Source value: the invite was scanned with the camera."
+  },
+  "pairIncomingSourcePasted": "Pasted invite",
+  "@pairIncomingSourcePasted": {
+    "description": "Pair request dialog, Source value: the invite was pasted."
+  },
+  "pairIncomingSourceOpened": "Opened from another app",
+  "@pairIncomingSourceOpened": {
+    "description": "Pair request dialog, Source value: a browser or another app opened the invite in the wallet (an epiccash:// or invite page link)."
+  },
+  "pairCallsThemselves": "Calls themselves “{name}”",
+  "@pairCallsThemselves": {
+    "description": "Contact page, when the claimed name differs from the label.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairIncomingBody": "Once paired, payment files and invoices between this wallet and {name} are sealed. Verify together next.",
+  "@pairIncomingBody": {
+    "description": "Incoming sheet body.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairNotNow": "Not now",
+  "@pairNotNow": {
+    "description": "Secondary button of the incoming sheet."
+  },
+  "pairWaitingBody": "The answer comes when that wallet is open. This screen can be closed; the check words show when the answer is in.",
+  "@pairWaitingBody": {
+    "description": "Waiting screen body."
+  },
+  "pairRelayUnreachableTitle": "Cannot reach the server",
+  "@pairRelayUnreachableTitle": {
+    "description": "Notice on the waiting screen (cases file)."
+  },
+  "pairRelayUnreachableBody": "Send the answer by hand?",
+  "@pairRelayUnreachableBody": {
+    "description": "Notice body."
+  },
+  "pairByHandYourAnswer": "Answer",
+  "@pairByHandYourAnswer": {
+    "description": "Label above the reply link."
+  },
+  "pairExpiredTitle": "This invite has expired",
+  "@pairExpiredTitle": {
+    "description": "Outcome."
+  },
+  "pairExpiredBody": "Ask for a new one.",
+  "@pairExpiredBody": {
+    "description": "Outcome body.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairUsedTitle": "This invite was already used",
+  "@pairUsedTitle": {
+    "description": "Outcome."
+  },
+  "pairUsedBody": "Ask for a new one.",
+  "@pairUsedBody": {
+    "description": "Outcome body."
+  },
+  "pairCancelledTitle": "{name} cancelled this pairing",
+  "@pairCancelledTitle": {
+    "description": "Outcome.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairCancelledBody": "Nothing was stored.",
+  "@pairCancelledBody": {
+    "description": "Outcome body."
+  },
+  "pairNoAnswerTitle": "No answer from {name}",
+  "@pairNoAnswerTitle": {
+    "description": "Outcome after 1 hour.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairNoAnswerBody": "The invite may have been cancelled. Ask for a new one, or pair in person.",
+  "@pairNoAnswerBody": {
+    "description": "Outcome body."
+  },
+  "pairNotCompletedTitle": "Not completed",
+  "@pairNotCompletedTitle": {
+    "description": "Outcome on the answerer when the inviter's confirmation never came in time."
+  },
+  "pairNotCompletedBody": "{name}’s wallet did not finish the pairing in time. Try again.",
+  "@pairNotCompletedBody": {
+    "description": "Outcome body: the answerer's half was removed.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "trustRemovedBy": "Removed by {name}",
+  "@trustRemovedBy": {
+    "description": "Badge on a pairing the other side removed (it said so). Nothing sent through it arrives.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "trustRemovedShort": "Removed",
+  "@trustRemovedShort": {
+    "description": "Short badge on a pairing the other side removed, in lists."
+  },
+  "pairNewerTitle": "Update BT Wallet to open this",
+  "@pairNewerTitle": {
+    "description": "Outcome for a newer invite, envelope or file."
+  },
+  "pairNewerInviteBody": "This invite was made by a newer wallet.",
+  "@pairNewerInviteBody": {
+    "description": "Outcome body."
+  },
+  "pairNewerFileBody": "The file was sealed by a newer wallet.",
+  "@pairNewerFileBody": {
+    "description": "Outcome body for a file."
+  },
+  "pairCheckForUpdates": "Check for updates",
+  "@pairCheckForUpdates": {
+    "description": "Button."
+  },
+  "sasSkip": "Skip for now",
+  "@sasSkip": {
+    "description": "Text button."
+  },
+  "sasLater": "Later",
+  "@sasLater": {
+    "description": "Text button on a re-check."
+  },
+  "sasCheckNow": "Check now",
+  "@sasCheckNow": {
+    "description": "Button after Skip."
+  },
+  "trustSealed": "Sealed",
+  "@trustSealed": {
+    "description": "Chip text."
+  },
+  "trustSealedFor": "Sealed for {name}",
+  "@trustSealedFor": {
+    "description": "Chip on Send and the payment file.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "trustAllowsInvoices": "Allows invoices",
+  "@trustAllowsInvoices": {
+    "description": "Contact row subtitle for a contact with Allow invoices on."
+  },
+  "contactTitle": "Contact",
+  "@contactTitle": {
+    "description": "App bar of the contact page."
+  },
+  "contactAddresses": "Addresses",
+  "@contactAddresses": {
+    "description": "Section head."
+  },
+  "contactPairing": "Pairing",
+  "@contactPairing": {
+    "description": "Section head."
+  },
+  "contactSealTip": "Payment files to {name} are sealed so only {name}’s wallet can read them. Turn this off if that wallet cannot open them.",
+  "@contactSealTip": {
+    "description": "Info popover of the Seal transaction files switch (contact page, pairing check, desktop contacts).",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "contactAllowInvoices": "Allow invoices",
+  "@contactAllowInvoices": {
+    "description": "Switch label."
+  },
+  "contactAllowInfoMore": "Verify the contact first; then invoices can be allowed.",
+  "@contactAllowInfoMore": {
+    "description": "Second paragraph."
+  },
+  "contactPausedUntilChecked": "Paused until verified",
+  "@contactPausedUntilChecked": {
+    "description": "Under the switches in the keys-changed state."
+  },
+  "contactDeliveredVia": "Delivered via {relay}",
+  "@contactDeliveredVia": {
+    "description": "Readout of the contact’s own relay: the relay of the mailbox in their card (RFC 7.4, 8.3). For a service, its relay.",
+    "placeholders": {
+      "relay": {
+        "type": "String",
+        "example": "epicbox.example.org"
+      }
+    }
+  },
+  "contactDomain": "Domain",
+  "@contactDomain": {
+    "description": "Label of the contact page row that shows the domain a contact says they own."
+  },
+  "contactDomainVerified": "verified",
+  "@contactDomainVerified": {
+    "description": "One word beside a contact’s domain: the domain’s own file names this contact’s key."
+  },
+  "contactDomainNotVerified": "not verified yet",
+  "@contactDomainNotVerified": {
+    "description": "One word beside a contact’s domain: not checked yet or the check could not run (offline, no answer)."
+  },
+  "contactDomainRefused": "refused",
+  "@contactDomainRefused": {
+    "description": "One word beside a contact’s domain: the domain answered and its file does not name this contact’s key."
+  },
+  "contactMoveAsked": "Asks to move to {relay}",
+  "@contactMoveAsked": {
+    "description": "Contact page line while a service's move request is open (the dialog or sheet was closed without a choice). Accept and Refuse follow.",
+    "placeholders": {
+      "relay": {
+        "type": "String",
+        "example": "relay.example.org"
+      }
+    }
+  },
+  "contactMoveRefused": "Move to {relay} refused.",
+  "@contactMoveRefused": {
+    "description": "Contact page line after the user refused a service's move. An Accept button follows.",
+    "placeholders": {
+      "relay": {
+        "type": "String",
+        "example": "relay.example.org"
+      }
+    }
+  },
+  "contactMoveNotPublic": "Asked to move to {relay}. Not followed: not a public server address.",
+  "@contactMoveNotPublic": {
+    "description": "Contact page line when a contact asked to move to a relay that is not a public DNS name (an IP address, localhost, a local or .onion name). The move is not made.",
+    "placeholders": {
+      "relay": {
+        "type": "String",
+        "example": "relay.example.org"
+      }
+    }
+  },
+  "contactMovedOn": "Moved here on {date}",
+  "@contactMovedOn": {
+    "description": "Under the contact's relay for 30 days after the contact moved to it. {date} is a day and month.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "6 Nov"
+      }
+    }
+  },
+  "contactRelayDownTitle": "{name}’s mailbox is not answering",
+  "@contactRelayDownTitle": {
+    "description": "Notice on the contact page (cases file C-05).",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "contactRelayDownBody": "Messages arrive once it answers.",
+  "@contactRelayDownBody": {
+    "description": "Notice body."
+  },
+  "contactRemovePairing": "Remove pairing",
+  "@contactRemovePairing": {
+    "description": "Text button, red."
+  },
+  "contactRemovePairingTitle": "Remove the pairing with {name}?",
+  "@contactRemovePairingTitle": {
+    "description": "Confirm title (cases file).",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "contactRemovePairingBody": "Sealed payments and invoices from {name} stop. {name}’s addresses stay in Contacts.",
+  "@contactRemovePairingBody": {
+    "description": "Confirm body.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "contactKeep": "Keep",
+  "@contactKeep": {
+    "description": "Confirm secondary."
+  },
+  "contactRemove": "Remove",
+  "@contactRemove": {
+    "description": "Confirm primary, red."
+  },
+  "contactKeysChangedStatus": "Sealing and invoices paused",
+  "@contactKeysChangedStatus": {
+    "description": "Status row readout in the keys-changed state."
+  },
+  "contactKeysChangedPaused": "Sealing and invoices paused",
+  "@contactKeysChangedPaused": {
+    "description": "Phone Settings › Invoices: the line under the Keys changed badge, as a sentence of its own."
+  },
+  "contactKeysBack": "{name}’s keys are back.",
+  "@contactKeysBack": {
+    "description": "Notice title after a re-pair found the old keys.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "contactKeysBackBody": "Nothing changed for you.",
+  "@contactKeysBackBody": {
+    "description": "Notice body."
+  },
+  "contactSealDegradedTitle": "The last payment file to {name} went plain",
+  "@contactSealDegradedTitle": {
+    "description": "Notice on the contact page.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "contactSealDegradedBody": "The next one asks Seal or plain. Sealing turns itself back on when {name}’s wallet answers sealed.",
+  "@contactSealDegradedBody": {
+    "description": "Notice body.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "addrField": "Address",
+  "@addrField": {
+    "description": "Empty address field label."
+  },
+  "addrAddAnother": "Add another address",
+  "@addrAddAnother": {
+    "description": "Text button under the last filled field, only while a type is free."
+  },
+  "addrOneFree": "One more type is free: {type}.",
+  "@addrOneFree": {
+    "description": "Small print under Add another address.",
+    "placeholders": {
+      "type": {
+        "type": "String",
+        "example": "Epicbox"
+      }
+    }
+  },
+  "addrDuplicateType": "{name} already has this kind of address ({type}).",
+  "@addrDuplicateType": {
+    "description": "Field error when a second address of the same type is pasted.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      },
+      "type": {
+        "type": "String",
+        "example": "Epicbox"
+      }
+    }
+  },
+  "addrPasteAnother": "Paste another address, or leave empty",
+  "@addrPasteAnother": {
+    "description": "Contact editor: placeholder of an empty extra address field. Any address type fits."
+  },
+  "pairInvalidLink": "Not a pairing invite.",
+  "@pairInvalidLink": {
+    "description": "Outcome title for text that holds no pairing invite, answer or code (also a partial scan, cases C-28)."
+  },
+  "pairInvalidBody": "Check that the whole invite was copied, or ask for a new one.",
+  "@pairInvalidBody": {
+    "description": "Outcome body for an unreadable pairing link."
+  },
+  "pairWrongNetworkBody": "This invite is for another network.",
+  "@pairWrongNetworkBody": {
+    "description": "Outcome body for a pairing link or card made on the other network; the title is scanWrongNetworkTitle."
+  },
+  "pairOwnCode": "This wallet’s own invite",
+  "@pairOwnCode": {
+    "description": "Outcome when the wallet scans or opens its own code or invite."
+  },
+  "pairOwnCodeBody": "Scan the QR on the other device.",
+  "@pairOwnCodeBody": {
+    "description": "Outcome body for the wallet's own code."
+  },
+  "pairSeenAsTooLong": "Use a shorter name.",
+  "@pairSeenAsTooLong": {
+    "description": "Field error when the name is over 48 bytes."
+  },
+  "pairSeenAsEdit": "Change the name contacts see",
+  "@pairSeenAsEdit": {
+    "description": "Tooltip of the edit icon in They will see you as."
+  },
+  "pairCodeLabel": "Invite QR code",
+  "@pairCodeLabel": {
+    "description": "Screen reader label of the in-person QR code."
+  },
+  "pairWordSlot": "Word {n}, not entered",
+  "@pairWordSlot": {
+    "description": "Screen reader label of an empty word slot.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pairPaste": "Paste",
+  "@pairPaste": {
+    "description": "Tooltip of the paste icon in the link or words field."
+  },
+  "pairWaitingTitleShort": "Pairing",
+  "@pairWaitingTitleShort": {
+    "description": "App bar title of the waiting and result screens."
+  },
+  "pairClosed": "Close",
+  "@pairClosed": {
+    "description": "Button on the waiting and outcome screens."
+  },
+  "sasWordsLabel": "The four words",
+  "@sasWordsLabel": {
+    "description": "Group label of the four words of the check."
+  },
+  "contactMore": "More",
+  "@contactMore": {
+    "description": "Tooltip of the contact page more menu."
+  },
+  "contactEdit": "Edit",
+  "@contactEdit": {
+    "description": "Tooltip of the contact page edit button."
+  },
+  "contactDelete": "Delete contact",
+  "@contactDelete": {
+    "description": "Contact page more menu: delete."
+  },
+  "contactCopyAddress": "Copy {type} address",
+  "@contactCopyAddress": {
+    "description": "Tooltip of an address row copy button.",
+    "placeholders": {
+      "type": {
+        "type": "String",
+        "example": "Epicbox"
+      }
+    }
+  },
+  "contactNoAddresses": "No addresses saved.",
+  "@contactNoAddresses": {
+    "description": "Contact page Addresses when the contact has none (a paired service)."
+  },
+  "addrRemove": "Remove {type} address",
+  "@addrRemove": {
+    "description": "Tooltip of the × in an address field.",
+    "placeholders": {
+      "type": {
+        "type": "String",
+        "example": "Epicbox"
+      }
+    }
+  },
+  "pairSaveContactTitle": "Save {name} as a contact?",
+  "@pairSaveContactTitle": {
+    "description": "Result screens of the words check when the pairing has no address-book contact yet. The user chooses; nothing is matched on its own.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairSaveNewContact": "Save as a new contact",
+  "@pairSaveNewContact": {
+    "description": "Button: make an address-book contact for this pairing."
+  },
+  "pairOtherAddressTitle": "Not added to {name}",
+  "@pairOtherAddressTitle": {
+    "description": "Title of the dialog when the contact the user picked for a pairing has an Epicbox address the pairing cannot confirm (a different one, or the pairing brought none): the pairing was not attached. Offers Save as a new contact.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairAddToNamed": "Add to {name}",
+  "@pairAddToNamed": {
+    "description": "First choice on the words-check result (and an orphan pairing's row) when an address-book contact has the name the pairing chose: attaches it there, which starts the key check of a re-pair. Offered, never done on its own.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairAddToAContact": "Add to a contact",
+  "@pairAddToAContact": {
+    "description": "Button: attach this pairing to an existing contact the user picks."
+  },
+  "pairSavedAs": "Saved as {name}.",
+  "@pairSavedAs": {
+    "description": "Notice after a pairing was saved to or added to a contact.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "pairDurDays": "{days} d {hours} h",
+  "@pairDurDays": {
+    "description": "A time span of a day or more, short units, in countdowns (\"Invite expires in 6 d 23 h\").",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "pairDurHours": "{hours} h {minutes} min",
+  "@pairDurHours": {
+    "description": "A time span of an hour or more, short units.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "pairDurMinutes": "{minutes} min",
+  "@pairDurMinutes": {
+    "description": "A time span under an hour, short units.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "pairDurUnderMinute": "under a minute",
+  "@pairDurUnderMinute": {
+    "description": "A time span under a minute."
+  },
+  "pairBack": "Back",
+  "@pairBack": {
+    "description": "Secondary action of the words-don't-match dialog: back to the check."
+  },
+  "pairNotInContacts": "Not in contacts",
+  "@pairNotInContacts": {
+    "description": "Subtitle of a pairing whose address-book contact was deleted (the address book is shared by every wallet on the device)."
+  },
+  "contactStar": "Star",
+  "@contactStar": {
+    "description": "Contact page More menu item: star this contact (only in this wallet). Short; same word as the desktop's Star button."
+  },
+  "contactUnstar": "Unstar",
+  "@contactUnstar": {
+    "description": "Contact page More menu item: remove the star from this contact. Short."
+  },
+  "contactStarred": "Starred",
+  "@contactStarred": {
+    "description": "Screen reader label of the small star after a starred contact's name (list, picker, contact page). Not shown as text."
+  },
+  "contactsImport": "Import contacts",
+  "@contactsImport": {
+    "description": "Contacts list menu item, and the title of the file dialog: import contacts from a contacts file."
+  },
+  "contactsExport": "Export contacts",
+  "@contactsExport": {
+    "description": "Contacts list menu item, and the title of the save dialog: export the address book (names, addresses, notes) to a file."
+  },
+  "contactsExported": "{count, plural, =1{1 contact exported} other{{count} contacts exported}}",
+  "@contactsExported": {
+    "description": "Success notice after the contacts file was saved or shared.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "contactsImportTitle": "Import contacts?",
+  "@contactsImportTitle": {
+    "description": "Title of the confirm sheet/dialog after a contacts file was read, before anything is saved."
+  },
+  "contactsImportNew": "{count, plural, =1{1 new contact} other{{count} new contacts}}",
+  "@contactsImportNew": {
+    "description": "Import confirm line: contacts in the file that are not here yet and will be added.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "contactsImportMerged": "{count, plural, =1{1 contact updated} other{{count} contacts updated}}",
+  "@contactsImportMerged": {
+    "description": "Import confirm line: contacts already saved here that gain an address or a note they lacked.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "contactsImportSame": "{count, plural, =1{1 already saved} other{{count} already saved}}",
+  "@contactsImportSame": {
+    "description": "Import confirm line: contacts in the file already saved here, nothing to add.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "contactsImportLeftOut": "{count, plural, =1{1 left out: no address this wallet can send to} other{{count} left out: no address this wallet can send to}}",
+  "@contactsImportLeftOut": {
+    "description": "Import confirm line: contacts in the file left out because none of their addresses is valid for this wallet.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "contactsImportOtherNet": "{count, plural, =1{1 left out: address for another network} other{{count} left out: addresses for another network}}",
+  "@contactsImportOtherNet": {
+    "description": "Import confirm line: contacts in the file left out because their address is for another network.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "contactsImportKeeps": "Existing details are kept.",
+  "@contactsImportKeeps": {
+    "description": "Small print on the import confirm: the import never changes a saved contact's name, address or note."
+  },
+  "contactsImportDo": "Import",
+  "@contactsImportDo": {
+    "description": "Button on the import confirm that saves the contacts."
+  },
+  "contactsImportNothing": "Nothing to import.",
+  "@contactsImportNothing": {
+    "description": "Import confirm, when the file adds nothing; the lines under it say what is already here or left out."
+  },
+  "contactsImported": "{added, plural, =1{1 contact added} other{{added} contacts added}}, {same, plural, =1{1 already saved} other{{same} already saved}}",
+  "@contactsImported": {
+    "description": "Success notice after an import: contacts added (including saved ones that gained an address or note) and contacts already there.",
+    "placeholders": {
+      "added": {
+        "type": "int",
+        "example": "3"
+      },
+      "same": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "contactsImportedAdded": "{added, plural, =1{1 contact added} other{{added} contacts added}}",
+  "@contactsImportedAdded": {
+    "description": "Success notice after an import when none of the file's contacts was already there.",
+    "placeholders": {
+      "added": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "contactsImportNotFile": "That file is not a contacts file.",
+  "@contactsImportNotFile": {
+    "description": "Import error: the picked file is not JSON or not a contacts file."
+  },
+  "contactsImportDamaged": "The file could not be read. It may be damaged.",
+  "@contactsImportDamaged": {
+    "description": "Import error: a contacts file whose list is missing or has a row without a name."
+  },
+  "contactsImportNewer": "This file was made by a newer BT Wallet. Update to import it.",
+  "@contactsImportNewer": {
+    "description": "Import error: the contacts file was made by a newer version of the app."
+  },
+  "contactsImportEmpty": "The file holds no contacts.",
+  "@contactsImportEmpty": {
+    "description": "Import error: the contacts file holds no contacts."
+  },
+  "contactsImportAllOtherNet": "These contacts are for another network. None can be used here.",
+  "@contactsImportAllOtherNet": {
+    "description": "Import error: the contacts file is for another network."
+  },
+  "contactNoAddressPaired": "No public address",
+  "@contactNoAddressPaired": {
+    "description": "Contact page and desktop Contact Details: the Addresses row of a contact that has only a pairing (no public address)."
+  },
+  "contactSendNoSealed": "{name}’s wallet cannot open sealed messages. Ask for an address.",
+  "@contactSendNoSealed": {
+    "description": "Line under a disabled Send on the page of a pairing-only contact whose wallet cannot open sealed messages.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "contactsAddressInvalidAnyNoTor": "Not a valid address. Use an Epicbox address (es5x…@server), a Link address (https://…) or an epic1 link (epic:epic1…).",
+  "@contactsAddressInvalidAnyNoTor": {
+    "description": "contactsAddressInvalidAny in the build without Tor: the field takes an Epicbox or a Link (http/https) address."
+  },
+  "devicesThisPhone": "Mobile",
+  "@devicesThisPhone": {
+    "description": "The name this phone has for linked devices until the user renames it. Shown on the user's other devices."
+  },
+  "devicesThisComputer": "Desktop",
+  "@devicesThisComputer": {
+    "description": "The name this computer has for linked devices until the user renames it. Shown on the user's other devices."
+  },
+  "devicesNotSeen": "not seen yet",
+  "@devicesNotSeen": {
+    "description": "A linked device not heard from since it was linked."
+  },
+  "devicesThisDevice": "This device",
+  "@devicesThisDevice": {
+    "description": "Linked devices page: the heading over this device's own name."
+  },
+  "devicesOthers": "Linked device",
+  "@devicesOthers": {
+    "description": "Linked devices page: the heading over the other devices."
+  },
+  "devicesEmpty": "Set up this wallet on another device with the same recovery phrase, then link the two here.",
+  "@devicesEmpty": {
+    "description": "Linked devices page with no device linked."
+  },
+  "devicesEmptyLine": "Set up this wallet on a second device with the same recovery phrase, then link the two here. Both then show every payment.",
+  "@devicesEmptyLine": {
+    "description": "Text under the title of the empty Linked devices page, phone and desktop."
+  },
+  "devicesLink": "Link a device",
+  "@devicesLink": {
+    "description": "Button: start linking another device. Also the title of that flow."
+  },
+  "devicesPause": "Pause sharing",
+  "@devicesPause": {
+    "description": "Switch on the Linked devices page: stop showing new payments on the other device for now."
+  },
+  "devicesPauseHint": "While paused, new payments made on one device do not show on the other. Node only and Kill switch pause it too.",
+  "@devicesPauseHint": {
+    "description": "Info text of the Pause sharing switch."
+  },
+  "devicesPauseInfo": "Payments made while paused show on the other device once sharing is back on, if that is within 7 days.",
+  "@devicesPauseInfo": {
+    "description": "Info text of the Pause sharing switch (behind its info mark, and in the Linked devices help on the phone)."
+  },
+  "devicesRename": "Rename",
+  "@devicesRename": {
+    "description": "Button and dialog title: rename a device."
+  },
+  "devicesNameLabel": "Name",
+  "@devicesNameLabel": {
+    "description": "Field label in the rename dialog."
+  },
+  "devicesRemove": "Remove",
+  "@devicesRemove": {
+    "description": "Button: remove a linked device."
+  },
+  "devicesRemoveTitle": "Remove {name}?",
+  "@devicesRemoveTitle": {
+    "description": "Title of the confirm before removing a linked device.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesRemoved": "{name} removed.",
+  "@devicesRemoved": {
+    "description": "Notice after removing a linked device.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesRemovedBy": "{name} removed the link to this device.",
+  "@devicesRemovedBy": {
+    "description": "Linked devices page: another device removed this one from the link.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesRemoving": "Removing… The other device is told once this one is online.",
+  "@devicesRemoving": {
+    "description": "Linked devices row: this device removed the other one while offline; the notice goes when it is next online. Remove on the row again forgets the device here at once."
+  },
+  "devicesLinkedLine": "Payments made on one device show on the other.",
+  "@devicesLinkedLine": {
+    "description": "Line on the Linked devices page under the linked device: what linking does."
+  },
+  "devicesUnsupported": "This version cannot link devices yet.",
+  "@devicesUnsupported": {
+    "description": "Linked devices page and link flow when this build's wallet core cannot link devices yet."
+  },
+  "linkLead": "On the other device, open Settings › Linked devices and choose Link a device.",
+  "@linkLead": {
+    "description": "First step of Link a device."
+  },
+  "linkShowLead": "On the other device, open Settings › Linked devices, choose Link a device and scan this QR code.",
+  "@linkShowLead": {
+    "description": "Link a device, Show QR code step, phone and desktop: what the other device does with the code. Linked devices and Link a device are the page and button names there."
+  },
+  "linkShow": "Show QR code",
+  "@linkShow": {
+    "description": "Link a device (desktop), a tab: this computer shows the QR of its invite."
+  },
+  "linkScan": "Scan QR code",
+  "@linkScan": {
+    "description": "Link a device (phone): the button that opens the camera to scan the QR of the other device’s invite; also the camera’s accessibility label."
+  },
+  "linkPaste": "Paste invite",
+  "@linkPaste": {
+    "description": "Link a device: the tab (desktop) or text button (phone) to paste the invite the other device shows, as text."
+  },
+  "linkCopy": "Copy invite",
+  "@linkCopy": {
+    "description": "Under the invite’s QR: copies the invite as text."
+  },
+  "linkExpires": "{count, plural, one{Invite works {count} min more.} other{Invite works {count} min more.}}",
+  "@linkExpires": {
+    "description": "Under the invite’s QR: how many minutes the invite still works.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linkWaiting": "Waiting for the other device…",
+  "@linkWaiting": {
+    "description": "Link a device: waiting for the other device to answer."
+  },
+  "linkWaitingFor": "Waiting for {name}…",
+  "@linkWaitingFor": {
+    "description": "Link a device: the code was answered, waiting for the device that showed it.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "linkPasteLabel": "Invite",
+  "@linkPasteLabel": {
+    "description": "Label of the field where the invite is pasted; also the QR image’s accessibility label."
+  },
+  "linkGo": "Link",
+  "@linkGo": {
+    "description": "Button: link with the pasted code."
+  },
+  "linkPicturesLabel": "The four pictures",
+  "@linkPicturesLabel": {
+    "description": "Screen reader label of the four pictures."
+  },
+  "linkDone": "Linked to {name}.",
+  "@linkDone": {
+    "description": "Link a device: done.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "linkFailedTitle": "Not linked",
+  "@linkFailedTitle": {
+    "description": "Link a device: it did not complete."
+  },
+  "linkFailInvalid": "Not a device invite.",
+  "@linkFailInvalid": {
+    "description": "Link failed: the scanned or pasted text is not a device invite."
+  },
+  "linkFailExpired": "The invite ran out of time. Make a new one.",
+  "@linkFailExpired": {
+    "description": "Link failed: the invite’s time ran out."
+  },
+  "linkFailNotFound": "This invite was used already.",
+  "@linkFailNotFound": {
+    "description": "Link failed: the invite was answered by another device already, or was cancelled."
+  },
+  "linkFailOwn": "This invite is from this device. Scan it on the other one.",
+  "@linkFailOwn": {
+    "description": "Link failed: the invite scanned or pasted is this device’s own."
+  },
+  "linkFailOtherWallet": "The two devices have different wallets open. Both need the same wallet, with the same recovery phrase.",
+  "@linkFailOtherWallet": {
+    "description": "Link failure: the other device holds a different wallet."
+  },
+  "linkFailOtherWalletCode": "This invite is from a different wallet. Both devices need the same wallet, with the same recovery phrase.",
+  "@linkFailOtherWalletCode": {
+    "description": "Link failed: the invite was made by another wallet (its fingerprint is not this wallet’s); refused before answering."
+  },
+  "linkFailTooMany": "A device is linked already. Remove it first.",
+  "@linkFailTooMany": {
+    "description": "Link failure: a device is linked already (only one can be)."
+  },
+  "linkFailUnreachable": "The other device could not be reached.",
+  "@linkFailUnreachable": {
+    "description": "Link failure: no server answered."
+  },
+  "contactPaymentsNone": "No payments with this contact yet.",
+  "@contactPaymentsNone": {
+    "description": "Contact page: shown under the payments heading while there are none with this contact."
+  },
+  "contactPaymentsAll": "All payments",
+  "@contactPaymentsAll": {
+    "description": "Contact page: the button under the newest payments that opens Activity searched by the contact’s name."
+  },
+  "contactsImportAddsAddress": "{name} gets a {method} address: {address}",
+  "@contactsImportAddsAddress": {
+    "description": "Line of the contacts import confirm, one per address the file adds to a contact already saved; the user checks it is really theirs. {method} is the payment method word (Epicbox, Link · HTTP, Link · Tor); {address} the full address.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "method": {
+        "type": "String"
+      },
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesOneOnly": "One device can be linked. Remove it to link another.",
+  "@devicesOneOnly": {
+    "description": "Note under the linked device: only one device can be linked at a time; remove it to link another."
+  },
+  "trustLineNotHeard": "Not heard from {name}’s wallet since {date}.",
+  "@trustLineNotHeard": {
+    "description": "Contact page line: a paired contact whose wallet sent nothing for 90 days; date is a day and month.",
+    "placeholders": {
+      "name": {},
+      "date": {}
+    }
+  },
+  "inviteLinkUnreadable": "This link cannot be opened.",
+  "@inviteLinkUnreadable": {
+    "description": "Short notice: a pairing or device-link invite link the system opened could not be read, so it was ignored."
+  },
+  "inviteLinkNoHandler": "{feature} is off or not available in this wallet.",
+  "@inviteLinkNoHandler": {
+    "description": "Short notice: an invite link was opened but the part it needs is off or not available in this wallet; the link is dropped. {feature} is the part's switch name (Pairing, Linked devices).",
+    "placeholders": {
+      "feature": {
+        "type": "String"
+      }
+    }
+  },
+  "linkShowMine": "Show QR code",
+  "@linkShowMine": {
+    "description": "Link a device (phone), a text button under the camera: this phone shows the QR of its own invite instead of scanning."
+  },
+  "linkPasteAnother": "Paste another invite",
+  "@linkPasteAnother": {
+    "description": "Link a device, after a pasted invite failed: back to the paste field."
+  },
+  "linkLinkingWith": "Linking with {name}…",
+  "@linkLinkingWith": {
+    "description": "Link a device, while both devices are paired and exchange their hellos: the four pictures show under it. {name} is the other device.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Desktop"
+      }
+    }
+  },
+  "linkLinkingSame": "{name} shows the same four pictures. Nothing to tap.",
+  "@linkLinkingSame": {
+    "description": "Caption under the four pictures while linking: the other device shows the same pictures. {name} is the other device.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Desktop"
+      }
+    }
+  },
+  "linkFailFull": "{name} is linked to another device already. Remove that one on {name} first.",
+  "@linkFailFull": {
+    "description": "Link failed: the device whose code this one scanned, or that scanned this one’s code, is linked to another device already. {name} is that device.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Desktop"
+      }
+    }
+  },
+  "linkFailUpdate": "The other device has a newer app. Update this one, then try again.",
+  "@linkFailUpdate": {
+    "description": "Link failed: the other device writes a newer wire version."
+  },
+  "linkFailUpdateOther": "{name} has an older app. Update it, then try again.",
+  "@linkFailUpdateOther": {
+    "description": "Link failed: the other device writes an older wire version. {name} is the other device.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Desktop"
+      }
+    }
+  },
+  "linkReplaceTitle": "Replace {name}?",
+  "@linkReplaceTitle": {
+    "description": "Dialog title and button on the device that is linked already, when a new device asks to link: replace the linked device {name} with the new one.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Desktop"
+      }
+    }
+  },
+  "linkReplaceBody": "A new device asked to link. Only one can be linked, so {name} would be removed.",
+  "@linkReplaceBody": {
+    "description": "Body of the Replace dialog. {name} is the device linked now.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Desktop"
+      }
+    }
+  },
+  "linkReplace": "Replace",
+  "@linkReplace": {
+    "description": "The confirming button of the Replace dialog."
+  },
+  "linkKeep": "Keep {name}",
+  "@linkKeep": {
+    "description": "The declining button of the Replace dialog: keep the device linked now. {name} is that device.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Desktop"
+      }
+    }
+  },
+  "devicesUpdateOther": "Update the app on {name} so both devices keep showing every payment.",
+  "@devicesUpdateOther": {
+    "description": "Line under the linked device when its notices are of another wire version and cannot be read. {name} is the linked device.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Desktop"
+      }
+    }
+  },
+  "devicesOffline": "Node only or Kill switch is on: {name} does not see this device’s payments.",
+  "@devicesOffline": {
+    "description": "Line under the linked device while Node only or Kill switch is on: mailboxes are off, so the devices do not sync. {name} is the linked device.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Desktop"
+      }
+    }
+  },
+  "devicesAbout": "About the linked device",
+  "@devicesAbout": {
+    "description": "Label of the info button on the linked device’s row; it opens the one-device rule and the servers."
+  },
+  "linkConfirmInvite": "Link this device with the one that sent the invite?",
+  "@linkConfirmInvite": {
+    "description": "Link a device, when a device invite came in as a link the system opened: the question before it is answered, with Link and Cancel. A link never links by itself."
+  },
+  "pairYourCode": "This wallet’s invite",
+  "@pairYourCode": {
+    "description": "Pair screen: heading over the standing QR code."
+  },
+  "pairCodeCaption": "Have the other wallet scan the QR, or send the invite.",
+  "@pairCodeCaption": {
+    "description": "Pair screen: caption under the code."
+  },
+  "pairCodeCaptionFor": "Let {name} scan the QR, or send the invite.",
+  "@pairCodeCaptionFor": {
+    "description": "Pair screen opened for a contact: caption under the code.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairSeenAsLine": "Shown as {name}",
+  "@pairSeenAsLine": {
+    "description": "Pair screen: the name the other side sees, with Change beside it.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairChange": "Change",
+  "@pairChange": {
+    "description": "Pair screen: button beside the name they see."
+  },
+  "pairSeenAsField": "Shown to contacts as",
+  "@pairSeenAsField": {
+    "description": "Field label of the name they see (one name per wallet)."
+  },
+  "pairCopyLink": "Copy invite",
+  "@pairCopyLink": {
+    "description": "Desktop Pair screen: copies the code as a link."
+  },
+  "pairHaveTheirCode": "Have an invite?",
+  "@pairHaveTheirCode": {
+    "description": "Pair screen: section over Scan and Paste."
+  },
+  "pairHaveNamesCode": "Have {name}’s invite?",
+  "@pairHaveNamesCode": {
+    "description": "Pair screen opened for a contact: section over Scan and Paste.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairScan": "Scan QR code",
+  "@pairScan": {
+    "description": "Pair screen: opens the camera."
+  },
+  "pairPasteField": "Paste the invite",
+  "@pairPasteField": {
+    "description": "Pair screen: the paste field hint (desktop) and the Paste button sheet."
+  },
+  "pairNotACode": "Not a pairing invite.",
+  "@pairNotACode": {
+    "description": "Pair screen: what was pasted or scanned is no code, answer or finish code."
+  },
+  "pairWaitingAnswer": "Waiting for the answer…",
+  "@pairWaitingAnswer": {
+    "description": "Pair screen status under the code once someone may answer."
+  },
+  "pairAnsweredFinishing": "{name} answered the invite. Waiting for {name}’s wallet to finish.",
+  "@pairAnsweredFinishing": {
+    "description": "Pair screen status: the answer is in, the confirm is being posted.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairFinishCodeTitle": "Confirmation",
+  "@pairFinishCodeTitle": {
+    "description": "Pair screen: the box with the finish code to send back by hand."
+  },
+  "pairFinishCodeBody": "Send this to {name}. The words check opens when that wallet reads it.",
+  "@pairFinishCodeBody": {
+    "description": "Pair screen: caption of the finish code box.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairYourAnswerBody": "Send it back the way the invite came. Then paste what comes back.",
+  "@pairYourAnswerBody": {
+    "description": "Waiting screen: caption of the Your answer box."
+  },
+  "pairPasteFinishField": "Paste the confirmation",
+  "@pairPasteFinishField": {
+    "description": "Waiting screen: field for the finish code that comes back by hand."
+  },
+  "pairPairingWith": "Pairing with {name}…",
+  "@pairPairingWith": {
+    "description": "Waiting screen title while the confirm comes back.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairWaitingFor": "Waiting for {name}’s wallet",
+  "@pairWaitingFor": {
+    "description": "Pairing block and rows: the other wallet is not heard yet.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairAnsweredNotHeard": "Answered the invite · not heard yet",
+  "@pairAnsweredNotHeard": {
+    "description": "Contacts row: the code was answered, the other wallet not heard."
+  },
+  "pairNotChecked": "{name} has not checked yet",
+  "@pairNotChecked": {
+    "description": "Pairing block, Paired or Verified: the other side has not pressed They match.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairIsService": "Automated service.",
+  "@pairIsService": {
+    "description": "Status line of a paired contact that says it is automated (a service), in place of the line about whether it confirmed the words. A short phrase with a full stop."
+  },
+  "pairConfirmedToo": "{name} confirmed too.",
+  "@pairConfirmedToo": {
+    "description": "Pairing block, Verified: the other side pressed They match.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairEndedShort": "Pairing ended",
+  "@pairEndedShort": {
+    "description": "The Ended block title, and the failure line of a call on an ended pairing."
+  },
+  "pairEndedNeverFinished": "{name}’s wallet never finished.",
+  "@pairEndedNeverFinished": {
+    "description": "Ended reason: the other wallet was never heard within 7 days.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairEndedRowNeverFinished": "Its wallet never finished.",
+  "@pairEndedRowNeverFinished": {
+    "description": "Ended reason under the other wallet's name (a contacts row): never heard within 7 days. The name is the title above; not repeated."
+  },
+  "pairEndedRowUnpaired": "Removed the pairing.",
+  "@pairEndedRowUnpaired": {
+    "description": "Ended reason under the other wallet's name (a contacts row): it removed the pairing on its side. The name is the title above; not repeated."
+  },
+  "pairNoAnswerFrom": "No answer from {name}’s wallet",
+  "@pairNoAnswerFrom": {
+    "description": "A request that expired unanswered (7 days).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairAgain": "Pair again",
+  "@pairAgain": {
+    "description": "Ended block and expired request: opens the Pair screen (by code)."
+  },
+  "pairDetach": "Detach",
+  "@pairDetach": {
+    "description": "Pairing block: detaches the pairing from the contact."
+  },
+  "pairCheckWords": "Check the words",
+  "@pairCheckWords": {
+    "description": "Button and screen title of the words check."
+  },
+  "pairPairedWith": "Paired with {name}.",
+  "@pairPairedWith": {
+    "description": "Notice: the other wallet was heard, the pairing is on.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairEndedNotice": "The pairing ended. Pair again with a fresh invite.",
+  "@pairEndedNotice": {
+    "description": "Notice after They do not match."
+  },
+  "pairOtherWalletBody": "Nothing was stored.",
+  "@pairOtherWalletBody": {
+    "description": "Second line of pairOtherWalletTitle."
+  },
+  "pairInProgressTitle": "A pairing with {name} is under way.",
+  "@pairInProgressTitle": {
+    "description": "A request or answer refused: one is in progress with that key.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairCrossedTitle": "{name}’s wallet also started a pairing. Waiting for its answer.",
+  "@pairCrossedTitle": {
+    "description": "Crossed codes: this side’s pairing survives, nothing to do.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairEndedBody": "Nothing new goes through it. Remove it, or pair again with a fresh invite.",
+  "@pairEndedBody": {
+    "description": "Second line of pairEndedShort."
+  },
+  "pairWaitingSendBody": "Send by Epicbox instead.",
+  "@pairWaitingSendBody": {
+    "description": "A sealed send refused while the other wallet is not heard."
+  },
+  "pairNotFoundTitle": "No pairing matches this.",
+  "@pairNotFoundTitle": {
+    "description": "An answer or finish code that no code of this wallet opens."
+  },
+  "trustWaiting": "Waiting",
+  "@trustWaiting": {
+    "description": "Badge: the other wallet is not heard yet."
+  },
+  "trustEnded": "Ended",
+  "@trustEnded": {
+    "description": "Badge: the pairing ended."
+  },
+  "trustNotAnswering": "Not answering",
+  "@trustNotAnswering": {
+    "description": "Badge and notice title on a paired shop or exchange: the check after a long gap got no answer (its server is not answering, or nothing was heard in time). Shown with Pair again, until the contact is heard from."
+  },
+  "contactNotAnsweringBody": "Invoices and payments may not reach this contact.",
+  "@contactNotAnsweringBody": {
+    "description": "Line under the Not answering notice on a paired shop or exchange, above Pair again."
+  },
+  "pairCancelPairingTitle": "Cancel this pairing?",
+  "@pairCancelPairingTitle": {
+    "description": "Asks before cancelling a request or code someone answered."
+  },
+  "pairCancelPairingBody": "{name}’s wallet is told if it answers late. Nothing is kept.",
+  "@pairCancelPairingBody": {
+    "description": "Body of pairCancelPairingTitle.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pairCancelPairing": "Cancel pairing",
+  "@pairCancelPairing": {
+    "description": "Confirms the cancel."
+  },
+  "pairStandingFootnote": "Good for 7 days. A new invite appears when this one is used.",
+  "@pairStandingFootnote": {
+    "description": "Pair screen footnote under the invite (desktop)."
+  },
+  "contactsClosedTitle": "Address book closed",
+  "@contactsClosedTitle": {
+    "description": "Contacts screen, phone and desktop, in place of the list: the shared address book cannot be opened by this wallet yet (it has no key to it)."
+  },
+  "contactsClosedText": "It opens once a wallet that uses it is unlocked.",
+  "@contactsClosedText": {
+    "description": "Under 'Address book closed'."
+  },
+  "pairSeenAsHint": "Optional",
+  "@pairSeenAsHint": {
+    "description": "Hint inside the empty field of the 'They see you as' dialog."
+  },
+  "devicesNameWithCode": "{name} {code}",
+  "@devicesNameWithCode": {
+    "description": "A device's name for linked devices until the user renames it: its kind (Phone, Desktop) and a short code from its id, so two devices of one kind are told apart, as in 'Received on Phone 3F2A'.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Phone"
+      },
+      "code": {
+        "type": "String",
+        "example": "3F2A"
+      }
+    }
+  },
+  "pairSeenAsNone": "No name shown",
+  "@pairSeenAsNone": {
+    "description": "Line under the invite code on the Pair screen when the user keeps no name."
+  },
+  "pairSeenAsAdd": "Add name",
+  "@pairSeenAsAdd": {
+    "description": "Button beside 'They see no name'; opens the name dialog."
+  },
+  "pairSeenAsOptional": "Leave empty to pair without a name.",
+  "@pairSeenAsOptional": {
+    "description": "Helper line under the name field of the 'They see you as' dialog; an empty name is allowed."
+  },
+  "pairUnnamed": "Unnamed wallet",
+  "@pairUnnamed": {
+    "description": "What a pairing row is called when the other wallet sent no name and the user gave no label."
+  },
+  "pairDefaultLabel": "Contact {n}",
+  "@pairDefaultLabel": {
+    "description": "Default name of a new contact saved from a pairing that has no name; n is the number of contacts plus one.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "sasAllowOffLine": "Invoices from {name} are off.",
+  "@sasAllowOffLine": {
+    "description": "Under Allow invoices on the result while it is off.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "contactAllowFinishCheck": "Finish the key check first",
+  "@contactAllowFinishCheck": {
+    "description": "Under the disabled Allow invoices switch while a key check is open."
+  },
+  "pairRefusesInvoices": "This contact’s wallet does not pay invoices.",
+  "@pairRefusesInvoices": {
+    "description": "Invoice to a contact refused: the contact's card says its wallet does not pay invoices. No name known."
+  },
+  "pairRefusesInvoicesTitle": "{name}’s wallet does not pay invoices.",
+  "@pairRefusesInvoicesTitle": {
+    "description": "Invoice to a contact refused: the contact's card says its wallet does not pay invoices.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "linkSetupTitle": "Link to another device",
+  "@linkSetupTitle": {
+    "description": "Third option on the first-run Welcome (phone and desktop) and Add a wallet (desktop); also the title of the screen it opens. Sets up this device with a wallet that is on another device, then links the two."
+  },
+  "linkSetupSub": "Use a wallet from another device here too",
+  "@linkSetupSub": {
+    "description": "Second line of the Link to another device option on Welcome and Add a wallet."
+  },
+  "linkSetupLead": "Use the same wallet on two devices, such as a phone and a computer. Pay from either one. Both show every payment.",
+  "@linkSetupLead": {
+    "description": "Lead of the Link to another device intro screen at first setup."
+  },
+  "linkSetupLimit": "Linking works for two devices: this one and one other.",
+  "@linkSetupLimit": {
+    "description": "Info line on the Link to another device intro screen: the two-device limit."
+  },
+  "linkSetupStepsTitle": "Steps",
+  "@linkSetupStepsTitle": {
+    "description": "Section title above the numbered steps on the Link to another device intro screen."
+  },
+  "linkSetupStepLink": "Connect the two devices with a QR code",
+  "@linkSetupStepLink": {
+    "description": "Step 3 on the Link to another device intro screen."
+  },
+  "linkSetupLater": "Link later",
+  "@linkSetupLater": {
+    "description": "Button on the link step at first setup, in place of Cancel. Leaves the wallet open and not linked; linking stays in Settings > Linked devices."
+  },
+  "devicesLinkedTo": "Linked to {name}",
+  "@devicesLinkedTo": {
+    "description": "Mark on a wallet linked to another device, in the desktop wallet list and wallet switcher. {name} is the other device's name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesExampleDrawing": "Desktop holds Savings and Spending. Phone holds Spending only. Spending is linked between the two.",
+  "@devicesExampleDrawing": {
+    "description": "Screen reader text of the drawing in the Help entry Example: savings and spending."
+  },
+  "devicesExampleDesktop": "Desktop",
+  "@devicesExampleDesktop": {
+    "description": "Drawing in the Help entry Example: savings and spending: the name of the computer."
+  },
+  "devicesExamplePhone": "Phone",
+  "@devicesExamplePhone": {
+    "description": "Drawing in the Help entry Example: savings and spending: the name of the phone."
+  },
+  "devicesExampleSavings": "Savings",
+  "@devicesExampleSavings": {
+    "description": "Drawing in the Help entry Example: savings and spending: the name of the wallet kept on the computer only."
+  },
+  "devicesExampleSpending": "Spending",
+  "@devicesExampleSpending": {
+    "description": "Drawing in the Help entry Example: savings and spending: the name of the wallet on both devices."
+  },
+  "devicesExampleNotLinked": "Not linked",
+  "@devicesExampleNotLinked": {
+    "description": "Drawing in the Help entry Example: savings and spending: under the Savings wallet, which is on one device only."
+  },
+  "devicesExampleNotHere": "Savings is not here",
+  "@devicesExampleNotHere": {
+    "description": "Drawing in the Help entry Example: savings and spending: the empty place on the phone where Savings would be."
+  },
+  "devicesExampleLinked": "Linked",
+  "@devicesExampleLinked": {
+    "description": "Drawing in the Help entry Example: savings and spending: the label on the line that joins the Spending wallet on the two devices."
+  }
+}

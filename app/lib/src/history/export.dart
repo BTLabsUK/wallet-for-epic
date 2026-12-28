@@ -306,10 +306,9 @@ String statusWords(TxEntry tx, BigInt? tip, {int target = confirmationsTarget}) 
     TxStatus.awaitingRecipient => 'Waiting for recipient',
     TxStatus.awaitingConfirmation when h == null && incoming =>
       'Waiting for sender',
-    TxStatus.awaitingConfirmation =>
-      'Confirming ${confirmations ?? 0}/$target',
+    TxStatus.awaitingConfirmation => 'Waiting for a block',
     TxStatus.confirmed when confirmations != null && confirmations < needed =>
-      'Confirming $confirmations/$target',
+      'Confirming $confirmations of $target',
     TxStatus.confirmed => 'Completed',
   };
 }

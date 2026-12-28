@@ -1,0 +1,103 @@
+{
+  "deskInvIssuerAmountCap": "More than all the EPIC there will ever be.",
+  "@deskInvIssuerAmountCap": {
+    "description": "Error: the amount is above the coin's supply cap."
+  },
+  "deskInvIssuerAmountHelp": "Nothing leaves this wallet: the payer pays this amount plus the fee.",
+  "@deskInvIssuerAmountHelp": {
+    "description": "Help under the amount: a request spends nothing from this wallet."
+  },
+  "deskInvIssuerNotDelivered": "The invoice did not reach the Epicbox server. Nothing was sent. Try again.",
+  "@deskInvIssuerNotDelivered": {
+    "description": "Error after Request: the relay did not take it; it was cancelled at once."
+  },
+  "deskInvIssuerFailed": "The invoice was not sent. Try again.",
+  "@deskInvIssuerFailed": {
+    "description": "Error after Send invoice: the wallet refused it for a reason no other line names; nothing was sent."
+  },
+  "deskInvIssuerStepPaid": "Paid",
+  "@deskInvIssuerStepPaid": {
+    "description": "Progress step: the payer paid."
+  },
+  "deskInvIssuerStepConfirming": "Confirming",
+  "@deskInvIssuerStepConfirming": {
+    "description": "Progress step: the payment is in blocks."
+  },
+  "deskInvIssuerEnded": "This invoice ended unpaid.",
+  "@deskInvIssuerEnded": {
+    "description": "Detail text of a request that was declined, expired, withdrawn or sent back."
+  },
+  "deskInvIssuerWithdrawn": "Invoice withdrawn.",
+  "@deskInvIssuerWithdrawn": {
+    "description": "Notice after Withdraw."
+  },
+  "deskInvIssuerReposted": "Payment posted again.",
+  "@deskInvIssuerReposted": {
+    "description": "Notice after Repost worked."
+  },
+  "deskInvIssuerNotPostedText": "Signed, but not confirmed by the node.",
+  "@deskInvIssuerNotPostedText": {
+    "description": "Detail text of a request in Not posted."
+  },
+  "deskInvIssuerCancelBody": "It will not arrive. The coins stay locked in {payer}’s wallet until cancelled there.",
+  "@deskInvIssuerCancelBody": {
+    "description": "Confirm dialog text for cancelling a paid request on the receiving side.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvIssuerLate": "A payment arrived after this invoice ended and was refused.",
+  "@deskInvIssuerLate": {
+    "description": "Quiet note on an ended request that got a late payment."
+  },
+  "deskInvIssuerPaidText": "{payer} paid. This wallet finished the payment and posted it.",
+  "@deskInvIssuerPaidText": {
+    "description": "Detail text of a paid request.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvIssuerNotSentText": "Waiting for {payer}’s mailbox.",
+  "@deskInvIssuerNotSentText": {
+    "description": "A sent invoice whose payer's mailbox is not known to have it: detail text and notice.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvIssuerWaitingText": "Delivered. Waiting for {payer} to approve it.",
+  "deskInvIssuerWaitingInPerson": "Waiting for the other wallet’s answer. Nothing is paid until it approves.",
+  "@deskInvIssuerWaitingInPerson": {
+    "description": "Detail text of a waiting request that was issued in person (no payer name)."
+  },
+  "@deskInvIssuerWaitingText": {
+    "description": "Detail text of a waiting request.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvIssuerWithdrawBody": "{payer} can no longer pay it.",
+  "@deskInvIssuerWithdrawBody": {
+    "description": "Confirm dialog text.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvIssuerCancel": "Cancel payment",
+  "@deskInvIssuerCancel": {
+    "description": "Button (Advanced): cancel a paid request that was never posted."
+  },
+  "deskInvIssuerCancelTitle": "Cancel this payment?",
+  "@deskInvIssuerCancelTitle": {
+    "description": "Confirm dialog title."
+  }
+}

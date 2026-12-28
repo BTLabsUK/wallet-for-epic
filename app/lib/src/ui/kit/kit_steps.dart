@@ -30,7 +30,7 @@ class KitStep {
 /// reason under the title, later is an empty dot; a short hair line joins one dot to the next.
 /// Each step is 12 above and below and 14 in, the title 15 (dim until it is done or current),
 /// the detail 13. Drawn in a group panel with 4 above and below unless [card] is false; a
-/// [footer] (one more row of the panel, as the "What if it never finishes?" line) goes after the
+/// [footer] (one more row of the panel, as the "If it takes longer" line) goes after the
 /// last step. A screen reader hears each step with its state.
 class KitSteps extends StatelessWidget {
   const KitSteps({super.key, required this.steps, this.card = true, this.semanticsId, this.footer, this.margin = const EdgeInsets.symmetric(horizontal: Kit.gutter)});

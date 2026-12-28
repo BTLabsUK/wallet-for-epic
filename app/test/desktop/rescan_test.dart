@@ -77,6 +77,14 @@ class _Starts extends MockDeskWallet {
   }
 }
 
+/// The mock with its transactions read from [rows].
+class _Counted extends _Starts {
+  List<Tx> Function() rows = () => const [];
+
+  @override
+  Future<List<Tx>> transactions() async => rows();
+}
+
 /// The mock, failing its scan.
 class _Fails extends MockDeskWallet {
   _Fails() : super(delay: const Duration(milliseconds: 10));
@@ -112,6 +120,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 5));
     }
   }
+
+  // The mock has three open payments (two sends, an answered request): Delete unconfirmed asks first.
+  Finder confirmButton() => find.descendant(of: find.byType(EDialog), matching: find.widgetWithText(EButton, _l.deskSetRescanRecheck));
 
   testWidgets('the phone\u2019s start choices: the start (0) by default, a typed height, or the start again', (tester) async {
     final api = _Starts();
@@ -164,6 +175,8 @@ void main() {
     expect(find.byKey(ScanStart.changeKey), findsNothing);
     expect(find.byKey(const ValueKey('rescan-from-start')), findsOneWidget);
     await tester.tap(find.widgetWithText(EButton, _l.deskSetRescanRecheck));
+    await tester.pumpAndSettle();
+    await tester.tap(confirmButton());
     await run(tester, const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(api.starts, [null]);
@@ -176,6 +189,46 @@ void main() {
     await run(tester, const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(api.starts, [null, BigInt.from(2800000)]);
+  });
+
+  testWidgets('Delete unconfirmed names the open payments and starts only after the confirm', (tester) async {
+    final api = _Starts();
+    await pump(tester, api);
+    await tester.tap(find.byKey(const ValueKey('rescan-delete-unconfirmed')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(EButton, _l.deskSetRescanRecheck));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(EDialog), matching: find.textContaining(_l.openPayments(3))), findsOneWidget);
+    expect(find.descendant(of: find.byType(EDialog), matching: find.textContaining(_l.deskSetRescanDeleteHint)), findsOneWidget);
+    await tester.tap(find.widgetWithText(EButton, _l.commonCancel));
+    await tester.pumpAndSettle();
+    expect(api.starts, isEmpty);
+    await tester.tap(find.widgetWithText(EButton, _l.deskSetRescanRecheck));
+    await tester.pumpAndSettle();
+    await tester.tap(confirmButton());
+    await run(tester, const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(api.starts, [null]);
+  });
+
+  testWidgets('Delete unconfirmed counts at the press: none open asks nothing, a list that fails asks without a number', (tester) async {
+    final api = _Counted();
+    await pump(tester, api);
+    await tester.tap(find.byKey(const ValueKey('rescan-delete-unconfirmed')));
+    await tester.pumpAndSettle();
+    api.rows = () => const [];
+    await tester.tap(find.widgetWithText(EButton, _l.deskSetRescanRecheck));
+    await run(tester, const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(find.byType(EDialog), findsNothing);
+    expect(api.starts, [null]);
+    api.rows = () => throw StateError('list');
+    await tester.tap(find.widgetWithText(EButton, _l.deskSetRescanRecheckAgain));
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: find.byType(EDialog), matching: find.text(_l.deskSetRescanDeleteHint)), findsOneWidget);
+    await tester.tap(find.widgetWithText(EButton, _l.commonCancel));
+    await tester.pumpAndSettle();
+    expect(api.starts, [null]);
   });
 
   testWidgets('the screen over LepicDeskWallet and FakeWalletSession: Delete unconfirmed finishes', (tester) async {
@@ -231,6 +284,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rescan-delete-unconfirmed')));
     await tester.pump();
     await tester.tap(find.widgetWithText(EButton, _l.deskSetRescanRecheck));
+    await tester.pumpAndSettle();
+    await tester.tap(confirmButton());
     await run(tester, const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.text(_l.deskSetRescanFinished), findsOneWidget);
@@ -262,6 +317,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('rescan-delete-unconfirmed')));
     await tester.pump();
     await tester.tap(find.widgetWithText(EButton, _l.deskSetRescanRecheck));
+    await tester.pumpAndSettle();
+    await tester.tap(confirmButton());
     await run(tester, const Duration(milliseconds: 40));
     expect(find.widgetWithText(EButton, _l.deskSetLnodeStop), findsOneWidget);
     await tester.tap(find.widgetWithText(EButton, _l.deskSetLnodeStop));
@@ -309,6 +366,10 @@ void main() {
         await tester.pump();
       }
       await tester.tap(find.widgetWithText(EButton, _l.deskSetRescanRecheck));
+      if (delete) {
+        await tester.pumpAndSettle();
+        await tester.tap(confirmButton());
+      }
       await run(tester, const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
       expect(find.text(_l.deskSetRescanFinished), findsOneWidget);

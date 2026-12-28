@@ -1,0 +1,55 @@
+{
+  "deskOnbWelcomeTagline": "Keys and coins stay on this computer, locked with a password.",
+  "@deskOnbWelcomeTagline": {
+    "description": "Line under the app name on the first-run Welcome page."
+  },
+  "deskOnbCreateLead": "The password unlocks this wallet on this computer; only the recovery phrase restores the coins.",
+  "@deskOnbCreateLead": {
+    "description": "Text under the title of the password page of the new-wallet flow."
+  },
+  "deskOnbCreatePhraseLead": "Write these words on paper, in order. They are the only way to restore this wallet.",
+  "@deskOnbCreatePhraseLead": {
+    "description": "Text under the title of the recovery phrase page."
+  },
+  "deskOnbCreateWarn": "These words open the wallet. Keep them private.",
+  "@deskOnbCreateWarn": {
+    "description": "Warning box above the recovery words."
+  },
+  "deskOnbImportRelayKeepHint": "Same address; the server joins the Epicbox list.",
+  "@deskOnbImportRelayKeepHint": {
+    "description": "Hint under Keep."
+  },
+  "deskOnbImportRelayAppHint": "The wallet gets a new address.",
+  "@deskOnbImportRelayAppHint": {
+    "description": "Hint under Use the app's server."
+  },
+  "deskOnbImportStopBody": "Wallets imported so far are removed. Old folders are unchanged.",
+  "@deskOnbImportStopBody": {
+    "description": "Body of that dialog."
+  },
+  "deskOnbCreateQrWarn": "This code opens the wallet. Keep it private.",
+  "@deskOnbCreateQrWarn": {
+    "description": "Warning title above the recovery phrase QR code."
+  },
+  "deskOnbCreateQrWarnText": "Scan it only into another wallet you trust.",
+  "@deskOnbCreateQrWarnText": {
+    "description": "Warning text above the recovery phrase QR code."
+  },
+  "deskOnbCreateWritten": "All {count, plural, one{{count} word} other{{count} words}} written down",
+  "@deskOnbCreateWritten": {
+    "description": "Checkbox label the user ticks after writing the recovery phrase down. {count} is the number of words (12 or 24).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskOnbUnlockWhoWindows": "Anyone who uses this computer as you can open this wallet.",
+  "@deskOnbUnlockWhoWindows": {
+    "description": "Tooltip of the 'Remember on this computer' checkbox on Windows, and part of the Remembered row in Settings: who can open a remembered wallet."
+  },
+  "deskOnbUnlockWho": "Anyone who uses this computer as you can open this wallet.",
+  "@deskOnbUnlockWho": {
+    "description": "Same as the previous message on macOS and Linux (whoever uses the computer as the user)."
+  }
+}

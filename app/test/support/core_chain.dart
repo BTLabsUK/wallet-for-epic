@@ -193,7 +193,7 @@ class CoreChain {
   Future<lepic.EpicWallet> peer() => raw(name: 'peer');
 
   /// A desktop wallet with [funded] EPIC: the desktop adapter over the app's wallet service.
-  Future<CoreDesk> desk({int funded = 10}) async {
+  Future<CoreDesk> desk({int funded = 10, int coins = 1}) async {
     final base = _dir('desk');
     final secrets = MemorySecretStore({'app.node.floonet': coreNode});
     final d = LepicDeskWallet(
@@ -215,8 +215,11 @@ class CoreChain {
     final phrase = await d.createWallet(name: 'Desktop', password: corePassword);
     if (!await d.unlock(corePassword)) throw StateError('the new desktop wallet did not unlock');
     if (funded > 0) {
-      chain.fund(mnemonic: phrase.join(' '), chain: lepic.Chain.floonet, amount: BigInt.from(funded) * epic, child: 0);
-      if (chain.height() < BigInt.from(20)) chain.setHeight(height: BigInt.from(20));
+      for (var child = 0; child < coins; child++) {
+        chain.fund(mnemonic: phrase.join(' '), chain: lepic.Chain.floonet, amount: BigInt.from(funded) * epic, child: child);
+      }
+      // Past the confirmations a spend asks for, also when the chain stood at the coins' block.
+      chain.setHeight(height: chain.height() + BigInt.from(19));
       await d.rescan(deleteUnconfirmed: false).drain<void>();
     }
     return CoreDesk(d, base);

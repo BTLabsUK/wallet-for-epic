@@ -112,8 +112,11 @@ class KitButton extends StatelessWidget {
           ),
           SizedBox(width: small ? 6 : 8),
         ] else if (icon != null) ...[Icon(icon, size: small ? 18 : 20, color: fg), SizedBox(width: small ? 6 : 8)],
+        // A single long word (Russian on a 320 phone) shrinks to the button whole.
         Flexible(
-          child: Text(label, style: style, maxLines: label.trim().contains(' ') ? 2 : 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
+          child: label.trim().contains(' ')
+              ? Text(label, style: style, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center)
+              : FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: style, maxLines: 1)),
         ),
       ],
     );

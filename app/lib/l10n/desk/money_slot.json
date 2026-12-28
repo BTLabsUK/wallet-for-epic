@@ -1,0 +1,57 @@
+{
+  "deskSlotSending": "Sending payment",
+  "@deskSlotSending": {
+    "description": "Sidebar slot line while a payment is being sent."
+  },
+  "deskSlotPaymentOut": "Payment on its way",
+  "@deskSlotPaymentOut": {
+    "description": "Status bar line: a payment this wallet sent is posted and confirming; 'Confirming 2 of 3' (confirmations) goes under it."
+  },
+  "deskSlotPaymentIn": "Payment arriving",
+  "@deskSlotPaymentIn": {
+    "description": "Status bar line: a payment to this wallet is confirming; 'Confirming 1 of 3' (confirmations) goes under it."
+  },
+  "deskSlotPaymentsOut": "{count, plural, one{{count} payment on the way} other{{count} payments on the way}}",
+  "@deskSlotPaymentsOut": {
+    "description": "Status bar line: this many sent payments are posted or confirming. Short: the status bar is narrow.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskSlotPaymentsIn": "{count, plural, one{{count} payment arriving} other{{count} payments arriving}}",
+  "@deskSlotPaymentsIn": {
+    "description": "Status bar line: this many payments to this wallet are posted or confirming. Short: the status bar is narrow.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskSlotPaymentsMoving": "{count, plural, one{{count} payment confirming} other{{count} payments confirming}}",
+  "@deskSlotPaymentsMoving": {
+    "description": "Status bar line: this many payments, sent and received, are posted or confirming. Short: the status bar is narrow.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskSlotOf": "Confirming {done} of {needed}",
+  "@deskSlotOf": {
+    "description": "Under one payment's status bar line: its confirmations so far of those needed, 'Confirming 2 of 3'. The same words as the payment's own Confirming step.",
+    "placeholders": {
+      "done": {
+        "type": "String"
+      },
+      "needed": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSlotNotPosted": "Payment not posted",
+  "@deskSlotNotPosted": {
+    "description": "Sidebar slot line: a payment this wallet sent that the node refused. The line under it is the Post again button's text."
+  }
+}

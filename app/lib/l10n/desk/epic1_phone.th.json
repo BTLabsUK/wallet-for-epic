@@ -4,7 +4,6 @@
   "deskE1PhAmount": "จำนวน",
   "deskE1PhMessage": "ข้อความ (ไม่บังคับ)",
   "deskE1PhMakeLink": "สร้างลิงก์",
-  "deskE1PhLinkAsks": "ขอ {amount}",
   "deskE1PhAnyAmount": "จำนวนใดก็ได้",
   "deskE1PhSettings": "การตั้งค่า",
   "deskE1PhPayInPerson": "จ่ายแบบพบหน้า",
@@ -12,9 +11,5 @@
   "deskE1PhTo": "ถึง",
   "deskE1PhNote": "ข้อความ",
   "deskE1PhSend": "ส่ง",
-  "deskE1PhWaiting": "กำลังรอผู้รับ",
-  "deskE1PhCancelUnlock": "ยกเลิกและปลดล็อก",
-  "deskE1PhCancelled": "ยกเลิกการชำระเงินแล้ว เหรียญกลับมาใช้ได้",
-  "deskE1PhSent": "ส่งแล้ว",
   "deskE1PhDone": "เสร็จสิ้น"
 }

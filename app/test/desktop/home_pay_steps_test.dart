@@ -9,6 +9,7 @@ import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/desktop/widgets/pay_steps.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/models.dart' show TxDelivery;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -107,6 +108,27 @@ void main() {
     expect(find.textContaining('closed'), findsNothing, reason: 'never "receives while closed"');
   });
 
+  testWidgets('Home: a payment no server confirmed never reads "On its way"', (tester) async {
+    final tx = Tx(
+      id: 4,
+      slateId: 'd4e5f6a7',
+      direction: TxDirection.sent,
+      state: TxState.waitingRecipient,
+      method: TxMethod.epicbox,
+      amount: 25 * _epic,
+      fee: 800000,
+      created: DateTime(2026, 10, 21, 11, 30),
+      counterparty: 'esAliceAddress@epicbox.example.org',
+      contactName: 'Alice',
+      cancellable: true,
+      canSendAgain: true,
+      openDelivery: TxDelivery.uncertain,
+    );
+    await _pump(tester, const OverviewScreen(), [tx]);
+    expect(find.textContaining('On its way'), findsNothing);
+    expect(find.textContaining('${_l.deskTxSendUnconfirmed} · Alice'), findsOneWidget);
+  });
+
   testWidgets('Home of a wallet with no payments: the empty state with Show address', (tester) async {
     await _pump(tester, const OverviewScreen(), const []);
     expect(find.widgetWithText(EButton, _l.deskOvShowAddress), findsOneWidget);
@@ -118,7 +140,7 @@ void main() {
     expect(find.textContaining(_l.deskActFilterReceived), findsWidgets);
     expect(find.textContaining(_l.historyFilterPending), findsWidgets);
     expect(find.textContaining(_l.historyFilterCancelled), findsWidgets);
-    expect(find.text('Waiting for Alice to sign'), findsOneWidget);
+    expect(find.text('Waiting for Alice'), findsOneWidget);
   });
 
   testWidgets('Payment detail: Cancel and Finalize, the method and fee rows', (tester) async {
@@ -149,7 +171,7 @@ void main() {
       expect(words(_fromBob, name: 'Bob'), ['Payment arrived', 'Signed and returned', 'Posted to the network', 'Confirming', 'Completed']);
       final s = payStepList(l, _fromBob, name: 'Bob');
       expect([for (final x in s) x.state], [PayStepState.done, PayStepState.now, PayStepState.todo, PayStepState.todo, PayStepState.todo]);
-      expect(s[1].sub, l.deskTxStatusWaitingSender);
+      expect(s[1].sub, l.txStatusWaitingSender);
     });
 
     test('the current step and its sub-line follow the data', () {
@@ -173,12 +195,13 @@ void main() {
           fee: 800000,
           created: DateTime(2026, 10, 21),
           counterparty: 'esAliceAddress@epicbox.example.org',
-          undelivered: true,
+          canSendAgain: true,
+          openDelivery: TxDelivery.failed,
         ),
         name: 'Alice',
       );
       expect([for (final x in undelivered) x.state], [PayStepState.now, PayStepState.todo, PayStepState.todo, PayStepState.todo, PayStepState.todo]);
-      expect(undelivered[0].sub, l.deskTxStatusUndelivered);
+      expect(undelivered[0].sub, l.txStatusNotDelivered);
       expect(undelivered[1].sub, isNull);
       // Confirming: the count shows on the current step.
       final confirming = Tx(

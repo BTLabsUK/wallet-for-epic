@@ -26,6 +26,7 @@ import 'package:epic_wallet/src/ui/kit/kit_headers.dart' show KitFlowHeader, Kit
 import 'package:epic_wallet/src/ui/kit/kit_keypad.dart' show KitKeypad;
 import 'package:epic_wallet/src/ui/kit/kit_tokens.dart' show Kit;
 import 'package:epic_wallet/src/ui/kit/kit_search_field.dart';
+import 'package:epic_wallet/src/ui/first_payment/sent_moment.dart' show SentMomentPage;
 import 'package:epic_wallet/src/ui/help_screen.dart';
 import 'package:epic_wallet/src/ui/receive_screen.dart';
 import 'package:epic_wallet/src/ui/scan_screen.dart';
@@ -121,6 +122,9 @@ class _GatedSession extends FakeWalletSession {
   /// When set, fee estimates and sends wait for it.
   Completer<void>? estimateGate;
   Completer<void>? sendGate;
+
+  /// What a finalize ends with, when set.
+  WalletError? finalizeError;
   int estimateCalls = 0;
   int summaryCalls = 0;
 
@@ -160,6 +164,9 @@ class _GatedSession extends FakeWalletSession {
   /// When set, finishes return a finished send the network has not taken.
   bool notPosted = false;
 
+  /// When true, a finish cannot read its payment back: the row comes without an amount.
+  bool unread = false;
+
   TxEntry _notPosted(BigInt amount) => fakeTx(
     id: 7,
     slateId: 'stuck',
@@ -174,7 +181,9 @@ class _GatedSession extends FakeWalletSession {
 
   @override
   Future<TxEntry> finalizeAndPost({required String slateJson}) async {
+    if (finalizeError != null) throw finalizeError!;
     final tx = await super.finalizeAndPost(slateJson: slateJson);
+    if (unread) return fakeTx(id: 7, slateId: 'slate-1', kind: TxKind.sent, status: TxStatus.awaitingConfirmation, amountDebited: BigInt.zero, amountCredited: BigInt.zero);
     return notPosted ? _notPosted(epic(1.5)) : tx;
   }
 
@@ -898,7 +907,7 @@ void main() {
         expect(find.textContaining('cancels by itself'), findsNothing);
         await _tap(tester, find.text(_l.sendTrackIfNot));
         expect(
-          find.textContaining('If it is still not completed after 7 days'),
+          find.text(_l.sendResultAutoCancel(7)),
           findsOneWidget,
         );
         // Close the sheet by its dim.
@@ -919,6 +928,32 @@ void main() {
         expect(find.text('On its way to Bob'), findsOneWidget);
       },
     );
+
+    testWidgets('a payment no server confirmed never reads "On its way"', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, _sendTab());
+      await _enter(tester, _address, _bob);
+      await _tap(tester, _continue);
+      await _enter(tester, 'Amount (EPIC)', '1.5');
+      await _tap(tester, _continue);
+      await _tap(tester, find.text('Send 1.5\u00a0EPIC'));
+      expect(find.textContaining('On its way to'), findsOneWidget);
+      h.session.transactionsValue.add(
+        fakeTx(
+          slateId: 'send-1',
+          kind: TxKind.sent,
+          status: TxStatus.awaitingRecipient,
+          transport: 'epicbox',
+          amountDebited: epic(1.5),
+          delivery: TxDelivery.uncertain,
+        ),
+      );
+      final container = ProviderScope.containerOf(tester.element(find.byType(Navigator).first));
+      await tester.runAsync(() => container.read(homeProvider.notifier).reload());
+      await tester.pumpAndSettle();
+      expect(find.textContaining('On its way to'), findsNothing);
+      expect(find.text(_l.deskTxSendUnconfirmed), findsWidgets);
+    });
 
     testWidgets('an incomplete wallet URL is refused in plain words', (
       tester,
@@ -1013,6 +1048,76 @@ void main() {
         expect(h.session.cancelledTxIds, isEmpty);
       },
     );
+
+    testWidgets('Send tapped again on the old review after a failed send that is stored pays no second time', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, _sendTab());
+      await _toReview(tester, amount: '2');
+      h.session.sendError = const WalletError(
+        kind: WalletErrorKind.transportFailed,
+        message: 'the relay did not answer',
+      );
+      final send = tester.widget<BusyButton>(find.widgetWithText(BusyButton, 'Send 2.0\u00a0EPIC')).onPressed!;
+      send();
+      await tester.pumpAndSettle();
+      await answerPin(tester);
+      expect(h.session.epicboxSends, hasLength(1));
+      h.session.sendError = null;
+      send();
+      await tester.pumpAndSettle();
+      expect(pinAsked, findsNothing);
+      expect(h.session.epicboxSends, hasLength(1));
+    });
+
+    testWidgets('any send error that names a stored payment says it waits, and offers no second send', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, _sendTab());
+      await _toReview(tester, amount: '2');
+      // 101: the id the fake wallet gives the first send it stores.
+      h.session.sendError = const WalletError(kind: WalletErrorKind.io, message: 'disk full', txId: 101);
+      final send = tester.widget<BusyButton>(find.widgetWithText(BusyButton, 'Send 2.0\u00a0EPIC')).onPressed!;
+      await _tap(tester, find.text('Send 2.0\u00a0EPIC'));
+      await _reveal(tester, find.textContaining('The payment waits in Activity'));
+      expect(find.text('Send 2.0\u00a0EPIC'), findsNothing);
+      expect(find.text(_l.sendPayWithFile), findsNothing);
+      h.session.sendError = null;
+      send();
+      await tester.pumpAndSettle();
+      expect(pinAsked, findsNothing);
+      await _tap(tester, find.text(_l.sendLeaveIt));
+      expect(h.session.epicboxSends, hasLength(1));
+    });
+
+    testWidgets('a payment the other side cancelled on the relay is still open here, and can be cancelled', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, _sendTab());
+      await _toReview(tester, amount: '2');
+      h.session
+        ..sendError = const WalletError(kind: WalletErrorKind.cancelledOnRelay, message: 'cancelled', txId: 101)
+        ..storeBeforeError = true;
+      await _tap(tester, find.text('Send 2.0\u00a0EPIC'));
+      await _reveal(tester, find.textContaining(_l.errorCancelledOnRelay));
+      // It says all: nothing waits for the other side.
+      expect(find.text(_l.errorCancelledOnRelay), findsOneWidget);
+      expect(_l.errorCancelledOnRelay, contains('Cancel it in Activity'));
+      expect(find.text('Send 2.0\u00a0EPIC'), findsNothing);
+      expect(find.text(_l.sendLeaveIt), findsOneWidget);
+      await _tap(tester, find.text(_l.sendCancelAndFile));
+      expect(h.session.cancelledTxIds, [101]);
+    });
+
+    testWidgets('a payment a replaced block held back goes out later: its text alone, and Send is gone', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, _sendTab());
+      await _toReview(tester, amount: '2');
+      h.session
+        ..sendError = const WalletError(kind: WalletErrorKind.inputsReorged, message: 'x', txId: 101)
+        ..storeBeforeError = true;
+      await _tap(tester, find.text('Send 2.0\u00a0EPIC'));
+      await _reveal(tester, find.textContaining(_l.errorInputsReorged));
+      expect(find.text(_l.errorInputsReorged), findsOneWidget);
+      expect(find.text('Send 2.0\u00a0EPIC'), findsNothing);
+    });
 
     testWidgets('other send errors in plain words, under the review', (
       tester,
@@ -1182,18 +1287,18 @@ void main() {
       expect(find.text('0.01\u00a0EPIC'), findsOneWidget);
       expect(find.text('1.01\u00a0EPIC'), findsOneWidget);
 
-      // The wallet picks its coins again when sending.
-      h.session.fee = epic(0.012);
+      // The wallet picks its coins again when sending; it may charge less than shown, never more.
+      h.session.fee = epic(0.009);
       await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
       await buildInPage(
         tester,
         find.textContaining(
-          'The fee charged was 0.012\u00a0EPIC, not the 0.01\u00a0EPIC shown before',
+          'The fee charged was 0.009\u00a0EPIC, not the 0.01\u00a0EPIC shown before',
         ),
       );
       expect(
         find.textContaining(
-          'The fee charged was 0.012\u00a0EPIC, not the 0.01\u00a0EPIC shown before',
+          'The fee charged was 0.009\u00a0EPIC, not the 0.01\u00a0EPIC shown before',
         ),
         findsOneWidget,
       );
@@ -1513,6 +1618,53 @@ void main() {
       expect(h.session.sentAmounts, [epic(1.5)]);
     });
 
+    testWidgets('Make file tapped twice in one frame asks the PIN once and makes one file', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, _sendTab());
+      await _toFile(tester);
+      await _enter(tester, 'Amount (EPIC)', '1.5');
+      tester.widget<KitButton>(find.widgetWithText(KitButton, _l.sendMakeFile)).onPressed!
+        ..call()
+        ..call();
+      await tester.pumpAndSettle();
+      expect(pinAsked, findsOneWidget);
+      await answerPin(tester);
+      expect(pinAsked, findsNothing);
+      expect(h.session.sentAmounts, [epic(1.5)]);
+    });
+
+    testWidgets('Make file tapped again once the file is made makes no second one', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, _sendTab());
+      await _toFile(tester);
+      await _enter(tester, 'Amount (EPIC)', '1.5');
+      final make = tester.widget<KitButton>(find.widgetWithText(KitButton, _l.sendMakeFile)).onPressed!;
+      make();
+      await tester.pumpAndSettle();
+      await answerPin(tester);
+      expect(h.session.sentAmounts, [epic(1.5)]);
+      make();
+      await tester.pumpAndSettle();
+      expect(pinAsked, findsNothing);
+      expect(h.session.sentAmounts, [epic(1.5)]);
+    });
+
+    testWidgets('a payment file carries the message as it was when the PIN was asked', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, _sendTab());
+      await _toFile(tester);
+      await _enter(tester, 'Amount (EPIC)', '1.5');
+      await _tap(tester, find.text(_l.sendAddNote));
+      await _enter(tester, 'Message', 'approved words');
+      final message = tester.widget<TextField>(sendField('Message')).controller!;
+      tester.widget<KitButton>(find.widgetWithText(KitButton, _l.sendMakeFile)).onPressed!();
+      await tester.pumpAndSettle();
+      expect(pinAsked, findsOneWidget);
+      message.text = 'other words';
+      await answerPin(tester);
+      expect(h.session.sentMessages, ['approved words']);
+    });
+
     testWidgets('by payment file, from the first step with Advanced off', (
       tester,
     ) async {
@@ -1765,9 +1917,8 @@ void main() {
       expect(h.locked, isTrue);
     });
 
-    testWidgets('a slow send does not lock, and its tracker stays', (
-      tester,
-    ) async {
+    // The send starts, and the app is away for [time] while it runs.
+    Future<_AppHarness> slowSend(WidgetTester tester, Duration time) async {
       final h = _AppHarness();
       await h.pumpUnlocked(tester);
       await h.open(tester, _sendTab());
@@ -1777,13 +1928,31 @@ void main() {
       await tester.pumpAndSettle();
       await answerPin(tester, settle: false);
       expect(h.container.read(autoLockHoldProvider), 1);
-      await h.awayAndBack(tester, const Duration(minutes: 10));
-      expect(h.locked, isFalse);
+      await h.awayAndBack(tester, time);
+      expect(h.locked, isFalse, reason: 'the send is not cut');
+      return h;
+    }
+
+    testWidgets('a slow send does not lock within the time, and its tracker stays', (
+      tester,
+    ) async {
+      final h = await slowSend(tester, const Duration(seconds: 50));
       h.session.sendGate!.complete();
       await tester.pumpAndSettle();
       expect(h.locked, isFalse);
       expect(find.text(_l.phoneProgSent), findsOneWidget);
       expect(h.container.read(autoLockHoldProvider), 0);
+    });
+
+    testWidgets('a slow send is not cut by the time away, and the lock follows it', (
+      tester,
+    ) async {
+      final h = await slowSend(tester, const Duration(minutes: 10));
+      h.session.sendGate!.complete();
+      await tester.pumpAndSettle();
+      expect(h.session.epicboxSends, hasLength(1));
+      expect(h.container.read(autoLockHoldProvider), 0);
+      expect(h.locked, isTrue);
     });
 
     testWidgets('picking a transaction file does not lock', (tester) async {
@@ -1817,6 +1986,27 @@ void main() {
     });
   });
 
+  testWidgets('file, finished with no row read back: Payment sent shows the amount sent', (tester) async {
+    final h = _Harness(advanced: true);
+    h.session.unread = true;
+    await h.pump(tester, _sendTab());
+    await _toFile(tester);
+    await _enter(tester, 'Amount (EPIC)', '1.5');
+    await _tap(tester, find.text(_l.sendMakeFile));
+    await _tap(tester, find.text(_l.sendCopyPasteInstead));
+    await tester.enterText(find.descendant(of: find.byType(SlateInput), matching: find.byType(TextField)), h.session.responseSlate.json);
+    final finish = find.text(_l.slateFinishPayment);
+    await buildInPage(tester, finish);
+    await tester.ensureVisible(finish);
+    await tester.pumpAndSettle();
+    await tester.tap(finish);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(tester.widget<SentMomentPage>(find.byType(SentMomentPage)).amount, epic(1.5));
+    await tester.pumpAndSettle();
+  });
+
   group('finished but not taken by the network', () {
     testWidgets('file, pasted response: the same notice', (tester) async {
       final h = _Harness(advanced: true);
@@ -1834,7 +2024,7 @@ void main() {
         h.session.responseSlate.json,
       );
       await _tap(tester, find.text(_l.slateFinishPayment));
-      expect(find.text(NotPostedNotice.text(englishStrings)), findsOneWidget);
+      expect(find.text(englishStrings.phoneProgNotPosted), findsOneWidget);
       expect(find.text(_l.slateFinishPayment), findsNothing);
     });
 
@@ -1859,9 +2049,26 @@ void main() {
         ),
       );
       await _tap(tester, find.text(_l.slateFinishPayment));
-      expect(find.text(NotPostedNotice.text(englishStrings)), findsOneWidget);
+      expect(find.text(englishStrings.phoneProgNotPosted), findsOneWidget);
       expect(find.textContaining('sent to the network'), findsNothing);
       expect(find.text(_l.slateFinishPayment), findsNothing);
+    });
+
+    testWidgets('file screen: a finish that failed with the payment maybe stored says so, a refused file does not', (tester) async {
+      Future<void> finish(WalletErrorKind error) async {
+        await tester.pumpWidget(const SizedBox());
+        final h = _Harness();
+        h.service.slateInfos[h.session.responseSlate.json] = SlateInfo(slateId: 'slate-1', amount: epic(1.5), fee: h.session.fee, stage: SlateStage.response);
+        h.session.finalizeError = WalletError(kind: error, message: 'x');
+        await h.pump(tester, SlateFileScreen(file: SlateFile(name: 'slate-1.tx.response', json: h.session.responseSlate.json)));
+        await _tap(tester, find.text(_l.slateFinishPayment));
+      }
+
+      await finish(WalletErrorKind.walletBusy);
+      expect(find.text('${_l.errorWalletBusy} ${_l.deskSendNotConfirmed}'), findsOneWidget);
+      await finish(WalletErrorKind.invalidSlate);
+      expect(find.textContaining(_l.errorInvalidSlate), findsOneWidget);
+      expect(find.textContaining(_l.deskSendNotConfirmed), findsNothing);
     });
   });
 
@@ -2043,8 +2250,7 @@ void main() {
             message: 'this process already uses Mainnet for an open wallet',
           ),
         ),
-        'The wallet is still busy on the other network. Wait a moment and '
-        'try again, or close and reopen the app.',
+        'The wallet is still busy on the other network. Try again in a moment, or reopen the app.',
       );
     });
 
@@ -2122,11 +2328,7 @@ void main() {
       // Anything else: the fallback, which does not claim the funds are unlocked.
       for (final message in ['', 'expired']) {
         final text = say(message);
-        expect(
-          text,
-          'The answer to this payment came too late, so the payment was '
-          'cancelled. Nothing was sent.',
-        );
+        expect(text, 'The answer came too late. The payment was cancelled. Nothing was sent.');
         expect(text, isNot(contains('unlock')));
       }
     });
@@ -2493,7 +2695,7 @@ void main() {
       await _tap(tester, find.text(_l.phoneAcceptAccept));
       expect(h.session.receivedSlates, [incoming, incoming]);
       expect(h.session.transactionsCalls, loads);
-      expect(find.textContaining('not a second payment'), findsOneWidget);
+      expect(find.textContaining('this is the same answer'), findsOneWidget);
       expect(find.text(_l.phoneFileReplyHint), findsNothing);
       await _tap(tester, find.text(_l.slateSaveToDevice));
       expect(h.files.saved.single.name, 'from-bob.tx.response');

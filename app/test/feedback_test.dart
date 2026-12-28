@@ -281,7 +281,7 @@ void main() {
           counterparty: _address,
           repostable: true,
           cancellable: true,
-          nodePost: (attempts: 2, last: NodePostResult.refused, answer: NodePostAnswer.refused, reason: 'Transaction pool full', lastAtUnix: 1790000600, nextHeight: 2500120, accepted: false),
+          nodePost: (attempts: 2, last: NodePostResult.refused, answer: NodePostAnswer.refused, reason: 'Transaction pool full', lastAtUnix: 1790000600, accepted: false),
         ),
         fakeTx(
           id: 7,
@@ -296,7 +296,7 @@ void main() {
       ];
       final payments = openPaymentFacts(txs);
       expect(payments, [
-        '#6 sent awaitingConfirmation [cancellable, not posted] node: 2 posts, last refused 2026-09-21T14:23:20.000Z (Transaction pool full), next at 2500120',
+        '#6 sent awaitingConfirmation [cancellable, not posted] node: 2 posts, last refused 2026-09-21T14:23:20.000Z (Transaction pool full)',
         '#7 received awaitingConfirmation [cancellable, sender says posted]',
       ]);
       final report = buildFeedbackReport(

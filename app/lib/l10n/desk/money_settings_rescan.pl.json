@@ -1,0 +1,9 @@
+{
+  "deskSetRescanDeleteUnconfirmed": "Usuń niepotwierdzone",
+  "deskSetRescanCancelled": "Niepotwierdzone płatności zostały anulowane, a monety odblokowane.",
+  "deskSetRescanNotDeleted": "Niepotwierdzone płatności nie zostały anulowane. Aby je anulować, pozwól skanowaniu się zakończyć.",
+  "deskSetRescanBefore": "Saldo przed",
+  "deskSetRescanAfter": "Saldo po",
+  "deskSetRescanDeleteHint": "Anuluje też otwarte płatności. Anulowanie niektórych wymaga opłaty sieciowej.",
+  "deskSetRescanNoneFound": "Nie znaleziono żadnej niepotwierdzonej płatności."
+}

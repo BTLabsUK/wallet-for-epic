@@ -6,6 +6,7 @@ import 'package:epic_wallet/src/desktop/app/desk_app.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/settings/dialogs.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
+import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +42,9 @@ void main() {
 
     showDeleteWalletDialog(tester.element(find.byType(EPage)));
     await _settle(tester);
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await _settle(tester);
+    expect(find.text(englishStrings.openPayments(3)), findsOneWidget, reason: "the mock's two sends and its answered request");
     await tester.enterText(find.descendant(of: find.byType(Dialog), matching: find.byType(EditableText)), 'password');
     await tester.tap(find.byType(ECheckbox));
     await _settle(tester);

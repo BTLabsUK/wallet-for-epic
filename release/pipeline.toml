@@ -19,14 +19,14 @@
 # release  blocks   build-windows            needs source, source-check, hosted-dispatch; outputs bt-wallet-{version}{notor}-windows-x64-setup.exe
 # release  blocks   apple-mac                needs source, source-check
 # release  blocks   apple-mac-check          needs apple-mac@variant; outputs bt-wallet-{version}{notor}-macos.dmg
-# release  blocks   ios-testflight           needs source, source-check
+# release  blocks   ios-check                needs source, source-check
 # release  blocks   apple-adhoc              needs source, source-check
 # release  blocks   apple-adhoc-mac          needs apple-adhoc@variant; outputs bt-wallet-{version}{notor}-macos.dmg
 # release  blocks   apple-adhoc-ios          needs apple-adhoc@variant; outputs bt-wallet-{version}{notor}-ios-unsigned.ipa
-# release  blocks   sign-android             needs build-android, build-play, build-linux, build-windows, apple-mac-check, ios-testflight, apple-adhoc-mac, apple-adhoc-ios
+# release  blocks   sign-android             needs build-android, build-play, build-linux, build-windows, apple-mac-check, ios-check, apple-adhoc-mac, apple-adhoc-ios
 # release  informs  screens                  needs source, source-check, build-android, build-play, build-linux
 # release  blocks   screens-diff             needs screens
-# release  blocks   artefacts                needs build-android, sign-android, build-linux, build-windows, apple-mac-check, ios-testflight, apple-adhoc-mac, apple-adhoc-ios
+# release  blocks   artefacts                needs build-android, sign-android, build-linux, build-windows, apple-mac-check, ios-check, apple-adhoc-mac, apple-adhoc-ios
 # release  blocks   manifests                needs artefacts
 # release  blocks   trust-manifest           needs manifests
 # release  blocks   publish-gate             needs artefacts, trust-manifest, screens-diff
@@ -41,10 +41,11 @@
 # publish  informs  presign                  needs verify-live, prune-downloads
 # publish  blocks   store-play               needs verify-live, build-play@variant
 # publish  blocks   store-play-promote       needs store-play
+# publish  blocks   store-ios                needs verify-live, ios-check
 # publish  informs  screens-publish          needs verify-live, screens
 # publish  informs  announce                 needs verify-live
 # publish  informs  key-copies               needs verify-live
-# publish  blocks   cleanup                  needs verify-live, presign, prune-downloads, store-play, store-play-promote, screens-publish, announce, key-copies
+# publish  blocks   cleanup                  needs verify-live, presign, prune-downloads, store-play, store-play-promote, store-ios, screens-publish, announce, key-copies
 # flow:end
 #
 # Step fields:
@@ -284,7 +285,7 @@ kind = "builtin"
 host = "local"
 platform = "android"
 lane = "sign"
-needs = ["build-android", "build-play", "build-linux", "build-windows", "apple-mac-check", "ios-testflight",
+needs = ["build-android", "build-play", "build-linux", "build-windows", "apple-mac-check", "ios-check",
          "apple-adhoc-mac", "apple-adhoc-ios"]
 
 [step.build-linux]
@@ -359,17 +360,18 @@ needs = ["apple-mac@variant"]
 run = "{rel}/tools/rellib/steps/apple-mac-check.sh {run}/handoff/apple-mac-{variant}/results bt-wallet-{version}{notor}-macos.dmg {commit} \"{host.apple.team_id}\" {stage}"
 outputs = ["bt-wallet-{version}{notor}-macos.dmg"]
 
-# iOS goes to TestFlight from Xcode (Archive → Distribute → App Store Connect): nothing is
-# published from here. Only the build without Tor. The builder writes REPORT.txt by hand (the
-# build number and "uploaded").
-[step.ios-testflight]
-title = "iOS to TestFlight"
+# iOS before the gate: proves the App Store build prepares, archives and signs, and uploads
+# nothing. Only the build without Tor. The script writes REPORT.txt (the build number
+# and "archived, not uploaded"), by command line (`build-apple.sh ios-archive`). The upload is
+# `store-ios`, after the publish gate.
+[step.ios-check]
+title = "iOS archive check (no upload)"
 kind = "handoff"
 platform = "ios"
 when = ["apple.signed"]
 host = "apple"
 needs = ["source", "source-check"]
-run = "git fetch job/wfe.bundle HEAD && git checkout --detach FETCH_HEAD && test \"$(git rev-parse HEAD)\" = {commit} && RELEASE_COMMIT={commit} RELEASE_VERSION={version} WFE_TOR=0 WFE_DIST=appstore tools/build-apple.sh ios-prepare  # then Xcode Archive → Distribute → App Store Connect; results/REPORT.txt: build number + uploaded"
+run = "rm -rf src out && git clone -q job/wfe.bundle src && cd src && git checkout -q --detach {commit} && RELEASE_COMMIT={commit} RELEASE_VERSION={version} WFE_TOR=0 WFE_DIST=appstore APPLE_OUT=$PWD/../out KEYCHAIN_PATH=$HOME/Library/Keychains/build.keychain-db tools/build-apple.sh ios-archive  # then results/REPORT.txt (written by the script): build number, commit, archived, not uploaded"
 results = ["REPORT.txt"]
 timeout = "48h"
 
@@ -458,7 +460,7 @@ timeout = "30m"
 title = "G3 artefacts"
 kind = "builtin"
 host = "local"
-needs = ["build-android", "sign-android", "build-linux", "build-windows", "apple-mac-check", "ios-testflight",
+needs = ["build-android", "sign-android", "build-linux", "build-windows", "apple-mac-check", "ios-check",
          "apple-adhoc-mac", "apple-adhoc-ios"]
 
 [step.manifests]
@@ -609,6 +611,27 @@ needs = ["store-play"]
 run = "tools/play-upload.sh --promote {play_promote} --notes-file {notes_file}"
 scratch = "scratch_noop"
 
+# iOS to App Store Connect / TestFlight, only after the publish gate: the approved commit's build
+# number goes up once, by itself when the gate is approved: the Mac archives, exports and uploads by
+# command line (`build-apple.sh ios-upload`, xcodebuild -exportArchive, destination upload, the App
+# Store Connect API key), nobody at the Mac. The gate message names the build number. It runs over
+# ssh like apple-mac (`auto` in [host.apple] must list ios-check and store-ios; without it the job
+# waits in handoff/ and the same command is run by hand). It holds nothing that is live: only
+# cleanup waits.
+[step.store-ios]
+title = "iOS upload to App Store Connect (TestFlight)"
+kind = "handoff"
+platform = "ios"
+when = ["apple.signed"]
+host = "apple"
+publish = true
+skippable = true
+needs = ["verify-live", "ios-check"]
+run = "rm -rf src out && git clone -q job/wfe.bundle src && cd src && git checkout -q --detach {commit} && RELEASE_COMMIT={commit} RELEASE_VERSION={version} WFE_TOR=0 WFE_DIST=appstore APPLE_OUT=$PWD/../out KEYCHAIN_PATH=$HOME/Library/Keychains/build.keychain-db tools/build-apple.sh ios-upload  # then results/REPORT.txt (written by the script): build number, commit, uploaded"
+results = ["REPORT.txt"]
+timeout = "48h"
+scratch = "scratch_noop"
+
 # The release is live: its catalogue (step screens, before the gate) becomes `latest` and the
 # public gallery https://epiccash.btlabs.uk/screens/ (tools/screens-publish.sh), as every release
 # did by hand up to 26.10.23. A TEST run builds the public copy only. Never holds the release: it
@@ -655,4 +678,4 @@ host = "local"
 publish = true
 skippable = true
 # After every step that still reads the release worktree (screens-publish runs its tools).
-needs = ["verify-live", "presign", "prune-downloads", "store-play", "store-play-promote", "screens-publish", "announce", "key-copies"]
+needs = ["verify-live", "presign", "prune-downloads", "store-play", "store-play-promote", "store-ios", "screens-publish", "announce", "key-copies"]

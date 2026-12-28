@@ -11,7 +11,6 @@
   "deskSetRecvMethodAutostart": "{method}: uruchamiaj z portfelem",
   "deskSetRecvEpicboxText": "Serwer Epicbox przechowuje płatności, dopóki portfel się nie otworzy.",
   "deskSetRecvEpicboxServer": "Stary serwer Epicbox",
-  "deskSetRecvEpicboxServerHint": "Używany serwer jest częścią Twojego starego adresu Epicbox. Zmieniasz go tylko Ty.",
   "deskSetRecvEpicboxOwnHint": "Ten portfel ma własny serwer Epicbox, zachowany ze starszej aplikacji. Zmiana tutaj dotyczy tylko tego portfela.",
   "deskSetRecvSwitchingServer": "Przełączanie serwera Epicbox…",
   "deskSetRecvListNote": "Stan ze strony {site}.",
@@ -38,7 +37,6 @@
   "deskSetHttpTurnOnTor": "Włącz Tor",
   "deskSetHttpExposed": "Udostępnione jest tylko API odbierania. Zwykłe HTTP nie jest szyfrowane.",
   "deskSetHttpBackLocal": "Wróć do trybu lokalnego",
-  "deskSetRecvEpboxOffSent": "Wysłano {time} · czeka na odpowiedź",
   "deskSetRecvEpboxOffNote": "Płatności wysłane na stary adres Epicbox czekają na serwerze, aż zostanie włączony.",
   "deskSetRecvEpboxKeepOn": "Zostaw włączony"
 }

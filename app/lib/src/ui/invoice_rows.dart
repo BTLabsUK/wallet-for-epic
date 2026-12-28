@@ -204,11 +204,18 @@ class _RequestRowState extends ConsumerState<RequestRow> {
     final detail = switch (request.state) {
       IssuedInvoiceState.waiting => TextSpan(
         children: metaSpans([
-          TextSpan(text: l.invoicesWaitingPayment),
+          TextSpan(text: request.notDelivered ? deliveryWord(l, request.delivery!) : l.txStatusWaitingPayer),
           invoiceTimeLeftSpan(context, widget.left),
         ]),
       ),
-      IssuedInvoiceState.paid => marked(Icons.check, t.txReceived, l.issuedPaid),
+      IssuedInvoiceState.paid => switch (request.standing) {
+        PaidStanding.onNetwork => marked(Icons.check, t.txReceived, l.issuedPaid),
+        // Said as its own row says it.
+        PaidStanding.notPosted => marked(Icons.error_outline, t.warn, notPostedTitle(l, request.nodePost, other: l.txStatusNotPosted)),
+        PaidStanding.posting => marked(Icons.radio_button_unchecked, t.dim, l.postFinishedPosting),
+        PaidStanding.cancelled => marked(Icons.radio_button_unchecked, t.dim, l.txStatusCancelled),
+        PaidStanding.unchecked => marked(Icons.radio_button_unchecked, t.dim, l.stateUnchecked),
+      },
       IssuedInvoiceState.withdrawn => marked(
         Icons.radio_button_unchecked,
         t.dim,

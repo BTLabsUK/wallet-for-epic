@@ -29,6 +29,16 @@
 #   under tools/ release/ app/assets/config/app-config.toml .github/workflows/ (what those tests
 #   read): the same tools tree passed at that commit, so the green record this run writes stays
 #   valid. No such record, or any diff: the step runs.
+#   tools/check.sh --level text
+#                            a change of translation and docs files only (tools/text-paths.txt):
+#                            version, no hosts, doc names, the generated translations matching
+#                            their sources (every mode), the translations in step, flutter
+#                            analyze on the changed Dart files, and the three translation tests
+#                            (tools/tlib/select.py TEXT_TESTS). It fails when another file
+#                            changed. No release-tool tests, LEPIC step, other tests or web build.
+#                            In a new worktree tools/t first fetches the LEPIC clones and library
+#                            (from the prebuilt cache; a miss builds it), without which no test
+#                            compiles; ~/wfe-worktrees/batch has them.
 #   tools/check.sh --list    print the mode, the rule and the tests the fast mode would run; run
 #                            nothing.
 # Which Flutter tests the fast mode runs is tools/t's selection (tools/tlib/select.py,
@@ -36,7 +46,7 @@
 # (committed, staged, unstaged and untracked); the tests that directly import a changed file or
 # name a changed string key run, plus a fixed set of sentinels, at most 40 for any change. The
 # import closure is not walked (tools/t affected --closure; the full run covers the rest). CHECK_BASE=<ref> compares with another ref.
-# Usage: tools/check.sh [--full [--cached] | --list]   (from anywhere inside the main checkout or a worktree)
+# Usage: tools/check.sh [--full [--cached] | --level text | --list]   (from anywhere inside the main checkout or a worktree)
 set -euo pipefail
 started_epoch="$(date +%s)"
 root="$(git rev-parse --show-toplevel)"
@@ -48,9 +58,10 @@ case "${1:-}" in
   --full) mode=full
     case "${2:-}" in "") ;; --cached) cached=1 ;; *) mode=bad ;; esac ;;
   --list) mode=list ;;
+  --level) mode=text; [[ $# == 2 && $2 == text ]] || mode=bad ;;
   *) mode=bad ;;
 esac
-[[ $mode == bad || ( $# -gt 1 && $cached == 0 ) ]] && { echo "usage: tools/check.sh [--full [--cached] | --list]" >&2; exit 64; }
+[[ $mode == bad || ( $# -gt 1 && $cached == 0 && $mode != text ) ]] && { echo "usage: tools/check.sh [--full [--cached] | --level text | --list]" >&2; exit 64; }
 
 # Each step prints its time when it ends, one line (`== bot: ok 4s`; the name is the title up to
 # " ("), so a run's log and the audit have per-step times.
@@ -90,7 +101,12 @@ trap on_exit EXIT
 # The change: files that differ from the merge base with main, untracked ones included.
 base_ref="${CHECK_BASE:-main}"
 base="$(git -C "$root" merge-base HEAD "$base_ref" 2>/dev/null || git -C "$root" rev-parse HEAD)"
-changed="$( (git -C "$root" diff --name-only "$base"; git -C "$root" ls-files --others --exclude-standard) | sort -u)"
+# The text level judges the change, so it needs the ref it is compared with.
+if [[ $mode == text ]] && ! git -C "$root" merge-base HEAD "$base_ref" >/dev/null 2>&1; then
+  echo "check.sh --level text: no merge base with $base_ref (CHECK_BASE)" >&2
+  exit 1
+fi
+changed="$( (git -C "$root" diff --name-only --no-renames "$base"; git -C "$root" ls-files --others --exclude-standard) | sort -u)"
 bot_changed=0
 grep -q '^bot/' <<<"$changed" && bot_changed=1
 tools_changed=0
@@ -102,6 +118,8 @@ grep -qE '^(tools/(rel|env\.sh|release-files\.py|publish-update-json\.sh|push-gi
 
 if [[ $mode == full ]]; then
   echo "check mode: FULL$( ((cached)) && echo ' CACHED') (whole flutter test suite, integration tests, bot, release tools, web build)"
+elif [[ $mode == text ]]; then
+  echo "check mode: text level (translation and docs files only: tools/text-paths.txt)"
 else
   echo "check mode: fast (--full runs everything: once per release candidate, by tools/rel)"
   echo "rule: tools/t affected (the tests that directly import the change or name a changed key, plus the sentinels, at most 40)$([[ $bot_changed == 1 ]] && echo '; bot/ changed: bot tests run')$([[ $tools_changed == 1 ]] && echo '; tools/ changed: small tool tests run (sbom, tlib ...)')$([[ $rel_changed == 1 ]] && echo '; tools/rel inputs changed: tools/rellib/tests run (rule: tools/rel, env.sh, rellib/, signer/, releases/, release-files.py, publish-update-json.sh, push-github.sh, release/, app-config.toml)')"
@@ -112,8 +130,10 @@ fi
 step "version (https://docs.btlabs.uk/developers/releases/)"
 "$root/tools/version.sh" check || step_failed $?
 
-step "install contract (docs/install-contract.md)"
-"$root/tools/check-install-contract.sh" || step_failed $?
+if [[ $mode != text ]]; then
+  step "install contract (docs/install-contract.md)"
+  "$root/tools/check-install-contract.sh" || step_failed $?
+fi
 
 step "no hosts in code (docs/settings-file.md)"
 "$root/tools/check-no-hosts.sh" || step_failed $?
@@ -129,6 +149,45 @@ else
   echo "docs site: no checkout at $docs_site (BTLABS_DOCS), skipped"
 fi
 [[ $names_rc == 0 ]] || step_failed "$names_rc"
+
+# A generated file edited by hand, or a source not synced, fails here, before anything (flutter
+# pub get among them) could write the generated Dart again.
+step "generated translations (tools/l10n generated)"
+"$root/tools/l10n" generated || step_failed $?
+
+# The text level stops here, after its own three steps.
+if [[ $mode == text ]]; then
+  step "text files only (tools/text-paths.txt)"
+  other="$(CHANGED="$changed" python3 -c 'import os,sys; sys.path.insert(0, sys.argv[1] + "/tools")
+from tlib import select
+print("\n".join(select.not_text(sys.argv[1], [p for p in os.environ["CHANGED"].split("\n") if p])))' "$root")" || step_failed $?
+  if [[ -n $other ]]; then
+    printf '%s\n' "$other"
+    echo "not text files: this change needs tools/check.sh, without --level"
+    step_failed 1
+  fi
+
+  step "translations in step (tools/l10n check)"
+  "$root/tools/l10n" check || step_failed $?
+
+  step "flutter analyze (changed files)"
+  dart_changed=()
+  while IFS= read -r f; do
+    [[ $f == app/*.dart && -f $root/$f ]] && dart_changed+=("${f#app/}")
+  done <<<"$changed"
+  # The app's packages come from app/third_party; a new worktree has none yet.
+  [[ -d $root/app/third_party/lepic-flutter ]] || "$root/tools/lepic.sh" sync || step_failed $?
+  if (( ${#dart_changed[@]} )); then
+    (cd "$root/app" && flutter pub get >/dev/null && flutter analyze --no-pub "${dart_changed[@]}") || step_failed $?
+  else
+    echo "no Dart file changed"
+  fi
+
+  step "translation tests"
+  "$root/tools/t" file app/test/l10n_test.dart app/test/l10n_quality_test.dart app/test/l10n_percent_test.dart || step_failed $?
+
+  { check_end; printf '\ncheck passed (text)\n'; exit 0; }
+fi
 
 step "workflows (.github/workflows, tools/check-workflow.py)"
 python3 "$root/tools/check-workflow.py" || step_failed $?

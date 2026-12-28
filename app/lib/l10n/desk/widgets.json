@@ -3,26 +3,6 @@
   "@deskKitUnknown": {
     "description": "Tag on an address row when the address type is not recognised. One short word."
   },
-  "deskKitRingCancelled": "Cancelled",
-  "@deskKitRingCancelled": {
-    "description": "Screen-reader label of the progress ring on a cancelled transaction."
-  },
-  "deskKitRingConfirmed": "Confirmed",
-  "@deskKitRingConfirmed": {
-    "description": "Screen-reader label of the progress ring on a fully confirmed transaction."
-  },
-  "deskKitRingProgress": "{confirmations, plural, one{{confirmations} of {needed} confirmation} other{{confirmations} of {needed} confirmations}}",
-  "@deskKitRingProgress": {
-    "description": "Screen-reader label of the progress ring on a transaction still confirming, e.g. '2 of 3 confirmations'. {needed} is the number of confirmations the wallet waits for.",
-    "placeholders": {
-      "confirmations": {
-        "type": "int"
-      },
-      "needed": {
-        "type": "int"
-      }
-    }
-  },
   "deskKitHiddenAmount": "Hidden amount",
   "@deskKitHiddenAmount": {
     "description": "Screen-reader label of an amount that is hidden behind dots (privacy mode)."
@@ -635,7 +615,7 @@
   "@deskKitChipNotOverTor": {
     "description": "Small chip: this method does not go through Tor. Narrow chip."
   },
-  "deskKitPasswordNote": "Estimated on this device from the length, common words, names and patterns, for an attacker trying 100,000 guesses a second on fast hardware. A guide, not a guarantee.",
+  "deskKitPasswordNote": "Estimated on this device, for 100,000 guesses a second.",
   "@deskKitPasswordNote": {
     "description": "Tooltip behind the info icon under a new-password field: how the 'time to crack' is estimated."
   },

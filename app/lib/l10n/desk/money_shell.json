@@ -1,0 +1,6 @@
+{
+  "deskShellNotQuitBody": "A payment is in progress. Quit again once it finishes.",
+  "@deskShellNotQuitBody": {
+    "description": "Toast body when Quit is pressed while a send is in progress."
+  }
+}

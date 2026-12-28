@@ -1,0 +1,22 @@
+{
+  "deskKitRingCancelled": "Cancelled",
+  "@deskKitRingCancelled": {
+    "description": "Screen-reader label of the progress ring on a cancelled transaction."
+  },
+  "deskKitRingConfirmed": "Confirmed",
+  "@deskKitRingConfirmed": {
+    "description": "Screen-reader label of the progress ring on a fully confirmed transaction."
+  },
+  "deskKitRingProgress": "{confirmations, plural, one{{confirmations} of {needed} confirmation} other{{confirmations} of {needed} confirmations}}",
+  "@deskKitRingProgress": {
+    "description": "Screen-reader label of the progress ring on a transaction still confirming, e.g. '2 of 3 confirmations'. {needed} is the number of confirmations the wallet waits for.",
+    "placeholders": {
+      "confirmations": {
+        "type": "int"
+      },
+      "needed": {
+        "type": "int"
+      }
+    }
+  }
+}

@@ -364,7 +364,7 @@ void main() {
       expect(find.bySemanticsLabel(_l.receiveTorQrLabel), findsOne);
       expect(
         find.text(
-          _l.receiveTorCaption,
+          _l.deskRecvTorOnion,
         ),
         findsOneWidget,
       );

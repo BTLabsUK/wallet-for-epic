@@ -1,22 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
-/// What the app does again by itself, while the wallet is open, for a paid invoice: its answer
-/// is sent to the service again. Phone and desktop share the policy and the runner. Nothing
-/// here ever cancels a payment. A finished payment the chain has not taken is posted again by
-/// the core, on refresh, after it asked the chain (LEPIC R3); the user's Post again stays.
+/// When a paid invoice waits too long for whoever asked to post it: "Stalled", with Send again.
+/// Phone and desktop share the rule. Nothing here sends anything.
 library;
 
-import 'log.dart';
-import 'network_gate.dart' show NetGate;
-import 'settings_file/host_settings.dart' show appConfig;
 import 'wallet_service.dart';
 
-/// Waits before each automatic resend of a paid invoice's answer that the service has not
-/// finished: the first from the payment, each next one from the try before. Then it stops.
-/// `payments.answer_resend_waits_min` of `app-config.toml`.
-List<Duration> get answerResendWaits => appConfig.answerResendWaits;
-
 /// A paid invoice whose payment is still not on the network this long after it was paid reads
-/// "Stalled", with Send again. The automatic resends above have run by then.
+/// "Stalled".
 const Duration stalledAfter = Duration(minutes: 20);
 
 DateTime _created(TxEntry tx) =>
@@ -35,67 +25,14 @@ bool invoiceAnswered(TxEntry tx) =>
 bool invoicePaymentWaiting(TxEntry tx) => invoiceAnswered(tx) && !_forAnyone(tx);
 
 /// A paid request for anyone (a QR code or a file), waiting for whoever asked to scan or open
-/// the answer and post the payment. Only they can finish it: it is never stalled and never sent
-/// again; the payer can show the answer again until it is posted or runs out.
+/// the answer and post the payment. Only they can finish it: it is never stalled; the payer can
+/// show the answer again until it is posted or runs out.
 bool requestAnswerWaiting(TxEntry tx) => invoiceAnswered(tx) && _forAnyone(tx);
 
 /// Paid to no address and to no paired contact: a request for anyone.
 bool _forAnyone(TxEntry tx) => tx.counterparty == null && tx.pairingId == null;
 
-/// [invoicePaymentWaiting] for [stalledAfter] or longer at [now].
+/// [invoicePaymentWaiting] for [stalledAfter] or longer at [now], with nothing better known: not
+/// the issuer's word that it posted it, nor how its delivery stands.
 bool invoicePaymentStalled(TxEntry tx, DateTime now) =>
-    invoicePaymentWaiting(tx) && now.difference(_created(tx)) >= stalledAfter;
-
-/// Runs the automatic resends for one open wallet. Call [run] with the wallet's list whenever
-/// it is read; it does only what is due, one try per payment per call.
-class StallRetry {
-  final _tries = <String, ({int count, DateTime last})>{};
-  bool _running = false;
-
-  /// Whether a try for [key] is due at [now], from [waits], counted from [from] and then from
-  /// each try before; none after the last wait.
-  bool _due(String key, DateTime from, DateTime now, List<Duration> waits) {
-    final tries = _tries[key];
-    final count = tries?.count ?? 0;
-    if (count >= waits.length) return false;
-    return !now.isBefore((tries?.last ?? from).add(waits[count]));
-  }
-
-  void _tried(String key, DateTime now) =>
-      _tries[key] = (count: (_tries[key]?.count ?? 0) + 1, last: now);
-
-  /// Sends again each paid invoice's answer of [txs] the service has not finished, when its
-  /// wait has passed. Failures are logged and tried again at the next wait. True when anything
-  /// was sent, so the caller can read the list again.
-  Future<bool> run(
-    WalletSession session,
-    Iterable<TxEntry> txs,
-    DateTime now,
-  ) async {
-    // Kill switch sends nothing.
-    if (_running || NetGate.killSwitch) return false;
-    _running = true;
-    try {
-      final list = txs.toList();
-      final keys = {for (final t in list) t.key};
-      _tries.removeWhere((k, _) => !keys.contains(k));
-      var sent = false;
-      for (final tx in list) {
-        if (invoicePaymentWaiting(tx) && !NetGate.mailboxesOff) {
-          if (!_due(tx.key, _created(tx), now, answerResendWaits)) continue;
-          _tried(tx.key, now);
-          try {
-            await session.resendInvoiceReply(slateId: tx.slateId!);
-            sent = true;
-            logInfo('stall', 'invoice answer sent again');
-          } on WalletError catch (error) {
-            logWarn('stall', 'answer resend failed: ${error.kind.name}');
-          }
-        }
-      }
-      return sent;
-    } finally {
-      _running = false;
-    }
-  }
-}
+    invoicePaymentWaiting(tx) && !tx.issuerPosted && tx.openDelivery == null && now.difference(_created(tx)) >= stalledAfter;

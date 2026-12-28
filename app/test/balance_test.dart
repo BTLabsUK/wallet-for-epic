@@ -196,7 +196,7 @@ void main() {
   test('a send in flight: its change is not Waiting for sender; Total = spendable + confirming + locked', () {
     // 0.1 in one output; 0.01 sent with a 0.008 fee, not in a block yet: LEPIC locks the 0.1
     // and counts the 0.082 change as awaiting finalization, outside Total.
-    TxEntry tx(TxKind kind, num credited, {String? transport, BigInt? height}) => TxEntry(
+    TxEntry tx(TxKind kind, num credited, {String? transport, BigInt? height, TxRecovery? recovery}) => TxEntry(
       key: 's:${kind.name}$credited',
       kind: kind,
       status: height == null ? TxStatus.awaitingConfirmation : TxStatus.confirmed,
@@ -214,6 +214,7 @@ void main() {
       cancellable: false,
       repostable: false,
       recoverable: false,
+      recovery: recovery,
     );
     final summary = _summary(locked: 0.1, waiting: 0.082);
     final txs = [tx(TxKind.sent, 0.082)];
@@ -233,6 +234,8 @@ void main() {
           .map((t) => (t.kind, t.value)),
       [(BalanceKind.waitingSender, epic(2)), (BalanceKind.locked, epic(0.1)), (BalanceKind.total, epic(0.1))],
     );
+    // The core counts the change of a payment being recovered nowhere.
+    expect(ownChangeOffChain([tx(TxKind.sent, 0.082, recovery: TxRecovery(state: RecoveryState.posted, fee: BigInt.one))]), BigInt.zero);
     // A split's receiving side is the wallet's own too.
     expect(ownChangeOffChain([tx(TxKind.received, 3, transport: 'self')]), epic(3));
   });
@@ -331,10 +334,10 @@ void main() {
       expect(_figure(tester), '98.992');
       expect(find.text(l.homeWalletBalance), findsOneWidget);
       final chip = l.phoneChangeWaitingBlock;
-      expect(find.text(chip), findsOneWidget);
+      expect(find.text(chip), findsNWidgets(2));
       expect(find.textContaining('in sends'), findsNothing);
       await _clearToast(tester);
-      await tester.tap(find.text(chip));
+      await tester.tap(find.text(chip).first);
       await tester.pumpAndSettle();
       expect(find.byKey(balanceSheetKey), findsOneWidget);
       expect(_sheetText(tester, l.phoneBalanceAvailableNow), findsOneWidget);
@@ -406,6 +409,23 @@ void main() {
       ]);
       expect(rows.first.$2, epic(1));
       expect(comingIn(session.summaryValue), BigInt.zero);
+    });
+
+    testWidgets('an old offer is no part of what arrives next to a signed payment', (tester) async {
+      TxEntry receive(int id, num amount, Duration age) => fakeTx(
+        id: id,
+        slateId: 'r$id',
+        status: TxStatus.awaitingConfirmation,
+        createdAtUnix: _at(_now.subtract(age)),
+        amountCredited: epic(amount),
+      );
+      // LEPIC's sum holds the old offer of 5 and 1 of the 3 signed: a linked device has the rest.
+      final session = FakeWalletSession(
+        summary: _summary(spendable: 1, waiting: 6),
+        transactions: [receive(1, 5, const Duration(days: 3)), receive(2, 3, const Duration(minutes: 1))],
+      );
+      await _pump(tester, session, width: 360);
+      expect(find.text('+1.0 arriving'), findsOneWidget);
     });
 
     testWidgets('fits a 360 dp phone at text scale 2', (tester) async {
@@ -505,7 +525,7 @@ void main() {
       expect(find.text(chip), findsOneWidget);
       expect(find.textContaining('arriving'), findsNothing);
       await _clearToast(tester);
-      await tester.tap(find.text(chip));
+      await tester.tap(find.text(chip).first);
       await tester.pumpAndSettle();
       expect(find.byKey(balanceSheetKey), findsOneWidget);
       expect(_sheetValue(tester, l.phoneBalanceAvailableNow), '10.0 EPIC');
@@ -572,6 +592,20 @@ void main() {
       expect(changeFraction(sends.sublist(0, 1), 10), 0.1);
     });
 
+    test('a recovery is this wallet\'s own coins, before and after the node takes it', () {
+      TxEntry own(TxKind kind) => fakeTx(id: kind == TxKind.sent ? 8 : 9, slateId: 'recovery', kind: kind, status: TxStatus.awaitingConfirmation, amountCredited: epic(kind == TxKind.sent ? 0 : 5), transport: 'self');
+      final paid = copyTx(send(1, 4, status: TxStatus.awaitingConfirmation), note: null, recovery: const TxRecovery(state: RecoveryState.posted, needed: 10));
+      final txs = [own(TxKind.received), own(TxKind.sent), paid];
+      final sends = openChange(txs, _tip, target: 10);
+      expect(changeSum(sends), epic(5));
+      expect(openReceived(txs, _tip, target: 10, now: _now).signed, BigInt.zero);
+      // 2 more are offered by someone else.
+      for (final s in [_summary(waiting: 7), _summary(waiting: 2, confirming: 5)]) {
+        final others = comingFromOthers(s, sends);
+        expect(others.confirming + others.offered, epic(2));
+      }
+    });
+
     test('chipName cuts a long name at a word', () {
       expect(chipName('Tom'), 'Tom');
       expect(chipName('Northwind Exchange'), 'Northwind…');
@@ -607,8 +641,8 @@ void main() {
       // A finished row says "completed" (its chip, Received, already starts the sentence).
       expect(_rowLabel(tester), isNot(contains('completed,')));
       expect(find.text(l.txStatusReceived), findsNothing);
-      expect(find.text(l.homeReceivedConfirming('0', '3')), findsOneWidget);
-      expect(find.textContaining(l.payPosted), findsOneWidget);
+      // Not confirmed yet: never Received.
+      expect(find.text(l.deskTxStatusWaitingBlock), findsNWidgets(2));
       expect(find.text(l.phoneHomeArriving(epicFor(l, epic(2.5), unit: false))), findsOneWidget);
 
       // The next refresh reaches block 228: three confirmations, both say so.
@@ -638,7 +672,7 @@ void main() {
       await _pump(tester, session);
       // The row and the line above the balance count the same.
       expect(find.text(l.homeReceivedConfirming('1', '3')), findsOneWidget);
-      expect(find.textContaining(l.payConfirming(1, 3)), findsNWidgets(2));
+      expect(find.text(l.payConfirmingOf(1, 3)), findsOneWidget);
       expect(find.text(l.txStatusReceived), findsNothing);
       // The confirming row asks for faster refreshes; their window runs out before the end.
       await tester.pump(boostMaxWindow);

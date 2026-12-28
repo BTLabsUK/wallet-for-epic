@@ -32,6 +32,7 @@ import '../kit/kit_button.dart';
 import '../kit/kit_icons.dart';
 import '../kit/kit_row.dart';
 import '../kit/kit_tokens.dart';
+import '../open_payments.dart';
 import '../status_icons.dart';
 import '../theme/tokens.dart';
 import '../../trust_ids.dart';
@@ -57,21 +58,26 @@ const Key resultDomainKey = ValueKey('result-domain');
 const Key checkDomainRefusedKey = ValueKey('check-domain-refused');
 
 /// Asks before removing the pairing with [name]: Keep, or Remove in risk. Undoing it
-/// means pairing again.
-Future<bool> confirmRemovePairing(BuildContext context, String name) {
+/// means pairing again. Open payments through [pairing] are counted.
+Future<bool> confirmRemovePairing(BuildContext context, String name, {required String pairing}) async {
   final l = context.l10n;
-  return confirmPairSheet(
+  final sure = await askWithCount(
     context,
-    title: l.contactRemovePairingTitle(name),
-    body: l.contactRemovePairingBody(name),
-    action: l.contactRemove,
-    cancel: l.contactKeep,
-    risky: true,
-    actionKey: confirmRemovePairingKey,
-    sheetId: TrustIds.pairflowRemoveSheet,
-    actionId: TrustIds.pairflowRemoveConfirm,
-    cancelId: TrustIds.pairflowRemoveKeep,
+    () => readOpenPayments(context, pairings: {pairing}),
+    (open) => confirmPairSheet(
+      context,
+      title: l.contactRemovePairingTitle(name),
+      body: withOpenPayments(l.contactRemovePairingBody(name), open, (n) => l.openPaymentsWith(name, n)),
+      action: l.contactRemove,
+      cancel: l.contactKeep,
+      risky: true,
+      actionKey: confirmRemovePairingKey,
+      sheetId: TrustIds.pairflowRemoveSheet,
+      actionId: TrustIds.pairflowRemoveConfirm,
+      cancelId: TrustIds.pairflowRemoveKeep,
+    ),
   );
+  return sure ?? false;
 }
 
 /// The Remove button of [confirmRemovePairing], for tests.

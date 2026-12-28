@@ -45,7 +45,7 @@
   "@deskSetLogsLevel": {
     "description": "Settings > Help > Logs: row title."
   },
-  "deskSetLogsLevelNormal": "Normal. Detailed keeps more lines on disk for 24 hours; addresses may appear in the file, reports leave them out.",
+  "deskSetLogsLevelNormal": "Normal. Detailed keeps more lines for 24 hours.",
   "@deskSetLogsLevelNormal": {
     "description": "Settings > Help > Logs: text of the Log level row when the level is Normal."
   },
@@ -58,7 +58,7 @@
       }
     }
   },
-  "deskSetLogsLevelDetailedCore": "Detailed until {until}, then Normal. Addresses may appear in the file; reports leave them out. Wallet core lines get detailed from the next app start.",
+  "deskSetLogsLevelDetailedCore": "Detailed until {until}, then Normal. Addresses may appear in the file; reports leave them out. Restart the app for full detail.",
   "@deskSetLogsLevelDetailedCore": {
     "description": "Settings > Help > Logs: text of the Log level row when Detailed and the wallet core needs an app restart. {until} is like \"today 14:02\".",
     "placeholders": {

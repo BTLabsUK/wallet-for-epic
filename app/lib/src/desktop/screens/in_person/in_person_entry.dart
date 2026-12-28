@@ -19,6 +19,7 @@ import '../../../ui/in_person/in_person_read_busy.dart';
 import '../../../camera/camera_presence.dart';
 import '../../../ui/in_person/in_person_scan.dart' show InPersonScanned;
 import '../../data/api.dart' show DeskWalletApi;
+import '../../data/guarded_epic1.dart' show paymentRowsOf;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
 import '../scan/desk_scan.dart';
@@ -193,6 +194,12 @@ Future<bool> _openBytes(
     await showEDialog<void>(context, dismissible: false, builder: (_) => DeskCheckoutDialog(code: bytes, info: info, source: source));
     return true;
   }
+  final paid = await paymentOfRequest(info, () => paymentRowsOf(wallet));
+  if (!context.mounted) return true;
+  if (paid != null) {
+    container.read(deskNavProvider.notifier).go(DeskRoute.activity, paid.id);
+    return true;
+  }
   await showEDialog<void>(context, dismissible: false, builder: (_) => DeskInPersonReviewDialog(code: bytes, info: info));
   return true;
 }
@@ -205,11 +212,13 @@ Future<bool> _openAnswer(BuildContext context, Epic1Wallet wallet, Uint8List byt
   } on Object {
     return false;
   }
-  if (!context.mounted) return true;
-  await showEDialog<void>(
-    context,
-    dismissible: false,
-    builder: (_) => DeskInPersonCodeDialog(stage: taken.stage, watch: InPersonCodeWatch.answered(wallet: wallet, taken: taken)),
-  );
+  if (context.mounted) await openDeskInPersonCheck(context, wallet, taken);
   return true;
 }
+
+/// The check code question for the answer [taken]; only its Matches finishes the payment.
+Future<void> openDeskInPersonCheck(BuildContext context, Epic1Wallet wallet, InPersonTaken taken) => showEDialog<void>(
+  context,
+  dismissible: false,
+  builder: (_) => DeskInPersonCodeDialog(stage: taken.stage, watch: InPersonCodeWatch.answered(wallet: wallet, taken: taken)),
+);

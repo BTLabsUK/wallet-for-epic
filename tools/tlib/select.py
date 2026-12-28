@@ -15,7 +15,7 @@ staged, unstaged and untracked (not ignored). The rule holds for any change of a
      FILE_LIMIT; without any, the few that import least;
   5. tools/lepic*.rev: the tests that import package:lepic, under the same limit; app/pubspec.yaml
      and app/pubspec.lock add nothing, flutter analyze and the sentinels check them;
-  6. always the SENTINELS below;
+  6. always the SENTINELS below (a text change, TEXT_TESTS below, runs those three alone);
   7. the whole selection stops at MAX_TESTS, taking in turn from each changed file.
 
 What steps 4 and 7 drop is in Selection.left and printed by --list: the candidate's full run
@@ -44,6 +44,11 @@ SENTINELS = (
     "app/test/lepic_library_test.dart",
     "app/test/l10n_test.dart",
 )
+
+# A text change (translation files, plus docs no test reads; tools/text-paths.txt) runs only these:
+# same keys, every placeholder kept, plural forms, no English left, the percent forms.
+TEXT_TESTS = ("app/test/l10n_test.dart", "app/test/l10n_quality_test.dart", "app/test/l10n_percent_test.dart")
+TEXT_PATHS = "tools/text-paths.txt"
 
 FILE_LIMIT = 12  # tests one changed file may select
 MAX_TESTS = 40  # tests one selection may hold, sentinels included (the guard's limit as well)
@@ -85,9 +90,41 @@ def merge_base(root, base_ref):
 
 def changed_files(root, base):
     """Files that differ from `base` in the working tree, untracked ones included (check.sh's rule)."""
-    diff = git(root, "diff", "--name-only", "-z", base)
+    # --no-renames: a moved file counts at its old path too
+    diff = git(root, "diff", "--name-only", "--no-renames", "-z", base)
     untracked = git(root, "ls-files", "-z", "--others", "--exclude-standard")
     return sorted({p for p in (diff + untracked).split("\0") if p})
+
+
+def glob_re(pattern):
+    """The path lists' glob: ** crosses folders (**/ also matches none), * and ? stay inside one
+    name."""
+    out, i = "", 0
+    while i < len(pattern):
+        if pattern.startswith("**/", i):
+            out, i = out + "(?:.*/)?", i + 3
+        elif pattern.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif pattern[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        elif pattern[i] == "?":
+            out, i = out + "[^/]", i + 1
+        else:
+            out, i = out + re.escape(pattern[i]), i + 1
+    return re.compile(out + r"\Z")
+
+
+def not_text(root, changed):
+    """The changed files that tools/text-paths.txt does not match; every file without the list.
+    A pattern without / matches the file name in any folder."""
+    try:
+        with open(os.path.join(root, TEXT_PATHS), encoding="utf-8") as f:
+            lines = [x.strip() for x in f]
+    except OSError:
+        lines = []
+    globs = [(("/" in x), glob_re(x)) for x in lines if x and not x.startswith("#")]
+    return sorted(p for p in changed
+                  if not any(r.match(p if whole else os.path.basename(p)) for whole, r in globs))
 
 
 def _load_json(text):
@@ -246,6 +283,10 @@ def select(root, changed, base=None, graph=None, sentinels=True, closure=False):
     tests = graph.tests()
     test_set = set(tests)
     changed = set(changed)
+    text = (any(c.startswith(L10N_DIR) for c in changed) and not not_text(root, changed)
+            and not any(graph.reads(t, c) for c in changed if not c.startswith(L10N_DIR) for t in tests))
+    if text:
+        return _select_text(root, changed, base, graph, tests)
     direct = {t: graph.direct(t) for t in tests}
     pending = set(SENTINELS) & set(graph.sources) if sentinels else set()
     wanted, dropped, silent = {}, set(), []
@@ -299,6 +340,28 @@ def select(root, changed, base=None, graph=None, sentinels=True, closure=False):
     if sel.left:
         sel.notes.append(f"{len(sel.left)} more tests touch this change: left to the candidate's "
                          "full run")
+    return sel
+
+
+def _select_text(root, changed, base, graph, tests):
+    """A text change: the three translation tests, no sentinel. Tests that name a changed key or
+    hold a changed English text are listed in `left`."""
+    sel = Selection()
+    for t in TEXT_TESTS:
+        if t in tests:
+            sel.add(t, "text change")
+    strings = {c for c in changed if c.startswith(L10N_DIR)}
+    keys, old_texts = changed_strings(root, base, strings) if base else (set(), set())
+    key_re = _word_re(keys)
+    for t in tests:
+        source = graph.sources.get(t, "")
+        if t not in sel.tests and (key_re and key_re.search(source) or any(s in source for s in old_texts)):
+            sel.left.append(t)
+    sel.notes.append(f"text change ({TEXT_PATHS}): the translation tests only")
+    if sel.left:
+        names = ", ".join(sel.left[:10]) + (", …" if len(sel.left) > 10 else "")
+        sel.notes.append(f"{len(sel.left)} tests name a changed key or English text and are not run "
+                         f"(left to the candidate's full run, or `tools/t file` them): {names}")
     return sel
 
 

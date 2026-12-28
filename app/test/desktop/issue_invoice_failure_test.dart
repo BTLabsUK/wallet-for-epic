@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Send invoice's failure notice on the desktop: each common refusal reads as what failed and what
 // to do, never the generic line when the wallet said why. The form runs on the mock wallet with
-// requestPayment made to fail as the LEPIC wallet's would.
+// requestPayment made to fail as the LEPIC wallet's would. One that still waits for the contact's
+// mailbox is not said to be sent.
 import 'package:epic_wallet/src/desktop/data/invoices.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/invoices/issue_invoice_screen.dart';
@@ -28,6 +29,26 @@ class _Refusing extends MockDeskWallet {
   Future<IssuedRequest> requestPayment(PaymentRequestDraft draft) async => throw error;
 }
 
+/// The mock wallet, with each request at [delivery].
+class _Queued extends MockDeskWallet {
+  _Queued(this.delivery) : super(delay: Duration.zero);
+
+  final TxDelivery delivery;
+
+  @override
+  Future<IssuedRequest> requestPayment(PaymentRequestDraft draft) async => IssuedRequest(
+    slateId: 'queued-1',
+    txId: 1,
+    payerAddress: '',
+    payerName: draft.payerName,
+    amount: draft.amount,
+    issuedAt: DateTime(2026, 10, 5, 12),
+    expiresAt: DateTime(2026, 10, 6, 12),
+    state: RequestState.waiting,
+    delivery: delivery,
+  );
+}
+
 Future<void> _real(WidgetTester tester) async {
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
   for (var i = 0; i < 5; i++) {
@@ -36,11 +57,13 @@ Future<void> _real(WidgetTester tester) async {
 }
 
 /// Opens the form on a wallet failing with [error], picks the first contact, asks 0.1 and sends.
-Future<void> _sendFailing(WidgetTester tester, Object error) async {
+Future<void> _sendFailing(WidgetTester tester, Object error) => _send(tester, _Refusing(error));
+
+Future<void> _send(WidgetTester tester, MockDeskWallet wallet) async {
   tester.view.physicalSize = const Size(1280, 1400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final c = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(_Refusing(error))]);
+  final c = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(wallet)]);
   addTearDown(c.dispose);
   await tester.runAsync(() => c.read(deskProvider.notifier).refresh());
   await tester.pumpWidget(
@@ -72,9 +95,15 @@ void main() {
     expect(find.text(_l.pairRefusesInvoicesBody), findsOneWidget);
   });
 
+  testWidgets("the notice says sent only once the contact's mailbox took it", (tester) async {
+    await _send(tester, _Queued(TxDelivery.waiting));
+    expect(find.textContaining('Waiting for '), findsOneWidget);
+    expect(find.textContaining('Invoice sent'), findsNothing);
+  });
+
   testWidgets('Tor only before Tor is ready: the mode says why', (tester) async {
     await _sendFailing(tester, const NetBlocked(NetworkMode.torOnly, 'epicbox'));
-    expect(find.text(_l.deskSetAdvModeTorOnlyText), findsOneWidget);
+    expect(find.text(_l.advModeTorOnlyHint), findsOneWidget);
   });
 
   group('issueInvoiceFailure', () {

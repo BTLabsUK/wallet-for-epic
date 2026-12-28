@@ -1,0 +1,16 @@
+{
+  "deskSetDlgPwDescPlain": "从现在起用新密码解锁此钱包，这台电脑也不再记住它。",
+  "deskSetDlgRemoveDeleteHint": "从 {folder} 删除它的密钥和数据库。只有助记词能恢复它。",
+  "deskSetDlgRemoveUnlockHintSecurity": "如果还要删除它的文件，请解锁此钱包，然后使用“设置 › 钱包”中的“删除钱包”。",
+  "deskSetDlgRemoveIrreversibleBody": "只有助记词能恢复这个钱包。",
+  "deskSetDlgRemoveTypeName": "输入 {name} 以确认。",
+  "deskSetDlgPhraseWritten": "助记词已抄写下来",
+  "deskSetDlgDeleteTitle": "删除此钱包？",
+  "deskSetDlgDeleteDesc": "从这台电脑上删除此钱包。只有助记词能恢复它。",
+  "deskSetDlgDeleteWallet": "删除钱包",
+  "deskSetDlgRemoveIrreversible": "无法撤销",
+  "deskSetDlgRemoveToastList": "已从列表中移除 {name}",
+  "deskSetDlgRemoveToastDeleted": "已删除 {name}",
+  "deskSetDlgRemoveFilesKept": "文件已保留。",
+  "deskSetDlgRemoveFromListHint": "文件保留在 {folder} 中；“添加钱包”可将其加回。"
+}

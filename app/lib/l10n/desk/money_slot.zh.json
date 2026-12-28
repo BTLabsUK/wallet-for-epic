@@ -1,0 +1,10 @@
+{
+  "deskSlotSending": "正在发送付款",
+  "deskSlotPaymentOut": "付款途中",
+  "deskSlotPaymentIn": "付款到账中",
+  "deskSlotPaymentsOut": "{count, plural, other{{count} 笔付款途中}}",
+  "deskSlotPaymentsIn": "{count, plural, other{{count} 笔付款到账中}}",
+  "deskSlotPaymentsMoving": "{count, plural, other{{count} 笔付款确认中}}",
+  "deskSlotOf": "确认中 {done}/{needed}",
+  "deskSlotNotPosted": "付款未广播"
+}

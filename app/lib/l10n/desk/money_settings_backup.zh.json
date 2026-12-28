@@ -1,0 +1,23 @@
+{
+  "deskSetBackupExportHint": "付款记录、联系人、账单和设置，保存在只有持此助记词的钱包才能打开的文件里。",
+  "deskSetBackupImportHint": "从钱包数据文件找回付款记录、联系人、账单和设置。不会删除任何内容。",
+  "deskSetBackupCsvHint": "用于电子表格的普通表格。不加密，不能导入。",
+  "deskSetBackupInFileSub": "谁付了什么、手续费、备注和标签；账单；设置",
+  "deskSetBackupNotInValue": "助记词、密钥、密码",
+  "deskSetBackupOpensWithValue": "此钱包，或用它的助记词恢复的钱包",
+  "deskSetBackupExportDesc": "包含此钱包的付款记录、联系人、账单和设置的文件。",
+  "deskSetBackupBringsBackValue": "付款详情和备注、列表中丢失的较早付款、联系人、账单和设置",
+  "deskSetBackupNeedsValue": "此钱包（同一助记词）导出的文件。请先用助记词恢复钱包。",
+  "deskSetBackupImportDesc": "找回此钱包的付款记录、联系人、账单和设置；已有记录保留。",
+  "deskSetBackupNotEncrypted": "未加密。",
+  "deskSetBackupNotEncryptedBody": "任何拿到文件的人都能看到金额、日期、地址和备注。",
+  "deskSetBackupReminderNever": "{count, plural, other{{count} 笔付款不在已导出的钱包数据中。}}",
+  "deskSetBackupReminderChanged": "{count, plural, other{自上次导出钱包数据以来，有 {count} 笔付款是新的或有改动。}}",
+  "deskSetBackupReminderBody": "钱包数据文件保存付款详情；助记词找回余额。",
+  "deskSetBackupLastExportSince": "上次导出：{when} · 此后{count, plural, other{新增 {count} 笔付款}}。",
+  "deskSetBackupInFileCounts": "{payments, plural, other{{payments} 笔付款}}，{contacts, plural, other{{contacts} 个联系人}}",
+  "deskSetBackupInFile": "文件内容",
+  "deskSetBackupNotIn": "不包含",
+  "deskSetBackupOpensWith": "可打开的钱包",
+  "deskSetBackupFileNote": "文件包含截至目前的全部内容。"
+}

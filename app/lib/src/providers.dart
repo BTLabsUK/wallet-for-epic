@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app_log.dart';
 import 'wallet/held_coins.dart' show heldSpendable;
 import 'wallet/upkeep.dart' as upkeep show releaseSenderCancelled;
-import 'wallet/upkeep.dart' show resendUndelivered, retryStalled;
 import 'dev_networks.dart';
 import 'server_list_file.dart' show useServerValues;
 import 'settings_file/settings_providers.dart';
@@ -31,7 +30,6 @@ import 'relay_block.dart';
 import 'settings.dart' show appSettingsProvider, clockProvider, networkModeProvider;
 import 'cancel_final.dart';
 import 'sender_cancel.dart';
-import 'stall_retry.dart';
 import 'watch_mode.dart' show BlockWatch;
 import 'vault.dart';
 import 'wallet_backend.dart' as backend;
@@ -387,7 +385,7 @@ class SyncProgressNotifier extends Notifier<int?> {
 ///
 /// The first load reads the wallet's own files, so the balance shows at once, then refreshes
 /// against the node in the background ([HomeData.syncing]). So does the load after a payment
-/// came in ([HomeNotifier.paymentArrived]). Other later loads refresh in place, keeping the
+/// came in or changed here ([HomeNotifier.paymentChanged]). Other later loads refresh in place, keeping the
 /// figures on screen.
 final homeProvider = AsyncNotifierProvider.autoDispose<HomeNotifier, HomeData>(
   HomeNotifier.new,
@@ -398,13 +396,6 @@ final homeProvider = AsyncNotifierProvider.autoDispose<HomeNotifier, HomeData>(
 final blockWatchProvider = Provider<BlockWatch>((ref) {
   ref.watch(sessionProvider);
   return BlockWatch();
-});
-
-/// The automatic resends of paid invoices' answers for the open wallet ([StallRetry]), kept
-/// across reloads.
-final stallRetryProvider = Provider<StallRetry>((ref) {
-  ref.watch(sessionProvider);
-  return StallRetry();
 });
 
 /// The automatic release of incoming payments their senders cancelled ([SenderCancelRelease])
@@ -428,9 +419,9 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
   /// after a reload replaced a build; [_current] tells whether one is still the newest.
   int _build = 0;
 
-  /// A payment came in that no list on show has yet: the next load reads the wallet's own files
+  /// A payment came in or changed here that no list on show has yet: the next load reads the wallet's own files
   /// first. Stays set until one of them is shown.
-  bool _arrived = false;
+  bool _changed = false;
 
   bool _current(int gen) => gen == _build && ref.mounted;
 
@@ -445,7 +436,7 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     await _followKillSwitch(session, offline);
     final shown = state.value;
     final reload = shown != null && identical(shown.session, session);
-    if (!offline && reload && !_arrived) return _refreshed(session, gen);
+    if (!offline && reload && !_changed) return _refreshed(session, gen);
     final summary = await _withHeld(
       session,
       await session.summary(
@@ -458,10 +449,8 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
       // A newer build replaced this one before it was shown: that one refreshes.
       return HomeData(summary: summary, transactions: transactions, session: session);
     }
-    _arrived = false;
+    _changed = false;
     Future<void>.delayed(Duration.zero, () => _syncInBackground(session, gen));
-    // Epicbox resends wait for Node only to end.
-    if (!reload && mode != NetworkMode.nodeOnly) unawaited(_retryUndelivered(session, transactions));
     return HomeData(
       summary: summary,
       transactions: transactions,
@@ -540,34 +529,12 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     ref.read(blockWatchProvider).saw(transactions, summary.lastConfirmedHeight, now: ref.read(clockProvider)());
     // Heights and dates for history rows come afterwards, so they never hold up the balance.
     Future<void>.delayed(Duration.zero, () => _enrich(session));
-    unawaited(_retryStalled(session, transactions));
     unawaited(_releaseSenderCancelled(session, transactions));
     return HomeData(
       summary: summary,
       transactions: transactions,
       session: session,
     );
-  }
-
-  /// Once per opened wallet: sends an undelivered Epicbox payment again (a kill before the
-  /// first attempt, or a relay that refused), so it does not wait for the user to notice.
-  Future<void> _retryUndelivered(
-    WalletSession session,
-    List<TxEntry> transactions,
-  ) async {
-    final retried = await resendUndelivered(session, transactions, tag: 'home');
-    if (retried && ref.mounted) unawaited(reload());
-  }
-
-  /// Sends again a paid invoice's answer when the shared policy says it is due
-  /// (stall_retry.dart), then reads the list again.
-  Future<void> _retryStalled(
-    WalletSession session,
-    List<TxEntry> transactions,
-  ) async {
-    if (!ref.mounted) return;
-    final sent = await retryStalled(ref.read(stallRetryProvider), session, transactions, ref.read(clockProvider)(), tag: 'home');
-    if (sent && ref.mounted) unawaited(reload());
   }
 
   /// Releases the incoming payments their senders cancelled (sender_cancel.dart), then reads
@@ -667,10 +634,11 @@ class HomeNotifier extends AsyncNotifier<HomeData> {
     await future;
   }
 
-  /// A payment was signed: shows it with the balance from the wallet's own files at once, then
-  /// refreshes against the node. A slow node never holds it up.
-  void paymentArrived() {
-    _arrived = true;
+  /// A payment was signed, cancelled or its coins are being recovered: shows it with the balance
+  /// from the wallet's own files at once, then refreshes against the node. A slow node never holds
+  /// it up.
+  void paymentChanged() {
+    _changed = true;
     ref.invalidateSelf();
   }
 
@@ -839,12 +807,25 @@ class ScanNotifier extends Notifier<ScanState> {
   /// just before or just after the switch returns.
   bool _switched = false;
 
+  /// The latest scan is a [recheckByItself] that runs, or that a lock ended.
+  bool _byItself = false;
+
+  /// Auto-lock waits for the running scan.
+  bool get holdsLock => state.running && !_byItself;
+
   @override
   ScanState build() {
-    ref.watch(sessionProvider);
+    final session = ref.watch(sessionProvider);
     _stopping = false;
     _wake();
+    if (session != null && _byItself) scheduleMicrotask(recheckByItself);
     return const ScanState();
+  }
+
+  /// A recheck nobody asked for: auto-lock does not wait for it, and one that a lock ended runs
+  /// again after the unlock. The core goes on from the last page it stored.
+  void recheckByItself() {
+    if (!NetGate.killSwitch) unawaited(run(byItself: true));
   }
 
   /// Stops the running scan at its next page; [run] then answers false with
@@ -900,8 +881,10 @@ class ScanNotifier extends Notifier<ScanState> {
 
   /// Scans from [startHeight] until the core closes the stream. Returns true on success.
   /// [deleteUnconfirmed] also cancels unconfirmed payments; the core then refuses a start height.
-  Future<bool> run({BigInt? startHeight, bool deleteUnconfirmed = false}) async {
+  Future<bool> run({BigInt? startHeight, bool deleteUnconfirmed = false, bool byItself = false}) async {
     final session = ref.read(sessionProvider);
+    // One asked for while a recheck by itself runs: that one is now asked for, and the lock waits.
+    if (state.running && !byItself) _byItself = false;
     if (session == null || state.running) return false;
     // Recheck balance asks the node: Kill switch refuses it before it starts.
     if (NetGate.killSwitch) {
@@ -909,6 +892,7 @@ class ScanNotifier extends Notifier<ScanState> {
       return false;
     }
     _stopping = false;
+    _byItself = byItself;
     state = const ScanState(running: true);
     // No start height: the core starts at block 0 while the restore is unfinished, otherwise
     // shortly before the last scanned block.
@@ -984,6 +968,7 @@ class ScanNotifier extends Notifier<ScanState> {
       if (finished || _stopping || !_away) break;
     }
     if (!ref.mounted) return false;
+    if (identical(ref.read(sessionProvider), session)) _byItself = false;
     // Balances as the scan left them: the restore's Home and Outputs read zero before it.
     ref.invalidate(homeProvider);
     if (_stopping) {
@@ -1386,7 +1371,7 @@ class ListenerNotifier extends Notifier<ListenerState> {
         }
         // An error about a payment may have changed it too (an expired send is cancelled).
         if (event.kind == ListenerEventKind.received && ref.exists(homeProvider)) {
-          ref.read(homeProvider.notifier).paymentArrived();
+          ref.read(homeProvider.notifier).paymentChanged();
         } else if (event.kind != ListenerEventKind.error || event.slateId != null) {
           ref.invalidate(homeProvider);
         }
@@ -1714,7 +1699,8 @@ final paidInvoiceProvider = FutureProvider.autoDispose
             (e) =>
                 e.slateId == slateId &&
                 (e.kind == InvoiceEventKind.posted ||
-                    e.kind == InvoiceEventKind.withdrawn),
+                    e.kind == InvoiceEventKind.withdrawn ||
+                    e.kind == InvoiceEventKind.deliveryChanged),
           )
           .listen((_) => ref.invalidateSelf(), onError: _streamFailed('invoice events'));
       ref.onDispose(events.cancel);
@@ -1725,7 +1711,8 @@ final paidInvoiceProvider = FutureProvider.autoDispose
 // that finalizes their payments. Empty or idle while the wallet is locked or has no
 // invoices. Nothing here spends: an issuer only receives.
 
-/// Invoices this wallet issued, newest first. Reloads on every issuer event.
+/// Invoices this wallet issued, newest first. Reloads on every issuer event and when home shows
+/// a new list, as once a payment is posted.
 final issuedInvoicesProvider =
     AsyncNotifierProvider.autoDispose<
       IssuedInvoicesNotifier,
@@ -1742,6 +1729,7 @@ class IssuedInvoicesNotifier extends AsyncNotifier<List<IssuedInvoice>> {
       onError: _streamFailed('issuer events'),
     );
     ref.onDispose(events.cancel);
+    ref.listen(homeProvider.select((h) => h.value?.transactions), (_, _) => ref.invalidateSelf());
     return session.issuedInvoices();
   }
 
@@ -1777,6 +1765,8 @@ final issuedInvoiceProvider = FutureProvider.autoDispose
           .where((e) => e.slateId == slateId)
           .listen((_) => ref.invalidateSelf(), onError: _streamFailed('issuer events'));
       ref.onDispose(events.cancel);
+      // Its delivery and its payment's post change without an issuer event.
+      ref.listen(homeProvider.select((h) => h.value?.transactions), (_, _) => ref.invalidateSelf());
       return session.issuedInvoice(slateId: slateId);
     });
 

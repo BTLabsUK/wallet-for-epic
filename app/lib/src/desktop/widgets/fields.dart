@@ -602,7 +602,8 @@ class ESwitch extends StatelessWidget {
               FocusRing(focused: focused, radius: 12.u, child: track),
               if (label != null) ...[
                 SizedBox(width: Sp.x3),
-                Text(label!, style: context.ts.body),
+                // The switch's own label says it already.
+                ExcludeSemantics(child: Text(label!, style: context.ts.body)),
               ],
             ],
           ),

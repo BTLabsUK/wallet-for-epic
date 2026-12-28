@@ -20,7 +20,7 @@ import '../devices/link_flow.dart' show showDeskLinkDevice;
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/net_mode_view.dart';
 import '../../data/tor_view.dart';
-import '../../../models.dart' show PairingRecord, PairingState, SealMode, epicboxKey, slateMessageMaxBytes;
+import '../../../models.dart' show PairingRecord, PairingState, SealMode, epicboxKey, repeatedPayment, slateMessageMaxBytes;
 import '../../../pairing_file_seal.dart' show fileSealTarget, sealQuiet;
 import '../../../trust/policy.dart' show MailboxDefault;
 import '../../data/trust_state.dart' show deskMailboxDefaultFor;
@@ -35,11 +35,14 @@ import '../../../network_gate.dart' show NetBlock, NetBlockByMode, NetGate;
 import '../../../send_amount_gate.dart';
 import '../../../smart_outputs.dart';
 import '../../../utf8_limit.dart';
+import '../../../wallet/approval.dart';
 import '../../app/desk_failover.dart' show deskNodeHealthProvider;
+import '../../app/desk_fee_retry.dart';
+import '../../app/payment_outcome.dart' show deskPaymentOutcomeProvider;
 import '../../app/shell.dart' show outputsShown;
 import '../../app/tour.dart';
 import '../../desk_l10n.dart';
-import '../../data/pairing_state.dart' show deskContactPairingProvider, deskPairingByIdProvider, deskPairingNameProvider, deskPairsProvider;
+import '../../data/pairing_state.dart' show deskContactPairingProvider, deskPairingByIdProvider, deskPairingNameProvider, deskPairingsProvider, deskPairsProvider;
 import '../../widgets/kit.dart';
 import '../scan/desk_scan.dart';
 import '../scan/desk_scan_text.dart';
@@ -148,7 +151,7 @@ class _Draft {
     required this.message,
     required this.sendAll,
     this.summary,
-    this.options,
+    this.plan,
     this.strategy = SelectionStrategy.smallest,
     this.defaultStrategy = SelectionStrategy.smallest,
     this.extraFee = 0,
@@ -187,8 +190,9 @@ class _Draft {
   /// What the send spends, locks and leaves; null without an estimate.
   final SendSummary? summary;
 
-  /// The strategy and change outputs the estimate was made with; the send uses the same.
-  final SendOptions? options;
+  /// The estimate, with the strategy and change outputs it was made with; the send uses the same.
+  final SmartSendPlan? plan;
+  SendOptions? get options => plan?.options;
   final SelectionStrategy strategy;
   final SelectionStrategy defaultStrategy;
 
@@ -249,6 +253,13 @@ class _KeptSend {
 /// Holds [_KeptSend] while the page is closed. Written from dispose, so it tells no one.
 class _SendKeeper {
   _KeptSend? kept;
+
+  /// The form of a payment that still runs as its page closes: kept again only when that payment
+  /// failed with nothing left of it, else Send would offer a payment already made once more.
+  _KeptSend? paying;
+
+  /// The approvals of the form, also when it is closed and opened again.
+  final approvals = Approvals();
 }
 
 /// A new keeper for every wallet opened: a lock or a switch drops the draft with the rest of
@@ -299,7 +310,7 @@ class _ClassicSend extends ConsumerStatefulWidget {
   ConsumerState<_ClassicSend> createState() => _SendScreenState();
 }
 
-class _SendScreenState extends ConsumerState<_ClassicSend> {
+class _SendScreenState extends ConsumerState<_ClassicSend> with FeeRetry<_ClassicSend>, DeskFeeRetry<_ClassicSend> {
   final _to = AddressFieldController();
   final _amount = TextEditingController();
   final _message = TextEditingController();
@@ -334,7 +345,13 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   bool _all = false;
   bool _allBusy = false;
   String? _allError;
+
+  /// The amount text a Send all was pressed on, while it runs or waits for the node.
+  String? _allFor;
   bool _reviewing = false;
+
+  /// A review is on its way, on screen or paying: no second one opens.
+  bool _reviewOpen = false;
   bool _starting = false;
   // The suggestions under To were dismissed by a pick; typing again brings them back.
   bool _suggestOff = false;
@@ -354,8 +371,14 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   // The failed payment's message, worded when shown.
   String Function(AppLocalizations l)? _failure;
 
+  /// [_failure] when it is the review's estimate that failed, which a good estimate clears.
+  String Function(AppLocalizations l)? _feeFailure;
+
   /// The failed payment may exist (waiting in Activity): no Review again.
   bool _failureInActivity = false;
+
+  /// From the review's Send until the payment ended.
+  bool _paying = false;
 
   /// A file send wrote no file: the notice offers another folder, kept in [_folder].
   bool _failureChooseFolder = false;
@@ -569,11 +592,12 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     }
   }
 
-  /// What the page keeps when it closes: a form with something in it, never a finished one.
+  /// What the page keeps when it closes: a form with something in it, never a finished one, nor
+  /// one whose payment may wait in Activity.
   _KeptSend? get _toKeep {
     // An epic1 link is paid on its own form: it is not part of this form's draft.
     final to = looksLikeEpic1Link(_to.text) ? '' : _to.text;
-    if (_result != null || (to.isEmpty && _amount.text.isEmpty && _message.text.isEmpty && _pairingTo == null)) return null;
+    if (_result != null || (_failure != null && _failureInActivity) || (to.isEmpty && _amount.text.isEmpty && _message.text.isEmpty && _pairingTo == null)) return null;
     return _KeptSend(
       wallet: _wallet,
       to: to,
@@ -589,7 +613,8 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
 
   @override
   void dispose() {
-    _keeper.kept = _toKeep;
+    _keeper.kept = _paying ? null : _toKeep;
+    if (_paying) _keeper.paying = _toKeep;
     _reachTimer?.cancel();
     _toFocus.removeListener(_onToFocus);
     _toFocus.dispose();
@@ -767,9 +792,30 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     unawaited(_loadFee());
   }
 
+  @override
+  bool get canRetryFee => !_reviewing && !_feeBusy && !_allBusy && _result == null;
+
+  /// An error stays until a good estimate clears it.
+  @override
+  void clearFeeError() {}
+
+  /// Nothing waits for the node any more, a Send all included.
+  void _dropRetry() {
+    feeSettled();
+    _allFor = null;
+  }
+
+  void _clearFeeFailure() {
+    if (identical(_failure, _feeFailure)) _failure = null;
+    _feeFailure = null;
+  }
+
   Future<void> _loadFee() async {
+    // While a Send all waits for the node, it is what is asked again, not this estimate.
+    if (_allFor != _amount.text) _allFor = null;
     final n = _amountNano;
     if (n <= 0) {
+      if (_allFor == null) feeSettled();
       setState(() {
         _fee = null;
         _plan = null;
@@ -782,16 +828,20 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     setState(() {
       _feeFor = n;
       _feeBusy = true;
+      // The fee shown is the amount before's.
+      _fee = null;
     });
     SmartSendPlan? plan;
     try {
       plan = await _planFor(n);
-    } on Object {
+    } on Object catch (e) {
       // More than can be sent, or the wallet is busy: the amount check says which.
-      plan = null;
+      if (mounted && _feeFor == n && _allFor == null) feeFailed(e, _loadFee);
     }
     if (!mounted || _feeFor != n) return;
+    if (plan != null && _allFor == null) feeSettled();
     setState(() {
+      if (plan != null) _clearFeeFailure();
       _plan = plan;
       _fee = plan?.estimate.fee;
       _feeBusy = false;
@@ -1009,6 +1059,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         _all = false;
         _amountEdited = true;
         _allError = null;
+        _dropRetry();
       }
       if (to) {
         _lastTo = _to.text;
@@ -1029,6 +1080,9 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     if (_allBusy) return;
     final spendable = ref.read(deskProvider).balance?.spendable;
     if (spendable == null) return;
+    final text = _allFor = _amount.text;
+    // Another amount, or the review, came first: it stays.
+    bool stale() => !mounted || _allFor != text || _amount.text != text;
     setState(() {
       _allBusy = true;
       _allError = null;
@@ -1036,7 +1090,8 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     try {
       final max = spendable > 0 ? await ref.read(deskApiProvider).estimateMax() : null;
       final (n, fee) = (max?.amount ?? 0, max?.fee ?? 0);
-      if (!mounted) return;
+      if (stale()) return;
+      _dropRetry();
       if (n <= 0) {
         setState(() => _allError = context.l10n.deskSendNothingSpendable);
         return;
@@ -1044,6 +1099,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       setState(() {
         _all = true;
         _amountEdited = true;
+        _clearFeeFailure();
         _fee = fee;
         _feeFor = n;
         _feeBusy = false;
@@ -1056,8 +1112,11 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         // The field takes the exact amount in its canonical form, never the display cut.
         _amount.text = localDecimal(context.l10n, shared.formatEpic(BigInt.from(n)));
       });
-    } catch (_) {
-      if (mounted) setState(() => _allError = context.l10n.deskSendAllFailed);
+    } catch (e) {
+      if (stale()) return;
+      setState(() => _allError = context.l10n.deskSendAllFailed);
+      feeFailed(e, () async => _allFor == _amount.text ? _sendAll() : _loadFee());
+      if (!feeWaits) _allFor = null;
     } finally {
       if (mounted) setState(() => _allBusy = false);
     }
@@ -1534,7 +1593,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
 
   Future<void> _review() async {
     final st = ref.read(deskProvider);
-    if (!_canSend(st) || _reviewing) return;
+    if (!_canSend(st) || _reviewing || _reviewOpen) return;
     // Enter in Amount takes this way too: nothing while the amount is too much or its estimate
     // is on its way.
     if (_gate(st).holds) return;
@@ -1559,6 +1618,20 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
   }
 
   Future<void> _openReview({bool startBusy = false}) async {
+    // Nor again from the old form once its file is made.
+    if (_reviewOpen || _result != null) return;
+    _reviewOpen = true;
+    try {
+      await _reviewAndSend(startBusy: startBusy);
+    } finally {
+      _reviewOpen = false;
+    }
+  }
+
+  Future<void> _reviewAndSend({required bool startBusy}) async {
+    // The amount in the field is what is reviewed: a Send all that waits for the node is over.
+    _dropRetry();
+    _allError = null;
     // The summary's estimate may still be on its way: the review always shows the real fee.
     if (_fee == null || _plan?.estimate.amount != _amountNano) {
       final SmartSendPlan plan;
@@ -1566,8 +1639,10 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         plan = await _planFor(_amountNano);
       } on Object catch (e) {
         if (mounted) {
+          _feeFor = -1;
+          feeFailed(e, _loadFee);
           setState(() {
-            _failure = (l) => deskErrorText(e, l);
+            _failure = _feeFailure = (l) => deskErrorText(e, l);
             _failureInActivity = false;
             _failureChooseFolder = false;
           });
@@ -1578,7 +1653,9 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
       setState(() {
         _plan = plan;
         _fee = plan.estimate.fee;
+        _clearFeeFailure();
       });
+      feeSettled();
     }
     final st = ref.read(deskProvider);
     // Asked again before the review opens: the estimate for exactly this amount, and amount
@@ -1593,6 +1670,8 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     final contacts = st.contacts;
     final n = _amountNano;
     final code = _method == TxMethod.file ? null : _codeNow;
+    // Who is paid, by whatever method.
+    final what = '$n ${_to.text.trim()} ${_pairingTo ?? ''} ${_file ? _fileFor ?? '' : ''}';
     _Draft draftOf(SmartSendPlan? plan) {
       final balance = ref.read(deskProvider).balance;
       final viaPairing = _viaPairing;
@@ -1611,7 +1690,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
         message: _message.text.trim(),
         sendAll: _all,
         summary: plan == null || balance == null ? null : SendSummary.of(balance: balance.total, spendable: balance.spendable, estimate: plan.estimate),
-        options: plan?.options,
+        plan: plan,
         strategy: _strategy,
         defaultStrategy: _prefs.strategy,
         extraFee: plan == null ? 0 : plan.estimate.fee - plan.base.fee,
@@ -1633,18 +1712,41 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     // unless Ask for password on payments is off: Review stays the confirm step.
     final api = ref.read(deskApiProvider);
     final asks = ref.read(deskAsksPayPasswordProvider);
-    final res = await showEDialog<SendResult>(
+    // The page and its review may be closed by the app while the payment runs (a wallet that closed
+    // by itself): how it ended is said all the same.
+    final keeper = _keeper;
+    final outcome = ref.read(deskPaymentOutcomeProvider.notifier).begin();
+    Future<SendResult>? running;
+    // Looked up before this payment is made: it never names itself.
+    final open = repeatedPayment(
+      (ref.read(deskProvider).txs ?? const <Tx>[]).where(
+        (tx) =>
+            !tx.incoming &&
+            tx.move == null &&
+            (tx.state == TxState.waitingRecipient || tx.state == TxState.posted) &&
+            tx.amount == draft.amount,
+      ),
+      (tx) => (tx.counterparty, tx.pairingId),
+      [for (final c in ref.read(deskProvider).contacts ?? const <Contact>[]) (c.id, c.addresses)],
+      ref.read(deskPairingsProvider).value,
+      to: draft.to,
+      pairingId: draft.pairingId,
+    );
+    final closed = await showEDialog<SendResult>(
       context,
       dismissible: false,
       builder: (_) => _ReviewDialog(
         draft: draft,
+        repeatRemoved: open?.removed ?? false,
+        onOpenRepeat: open == null ? null : () => ref.read(deskNavProvider.notifier).go(DeskRoute.activity, open.tx.id),
         startBusy: startBusy,
         checkPassword: asks ? api.checkPassword : null,
         // The core chooses the inputs again when it sends: an output that finished confirming
         // (or was locked) since this estimate changes them and the fee. The review
-        // estimates once more first and shows what the send will pay.
-        recheck: (shown) async {
-          final plan = await _planFor(n);
+        // estimates once more first and shows what the send will pay. LEPIC refuses a fee above
+        // the one shown and names the [needed] one.
+        recheck: (shown, [needed]) async {
+          final plan = needed == null ? await _planFor(n) : shown.plan!.atFee(needed.toInt());
           if (plan.estimate.fee == shown.fee && plan.options == shown.options) return null;
           if (mounted) {
             setState(() {
@@ -1654,8 +1756,16 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
           }
           return draftOf(plan);
         },
-        onConfirm: (draft) => notifier.send(
-          SendRequest(
+        onConfirm: (draft) {
+          // An old error is not this payment's.
+          if (mounted) setState(() => _failure = null);
+          _paying = true;
+          // The page went while the password was checked: what it kept is this payment.
+          if (!mounted) {
+            keeper.paying = keeper.kept;
+            keeper.kept = null;
+          }
+          return running = notifier.send(SendRequest(
             method: draft.method,
             amount: draft.amount,
             to: draft.to,
@@ -1663,17 +1773,38 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
             sendAll: draft.sendAll,
             allowPlainHttp: plain,
             // As estimated: the strategy, the change outputs; a send-all spends every output.
-            options: draft.options ?? (draft.sendAll ? const SendOptions(strategy: SelectionStrategy.all) : null),
+            options: SendOptions.approved(
+              draft.options ?? (draft.sendAll ? const SendOptions(strategy: SelectionStrategy.all) : null),
+              keeper.approvals.give(what, maxFee: BigInt.from(draft.fee)),
+            ),
             pairingId: draft.pairingId,
             sealFor: draft.sealFor,
             folder: draft.method == TxMethod.file ? _folder : null,
-          ),
-        ),
+          ));
+        },
       ),
     );
-    if (!mounted || res == null) return;
+    SendResult? res;
+    try {
+      res = closed ?? await running;
+    } on Object catch (e) {
+      // The payment may have left before the error: never offer to send it again blind.
+      logWarn('desk', 'send ended with ${e.runtimeType}, its review closed');
+      res = SendFailed.l10n((l) => l.deskSendNotConfirmed, inActivity: true);
+    }
+    _paying = false;
+    if (res == null) return;
+    // Paid, or in Activity: the next payment is another one.
+    if (res is! SendFailed || res.inActivity) keeper.approvals.ended();
+    if (!outcome.pageTells(mounted)) {
+      if (res is SendFailed && !res.inActivity) keeper.kept ??= keeper.paying;
+      keeper.paying = null;
+      outcome.ended(res);
+      if (!mounted) return;
+    }
+    final result = res;
     setState(() {
-      switch (res) {
+      switch (result) {
         case final SendFailed failed:
           _failure = failed.text;
           _failureInActivity = failed.inActivity;
@@ -1681,27 +1812,17 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
           // Through the pairing of an address in To: the notice offers the public address.
           _failedViaPairing = draft.pairingId != null && _pairingTo == null;
           _result = null;
+          // It may wait in Activity: Review does not offer it again.
+          if (failed.inActivity) _emptyForm();
         default:
           _failure = null;
           // A payment that went out shows in the modal over the emptied form; a written file
           // keeps its page.
-          _result = res is SendDone ? null : res;
-          if (res is SendDone) {
-            _to.clear();
-            _amount.clear();
-            _message.clear();
-            _fee = null;
-            _submitted = false;
-            _toTouched = false;
-            _code = null;
-            _pairingTo = null;
-            _contactId = null;
-            _viaMailboxChoice = null;
-            _failedViaPairing = false;
-          }
+          _result = result is SendDone ? null : result;
+          if (result is SendDone) _emptyForm();
       }
     });
-    if (res is SendDone) unawaited(_showSent(res.tx, name: draft.contactName, to: draft.to, route: draft.route));
+    if (result is SendDone && outcome.pageTells(mounted)) unawaited(_showSent(result.tx, name: draft.contactName, to: draft.to, route: draft.route));
   }
 
   /// The Payment sent modal for [tx], which went to [name] or to the address [to], by the
@@ -1748,23 +1869,28 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     _focusTo();
   }
 
-  void _reset() => setState(() {
-    _result = null;
-    _failure = null;
-    _code = null;
-    _pairingTo = null;
-    _contactId = null;
-    _viaMailboxChoice = null;
-    _failedViaPairing = false;
-    _file = false;
-    _fileFor = null;
-    _filePlain = false;
+  /// Nothing of the last payment is left in the form.
+  void _emptyForm() {
     _to.clear();
     _amount.clear();
     _message.clear();
     _fee = null;
     _submitted = false;
     _toTouched = false;
+    _code = null;
+    _pairingTo = null;
+    _contactId = null;
+    _viaMailboxChoice = null;
+    _failedViaPairing = false;
+  }
+
+  void _reset() => setState(() {
+    _result = null;
+    _failure = null;
+    _file = false;
+    _fileFor = null;
+    _filePlain = false;
+    _emptyForm();
   });
 
   @override
@@ -1774,6 +1900,7 @@ class _SendScreenState extends ConsumerState<_ClassicSend> {
     final res = _result;
     // The Outputs defaults and the balance feed the estimate: a change estimates again.
     ref.watch(deskOutputPrefsProvider);
+    listenFeeRetry();
     ref.listen(deskOutputPrefsProvider, (_, _) => _replan());
     // Balance has no value equality and every refresh makes a new one: only a changed
     // figure estimates again, or the summary would drop back to "—" on each refresh.
@@ -3276,15 +3403,21 @@ class _Suggestions extends StatelessWidget {
 }
 
 class _ReviewDialog extends StatefulWidget {
-  const _ReviewDialog({required this.draft, required this.onConfirm, this.startBusy = false, this.checkPassword, this.recheck});
+  const _ReviewDialog({required this.draft, required this.onConfirm, this.onOpenRepeat, this.repeatRemoved = false, this.startBusy = false, this.checkPassword, this.recheck});
 
   final _Draft draft;
   final Future<SendResult> Function(_Draft draft) onConfirm;
+
+  /// Shows the open payment of this amount to this recipient; null without one.
+  final VoidCallback? onOpenRepeat;
+
+  /// That payment went through a pairing removed since.
+  final bool repeatRemoved;
   final bool startBusy;
 
   /// Estimates the send again right before it goes: the new review when the fee or the
   /// options moved, null when the shown one still holds.
-  final Future<_Draft?> Function(_Draft shown)? recheck;
+  final Future<_Draft?> Function(_Draft shown, [BigInt? needed])? recheck;
 
   /// Set when this send asks the wallet's password first; true when it is right.
   final Future<bool> Function(String password)? checkPassword;
@@ -3301,6 +3434,9 @@ class _ReviewDialogState extends State<_ReviewDialog> {
 
   /// The fee shown before the last check, when that check moved it.
   int? _feeWas;
+
+  /// LEPIC named the fee shown: no estimate knows better.
+  bool _feeNamed = false;
 
   bool get _asks => widget.checkPassword != null && !widget.startBusy;
 
@@ -3319,29 +3455,31 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   Future<void> _go() async {
     if (!_ready) return;
     final sending = ProviderScope.containerOf(context, listen: false).read(deskSendingProvider.notifier);
-    await sending.during(_send);
+    await sending.during(_send, failed: (done) => !done);
   }
 
-  Future<void> _send() async {
+  /// Whether the payment went as asked. A changed fee, a wrong password and a check that failed
+  /// are not: this dialog or the page says what to do.
+  Future<bool> _send() async {
     setState(() => _busy = true);
     final recheck = widget.recheck;
-    if (recheck != null) {
+    if (recheck != null && !_feeNamed) {
       final _Draft? fresh;
       try {
         fresh = await recheck(_draft);
       } on Object catch (e) {
         // Nothing left: the send cannot be built as reviewed any more.
         _close(SendFailed.l10n((l) => deskErrorText(e, l)));
-        return;
+        return false;
       }
-      if (!mounted) return;
+      if (!mounted) return false;
       if (fresh != null) {
         setState(() {
           _feeWas = _draft.fee;
           _draft = fresh!;
           _busy = false;
         });
-        return;
+        return false;
       }
     }
     if (_asks) {
@@ -3352,14 +3490,14 @@ class _ReviewDialogState extends State<_ReviewDialog> {
         logWarn('desk', 'send password check ended with ${e.runtimeType}');
         ok = false;
       }
-      if (!mounted) return;
+      if (!mounted) return false;
       if (!ok) {
         setState(() {
           _busy = false;
           _wrong = context.l10n.deskSendWrongPassword;
         });
         _password.selection = TextSelection(baseOffset: 0, extentOffset: _password.text.length);
-        return;
+        return false;
       }
       _password.clear();
     }
@@ -3371,7 +3509,21 @@ class _ReviewDialogState extends State<_ReviewDialog> {
       logWarn('desk', 'send ended with ${e.runtimeType}');
       r = SendFailed.l10n((l) => l.deskSendNotConfirmed, inActivity: true);
     }
+    if (r is SendFailed && recheck != null && _draft.plan != null && mounted) {
+      if (r.walletError?.neededFee case final needed?) {
+        final fresh = await recheck(_draft, needed);
+        if (!mounted) return false;
+        setState(() {
+          _feeWas = _draft.fee;
+          _feeNamed = true;
+          _draft = fresh ?? _draft;
+          _busy = false;
+        });
+        return false;
+      }
+    }
     _close(r);
+    return r is! SendFailed;
   }
 
   /// Closes this dialog with [r], also when another one opened over it meanwhile (Close asked
@@ -3420,6 +3572,24 @@ class _ReviewDialogState extends State<_ReviewDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (widget.onOpenRepeat case final open? when !_busy) ...[
+            ENotice(
+              key: const ValueKey('send-review-repeat'),
+              tone: ETone.warn,
+              title: widget.repeatRemoved ? l.sendRepeatOpenRemoved : l.sendRepeatOpen,
+              actions: [
+                EButton(
+                  label: l.deskSendViewTx,
+                  size: EBtnSize.inline,
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    open();
+                  },
+                ),
+              ],
+            ),
+            SizedBox(height: Sp.x3),
+          ],
           // The message the code or the address expects is empty: a warning, the user may send.
           // First in the dialog: the body scrolls under the password field.
           if (d.to == null ? null : noteWarning(l, d.to!, d.message, codeAsks: code?.noteRequired ?? false) case final warning? when !_busy) ...[

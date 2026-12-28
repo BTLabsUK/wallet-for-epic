@@ -13,8 +13,10 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 
 import '../l10n/app_localizations.dart';
-import 'models.dart' show NodePostAnswer, RecoveryState, TxDelivery, TxNodePost, TxRecovery;
+import 'history/domain_check_book.dart' show CheckoutMark;
+import 'models.dart' show NodePostAnswer, RecoveryState, TxDelivery, TxNodePost, TxRecovery, nodeDropped, nodeSilent, nodeUnchecked;
 import 'network.dart' show chainShownName;
+import 'network_gate.dart' show NetGate;
 import 'wallet_service.dart' show Chain;
 
 export '../l10n/app_localizations.dart';
@@ -189,21 +191,26 @@ String messageHint(AppLocalizations l, {required bool incoming, required bool by
       (true, false) => l.txDetailsMessageHintToSender,
     };
 
+/// The status word of a payment whose coins are being recovered; one no node confirmed asks for
+/// the press its page asks for ([recoveryLine]).
+String recoveringWord(AppLocalizations l, TxRecovery? r) => r?.state == RecoveryState.uncertain ? l.txStatusRecoverAgain : l.txStatusRecovering;
+
 /// The line on a payment whose coins are being recovered; null when no recovery runs or it is done
-/// (the payment then shows as cancelled).
-String? recoveryLine(AppLocalizations l, TxRecovery? r) => switch (r?.state) {
-  RecoveryState.uncertain || RecoveryState.posted => l.txDetailsRecoveryWaiting,
+/// (the payment then shows as cancelled), nor for a failed one once the payment is [onNetwork].
+String? recoveryLine(AppLocalizations l, TxRecovery? r, {bool onNetwork = false}) => switch (r?.state) {
+  RecoveryState.uncertain => l.txDetailsRecoveryUncertain,
+  RecoveryState.posting || RecoveryState.posted => l.txDetailsRecoveryWaiting,
   RecoveryState.confirming => l.txDetailsRecoveryConfirming(r!.confirmations, r.needed),
-  RecoveryState.failed => l.txDetailsRecoveryFailed,
-  RecoveryState.done || null => null,
+  RecoveryState.failed when !onNetwork => l.txDetailsRecoveryFailed,
+  RecoveryState.failed || RecoveryState.done || null => null,
 };
 
 /// The value of a payment's Node's answer row: the class of the node's latest answer in words,
 /// and the number of posts. The node's own text shows only under Technical details.
-String nodeAnswer(AppLocalizations l, TxNodePost p) => l.txDetailsNodeAnswer(nodeAnswerWord(l, p.answer), p.attempts);
+String nodeAnswer(AppLocalizations l, TxNodePost p) => l.txDetailsNodeAnswer(nodeAnswerWord(l, p), p.attempts);
 
 /// The class of the node's answer to a post, in words; phone and desktop.
-String nodeAnswerWord(AppLocalizations l, NodePostAnswer a) => switch (a) {
+String nodeAnswerWord(AppLocalizations l, TxNodePost p) => switch (p.answer) {
   NodePostAnswer.accepted => l.txNodeAccepted,
   NodePostAnswer.alreadyOnChain => l.txNodeOnChain,
   NodePostAnswer.spentInputs => l.txNodeSpentInputs,
@@ -211,12 +218,65 @@ String nodeAnswerWord(AppLocalizations l, NodePostAnswer a) => switch (a) {
   NodePostAnswer.chainUnread => l.txNodeChainUnread,
   NodePostAnswer.refused => l.txNodeRefused,
   NodePostAnswer.unreachable => l.txNodeUnreachable,
+  NodePostAnswer.dropped => l.txNodeMissing,
 };
+
+/// The heading of a finished payment the wallet has not seen on the network, by what the node did
+/// with its latest post ([post]); phone and desktop. [other] is the page's own.
+String notPostedTitle(AppLocalizations l, TxNodePost? post, {String? other}) =>
+    nodeUnchecked(post) ? l.workChecking : nodeSilent(post) ? l.txStatusNodeSilent : other ?? l.txStatusNotPosted;
+
+/// The line under [notPostedTitle]. Only a node that refused the payment did not take it
+/// ([refused], the page's own words): one that gave no answer may have, and one never asked
+/// said nothing. Whether this wallet [pays] says if it is told not to pay again yet.
+String notPostedText(AppLocalizations l, TxNodePost? post, {required bool pays, String? refused}) => nodeDropped(post)
+    ? l.txDetailsNodeMissing
+    : nodeSilent(post)
+    ? switch ((pays, NetGate.killSwitch)) {
+        (true, false) => l.txDetailsNodeSilent,
+        (true, true) => l.txDetailsNodeSilentOffline,
+        (false, false) => l.txDetailsNodeSilentIncoming,
+        (false, true) => l.txDetailsNodeSilentOfflineIncoming,
+      }
+    : post == null
+    ? l.phoneProgNotPosted
+    : refused ?? l.txDetailsNodeMissing;
+
+/// The status of a payment still posting: [own], the page's word, unless the node was not asked yet.
+String postingWord(AppLocalizations l, TxNodePost? post, String own) => nodeUnchecked(post) ? l.workChecking : own;
+
+/// The line under [postingWord].
+String postingText(AppLocalizations l, TxNodePost? post, String own, {required bool pays}) =>
+    nodeUnchecked(post) ? notPostedText(l, post, pays: pays) : own;
+
+/// Heading and line of a payment just finished and not seen on the network: still being posted,
+/// or [notPosted] by the node's answer [post].
+({String title, String text}) finishedWords(AppLocalizations l, {required bool notPosted, required bool pays, TxNodePost? post}) => notPosted
+    ? (title: notPostedTitle(l, post, other: l.deskSlotNotPosted), text: notPostedText(l, post, pays: pays))
+    : (title: postingWord(l, post, l.deskFinPosting), text: postingText(l, post, l.deskFinPostingText, pays: pays));
 
 /// The value of a payment's Delivery row.
 String deliveryWord(AppLocalizations l, TxDelivery d) => switch (d) {
+  TxDelivery.sending => l.sendSending,
   TxDelivery.waiting => l.txDeliveryWaiting,
   TxDelivery.sent => l.txStatusSent,
-  TxDelivery.uncertain => l.txDeliveryUncertain,
+  TxDelivery.uncertain => l.deskTxSendUnconfirmed,
   TxDelivery.failed => l.txStatusNotDelivered,
 };
+
+/// Whether nothing shows that the message arrived: the state reads as a warning.
+bool deliveryFailed(TxDelivery? d) => d == TxDelivery.failed || d == TxDelivery.uncertain;
+
+/// How a payment approved from a shop's checkout request stands. The shop's server posts it; posted
+/// is this wallet's own finding in the node's pool ([CheckoutMark.posted]).
+String checkoutWaitText(AppLocalizations l, CheckoutMark mark, TxDelivery? open) {
+  final domain = mark.domain;
+  if (mark.posted) return domain == null ? l.deskCoPostedUnknown : l.deskCoPosted(domain);
+  if (open == TxDelivery.failed && domain != null) return l.deskInvPayerNotDeliveredTitle(domain);
+  if (open != null && open != TxDelivery.sending) return deliveryWord(l, open);
+  return domain == null ? l.deskCoApprovedUnknown : l.deskCoApproved(domain);
+}
+
+/// What a sent invoice says while the mailbox of [payer] is not known to have it.
+String invoiceNotDelivered(AppLocalizations l, TxDelivery d, String payer) =>
+    d == TxDelivery.waiting ? l.deskInvIssuerNotSentText(payer) : deliveryWord(l, d);

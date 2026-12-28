@@ -1,7 +1,6 @@
 {
   "deskSetPrivTor": "Tor",
   "deskSetPrivUseStatus": "Использовать {site}",
-  "deskSetPrivUseStatusHint": "Показывает, какие узлы и серверы Epicbox в сети, по публичному списку на status.btlabs.uk.",
   "deskSetPrivTorAll": "Tor для всех соединений",
   "deskSetPrivServerStatus": "Состояние серверов",
   "deskSetPrivMode": "Режим соединения"

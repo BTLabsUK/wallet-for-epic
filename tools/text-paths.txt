@@ -1,0 +1,9 @@
+# Text paths. A change counts as text only when every changed file matches this list and none
+# matches tools/money-paths.txt. Same glob rules as there.
+docs/**
+*.md
+app/lib/l10n/*.arb
+app/lib/l10n/*.json
+app/lib/l10n/*/*.json
+app/lib/l10n/app_localizations.dart
+app/lib/l10n/app_localizations_??.dart

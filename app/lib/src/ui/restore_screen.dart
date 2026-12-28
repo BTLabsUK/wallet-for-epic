@@ -36,6 +36,7 @@ import 'kit/kit_tokens.dart';
 import 'first_run_screen.dart' show FirstRunScreen;
 import 'launch_screen.dart';
 import 'pin.dart';
+import '../scan/scan_router.dart' show phraseCodeText;
 import 'scan_screen.dart' show offersQrScan, qrScannerProvider;
 import 'scan_start.dart';
 import 'server_list_sheet.dart' show chooseEpicboxServer;
@@ -478,7 +479,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     final l = context.l10n;
     final text = await ref.read(qrScannerProvider).scan(context, hint: l.scanQrPhraseHint);
     if (text == null || !mounted) return;
-    final words = normalizePhrase(text.replaceAll(',', ' '));
+    final words = normalizePhrase(phraseCodeText(text).replaceAll(',', ' '));
     setState(() {
       if (RegExp(r'^[a-z]+( [a-z]+)*$').hasMatch(words)) {
         _phrase.text = words;
@@ -495,7 +496,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     final text = data?.text;
     if (text == null || text.trim().isEmpty || !mounted) return;
     setState(() {
-      _phrase.text = normalizePhrase(text.replaceAll(',', ' '));
+      _phrase.text = normalizePhrase(phraseCodeText(text).replaceAll(',', ' '));
       _error = null;
     });
   }
@@ -791,7 +792,7 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(Kit.gutter + 4, 8, Kit.gutter + 4, 0),
-                      child: Text(l.phoneRestoreScanNote, style: KitType.rowSub.copyWith(color: t.faint)),
+                      child: Text(l.restoreUnfinishedRunning, style: KitType.rowSub.copyWith(color: t.faint)),
                     ),
                     if (_error != null)
                       Padding(padding: const EdgeInsets.fromLTRB(Kit.gutter + 4, 8, Kit.gutter + 4, 0), child: ErrorText(_error!)),

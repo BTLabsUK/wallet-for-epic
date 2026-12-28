@@ -97,7 +97,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text(_l.commonContinue));
     await _wait(tester);
-    expect(find.text('Close the older Epic Wallet before importing. Whether it is still running cannot be checked on Windows.'), findsOneWidget);
+    expect(find.text('Close the older Epic Wallet before importing.'), findsOneWidget);
     expect(find.text('Each wallet asks for its old password once.'), findsNothing, reason: 'stays on Check');
     await tester.tap(find.text('Continue'));
     await _wait(tester);

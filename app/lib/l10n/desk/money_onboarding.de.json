@@ -1,0 +1,14 @@
+{
+  "deskOnbWelcomeTagline": "Schlüssel und Coins bleiben auf diesem Computer, durch ein Passwort geschützt.",
+  "deskOnbCreateLead": "Das Passwort entsperrt diese Wallet auf diesem Computer; nur die Wiederherstellungsphrase stellt die Coins wieder her.",
+  "deskOnbCreatePhraseLead": "Schreiben Sie diese Wörter der Reihe nach auf Papier. Nur mit ihnen lässt sich diese Wallet wiederherstellen.",
+  "deskOnbCreateWarn": "Diese Wörter öffnen die Wallet. Halten Sie sie geheim.",
+  "deskOnbImportRelayKeepHint": "Gleiche Adresse; der Server kommt in die Epicbox-Liste.",
+  "deskOnbImportRelayAppHint": "Die Wallet bekommt eine neue Adresse.",
+  "deskOnbImportStopBody": "Bisher importierte Wallets werden entfernt. Alte Ordner bleiben unverändert.",
+  "deskOnbCreateQrWarn": "Dieser Code öffnet die Wallet. Halten Sie ihn geheim.",
+  "deskOnbCreateQrWarnText": "Scannen Sie ihn nur in eine andere Wallet, der Sie vertrauen.",
+  "deskOnbCreateWritten": "Alle {count, plural, one{{count} Wort} other{{count} Wörter}} aufgeschrieben",
+  "deskOnbUnlockWhoWindows": "Jeder, der diesen Computer mit Ihrem Benutzerkonto nutzt, kann diese Wallet öffnen.",
+  "deskOnbUnlockWho": "Jeder, der diesen Computer mit Ihrem Benutzerkonto nutzt, kann diese Wallet öffnen."
+}

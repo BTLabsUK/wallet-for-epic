@@ -28,7 +28,6 @@
   "phoneRecvLinkQrLabel": "Adres tego portfela z kwotą jako kod QR",
   "phoneRecvAskFor": "Poproś o {amount}",
   "phoneRecvCodeLead": "Pokaż ten kod lub go udostępnij. Kto go otworzy, zostanie poproszony o {amount}.",
-  "phoneRecvWaitingPaid": "Czeka na zapłatę",
   "phoneRecvViewPayment": "Zobacz płatność",
   "phoneRecvArrivalFrom": "nadawca: {name}",
   "phoneRecvOtherCodeLine": "Pokaż jego kod QR"

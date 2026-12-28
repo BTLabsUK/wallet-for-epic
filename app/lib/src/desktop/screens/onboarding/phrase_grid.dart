@@ -10,6 +10,7 @@ import '../../data/phrase_check.dart' show bip39List;
 import '../../widgets/kit.dart';
 import '../scan/desk_scan.dart';
 import '../scan/desk_scan_text.dart';
+import '../../../scan/scan_router.dart' show phraseCodeText;
 
 /// Phrase lengths a wallet accepts.
 const phraseLengths = [12, 15, 18, 21, 24];
@@ -81,8 +82,10 @@ class PhraseEntry extends ChangeNotifier {
   }
 
   /// The checksum verdict: for a pasted count, once its fields are filled and in the list; while
-  /// typing, whenever the typed words make a phrase of a valid length. Null before that.
+  /// typing, whenever the typed words make a phrase of a valid length. Null before that, and
+  /// while a paste of a wrong word count stands (25 words never pass on their first 24).
   bool? get checksumOk {
+    if (pasteError != null) return null;
     final c = count;
     if (c != null) {
       return span == c && contiguous && _listed(c) ? _check(words.take(c).toList()) : null;
@@ -139,8 +142,9 @@ class PhraseEntry extends ChangeNotifier {
 
   /// Words of a pasted text: line breaks, commas and numbering like "1.", "2)ability" or
   /// "3 - able" are dropped, and a full stop after a word; a piece with no letter is no word.
+  /// A Stack Wallet JSON code gives its words ([phraseCodeText]).
   static List<String> split(String text) => [
-    for (final piece in text.toLowerCase().split(_separators))
+    for (final piece in phraseCodeText(text).toLowerCase().split(_separators))
       if (_word(piece) case final w when _letter.hasMatch(w)) w,
   ];
 

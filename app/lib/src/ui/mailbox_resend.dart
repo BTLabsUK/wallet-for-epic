@@ -8,9 +8,11 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../cancel_final.dart' show neededFeeOf;
 import '../l10n.dart';
 import '../trust/contact_trust.dart';
 import 'badge.dart' show BadgeTone;
+import 'common.dart' show epicExact;
 import 'pairing/pairing_parts.dart' show PairEdgeNotice;
 
 /// Keys for tests.
@@ -40,9 +42,19 @@ Future<bool> confirmCancelAndSendByEpicbox(BuildContext context, String name) as
   return sure ?? false;
 }
 
+/// What Cancel and send says when the old payment was cancelled and the new one did not go out, on
+/// both platforms: one text, the outcome first. [why] is the reason in words. A fee above the old
+/// payment's ([error]) has nothing left to confirm again: the fee now is named.
+String mailboxResendFailedText(AppLocalizations l, Object? error, String why, {required bool stored}) {
+  if (stored) return '${l.mailboxResendStored} $why';
+  final fee = error == null ? null : neededFeeOf(error);
+  return fee == null ? '${l.mailboxResendNotSent} $why' : l.mailboxResendFeeNow(epicExact(l, fee));
+}
+
 /// The notice on the details of an unanswered mailbox send: its stage as the title, the
 /// 7-day line, and the actions the stage calls for. [onResend] null when the contact has no
-/// Epicbox address: the facts and nothing else. [onKeepWaiting] closes the details.
+/// Epicbox address, or no fee is known for the old payment: the facts and nothing else.
+/// [onKeepWaiting] closes the details.
 class MailboxResendCard extends StatelessWidget {
   const MailboxResendCard({
     super.key,

@@ -1,0 +1,3 @@
+{
+  "deskInvActOverviewAttention": "{count, plural, =1{1 Zahlung erfordert eine Aktion: erneut senden oder stornieren} other{{count} Zahlungen erfordern eine Aktion: erneut senden oder stornieren}}"
+}

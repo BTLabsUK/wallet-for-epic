@@ -1,0 +1,295 @@
+{
+  "deskInvPayerWaitingHead": "Waiting for you",
+  "@deskInvPayerWaitingHead": {
+    "description": "Section heading on the Invoices page › To pay: invoices from paired contacts that wait for the user's answer."
+  },
+  "deskInvPayerReview": "Review",
+  "@deskInvPayerReview": {
+    "description": "Button on an invoice row: open the invoice to pay or decline it."
+  },
+  "deskInvPayerView": "View",
+  "@deskInvPayerView": {
+    "description": "Link on an answered invoice: open its payment in Activity."
+  },
+  "deskInvPayerNoMessage": "No message",
+  "@deskInvPayerNoMessage": {
+    "description": "Shown in place of the service's message when the invoice has none."
+  },
+  "deskInvPayerNotDeliveredTitle": "Payment to {service} was not delivered",
+  "@deskInvPayerNotDeliveredTitle": {
+    "description": "Notice on To pay: an approved invoice payment did not reach the relay. service is the user's label for the service.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerNotDeliveredText": "The coins stay locked. Retry sends the payment again.",
+  "@deskInvPayerNotDeliveredText": {
+    "description": "Notice text for a payment that was not delivered."
+  },
+  "deskInvPayerWithdrawnTitle": "{service} withdrew an invoice you paid",
+  "@deskInvPayerWithdrawnTitle": {
+    "description": "Notice on To pay: the service withdrew the invoice after the user paid. service is the user's label.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerWithdrawnText": "Recover coins in Activity returns the coins, for a network fee.",
+  "@deskInvPayerWithdrawnText": {
+    "description": "Notice text: a paid invoice was withdrawn. Recover coins is txDetailsRecoverCoins."
+  },
+  "deskInvPayerPastTtlTitle": "Payment to {service} is not in a block yet",
+  "@deskInvPayerPastTtlTitle": {
+    "description": "Notice on To pay: the invoice's time passed and the payment is neither in the pool nor on the chain. service is the user's label.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerPastTtlText": "Past its time limit. Recover coins in Activity returns the coins, for a network fee.",
+  "@deskInvPayerPastTtlText": {
+    "description": "Notice text for a paid invoice past its time and not on chain. Recover coins is txDetailsRecoverCoins."
+  },
+  "deskInvPayerSafetyTitle": "Pay only bills you expect",
+  "@deskInvPayerSafetyTitle": {
+    "description": "Warning panel title on Review invoice: a fake invoice must not be paid."
+  },
+  "deskInvPayerSafetyText": "Approving an invoice sends coins out.",
+  "@deskInvPayerSafetyText": {
+    "description": "Warning panel text on Review invoice."
+  },
+  "deskInvPayerSameBillTitle": "You paid {service} the same amount {ago} ago",
+  "@deskInvPayerSameBillTitle": {
+    "description": "Warning on Review invoice: a paid invoice from the same service for the same amount is recent. ago is a duration like '3 h 10 min' or '25 min'.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      },
+      "ago": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerSameBillText": "Check that this is a new bill before you pay it.",
+  "@deskInvPayerSameBillText": {
+    "description": "Text under the same-bill warning."
+  },
+  "deskInvPayerAgoHours": "{hours} h {minutes} min",
+  "@deskInvPayerAgoHours": {
+    "description": "A past duration in hours and minutes, used inside another sentence, e.g. '3 h 10 min'.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvPayerAgoMinutes": "{minutes} min",
+  "@deskInvPayerAgoMinutes": {
+    "description": "A past duration in minutes, used inside another sentence, e.g. '25 min'.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "deskInvPayerFee": "Fee",
+  "@deskInvPayerFee": {
+    "description": "Label: the network fee the user pays on top of the invoice."
+  },
+  "deskInvPayerTotal": "Total",
+  "@deskInvPayerTotal": {
+    "description": "Label: invoice amount plus fee."
+  },
+  "deskInvPayerBalanceAfter": "Balance after",
+  "@deskInvPayerBalanceAfter": {
+    "description": "Label: spendable balance left after paying."
+  },
+  "deskInvPayerMessageCaption": "Written by {name}. This wallet does not check it.",
+  "@deskInvPayerMessageCaption": {
+    "description": "Caption under the contact's message on Review invoice: the text is untrusted. {name} is the contact.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Northwind"
+      }
+    }
+  },
+  "deskInvPayerPaysTo": "Pays to",
+  "@deskInvPayerPaysTo": {
+    "description": "Label: the address the payment goes to (stored in the trusted list)."
+  },
+  "deskInvPayerLockHeight": "Lock height",
+  "@deskInvPayerLockHeight": {
+    "description": "Label: the block before which the payment cannot be included. Always None for a valid invoice."
+  },
+  "deskInvPayerLockNone": "None",
+  "@deskInvPayerLockNone": {
+    "description": "Value of Lock height: the payment is not locked to a later block."
+  },
+  "deskInvPayerReceived": "Received",
+  "@deskInvPayerReceived": {
+    "description": "Label (Advanced): when the invoice arrived."
+  },
+  "deskInvPayerShort": "Not enough spendable EPIC",
+  "@deskInvPayerShort": {
+    "description": "Reason Approve is disabled: the spendable balance is below amount plus fee."
+  },
+  "deskInvPayerShortText": "Needed: {total} EPIC; available: {spendable} EPIC.",
+  "@deskInvPayerShortText": {
+    "description": "Text under the not-enough-funds reason. total and spendable are formatted amounts. {confirmations} is the wallet's minimum confirmations (Settings > Advanced).",
+    "placeholders": {
+      "total": {
+        "type": "String"
+      },
+      "spendable": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerNodeDownTitle": "The node is not answering",
+  "@deskInvPayerNodeDownTitle": {
+    "description": "Reason Approve is disabled: the wallet's node cannot be reached."
+  },
+  "deskInvPayerNodeDownText": "The node is not answering. Approve works again once it answers.",
+  "@deskInvPayerNodeDownText": {
+    "description": "Text under the node-down reason. The wallet never switches node by itself."
+  },
+  "deskInvPayerDeclinedText": "You declined this invoice.",
+  "@deskInvPayerDeclinedText": {
+    "description": "Read-only Review invoice: the user declined it."
+  },
+  "deskInvPayerApproveTitle": "Pay {amount} EPIC + {fee} fee to {service}?",
+  "@deskInvPayerApproveTitle": {
+    "description": "Title of the approve dialog. amount and fee are formatted numbers; service is the user's label.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "fee": {
+        "type": "String"
+      },
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerApproveText": "{total} EPIC leaves this wallet. Enter the wallet password to approve.",
+  "@deskInvPayerApproveText": {
+    "description": "Text of the approve dialog. total is the formatted amount plus fee.",
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerApproveTextNoPassword": "{total} EPIC leaves this wallet.",
+  "@deskInvPayerApproveTextNoPassword": {
+    "description": "Text of the approve dialog when Ask for password on payments is off for this wallet. total is the formatted amount plus fee.",
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerWrongPassword": "Wrong password. Nothing was paid.",
+  "@deskInvPayerWrongPassword": {
+    "description": "Field error in the approve dialog."
+  },
+  "deskInvPayerEnterPassword": "Enter the wallet password.",
+  "@deskInvPayerEnterPassword": {
+    "description": "Field error in the approve dialog when the password is empty."
+  },
+  "deskInvPayerPay": "Pay",
+  "@deskInvPayerPay": {
+    "description": "Main button of the approve dialog."
+  },
+  "deskInvPayerCancel": "Cancel",
+  "@deskInvPayerCancel": {
+    "description": "Button: close a dialog without doing anything."
+  },
+  "deskInvPayerNodeDownPay": "The node is not answering. Nothing was paid.",
+  "@deskInvPayerNodeDownPay": {
+    "description": "Error in the approve dialog: the pay call failed because the node is down."
+  },
+  "deskInvPayerAlreadyAnswered": "This invoice was already answered. Nothing more was paid.",
+  "@deskInvPayerAlreadyAnswered": {
+    "description": "Error in the approve dialog: the invoice was paid or declined elsewhere (double pay prevented)."
+  },
+  "deskInvPayerCannotPay": "This invoice cannot be paid. Nothing was paid.",
+  "@deskInvPayerCannotPay": {
+    "description": "Error in the approve dialog for any other refusal (amount mismatch, invalid)."
+  },
+  "deskInvPayerNotDeliveredToast": "Signed, not delivered",
+  "@deskInvPayerNotDeliveredToast": {
+    "description": "Toast after Approve when the relay did not take the payment."
+  },
+  "deskInvPayerNotDeliveredToastText": "Not delivered. Retry it under Invoices › Pay.",
+  "@deskInvPayerNotDeliveredToastText": {
+    "description": "Toast text after Approve when the relay did not take the payment."
+  },
+  "deskInvPayerRetryFailed": "Still not delivered",
+  "@deskInvPayerRetryFailed": {
+    "description": "Toast when Retry failed."
+  },
+  "deskInvPayerRetryFailedText": "The Epicbox server is not answering. Try again later.",
+  "@deskInvPayerRetryFailedText": {
+    "description": "Toast text when Retry failed."
+  },
+  "deskInvPayerOnItsWay": "Already on its way: it cannot be cancelled.",
+  "@deskInvPayerOnItsWay": {
+    "description": "Error: the payment is in the pool or on chain."
+  },
+  "deskInvPayerCannotCheck": "Cannot check the network now; try again when the node is reachable.",
+  "@deskInvPayerCannotCheck": {
+    "description": "Error: cancelling needs the node, which is not answering."
+  },
+  "deskInvPayerCancelled": "Payment cancelled",
+  "@deskInvPayerCancelled": {
+    "description": "Toast after a payment was cancelled."
+  },
+  "deskInvPayerDeclined": "Invoice declined.",
+  "@deskInvPayerDeclined": {
+    "description": "Toast after the user declined an invoice; it leaves To pay at once."
+  },
+  "deskInvPayerLocked": "This invoice cannot be paid yet: it is locked until a later block. Nothing was paid.",
+  "@deskInvPayerLocked": {
+    "description": "Review: the invoice's kernel is locked above the chain's tip (LEPIC refuses it and stores nothing)."
+  },
+  "deskInvPayerRelayDownPay": "The Epicbox server is not answering. Nothing was paid.",
+  "@deskInvPayerRelayDownPay": {
+    "description": "Approve dialog: the Epicbox server could not be reached before anything was signed or stored."
+  },
+  "deskInvPayerStalledTitle": "Payment to {service} is stalled",
+  "@deskInvPayerStalledTitle": {
+    "description": "Notice on To pay: a paid invoice whose payment has not reached the network a while after paying. service is the user's label for the service.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvPayerStalledText": "Not on the network yet. Send again sends the same payment.",
+  "@deskInvPayerStalledText": {
+    "description": "Notice text and Invoice block text for a stalled invoice payment. Send again is a button."
+  },
+  "deskInvPayerPaidHead": "Paid",
+  "@deskInvPayerPaidHead": {
+    "description": "Section head on Invoices › To pay: a paid invoice opened from Activity, which To pay no longer lists."
+  },
+  "deskInvPayerAgoHoursOnly": "{hours} h",
+  "@deskInvPayerAgoHoursOnly": {
+    "description": "Duration in whole hours for the same-bill warning, e.g. \"5 h\".",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  }
+}

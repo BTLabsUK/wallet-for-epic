@@ -175,7 +175,7 @@ class _RemovePairingButtonState extends ConsumerState<_RemovePairingButton> {
   bool _busy = false;
 
   Future<void> _remove() async {
-    if (!await deskConfirmRemovePairing(context, widget.name) || !mounted) return;
+    if (!await deskConfirmRemovePairing(context, widget.name, pairing: widget.record.id) || !mounted) return;
     setState(() => _busy = true);
     try {
       await deskPairingCall(ref, (api) => api.removePairing(widget.record.id));

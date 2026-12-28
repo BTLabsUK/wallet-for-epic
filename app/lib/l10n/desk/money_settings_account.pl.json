@@ -1,0 +1,8 @@
+{
+  "deskSetAcctRememberedHint": "Otwiera się przy starcie bez hasła przez 30 dni od ustawienia. Wysyłki nadal wymagają hasła. {who}",
+  "deskSetAcctDeleteHint": "Usuwa jego klucze i bazę danych.",
+  "deskSetAcctPayPassword": "Pytaj o hasło przy płatnościach",
+  "deskSetAcctPayPasswordHint": "Przed każdym wysłaniem i płatnością. Tylko ten portfel.",
+  "deskSetAcctPayOffTitle": "Płacić bez hasła?",
+  "deskSetAcctPayOffBody": "Każdy przy tym komputerze, gdy portfel jest odblokowany, może wysłać EPIC. Odblokowanie nadal wymaga hasła."
+}

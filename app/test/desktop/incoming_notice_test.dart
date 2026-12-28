@@ -3,9 +3,12 @@
 // Home's slot until closed; raised on another page it also passes once as a card there. With the
 // window behind others the system's notification shows too, and a click on it opens the same
 // payment.
+import 'dart:async';
+
 import 'package:epic_wallet/src/desktop/app/desk_window.dart';
 import 'package:epic_wallet/src/desktop/app/shell.dart';
 import 'package:epic_wallet/src/desktop/app/system_notice.dart';
+import 'package:epic_wallet/src/desktop/data/invoices.dart' show InvoiceNotice, InvoiceNoticeKind;
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/contacts_transfer.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
@@ -18,6 +21,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 final _l = englishStrings;
+
+/// The core's invoice notices, given by the test.
+class _Invoices extends MockDeskWallet {
+  _Invoices() : super(delay: Duration.zero);
+
+  final said = StreamController<InvoiceNotice>.broadcast();
+
+  @override
+  Stream<InvoiceNotice> invoiceNotices() => said.stream;
+}
+
+/// A wallet whose only payment is the coins it moved to itself, as a recovery's.
+class _Own extends MockDeskWallet {
+  _Own() : super(delay: Duration.zero);
+
+  final said = StreamController<IncomingPayment>.broadcast();
+
+  @override
+  Stream<IncomingPayment> incomingPayments() => said.stream;
+
+  @override
+  Future<List<Tx>> transactions() async => [
+    Tx(id: 900, slateId: 'recovery', direction: TxDirection.received, state: TxState.posted, method: TxMethod.epicbox, amount: 5, fee: 0, created: DateTime.now(), toSelf: true),
+  ];
+}
 
 class _Notifier extends DeskSystemNotifier {
   final shown = <({String title, String body, String payload})>[];
@@ -41,11 +69,11 @@ class _Behind extends DeskWindow {
 void main() {
   setUpAll(initializeDateFormatting);
 
-  Future<(ProviderContainer, MockDeskWallet, _Notifier)> open(WidgetTester tester, {required bool inFront, Size size = const Size(1280, 900)}) async {
+  Future<(ProviderContainer, MockDeskWallet, _Notifier)> open(WidgetTester tester, {required bool inFront, Size size = const Size(1280, 900), MockDeskWallet? wallet}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final api = MockDeskWallet(delay: Duration.zero);
+    final api = wallet ?? MockDeskWallet(delay: Duration.zero);
     final notifier = _Notifier();
     final c = ProviderContainer(overrides: [
       deskApiProvider.overrideWithValue(api),
@@ -88,15 +116,64 @@ void main() {
     }
   }
 
-  Future<String> arrive(WidgetTester tester, MockDeskWallet api) async {
+  Future<String> arrive(WidgetTester tester, MockDeskWallet api, {bool confirmed = false}) async {
     await tester.runAsync(() async {
-      await api.simulateIncoming();
+      final arrived = api.simulateIncoming();
+      if (confirmed) expect(api.confirmIncoming(), isTrue);
+      await arrived;
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
     final tx = (await tester.runAsync(api.transactions))!.first;
     await tester.pump(const Duration(milliseconds: 500));
-    return _l.homeNoticeReceivedAmountFrom(formatEpicL(_l, tx.amount), tx.contactName!);
+    final amount = formatEpicL(_l, tx.amount);
+    return confirmed ? _l.homeNoticeArrivedAmountFrom(amount, tx.contactName!) : _l.homeNoticeReceivedAmountFrom(amount, tx.contactName!);
   }
+
+  testWidgets('two invoices signed and not posted: a notice each, though the words are the same', (tester) async {
+    final wallet = _Invoices();
+    addTearDown(wallet.said.close);
+    final (c, _, _) = await open(tester, inFront: true, wallet: wallet);
+    for (final id in ['req-1', 'req-2', 'req-1']) {
+      wallet.said.add(InvoiceNotice(InvoiceNoticeKind.notPosted, slateId: id));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(c.read(noticeProvider).all.where((n) => !n.passing && n.text == _l.issuerNoticeNotPosted), hasLength(2));
+    // Posted since: its own notice says so in place of the first.
+    wallet.said.add(const InvoiceNotice(InvoiceNoticeKind.paid, slateId: 'req-1', who: 'Anna', amount: 100000000));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(c.read(noticeProvider).all.where((n) => !n.passing && n.text == _l.issuerNoticeNotPosted), hasLength(1));
+    c.read(noticeProvider.notifier).clear();
+    await slide(tester);
+  });
+
+  testWidgets("a recovery's own coins: no notice, and Receive shows nothing arriving", (tester) async {
+    final wallet = _Own();
+    addTearDown(wallet.said.close);
+    final (c, _, notifier) = await open(tester, inFront: false, wallet: wallet);
+    await tester.runAsync(() async {
+      wallet.said.add(const IncomingPayment(txId: 900, slateId: 'recovery', amount: 5));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(c.read(noticeProvider).all, isEmpty);
+    expect(notifier.shown, isEmpty);
+    c.read(deskNavProvider.notifier).go(DeskRoute.receive);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('rx-arrival')), findsNothing);
+  });
+
+  // The core says only that the sender's coins went elsewhere: a recovery there, or this wallet
+  // on another device.
+  testWidgets('a receive ended by the sender: the notice claims no other device and no payment received', (tester) async {
+    final wallet = _Invoices();
+    addTearDown(wallet.said.close);
+    final (c, _, _) = await open(tester, inFront: true, wallet: wallet);
+    wallet.said.add(const InvoiceNotice(InvoiceNoticeKind.receiveSuperseded, slateId: 'pay-1'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(c.read(noticeProvider).all.map((n) => n.text), contains('A payment did not arrive here. Its sender used the coins in another transaction.'));
+    c.read(noticeProvider.notifier).clear();
+    await slide(tester);
+  });
 
   testWidgets('a payment arrives with the window in front, off Home: the card passes once, the notice waits on Home, and View opens the payment', (tester) async {
     final (c, api, notifier) = await open(tester, inFront: true);
@@ -247,7 +324,8 @@ void main() {
     final (c, api, notifier) = await open(tester, inFront: false);
     final text = await arrive(tester, api);
     expect(notifier.shown, hasLength(1));
-    expect(notifier.shown.single.title, _l.deskSysNoticeTitle);
+    // Not confirmed yet: it can still be cancelled.
+    expect(notifier.shown.single.title, _l.paymentReceiving);
     expect(notifier.shown.single.body, text);
 
     notifier.tap!(notifier.shown.single.payload);
@@ -260,6 +338,20 @@ void main() {
     await arrive(tester, api);
     expect(notifier.shown, hasLength(1));
     await settle(tester);
+    c.read(noticeProvider.notifier).clear();
+    await slide(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the system notification of a payment already confirmed says Payment received', (tester) async {
+    final (c, api, notifier) = await open(tester, inFront: false);
+    final text = await arrive(tester, api, confirmed: true);
+    expect(notifier.shown.single.title, _l.deskSysNoticeTitle);
+    expect(notifier.shown.single.body, text);
+    // The list's own load of it, confirmed, leaves this notice up.
+    await tester.runAsync(() => c.read(deskProvider.notifier).refresh());
+    await settle(tester);
+    expect(c.read(noticeProvider).staying.single.text, text);
     c.read(noticeProvider.notifier).clear();
     await slide(tester);
     expect(tester.takeException(), isNull);

@@ -123,7 +123,7 @@ void main() {
   test('the failover texts', () {
     final l = lookupAppLocalizations(const Locale('en'));
     expect(l.nodeFailoverInsteadOf('a.example'), 'Instead of a.example');
-    expect(l.advNodeFailoverHint, 'When the node in use stops answering, the wallet uses the next working node in the list for this session.');
+    expect(l.advNodeFailoverHint, 'Uses the next working node when the one in use stops answering.');
   });
 
   group('phone watcher', () {
@@ -412,6 +412,25 @@ void main() {
       });
     });
 
+    test('a payment that starts while the list is asked: the move waits until it is done', () {
+      fakeAsync((async) {
+        final answer = Completer<void>();
+        final h = _Harness(async, answersAfter: answer.future);
+        h.nodeDown();
+        h.elapse(const Duration(seconds: 1));
+        expect(h.asked(_c), 1);
+        final sending = Completer<void>();
+        unawaited(h.container.read(autoLockHoldProvider.notifier).during(() => sending.future));
+        answer.complete();
+        h.elapse(const Duration(seconds: 2));
+        expect(h.session.serverSwitches, isEmpty, reason: 'the node moved under the payment');
+        sending.complete();
+        h.elapse(const Duration(seconds: 1));
+        expect(h.session.serverSwitches.map((c) => c.nodeUrl), [_c]);
+        h.dispose();
+      });
+    });
+
     test('a node the user picks becomes the chosen one; a new session starts on the chosen node', () {
       fakeAsync((async) {
         final h = _Harness(async);
@@ -521,14 +540,18 @@ class _Tor extends PhoneTor {
 
 /// Nodes in [dead] give no answer; nodes in [hung] never answer at all.
 class _Service extends FakeWalletService {
-  _Service(this.dead, this.hung) : super(existingWallets: {_dir});
+  _Service(this.dead, this.hung, this.after) : super(existingWallets: {_dir});
 
   final Set<String> dead;
+
+  /// When set, every node answers only after it.
+  final Future<void>? after;
   final Set<String> hung;
 
   @override
   Future<NodeTip> nodeAnswer(WalletConfig config) async {
     if (hung.contains(config.nodeUrl)) return Completer<NodeTip>().future;
+    await after;
     if (dead.contains(config.nodeUrl)) throw const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'no answer');
     return NodeTip(height: BigInt.from(2500000), nodeVersion: '3.6.0');
   }
@@ -549,7 +572,7 @@ class _Directory implements dir.RelayDirectory, dir.NodeDirectory {
 /// An open mainnet wallet on [inUse] (the saved choice a), the list a, b, c, d, the monitor
 /// saying b is down and c, d healthy, and the failover watcher alive.
 class _Harness {
-  _Harness(this._async, {Set<String> deadNodes = const {_a}, Set<String> hungNodes = const {}, String inUse = _a, AdvancedPrefs? prefs, bool tor = false, bool answered = true, Duration settle = Duration.zero}) {
+  _Harness(this._async, {Set<String> deadNodes = const {_a}, Set<String> hungNodes = const {}, String inUse = _a, AdvancedPrefs? prefs, bool tor = false, bool answered = true, Duration settle = Duration.zero, Future<void>? answersAfter}) {
     // The node in use and the Node list: the settings file's.
     hostSettings = testSettings().withValues({
       'node.servers': [_a, _b, _c, _d],
@@ -558,7 +581,7 @@ class _Harness {
       store.values['app.advanced_prefs'] = prefs.encode();
       useNetworkModeFile(prefs.networkMode);
     }
-    final service = _Service(deadNodes, hungNodes);
+    final service = _Service(deadNodes, hungNodes, answersAfter);
     session = service.session;
     container = ProviderContainer(
       retry: (_, _) => null,

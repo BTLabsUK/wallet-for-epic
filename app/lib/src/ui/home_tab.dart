@@ -98,7 +98,7 @@ class HomeTab extends ConsumerWidget {
     // A card of the page's own follows the slot: the restore, the scan or an error.
     final carded = restoreUnfinished || importOffer || scan.running || scan.error != null || showError;
     final data = home.value;
-    final transactions = watchHistory(ref, data?.transactions ?? const <TxEntry>[]);
+    final transactions = activityRows(watchHistory(ref, data?.transactions ?? const <TxEntry>[]), (t) => (id: t.id, recovery: t.recovery));
     final recent = pendingFirst(transactions).take(recentActivityCount).toList();
     // A wallet before its first payment, at rest: nothing found yet and no search under way.
     final fresh =
@@ -410,10 +410,11 @@ class _Balance extends ConsumerWidget {
     var signed = BigInt.zero;
     var received = BigInt.zero;
     if (summary != null) {
-      final inBlock = changeInBlock(sends);
-      final offered = _clampZero(summary.awaitingFinalization - (change - inBlock));
-      signed = open.signed < offered ? open.signed : offered;
-      received = _clampZero(summary.awaitingConfirmation - inBlock) + signed;
+      final others = comingFromOthers(summary, sends);
+      final left = others.offered - open.offered;
+      signed = open.signed < left ? open.signed : left;
+      if (signed < BigInt.zero) signed = BigInt.zero;
+      received = others.confirming + signed;
     }
     // Home shows the balance with the payments coming in, from the moment they are signed, and
     // with the change on its way back; the line above says the first are confirming and the
@@ -468,7 +469,7 @@ class _Balance extends ConsumerWidget {
             lastKnown
                 ? l.phoneHomeBalanceLastKnown
                 : received > BigInt.zero && listed
-                ? l.homeReceivedConfirming('$count', '$target')
+                ? (count == 0 ? l.deskTxStatusWaitingBlock : l.homeReceivedConfirming('$count', '$target'))
                 : change + received > BigInt.zero
                 ? l.homeWalletBalance
                 : l.phoneKitAvailable,
@@ -814,10 +815,10 @@ class BalanceSheet extends StatelessWidget {
     final l = context.l10n;
     final t = context.tokens;
     final change = changeSum(sends);
-    final inBlock = changeInBlock(sends);
+    final others = comingFromOthers(summary, sends);
     final signed = this.signed ?? BigInt.zero;
-    final arriving = _clampZero(summary.awaitingConfirmation - inBlock) + signed;
-    final offered = _clampZero(summary.awaitingFinalization - (change - inBlock) - signed);
+    final arriving = others.confirming + signed;
+    final offered = _clampZero(others.offered - signed);
     // While change confirms, the coins its sends hold are spent: only what is held for a
     // linked device stays in.
     final held = change > BigInt.zero ? summary.held ?? BigInt.zero : summary.locked;

@@ -1,6 +1,6 @@
 {
-  "deskSetCurrencyHint": "用于显示价值和 EPIC 价格的货币。收藏的货币排在列表顶部，也显示在 EPIC 价格页上。",
-  "deskSetShowPricesHint": "在金额下方显示所选货币的价值，并在状态栏显示 EPIC 价格。价格由 BT Labs 收集并签名。钱包下载一份包含所有货币的列表。",
+  "deskSetCurrencyHint": "用于显示价值和 EPIC 价格的货币。",
+  "deskSetShowPricesHint": "以所选货币显示价值，并在状态栏显示 EPIC 价格。价格由 BT Labs 收集并签名。",
   "deskBarNoPrice": "无价格",
   "deskCurKeyMove": "移动",
   "deskCurKeyChoose": "选择",

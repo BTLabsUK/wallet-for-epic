@@ -13,8 +13,8 @@ import '../../../ui/pairing/pairing_parts.dart' show TrustBadge;
 import '../../data/invoice_state.dart';
 import '../../data/pairing_state.dart';
 import '../../widgets/kit.dart';
+import 'invoice_actions.dart';
 import 'invoice_parts.dart';
-import 'pay_dialogs.dart';
 import 'review_screen.dart' show InvoiceReview;
 
 class PayTab extends ConsumerWidget {
@@ -94,7 +94,7 @@ class PayTab extends ConsumerWidget {
               side: EPanel(
                 key: const ValueKey('inv-review-pane'),
                 scroll: true,
-                child: InvoiceReview(invoice: review, book: book, pane: true, onBack: () => nav.go(DeskRoute.invoices, InvoicesTab.pay)),
+                child: InvoiceReview(key: ValueKey(review.slateId), invoice: review, book: book, pane: true, onBack: () => nav.go(DeskRoute.invoices, InvoicesTab.pay)),
               ),
               sideWidth: MediaQuery.sizeOf(context).width >= Ctl.sideWideFrom ? Ctl.sideWide : Ctl.side,
               maxSideFraction: Ctl.sideMaxFraction,
@@ -217,9 +217,9 @@ class _NeedsNotice extends ConsumerWidget {
       actionsBelow: true,
       actions: [
         if (i.state == PayState.notDelivered)
-          InvButton(label: l.invoiceRetry, kind: EBtnKind.primary, icon: EIcons.refresh, onPressed: () => retryPayment(context, i)),
+          InvButton(label: l.invoiceRetry, kind: EBtnKind.primary, icon: EIcons.refresh, onPressed: () => retryInvoicePayment(context, ref, i)),
         if (i.state == PayState.stalled)
-          InvButton(label: l.deskTxSendAgain, kind: EBtnKind.primary, icon: EIcons.refresh, onPressed: () => retryPayment(context, i)),
+          InvButton(label: l.deskTxSendAgain, kind: EBtnKind.primary, icon: EIcons.refresh, onPressed: () => retryInvoicePayment(context, ref, i)),
         // Cancel is on the payment's page (View), one flow for every payment.
         if (i.txId != null)
           InvButton(label: l.deskInvPayerView, kind: EBtnKind.ghost, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.activity, i.txId)),

@@ -78,6 +78,8 @@ class _Wallet with NoBoosts implements lepic.EpicWallet {
       // A mailbox send is kept as a file export, with no counterparty; once its answer is in,
       // as an Epicbox one, still with none.
       transport: status == lepic.TxStatus.sent ? 'file' : 'epicbox',
+      // LEPIC stores a delivery state in the write that queues a mailbox send.
+      delivery: const lepic.DeliveryView(state: lepic.DeliveryState.sent, updatedAtMs: 1792920000000),
       amountCredited: BigInt.zero,
       amountDebited: BigInt.from(3007000),
       fee: BigInt.from(7000),

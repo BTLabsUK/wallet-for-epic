@@ -1,8 +1,5 @@
 {
   "deskKitUnknown": "Nieznany",
-  "deskKitRingCancelled": "Anulowana",
-  "deskKitRingConfirmed": "Potwierdzona",
-  "deskKitRingProgress": "{confirmations, plural, one{{confirmations} z {needed} potwierdzeń} few{{confirmations} z {needed} potwierdzeń} many{{confirmations} z {needed} potwierdzeń} other{{confirmations} z {needed} potwierdzeń}}",
   "deskKitHiddenAmount": "Ukryta kwota",
   "deskKitChooseFile": "Wybierz plik",
   "deskKitNeedAction": "{label}, {count, plural, one{{count} wymaga działania} few{{count} wymagają działania} many{{count} wymaga działania} other{{count} wymaga działania}}",
@@ -94,7 +91,7 @@
   "deskKitChipStarting": "Tor startuje",
   "deskKitChipNotConnected": "Tor niepołączony",
   "deskKitChipNotOverTor": "Bez Tora",
-  "deskKitPasswordNote": "Szacowane na tym urządzeniu na podstawie długości, popularnych słów, imion i wzorców, dla atakującego, który na szybkim sprzęcie sprawdza 100 000 haseł na sekundę. To wskazówka, nie gwarancja.",
+  "deskKitPasswordNote": "Szacowane na tym urządzeniu, przy 100 000 prób na sekundę.",
   "deskKitPasswordNoteLabel": "Jak szacowany jest czas",
   "deskKitPasswordRule": "{count, plural, one{{count} znak lub więcej} few{{count} znaki lub więcej} many{{count} znaków lub więcej} other{{count} znaku lub więcej}}",
   "deskKitInfoLabel": "Więcej informacji",

@@ -260,10 +260,10 @@ class ManualTag extends StatelessWidget {
     final at = editedAtUnix;
     final date = at == null ? null : formatDateTime(l, localTime(at));
     final tip = switch ((date, from)) {
-      (null, false) => l.txManualTipNoDate,
-      (null, true) => l.txManualTipFromNoDate,
-      (final d?, false) => l.txManualTip(d),
-      (final d?, true) => l.txManualTipFrom(d),
+      (null, false) => l.deskTxManualTipNoDate,
+      (null, true) => l.deskTxManualTipFromNoDate,
+      (final d?, false) => l.deskTxManualTip(d),
+      (final d?, true) => l.deskTxManualTipFrom(d),
     };
     return EBadge(
       compact ? null : l.txManualTag,

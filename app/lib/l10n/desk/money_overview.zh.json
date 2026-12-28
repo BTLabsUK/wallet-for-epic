@@ -1,0 +1,14 @@
+{
+  "deskOvCantReachNodeText": "余额可能不是最新的。请检查节点，或在节点设置中选择其他节点。",
+  "deskOvSpendableNow": "现在可用 {amount}",
+  "deskOvPendingFiles": "{count, plural, other{{count} 笔文件付款待完成}}",
+  "deskHomeSendTo": "向 {name} 发送 {amount}",
+  "deskHomeSendAmount": "发送 {amount}",
+  "deskHomeRequestFrom": "向 {name} 请求 {amount}",
+  "deskHomeRequestAmount": "请求 {amount}",
+  "deskHomeOver": "超过可用金额（{spendable}）",
+  "deskHomeFee": "手续费 {fee} · 付款后余额 {after}",
+  "deskOvAvailableIn": "{amount} 约 {minutes} 分钟后可用",
+  "deskOvWaitingAnswer": "{amount} 等待回复",
+  "deskOvWaitingBlock": "{amount} 等待区块"
+}

@@ -36,6 +36,10 @@ class _Wallet extends MockDeskWallet {
   _Wallet() : super(delay: Duration.zero);
 
   int sends = 0;
+  List<Tx>? txList;
+
+  @override
+  Future<List<Tx>> transactions() async => txList ?? await super.transactions();
 
   @override
   Future<SendResult> send(SendRequest request) {
@@ -372,6 +376,31 @@ void main() {
     expect(inDialog(find.text(_l.sendOriginLink)), findsOneWidget);
     expect(wallet.sends, 0);
   });
+
+  // Audit DESK-41: a send whose result was unclear, typed again, made a second payment unsaid.
+  for (final (name, amount, state, named) in [
+    ('waiting', 50000000, TxState.waitingRecipient, true),
+    ('posted', 50000000, TxState.posted, true),
+    ('of another amount', 60000000, TxState.waitingRecipient, false),
+    ('confirmed', 50000000, TxState.confirmed, false),
+  ]) {
+    testWidgets('a payment to the same address, $name: the review ${named ? 'names and opens it' : 'says nothing'}', (tester) async {
+      wallet.txList = [
+        Tx(id: 41, slateId: 'open', direction: TxDirection.sent, state: state, method: TxMethod.epicbox, amount: amount, fee: 0, created: DateTime(2026, 12), counterparty: _e),
+      ];
+      await show(tester, link: 'epic:$_e?amount=0.5');
+      await review(tester);
+      expect(inDialog(find.text(_l.sendRepeatOpen)), named ? findsOneWidget : findsNothing);
+      expect(inDialog(find.text(keepNumbersWithUnits(_l.deskSendConfirm('0.5')))), findsOneWidget, reason: 'it is never in the way of the send');
+      if (!named) return;
+      await tester.tap(inDialog(find.text(_l.deskSendViewTx)));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNothing);
+      final nav = container.read(deskNavProvider);
+      expect((nav.route, nav.arg), (DeskRoute.activity, 41));
+      expect(wallet.sends, 0);
+    });
+  }
 
   testWidgets("a link's bare address fills To without a banner; the review says where it came from", (tester) async {
     await show(tester, link: _e);

@@ -44,44 +44,6 @@
       }
     }
   },
-  "deskIpWaiting": "Waiting for the answer…",
-  "@deskIpWaiting": {
-    "description": "Status while an in-person code waits for the other phone's answer."
-  },
-  "deskIpCheckPayer": "Does the payer’s device show {code}?",
-  "@deskIpCheckPayer": {
-    "description": "Check question after the payer answered a request code; code is four digits.",
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
-  "deskIpCheckOther": "Does the other device show {code}?",
-  "@deskIpCheckOther": {
-    "description": "Check question after the other phone answered a send code; code is four digits.",
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
-  "deskIpMatches": "Matches",
-  "@deskIpMatches": {
-    "description": "Button: the other phone shows the same check code."
-  },
-  "deskIpDifferent": "Different",
-  "@deskIpDifferent": {
-    "description": "Button: the other phone shows another check code; the payment stops."
-  },
-  "deskIpSent": "Sent",
-  "@deskIpSent": {
-    "description": "Done screen of an in-person payment this wallet sent."
-  },
-  "deskIpReceived": "Received",
-  "@deskIpReceived": {
-    "description": "Done screen of an in-person request that was paid."
-  },
   "deskIpPasteAnswer": "Paste answer",
   "@deskIpPasteAnswer": {
     "description": "Button: paste the other phone's answer from the clipboard."
@@ -93,6 +55,10 @@
   "deskIpAnswerLabel": "Answer",
   "@deskIpAnswerLabel": {
     "description": "Label of the field where the other phone's answer text is pasted."
+  },
+  "deskIpNoNewCode": "No new code was made.",
+  "@deskIpNoNewCode": {
+    "description": "Notice text under deskCoCancelled: Show a new code cancelled the earlier payment, but the window was gone, so no new code followed."
   },
   "deskIpNotAnswer": "Not an answer to this code.",
   "@deskIpNotAnswer": {
@@ -106,17 +72,13 @@
   "@deskIpPayButton": {
     "description": "Button: pay the in-person request shown."
   },
-  "deskIpCheckTitle": "Check code",
-  "@deskIpCheckTitle": {
-    "description": "Title over the four-digit check code this phone shows after answering."
-  },
-  "deskIpCheckLead": "The other device must show the same code.",
-  "@deskIpCheckLead": {
-    "description": "Line under the check code: the other side compares it before it finishes."
-  },
   "deskIpAnswerLead": "The other device scans this answer or pastes its text.",
   "@deskIpAnswerLead": {
     "description": "Line over the answer shown as a QR code when it cannot go through a server."
+  },
+  "deskIpCheckAfter": "Show the check code only once the other device has the answer.",
+  "@deskIpCheckAfter": {
+    "description": "Line over the button Check code, under the answer the other device scans or pastes. Someone who sees the code earlier could copy it."
   },
   "deskIpAnswerOf": "in-person answer",
   "@deskIpAnswerOf": {
@@ -129,10 +91,6 @@
   "deskIpScanAim": "Point the camera at the other device’s code.",
   "@deskIpScanAim": {
     "description": "Line on the camera screen before anything is read."
-  },
-  "deskIpPostFailed": "The answer did not go through. Try again.",
-  "@deskIpPostFailed": {
-    "description": "The answer could not be posted to the server; the user can retry."
   },
   "deskIpOnlineLine": "Answer comes back online · {host}",
   "@deskIpOnlineLine": {
@@ -175,34 +133,6 @@
         "type": "int"
       }
     }
-  },
-  "deskIpStepPosting": "Sending the answer…",
-  "@deskIpStepPosting": {
-    "description": "Online answer step: this wallet sends its answer to the Epicbox server."
-  },
-  "deskIpStepSent": "Answer sent",
-  "@deskIpStepSent": {
-    "description": "Online answer step: the answer reached the Epicbox server."
-  },
-  "deskIpStepReceived": "Answer received",
-  "@deskIpStepReceived": {
-    "description": "Online answer step: the other phone's answer came in."
-  },
-  "deskIpStepDown": "Not reachable. Trying again.",
-  "@deskIpStepDown": {
-    "description": "Online answer step: the Epicbox server did not answer; the wallet keeps asking."
-  },
-  "deskIpStepFailed": "Did not go through",
-  "@deskIpStepFailed": {
-    "description": "Online answer step: the answer could not be sent to the Epicbox server."
-  },
-  "deskIpStepCancelled": "Cancelled",
-  "@deskIpStepCancelled": {
-    "description": "Online answer step: the user cancelled the online reply."
-  },
-  "deskIpOnlineCancel": "Cancel online answer",
-  "@deskIpOnlineCancel": {
-    "description": "Button: stop sending or waiting online; the answer then goes by scan or paste."
   },
   "deskIpOnlineCancelCode": "Then scan or paste the other device’s answer.",
   "@deskIpOnlineCancelCode": {

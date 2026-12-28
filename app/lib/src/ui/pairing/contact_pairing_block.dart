@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../amount.dart';
-import '../../cancel_final.dart' show relayCancelFirst;
+import '../../cancel_final.dart' show cancelTellingRelay;
 import '../../contacts.dart';
 import '../../payment_refusals.dart' show paymentRefusalsProvider;
 import '../../trust/policy.dart' show statedAutomated;
@@ -25,6 +25,7 @@ import '../../trust_ids.dart';
 import '../common.dart';
 import '../kit/kit_button.dart';
 import '../kit/kit_tokens.dart';
+import '../open_payments.dart';
 import '../status_icons.dart' show EpicGlyphs;
 import '../theme/tokens.dart';
 import 'pair_check.dart';
@@ -208,14 +209,12 @@ class ContactPairingBlock extends ConsumerWidget {
     final held = ref.watch(heldSendsProvider(p.id));
     final session = ref.read(sessionProvider);
     Future<void> cancelSend(TxEntry tx) => run(() async {
-      final id = tx.id;
-      if (session == null || id == null) return;
-      await relayCancelFirst(session, tx);
-      await session.cancelTransaction(txId: id);
+      if (session == null || tx.id == null) return;
+      await cancelTellingRelay(session, tx);
       ref.invalidate(homeProvider);
     });
     Future<void> remove() async {
-      if (await confirmRemovePairing(context, name)) await run(() => pairingCall(ref, (api) => api.removePairing(p.id)));
+      if (await confirmRemovePairing(context, name, pairing: p.id)) await run(() => pairingCall(ref, (api) => api.removePairing(p.id)));
     }
 
     return Column(
@@ -305,7 +304,7 @@ class ContactPairingBlock extends ConsumerWidget {
       await pairingCall(ref, (api) => api.resolveKeysChanged(p.id, choice));
     });
     Future<void> remove() async {
-      if (await confirmRemovePairing(context, name)) {
+      if (await confirmRemovePairing(context, name, pairing: p.id)) {
         await run(() => pairingCall(ref, (api) => api.removePairing(p.id)));
       }
     }
@@ -453,7 +452,12 @@ class ContactPairingBlock extends ConsumerWidget {
             ),
           );
     final switchesLocked = busy || changed || waiting;
-    final keyCheckOpen = keyCheckOpenFor(ref.watch(pairingsProvider).value ?? const <PairingRecord>[], p);
+    final pairings = ref.watch(pairingsProvider).value ?? const <PairingRecord>[];
+    final keyCheckOpen = keyCheckOpenFor(pairings, p);
+    // The payments run through the contact's earlier pairing too, whose keys changed.
+    final open = !changed
+        ? 0
+        : countOpenPayments(ref.watch(homeProvider).value?.transactions ?? const <TxEntry>[], pairings: contactPairingIds(pairings, contact.id, pairing: p.id));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -461,7 +465,7 @@ class ContactPairingBlock extends ConsumerWidget {
           PairEdgeNotice(
             tone: BadgeTone.warn,
             title: l.contactKeysChangedTitle(name),
-            body: l.contactKeysChangedBody,
+            body: withOpenPayments(l.contactKeysChangedBody, open, (n) => l.openPaymentsWith(name, n)),
             stretchActions: true,
             actions: [
               KitButton(label: l.pairCheckWords, small: true, expand: false, semanticsId: TrustIds.pairflowCpKeysCheck, onPressed: busy ? null : () => _check(context, p)),

@@ -1,0 +1,6 @@
+{
+  "deskNsmBody": "Nothing was sent. This wallet lists no default mailbox. Payer and recipient need one mailbox in common.",
+  "@deskNsmBody": {
+    "description": "Text of the no shared mailbox step."
+  }
+}

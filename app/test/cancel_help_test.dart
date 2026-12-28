@@ -63,7 +63,7 @@ void main() {
         expect(all, contains('sends the payment’s coins back to this wallet, for the normal network fee'));
         expect(all, isNot(contains('Move coins back')));
         expect(all, isNot(contains('Unlock coins')));
-        expect(all, contains('if it does, it shows as paid'));
+        expect(all, contains('If the payment completes first, it shows as paid'));
         expect(all, isNot(contains('offered with the cancel')));
         // Plain words (the owner, 2026-10-30): no signatures, halves or kernels anywhere.
         for (final jargon in ['signature', 'signed', 'half', 'output', 'input']) {
@@ -79,10 +79,10 @@ void main() {
         for (final jargon in ['slate', 'S2', 'kernel', 'finalize', 'mempool']) {
           expect(all, isNot(contains(jargon)), reason: jargon);
         }
-        // The rules: a waiting send is certain, a signed receive is not, a paid request is not.
-        expect(all, contains('Cancel is certain'));
-        expect(all, contains('It is not certain'));
-        expect(all, contains('could still finish the payment'));
+        // The rules: a waiting send is free, a signed receive can still arrive, a paid invoice ends once on the network.
+        expect(all, contains('cancelling is free and unlocks the coins at once'));
+        expect(all, contains('If the sender posts it later, it shows as received'));
+        expect(all, contains('until the payment is on the network'));
         expect(all, contains('10,080 blocks'));
       });
     }

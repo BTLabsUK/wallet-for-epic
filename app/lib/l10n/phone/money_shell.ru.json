@@ -1,0 +1,15 @@
+{
+  "phoneHomeArriving": "+{amount} поступает",
+  "phoneHomeInSends": "{amount} отправляется",
+  "phoneChangeAmountInMinutes": "{amount} будут доступны примерно через {minutes} мин",
+  "phoneBalanceArriving": "Поступает",
+  "phoneChangeAmountWaitingFor": "{amount} ждут ответа от {name}",
+  "phoneChangeAmountWaitingAnswer": "{amount} ждут ответа",
+  "phoneChangeAmountWaitingAnswers": "{amount} ждут ответов: {count}",
+  "phoneChangeAmountWaitingBlock": "{amount} ждут блока",
+  "phoneHomeInvoiceBody": "{amount}. Ожидает вашего одобрения.",
+  "phoneChangeWaitingFor": "Ждёт ответа от {name}",
+  "phoneChangeWaitingAnswer": "Ждёт ответа",
+  "phoneChangeWaitingBlock": "Ждёт блока",
+  "phoneChangeWaitingAnswers": "Ждёт ответов: {count}"
+}

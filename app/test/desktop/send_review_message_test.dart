@@ -5,6 +5,7 @@
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/tx_detail.dart';
 import 'package:epic_wallet/src/l10n.dart';
+import 'package:epic_wallet/src/models.dart' show TxDelivery;
 import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
@@ -146,7 +147,8 @@ void main() {
       slateId: 'rent',
       direction: incoming ? TxDirection.received : TxDirection.sent,
       state: state,
-      undelivered: undelivered,
+      canSendAgain: undelivered,
+      openDelivery: undelivered ? TxDelivery.failed : null,
       method: method,
       amount: 25 * nanoPerEpic,
       fee: 0,

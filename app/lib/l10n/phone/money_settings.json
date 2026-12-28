@@ -1,0 +1,86 @@
+{
+  "phoneSettingsPhraseBackedUp": "Recovery phrase backed up",
+  "@phoneSettingsPhraseBackedUp": {
+    "description": "Line on the Settings hub: the recovery phrase is backed up."
+  },
+  "phoneSettingsPayOffBody": "Payments go out without the PIN. Unlocking still asks for it.",
+  "@phoneSettingsPayOffBody": {
+    "description": "Body of the warning when the Ask for PIN on payments switch is turned off."
+  },
+  "phoneSettingsPayOffBodyPassphrase": "Payments go out without the passphrase. Unlocking still asks for it.",
+  "@phoneSettingsPayOffBodyPassphrase": {
+    "description": "The same body when the wallet uses a passphrase."
+  },
+  "phoneSettingsSecurityHelp2": "The recovery phrase opens the wallet on another device.",
+  "@phoneSettingsSecurityHelp2": {
+    "description": "Help sheet of Security, second paragraph."
+  },
+  "phoneSettingsSecurityHelp3": "A passphrase changes which wallet the phrase opens. Without it the phrase opens an empty one.",
+  "@phoneSettingsSecurityHelp3": {
+    "description": "Help sheet of Security, third paragraph."
+  },
+  "phoneSettingsWalletHelp2": "Delete wallet removes it from this device. Only the recovery phrase brings it back.",
+  "@phoneSettingsWalletHelp2": {
+    "description": "Help sheet of This wallet, second paragraph."
+  },
+  "phoneSettingsPayPassphrase": "Ask for passphrase on payments",
+  "@phoneSettingsPayPassphrase": {
+    "description": "The same switch when the wallet unlocks with a passphrase in place of the PIN."
+  },
+  "phoneSettingsPayOffTitlePassphrase": "Pay without the passphrase?",
+  "@phoneSettingsPayOffTitlePassphrase": {
+    "description": "The same title when the wallet uses a passphrase."
+  },
+  "phoneSettingsPayOffPassphraseReason": "Enter the passphrase to stop asking for it on payments.",
+  "@phoneSettingsPayOffPassphraseReason": {
+    "description": "The same reason when the wallet uses a passphrase."
+  },
+  "phoneSettingsPayPin": "Ask for PIN on payments",
+  "@phoneSettingsPayPin": {
+    "description": "Switch in Security, Payments group: whether sends and invoice payments ask the PIN."
+  },
+  "phoneSettingsPayPinLine": "Before each send or payment",
+  "@phoneSettingsPayPinLine": {
+    "description": "Line under the Ask for PIN on payments switch."
+  },
+  "phoneSettingsPayOffTitle": "Pay without the PIN?",
+  "@phoneSettingsPayOffTitle": {
+    "description": "Title of the warning shown when the Ask for PIN on payments switch is turned off."
+  },
+  "phoneSettingsPayOffKeep": "Keep asking",
+  "@phoneSettingsPayOffKeep": {
+    "description": "Cancel button of the warning: the switch stays on."
+  },
+  "phoneSettingsPayOffConfirm": "Turn off",
+  "@phoneSettingsPayOffConfirm": {
+    "description": "Confirm button of the warning: payments stop asking the PIN."
+  },
+  "phoneSettingsPayOffPinReason": "Enter the PIN to stop asking for it on payments.",
+  "@phoneSettingsPayOffPinReason": {
+    "description": "Reason on the PIN sheet after the warning is confirmed."
+  },
+  "phoneSettingsPhraseLine": "Opens this wallet on any device",
+  "@phoneSettingsPhraseLine": {
+    "description": "Line under the recovery phrase row in This wallet."
+  },
+  "phoneSettingsPassphraseLine": "A longer secret in place of the PIN",
+  "@phoneSettingsPassphraseLine": {
+    "description": "Line under the Passphrase row."
+  },
+  "phoneSettingsSecurityHelp1": "The PIN or biometrics unlock the wallet on this device.",
+  "@phoneSettingsSecurityHelp1": {
+    "description": "Help sheet of Security, first paragraph."
+  },
+  "phoneSettingsWalletHelp1": "Export saves the wallet’s data to a file you keep.",
+  "@phoneSettingsWalletHelp1": {
+    "description": "Help sheet of This wallet, first paragraph."
+  },
+  "phoneSettingsExportLine": "History, contacts and settings in one file",
+  "@phoneSettingsExportLine": {
+    "description": "Line under the Export row."
+  },
+  "phoneSettingsRestoreLine": "Replaces this one, after its phrase checks out",
+  "@phoneSettingsRestoreLine": {
+    "description": "Line under the Restore row."
+  }
+}

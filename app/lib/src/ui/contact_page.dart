@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import '../payment_refusals.dart' show paymentRefusalsProvider;
+import 'open_payments.dart';
 import 'phone_sheet.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -399,6 +400,31 @@ class _StepDot extends StatelessWidget {
 Future<void> openContactPage(BuildContext context, Contact contact) =>
     openDetail(context, (_) => ContactPage(contactId: contact.id, initial: contact));
 
+/// Asks before deleting [contact]; one with a [pairing] says the pairing goes too, and the open
+/// payments through its pairings.
+Future<bool> confirmDeleteContact(BuildContext context, WidgetRef ref, Contact contact, PairingRecord? pairing) async {
+  final l = context.l10n;
+  final sure = await askWithCount(
+    context,
+    () async => pairing == null
+        ? null
+        : await readOpenPayments(context, pairings: contactPairingIds(ref.read(pairingsProvider).value ?? const [], contact.id, pairing: pairing.id)),
+    (open) => confirmAppDialog(
+      context,
+      title: l.contactsDeleteTitle(contact.name),
+      icon: Icons.person_remove_outlined,
+      tone: DialogTone.risk,
+      description: pairing == null
+          ? l.contactsDeleteConfirmBody
+          : withOpenPayments('${l.contactsDeleteConfirmBody}\n\n${l.contactDeletePaired(contact.name)}', open, (n) => l.openPaymentsWith(contact.name, n)),
+      cancelLabel: l.commonCancel,
+      confirmLabel: l.commonDelete,
+      risk: true,
+    ),
+  );
+  return sure ?? false;
+}
+
 /// The contact page. It follows the contact by id, so an edit shows at once; [initial] stands
 /// in until the list has loaded.
 class ContactPage extends ConsumerStatefulWidget {
@@ -481,18 +507,8 @@ class _ContactPageState extends ConsumerState<ContactPage> {
   ).push<Contact>(MaterialPageRoute<Contact>(builder: (_) => ContactEditScreen(contact: contact)));
 
   Future<void> _delete(Contact contact, PairingRecord? pairing) async {
+    if (!await confirmDeleteContact(context, ref, contact, pairing) || !mounted) return;
     final l = context.l10n;
-    final sure = await confirmAppDialog(
-      context,
-      title: l.contactsDeleteTitle(contact.name),
-      icon: Icons.person_remove_outlined,
-      tone: DialogTone.risk,
-      description: pairing == null ? l.contactsDeleteConfirmBody : '${l.contactsDeleteConfirmBody}\n\n${l.contactDeletePaired(contact.name)}',
-      cancelLabel: l.commonCancel,
-      confirmLabel: l.commonDelete,
-      risk: true,
-    );
-    if (!sure || !mounted) return;
     final notices = ref.read(noticeProvider.notifier);
     // The page closes itself: no arrival sheet over it until then.
     arrivalHolds++;

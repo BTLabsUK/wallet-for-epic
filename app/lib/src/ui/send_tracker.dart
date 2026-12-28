@@ -12,6 +12,7 @@ import 'motion_switches.dart';
 import 'theme/protocol.dart'
     show TimelineState, TimelineStep, currentMarkEdge, currentMarkHalo;
 import 'theme/tokens.dart';
+import 'tx_details_screen.dart' show isStuck;
 
 /// Where an epicbox send stands on the tracker's four steps: sent to them, their wallet
 /// signed, sent to the network, confirmed.
@@ -36,7 +37,7 @@ enum SendTrack {
 /// comes, so "signed" and "on the network" pass together when it leaves
 /// [TxStatus.awaitingRecipient].
 SendTrack sendTrackerAt(TxEntry tx, BigInt? tip, {required int target}) {
-  if (tx.repostable) return SendTrack.notPosted;
+  if (isStuck(tx)) return SendTrack.notPosted;
   return switch (txPhase(tx, tip, target: target)) {
     TxPhase.cancelled => SendTrack.cancelled,
     TxPhase.completed => SendTrack.completed,

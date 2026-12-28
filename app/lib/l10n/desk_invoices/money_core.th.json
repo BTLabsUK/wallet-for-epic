@@ -1,0 +1,13 @@
+{
+  "deskInvCompleted": "สำเร็จ",
+  "deskInvDeclined": "ถูกปฏิเสธ",
+  "deskInvExpired": "หมดอายุ",
+  "deskInvWithdrawn": "ถูกเรียกคืน",
+  "deskInvPayWaiting": "รอชำระ",
+  "deskInvPayDelivered": "รอส่งเข้าเครือข่าย",
+  "deskInvPayWithdrawnAfterPay": "ถูกเรียกคืนหลังชำระ",
+  "deskInvUnpaid": "ยังไม่ชำระ",
+  "deskInvPaySaysPosted": "{name} แจ้งว่าส่งแล้ว",
+  "deskInvPayNotInBlock": "ยังไม่อยู่ในบล็อก",
+  "deskInvFailed": "ไม่สำเร็จ ไม่มีสิ่งใดเปลี่ยนแปลง ลองอีกครั้ง"
+}

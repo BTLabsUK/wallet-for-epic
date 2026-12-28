@@ -4,6 +4,7 @@
 // and a classic address in one session, a read link's recipient row and the Payment sent modal
 // over the waiting page; the off stop; contacts paid by an epic1 link; the Mailboxes group, its
 // warnings while none answers, and the step that adds a mailbox when the payee shares none.
+import 'package:epic_wallet/src/connection_state.dart' show nodeSettleProvider;
 import 'package:epic_wallet/src/desktop/app/desk_app.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/epic1/no_shared_dialog.dart';
@@ -15,7 +16,7 @@ import 'package:epic_wallet/src/desktop/screens/wallet/contacts_screen.dart' sho
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/epic1.dart' show FakeEpic1, MailboxHealth, MailboxProbe, mailboxKey;
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
-import 'package:epic_wallet/src/models.dart' show Epic1Via, WalletError, WalletErrorKind;
+import 'package:epic_wallet/src/models.dart' show Epic1Via, TxDelivery, WalletError, WalletErrorKind;
 import 'package:epic_wallet/src/payment_prefs.dart' show PaymentPrefs, ReceiveCode;
 import 'package:epic_wallet/src/settings_file/host_settings.dart' show HostSettings, hostSettings;
 import 'package:epic_wallet/src/ui/epic1/epic1_sealed.dart' show epic1SealedKey;
@@ -43,6 +44,18 @@ class _Wallet extends MockDeskWallet {
 
   TxState? e1State;
 
+  /// Nothing took that payment ([Tx.undelivered]).
+  bool e1Undelivered = false;
+
+  /// How often the list was read again ([relist]).
+  int relisted = 0;
+
+  @override
+  Future<void> relist() {
+    relisted++;
+    return super.relist();
+  }
+
   /// That payment was sealed ([Tx.sealed]).
   bool e1Sealed = false;
 
@@ -52,7 +65,7 @@ class _Wallet extends MockDeskWallet {
     final s = e1State;
     return [
       if (s != null)
-        Tx(id: 1, slateId: '00000000-0000-4000-8000-000000000002', direction: TxDirection.sent, state: s, method: TxMethod.epicbox, amount: 150000000, fee: 7000000, cancellable: s == TxState.waitingRecipient, created: DateTime(2026, 11, 9), sealed: e1Sealed),
+        Tx(id: 1, slateId: '00000000-0000-4000-8000-000000000002', direction: TxDirection.sent, state: s, method: TxMethod.epicbox, amount: 150000000, fee: 7000000, cancellable: s == TxState.waitingRecipient, created: DateTime(2026, 11, 9), sealed: e1Sealed, canSendAgain: e1Undelivered, openDelivery: e1Undelivered ? TxDelivery.failed : null),
       ...all,
     ];
   }
@@ -70,7 +83,7 @@ Future<void> _open(WidgetTester tester, DeskRoute route, {Object? arg, bool epic
   _wallet = _Wallet();
   // The wallet's mailbox list, set before anything reads it.
   mailboxes?.call(_wallet.epic1Fake..mailboxShipped = _shipped);
-  _container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(_wallet)], retry: (_, _) => null);
+  _container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(_wallet), nodeSettleProvider.overrideWithValue(Duration.zero)], retry: (_, _) => null);
   addTearDown(_container.dispose);
   await tester.runAsync(() async {
     final n = _container.read(deskProvider.notifier);
@@ -423,6 +436,40 @@ void main() {
         expect(find.byKey(const ValueKey('e1-waiting')), findsOneWidget);
       });
     }
+
+    testWidgets('no server took the payment: not delivered, never Sent, before and after it is listed', (tester) async {
+      await _open(tester, DeskRoute.send);
+      await _pasteLink(tester);
+      await _tap(tester, 'e1-review');
+      _wallet
+        ..epic1Fake.payDelivered = false
+        ..e1Undelivered = true;
+      await _confirm(tester);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await _settle(tester);
+      expect(_wallet.relisted, 1, reason: 'the payment is listed at once');
+      final card = find.byKey(const ValueKey('e1-waiting'));
+      void undelivered(String word) {
+        expect(find.descendant(of: _sent, matching: find.text(word)), findsWidgets);
+        expect(find.descendant(of: card, matching: find.text(word)), findsWidgets);
+        expect(find.descendant(of: card, matching: find.text(_l.txDetailsNotDeliveredBody)), findsOneWidget);
+        expect(find.text(_l.deskPaySentTitle), findsNothing);
+        expect(find.text(_l.deskE1Waiting), findsNothing);
+      }
+
+      // No row yet: only no answer from a server is known.
+      undelivered(_l.deskTxSendUnconfirmed);
+      await _become(tester, TxState.waitingRecipient);
+      undelivered(_l.txStatusNotDelivered);
+      await _become(tester, TxState.cancelled);
+      expect(find.descendant(of: _sent, matching: find.text(_l.deskE1Cancelled)), findsOneWidget);
+      expect(find.text(_l.deskPaySentTitle), findsNothing);
+      await _become(tester, TxState.waitingRecipient);
+      await _tap(tester, 'payment-sent-done');
+      await _tap(tester, 'e1-waiting-view');
+      expect(_container.read(deskNavProvider).route, DeskRoute.activity);
+      expect(_container.read(deskNavProvider).arg, 1);
+    });
 
     testWidgets('the modal\'s line follows the payment to Completed', (tester) async {
       await _pay(tester);

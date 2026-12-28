@@ -1,0 +1,438 @@
+{
+  "txSpokenLabelled": "{label}, {row}",
+  "@txSpokenLabelled": {
+    "description": "Screen-reader sentence of a payment row the user labelled: the label first, then the whole row sentence (what happened, status, date).",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Rent, September"
+      },
+      "row": {
+        "type": "String",
+        "example": "Received 10 EPIC from Alice, completed, Today, 10:01"
+      }
+    }
+  },
+  "txLabel": "Label",
+  "@txLabel": {
+    "description": "Phone: title of the label tile on a payment with a label, and the field name in the history import dialog. A name the user gave the payment."
+  },
+  "txLabelAdd": "Add label",
+  "@txLabelAdd": {
+    "description": "Phone: the tile and the pen button on a payment without a label (screen readers say it for the pen)."
+  },
+  "txLabelEdit": "Edit label",
+  "@txLabelEdit": {
+    "description": "Phone: the pen button on a payment with a label (screen readers say it)."
+  },
+  "txLabelHint": "Add label",
+  "@txLabelHint": {
+    "description": "Phone: placeholder of the one-line label field that opens in place."
+  },
+  "txLabelAddedNotice": "Label added",
+  "@txLabelAddedNotice": {
+    "description": "Notice after a label was added to a payment."
+  },
+  "txLabelSavedNotice": "Label saved",
+  "@txLabelSavedNotice": {
+    "description": "Notice after a label was changed."
+  },
+  "txLabelRemovedNotice": "Label removed",
+  "@txLabelRemovedNotice": {
+    "description": "Notice after a label was emptied and removed."
+  },
+  "txEditAdd": "Add details",
+  "@txEditAdd": {
+    "description": "Phone: tile and sheet title on a payment found by a scan that has no details of the user yet (sender, method, note)."
+  },
+  "txEditEdit": "Edit details",
+  "@txEditEdit": {
+    "description": "Phone: tile and sheet title on a payment found by a scan whose details the user already entered."
+  },
+  "txEditFrom": "From",
+  "@txEditFrom": {
+    "description": "Field of the details sheet and its tile: who paid, typed by the user. Also the field name in the history import dialog."
+  },
+  "txMethodUnknown": "Unknown",
+  "@txMethodUnknown": {
+    "description": "Method choice in the details sheet: how the payment came is not known."
+  },
+  "txManualTag": "Added by you",
+  "@txManualTag": {
+    "description": "Small tag after a value the user typed, not read from the chain or made by the wallet."
+  },
+  "txEditAddedNotice": "Details added",
+  "@txEditAddedNotice": {
+    "description": "Notice after details were added to a payment found by a scan."
+  },
+  "txEditSavedNotice": "Details saved",
+  "@txEditSavedNotice": {
+    "description": "Notice after details were changed."
+  },
+  "txEditRemovedNotice": "Details removed",
+  "@txEditRemovedNotice": {
+    "description": "Notice after every detail was emptied."
+  },
+  "histConflictTitle": "Details differ",
+  "@histConflictTitle": {
+    "description": "Title of the sheet shown when a history backup has other values than the ones the user entered."
+  },
+  "histConflictMine": "Current",
+  "@histConflictMine": {
+    "description": "Choice card: the value entered on this phone."
+  },
+  "histConflictBackup": "File",
+  "@histConflictBackup": {
+    "description": "Choice card: the value in the backup file."
+  },
+  "histConflictKeepAll": "Keep all current",
+  "@histConflictKeepAll": {
+    "description": "Button: import without replacing anything the user entered."
+  },
+  "histConflictImport": "Import",
+  "@histConflictImport": {
+    "description": "Button: import with the choices made."
+  },
+  "histConflictEmpty": "empty",
+  "@histConflictEmpty": {
+    "description": "Shown in italics on a card whose value is empty."
+  },
+  "txSpokenRow": "{what}, {status}, {date}",
+  "@txSpokenRow": {
+    "description": "Whole screen-reader sentence for a payment row: what happened, its status word, its date.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "example": "Received 10 EPIC from Alice"
+      },
+      "status": {
+        "type": "String",
+        "example": "completed"
+      },
+      "date": {
+        "type": "String",
+        "example": "Today, 10:01"
+      }
+    }
+  },
+  "txDetailsNodeReply": "Node’s answer",
+  "@txDetailsNodeReply": {
+    "description": "Payment details, row label of a finished payment not yet in a block: what the node did with the wallet's latest post of it, and how many posts there were."
+  },
+  "txDetailsNodeText": "Node’s message",
+  "@txDetailsNodeText": {
+    "description": "Payment details, Technical details row: the node's own words about its latest answer to a post of the payment, shown as the node sent them (usually English)."
+  },
+  "txNodeChainUnread": "Node could not read its chain",
+  "@txNodeChainUnread": {
+    "description": "Payment details, Node's answer row: the node could not read its own blockchain to check the payment."
+  },
+  "txDetailsLoading": "Loading",
+  "@txDetailsLoading": {
+    "description": "Screen-reader label of the progress bar while the payment details load."
+  },
+  "txDetailsWorking": "Working",
+  "@txDetailsWorking": {
+    "description": "Screen-reader label of the progress bar while an action on the payment runs."
+  },
+  "txDetailsDate": "Date",
+  "@txDetailsDate": {
+    "description": "Label of a details row: when the payment happened."
+  },
+  "txDetailsCreated": "Created",
+  "@txDetailsCreated": {
+    "description": "Label of a details row: when the payment was started, shown when it differs from the date it reached the chain."
+  },
+  "txDetailsCopyAddress": "Copy address",
+  "@txDetailsCopyAddress": {
+    "description": "Tooltip of the copy button beside the other side's address."
+  },
+  "txDetailsAddToContacts": "Add to contacts",
+  "@txDetailsAddToContacts": {
+    "description": "Button: save the other side's address in the address book."
+  },
+  "txDetailsNoteLabel": "Private note",
+  "@txDetailsNoteLabel": {
+    "description": "Label of the field that edits the payment's note. The note is the user's own text about the payment."
+  },
+  "txDetailsPrivateNoteLabel": "Private note",
+  "@txDetailsPrivateNoteLabel": {
+    "description": "Label of the details row with the user's own note on the payment. It is never sent to the other party, unlike the message."
+  },
+  "txDetailsMessageFromSender": "Message",
+  "@txDetailsMessageFromSender": {
+    "description": "Label of the message the person who sent the money wrote into the payment. Shown in payment details and on a transaction file before accepting it."
+  },
+  "txDetailsMessageFromRecipient": "Message from the recipient",
+  "@txDetailsMessageFromRecipient": {
+    "description": "Label of the message the person who received the money wrote into their answer to the payment."
+  },
+  "txDetailsYourMessage": "Message",
+  "@txDetailsYourMessage": {
+    "description": "Label of the message this wallet's user wrote into the payment, which the other party sees."
+  },
+  "txDetailsMessageHintToRecipient": "Sent to the recipient",
+  "@txDetailsMessageHintToRecipient": {
+    "description": "Small line under a payment's Message in its details: this wallet wrote it and the recipient sees it."
+  },
+  "txDetailsMessageHintFromSender": "From the sender",
+  "@txDetailsMessageHintFromSender": {
+    "description": "Small line under a payment's Message in its details: the sender wrote it."
+  },
+  "txDetailsMessageHintFromRecipient": "From the recipient",
+  "@txDetailsMessageHintFromRecipient": {
+    "description": "Small line under a payment's Message in its details: the recipient wrote it into their answer."
+  },
+  "txDetailsMessageHintToSender": "Sent to the payer",
+  "@txDetailsMessageHintToSender": {
+    "description": "Small line under a payment's Message in its details: this wallet, the recipient, wrote it (an invoice) and the sender sees it."
+  },
+  "txDetailsNoteDialogTitle": "Private note",
+  "@txDetailsNoteDialogTitle": {
+    "description": "Title of the dialog that edits the payment's note."
+  },
+  "txDetailsNoteHelper": "Only in this app and in the exported wallet data.",
+  "@txDetailsNoteHelper": {
+    "description": "Helper text under the note field: where the note is stored."
+  },
+  "txDetailsNoteSaved": "Note saved",
+  "@txDetailsNoteSaved": {
+    "description": "Notice after the note was saved."
+  },
+  "txDetailsNoteRemoved": "Note removed",
+  "@txDetailsNoteRemoved": {
+    "description": "Notice after the note was cleared."
+  },
+  "txDetailsExplorerLink": "Copy explorer link",
+  "@txDetailsExplorerLink": {
+    "description": "Label of the row with the payment's link in a block explorer (a website that shows the blockchain); tapping the row copies it."
+  },
+  "txDetailsExplorerOpen": "View in explorer",
+  "@txDetailsExplorerOpen": {
+    "description": "Link next to a payment's status once it is in a block; opens the payment in a block explorer (a website that shows the blockchain) in the browser."
+  },
+  "txDetailsTechnical": "Technical details",
+  "@txDetailsTechnical": {
+    "description": "Heading of a collapsed section with the payment's block height, IDs and commitments."
+  },
+  "txDetailsBlockHeight": "Block height",
+  "@txDetailsBlockHeight": {
+    "description": "Label: number of the block that holds the payment."
+  },
+  "txDetailsSlateId": "Slate ID",
+  "@txDetailsSlateId": {
+    "description": "Label: the payment's ID. A slate is the JSON a payment passes between sender and recipient."
+  },
+  "txDetailsSlateIdCopy": "Copy slate ID",
+  "@txDetailsSlateIdCopy": {
+    "description": "Tooltip of the copy button on the Slate ID row."
+  },
+  "txDetailsKernel": "Kernel",
+  "@txDetailsKernel": {
+    "description": "Label: the payment's kernel, the part of a transaction that stays on the blockchain and proves it."
+  },
+  "txDetailsKernelCopy": "Copy kernel",
+  "@txDetailsKernelCopy": {
+    "description": "Tooltip of the copy button on the Kernel row."
+  },
+  "txDetailsOutputCommitment": "Output commitment",
+  "@txDetailsOutputCommitment": {
+    "description": "Label: the on-chain commitment of the payment's only output (a coin the payment created)."
+  },
+  "txDetailsOutputCommitmentCopy": "Copy output commitment",
+  "@txDetailsOutputCommitmentCopy": {
+    "description": "Tooltip of the copy button on the Output commitment row."
+  },
+  "txDetailsOutputCommitmentNumbered": "Output commitment {number}",
+  "@txDetailsOutputCommitmentNumbered": {
+    "description": "Label: the on-chain commitment of one of the payment's outputs, numbered from 1.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsOutputCommitmentNumberedCopy": "Copy output commitment {number}",
+  "@txDetailsOutputCommitmentNumberedCopy": {
+    "description": "Tooltip of the copy button on a numbered Output commitment row.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "txDetailsExpiryHeight": "Expiry height",
+  "@txDetailsExpiryHeight": {
+    "description": "Label: the block number by which a pending payment cancels itself."
+  },
+  "txDetailsLocalId": "Local id",
+  "@txDetailsLocalId": {
+    "description": "Label: the payment's number in this wallet's own records."
+  },
+  "txDetailsSourceRestored": "Found on the chain. Import wallet data to add sender and fee.",
+  "@txDetailsSourceRestored": {
+    "description": "Note on a payment the wallet found by scanning the blockchain after a restore."
+  },
+  "historyNoMatch": "Nothing matches “{query}”.",
+  "@historyNoMatch": {
+    "description": "History screen when the search finds nothing; query is what the user typed. Use this language's quotation marks.",
+    "placeholders": {
+      "query": {
+        "type": "String",
+        "example": "alice"
+      }
+    }
+  },
+  "historyBackupSaveDialogTitle": "Save wallet data",
+  "@historyBackupSaveDialogTitle": {
+    "description": "Title of the system save dialog for a payment-history file (desktop only)."
+  },
+  "historyBackupOpenDialogTitle": "Open wallet data file",
+  "@historyBackupOpenDialogTitle": {
+    "description": "Title of the system file picker for a payment-history backup (desktop only)."
+  },
+  "historyBackupFileTooLarge": "That file is too large to be a wallet data file.",
+  "@historyBackupFileTooLarge": {
+    "description": "Import error: the picked file is far larger than a history backup."
+  },
+  "historyBackupShare": "Share",
+  "@historyBackupShare": {
+    "description": "Choice in a sheet: hand the history file to another app through the share sheet."
+  },
+  "historyBackupShareSubtitle": "A copy somewhere else, such as cloud storage or another device.",
+  "@historyBackupShareSubtitle": {
+    "description": "Second line of the Share choice."
+  },
+  "historyBackupSaveToDevice": "Save to device",
+  "@historyBackupSaveToDevice": {
+    "description": "Choice in a sheet: save the history file in a folder on this device."
+  },
+  "historyBackupSaveToDeviceSubtitle": "Copy it off this device too.",
+  "@historyBackupSaveToDeviceSubtitle": {
+    "description": "Second line of the Save to device choice."
+  },
+  "historyBackupSaved": "Saved {fileName}",
+  "@historyBackupSaved": {
+    "description": "Notice after a history file was saved on the device.",
+    "placeholders": {
+      "fileName": {
+        "type": "String",
+        "example": "epic-wallet-data-savings-20260930.wfeh"
+      }
+    }
+  },
+  "historyBackupExportTitle": "Export wallet data",
+  "@historyBackupExportTitle": {
+    "description": "Title of the sheet that hands over the encrypted payment-history backup file."
+  },
+  "historyBackupCsvTitle": "Export CSV",
+  "@historyBackupCsvTitle": {
+    "description": "Title of the warning dialog and of the sheet that hands over the payment list as a CSV spreadsheet file."
+  },
+  "historyBackupCsvConfirm": "Export CSV",
+  "@historyBackupCsvConfirm": {
+    "description": "Button in the CSV warning dialog that goes ahead with the export."
+  },
+  "historyBackupImportedTitle": "Wallet data imported",
+  "@historyBackupImportedTitle": {
+    "description": "Title of the dialog with the result of a history backup import."
+  },
+  "historyBackupImportFailed": "Could not import the wallet data. {reason}",
+  "@historyBackupImportFailed": {
+    "description": "Error notice when a history backup could not be imported; reason is the error, a whole sentence.",
+    "placeholders": {
+      "reason": {
+        "type": "String",
+        "example": "The file is not a history backup."
+      }
+    }
+  },
+  "historyBackupImportNothingNew": "The file held nothing new.",
+  "@historyBackupImportNothingNew": {
+    "description": "Import result when the backup added nothing."
+  },
+  "txMethodsHeader": "Payment methods",
+  "@txMethodsHeader": {
+    "description": "Header on Settings › Transactions above the three payment methods."
+  },
+  "txLinkTorNeedsTorNet": "Needs Tor. Turn it on under Network & privacy.",
+  "@txLinkTorNeedsTorNet": {
+    "description": "Line under the Link › Tor row on Settings › Transactions while that switch is on and Tor is off. A tap opens Settings › Network & privacy."
+  },
+  "txLastMethodNotice": "Keep at least one payment method on.",
+  "@txLastMethodNotice": {
+    "description": "Notice when the last payment method that is on is switched off: the switch stays on. Phone and desktop."
+  },
+  "txDefaultsHeader": "Send defaults",
+  "@txDefaultsHeader": {
+    "description": "Header on Settings › Transactions above Strategy and Split change; shown with Advanced › Send options."
+  },
+  "txEpicboxOffTitle": "Turn off Legacy Epicbox address?",
+  "@txEpicboxOffTitle": {
+    "description": "Title of the confirm shown when Epicbox is turned off while a payment still waits for its reply over Epicbox."
+  },
+  "txEpicboxOffAction": "Turn off",
+  "@txEpicboxOffAction": {
+    "description": "Button of the confirm that turns Epicbox off anyway."
+  },
+  "txStepCollecting": "Checking {name}’s mailbox",
+  "@txStepCollecting": {
+    "description": "Transaction detail timeline: the detail of step 2 while the answer is awaited.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "txModeRow": "Mode",
+  "@txModeRow": {
+    "description": "Details row label for the mode a payment was finished in."
+  },
+  "txOtherWalletMore": "Not your device?",
+  "@txOtherWalletMore": {
+    "description": "Link under the detail line of a payment made or received by another device with the same recovery phrase; opens the Help topic about payments by another device."
+  },
+  "txViaPhrase": "{via, select, file{via file} link{via epic1 link} inPerson{in person} epicbox{via Epicbox} http{via HTTP} tor{via Tor} qr{via QR} other{via another method}}",
+  "@txViaPhrase": {
+    "description": "How a payment with no contact name or address travels, for a sentence like 'Sending {via}': via file, via epic1 link, in person, via Epicbox, via HTTP, via Tor, via QR.",
+    "placeholders": {
+      "via": {
+        "type": "String",
+        "example": "via file"
+      }
+    }
+  },
+  "txCheckoutMethod": "Shop",
+  "@txCheckoutMethod": {
+    "description": "Method name of a payment to a shop's checkout request (paid from the shop's link or QR code), after the status in Activity rows and in payment details, where other payments say 'In person' or 'epic1 link'. One short word."
+  },
+  "historyFilterAll": "All",
+  "@historyFilterAll": {
+    "description": "Filter chip: show every payment. Keep it short."
+  },
+  "historyFilterSent": "Sent",
+  "@historyFilterSent": {
+    "description": "Filter chip: show outgoing payments. Keep it short."
+  },
+  "historyFilterReceived": "Received",
+  "@historyFilterReceived": {
+    "description": "Filter chip: show incoming payments. Keep it short."
+  },
+  "historyFilterPending": "Pending",
+  "@historyFilterPending": {
+    "description": "Filter chip: show unfinished payments. Keep it short."
+  },
+  "historyFilterCancelled": "Cancelled",
+  "@historyFilterCancelled": {
+    "description": "Filter chip: show cancelled payments. Keep it short."
+  },
+  "historyShowCancelled": "Show cancelled",
+  "@historyShowCancelled": {
+    "description": "Activity: the switch (phone: a menu entry with a check mark) that keeps cancelled payments in the All list. Also the button of the empty state that turns it on."
+  },
+  "historyCancelledHidden": "Cancelled payments are hidden.",
+  "@historyCancelledHidden": {
+    "description": "Activity: text of the empty state when the only payments that match are cancelled and Show cancelled is off."
+  }
+}

@@ -86,6 +86,21 @@ void main() {
     expect(wallet.sends, 1);
   });
 
+  testWidgets('Send on the review pressed twice in one frame sends once', (tester) async {
+    await review(tester);
+    await tester.enterText(password(), 'secret-pass');
+    await tester.pump();
+    final send = tester.widget<EButton>(sendButton()).onPressed!;
+    send();
+    // Counted and busy from the first press on, before anything is awaited.
+    expect(container.read(deskSendingProvider), 1);
+    send();
+    expect(container.read(deskSendingProvider), 1);
+    await pumpSent(tester);
+    expect(wallet.checked, ['secret-pass']);
+    expect(wallet.sends, 1);
+  });
+
   testWidgets('opened with the remembered password: every send asks; Enter sends only when filled', (tester) async {
     wallet.openedRemembered = true;
     await review(tester);
@@ -153,12 +168,20 @@ void main() {
     expect(find.text(_l.deskSendReviewTitle), findsOneWidget);
     expect(password(), findsOneWidget);
     expect(tester.widget<EButton>(sendButton()).onPressed, isNull);
+    final submit = tester.widget<EditableText>(find.byWidgetPredicate((w) => w is EditableText && w.controller.text == '1')).onSubmitted!;
     await tester.enterText(password(), 'secret-pass');
     await tester.pump();
     await tester.tap(sendButton());
     await tester.pumpAndSettle();
     expect(wallet.checked, ['secret-pass']);
     expect(wallet.sends, 1);
+    // Enter that lands on the old form once the file is made reviews nothing.
+    await tester.runAsync(() async {
+      submit('');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text(_l.deskSendReviewTitle), findsNothing);
   });
 
   test("an older 'askAbove' amount is ignored and dropped at the next save", () {

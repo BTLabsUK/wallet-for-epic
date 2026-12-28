@@ -83,11 +83,10 @@
   "deskNodeTipNotSyncing": "W użyciu {host} · węzeł lokalny się nie synchronizuje",
   "deskNodeCatchingUp": "węzeł lokalny nadrabia",
   "deskNodeCatchingUpPct": "węzeł lokalny nadrabia {percent}",
-  "deskNodeCatchingUpNote": "Węzeł lokalny nadrabia. Portfel sam do niego wróci, gdy będzie zsynchronizowany.",
-  "deskNodeCatchingUpNotePct": "Węzeł lokalny nadrabia {percent}. Portfel sam do niego wróci, gdy będzie zsynchronizowany.",
+  "deskNodeCatchingUpNote": "Węzeł lokalny nadrabia.",
+  "deskNodeCatchingUpNotePct": "Węzeł lokalny nadrabia {percent}.",
   "deskNodeNotSyncing": "Węzeł lokalny się nie synchronizuje",
-  "deskNodeNotSyncingNote": "Węzeł lokalny się nie synchronizuje: brak postępu od {minutes} min. Ponowne uruchomienie często pomaga.",
-  "deskSetLnodeNotSyncingText": "Brak postępu od {minutes} min. Ponowne uruchomienie często pomaga.",
+  "deskNodeNotSyncingNote": "Brak postępu od {minutes} min. Uruchom węzeł ponownie.",
   "deskNodeRestart": "Restartuj węzeł",
   "deskNodeMarkerNotSyncing": "brak synchronizacji"
 }

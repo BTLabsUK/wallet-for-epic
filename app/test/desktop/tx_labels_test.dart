@@ -88,6 +88,17 @@ void main() {
       expect(titleOf(l, _plain()), _l.deskTxUnknownSender);
     });
 
+    testWidgets('a request or an invoice paid by file names no one: By file', (tester) async {
+      await _pump(tester, const SizedBox());
+      final context = tester.element(find.byType(SizedBox).first);
+      final l = englishStrings;
+      Tx t(TxDirection direction) => Tx(id: 8, slateId: 'req', direction: direction, state: TxState.confirmed, method: TxMethod.file, flow: TxFlow.invoice, amount: nanoPerEpic, fee: 0, created: DateTime(2026, 10, 1));
+      for (final d in TxDirection.values) {
+        expect(titleOf(l, t(d)), l.reqByFile, reason: d.name);
+        expect(invoiceTitleOf(context, t(d)), isNull, reason: d.name);
+      }
+    });
+
     test('a scan find is "Restored" until a sender is typed, then that address', () {
       final l = englishStrings;
       expect(titleOf(l, _plain(restored: true)), _l.deskTxFoundRescanLabel);

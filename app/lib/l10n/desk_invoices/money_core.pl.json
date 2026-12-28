@@ -1,0 +1,13 @@
+{
+  "deskInvCompleted": "Zakończono",
+  "deskInvDeclined": "Odrzucono",
+  "deskInvExpired": "Wygasła",
+  "deskInvWithdrawn": "Wycofano",
+  "deskInvPayWaiting": "Do zapłaty",
+  "deskInvPayDelivered": "Czeka na publikację",
+  "deskInvPayWithdrawnAfterPay": "Wycofano po zapłacie",
+  "deskInvUnpaid": "Nieopłacona",
+  "deskInvPaySaysPosted": "{name} zgłasza publikację",
+  "deskInvPayNotInBlock": "Jeszcze nie w bloku",
+  "deskInvFailed": "To się nie udało. Nic się nie zmieniło. Spróbuj ponownie."
+}

@@ -17,11 +17,13 @@ import '../../../help/help_content.dart' show HelpAnchor;
 import '../scan/desk_scan.dart' show DeskPasted, DeskScanned;
 import '../transfer/finalize_screen.dart' show FinalizeArgs;
 import '../../../slate_files.dart' show invoiceFileName;
+import '../../data/desk_errors.dart' show deskErrorText, notPostedErrorTitle;
 import '../../data/history_files.dart';
 import '../transfer/file_panels.dart' show FileChip;
 import '../transfer/qr_payment.dart' show DeskQrKind, deskScanSlate, showDeskSlateQr;
 import '../wallet/cancel_note.dart';
 import 'invoice_parts.dart';
+import 'issue_tab.dart' show requestStateText;
 
 String _payer(IssuedRequest r) => r.payerName ?? shortAddress(r.payerAddress, compact: true);
 
@@ -79,7 +81,11 @@ Future<void> showWithdrawRequest(BuildContext context, WidgetRef ref, IssuedRequ
     await ref.read(deskInvoicesProvider.notifier).withdraw(request.slateId);
     if (context.mounted) showEToast(context, l.deskInvIssuerWithdrawn, tone: ETone.neutral);
   } on Object {
-    if (context.mounted) showEToast(context, l.deskInvFailed, tone: ETone.risk);
+    if (!context.mounted) return;
+    // The payer may have answered meanwhile: how the invoice stands says why.
+    final now = ref.read(deskInvoicesProvider)?.sent.where((r) => r.slateId == request.slateId).firstOrNull;
+    final (text, tone) = now == null || now.state == RequestState.waiting ? (l.deskInvFailed, ETone.risk) : requestStateText(l, now);
+    showEToast(context, text, tone: tone);
   }
 }
 
@@ -89,10 +95,8 @@ Future<void> repostRequestPayment(BuildContext context, WidgetRef ref, IssuedReq
   try {
     await ref.read(deskInvoicesProvider.notifier).repost(request.slateId);
     if (context.mounted) showEToast(context, l.deskInvIssuerReposted, tone: ETone.ok);
-  } on InvoiceError catch (e) {
-    if (context.mounted) showEToast(context, e.problem == InvoiceProblem.nodeDown ? l.deskInvIssuerNodeDown : l.deskInvFailed, tone: ETone.risk);
-  } on Object {
-    if (context.mounted) showEToast(context, l.deskInvFailed, tone: ETone.risk);
+  } on Object catch (e) {
+    if (context.mounted) showEToast(context, notPostedErrorTitle(e, l), text: deskErrorText(e, l), tone: ETone.risk);
   }
 }
 

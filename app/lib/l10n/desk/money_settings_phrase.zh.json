@@ -1,0 +1,8 @@
+{
+  "deskSetPhraseIntro": "请将这些单词按顺序抄写在纸上。它们是恢复此钱包的唯一方式。",
+  "deskSetPhraseBackUpText": "任何拿到这些单词的人都能拿走这些币。请确认没有人能看到屏幕。",
+  "deskSetPhraseCopyText": "任何拿到这些单词的人都能拿走这些币。请把复制的内容保存在安全的地方。",
+  "deskSetPhraseCopied": "助记词已复制",
+  "deskSetPhraseCleared": "剪贴板将在 60 秒后清空。",
+  "deskSetPhraseCopyTitle": "复制助记词？"
+}

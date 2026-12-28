@@ -170,7 +170,7 @@ void main() {
       expect(fields(none[1]).sublist(16), ['', '', '']);
     });
 
-    test('the CSV of a receipt with one confirmation says Confirming 1/3', () {
+    test('the CSV of a receipt with one confirmation says Confirming 1 of 3', () {
       final receipt = fakeTx(
         key: 'r:1',
         id: 2,
@@ -183,10 +183,10 @@ void main() {
       );
       // Tip 12 is the block holding it: one confirmation.
       final line = historyCsv([receipt], BigInt.from(12), target: 3).split('\n')[1];
-      expect(line, contains('Confirming 1/3'));
+      expect(line, contains('Confirming 1 of 3'));
       // Without the wallet's count, the default.
-      expect(historyCsv([receipt], BigInt.from(12)), contains('Confirming 1/6'));
-      expect(line, isNot(contains('/10')));
+      expect(historyCsv([receipt], BigInt.from(12)), contains('Confirming 1 of 6'));
+      expect(line, isNot(contains('of 10')));
     });
 
     test('status words follow the app status chip', () {
@@ -194,7 +194,7 @@ void main() {
           statusWords(t, tip == null ? null : BigInt.from(tip), target: 3);
       final t = _tx('', '');
       // The sent fixture is in block 12: tip 13 is two confirmations of three.
-      expect(words(t, 13), 'Confirming 2/3');
+      expect(words(t, 13), 'Confirming 2 of 3');
       expect(words(t, 14), 'Completed');
       expect(words(t, 21), 'Completed');
       expect(words(t, null), 'Completed');
@@ -213,7 +213,7 @@ void main() {
         words(with_(status: TxStatus.awaitingRecipient, height: 12), 21),
         'Waiting for recipient',
       );
-      expect(words(with_(), 21), 'Confirming 0/3');
+      expect(words(with_(), 21), 'Waiting for a block');
       expect(words(with_(kind: TxKind.received), 21), 'Waiting for sender');
       expect(
         words(with_(kind: TxKind.received, id: null), 21),

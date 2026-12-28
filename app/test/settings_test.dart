@@ -106,6 +106,15 @@ class _ScanSession extends FakeWalletSession {
   /// Every [scan] call, scripted or not.
   int scans = 0;
 
+  /// When set, the transaction list answers only once it completes.
+  Completer<void>? listWait;
+
+  @override
+  Future<List<TxEntry>> transactions({required bool refresh}) async {
+    await listWait?.future;
+    return super.transactions(refresh: refresh);
+  }
+
   @override
   Stream<ScanProgress> scan({BigInt? startHeight, bool deleteUnconfirmed = false}) {
     lastStart = startHeight;
@@ -490,7 +499,7 @@ void main() {
       expect(find.text(_l.restoreDoneTitle), findsOneWidget);
       // The restored wallet may live on another device too: the offer to link one stays here.
       expect(find.text(_l.offerLinkRestore), findsOneWidget);
-      expect(find.textContaining('come back from a wallet data file'), findsOneWidget);
+      expect(find.text(_l.phoneRestoreDoneBody), findsOneWidget);
 
       h.files.picks.add(await h.session.exportHistory());
       await _tapText(tester, 'Import wallet data');
@@ -1094,6 +1103,163 @@ void main() {
       expect(find.text(_l.unlockTitle), findsOneWidget);
     });
 
+    testWidgets('a recheck the app started by itself does not hold the lock; it runs again after the unlock', (tester) async {
+      final h = _Harness();
+      h.store.values['app.auto_lock'] = '1';
+      h.session.controller = StreamController<ScanProgress>();
+      await h.pump(tester);
+      await h.unlock(tester);
+      final before = h.session.scans;
+      h.session.invoiceEventsController.add(const InvoiceEvent(kind: InvoiceEventKind.receiveSuperseded, slateId: 'x'));
+      await tester.pump();
+      await tester.pump();
+      expect(h.container.read(scanProvider).running, isTrue);
+      expect(h.session.scans, before + 1);
+
+      await _leave(tester, settle: false);
+      h.now = h.now.add(const Duration(minutes: 2));
+      await tester.pump(const Duration(minutes: 2));
+      expect(h.container.read(sessionProvider), isNull);
+
+      h.session.controller = null;
+      await _return(tester);
+      await h.unlock(tester);
+      expect(h.session.scans, before + 2);
+      expect(h.container.read(scanProvider).running, isFalse);
+    });
+
+    testWidgets('a payment under way when the scan ends: it locks once the payment is done', (tester) async {
+      final h = _Harness();
+      h.store.values['app.auto_lock'] = '1';
+      h.session.controller = StreamController<ScanProgress>();
+      await h.pump(tester);
+      await h.unlock(tester);
+      unawaited(h.container.read(scanProvider.notifier).run());
+      await tester.pump();
+      await _leave(tester, settle: false);
+      h.now = h.now.add(const Duration(minutes: 2));
+      await tester.pump(const Duration(minutes: 2));
+      h.session.controller = StreamController<ScanProgress>();
+      await _return(tester, settle: false);
+      await tester.pump();
+
+      final paying = Completer<void>();
+      unawaited(h.container.read(autoLockHoldProvider.notifier).payment(() => paying.future));
+      h.session.controller!.add(const ScanProgress(percent: 100, message: 'Done', finished: true));
+      await h.session.controller!.close();
+      await tester.pumpAndSettle();
+      expect(h.container.read(sessionProvider), isNotNull, reason: 'the wallet locked under the payment');
+      expect(h.session.disposeCalls, 0);
+
+      paying.complete();
+      await tester.pumpAndSettle();
+      expect(h.container.read(sessionProvider), isNull);
+      expect(find.text(_l.unlockTitle), findsOneWidget);
+    });
+
+    // A payment holds the lock up only while it runs; the time away counts from the leaving.
+    group('the app is left while a payment runs', () {
+      Future<(_Harness, Completer<void>)> leaving(WidgetTester tester) async {
+        final h = _Harness();
+        h.store.values['app.auto_lock'] = '1';
+        await h.pump(tester);
+        await h.unlock(tester);
+        final paying = Completer<void>();
+        unawaited(h.container.read(autoLockHoldProvider.notifier).payment(() => paying.future));
+        await _leave(tester, settle: false);
+        return (h, paying);
+      }
+
+      Future<void> away(WidgetTester tester, _Harness h, Duration time) async {
+        h.now = h.now.add(time);
+        await tester.pump(time);
+      }
+
+      testWidgets('the time passes first: it locks once the payment is done', (tester) async {
+        final (h, paying) = await leaving(tester);
+        await away(tester, h, const Duration(minutes: 5));
+        expect(h.container.read(sessionProvider), isNotNull, reason: 'the payment is not cut');
+        paying.complete();
+        // The lock runs in a timer of its own, so the clock must move.
+        await tester.pump(const Duration(milliseconds: 1));
+        await tester.pump();
+        expect(h.container.read(sessionProvider), isNull);
+        expect(h.container.read(lockReasonProvider), LockReason.timeout);
+        await _return(tester);
+        expect(find.text(_l.unlockTitle), findsOneWidget);
+      });
+
+      testWidgets('the payment is done first: it locks when the time since the leaving passed', (tester) async {
+        final (h, paying) = await leaving(tester);
+        await away(tester, h, const Duration(seconds: 40));
+        paying.complete();
+        await away(tester, h, const Duration(seconds: 19));
+        expect(h.container.read(sessionProvider), isNotNull);
+        await away(tester, h, const Duration(seconds: 1));
+        expect(h.container.read(sessionProvider), isNull);
+        await _return(tester);
+      });
+
+      testWidgets('back after the time while it still runs: it locks once the payment is done', (tester) async {
+        final (h, paying) = await leaving(tester);
+        h.now = h.now.add(const Duration(minutes: 5));
+        await _return(tester);
+        expect(h.container.read(sessionProvider), isNotNull);
+        paying.complete();
+        await tester.pumpAndSettle();
+        expect(h.container.read(sessionProvider), isNull);
+        expect(find.text(_l.unlockTitle), findsOneWidget);
+      });
+
+      testWidgets('back before the time: it stays open', (tester) async {
+        final (h, paying) = await leaving(tester);
+        await away(tester, h, const Duration(seconds: 30));
+        await _return(tester);
+        h.now = h.now.add(const Duration(minutes: 5));
+        paying.complete();
+        await tester.pumpAndSettle();
+        expect(h.container.read(sessionProvider), isNotNull);
+      });
+
+      testWidgets('how the payment ended, said right before the lock it held up, is said again after the unlock', (tester) async {
+        final (h, paying) = await leaving(tester);
+        final say = noticeWhenOpen(h.container);
+        await away(tester, h, const Duration(minutes: 5));
+        say('It ended.', level: NoticeLevel.error);
+        paying.complete();
+        await tester.pump(const Duration(milliseconds: 1));
+        await tester.pump();
+        expect(h.container.read(sessionProvider), isNull);
+        expect(h.container.read(noticeProvider).latest, isNull, reason: 'nothing over the unlock screen');
+        await _return(tester);
+        h.container.read(noticeProvider.notifier).clear();
+        await h.unlock(tester);
+        expect(h.container.read(noticeProvider).latest?.text, 'It ended.');
+
+        // Once: the next lock and unlock say nothing.
+        h.container.read(noticeProvider.notifier).clear();
+        h.container.read(sessionProvider.notifier)
+          ..lock()
+          ..unlocked(h.session);
+        await tester.pumpAndSettle();
+        expect(h.container.read(noticeProvider).latest, isNull);
+      });
+
+      testWidgets('how the payment ended, on screen for a while before a lock, is not said again', (tester) async {
+        final h = _Harness();
+        await h.pump(tester);
+        await h.unlock(tester);
+        noticeWhenOpen(h.container)('It ended.', level: NoticeLevel.error);
+        await away(tester, h, const Duration(seconds: 10));
+        h.container.read(noticeProvider.notifier).clear();
+        h.container.read(sessionProvider.notifier)
+          ..lock()
+          ..unlocked(h.session);
+        await tester.pumpAndSettle();
+        expect(h.container.read(noticeProvider).latest, isNull);
+      });
+    });
+
     testWidgets('a return before the time stops the background timer', (tester) async {
       final h = _Harness();
       h.store.values['app.auto_lock'] = '1';
@@ -1242,6 +1408,30 @@ void main() {
       expect(h.service.confirmedPinChanges.last, fakeSealedPassword('654321'));
     });
 
+    testWidgets('Delete wallet names the open payments, and nothing when none is open or the list fails', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await h.unlock(tester);
+      await h.openSettings(tester, SettingsSection.wallet);
+      Future<void> shows(Matcher line) async {
+        await _tapText(tester, _l.settingsDeleteWallet);
+        expect(find.byType(DeleteWalletDialog), findsOneWidget);
+        expect(find.textContaining('Open payments'), line);
+        await _tapText(tester, _l.settingsDeleteKeep);
+      }
+
+      h.session.transactionsValue = [
+        fakeTx(key: 's:a', id: 37, kind: TxKind.sent, status: TxStatus.awaitingConfirmation),
+        fakeTx(key: 's:b', id: 38, kind: TxKind.sent, status: TxStatus.confirmed),
+      ];
+      await shows(findsOneWidget);
+      h.session.transactionsValue = [];
+      await shows(findsNothing);
+      // A list that cannot be read.
+      h.session.transactionsValue = <Object>['x'].cast<TxEntry>();
+      await shows(findsNothing);
+    });
+
     testWidgets('delete needs the warning, the word and the PIN', (
       tester,
     ) async {
@@ -1321,7 +1511,7 @@ void main() {
       );
 
       await _tapText(tester, _l.phoneSettingsCsv);
-      expect(find.textContaining('Not encrypted'), findsWidgets);
+      expect(find.textContaining('not encrypted'), findsWidgets);
       await tester.tap(find.widgetWithText(FilledButton, 'Export CSV'));
       await tester.pumpAndSettle();
       await _tapText(tester, 'Share');
@@ -1350,7 +1540,7 @@ void main() {
           of: find.byKey(noticeKey),
           matching: find.text(
             'Could not import the wallet data. '
-            'This file belongs to a different wallet. Only the wallet restored from the same recovery phrase can open it.',
+            'This file belongs to a different wallet.',
           ),
         ),
         findsOneWidget,
@@ -1493,6 +1683,64 @@ void main() {
       expect(h.session.scanCalls, 3);
     });
 
+    testWidgets('Delete unconfirmed names the open payments first; none open asks nothing', (tester) async {
+      final h = _Harness();
+      final open = fakeTx(key: 's:a', id: 37, kind: TxKind.sent, status: TxStatus.awaitingConfirmation);
+      h.session.transactionsValue = [open];
+      await h.pump(tester);
+      await h.unlock(tester);
+      await h.openSettings(tester, SettingsSection.wallet);
+      Future<void> pick() async {
+        await _tapText(tester, _l.settingsRescan);
+        await _tapKey(tester, rescanMoreKey);
+        await _tapKey(tester, rescanDeleteKey);
+        await _tapText(tester, _l.settingsRescanButton);
+      }
+
+      // Counted at the press: a payment sent since the page opened is in it.
+      h.session.transactionsValue = [open, fakeTx(key: 's:b', id: 38, kind: TxKind.sent, status: TxStatus.awaitingRecipient)];
+      await pick();
+      expect(find.text('${_l.deskSetRescanDeleteHint}\n\n${_l.openPayments(2)}'), findsOneWidget);
+      await _tapText(tester, _l.commonCancel);
+      expect(h.session.scanCalls, 0);
+      await pick();
+      await _tapText(tester, _l.settingsRescanButton);
+      expect(h.session.scanCalls, 1);
+      expect(h.session.scanDeleteUnconfirmed, isTrue);
+
+      h.session.transactionsValue = [];
+      // The refresh after the scan opened the sheet of a payment new to the list.
+      await _tapText(tester, _l.commonClose);
+      await pick();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(h.session.scanCalls, 2);
+    });
+
+    testWidgets('a second press while the open payments are counted opens nothing', (tester) async {
+      final h = _Harness();
+      h.session.transactionsValue = [fakeTx(key: 's:a', id: 37, kind: TxKind.sent, status: TxStatus.awaitingConfirmation)];
+      await h.pump(tester);
+      await h.unlock(tester);
+      await h.openSettings(tester, SettingsSection.wallet);
+      await _tapText(tester, _l.settingsRescan);
+      await _tapKey(tester, rescanMoreKey);
+      await _tapKey(tester, rescanDeleteKey);
+      h.session.listWait = Completer<void>();
+      await _tapText(tester, _l.settingsRescanButton);
+      expect(find.byType(AlertDialog), findsNothing);
+      await _tapText(tester, _l.settingsRescan);
+      expect(find.byType(AlertDialog), findsNothing);
+      h.session.listWait!.complete();
+      await tester.pumpAndSettle();
+      expect(find.textContaining(_l.openPayments(1)), findsOneWidget);
+      await _tapText(tester, _l.commonCancel);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(h.session.scanCalls, 0);
+      // Answered: the row opens again.
+      await _tapText(tester, _l.settingsRescan);
+      expect(find.byType(AlertDialog), findsOneWidget);
+    });
+
     group('the report of a scan from the start', () {
       final locks = BigInt.from(320000000);
       List<ScanProgress> finishing(ScanReport report, {int unlocked = 1, int deleted = 2}) => [
@@ -1517,6 +1765,7 @@ void main() {
           await _tapKey(tester, rescanDeleteKey);
         }
         await _tapText(tester, _l.settingsRescanButton);
+        if (delete) await _tapText(tester, _l.settingsRescanButton);
         expect(h.session.lastStart, delete ? isNull : BigInt.zero);
         expect(find.byType(ScanResultBody), findsOneWidget, reason: 'the result replaces the toast');
         expect(find.text(_l.settingsRescanFinished), findsOneWidget);
@@ -1568,7 +1817,7 @@ void main() {
         expect(find.text('${_l.scanStatusSpendingBack} · ${_l.scanLocks(epicFor(_l, locks))}'), findsOneWidget);
         expect(find.text(_l.scanStatusCancelled), findsOneWidget);
         expect(find.text(_l.scanStatusConfirmed), findsOneWidget);
-        expect(find.text('Kept: the node refused the spend back'), findsOneWidget);
+        expect(find.text('Kept: the node refused the recovery'), findsOneWidget);
         // A kept row: no "were cancelled" sentence above it (the list says what happened).
         expect(find.byKey(const ValueKey('scan-deleted')), findsNothing);
       });
@@ -1730,6 +1979,7 @@ void main() {
         expect(find.text(_l.phoneSettingsRestore), findsOneWidget);
         expect(find.text(_l.settingsDeleteWallet), findsOneWidget);
 
+        h.session.transactionsValue = [fakeTx(key: 's:a', id: 37, kind: TxKind.sent, status: TxStatus.awaitingConfirmation)];
         // The phrase first; Back leaves the wallet as it is.
         await _tapText(tester, _l.phoneSettingsRestore);
         expect(find.byType(RestoreScreen), findsOneWidget);
@@ -1754,6 +2004,7 @@ void main() {
           find.textContaining('This wallet is removed and the wallet of the typed phrase'),
           findsOneWidget,
         );
+        expect(find.text(_l.openPaymentsRestore(1)), findsOneWidget);
         // Keep wallet: nothing deleted, the phrase still there.
         await _tapText(tester, 'Keep wallet');
         expect(h.service.deletedWallets, isEmpty);
@@ -2052,11 +2303,13 @@ void main() {
       final h = await openInvoices(tester, seed: (h) async => paired(h, 'Marta', saved: false));
       expect(find.text(l.pairNotInContacts), findsOneWidget);
       final marta = (await h.session.pairing.pairings()).single;
+      h.session.transactionsValue = [fakeTx(key: 's:a', id: 37, kind: TxKind.sent, status: TxStatus.awaitingRecipient, pairingId: marta.id)];
       await tester.tap(find.byKey(invoiceSettingsMenuKey(marta.id)));
       await tester.pumpAndSettle();
       await tester.tap(find.text(l.contactRemovePairing).last);
       await tester.pumpAndSettle();
       expect(find.text(l.contactRemovePairingTitle('Marta')), findsOneWidget, reason: 'asks first');
+      expect(find.textContaining(l.openPaymentsWith('Marta', 1)), findsOneWidget);
       await tester.tap(find.byKey(confirmRemovePairingKey));
       await tester.pumpAndSettle();
       expect(await h.session.pairing.pairings(), isEmpty);
@@ -2449,8 +2702,6 @@ void main() {
       await _tapKey(tester, StartMonthPicker.monthKey(const StartMonth(2019, 11)));
       expect(find.descendant(of: find.byKey(ScanStart.changeKey), matching: find.text('November 2019')), findsOneWidget);
       expect(find.text(_l.phoneRestoreStartNote), findsOneWidget);
-      // It says what an earlier month costs: a longer search.
-      expect(find.textContaining('An older month means a longer search.'), findsOneWidget);
       // And back to the start through the info sheet.
       await _tapKey(tester, ScanStart.infoKey);
       await _tapKey(tester, ScanStart.fromStartKey);

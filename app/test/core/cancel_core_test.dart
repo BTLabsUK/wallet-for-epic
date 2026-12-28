@@ -118,7 +118,8 @@ void main() => coreTests(() {
       final s1 = await phone.session.createSendSlate(amount: epic, minimumConfirmations: BigInt.one);
       final s2 = await peer.receiveSlate(slateJson: s1.json);
       c.chain.refusePushes(refusal: MockPushRefusal.lowFee);
-      await expectLater(phone.session.finalizeAndPost(slateJson: s2.json), throwsA(isA<WalletError>()));
+      // Finished and stored: the row says what the node did with it, no error does.
+      expect((await phone.session.finalizeAndPost(slateJson: s2.json)).repostable, isTrue);
       c.chain.refusePushes();
       final tx = await phone.tx(s1.slateId);
       expect(tx.repostable, isTrue);

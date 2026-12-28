@@ -1,0 +1,5 @@
+{
+  "deskKitRingCancelled": "ยกเลิกแล้ว",
+  "deskKitRingConfirmed": "ยืนยันแล้ว",
+  "deskKitRingProgress": "{confirmations, plural, other{ยืนยันแล้ว {confirmations} จาก {needed} ครั้ง}}"
+}

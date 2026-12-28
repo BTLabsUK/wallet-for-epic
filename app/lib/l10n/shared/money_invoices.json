@@ -1,0 +1,278 @@
+{
+  "invoiceExpired": "This invoice has expired. Nothing was paid.",
+  "@invoiceExpired": {
+    "description": "On the invoice review screen once the invoice's time ran out."
+  },
+  "invoiceGone": "This invoice is no longer open. Nothing was paid.",
+  "@invoiceGone": {
+    "description": "On the invoice review screen when the service withdrew the invoice while the user looked at it."
+  },
+  "invoiceReviewAsks": "{service} asks you to pay",
+  "@invoiceReviewAsks": {
+    "description": "Heading above the invoiced amount. service is the name the user gave the service. No full stop.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceApprove": "Approve and pay",
+  "@invoiceApprove": {
+    "description": "Main button of the invoice review screen; it asks for the PIN, then pays."
+  },
+  "invoiceDecline": "Decline",
+  "@invoiceDecline": {
+    "description": "Button that declines an invoice and tells the service."
+  },
+  "invoiceDeclineTitle": "Decline this invoice?",
+  "@invoiceDeclineTitle": {
+    "description": "Title of the dialog that confirms declining an invoice."
+  },
+  "invoiceDeclineBody": "{service} is told that you declined.",
+  "@invoiceDeclineBody": {
+    "description": "Text of the dialog that confirms declining an invoice. service is the name the user gave the service.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceDeclinedNotice": "Invoice declined.",
+  "@invoiceDeclinedNotice": {
+    "description": "Notice after the user declined an invoice."
+  },
+  "invoicePaidNotice": "Payment signed. {service} posts it.",
+  "@invoicePaidNotice": {
+    "description": "Notice after an approved invoice's payment reached the service, which finalizes and posts it. service is the name the user gave the service.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceReplyFailedTitle": "The payment has not reached {service}",
+  "@invoiceReplyFailedTitle": {
+    "description": "Heading on the review screen when the approved payment could not be delivered to the service. No full stop.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceReplyFailedBody": "Retry sends the payment again.",
+  "@invoiceReplyFailedBody": {
+    "description": "Under invoiceReplyFailedTitle. 'Retry' is the button below: use the same word as invoiceRetry."
+  },
+  "invoiceReplyFailedNotice": "Not delivered. Tap Retry to send it again.",
+  "@invoiceReplyFailedNotice": {
+    "description": "Error notice when an approved invoice's payment could not be delivered. 'Retry' is the button: use the same word as invoiceRetry."
+  },
+  "invoiceDetailsReplied": "Waiting for {service} to post the payment.",
+  "@invoiceDetailsReplied": {
+    "description": "Paid invoice's details: the service got the payment and has not reported posting it yet. service is the name the user gave the service.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceDetailsResendHelp": "If {service} has not posted it, send the payment again. It cannot be paid twice.",
+  "@invoiceDetailsResendHelp": {
+    "description": "Paid invoice's details while the service has not posted the payment: Send again delivers the stored reply again. service is the name the user gave the service.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceDetailsPosted": "{service} reports it posted the payment. It completes once the network confirms it.",
+  "@invoiceDetailsPosted": {
+    "description": "Paid invoice's details after the requester's receipt arrived, and the notice that says it arrived. The receipt only informs: the status comes from the chain. service is the requester's name (a person or a service), or 'Unknown requester' when the wallet knows none.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceDetailsOnNetwork": "The payment to {service} is on the network. It completes once it is in a block.",
+  "@invoiceDetailsOnNetwork": {
+    "description": "Paid invoice's details once this wallet saw the node take the payment: it is in the node's pool, in no block yet. service is the name the user gave the service.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceDetailsConfirmed": "Paid. The network confirmed the payment to {service}.",
+  "@invoiceDetailsConfirmed": {
+    "description": "An invoice payment that confirmed on the network: replaces the posted line.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "Northwind"
+      }
+    }
+  },
+  "invoiceDetailsReplyFailed": "{service} has not received the payment yet. Retry sends it again.",
+  "@invoiceDetailsReplyFailed": {
+    "description": "Paid invoice's details when the payment could not be delivered to the service. 'Retry' is the button below: use the same word as invoiceRetry. service is the name the user gave the service.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceDetailsWithdrawn": "{service} withdrew this invoice after you paid it.",
+  "@invoiceDetailsWithdrawn": {
+    "description": "Warning in a paid invoice's details when the service withdrew the invoice after payment. The Cancel payment button follows. service is the name the user gave the service.",
+    "placeholders": {
+      "service": {
+        "type": "String",
+        "example": "My Exchange"
+      }
+    }
+  },
+  "invoiceNoticeReceived": "An invoice is waiting for approval.",
+  "@invoiceNoticeReceived": {
+    "description": "Notice when an invoice from a paired contact arrived."
+  },
+  "invoiceNoticeWithdrawnPaid": "A service withdrew an invoice you already paid.",
+  "@invoiceNoticeWithdrawnPaid": {
+    "description": "Warning notice when a service withdrew an invoice after the user paid it."
+  },
+  "invoiceNoticeWithdrawn": "A service withdrew an invoice before you answered it.",
+  "@invoiceNoticeWithdrawn": {
+    "description": "Notice when a service withdrew an invoice the user had not answered."
+  },
+  "invoiceNoticeExpired": "An invoice expired before you answered it.",
+  "@invoiceNoticeExpired": {
+    "description": "Notice when an invoice's time ran out before the user answered it."
+  },
+  "issuedPaid": "Paid",
+  "@issuedPaid": {
+    "description": "State of a request the user sent: the payer paid it."
+  },
+  "issuedDeclined": "Declined",
+  "@issuedDeclined": {
+    "description": "State of a request the user sent: the payer declined it."
+  },
+  "issuedWithdrawn": "Withdrawn",
+  "@issuedWithdrawn": {
+    "description": "State of a request the user sent: the user withdrew it."
+  },
+  "issuedExpired": "Expired",
+  "@issuedExpired": {
+    "description": "State of a request the user sent: its time ran out unpaid."
+  },
+  "issuedWithdraw": "Withdraw",
+  "@issuedWithdraw": {
+    "description": "Button that withdraws a request the user sent, so it can no longer be paid. Asks first."
+  },
+  "issuedWithdrawTitle": "Withdraw this invoice?",
+  "@issuedWithdrawTitle": {
+    "description": "Title of the confirm before a request is withdrawn."
+  },
+  "issuedWithdrawBody": "{payer} can no longer pay it.",
+  "@issuedWithdrawBody": {
+    "description": "Body of the withdraw confirm. payer is the contact's name or the start of their address.",
+    "placeholders": {
+      "payer": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "issuedDetailsWaiting": "Waiting for the payer.",
+  "@issuedDetailsWaiting": {
+    "description": "Request block, while the request is unpaid."
+  },
+  "issuedDetailsDeclined": "The payer declined this invoice.",
+  "@issuedDetailsDeclined": {
+    "description": "Request block, after the payer declined."
+  },
+  "issuedDetailsWithdrawn": "You withdrew this invoice.",
+  "@issuedDetailsWithdrawn": {
+    "description": "Request block, after the user withdrew it."
+  },
+  "issuedDetailsExpired": "This invoice expired before it was paid.",
+  "@issuedDetailsExpired": {
+    "description": "Request block, after its time ran out unpaid."
+  },
+  "issuerNoticePaid": "Your invoice is being paid.",
+  "@issuerNoticePaid": {
+    "description": "Notice when a payer paid a request the user sent, and the wallet finished the payment."
+  },
+  "issuerNoticeNotPosted": "Invoice payment signed. Activity shows its status.",
+  "@issuerNoticeNotPosted": {
+    "description": "Notice (phone and desktop) in place of issuerNoticePaid while the payment is finished but not known to be on the network: still being posted, not taken by the node, or not read. Six narrow lines at most."
+  },
+  "issuerNoticeDeclined": "An invoice you sent was declined.",
+  "@issuerNoticeDeclined": {
+    "description": "Notice when a payer declined a request the user sent."
+  },
+  "issuerNoticeWithdrawn": "Invoice withdrawn. It can no longer be paid.",
+  "@issuerNoticeWithdrawn": {
+    "description": "Notice after the user withdrew a request."
+  },
+  "issuerNoticeExpired": "An invoice you sent expired unpaid.",
+  "@issuerNoticeExpired": {
+    "description": "Notice when a request the user sent ran out of time unpaid."
+  },
+  "invoicesSegmentSent": "Sent",
+  "@invoicesSegmentSent": {
+    "description": "Invoices: segment with the requests this wallet sent."
+  },
+  "invoicesAvailable": "Available to spend {amount}",
+  "@invoicesAvailable": {
+    "description": "Invoice review: the spendable balance.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "invoicesShort": "Not enough to pay. {amount} short.",
+  "@invoicesShort": {
+    "description": "Invoice review: the invoice is more than the spendable balance.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "invoiceDetailsStalled": "{service} has not posted the payment yet.",
+  "@invoiceDetailsStalled": {
+    "description": "Paid invoice in the payment's details: the service still has not posted the payment a while after paying. service is the user's label for the service.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "invSetDeclinedCount": "{count, plural, =1{1 open invoice was declined.} other{{count} open invoices were declined.}}",
+  "@invSetDeclinedCount": {
+    "description": "Notice body when open requests existed.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "invSetLead": "Allowed paired contacts can send invoices to this wallet. Each one waits under Invoices for the PIN.",
+  "@invSetLead": {
+    "description": "Lead. Desktop says ‘for the wallet password’."
+  },
+  "invSetLeadDesktop": "A paired contact you allow can send this wallet invoices. Each one waits under Invoices for the wallet password.",
+  "@invSetLeadDesktop": {
+    "description": "Desktop Settings › Invoices lead."
+  }
+}

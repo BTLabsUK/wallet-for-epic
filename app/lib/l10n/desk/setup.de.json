@@ -29,8 +29,8 @@
   "deskSetupEpicboxText": "Der Epicbox-Server hält Zahlungen, bis die Wallet geöffnet wird.",
   "deskSetupEpicboxServer": "Alter Epicbox-Server",
   "deskSetupSaveStartsFallback": "Speichern startet den Node; bis er synchronisiert ist, springt {node} ein.",
-  "deskSetupSaveStarts": "Speichern startet den Node. Die erste Synchronisierung dauert Stunden; die Wallet öffnet sich währenddessen.",
+  "deskSetupSaveStarts": "Speichern startet den Node. Die Wallet ist während der Synchronisierung nutzbar.",
   "deskSetupSaveFailedTitle": "Einstellungen nicht gespeichert",
   "deskSetupSaveFailedText": "{reason}. Speichern Sie erneut oder überspringen Sie, um die bisher gespeicherten Einstellungen zu behalten.",
-  "deskSetupResumeLead": "Die Einrichtung wurde beim letzten Mal nicht abgeschlossen. Die Wallet liest die Blockchain und sendet über einen Epic-Node."
+  "deskSetupResumeLead": "Die Einrichtung wurde beim letzten Mal nicht abgeschlossen. Wählen Sie den Node, mit dem sich die Wallet verbindet."
 }

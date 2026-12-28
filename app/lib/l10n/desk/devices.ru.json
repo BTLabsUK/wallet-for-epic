@@ -1,6 +1,5 @@
 {
   "deskDevPausedOffline": "Приостановлено, пока включён «Офлайн».",
-  "deskDevHeldAmount": "{amount} EPIC",
   "deskDevRenameThis": "Переименовать этот компьютер",
   "deskDevRenameDevice": "Переименовать: {name}",
   "deskDevPasteLead": "Вставьте приглашение, которое показывает другое устройство.",

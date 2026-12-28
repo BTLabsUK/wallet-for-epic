@@ -1,0 +1,5 @@
+{
+  "deskKitRingCancelled": "Anulowana",
+  "deskKitRingConfirmed": "Potwierdzona",
+  "deskKitRingProgress": "{confirmations, plural, one{{confirmations} z {needed} potwierdzeń} few{{confirmations} z {needed} potwierdzeń} many{{confirmations} z {needed} potwierdzeń} other{{confirmations} z {needed} potwierdzeń}}"
+}

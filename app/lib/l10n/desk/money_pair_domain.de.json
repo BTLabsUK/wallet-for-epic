@@ -1,0 +1,5 @@
+{
+  "deskPairDomainVerifiedBody": "{domain} bestätigt, dass dies die Wallet von {name} ist. Kein Wortvergleich nötig.",
+  "deskPairVerifiedByDomain": "Verifiziert über {domain}",
+  "deskPairDomainRefused": "{domain} bestätigt diese Wallet nicht."
+}

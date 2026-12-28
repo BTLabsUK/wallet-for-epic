@@ -1,11 +1,10 @@
 {
   "deskE1SetSwitch": "epic1",
-  "deskE1SetInfo": "通过此钱包的 epic1 地址及其链接、当面和 epic1 文件付款和收款。“接收”首先显示 epic1 地址。关闭后，这些都不会打开。所有钱包。",
+  "deskE1SetInfo": "通过此钱包的 epic1 地址、epic1 链接和 epic1 文件付款和收款，也可当面进行。适用于所有钱包。",
   "deskE1SetSyn": "epic1, 密封, 链接, 当面, 代码",
   "deskE1LinkTitle": "epic1 链接",
   "deskE1CopyLink": "复制链接",
   "deskE1MakeLink": "生成链接",
-  "deskE1LinkAsks": "请求 {amount}",
   "deskE1AnyAmount": "任意金额",
   "deskE1InPerson": "当面",
   "deskE1InPersonSub": "付款方从此屏幕读取的代码。",
@@ -17,9 +16,6 @@
   "deskE1ReviewTitle": "核对付款",
   "deskE1To": "接收方",
   "deskE1Send": "发送",
-  "deskE1Waiting": "等待接收方",
-  "deskE1CancelUnlock": "取消并解锁",
-  "deskE1Cancelled": "付款已取消",
   "deskE1Done": "完成",
   "deskE1PayInPerson": "当面付款",
   "deskE1Back": "返回"

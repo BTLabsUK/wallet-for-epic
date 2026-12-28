@@ -21,12 +21,11 @@ import 'tor_routes.dart';
 import 'providers.dart';
 import 'ui/status.dart';
 
-/// How long node offline, node syncing and Epicbox offline must last before they show.
-/// LEPIC's listener retries a dropped connection after 0.5–1 s and again 1–2 s later, so a
-/// blip mends within it; a relay or node that is really gone shows after 5 s.
+/// How long node offline and node syncing must last before they show.
 const Duration statusSettle = Duration(seconds: 5);
 
-/// How long the node must fail before it reads offline: a slow or lost answer inside this
+/// How long the node, Epicbox or every mailbox must fail before it reads offline: a slow or
+/// lost answer inside this
 /// window is a network blip (the owner 2026-11-01, "connection warnings"). After [statusSettle] the
 /// status reads connecting (amber); only after [nodeSettle] it reads offline, shows red and lets
 /// node failover start.
@@ -260,7 +259,7 @@ class WalletStatusNotifier extends Notifier<WalletStatus> {
       _epicbox?.cancel();
       _epicbox = null;
     } else {
-      _epicbox ??= Timer(statusSettle, () {
+      _epicbox ??= Timer(ref.read(nodeSettleProvider), () {
         _epicbox = null;
         if (!ref.mounted) return;
         _show(epicbox: _heldForTor(ref.read(rawWalletStatusProvider)).epicbox);

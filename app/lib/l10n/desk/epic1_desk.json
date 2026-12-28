@@ -3,7 +3,7 @@
   "@deskE1SetSwitch": {
     "description": "Settings › Payments: the name of the epic1 payment method, on the row with its switch and in the line that says a method is off (a payment format name, kept lowercase)."
   },
-  "deskE1SetInfo": "Pay and get paid with this wallet’s epic1 address and its links, in person and with epic1 files. Receive shows the epic1 address first. When off, none of them open. All wallets.",
+  "deskE1SetInfo": "Pay and get paid with this wallet’s epic1 address, epic1 links and epic1 files, also in person. Applies to all wallets.",
   "@deskE1SetInfo": {
     "description": "The ⓘ text of the epic1 payment method in Settings › Payments."
   },
@@ -22,15 +22,6 @@
   "deskE1MakeLink": "Make link",
   "@deskE1MakeLink": {
     "description": "Ask an amount dialog: makes the new link."
-  },
-  "deskE1LinkAsks": "Asks {amount}",
-  "@deskE1LinkAsks": {
-    "description": "Receive: the amount the shown link asks.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
   },
   "deskE1AnyAmount": "Any amount",
   "@deskE1AnyAmount": {
@@ -75,18 +66,6 @@
   "deskE1Send": "Send",
   "@deskE1Send": {
     "description": "Send (epic1 mode): button that sends the payment."
-  },
-  "deskE1Waiting": "Waiting for the recipient",
-  "@deskE1Waiting": {
-    "description": "Send (epic1 mode): the payment was posted and waits for the recipient's wallet."
-  },
-  "deskE1CancelUnlock": "Cancel and unlock",
-  "@deskE1CancelUnlock": {
-    "description": "Send (epic1 mode): cancels the payment and frees the coins it held."
-  },
-  "deskE1Cancelled": "Payment cancelled",
-  "@deskE1Cancelled": {
-    "description": "Send (epic1 mode): the payment was cancelled."
   },
   "deskE1Done": "Done",
   "@deskE1Done": {

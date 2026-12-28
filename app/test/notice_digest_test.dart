@@ -26,9 +26,9 @@ class _Run {
 
   NoticeBatch get batch => checks.notices;
 
-  void raise(HeldKind kind, String slate, {bool silent = false}) => raiseNotice(
+  void raise(HeldKind kind, String slate, {bool silent = false, Future<bool> Function()? apart}) => raiseNotice(
     batch,
-    HeldNotice(kind, slateId: slate, show: silent ? null : () => shown.add(slate)),
+    HeldNotice(kind, slateId: slate, show: silent ? null : () => shown.add(slate), apart: apart),
   );
 
   /// Past the grace.
@@ -157,6 +157,19 @@ void main() {
       await run.settled();
       expect(run.shown, isEmpty);
       expect(run.digests.single.total, 2);
+    });
+
+    test('a paid one that is not posted is left out of the count and shows its own notice', () async {
+      final run = _Run();
+      run.batch.begin();
+      run.raise(HeldKind.paid, 'posted', apart: () async => false);
+      run.raise(HeldKind.paid, 'posted too', apart: () async => false);
+      run.raise(HeldKind.paid, 'not posted', apart: () async => true);
+      run.raise(HeldKind.paid, 'not known', apart: () async => throw StateError('no history'));
+      run.batch.end();
+      await run.settled();
+      expect(run.digests.single.total, 2);
+      expect(run.shown, ['not posted', 'not known']);
     });
 
     test('what folds away gives nothing', () async {

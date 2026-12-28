@@ -96,7 +96,7 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('Current size 600 KB of 2.0 MB. Keeps one older file.'), findsOneWidget);
-    expect(find.textContaining('Detailed keeps more lines on disk for 24 hours; addresses may appear in the file, reports leave them out.'), findsOneWidget);
+    expect(find.textContaining('Detailed keeps more lines for 24 hours.'), findsOneWidget);
 
     await tester.tap(find.text('Detailed'));
     await tester.pumpAndSettle();

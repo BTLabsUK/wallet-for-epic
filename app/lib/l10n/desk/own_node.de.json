@@ -12,7 +12,7 @@
   "deskOwnSourceNone": "Alle 15 s direkt abgefragt · keine Blockhöhe des Netzwerks zum Vergleich",
   "deskOwnSyncingLine": "Bis er synchronisiert ist, kann die Wallet über ihn weder senden noch empfangen",
   "deskOwnAccess": "Besitzerzugang",
-  "deskOwnAccessHint": "Mit dem Besitzer-Secret des Nodes zeigt diese Seite dessen Synchronisierungsschritt und Peers und kann einen Peer sperren. Das Secret bleibt im Schlüsselbund dieses Computers, nie in den Einstellungen oder der Wallet-Datendatei.",
+  "deskOwnAccessHint": "Mit dem Besitzer-Secret des Nodes zeigt diese Seite dessen Synchronisierungsschritt und Peers und kann einen Peer sperren. Das Secret bleibt im Schlüsselbund dieses Computers.",
   "deskOwnAccessNotSet": "Nicht eingerichtet",
   "deskOwnAccessOn": "Hinzugefügt",
   "deskOwnAccessRefused": "Abgewiesen seit {time}",

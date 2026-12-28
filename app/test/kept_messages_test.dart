@@ -14,6 +14,34 @@ import 'package:flutter_test/flutter_test.dart';
 KeptMessage _kept(String id, String code) =>
     KeptMessage(id: id, contactId: 'p-anna', code: code, firstSeen: DateTime.utc(2026, 11, 10, 9, 30), attempts: 3, size: 812);
 
+/// Handles the message, and then the list cannot be read, once.
+class _HandledNotListed extends FakePairing {
+  bool unread = false;
+
+  @override
+  Future<int> retryKept({String? id}) async {
+    keptList.removeWhere((m) => m.id == id);
+    unread = true;
+    return keptList.length;
+  }
+
+  @override
+  Future<List<KeptMessage>> keptMessages() async {
+    if (!unread) return super.keptMessages();
+    unread = false;
+    throw StateError('not read');
+  }
+}
+
+/// Handles the message, and the call still ends with an error.
+class _HandledWithError extends FakePairing {
+  @override
+  Future<bool> removeKept(String id) async {
+    await super.removeKept(id);
+    throw StateError('cut off');
+  }
+}
+
 void main() {
   test('each reason says what the message is and why, in plain words', () {
     final l = AppLocalizationsEn();
@@ -94,6 +122,26 @@ void main() {
       expect(find.text('Read. It is no longer kept.'), findsOneWidget);
       expect(find.byKey(keptRetryKey('m1')), findsNothing);
       expect(api.calls.where((c) => c == 'retryKept'), hasLength(2));
+    });
+
+    testWidgets('a message that was handled is never said to be unchanged', (tester) async {
+      final list = [...api.keptList];
+      api = _HandledNotListed()..keptList.addAll(list);
+      await pump(tester, const KeptMessagesSheet());
+      await tester.tap(find.byKey(keptRetryKey('m1')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Nothing changed'), findsNothing);
+      expect(find.text(AppLocalizationsEn().msgKeptLoadFailed), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      api = _HandledWithError()..keptList.addAll(list);
+      await pump(tester, const KeptMessagesSheet());
+      await tester.tap(find.byKey(keptRemoveKey('m1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Nothing changed'), findsNothing);
+      expect(find.byKey(keptRemoveKey('m1')), findsNothing);
     });
 
     testWidgets('Remove asks first; Cancel keeps it, Remove deletes it', (tester) async {

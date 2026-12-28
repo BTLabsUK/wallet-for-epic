@@ -2,13 +2,8 @@
   "phoneContactsSearchHint": "Szukaj lub wklej adres",
   "phoneContactsAtoZ": "Od A do Z",
   "phoneContactsNoPayments": "Jeszcze brak płatności",
-  "phoneContactsAsks": "Prosi o {amount}",
   "phoneContactsFaces": "Kontakty",
   "phoneContactPaired": "Sparowany · płatności są zapieczętowane",
   "phoneContactRequest": "Poproś",
-  "phoneContactsYouPaid": "Zapłacono",
-  "phoneContactsPaidYou": "Odebrano",
-  "phoneContactsArriving": "{count} płatności w drodze",
-  "phoneContactsNow": "Teraz",
-  "phoneContactsWaitingAnswer": "Czeka, aż odpowie portfel kontaktu {who}"
+  "phoneContactsNow": "Teraz"
 }

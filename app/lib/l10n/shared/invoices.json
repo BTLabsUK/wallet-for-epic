@@ -1,0 +1,230 @@
+{
+  "invoiceOrderIdLabel": "Order / Payment ID",
+  "@invoiceOrderIdLabel": {
+    "description": "Label of the text a shop or contact put in a payment request or checkout, seen by the payer. Shops put their order or payment ID there."
+  },
+  "invoicesTitle": "Invoices",
+  "@invoicesTitle": {
+    "description": "Title of the Invoices screen: invoices that services the user trusts sent, waiting for the user's answer. Also the word for an invoice elsewhere."
+  },
+  "invoicesEntryTooltip": "{count, plural, =0{Invoices} =1{Invoices, 1 waiting} other{Invoices, {count} waiting}}",
+  "@invoicesEntryTooltip": {
+    "description": "Tooltip and screen-reader label of the Invoices button in home's app bar. count is how many invoices wait for an answer.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "invoicesChecking": "Checking for invoices",
+  "@invoicesChecking": {
+    "description": "Screen-reader label of the progress line while the Invoices screen fetches new invoices."
+  },
+  "invoiceUnknownRequester": "Unknown requester",
+  "@invoiceUnknownRequester": {
+    "description": "Name used for whoever sent an invoice this wallet paid when the wallet knows no name for them (an invoice by file or QR code, or a contact whose label was lost). It stands where a name stands in sentences such as 'Waiting for {service} to post the payment.' Never the name the invoice gives itself."
+  },
+  "invoiceTimeLeftHours": "{hours} h {minutes} min left",
+  "@invoiceTimeLeftHours": {
+    "description": "How long an invoice can still be paid, with an hour or more left. Short units, no plural forms needed.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "invoiceTimeLeftMinutes": "{minutes} min left",
+  "@invoiceTimeLeftMinutes": {
+    "description": "How long an invoice can still be paid, under an hour left. Short unit, no plural forms needed.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "invoiceTimeLeftUnderMinute": "Less than a minute left",
+  "@invoiceTimeLeftUnderMinute": {
+    "description": "How long an invoice can still be paid, under a minute left."
+  },
+  "invoiceDeclineKeep": "Keep it",
+  "@invoiceDeclineKeep": {
+    "description": "Button of the decline dialog that keeps the invoice open."
+  },
+  "invoiceRetry": "Retry",
+  "@invoiceRetry": {
+    "description": "Button that sends an approved invoice's payment to the service again, without approving again."
+  },
+  "invoiceDetailsSection": "Invoice",
+  "@invoiceDetailsSection": {
+    "description": "Section heading in a payment's details when the payment paid an invoice."
+  },
+  "invoiceDetailsService": "Billed by",
+  "@invoiceDetailsService": {
+    "description": "Label of the service's name in a paid invoice's details."
+  },
+  "invoicesToPaySection": "To pay",
+  "@invoicesToPaySection": {
+    "description": "Heading on the Invoices screen above invoices that services sent the user."
+  },
+  "issuedWithdrawKeep": "Keep it",
+  "@issuedWithdrawKeep": {
+    "description": "Button in the withdraw confirm that keeps the request open."
+  },
+  "issuedDetailsSection": "Invoice",
+  "@issuedDetailsSection": {
+    "description": "Heading of the request block in a transaction's details, for a request the user sent."
+  },
+  "issuedDetailsPayer": "Requested from",
+  "@issuedDetailsPayer": {
+    "description": "Label above the payer in the request block of a transaction's details."
+  },
+  "invoicesNewRequest": "New invoice",
+  "@invoicesNewRequest": {
+    "description": "Invoices: app bar action that opens the request form."
+  },
+  "invoicesSegmentCount": "{label}, {count, plural, =0{none} =1{1 item} other{{count} items}}",
+  "@invoicesSegmentCount": {
+    "description": "Invoices: screen reader text of a segment with its count.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "invoicesSentEmpty": "No invoices sent",
+  "@invoicesSentEmpty": {
+    "description": "Invoices: empty Sent segment, heading."
+  },
+  "invoicesSentEmptyCaption": "An invoice asks someone to pay you an amount.",
+  "@invoicesSentEmptyCaption": {
+    "description": "Invoices: empty Sent segment, caption."
+  },
+  "invoicesExpires": "Expires",
+  "@invoicesExpires": {
+    "description": "Invoice review: label of the expiry row."
+  },
+  "invoicesUntil": "until {time}",
+  "@invoicesUntil": {
+    "description": "Invoice review: the clock time an invoice expires.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "invoicesMessage": "Message",
+  "@invoicesMessage": {
+    "description": "Invoice review: label of the service's message."
+  },
+  "invoicesFrom": "From",
+  "@invoicesFrom": {
+    "description": "Invoice review: label of the service's full address."
+  },
+  "invoicesPaysFrom": "Pays from",
+  "@invoicesPaysFrom": {
+    "description": "Invoice review: label of the balance the payment comes from."
+  },
+  "invoicesCheckNode": "Node",
+  "@invoicesCheckNode": {
+    "description": "Invoice review: the node check's label."
+  },
+  "invoicesCheckEpicbox": "Epicbox",
+  "@invoicesCheckEpicbox": {
+    "description": "Invoice review: the epicbox check's label."
+  },
+  "invoicesNodeOk": "Synced",
+  "@invoicesNodeOk": {
+    "description": "Invoice review: the node answered."
+  },
+  "invoicesNodeDown": "Not answering",
+  "@invoicesNodeDown": {
+    "description": "Invoice review: the node did not answer."
+  },
+  "invoicesEpicboxOk": "Connected",
+  "@invoicesEpicboxOk": {
+    "description": "Invoice review: the epicbox listener is connected."
+  },
+  "invoicesEpicboxDown": "Not connected",
+  "@invoicesEpicboxDown": {
+    "description": "Invoice review: the epicbox listener is not connected."
+  },
+  "invSetTitle": "Invoices",
+  "@invSetTitle": {
+    "description": "Screen title."
+  },
+  "invSetPaired": "Paired contacts",
+  "@invSetPaired": {
+    "description": "Section title."
+  },
+  "invSetAllowed": "Allowed",
+  "@invSetAllowed": {
+    "description": "Row subtitle when on."
+  },
+  "invSetOff": "Off",
+  "@invSetOff": {
+    "description": "Row subtitle when off."
+  },
+  "invSetPairShop": "Pair with a shop or exchange",
+  "@invSetPairShop": {
+    "description": "Button; opens Pair."
+  },
+  "invSetEmpty": "No paired contacts yet. Pair with a shop, an exchange or a person, verify, then allow invoices here.",
+  "@invSetEmpty": {
+    "description": "Empty state."
+  },
+  "invSetSwitchedOff": "Invoices from {name} are off.",
+  "@invSetSwitchedOff": {
+    "description": "Notice when the switch goes off.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "invSetTimeToPay": "Time to pay",
+  "@invSetTimeToPay": {
+    "description": "Advanced row (kept)."
+  },
+  "invSetTimeToPayHint": "{hours} hours · how long an invoice stays payable",
+  "@invSetTimeToPayHint": {
+    "description": "Advanced row subtitle.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "invoicesEmptyAction": "Paired contacts",
+  "@invoicesEmptyAction": {
+    "description": "Empty-state button; opens Settings › Wallet › Invoices."
+  },
+  "invSetRowAllowed": "Verified · allowed",
+  "@invSetRowAllowed": {
+    "description": "Desktop Settings › Invoices row subtitle."
+  },
+  "invSetRowOff": "Verified · off",
+  "@invSetRowOff": {
+    "description": "Settings › Invoices row on the desktop: the words are checked and Allow invoices is off. Same style as invSetRowAllowed."
+  },
+  "invSetRowCheckFirst": "Paired, not verified · verify first",
+  "@invSetRowCheckFirst": {
+    "description": "Desktop Settings › Invoices row subtitle for an unverified contact."
+  },
+  "invSetAllowFor": "Allow invoices from {name}",
+  "@invSetAllowFor": {
+    "description": "Screen reader label of a Settings › Invoices switch.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  }
+}

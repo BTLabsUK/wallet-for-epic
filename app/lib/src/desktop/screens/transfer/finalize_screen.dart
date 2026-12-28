@@ -5,9 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show Clipboard;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../network_gate.dart' show NetGate;
+import '../../../errors.dart' show fileFinishMayStand, refusedFile;
+import '../../../l10n.dart' show finishedWords;
+import '../../../models.dart' show WalletErrorKind;
 import '../../../ui/sent_move.dart';
+import '../../app/payment_outcome.dart';
 import '../../data/api.dart' show DeskWalletApi;
+import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/files.dart';
 import '../../data/net_mode_view.dart';
 import '../../desk_l10n.dart';
@@ -55,16 +59,28 @@ enum FinalizeError {
     wrongType => l.deskFinWrongTypeText,
     unreadable => l.deskFinUnreadableText,
     failed => l.deskFinFailedText,
-    notPosted => l.deskFinNotPostedText,
+    // Paying or being paid: this page finishes both.
+    notPosted => l.deskFinPostingText,
   };
 }
 
-/// A refusal of a request's answer (DESIGN §3.4), shown in its own words.
-bool _requestRefusal(DeskError e) => {
-  englishStrings.reqAnswerUnknown,
-  englishStrings.reqFileEnded,
-  englishStrings.reqFileAlreadyPaid,
-}.contains(e.message);
+/// Why [error] stopped a finalize. Not posted: finalized and stored, but the node refused it or a
+/// replaced block holds it back; only the user posts it again.
+FinalizeError _reasonOf(DeskError error) => error.unreadable
+    ? FinalizeError.unreadable
+    : error.wrongType
+    ? FinalizeError.wrongType
+    : switch (error.walletError?.kind) {
+        WalletErrorKind.notPosted || WalletErrorKind.inputsReorged => FinalizeError.notPosted,
+        _ => FinalizeError.failed,
+      };
+
+/// The words under [reason]'s title: the error's own, unless the wallet refused the file without
+/// naming a reason.
+String _reasonText(AppLocalizations l, FinalizeError reason, DeskError? error) =>
+    error != null && (error.walletError?.kind == WalletErrorKind.inputsReorged || reason == FinalizeError.failed && (error.fileRefusalNamed || !refusedFile(error)))
+    ? error.text(l)
+    : reason.text(l);
 
 class FinalizeScreen extends ConsumerStatefulWidget {
   const FinalizeScreen({super.key, this.arg});
@@ -90,8 +106,8 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> with SingleTick
   /// The payment finalized under Kill switch: finished, not posted ([FinishedNotPostedPanel]).
   Tx? _cold;
 
-  /// The node has not accepted the finalized payment yet: the result reads Posting.
-  bool _posting = false;
+  /// The finalized payment, while the node had not accepted it: the result reads its row.
+  Tx? _open;
 
   /// The response was finalized before: the wallet gave back a payment posted already.
   bool _before = false;
@@ -198,51 +214,72 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> with SingleTick
       _request = null;
       _cold = null;
       _before = false;
-      _posting = false;
+      _open = null;
     });
     final api = ref.read(deskApiProvider);
+    final outcome = ref.read(deskPaymentOutcomeProvider.notifier).begin();
     // The payments posted already, read before this finalize: a response finalized before comes
     // back as one of them, and the panel says so instead of announcing a new post.
     final posted = postedSlateIds(await api.transactions().then<List<Tx>?>((t) => t, onError: (_) => null));
     if (!mounted) return;
     try {
       final tx = await run(api);
-      if (!mounted) return;
       // Kill switch finalizes without a node: the payment is finished, a device that is online
       // posts it.
-      final cold = NetGate.killSwitch && tx.notPosted;
+      final cold = tx.postElsewhere;
+      final before = posted.contains(tx.slateId);
+      // "Posted" only once this wallet saw the node accept; until then the Posting words.
+      final posting = !cold && !tx.onNetwork;
+      ({String title, String text}) words(AppLocalizations l) => finishedWords(l, notPosted: tx.notPosted, pays: !tx.incoming, post: tx.nodePost);
+      final tone = tx.notPosted ? ETone.warn : ETone.info;
+      final here = outcome.pageTells(mounted);
+      if (!here) {
+        outcome.tell(
+          (l) => cold
+              ? (title: l.deskSlotNotPosted, text: null, tone: ETone.warn)
+              : posting
+              ? (title: words(l).title, text: words(l).text, tone: tone)
+              : (title: before ? l.deskTfAlreadyPosted : l.deskFinPosted, text: null, tone: ETone.ok),
+          txId: tx.id,
+        );
+      }
+      if (!mounted) return;
       setState(() {
         _txId = tx.id;
         _done = true;
-        _request = tx.isInvoice && tx.direction == TxDirection.received ? tx : null;
+        // 0: neither the row nor the file said the amount.
+        _request = tx.isInvoice && tx.direction == TxDirection.received && tx.amount > 0 ? tx : null;
         _cold = cold ? tx : null;
-        _before = posted.contains(tx.slateId);
-        // "Posted" only once this wallet saw the node accept; until then the Posting words.
-        _posting = !cold && !tx.onNetwork;
+        _before = before;
+        _open = posting ? tx : null;
       });
       final l = context.l10n;
-      if (_posting) {
-        showEToast(context, l.deskFinPosting, tone: ETone.info);
+      if (!here) {
+        // Told above.
+      } else if (posting) {
+        showEToast(context, words(l).title, tone: tone);
       } else if (!cold) {
-        showEToast(context, _before ? l.deskTfAlreadyPosted : l.deskFinPosted, tone: ETone.ok);
+        showEToast(context, before ? l.deskTfAlreadyPosted : l.deskFinPosted, tone: ETone.ok);
       }
       // Posted: the page has nothing left to do. A new result counts afresh.
       _move
         ..again()
         ..posted = !cold && tx.onNetwork;
-    } on DeskError catch (e) {
-      if (mounted) {
-        _detail = e;
-        setState(() => _error = e.unreadable
-            ? FinalizeError.unreadable
-            : e.wrongType
-            ? FinalizeError.wrongType
-            : e.nodeUnreachable
-            ? FinalizeError.notPosted
-            : FinalizeError.failed);
+    } on Object catch (e) {
+      final error = e is DeskError ? e : DeskError.l10n((l) => deskErrorText(e, l));
+      final reason = _reasonOf(error);
+      if (!outcome.pageTells(mounted)) {
+        outcome.tell(
+          (l) => (title: reason.title(l), text: _reasonText(l, reason, error), tone: ETone.risk),
+          inActivity: reason == FinalizeError.notPosted || error.walletError != null && fileFinishMayStand(error),
+        );
       }
-    } catch (_) {
-      if (mounted) setState(() => _error = FinalizeError.unreadable);
+      if (mounted) {
+        setState(() {
+          _detail = error;
+          _error = reason;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -269,14 +306,17 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> with SingleTick
           title: _error!.title(l),
           // A refused answer to a request says why in the request's words (DESIGN §3.4), and
           // so does a file the wallet refused for a reason it names.
-          text: _error == FinalizeError.failed && _detail != null && (_detail!.fileRefusalNamed || _requestRefusal(_detail!)) ? _detail!.text(l) : _error!.text(l),
+          text: _reasonText(l, _error!, _detail),
           tone: ETone.risk,
           icon: EIcons.error,
-          actions: [if (_error == FinalizeError.notPosted) EButton(label: l.deskFinTryAgain, icon: EIcons.refresh, size: EBtnSize.inline, onPressed: _busy ? null : _retry)],
+          actions: [if (_detail?.nodeUnreachable ?? false) EButton(label: l.deskFinTryAgain, icon: EIcons.refresh, size: EBtnSize.inline, onPressed: _busy ? null : _retry)],
         ),
     ];
-    final doneText = _posting
-        ? l.deskFinPostingText
+    // As the wallet lists it now: it may have reached the network since.
+    final row = _open == null ? null : ref.watch(deskProvider.select((s) => s.txs?.where((t) => t.id == _open!.id).firstOrNull)) ?? _open;
+    final open = row == null || row.onNetwork ? null : finishedWords(l, notPosted: row.notPosted, pays: !row.incoming, post: row.nodePost);
+    final doneText = open != null
+        ? open.text
         : _before
         ? l.deskFinPostedBeforeText
         : l.deskFinPostedText;
@@ -297,8 +337,8 @@ class _FinalizeScreenState extends ConsumerState<FinalizeScreen> with SingleTick
           ? SentMoveScope(
               move: _move,
               child: ResultPanel(
-                title: _posting
-                    ? l.deskFinPosting
+                title: open != null
+                    ? open.title
                     : _before
                     ? l.deskTfAlreadyPosted
                     : l.deskFinPosted,

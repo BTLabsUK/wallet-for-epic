@@ -1,0 +1,16 @@
+{
+  "deskSetDlgPwDescPlain": "Od teraz ten portfel odblokowuje się nowym hasłem, a ten komputer już hasła nie pamięta.",
+  "deskSetDlgRemoveDeleteHint": "Usuwa jego klucze i bazę danych z {folder}. Przywróci go tylko fraza odzyskiwania.",
+  "deskSetDlgRemoveUnlockHintSecurity": "Aby usunąć także jego pliki, odblokuj ten portfel i użyj opcji „Usuń portfel” w sekcji Ustawienia › Portfel.",
+  "deskSetDlgRemoveIrreversibleBody": "Portfel przywróci tylko fraza odzyskiwania.",
+  "deskSetDlgRemoveTypeName": "Wpisz {name}, aby potwierdzić.",
+  "deskSetDlgPhraseWritten": "Fraza odzyskiwania jest zapisana",
+  "deskSetDlgDeleteTitle": "Usunąć ten portfel?",
+  "deskSetDlgDeleteDesc": "Usuwa portfel z tego komputera. Przywróci go tylko fraza odzyskiwania.",
+  "deskSetDlgDeleteWallet": "Usuń portfel",
+  "deskSetDlgRemoveIrreversible": "Tego nie można cofnąć",
+  "deskSetDlgRemoveToastList": "Usunięto z listy: {name}",
+  "deskSetDlgRemoveToastDeleted": "Usunięto: {name}",
+  "deskSetDlgRemoveFilesKept": "Pliki zachowane.",
+  "deskSetDlgRemoveFromListHint": "Pliki zostają w {folder}; Dodaj portfel przywróci go na listę."
+}

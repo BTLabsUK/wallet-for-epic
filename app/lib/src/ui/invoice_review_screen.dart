@@ -18,7 +18,6 @@ import '../network_gate.dart';
 import '../pairing_providers.dart';
 import '../amount.dart';
 import '../providers.dart';
-import '../send_amount_gate.dart';
 import '../send_preflight.dart';
 import '../settings.dart';
 import '../slate_files.dart' show FileWhat, fileFormatOf, replyFileName;
@@ -34,58 +33,58 @@ import 'kit/kit_headers.dart';
 import 'kit/kit_hero_amount.dart';
 import 'kit/kit_row.dart';
 import 'kit/kit_tokens.dart';
+import 'in_person/in_person_online.dart' show inPersonAnswerText;
+import 'in_person/in_person_screens.dart' show sendInPersonAgain;
 import 'invoices_screen.dart';
 import 'net_block.dart';
 import 'pairing/pair_check.dart' show CheckWordsScreen;
 import 'pairing/pairing_parts.dart';
-import 'pin.dart';
 import 'qr_show_screen.dart' show QrShowDone, showPaidReplyQr;
 import '../trust/policy.dart' show statedAutomated;
 import 'slate_file_screen.dart' show SlateFileResult;
 import 'theme/protocol.dart';
 import 'theme/tokens.dart';
+import 'pay_fee.dart';
 import 'payment_pin.dart';
 import 'pay_arrival.dart' show HoldsArrivals;
 
-/// Asks for the PIN of the open wallet (or its biometric copy) before an invoice is paid;
-/// skipped when the wallet pays without the PIN ([skipsPaymentPin]). True once it checked
-/// out; false when the user cancelled. [sending] runs with the sheet still open, where one was
-/// shown.
+/// [paymentGate] before an invoice of [amount] to [name] is paid.
 Future<bool> _invoiceGate(
   BuildContext context,
   WidgetRef ref, {
   required BigInt amount,
   required String name,
   Future<void> Function()? sending,
-}) async {
-  final session = ref.read(sessionProvider);
-  final config = ref.read(walletConfigProvider);
-  if (session == null || config == null) return false;
-  // Ask for PIN on payments off: Approve was the confirm step.
-  if (await skipsPaymentPin(ref)) return true;
-  if (!context.mounted) return false;
-  final vault = ref.read(vaultProvider);
+}) {
   final l = context.l10n;
-  final approved = await showPinSheet(
-    context,
-    title: l.paymentApproveTitle,
-    reason: l.paymentAmountTo(epicExact(l, amount), name),
-    action: (pin) async {
-      await vault.checkPin(session, config, pin);
-      return true;
-    },
-    sending: sending,
-  );
-  return approved == true;
+  return paymentGate(context, ref, reason: l.paymentAmountTo(epicExact(l, amount), name), sending: sending);
 }
 
-/// An invoice or payment request of [amount] against the [spendable] balance: its amount is
-/// fixed and the wallet adds the fee, so [SendAmountGate] wants the balance, not an estimate.
-SendAmountGate _payGate(BigInt? spendable, BigInt amount) => SendAmountGate.check(
-  amount: amount.toInt(),
-  spendable: spendable?.toInt(),
-  needsEstimate: false,
-);
+/// A page that pays what it asks for.
+mixin _Approves<W extends ConsumerStatefulWidget> on PayFee<W> {
+  bool _busy = false;
+
+  /// From Approve to the end of that payment: a second tap asks for no second PIN.
+  bool _approving = false;
+
+  /// Whether the balance covers it now.
+  bool get _fits => payGate(ref.read(homeProvider).value?.summary.spendable.toInt()).ready;
+
+  String _nameOf(String? pairingId) =>
+      invoiceSenderName(context.l10n, ref.read(pairingsProvider).value ?? const [], ref.read(contactsProvider).value ?? const [], pairingId);
+
+  Future<void> _approveAsked();
+
+  Future<void> _approve() async {
+    if (_approving) return;
+    _approving = true;
+    try {
+      await _approveAsked();
+    } finally {
+      _approving = false;
+    }
+  }
+}
 
 /// The amount large, the service by the user's own label, the time left counting down, and
 /// the service's message as one plain line. Approve and Decline at the foot.
@@ -99,17 +98,20 @@ class InvoiceReviewScreen extends ConsumerStatefulWidget {
       _InvoiceReviewScreenState();
 }
 
-class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> with HoldsArrivals<InvoiceReviewScreen> {
+class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen>
+    with HoldsArrivals<InvoiceReviewScreen>, FeeRetry<InvoiceReviewScreen>, PayFee<InvoiceReviewScreen>, _Approves<InvoiceReviewScreen> {
   late final Timer _tick = Timer.periodic(
     const Duration(seconds: 1),
     (_) => setState(() {}),
   );
-  bool _busy = false;
 
   /// Set once the user approved and the payment is signed but its reply did not get through.
   PaidInvoice? _unsent;
 
   PendingInvoice get _invoice => widget.invoice;
+
+  @override
+  ({BigInt amount, BigInt? fee}) get toPay => (amount: _invoice.amount, fee: null);
 
   late final ProviderContainer _container;
 
@@ -118,6 +120,7 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> with 
     super.initState();
     _container = ProviderScope.containerOf(context, listen: false);
     _tick;
+    unawaited(askPayFee());
   }
 
   @override
@@ -131,18 +134,17 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> with 
       .read(noticeProvider.notifier)
       .show(text, level: level, tag: _invoiceTag(_invoice.slateId));
 
-  String _service() => invoiceSenderName(
-    context.l10n,
-    ref.read(pairingsProvider).value ?? const [],
-    ref.read(contactsProvider).value ?? const [],
-    _invoice.pairingId,
-  );
+  /// Retry is on this page; once it is gone, on the payment's.
+  void _sayUndelivered(AppLocalizations l) =>
+      mounted ? _say(l.invoiceReplyFailedNotice, NoticeLevel.error) : tellAnswerUnsent(_container, l, _invoice.slateId);
 
-  Future<void> _approve() async {
+  @override
+  Future<void> _approveAsked() async {
     final l = context.l10n;
-    final service = _service();
+    final service = _nameOf(_invoice.pairingId);
+    final fee = payFee;
     // Asked on the tap, before the PIN: nothing is paid that does not fit.
-    if (!_payGate(ref.read(homeProvider).value?.summary.spendable, _invoice.amount).ready) return;
+    if (fee == null || !_fits) return;
     // The gate first, every time: nothing is paid without it.
     Future<bool>? running;
     final passed = await _invoiceGate(
@@ -150,26 +152,30 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> with 
       ref,
       amount: _invoice.amount,
       name: service,
-      sending: () => running = _pay(),
+      sending: () => running = _pay(fee),
     );
     // A payment that began is seen through, also when something else closed the sheet over it.
     final begun = running;
     if (begun == null && !passed) return;
-    if (!await (begun ?? _pay())) return;
+    if (!await (begun ?? _pay(fee))) return;
+    await _saySent(l, service);
+  }
+
+  Future<void> _saySent(AppLocalizations l, String service) async {
     if (mounted) await showPaymentSent(context, amount: _invoice.amount, name: service);
     _say(l.invoicePaidNotice(service), NoticeLevel.success);
     if (mounted) Navigator.of(context).pop();
   }
 
-  /// Pays the invoice, approved a moment ago. True once the payment is with the service.
-  Future<bool> _pay() async {
+  /// Pays the invoice, approved a moment ago with [fee] on screen. True once the payment is with
+  /// the service.
+  Future<bool> _pay(BigInt fee) async {
     if (!mounted || _busy) return false;
     final session = ref.read(sessionProvider);
     if (session == null) return false;
     final l = context.l10n;
-    final container = ProviderScope.containerOf(context, listen: false);
     // Asked again after the PIN: the balance may have moved.
-    if (!_payGate(ref.read(homeProvider).value?.summary.spendable, _invoice.amount).ready) {
+    if (!_fits) {
       setState(() {});
       return false;
     }
@@ -186,25 +192,27 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> with 
       // A slow payment must not lock the wallet under the user and lose the Retry.
       final paid = await ref
           .read(autoLockHoldProvider.notifier)
-          .during(
+          .payment(
             () => session.payInvoice(
               slateId: _invoice.slateId,
               amount: _invoice.amount,
+              maxFee: fee,
             ),
           );
-      container.read(pendingInvoicesProvider.notifier).answered(paid.slateId);
-      container
+      _container.read(pendingInvoicesProvider.notifier).answered(paid.slateId);
+      _container
         ..invalidate(homeProvider)
         ..invalidate(paidInvoiceProvider(paid.slateId));
       if (paid.status == InvoiceStatus.replyFailed) {
         logWarn('invoices', 'an approved invoice reply was not delivered');
         if (mounted) setState(() => _unsent = paid);
-        _say(l.invoiceReplyFailedNotice, NoticeLevel.error);
+        _sayUndelivered(l);
         return false;
       }
       logInfo('invoices', 'invoice paid');
       return true;
     } catch (error) {
+      takeNeededFee(error);
       _say(describeError(l, error), NoticeLevel.error);
       return false;
     } finally {
@@ -214,19 +222,16 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> with 
 
   Future<void> _retry() async {
     final l = context.l10n;
-    final service = _service();
-    final container = ProviderScope.containerOf(context, listen: false);
+    final service = _nameOf(_invoice.pairingId);
     setState(() => _busy = true);
     try {
       final paid = await resendInvoiceReply(ref, _invoice.slateId);
-      container.invalidate(paidInvoiceProvider(paid.slateId));
+      _container.invalidate(paidInvoiceProvider(paid.slateId));
       if (paid.status == InvoiceStatus.replyFailed) {
-        _say(l.invoiceReplyFailedNotice, NoticeLevel.error);
+        _sayUndelivered(l);
         return;
       }
-      if (mounted) await showPaymentSent(context, amount: _invoice.amount, name: service);
-      _say(l.invoicePaidNotice(service), NoticeLevel.success);
-      if (mounted) Navigator.of(context).pop();
+      await _saySent(l, service);
     } catch (error) {
       _say(describeError(l, error), NoticeLevel.error);
     } finally {
@@ -236,7 +241,7 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> with 
 
   Future<void> _decline() async {
     final l = context.l10n;
-    final service = _service();
+    final service = _nameOf(_invoice.pairingId);
     // Declining is final: the outlined risk style, as the desktop's Decline.
     final confirmed = await confirmAppDialog(
       context,
@@ -250,12 +255,11 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> with 
     if (!confirmed || !mounted) return;
     final session = ref.read(sessionProvider);
     if (session == null) return;
-    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _busy = true);
     try {
       await session.declineInvoice(slateId: _invoice.slateId);
       logInfo('invoices', 'invoice declined');
-      container
+      _container
           .read(pendingInvoicesProvider.notifier)
           .answered(_invoice.slateId);
       _say(l.invoiceDeclinedNotice, NoticeLevel.success);
@@ -269,6 +273,7 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> with 
 
   @override
   Widget build(BuildContext context) {
+    listenFeeRetry();
     final l = context.l10n;
     final t = context.tokens;
     final pairing = _invoice.pairingId == null ? null : ref.watch(pairingByIdProvider(_invoice.pairingId!));
@@ -286,12 +291,11 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> with 
         !pending.any((i) => i.slateId == _invoice.slateId);
     final display = amountDisplay(ref);
     final spendable = ref.watch(homeProvider).value?.summary.spendable;
-    // The wallet adds the fee; the gate catches what cannot be paid at all, and holds Approve
-    // until the balance is known.
-    final gate = _payGate(spendable, _invoice.amount);
+    final gate = payGate(spendable?.toInt());
     final short = unsent == null && gate.notEnough
-        ? _invoice.amount - spendable!
+        ? _invoice.amount + (payFee ?? BigInt.zero) - spendable!
         : null;
+    final feeNotice = short == null ? payFeeNotice(l) : null;
     // Approving, declining and sending again all answer over the network.
     final block = watchNetBlock(context, ref);
     final canAnswer =
@@ -317,12 +321,13 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> with 
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (feeNotice != null && canAnswer) ...[feeNotice, const SizedBox(height: 12)],
               BusyButton(
                 label: l.invoiceApprove,
                 busyLabel: l.sendSending,
                 busy: _busy,
                 sends: true,
-                onPressed: canAnswer && gate.ready ? _approve : null,
+                onPressed: canAnswer && gate.ready && payFee != null ? _approve : null,
               ),
               const SizedBox(height: 10),
               KitButton(
@@ -471,7 +476,8 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> with 
                           l.invoicesFrom,
                           _AddressText(_invoice.senderAddress, style: KitType.address.copyWith(color: t.text)),
                         ),
-                      if (unsent == null)
+                      if (unsent == null) ...[
+                        fact(l.txDetailsFee, Text(payFeeText(l))),
                         fact(
                           l.invoicesPaysFrom,
                           Text(
@@ -480,6 +486,7 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> with 
                             ),
                           ),
                         ),
+                      ],
                     ],
                   ),
                   if (unsent == null && !expired && !gone) ...[
@@ -514,7 +521,7 @@ class _InvoiceReviewScreenState extends ConsumerState<InvoiceReviewScreen> with 
 /// A request [scanned] from a QR says more: it expired, or its time limit does not fit this
 /// network (a code made on another network, or a clock far off).
 String Function(AppLocalizations l)? requestFileRefusal(Object error, {bool scanned = false}) => switch (error) {
-  WalletError(kind: WalletErrorKind.invoiceAlreadyPaid) => (l) => l.reqFileAlreadyPaid,
+  WalletError(kind: WalletErrorKind.invoiceAlreadyPaid) => (l) => l.deskInvPayerAlreadyAnswered,
   WalletError(kind: WalletErrorKind.invoiceNotForThisChain) => (l) => l.reqOtherChain,
   WalletError(kind: WalletErrorKind.paymentExpired) when scanned => (l) => l.reqExpired,
   WalletError(kind: WalletErrorKind.paymentExpired || WalletErrorKind.invoiceNotFound) => (l) => l.reqFileEnded,
@@ -573,8 +580,8 @@ class RequestFileReviewScreen extends ConsumerStatefulWidget {
   ConsumerState<RequestFileReviewScreen> createState() => _RequestFileReviewScreenState();
 }
 
-class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScreen> with HoldsArrivals<RequestFileReviewScreen> {
-  bool _busy = false;
+class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScreen>
+    with HoldsArrivals<RequestFileReviewScreen>, FeeRetry<RequestFileReviewScreen>, PayFee<RequestFileReviewScreen>, _Approves<RequestFileReviewScreen> {
   PaidRequestFile? _paid;
 
   /// The answer sealed for the paired contact that sent the request, when it seals.
@@ -586,9 +593,13 @@ class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScree
   SlateInfo get _info => widget.info;
 
   @override
+  ({BigInt amount, BigInt? fee}) get toPay => (amount: _info.amount, fee: null);
+
+  @override
   void initState() {
     super.initState();
     _checkPaid();
+    unawaited(askPayFee());
   }
 
   /// A request this wallet paid before opens read-only, as a second Review of a paid
@@ -599,30 +610,27 @@ class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScree
     try {
       final txs = await session.transactions(refresh: false);
       final paid = txs.any((t) => t.slateId == _info.slateId && t.kind == TxKind.sent);
-      if (paid && mounted) setState(() => _refused = (l) => l.reqFileAlreadyPaid);
+      if (paid && mounted) setState(() => _refused = (l) => l.deskInvPayerAlreadyAnswered);
     } on WalletError catch (_) {
       // Approve finds out instead.
     }
   }
 
-  Future<void> _approve() async {
+  @override
+  Future<void> _approveAsked() async {
     final l = context.l10n;
     final container = ProviderScope.containerOf(context, listen: false);
     final notices = ref.read(noticeProvider.notifier);
+    final fee = payFee;
     // Asked on the tap, before the PIN: nothing is paid that does not fit.
-    if (!_payGate(ref.read(homeProvider).value?.summary.spendable, _info.amount).ready) return;
+    if (fee == null || !_fits) return;
     // The gate first, every time: nothing below runs without it.
-    final name = invoiceSenderName(
-      l,
-      ref.read(pairingsProvider).value ?? const [],
-      ref.read(contactsProvider).value ?? const [],
-      widget.pairingId,
-    );
+    final name = _nameOf(widget.pairingId);
     if (!await _invoiceGate(context, ref, amount: _info.amount, name: name) || !mounted) return;
     final session = ref.read(sessionProvider);
     if (session == null) return;
     // Asked again after the PIN: the balance may have moved.
-    if (!_payGate(ref.read(homeProvider).value?.summary.spendable, _info.amount).ready) {
+    if (!_fits) {
       setState(() {});
       return;
     }
@@ -634,13 +642,13 @@ class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScree
       if (sealedText != null) {
         final r = await ref
             .read(autoLockHoldProvider.notifier)
-            .during(() => session.pairing.paySealedRequest(sealedText, amount: _info.amount));
+            .payment(() => session.pairing.paySealedRequest(sealedText, amount: _info.amount, maxFee: fee));
         paid = r.paid;
         if (r.sealed) sealed = r.paid.json;
       } else {
         paid = await ref
             .read(autoLockHoldProvider.notifier)
-            .during(() => session.payRequestFile(slateJson: widget.json, amount: _info.amount));
+            .payment(() => session.payRequestFile(slateJson: widget.json, amount: _info.amount, maxFee: fee));
       }
       container.invalidate(homeProvider);
       logInfo('invoices', 'request file paid');
@@ -661,8 +669,11 @@ class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScree
         });
         // In person the other phone waits for the answer: it shows at once.
         if (widget.scanned) unawaited(_showReply(paid));
+      } else {
+        tellAnswerUnsent(container, l, paid.slateId);
       }
     } catch (error) {
+      takeNeededFee(error);
       final refused = requestFileRefusal(error, scanned: widget.scanned);
       if (refused != null) {
         if (mounted) setState(() => _refused = refused);
@@ -682,6 +693,7 @@ class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScree
 
   @override
   Widget build(BuildContext context) {
+    listenFeeRetry();
     final l = context.l10n;
     final theme = Theme.of(context);
     final t = context.tokens;
@@ -762,8 +774,9 @@ class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScree
     final display = amountDisplay(ref);
     final spendable = ref.watch(homeProvider).value?.summary.spendable;
     final refused = _refused;
-    final gate = _payGate(spendable, _info.amount);
-    final short = refused == null && gate.notEnough ? _info.amount - spendable! : null;
+    final gate = payGate(spendable?.toInt());
+    final short = refused == null && gate.notEnough ? _info.amount + (payFee ?? BigInt.zero) - spendable! : null;
+    final feeNotice = refused == null && short == null ? payFeeNotice(l) : null;
     final fiat = approxFiat(l, _info.amount, (hidden: false, price: display.price, currency: display.currency));
     // The issuer's words, unchecked: the first message an I1 carries is the issuer's.
     final message = invoiceMessageLine(
@@ -778,12 +791,13 @@ class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScree
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (feeNotice != null) ...[feeNotice, const SizedBox(height: 12)],
             if (refused == null)
               BusyButton(
                 key: requestFileApproveKey,
                 label: widget.scanned ? l.reqApproveShowAnswer : l.reqApproveSaveAnswer,
                 busy: _busy,
-                onPressed: !_busy && gate.ready ? _approve : null,
+                onPressed: !_busy && gate.ready && payFee != null ? _approve : null,
               ),
             TextButton(
               key: requestFileNotNowKey,
@@ -879,6 +893,7 @@ class _RequestFileReviewScreenState extends ConsumerState<RequestFileReviewScree
               label: l.invoiceOrderIdLabel,
               child: Text(message, key: requestFileMessageKey, maxLines: 3, overflow: TextOverflow.ellipsis),
             ),
+          if (refused == null) _Fact(label: l.txDetailsFee, child: Text(payFeeText(l))),
           if (refused == null)
             _Fact(
               label: l.invoicesPaysFrom,
@@ -1033,7 +1048,6 @@ class _Checks extends ConsumerWidget {
     final l = context.l10n;
     final t = context.tokens;
     final node = ref.watch(sendNodeCheckProvider);
-    final listener = ref.watch(listenerProvider);
     Widget check(
       String label,
       Widget mark,
@@ -1078,16 +1092,16 @@ class _Checks extends ConsumerWidget {
           ),
           _ => check(l.invoicesCheckNode, ok, l.invoicesNodeOk),
         },
-        if (!epicbox)
-          const SizedBox.shrink()
-        else if (listener.shownConnected)
-          check(l.invoicesCheckEpicbox, ok, l.invoicesEpicboxOk)
-        else
-          check(
-            l.invoicesCheckEpicbox,
-            Icon(Icons.sync_problem, size: 18, color: t.warn),
-            l.invoicesEpicboxDown,
-          ),
+        if (epicbox)
+          switch (ref.watch(epicboxCheckProvider)) {
+            CheckOutcome.running => check(l.invoicesCheckEpicbox, Icon(Icons.sync, size: 18, color: t.dim), l.sendChecking),
+            CheckOutcome.passed => check(l.invoicesCheckEpicbox, ok, l.invoicesEpicboxOk),
+            CheckOutcome.failed => check(
+              l.invoicesCheckEpicbox,
+              Icon(Icons.sync_problem, size: 18, color: t.warn),
+              l.invoicesEpicboxDown,
+            ),
+          },
       ],
     );
   }
@@ -1095,6 +1109,9 @@ class _Checks extends ConsumerWidget {
 
 /// The key of Show answer as QR on a paid request for anyone that waits, for tests.
 const Key paidShowAnswerKey = ValueKey('paid-show-answer');
+
+/// The key of Send again on a paid In Person request, for tests.
+const Key inPersonSendAgainKey = ValueKey('in-person-send-again');
 
 /// A paid request for anyone (a QR code or a file) that waits for whoever asked: they scan or
 /// open the answer and post the payment, and nothing can deliver it for them. The first line
@@ -1111,6 +1128,27 @@ class _RequestAnswerBlock extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final theme = Theme.of(context);
+    if (tx.epic1Via == Epic1Via.inPerson && tx.checkout == null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(Kit.gutter, 16, Kit.gutter, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ProtocolSectionHead(l.deskE1InPerson),
+            Text(inPersonAnswerText(l, tx.delivery)),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton.icon(
+                key: inPersonSendAgainKey,
+                icon: const Icon(Icons.send_outlined),
+                label: Text(l.txDetailsSendAgain),
+                onPressed: () => sendInPersonAgain(context, tx),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final answer = ref.watch(requestAnswerProvider(slateId)).value;
     final paid = ref.watch(paidInvoiceProvider(slateId)).value;
     // Whoever asked has no name here: the unknown requester, as on the desktop.
@@ -1141,6 +1179,11 @@ class _RequestAnswerBlock extends ConsumerWidget {
   }
 }
 
+/// Said when the answer of a payment did not go out and its page is gone: the payment sends it.
+void tellAnswerUnsent(ProviderContainer container, AppLocalizations l, String slateId) => container
+    .read(noticeProvider.notifier)
+    .show(l.deskPaySentBody, title: l.deskInvPayerNotDeliveredToast, level: NoticeLevel.error, tag: _invoiceTag(slateId));
+
 /// One notice per invoice: a Retry that works replaces the failure it fixes.
 String _invoiceTag(String slateId) => 'invoice-$slateId';
 
@@ -1151,7 +1194,7 @@ Future<PaidInvoice> resendInvoiceReply(WidgetRef ref, String slateId) async {
   if (session == null) throw StateError('Wallet is locked');
   final paid = await ref
       .read(autoLockHoldProvider.notifier)
-      .during(() => session.resendInvoiceReply(slateId: slateId));
+      .payment(() => session.resendInvoiceReply(slateId: slateId));
   logInfo('invoices', 'invoice reply sent again');
   return paid;
 }
@@ -1206,8 +1249,11 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
   Widget build(BuildContext context) {
     final slateId = widget.tx.slateId;
     if (slateId == null) return const SizedBox.shrink();
+    final tip = ref.watch(homeProvider).value?.summary.lastConfirmedHeight;
+    // Past its limit the answer is not delivered again: the page's own lines say how it stands.
+    final past = widget.tx.signedPastLimit(tip);
     // A request for anyone, paid and waiting: only whoever asked can post it.
-    if (requestAnswerWaiting(widget.tx)) return _RequestAnswerBlock(tx: widget.tx, slateId: slateId);
+    if (!past && !widget.tx.recovering && requestAnswerWaiting(widget.tx)) return _RequestAnswerBlock(tx: widget.tx, slateId: slateId);
     final paid = ref.watch(paidInvoiceProvider(slateId)).value;
     if (paid == null) return const SizedBox.shrink();
     final l = context.l10n;
@@ -1216,7 +1262,6 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
     final named = invoicePairingName(ref.watch(pairingsProvider).value ?? const [], ref.watch(contactsProvider).value ?? const [], paid.pairingId);
     final service = named ?? l.invoiceUnknownRequester;
     final message = invoiceMessageLine(paid.message);
-    final tip = ref.watch(homeProvider).value?.summary.lastConfirmedHeight;
 
     Widget warning(String text, Widget? action) =>
         InlineNotice(level: NoticeLevel.warning, text: text, actions: [?action]);
@@ -1248,7 +1293,12 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
                 actions: [FilledButton(onPressed: _busy ? null : () => _retry(paid, service), child: Text(l.reqSendAgain))],
               ),
             InvoiceStatus.replyFailed when age > const Duration(hours: 24) =>
-              PairEdgeNotice(tone: BadgeTone.warn, title: l.reqUnreachableTitle(service), body: l.reqUnreachableBody),
+              PairEdgeNotice(
+                tone: BadgeTone.warn,
+                title: l.reqUnreachableTitle(service),
+                body: l.signedPastLimitRecover,
+                actions: [FilledButton(onPressed: _busy ? null : () => _retry(paid, service), child: Text(l.reqSendAgain))],
+              ),
             _ => null,
           };
     // Confirmed on the network: done, whatever the contact last reported.
@@ -1263,17 +1313,22 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
           )
         // In a block, short of its confirmations: the confirming words the page's status uses.
         : widget.tx.blockHeight != null
-        ? Text(l.txStatusConfirming(txConfirmations(widget.tx, tip) ?? 0, confirmationsTargetOf(ref)))
+        ? Text(l.payConfirmingOf(txConfirmations(widget.tx, tip) ?? 0, confirmationsTargetOf(ref)))
+        // Its coins are on their way back: the page's own line says how far.
+        : widget.tx.recovering
+        ? Text(recoveringWord(l, widget.tx.recovery))
         // This wallet saw the node take it, no block yet: on the network, whatever the service
         // reported.
         : widget.tx.status == TxStatus.awaitingConfirmation
         ? Text(l.invoiceDetailsOnNetwork(service))
+        : past
+        ? Text(l.txWaitNotInBlock)
         : pairedState ??
             (cancelled
-                ? Text(cancelOpen ? l.cancelStoppedWaitingText : l.deskInvPayCancelled)
+                ? Text(cancelOpen ? l.cancelStoppedWaitingText : l.txStatusCancelled)
                 : switch (paid.status) {
-      // Still not on the network a while after paying, though the wallet sent the reply again
-      // by itself (stall_retry.dart): Stalled, with Send again.
+      // Still not on the network a while after paying (windows-05, stall_retry.dart): Stalled,
+      // with Send again.
       InvoiceStatus.replied when invoicePaymentStalled(widget.tx, now) => warning(
         l.invoiceDetailsStalled(service),
         TextButton.icon(
@@ -1303,9 +1358,6 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
           ],
         ),
       InvoiceStatus.replied => Text(l.invoiceDetailsReplied(service)),
-      // The service's word, not the chain's: it never hides that the network still lacks the
-      // payment a while after paying.
-      InvoiceStatus.posted when invoicePaymentStalled(widget.tx, now) => warning(l.invoiceDetailsPostedStalled(service), null),
       InvoiceStatus.posted => Text(l.invoiceDetailsPosted(service)),
       InvoiceStatus.replyFailed => warning(
         l.invoiceDetailsReplyFailed(service),
@@ -1351,9 +1403,9 @@ class _PaidInvoiceBlockState extends ConsumerState<PaidInvoiceBlock> {
             ),
           status,
           // A paired contact's request: where the payment is on its way.
-          if (paid.pairingId != null) ...[
+          if (paid.pairingId != null && !cancelled && !widget.tx.recovering) ...[
             const SizedBox(height: 12),
-            if (paid.status == InvoiceStatus.replied && !cancelled && txConfirmations(widget.tx, tip) == null) ...[
+            if (paid.status == InvoiceStatus.replied && !past && txConfirmations(widget.tx, tip) == null) ...[
               PairEdgeNotice(
                 tone: BadgeTone.info,
                 title: l.reqPaidWaiting(service),
@@ -1387,11 +1439,12 @@ class RequestTimeline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
-    final delivered = paid.status != InvoiceStatus.replyFailed;
     final confirmations = txConfirmations(tx, tip);
     // Posted only as the core recorded it; the contact's own report is its word on the step.
     final posted = tx.status == TxStatus.awaitingConfirmation || tx.status == TxStatus.confirmed || confirmations != null;
     final saysPosted = !posted && paid.status == InvoiceStatus.posted;
+    // A withdrawal says nothing about the delivery: the payment's own record does.
+    final delivered = posted || saysPosted || (paid.status != InvoiceStatus.replyFailed && tx.openDelivery == null);
     final confirmed = confirmations != null && confirmations >= target;
     return StatusTimeline(
       steps: [
@@ -1399,7 +1452,7 @@ class RequestTimeline extends StatelessWidget {
         TimelineStep(
           l.reqTlDelivered,
           delivered ? TimelineState.done : TimelineState.current,
-          detail: delivered ? null : l.reqRelayRetrying,
+          detail: delivered ? null : deliveryWord(l, tx.openDelivery ?? TxDelivery.failed),
         ),
         TimelineStep(
           l.reqTlPosted(name),

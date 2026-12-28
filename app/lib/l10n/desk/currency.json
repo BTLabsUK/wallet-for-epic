@@ -1,9 +1,9 @@
 {
-  "deskSetCurrencyHint": "The currency for values and for the EPIC price. Favourites stay at the top of the list and on the EPIC price page.",
+  "deskSetCurrencyHint": "The currency for values and for the EPIC price.",
   "@deskSetCurrencyHint": {
     "description": "Settings > Appearance, behind the info button of the Currency row."
   },
-  "deskSetShowPricesHint": "Shows the value in the chosen currency under amounts, and the EPIC price in the status bar. Prices are collected and signed by BT Labs. The wallet downloads one list for all currencies.",
+  "deskSetShowPricesHint": "Shows values in the chosen currency and the EPIC price in the status bar. Prices are collected and signed by BT Labs.",
   "@deskSetShowPricesHint": {
     "description": "Settings > Appearance, behind the info button of the Show prices row. BT Labs is a company name."
   },

@@ -1,0 +1,11 @@
+{
+  "phoneSendAddressCheck": "请与接收方核对前六位和后六位字符。",
+  "phoneSendOver": "超出可发送金额 {amount}。点按“最大”可全部发送。",
+  "phoneSendMaxNote": "你的全部余额，减去 {fee} 手续费",
+  "phoneSendMaxNoteNoFee": "你的全部余额，减去手续费",
+  "phoneSendNotSavedPaid": "未保存 · {date} 已付款",
+  "phoneSendNoAddressBody": "在这里发起付款，接收方回复后即完成。在回复返回之前，可以取消。",
+  "phoneSendOnItsWayTo": "正在发给 {name}",
+  "phoneSendReviewHintOffline": "{name} 的钱包可以离线。钱包下次打开时，付款即完成。",
+  "phoneSendReviewHintOfflineNoName": "接收方的钱包可以离线。它下次打开时，付款即完成。"
+}

@@ -1,0 +1,5 @@
+{
+  "deskPairDomainVerifiedBody": "{domain} potwierdza, że to portfel kontaktu {name}. Nie trzeba porównywać słów.",
+  "deskPairVerifiedByDomain": "Zweryfikowano przez {domain}",
+  "deskPairDomainRefused": "{domain} nie potwierdza tego portfela."
+}

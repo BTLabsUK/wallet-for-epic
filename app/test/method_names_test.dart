@@ -12,8 +12,9 @@ import 'package:epic_wallet/src/recipient.dart';
 import 'package:epic_wallet/src/ui/common.dart' show TxPhase, txPhase, txRowMethod, txStatusLabel, txTitle;
 import 'package:epic_wallet/src/ui/method_icons.dart';
 import 'package:epic_wallet/src/ui/method_names.dart';
-import 'package:epic_wallet/src/ui/payment_progress.dart' show paymentProgress, paymentRowWord;
+import 'package:epic_wallet/src/ui/payment_progress.dart' show paymentProgress;
 import 'package:epic_wallet/src/ui/payment_steps.dart' show paymentStepWord;
+import 'package:epic_wallet/src/ui/tx_details_screen.dart' show txExplanation;
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -150,7 +151,7 @@ void main() {
   });
 
   group('a payment answered from a shop\'s checkout request', () {
-    TxEntry row({CheckoutMark? mark = const CheckoutMark(domain: 'shop.example'), bool undelivered = false, BigInt? block}) => fakeTx(
+    TxEntry row({CheckoutMark? mark = const CheckoutMark(domain: 'shop.example'), bool undelivered = false, BigInt? block, TxDelivery? delivery}) => fakeTx(
       key: 's:co',
       id: 1,
       slateId: 'co',
@@ -163,6 +164,7 @@ void main() {
       epic1Via: Epic1Via.inPerson,
       flow: TxFlow.invoice,
       undelivered: undelivered,
+      delivery: delivery,
       checkout: mark,
     );
 
@@ -178,10 +180,25 @@ void main() {
       expect(txStatusLabel(_l, row(mark: posted, undelivered: true), BigInt.from(10)), isNot(_l.deskCoStatusPosted));
     });
 
+    test('reads Sending while its answer is on its way, then waits for the shop', () {
+      final seen = [for (final d in [TxDelivery.sending, TxDelivery.sent]) txStatusLabel(_l, row(delivery: d), BigInt.from(10))];
+      expect(seen, [_l.sendSending, _l.deskCoStatusWaiting]);
+    });
+
+    test('reads Not delivered while its answer did not reach the shop, on its page too, unless the shop refused it', () {
+      final tip = BigInt.from(10);
+      final lost = row(delivery: TxDelivery.failed);
+      expect(txStatusLabel(_l, lost, tip), _l.txStatusNotDelivered);
+      expect(txExplanation(_l, lost, tip), _l.deskInvPayerNotDeliveredTitle('shop.example'));
+      expect(txExplanation(_l, row(), tip), _l.deskCoApproved('shop.example'));
+      final refused = row(delivery: TxDelivery.failed, mark: const CheckoutMark(domain: 'shop.example', refused: true));
+      expect(txStatusLabel(_l, refused, tip), isNot(_l.txStatusNotDelivered));
+    });
+
     test('its Activity row, step word and progress reason keep the shop\'s mark over the plain wait', () {
       final posted = const CheckoutMark(domain: 'shop.example').asPosted();
       final tip = BigInt.from(10);
-      for (final word in [paymentRowWord, paymentStepWord]) {
+      for (final word in [paymentStepWord]) {
         expect(word(_l, row(mark: posted), tip), _l.deskCoStatusPosted);
         expect(word(_l, row(), tip), _l.deskCoStatusWaiting);
         // No checkout mark: an invoice this wallet paid, waiting for the requester's post.

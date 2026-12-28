@@ -1,0 +1,21 @@
+{
+  "deskInvIssuerAmountCap": "Это больше, чем когда-либо будет выпущено EPIC.",
+  "deskInvIssuerAmountHelp": "Из этого кошелька ничего не уходит: плательщик платит эту сумму плюс комиссию.",
+  "deskInvIssuerNotDelivered": "Счёт не дошёл до сервера Epicbox. Ничего не отправлено. Повторите попытку.",
+  "deskInvIssuerFailed": "Счёт не отправлен. Повторите попытку.",
+  "deskInvIssuerStepPaid": "Оплачено",
+  "deskInvIssuerStepConfirming": "Подтверждение",
+  "deskInvIssuerEnded": "Этот счёт закрыт без оплаты.",
+  "deskInvIssuerWithdrawn": "Счёт отозван.",
+  "deskInvIssuerReposted": "Платёж опубликован снова.",
+  "deskInvIssuerNotPostedText": "Подписан, но не подтверждён узлом.",
+  "deskInvIssuerCancelBody": "Он не поступит. Монеты останутся заблокированными в кошельке плательщика {payer}, пока платёж не отменят там.",
+  "deskInvIssuerLate": "Платёж пришёл после завершения этого счёта и не был принят.",
+  "deskInvIssuerPaidText": "Плательщик {payer} оплатил счёт. Этот кошелёк завершил платёж и опубликовал его.",
+  "deskInvIssuerNotSentText": "Ожидание почтового ящика {payer}.",
+  "deskInvIssuerWaitingText": "Доставлено. Ожидается одобрение: {payer}.",
+  "deskInvIssuerWaitingInPerson": "Ожидание ответа другого кошелька. Ничего не будет оплачено без его одобрения.",
+  "deskInvIssuerWithdrawBody": "{payer} больше не сможет его оплатить.",
+  "deskInvIssuerCancel": "Отменить платёж",
+  "deskInvIssuerCancelTitle": "Отменить этот платёж?"
+}

@@ -52,6 +52,9 @@ final deviceServiceProvider = Provider<DeviceService?>((ref) {
     nameWithCode: _strings().devicesNameWithCode,
   );
   ref.onDispose(service.dispose);
+  // Every payment reads the channel before it chooses coins.
+  session.beforeSpend = service.beforeSend;
+  ref.onDispose(() => session.beforeSpend = null);
   // Coins another device starts or stops holding change Home's balance: read it again.
   var held = session.heldOutputs;
   final sub = service.changes.listen((_) {

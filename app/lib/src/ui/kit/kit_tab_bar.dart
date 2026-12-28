@@ -171,7 +171,8 @@ class KitTab extends StatelessWidget {
                   children: [
                     glyph,
                     const SizedBox(height: 4),
-                    Text(item.label, style: KitType.tabLabel.copyWith(color: color), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    // A long name (German on a 320 phone) shrinks to its tab whole.
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(item.label, style: KitType.tabLabel.copyWith(color: color), maxLines: 1)),
                   ],
                 ),
               ),

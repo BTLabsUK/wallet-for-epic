@@ -1,11 +1,10 @@
 {
   "deskE1SetSwitch": "epic1",
-  "deskE1SetInfo": "Zahlen und bezahlt werden mit der epic1-Adresse dieser Wallet und ihren Links, persönlich und mit epic1-Dateien. „Empfangen“ zeigt zuerst die epic1-Adresse. Aus: Nichts davon wird geöffnet. Alle Wallets.",
+  "deskE1SetInfo": "Zahlen und bezahlt werden mit der epic1-Adresse, den epic1-Links und den epic1-Dateien dieser Wallet, auch persönlich. Gilt für alle Wallets.",
   "deskE1SetSyn": "epic1, versiegelt, Links, persönlich, Codes",
   "deskE1LinkTitle": "epic1-Link",
   "deskE1CopyLink": "Link kopieren",
   "deskE1MakeLink": "Link erstellen",
-  "deskE1LinkAsks": "Fordert {amount} an",
   "deskE1AnyAmount": "Beliebiger Betrag",
   "deskE1InPerson": "Persönlich",
   "deskE1InPersonSub": "Ein Code, den der Zahler von diesem Bildschirm abliest.",
@@ -17,9 +16,6 @@
   "deskE1ReviewTitle": "Zahlung prüfen",
   "deskE1To": "An",
   "deskE1Send": "Senden",
-  "deskE1Waiting": "Wartet auf den Empfänger",
-  "deskE1CancelUnlock": "Stornieren und freigeben",
-  "deskE1Cancelled": "Zahlung storniert",
   "deskE1Done": "Fertig",
   "deskE1PayInPerson": "Persönlich bezahlen",
   "deskE1Back": "Zurück"

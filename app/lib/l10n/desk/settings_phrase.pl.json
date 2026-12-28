@@ -1,19 +1,13 @@
 {
   "deskSetPhraseNotCopied": "Nie skopiowano",
   "deskSetPhraseClipboardRefused": "Schowek nie przyjął tekstu.",
-  "deskSetPhraseCopied": "Skopiowano frazę",
-  "deskSetPhraseCleared": "Schowek zostanie wyczyszczony za 60 s.",
   "deskSetPhraseEnterPassword": "Wpisz hasło.",
   "deskSetPhraseWrongPassword": "Nieprawidłowe hasło.",
-  "deskSetPhraseIntro": "Zapisz te słowa na papierze w podanej kolejności. Tylko za ich pomocą można przywrócić ten portfel.",
   "deskSetPhrasePanel": "Wpisz hasło, aby pokazać słowa",
   "deskSetPhraseShowWords": "Pokaż frazę odzyskiwania",
   "deskSetPhraseWordsLabel": "{count, plural, one{Fraza odzyskiwania, {count} słowo} few{Fraza odzyskiwania, {count} słowa} many{Fraza odzyskiwania, {count} słów} other{Fraza odzyskiwania, {count} słowa}}",
   "deskSetPhraseShowQr": "Pokaż kod QR",
   "deskSetPhraseHideWords": "Ukryj frazę odzyskiwania",
   "deskSetPhraseHidesIn": "Ukryje się za {seconds} s",
-  "deskSetPhraseBackUp": "Zabezpiecz frazę",
-  "deskSetPhraseBackUpText": "Każdy, kto zna te słowa, może zabrać monety. Upewnij się, że nikt nie widzi ekranu.",
-  "deskSetPhraseCopyTitle": "Skopiować frazę odzyskiwania?",
-  "deskSetPhraseCopyText": "Każdy, kto zna te słowa, może zabrać monety. Przechowuj kopię w bezpiecznym miejscu."
+  "deskSetPhraseBackUp": "Zabezpiecz frazę"
 }

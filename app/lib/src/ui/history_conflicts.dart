@@ -78,7 +78,7 @@ class _ConflictSheetState extends State<_ConflictSheet> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: Text(l.histConflictLead(payments.length)),
+            child: Text(l.deskHistConflictLead(payments.length)),
           ),
           Flexible(
             child: ListView(

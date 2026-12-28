@@ -139,6 +139,7 @@ class _PostFinishedScreenState extends ConsumerState<PostFinishedScreen> {
         setState(() => _error = switch (e.kind) {
           WalletErrorKind.invalidSlate => l.postFinishedNotFinished,
           WalletErrorKind.nodeUnreachable => l.postFinishedUnreachable,
+          WalletErrorKind.notPosted => l.postFinishedUnknown,
           _ => l.postFinishedFailed,
         });
       }

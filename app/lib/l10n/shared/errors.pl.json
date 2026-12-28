@@ -1,0 +1,23 @@
+{
+  "errorWalletAlreadyExists": "Portfel dla tej sieci już istnieje.",
+  "errorWalletNotFound": "Nie znaleziono portfela dla tej sieci.",
+  "errorNodeUnreachable": "Nie można połączyć się z węzłem. Sprawdź adres URL węzła i połączenie z internetem.",
+  "errorInvalidInput": "Nieprawidłowe dane.",
+  "errorTorNotRunning": "Tor nie jest połączony.",
+  "errorChainBusy": "Portfel jest jeszcze zajęty w drugiej sieci. Spróbuj ponownie za chwilę albo otwórz aplikację od nowa.",
+  "errorWalletBusy": "Portfel kończy jeszcze zadanie. Spróbuj ponownie za chwilę.",
+  "errorIo": "Nie można odczytać ani zapisać plików portfela.",
+  "errorOther": "Błąd portfela.",
+  "errorScanFailed": "Skanowanie nie powiodło się.",
+  "errorUnexpected": "Nieoczekiwany błąd. Spróbuj ponownie.",
+  "errorHistoryNotOurs": "To nie jest plik danych portfela z tej aplikacji.",
+  "errorHistoryNewer": "Ten plik danych portfela utworzono w nowszej wersji aplikacji.",
+  "errorHistoryDamaged": "Ten plik danych portfela jest uszkodzony.",
+  "errorHistoryOtherWallet": "Ten plik należy do innego portfela.",
+  "errorHistoryOtherNetwork": "Ten plik danych portfela pochodzi z innej sieci.",
+  "errorDatabaseDamaged": "Baza danych portfela jest uszkodzona.",
+  "errorSlateTooLarge": "Za dużo wyjść. Scal je na ekranie Wyjścia, a potem wyślij ponownie.",
+  "errorKeystoreRefused": "Urządzenie nie udostępniło klucza portfela. Odblokuj urządzenie jego własnym kodem PIN lub odciskiem palca, a potem spróbuj ponownie.",
+  "errorBiometricsChanged": "Odciski palców lub twarz na tym urządzeniu się zmieniły. Odblokowanie biometryczne jest wyłączone; możesz je ponownie włączyć w Ustawieniach.",
+  "errorStoreWrongKey": "Danych tego portfela nie udało się otworzyć tą frazą. Nic nie zostało zmienione."
+}

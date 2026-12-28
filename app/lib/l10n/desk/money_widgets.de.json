@@ -1,0 +1,5 @@
+{
+  "deskKitRingCancelled": "Storniert",
+  "deskKitRingConfirmed": "Bestätigt",
+  "deskKitRingProgress": "{confirmations, plural, one{{confirmations} von {needed} Bestätigung} other{{confirmations} von {needed} Bestätigungen}}"
+}

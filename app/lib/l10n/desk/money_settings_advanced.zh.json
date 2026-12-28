@@ -1,0 +1,5 @@
+{
+  "deskSetAdvRecheckHint": "让“重新核对余额”也能取消未确认的付款。",
+  "deskNetOfflineNoPeers": "节点尚未连接。付款在等待。",
+  "deskSetAdvConfirmationsLowNote": "确认数越少越快，但越不安全。"
+}

@@ -208,13 +208,7 @@ QrStatus qrShowStatus(
   if (tx != null) {
     switch (txPhase(tx, tip, target: target)) {
       case TxPhase.confirming:
-        return (
-          text: l.qrStatusPosted(
-            txConfirmations(tx, tip) ?? 0,
-            target ?? confirmationsTarget,
-          ),
-          tone: QrStatusTone.info,
-        );
+        return (text: txStatusLabel(l, tx, tip, target: target), tone: QrStatusTone.info);
       case TxPhase.completed:
         return (
           text: who == QrShowRole.paid ? l.qrStatusPaid : l.qrStatusReceived,
@@ -704,7 +698,11 @@ class _QrShowScreenState extends ConsumerState<QrShowScreen> with HoldsArrivals<
                           ),
                           const SizedBox(height: 28),
                           Text(
-                            received ? l.phoneQrDoneTitleReceived : l.phoneQrDoneTitlePaid,
+                            !received
+                                ? l.phoneQrDoneTitlePaid
+                                : paymentReceived(tx, tip, target: target)
+                                ? l.phoneQrDoneTitleReceived
+                                : l.paymentReceiving,
                             textAlign: TextAlign.center,
                             style: KitType.pageTitle.copyWith(color: t.text, fontSize: 26, letterSpacing: -0.52),
                           ),
@@ -1153,7 +1151,7 @@ class _Cover extends StatelessWidget {
       case QrShowPhase.timedOut:
         icon = Icons.hourglass_empty;
         title = l.qrTimedOutTitle(qrShowSeconds);
-        body = l.qrTimedOutBody;
+        body = l.deskQrTimedOutBody;
       case QrShowPhase.away:
         icon = Icons.visibility_off_outlined;
         title = l.qrAwayTitle;

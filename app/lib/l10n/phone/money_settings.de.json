@@ -1,0 +1,23 @@
+{
+  "phoneSettingsPhraseBackedUp": "Wiederherstellungsphrase gesichert",
+  "phoneSettingsPayOffBody": "Zahlungen gehen ohne PIN hinaus. Beim Entsperren wird sie weiterhin abgefragt.",
+  "phoneSettingsPayOffBodyPassphrase": "Zahlungen gehen ohne Passphrase hinaus. Beim Entsperren wird sie weiterhin abgefragt.",
+  "phoneSettingsSecurityHelp2": "Die Wiederherstellungsphrase öffnet die Wallet auf einem anderen Gerät.",
+  "phoneSettingsSecurityHelp3": "Eine Passphrase ändert, welche Wallet die Phrase öffnet. Ohne sie öffnet die Phrase eine leere.",
+  "phoneSettingsWalletHelp2": "„Wallet löschen“ entfernt sie von diesem Gerät. Nur die Wiederherstellungsphrase bringt sie zurück.",
+  "phoneSettingsPayPassphrase": "Passphrase bei Zahlungen abfragen",
+  "phoneSettingsPayOffTitlePassphrase": "Ohne Passphrase bezahlen?",
+  "phoneSettingsPayOffPassphraseReason": "Geben Sie die Passphrase ein, um sie bei Zahlungen nicht mehr abzufragen.",
+  "phoneSettingsPayPin": "PIN bei Zahlungen abfragen",
+  "phoneSettingsPayPinLine": "Vor jedem Senden und jeder Zahlung",
+  "phoneSettingsPayOffTitle": "Ohne PIN bezahlen?",
+  "phoneSettingsPayOffKeep": "Weiter abfragen",
+  "phoneSettingsPayOffConfirm": "Ausschalten",
+  "phoneSettingsPayOffPinReason": "Geben Sie die PIN ein, um sie bei Zahlungen nicht mehr abzufragen.",
+  "phoneSettingsPhraseLine": "Öffnet diese Wallet auf jedem Gerät",
+  "phoneSettingsPassphraseLine": "Ein längeres Geheimnis anstelle der PIN",
+  "phoneSettingsSecurityHelp1": "Die PIN oder die Biometrie entsperrt die Wallet auf diesem Gerät.",
+  "phoneSettingsWalletHelp1": "Der Export speichert die Wallet-Daten in einer Datei, die Sie aufbewahren.",
+  "phoneSettingsExportLine": "Verlauf, Kontakte und Einstellungen in einer Datei",
+  "phoneSettingsRestoreLine": "Ersetzt diese, nachdem die Phrase geprüft wurde"
+}

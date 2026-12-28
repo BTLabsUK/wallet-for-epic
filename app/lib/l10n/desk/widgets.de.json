@@ -1,8 +1,5 @@
 {
   "deskKitUnknown": "Unbekannt",
-  "deskKitRingCancelled": "Storniert",
-  "deskKitRingConfirmed": "Bestätigt",
-  "deskKitRingProgress": "{confirmations, plural, one{{confirmations} von {needed} Bestätigung} other{{confirmations} von {needed} Bestätigungen}}",
   "deskKitHiddenAmount": "Betrag verborgen",
   "deskKitChooseFile": "Datei wählen",
   "deskKitNeedAction": "{label}, {count, plural, one{{count} erfordert eine Aktion} other{{count} erfordern eine Aktion}}",
@@ -94,7 +91,7 @@
   "deskKitChipStarting": "Tor startet",
   "deskKitChipNotConnected": "Tor nicht verbunden",
   "deskKitChipNotOverTor": "Ohne Tor",
-  "deskKitPasswordNote": "Auf diesem Gerät geschätzt aus Länge, gängigen Wörtern, Namen und Mustern, für einen Angreifer, der auf schneller Hardware 100.000 Versuche pro Sekunde macht. Ein Richtwert, keine Garantie.",
+  "deskKitPasswordNote": "Auf diesem Gerät geschätzt, bei 100.000 Versuchen pro Sekunde.",
   "deskKitPasswordNoteLabel": "So wird die Zeit geschätzt",
   "deskKitPasswordRule": "{count, plural, one{{count} Zeichen oder mehr} other{{count} Zeichen oder mehr}}",
   "deskKitInfoLabel": "Weitere Informationen",

@@ -21,8 +21,8 @@ import '../theme/tokens.dart';
 import 'lattice.dart';
 import 'moment_feedback.dart';
 
-/// The full-screen "Payment received" page. The mark pulses, the ground's mesh lights up green
-/// from it, the amount rises; after 1400 ms nothing moves. [momentFeedbackProvider] is called once,
+/// The full-screen page of the first payment, under [title]. The mark pulses, the ground's mesh
+/// lights up green from it, the amount rises; after 1400 ms nothing moves. [momentFeedbackProvider] is called once,
 /// at 240 ms. Under reduced motion the final state fades in and the feedback comes at the start.
 ///
 /// One of [onView] (View payment) and [onClose] (Close or the system's back) runs, once; both work
@@ -32,6 +32,7 @@ class PaymentMomentPage extends ConsumerStatefulWidget {
   const PaymentMomentPage({
     super.key,
     required this.amount,
+    required this.title,
     required this.onView,
     required this.onClose,
     this.from,
@@ -40,6 +41,9 @@ class PaymentMomentPage extends ConsumerStatefulWidget {
 
   /// Already formatted, with its sign: "+5".
   final String amount;
+
+  /// What the payment is now ([arrivalTitle]); it can change while the page is open.
+  final String title;
   final String? from;
   final String? message;
   final VoidCallback onView;
@@ -151,7 +155,7 @@ class _PaymentMomentPageState extends ConsumerState<PaymentMomentPage>
     final message = cleanUntrustedText(widget.message ?? '');
     final fromLine = from == null ? null : l.phoneRecvArrivalFrom(from);
     final spoken = [
-      '${l.firstPaymentReceived}, ${widget.amount} EPIC',
+      '${widget.title}, ${widget.amount} EPIC',
       ?fromLine,
       ?message,
     ].join('. ');
@@ -162,7 +166,7 @@ class _PaymentMomentPageState extends ConsumerState<PaymentMomentPage>
         Padding(
           padding: const EdgeInsets.only(top: 40, bottom: 16),
           child: Text(
-            l.firstPaymentReceived,
+            widget.title,
             textAlign: TextAlign.center,
             style: KitType.doneTitle.copyWith(color: t.text),
           ),

@@ -18,8 +18,9 @@ import 'package:epic_wallet/src/desktop/data/files.dart';
 import 'package:epic_wallet/src/desktop/data/http_address.dart' show HttpReach;
 import 'package:epic_wallet/src/desktop/data/invoices.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
+import 'package:epic_wallet/src/desktop/data/payments_out.dart';
 import 'package:epic_wallet/src/message_checks.dart' show MessageChecks;
-import 'package:epic_wallet/src/models.dart' show FinishedPayment, QrSlateProgress, RecoverOutcome, StoreMigrationProgress;
+import 'package:epic_wallet/src/models.dart' show Approval, FinishedPayment, QrSlateProgress, RecoverOutcome, StoreMigrationProgress;
 import 'package:epic_wallet/src/pairing_api.dart' show PairingApi;
 import 'package:epic_wallet/src/providers.dart' show secretStoreProvider;
 import 'package:epic_wallet/src/secret_store_api.dart' show MemorySecretStore;
@@ -252,7 +253,7 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   Future<void> repostTx(int id) => _r('repostTx', () => _m.repostTx(id));
   @override
-  Future<void> resendTx(int id) => _r('resendTx', () => _m.resendTx(id));
+  Future<bool> resendTx(int id) => _r('resendTx', () => _m.resendTx(id));
   @override
   Future<String> finishedPayment(int id) => _r('finishedPayment', () => _m.finishedPayment(id));
   @override
@@ -269,11 +270,11 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   Future<SendEstimate> estimateSplit(int outputs) => _r('estimateSplit', () => _m.estimateSplit(outputs));
   @override
-  Future<SelfSend> splitOutputs(int outputs) => _r('splitOutputs', () => _m.splitOutputs(outputs));
+  Future<SelfSend> splitOutputs(int outputs, {Approval? approval}) => _r('splitOutputs', () => _m.splitOutputs(outputs, approval: approval));
   @override
   Future<SendEstimate> estimateConsolidate() => _r('estimateConsolidate', _m.estimateConsolidate);
   @override
-  Future<SelfSend> consolidateOutputs() => _r('consolidateOutputs', _m.consolidateOutputs);
+  Future<SelfSend> consolidateOutputs({Approval? approval}) => _r('consolidateOutputs', () => _m.consolidateOutputs(approval: approval));
   @override
   Future<SendResult> send(SendRequest request) => _r('send', () => _m.send(request));
   @override
@@ -397,7 +398,7 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   Future<RequestFile?> readRequestText(String text) => _r('readRequestText', () => _m.readRequestText(text));
   @override
-  Future<ReceivedFile> payRequestFile(RequestFile file, {required String? password}) => _r('payRequestFile', () => _m.payRequestFile(file, password: password));
+  Future<ReceivedFile> payRequestFile(RequestFile file, {required String? password, BigInt? maxFee}) => _r('payRequestFile', () => _m.payRequestFile(file, password: password, maxFee: maxFee));
   @override
   Future<String?> requestFileText(String slateId) => _r('requestFileText', () => _m.requestFileText(slateId));
   @override
@@ -407,8 +408,8 @@ class _Recorder implements DeskWalletApi, MockBacked {
   @override
   Future<void> repostRequest(String slateId) => _r('repostRequest', () => _m.repostRequest(slateId));
   @override
-  Future<IncomingInvoice> payInvoice(String slateId, {required int amount, required String? password}) =>
-      _r('payInvoice', () => _m.payInvoice(slateId, amount: amount, password: password));
+  Future<IncomingInvoice> payInvoice(String slateId, {required int amount, required String? password, BigInt? maxFee}) =>
+      _r('payInvoice', () => _m.payInvoice(slateId, amount: amount, password: password, maxFee: maxFee));
   @override
   Future<IncomingInvoice> retryInvoiceReply(String slateId) => _r('retryInvoiceReply', () => _m.retryInvoiceReply(slateId));
   @override
@@ -418,6 +419,9 @@ class _Recorder implements DeskWalletApi, MockBacked {
   PairingApi get pairing => _m.pairing;
   @override
   Epic1Wallet? get epic1 => _m.epic1;
+
+  @override
+  PaymentsOut get payingOut => _m.payingOut;
   @override
   SignInWallet? get signIn => _m.signIn;
   @override
@@ -435,6 +439,9 @@ class _Recorder implements DeskWalletApi, MockBacked {
 
   @override
   set noticeForwarder(NoticeForwarder? forward) => _m.noticeForwarder = forward;
+
+  @override
+  set beforeSpend(Future<void> Function()? ask) => _m.beforeSpend = ask;
 
   @override
   Future<void> applyForwarded(ForwardedNotice notice) => _m.applyForwarded(notice);

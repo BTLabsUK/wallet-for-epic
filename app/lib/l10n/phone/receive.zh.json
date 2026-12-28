@@ -28,7 +28,6 @@
   "phoneRecvLinkQrLabel": "此钱包的地址和金额，以二维码显示",
   "phoneRecvAskFor": "请求 {amount}",
   "phoneRecvCodeLead": "出示此二维码或分享它。打开的人会被请求支付 {amount}。",
-  "phoneRecvWaitingPaid": "等待付款",
   "phoneRecvViewPayment": "查看付款",
   "phoneRecvArrivalFrom": "来自 {name}",
   "phoneRecvOtherCodeLine": "显示其二维码"

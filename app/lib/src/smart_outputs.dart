@@ -156,6 +156,9 @@ class SmartSendPlan {
   int get extraFee => estimate.fee - base.fee;
 
   bool get splits => options.changeOutputs > 1;
+
+  /// The same send at [fee] ([SendEstimate.atFee]).
+  SmartSendPlan atFee(int fee) => SmartSendPlan(base: base, decision: decision, estimate: estimate.atFee(fee), options: options);
 }
 
 /// Whether [error] is the core refusing a split it cannot build (change too small, too

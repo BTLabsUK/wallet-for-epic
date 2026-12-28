@@ -41,6 +41,9 @@ class _IssuerWallet with NoBoosts implements lepic.EpicWallet {
   /// Spending calls that reached LEPIC. Must stay empty.
   final List<String> spends = [];
 
+  /// Set: runs while an invoice is being sent, its row stored.
+  Future<void> Function(int txId)? whileSending;
+
   lepic.WalletErrorKind? issueError;
   lepic.WalletErrorKind? cancelError;
 
@@ -93,6 +96,12 @@ class _IssuerWallet with NoBoosts implements lepic.EpicWallet {
     ...stored.values,
   ];
 
+  @override
+  Future<lepic.TransactionDetails> transaction({required int txId}) async => stored[txId]!;
+
+  /// The delivery every stored row reports from now on.
+  lepic.DeliveryState? delivery;
+
   void store(
     int txId,
     String slateId,
@@ -105,6 +114,7 @@ class _IssuerWallet with NoBoosts implements lepic.EpicWallet {
   }) => stored[txId] = lepic.TransactionDetails(
     receivedAtEpic1: false,
     relayCancellable: relayHolds,
+    delivery: delivery == null ? null : lepic.DeliveryView(state: delivery!, updatedAtMs: 1790000000500),
     txId: txId,
     direction: lepic.TxDirection.incoming,
     status: status,
@@ -113,7 +123,7 @@ class _IssuerWallet with NoBoosts implements lepic.EpicWallet {
     transport: transport,
     amountCredited: amount,
     amountDebited: BigInt.zero,
-    createdAtMs: 1790000000000,
+    createdAtMs: DateTime.now().millisecondsSinceEpoch,
     recoverable: false,
     needsSpendBack: false,
     undelivered: false,
@@ -174,6 +184,7 @@ class _IssuerWallet with NoBoosts implements lepic.EpicWallet {
       ],
     );
     contactOf[txId] = contactId;
+    await whileSending?.call(txId);
     return lepic.IssuedInvoice(txId: txId, slateId: slateId, amount: amount);
   }
 
@@ -332,6 +343,44 @@ void main() {
       expect(kept?.pairingId, _payer);
     });
 
+    test("one the contact's mailbox has not taken says so until its delivery is reported", () async {
+      wallet.delivery = lepic.DeliveryState.queued;
+      final issued = await ask(five);
+      expect(issued.delivery, TxDelivery.waiting);
+      expect(issued.notDelivered, isTrue);
+      final changed = <InvoiceEvent>[];
+      final sub = session.invoiceEvents().listen(changed.add);
+      wallet.delivery = lepic.DeliveryState.sent;
+      wallet.setStatus(40, lepic.TxStatus.received);
+      wallet.eventSink.add(_event(lepic.WalletEventKind.outboxDelivered, slateId: issued.slateId));
+      await _settle();
+      await sub.cancel();
+      expect(changed.map((e) => (e.kind, e.slateId)), [(InvoiceEventKind.deliveryChanged, issued.slateId)]);
+      expect((await session.issuedInvoice(slateId: issued.slateId))?.notDelivered, isFalse);
+    });
+
+    test('reads as sending until the send ends, and an earlier one keeps its status', () async {
+      wallet.delivery = lepic.DeliveryState.queued;
+      final old = await ask(five);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final seen = <TxDelivery?>[];
+      Future<TxDelivery?> of(String slateId) async =>
+          (await session.transactions(refresh: false)).firstWhere((t) => t.slateId == slateId).delivery;
+      wallet.whileSending = (txId) async {
+        seen.add(await of('issued-$txId'));
+        expect(await of(old.slateId), TxDelivery.waiting, reason: 'not the one being sent');
+      };
+      final issued = await ask(five);
+      seen.add(await of(issued.slateId));
+      expect(seen, [TxDelivery.sending, TxDelivery.waiting]);
+    });
+
+    test('one with no delivery record does not say it was delivered', () async {
+      wallet.delivery = null;
+      final issued = await ask(five);
+      expect(issued.notDelivered, isTrue);
+    });
+
     test('a blank message goes as none', () async {
       await ask(five, message: ' ');
       expect(wallet.issued.single.message, isNull);
@@ -451,7 +500,7 @@ void main() {
       expect(payerEvents, isEmpty);
     });
 
-    test('a decline whose cancel fails is still declined', () async {
+    test('a decline whose cancel fails is not recorded: the invoice still waits', () async {
       final a = await ask(five);
       wallet.cancelError = lepic.WalletErrorKind.onChain;
       wallet.eventSink.add(
@@ -464,7 +513,7 @@ void main() {
       await _settle();
       expect(
         (await session.issuedInvoice(slateId: a.slateId))!.state,
-        IssuedInvoiceState.declined,
+        IssuedInvoiceState.waiting,
       );
     });
 
@@ -541,11 +590,19 @@ void main() {
       );
     });
 
-    test('tells the relay first, then cancels here', () async {
+    test('cancels here first, then tells the relay', () async {
       wallet.relayHolds = true;
       final a = await ask(five);
       await session.withdrawInvoice(slateId: a.slateId);
-      expect(wallet.cancelOrder, ['relay ${a.txId}', 'local ${a.txId}']);
+      expect(wallet.cancelOrder, ['local ${a.txId}', 'relay ${a.txId}']);
+    });
+
+    test('a cancel LEPIC refuses tells the relay nothing', () async {
+      wallet.relayHolds = true;
+      wallet.cancelError = lepic.WalletErrorKind.inPool;
+      final a = await ask(five);
+      await expectLater(session.withdrawInvoice(slateId: a.slateId), _kind(WalletErrorKind.inPool));
+      expect(wallet.cancelOrder.where((c) => c.startsWith('relay')), isEmpty);
     });
 
     test('a relay that cannot be asked does not stop the withdrawal', () async {
@@ -554,7 +611,7 @@ void main() {
       final a = await ask(five);
       final withdrawn = await session.withdrawInvoice(slateId: a.slateId);
       expect(withdrawn.state, IssuedInvoiceState.withdrawn);
-      expect(wallet.cancelOrder, ['relay ${a.txId}', 'local ${a.txId}']);
+      expect(wallet.cancelOrder, ['local ${a.txId}', 'relay ${a.txId}']);
     });
 
     test('a request the relay does not hold is cancelled here only', () async {

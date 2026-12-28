@@ -1,0 +1,21 @@
+{
+  "deskInvIssuerAmountCap": "超过 EPIC 的总供应量。",
+  "deskInvIssuerAmountHelp": "此钱包不会支出任何币：付款方支付此金额外加手续费。",
+  "deskInvIssuerNotDelivered": "账单未到达 Epicbox 服务器。未发送任何内容。请重试。",
+  "deskInvIssuerFailed": "账单未发送。请重试。",
+  "deskInvIssuerStepPaid": "已付款",
+  "deskInvIssuerStepConfirming": "确认中",
+  "deskInvIssuerEnded": "这张账单未付款即已结束。",
+  "deskInvIssuerWithdrawn": "账单已撤回。",
+  "deskInvIssuerReposted": "付款已重新广播。",
+  "deskInvIssuerNotPostedText": "已签名，但节点尚未确认。",
+  "deskInvIssuerCancelBody": "这笔付款不会到账。这些币会在 {payer} 的钱包中保持锁定，直到在那边取消。",
+  "deskInvIssuerLate": "此账单结束后收到一笔付款，已被拒绝。",
+  "deskInvIssuerPaidText": "{payer} 已付款。此钱包已完成并广播该付款。",
+  "deskInvIssuerNotSentText": "正在等待 {payer} 的信箱。",
+  "deskInvIssuerWaitingText": "已送达。正在等待 {payer} 批准。",
+  "deskInvIssuerWaitingInPerson": "正在等待对方钱包的回复。在对方批准之前不会付款。",
+  "deskInvIssuerWithdrawBody": "{payer} 将无法再支付它。",
+  "deskInvIssuerCancel": "取消付款",
+  "deskInvIssuerCancelTitle": "取消此付款？"
+}

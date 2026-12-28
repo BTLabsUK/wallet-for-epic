@@ -32,6 +32,16 @@ Future<(String, WalletErrorKind?)> _post(CorePhone phone, lepic.EpicWallet peer,
 /// The node's latest answer by class, as the app's row carries it.
 Future<NodePostAnswer?> _answer(CorePhone phone, String slate) async => (await phone.tx(slate)).nodePost?.answer;
 
+/// [phone]'s balance with the chain at [cutoff]. A tip far above the last one counts only when a
+/// second answer confirms it, so two refreshes.
+Future<WalletSummary> _pastLimit(CoreChain c, CorePhone phone, BigInt cutoff) async {
+  c.chain.setHeight(height: cutoff);
+  await phone.balance();
+  final b = await phone.balance();
+  expect(b.lastConfirmedHeight, greaterThanOrEqualTo(cutoff));
+  return b;
+}
+
 void main() => coreTests(() {
   late CoreChain c;
 
@@ -90,7 +100,7 @@ void main() => coreTests(() {
       final phone = await c.phone();
       final peer = await c.peer();
       final (slate, error) = await _post(phone, peer, before: () => c.chain.refuseNextPush(refusal: MockPushRefusal.unreachable));
-      expect(error, WalletErrorKind.notPosted);
+      expect(error, isNull, reason: 'finished and stored: the row says what the node did');
       var tx = await phone.tx(slate);
       expect(tx.repostable, isTrue);
       expect(tx.nodePost!.last, NodePostResult.unreachable);
@@ -109,29 +119,32 @@ void main() => coreTests(() {
       expect(tx.nodePost!.attempts, 2);
     });
 
-    test('a refresh pushes a send the node did not take again, from its next height', () async {
+    test('no refresh and no new block posts a send the node did not take; one press posts it once', () async {
       final phone = await c.phone();
       final peer = await c.peer();
       final (slate, _) = await _post(phone, peer, before: () => c.chain.refuseNextPush(refusal: MockPushRefusal.unreachable));
-      final next = (await phone.tx(slate)).nodePost!.nextHeight!;
-      final tip = (await phone.balance()).lastConfirmedHeight.toInt();
-      expect(c.chain.pushedCount(), 0, reason: 'below its next height a refresh does not push');
-      c.chain.mine(count: BigInt.from(next - tip));
+      for (var i = 0; i < 3; i++) {
+        c.chain.mine(count: BigInt.from(10));
+        await phone.balance();
+      }
+      expect(c.chain.pushedCount(), 0);
+      final tx = await phone.tx(slate);
+      expect(tx.repostable, isTrue);
+      await phone.session.repostTransaction(key: tx.key);
       await phone.balance();
       expect(c.chain.pushedCount(), 1);
       expect((await phone.tx(slate)).repostable, isFalse);
     });
 
-    test('the pool is full: the node is busy, the answer says so; the re-post is taken', () async {
+    test('the pool is full: not on the network, the answer says why; the re-post is taken', () async {
       final phone = await c.phone();
       final peer = await c.peer();
       final (slate, error) = await _post(phone, peer, before: () => c.chain.refuseNextPush(refusal: MockPushRefusal.overCapacity));
-      expect(error, WalletErrorKind.notPosted);
+      expect(error, isNull, reason: 'finished and stored: the row says what the node did');
       final tx = await phone.tx(slate);
       expect(tx.repostable, isTrue);
       expect(await _answer(phone, slate), NodePostAnswer.overCapacity);
-      // The core counts a full pool as not reached; the app reads it as busy, which a refresh retries.
-      expect(tx.nodePost!.last, NodePostResult.busy);
+      expect(tx.nodePost!.last, NodePostResult.refused);
       await phone.session.repostTransaction(key: tx.key);
       expect((await phone.tx(slate)).nodePost!.last, NodePostResult.accepted);
     });
@@ -141,7 +154,7 @@ void main() => coreTests(() {
       final peer = await c.peer();
       c.chain.refusePushes(refusal: MockPushRefusal.lowFee);
       final (slate, error) = await _post(phone, peer);
-      expect(error, WalletErrorKind.notPosted);
+      expect(error, isNull, reason: 'finished and stored: the row says what the node did');
       expect(await _answer(phone, slate), NodePostAnswer.refused);
       await expectLater(phone.session.repostTransaction(key: (await phone.tx(slate)).key), _refused(WalletErrorKind.notPosted));
       c.chain.refusePushes();
@@ -162,7 +175,6 @@ void main() => coreTests(() {
       expect(await _answer(phone, slate), NodePostAnswer.alreadyOnChain);
       final tx = await phone.tx(slate);
       expect(tx.status, TxStatus.confirmed);
-      expect(tx.nodePost!.nextHeight, isNull);
       final b = await phone.balance();
       expect(b.locked, BigInt.zero);
       expect(b.total, _ten - epic - tx.fee!);
@@ -182,6 +194,55 @@ void main() => coreTests(() {
       // The core's own stored summary, then the app's.
       expect((await phone.core.summary(refresh: false)).total, want, reason: 'LEPIC summary');
       expect((await phone.balance(refresh: false)).total, want, reason: 'app summary');
+    });
+
+    // In Person codes run out after 30 blocks, near enough for the mock chain's tip.
+    test('a paid In Person request past its limit keeps its coins, and Recover coins is offered', () async {
+      final phone = await c.phone();
+      final peer = await c.peer();
+      final code = await peer.inPersonInvoice(amount: epic, ttlBlocks: BigInt.from(30), relayMode: lepic.ContactRelayMode.offline);
+      final epic1 = phone.session.epic1Wallet;
+      final read = await epic1.inPersonRead(code.bytes, minimumConfirmations: BigInt.one);
+      final paid = await epic1.inPersonPay(
+        code.bytes,
+        amount: epic,
+        minimumConfirmations: BigInt.one,
+        options: SendOptions.approved(null, Approval(read.fee!)),
+      );
+      final b = await _pastLimit(c, phone, (await phone.tx(paid.slateId)).ttlCutoffHeight!);
+      final tx = await phone.tx(paid.slateId);
+      expect(tx.signedPastLimit(b.lastConfirmedHeight), isTrue);
+      expect(tx.status, isNot(TxStatus.cancelled));
+      expect(tx.needsSpendBack && tx.recoverable, isTrue);
+      expect(b.locked, _ten);
+      expect(b.spendable, BigInt.zero);
+    });
+
+    // The app may end right after the core stored the payment, before it writes anything itself.
+    test('a payment whose app ended as it was made still shows as In Person', () async {
+      final phone = await c.phone();
+      final peer = await c.peer();
+      final code = await peer.inPersonInvoice(amount: epic, ttlBlocks: BigInt.from(30), relayMode: lepic.ContactRelayMode.offline);
+      await phone.session.epic1Wallet.inPersonRead(code.bytes, minimumConfirmations: BigInt.one);
+      final paid = await phone.core.inPersonPay(code: code.bytes, amount: epic, minimumConfirmations: BigInt.one, relayMode: lepic.ContactRelayMode.offline);
+      expect((await phone.tx(paid.slateId)).epic1Via, Epic1Via.inPerson);
+    });
+
+    test('a request paid to this wallet, not on the network at its limit: a post says the limit passed', () async {
+      final phone = await c.phone();
+      final peer = await c.raw(funded: 10, name: 'payer');
+      final epic1 = phone.session.epic1Wallet;
+      final made = await epic1.inPersonRequest(amount: epic, ttlBlocks: 30);
+      final reply = await peer.inPersonPay(code: made.bytes, amount: epic, minimumConfirmations: BigInt.one, relayMode: lepic.ContactRelayMode.offline);
+      final taken = await epic1.inPersonTake(reply.envelope);
+      c.chain.refusePushes(refusal: MockPushRefusal.unreachable);
+      expect((await epic1.inPersonFinalize(slateId: made.slateId, answer: taken.answer)).repostable, isTrue);
+      final tx = await phone.tx(made.slateId);
+      c.chain.refusePushes();
+      // Not refreshed: the post itself reads the new tip. A refresh ends the request.
+      c.chain.setHeight(height: tx.ttlCutoffHeight!);
+      await expectLater(phone.session.repostTransaction(key: tx.key), _refused(WalletErrorKind.requestPastLimit));
+      expect(c.chain.pushedCount(), 0);
     });
   });
 

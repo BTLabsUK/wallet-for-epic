@@ -1,0 +1,6 @@
+{
+  "deskE1LinkAsks": "请求 {amount}",
+  "deskE1Waiting": "等待接收方",
+  "deskE1CancelUnlock": "取消并解锁",
+  "deskE1Cancelled": "付款已取消"
+}

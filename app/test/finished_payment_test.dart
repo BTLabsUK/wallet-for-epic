@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // A finished payment read and posted by the app itself (finished_payment.dart): the slate's
 // amount, fee and kernel; push_transaction to the node in use with fluff; a transaction the
-// node already has counts as posted; Kill switch refuses before anything is sent, Node only
+// node already has counts as posted, one it only may have does not; Kill switch refuses before anything is sent, Node only
 // lets the node through.
 import 'dart:convert';
 
@@ -82,7 +82,12 @@ void main() {
   test('already in the pool or on chain is posted; another refusal and no answer are errors', () async {
     Future<HttpReply> Function(Uri, List<int>, Map<String, String>) answer(int status, Object body) =>
         (_, _, _) async => HttpReply(status, jsonEncode(body));
-    await pushFinishedPayment(text, nodeUrl: 'https://n', fluff: false, post: answer(200, {'result': {'Err': {'Internal': 'Duplicate commitment'}}}));
+    await pushFinishedPayment(text, nodeUrl: 'https://n', fluff: false, post: answer(200, {'result': {'Err': {'Internal': 'Failed to update pool: Duplicate tx'}}}));
+    // The same output can be another transaction's: not known to be this one.
+    await expectLater(
+      pushFinishedPayment(text, nodeUrl: 'https://n', fluff: false, post: answer(200, {'result': {'Err': {'Internal': 'Failed to update pool: Duplicate commitment'}}})),
+      throwsA(isA<WalletError>().having((e) => e.kind, 'kind', WalletErrorKind.notPosted)),
+    );
     await expectLater(
       pushFinishedPayment(text, nodeUrl: 'https://n', fluff: false, post: answer(200, {'result': {'Err': {'Internal': 'invalid kernel'}}})),
       throwsA(isA<WalletError>().having((e) => e.kind, 'kind', WalletErrorKind.transportFailed)),
@@ -95,6 +100,81 @@ void main() {
       pushFinishedPayment(text, nodeUrl: 'https://n', fluff: false, post: (_, _, _) async => throw const NetError('down')),
       throwsA(isA<WalletError>().having((e) => e.kind, 'kind', WalletErrorKind.nodeUnreachable)),
     );
+  });
+
+  test('after a refusal the chain says whether it is posted; unread, it is not known', () async {
+    Future<Object?> push(String err, Future<KernelLocation?> Function(String) lookup) async {
+      try {
+        await pushFinishedPayment(
+          text,
+          nodeUrl: 'https://n',
+          fluff: false,
+          post: (_, _, _) async => HttpReply(200, jsonEncode({'result': {'Err': {'Internal': err}}})),
+          kernelOnChain: lookup,
+        );
+        return 'posted';
+      } on WalletError catch (e) {
+        return e.kind;
+      }
+    }
+
+    final asked = <String>[];
+    Future<KernelLocation?> found(String k) async {
+      asked.add(k);
+      return const KernelLocation(height: 9, mmrIndex: 1);
+    }
+
+    Future<KernelLocation?> absent(String k) async => null;
+    Future<KernelLocation?> unread(String k) async => throw const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'down');
+
+    expect(await push('Duplicate commitment', found), 'posted');
+    expect(await push('Already Spent', found), 'posted');
+    expect(asked, ['08ab', '08ab'], reason: 'its own kernel');
+    expect(await push('Duplicate commitment', absent), WalletErrorKind.notPosted);
+    expect(await push('Already Spent', absent), WalletErrorKind.transportFailed);
+    expect(await push('Duplicate commitment', unread), WalletErrorKind.notPosted);
+    expect(await push('Already Spent', unread), WalletErrorKind.notPosted);
+  });
+
+  test('only the pool\'s own answer and an explicit Ok count as posted', () async {
+    Future<Object?> push(Object body, {String? of}) async {
+      try {
+        await pushFinishedPayment(of ?? text, nodeUrl: 'https://n', fluff: false, post: (_, _, _) async => HttpReply(200, jsonEncode(body)));
+        return 'posted';
+      } on WalletError catch (e) {
+        return e.kind;
+      }
+    }
+
+    expect(await push({'result': {'Ok': null}}), 'posted');
+    expect(await push({'result': {'Err': {'Argument': 'Failed to update pool: Duplicate tx'}}}), WalletErrorKind.notPosted);
+    expect(await push({'error': {'code': -32602, 'message': 'Duplicate tx'}}), WalletErrorKind.notPosted);
+    for (final silent in [<String, Object?>{}, {'result': null}, {'result': <String, Object?>{}}, <Object?>[]]) {
+      expect(await push(silent), WalletErrorKind.nodeUnreachable, reason: '$silent');
+    }
+  });
+
+  test('a payment with two kernels is on the chain only when both are', () async {
+    final slate = jsonDecode(text) as Map<String, Object?>;
+    final kernels = ((slate['tx'] as Map)['body'] as Map)['kernels'] as List;
+    kernels.add({...kernels.first as Map, 'excess': '09cd'});
+    Future<Object?> push(Set<String> chain) async {
+      try {
+        await pushFinishedPayment(
+          jsonEncode(slate),
+          nodeUrl: 'https://n',
+          fluff: false,
+          post: (_, _, _) async => HttpReply(200, jsonEncode({'result': {'Err': {'Internal': 'Duplicate commitment'}}})),
+          kernelOnChain: (k) async => chain.contains(k) ? const KernelLocation(height: 9, mmrIndex: 1) : null,
+        );
+        return 'posted';
+      } on WalletError catch (e) {
+        return e.kind;
+      }
+    }
+
+    expect(await push({'08ab'}), WalletErrorKind.notPosted);
+    expect(await push({'08ab', '09cd'}), 'posted');
   });
 
   test('Kill switch refuses before anything is sent; Node only posts to the node in use, no other host', () async {

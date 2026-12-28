@@ -338,10 +338,21 @@ class NoticeBoard {
 List<Notice> slotNotices(NoticeBoard board) => [...board.staying]
   ..sort((a, b) => a.level.rank != b.level.rank ? b.level.rank.compareTo(a.level.rank) : a.id.compareTo(b.id));
 
+/// The sentence of the notice of an incoming payment, on both platforms: on the way, or received
+/// once it is confirmed ([arrived]). [amount] and [from] are null when hidden or unknown.
+String arrivalNotice(AppLocalizations l, {String? amount, String? from, required bool arrived}) => switch ((amount, from)) {
+  (null, null) => arrived ? l.homeNoticeArrived : l.homeNoticeReceived,
+  (null, final from?) => arrived ? l.homeNoticeArrivedFrom(from) : l.homeNoticeReceivedFrom(from),
+  (final a?, null) => arrived ? l.homeNoticeArrivedAmount(a) : l.homeNoticeReceivedAmount(a),
+  (final a?, final from?) => arrived ? l.homeNoticeArrivedAmountFrom(a, from) : l.homeNoticeReceivedAmountFrom(a, from),
+};
+
 /// The tag of the notice of a payment on its way in ("A payment is on the way."), by the
 /// payment's id: its slate id, else the id the list knows it by. It stays in Home's slot until
 /// closed, or until the payment is no longer on its way ([NoticeNotifier.dismissArrived]).
-String arrivalNoticeTag(String payment) => '$_arrivalPrefix$payment';
+/// One raised for a payment confirmed already ([arrived]) says so, and only closing it takes it
+/// away.
+String arrivalNoticeTag(String payment, {bool arrived = false}) => '${arrived ? 'arrived-' : _arrivalPrefix}$payment';
 const String _arrivalPrefix = 'payment-';
 
 final noticeProvider = NotifierProvider<NoticeNotifier, NoticeBoard>(
@@ -937,8 +948,8 @@ const Key noticeLinkKey = ValueKey('notice-link');
 /// How long a digest takes to unfold its items, and to fold them.
 const Duration noticeUnfoldDuration = Motion.expand;
 
-/// The most lines of a passing card's title and of its detail; a card that stays shows four.
-/// Words alone are the whole report (a refused payment and what to do next), so they get six.
+/// The most lines of a passing card's title; a card that stays shows four. The text under it,
+/// and words alone, say what happened and what to do next, so they get six.
 /// The screen reader always hears all of it.
 const int noticeMaxLines = 2;
 const int noticeStayMaxLines = 4;
@@ -1033,7 +1044,6 @@ class _NoticeCardState extends ConsumerState<NoticeCard> {
     final text = w?.text ?? notice.text, title0 = w == null ? notice.title : w.title;
     final title = title0 ?? text;
     final detail = title0 == null ? null : text;
-    // Words alone are the whole report: they get more room than a title over its text.
     final lines = detail == null ? noticeWordsMaxLines : (stays ? noticeStayMaxLines : noticeMaxLines);
     final progress = notice.progress;
     final items = notice.items;
@@ -1060,7 +1070,7 @@ class _NoticeCardState extends ConsumerState<NoticeCard> {
                     overflow: TextOverflow.ellipsis,
                     style: firstStyle,
                   ),
-                  if (detail != null) Text(detail, maxLines: lines, overflow: TextOverflow.ellipsis, style: skin.detail),
+                  if (detail != null) Text(detail, maxLines: noticeWordsMaxLines, overflow: TextOverflow.ellipsis, style: skin.detail),
                 ],
               ),
             ),

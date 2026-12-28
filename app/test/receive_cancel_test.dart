@@ -202,6 +202,14 @@ void main() {
       expect(find.textContaining(_l.phoneProgSenderPending.replaceAll(RegExp(r'\.$'), '')), findsWidgets);
     });
 
+    testWidgets("a recovery's own coins: no Cancel, and no line about a sender", (tester) async {
+      final h = _Harness(_waiting(ago: const Duration(minutes: 5), transport: 'self'));
+      await h.pump(tester);
+      expect(_cancelButton, findsNothing);
+      expect(find.byKey(txDetailsCancelHoldKey), findsNothing);
+      expect(find.text(_l.payArriving), findsNothing);
+    });
+
     testWidgets('after the hold: a quiet Cancel, no small print', (tester) async {
       final h = _Harness(_waiting(ago: const Duration(minutes: 40)));
       await h.pump(tester);
@@ -246,7 +254,6 @@ void main() {
       expect(find.text(_l.txDetailsCancelTitle), findsOneWidget);
       expect(find.text(_l.txDetailsCancelReceiveBody), findsOneWidget);
       expect(find.textContaining('If the sender still sends it'), findsOneWidget);
-      expect(find.textContaining('shows as received'), findsOneWidget);
       expect(find.textContaining('week'), findsNothing);
       await tester.tap(find.text(_l.txDetailsCancelKeep));
       await tester.pumpAndSettle();

@@ -678,7 +678,7 @@ void main() {
     testWidgets('the chip counts in tabular figures', (tester) async {
       await _pumpRow(tester, TxStatusChip(tx: _confirming(1), tip: _tip));
       await tester.pumpAndSettle();
-      final text = tester.widget<Text>(find.text(_l.txStatusConfirming(1, defaultMinimumConfirmations)));
+      final text = tester.widget<Text>(find.text(_l.payConfirmingOf(1, defaultMinimumConfirmations)));
       expect(
         text.style?.fontFeatures,
         contains(const FontFeature.tabularFigures()),

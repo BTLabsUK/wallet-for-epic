@@ -10,7 +10,8 @@ import 'package:epic_wallet/src/desktop/screens/invoices/issue_tab.dart';
 import 'package:epic_wallet/src/desktop/screens/invoices/pay_tab.dart';
 import 'package:epic_wallet/src/desktop/screens/invoices/tx_invoice_block.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
-import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/l10n.dart' show deliveryWord, englishStrings;
+import 'package:epic_wallet/src/models.dart' show TxDelivery;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -112,6 +113,39 @@ void main() {
     expect(api.resent, [delivered.slateId]);
   });
 
+  testWidgets('Recover coins on a paid invoice: its page says so at once, with no Retry or Cancel payment', (tester) async {
+    final api = MockDeskWallet(delay: Duration.zero);
+    final waiting = (await tester.runAsync(api.invoices))!.waiting.first;
+    api.proto.net = ProtoNet.relayDown;
+    await tester.runAsync(() => api.payInvoice(waiting.slateId, amount: waiting.amount, password: 'pass'));
+    final paid = (await tester.runAsync(api.invoices))!.toPay.firstWhere((i) => i.slateId == waiting.slateId);
+    expect(paid.state, PayState.notDelivered);
+    await _open(tester, api, arg: paid.txId, size: const Size(1920, 1000));
+    final block = find.byType(TxInvoiceBlock);
+    expect(find.descendant(of: block, matching: find.text(_l.invoiceRetry)), findsOneWidget);
+    final desk = ProviderScope.containerOf(tester.element(block)).read(deskProvider.notifier);
+    await tester.runAsync(() => desk.recoverTx(paid.txId!));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    expect(find.descendant(of: block, matching: find.text(_l.txStatusRecovering)), findsOneWidget);
+    expect(find.descendant(of: block, matching: find.text(_l.invoiceRetry)), findsNothing);
+    expect(find.text(_l.deskTxCancelOutgoingAction), findsNothing);
+    expect(find.text(_l.txDetailsRecoveryWaiting), findsOneWidget);
+  });
+
+  // The review of an invoice paid already says where the payment stands, as its page does.
+  testWidgets('a paid invoice not delivered: one sentence, on the review too', (tester) async {
+    late String text;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
+      final i = MockDeskWallet(delay: Duration.zero).proto.toPay.first.copyWith(state: PayState.notDelivered);
+      text = deskInvoiceEndedText(context, i, 10);
+      expect(text, _l.invoiceDetailsReplyFailed(i.nameIn(_l)));
+      return const SizedBox();
+    })));
+    expect(text, isNotEmpty);
+  });
+
   testWidgets('Open in Invoices on an issued invoice: Issue tab, selected', (tester) async {
     final api = MockDeskWallet(delay: Duration.zero);
     final book = (await tester.runAsync(api.invoices))!;
@@ -163,6 +197,23 @@ void main() {
     expect(find.byType(TxInvoiceBlock), findsOneWidget);
     expect(find.text(_l.invoiceDetailsPosted(said.label)), findsOneWidget);
     expect(find.text(_l.deskTxCancelOutgoingAction), findsOneWidget);
+    expect(find.text(_l.deskTxSendAgain), findsNothing);
+  });
+
+  testWidgets('past its time or withdrawn: Delivered is a done step only for a payment the mailbox took', (tester) async {
+    for (final state in [PayState.pastTtl, PayState.withdrawnAfterPay]) {
+      for (final delivery in [TxDelivery.waiting, TxDelivery.uncertain, TxDelivery.sent]) {
+        final api = _Mailed(state, delivery);
+        final paid = (await tester.runAsync(api.invoices))!.toPay.singleWhere((i) => i.pairingId == 'mailed');
+        await _open(tester, api, arg: paid.txId, size: const Size(1920, 1000));
+        expect(find.text(_l.reqTlDelivered), findsOneWidget);
+        // The step says it in the words of the Delivery row.
+        for (final open in [TxDelivery.waiting, TxDelivery.uncertain]) {
+          expect(find.text(deliveryWord(_l, open)), delivery == open ? findsNWidgets(2) : findsNothing, reason: '$state, $delivery');
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    }
   });
 
   // An invoice paid by file or QR code names no one: the unknown requester in every sentence,
@@ -231,6 +282,68 @@ class _Unnamed extends MockDeskWallet {
   Future<List<Tx>> transactions() async {
     final ids = {for (final i in proto.book().toPay) if (i.servicePosted) i.txId};
     return [for (final t in await super.transactions()) ids.contains(t.id) ? t.withManual(counterparty: '', contactName: null) : t];
+  }
+}
+
+/// The mock with its service-posted invoice paid through a contact's mailbox instead, in [state]
+/// with the post of its answer at [delivery].
+class _Mailed extends MockDeskWallet {
+  _Mailed(this.state, this.delivery) : super(delay: Duration.zero);
+
+  final PayState state;
+  final TxDelivery delivery;
+
+  @override
+  Future<InvoiceBook> invoices() async {
+    final b = await super.invoices();
+    return InvoiceBook(
+      now: b.now,
+      toPay: [
+        for (final i in b.toPay)
+          if (!i.servicePosted)
+            i
+          else
+            IncomingInvoice(
+              slateId: i.slateId,
+              senderAddress: '',
+              label: i.label,
+              pairingId: 'mailed',
+              amount: i.amount,
+              fee: i.fee,
+              receivedAt: i.receivedAt,
+              expiresAt: i.expiresAt,
+              state: state,
+              txId: i.txId,
+              answeredAt: i.answeredAt,
+            ),
+      ],
+      sent: b.sent,
+    );
+  }
+
+  @override
+  Future<List<Tx>> transactions() async {
+    final id = proto.book().toPay.singleWhere((i) => i.servicePosted).txId;
+    return [
+      for (final t in await super.transactions())
+        if (t.id != id)
+          t
+        else
+          Tx(
+            id: t.id,
+            slateId: t.slateId,
+            direction: t.direction,
+            state: TxState.waitingRecipient,
+            method: t.method,
+            amount: t.amount,
+            fee: t.fee,
+            created: t.created,
+            cancellable: t.cancellable,
+            flow: TxFlow.invoice,
+            delivery: delivery,
+            openDelivery: delivery == TxDelivery.sent ? null : delivery,
+          ),
+    ];
   }
 }
 

@@ -1,0 +1,20 @@
+{
+  "advConfirmationsLowNote": "Weniger Bestätigungen sind schneller, aber weniger sicher.",
+  "msgKeptWhyCap": "Zu viele eingehende Zahlungen sind noch nicht abgeschlossen. Versuchen Sie es erneut, wenn einige abgeschlossen sind.",
+  "msgKeptWhyRefused": "Diese Wallet hat die Zahlung abgewiesen: Sie war abgelaufen oder schon empfangen.",
+  "msgKeptRemoveTitle": "Diese Nachricht entfernen?",
+  "msgKeptRemoveBody": "Sie wird von diesem Gerät gelöscht. Der Absender erfährt es nicht.",
+  "relayMoveBody": "{name} bittet darum, Zahlungen ab jetzt über {relay} zu senden.",
+  "advModeConfirmBody": "{count, plural, one{1 Zahlung wartet auf den Empfänger. Sie pausiert und läuft weiter, wenn Sie „{mode}“ verlassen.} other{{count} Zahlungen warten auf den Empfänger. Sie pausieren und laufen weiter, wenn Sie „{mode}“ verlassen.}}",
+  "statusQuietArriving": "+{amount} eingehend",
+  "mailboxResendTitle": "Stornieren und an die öffentliche Epicbox-Adresse senden",
+  "mailboxResendTitleShort": "Stornieren und an die öffentliche Adresse senden",
+  "mailboxResendBody": "Die wartende Zahlung wird storniert, und derselbe Betrag geht als gewöhnliche Zahlung an die öffentliche Epicbox-Adresse von {name}.",
+  "mailboxResendAction": "Stornieren und senden",
+  "mailboxKeepWaiting": "Weiter warten",
+  "mailboxResent": "Storniert und an die öffentliche Epicbox-Adresse gesendet.",
+  "mailboxResendNotSent": "Die alte Zahlung ist storniert. Die neue wurde nicht gesendet.",
+  "mailboxResendFeeNow": "Die alte Zahlung ist storniert. Die neue wurde nicht gesendet: Die Netzwerkgebühr beträgt jetzt {fee}. Für eine neue Zahlung „Senden“ nutzen.",
+  "mailboxResendStored": "Die alte Zahlung ist storniert. Die neue wartet unter Aktivität.",
+  "msgKeptRemoveAnswer": "Sie kann die Antwort auf eine Zahlung enthalten. Diese Antwort wird mit gelöscht."
+}

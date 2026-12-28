@@ -1,0 +1,21 @@
+{
+  "deskInvIssuerAmountCap": "Więcej niż wszystkie EPIC, jakie kiedykolwiek powstaną.",
+  "deskInvIssuerAmountHelp": "Nic nie opuszcza tego portfela: płacący płaci tę kwotę plus opłatę.",
+  "deskInvIssuerNotDelivered": "Faktura nie dotarła do serwera Epicbox. Nic nie wysłano. Spróbuj ponownie.",
+  "deskInvIssuerFailed": "Faktura nie została wysłana. Spróbuj ponownie.",
+  "deskInvIssuerStepPaid": "Zapłacono",
+  "deskInvIssuerStepConfirming": "Potwierdzanie",
+  "deskInvIssuerEnded": "Ta faktura zakończyła się bez zapłaty.",
+  "deskInvIssuerWithdrawn": "Fakturę wycofano.",
+  "deskInvIssuerReposted": "Płatność opublikowano ponownie.",
+  "deskInvIssuerNotPostedText": "Podpisana, ale niepotwierdzona przez węzeł.",
+  "deskInvIssuerCancelBody": "Nie dotrze. Monety pozostają zablokowane w portfelu płacącego ({payer}), dopóki nie zostanie tam anulowana.",
+  "deskInvIssuerLate": "Po zakończeniu tej faktury dotarła płatność i nie została przyjęta.",
+  "deskInvIssuerPaidText": "Zapłacono ({payer}). Ten portfel dokończył płatność i opublikował ją.",
+  "deskInvIssuerNotSentText": "Oczekiwanie na skrzynkę {payer}.",
+  "deskInvIssuerWaitingText": "Dostarczono. Oczekiwanie, aż {payer} ją zatwierdzi.",
+  "deskInvIssuerWaitingInPerson": "Oczekiwanie na odpowiedź drugiego portfela. Bez jego zatwierdzenia nic nie zostanie zapłacone.",
+  "deskInvIssuerWithdrawBody": "{payer} nie zapłaci już tej faktury.",
+  "deskInvIssuerCancel": "Anuluj płatność",
+  "deskInvIssuerCancelTitle": "Anulować tę płatność?"
+}

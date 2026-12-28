@@ -47,6 +47,7 @@ import 'support/contact_pairing.dart';
 import 'package:epic_wallet/src/presence/presence.dart' show presenceProvider;
 
 import 'support/presence_fake.dart';
+import 'support/tips.dart';
 
 final AppLocalizations _l = lookupAppLocalizations(const Locale('en'));
 
@@ -136,6 +137,11 @@ class _Harness {
     }
   }
 }
+
+/// One open send through each of [pairings].
+List<TxEntry> _openWith(List<String> pairings) => [
+  for (final (i, p) in pairings.indexed) fakeTx(key: 's:$i', id: i + 1, slateId: 'slate-$i', kind: TxKind.sent, status: TxStatus.awaitingRecipient, pairingId: p),
+];
 
 /// Frames for a screen with a spinner, which never settles.
 /// Taps [finder] after scrolling it clear of the page's bottom edge.
@@ -559,6 +565,72 @@ void main() {
       await _tapVisible(tester, find.widgetWithText(KitButton, _l.commonCancel).first);
       await _frames(tester);
       expect(h.session.cancelledTxIds, isNotEmpty, reason: 'the held send was cancelled');
+    });
+
+    testWidgets('Remove pairing and Delete name the open payments with that contact', (tester) async {
+      final h = await page(tester, (h) {
+        h.api.seedPaired(id: 'p', name: 'Anna', contactId: 'c1', paymentsAddress: _anna);
+        h.session.transactionsValue = _openWith(['p', 'p', 'other']);
+      });
+      await openContactPairing(tester);
+      await _tapVisible(tester, find.byKey(contactPageRemovePairingKey));
+      await tester.pumpAndSettle();
+      expect(find.text('${_l.contactRemovePairingBody('Anna')}\n\n${_l.openPaymentsWith('Anna', 2)}'), findsOneWidget);
+      await tester.tap(find.text(_l.contactKeep));
+      await tester.pumpAndSettle();
+
+      // The pairing sheet closes: the page's own menu is under it.
+      Navigator.pop(tester.element(find.byKey(contactPageRemovePairingKey)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(contactPageMoreKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(contactPageDeleteKey));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(_l.openPaymentsWith('Anna', 2)), findsOneWidget);
+      await tester.tap(find.text(_l.commonCancel));
+      await tester.pumpAndSettle();
+
+      h.session.transactionsValue = _openWith(['other']);
+      await openContactPairing(tester);
+      await _tapVisible(tester, find.byKey(contactPageRemovePairingKey));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.contactRemovePairingBody('Anna')), findsOneWidget);
+    });
+
+    testWidgets('Delete names the open payments of the contact\'s earlier pairing too, on the page and in the form', (tester) async {
+      final h = await page(tester, (h) {
+        h.api.seedPaired(id: 'old', name: 'Anna', contactId: 'c1', paymentsAddress: _anna);
+        h.api.seedPaired(id: 'p', name: 'Anna', contactId: 'c1', paymentsAddress: _anna);
+        h.api.seedPaired(id: 'other', name: 'Bob', contactId: 'c2', paymentsAddress: _tom);
+        h.session.transactionsValue = _openWith(['old', 'p', 'other']);
+      });
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(contactPageMoreKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(contactPageDeleteKey));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(_l.openPaymentsWith('Anna', 2)), findsOneWidget);
+      await tester.tap(find.text(_l.commonCancel));
+      await tester.pumpAndSettle();
+
+      Navigator.of(tester.element(find.byType(ContactPage))).push(
+        MaterialPageRoute<void>(builder: (_) => ContactEditScreen(contact: h.session.contactsValue.first)),
+      ).ignore();
+      await tester.pumpAndSettle();
+      await tester.tap(byTip(_l.contactsDeleteTooltip));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(_l.openPaymentsWith('Anna', 2)), findsOneWidget);
+    });
+
+    testWidgets('keys changed: the notice names the open payments, the earlier pairing\'s too', (tester) async {
+      await page(tester, (h) {
+        final old = h.api.seedPaired(id: 'p', name: 'Anna', contactId: 'c1', paymentsAddress: _anna);
+        final fresh = h.api.changeKeys('p');
+        h.api.records.insert(0, old);
+        h.session.transactionsValue = _openWith(['p', fresh.id, 'other']);
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('${_l.contactKeysChangedBody}\n\n${_l.openPaymentsWith('Anna', 2)}'), findsOneWidget);
     });
 
     testWidgets('never finished: the reason line; Remove drops it, the contact stays', (tester) async {

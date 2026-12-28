@@ -1,0 +1,5 @@
+{
+  "deskSetAdvRecheckHint": "Pozwala funkcji Sprawdź saldo anulować także niepotwierdzone płatności.",
+  "deskNetOfflineNoPeers": "Węzeł nie ma jeszcze połączenia. Płatność czeka.",
+  "deskSetAdvConfirmationsLowNote": "Mniej potwierdzeń to szybciej, ale mniej bezpiecznie."
+}

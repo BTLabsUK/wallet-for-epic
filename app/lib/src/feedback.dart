@@ -112,7 +112,6 @@ String paymentFact({required int? id, required String kind, required String stat
     'node: ${post.attempts} posts, last ${post.last.name} '
         '${DateTime.fromMillisecondsSinceEpoch(post.lastAtUnix * 1000, isUtc: true).toIso8601String()}'
         '${post.reason == null ? '' : ' (${post.reason})'}'
-        '${post.nextHeight == null ? '' : ', next at ${post.nextHeight}'}'
         '${post.accepted ? ', accepted once' : ''}',
 ].join(' ');
 

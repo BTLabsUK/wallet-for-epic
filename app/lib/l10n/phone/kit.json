@@ -11,20 +11,6 @@
   "@phoneKitAvailable": {
     "description": "Label on the bar above the keypad on an amount screen; the amount the wallet can spend follows it."
   },
-  "phoneKitLeaves": "Leaves {amount} after the {fee} fee",
-  "@phoneKitLeaves": {
-    "description": "Line under the amount while sending: what stays in the wallet after the network fee. {amount} is like '7.49 EPIC', {fee} is like '0.008 EPIC'.",
-    "placeholders": {
-      "amount": {
-        "type": "String",
-        "example": "7.49 EPIC"
-      },
-      "fee": {
-        "type": "String",
-        "example": "0.008 EPIC"
-      }
-    }
-  },
   "phoneKitBack": "Back",
   "@phoneKitBack": {
     "description": "Screen reader label of the back arrow in a flow header."

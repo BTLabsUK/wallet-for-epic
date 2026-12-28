@@ -1,0 +1,5 @@
+{
+  "deskSetAdvRecheckHint": "Lässt „Guthaben neu prüfen“ auch unbestätigte Zahlungen stornieren.",
+  "deskNetOfflineNoPeers": "Der Node hat noch keine Verbindung. Die Zahlung wartet.",
+  "deskSetAdvConfirmationsLowNote": "Weniger Bestätigungen sind schneller, aber weniger sicher."
+}

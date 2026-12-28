@@ -1,0 +1,5 @@
+{
+  "deskKitRingCancelled": "已取消",
+  "deskKitRingConfirmed": "已确认",
+  "deskKitRingProgress": "{confirmations, plural, other{{confirmations}/{needed} 个确认}}"
+}

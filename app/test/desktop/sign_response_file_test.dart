@@ -4,6 +4,7 @@
 // a payment this wallet did not send then gets its own reason on the Finalize screen.
 import 'dart:io';
 
+import 'package:epic_wallet/src/desktop/data/desk_errors.dart' show deskErrorText;
 import 'package:epic_wallet/src/desktop/data/files.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/screens/transfer/finalize_screen.dart';
@@ -11,6 +12,7 @@ import 'package:epic_wallet/src/desktop/screens/transfer/import_tx_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/models.dart' as core;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,9 +35,16 @@ class _Wallet extends MockDeskWallet {
   /// What the next finalize gives back in place of the mock's payment (a send still posting).
   Tx? finalizedTx;
 
+  /// What signing the next file ends with.
+  DeskError? signFails;
+
+  /// What the next finalize ends with in the core.
+  core.WalletErrorKind? ends;
+
   @override
   Future<ReceivedFile> receiveFile(String fileName) async {
     received.add(fileName);
+    if (signFails case final e?) throw e;
     final r = await super.receiveFile(fileName);
     return ReceivedFile(r.tx, r.response, repeated: repeated);
   }
@@ -50,6 +59,10 @@ class _Wallet extends MockDeskWallet {
   Future<Tx> finalizeFile(String fileName) {
     finalized.add(fileName);
     if (notSent) throw DeskError.l10n((l) => l.slateRefusedNotSent, fileRefusalNamed: true);
+    if (ends case final kind?) {
+      final error = core.WalletError(kind: kind, message: 'x');
+      throw DeskError.l10n((l) => deskErrorText(error, l), nodeUnreachable: kind == core.WalletErrorKind.nodeUnreachable, walletError: error);
+    }
     if (finalizedTx case final tx?) return Future.value(tx);
     return super.finalizeFile(fileName);
   }
@@ -184,6 +197,36 @@ void main() {
     expect(find.text(_l.deskFinPostedText), findsNothing);
   });
 
+  for (final (kind, says) in [
+    (core.WalletErrorKind.notPosted, _l.deskFinPostingText),
+    (core.WalletErrorKind.inputsReorged, _l.errorInputsReorged),
+  ]) {
+    testWidgets('a finalize that ends as ${kind.name} is stored: Not posted, and the wallet posts it itself', (tester) async {
+      final path = write('payment.tx.response', _response);
+      await _open(tester, file: path);
+      _wallet.ends = kind;
+      await tester.tap(find.text(_l.deskFinChooseFile));
+      await _real(tester, 12);
+      expect(_wallet.finalized, [path]);
+      expect(find.text(_l.deskFinNotPosted), findsOneWidget);
+      expect(find.text(says), findsOneWidget);
+      expect(find.textContaining('do not pay again'), findsNothing, reason: 'the one paid finishes here too');
+      expect(find.text(_l.deskFinFailed), findsNothing);
+      expect(find.text(_l.deskFinTryAgain), findsNothing);
+    });
+  }
+
+  testWidgets('a finalize that found no node says so, not that the payment is stored', (tester) async {
+    final path = write('payment.tx.response', _response);
+    await _open(tester, file: path);
+    _wallet.ends = core.WalletErrorKind.nodeUnreachable;
+    await tester.tap(find.text(_l.deskFinChooseFile));
+    await _real(tester, 12);
+    expect(find.text(_l.deskErrNodeNotAnswering), findsOneWidget);
+    expect(find.text(_l.deskFinNotPosted), findsNothing);
+    expect(find.text(_l.deskFinTryAgain), findsOneWidget);
+  });
+
   testWidgets('the response of a payment this wallet did not send: Finalize names the reason', (tester) async {
     final path = write('payment.tx.response', _response);
     await _open(tester, file: path);
@@ -205,6 +248,17 @@ void main() {
     expect(_wallet.received, [path]);
     expect(_wallet.finalized, isEmpty);
     expect(find.text(_l.deskImpSaved), findsOneWidget);
+  });
+
+  testWidgets('a payment signed without its response file does not read as a failed signing', (tester) async {
+    final path = write('payment.tx', _payment);
+    await _open(tester, file: path);
+    _wallet.signFails = const DeskError('Signed, not saved', signedNotSaved: true);
+    await tester.tap(find.text(_l.deskFinChooseFile));
+    await _real(tester, 12);
+    expect(_wallet.received, [path]);
+    expect(find.text(_l.deskImpFailed), findsNothing);
+    expect(find.text(_l.deskErrResponseNotSaved), findsOneWidget);
   });
 
   testWidgets('a response as pasted text goes to Finalize as text', (tester) async {

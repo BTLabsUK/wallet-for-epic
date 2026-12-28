@@ -13,19 +13,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../advanced.dart' show NetworkMode;
 import '../../../checkout_request.dart';
 import '../../../epic1.dart';
-import '../../../cancel_final.dart' show CancelResult, cancelAsked;
-import '../../../errors.dart' show cancelAnswerText, cancelFailedText, recoverNotNowText;
-import '../../../help/help_content.dart' show HelpAnchor;
+import '../../../errors.dart' show cancelFailedText, leftWaiting;
+import '../../../models.dart' show Approval, SendOptions;
 import '../../../trust_ids.dart';
 import '../../../ui/in_person/checkout_words.dart';
 import '../../../ui/in_person/in_person_logic.dart';
-import '../../data/desk_errors.dart' show deskErrorText;
+import '../../../ui/in_person/in_person_online.dart' show inPersonPostFailedText;
+import '../../data/desk_errors.dart' show deskPaymentErrorText;
+import '../../data/guarded_epic1.dart' show asOneCall, paymentRowsOf;
 import '../../data/net_mode_view.dart' show deskNetMode;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
-import '../wallet/tx_detail.dart' show confirmDeskRecover;
 import 'in_person_dialogs.dart' show deskInPersonPasswordError;
-import 'in_person_online.dart' show DeskInPersonOnlineLine;
+import '../../app/desk_pay_fee.dart';
+import '../../app/payment_outcome.dart';
+import 'in_person_online.dart' show DeskInPersonEndedDialog, DeskInPersonOnlineLine, cancelDeskInPerson, deskCheckoutRecoverKey, tellInPersonPaid;
 
 /// Test keys.
 const Key deskCheckoutApproveKey = ValueKey('desk-checkout-approve');
@@ -34,7 +36,6 @@ const Key deskCheckoutKeyChangedKey = ValueKey('desk-checkout-key-changed');
 const Key deskCheckoutKeyChangedConfirmKey = ValueKey('desk-checkout-key-changed-confirm');
 const Key deskCheckoutCautionKey = ValueKey('desk-checkout-caution');
 const Key deskCheckoutCancelPaymentKey = ValueKey('desk-checkout-cancel-payment');
-const Key deskCheckoutRecoverKey = ValueKey('desk-checkout-recover');
 
 const Key deskInPersonReadBusyKey = ValueKey('desk-in-person-read-busy');
 
@@ -112,9 +113,15 @@ class DeskCheckoutDialog extends ConsumerStatefulWidget {
   ConsumerState<DeskCheckoutDialog> createState() => _DeskCheckoutDialogState();
 }
 
-class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
+class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog>
+    with FeeRetry<DeskCheckoutDialog>, DeskFeeRetry<DeskCheckoutDialog>, PayFee<DeskCheckoutDialog>, DeskPayFee<DeskCheckoutDialog> {
   final _password = TextEditingController(text: deskNoLock ? 'demo' : '');
   bool _busy = false;
+
+  /// From Approve to the end of the payment, the new-key question included.
+  bool _approving = false;
+  /// The payment that failed is in Activity: no second one for the request.
+  bool _stored = false;
   String? _failure;
   String? _passwordError;
 
@@ -128,9 +135,13 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
   InPersonAnswerPost? _post;
 
   @override
+  ({BigInt amount, BigInt? fee}) get toPay => (amount: widget.info.amount, fee: widget.info.fee);
+
+  @override
   void initState() {
     super.initState();
     unawaited(_verify());
+    unawaited(askPayFee());
   }
 
   @override
@@ -156,6 +167,17 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
       checkoutAnswerHost(widget.info, torOnly: deskNetMode(ref.read(deskProvider)) == NetworkMode.torOnly);
 
   Future<void> _approve(CheckoutOpen open) async {
+    // One payment for the request, also when the button is pressed twice in one frame.
+    if (_approving || _stored || _answer != null || payFee == null) return;
+    _approving = true;
+    try {
+      await _pay(open);
+    } finally {
+      _approving = false;
+    }
+  }
+
+  Future<void> _pay(CheckoutOpen open) async {
     final l = context.l10n;
     final domain = open.domain;
     if (open.keyChanged && domain != null && !_keyConfirmed) {
@@ -166,6 +188,9 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
     final api = ref.read(deskApiProvider);
     final wallet = api.epic1;
     if (wallet == null) return;
+    final host = _host();
+    final fee = payFee;
+    final outcome = ref.read(deskPaymentOutcomeProvider.notifier).begin();
     setState(() {
       _busy = true;
       _failure = null;
@@ -174,68 +199,65 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
     try {
       final refused = await deskInPersonPasswordError(ref, l, _password.text);
       if (refused != null) {
+        if (!outcome.pageTells(mounted)) outcome.failed((_) => refused, inActivity: false);
         if (mounted) setState(() => _passwordError = refused);
         return;
       }
-      final made = await wallet.inPersonPay(
-        widget.code,
-        amount: widget.info.amount,
-        minimumConfirmations: BigInt.from(await api.minimumConfirmations()),
-      );
-      await markCheckoutPaid(wallet, made.slateId, open);
-      // The payment was made past the wallet API: Activity shows it at once, not at the next sync.
-      unawaited(api.relist());
-      if (!mounted) return;
-      final post = InPersonAnswerPost(
-        wallet: wallet,
-        slateId: made.slateId,
-        mailbox: made.mailbox ?? widget.info.mailbox,
-        cutoff: widget.info.ttlCutoff,
-        host: _host(),
-        onRefused: () => markCheckoutRefused(wallet, made.slateId, _post?.refusal?.reason),
-        onCancelPayment: () => _cancelPayment(made),
-      )..addListener(_changed);
-      setState(() {
-        _answer = made;
-        _post = post;
+      final minimum = BigInt.from(await api.minimumConfirmations());
+      // The payment and the first post of its answer are one call: a lock, closing the app or this
+      // dialog gone meanwhile must not leave the shop without the answer to a stored payment.
+      await asOneCall(wallet, pays: true, failed: (delivered) => !delivered, (wallet) async {
+        final made = await payInPersonOnce(
+          widget.info,
+          pay: () => wallet.inPersonPay(widget.code, amount: widget.info.amount, minimumConfirmations: minimum, options: fee == null ? null : SendOptions.approved(null, Approval(fee))),
+          rows: () => paymentRowsOf(wallet),
+          paidTo: wallet.checkoutLog.book.checkouts[widget.info.slateId],
+          domain: domain,
+        );
+        // The shop's refusal of a payment made before stays until it takes the answer.
+        final refusedBefore = made.again && (wallet.checkoutLog.book.checkouts[made.slateId]?.refused ?? false);
+        if (!refusedBefore) await markCheckoutPaid(wallet, made.slateId, open);
+        // The payment was made past the wallet API: Activity shows it at once, not at the next sync.
+        unawaited(api.relist());
+        late final InPersonAnswerPost post;
+        post = InPersonAnswerPost(
+          wallet: wallet,
+          slateId: made.slateId,
+          txId: made.txId,
+          rows: () => paymentRowsOf(wallet),
+          mailbox: made.mailbox ?? widget.info.mailbox,
+          cutoff: widget.info.ttlCutoff,
+          host: host,
+          onRefused: () => markCheckoutRefused(wallet, made.slateId, post.refusal?.reason),
+          onSent: refusedBefore ? () => markCheckoutPaid(wallet, made.slateId, open) : null,
+          onCancelPayment: () => cancelDeskInPerson(context, ref, made.txId),
+        );
+        final sent = post.post();
+        if (mounted) {
+          post.addListener(_changed);
+          setState(() {
+            _answer = made;
+            _post = post;
+            _busy = false;
+          });
+        }
+        await sent;
+        if (!outcome.pageTells(mounted)) tellInPersonPaid(outcome, made, post);
+        return post.step == InPersonOnlineStep.sent;
       });
-      unawaited(post.post());
     } on Object catch (e) {
-      if (mounted) setState(() => _failure = deskErrorText(e, l));
+      takeNeededFee(e);
+      if (leftWaiting(e)) unawaited(api.relist());
+      if (!outcome.pageTells(mounted)) outcome.failed((l) => deskPaymentErrorText(e, l), inActivity: leftWaiting(e));
+      if (mounted) {
+        setState(() {
+          _stored = leftWaiting(e);
+          _failure = deskPaymentErrorText(e, l);
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  /// Cancel payment and Recover coins: the core ends a signed answer only by a recovery, so the
-  /// same Recover coins? as the details asks first, with its fee (cancelAsked). Null when the
-  /// user kept the payment or it cannot be recovered now (a toast says why). Activity and the
-  /// linked devices see the change at once.
-  Future<CancelResult?> _cancelPayment(InPersonAnswerMade made) async {
-    final n = ref.read(deskProvider.notifier);
-    // Read from the wallet: the rows shown may not hold the payment yet.
-    final tx = (await ref.read(deskApiProvider).transactions()).where((t) => t.id == made.txId).firstOrNull;
-    if (!mounted) return null;
-    final notNow = tx == null
-        ? null
-        : recoverNotNowText(
-            context.l10n,
-            needsSpendBack: tx.needsSpendBack,
-            recoverable: tx.recoverable,
-            recovery: tx.recovery,
-            paidRequest: true,
-          );
-    if (notNow != null) {
-      showEToast(context, notNow, tone: ETone.info);
-      return null;
-    }
-    final result = await cancelAsked(
-      cancel: () => n.cancelTx(made.txId),
-      confirmSpendBack: () async => await confirmDeskRecover(context, ref, made.txId, anchor: HelpAnchor.requests) && mounted,
-      spendBack: () => n.recoverTx(made.txId),
-      needsSpendBack: tx?.needsSpendBack ?? false,
-    );
-    return result == CancelResult.keptOpen ? null : result;
   }
 
   /// The one more confirm of a request signed with a new key.
@@ -264,9 +286,16 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
 
   @override
   Widget build(BuildContext context) {
+    listenFeeRetry();
     final l = context.l10n;
     final post = _post;
-    if (post != null && _answer != null) return _answered(context, post);
+    if (post != null && _answer != null) {
+      // The shop's word stays until the payment ended; how that goes on comes from the list.
+      ref.listen(deskProvider.select((s) => s.txs), (_, _) {
+        if (post.ended != null) unawaited(post.reread());
+      });
+      return _answered(context, post);
+    }
     // Expiry first: a request past its cutoff is closed, whatever its domain check says.
     final tip = ref.watch(deskProvider.select((s) => s.status?.nodeHeight));
     if (tip != null && tip > 0 && BigInt.from(tip) >= widget.info.ttlCutoff) return const DeskCheckoutExpiredDialog();
@@ -283,9 +312,9 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
     final ts = context.ts;
     final c = context.dc;
     final info = widget.info;
-    final fee = info.fee;
     final message = info.message;
     final failure = _failure;
+    final feeNotice = payFeeNotice();
     final claimed = info.claim?.domain;
     final domain = open?.domain;
     final tipInt = ref.watch(deskProvider.select((s) => s.status?.nodeHeight));
@@ -336,14 +365,15 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
             ENotice(key: deskCheckoutCautionKey, tone: ETone.warn, icon: EIcons.alert, title: l.deskCoCaution),
           ] else if (domain != null) ...[
             SizedBox(height: Sp.x3),
-            Text(l.deskCoApproveOnlyAt(domain), style: ts.body),
+            Text(l.deskCoKeyChangedConfirmBody(domain), style: ts.body),
           ],
           SizedBox(height: Sp.x4),
           EFacts([
             (l.deskCoAmount, Text(amount(info.amount), style: ts.body)),
-            if (fee != null) (l.deskCoNetworkFee, Text(amount(fee), style: ts.body)),
+            (l.deskCoNetworkFee, payFeeValue(amount)),
             if (message != null && message.isNotEmpty) (l.invoiceOrderIdLabel, Text(message, style: ts.body)),
           ]),
+          if (feeNotice != null) ...[SizedBox(height: Sp.x4), feeNotice],
           if (minutes != null) ...[SizedBox(height: Sp.x3), Text(l.deskCoExpiresIn(minutes), style: ts.bodyDim)],
           if (host != null) ...[SizedBox(height: Sp.x1), Text(l.deskCoAnswerGoesTo(host), style: ts.bodyDim)],
           if (failure != null) ...[
@@ -368,13 +398,13 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
               ),
             ),
       actions: [
-        EButton(label: l.deskCoDecline, onPressed: _busy ? null : () => Navigator.of(context).pop()),
+        EButton(label: _stored ? l.commonClose : l.deskCoDecline, onPressed: _busy ? null : () => Navigator.of(context).pop()),
         EButton.primary(
           key: deskCheckoutApproveKey,
           semanticsId: TrustIds.txIpPay,
           label: l.deskCoApprove,
           busy: _busy,
-          onPressed: _busy || open == null ? null : () => _approve(open),
+          onPressed: _busy || _stored || open == null || payFee == null ? null : () => _approve(open),
         ),
       ],
     );
@@ -389,9 +419,10 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
     final open = _verdict is CheckoutOpen ? _verdict! as CheckoutOpen : null;
     final domain = open?.domain;
     final done = EButton.primary(semanticsId: TrustIds.txIpDone, label: l.commonDone, onPressed: () => Navigator.of(context).pop());
+    if (post.ended != null) return DeskInPersonEndedDialog(title: l.deskCoTitle, post: post);
     final refusal = post.refusal;
-    // Refused: the signed answer stays open until it expires, unless the user recovers its coins.
-    if (refusal != null && !post.paymentCancelled) {
+    // Refused: the coins of the signed answer stay locked until the user recovers them.
+    if (refusal != null) {
       return EDialog(
         title: l.deskCoRefusedTitle,
         tone: ETone.risk,
@@ -402,7 +433,7 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(l.deskCoCoinsBackAtExpiry, style: ts.bodyDim, textAlign: TextAlign.center),
+            Text(l.signedPastLimitRecover, style: ts.bodyDim, textAlign: TextAlign.center),
             if (post.cancelFailed) ...[
               SizedBox(height: Sp.x3),
               ENotice(tone: ETone.risk, icon: EIcons.error, title: cancelFailedText(l, post.cancelRefusal, l.deskCoCancelFailed)),
@@ -443,17 +474,6 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
         actions: [done],
       );
     }
-    if (post.paymentCancelled) {
-      return EDialog(
-        title: l.deskCoTitle,
-        icon: EIcons.cancel,
-        description: post.cancelResult == null || post.cancelResult == CancelResult.cancelled
-            ? l.deskCoCancelled
-            : cancelAnswerText(l, post.cancelResult!),
-        dismissible: false,
-        actions: [done],
-      );
-    }
     final failed = post.step == InPersonOnlineStep.failed;
     final torOnly = failed && post.torOnlyUnreachable;
     return EDialog(
@@ -471,7 +491,7 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog> {
             ENotice(
               tone: ETone.warn,
               icon: EIcons.alert,
-              title: torOnly ? l.deskCoTorOnly : l.deskIpPostFailed,
+              title: torOnly ? l.deskCoTorOnly : inPersonPostFailedText(l, post),
               actions: torOnly || post.cancelling
                   ? const []
                   : [EButton(label: l.commonRetry, size: EBtnSize.inline, onPressed: post.post)],

@@ -19,38 +19,6 @@
   "@deskSlotTryAgain": {
     "description": "Action word after 'Scan stopped' in the sidebar slot; a click opens the scan page."
   },
-  "deskSlotSending": "Sending payment",
-  "@deskSlotSending": {
-    "description": "Sidebar slot line while a payment is being sent."
-  },
-  "deskSlotPaymentOut": "Payment on its way",
-  "@deskSlotPaymentOut": {
-    "description": "Sidebar slot line: a payment this wallet sent is posted and confirming; '2 of 3' (confirmations) follows."
-  },
-  "deskSlotPaymentIn": "Payment arriving",
-  "@deskSlotPaymentIn": {
-    "description": "Sidebar slot line: a payment to this wallet is confirming; '1 of 3' (confirmations) follows."
-  },
-  "deskSlotPaymentsOut": "Payments on the way",
-  "@deskSlotPaymentsOut": {
-    "description": "Sidebar slot line: several sent payments are confirming (the least advanced one's count follows)."
-  },
-  "deskSlotPaymentsMoving": "Payments confirming",
-  "@deskSlotPaymentsMoving": {
-    "description": "Sidebar slot line: several payments, sent and received, are confirming. Short: the sidebar is narrow."
-  },
-  "deskSlotOf": "{done} of {needed}",
-  "@deskSlotOf": {
-    "description": "Confirmations so far of those needed, after a payment line: '2 of 3'.",
-    "placeholders": {
-      "done": {
-        "type": "String"
-      },
-      "needed": {
-        "type": "String"
-      }
-    }
-  },
   "deskSlotWaitingBlock": "waiting for a block",
   "@deskSlotWaitingBlock": {
     "description": "After 'Payment on its way' while the payment is posted but in no block yet."
@@ -74,9 +42,5 @@
   "deskSlotOpenActivity": "Open in Activity",
   "@deskSlotOpenActivity": {
     "description": "Tooltip line of the slot's payment line: opens the payment in Activity."
-  },
-  "deskSlotNotPosted": "Payment not posted",
-  "@deskSlotNotPosted": {
-    "description": "Sidebar slot line: a payment this wallet sent that the node refused. The line under it is the Post again button's text."
   }
 }

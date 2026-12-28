@@ -83,11 +83,10 @@
   "deskNodeTipNotSyncing": "Через {host} · локальный узел не синхронизируется",
   "deskNodeCatchingUp": "локальный узел догоняет сеть",
   "deskNodeCatchingUpPct": "локальный узел догоняет сеть: {percent}",
-  "deskNodeCatchingUpNote": "Локальный узел догоняет сеть. Кошелёк сам вернётся к нему после синхронизации.",
-  "deskNodeCatchingUpNotePct": "Локальный узел догоняет сеть: {percent}. Кошелёк сам вернётся к нему после синхронизации.",
+  "deskNodeCatchingUpNote": "Локальный узел догоняет сеть.",
+  "deskNodeCatchingUpNotePct": "Локальный узел догоняет сеть: {percent}.",
   "deskNodeNotSyncing": "Локальный узел не синхронизируется",
-  "deskNodeNotSyncingNote": "Локальный узел не синхронизируется: нет прогресса уже {minutes} мин. Перезапуск часто помогает.",
-  "deskSetLnodeNotSyncingText": "Нет прогресса уже {minutes} мин. Перезапуск часто помогает.",
+  "deskNodeNotSyncingNote": "Нет прогресса уже {minutes} мин. Перезапустите узел.",
   "deskNodeRestart": "Перезапустить узел",
   "deskNodeMarkerNotSyncing": "не синхронизируется"
 }

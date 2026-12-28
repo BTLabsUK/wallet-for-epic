@@ -1,0 +1,341 @@
+{
+  "deskTxReceived": "Received",
+  "@deskTxReceived": {
+    "description": "Name column of an Activity row for a payment restored from a history backup with no sender known (incoming); also the status word of a confirmed incoming payment and the semantics label. One word."
+  },
+  "deskTxSent": "Sent",
+  "@deskTxSent": {
+    "description": "Name column of an Activity row for a payment restored from a history backup with no recipient known (outgoing); also the status word of a confirmed outgoing payment. One word."
+  },
+  "deskTxFoundRestoredLabel": "Restored",
+  "@deskTxFoundRestoredLabel": {
+    "description": "Name of a payment found while restoring the wallet. Activity table, narrow; one word."
+  },
+  "deskTxStatusImmature": "Maturing",
+  "@deskTxStatusImmature": {
+    "description": "Status of a mining reward not yet spendable. Activity table status column, narrow; one word."
+  },
+  "deskTxStatusWaitingResponseFile": "Waiting for the response file",
+  "@deskTxStatusWaitingResponseFile": {
+    "description": "Status of an outgoing file payment that waits for the response file from the recipient. Narrow status column."
+  },
+  "deskTxStatusWaitingBlock": "Waiting for a block",
+  "@deskTxStatusWaitingBlock": {
+    "description": "Status of a payment that was sent to the network and waits to be put in a block. Narrow status column."
+  },
+  "deskTxFee": "Fee {amount}",
+  "@deskTxFee": {
+    "description": "Small line under the amount of an outgoing payment: the network fee. The amount is a number without the unit.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "0.023"
+      }
+    }
+  },
+  "deskTxFinalize": "Finalize",
+  "@deskTxFinalize": {
+    "description": "Button in an Activity row of an outgoing file payment: finalize it with the response file. Short."
+  },
+  "deskTxSemReceived": "Received {amount}, {who}, {status}",
+  "@deskTxSemReceived": {
+    "description": "Screen reader label of an Activity row for a payment received.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Piotr"
+      },
+      "status": {
+        "type": "String",
+        "example": "Confirming 2/3"
+      }
+    }
+  },
+  "deskTxSemSent": "Sent {amount}, {who}, {status}",
+  "@deskTxSemSent": {
+    "description": "Screen reader label of an Activity row for a payment sent.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Piotr"
+      },
+      "status": {
+        "type": "String",
+        "example": "Confirming 2/3"
+      }
+    }
+  },
+  "deskTxSemKind": "{kind} {amount}, {who}, {status}",
+  "@deskTxSemKind": {
+    "description": "Screen reader label of an Activity row for an invoice or request; kind is a word such as Unpaid.",
+    "placeholders": {
+      "kind": {
+        "type": "String",
+        "example": "Unpaid"
+      },
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Piotr"
+      },
+      "status": {
+        "type": "String",
+        "example": "Waiting"
+      }
+    }
+  },
+  "deskTxNowBackup": "Imported from a wallet data file. Status not checked on the chain.",
+  "@deskTxNowBackup": {
+    "description": "Status line at the top of the transaction detail for a payment that came from a history backup."
+  },
+  "deskTxNowImmature": "{count, plural, one{Maturing. Spendable after {count} confirmation.} other{Maturing. Spendable after {count} confirmations.}}",
+  "@deskTxNowImmature": {
+    "description": "Status line at the top of the transaction detail for a mining reward that is not yet spendable.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "100",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "deskTxNowWaitingSender": "Waiting for the sender to post it.",
+  "@deskTxNowWaitingSender": {
+    "description": "Status line on the transaction detail: an incoming payment this wallet signed and sent back."
+  },
+  "deskTxNowSenderPosted": "The sender says it posted this payment. It completes when the network confirms it.",
+  "@deskTxNowSenderPosted": {
+    "description": "Status line on the transaction detail: an incoming payment this wallet signed and sent back, whose sender reports that it posted it. The blockchain decides."
+  },
+  "deskTxNowWaitingResponseFile": "Waiting for the response file. Finalize when it arrives.",
+  "@deskTxNowWaitingResponseFile": {
+    "description": "Status line on the transaction detail: an outgoing file payment waiting for the recipient's response file."
+  },
+  "deskTxNowWaitingRecipient": "Waiting for the recipient to sign.",
+  "@deskTxNowWaitingRecipient": {
+    "description": "Status line on the transaction detail: an outgoing payment waiting for the recipient to sign."
+  },
+  "deskTxNowPosted": "Posted to the network, waiting for a block.",
+  "@deskTxNowPosted": {
+    "description": "Status line on the transaction detail: a payment was sent to the network and is not in a block yet."
+  },
+  "deskTxNowConfirming": "{needed, plural, one{In a block, {confirmations} of {needed} confirmation.} other{In a block, {confirmations} of {needed} confirmations.}}",
+  "@deskTxNowConfirming": {
+    "description": "Status line on the transaction detail: how many confirmations a payment has of how many it needs.",
+    "placeholders": {
+      "confirmations": {
+        "type": "int",
+        "example": "2"
+      },
+      "needed": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "deskTxNowConfirmed": "{confirmations, plural, one{Confirmed, {confirmations} confirmation.} other{Confirmed, {confirmations} confirmations.}}",
+  "@deskTxNowConfirmed": {
+    "description": "Status line on the transaction detail for a confirmed payment.",
+    "placeholders": {
+      "confirmations": {
+        "type": "int",
+        "example": "12",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "deskTxNowCancelled": "Cancelled",
+  "@deskTxNowCancelled": {
+    "description": "Status line on the transaction detail for a cancelled payment."
+  },
+  "deskTxNotCancelled": "Not cancelled",
+  "@deskTxNotCancelled": {
+    "description": "Title of the toast when cancelling a payment failed; the reason follows as its text."
+  },
+  "deskTxCancelled": "Transaction cancelled",
+  "@deskTxCancelled": {
+    "description": "Toast after a payment was cancelled."
+  },
+  "deskTxCancelling": "Cancelling",
+  "@deskTxCancelling": {
+    "description": "Label of the Cancel button on the transaction detail while the cancel is running. One word."
+  },
+  "deskTxFactAmount": "Amount",
+  "@deskTxFactAmount": {
+    "description": "Label in the facts list on the transaction detail. Narrow label column."
+  },
+  "deskTxFactFee": "Fee",
+  "@deskTxFactFee": {
+    "description": "Label in the facts list on the transaction detail: the network fee. Narrow label column."
+  },
+  "deskTxFactTotal": "Total",
+  "@deskTxFactTotal": {
+    "description": "Label in the facts list on the transaction detail: amount plus fee. Narrow label column."
+  },
+  "deskTxStepMined": "Mined in a block",
+  "@deskTxStepMined": {
+    "description": "Timeline step of a mining reward."
+  },
+  "deskTxStepSpendable": "Completed",
+  "@deskTxStepSpendable": {
+    "description": "Timeline step: the payment can be spent. Also the status of a payment that has enough confirmations."
+  },
+  "deskTxStepBlocksToGo": "{count, plural, one{{count} confirmation to go} other{{count} confirmations to go}}",
+  "@deskTxStepBlocksToGo": {
+    "description": "Small line under the Spendable step of a mining reward.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "40"
+      }
+    }
+  },
+  "deskTxStepWaitingFile": "Waiting for the response file",
+  "@deskTxStepWaitingFile": {
+    "description": "Small line under a timeline step of an outgoing file payment."
+  },
+  "deskTxCancelIncomingTitle": "Cancel this payment?",
+  "@deskTxCancelIncomingTitle": {
+    "description": "Title of the dialog that asks before cancelling an incoming payment."
+  },
+  "deskTxCancelOutgoingTitle": "Cancel this payment?",
+  "@deskTxCancelOutgoingTitle": {
+    "description": "Title of the dialog that asks before cancelling an outgoing payment."
+  },
+  "deskTxCancelOutgoingBody": "{amount} EPIC to {who}. Nothing has been paid yet. Cancelling is free.",
+  "@deskTxCancelOutgoingBody": {
+    "description": "Body of the dialog that asks before cancelling a send still waiting for the recipient's answer. Certain, no fee.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5"
+      },
+      "who": {
+        "type": "String",
+        "example": "Piotr"
+      }
+    }
+  },
+  "deskTxCancelNotPostedBody": "{amount} EPIC to {who}. If the payment still completes, it shows as paid.",
+  "@deskTxCancelNotPostedBody": {
+    "description": "Body of the cancel dialog for a send the node refused (finalized, not posted). Cancel also spends the coins back to the wallet itself, which makes the old payment impossible to complete; the fee is named on the fee line under it (cancelFeeLine). The wallet asks the node first and refuses if the network already has it.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5"
+      },
+      "who": {
+        "type": "String",
+        "example": "Piotr"
+      }
+    }
+  },
+  "deskTxCancelKeep": "Keep",
+  "@deskTxCancelKeep": {
+    "description": "Button in the cancel dialog that leaves the payment as it is. Short."
+  },
+  "deskTxCancelIncomingAction": "Cancel payment",
+  "@deskTxCancelIncomingAction": {
+    "description": "Danger button in the cancel dialog for an incoming payment. Short."
+  },
+  "deskTxCancelOutgoingAction": "Cancel payment",
+  "@deskTxCancelOutgoingAction": {
+    "description": "Danger button in the cancel dialog for an outgoing payment. Short."
+  },
+  "deskTxSendAgain": "Send again",
+  "@deskTxSendAgain": {
+    "description": "Button in the payment detail of an undelivered send: send the same payment again."
+  },
+  "deskTxNotSent": "Not sent",
+  "@deskTxNotSent": {
+    "description": "Toast title when Send again failed; the reason follows."
+  },
+  "deskTxSendUnconfirmed": "Delivery not confirmed",
+  "@deskTxSendUnconfirmed": {
+    "description": "Toast title after Send again when no server confirmed the payment; the explanation follows."
+  },
+  "deskTxSentAgain": "Sent again",
+  "@deskTxSentAgain": {
+    "description": "Toast title after Send again worked."
+  },
+  "deskTxSentAgainText": "It completes when the recipient’s wallet comes online.",
+  "@deskTxSentAgainText": {
+    "description": "Toast text after Send again worked."
+  },
+  "deskTxBroadcastAgain": "Post again",
+  "@deskTxBroadcastAgain": {
+    "description": "Button on the payment detail of a send the node refused: posts it to the node again."
+  },
+  "deskTxBroadcastDone": "Posted to the network",
+  "@deskTxBroadcastDone": {
+    "description": "Toast after Broadcast again worked."
+  },
+  "deskTxNowConfirmedBlock": "{confirmations, plural, one{Confirmed, {confirmations} confirmation · block {block}.} other{Confirmed, {confirmations} confirmations · block {block}.}}",
+  "@deskTxNowConfirmedBlock": {
+    "description": "Detail notice of a confirmed payment with its block known: confirmations and block, as the phone says both. {block} is the grouped height.",
+    "placeholders": {
+      "confirmations": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "block": {
+        "type": "String"
+      }
+    }
+  },
+  "deskTxCancelOutgoingViaBody": "{amount} EPIC {via}. Nothing has been paid yet. Cancelling is free.",
+  "@deskTxCancelOutgoingViaBody": {
+    "description": "Cancel dialog body for an outgoing payment that has no contact name or address; via is how it travels.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "via": {
+        "type": "String",
+        "example": "via file"
+      }
+    }
+  },
+  "deskTxCancelNotPostedViaBody": "{amount} EPIC {via}. If the payment still completes, it shows as paid.",
+  "@deskTxCancelNotPostedViaBody": {
+    "description": "Cancel dialog body for an outgoing payment not yet posted that has no contact name or address; via is how it travels.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10 EPIC"
+      },
+      "via": {
+        "type": "String",
+        "example": "via file"
+      }
+    }
+  },
+  "deskTxFactCoinsUsed": "Taken from the balance",
+  "@deskTxFactCoinsUsed": {
+    "description": "More details of a payment made on another device with the same recovery phrase: label of the coins it spent (the amount, its fee and what came back)."
+  },
+  "deskTxFactReturned": "Returned to the balance",
+  "@deskTxFactReturned": {
+    "description": "More details of a payment made on another device with the same recovery phrase: label of the coins that came back to this wallet's balance."
+  },
+  "deskTxNowCancelledSend": "The coins are back in the balance. Nothing was paid.",
+  "@deskTxNowCancelledSend": {
+    "description": "Status line on the transaction detail for a cancelled send of this wallet."
+  },
+  "deskTxStatusCancelledReturned": "Cancelled · coins returned",
+  "@deskTxStatusCancelledReturned": {
+    "description": "Activity status of a cancelled send of this wallet: the coins are back in the balance. Short."
+  }
+}

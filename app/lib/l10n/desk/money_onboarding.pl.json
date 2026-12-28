@@ -1,0 +1,14 @@
+{
+  "deskOnbWelcomeTagline": "Klucze i monety zostają na tym komputerze, chronione hasłem.",
+  "deskOnbCreateLead": "Hasło odblokowuje ten portfel na tym komputerze; tylko fraza odzyskiwania przywraca monety.",
+  "deskOnbCreatePhraseLead": "Zapisz te słowa na papierze w podanej kolejności. Tylko za ich pomocą można przywrócić ten portfel.",
+  "deskOnbCreateWarn": "Te słowa otwierają portfel. Zachowaj je dla siebie.",
+  "deskOnbImportRelayKeepHint": "Ten sam adres; serwer trafia na listę Epicbox.",
+  "deskOnbImportRelayAppHint": "Portfel dostaje nowy adres.",
+  "deskOnbImportStopBody": "Zaimportowane do tej pory portfele zostaną usunięte. Stare foldery są bez zmian.",
+  "deskOnbCreateQrWarn": "Ten kod otwiera portfel. Zachowaj go dla siebie.",
+  "deskOnbCreateQrWarnText": "Skanuj go tylko do innego portfela, któremu ufasz.",
+  "deskOnbCreateWritten": "{count, plural, one{Zapisano {count} słowo} few{Zapisano wszystkie {count} słowa} many{Zapisano wszystkie {count} słów} other{Zapisano wszystkie {count} słowa}}",
+  "deskOnbUnlockWhoWindows": "Każdy, kto korzysta z tego komputera na twoim koncie, może otworzyć ten portfel.",
+  "deskOnbUnlockWho": "Każdy, kto korzysta z tego komputera na twoim koncie, może otworzyć ten portfel."
+}

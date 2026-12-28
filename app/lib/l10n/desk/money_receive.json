@@ -1,0 +1,10 @@
+{
+  "deskRecvCheckSix": "When reading it out, check the first six and last six characters.",
+  "@deskRecvCheckSix": {
+    "description": "Caption under the Epicbox address on Receive."
+  },
+  "deskRecvAskHint": "The code now holds this wallet’s address and this amount. Whoever scans or pastes it pays this wallet as usual, with the amount filled in.",
+  "@deskRecvAskHint": {
+    "description": "Line under the amount fields on Receive: what the changed code does."
+  }
+}

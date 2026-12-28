@@ -1,8 +1,5 @@
 {
   "deskKitUnknown": "Неизвестно",
-  "deskKitRingCancelled": "Отменён",
-  "deskKitRingConfirmed": "Подтверждён",
-  "deskKitRingProgress": "{confirmations, plural, one{{confirmations} из {needed} подтверждений} few{{confirmations} из {needed} подтверждений} many{{confirmations} из {needed} подтверждений} other{{confirmations} из {needed} подтверждений}}",
   "deskKitHiddenAmount": "Сумма скрыта",
   "deskKitChooseFile": "Выбрать файл",
   "deskKitNeedAction": "{label}, {count, plural, one{{count} ждёт действия} few{{count} ждут действия} many{{count} ждут действия} other{{count} ждут действия}}",
@@ -94,7 +91,7 @@
   "deskKitChipStarting": "Tor запускается",
   "deskKitChipNotConnected": "Tor не подключён",
   "deskKitChipNotOverTor": "Без Tor",
-  "deskKitPasswordNote": "Оценка сделана на этом устройстве по длине, распространённым словам, именам и шаблонам — для атакующего, который перебирает 100 000 вариантов в секунду на быстром оборудовании. Это ориентир, а не гарантия.",
+  "deskKitPasswordNote": "Оценка сделана на этом устройстве, из расчёта 100 000 вариантов в секунду.",
   "deskKitPasswordNoteLabel": "Как оценивается время",
   "deskKitPasswordRule": "{count, plural, one{{count} символ или больше} few{{count} символа или больше} many{{count} символов или больше} other{{count} символа или больше}}",
   "deskKitInfoLabel": "Подробнее",

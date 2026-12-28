@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // The LEPIC adapter's pure parts: error mapping, history keys and rows. No native library is
 // loaded.
-import 'package:epic_wallet/l10n/app_localizations.dart' show lookupAppLocalizations;
+import 'package:epic_wallet/l10n/app_localizations.dart' show AppLocalizations, lookupAppLocalizations;
+import 'package:epic_wallet/src/epic1.dart' show MailboxProbe, MailboxProbeFailed;
 import 'package:epic_wallet/src/lepic_wallet_service.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:flutter/widgets.dart' show Locale;
@@ -16,6 +17,7 @@ import 'package:epic_wallet/src/ui/common.dart' show txTitle;
 import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart' show deskTx;
 import 'package:epic_wallet/src/desktop/data/models.dart' show Balance, Tx, TxState;
 import 'package:epic_wallet/src/desktop/data/models.dart' as desk_models show ownChangeOffChain;
+import 'package:epic_wallet/src/desktop/widgets/pay_steps.dart' show payInFlight;
 import 'package:epic_wallet/src/ui/home_parts.dart' show ownChangeOffChain;
 import 'package:epic_wallet/src/ui/shell_header.dart' show walletFigure;
 
@@ -204,6 +206,13 @@ void main() {
       expect(describeError(englishStrings, e), englishStrings.pairNotVerified);
     });
 
+    test('a request paid already says so', () {
+      final e = mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.invoiceAlreadyPaid, code: 65, message: 'm'));
+      expect(e.kind, WalletErrorKind.invoiceAlreadyPaid);
+      expect(describeError(englishStrings, e), englishStrings.deskInvPayerAlreadyAnswered);
+      expect(deskErrorText(e, englishStrings), englishStrings.deskInvPayerAlreadyAnswered);
+    });
+
     test('a transaction too large to send points to Consolidate on Outputs', () {
       final e = mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.slateTooLarge, code: 118, message: 'm'));
       expect(e.kind, WalletErrorKind.slateTooLarge);
@@ -385,6 +394,15 @@ void main() {
       }
     });
 
+    test('a fee above the approved one names the fee, an approval used before names its payment', () {
+      final fee = mapLepicError(lepic.WalletError(kind: lepic.WalletErrorKind.feeAboveMaximum, code: 136, message: 'm', neededFee: BigInt.from(1200000)));
+      expect((fee.kind, fee.neededFee, fee.txId), (WalletErrorKind.feeAboveMaximum, BigInt.from(1200000), null));
+      final taken = mapLepicError(const lepic.WalletError(kind: lepic.WalletErrorKind.slateIdTaken, code: 137, message: 'm', txId: 7));
+      expect((taken.kind, taken.txId), (WalletErrorKind.slateIdTaken, 7));
+      expect(taken.waitingTxId, isNull, reason: 'the refused call stored nothing');
+      expect(mapLepicError(error(lepic.WalletErrorKind.slateIdTaken)).txId, isNull);
+    });
+
     test('LEPIC-only kinds land on the nearest app kind', () {
       expect(
         mapLepicError(error(lepic.WalletErrorKind.foreignWallet)).kind,
@@ -466,6 +484,9 @@ void main() {
       String transport = 'epicbox',
       bool undelivered = true,
       lepic.TxStatus status = lepic.TxStatus.sent,
+      lepic.DeliveryState? delivery,
+      lepic.TxFlow flow = lepic.TxFlow.payment,
+      int? unansweredAtMs,
     }) => lepic.TransactionDetails(
       receivedAtEpic1: false,
       relayCancellable: false,
@@ -473,7 +494,9 @@ void main() {
       direction: lepic.TxDirection.outgoing,
       status: status,
       slateId: 'undelivered-1',
+      delivery: delivery == null ? null : lepic.DeliveryView(state: delivery, updatedAtMs: 1790000000500),
       transport: transport,
+      unansweredAtMs: unansweredAtMs,
       amountCredited: BigInt.zero,
       amountDebited: BigInt.from(11),
       fee: BigInt.one,
@@ -481,7 +504,7 @@ void main() {
       recoverable: false,
       needsSpendBack: false,
       undelivered: undelivered,
-      flow: lepic.TxFlow.payment,
+      flow: flow,
       messages: const [],
       origin: lepic.TxOrigin.wallet,
       outputCommits: const [],
@@ -498,8 +521,31 @@ void main() {
     expect(lepicTxEntry(send(transport: 'tor')).undelivered, isTrue);
     expect(lepicTxEntry(send(transport: 'http'), sending: true).undelivered, isFalse);
     // A file send has no delivery to redo.
-    expect(lepicTxEntry(send(transport: 'file')).undelivered, isFalse);
+    expect(lepicTxEntry(send(transport: 'file')).canSendAgain, isFalse);
     expect(lepicTxEntry(send(status: lepic.TxStatus.cancelled)).undelivered, isFalse);
+
+    // Answered: a Send again that fails later says nothing about the payment.
+    for (final status in [lepic.TxStatus.finalized, lepic.TxStatus.posted, lepic.TxStatus.confirmed]) {
+      expect(lepicTxEntry(send(undelivered: false, status: status, delivery: lepic.DeliveryState.uncertain)).delivery, TxDelivery.sent);
+    }
+
+    // To a contact or an epic1 address: its message says how far it came.
+    // LEPIC files a contact's payment under epicbox, an epic1 one as a file.
+    TxEntry message(lepic.DeliveryState? state, {bool sending = false, String? pairing = 'bob', lepic.TxFlow flow = lepic.TxFlow.payment}) =>
+        lepicTxEntry(send(transport: pairing == null ? 'file' : 'epicbox', undelivered: false, delivery: state, flow: flow), sending: sending, pairingId: pairing);
+    for (final state in [lepic.DeliveryState.queued, lepic.DeliveryState.failed]) {
+      expect(message(state).undelivered, isTrue);
+      expect(message(state, pairing: null).undelivered, isTrue, reason: 'an epic1 payment names no pairing');
+      expect(message(state, sending: true).canSendAgain, isFalse);
+      expect(message(state, flow: lepic.TxFlow.invoice).canSendAgain, isFalse, reason: 'a paid request has its own Send again');
+    }
+    final uncertain = message(lepic.DeliveryState.uncertain);
+    expect((uncertain.undelivered, uncertain.deliveryUnknown), (false, true));
+    expect(message(lepic.DeliveryState.uncertain, pairing: null).deliveryUnknown, isTrue);
+    // LEPIC's mark on an Epicbox address no wallet answered yet: the server took that payment.
+    expect(lepicTxEntry(send(undelivered: false, delivery: lepic.DeliveryState.uncertain, unansweredAtMs: 1790000000900)).canSendAgain, isFalse);
+    expect(message(lepic.DeliveryState.sent).canSendAgain, isFalse);
+    expect(lepicTxEntry(send(transport: 'file', undelivered: false), pairingId: 'bob').canSendAgain, isFalse, reason: 'a payment file made by hand');
   });
 
   test('a posted send that only a spend back ends, and one whose coins went from another device', () {
@@ -917,6 +963,8 @@ void main() {
       lepic.NodePostView? post,
       lepic.ChainReplaced? chainReplaced,
       int credited = 3,
+      int? slateCutoff = 99,
+      BigInt? postCutoff,
     }) => lepic.TransactionDetails(
       receivedAtEpic1: false,
       relayCancellable: false,
@@ -936,7 +984,8 @@ void main() {
       confirmedHeight: confirmedHeight,
       kernelExcess: 'ab',
       counterparty: 'key@relay',
-      ttlCutoffHeight: BigInt.from(99),
+      ttlCutoffHeight: slateCutoff == null ? null : BigInt.from(slateCutoff),
+      postCutoffHeight: postCutoff,
       recoverable: recoverable,
       needsSpendBack: false,
       undelivered: false,
@@ -970,6 +1019,35 @@ void main() {
       expect(row.repostable, isTrue);
       expect(row.cancellable, isFalse);
       expect(row.recoverable, isFalse);
+    });
+
+    const taken = lepic.NodePostView(
+      attempts: 1,
+      lastOutcome: lepic.NodePostOutcome.accepted,
+      lastAttemptAtMs: 1790000600000,
+      acceptedOnce: true,
+      answer: lepic.NodePostAnswer.accepted,
+    );
+
+    // Audit n12-G: a payment of an older version, dropped by the node, read as posted.
+    test('a posted send with no record of its post is being checked, not on the network', () {
+      final row = lepicTxEntry(details(status: lepic.TxStatus.posted));
+      expect(paidStanding(row), PaidStanding.unchecked);
+      expect((row.onNetwork, row.repostable, row.posting), (false, false, true));
+      final known = lepicTxEntry(details(status: lepic.TxStatus.posted, post: taken));
+      expect(paidStanding(known), PaidStanding.onNetwork);
+      expect((known.onNetwork, known.posting), (true, false));
+      // The check itself leaves a record without an attempt: its answer counts.
+      TxEntry checked(lepic.NodePostAnswer answer) => lepicTxEntry(
+        details(
+          status: lepic.TxStatus.posted,
+          post: lepic.NodePostView(attempts: 0, lastOutcome: lepic.NodePostOutcome.accepted, lastAttemptAtMs: 1790000600000, acceptedOnce: true, answer: answer),
+        ),
+      );
+      final held = checked(lepic.NodePostAnswer.accepted);
+      expect((paidStanding(held), nodeUnchecked(held.nodePost)), (PaidStanding.onNetwork, false));
+      final dropped = checked(lepic.NodePostAnswer.dropped);
+      expect((paidStanding(dropped), nodeUnchecked(dropped.nodePost), dropped.repostable), (PaidStanding.notPosted, false, true));
     });
 
     test('a send LEPIC can recover is recoverable', () {
@@ -1039,7 +1117,18 @@ void main() {
       expect(of(null), isNull);
     });
 
-    test('the posts of a finished send: the node\'s reply, the count, and the block of its next post', () {
+    test('the limit of a signed payment is the block the core stops posting it at', () {
+      TxEntry signed({int? slate, BigInt? post}) => lepicTxEntry(details(status: lepic.TxStatus.finalized, slateCutoff: slate, postCutoff: post));
+      // An Epicbox send: its slate names no limit, the wallet keeps its own.
+      final own = signed(post: BigInt.from(120));
+      expect(own.ttlCutoffHeight, BigInt.from(120));
+      expect(own.signedPastLimit(BigInt.from(119)), isFalse);
+      expect(own.signedPastLimit(BigInt.from(120)), isTrue);
+      expect(signed(slate: 150, post: BigInt.from(120)).ttlCutoffHeight, BigInt.from(120));
+      expect(signed(slate: 150).ttlCutoffHeight, BigInt.from(150));
+    });
+
+    test('the posts of a finished send: the node\'s reply and the count', () {
       final row = lepicTxEntry(
         details(
           status: lepic.TxStatus.finalized,
@@ -1048,7 +1137,6 @@ void main() {
             lastOutcome: lepic.NodePostOutcome.refused,
             lastError: 'Transaction pool full',
             lastAttemptAtMs: 1790000600000,
-            nextAttemptHeight: BigInt.from(2500120),
             acceptedOnce: false,
             answer: lepic.NodePostAnswer.refused,
           ),
@@ -1060,10 +1148,33 @@ void main() {
         answer: NodePostAnswer.refused,
         reason: 'Transaction pool full',
         lastAtUnix: 1790000600,
-        nextHeight: 2500120,
         accepted: false,
       ));
       expect(lepicTxEntry(details(status: lepic.TxStatus.finalized)).nodePost, isNull);
+    });
+
+    test('a posted payment the node no longer has, or did not take again, can be posted again', () {
+      TxEntry posted(lepic.NodePostAnswer? answer) => lepicTxEntry(
+        details(
+          status: lepic.TxStatus.posted,
+          post: answer == null
+              ? null
+              : lepic.NodePostView(
+                  attempts: 1,
+                  lastOutcome: lepic.NodePostOutcome.accepted,
+                  lastAttemptAtMs: 1790000600000,
+                  acceptedOnce: true,
+                  answer: answer,
+                ),
+        ),
+      );
+      for (final answer in lepic.NodePostAnswer.values) {
+        final has = answer == lepic.NodePostAnswer.accepted || answer == lepic.NodePostAnswer.alreadyOnChain;
+        expect(posted(answer).repostable, !has, reason: answer.name);
+        expect(posted(answer).posting, isFalse);
+      }
+      // Stored before posts were recorded.
+      expect(posted(null).repostable, isFalse);
     });
 
     test('deliveryChanged is the session notice of the same name', () {
@@ -1260,6 +1371,15 @@ void main() {
         DateTime.fromMillisecondsSinceEpoch(1790000000000),
       );
       expect(request.expiresAt, request.issuedAt.add(invoiceExpiry));
+      expect(request.standing, PaidStanding.onNetwork);
+      // Finalized and not posted: said by the request too, also once its contact is known.
+      final unposted = issuedInvoiceOf(
+        lepicTxEntry(details(direction: lepic.TxDirection.incoming, status: lepic.TxStatus.finalized, flow: lepic.TxFlow.invoice)),
+      )!.withPairing('contact');
+      expect(unposted.state, IssuedInvoiceState.paid);
+      expect(unposted.standing, PaidStanding.notPosted);
+      // Its post may still be under way: the list says what Activity says.
+      expect(paidStanding(lepicTxEntry(details(direction: lepic.TxDirection.incoming, status: lepic.TxStatus.finalized, flow: lepic.TxFlow.invoice), posting: true)), PaidStanding.posting);
       // What the app recorded wins over LEPIC's plain cancelled.
       final cancelled = lepicTxEntry(
         details(
@@ -1273,6 +1393,10 @@ void main() {
         issuedInvoiceOf(cancelled, recorded: IssuedInvoiceState.withdrawn)!.state,
         IssuedInvoiceState.withdrawn,
       );
+      // Recorded as paid and then ended: still recorded so, and known as cancelled.
+      final ended = issuedInvoiceOf(cancelled, recorded: IssuedInvoiceState.paid)!.withPairing('contact');
+      expect(ended.state, IssuedInvoiceState.paid);
+      expect(ended.standing, PaidStanding.cancelled);
       // A received payment is no request; a paid invoice is the payer's side.
       final payment = lepicTxEntry(
         details(
@@ -1295,6 +1419,30 @@ void main() {
         paidInvoiceOf(lepicTxEntry(details(status: lepic.TxStatus.posted))),
         isNull,
       );
+    });
+
+    test('a paid invoice is delivered only once the mailbox has it (p7k)', () {
+      InvoiceStatus of(lepic.DeliveryState? state, {InvoiceStatus? recorded, lepic.TxStatus status = lepic.TxStatus.sent}) => paidInvoiceOf(
+        lepicTxEntry(
+          details(
+            status: status,
+            flow: lepic.TxFlow.invoice,
+            delivery: state == null ? null : lepic.DeliveryView(state: state, updatedAtMs: 1790000000500),
+          ),
+        ),
+        status: recorded,
+      )!.status;
+      for (final recorded in [null, InvoiceStatus.replied]) {
+        for (final state in [lepic.DeliveryState.queued, lepic.DeliveryState.uncertain, lepic.DeliveryState.failed]) {
+          expect(of(state, recorded: recorded), InvoiceStatus.replyFailed, reason: '${state.name}, recorded ${recorded?.name}');
+        }
+        expect(of(lepic.DeliveryState.sent, recorded: recorded), InvoiceStatus.replied);
+        expect(of(null, recorded: recorded), InvoiceStatus.replied, reason: 'a payment by file has no delivery');
+      }
+      // What the issuer or the node said since stands.
+      expect(of(lepic.DeliveryState.uncertain, recorded: InvoiceStatus.posted), InvoiceStatus.posted);
+      expect(of(lepic.DeliveryState.queued, recorded: InvoiceStatus.withdrawn), InvoiceStatus.withdrawn);
+      expect(of(lepic.DeliveryState.uncertain, status: lepic.TxStatus.posted), InvoiceStatus.replied);
     });
 
     test('a receive carries the sender\'s verified message', () {
@@ -1337,6 +1485,9 @@ void main() {
 
       Tx desk(TxEntry e) => deskTx(e, tip: 100, minConf: 3, fallbackId: 1);
       const balance = Balance(spendable: 12, awaitingConfirmation: 0, locked: 10, awaitingFinalization: 5);
+      // Coins this wallet moves to itself wait for a block, never for a sender.
+      final own = desk(fakeTx(id: 9, kind: TxKind.received, status: TxStatus.awaitingConfirmation, amountCredited: BigInt.one, transport: 'self'));
+      expect((own.state, own.toSelf, payInFlight(own)), (TxState.posted, true, false));
       expect(desk(closed).state, TxState.cancelled);
       expect(balance.figure(desk_models.ownChangeOffChain([desk(closed), desk(open)])), 12 + 3);
       expect(balance.figure(desk_models.ownChangeOffChain([desk(closed)])), 12);
@@ -1447,5 +1598,31 @@ void main() {
         expect(deskErrorText(refused(already), l), l.slateRefusedAlready, reason: code);
       }
     });
+  });
+
+  test('the desktop says these errors in the phone\'s words, in every language', () {
+    const kinds = [
+      WalletErrorKind.damagedDatabase, WalletErrorKind.damagedKept, WalletErrorKind.invoiceNotForThisChain, WalletErrorKind.pairingFailed, //
+      WalletErrorKind.wrongKey, WalletErrorKind.inputsSpentByOwnPayment, WalletErrorKind.peerInputsSpent, WalletErrorKind.cancelledOnRelay,
+      WalletErrorKind.epic1CannotPay, WalletErrorKind.mailboxLocal, WalletErrorKind.mailboxFull, WalletErrorKind.mailboxProbeFailed,
+      WalletErrorKind.mailboxLast, WalletErrorKind.noSharedMailbox, WalletErrorKind.epic1MessageInvalid, WalletErrorKind.epic1Finalized, WalletErrorKind.inPersonSameCode,
+      WalletErrorKind.epic1WrongNetwork, WalletErrorKind.codeExpired, WalletErrorKind.notAnEpic1Link, WalletErrorKind.epic1RelayInvalid,
+      WalletErrorKind.savedTransaction, WalletErrorKind.walletTooNew, WalletErrorKind.resendRecovered, WalletErrorKind.onChain,
+      WalletErrorKind.inPool, WalletErrorKind.needsSpendBack, WalletErrorKind.poolUnread,
+    ];
+    final errors = [
+      for (final kind in kinds)
+        for (final message in ['', 'a detail'])
+          for (final wait in [null, 0, 30, 300])
+            WalletError(kind: kind, message: message, retryAfterSecs: wait, txId: 7, setAside: 'aside.db'),
+      for (final failure in PairingFailure.values) pairingError(failure),
+      const MailboxProbeFailed('box.example', MailboxProbe(tls: true, greeting: true, push: false)),
+    ];
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l = lookupAppLocalizations(locale);
+      for (final error in errors) {
+        expect(deskErrorText(error, l), describeError(l, error), reason: '$locale ${error.kind.name} "${error.message}" ${error.retryAfterSecs}');
+      }
+    }
   });
 }

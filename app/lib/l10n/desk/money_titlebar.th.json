@@ -1,0 +1,6 @@
+{
+  "deskBarSendRunningTitle": "กำลังส่งการชำระเงินอยู่",
+  "deskBarCancelRunningTitle": "กำลังยกเลิกการชำระเงินอยู่",
+  "deskBarStaysOpen": "มีการชำระเงินที่ไม่เสร็จ แอปยังเปิดอยู่",
+  "deskBarSendRunningBody": "ปิดแอปได้เมื่อเสร็จแล้ว"
+}

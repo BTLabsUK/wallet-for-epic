@@ -16,8 +16,9 @@ import '../../settings_file/host_settings.dart' show appConfig;
 import '../../stale_open.dart';
 import '../desk_l10n.dart';
 import '../data/desk_update.dart' show deskAppVersion, deskUpdateAutoProvider, deskUpdateProvider;
-import '../../ui/notices.dart' show NoticeLevel, arrivalNoticeTag, noticeProvider;
+import '../../ui/notices.dart' show NoticeLevel, arrivalNotice, arrivalNoticeTag, noticeProvider;
 import '../../wallet/wallet_notice.dart' show NoticeCertainty, NoticeTone, WalletNoticeKind, noticeTone;
+import '../../log.dart' show logError;
 import '../../notice_digest.dart' show DigestPlace, HeldNotice, NoticeDigest, raiseNotice;
 import '../../notice_digest_text.dart';
 import '../../ui/pairing/pairing_notices.dart' show heldKindOf, pairingEventOnScreen, pairingNoticeOf;
@@ -57,6 +58,7 @@ import 'screens.dart';
 import 'close_guard.dart';
 import 'desk_window.dart' show deskWindowProvider;
 import 'mock_shots.dart' show mockLaneLog;
+import 'payment_outcome.dart' show deskPaymentOutcomeProvider;
 import 'system_notice.dart';
 import 'last_session_offer.dart';
 import 'old_app_offer.dart';
@@ -113,6 +115,9 @@ class _DeskShellState extends ConsumerState<DeskShell> {
 
   Timer? _linkRetry;
 
+  /// The place a notice opened while a dialog was open ([_goWhenFree]).
+  Timer? _noticeRetry;
+
   /// Adds the open time to the local count the node's fit check reads (this computer only).
   Timer? _openCount;
 
@@ -122,7 +127,7 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     _linkRetry?.cancel();
     _linkRetry = null;
     if (!mounted || ref.read(linkBusyProvider) || ref.read(incomingLinkProvider) == null) return;
-    if (_navHeld(ref)) {
+    if (deskNavHeld(ref)) {
       _linkRetry = Timer(const Duration(seconds: 2), _openLink);
       return;
     }
@@ -254,7 +259,7 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     if (hw.isShiftPressed || hw.isControlPressed || hw.isMetaPressed || hw.isAltPressed) return false;
     if (ref.read(deskNavProvider).route.section != DeskSection.settings) return false;
     if (ref.read(noticeProvider.notifier).hasClosable) return false;
-    if (deskTextFocused() || _navHeld(ref) || ref.read(settingsQueryProvider).trim().isNotEmpty) return false;
+    if (deskTextFocused() || deskNavHeld(ref) || ref.read(settingsQueryProvider).trim().isNotEmpty) return false;
     ref.read(deskNavProvider.notifier).leaveSettings();
     return true;
   }
@@ -277,7 +282,7 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     final hw = HardwareKeyboard.instance;
     if (!(hw.isControlPressed || hw.isMetaPressed) || hw.isShiftPressed || hw.isAltPressed) return false;
     if (e.logicalKey == LogicalKeyboardKey.keyL) {
-      lockWallet(ref);
+      unawaited(lockOrTell(ref));
       return true;
     }
     if (e.logicalKey == LogicalKeyboardKey.keyQ) {
@@ -286,7 +291,7 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     }
     // Ctrl+K from a wallet page: Home's field, focused (a name, an amount, an address or a
     // code). Inside Settings the search's own keys take it.
-    if (e.logicalKey == LogicalKeyboardKey.keyK && ref.read(deskNavProvider).route.section != DeskSection.settings && !_navHeld(ref)) {
+    if (e.logicalKey == LogicalKeyboardKey.keyK && ref.read(deskNavProvider).route.section != DeskSection.settings && !deskNavHeld(ref)) {
       openHomeField(ref);
       return true;
     }
@@ -339,6 +344,7 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     HardwareKeyboard.instance.removeHandler(_onKey);
     _ownAsk?.cancel();
     _behindAsk?.cancel();
+    _noticeRetry?.cancel();
     _linkRetry?.cancel();
     _listings?.stop();
     _openCount?.cancel();
@@ -392,7 +398,20 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     _openIncoming(int.tryParse(payload ?? ''));
   }
 
-  void _openIncoming(int? txId) => ref.read(deskNavProvider.notifier).go(DeskRoute.activity, txId);
+  void _openIncoming(int? txId) => _goWhenFree(DeskRoute.activity, txId);
+
+  /// A place a notice opens. Over a dialog or the tour it waits, as a link does ([_openLink]):
+  /// the page under a payment's review is the one that says how the payment ended.
+  void _goWhenFree(DeskRoute route, Object? arg) {
+    _noticeRetry?.cancel();
+    _noticeRetry = null;
+    if (!mounted) return;
+    if (deskNavHeld(ref)) {
+      _noticeRetry = Timer(const Duration(seconds: 2), () => _goWhenFree(route, arg));
+      return;
+    }
+    ref.read(deskNavProvider.notifier).go(route, arg);
+  }
 
   /// The notice of a payment that arrived: the phone's sentence, the amount in the data face,
   /// with View. It stays in Home's slot until closed, as on the phone; raised on another page
@@ -407,17 +426,14 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     } on Object {
       tx = null;
     }
-    if (!mounted || !context.mounted) return;
+    if (!mounted || !context.mounted || (tx?.toSelf ?? false)) return;
     final s = ref.read(deskProvider);
     final name = tx?.contactName;
     final amount = p.amount ?? tx?.amount;
     final shown = s.settings.hideAmounts || amount == null ? null : formatEpicL(l, amount);
-    final text = switch ((shown, name)) {
-      (null, null) => l.homeNoticeReceived,
-      (null, final from?) => l.homeNoticeReceivedFrom(from),
-      (final a?, null) => l.homeNoticeReceivedAmount(a),
-      (final a?, final from?) => l.homeNoticeReceivedAmountFrom(a, from),
-    };
+    // Received only where Activity says so; until then it can still be cancelled.
+    final arrived = tx?.state == TxState.confirmed;
+    final text = arrivalNotice(l, amount: shown, from: name, arrived: arrived);
     final txId = p.txId ?? tx?.id;
     // Its own notice: two payments with the same words do not fold into one View.
     final slate = p.slateId ?? tx?.slateId ?? '';
@@ -430,14 +446,15 @@ class _DeskShellState extends ConsumerState<DeskShell> {
       event: true,
       persistent: true,
       announce: true,
-      tag: payment == null ? null : arrivalNoticeTag(payment),
+      tag: payment == null ? null : arrivalNoticeTag(payment, arrived: arrived),
       action: (label: l.homeNoticeView, run: () => _openIncoming(txId)),
     );
     final window = ref.read(deskWindowProvider);
     final inFront = window.state.value.focused && window.visible.value;
     mockLaneLog('payment notice: in front $inFront, system notices ${s.settings.systemNotices}'); // l10n-ok: test lane log
     if (s.settings.systemNotices && !inFront) {
-      unawaited(ref.read(deskSystemNotifierProvider).show(title: l.deskSysNoticeTitle, body: text, payload: '${txId ?? ''}', openLabel: l.deskSysNoticeOpen));
+      final title = arrived ? l.deskSysNoticeTitle : l.paymentReceiving;
+      unawaited(ref.read(deskSystemNotifierProvider).show(title: title, body: text, payload: '${txId ?? ''}', openLabel: l.deskSysNoticeOpen));
     }
   }
 
@@ -506,7 +523,7 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     // once.
     ref.listen(deskNoticeDigestsProvider, (_, next) {
       final digest = next.value;
-      if (digest != null && !next.isLoading && mounted) _digestToast(context, ref, digest);
+      if (digest != null && !next.isLoading && mounted) _digestToast(context, digest, _goWhenFree);
     });
     // Linked devices: the service lives while the shell is up (it reads the channel every 5 s,
     // minimized too).
@@ -624,12 +641,14 @@ void _invoiceToast(BuildContext context, InvoiceNotice n) {
   }
   final (text, kind) = switch (n.kind) {
     InvoiceNoticeKind.paid => (l.deskInvNoticePaid(n.who, formatEpicL(l, n.amount)), WalletNoticeKind.issuerPaid),
+    InvoiceNoticeKind.notPosted => (l.issuerNoticeNotPosted, WalletNoticeKind.issuerPaid),
     InvoiceNoticeKind.declined => (l.deskInvNoticeDeclined(n.who), WalletNoticeKind.issuerDeclined),
     InvoiceNoticeKind.issuedExpired => (l.deskInvNoticeIssuedExpired, WalletNoticeKind.issuerExpired),
     InvoiceNoticeKind.withdrawn => (l.deskInvNoticeWithdrawn(n.who), WalletNoticeKind.invoiceWithdrawn),
     InvoiceNoticeKind.expired => (l.deskInvNoticeExpired, WalletNoticeKind.invoiceExpired),
     InvoiceNoticeKind.unknownPayment => (l.deskInvNoticeUnknownPayment, WalletNoticeKind.unknownInvoicePayment),
     InvoiceNoticeKind.unknownAnswer => (l.deskInvNoticeUnknownAnswer, WalletNoticeKind.unknownSendAnswer),
+    InvoiceNoticeKind.unknownRefused => (l.deskInvNoticeUnknownRefused, WalletNoticeKind.unknownAnswerRefused),
     InvoiceNoticeKind.receiveSuperseded => (l.deskInvNoticeReceiveSuperseded, WalletNoticeKind.receiveSuperseded),
     InvoiceNoticeKind.requestOnDevice => (l.devicesForwardedInvoice(n.who), WalletNoticeKind.invoiceOnDevice),
     InvoiceNoticeKind.sendDeclined => (l.deskInvNoticeSendDeclined, WalletNoticeKind.paymentDeclined),
@@ -645,12 +664,19 @@ void _invoiceToast(BuildContext context, InvoiceNotice n) {
   };
   // Every one is a report: its tone comes from the one rule (wallet_notice.dart). Each passes by
   // itself and stays up across pages, as every notice does.
-  showEToast(context, text, tone: eToneOf(noticeTone(kind, NoticeCertainty.reported)), event: true);
+  showEToast(
+    context,
+    text,
+    tone: eToneOf(noticeTone(kind, NoticeCertainty.reported)),
+    event: true,
+    // One notice per invoice, as on the phone: the same words do not replace another's.
+    tag: kind == WalletNoticeKind.issuerPaid ? 'issuer-paid:${n.slateId}' : null,
+  );
 }
 
 /// A digest as one toast that counts the updates and unfolds into one line per kind, each a
 /// way to the place that lists what it counts.
-void _digestToast(BuildContext context, WidgetRef ref, NoticeDigest digest) {
+void _digestToast(BuildContext context, NoticeDigest digest, void Function(DeskRoute route, Object? arg) go) {
   final l = context.l10n;
   (DeskRoute, Object?) routeOf(DigestPlace place) => switch (place) {
     DigestPlace.invoices => (DeskRoute.invoices, InvoicesTab.pay),
@@ -667,7 +693,7 @@ void _digestToast(BuildContext context, WidgetRef ref, NoticeDigest digest) {
           label: item.text,
           run: () {
             final (route, arg) = routeOf(item.place);
-            ref.read(deskNavProvider.notifier).go(route, arg);
+            go(route, arg);
           },
         ),
     ],
@@ -677,17 +703,19 @@ void _digestToast(BuildContext context, WidgetRef ref, NoticeDigest digest) {
 /// Back: an open dialog or the tour holds it (Esc closes those); then the screen's inner step
 /// ([DeskStepBack]); then the previous place, until Overview.
 void deskBack(WidgetRef ref) {
-  if (_navHeld(ref)) return;
+  if (deskNavHeld(ref)) return;
   if (DeskStepBack.tryStepBack()) return;
   ref.read(deskNavProvider.notifier).back();
 }
 
 void deskForward(WidgetRef ref) {
-  if (_navHeld(ref)) return;
+  if (deskNavHeld(ref)) return;
   ref.read(deskNavProvider.notifier).forward();
 }
 
-bool _navHeld(WidgetRef ref) => (deskNavigatorKey.currentState?.canPop() ?? false) || ref.read(deskTourProvider).open;
+/// Whether the place on show stays: a dialog is open (the review of a payment until it ended is
+/// one) or the tour is.
+bool deskNavHeld(WidgetRef ref) => (deskNavigatorKey.currentState?.canPop() ?? false) || ref.read(deskTourProvider).open;
 
 /// The app-wide Back, Forward and Esc keys, around every screen (bare and in the shell); the
 /// rules are in keyboard.dart. Mouse Back/Forward (buttons 8/16), Alt+Left/Right, Backspace
@@ -723,7 +751,7 @@ class _DeskNavKeysState extends ConsumerState<DeskNavKeys> {
     if (hw.isControlPressed || hw.isMetaPressed || hw.isShiftPressed) return false;
     // The keyboard's own Back / Forward keys.
     if (key == LogicalKeyboardKey.browserBack || key == LogicalKeyboardKey.browserForward) {
-      if (_navHeld(ref)) return false;
+      if (deskNavHeld(ref)) return false;
       key == LogicalKeyboardKey.browserBack ? deskBack(ref) : deskForward(ref);
       return true;
     }
@@ -731,11 +759,11 @@ class _DeskNavKeysState extends ConsumerState<DeskNavKeys> {
       if (key != LogicalKeyboardKey.arrowLeft && key != LogicalKeyboardKey.arrowRight) return false;
       // Alt+arrow moves by word in a text field (Option on macOS); a half-typed form stays.
       if (deskTextFocused()) return false;
-      if (_navHeld(ref)) return false;
+      if (deskNavHeld(ref)) return false;
       key == LogicalKeyboardKey.arrowLeft ? deskBack(ref) : deskForward(ref);
       return true;
     }
-    if (key == LogicalKeyboardKey.backspace && !deskTextFocused() && !_navHeld(ref)) {
+    if (key == LogicalKeyboardKey.backspace && !deskTextFocused() && !deskNavHeld(ref)) {
       deskBack(ref);
       return true;
     }
@@ -773,18 +801,43 @@ Future<void> lockWallet(WidgetRef ref, {Object? then}) async {
   // A payment under way is never ended by the lock: the lock waits for it.
   final shown = deskNavigatorKey.currentContext;
   if (ref.read(deskApiProvider).busy && shown != null) showEToast(shown, shown.l10n.deskShellLocksAfterSend, tone: ETone.neutral);
+  final outcomes = ref.read(deskPaymentOutcomeProvider.notifier);
+  var locked = false;
   try {
     await ref.read(deskProvider.notifier).lock();
+    locked = true;
   } finally {
     ref.read(deskLockingProvider.notifier).set(false);
+    if (!locked) outcomes.lockFailed();
   }
-  // Nothing of the wallet stays over the unlock screen: open dialogs and the tour go.
-  deskNavigatorKey.currentState?.popUntil((r) => r.isFirst);
-  ref.read(deskTourProvider.notifier).close();
-  ref.read(noticeProvider.notifier).clear();
-  ref.read(deskNavProvider.notifier).reset(DeskRoute.unlock, then);
+  // A payment the lock waited for, or whose notice is still up: Unlock says how it ended.
+  outcomes.locked(() {
+    // Nothing of the wallet stays over the unlock screen: open dialogs and the tour go.
+    deskNavigatorKey.currentState?.popUntil((r) => r.isFirst);
+    ref.read(deskTourProvider.notifier).close();
+    ref.read(noticeProvider.notifier).clear();
+    ref.read(deskNavProvider.notifier).reset(DeskRoute.unlock, then);
+  });
 }
 
+/// [lockWallet] where nothing waits for it (Ctrl+L, the lock buttons, the idle lock): a lock
+/// that failed is told, and the wallet stays open. Quit calls [lockWallet] and tells it itself.
+Future<void> lockOrTell(WidgetRef ref, {Object? then}) async {
+  try {
+    await lockWallet(ref, then: then);
+  } on Object catch (e, st) {
+    deskTellFailed((l) => l.deskBarLock, e, st);
+  }
+}
+
+/// Logs [e] and tells it in a notice titled by [what] did not go through.
+void deskTellFailed(String Function(AppLocalizations l) what, Object e, StackTrace st) {
+  logError('desk', e, st);
+  final shown = deskNavigatorKey.currentContext;
+  if (shown == null || !shown.mounted) return;
+  final l = shown.l10n;
+  showEToast(shown, '${what(l)}: ${l.deskOutNotDoneTitle}', text: deskErrorText(e, l), tone: ETone.warn);
+}
 
 class _PhoneTopBar extends ConsumerWidget {
   const _PhoneTopBar({required this.section});
@@ -818,7 +871,7 @@ class _PhoneTopBar extends ConsumerWidget {
           else if (locking)
             SizedBox.square(dimension: Ctl.sm, child: Center(child: ESpinner(size: Ctl.iconSm)))
           else
-            EIconButton(icon: EIcons.lock, label: context.l10n.deskShellLockWallet(deskKeys('L')), onPressed: () => lockWallet(ref)),
+            EIconButton(icon: EIcons.lock, label: context.l10n.deskShellLockWallet(deskKeys('L')), onPressed: () => lockOrTell(ref)),
         ],
       ),
     );

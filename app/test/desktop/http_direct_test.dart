@@ -35,6 +35,52 @@ class _Probe implements PublicReachProbe {
   Future<bool?> reachable(String ip, int port) async => false;
 }
 
+/// Keeps what the node [answered] with the payment it did not take, as LEPIC does.
+class _Session extends core.FakeWalletSession {
+  core.NodePostAnswer? answered;
+
+  @override
+  Future<core.HttpSent> sendHttp({
+    required BigInt amount,
+    required BigInt minimumConfirmations,
+    required String url,
+    required bool allowPlainHttp,
+    String? message,
+    core.SendOptions? options,
+  }) async => _record(
+    await super.sendHttp(amount: amount, minimumConfirmations: minimumConfirmations, url: url, allowPlainHttp: allowPlainHttp, message: message, options: options),
+  );
+
+  @override
+  Future<core.HttpSent> resendHttp({required int txId, required String url, required bool allowPlainHttp}) async =>
+      _record(await super.resendHttp(txId: txId, url: url, allowPlainHttp: allowPlainHttp));
+
+  core.HttpSent _record(core.HttpSent sent) {
+    if (answered case final answer?) {
+      final i = transactionsValue.indexWhere((t) => t.id == sent.txId);
+      final old = transactionsValue[i];
+      transactionsValue[i] = core.fakeTx(
+        id: old.id,
+        slateId: old.slateId,
+        kind: core.TxKind.sent,
+        amountDebited: old.amountDebited,
+        counterparty: old.counterparty,
+        transport: old.transport,
+        repostable: true,
+        nodePost: (
+          attempts: 1,
+          last: answer == core.NodePostAnswer.unreachable ? core.NodePostResult.unreachable : core.NodePostResult.refused,
+          answer: answer,
+          reason: null,
+          lastAtUnix: 1790000000,
+          accepted: false,
+        ),
+      );
+    }
+    return sent;
+  }
+}
+
 void main() {
   late Directory support;
   late core.FakeWalletService service;
@@ -44,7 +90,7 @@ void main() {
 
   setUp(() async {
     support = await Directory.systemTemp.createTemp('desk-http-test-');
-    service = core.FakeWalletService(password: _password);
+    service = core.FakeWalletService(password: _password, session: _Session());
     probe = _Probe();
     wallet = LepicDeskWallet(
       httpReach: HttpReachCache(probe: probe, lan: () async => '192.168.1.24'),
@@ -287,23 +333,41 @@ void main() {
       expect((r as SendFailed).message, startsWith('The recipient’s wallet did not answer or refused. '));
     });
 
-    test('a node that did not take the payment gets it again once', () async {
+    test('a node that did not take the payment gets it again only by a press', () async {
       session().httpPosted = false;
       final r = await wallet.send(const SendRequest(method: TxMethod.http, amount: 1000, to: to));
-      expect(r, isA<SendDone>(), reason: r is SendFailed ? r.message : '');
+      expect((r as SendFailed).message, _l.phoneProgNotPosted);
+      expect(r.inActivity, isTrue);
+      expect(session().httpSends, hasLength(1));
+      expect(session().repostedKeys, isEmpty, reason: 'nothing posts it by itself');
+      final tx = (await wallet.transactions()).firstWhere((t) => t.notPosted);
+      await wallet.repostTx(tx.id);
       expect(session().repostedKeys, hasLength(1));
     });
 
-    test('still refused: the funds stay locked and Activity can cancel it', () async {
-      session()
-        ..httpPosted = false
-        ..repostFailures = 3;
-      final r = await wallet.send(const SendRequest(method: TxMethod.http, amount: 1000, to: to));
-      expect((r as SendFailed).message, _l.deskErrNodeRefused);
-      expect(r.inActivity, isTrue);
-      expect(session().repostFailures, 2, reason: 'tried once');
-      expect(session().repostedKeys, isEmpty);
-    });
+    for (final (name, answer, words) in [
+      ('refused', core.NodePostAnswer.refused, _l.deskErrNodeRefused),
+      ('no answer', core.NodePostAnswer.unreachable, _l.txDetailsNodeSilent),
+      ('full pool', core.NodePostAnswer.overCapacity, _l.deskErrNodeRefused),
+    ]) {
+      test('not taken, $name: says what the node did', () async {
+        (session() as _Session)
+          ..httpPosted = false
+          ..answered = answer;
+        final r = await wallet.send(const SendRequest(method: TxMethod.http, amount: 1000, to: to));
+        expect((r as SendFailed).message, words);
+        expect(r.inActivity, isTrue);
+        expect(session().repostedKeys, isEmpty);
+      });
+
+      test('sent again and not taken, $name: says what the node did', () async {
+        (session() as _Session)
+          ..httpPosted = false
+          ..answered = answer
+          ..transactionsValue.add(core.fakeTx(id: 77, slateId: 'waits', kind: core.TxKind.sent, amountDebited: BigInt.from(1000), counterparty: to, transport: 'http', undelivered: true));
+        await expectLater(wallet.resendTx(77), throwsA(isA<DeskError>().having((e) => deskErrorText(e), 'text', words)));
+      });
+    }
 
     test('plain http asks on each send', () async {
       const plain = 'http://203.0.113.5:3415';

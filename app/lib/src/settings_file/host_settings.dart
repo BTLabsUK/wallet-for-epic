@@ -280,7 +280,6 @@ class AppConfig {
   // [tor]
   List<Duration> get torStartBackoff => [for (final s in value('tor.start_backoff_s') as List<int>) Duration(seconds: s)];
   Duration get torSendWait => _s('tor.send_wait_s');
-  Duration get onionRetry => _s('tor.onion_retry_s');
   List<String> get torOnionOnlyDomains => _texts('tor.onion_only_domains');
   List<OnionRoute> get torOnions => [
     for (final e in value('tor.onions') as List<Map<String, Object?>>)
@@ -406,9 +405,6 @@ class AppConfig {
 
   // [payments]
   Duration get watchFor => _s('payments.watch_for_s');
-  List<Duration> get answerResendWaits => [
-    for (final m in value('payments.answer_resend_waits_min') as List<int>) Duration(minutes: m),
-  ];
 
   @override
   bool operator ==(Object other) =>

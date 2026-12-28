@@ -4,7 +4,6 @@
   "deskE1PhAmount": "Сумма",
   "deskE1PhMessage": "Сообщение (необязательно)",
   "deskE1PhMakeLink": "Создать ссылку",
-  "deskE1PhLinkAsks": "Запрашивает {amount}",
   "deskE1PhAnyAmount": "Любая сумма",
   "deskE1PhSettings": "Настройки",
   "deskE1PhPayInPerson": "Оплатить лично",
@@ -12,9 +11,5 @@
   "deskE1PhTo": "Кому",
   "deskE1PhNote": "Сообщение",
   "deskE1PhSend": "Отправить",
-  "deskE1PhWaiting": "Ожидание получателя",
-  "deskE1PhCancelUnlock": "Отменить и разблокировать",
-  "deskE1PhCancelled": "Платёж отменён. Монеты снова свободны.",
-  "deskE1PhSent": "Отправлено",
   "deskE1PhDone": "Готово"
 }

@@ -2,7 +2,6 @@
   "phoneKitReady": "就绪",
   "phoneKitReconnecting": "正在重新连接",
   "phoneKitAvailable": "可用",
-  "phoneKitLeaves": "扣除 {fee} 手续费后剩余 {amount}",
   "phoneKitBack": "返回",
   "phoneKitDeleteDigit": "删除最后一位数字",
   "phoneKitPinDigits": "已输入 {count} / {total} 位",

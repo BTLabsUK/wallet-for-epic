@@ -25,7 +25,7 @@ enum HeldKind {
 
 /// One notice waiting for its run to end.
 class HeldNotice {
-  const HeldNotice(this.kind, {this.slateId, this.named = false, this.show});
+  const HeldNotice(this.kind, {this.slateId, this.named = false, this.show, this.apart});
 
   final HeldKind kind;
 
@@ -38,6 +38,10 @@ class HeldNotice {
   /// Raises today's notice; null for news that ends a slate without one (a declined invoice,
   /// a cancelled payment that home words itself). A digest counts only what would have shown.
   final void Function()? show;
+
+  /// Asked before a digest counts it: true when its own words say something else than the
+  /// digest's line for [kind], so it shows by itself.
+  final Future<bool> Function()? apart;
 
   /// Whether this one is what its slate shows, over [other]. The later wins a full tie.
   bool beats(HeldNotice other) {
@@ -150,14 +154,32 @@ class NoticeBatch {
     }
     // What the tail added reaches its listeners on the next turn.
     await Future<void>.delayed(Duration.zero);
+    final asked = <HeldNotice>{};
+    final apart = <HeldNotice>{};
+    while (true) {
+      final folded = foldNotices(_held);
+      final next = folded.length < 2 ? null : folded.where((n) => n.apart != null && !asked.contains(n)).firstOrNull;
+      if (next == null) break;
+      asked.add(next);
+      try {
+        if (!await next.apart!()) continue;
+      } on Object {
+        // Not known: its own notice asks again.
+      }
+      apart.add(next);
+    }
     _settling--;
     if (_closed || _open) return;
     final folded = foldNotices(_held);
     _held.clear();
-    if (folded.length == 1) {
-      folded.single.show!();
-    } else if (folded.isNotEmpty) {
-      _digests.add(NoticeDigest.of(folded));
+    final counted = folded.where((n) => !apart.contains(n)).toList();
+    if (counted.length == 1) {
+      counted.single.show!();
+    } else if (counted.isNotEmpty) {
+      _digests.add(NoticeDigest.of(counted));
+    }
+    for (final n in folded) {
+      if (apart.contains(n)) n.show!();
     }
   }
 

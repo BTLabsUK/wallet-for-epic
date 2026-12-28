@@ -39,6 +39,8 @@ import 'invoices_screen.dart';
 import 'net_block.dart';
 import 'pairing/pair_check.dart' show CheckWordsScreen;
 import 'pay_arrival.dart' show HoldsArrivals;
+import 'in_person/in_person_entry.dart' show openInPersonCheck, openScannedInPerson;
+import 'in_person/in_person_logic.dart' show answerToCheckProvider;
 import 'kit/kit_amount.dart';
 import 'kit/kit_avatar.dart';
 import 'kit/kit_button.dart';
@@ -347,17 +349,23 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> wit
     final payer = ref.read(pairingNameProvider(to));
     final notices = ref.read(noticeProvider.notifier);
     final navigator = Navigator.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _busy = true);
     try {
-      await ref
+      final issued = await ref
           .read(autoLockHoldProvider.notifier)
-          .during(
+          .payment(
             () => pairingCall(ref, (api) => api.requestPayment(id: to, amount: amount, message: message.isEmpty ? null : message)),
           );
-      ref.invalidate(issuedInvoicesProvider);
-      logInfo('invoices', 'payment request sent');
-      ref.invalidate(homeProvider);
-      notices.show(l.reqSent(payer), level: NoticeLevel.success);
+      container.invalidate(issuedInvoicesProvider);
+      container.invalidate(homeProvider);
+      if (issued.notDelivered) {
+        notices.show(invoiceNotDelivered(l, issued.delivery!, payer), level: NoticeLevel.info);
+      } else {
+        notices.show(l.reqSent(payer), level: NoticeLevel.success);
+      }
+      // The page was left meanwhile: the one open now stays, the request is in the list.
+      if (!mounted) return;
       // The request in the list, where its state follows.
       unawaited(navigator.pushReplacement(MaterialPageRoute<void>(builder: (_) => const InvoicesScreen(segment: InvoicesSegment.sent))));
     } catch (error) {
@@ -385,15 +393,17 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> wit
     final message = _note.trim();
     final notices = ref.read(noticeProvider.notifier);
     final navigator = Navigator.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _busy = true);
     try {
       final slate = await ref
           .read(autoLockHoldProvider.notifier)
-          .during(() => pairingCall(ref, (api) => api.requestFile(amount: amount, message: message.isEmpty ? null : message, shared: RequestShared.file)));
-      ref
+          .payment(() => pairingCall(ref, (api) => api.requestFile(amount: amount, message: message.isEmpty ? null : message, shared: RequestShared.file)));
+      container
         ..invalidate(issuedInvoicesProvider)
         ..invalidate(homeProvider);
       logInfo('invoices', 'payment request saved as a file');
+      if (!mounted) return;
       unawaited(
         navigator.pushReplacement(
           MaterialPageRoute<void>(
@@ -434,15 +444,17 @@ class _InvoiceRequestScreenState extends ConsumerState<InvoiceRequestScreen> wit
     final message = _note.trim();
     final notices = ref.read(noticeProvider.notifier);
     final navigator = Navigator.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
     setState(() => _busy = true);
     try {
       final slate = await ref
           .read(autoLockHoldProvider.notifier)
-          .during(() => pairingCall(ref, (api) => api.requestFile(amount: amount, message: message.isEmpty ? null : message, shared: RequestShared.qr)));
-      ref
+          .payment(() => pairingCall(ref, (api) => api.requestFile(amount: amount, message: message.isEmpty ? null : message, shared: RequestShared.qr)));
+      container
         ..invalidate(issuedInvoicesProvider)
         ..invalidate(homeProvider);
       logInfo('invoices', 'payment request shown as a QR');
+      if (!mounted) return;
       unawaited(
         navigator.pushReplacement(
           MaterialPageRoute<void>(
@@ -743,6 +755,9 @@ const Key issuedScanErrorKey = ValueKey('issued-scan-error');
 const Key issuedSaveFileKey = ValueKey('issued-save-file');
 const Key issuedShowQrKey = ValueKey('issued-show-qr');
 
+/// Check code on an In Person request whose answer is stored.
+const Key issuedCheckCodeKey = ValueKey('issued-check-code');
+
 /// The request's part of a transaction's details, when [tx] is a request this wallet sent:
 /// the payer, the message, the state and, while it waits, Withdraw with a confirm. A request
 /// made for anyone (a QR or a file) also offers Scan answer while it waits, so the payer's
@@ -796,6 +811,7 @@ class _IssuedInvoiceBlockState extends ConsumerState<IssuedInvoiceBlock> {
         final tx = answer.tx;
         return tx != null && !tx.repostable;
       },
+      inPerson: (bytes) => context.mounted ? openScannedInPerson(context, bytes) : Future.value(),
     );
     if (!mounted) return;
     if (result is QrScanOpenFile) {
@@ -835,19 +851,20 @@ class _IssuedInvoiceBlockState extends ConsumerState<IssuedInvoiceBlock> {
     // The request's own file, kept while it waits, to hand over again.
     final file = invoice.byFile && invoice.withdrawable ? ref.watch(requestFileProvider(invoice.slateId)).value : null;
     void open(Widget screen) => unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)));
+    // Asked for with an In Person code: its answer waits here for the check code question.
+    final inPerson = widget.tx.epic1Via == Epic1Via.inPerson;
+    final wallet = inPerson && invoice.state == IssuedInvoiceState.waiting ? ref.watch(epic1Provider) : null;
+    final toCheck = wallet == null ? null : answerToCheckProvider((wallet: wallet, slateId: slateId));
+    final answer = toCheck == null ? null : ref.watch(toCheck).value;
 
     final (IconData icon, Color color, String text) = switch (invoice.state) {
       IssuedInvoiceState.waiting => (
         Icons.timer,
         t.dim,
-        '${l.issuedDetailsWaiting} · '
+        '${answer != null ? l.deskIpStepReceived : (inPerson ? l.deskInvIssuerWaitingInPerson : (invoice.notDelivered ? deliveryWord(l, invoice.delivery!) : l.issuedDetailsWaiting))} · '
             '${invoiceTimeLeft(l, invoice.timeLeftAt(now))}',
       ),
-      IssuedInvoiceState.paid => (
-        Icons.check_circle_outline,
-        t.ok,
-        l.issuedDetailsPaid,
-      ),
+      IssuedInvoiceState.paid => throw StateError('a paid request shows no block'),
       IssuedInvoiceState.declined => (
         Icons.block,
         t.warn,
@@ -881,7 +898,7 @@ class _IssuedInvoiceBlockState extends ConsumerState<IssuedInvoiceBlock> {
               ),
               subtitle: Text(
                 invoice.byFile
-                    ? anyoneWording(l, ref, invoice).who
+                    ? (inPerson ? l.reqToAnyoneCode : anyoneWording(l, ref, invoice).who)
                     : payerName(
                         contacts,
                         invoice.payerAddress,
@@ -906,7 +923,7 @@ class _IssuedInvoiceBlockState extends ConsumerState<IssuedInvoiceBlock> {
               Expanded(child: Text(text)),
             ],
           ),
-          if (invoice.byFile && invoice.withdrawable) ...[
+          if (invoice.byFile && invoice.withdrawable && !inPerson) ...[
             const SizedBox(height: 12),
             InlineNotice(key: requestFileWaitingKey, level: NoticeLevel.info, text: anyoneWording(l, ref, invoice).waiting),
           ],
@@ -921,6 +938,17 @@ class _IssuedInvoiceBlockState extends ConsumerState<IssuedInvoiceBlock> {
               spacing: 8,
               runSpacing: 8,
               children: [
+                if (answer != null)
+                  FilledButton(
+                    key: issuedCheckCodeKey,
+                    onPressed: _busy
+                        ? null
+                        : () async {
+                            await openInPersonCheck(context, wallet!, answer);
+                            if (mounted) ref.invalidate(toCheck!);
+                          },
+                    child: Text(l.deskIpCheckTitle),
+                  ),
                 if (file != null) ...[
                   OutlinedButton.icon(
                     key: issuedSaveFileKey,

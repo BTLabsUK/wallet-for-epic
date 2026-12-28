@@ -1,6 +1,6 @@
 {
-  "deskSetCurrencyHint": "Die Währung für Werte und für den EPIC-Kurs. Favoriten stehen oben in der Liste und auf der Seite „EPIC-Kurs“.",
-  "deskSetShowPricesHint": "Zeigt unter Beträgen den Wert in der gewählten Währung und in der Statusleiste den EPIC-Kurs. Die Kurse sammelt und signiert BT Labs. Die Wallet lädt eine Liste für alle Währungen.",
+  "deskSetCurrencyHint": "Die Währung für Werte und für den EPIC-Kurs.",
+  "deskSetShowPricesHint": "Zeigt Werte in der gewählten Währung und den EPIC-Kurs in der Statusleiste. Die Kurse sammelt und signiert BT Labs.",
   "deskBarNoPrice": "Kein Kurs",
   "deskCurKeyMove": "Bewegen",
   "deskCurKeyChoose": "Wählen",

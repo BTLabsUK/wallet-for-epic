@@ -1,14 +1,3 @@
 {
-  "deskPayOnEpicbox": "Auf Epicbox",
-  "deskPayOnItsWayTo": "Unterwegs zu {name}",
-  "deskPaySendingInPerson": "Wird persönlich gesendet",
-  "deskPayArrivingFrom": "Trifft von {name} ein",
-  "deskPaySendingVia": "Wird {via} gesendet",
-  "deskPayArrivingVia": "Trifft {via} ein",
-  "deskPayStartedAt": "{amount} EPIC · gestartet {time}",
-  "deskPayTileConfirming": "Wird noch bestätigt",
-  "deskPayTileMining": "Frisch vom Mining",
-  "deskPayTileAwaiting": "Wartet auf Antwort",
-  "deskPayTileLocked": "Für Zahlungen reserviert",
   "deskPayMaturing": "Frisch vom Mining, noch nicht verfügbar"
 }

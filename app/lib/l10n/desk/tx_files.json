@@ -41,18 +41,9 @@
       }
     }
   },
-  "deskTfAlreadyPosted": "Already posted",
-  "@deskTfAlreadyPosted": {
-    "description": "Result line of a finished payment this wallet already shows as posted: nothing was sent again."
-  },
-  "deskTfInvoice": "An invoice for {amount}. Review it to pay.",
-  "@deskTfInvoice": {
-    "description": "Result line of a payment request (invoice) file: it is not paid until the user reviews it. {amount} is the amount with its unit.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
+  "deskTfNotOpened": "Not opened",
+  "@deskTfNotOpened": {
+    "description": "Result line of an invoice or a file of another kind that was not opened, because the user had left the page."
   },
   "deskTfReview": "Review",
   "@deskTfReview": {

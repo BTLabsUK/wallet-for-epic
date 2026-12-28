@@ -303,7 +303,7 @@ class ReceiveTorPage extends ConsumerWidget {
             child: ReceiveAddressBlock(address: onion, label: l.receiveTorAddressLabel, cardKey: receiveTorAddressKey),
           ),
           const SizedBox(height: 8),
-          Text(l.receiveTorCaption, textAlign: TextAlign.center, style: KitType.rowSub.copyWith(color: t.dim)),
+          Text(l.deskRecvTorOnion, textAlign: TextAlign.center, style: KitType.rowSub.copyWith(color: t.dim)),
           const SizedBox(height: 12),
         ] else
           const LinearProgressIndicator(),

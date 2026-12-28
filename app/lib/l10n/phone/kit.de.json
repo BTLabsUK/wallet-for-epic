@@ -2,7 +2,6 @@
   "phoneKitReady": "Bereit",
   "phoneKitReconnecting": "Verbindet neu",
   "phoneKitAvailable": "Verfügbar",
-  "phoneKitLeaves": "Es bleiben {amount} nach der Gebühr von {fee}",
   "phoneKitBack": "Zurück",
   "phoneKitDeleteDigit": "Letzte Ziffer löschen",
   "phoneKitPinDigits": "{count} von {total} Ziffern eingegeben",

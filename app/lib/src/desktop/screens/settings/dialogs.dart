@@ -10,6 +10,7 @@ import '../onboarding/onboarding_parts.dart' show accountErrors;
 import '../onboarding/unlock_screen.dart' show UnlockPick;
 import '../../data/desk_node.dart' show deskNodeProvider;
 import 'local_node_dialogs.dart' show ReuseChainDataDialog;
+import '../../data/open_payments_desk.dart';
 import '../../../ui/wallet_delete.dart' show DeleteStep, deleteStepText;
 import '../../../ui/work_status.dart';
 
@@ -318,6 +319,8 @@ class _RemoveWalletDialogState extends ConsumerState<RemoveWalletDialog> {
                 )
               else
                 Text(l.deskSetDlgRemoveFromListHint(w.folder), style: ts.body),
+              // Known for the open wallet only.
+              if (_isOpen) OpenPaymentsLine(read: readDeskOpenPayments, text: l.openPayments, style: ts.body),
               if (!_isOpen) ...[
                 SizedBox(height: Sp.x3),
                 Text(
@@ -428,14 +431,21 @@ class _DeleteWalletDialogState extends ConsumerState<DeleteWalletDialog> {
     final id = ref.read(deskProvider).account?.id;
     try {
       if (id == null) throw DeskError.l10n((l) => l.deskSetDlgWalletLocked);
-      // The linked device is told first, best effort: its records go with the database.
       final devices = ref.read(deskDeviceHandleProvider).service;
-      if (devices != null && (!devices.loaded || devices.book.devices.isNotEmpty)) {
-        setState(() => _step = DeleteStep.devices);
-      }
-      await devices?.unlinkAll();
-      if (mounted) setState(() => _step = DeleteStep.files);
-      await desk.removeWallet(id, WalletRemoval.delete, password: _password.text);
+      await desk.removeWallet(
+        id,
+        WalletRemoval.delete,
+        password: _password.text,
+        // The linked device is told first, best effort: its records go with the database. Only
+        // with the right password: after a typo the wallet stays, and so does the link.
+        beforeDelete: () async {
+          if (mounted && devices != null && (!devices.loaded || devices.book.devices.isNotEmpty)) {
+            setState(() => _step = DeleteStep.devices);
+          }
+          await devices?.unlinkAll();
+          if (mounted) setState(() => _step = DeleteStep.files);
+        },
+      );
     } on Object catch (e) {
       if (!mounted) return;
       // A failed delete after the password still locks the wallet: the pages behind the dialog
@@ -477,6 +487,7 @@ class _DeleteWalletDialogState extends ConsumerState<DeleteWalletDialog> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            OpenPaymentsLine(read: readDeskOpenPayments, text: l.openPayments, style: context.ts.body, padding: EdgeInsets.only(bottom: Sp.x4)),
             EField(
               label: l.deskSetDlgPassword,
               error: _error,

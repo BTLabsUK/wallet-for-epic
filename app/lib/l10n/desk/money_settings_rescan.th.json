@@ -1,0 +1,9 @@
+{
+  "deskSetRescanDeleteUnconfirmed": "ลบรายการที่ยังไม่ยืนยัน",
+  "deskSetRescanCancelled": "ยกเลิกการชำระเงินที่ยังไม่ยืนยันและปลดล็อกเหรียญแล้ว",
+  "deskSetRescanNotDeleted": "ไม่ได้ยกเลิกการชำระเงินที่ยังไม่ยืนยัน ต้องสแกนจนจบเพื่อยกเลิก",
+  "deskSetRescanBefore": "ยอดคงเหลือก่อน",
+  "deskSetRescanAfter": "ยอดคงเหลือหลัง",
+  "deskSetRescanDeleteHint": "ยกเลิกการชำระเงินที่ยังเปิดอยู่ด้วย บางรายการมีค่าธรรมเนียมเครือข่ายในการยกเลิก",
+  "deskSetRescanNoneFound": "ไม่พบการชำระเงินที่ยังไม่ยืนยัน"
+}

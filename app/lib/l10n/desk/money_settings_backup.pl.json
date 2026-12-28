@@ -1,0 +1,23 @@
+{
+  "deskSetBackupExportHint": "Historia płatności, kontakty, faktury i ustawienia, w pliku, który otworzy tylko portfel z tą frazą odzyskiwania.",
+  "deskSetBackupImportHint": "Przywraca z pliku danych portfela historię płatności, kontakty, faktury i ustawienia. Nic nie jest usuwane.",
+  "deskSetBackupCsvHint": "Zwykła tabela do arkuszy kalkulacyjnych. Bez szyfrowania, nie do importu.",
+  "deskSetBackupInFileSub": "Kto komu zapłacił, opłaty, notatki i etykiety; faktury; ustawienia",
+  "deskSetBackupNotInValue": "Fraza odzyskiwania, klucze, hasło",
+  "deskSetBackupOpensWithValue": "Ten portfel lub portfel przywrócony z jego frazy odzyskiwania",
+  "deskSetBackupExportDesc": "Plik z historią płatności, kontaktami, fakturami i ustawieniami tego portfela.",
+  "deskSetBackupBringsBackValue": "Szczegóły i notatki płatności, starsze płatności, których brakuje na liście, kontakty, faktury i ustawienia",
+  "deskSetBackupNeedsValue": "Plik z tego portfela (ta sama fraza odzyskiwania). Najpierw przywróć portfel z jego frazy.",
+  "deskSetBackupImportDesc": "Przywraca historię płatności, kontakty, faktury i ustawienia tego portfela; istniejące wpisy zostają.",
+  "deskSetBackupNotEncrypted": "Bez szyfrowania.",
+  "deskSetBackupNotEncryptedBody": "Każdy, kto ma plik, odczyta kwoty, daty, adresy i notatki.",
+  "deskSetBackupReminderNever": "{count, plural, one{{count} płatności nie ma w wyeksportowanych danych portfela.} few{{count} płatności nie ma w wyeksportowanych danych portfela.} many{{count} płatności nie ma w wyeksportowanych danych portfela.} other{{count} płatności nie ma w wyeksportowanych danych portfela.}}",
+  "deskSetBackupReminderChanged": "{count, plural, one{{count} płatność jest nowa lub zmieniona od ostatniego eksportu danych portfela.} few{{count} płatności są nowe lub zmienione od ostatniego eksportu danych portfela.} many{{count} płatności jest nowych lub zmienionych od ostatniego eksportu danych portfela.} other{{count} płatności jest nowych lub zmienionych od ostatniego eksportu danych portfela.}}",
+  "deskSetBackupReminderBody": "Plik danych portfela przechowuje szczegóły płatności; fraza odzyskiwania przywraca saldo.",
+  "deskSetBackupLastExportSince": "Ostatni eksport {when} · od tego czasu {count, plural, one{{count} płatność} few{{count} płatności} many{{count} płatności} other{{count} płatności}}.",
+  "deskSetBackupInFileCounts": "{payments, plural, one{{payments} płatność} few{{payments} płatności} many{{payments} płatności} other{{payments} płatności}}, {contacts, plural, one{{contacts} kontakt} few{{contacts} kontakty} many{{contacts} kontaktów} other{{contacts} kontaktu}}",
+  "deskSetBackupInFile": "W pliku",
+  "deskSetBackupNotIn": "Poza plikiem",
+  "deskSetBackupOpensWith": "Otwiera go",
+  "deskSetBackupFileNote": "Plik obejmuje wszystko do tej chwili."
+}

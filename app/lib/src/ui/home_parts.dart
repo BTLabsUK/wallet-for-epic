@@ -29,14 +29,15 @@ bool outputsShown(BuildContext context, WidgetRef ref) =>
 /// What of [WalletSummary.awaitingFinalization] is the wallet's own: the change of a send,
 /// and the receiving side of a split or consolidation, while not in a block. LEPIC counts the
 /// change there and the coins it comes from in [WalletSummary.locked], and leaves it out of
-/// Total until the block: it is not money waiting for a sender.
+/// Total until the block: it is not money waiting for a sender. The change of a payment whose
+/// coins are being recovered LEPIC counts nowhere.
 BigInt ownChangeOffChain(Iterable<TxEntry> txs) => txs
     .where(
       (t) =>
           t.blockHeight == null &&
           !t.confirmed &&
-          (t.kind == TxKind.sent ||
-              (t.kind == TxKind.received && t.transport == 'self')),
+          !t.recovering &&
+          (t.kind == TxKind.sent || (t.kind == TxKind.received && t.toSelf)),
     )
     .fold(BigInt.zero, (sum, t) => sum + t.amountCredited);
 

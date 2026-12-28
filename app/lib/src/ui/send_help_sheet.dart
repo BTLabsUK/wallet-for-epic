@@ -12,7 +12,7 @@ import 'kit/kit_tokens.dart';
 import 'theme/tokens.dart';
 
 /// The sheet behind Send's "?" (Gap-2-Help): "How sending works", the three steps of a payment
-/// with gold dots, two rows (what if it never finishes, more in Help) and Done.
+/// with gold dots, two rows (if it takes longer, more in Help) and Done.
 Future<void> showSendHelpSheet(
   BuildContext context, {
   required VoidCallback onNeverFinishes,

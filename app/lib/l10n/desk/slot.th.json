@@ -4,17 +4,10 @@
   "deskSlotScanWaits": "การสแกนรอเครือข่าย",
   "deskSlotScanStopped": "การสแกนหยุดแล้ว",
   "deskSlotTryAgain": "ลองอีกครั้ง",
-  "deskSlotSending": "กำลังส่งการชำระเงิน",
-  "deskSlotPaymentOut": "การชำระเงินอยู่ระหว่างทาง",
-  "deskSlotPaymentIn": "การชำระเงินกำลังเข้ามา",
-  "deskSlotPaymentsOut": "การชำระเงินที่อยู่ระหว่างทาง",
-  "deskSlotPaymentsMoving": "กำลังยืนยันการชำระเงิน",
-  "deskSlotOf": "{done} จาก {needed}",
   "deskSlotWaitingBlock": "รอบล็อก",
   "deskSlotNodeStarting": "โหนดในเครื่องกำลังเริ่ม",
   "deskSlotNodeSyncing": "โหนดในเครื่องกำลังซิงค์",
   "deskSlotOpenRecheck": "เปิด ตรวจยอดใหม่",
   "deskSlotOpenSend": "เปิด ส่ง",
-  "deskSlotOpenActivity": "เปิดในประวัติ",
-  "deskSlotNotPosted": "การชำระเงินไม่อยู่ในเครือข่าย"
+  "deskSlotOpenActivity": "เปิดในประวัติ"
 }

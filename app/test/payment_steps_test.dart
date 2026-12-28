@@ -117,7 +117,7 @@ void main() {
 
     test('taken by the network but in no block yet is Posted, never Confirming 0 of 3', () {
       final posted = sent(TxStatus.awaitingConfirmation, height: BigInt.from(1001), finalized: 1700000000);
-      expect(paymentStepWord(l, posted, tip, target: 3), _l.payPosted);
+      expect(paymentStepWord(l, posted, tip, target: 3), _l.deskTxStatusWaitingBlock);
       final steps = paymentSteps(l, posted, tip, target: 3, who: 'Alice')!;
       expect(steps.map((s) => s.label), ['Payment started', 'Alice signed', 'Posted to the network', 'Confirming', 'Completed']);
       expect(steps.map((s) => s.state), [
@@ -140,11 +140,11 @@ void main() {
       final confirming = sent(TxStatus.awaitingConfirmation, height: BigInt.from(999), finalized: 1700000000);
       expect(
         paymentStepWord(l, confirming, tip, target: 3),
-        'Confirming 2 of 3',
+        l.payConfirmingOf(2, 3),
       );
       final steps = paymentSteps(l, confirming, tip, target: 3, who: 'Alice')!;
       expect(steps[1].label, 'Alice signed');
-      expect(steps[3].label, 'Confirming 2 of 3');
+      expect(steps[3].label, l.payConfirmingOf(2, 3));
       expect(steps[3].state, TimelineState.current);
       expect(steps[2].detail, isNotNull, reason: 'posted time is known from finalizedAtUnix');
       final done = sent(TxStatus.confirmed, height: BigInt.from(900));

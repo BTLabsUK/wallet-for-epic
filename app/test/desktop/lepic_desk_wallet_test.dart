@@ -43,6 +43,13 @@ class _StrictSession extends core.FakeWalletSession {
 
   @override
   Future<bool> checkPassword({required String password}) async => password == _password;
+
+  /// What a finalize ends with, when set.
+  core.WalletError? finalizeError;
+
+  @override
+  Future<core.TxEntry> finalizeAndPost({required String slateJson}) async =>
+      finalizeError == null ? super.finalizeAndPost(slateJson: slateJson) : throw finalizeError!;
 }
 
 /// A session whose refresh waits at [gate] before its last step, and that fails any call once
@@ -70,14 +77,38 @@ class _HeldRefresh extends _StrictSession {
   }
 }
 
+/// A node whose answer waits at [gate].
+class _HeldNode extends core.FakeWalletService {
+  _HeldNode(core.FakeWalletSession session) : super(password: _password, session: session);
+
+  Completer<void>? gate;
+
+  @override
+  Future<core.NodeTip> nodeAnswer(core.WalletConfig config) async {
+    await gate?.future;
+    return super.nodeAnswer(config);
+  }
+}
+
+/// Holds every list read at [gate].
+class _HeldList extends _StrictSession {
+  Completer<void>? gate;
+
+  @override
+  Future<List<core.TxEntry>> transactions({required bool refresh}) async {
+    await gate?.future;
+    return super.transactions(refresh: refresh);
+  }
+}
+
 /// Holds every split at [gate] until it is completed: a payment under way.
 class _SlowSplit extends _StrictSession {
   Completer<void>? gate;
 
   @override
-  Future<core.SelfSentTx> splitOutputs({required int outputs, required BigInt minimumConfirmations}) async {
+  Future<core.SelfSentTx> splitOutputs({required int outputs, required BigInt minimumConfirmations, core.Approval? approval}) async {
     await gate?.future;
-    return super.splitOutputs(outputs: outputs, minimumConfirmations: minimumConfirmations);
+    return super.splitOutputs(outputs: outputs, minimumConfirmations: minimumConfirmations, approval: approval);
   }
 }
 
@@ -181,12 +212,13 @@ void main() {
     return dir.path;
   }
 
-  LepicDeskWallet make(core.FakeWalletService s) => LepicDeskWallet(
+  LepicDeskWallet make(core.FakeWalletService s, {Duration nodePoll = const Duration(hours: 1)}) => LepicDeskWallet(
     service: s,
     walletDir: walletDir,
     secrets: secrets,
     filesDir: () async => files,
-    nodePoll: const Duration(hours: 1),
+    nodePoll: nodePoll,
+    epicboxSettle: Duration.zero,
   );
 
   setUp(() async {
@@ -276,6 +308,55 @@ void main() {
       await wallet.unlock(_password);
       await wallet.sync();
       expect(service.session.scanCalls, 1);
+    });
+
+    // As the phone does: this wallet on another device may have received it.
+    test('a receive the sender ended elsewhere: the wallet scans by itself', () async {
+      await created();
+      final before = service.session.scanCalls;
+      service.session.invoiceEventsController.add(const core.InvoiceEvent(kind: core.InvoiceEventKind.receiveSuperseded, slateId: 'x'));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(service.session.scanCalls, before + 1);
+    });
+
+    test('a recheck by itself that a lock ends runs again after the unlock', () async {
+      final session = _GatedScan();
+      final gw = make(_TwoPhrases(session: session));
+      addTearDown(gw.dispose);
+      await gw.createWallet(name: 'Main', password: _password);
+      expect(await gw.unlock(_password), isTrue);
+      await gw.sync();
+      session.invoiceEventsController.add(const core.InvoiceEvent(kind: core.InvoiceEventKind.receiveSuperseded, slateId: 'x'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final s = await gw.status();
+      expect((s.scanning, s.scanByItself), (true, true));
+      final locking = gw.lock();
+      session.gate.complete();
+      await locking;
+      final before = session.scanCalls;
+      expect(await gw.unlock(_password), isTrue);
+      await gw.sync();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(session.scanCalls, before + 1);
+      expect((await gw.status()).scanByItself, isFalse);
+      await gw.sync();
+      expect(session.scanCalls, before + 1, reason: 'it ran to its end');
+    });
+
+    test('a Recheck balance asked for while a recheck by itself runs is then one asked for: the lock waits', () async {
+      final session = _GatedScan();
+      final gw = make(_TwoPhrases(session: session));
+      addTearDown(gw.dispose);
+      await gw.createWallet(name: 'Main', password: _password);
+      await gw.unlock(_password);
+      await gw.sync();
+      session.invoiceEventsController.add(const core.InvoiceEvent(kind: core.InvoiceEventKind.receiveSuperseded, slateId: 'x'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect((await gw.status()).scanByItself, isTrue);
+      await expectLater(gw.rescan().drain<void>(), throwsA(isA<DeskError>()));
+      expect((await gw.status()).scanByItself, isFalse);
+      session.gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
     });
 
     test('the phrase check asks the wallet core, lower-cased and trimmed', () {
@@ -714,28 +795,6 @@ void main() {
       expect((await wallet.balance()).spendable, 900, reason: 'no zero balance');
       expect((await wallet.status()).nodeHealth, ServiceHealth.down, reason: 'the node row reads Not answering');
     });
-
-    test('a refresh that could not check some payments says so until one checks them all', () async {
-      final s = service.session;
-      core.WalletSummary summary(int skipped) => core.WalletSummary(
-        lastConfirmedHeight: BigInt.from(2500001),
-        minimumConfirmations: BigInt.from(3),
-        total: BigInt.from(900),
-        spendable: BigInt.from(900),
-        awaitingConfirmation: BigInt.zero,
-        awaitingFinalization: BigInt.zero,
-        immature: BigInt.zero,
-        locked: BigInt.zero,
-        validatedWithNode: true,
-        skippedPayments: skipped,
-      );
-      s.summaryValue = summary(2);
-      await wallet.syncNow();
-      expect((await wallet.status()).partialRefresh, isTrue);
-      s.summaryValue = summary(0);
-      await wallet.syncNow();
-      expect((await wallet.status()).partialRefresh, isFalse);
-    });
   });
 
   group('sending and files', () {
@@ -808,6 +867,36 @@ void main() {
       expect(File('${ro.path}${Platform.pathSeparator}in.tx.response').existsSync(), isFalse);
     }, skip: Platform.isWindows || Platform.environment['USER'] == 'root' ? 'needs POSIX permissions' : false);
 
+    test('a response that can be saved nowhere: the payment is signed and listed', () async {
+      final ro = await Directory('${files.path}${Platform.pathSeparator}full').create();
+      final incoming = File('${ro.path}${Platform.pathSeparator}in.tx')..writeAsStringSync('{"id":"in"}');
+      await Process.run('chmod', ['555', ro.path]);
+      addTearDown(() => Process.run('chmod', ['755', ro.path]));
+      final w = LepicDeskWallet(service: service, walletDir: walletDir, secrets: secrets, filesDir: () async => ro, nodePoll: const Duration(hours: 1));
+      addTearDown(w.dispose);
+      expect(await w.unlock(_password), isTrue);
+      final reads = service.session.transactionsCalls;
+      await expectLater(w.receiveFile(incoming.path), throwsA(isA<DeskError>().having((e) => e.message, 'message', contains('is signed'))));
+      expect(service.session.receivedSlates, hasLength(1));
+      expect(service.session.transactionsCalls, greaterThan(reads), reason: 'Activity shows the payment');
+    }, skip: Platform.isWindows || Platform.environment['USER'] == 'root' ? 'needs POSIX permissions' : false);
+
+    test('a finalize that failed after the payment may be stored says so; a refused file does not', () async {
+      Future<String> says(core.WalletErrorKind kind) async {
+        (service.session as _StrictSession).finalizeError = core.WalletError(kind: kind, message: 'x');
+        try {
+          await wallet.finalizeText('{"id":"in"}');
+        } on DeskError catch (e) {
+          return e.message;
+        }
+        return 'finalized';
+      }
+
+      expect(await says(core.WalletErrorKind.walletBusy), '${_l.deskErrWalletBusy} ${_l.deskSendNotConfirmed}');
+      expect(await says(core.WalletErrorKind.invalidSlate), _l.deskErrNotTxFile);
+      expect(await says(core.WalletErrorKind.nodeUnreachable), _l.deskErrNodeNotAnswering);
+    });
+
     test('file send, receive and finalize go through files on disk', () async {
       final sent = await wallet.send(const SendRequest(method: TxMethod.file, amount: 5000));
       final ready = sent as SendFileReady;
@@ -857,7 +946,7 @@ void main() {
 
     group('Post again', () {
       /// A finished send the node refused at its last post, with that answer recorded.
-      core.TxEntry refused(core.NodePostAnswer answer, {String? reason}) => core.fakeTx(
+      core.TxEntry refused(core.NodePostAnswer answer, {String? reason, bool accepted = false}) => core.fakeTx(
         id: 5,
         slateId: 's5',
         kind: core.TxKind.sent,
@@ -865,7 +954,14 @@ void main() {
         amountDebited: BigInt.from(110),
         fee: BigInt.from(10),
         repostable: true,
-        nodePost: (attempts: 2, last: core.NodePostResult.refused, answer: answer, reason: reason, lastAtUnix: 1790000600, nextHeight: 2500020, accepted: false),
+        nodePost: (
+          attempts: 2,
+          last: answer == core.NodePostAnswer.dropped ? core.NodePostResult.dropped : core.NodePostResult.refused,
+          answer: answer,
+          reason: reason,
+          lastAtUnix: 1790000600,
+          accepted: accepted,
+        ),
       );
 
       Future<String> failure(Future<void> post) async {
@@ -898,6 +994,24 @@ void main() {
           ..repostFailures = 1;
         await wallet.sync();
         expect(await failure(wallet.repostTx(5)), _l.deskErrNodeAnswered(_l.txNodeRefused));
+      });
+
+      test('a node without the payment is said to be without it', () async {
+        service.session
+          ..transactionsValue = [refused(core.NodePostAnswer.dropped, accepted: true)]
+          ..repostFailures = 1;
+        await wallet.sync();
+        expect(await failure(wallet.repostTx(5)), _l.deskErrNodeAnswered(_l.txNodeMissing));
+      });
+
+      test('an error from before the node was asked is not read as its answer', () async {
+        for (final kind in [core.WalletErrorKind.walletBusy, core.WalletErrorKind.nodeUnreachable]) {
+          service.session
+            ..transactionsValue = [refused(core.NodePostAnswer.refused)]
+            ..repostError = core.WalletError(kind: kind, message: 'x');
+          await wallet.sync();
+          expect(await failure(wallet.repostTx(5)), deskErrorText(core.WalletError(kind: kind, message: 'x'), _l), reason: kind.name);
+        }
       });
 
       test('an accepted post goes through', () async {
@@ -1434,6 +1548,37 @@ void main() {
       expect((await w.wallets()).map((e) => e.name), ['Main']);
       expect(Directory('${support.path}/wallets').listSync().map((e) => e.path.split('/').last), ['mainnet']);
     });
+  });
+
+  test('a cancelled notice that comes while the list loads is acted on with that list, not at the next node check', () async {
+    final session = _HeldList();
+    final node = _HeldNode(session);
+    service = node;
+    await wallet.dispose();
+    // The node is asked all the time, so a check falls into the read held below.
+    wallet = make(service, nodePoll: const Duration(milliseconds: 5));
+    session.transactionsValue.add(
+      core.fakeTx(
+        slateId: 'cancelled-1',
+        id: 9,
+        kind: core.TxKind.received,
+        status: core.TxStatus.awaitingConfirmation,
+        createdAtUnix: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        amountCredited: BigInt.from(100000000),
+        cancellable: true,
+      ),
+    );
+    await created();
+    session.gate = Completer<void>();
+    session.reportCancelled(slateId: 'cancelled-1');
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(session.cancelledTxIds, isEmpty);
+    // No node check after the read: only the notice itself can act on it.
+    node.gate = Completer<void>();
+    session.gate!.complete();
+    session.gate = null;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(session.cancelledTxIds, [9]);
   });
 
   group('a lock during a sync', () {

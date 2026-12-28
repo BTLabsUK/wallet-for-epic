@@ -4,6 +4,7 @@
 // and the issuer finishing the answer. The file is untrusted: nothing is paid without the PIN,
 // and its message is plain text.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:epic_wallet/src/l10n.dart';
@@ -15,7 +16,8 @@ import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/invoice_request_screen.dart';
-import 'package:epic_wallet/src/ui/request_qr_screen.dart' show RequestQrScreen;
+import 'package:epic_wallet/src/ui/invoices_screen.dart' show InvoicesScreen;
+import 'package:epic_wallet/src/ui/request_qr_screen.dart' show RequestQrScreen, finishRequestAnswer;
 import 'package:epic_wallet/src/ui/receive_code.dart' show requestQrCardKey;
 import 'package:epic_wallet/src/ui/invoice_review_screen.dart';
 import 'package:epic_wallet/src/ui/kit/kit_keypad.dart';
@@ -62,6 +64,25 @@ class _NoPrice implements PriceSource {
   Future<double?> price(String currency) async => null;
 }
 
+/// A core that makes a request only once [hold] ends.
+class _SlowIssue extends FakeWalletSession {
+  _SlowIssue() : super(summary: _Harness._summary);
+
+  Completer<void>? hold;
+
+  @override
+  Future<IssuedInvoice> issueRequestFile({required BigInt amount, String? message, RequestShared? shared}) async {
+    await hold?.future;
+    return super.issueRequestFile(amount: amount, message: message, shared: shared);
+  }
+
+  @override
+  Future<IssuedInvoice> issueToContact({required BigInt amount, required String address, String? message}) async {
+    await hold?.future;
+    return super.issueToContact(amount: amount, address: address, message: message);
+  }
+}
+
 /// A request (I1) someone else made, as its file reads.
 const String _requestJson = '{"id":"req-file-1","sta":"I1"}';
 
@@ -77,7 +98,10 @@ class _Harness {
   }
 
   DateTime now = DateTime(2026, 10, 25, 12);
-  final session = FakeWalletSession(summary: _summary);
+  final session = _SlowIssue();
+
+  /// Whether this phone has a camera, for the ways by code.
+  bool camera = false;
   final store = MemorySecretStore();
   final files = FakeSlateFiles();
   late final service = FakeWalletService(session: session);
@@ -123,7 +147,7 @@ class _Harness {
           biometricStoreProvider.overrideWithValue(MemoryBiometricStore()),
           updatePlatformProvider.overrideWithValue(null),
           priceSourceProvider.overrideWithValue(_NoPrice()),
-          qrScannerProvider.overrideWithValue(FakeQrScanner(supported: false)),
+          qrScannerProvider.overrideWithValue(FakeQrScanner(supported: camera)),
           historyFilesProvider.overrideWithValue(FakeHistoryFiles()),
           slateFilesProvider.overrideWithValue(files),
           clockProvider.overrideWithValue(() => now),
@@ -239,6 +263,63 @@ void main() {
       expect(invoices.single.shared, RequestShared.file);
     });
 
+    for (final (way, row) in [('file', null), ('code', _l.phoneRecvAnyoneCode), ('contact', 'Anna')]) {
+      testWidgets('the page left while the request is made ($way): the page opened since stays', (tester) async {
+        final h = _Harness()..camera = way == 'code';
+        if (row == 'Anna') h.session.pairing.seedPaired(name: 'Anna', paymentsAddress: 'es${'P' * 50}@epicbox.epiccash.com');
+        await h.pump(
+          tester,
+          Builder(
+            builder: (context) => Scaffold(
+              body: Column(
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const InvoiceRequestScreen())),
+                    child: const Text('ask'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('another page')))),
+                    child: const Text('other'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        Future<void> frames() async {
+          for (var i = 0; i < 10; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        }
+
+        await tester.tap(find.text('ask'));
+        await tester.pumpAndSettle();
+        await _type(tester, '42.5');
+        if (row != null) {
+          await tester.tap(find.byKey(requestPayerKey));
+          await tester.pumpAndSettle();
+          await tester.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text(row)));
+          await tester.pumpAndSettle();
+        }
+        final hold = h.session.hold = Completer<void>();
+        await tester.tap(find.text(_l.phoneRecvAskFor(epicExact(_l, epic(42.5)))));
+        await frames();
+        await tester.binding.handlePopRoute();
+        await frames();
+        await tester.tap(find.text('other'));
+        await frames();
+        hold.complete();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(h.session.transactionsValue, hasLength(1), reason: 'the request is made');
+        expect(find.text('another page'), findsOneWidget);
+        for (final page in [RequestFileSavedScreen, RequestQrScreen, InvoicesScreen]) {
+          expect(find.byType(page), findsNothing);
+        }
+        expect(_notice(tester), row == 'Anna' ? _l.reqSent('Anna') : isNull, reason: 'no error for a request that was made');
+      });
+    }
+
     testWidgets('its details say Anyone with the file and wait for the answer file', (tester) async {
       final h = _Harness();
       await h.session.pairing.requestFile(amount: epic(3));
@@ -302,6 +383,33 @@ void main() {
       expect(tx.status, TxStatus.awaitingRecipient);
     });
 
+    testWidgets('Approve tapped twice in one frame asks the PIN once', (tester) async {
+      final h = _Harness()..knowRequest();
+      await h.open(tester, _requestJson);
+      tester.widget<BusyButton>(find.byKey(requestFileApproveKey)).onPressed!
+        ..call()
+        ..call();
+      await tester.pumpAndSettle();
+      expect(find.text(_l.paymentApproveTitle), findsOneWidget);
+      await enterPin(tester, _pin);
+      await tester.pumpAndSettle();
+      expect(find.text(_l.paymentApproveTitle), findsNothing);
+      expect(find.text(_l.reqAnswerTitle), findsOneWidget);
+    });
+
+    testWidgets('a fee that rose signs nothing: the new one shows, and the next Approve pays it', (tester) async {
+      final h = _Harness()..knowRequest();
+      await h.open(tester, _requestJson);
+      final shown = h.session.fee;
+      final risen = h.session.builtFee = shown + BigInt.from(300000);
+      await h.approve(tester);
+      expect(h.session.paidRequestFiles, isEmpty);
+      expect(find.textContaining('Not sent: the network fee', skipOffstage: false), findsOneWidget);
+      await h.approve(tester);
+      expect(h.session.paidRequestFiles, hasLength(1));
+      expect(h.session.maxFees, [shown, risen]);
+    });
+
     testWidgets('a cancelled PIN pays nothing; Not now closes and stores nothing', (tester) async {
       final h = _Harness()..knowRequest();
       await h.open(tester, _requestJson);
@@ -335,7 +443,7 @@ void main() {
       final h = _Harness()..knowRequest();
       await h.session.payRequestFile(slateJson: _requestJson, amount: epic(12.5));
       await h.open(tester, _requestJson);
-      expect(find.text(_l.reqFileAlreadyPaid), findsOneWidget);
+      expect(find.text(_l.deskInvPayerAlreadyAnswered), findsOneWidget);
       expect(find.byKey(requestFileApproveKey), findsNothing);
     });
 
@@ -396,10 +504,50 @@ void main() {
       final answer = await answered(h);
       await h.open(tester, answer);
       expect(find.text(_l.slateIncomingRequestAnswer(epicExact(_l, epic(7)))), findsOneWidget);
+      expect(find.text(_l.phoneFileTitleReceive), findsOneWidget);
+      expect(find.text(_l.sendPayByFile), findsNothing, reason: 'the answer pays this wallet');
       await tester.tap(find.text(_l.slateFinishPayment));
       await tester.pumpAndSettle();
       expect(find.text(_l.slatePostedHeadline(epicExact(_l, epic(7)))), findsOneWidget);
       expect((await h.session.issuedInvoices()).single.state, IssuedInvoiceState.paid);
+    });
+
+    // Audit report 16: the page kept "posted to the network" after the node dropped the payment.
+    testWidgets('the posted page follows the payment the node drops', (tester) async {
+      final h = _Harness();
+      await h.open(tester, await answered(h));
+      await tester.tap(find.text(_l.slateFinishPayment));
+      await tester.pumpAndSettle();
+      final slateId = (await h.session.issuedInvoices()).single.slateId;
+      h.session.transactionsValue = [
+        fakeTx(id: 9, slateId: slateId, kind: TxKind.received, flow: TxFlow.invoice, status: TxStatus.awaitingConfirmation, repostable: true, amountCredited: epic(7)),
+      ];
+      await h.container(tester).read(homeProvider.notifier).relist();
+      await tester.pumpAndSettle();
+      expect(find.text(_l.slatePostedHeadline(epicExact(_l, epic(7)))), findsNothing);
+      expect(find.byType(NotPostedNotice), findsOneWidget);
+    });
+
+    testWidgets('an answer to a request whose payment is not posted, then cancelled: never already paid', (tester) async {
+      final h = _Harness();
+      final answer = await answered(h);
+      await h.session.payIssued((await h.session.issuedInvoices()).single.slateId, posted: false);
+      await h.open(tester, answer);
+      expect(find.text(_l.reqFileAlreadyPaid), findsNothing);
+      expect(find.text(_l.issuerNoticeNotPosted), findsOneWidget);
+      expect(find.text(_l.slateFinishPayment), findsNothing);
+      // The same answer scanned at the counter.
+      final slateId = (await h.session.issuedInvoices()).single.slateId;
+      Future<String> scanned() async => (await finishRequestAnswer(h.container(tester), slateId: slateId, json: answer)).error!(_l);
+      expect(await scanned(), _l.issuerNoticeNotPosted);
+      final row = h.session.transactionsValue.single;
+      h.session.transactionsValue[0] = fakeTx(id: row.id, slateId: slateId, kind: TxKind.receivedCancelled, status: TxStatus.cancelled, flow: TxFlow.invoice, amountCredited: row.amountCredited);
+      expect(await scanned(), _l.reqFileEnded);
+      expect((await h.session.issuedInvoices()).single.standing, PaidStanding.cancelled);
+      await tester.pumpWidget(const SizedBox());
+      await h.open(tester, answer);
+      expect(find.text(_l.reqFileAlreadyPaid), findsNothing);
+      expect(find.text(_l.reqFileEnded), findsOneWidget);
     });
 
     testWidgets('an answer to a withdrawn request is refused: the request has ended', (tester) async {

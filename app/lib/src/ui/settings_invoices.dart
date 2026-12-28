@@ -45,24 +45,28 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
 
   void _pair() => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const PairScreen()));
 
-  Future<void> _set(PairingRecord r, String name, bool on) async {
+  /// Runs [call] on the pairing [id], its row busy meanwhile. The page may be gone when it ends.
+  Future<void> _change(String id, Future<void> Function(AppLocalizations l, NoticeNotifier notices) call) async {
     final l = context.l10n;
     final notices = ref.read(noticeProvider.notifier);
-    setState(() => _busy.add(r.id));
+    setState(() => _busy.add(id));
     try {
-      final declined = await pairingCall(ref, (api) => api.setAllowInvoices(r.id, on));
-      if (!on) {
-        notices.show(
-          declined > 0 ? '${l.invSetSwitchedOff(name)} ${l.invSetDeclinedCount(declined)}' : l.invSetSwitchedOff(name),
-          level: NoticeLevel.info,
-        );
-      }
+      await call(l, notices);
     } catch (error) {
       notices.show(describeError(l, error), level: NoticeLevel.error);
     } finally {
-      if (mounted) setState(() => _busy.remove(r.id));
+      if (mounted) setState(() => _busy.remove(id));
     }
   }
+
+  Future<void> _set(PairingRecord r, String name, bool on) => _change(r.id, (l, notices) async {
+    final declined = await pairingCall(ref, (api) => api.setAllowInvoices(r.id, on));
+    if (on) return;
+    notices.show(
+      declined > 0 ? '${l.invSetSwitchedOff(name)} ${l.invSetDeclinedCount(declined)}' : l.invSetSwitchedOff(name),
+      level: NoticeLevel.info,
+    );
+  });
 
   /// Puts the pairing [r] in the contacts, the way the user picks (security review: never
   /// matched for them): a new contact from the form, or one of theirs.
@@ -82,17 +86,8 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
   /// The core tells the contact first, waiting up to 10 s for the relay: the row says it is
   /// working until the pairing is gone.
   Future<void> _remove(PairingRecord r, String name) async {
-    if (!await confirmRemovePairing(context, name) || !mounted) return;
-    final l = context.l10n;
-    final notices = ref.read(noticeProvider.notifier);
-    setState(() => _busy.add(r.id));
-    try {
-      await pairingCall(ref, (api) => api.removePairing(r.id));
-    } catch (error) {
-      notices.show(describeError(l, error), level: NoticeLevel.error);
-    } finally {
-      if (mounted) setState(() => _busy.remove(r.id));
-    }
+    if (!await confirmRemovePairing(context, name, pairing: r.id) || !mounted) return;
+    await _change(r.id, (_, _) => pairingCall(ref, (api) => api.removePairing(r.id)));
   }
 
   @override
@@ -195,11 +190,8 @@ class _InvoiceSettingsScreenState extends ConsumerState<InvoiceSettingsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(name, style: theme.textTheme.bodyLarge?.copyWith(color: verified ? t.text : t.dim), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  if (changed) ...[
-                    Padding(padding: const EdgeInsets.only(top: 2, bottom: 2), child: TrustBadge(r, short: true)),
-                    Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: t.dim)),
-                  ] else
-                    Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: t.dim)),
+                  if (changed) Padding(padding: const EdgeInsets.only(top: 2, bottom: 2), child: TrustBadge(r, short: true)),
+                  Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: t.dim)),
                   if (orphan) Text(l.pairNotInContacts, style: theme.textTheme.bodySmall?.copyWith(color: t.dim)),
                 ],
               ),

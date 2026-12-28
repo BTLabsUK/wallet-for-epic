@@ -1,0 +1,62 @@
+{
+  "errorWalletAlreadyExists": "A wallet already exists for this network.",
+  "errorWalletNotFound": "No wallet found for this network.",
+  "errorNodeUnreachable": "Cannot reach the node. Check the node URL and the internet connection.",
+  "@errorNodeUnreachable": {
+    "description": "The node is the Epic Cash server the wallet reads the chain from."
+  },
+  "errorInvalidInput": "Invalid input.",
+  "@errorInvalidInput": {
+    "description": "Summary in front of a technical detail the wallet core wrote in English."
+  },
+  "errorTorNotRunning": "Tor is not connected.",
+  "@errorTorNotRunning": {
+    "description": "A payment over Tor could not start because tor is not running or did not connect. Shown alone, without the core's detail."
+  },
+  "errorChainBusy": "The wallet is still busy on the other network. Try again in a moment, or reopen the app.",
+  "errorWalletBusy": "The wallet is still finishing a task. Try again in a moment.",
+  "errorIo": "Could not read or write wallet files.",
+  "@errorIo": {
+    "description": "Summary in front of a technical detail in English."
+  },
+  "errorOther": "Wallet error.",
+  "@errorOther": {
+    "description": "Summary in front of a technical detail in English."
+  },
+  "errorScanFailed": "The scan failed.",
+  "@errorScanFailed": {
+    "description": "A scan of the blockchain for the wallet's funds failed. Summary in front of a technical detail in English."
+  },
+  "errorUnexpected": "Unexpected error. Try again.",
+  "errorHistoryNotOurs": "This is not a wallet data file from this app.",
+  "@errorHistoryNotOurs": {
+    "description": "Importing a payment-history backup file (.wfeh) failed."
+  },
+  "errorHistoryNewer": "This wallet data file was made by a newer version of the app.",
+  "errorHistoryDamaged": "This wallet data file is damaged.",
+  "errorHistoryOtherWallet": "This file belongs to a different wallet.",
+  "errorHistoryOtherNetwork": "This wallet data file is from another network.",
+  "@errorHistoryOtherNetwork": {
+    "description": "The history file was made on another network than the wallet."
+  },
+  "errorDatabaseDamaged": "The wallet database is damaged.",
+  "@errorDatabaseDamaged": {
+    "description": "Error line for a wallet whose database is damaged and set aside; on the phone unlock screen after the start over was declined."
+  },
+  "errorSlateTooLarge": "Too many outputs. Consolidate them on the Outputs screen, then send again.",
+  "@errorSlateTooLarge": {
+    "description": "Error for the core's SlateTooLarge: the transaction would carry more outputs than fit in one transaction. Points to the Consolidate button on the Outputs screen (same words as outputsConsolidateButton and outputsTitle)."
+  },
+  "errorKeystoreRefused": "The device did not release the wallet key. Unlock the device with its own PIN or fingerprint, then try again.",
+  "@errorKeystoreRefused": {
+    "description": "Unlock error when the Android Keystore refused to release the key that seals the PIN key (for example the phone counts as locked). The wallet is intact; Forgot PIN is hidden while this shows."
+  },
+  "errorBiometricsChanged": "Fingerprints or face changed on this device. Biometric unlock is off; you can turn it on again in Settings.",
+  "@errorBiometricsChanged": {
+    "description": "Unlock and PIN-entry notice, shown once: a new fingerprint or face enrollment invalidated the biometric copy of the PIN, so biometric unlock was turned off. The PIN or passphrase still works; Settings turns biometric unlock on again."
+  },
+  "errorStoreWrongKey": "This wallet’s records could not be opened with this phrase. Nothing was changed.",
+  "@errorStoreWrongKey": {
+    "description": "Unlock or recovery error: the wallet's encrypted records do not open with the key from this wallet's phrase. No file was changed."
+  }
+}

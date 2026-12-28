@@ -23,7 +23,7 @@ from .run import Run, now_iso, read_json, write_json
 
 
 def run(engine, step, log):
-    name = step.scratch if (step.kind == "publish" and engine.info.get("target") == "scratch") else step.base
+    name = step.scratch if ((step.kind == "publish" or (step.publish and step.scratch)) and engine.info.get("target") == "scratch") else step.base
     fn = {
         "scope": scope, "preflight": preflight, "source": source, "artefacts": artefacts,
         "trust-manifest": trust_manifest, "publish-gate": publish_gate,
@@ -684,6 +684,24 @@ def screens_diff_block(engine):
     return None
 
 
+def ios_gate_line(run, info):
+    """The gate line for the iOS upload (step store-ios, after the gate): the build number that goes to
+    App Store Connect, read from app/pubspec.yaml at the release commit. None when no upload is planned."""
+    if not any(x.base == "store-ios" for x in run.steps) or run.status(next(x.id for x in run.steps if x.base == "store-ios")).get("status") == "skipped":
+        return None
+    out = ""
+    for src in (info.get("src"), os.path.join(run.path, "src")):
+        if src and os.path.isdir(src):
+            r = subprocess.run(["git", "-C", src, "show", f"{info['commit']}:app/pubspec.yaml"],
+                               capture_output=True, text=True)
+            if r.returncode == 0:
+                out = r.stdout
+                break
+    m = re.search(r"^version:\s*\S+\+(\d+)\s*$", out, re.M)
+    n = m.group(1) if m else "unreadable: check app/pubspec.yaml"
+    return f"iOS: after approval, build {n} (commit {info['commit'][:12]}) is uploaded to App Store Connect, once; before the gate it was only archived, not uploaded."
+
+
 def gate_summary(engine):
     info, run = engine.info, engine.run
     s = info["scope"]
@@ -724,6 +742,9 @@ def gate_summary(engine):
     if m:
         lines.append(f"Artefacts: rc-manifest {m['hash'][:16]}… ({len(m['files'])} built files); "
                      "publish refuses any other bytes")
+    ios = ios_gate_line(run, info)
+    if ios:
+        lines.append(ios)
     lines.extend(slow.slow_line(h) for h in slow.slow_steps(slow.metrics_path(run))[:6])
     prev = info.get("previous", {})
     if prev:
@@ -734,7 +755,7 @@ def gate_summary(engine):
     approve = len(lines)
     lines.extend(screens_diff_lines(run))
     lines.append("Approve = tag, then publish in this order: downloads → page → source → manifests last.")
-    after = [x.id for x in run.steps if x.base in ("screens-publish", "announce", "store-play", "store-play-promote")]
+    after = [x.id for x in run.steps if x.base in ("screens-publish", "announce", "store-play", "store-play-promote", "store-ios")]
     if after:
         lines.append("Then, after the read-back: " + ", ".join(after) + " (the gallery and announce never hold the release).")
     text = "\n".join(lines)

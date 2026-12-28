@@ -1,0 +1,14 @@
+{
+  "deskOvCantReachNodeText": "Баланс может быть устаревшим. Проверьте узел или выберите другой в настройках узла.",
+  "deskOvSpendableNow": "{amount} доступно сейчас",
+  "deskOvPendingFiles": "{count, plural, one{{count} платёж файлом ждёт завершения} few{{count} платежа файлом ждут завершения} many{{count} платежей файлом ждут завершения} other{{count} платежа файлом ждут завершения}}",
+  "deskHomeSendTo": "Отправить {amount}: {name}",
+  "deskHomeSendAmount": "Отправить {amount}",
+  "deskHomeRequestFrom": "Запросить {amount}: {name}",
+  "deskHomeRequestAmount": "Запросить {amount}",
+  "deskHomeOver": "Больше доступного ({spendable})",
+  "deskHomeFee": "Комиссия {fee} · Баланс после: {after}",
+  "deskOvAvailableIn": "{amount} доступно примерно через {minutes} мин",
+  "deskOvWaitingAnswer": "{amount} ждут ответа",
+  "deskOvWaitingBlock": "{amount} ждут блока"
+}

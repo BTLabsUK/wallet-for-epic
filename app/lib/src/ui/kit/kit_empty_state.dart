@@ -8,9 +8,9 @@ import 'kit_button.dart';
 import 'kit_tokens.dart';
 
 /// An empty list or an unavailable thing (HANDOFF 7.11): a 72 px icon well, a [title], one dim
-/// line and one button. Centred in the room it is given, scrolls when the room is small.
+/// line and one button, or two. Centred in the room it is given, scrolls when the room is small.
 class KitEmptyState extends StatelessWidget {
-  const KitEmptyState({super.key, required this.icon, required this.title, this.message, this.actionLabel, this.onAction, this.actionId, this.actionKind = KitButtonKind.quiet, this.extra = const []});
+  const KitEmptyState({super.key, required this.icon, required this.title, this.message, this.actionLabel, this.onAction, this.actionId, this.actionKind = KitButtonKind.quiet, this.secondLabel, this.onSecond, this.secondId, this.extra = const []});
 
   final IconData icon;
   final String title;
@@ -19,6 +19,11 @@ class KitEmptyState extends StatelessWidget {
   final VoidCallback? onAction;
   final String? actionId;
   final KitButtonKind actionKind;
+
+  /// Another way out, a quiet button under the first.
+  final String? secondLabel;
+  final VoidCallback? onSecond;
+  final String? secondId;
 
   /// Further lines under the message (an error text).
   final List<Widget> extra;
@@ -58,6 +63,13 @@ class KitEmptyState extends StatelessWidget {
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 280),
                       child: KitButton(label: actionLabel!, onPressed: onAction, kind: actionKind, semanticsId: actionId),
+                    ),
+                  ],
+                  if (secondLabel != null) ...[
+                    const SizedBox(height: 10),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 280),
+                      child: KitButton(label: secondLabel!, onPressed: onSecond, kind: KitButtonKind.quiet, semanticsId: secondId),
                     ),
                   ],
                 ],

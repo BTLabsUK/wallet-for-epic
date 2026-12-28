@@ -9,6 +9,6 @@
   "deskQrNotTx": "To nie jest kod QR płatności.",
   "deskQrScannedName": "Zeskanowany kod QR",
   "deskQrPastedName": "Wklejony tekst",
-  "deskSetTxQrHint": "Płać i odbieraj płatności, pokazując i skanując transakcję jako animowany kod QR, bez sieci. Na tym komputerze działa razem z Przesyłaniem pliku: przyciski „Pokaż kod QR” i „Zeskanuj kod” są obok przycisków plików.",
+  "deskSetTxQrHint": "Płać i odbieraj płatności animowanym kodem QR, bez sieci. Jest obok przycisków Przesyłania pliku.",
   "deskQrScanImport": "Albo zeskanuj płatność lub fakturę jako kod QR."
 }

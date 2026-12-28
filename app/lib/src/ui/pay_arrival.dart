@@ -18,6 +18,7 @@ const Key payArrivalKey = ValueKey('pay-arrival');
 /// Whether [tx] is an incoming payment on its way in: signed here and not yet confirmed.
 bool isArriving(TxEntry tx) =>
     !txAmount(tx).outgoing &&
+    !tx.toSelf &&
     tx.status != TxStatus.cancelled &&
     tx.kind != TxKind.coinbase &&
     // A request this wallet sent that nobody has paid: nothing is arriving yet.

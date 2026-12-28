@@ -369,4 +369,20 @@ void main() {
     expect(byId(rows, 2).issuerPosted, isFalse);
     expect(byId(rows, 3).issuerPosted, isFalse);
   });
+
+  test('a request paid in person reads as delivered or not by the record of its post', () {
+    final meta = Meta(
+      epic1Payments: {for (final s in ['s1', 's2', 's3']) s: Epic1Via.inPerson.stored},
+      paidInvoices: {
+        's1': PaidInvoiceRec(status: InvoiceStatus.replyFailed),
+        's2': PaidInvoiceRec(status: InvoiceStatus.replied),
+        's4': PaidInvoiceRec(status: InvoiceStatus.replyFailed),
+      },
+    );
+    final rows = mergeHistory([
+      for (final n in [1, 2, 3, 4]) live(n, slateId: 's$n', kind: TxKind.sent, status: TxStatus.awaitingRecipient, flow: TxFlow.invoice),
+    ], meta);
+    // The third was only shown, the fourth was not paid in person.
+    expect([for (final n in [1, 2, 3, 4]) byId(rows, n).delivery], [TxDelivery.failed, TxDelivery.sent, null, null]);
+  });
 }

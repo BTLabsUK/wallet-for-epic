@@ -4,7 +4,6 @@
   "deskE1PhAmount": "Kwota",
   "deskE1PhMessage": "Wiadomość (opcjonalnie)",
   "deskE1PhMakeLink": "Utwórz link",
-  "deskE1PhLinkAsks": "Prosi o {amount}",
   "deskE1PhAnyAmount": "Dowolna kwota",
   "deskE1PhSettings": "Ustawienia",
   "deskE1PhPayInPerson": "Zapłać osobiście",
@@ -12,9 +11,5 @@
   "deskE1PhTo": "Do",
   "deskE1PhNote": "Wiadomość",
   "deskE1PhSend": "Wyślij",
-  "deskE1PhWaiting": "Oczekiwanie na odbiorcę",
-  "deskE1PhCancelUnlock": "Anuluj i odblokuj",
-  "deskE1PhCancelled": "Płatność anulowana. Monety są znów wolne.",
-  "deskE1PhSent": "Wysłano",
   "deskE1PhDone": "Gotowe"
 }

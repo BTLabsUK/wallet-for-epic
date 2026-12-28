@@ -4,17 +4,10 @@
   "deskSlotScanWaits": "Сканирование ждёт сети",
   "deskSlotScanStopped": "Сканирование остановлено",
   "deskSlotTryAgain": "Повторить",
-  "deskSlotSending": "Отправка платежа",
-  "deskSlotPaymentOut": "Платёж в пути",
-  "deskSlotPaymentIn": "Платёж поступает",
-  "deskSlotPaymentsOut": "Платежи в пути",
-  "deskSlotPaymentsMoving": "Платежи подтверждаются",
-  "deskSlotOf": "{done} из {needed}",
   "deskSlotWaitingBlock": "ждёт блока",
   "deskSlotNodeStarting": "Запуск локального узла",
   "deskSlotNodeSyncing": "Синхронизация локального узла",
   "deskSlotOpenRecheck": "Открыть «Сверку баланса»",
   "deskSlotOpenSend": "Открыть «Отправить»",
-  "deskSlotOpenActivity": "Открыть в «Активности»",
-  "deskSlotNotPosted": "Платёж не опубликован"
+  "deskSlotOpenActivity": "Открыть в «Активности»"
 }

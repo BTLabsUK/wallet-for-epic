@@ -72,7 +72,7 @@
   "@deskOwnAccess": {
     "description": "Title of the row on the own node's panel for the node's owner secret (.api_secret), which unlocks peers and sync details."
   },
-  "deskOwnAccessHint": "With the node’s owner secret, this page shows its sync stage and peers and can ban a peer. The secret stays in this computer’s keyring, never in the settings or the wallet data file.",
+  "deskOwnAccessHint": "With the node’s owner secret, this page shows its sync stage and peers and can ban a peer. The secret stays in this computer’s keyring.",
   "@deskOwnAccessHint": {
     "description": "Hint behind the info icon of the Owner access row."
   },

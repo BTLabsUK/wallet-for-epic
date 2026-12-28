@@ -1,7 +1,7 @@
 {
   "deskKeyringMissingTitle": "Kein Schlüsselbund gefunden",
-  "deskKeyringMissingText": "BT Wallet speichert seine Einstellungen und das versiegelte Passwort der Wallet im Schlüsselbund des Systems, aber keiner hat geantwortet. Installieren oder starten Sie einen Schlüsselbund (GNOME Keyring oder KWallet) oder nutzen Sie eine Desktop-Sitzung, die einen ausführt, und wählen Sie dann „Wiederholen“.",
+  "deskKeyringMissingText": "BT Wallet braucht den Schlüsselbund des Systems, aber keiner hat geantwortet. Starten Sie GNOME Keyring oder KWallet und wählen Sie dann „Wiederholen“.",
   "deskKeyringLockedTitle": "Der Schlüsselbund ist gesperrt",
-  "deskKeyringLockedText": "BT Wallet speichert seine Einstellungen und das versiegelte Passwort der Wallet im Schlüsselbund des Systems, und der ist gesperrt. Wählen Sie „Jetzt entsperren“, damit das System nach dem Passwort des Schlüsselbunds fragt, oder entsperren Sie ihn auf anderem Weg und wählen Sie „Wiederholen“.",
+  "deskKeyringLockedText": "Der Schlüsselbund des Systems ist gesperrt. Wählen Sie „Jetzt entsperren“ und geben Sie das Passwort des Schlüsselbunds ein, oder entsperren Sie ihn auf anderem Weg und wählen Sie „Wiederholen“.",
   "deskKeyringUnlockNow": "Jetzt entsperren"
 }

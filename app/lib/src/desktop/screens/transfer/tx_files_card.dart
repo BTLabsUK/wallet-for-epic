@@ -17,10 +17,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../epic1.dart' show looksLikeEpictx;
+import '../../../l10n.dart' show notPostedTitle;
 import '../../../models.dart' show FinishedPayment;
-import '../../../network_gate.dart' show NetGate;
 import '../../../slate_files.dart' show decodeSlateFile, maxSlateFileBytes;
 import '../../../trust_ids.dart';
+import '../../app/payment_outcome.dart';
+import '../../app/shell.dart' show deskLockingProvider;
 import '../../data/api.dart' show DeskWalletApi;
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../data/files.dart';
@@ -80,6 +82,20 @@ class _TxFilesCardState extends ConsumerState<TxFilesCard> {
   /// Files are dragged over the card.
   bool _over = false;
 
+  /// The app and its words, which outlive the page: files go on when it is left.
+  late ProviderContainer _app;
+  late AppLocalizations _l;
+
+  /// The wallet is being locked: nothing opens over Unlock.
+  bool get _locking => _app.read(deskLockingProvider);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _app = ProviderScope.containerOf(context, listen: false);
+    _l = context.l10n;
+  }
+
   Future<void> _open() async {
     final l = context.l10n;
     // The browser build has no file dialog of its own: the system picker reads the files there.
@@ -117,45 +133,52 @@ class _TxFilesCardState extends ConsumerState<TxFilesCard> {
       DeskScanned(:final value) => (l.deskQrScannedName, value, true),
       DeskPasted(:final text) => (l.deskQrPastedName, text, false),
     };
-    setState(() {
-      _busy = true;
-      _lines
-        ..clear()
-        ..add(_Line(name, null, _Tone.wait));
-    });
-    _Line line;
-    try {
-      line = await _route(name, scanned ? text : decodeSlateFile(utf8.encode(text)), showReply: scanned);
-    } on FormatException {
-      line = _Line(name, l.deskErrNotTxFile2, _Tone.risk);
-    }
-    if (!mounted) return;
-    setState(() {
-      _lines[0] = line;
-      _busy = false;
+    await _work([name], (_) async {
+      try {
+        return await _route(name, scanned ? text : decodeSlateFile(utf8.encode(text)), showReply: scanned);
+      } on FormatException {
+        return _Line(name, _l.deskErrNotTxFile2, _Tone.risk);
+      }
     });
   }
 
-  /// Works through [picked] one file at a time, a line each.
-  Future<void> _handle(List<PickedSlate> picked) async {
-    if (picked.isEmpty || !mounted) return;
+  Future<void> _handle(List<PickedSlate> picked) => _work([for (final f in picked) f.name], (i) => _run(picked[i]));
+
+  /// Works through the files [names] one at a time, a line each. The user opened them all, so
+  /// they go on when the page is left; a notice then says what the page no longer shows.
+  Future<void> _work(List<String> names, Future<_Line> Function(int i) step) async {
+    if (names.isEmpty || !mounted) return;
+    final outcome = _app.read(deskPaymentOutcomeProvider.notifier).begin();
+    final wallet = _app.read(deskProvider).account?.id;
     setState(() {
       _busy = true;
       _lines
         ..clear()
-        ..addAll([for (final f in picked) _Line(f.name, null, _Tone.wait)]);
+        ..addAll([for (final name in names) _Line(name, null, _Tone.wait)]);
     });
-    for (var i = 0; i < picked.length; i++) {
-      final line = await _run(picked[i]);
-      if (!mounted) return;
-      setState(() => _lines[i] = line);
+    final missed = <_Line>[];
+    for (final (i, name) in names.indexed) {
+      // Another wallet, or none, is open now: these files were for the one before.
+      final same = _app.read(deskProvider).account?.id == wallet;
+      final line = same ? await step(i) : _Line(name, _l.deskErrWalletLocked, _Tone.risk);
+      if (mounted) setState(() => _lines[i] = line);
+      if (!outcome.pageTells(mounted)) missed.add(line);
     }
     if (mounted) setState(() => _busy = false);
+    if (missed.isEmpty) return;
+    final tones = {for (final line in missed) line.tone};
+    outcome.tell(
+      (l) => (
+        title: l.deskTfResults,
+        text: [for (final line in missed) '${line.name}: ${line.text}'].join('\n'),
+        tone: tones.contains(_Tone.risk) ? ETone.risk : (tones.contains(_Tone.wait) ? ETone.info : ETone.ok),
+      ),
+    );
   }
 
   /// Reads [f], works out what it is and does its step.
   Future<_Line> _run(PickedSlate f) async {
-    final l = context.l10n;
+    final l = _l;
     _Line say(String text, _Tone tone, {String? action, VoidCallback? onAction}) =>
         _Line(f.name, text, tone, action: action, onAction: onAction);
 
@@ -169,10 +192,10 @@ class _TxFilesCardState extends ConsumerState<TxFilesCard> {
       // content decides, whatever the file's name.
       final body = utf8.decode(bytes, allowMalformed: true);
       if (looksLikeEpictx(body)) {
-        if (!ref.read(deskEpic1OnProvider)) {
+        if (!_app.read(deskEpic1OnProvider)) {
           return say(l.netBlockMethodOff(l.deskE1SetSwitch), _Tone.wait, action: l.deskRecvSettings, onAction: () => jumpToEpic1Switch(ref));
         }
-        if (!mounted) return say(l.deskErrFileNotReadable, _Tone.risk);
+        if (!mounted || _locking) return say(l.deskTfNotOpened, _Tone.wait);
         return await openDeskEpictx(context, ref, body) ? say(l.deskTfReview, _Tone.ok) : say(l.deskErrNotTxFile2, _Tone.risk);
       }
       text = decodeSlateFile(bytes);
@@ -181,14 +204,13 @@ class _TxFilesCardState extends ConsumerState<TxFilesCard> {
     } on Object {
       return say(l.deskErrFileNotReadable, _Tone.risk);
     }
-    if (!mounted) return say(l.deskErrFileNotReadable, _Tone.risk);
     return _route(f.name, text, path: kIsWeb ? null : f.path);
   }
 
   /// The posted payments read fresh, as Finalize reads them: the loaded list is empty before the
   /// first read after unlock and behind until the next refresh, and a repeat then read as new.
   Future<Set<String>> _postedNow(DeskWalletApi api) async {
-    final loaded = ref.read(deskProvider).txs;
+    final loaded = _app.read(deskProvider).txs;
     try {
       return postedSlateIds(await api.transactions());
     } on Object {
@@ -200,9 +222,9 @@ class _TxFilesCardState extends ConsumerState<TxFilesCard> {
   /// text itself when null (the browser build, a scanned or pasted code). A payment signed from
   /// a scan shows its reply as a QR code at once ([showReply]).
   Future<_Line> _route(String name, String text, {String? path, bool showReply = false}) async {
-    final l = context.l10n;
-    final api = ref.read(deskApiProvider);
-    final nav = ref.read(deskNavProvider.notifier);
+    final l = _l;
+    final api = _app.read(deskApiProvider);
+    final nav = _app.read(deskNavProvider.notifier);
     _Line say(String text, _Tone tone, {String? action, VoidCallback? onAction}) =>
         _Line(name, text, tone, action: action, onAction: onAction);
     _Line failed(Object e) => say(_bare(e is DeskError ? e.text(l) : deskErrorText(e, l)), _Tone.risk);
@@ -234,7 +256,9 @@ class _TxFilesCardState extends ConsumerState<TxFilesCard> {
       request = null;
     }
     if (request != null) {
-      if (request.alreadyPaid) return say(l.reqFileAlreadyPaid, _Tone.ok);
+      if (request.alreadyPaid) return say(l.deskInvPayerAlreadyAnswered, _Tone.ok);
+      // Its amount stays off a notice, which may show over Unlock.
+      if (!mounted || _locking) return say(l.deskTfNotOpened, _Tone.wait);
       return say(
         l.deskTfInvoice(epicTextL(l, request.amount)),
         _Tone.wait,
@@ -249,10 +273,13 @@ class _TxFilesCardState extends ConsumerState<TxFilesCard> {
       final posted = await _postedNow(api);
       try {
         final tx = path == null ? await api.finalizeText(text) : await api.finalizeFile(path);
-        // Kill switch finishes without a node: the payment waits in Activity as a file to post.
-        if (NetGate.killSwitch && tx.notPosted) {
-          return say(l.finalizeNotPostedTitle, _Tone.wait, action: l.deskFinViewActivity, onAction: () => nav.go(DeskRoute.activity, tx.id));
+        // Finished without a node (Kill switch), or the node did not take it: the payment waits
+        // in Activity to be posted.
+        if (tx.notPosted) {
+          return say(notPostedTitle(l, tx.nodePost, other: l.finalizeNotPostedTitle), _Tone.wait, action: l.deskFinViewActivity, onAction: () => nav.go(DeskRoute.activity, tx.id));
         }
+        // "Posted" only once the node took it, as Finalize says it.
+        if (!tx.onNetwork) return say(l.deskFinPosting, _Tone.wait);
         return say(posted.contains(tx.slateId) ? l.deskTfAlreadyPosted : l.deskFinPosted, _Tone.ok);
       } on Object catch (e) {
         return failed(e);

@@ -1,15 +1,12 @@
 {
   "deskE1ErrCannotPay": "Dieser Link nennt kein Postfach, das diese Wallet erreicht.",
   "deskE1ErrMessageInvalid": "Nachricht zu lang oder mit nicht unterstützten Zeichen.",
-  "deskE1ErrFinalized": "Bereits abgeschlossen.",
   "deskE1ErrWrongNetwork": "Dieser Link ist für ein anderes Netzwerk.",
-  "deskE1ErrOlderVersion": "Mit einer älteren App-Version erstellt und nicht mehr lesbar. Verwenden Sie die alte Epicbox-Adresse oder eine epic1-Adresse oder einen epic1-Link aus der aktualisierten App.",
-  "deskE1ErrCodeExpired": "Dieser Code ist abgelaufen.",
+  "deskE1ErrOlderVersion": "Mit einer älteren App-Version erstellt. Verwenden Sie die alte Epicbox-Adresse oder eine epic1-Adresse oder einen epic1-Link aus der aktualisierten App.",
   "deskE1ErrNotLink": "Kein epic1-Link.",
   "deskE1ErrRelayInvalid": "Keine Postfachadresse. Verwenden Sie host oder host:port.",
   "deskE1ErrSavedTx": "Keine Zahlungsdatei.",
   "deskE1ErrWalletTooNew": "Mit einer neueren App-Version erstellt. Aktualisieren Sie die App, um diese Wallet zu öffnen.",
-  "deskE1PaymentStopped": "Zahlung gestoppt. Es wurde nichts übertragen.",
   "deskE1SameCodeTwice": "Zwei Geräte haben mit demselben Code geantwortet.",
   "deskE1ShowNewCode": "Neuen Code zeigen",
   "deskE1Sealed": "Mit epic1 versiegelt",
@@ -17,7 +14,6 @@
   "deskE1ErrCodeWrongNetwork": "Dieser Code ist für ein anderes Netzwerk.",
   "deskE1ErrNotInPerson": "Kein Code, den diese Wallet bezahlen oder prüfen kann.",
   "deskE1FromLink": "Aus dem Link",
-  "deskE1SendLinkAsks": "Der Link fordert {amount} an",
   "deskE1PaymentLink": "Zahlungslink",
   "deskE1RequestLink": "Anforderungslink",
   "deskRecvRequestQrLabel": "QR-Code des Anforderungslinks",
@@ -25,7 +21,5 @@
   "deskRecvAskHelper": "Füllt beim Zahler den Senden-Bildschirm aus. Der Zahler kann beides ändern.",
   "deskRecvClearRequestSem": "Betrag und Nachricht leeren",
   "deskRecvQrPayment": "Zahlungslink",
-  "deskRecvQrRequest": "Anforderungslink",
-  "deskE1AddrChangedPhTitle": "epic1-Adresse geändert",
-  "deskE1AddrChangedText": "Vor diesem Update geteilte Links und Codes funktionieren nicht mehr. Teilen Sie die Adresse erneut."
+  "deskRecvQrRequest": "Anforderungslink"
 }

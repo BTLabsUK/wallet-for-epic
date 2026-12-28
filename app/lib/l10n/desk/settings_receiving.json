@@ -72,10 +72,6 @@
   "@deskSetRecvEpicboxServer": {
     "description": "Settings > Receiving: row title, picker label and screen reader name for the Epicbox server."
   },
-  "deskSetRecvEpicboxServerHint": "The server in use is part of your Legacy Epicbox address. Only you change it.",
-  "@deskSetRecvEpicboxServerHint": {
-    "description": "The (i) text of the Legacy Epicbox servers in Settings: the server is part of the address, and it changes only when the user picks another."
-  },
   "deskSetRecvEpicboxOwnHint": "This wallet has its own Epicbox server, kept from the older app. A change here applies to this wallet only.",
   "@deskSetRecvEpicboxOwnHint": {
     "description": "Hint under the Epicbox server field in Settings when the open wallet has its own server (an imported wallet that kept the older app's server, so its address stays the same): changing it here changes it for this wallet only, not for the app's other wallets."
@@ -206,16 +202,6 @@
   "deskSetHttpBackLocal": "Back to local only",
   "@deskSetHttpBackLocal": {
     "description": "Internet guide dialog: button that goes back to local only."
-  },
-  "deskSetRecvEpboxOffSent": "Sent {time} · waiting for the answer",
-  "@deskSetRecvEpboxOffSent": {
-    "description": "Turn Epicbox off? dialog: the line under a waiting payment's name. time is a clock time like 11:30.",
-    "placeholders": {
-      "time": {
-        "type": "String",
-        "example": "11:30"
-      }
-    }
   },
   "deskSetRecvEpboxOffNote": "Payments sent to the legacy Epicbox address wait at the server until it is on.",
   "@deskSetRecvEpboxOffNote": {

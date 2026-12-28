@@ -1,0 +1,31 @@
+{
+  "deskE1ErrFinalized": "Already completed.",
+  "@deskE1ErrFinalized": {
+    "description": "The payment was already completed."
+  },
+  "deskE1ErrCodeExpired": "This code has expired.",
+  "@deskE1ErrCodeExpired": {
+    "description": "An epic1 or in-person payment code is no longer valid."
+  },
+  "deskE1PaymentStopped": "Payment stopped. Nothing was posted.",
+  "@deskE1PaymentStopped": {
+    "description": "The user stopped a payment before it was sent to the network."
+  },
+  "deskE1SendLinkAsks": "The link asks {amount}",
+  "@deskE1SendLinkAsks": {
+    "description": "Helper under Send's Amount field when the payer changed the amount the epic1 link asks. {amount} is the link's amount with its unit (\"5 EPIC\").",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "deskE1AddrChangedPhTitle": "epic1 address changed",
+  "@deskE1AddrChangedPhTitle": {
+    "description": "Phone Home notice title, shown once to a wallet from before the update: its epic1 address changed."
+  },
+  "deskE1AddrChangedText": "Links and codes shared before this update no longer work. Share the address again.",
+  "@deskE1AddrChangedText": {
+    "description": "Text of the one-time Home notice about the changed epic1 address, phone and desktop."
+  }
+}

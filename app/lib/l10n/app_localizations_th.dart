@@ -168,23 +168,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get txManualTag => 'คุณเพิ่มเอง';
 
   @override
-  String txManualTip(String date) {
-    return 'คุณเพิ่มเมื่อ $date ไม่ได้มาจากบล็อกเชน';
-  }
-
-  @override
-  String get txManualTipNoDate => 'คุณเพิ่มเอง ไม่ได้มาจากบล็อกเชน';
-
-  @override
-  String txManualTipFrom(String date) {
-    return 'คุณเพิ่มเมื่อ $date ไม่ได้มาจากบล็อกเชน ยังไม่ได้ตรวจสอบ';
-  }
-
-  @override
-  String get txManualTipFromNoDate =>
-      'คุณเพิ่มเอง ไม่ได้มาจากบล็อกเชน ยังไม่ได้ตรวจสอบ';
-
-  @override
   String get txEditAddedNotice => 'เพิ่มรายละเอียดแล้ว';
 
   @override
@@ -195,17 +178,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get histConflictTitle => 'รายละเอียดไม่ตรงกัน';
-
-  @override
-  String histConflictLead(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other:
-          'ไฟล์มีรายละเอียดต่างออกไปสำหรับการชำระเงิน $n รายการ รายละเอียดปัจจุบันจะคงไว้ เลือกของไฟล์เพื่อแทนที่',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get histConflictMine => 'ปัจจุบัน';
@@ -221,16 +193,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get histConflictEmpty => 'ว่าง';
-
-  @override
-  String histImportedReplaced(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'แทนที่ $n รายละเอียด ที่เหลือคงไว้',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get txOutgoingPayment => 'การชำระเงินขาออก';
@@ -249,11 +211,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get txStatusRequesterPosted => 'ผู้ขอแจ้งว่าส่งเข้าเครือข่ายแล้ว';
-
-  @override
-  String txStatusConfirming(int count, int target) {
-    return 'กำลังยืนยัน $count/$target';
-  }
 
   @override
   String get txStatusCompleted => 'สำเร็จ';
@@ -392,7 +349,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get errorChainBusy =>
-      'กระเป๋าเงินยังทำงานอยู่บนอีกเครือข่าย รอสักครู่แล้วลองอีกครั้ง หรือปิดแล้วเปิดแอปใหม่';
+      'กระเป๋าเงินยังทำงานอยู่บนอีกเครือข่าย ลองอีกครั้งในอีกสักครู่ หรือเปิดแอปใหม่';
 
   @override
   String get errorWalletBusy =>
@@ -400,7 +357,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get errorPaymentExpired =>
-      'คำตอบของการชำระเงินนี้มาช้าเกินไป การชำระเงินจึงถูกยกเลิก ไม่ได้ส่งสิ่งใด';
+      'คำตอบมาช้าเกินไป การชำระเงินถูกยกเลิกแล้ว ไม่ได้ส่งสิ่งใด';
+
+  @override
+  String get errorAnswerLateUnknown =>
+      'คำตอบมาช้าเกินไป ดูสถานะการชำระเงินนี้ได้ในประวัติ';
 
   @override
   String get errorIo => 'อ่านหรือเขียนไฟล์กระเป๋าเงินไม่ได้';
@@ -426,8 +387,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get errorHistoryDamaged => 'ไฟล์ข้อมูลกระเป๋าเงินนี้เสียหาย';
 
   @override
-  String get errorHistoryOtherWallet =>
-      'ไฟล์นี้เป็นของกระเป๋าเงินอื่น เปิดได้เฉพาะกระเป๋าเงินที่กู้คืนจากวลีกู้คืนเดียวกัน';
+  String get errorHistoryOtherWallet => 'ไฟล์นี้เป็นของกระเป๋าเงินอื่น';
 
   @override
   String get errorHistoryOtherNetwork =>
@@ -462,10 +422,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get scanResuming => 'กำลังสแกนต่อ';
-
-  @override
-  String get scanResumedNotice =>
-      'การสแกนหยุดชั่วคราวขณะที่แอปอยู่เบื้องหลัง และจะสแกนต่อจากจุดที่หยุดไว้';
 
   @override
   String get languageSetting => 'ภาษา';
@@ -658,7 +614,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get pricesInfoBody =>
-      'BT Labs รวบรวมราคาจากตลาดแลกเปลี่ยนและธนาคารกลาง แล้วลงนามกำกับ กระเป๋าเงินตรวจลายเซ็นและแสดงเวลาของราคาที่มีอยู่ ราคาเก่าจะยังแสดงจนกว่าจะได้ราคาที่ใหม่กว่า\n\nกระเป๋าเงินดาวน์โหลดรายการเดียวสำหรับทุกสกุลเงิน เซิร์ฟเวอร์จึงไม่รู้ว่าเลือกสกุลเงินใด กราฟจะขอประวัติของสกุลเงินที่เลือก';
+      'BT Labs รวบรวมราคาและลงนามกำกับ กระเป๋าเงินดาวน์โหลดรายการเดียวสำหรับทุกสกุลเงิน ส่วนกราฟจะขอเฉพาะสกุลเงินที่เลือก';
 
   @override
   String get currencyShowPricesOff => '“แสดงราคา” ปิดอยู่';
@@ -669,97 +625,44 @@ class AppLocalizationsTh extends AppLocalizations {
       days,
       locale: localeName,
       other:
-          'รอมา $days วันแล้ว เซิร์ฟเวอร์ Epicbox ลบการชำระเงินหลัง 7 วัน รายการนี้จึงสำเร็จไม่ได้แล้ว ยกเลิกเพื่อปลดล็อกเหรียญ แล้วส่งอีกครั้ง',
+          'ไม่มีคำตอบมา $days วัน การชำระเงินนี้จึงสำเร็จไม่ได้แล้ว ยกเลิกเพื่อปลดล็อกเหรียญ',
     );
     return '$_temp0';
   }
 
   @override
   String get txDetailsWaitingEpicbox =>
-      'ส่งผ่าน Epicbox แล้ว จะสำเร็จเมื่อกระเป๋าเงินของผู้รับออนไลน์ จำนวนนี้จะถูกล็อกจนถึงตอนนั้นหรือจนกว่าจะยกเลิก';
+      'จะสำเร็จเมื่อกระเป๋าเงินของผู้รับออนไลน์';
 
   @override
   String get txDetailsUnanswered =>
-      'ไม่มีคำตอบมา 1 วันแล้ว กระเป๋าเงินของผู้รับอาจออฟไลน์หรืออาจปฏิเสธการชำระเงิน รายการจะยังสำเร็จได้หากกระเป๋าเงินตอบ ยกเลิกเพื่อปลดล็อกเหรียญ';
+      'ไม่มีคำตอบมา 1 วันแล้ว จะสำเร็จหากกระเป๋าเงินตอบ ยกเลิกเพื่อปลดล็อกเหรียญ';
 
   @override
-  String get txDetailsWaitingRecipient =>
-      'รอไฟล์ตอบกลับของผู้รับ จำนวนนี้จะถูกล็อกจนถึงตอนนั้นหรือจนกว่าจะยกเลิก';
+  String get txDetailsWaitingRecipient => 'รอไฟล์ตอบกลับของผู้รับ';
 
   @override
   String get txDetailsWaitingSender => 'รอให้ผู้ส่งส่งรายการเข้าเครือข่าย';
+
+  @override
+  String get txDetailsAnswerNotDelivered => 'คำตอบของกระเป๋านี้ไปไม่ถึงผู้ส่ง';
 
   @override
   String get txDetailsSenderPosted =>
       'ผู้ส่งแจ้งว่าส่งการชำระเงินนี้เข้าเครือข่ายแล้ว รายการจะสำเร็จเมื่อเครือข่ายยืนยัน';
 
   @override
-  String get txDetailsPublished => 'ส่งเข้าเครือข่ายแล้ว รอการยืนยันครั้งแรก';
+  String get txDetailsPublished => 'รอการยืนยันครั้งแรก';
 
   @override
-  String get txDetailsPosting => 'กำลังส่งเข้าเครือข่าย โหนดยังไม่ตอบ';
+  String get txDetailsPosting => 'กำลังส่งเข้าเครือข่าย';
 
   @override
   String get txDetailsWaitingConfirmation => 'รอเครือข่ายยืนยัน';
 
   @override
-  String txDetailsConfirmingMinutes(
-    String height,
-    int count,
-    int target,
-    int minutes,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      target,
-      locale: localeName,
-      other: '$target ครั้ง',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      minutes,
-      locale: localeName,
-      other: '$minutes นาที',
-    );
-    return 'อยู่ในบล็อก $height ยืนยันแล้ว $count จาก $_temp0 เป็นที่สิ้นสุดในอีกประมาณ $_temp1';
-  }
-
-  @override
-  String txDetailsConfirmingHours(
-    String height,
-    int count,
-    int target,
-    int hours,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      target,
-      locale: localeName,
-      other: '$target ครั้ง',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      hours,
-      locale: localeName,
-      other: '$hours ชั่วโมง',
-    );
-    return 'อยู่ในบล็อก $height ยืนยันแล้ว $count จาก $_temp0 เป็นที่สิ้นสุดในอีกประมาณ $_temp1';
-  }
-
-  @override
-  String txDetailsConfirmingDays(
-    String height,
-    int count,
-    int target,
-    int days,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      target,
-      locale: localeName,
-      other: '$target ครั้ง',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other: '$days วัน',
-    );
-    return 'อยู่ในบล็อก $height ยืนยันแล้ว $count จาก $_temp0 เป็นที่สิ้นสุดในอีกประมาณ $_temp1';
+  String txDetailsConfirming(String height, int count, int target) {
+    return 'อยู่ในบล็อก $height ยืนยันแล้ว $count จาก $target ครั้ง';
   }
 
   @override
@@ -772,11 +675,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get txDetailsCancelledReleased =>
-      'เครือข่ายไม่รับรายการนี้ เหรียญจึงถูกปลดล็อกแล้ว ตรวจสอบว่าผู้รับไม่ได้รับรายการนี้ก่อนส่งอีกครั้ง';
+      'เหรียญกลับเข้ายอดคงเหลือแล้ว สอบถามผู้รับก่อนส่งอีกครั้ง';
 
   @override
-  String get txDetailsCancelledRecovered =>
-      'กู้คืนเหรียญของรายการนี้เข้ากระเป๋าเงินนี้แล้ว รายการนี้สำเร็จไม่ได้อีก';
+  String get txDetailsCancelledRecovered => 'เหรียญกลับเข้ายอดคงเหลือแล้ว';
 
   @override
   String get txDetailsRecoverCoins => 'กู้คืนเหรียญ';
@@ -791,11 +693,21 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get txDetailsRecoverBody =>
-      'ส่งเหรียญของการชำระเงินนี้กลับเข้ากระเป๋าเงินนี้ การชำระเงินอาจยังสำเร็จก่อน หากสำเร็จจะแสดงว่าชำระแล้ว';
+      'ส่งเหรียญของการชำระเงินนี้กลับเข้ากระเป๋าเงินนี้ โดยมีค่าธรรมเนียมเครือข่าย หากการชำระเงินสำเร็จก่อน จะแสดงว่าชำระแล้ว';
 
   @override
   String get txDetailsRecoverStarted =>
       'กำลังกู้คืนเหรียญ การชำระเงินจะถูกยกเลิกเมื่อเครือข่ายยืนยัน';
+
+  @override
+  String get txDetailsRecoveryUncertain =>
+      'ยังไม่ยืนยันการกู้คืน กด กู้คืนเหรียญ อีกครั้ง';
+
+  @override
+  String get txStatusRecovering => 'กำลังกู้คืนเหรียญ';
+
+  @override
+  String get txStatusRecoverAgain => 'กด กู้คืนเหรียญ อีกครั้ง';
 
   @override
   String get txDetailsRecoveryWaiting => 'กำลังกู้คืนเหรียญ รอเครือข่าย';
@@ -806,45 +718,39 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get txDetailsRecoveryFailed =>
-      'ไม่ได้กู้คืนเหรียญ การชำระเงินยังคงเดิม';
+  String get txDetailsRecoveryFailed => 'ไม่ได้กู้คืนเหรียญ ลองอีกครั้ง';
 
   @override
   String get txDetailsCancelledNotOnChain =>
-      'รายการไม่ถึงเครือข่ายทันเวลาและถูกยกเลิกแล้ว ตรวจสอบว่าผู้รับไม่ได้รับรายการนี้ก่อนส่งอีกครั้ง';
+      'รายการไม่ถึงเครือข่ายทันเวลา สอบถามผู้รับก่อนส่งอีกครั้ง';
 
   @override
   String get txDetailsCancelledUnanswered =>
-      'เหรียญกลับเข้ายอดคงเหลือแล้ว ผู้รับไม่ตอบภายในเวลาที่กำหนด';
+      'ผู้รับไม่ตอบทันเวลา เหรียญกลับเข้ายอดคงเหลือแล้ว';
 
   @override
   String get txDetailsCancelledLateAnswer =>
-      'เหรียญกลับเข้ายอดคงเหลือแล้ว ผู้รับตอบหลังครบกำหนดเวลา';
+      'คำตอบมาช้าเกินไป เหรียญกลับเข้ายอดคงเหลือแล้ว';
 
   @override
   String get txDetailsCancelledRefused =>
-      'เหรียญกลับเข้ายอดคงเหลือแล้ว เครือข่ายไม่รับการชำระเงินก่อนหมดอายุ';
+      'เครือข่ายไม่รับการชำระเงินทันเวลา เหรียญกลับเข้ายอดคงเหลือแล้ว';
 
   @override
-  String get txDetailsReorgReopened =>
-      'กำลังยืนยันอีกครั้ง: บล็อกล่าสุดถูกแทนที่';
+  String get txDetailsReorgReopened => 'กำลังยืนยันอีกครั้ง';
 
   @override
-  String get txDetailsReorgRecent =>
-      'ยังอยู่ระหว่างทาง เครือข่ายแทนที่บล็อกล่าสุด';
+  String get txDetailsReorgRecent => 'รอเข้าบล็อก';
 
   @override
   String get txDetailsCancelledReorged =>
-      'ไม่ได้ส่ง: เครือข่ายแทนที่บล็อกล่าสุด และเหรียญของการชำระเงินนี้ไม่กลับมา ยอดคงเหลือของคุณได้รับการแก้ไขแล้ว';
+      'ไม่ได้ส่ง เหรียญของการชำระเงินนี้ไม่อยู่ในเครือข่ายแล้ว ยอดคงเหลืออัปเดตแล้ว';
 
   @override
   String get txDetailsDelivery => 'การนำส่ง';
 
   @override
-  String get txDeliveryWaiting => 'รอส่ง';
-
-  @override
-  String get txDeliveryUncertain => 'ส่งแล้ว อาจยังไม่ถึง';
+  String get txDeliveryWaiting => 'ยังส่งไม่ถึง';
 
   @override
   String get txDetailsNodeReply => 'คำตอบของโหนด';
@@ -873,21 +779,38 @@ class AppLocalizationsTh extends AppLocalizations {
   String get txNodeSpentInputs => 'เหรียญถูกใช้ไปแล้ว';
 
   @override
-  String get txStatusNodeBusy => 'โหนดไม่ว่าง กำลังลองใหม่';
+  String get txStatusNodeBusy => 'โหนดเต็ม';
 
   @override
-  String get txDetailsNodeBusy =>
-      'โหนดไม่ว่างและยังไม่รับการชำระเงินนี้ กระเป๋าเงินจะส่งเข้าเครือข่ายอีกครั้งเอง';
+  String get txNodeMissing => 'ไม่มีในโหนด';
+
+  @override
+  String get txDetailsNodeMissing =>
+      'การชำระเงินนี้ไม่อยู่ในเครือข่าย ส่งเข้าเครือข่ายอีกครั้ง รายการเดียวกันผ่านสองครั้งไม่ได้';
+
+  @override
+  String get txStatusNodeSilent => 'โหนดไม่ตอบ';
+
+  @override
+  String get txDetailsNodeSilent =>
+      'กำลังตรวจสอบเครือข่าย อย่าเพิ่งจ่ายอีกครั้ง';
+
+  @override
+  String get txDetailsNodeSilentOffline =>
+      'จะตรวจสอบเมื่อคุณออนไลน์ อย่าเพิ่งจ่ายอีกครั้ง';
+
+  @override
+  String get txDetailsNodeSilentIncoming => 'กำลังตรวจสอบเครือข่าย';
+
+  @override
+  String get txDetailsNodeSilentOfflineIncoming => 'จะตรวจสอบเมื่อคุณออนไลน์';
 
   @override
   String get txNodeChainUnread => 'โหนดอ่านบล็อกเชนของตนไม่ได้';
 
   @override
-  String get txDetailsNextTry => 'ลองอีกครั้งที่บล็อก';
-
-  @override
   String get txDetailsCancelledUndelivered =>
-      'เหรียญกลับเข้ายอดคงเหลือแล้ว ส่งการชำระเงินไม่สำเร็จ';
+      'การชำระเงินส่งไม่ถึง เหรียญกลับเข้ายอดคงเหลือแล้ว';
 
   @override
   String get txDetailsCancelledIncoming =>
@@ -898,7 +821,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get txDetailsReceiverDeclined =>
-      'ผู้รับปฏิเสธการชำระเงินนี้ รายการถูกยกเลิกแล้ว ยอดคงเหลือไม่เปลี่ยนแปลง';
+      'ผู้รับปฏิเสธการชำระเงินนี้ เหรียญกลับเข้ายอดคงเหลือแล้ว';
 
   @override
   String txDetailsReceiverNote(String note) {
@@ -913,7 +836,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get txDetailsSenderCancelledWaiting =>
-      'ผู้ส่งยกเลิกการชำระเงินนี้แล้ว กระเป๋าเงินจะล้างรายการนี้ออกจากที่นี่หลังตรวจสอบเครือข่าย';
+      'ผู้ส่งยกเลิกการชำระเงินนี้แล้ว';
 
   @override
   String get txDetailsSenderCancelled =>
@@ -921,11 +844,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get txDetailsFromBackup =>
-      'นำเข้าจากไฟล์ข้อมูลกระเป๋าเงิน ซึ่งในไฟล์นั้นรายการยังไม่เสร็จ กระเป๋าเงินนี้ไม่มีบันทึกของตัวเอง จึงไม่ทราบว่าสำเร็จหรือไม่ ไม่มีสิ่งใดถูกล็อก';
+      'นำเข้าจากไฟล์ข้อมูลกระเป๋าเงินขณะที่รายการยังไม่เสร็จ ไม่ทราบผลของรายการ';
 
   @override
   String txDetailsCancelsAtBlock(String height) {
-    return 'หากไม่ได้รับการยอมรับภายในบล็อก $height จะถูกยกเลิกและเหรียญจะกลับเข้ายอดคงเหลือ';
+    return 'จะยกเลิกที่บล็อก $height หากไม่ได้รับการยอมรับ';
   }
 
   @override
@@ -935,7 +858,7 @@ class AppLocalizationsTh extends AppLocalizations {
       locale: localeName,
       other: '$minutes นาที',
     );
-    return 'หากไม่ได้รับการยอมรับภายในประมาณ $_temp0 จะถูกยกเลิกและเหรียญจะกลับเข้ายอดคงเหลือ';
+    return 'จะยกเลิกในอีกประมาณ $_temp0 หากไม่ได้รับการยอมรับ';
   }
 
   @override
@@ -945,7 +868,7 @@ class AppLocalizationsTh extends AppLocalizations {
       locale: localeName,
       other: '$hours ชั่วโมง',
     );
-    return 'หากไม่ได้รับการยอมรับภายในประมาณ $_temp0 จะถูกยกเลิกและเหรียญจะกลับเข้ายอดคงเหลือ';
+    return 'จะยกเลิกในอีกประมาณ $_temp0 หากไม่ได้รับการยอมรับ';
   }
 
   @override
@@ -955,12 +878,12 @@ class AppLocalizationsTh extends AppLocalizations {
       locale: localeName,
       other: '$days วัน',
     );
-    return 'หากไม่ได้รับการยอมรับภายในประมาณ $_temp0 จะถูกยกเลิกและเหรียญจะกลับเข้ายอดคงเหลือ';
+    return 'จะยกเลิกในอีกประมาณ $_temp0 หากไม่ได้รับการยอมรับ';
   }
 
   @override
   String txDetailsExpiredAtBlock(String height) {
-    return 'หมดอายุที่บล็อก $height กระเป๋าเงินจะยกเลิกในการรีเฟรชครั้งถัดไป';
+    return 'หมดอายุที่บล็อก $height';
   }
 
   @override
@@ -979,8 +902,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get txWaitNoNewBlock => 'รอการขุดบล็อกถัดไป';
 
   @override
-  String get txWaitNotInBlock =>
-      'ยังไม่อยู่ในบล็อก อาจยังอยู่ระหว่างทางไปยังเครือข่าย';
+  String get txWaitNotInBlock => 'ยังไม่อยู่ในบล็อก';
 
   @override
   String get txDetailsStuckBody =>
@@ -1000,11 +922,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get txDetailsCancelReceiveBody =>
-      'ยังไม่มีสิ่งใดมาถึง ผู้ส่งจะได้รับแจ้ง หากผู้ส่งยังส่งมา รายการจะเข้ามาและแสดงว่าได้รับแล้ว';
+      'ผู้ส่งจะได้รับแจ้ง หากผู้ส่งยังส่งมา รายการจะเข้ามา';
 
   @override
   String get txDetailsCancelSendBody =>
-      'ยังไม่มีการชำระเงินใด ๆ การยกเลิกไม่มีค่าธรรมเนียมและมีผลแน่นอน';
+      'ยังไม่มีการชำระเงิน การยกเลิกไม่มีค่าธรรมเนียม';
 
   @override
   String get txDetailsCancelKeep => 'เก็บไว้';
@@ -1124,7 +1046,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get txDetailsSourceRestored =>
-      'พบบนบล็อกเชน ผู้ส่งและค่าธรรมเนียมไม่ได้อยู่บนบล็อกเชน นำเข้าข้อมูลกระเป๋าเงินเพื่อเพิ่มรายละเอียด';
+      'พบบนบล็อกเชน นำเข้าข้อมูลกระเป๋าเงินเพื่อเพิ่มผู้ส่งและค่าธรรมเนียม';
 
   @override
   String get txDetailsSourceImported =>
@@ -1181,6 +1103,12 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get historyNoCancelled => 'ไม่มีการชำระเงินที่ยกเลิก';
+
+  @override
+  String get historyShowCancelled => 'แสดงรายการที่ยกเลิก';
+
+  @override
+  String get historyCancelledHidden => 'ซ่อนการชำระเงินที่ยกเลิกอยู่';
 
   @override
   String historyNoMatch(String query) {
@@ -1245,7 +1173,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get historyBackupCsvWarning =>
-      'ไม่ได้เข้ารหัส: ใครมีไฟล์ก็อ่านจำนวน วันที่ ที่อยู่ และโน้ตได้ นำเข้าไม่ได้ หากต้องการสำรองข้อมูลให้ใช้ ส่งออกข้อมูลกระเป๋าเงิน';
+      'ไฟล์นี้ไม่ได้เข้ารหัสและนำเข้าไม่ได้ หากต้องการสำรองข้อมูล ให้ใช้ ส่งออกข้อมูลกระเป๋าเงิน';
 
   @override
   String get historyBackupCsvConfirm => 'ส่งออก CSV';
@@ -1295,6 +1223,24 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String homeNoticeReceivedAmountFrom(String amount, String who) {
     return '$amount จาก $who กำลังเข้ามา';
+  }
+
+  @override
+  String get homeNoticeArrived => 'ได้รับการชำระเงินแล้ว';
+
+  @override
+  String homeNoticeArrivedFrom(String who) {
+    return 'ได้รับการชำระเงินจาก $who แล้ว';
+  }
+
+  @override
+  String homeNoticeArrivedAmount(String amount) {
+    return 'ได้รับ $amount แล้ว';
+  }
+
+  @override
+  String homeNoticeArrivedAmountFrom(String amount, String who) {
+    return 'ได้รับ $amount จาก $who แล้ว';
   }
 
   @override
@@ -1401,7 +1347,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get balanceNotOnChainHelp =>
-      'การชำระเงินขาเข้าที่ผู้ส่งยังทำไม่เสร็จหรือยังไม่เข้าบล็อก รวมกับเงินทอนจากการชำระเงินที่ส่งไป ยังไม่นับจนกว่าจะอยู่บนบล็อกเชน: การชำระเงินที่เพียงเสนอมาอาจไม่มาถึงเลย';
+      'การชำระเงินขาเข้าและเงินทอนที่ยังไม่อยู่ในบล็อก จะนับเมื่ออยู่บนบล็อกเชน';
 
   @override
   String get homeBalanceLocked => 'ถูกล็อกโดยการชำระเงินที่กำลังดำเนินการ';
@@ -1435,10 +1381,6 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get homeSyncNotValidated =>
       'ยังไม่ได้ตรวจกับโหนด ยอดคงเหลืออาจไม่เป็นปัจจุบัน';
-
-  @override
-  String get syncPaymentsSkipped =>
-      'ตรวจการชำระเงินบางรายการไม่ได้ กระเป๋าเงินจะลองอีกครั้ง';
 
   @override
   String get homeSyncUpToDate => 'เป็นปัจจุบันแล้ว';
@@ -1547,10 +1489,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get invoicesChecking => 'กำลังตรวจหาใบแจ้งหนี้';
 
   @override
-  String get invoicesEmpty =>
-      'ไม่มีใบแจ้งหนี้ที่รออยู่ เมื่อผู้ติดต่อที่จับคู่ซึ่งคุณอนุญาตไว้ขอให้ชำระเงิน ใบแจ้งหนี้จะแสดงที่นี่ และจะไม่มีการชำระเงินจนกว่าคุณจะอนุมัติ';
-
-  @override
   String get invoiceUnknownRequester => 'ผู้ขอที่ไม่รู้จัก';
 
   @override
@@ -1588,7 +1526,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String invoiceDeclineBody(String service) {
-    return '$service จะได้รับแจ้งว่าคุณปฏิเสธ ไม่มีการชำระเงิน';
+    return '$service จะได้รับแจ้งว่าคุณปฏิเสธ';
   }
 
   @override
@@ -1599,7 +1537,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String invoicePaidNotice(String service) {
-    return 'ชำระแล้ว ตอนนี้ $service จะทำการชำระเงินให้เสร็จ';
+    return 'ลงนามการชำระเงินแล้ว $service จะส่งเข้าเครือข่าย';
   }
 
   @override
@@ -1609,11 +1547,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get invoiceReplyFailedBody =>
-      'รายการนี้ลงนามแล้วและเก็บไว้บนอุปกรณ์นี้ ปุ่ม ลองอีกครั้ง จะส่งซ้ำโดยไม่ต้องอนุมัติใหม่';
+      'ปุ่ม ลองอีกครั้ง จะส่งการชำระเงินอีกครั้ง';
 
   @override
   String get invoiceReplyFailedNotice =>
-      'การชำระเงินไปไม่ถึงบริการ แตะ ลองอีกครั้ง เพื่อส่งซ้ำ';
+      'ส่งไม่ถึง แตะ ลองอีกครั้ง เพื่อส่งอีกครั้ง';
 
   @override
   String get invoiceRetry => 'ลองอีกครั้ง';
@@ -1631,7 +1569,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String invoiceDetailsResendHelp(String service) {
-    return 'หาก $service ยังไม่ได้ส่งเข้าเครือข่าย ให้ส่งการชำระเงินอีกครั้ง โดยไม่มีการลงนามซ้ำ';
+    return 'หาก $service ยังไม่ได้ส่งเข้าเครือข่าย ให้ส่งการชำระเงินอีกครั้ง ชำระซ้ำสองครั้งไม่ได้';
   }
 
   @override
@@ -1645,18 +1583,13 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String invoiceDetailsPostedStalled(String service) {
-    return '$service แจ้งว่าส่งการชำระเงินเข้าเครือข่ายแล้ว แต่ยังไม่พบในเครือข่าย';
-  }
-
-  @override
   String invoiceDetailsConfirmed(String service) {
     return 'ชำระแล้ว เครือข่ายยืนยันการชำระเงินให้ $service แล้ว';
   }
 
   @override
   String invoiceDetailsReplyFailed(String service) {
-    return '$service ยังไม่ได้รับการชำระเงิน ปุ่ม ลองอีกครั้ง จะส่งซ้ำโดยไม่ต้องอนุมัติใหม่';
+    return '$service ยังไม่ได้รับการชำระเงิน ปุ่ม ลองอีกครั้ง จะส่งอีกครั้ง';
   }
 
   @override
@@ -1707,7 +1640,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String issuedWithdrawBody(String payer) {
-    return '$payer จะชำระใบแจ้งหนี้นี้ไม่ได้อีก ยังไม่มีการชำระเงิน จึงไม่มีเหรียญเคลื่อนย้าย การดำเนินการนี้ย้อนกลับไม่ได้';
+    return '$payer จะชำระไม่ได้อีก';
   }
 
   @override
@@ -1720,27 +1653,23 @@ class AppLocalizationsTh extends AppLocalizations {
   String get issuedDetailsPayer => 'ขอจาก';
 
   @override
-  String get issuedDetailsWaiting =>
-      'รอผู้จ่าย กระเป๋าเงินนี้จะทำการชำระเงินให้เสร็จเมื่อได้รับ';
+  String get issuedDetailsWaiting => 'รอผู้จ่าย';
 
   @override
-  String get issuedDetailsPaid =>
-      'ชำระแล้ว กระเป๋าเงินนี้ทำการชำระเงินให้เสร็จแล้ว เครือข่ายยังไม่ได้ยืนยัน';
+  String get issuedDetailsDeclined => 'ผู้จ่ายปฏิเสธใบแจ้งหนี้นี้';
 
   @override
-  String get issuedDetailsDeclined =>
-      'ผู้จ่ายปฏิเสธใบแจ้งหนี้นี้ จึงถูกเรียกคืน ไม่มีการชำระเงิน';
+  String get issuedDetailsWithdrawn => 'คุณเรียกคืนใบแจ้งหนี้นี้แล้ว';
 
   @override
-  String get issuedDetailsWithdrawn =>
-      'คุณเรียกคืนใบแจ้งหนี้นี้แล้ว ไม่มีการชำระเงิน';
+  String get issuedDetailsExpired => 'ใบแจ้งหนี้นี้หมดอายุก่อนมีการชำระ';
 
   @override
-  String get issuedDetailsExpired =>
-      'ใบแจ้งหนี้นี้หมดอายุก่อนมีการชำระ ไม่มีการชำระเงิน';
+  String get issuerNoticePaid => 'กำลังชำระใบแจ้งหนี้ของคุณ';
 
   @override
-  String get issuerNoticePaid => 'ใบแจ้งหนี้ที่คุณส่งได้รับการชำระแล้ว';
+  String get issuerNoticeNotPosted =>
+      'ลงนามการชำระใบแจ้งหนี้แล้ว ดูสถานะได้ในประวัติ';
 
   @override
   String get issuerNoticeDeclined => 'ใบแจ้งหนี้ที่คุณส่งถูกปฏิเสธ';
@@ -1761,12 +1690,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get txStepPaid => 'ชำระแล้ว';
 
   @override
-  String get txDetailsWaitingPayer =>
-      'คุณขอการชำระเงินนี้ ยังไม่มีสิ่งใดมาถึง: จะเข้ามาเมื่อผู้จ่ายชำระใบแจ้งหนี้';
+  String get txDetailsWaitingPayer => 'จะเข้ามาเมื่อผู้จ่ายชำระใบแจ้งหนี้';
 
   @override
-  String get txDetailsRequestEnded =>
-      'ใบแจ้งหนี้นี้สิ้นสุดโดยไม่มีการชำระ ไม่มีสิ่งใดมาถึง';
+  String get txDetailsRequestEnded => 'ใบแจ้งหนี้นี้สิ้นสุดโดยไม่มีการชำระ';
 
   @override
   String get txDetailsRequestedFrom => 'ขอจาก';
@@ -1869,7 +1796,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get updateNeedsReinstall =>
-      'อัปเดตนี้ลงนามด้วยคีย์ใหม่ จึงติดตั้งทับเวอร์ชันนี้ไม่ได้ การถอนการติดตั้งจะลบกระเป๋าเงินนี้ออกจากอุปกรณ์ จึงต้องจดวลีกู้คืนไว้ก่อน จากนั้นถอนการติดตั้งแอปนี้แล้วติดตั้งเวอร์ชันใหม่';
+      'อัปเดตนี้ต้องติดตั้งใหม่ ซึ่งจะลบกระเป๋าเงินนี้ออกจากอุปกรณ์ จดวลีกู้คืนไว้ ถอนการติดตั้งแอปนี้ แล้วติดตั้งเวอร์ชันใหม่';
 
   @override
   String get updateManifestOtherApp => 'ข้อมูลอัปเดตเป็นของแอปอื่น';
@@ -1911,9 +1838,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get updateCheckFailed => 'ตรวจหาอัปเดตไม่สำเร็จ';
 
   @override
-  String get setupNetworkSettingsTooltip => 'โหนดและ Epicbox';
-
-  @override
   String get setupNetworkHeading => 'เครือข่าย';
 
   @override
@@ -1947,9 +1871,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get restoreDatePickerTitle => 'สร้างกระเป๋าเงินเมื่อไร?';
 
   @override
-  String get restorePickMonth => 'เลือกเดือนที่สร้างกระเป๋าเงิน';
-
-  @override
   String get restorePickMonthShort => 'เลือกเดือน';
 
   @override
@@ -1974,38 +1895,33 @@ class AppLocalizationsTh extends AppLocalizations {
   String get restoreUnfinishedTitle => 'การกู้คืนยังไม่เสร็จ';
 
   @override
-  String get restoreUnfinishedRunning =>
-      'กำลังค้นหาเหรียญของกระเป๋าเงินนี้ เมื่อเสร็จจึงรับและส่งได้';
+  String get restoreUnfinishedRunning => 'รับและส่งได้เมื่อสแกนเสร็จ';
 
   @override
   String get restoreUnfinishedOffline => 'การสแกนจะดำเนินต่อเมื่อปิดออฟไลน์';
 
   @override
   String get restoreUnfinishedFailed =>
-      'การสแกนหยุดและจะลองอีกครั้งเอง รับและส่งไม่ได้จนกว่าจะสแกนเสร็จ';
-
-  @override
-  String get errorRestoreScanRequired =>
-      'การกู้คืนยังไม่เสร็จ เมื่อการสแกนที่แสดงบนหน้าแรกเสร็จจึงรับและส่งได้';
+      'การสแกนหยุดและจะลองอีกครั้ง รับและส่งได้เมื่อสแกนเสร็จ';
 
   @override
   String get restoreScanStop => 'หยุด';
 
   @override
   String get restoreScanStopped =>
-      'หยุดแล้ว จะรับและส่งได้เมื่อสแกนนี้เสร็จเท่านั้น และจะดำเนินต่อจากหน้าแรก';
+      'หยุดแล้ว การสแกนจะดำเนินต่อจากหน้าแรก รับและส่งได้เมื่อสแกนเสร็จ';
 
   @override
   String get restoreScanUnfinished =>
-      'การสแกนหยุดก่อนจบ จะรับและส่งได้เมื่อสแกนเสร็จเท่านั้น ลองอีกครั้งที่นี่ หรือเปิดกระเป๋าเงินแล้วสแกนจะดำเนินต่อจากหน้าแรก';
+      'การสแกนหยุดก่อนจบ ลองอีกครั้ง หรือเปิดกระเป๋าเงินเพื่อสแกนต่อจากหน้าแรก';
 
   @override
   String get restoreFinishOnHome =>
-      'พบเหรียญหลังจุดเริ่มที่เลือกแล้ว ตอนนี้การสแกนตั้งแต่บล็อก 0 จะกู้คืนให้เสร็จบนหน้าแรก เมื่อเสร็จจึงรับและส่งได้';
+      'พบเหรียญล่าสุดแล้ว รับและส่งได้เมื่อการสแกนที่หน้าแรกเสร็จ';
 
   @override
   String get unlockDatabaseRebuilt =>
-      'สร้างฐานข้อมูลกระเป๋าเงินใหม่แล้ว ฐานข้อมูลที่เสียหายยังเก็บไว้ “ตรวจยอดใหม่” จะนำเหรียญกลับมา ส่วนรายละเอียดการชำระเงิน โน้ต และป้ายกำกับจะกลับมาได้จากไฟล์ข้อมูลกระเป๋าเงินเท่านั้น';
+      'สร้างฐานข้อมูลกระเป๋าเงินใหม่แล้ว ตรวจยอดใหม่ จะนำเหรียญกลับมา ไฟล์ข้อมูลกระเป๋าเงินจะนำรายละเอียดการชำระเงิน โน้ต และป้ายกำกับกลับมา';
 
   @override
   String get dbDamagedWhat =>
@@ -2013,11 +1929,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get dbDamagedStartOverText =>
-      '“เริ่มใหม่” จะสร้างฐานข้อมูลใหม่ที่ว่างเปล่าให้กระเป๋าเงินนี้ และตรวจยอดใหม่ตั้งแต่บล็อกแรก เหรียญจะกลับมาจากบล็อกเชน';
+      'เริ่มใหม่ จะสร้างฐานข้อมูลใหม่ให้กระเป๋าเงินนี้ และตรวจยอดใหม่ตั้งแต่บล็อกแรก';
 
   @override
   String get dbDamagedNotInNew =>
-      'ประวัติการชำระเงิน โน้ต ป้ายกำกับ ผู้ติดต่อ และการชำระเงินที่ยังไม่เสร็จ ไม่อยู่ในฐานข้อมูลใหม่ ไฟล์เดิมยังเก็บไว้ ส่วนรายละเอียดการชำระเงิน โน้ต และป้ายกำกับจะกลับมาได้จากไฟล์ข้อมูลกระเป๋าเงินเท่านั้น';
+      'ฐานข้อมูลใหม่จะเริ่มโดยไม่มีประวัติการชำระเงิน โน้ต ป้ายกำกับ ผู้ติดต่อ และการชำระเงินที่ยังไม่เสร็จ ไฟล์ข้อมูลกระเป๋าเงินจะนำรายละเอียดการชำระเงิน โน้ต และป้ายกำกับกลับมา';
 
   @override
   String get dbDamagedStartOver => 'เริ่มใหม่';
@@ -2031,7 +1947,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get restoreReplaceLead =>
-      'วลีนี้จะกู้คืนกระเป๋าเงินมาแทนกระเป๋าเงินบนอุปกรณ์นี้ จะไม่มีอะไรเปลี่ยนจนกว่าวลีจะผ่านการตรวจและมีการยืนยันการแทนที่';
+      'วลีนี้จะกู้คืนกระเป๋าเงินมาแทนกระเป๋าเงินบนอุปกรณ์นี้ หลังจากคุณยืนยัน';
 
   @override
   String get restoreReplacePinReason =>
@@ -2088,9 +2004,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get firstRunTitle => 'ยินดีต้อนรับ';
 
   @override
-  String get firstRunCreate => 'สร้างกระเป๋าเงินใหม่';
-
-  @override
   String get firstRunRestore => 'กู้คืนจากวลี';
 
   @override
@@ -2117,9 +2030,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get workOpening => 'กำลังเปิดกระเป๋าเงิน…';
-
-  @override
-  String get workCreating => 'กำลังสร้างกระเป๋าเงิน…';
 
   @override
   String get workRestoring => 'กำลังกู้คืนกระเป๋าเงิน…';
@@ -2374,15 +2284,14 @@ class AppLocalizationsTh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       days,
       locale: localeName,
-      other:
-          'หากยังไม่สำเร็จหลัง $days วัน รายการจะยกเลิกเองและจำนวนนี้จะปลดล็อก หากต้องการหยุดก่อน ให้เปิดการชำระเงินแล้วแตะ ยกเลิกการชำระเงิน',
+      other: 'จะยกเลิกเองหากไม่มีคำตอบหลัง $days วัน',
     );
     return '$_temp0';
   }
 
   @override
   String sendResultFeeChanged(String charged, String reviewed) {
-    return 'ค่าธรรมเนียมที่เรียกเก็บคือ $charged ไม่ใช่ $reviewed ที่แสดงก่อนหน้า เพราะกระเป๋าเงินเลือกเหรียญใหม่ตอนส่ง';
+    return 'ค่าธรรมเนียมที่เรียกเก็บคือ $charged ไม่ใช่ $reviewed ที่แสดงก่อนหน้า';
   }
 
   @override
@@ -2407,8 +2316,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get slateFileTitle => 'ไฟล์ชำระเงิน';
 
   @override
-  String get slateWrongPayment =>
-      'ไฟล์ตอบกลับนี้เป็นของการชำระเงินอื่น เปิดไฟล์ตอบกลับของการชำระเงินนี้';
+  String get slateWrongPayment => 'ไฟล์ตอบกลับนี้เป็นของการชำระเงินอื่น';
 
   @override
   String get slateNotTransactionFile => 'ไฟล์นี้ไม่ใช่ไฟล์ชำระเงิน';
@@ -2451,7 +2359,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String slateRepeatedBody(String amount) {
-    return 'คุณรับการชำระเงินนี้ไปแล้ว นี่จึงเป็นคำตอบเดิม ไม่ใช่การชำระเงินครั้งที่สอง $amount จะเข้าเมื่อผู้ส่งทำรายการให้เสร็จและรายการอยู่บนบล็อกเชน';
+    return 'รับไว้แล้ว นี่คือคำตอบเดิม $amount จะเข้าเมื่อผู้ส่งทำรายการให้เสร็จ';
   }
 
   @override
@@ -2487,7 +2395,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get slateNotPostedBody =>
-      'การชำระเงินเสร็จแล้ว แต่เครือข่ายยังไม่รับ ส่งเข้าเครือข่ายอีกครั้งจากหน้าการชำระเงิน อย่าส่งการชำระเงินใหม่';
+      'เครือข่ายยังไม่รับการชำระเงินนี้ ส่งเข้าเครือข่ายอีกครั้งในประวัติ อย่าจ่ายซ้ำ';
 
   @override
   String get slateOpenPayment => 'เปิดการชำระเงิน';
@@ -2542,8 +2450,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get qrHiddenTitle => 'ซ่อนไว้จนกว่าคุณจะแสดง';
 
   @override
-  String get qrHiddenBodyPayment =>
-      'ใครสแกนก่อนก็รับการชำระเงินนี้ได้ แสดงให้เฉพาะผู้ที่คุณจะจ่ายให้เท่านั้น';
+  String get qrHiddenBodyPayment => 'แสดงให้เฉพาะผู้ที่คุณกำลังจ่ายให้';
 
   @override
   String get qrShow => 'แสดงโค้ด QR';
@@ -2584,9 +2491,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String qrTimedOutTitle(int seconds) {
     return 'ซ่อนหลัง $seconds วินาที';
   }
-
-  @override
-  String get qrTimedOutBody => 'แสดงอีกครั้งเมื่ออุปกรณ์อีกเครื่องพร้อม';
 
   @override
   String get qrAwayTitle => 'ซ่อนไว้ขณะแอปไม่ได้อยู่บนหน้าจอ';
@@ -2741,12 +2645,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get qrStatusReceivedWaiting =>
-      'ได้รับการชำระเงินแล้ว รอผู้ส่งสแกนและส่งเข้าเครือข่าย';
-
-  @override
-  String qrStatusPosted(int got, int target) {
-    return 'ส่งเข้าเครือข่ายแล้ว กำลังยืนยัน $got/$target';
-  }
+      'รอผู้ส่งสแกนและส่งการชำระเงินเข้าเครือข่าย';
 
   @override
   String get qrStatusReceived => 'ได้รับแล้ว';
@@ -2781,13 +2680,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String contactsDeleteTitle(String name) {
     return 'ลบ $name ไหม?';
   }
-
-  @override
-  String get contactsDeleteBody =>
-      'ที่อยู่นี้จะถูกลบออกจากผู้ติดต่อ การชำระเงินที่ผ่านมาไม่ได้รับผลกระทบ';
-
-  @override
-  String get contactsKeep => 'เก็บไว้';
 
   @override
   String get contactsEditTitle => 'แก้ไขผู้ติดต่อ';
@@ -3002,16 +2894,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get licencesFull => 'ข้อความสัญญาอนุญาตทั้งหมด';
 
   @override
-  String licencesPackageCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'สัญญาอนุญาต $count ฉบับ',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get settingsCopyLink => 'คัดลอกลิงก์';
 
   @override
@@ -3019,9 +2901,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get settingsPinEnterCurrent => 'ใส่ PIN ปัจจุบัน';
-
-  @override
-  String get settingsPinCurrentLabel => 'PIN ปัจจุบัน';
 
   @override
   String settingsPinChooseNew(int digits) {
@@ -3237,8 +3116,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get postWayLine => 'วิธีส่งการชำระเงินที่เสร็จแล้วเข้าเครือข่าย';
 
   @override
-  String get postWayHint =>
-      'วิธีส่งการชำระเงินที่เสร็จแล้วเข้าเครือข่าย เงียบก่อน จะส่งต่อจากโหนดหนึ่งไปอีกโหนด แล้วจึงประกาศ ทันที จะประกาศให้ทุกโหนดรู้ทันที';
+  String get postWayHint => 'วิธีส่งการชำระเงินที่เสร็จแล้วเข้าเครือข่าย';
 
   @override
   String get postWayHelpOpen => 'การส่งเข้าเครือข่ายทำงานอย่างไร';
@@ -3349,7 +3227,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get sendTrackIfNot => 'หากไม่เสร็จเลยจะเป็นอย่างไร?';
+  String get sendTrackIfNot => 'หากใช้เวลานานกว่านี้';
 
   @override
   String get sendTrackCancelled => 'การชำระเงินนี้ถูกยกเลิกแล้ว';
@@ -3481,19 +3359,13 @@ class AppLocalizationsTh extends AppLocalizations {
   String get handshakeNext => 'ขั้นตอนถัดไป';
 
   @override
-  String sendRelayRefused(int days, String relay) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other:
-          'เซิร์ฟเวอร์ Epicbox ของผู้รับ ($relay) ปฏิเสธรายการ จำนวนนี้ยังคงถูกล็อกจนกว่าจะยกเลิก หรือไม่เกิน $days วัน',
-    );
-    return '$_temp0';
+  String sendRelayRefused(String relay) {
+    return 'เซิร์ฟเวอร์ Epicbox ของผู้รับ ($relay) ปฏิเสธรายการ ยกเลิกในประวัติเพื่อปลดล็อกเหรียญ';
   }
 
   @override
   String sendRelayRefusedLost(String relay) {
-    return 'เซิร์ฟเวอร์ Epicbox ของผู้รับ ($relay) ปฏิเสธรายการ ตรวจสอบที่ กระเป๋าเงิน ก่อนส่งอีกครั้ง';
+    return 'เซิร์ฟเวอร์ Epicbox ของผู้รับ ($relay) ปฏิเสธรายการ ตรวจสอบประวัติก่อนส่งอีกครั้ง';
   }
 
   @override
@@ -3502,19 +3374,13 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String sendMailboxRefused(int days, String relay) {
-    String _temp0 = intl.Intl.pluralLogic(
-      days,
-      locale: localeName,
-      other:
-          'กล่องข้อความ $relay ปฏิเสธรายการ จำนวนนี้ยังคงถูกล็อกจนกว่าจะยกเลิก หรือไม่เกิน $days วัน',
-    );
-    return '$_temp0';
+  String sendMailboxRefused(String relay) {
+    return 'กล่องข้อความ $relay ปฏิเสธรายการ ยกเลิกในประวัติเพื่อปลดล็อกเหรียญ';
   }
 
   @override
   String sendMailboxRefusedLost(String relay) {
-    return 'กล่องข้อความ $relay ปฏิเสธรายการ ตรวจสอบที่ กระเป๋าเงิน ก่อนส่งอีกครั้ง';
+    return 'กล่องข้อความ $relay ปฏิเสธรายการ ตรวจสอบประวัติก่อนส่งอีกครั้ง';
   }
 
   @override
@@ -3704,21 +3570,21 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get tourPhoneWalletText =>
-      'ยอดคงเหลือ พร้อมการส่งและการรับ สถานะที่มุมขวาบนแสดงการเชื่อมต่อ แตะเพื่อดูโหนด กล่องข้อความ และ Tor การชำระเงินล่าสุดอยู่ด้านล่าง';
+      'ยอดคงเหลือ พร้อมปุ่มส่งและรับ สถานะที่มุมขวาบนแสดงการเชื่อมต่อ';
 
   @override
   String get tourPhoneSendTitle => 'ส่ง';
 
   @override
   String get tourPhoneSendText =>
-      'วางหรือสแกนที่อยู่หรือลิงก์ หรือเลือกผู้ติดต่อ หากไม่มีที่อยู่ จ่ายแบบพบหน้าด้วยโค้ด QR วิธีอื่น: การตั้งค่า › การชำระเงิน จะมีการตรวจสอบก่อนส่ง';
+      'วางหรือสแกนที่อยู่หรือลิงก์ หรือเลือกผู้ติดต่อ หากไม่มีที่อยู่ จ่ายแบบพบหน้าด้วยโค้ด QR';
 
   @override
   String get tourPhoneReceiveTitle => 'รับ';
 
   @override
   String get tourPhoneReceiveText =>
-      'ที่อยู่ epic1 ของกระเป๋าเงินนี้ สำหรับการชำระเงินผ่าน Epicmail แชร์เพื่อรับการชำระเงิน “ที่อยู่ Epicbox แบบเดิม” อยู่ในแถวด้านล่าง ส่วนไฟล์ชำระเงินอยู่ใน “วิธีรับแบบอื่น”';
+      'แชร์ที่อยู่ epic1 ของกระเป๋าเงินนี้เพื่อรับการชำระเงิน วิธีอื่นอยู่ด้านล่าง';
 
   @override
   String get tourPhoneActivityTitle => 'ประวัติ';
@@ -3732,7 +3598,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get tourPhoneInvoicesText =>
-      'ชำระใบแจ้งหนี้ที่มีคนส่งมา หรือขอการชำระเงินจากผู้อื่น แท็บใช้สลับระหว่างสองอย่างนี้';
+      'ชำระใบแจ้งหนี้ที่มีคนส่งมา หรือขอการชำระเงินจากผู้อื่น';
 
   @override
   String get tourPhoneDevicesText =>
@@ -3840,7 +3706,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get outputsAllText =>
-      'ใช้ทุกเอาต์พุตที่ใช้ได้และคืนเงินทอนเป็นเอาต์พุตเดียว ทุกอย่างถูกล็อกจนกว่าจะยืนยัน หลังจากนั้นจะมีเอาต์พุตน้อยลงแต่ใหญ่ขึ้น';
+      'ใช้ทุกเอาต์พุตที่ใช้ได้และคืนเป็นเอาต์พุตเดียว ทุกอย่างถูกล็อกจนกว่าจะยืนยัน';
 
   @override
   String get outputsSplitChange => 'แยกเงินทอน';
@@ -3975,7 +3841,7 @@ class AppLocalizationsTh extends AppLocalizations {
       locale: localeName,
       other: '$blocks ครั้ง',
     );
-    return 'ใช้ $spent ($amount) และสร้าง $made ประมาณ $each ต่อเอาต์พุต เป็นธุรกรรมปกติที่ส่งเข้ากระเป๋าเงินนี้ ยอดที่ใช้ได้ทั้งหมดจะถูกล็อกจนกว่าจะมีการยืนยันครบ $_temp0 เอาต์พุตที่มากขึ้นช่วยให้ส่งการชำระเงินหลายรายการได้โดยไม่ต้องรอเงินทอน';
+    return 'ใช้ $spent ($amount) และสร้าง $made ประมาณ $each ต่อเอาต์พุต ยอดที่ใช้ได้ทั้งหมดถูกล็อกจนกว่าจะยืนยันครบ $_temp0';
   }
 
   @override
@@ -4146,9 +4012,6 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get invoicesSentEmptyCaption =>
       'ใบแจ้งหนี้คือการขอให้ผู้อื่นชำระเงินตามจำนวนที่กำหนด';
-
-  @override
-  String get invoicesWaitingPayment => 'รอการชำระเงิน';
 
   @override
   String get invoicesExpires => 'หมดอายุ';
@@ -4524,10 +4387,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get sendPlainHttpOffWithTor => 'http:// ธรรมดาใช้ไม่ได้ขณะเปิด Tor';
 
   @override
-  String get receiveTorCaption =>
-      'บางกระเป๋าเงินแสดงที่อยู่โดยไม่มี .onion ทั้งสองแบบคือที่อยู่เดียวกัน';
-
-  @override
   String sendHttpNotReached(int days) {
     String _temp0 = intl.Intl.pluralLogic(
       days,
@@ -4624,24 +4483,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'รายการแสดงสิ่งที่มาถึงก่อนหน้านี้ กระเป๋าเงินจะลองอีกครั้งเอง';
 
   @override
-  String get deskInvReqWaiting => 'รอผู้จ่าย';
-
-  @override
-  String get deskInvReqPaid => 'ชำระแล้ว กำลังทำให้เสร็จ';
-
-  @override
-  String get deskInvReqPosted => 'ส่งเข้าเครือข่ายแล้ว';
-
-  @override
-  String deskInvConfirming(int count, int total) {
-    return 'กำลังยืนยัน $count จาก $total';
-  }
-
-  @override
   String get deskInvCompleted => 'สำเร็จ';
-
-  @override
-  String get deskInvReqNotPosted => 'ไม่ได้ส่งเข้าเครือข่าย';
 
   @override
   String get deskInvDeclined => 'ถูกปฏิเสธ';
@@ -4656,19 +4498,13 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskInvPayWaiting => 'รอชำระ';
 
   @override
-  String get deskInvPayNotDelivered => 'ส่งไม่ถึง';
-
-  @override
   String get deskInvPayDelivered => 'รอส่งเข้าเครือข่าย';
 
   @override
+  String get deskInvPayNotInBlock => 'ยังไม่อยู่ในบล็อก';
+
+  @override
   String get deskInvPayWithdrawnAfterPay => 'ถูกเรียกคืนหลังชำระ';
-
-  @override
-  String get deskInvPayPastTtl => 'ไม่อยู่บนบล็อกเชน';
-
-  @override
-  String get deskInvPayCancelled => 'ยกเลิกแล้ว';
 
   @override
   String get deskInvUnpaid => 'ยังไม่ชำระ';
@@ -4724,16 +4560,12 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get deskInvIssuerRelayDown =>
-      'เซิร์ฟเวอร์ Epicbox ไม่ตอบสนอง จึงส่งใบแจ้งหนี้ไม่ได้ในขณะนี้';
-
-  @override
   String get deskInvIssuerNotDelivered =>
       'ใบแจ้งหนี้ไปไม่ถึงเซิร์ฟเวอร์ Epicbox ไม่ได้ส่งสิ่งใด ลองอีกครั้ง';
 
   @override
   String get deskInvIssuerEmpty =>
-      'ยังไม่ได้ออกใบแจ้งหนี้ ใบแจ้งหนี้คือการขอให้ผู้ติดต่อหรือบริการชำระเงินให้คุณ โดยไม่ใช้เหรียญใด';
+      'ใบแจ้งหนี้คือการขอให้ผู้ติดต่อหรือบริการชำระเงินให้คุณ';
 
   @override
   String deskInvIssuerTo(String payer) {
@@ -4767,8 +4599,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskInvIssuerStepConfirming => 'กำลังยืนยัน';
 
   @override
-  String get deskInvIssuerEnded =>
-      'ใบแจ้งหนี้นี้สิ้นสุดโดยไม่มีการชำระเงิน ไม่มีสิ่งใดมาถึง';
+  String get deskInvIssuerEnded => 'ใบแจ้งหนี้นี้สิ้นสุดโดยไม่มีการชำระ';
 
   @override
   String get deskInvIssuerWithdraw => 'เรียกคืน';
@@ -4778,7 +4609,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskInvIssuerWithdrawBody(String payer) {
-    return '$payer จะชำระใบแจ้งหนี้นี้ไม่ได้อีก ยังไม่มีการชำระเงิน จึงไม่มีเหรียญเคลื่อนย้าย';
+    return '$payer จะชำระไม่ได้อีก';
   }
 
   @override
@@ -4798,8 +4629,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'โหนดไม่ตอบสนอง ลองอีกครั้งเมื่อเข้าถึงโหนดได้';
 
   @override
-  String get deskInvIssuerNotPostedText =>
-      'การชำระเงินเสร็จแล้วแต่ไม่อยู่บนเครือข่าย โหนดปฏิเสธหรือเข้าถึงโหนดไม่ได้';
+  String get deskInvIssuerNotPostedText => 'ลงนามแล้ว แต่โหนดยังไม่ยืนยัน';
 
   @override
   String get deskInvIssuerCancel => 'ยกเลิกการชำระเงิน';
@@ -4814,7 +4644,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskInvIssuerLate =>
-      'มีการชำระเงินมาถึงหลังใบแจ้งหนี้นี้สิ้นสุด ถูกปฏิเสธแล้ว ไม่มีสิ่งใดเปลี่ยนแปลง';
+      'มีการชำระเงินมาถึงหลังใบแจ้งหนี้นี้สิ้นสุด และถูกปฏิเสธ';
 
   @override
   String deskInvIssuerPaidText(String payer) {
@@ -4823,7 +4653,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskInvIssuerWaitingText(String payer) {
-    return 'ส่งถึงแล้วผ่าน Epicbox ไม่มีการชำระเงินจนกว่า $payer จะอนุมัติ';
+    return 'ส่งถึงแล้ว รอ $payer อนุมัติ';
   }
 
   @override
@@ -4834,7 +4664,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskInvNoticePaid(String payer, String amount) {
-    return '$payer ชำระ $amount EPIC แล้ว';
+    return '$payer กำลังชำระ $amount EPIC';
   }
 
   @override
@@ -4856,11 +4686,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskInvNoticeUnknownPayment =>
-      'มีการชำระเงินมาถึงสำหรับใบแจ้งหนี้ที่อุปกรณ์นี้ไม่ได้ออก การชำระเงินจะอยู่บนเซิร์ฟเวอร์ Epicbox หนึ่งวัน เปิดกระเป๋าเงินนี้บนอุปกรณ์อีกเครื่องเพื่อทำให้เสร็จ';
+      'มีการชำระเงินมาถึงสำหรับใบแจ้งหนี้ที่สร้างบนอุปกรณ์อื่น เปิดกระเป๋าเงินนี้ที่นั่นภายในหนึ่งวันเพื่อทำให้เสร็จ';
 
   @override
   String get deskInvNoticeUnknownAnswer =>
-      'มีคำตอบมาถึงสำหรับการชำระเงินที่อุปกรณ์นี้ไม่ได้ส่ง คำตอบจะอยู่บนเซิร์ฟเวอร์ Epicbox หนึ่งวัน เปิดกระเป๋าเงินนี้บนอุปกรณ์อีกเครื่องเพื่อทำให้เสร็จ';
+      'มีคำตอบมาถึงสำหรับการชำระเงินที่สร้างบนอุปกรณ์อื่น เปิดกระเป๋าเงินนี้ที่นั่นภายในหนึ่งวันเพื่อทำให้เสร็จ';
 
   @override
   String get deskInvPayerWaitingHead => 'รอคุณตอบ';
@@ -4885,7 +4715,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskInvPayerEmptyText =>
-      'ใบแจ้งหนี้จากผู้ติดต่อที่จับคู่และได้รับอนุญาตจะแสดงที่นี่ ไม่มีการชำระเงินหากไม่ได้อนุมัติ';
+      'ใบแจ้งหนี้จากผู้ติดต่อที่จับคู่แล้วจะแสดงที่นี่';
 
   @override
   String deskInvPayerNotDeliveredTitle(String service) {
@@ -4894,7 +4724,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskInvPayerNotDeliveredText =>
-      'การชำระเงินลงนามแล้วและเก็บไว้ในคอมพิวเตอร์เครื่องนี้ EPIC ยังคงถูกล็อก ปุ่ม ลองอีกครั้ง จะส่งอีกครั้งโดยไม่ต้องอนุมัติซ้ำ';
+      'เหรียญยังถูกล็อกอยู่ ปุ่ม ลองอีกครั้ง จะส่งการชำระเงินอีกครั้ง';
 
   @override
   String deskInvPayerWithdrawnTitle(String service) {
@@ -4903,23 +4733,22 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskInvPayerWithdrawnText =>
-      'การชำระเงินอาจไปไม่ถึงบล็อกเชน ยกเลิกเพื่อปลดล็อกเหรียญ';
+      'กู้คืนเหรียญ ในประวัติจะนำเหรียญกลับมา โดยมีค่าธรรมเนียมเครือข่าย';
 
   @override
   String deskInvPayerPastTtlTitle(String service) {
-    return 'การชำระเงินให้ $service ไม่อยู่บนบล็อกเชน';
+    return 'การชำระเงินให้ $service ยังไม่อยู่ในบล็อก';
   }
 
   @override
   String get deskInvPayerPastTtlText =>
-      'หมดเวลาแล้วและเครือข่ายยังไม่พบการชำระเงินนี้ ยกเลิกเพื่อปลดล็อกเหรียญ';
+      'เลยกำหนดเวลาแล้ว กู้คืนเหรียญ ในประวัติจะนำเหรียญกลับมา โดยมีค่าธรรมเนียมเครือข่าย';
 
   @override
   String get deskInvPayerSafetyTitle => 'ชำระเฉพาะบิลที่คาดว่าจะได้รับ';
 
   @override
-  String get deskInvPayerSafetyText =>
-      'ใบแจ้งหนี้ไม่มีวันเพิ่มเหรียญเข้ากระเป๋าเงินนี้ การอนุมัติคือการส่งเหรียญออก';
+  String get deskInvPayerSafetyText => 'การอนุมัติใบแจ้งหนี้คือการส่งเหรียญออก';
 
   @override
   String deskInvPayerSameBillTitle(String service, String ago) {
@@ -4972,17 +4801,8 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskInvPayerShort => 'EPIC ที่ใช้ได้ไม่พอ';
 
   @override
-  String deskInvPayerShortText(
-    String total,
-    String spendable,
-    int confirmations,
-  ) {
-    String _temp0 = intl.Intl.pluralLogic(
-      confirmations,
-      locale: localeName,
-      other: '$confirmations ครั้ง',
-    );
-    return 'ต้องมียอดที่ใช้ได้ $total EPIC มีอยู่ $spendable EPIC เหรียญที่กำลังยืนยันจะนับรวมหลังการยืนยัน $_temp0';
+  String deskInvPayerShortText(String total, String spendable) {
+    return 'ต้องใช้ $total EPIC ใช้ได้ $spendable EPIC';
   }
 
   @override
@@ -4990,14 +4810,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskInvPayerNodeDownText =>
-      'กระเป๋าเงินตรวจยอดคงเหลือไม่ได้ จึงชำระไม่ได้ ปุ่ม อนุมัติ จะใช้ได้อีกครั้งเมื่อโหนดตอบสนอง เลือกโหนดอื่นได้ใน การตั้งค่า › โหนด';
+      'โหนดไม่ตอบสนอง ปุ่ม อนุมัติ จะใช้ได้อีกครั้งเมื่อโหนดตอบสนอง';
 
   @override
-  String get deskInvPayerPaid => 'ใบแจ้งหนี้นี้ชำระแล้ว ชำระเพิ่มไม่ได้';
-
-  @override
-  String get deskInvPayerDeclinedText =>
-      'คุณปฏิเสธใบแจ้งหนี้นี้แล้ว ไม่มีการชำระเงิน';
+  String get deskInvPayerDeclinedText => 'คุณปฏิเสธใบแจ้งหนี้นี้แล้ว';
 
   @override
   String get deskInvPayerBack => 'กลับไปที่ใบแจ้งหนี้';
@@ -5046,14 +4862,14 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskInvPayerNotDeliveredToastText =>
-      'เซิร์ฟเวอร์ Epicbox ไม่ตอบสนอง ลองอีกครั้งได้ใน ใบแจ้งหนี้ › ชำระ โดยไม่ต้องอนุมัติซ้ำ';
+      'ส่งไม่ถึง ลองอีกครั้งได้ใน ใบแจ้งหนี้ › ชำระ';
 
   @override
   String get deskInvPayerRetryFailed => 'ยังส่งไม่ถึง';
 
   @override
   String get deskInvPayerRetryFailedText =>
-      'เซิร์ฟเวอร์ Epicbox ไม่ตอบสนอง การชำระเงินที่ลงนามแล้วยังคงอยู่ในคอมพิวเตอร์เครื่องนี้';
+      'เซิร์ฟเวอร์ Epicbox ไม่ตอบสนอง ลองอีกครั้งภายหลัง';
 
   @override
   String get deskInvPayerOnItsWay =>
@@ -5067,11 +4883,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskInvPayerCancelled => 'ยกเลิกการชำระเงินแล้ว';
 
   @override
-  String get deskInvPayerDeclined => 'ปฏิเสธใบแจ้งหนี้แล้ว ไม่มีการชำระเงิน';
+  String get deskInvPayerDeclined => 'ปฏิเสธใบแจ้งหนี้แล้ว';
 
   @override
   String get deskInvPayerLocked =>
-      'ชำระใบแจ้งหนี้นี้ไม่ได้ เพราะถูกล็อกไว้จนถึงบล็อกในภายหลัง ไม่มีการชำระเงิน';
+      'ยังชำระใบแจ้งหนี้นี้ไม่ได้ เพราะถูกล็อกไว้จนถึงบล็อกในภายหลัง ไม่มีการชำระเงิน';
 
   @override
   String get deskInvPayerRelayDownPay =>
@@ -5091,10 +4907,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String deskInvSetHours(int hours) {
     return '$hours ชั่วโมง';
   }
-
-  @override
-  String get deskInvSetReceiveHint =>
-      'ขอให้ผู้ติดต่อที่จับคู่แล้วชำระเงินให้คุณ หรือบันทึกใบแจ้งหนี้เป็นไฟล์';
 
   @override
   String get helpButton => 'ความช่วยเหลือ';
@@ -5290,7 +5102,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskErrOnionUnreachable =>
-      'เข้าถึงกระเป๋าเงินของผู้รับผ่าน Tor ไม่ได้ Epicbox ส่งการชำระเงินได้แม้กระเป๋าเงินออฟไลน์อยู่';
+      'เข้าถึงกระเป๋าเงินของผู้รับผ่าน Tor ไม่ได้ ส่งผ่าน Epicbox แทน';
 
   @override
   String get deskErrWalletBusy => 'กระเป๋าเงินไม่ว่าง ลองอีกครั้งในอีกสักครู่';
@@ -5306,9 +5118,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskErrAmountMismatch => 'จำนวนไม่ตรงกับใบแจ้งหนี้';
-
-  @override
-  String get deskErrInvoicePaid => 'ใบแจ้งหนี้ชำระแล้ว';
 
   @override
   String get deskErrInvoiceLocked => 'ใบแจ้งหนี้ถูกล็อกจนถึงบล็อกในภายหลัง';
@@ -5539,12 +5348,11 @@ class AppLocalizationsTh extends AppLocalizations {
       'กระเป๋าเงินของผู้รับไม่ตอบหรือปฏิเสธ การชำระเงินรออยู่ในประวัติ ยกเลิกที่นั่นเพื่อปลดล็อกเหรียญ';
 
   @override
-  String get deskErrNotDelivered =>
-      'ส่งไม่ถึง การชำระเงินรออยู่ในประวัติ ยกเลิกที่นั่นเพื่อปลดล็อกเหรียญ';
+  String get deskErrNotDelivered => 'ส่งไม่ถึง ส่งอีกครั้งหรือยกเลิกในประวัติ';
 
   @override
   String get deskErrInterruptedLock =>
-      'ถูกขัดจังหวะเพราะการล็อก การชำระเงินอาจถูกส่งไปแล้ว: ตรวจสอบประวัติหลังปลดล็อก';
+      'ถูกขัดจังหวะเพราะการล็อก ตรวจสอบประวัติก่อนส่งอีกครั้ง';
 
   @override
   String deskErrStoredWaits(String detail) {
@@ -6063,7 +5871,7 @@ class AppLocalizationsTh extends AppLocalizations {
       outputs,
       locale: localeName,
       other:
-          'เพื่อให้การชำระเงินครั้งถัดไปไม่ต้องรอให้ครั้งนี้ยืนยัน เงินทอนจะกลับมาเป็น $outputs เอาต์พุต เอาต์พุตละประมาณ $each EPIC แทนที่จะเป็นเอาต์พุตเดียว',
+          'เงินทอนจะกลับมาเป็น $outputs เอาต์พุต เอาต์พุตละประมาณ $each EPIC การชำระเงินครั้งถัดไปจึงไม่ต้องรอ',
     );
     return '$_temp0';
   }
@@ -6137,16 +5945,6 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String deskSendReviewSetAsideAll(String locked, int blocks) {
-    String _temp0 = intl.Intl.pluralLogic(
-      blocks,
-      locale: localeName,
-      other: '($blocks บล็อก)',
-    );
-    return 'ทั้งหมด: $locked EPIC ถูกกันไว้จนกว่าการชำระเงินนี้จะได้รับการยืนยัน $_temp0 ไม่เหลือยอดที่ใช้ได้';
-  }
-
-  @override
   String deskSendReviewSetAsideEverything(String locked, int blocks) {
     String _temp0 = intl.Intl.pluralLogic(
       blocks,
@@ -6200,14 +5998,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSendAdvStrategy => 'วิธีเลือกสำหรับการชำระเงินนี้';
 
   @override
-  String get deskSendAdvSmallestText =>
-      'ใช้เอาต์พุตเล็กสุดที่พอสำหรับจำนวนนี้ ส่วนที่เหลือยังใช้ได้';
-
-  @override
-  String get deskSendAdvAllText =>
-      'ใช้ทุกเอาต์พุตที่ใช้ได้และคืนเงินทอนเป็นเอาต์พุตเดียว ทุกอย่างถูกล็อกจนกว่าจะยืนยัน หลังจากนั้นจะมีเอาต์พุตน้อยลงแต่ใหญ่ขึ้น';
-
-  @override
   String get deskSendDefaultTag => 'ค่าเริ่มต้น';
 
   @override
@@ -6218,7 +6008,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSendAdvSplitText =>
-      'คืนเงินทอนเป็นหลายเอาต์พุตเมื่อจะเหลือน้อย เพื่อให้การชำระเงินครั้งถัดไปไม่ต้องรอ';
+      'คืนเงินทอนเป็นหลายเอาต์พุต การชำระเงินครั้งถัดไปจึงไม่ต้องรอ';
 
   @override
   String get deskSendAdvDefaults => 'เฉพาะการชำระเงินนี้ ค่าเริ่มต้น: ';
@@ -6337,10 +6127,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSendEpicboxTurnOn => 'เปิดที่อยู่ Epicbox แบบเดิม';
 
   @override
-  String get deskSendDoneViaEpicbox =>
-      'ส่งให้ Epicbox แล้ว จะสำเร็จเมื่อผู้รับตอบ';
-
-  @override
   String get deskSendViewTx => 'ดูในประวัติ';
 
   @override
@@ -6420,9 +6206,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSendMessageHelp => 'ผู้รับเห็นข้อความนี้';
 
   @override
-  String get deskSendHintSent => 'ส่งแล้ว';
-
-  @override
   String get deskSendHintNode => 'รอโหนดซิงค์';
 
   @override
@@ -6444,7 +6227,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSendHintChecking => 'กำลังตรวจสอบค่าธรรมเนียมของจำนวนนี้';
 
   @override
-  String get deskSendHintDefault => 'จะไม่ส่งสิ่งใดก่อนการตรวจสอบ';
+  String get deskSendHintDefault => 'ขั้นถัดไปคือการตรวจสอบ';
 
   @override
   String get deskSendReviewWaitTor => 'รอ Tor';
@@ -6518,8 +6301,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSendReviewTitle => 'ตรวจสอบและส่ง';
 
   @override
-  String get deskSendReviewDesc =>
-      'การชำระเงินจะย้อนกลับไม่ได้เมื่อส่งเข้าเครือข่ายแล้ว';
+  String get deskSendReviewDesc => 'ตรวจสอบจำนวนและผู้รับ';
 
   @override
   String get deskSendFactTo => 'ถึง';
@@ -6539,11 +6321,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSendBusyTor =>
-      'กำลังเข้าถึงกระเป๋าเงินของผู้รับผ่าน Tor… อาจใช้เวลาสักพัก เปิดแอปไว้';
+      'กำลังติดต่อกระเป๋าเงินของผู้รับผ่าน Tor… เปิดแอปไว้';
 
   @override
-  String get deskSendBusy =>
-      'กำลังส่ง อาจใช้เวลาไม่กี่วินาที เปิดหน้าต่างนี้ไว้';
+  String get deskSendBusy => 'กำลังส่ง… เปิดหน้าต่างนี้ไว้';
 
   @override
   String get deskSendBack => 'ย้อนกลับ';
@@ -6592,10 +6373,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskFinNotPosted => 'ไม่ได้ส่งเข้าเครือข่าย';
 
   @override
-  String get deskFinNotPostedText =>
-      'ทำธุรกรรมให้เสร็จแล้ว แต่โหนดไม่รับ ตรวจสอบโหนดแล้วลองอีกครั้ง';
-
-  @override
   String get deskFinPickTitle => 'ไฟล์ตอบกลับ';
 
   @override
@@ -6608,8 +6385,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskFinTryAgain => 'ลองอีกครั้ง';
 
   @override
-  String get deskFinPostedText =>
-      'ทำการชำระเงินให้เสร็จและส่งเข้าเครือข่ายแล้ว ติดตามได้ในประวัติ';
+  String get deskFinPostedText => 'ส่งเข้าเครือข่ายแล้ว ติดตามได้ในประวัติ';
 
   @override
   String get deskFinAnother => 'ทำไฟล์อื่นให้เสร็จ';
@@ -6639,13 +6415,6 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get deskImpUnreadableText =>
       'อ่านไฟล์ไม่ได้ ไฟล์อาจเสียหายหรือยังคัดลอกไม่เสร็จ';
-
-  @override
-  String get deskImpNoPlace => 'ไม่ได้ลงนาม';
-
-  @override
-  String get deskImpNoPlaceText =>
-      'ไม่ได้เลือกที่เก็บไฟล์ตอบกลับ จึงไม่ได้ลงนาม';
 
   @override
   String get deskImpFailed => 'ลงนามไม่สำเร็จ';
@@ -6942,7 +6711,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskConDeleteBody =>
-      'ลบผู้ติดต่อ การชำระเงินที่ผ่านมายังอยู่ในประวัติ ย้อนกลับไม่ได้';
+      'ลบผู้ติดต่อ การชำระเงินที่ผ่านมายังอยู่ในประวัติ';
 
   @override
   String get deskConKeep => 'เก็บผู้ติดต่อไว้';
@@ -7690,24 +7459,10 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskTxStatusImmature => 'รอครบกำหนด';
 
   @override
-  String get deskTxStatusWaitingSender => 'รอผู้ส่ง';
-
-  @override
   String get deskTxStatusWaitingResponseFile => 'รอไฟล์ตอบกลับ';
 
   @override
-  String get deskTxStatusWaitingRecipient => 'รอผู้รับ';
-
-  @override
   String get deskTxStatusWaitingBlock => 'รอเข้าบล็อก';
-
-  @override
-  String deskTxStatusConfirming(int confirmations, int needed) {
-    return 'กำลังยืนยัน $confirmations/$needed';
-  }
-
-  @override
-  String get deskTxStatusCancelled => 'ยกเลิกแล้ว';
 
   @override
   String get deskTxToday => 'วันนี้';
@@ -7779,8 +7534,7 @@ class AppLocalizationsTh extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'รอครบกำหนด ใช้ได้หลังยืนยันครบ $countString ครั้ง รางวัลอาจสูญหายได้หากบล็อกของรางวัลถูกแทนที่ก่อนถึงตอนนั้น',
+      other: 'รอครบกำหนด ใช้ได้หลังยืนยันครบ $countString ครั้ง',
     );
     return '$_temp0';
   }
@@ -7793,8 +7547,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'รอไฟล์ตอบกลับ ทำให้เสร็จเมื่อไฟล์มาถึง';
 
   @override
-  String get deskTxNowWaitingRecipient =>
-      'รอผู้รับลงนาม ไม่มีสิ่งใดออกจากกระเป๋าเงินจนกว่าจะทำให้เสร็จ';
+  String get deskTxNowWaitingRecipient => 'รอผู้รับลงนาม';
 
   @override
   String get deskTxNowPosted => 'ส่งเข้าเครือข่ายแล้ว รอเข้าบล็อก';
@@ -7919,7 +7672,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskTxCancelOutgoingBody(String amount, String who) {
-    return '$amount EPIC ถึง $who ยังไม่มีการชำระเงินใด ๆ การยกเลิกไม่มีค่าธรรมเนียมและมีผลแน่นอน';
+    return '$amount EPIC ถึง $who ยังไม่มีการชำระเงิน การยกเลิกไม่มีค่าธรรมเนียม';
   }
 
   @override
@@ -8065,7 +7818,8 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskOnbCreateRevealFirst => 'แสดงวลีก่อน';
 
   @override
-  String get deskOnbCreateWarn => 'ใครมีคำเหล่านี้ก็เอาเหรียญไปได้';
+  String get deskOnbCreateWarn =>
+      'คำเหล่านี้ใช้เปิดกระเป๋าเงิน เก็บไว้เป็นส่วนตัว';
 
   @override
   String get deskOnbCreateReveal => 'แสดงวลี';
@@ -8080,7 +7834,8 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskOnbCreateShowQr => 'แสดงโค้ด QR';
 
   @override
-  String get deskOnbCreateQrWarn => 'ใครสแกนโค้ดนี้ก็เอาเหรียญไปได้';
+  String get deskOnbCreateQrWarn =>
+      'โค้ดนี้ใช้เปิดกระเป๋าเงิน เก็บไว้เป็นส่วนตัว';
 
   @override
   String get deskOnbCreateQrWarnText =>
@@ -8145,7 +7900,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskOnbRestoreChecksumFirm =>
-      'เลขตรวจสอบของวลีนี้ไม่ตรง เปรียบเทียบทุกคำกับกระดาษ';
+      'วลีนี้ไม่ถูกต้อง เปรียบเทียบทุกคำกับกระดาษ';
 
   @override
   String deskOnbRestoreChecksumSoFar(int count) {
@@ -8153,7 +7908,7 @@ class AppLocalizationsTh extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'ใส่แล้ว $count คำ เลขตรวจสอบไม่ตรง พิมพ์ต่อ หรือเปรียบเทียบทุกคำกับกระดาษ',
+          'ใส่แล้ว $count คำ วลียังไม่ถูกต้อง พิมพ์ต่อ หรือเปรียบเทียบทุกคำกับกระดาษ',
     );
     return '$_temp0';
   }
@@ -8774,28 +8529,28 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskTourOverviewText =>
-      'ยอดคงเหลือและยอดที่กำลังยืนยัน ตามด้วยการชำระเงินล่าสุด ปุ่ม ส่ง และ รับ อยู่ที่นี่ ที่เหลืออยู่ในแท็บด้านบน';
+      'ยอดคงเหลือ ยอดที่กำลังยืนยัน และการชำระเงินล่าสุด ที่เหลืออยู่ในแท็บด้านบน';
 
   @override
   String get deskTourSendTitle => 'ส่ง';
 
   @override
   String get deskTourSendText =>
-      'จ่ายไปยังที่อยู่ ลิงก์ชำระเงิน หรือผู้ติดต่อ หรือสร้างไฟล์ชำระเงินให้อีกฝ่ายลงนาม มีขั้นตอนตรวจสอบก่อนส่งสิ่งใดออกไป';
+      'จ่ายไปยังที่อยู่ ลิงก์ชำระเงิน หรือผู้ติดต่อ หรือสร้างไฟล์ชำระเงินให้อีกฝ่ายลงนาม';
 
   @override
   String get deskTourReceiveTitle => 'รับ';
 
   @override
   String get deskTourReceiveText =>
-      'ที่อยู่ epic1 ของกระเป๋าเงินนี้ สำหรับการชำระเงินผ่าน Epicmail แชร์เพื่อรับการชำระเงิน “ที่อยู่ Epicbox แบบเดิม” และไฟล์ชำระเงินอยู่ใน “วิธีรับแบบอื่น”';
+      'แชร์ที่อยู่ epic1 ของกระเป๋าเงินนี้เพื่อรับการชำระเงิน วิธีอื่นอยู่ด้านล่าง';
 
   @override
   String get deskTourInvoicesTitle => 'ใบแจ้งหนี้';
 
   @override
   String get deskTourInvoicesText =>
-      'ชำระใบแจ้งหนี้ที่มีคนส่งมา หรือออกใบแจ้งหนี้ให้คนที่ค้างจ่าย แท็บใช้สลับระหว่างสองอย่างนี้';
+      'ชำระใบแจ้งหนี้ที่มีคนส่งมา หรือออกใบแจ้งหนี้ให้คนที่ค้างจ่าย';
 
   @override
   String get deskTourActivityTitle => 'ประวัติ';
@@ -9249,7 +9004,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskKitPasswordNote =>
-      'ประเมินบนอุปกรณ์นี้จากความยาว คำที่พบบ่อย ชื่อ และรูปแบบ สำหรับผู้โจมตีที่เดา 100,000 ครั้งต่อวินาทีด้วยฮาร์ดแวร์ความเร็วสูง เป็นแนวทาง ไม่ใช่การรับประกัน';
+      'ประเมินบนอุปกรณ์นี้ ที่การเดา 100,000 ครั้งต่อวินาที';
 
   @override
   String get deskKitPasswordNoteLabel => 'วิธีประเมินเวลา';
@@ -9408,7 +9163,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetBackupExportHint =>
-      'ประวัติการชำระเงิน ผู้ติดต่อ ใบแจ้งหนี้ และการตั้งค่า ในไฟล์ที่เปิดได้เฉพาะกระเป๋าเงินที่มีวลีกู้คืนนี้ วลีอย่างเดียวนำกลับมาได้แค่ยอดคงเหลือ ไม่รวมสิ่งเหล่านี้';
+      'ประวัติการชำระเงิน ผู้ติดต่อ ใบแจ้งหนี้ และการตั้งค่า ในไฟล์ที่เปิดได้เฉพาะกระเป๋าเงินที่มีวลีกู้คืนนี้';
 
   @override
   String get deskSetBackupExporting => 'กำลังส่งออก…';
@@ -9421,7 +9176,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetBackupImportHint =>
-      'นำประวัติการชำระเงิน ผู้ติดต่อ ใบแจ้งหนี้ และการตั้งค่าของกระเป๋าเงินนี้กลับมาจากไฟล์ข้อมูลกระเป๋าเงิน ไม่มีอะไรถูกลบ นำเข้าไฟล์เดิมซ้ำก็ไม่เปลี่ยนอะไร';
+      'นำประวัติการชำระเงิน ผู้ติดต่อ ใบแจ้งหนี้ และการตั้งค่ากลับมาจากไฟล์ข้อมูลกระเป๋าเงิน ไม่มีอะไรถูกลบ';
 
   @override
   String get deskSetBackupImportButton => 'นำเข้า…';
@@ -9635,7 +9390,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetBackupReminderBody =>
-      'การกู้คืนจากวลีกู้คืนนำยอดคงเหลือกลับมา แต่ไม่รวมว่าใครจ่ายอะไร';
+      'ไฟล์ข้อมูลกระเป๋าเงินเก็บรายละเอียดการชำระเงิน วลีกู้คืนใช้กู้คืนยอดคงเหลือ';
 
   @override
   String get deskSetBackupNotNow => 'ไว้ทีหลัง';
@@ -9696,7 +9451,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskSetDlgRemoveDeleteHint(String folder) {
-    return 'ลบคีย์และฐานข้อมูลออกจาก $folder กู้คืนได้ด้วยวลีกู้คืนเท่านั้น หากไม่มีวลี เหรียญจะหายไป';
+    return 'ลบคีย์และฐานข้อมูลออกจาก $folder กู้คืนได้ด้วยวลีกู้คืนเท่านั้น';
   }
 
   @override
@@ -9707,7 +9462,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetDlgRemoveIrreversibleBody =>
-      'กู้คืนกระเป๋าเงินได้ด้วยวลีกู้คืนเท่านั้น หากไม่มีวลี เหรียญจะหายไปถาวร';
+      'กู้คืนกระเป๋าเงินได้ด้วยวลีกู้คืนเท่านั้น';
 
   @override
   String get deskSetDlgRemoveName => 'ชื่อกระเป๋าเงิน';
@@ -9737,7 +9492,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetDlgDeleteDesc =>
-      'ลบกระเป๋าเงินและ seed ออกจากคอมพิวเตอร์เครื่องนี้ กู้คืนได้ด้วยวลีกู้คืนเท่านั้น หากไม่มีวลี เหรียญจะหายไป';
+      'ลบกระเป๋าเงินออกจากคอมพิวเตอร์เครื่องนี้ กู้คืนได้ด้วยวลีกู้คืนเท่านั้น';
 
   @override
   String get deskSetFrameTitle => 'การตั้งค่า';
@@ -10110,7 +9865,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetLndAskNote =>
-      'ถามครั้งเดียว เปลี่ยนโหนดและตัวเลือกนี้ได้ที่ การตั้งค่า › โหนด › ระหว่างซิงค์';
+      'เปลี่ยนได้ที่ การตั้งค่า › โหนด › ระหว่างซิงค์';
 
   @override
   String get deskSetLndAskWait => 'รอโหนดในเครื่อง';
@@ -10148,7 +9903,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskSetLndDeleteDescNoSize(String path) {
-    return 'ลบข้อมูลบล็อกเชนออกจาก $path โหนดจะหยุด และบล็อกเชนทั้งหมดจะดาวน์โหลดใหม่เมื่อเริ่มครั้งถัดไป (หลายชั่วโมง) คีย์และประวัติของกระเป๋าเงินไม่ได้รับผลกระทบ';
+    return 'ลบข้อมูลบล็อกเชนออกจาก $path บล็อกเชนจะดาวน์โหลดใหม่เมื่อเริ่มครั้งถัดไป คีย์และประวัติยังอยู่';
   }
 
   @override
@@ -10184,7 +9939,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetLndReuseDesc =>
-      'โหนด Epic อื่นทิ้งข้อมูลบล็อกเชนไว้ที่นี่ โหนดในเครื่องอ่านโฟลเดอร์นั้นแทนการดาวน์โหลดบล็อกเชนได้';
+      'โหนด Epic อื่นทิ้งข้อมูลบล็อกเชนไว้ที่นี่ โหนดในเครื่องใช้ข้อมูลนี้แทนการดาวน์โหลดบล็อกเชนได้';
 
   @override
   String get deskSetLndLooking => 'กำลังค้นหา…';
@@ -10444,7 +10199,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetLogsLevelNormal =>
-      'ปกติ แบบละเอียดจะเก็บบรรทัดมากขึ้นบนดิสก์ 24 ชั่วโมง ที่อยู่อาจปรากฏในไฟล์ แต่รายงานจะตัดออก';
+      'ปกติ แบบละเอียดจะเก็บบรรทัดมากขึ้นเป็นเวลา 24 ชั่วโมง';
 
   @override
   String deskSetLogsLevelDetailed(String until) {
@@ -10453,7 +10208,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskSetLogsLevelDetailedCore(String until) {
-    return 'ละเอียดถึง $until แล้วกลับเป็นปกติ ที่อยู่อาจปรากฏในไฟล์ แต่รายงานจะตัดออก บรรทัดของแกนกระเป๋าเงินจะละเอียดตั้งแต่เปิดแอปครั้งถัดไป';
+    return 'ละเอียดถึง $until แล้วกลับเป็นปกติ ที่อยู่อาจปรากฏในไฟล์ แต่รายงานจะตัดออก เปิดแอปใหม่เพื่อให้ได้รายละเอียดครบ';
   }
 
   @override
@@ -10593,10 +10348,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String deskSetPrivUseStatus(String site) {
     return 'ใช้ $site';
   }
-
-  @override
-  String get deskSetPrivUseStatusHint =>
-      'แสดงว่าโหนดและเซิร์ฟเวอร์ Epicbox ใดออนไลน์อยู่ จากรายการสาธารณะบน status.btlabs.uk';
 
   @override
   String deskSetRecvMethodOnFailed(String method) {
@@ -10828,7 +10579,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetRescanDeleteHint =>
-      'ยกเลิกการชำระเงินที่เปิดอยู่ทั้งหมดและปลดล็อกเหรียญด้วย การชำระเงินที่ส่งเข้าเครือข่ายแล้วจะยกเลิกได้โดยย้ายเหรียญกลับมายังกระเป๋าเงินนี้ ซึ่งมีค่าธรรมเนียม';
+      'ยกเลิกการชำระเงินที่ยังเปิดอยู่ด้วย บางรายการมีค่าธรรมเนียมเครือข่ายในการยกเลิก';
 
   @override
   String get deskSetRescanScanning =>
@@ -10866,12 +10617,11 @@ class AppLocalizationsTh extends AppLocalizations {
       'การสแกนทำต่อจากจุดที่หยุด ตัวเลขนับเฉพาะส่วนนั้น';
 
   @override
-  String get deskSetRescanStoppedEarly =>
-      'หยุดก่อนจบ อ่านยอดคงเหลือใหม่แล้ว เริ่มใหม่เพื่อทำต่อ';
+  String get deskSetRescanStoppedEarly => 'หยุดก่อนจบ เริ่มอีกครั้งเพื่อทำต่อ';
 
   @override
   String get deskSetRescanNotDeleted =>
-      'ไม่ได้ยกเลิกการชำระเงินที่ยังไม่ยืนยัน: จะทำเฉพาะเมื่อสแกนจนจบ';
+      'ไม่ได้ยกเลิกการชำระเงินที่ยังไม่ยืนยัน ต้องสแกนจนจบเพื่อยกเลิก';
 
   @override
   String get deskSetRescanBefore => 'ยอดคงเหลือก่อน';
@@ -11047,7 +10797,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetupSaveStarts =>
-      'บันทึก จะเริ่มโหนด การซิงค์ครั้งแรกใช้เวลาหลายชั่วโมง ระหว่างนั้นกระเป๋าเงินจะเปิดใช้ได้';
+      'บันทึก จะเริ่มโหนด ใช้กระเป๋าเงินได้ระหว่างที่ซิงค์';
 
   @override
   String get deskSetAboutLicencesLead =>
@@ -11077,9 +10827,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetAboutSource => 'ซอร์สโค้ด';
-
-  @override
-  String get deskSetAboutView => 'ดู';
 
   @override
   String deskSetAboutChecked(String ago) {
@@ -11282,21 +11029,21 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskErrSecretProtect =>
-      'Windows ป้องกันข้อมูลลับของกระเป๋าเงินไม่ได้ (DPAPI ปฏิเสธ) จึงไม่ได้บันทึกสิ่งใด ลงชื่อเข้าใช้ Windows ที่คอมพิวเตอร์เครื่องนี้ด้วยบัญชีผู้ใช้ปกติ ไม่ใช่เซสชันระยะไกลหรือเซสชันบริการ แล้วลองอีกครั้ง';
+      'Windows ป้องกันข้อมูลลับของกระเป๋าเงินไม่ได้ จึงไม่ได้บันทึกสิ่งใด ลงชื่อเข้าใช้ Windows ที่คอมพิวเตอร์เครื่องนี้ด้วยบัญชีผู้ใช้ปกติ แล้วลองอีกครั้ง';
 
   @override
   String get deskKeyringMissingTitle => 'ไม่พบพวงกุญแจ';
 
   @override
   String get deskKeyringMissingText =>
-      'BT Wallet เก็บการตั้งค่าและรหัสผ่านที่ปิดผนึกของกระเป๋าเงินไว้ในพวงกุญแจของระบบ แต่ไม่มีพวงกุญแจใดตอบสนอง ติดตั้งหรือเริ่มพวงกุญแจ (GNOME Keyring หรือ KWallet) หรือใช้เซสชันเดสก์ท็อปที่มีพวงกุญแจทำงานอยู่ แล้วเลือก ลองอีกครั้ง';
+      'BT Wallet ต้องใช้พวงกุญแจของระบบ แต่ไม่มีพวงกุญแจใดตอบสนอง เริ่ม GNOME Keyring หรือ KWallet แล้วเลือก ลองอีกครั้ง';
 
   @override
   String get deskKeyringLockedTitle => 'พวงกุญแจถูกล็อก';
 
   @override
   String get deskKeyringLockedText =>
-      'BT Wallet เก็บการตั้งค่าและรหัสผ่านที่ปิดผนึกของกระเป๋าเงินไว้ในพวงกุญแจของระบบ ซึ่งถูกล็อกอยู่ เลือก ปลดล็อกตอนนี้ เพื่อให้ระบบถามรหัสผ่านของพวงกุญแจ หรือปลดล็อกด้วยวิธีอื่นแล้วเลือก ลองอีกครั้ง';
+      'พวงกุญแจของระบบถูกล็อกอยู่ เลือก ปลดล็อกตอนนี้ แล้วใส่รหัสผ่านของพวงกุญแจ หรือปลดล็อกด้วยวิธีอื่นแล้วเลือก ลองอีกครั้ง';
 
   @override
   String get deskKeyringUnlockNow => 'ปลดล็อกตอนนี้';
@@ -11306,7 +11053,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get txDetailsNotDeliveredBody =>
-      'การชำระเงินนี้ยังไปไม่ถึงเซิร์ฟเวอร์ Epicbox ผู้รับจึงยังไม่ได้รับ เหรียญจะถูกล็อกไว้จนกว่าจะส่งอีกครั้งหรือยกเลิก';
+      'ส่งอีกครั้ง หรือยกเลิกเพื่อปลดล็อกเหรียญ';
 
   @override
   String get txDetailsSendAgainDone =>
@@ -11354,17 +11101,13 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskErrTxNotFound => 'ไม่พบธุรกรรม';
 
   @override
-  String get deskTxNowUndelivered =>
-      'ส่งไม่ถึง การชำระเงินไปไม่ถึงเซิร์ฟเวอร์ Epicbox ผู้รับจึงยังไม่ได้รับ ส่งอีกครั้ง หรือยกเลิกเพื่อปลดล็อกเหรียญ';
-
-  @override
-  String get deskTxStatusUndelivered => 'ส่งไม่ถึง';
-
-  @override
   String get deskTxSendAgain => 'ส่งอีกครั้ง';
 
   @override
   String get deskTxNotSent => 'ไม่ได้ส่ง';
+
+  @override
+  String get deskTxSendUnconfirmed => 'ยังไม่ยืนยันว่าส่งถึง';
 
   @override
   String get deskTxSentAgain => 'ส่งอีกครั้งแล้ว';
@@ -11377,7 +11120,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskSendFeeChangedText(String fee, String was) {
-    return 'เอาต์พุตของกระเป๋าเงินเปลี่ยนไป ค่าธรรมเนียมจึงเป็น $fee EPIC แทน $was EPIC ตรวจสอบแล้วส่งอีกครั้ง';
+    return 'ค่าธรรมเนียมตอนนี้คือ $fee EPIC แทน $was EPIC ตรวจสอบแล้วส่งอีกครั้ง';
   }
 
   @override
@@ -11413,20 +11156,9 @@ class AppLocalizationsTh extends AppLocalizations {
       'ผู้รับยังไม่ได้ส่งการชำระเงินนี้เข้าเครือข่าย';
 
   @override
-  String get txDetailsNotDeliveredDirectBody =>
-      'การชำระเงินนี้ไปไม่ถึงกระเป๋าเงินของผู้รับ เหรียญจะถูกล็อกไว้จนกว่าจะส่งอีกครั้งหรือยกเลิก';
-
-  @override
   String invoiceDetailsStalled(String service) {
     return '$service ยังไม่ได้ส่งการชำระเงินเข้าเครือข่าย';
   }
-
-  @override
-  String get deskTxStatusNotPosted => 'ไม่อยู่ในเครือข่าย';
-
-  @override
-  String get deskTxNowNotPosted =>
-      'ไม่อยู่ในเครือข่าย โหนดไม่รับการชำระเงินนี้ ส่งเข้าเครือข่ายอีกครั้ง การชำระเงินนี้ผ่านซ้ำสองครั้งไม่ได้';
 
   @override
   String get deskTxBroadcastAgain => 'ส่งเข้าเครือข่ายอีกครั้ง';
@@ -11435,21 +11167,13 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskTxBroadcastDone => 'ส่งเข้าเครือข่ายแล้ว';
 
   @override
-  String deskTxNowUndeliveredDirect(String method) {
-    return 'ส่งไม่ถึง กระเป๋าเงินของผู้รับไม่รับการชำระเงิน ($method) ส่งอีกครั้ง หรือยกเลิกเพื่อปลดล็อกเหรียญ';
-  }
-
-  @override
-  String get deskInvPayStalled => 'ค้างอยู่';
-
-  @override
   String deskInvPayerStalledTitle(String service) {
     return 'การชำระเงินให้ $service ค้างอยู่';
   }
 
   @override
   String get deskInvPayerStalledText =>
-      'ส่งไม่ถึง: การชำระเงินยังไม่เข้าเครือข่าย และเหรียญยังถูกล็อกอยู่ ส่งอีกครั้ง จะส่งซ้ำโดยไม่ต้องอนุมัติอีก';
+      'ยังไม่อยู่ในเครือข่าย ส่งอีกครั้ง จะส่งการชำระเงินเดิม';
 
   @override
   String get deskTxLabelAdd => 'เพิ่มป้ายกำกับ';
@@ -11583,13 +11307,8 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String txDetailsNotDeliveredRelayBody(String relay) {
-    return '$relay ไม่ตอบสนอง ผู้รับจึงยังไม่ได้รับการชำระเงินนี้ เหรียญจะถูกล็อกไว้จนกว่าจะส่งอีกครั้งหรือยกเลิก';
-  }
-
-  @override
   String deskErrNotDeliveredRelay(String relay) {
-    return 'ส่งไม่ถึง: $relay ไม่ตอบสนอง การชำระเงินรออยู่ในประวัติ ยกเลิกที่นั่นเพื่อปลดล็อกเหรียญ';
+    return 'ส่งไม่ถึง: $relay ไม่ตอบสนอง ส่งอีกครั้งหรือยกเลิกในประวัติ';
   }
 
   @override
@@ -11598,13 +11317,8 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String deskTxNowUndeliveredRelay(String relay) {
-    return 'ส่งไม่ถึง: เซิร์ฟเวอร์ Epicbox $relay ไม่ตอบสนอง ส่งอีกครั้ง หรือยกเลิกเพื่อปลดล็อกเหรียญ';
-  }
-
-  @override
   String get deskInvNoticeReceiveSuperseded =>
-      'อุปกรณ์อีกเครื่องที่ใช้กระเป๋าเงินนี้ได้รับการชำระเงินที่อุปกรณ์นี้กำลังรับอยู่ด้วยแล้ว ใช้ ตรวจยอดใหม่ เพื่อดูที่นี่';
+      'การชำระเงินรายการหนึ่งมาไม่ถึงที่นี่ ผู้ส่งใช้เหรียญในธุรกรรมอื่นแล้ว';
 
   @override
   String deskHistConflictLeadOldWallet(int n) {
@@ -11675,9 +11389,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskUpdUnfinished => 'อัปเดตไม่เสร็จ ลองอีกครั้ง';
 
   @override
-  String get advExperimental => 'ทดลอง';
-
-  @override
   String get advTitle => 'ขั้นสูง';
 
   @override
@@ -11689,45 +11400,41 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get advOutputsHint =>
-      'แสดงหน้า เอาต์พุต ใต้ กระเป๋าเงินนี้ และที่ หน้าแรก หน้านี้แสดงเหรียญที่ประกอบเป็นยอดคงเหลือ และแยกหรือรวมเหรียญได้ หากกำลังแยกหรือรวมอยู่ หน้านี้จะแสดงต่อไป';
+      'แสดงหน้า เอาต์พุต: เหรียญที่ประกอบเป็นยอดคงเหลือ พร้อมการแยกและการรวม';
 
   @override
   String get advTechnical => 'รายละเอียดทางเทคนิค';
 
   @override
   String get advTechnicalHint =>
-      'แสดงแถวทางเทคนิคในรายละเอียดของการชำระเงิน ได้แก่ kernel, slate ID, commitment และความสูงบล็อก ในการตั้งค่า ใบแจ้งหนี้ จะแสดงว่าใบแจ้งหนี้ชำระได้นานเท่าใด';
+      'แสดงรายละเอียดทางเทคนิคของการชำระเงิน และในการตั้งค่าใบแจ้งหนี้ แสดงว่าใบแจ้งหนี้ชำระได้นานเท่าใด';
 
   @override
   String get advSendOptions => 'ตัวเลือกการส่ง';
 
   @override
   String get advSendOptionsHint =>
-      'แสดง วิธีเลือกสำหรับการส่ง แยกเงินทอน และ ส่งการชำระเงินเข้าเครือข่าย ใน การตั้งค่า › การชำระเงิน: การชำระเงินใช้เอาต์พุตใด แยกเงินทอนหรือไม่ และส่งเข้าเครือข่ายอย่างไร จะแสดงอยู่ตราบใดที่ตัวใดตัวหนึ่งไม่ใช่ค่าเริ่มต้น';
+      'แสดง วิธีเลือกสำหรับการส่ง แยกเงินทอน และ ส่งการชำระเงินเข้าเครือข่าย ใน การตั้งค่า › การชำระเงิน';
 
   @override
   String get advServerDetails => 'รายละเอียดเซิร์ฟเวอร์';
 
   @override
   String get advServerDetailsHint =>
-      'แสดงโฮสต์ เวลาตอบสนอง เวอร์ชัน และความสูงบล็อกในรายการเซิร์ฟเวอร์และการ์ดสถานะ และแสดงที่อยู่ Epicbox ใน รับ';
+      'แสดงโฮสต์ เวลาตอบสนอง เวอร์ชัน และความสูงบล็อก และแสดงที่อยู่ Epicbox ใน รับ';
 
   @override
   String get advRecheckHeight => 'ตรวจยอดใหม่จากบล็อกที่กำหนด';
 
   @override
   String get advRecheckHeightHint =>
-      'ให้ ตรวจยอดใหม่ เริ่มจากความสูงบล็อกหรือวันที่แทนการเริ่มจากบล็อกแรก เร็วกว่า และเป็นวิธีเดียวที่ข้ามประวัติช่วงแรกได้ ตอนกู้คืนมีตัวเลือกนี้เสมอ';
+      'ให้ ตรวจยอดใหม่ เริ่มจากความสูงบล็อกหรือวันที่ได้';
 
   @override
   String get advModeStandard => 'การเชื่อมต่อทั้งหมด';
 
   @override
   String get advModeTorOnly => 'Tor เท่านั้น';
-
-  @override
-  String get advModeTorOnlyLine =>
-      'ทุกการเชื่อมต่อผ่าน Tor จะไม่มีการเชื่อมต่อใดจนกว่า Tor จะพร้อม';
 
   @override
   String get advReset => 'ซ่อนทั้งหมดอีกครั้ง';
@@ -11749,21 +11456,21 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetAdvOutputsHint =>
-      'แสดงแท็บ เอาต์พุต แท็บนี้แสดงเหรียญที่ประกอบเป็นยอดคงเหลือ และแยกหรือรวมเหรียญได้ หากกำลังแยกหรือรวมอยู่ แท็บนี้จะแสดงต่อไป';
+      'แสดงแท็บ เอาต์พุต: เหรียญที่ประกอบเป็นยอดคงเหลือ พร้อมการแยกและการรวม';
 
   @override
   String get deskSetAdvTechnical => 'รายละเอียดทางเทคนิค';
 
   @override
   String get deskSetAdvTechnicalHint =>
-      'แสดงส่วน รายละเอียดทางเทคนิค ในทุกธุรกรรม ได้แก่ kernel, slate ID, commitment และความสูงบล็อก ถ้าไม่เปิด ลิงก์ เพิ่มเติม ที่ธุรกรรมจะแสดงให้ดูครั้งเดียว ใน ใบแจ้งหนี้ จะแสดงส่วน ขั้นสูง';
+      'แสดงรายละเอียดทางเทคนิคของทุกธุรกรรม และส่วน ขั้นสูง ในใบแจ้งหนี้';
 
   @override
   String get deskSetAdvSendOptions => 'ตัวเลือกการส่ง';
 
   @override
   String get deskSetAdvSendOptionsHint =>
-      'เพิ่มส่วนที่พับได้ใน ส่ง เพื่อเลือกสำหรับแต่ละการชำระเงินว่าจะใช้เอาต์พุตใด (เล็กสุด หรือ ทั้งหมด) และจะแยกเงินทอนหรือไม่ ค่าเริ่มต้นอยู่ที่ การตั้งค่า › ธุรกรรม';
+      'ให้เลือกในหน้า ส่ง สำหรับแต่ละการชำระเงินว่าจะใช้เอาต์พุตใดและจะแยกเงินทอนหรือไม่';
 
   @override
   String get deskSetAdvServerDetails => 'รายละเอียดเซิร์ฟเวอร์';
@@ -11777,28 +11484,24 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetAdvRecheckHint =>
-      'ให้ ตรวจยอดใหม่ ยกเลิกการชำระเงินที่ยังไม่ยืนยันด้วย ส่วนการกู้คืนเสนอบล็อกเริ่มต้นให้ทุกคน ไม่ว่าจะตั้งค่านี้อย่างไร';
+      'ให้ ตรวจยอดใหม่ ยกเลิกการชำระเงินที่ยังไม่ยืนยันได้ด้วย';
 
   @override
   String get deskSetAdvBuiltInNode => 'โหนดในเครื่อง';
 
   @override
   String get deskSetAdvBuiltInNodeHint =>
-      'ให้คอมพิวเตอร์เครื่องนี้รันโหนดของตัวเอง: คอมพิวเตอร์เครื่องนี้ ใต้ โหนด แผงซิงค์ และ เริ่มโหนด ในหน้าแรก บล็อกเชนต้องใช้พื้นที่ดิสก์หลายกิกะไบต์และต้องซิงค์ก่อน โหนดที่กำลังทำงานอยู่จะคงแถวเหล่านี้ไว้';
+      'ให้คอมพิวเตอร์เครื่องนี้รันโหนดของตัวเอง บล็อกเชนต้องใช้พื้นที่ดิสก์หลายกิกะไบต์และต้องซิงค์ก่อน';
 
   @override
   String get deskSetAdvLogs => 'บันทึก';
 
   @override
   String get deskSetAdvLogsHint =>
-      'แสดงกลุ่ม บันทึก ใต้ ไฟล์และบันทึก ได้แก่ เปิดโฟลเดอร์บันทึก และ ล้างบันทึก ส่วน รายงานปัญหา จะแนบไฟล์บันทึกไม่ว่าจะเปิดไว้หรือไม่';
+      'แสดงกลุ่ม บันทึก ใน ไฟล์และบันทึก: เปิดโฟลเดอร์บันทึก ล้างบันทึก';
 
   @override
   String get deskSetAdvNetwork => 'เครือข่าย';
-
-  @override
-  String get deskSetAdvModeTorOnlyText =>
-      'ทุกการเชื่อมต่อผ่าน Tor จะไม่มีการเชื่อมต่อใดจนกว่า Tor จะพร้อม';
 
   @override
   String get deskSetAdvNotInBuild => 'ไม่มีในรุ่นนี้';
@@ -11818,7 +11521,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetAcctAutoLockHint =>
-      'ล็อกกระเป๋าเงินเมื่อไม่มีการกดแป้นหรือขยับเมาส์ตามเวลานี้ ถ้าเลือก ไม่ล็อก จะล็อกได้ด้วย ล็อกกระเป๋าเงิน เท่านั้น ทุกกระเป๋าเงิน';
+      'ล็อกกระเป๋าเงินเมื่อไม่มีการกดแป้นหรือขยับเมาส์ตามเวลานี้ ทุกกระเป๋าเงิน';
 
   @override
   String restoreScanningFrom(String month) {
@@ -12014,7 +11717,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get advNodeFailoverHint =>
-      'เมื่อโหนดที่ใช้อยู่ไม่ตอบสนอง กระเป๋าเงินจะใช้โหนดถัดไปที่ใช้งานได้ในรายการ ตลอดการใช้งานครั้งนี้';
+      'ใช้โหนดถัดไปที่ใช้งานได้เมื่อโหนดที่ใช้อยู่ไม่ตอบสนอง';
 
   @override
   String get advBalanceHeader => 'ยอดคงเหลือ';
@@ -12064,17 +11767,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSetAdvNodeFailover => 'สลับโหนดอัตโนมัติ';
 
   @override
-  String get deskSetAdvNodeFailoverHint =>
-      'เมื่อโหนดที่ใช้อยู่ไม่ตอบสนองหรือตามหลัง กระเป๋าเงินจะใช้โหนดถัดไปที่ใช้งานได้ในรายการ ตลอดการใช้งานครั้งนี้';
-
-  @override
   String deskNodeFailoverInsteadOf(String host) {
     return 'แทน $host';
   }
-
-  @override
-  String get netOfflineNoPeers =>
-      'โหนดไม่ได้เชื่อมต่อกับโหนดอื่น การชำระเงินจะรอจนกว่าโหนดจะเชื่อมต่อใหม่';
 
   @override
   String get netOfflineNodeHint =>
@@ -12125,7 +11820,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskNetOfflineNoPeers =>
-      'โหนดไม่ได้เชื่อมต่อกับเครือข่าย การชำระเงินจะรออยู่ที่โหนดจนกว่าจะเชื่อมต่อใหม่';
+      'โหนดยังไม่มีการเชื่อมต่อ การชำระเงินจะรอ';
 
   @override
   String get deskOutDefaultsMoved =>
@@ -12142,16 +11837,16 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetTxEpicboxHint =>
-      'รับและส่งไปยังที่อยู่ Epicbox แบบเดิม ผู้ติดต่อ อุปกรณ์ที่เชื่อมโยง ลิงก์ epic1 และการจับคู่ใช้กล่องข้อความ และยังทำงานได้เมื่อปิดตัวเลือกนี้';
+      'จ่ายและรับชำระด้วยที่อยู่ Epicbox แบบเดิม';
 
   @override
   String deskSetTxDirectHint(String port) {
-    return 'การชำระเงินจากกระเป๋าเงินถึงกระเป๋าเงินที่ที่อยู่เว็บ (http://host:$port) โดยไม่มีเซิร์ฟเวอร์คั่นกลาง กระเป๋าเงินทั้งสองต้องเปิดอยู่ ปิดขณะเปิด Tor เพิ่ม ลิงก์ · HTTP ใน ส่ง และเพิ่มที่อยู่ของวิธีนี้ใน รับ ทุกกระเป๋าเงิน';
+    return 'จ่ายและรับชำระจากกระเป๋าเงินถึงกระเป๋าเงินที่ที่อยู่เว็บ (http://host:$port) กระเป๋าเงินทั้งสองต้องเปิดอยู่ ปิดขณะเปิด Tor ทุกกระเป๋าเงิน';
   }
 
   @override
   String get deskSetTxFileHint =>
-      'จ่ายและรับชำระโดยส่งมอบไฟล์ชำระเงิน ไม่ต้องใช้เครือข่าย เพิ่ม โอนไฟล์ ใน ส่ง และเพิ่มขั้นตอนเกี่ยวกับไฟล์ใน รับ ทุกกระเป๋าเงิน';
+      'จ่ายและรับชำระด้วยไฟล์ชำระเงิน ไม่ต้องใช้เครือข่าย ทุกกระเป๋าเงิน';
 
   @override
   String get deskSetTxStart => 'วิธีเริ่มต้น';
@@ -12181,6 +11876,9 @@ class AppLocalizationsTh extends AppLocalizations {
   String get sendCodeAmountTooLarge => 'จำนวนในโค้ดนี้มากเกินไปและถูกข้ามไป';
 
   @override
+  String get sendCodeNoteUnreadable => 'อ่านข้อความในโค้ดนี้ไม่ได้';
+
+  @override
   String get sendCodeTooLong => 'บางส่วนของโค้ดนี้ยาวเกินไปและถูกข้ามไป';
 
   @override
@@ -12196,6 +11894,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get sendBelowMinimumTitle => 'ต่ำกว่าขั้นต่ำ';
+
+  @override
+  String get sendRepeatOpen =>
+      'การชำระเงินจำนวนนี้ถึงผู้รับรายนี้ยังไม่เสร็จสิ้น';
 
   @override
   String sendBelowMinimum(String amount) {
@@ -12291,7 +11993,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetupResumeLead =>
-      'การตั้งค่าครั้งก่อนยังไม่เสร็จ กระเป๋าเงินอ่านบล็อกเชนและส่งผ่านโหนด Epic';
+      'การตั้งค่าครั้งก่อนยังไม่เสร็จ เลือกโหนดที่จะเชื่อมต่อ';
 
   @override
   String deskErrProofContactsMerged(int count) {
@@ -12340,9 +12042,6 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get deskErrProofContactsFailed =>
       'บันทึกผู้ติดต่อไม่ครบ: เขียนสมุดที่อยู่ไม่ได้';
-
-  @override
-  String get deskTxStatusSenderPosted => 'ผู้ส่งแจ้งว่าส่งเข้าเครือข่ายแล้ว';
 
   @override
   String get deskTxNowSenderPosted =>
@@ -12485,7 +12184,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String pairNotCompletedBody(String name) {
-    return 'กระเป๋าเงินของ $name ทำการจับคู่ไม่เสร็จทันเวลา ไม่ได้เก็บสิ่งใดไว้ ลองอีกครั้ง';
+    return 'กระเป๋าเงินของ $name จับคู่ไม่เสร็จทันเวลา ลองอีกครั้ง';
   }
 
   @override
@@ -12605,7 +12304,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String msgKeptIntro(int days) {
-    return 'ผู้ติดต่อที่จับคู่ไว้ส่งข้อความเหล่านี้มา แต่กระเป๋าเงินนี้อ่านไม่ได้ ข้อความจะอยู่ในอุปกรณ์นี้ $days วัน แล้วจึงถูกลบออก';
+    return 'ผู้ติดต่อที่จับคู่แล้วส่งข้อความเหล่านี้มา แต่กระเป๋าเงินนี้อ่านไม่ได้ ข้อความจะเก็บไว้ $days วัน';
   }
 
   @override
@@ -12656,7 +12355,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get msgKeptWhyRefused =>
-      'กระเป๋าเงินนี้ปฏิเสธการชำระเงิน เช่น เพราะหมดอายุแล้วหรือได้รับไปแล้ว';
+      'กระเป๋าเงินนี้ปฏิเสธการชำระเงิน เพราะหมดอายุแล้วหรือได้รับไปแล้ว';
 
   @override
   String get msgKeptWhyOther => 'ไม่ได้บันทึกสาเหตุไว้';
@@ -12704,14 +12403,14 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get msgKeptActionFailed =>
-      'ไม่สำเร็จ ไม่มีอะไรเปลี่ยนแปลง ลองอีกครั้ง';
+      'ไม่สำเร็จ ไม่มีสิ่งใดเปลี่ยนแปลง ลองอีกครั้ง';
 
   @override
   String get msgKeptRemoveTitle => 'ลบข้อความนี้ไหม?';
 
   @override
   String get msgKeptRemoveBody =>
-      'ข้อความจะถูกลบออกจากอุปกรณ์นี้และอ่านภายหลังไม่ได้ ผู้ส่งจะไม่ได้รับแจ้ง';
+      'ข้อความจะถูกลบออกจากอุปกรณ์นี้ ผู้ส่งจะไม่ได้รับแจ้ง';
 
   @override
   String get msgKeptRemoveConfirm => 'ลบ';
@@ -12801,7 +12500,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get sasNoMatchBody =>
-      'การจับคู่จะสิ้นสุดทั้งสองฝั่ง และสิ่งที่ส่งผ่านการจับคู่นี้จะไม่เสร็จ จับคู่อีกครั้งด้วยคำเชิญใหม่';
+      'การจับคู่จะสิ้นสุดทั้งสองฝั่ง จับคู่อีกครั้งด้วยคำเชิญใหม่';
 
   @override
   String sasSkippedTitle(String name) {
@@ -12810,7 +12509,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String sasSkippedBody(String name) {
-    return 'ไฟล์ชำระเงินกับ $name ถูกปิดผนึก ตรวจคำจากหน้าผู้ติดต่อของ $name เมื่อสะดวก ใบแจ้งหนี้จะรอจนกว่าจะตรวจ';
+    return 'ไฟล์ชำระเงินกับ $name ถูกปิดผนึก ตรวจคำในหน้าผู้ติดต่อของ $name เพื่ออนุญาตใบแจ้งหนี้';
   }
 
   @override
@@ -12863,7 +12562,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String contactSealTip(String name) {
-    return 'ไฟล์ชำระเงินถึง $name ถูกปิดผนึกเพื่อให้กระเป๋าเงินของ $name เท่านั้นที่อ่านได้ ปิดตัวเลือกนี้เฉพาะเมื่อกระเป๋าเงินของ $name เปิดไฟล์ที่ปิดผนึกไม่ได้';
+    return 'ไฟล์ชำระเงินถึง $name ถูกปิดผนึกเพื่อให้กระเป๋าเงินของ $name เท่านั้นที่อ่านได้ ปิดตัวเลือกนี้หากกระเป๋าเงินนั้นเปิดไฟล์ไม่ได้';
   }
 
   @override
@@ -12871,17 +12570,17 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String contactAllowInfoDesktop(String name) {
-    return 'กระเป๋าเงินของ $name ส่งใบแจ้งหนี้มายังกระเป๋าเงินนี้ได้ แต่ละรายการรอที่ ใบแจ้งหนี้ เพื่ออนุมัติด้วยรหัสผ่านกระเป๋าเงิน จะไม่มีการชำระเงินโดยอัตโนมัติ';
+    return 'กระเป๋าเงินของ $name ส่งใบแจ้งหนี้มายังกระเป๋าเงินนี้ได้ แต่ละรายการรอที่ ใบแจ้งหนี้ เพื่ออนุมัติด้วยรหัสผ่านกระเป๋าเงิน';
   }
 
   @override
   String contactAllowInfo(String name) {
-    return 'กระเป๋าเงินของ $name ส่งใบแจ้งหนี้มายังกระเป๋าเงินนี้ได้ แต่ละรายการรอที่ ใบแจ้งหนี้ เพื่ออนุมัติด้วย PIN จะไม่มีการชำระเงินโดยอัตโนมัติ';
+    return 'กระเป๋าเงินของ $name ส่งใบแจ้งหนี้มายังกระเป๋าเงินนี้ได้ แต่ละรายการรอที่ ใบแจ้งหนี้ เพื่ออนุมัติด้วย PIN';
   }
 
   @override
   String get contactAllowInfoMore =>
-      'อนุญาตได้เฉพาะผู้ติดต่อที่ยืนยันแล้ว การยืนยันช่วยตัดโอกาสที่คำเชิญถูกสลับ';
+      'ยืนยันผู้ติดต่อก่อน แล้วจึงอนุญาตใบแจ้งหนี้ได้';
 
   @override
   String get contactCheckWordsFirst => 'ยืนยันก่อน';
@@ -12913,7 +12612,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String relayMoveBody(String name, String relay) {
-    return '$name ขอให้ส่งการชำระเงินผ่าน $relay นับจากนี้ การปฏิเสธไม่เปลี่ยนแปลงสิ่งใด และ $name จะไม่ได้รับแจ้ง';
+    return '$name ขอให้ส่งการชำระเงินผ่าน $relay นับจากนี้';
   }
 
   @override
@@ -12948,8 +12647,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get contactRelayDownBody =>
-      'กำลังลองอีกครั้ง ใบแจ้งหนี้และการชำระเงินจะรอจนกว่ากล่องข้อความจะตอบสนอง';
+  String get contactRelayDownBody => 'ข้อความจะมาถึงเมื่อกล่องข้อความตอบสนอง';
 
   @override
   String get contactRemovePairing => 'ลบการจับคู่';
@@ -12977,7 +12675,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get contactKeysChangedBody =>
-      'อาจหมายถึงกระเป๋าเงินใบอื่น หรือมีคนอื่นใช้ชื่อของผู้ติดต่อนี้ ยืนยันผู้ติดต่ออีกครั้ง';
+      'อาจเป็นกระเป๋าเงินใหม่หรือคนอื่น ยืนยันผู้ติดต่ออีกครั้ง';
 
   @override
   String get contactKeysChangedStatus => 'หยุดการปิดผนึกและใบแจ้งหนี้ไว้';
@@ -13104,16 +12802,16 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String reqPaidWaiting(String name) {
-    return 'ชำระแล้ว รอ $name ส่งเข้าเครือข่าย';
+    return 'ลงนามแล้ว รอ $name ส่งเข้าเครือข่าย';
   }
 
   @override
   String get reqPaidWaitingBodyPerson =>
-      'ส่วนของกระเป๋าเงินนี้เสร็จแล้ว กระเป๋าเงินของผู้รับจะทำให้เสร็จและส่งเข้าเครือข่าย รายการนี้จะปิดเอง';
+      'ลงนามแล้ว กระเป๋าเงินของผู้รับจะทำการชำระเงินให้เสร็จ หน้านี้จะปิดเอง';
 
   @override
   String get reqPaidWaitingBody =>
-      'ส่วนของกระเป๋าเงินนี้เสร็จแล้ว ผู้รับจะทำให้เสร็จและส่งเข้าเครือข่าย รายการนี้จะปิดเอง';
+      'ลงนามแล้ว ผู้รับจะทำการชำระเงินให้เสร็จ หน้านี้จะปิดเอง';
 
   @override
   String get reqTlPaid => 'ชำระแล้ว';
@@ -13144,7 +12842,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get reqNotPostedBody =>
-      'ปุ่ม ส่งอีกครั้ง จะนำส่งการชำระเงินเดิมอีกรอบ ชำระซ้ำสองครั้งไม่ได้';
+      'ส่งอีกครั้ง จะส่งการชำระเงินเดิม ชำระซ้ำสองครั้งไม่ได้';
 
   @override
   String get reqSendAgain => 'ส่งอีกครั้ง';
@@ -13155,19 +12853,12 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get reqUnreachableBody =>
-      'เหรียญจะปลดล็อกหากไม่ได้ส่งเข้าเครือข่าย ยังคงลองนำส่งต่อไป';
-
-  @override
-  String get reqRelayRetrying => 'เซิร์ฟเวอร์ไม่ตอบสนอง · กำลังลองอีกครั้ง';
-
-  @override
   String reqWithdrewTitle(String name) {
     return '$name เรียกคืนใบแจ้งหนี้แล้ว';
   }
 
   @override
-  String get reqWithdrewBody => 'เหรียญปลดล็อกแล้ว ไม่มีการชำระเงิน';
+  String get reqWithdrewBody => 'ปลดล็อกเหรียญแล้ว ไม่มีการชำระเงิน';
 
   @override
   String reqTwoSame(String name, int count, String amount) {
@@ -13616,11 +13307,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get helpPairWhatP1 =>
-      'การจับคู่เชื่อมกระเป๋าเงินสองใบเพียงครั้งเดียว: ด้วยคำขอถึงผู้ติดต่อที่คุณเคยจ่ายผ่าน Epicbox หรือด้วยคำเชิญที่สแกนเป็นโค้ด QR หรือเปิดเป็นลิงก์ แต่ละกระเป๋าเงินเก็บคีย์ที่สร้างขึ้นสำหรับผู้ติดต่อรายนั้นรายเดียว ไม่มีสิ่งใดแชร์กับผู้อื่น';
+      'การจับคู่เชื่อมกระเป๋าเงินสองใบเพียงครั้งเดียว: ด้วยคำขอถึงผู้ติดต่อที่คุณเคยจ่ายผ่าน Epicbox หรือด้วยคำเชิญที่สแกนเป็นโค้ด QR หรือเปิดเป็นลิงก์';
 
   @override
   String get helpPairWhatP2 =>
-      'หลังจับคู่ การชำระเงิน ไฟล์ชำระเงิน และใบแจ้งหนี้ระหว่างสองกระเป๋าเงินจะถูก**ปิดผนึก** มีเพียงกระเป๋าเงินของอีกฝ่ายที่อ่านได้ และมีการตรวจสอบตัวตนของผู้ติดต่อ โดยค่าเริ่มต้น การชำระเงินถึงผู้ติดต่อที่จับคู่แล้วจะถูกปิดผนึก ดู “การชำระเงินหลังจับคู่”';
+      'หลังจากนั้น การชำระเงิน ไฟล์ชำระเงิน และใบแจ้งหนี้ระหว่างสองกระเป๋าเงินจะถูก**ปิดผนึก** มีเพียงกระเป๋าเงินอีกใบที่อ่านได้';
 
   @override
   String get helpPairWhatStep1 =>
@@ -13636,7 +13327,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get helpPairWhatP3 =>
-      'การจับคู่ต้องใช้ BT Wallet ทั้งสองฝั่ง ผู้ติดต่อที่ไม่ได้จับคู่ยังได้รับไฟล์ชำระเงินปกติและการชำระเงินที่ส่งไปยังที่อยู่ Epicbox สาธารณะของผู้ติดต่อนั้น';
+      'การจับคู่ต้องใช้ BT Wallet ทั้งสองฝั่ง จ่ายผู้ติดต่ออื่นได้ด้วยไฟล์ชำระเงินปกติหรือที่ที่อยู่ Epicbox สาธารณะ';
 
   @override
   String get helpPairInvTitle => 'ใบแจ้งหนี้จากผู้ติดต่อที่จับคู่แล้ว';
@@ -13651,19 +13342,19 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get helpPairInvP1 =>
-      'ร้านค้า ศูนย์ซื้อขาย หรือบุคคลที่จับคู่แล้ว ส่งใบแจ้งหนี้ได้เมื่อได้รับอนุญาต: **อนุญาตใบแจ้งหนี้** ที่หน้าผู้ติดต่อ หรือที่ [[การตั้งค่า › ใบแจ้งหนี้|Settings › Invoices]] สวิตช์นี้ใช้ได้เฉพาะกับผู้ติดต่อที่ยืนยันแล้ว';
+      'เปิด **อนุญาตใบแจ้งหนี้** ที่หน้าผู้ติดต่อ หรือที่ [[การตั้งค่า › ใบแจ้งหนี้|Settings › Invoices]] ผู้ติดต่อต้องมีสถานะ ยืนยันแล้ว';
 
   @override
   String get helpPairInvP2Desktop =>
-      'ใบแจ้งหนี้จะแสดงที่ [[ใบแจ้งหนี้ › ชำระ|Invoices › Pay]] พร้อมชื่อผู้ติดต่อ จำนวน และเลขอ้างอิง จะไม่มีการชำระเงินจนกว่าจะอนุมัติด้วยรหัสผ่านกระเป๋าเงิน ใบแจ้งหนี้ไม่มีทางเพิ่มเหรียญเข้ากระเป๋าเงินนี้';
+      'ใบแจ้งหนี้จะแสดงที่ [[ใบแจ้งหนี้ › ชำระ|Invoices › Pay]] พร้อมชื่อผู้ติดต่อ จำนวน และเลขอ้างอิง อนุมัติด้วยรหัสผ่านกระเป๋าเงิน';
 
   @override
   String get helpPairInvP2 =>
-      'ใบแจ้งหนี้จะแสดงที่ [[ใบแจ้งหนี้ › ชำระ|Invoices › Pay]] พร้อมชื่อผู้ติดต่อ จำนวน และเลขอ้างอิง จะไม่มีการชำระเงินจนกว่าจะอนุมัติด้วย PIN ใบแจ้งหนี้ไม่มีทางเพิ่มเหรียญเข้ากระเป๋าเงินนี้';
+      'ใบแจ้งหนี้จะแสดงที่ [[ใบแจ้งหนี้ › ชำระ|Invoices › Pay]] พร้อมชื่อผู้ติดต่อ จำนวน และเลขอ้างอิง อนุมัติด้วย PIN';
 
   @override
   String get helpPairInvP3 =>
-      'การปิดสวิตช์มีผลทันที ใบแจ้งหนี้ใหม่จากผู้ติดต่อนั้นจะถูกทิ้ง และใบแจ้งหนี้ที่ค้างอยู่จะถูกปฏิเสธ';
+      'เมื่อปิดสวิตช์ ใบแจ้งหนี้ที่ค้างอยู่จะถูกปฏิเสธ และใบแจ้งหนี้ใหม่จะถูกทิ้ง';
 
   @override
   String get helpPairRestoreTitle => 'การกู้คืนทำอะไรบ้าง';
@@ -13674,15 +13365,15 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get helpPairRestoreP1 =>
-      'เมื่อมีไฟล์ข้อมูลกระเป๋าเงิน การกู้คืนจะนำการจับคู่ทั้งหมดกลับมาโดยไม่เปลี่ยนแปลง: คีย์เดิม เครื่องหมายยืนยันแล้วเดิม การตั้งค่าเดิม ผู้ติดต่อจะไม่สังเกตเห็นอะไร';
+      'เมื่อมีไฟล์ข้อมูลกระเป๋าเงิน การกู้คืนจะนำการจับคู่ทั้งหมดกลับมาเหมือนเดิม: คีย์เดิม เครื่องหมายยืนยันแล้วเดิม การตั้งค่าเดิม';
 
   @override
   String get helpPairRestoreP2 =>
-      'หากไม่มีไฟล์ การจับคู่จะหายไปจากกระเป๋าเงินนี้ แต่คีย์ไม่หาย เพราะมาจากวลีกู้คืน จับคู่อีกครั้งกับผู้ติดต่อที่ยังเก็บการจับคู่ไว้ แล้วกระเป๋าเงินของผู้ติดต่อจะพบคีย์เดิม แสดงว่าคีย์กลับมาแล้ว และคงเครื่องหมายยืนยันแล้วไว้ ในกระเป๋าเงินนี้ ปิดผนึกไฟล์ชำระเงิน และ อนุญาตใบแจ้งหนี้ จะเริ่มที่ค่าเริ่มต้น';
+      'หากไม่มีไฟล์ ให้จับคู่อีกครั้งกับผู้ติดต่อแต่ละรายที่ยังเก็บการจับคู่ไว้ ระบบจะพบคีย์เดิม และเครื่องหมายยืนยันแล้วยังอยู่ ปิดผนึกไฟล์ชำระเงิน และ อนุญาตใบแจ้งหนี้ จะเริ่มที่ค่าเริ่มต้น';
 
   @override
   String get helpPairRestoreP3 =>
-      'ผู้ติดต่อจะเห็น **คีย์เปลี่ยน** เฉพาะเมื่อวลีเป็นวลีอื่น ซึ่งอาจหมายถึงกระเป๋าเงินใบใหม่ หรือมีคนอื่นใช้ชื่อนี้ ยืนยันอีกครั้งก่อนเชื่อถือ';
+      'ผู้ติดต่อจะเห็น **คีย์เปลี่ยน** เฉพาะเมื่อวลีเป็นวลีอื่น ให้ยืนยันอีกครั้งในกรณีนั้น';
 
   @override
   String get helpPairRestoreP4 =>
@@ -13882,11 +13573,6 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String deskTxStatusWaitingFor(String name) {
-    return 'รอ $name ลงนาม';
-  }
-
-  @override
   String get reqToFile => 'ใครก็ได้ ด้วยไฟล์หรือโค้ด QR';
 
   @override
@@ -13948,7 +13634,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get reqFromFileWarn =>
-      'ไม่มีข้อมูลว่าใครสร้างใบแจ้งหนี้นี้ ชำระเฉพาะเมื่อคุณรอใบแจ้งหนี้นี้จากคนที่คุณรู้จัก';
+      'ไม่ได้มาจากผู้ติดต่อที่จับคู่แล้ว ชำระเฉพาะเมื่อคุณรอใบแจ้งหนี้นี้อยู่';
 
   @override
   String get reqApproveSaveAnswer => 'อนุมัติและบันทึกไฟล์ตอบกลับ';
@@ -14027,15 +13713,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskOnbImportCloseFirstWindows =>
-      'ปิด Epic Wallet รุ่นเก่าก่อนนำเข้า บน Windows ตรวจไม่ได้ว่ายังเปิดอยู่หรือไม่';
+      'ปิด Epic Wallet รุ่นเก่าก่อนนำเข้า';
 
   @override
   String get deskSetRecvEpicboxOwnHint =>
       'กระเป๋าเงินนี้มีเซิร์ฟเวอร์ Epicbox ของตัวเองที่เก็บไว้จากแอปเดิม การเปลี่ยนที่นี่มีผลกับกระเป๋าเงินนี้เท่านั้น';
-
-  @override
-  String get deskErrRestoreScanRequired =>
-      'การกู้คืนยังไม่เสร็จ เมื่อสแกนบล็อกเชนเสร็จจึงรับและส่งได้';
 
   @override
   String get deskSetupSkip => 'ข้ามการตั้งค่า';
@@ -14045,11 +13727,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskOvRestoreRunning =>
-      'กำลังค้นหาเหรียญของกระเป๋าเงินนี้บนบล็อกเชน EPIC ที่ได้รับจะแสดงเมื่อพบ เมื่อสแกนเสร็จจึงรับและส่งได้';
+      'กำลังค้นหาเหรียญของกระเป๋าเงินนี้ รับและส่งได้เมื่อสแกนเสร็จ';
 
   @override
   String deskOvRestoreAfterHeight(String height) {
-    return 'เหรียญหลังบล็อก $height เข้ามาแล้ว ยังตรวจสอบบล็อกก่อนหน้าอยู่ เมื่อเสร็จจึงส่งและรับได้';
+    return 'เหรียญหลังบล็อก $height เข้ามาแล้ว รับและส่งได้เมื่อสแกนเสร็จ';
   }
 
   @override
@@ -14057,7 +13739,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskOvRestoreFailed =>
-      'การสแกนหยุดก่อนจบ รับและส่งไม่ได้จนกว่าจะสแกนเสร็จ';
+      'การสแกนหยุดก่อนจบ รับและส่งได้เมื่อสแกนเสร็จ';
 
   @override
   String get deskOvRestoreProgress => 'ความคืบหน้าการสแกนกู้คืน';
@@ -14089,7 +13771,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskOnbForgotOtherWallet(String name) {
-    return 'วลีนี้เป็นของกระเป๋าเงินอื่น ไม่ใช่ $name ไม่มีสิ่งใดเปลี่ยนแปลง';
+    return 'วลีนี้เป็นของกระเป๋าเงินอื่น ไม่ใช่ $name';
   }
 
   @override
@@ -14125,8 +13807,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get qrShowTitleRequest => 'ใบแจ้งหนี้';
 
   @override
-  String get qrHiddenBodyRequest =>
-      'ใครสแกนก็ชำระใบแจ้งหนี้นี้ได้ แสดงให้ผู้จ่ายเท่านั้น';
+  String get qrHiddenBodyRequest => 'แสดงให้ผู้จ่ายเท่านั้น';
 
   @override
   String get qrStatusRequestHidden => 'แสดงสิ่งนี้ให้ผู้จ่าย';
@@ -14169,14 +13850,14 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get reqQrAlreadyPaid =>
-      'ใบแจ้งหนี้นี้ชำระแล้ว ไม่มีสิ่งใดถูกหักจากกระเป๋าเงินนี้: การชำระเงินครั้งที่สองจะถูกล็อกจนกว่าผู้จ่ายจะยกเลิกในประวัติ หรือหมดอายุหลังหนึ่งวัน';
+      'ใบแจ้งหนี้นี้ชำระแล้ว ผู้จ่ายรายที่สองกู้คืนเหรียญได้ในประวัติ โดยมีค่าธรรมเนียมเครือข่าย';
 
   @override
   String get reqFromQrTitle => 'ใบแจ้งหนี้จากโค้ด QR';
 
   @override
   String get reqFromQrWarn =>
-      'ไม่ได้มาจากผู้ติดต่อที่จับคู่แล้ว ไม่มีข้อมูลในโค้ดว่าใครสร้าง ชำระให้เฉพาะคนหรือร้านที่อยู่ตรงหน้าคุณ และตรวจสอบจำนวน';
+      'ไม่ได้มาจากผู้ติดต่อที่จับคู่แล้ว ตรวจสอบบุคคลหรือร้านค้าและจำนวน';
 
   @override
   String get reqApproveShowAnswer => 'อนุมัติและแสดงคำตอบ';
@@ -14186,7 +13867,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get reqQrAnswerLead =>
-      'ผู้รับจะสแกนคำตอบและส่งการชำระเงินเข้าเครือข่าย ระหว่างนั้นจะรออยู่ในประวัติเป็น “รอผู้รับ”';
+      'ผู้รับจะสแกนคำตอบและส่งการชำระเงินเข้าเครือข่าย';
 
   @override
   String get reqExpired =>
@@ -14202,7 +13883,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get reqAnswerWaitingHelp =>
-      'หากสแกนไม่สำเร็จ ให้แสดงคำตอบอีกครั้ง ไม่มีการจ่ายซ้ำ หากไม่มีการส่งเข้าเครือข่าย ให้กู้คืนเหรียญ';
+      'หากสแกนไม่สำเร็จ ให้แสดงคำตอบอีกครั้ง ไม่มีการจ่ายซ้ำ หากการชำระเงินไม่เสร็จสักที ใช้ กู้คืนเหรียญ โดยมีค่าธรรมเนียมเครือข่าย';
 
   @override
   String get backupFileHolds =>
@@ -14356,14 +14037,28 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSlotPaymentIn => 'การชำระเงินกำลังเข้ามา';
 
   @override
-  String get deskSlotPaymentsOut => 'การชำระเงินที่อยู่ระหว่างทาง';
+  String deskSlotPaymentsOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'การชำระเงิน $count รายการอยู่ระหว่างทาง',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get deskSlotPaymentsMoving => 'กำลังยืนยันการชำระเงิน';
+  String deskSlotPaymentsMoving(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'กำลังยืนยันการชำระเงิน $count รายการ',
+    );
+    return '$_temp0';
+  }
 
   @override
   String deskSlotOf(String done, String needed) {
-    return '$done จาก $needed';
+    return 'กำลังยืนยัน $done จาก $needed';
   }
 
   @override
@@ -14431,8 +14126,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskBarSendRunningTitle => 'กำลังส่งการชำระเงินอยู่';
 
   @override
-  String get deskBarSendRunningBody =>
-      'หากปิดตอนนี้ จะไม่ทราบผลของการชำระเงิน กระเป๋าเงินปิดเองได้เมื่อส่งการชำระเงินแล้ว';
+  String get deskBarSendRunningBody => 'ปิดแอปได้เมื่อเสร็จแล้ว';
 
   @override
   String get deskBarKeepOpen => 'เปิดไว้';
@@ -14441,7 +14135,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskBarCloseAfterSend => 'ปิดเมื่อเสร็จ';
 
   @override
-  String get deskBarClosesAfterSend => 'จะปิดเมื่อส่งการชำระเงินแล้ว';
+  String get deskBarClosesAfterSend => 'จะปิดเมื่อเสร็จ';
 
   @override
   String get deskBarClosing => 'กำลังปิด';
@@ -14469,14 +14163,14 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get txDetailsCancelNotPostedBody =>
-      'การชำระเงินนี้ยังอาจสำเร็จได้ในภายหลัง';
+      'หากการชำระเงินยังสำเร็จ จะแสดงว่าชำระแล้ว';
 
   @override
   String get cancelMoreInHelp => 'การยกเลิกทำงานอย่างไร';
 
   @override
   String deskTxCancelNotPostedBody(String amount, String who) {
-    return '$amount EPIC ถึง $who การชำระเงินนี้ยังอาจสำเร็จได้ในภายหลัง';
+    return '$amount EPIC ถึง $who หากการชำระเงินยังสำเร็จ จะแสดงว่าชำระแล้ว';
   }
 
   @override
@@ -14564,7 +14258,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskOwnAccessHint =>
-      'เมื่อมีรหัสลับเจ้าของของโหนด หน้านี้จะแสดงขั้นการซิงค์และ peer และแบน peer ได้ รหัสลับเก็บอยู่ในพวงกุญแจของคอมพิวเตอร์เครื่องนี้ ไม่อยู่ในการตั้งค่าหรือไฟล์ข้อมูลกระเป๋าเงิน';
+      'เมื่อมีรหัสลับเจ้าของของโหนด หน้านี้จะแสดงขั้นการซิงค์และ peer และแบน peer ได้ รหัสลับเก็บอยู่ในพวงกุญแจของคอมพิวเตอร์เครื่องนี้';
 
   @override
   String get deskOwnAccessNotSet => 'ยังไม่ได้ตั้ง';
@@ -14802,7 +14496,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get tourPhoneWalletTextNoTor =>
-      'ยอดคงเหลือ พร้อมการส่งและการรับ สถานะที่มุมขวาบนแสดงการเชื่อมต่อ แตะเพื่อดูโหนดและกล่องข้อความ การชำระเงินล่าสุดอยู่ด้านล่าง';
+      'ยอดคงเหลือ พร้อมปุ่มส่งและรับ สถานะที่มุมขวาบนแสดงการเชื่อมต่อ';
 
   @override
   String deskNoTorSetTxDirectHint(String port) {
@@ -14814,30 +14508,38 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get errorInputsSpentElsewhere =>
-      'โหนดแสดงว่าเหรียญเหล่านี้ถูกใช้ไปแล้ว และอุปกรณ์นี้ไม่ได้ใช้ เป็นไปได้มากว่าอุปกรณ์อื่นที่มีกระเป๋าเงินนี้ใช้ไป';
+      'เหรียญเหล่านี้ถูกใช้ไปแล้ว น่าจะโดยอุปกรณ์อื่นที่มีกระเป๋าเงินนี้';
 
   @override
   String get errorInputsReorged =>
-      'บล็อกล่าสุดในเครือข่ายถูกแทนที่ การชำระเงินของคุณจะสำเร็จเมื่อได้รับการยืนยันอีกครั้ง โดยปกติภายในไม่กี่นาที';
+      'เหรียญของการชำระเงินนี้กำลังยืนยันอีกครั้ง หลังจากนั้นให้ส่งเข้าเครือข่ายอีกครั้งในประวัติ';
 
   @override
   String get errorSlateTooLarge =>
-      'เอาต์พุตมากเกินไปสำหรับธุรกรรมเดียว รวมเอาต์พุตด้วยปุ่ม รวม ในหน้าเอาต์พุต แล้วส่งอีกครั้ง';
+      'เอาต์พุตมากเกินไป รวมเอาต์พุตในหน้า เอาต์พุต แล้วส่งอีกครั้ง';
 
   @override
   String get errorRecoveryOpen => 'กำลังกู้คืนการชำระเงินนี้อยู่แล้ว';
 
   @override
-  String get errorNotRecoverable =>
-      'การชำระเงินนี้กู้คืนไม่ได้แล้ว อาจอยู่บนเครือข่ายแล้ว';
+  String get errorNotRecoverable => 'การชำระเงินนี้กู้คืนไม่ได้แล้ว';
 
   @override
-  String get recoverNotNowRequest =>
-      'ยังกู้คืนเหรียญตอนนี้ไม่ได้ หากการชำระเงินไม่สำเร็จ เหรียญจะกลับเข้ายอดคงเหลือเมื่อการชำระเงินหมดอายุ';
+  String get recoverNotNowRequest => 'ยังกู้คืนเหรียญไม่ได้';
+
+  @override
+  String get signedPastLimit => 'เลยกำหนดเวลาแล้ว การชำระเงินยังสำเร็จได้';
+
+  @override
+  String get signedPastLimitRecover =>
+      'กู้คืนเหรียญ จะนำเหรียญกลับมา โดยมีค่าธรรมเนียมเครือข่าย';
+
+  @override
+  String get errorRequestPastLimit => 'คำขอนี้หมดอายุแล้ว';
 
   @override
   String get errorResendRecovered =>
-      'เริ่มกู้คืนเหรียญของการชำระเงินนี้แล้ว จึงจะไม่ส่งซ้ำ';
+      'ใช้ กู้คืนเหรียญ กับการชำระเงินนี้แล้ว จึงไม่ส่งอีกครั้ง';
 
   @override
   String get errorOnChain =>
@@ -14849,14 +14551,26 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get errorNeedsSpendBack =>
-      'อีกฝ่ายยังอาจทำการชำระเงินนี้ให้เสร็จได้ ยกเลิกได้โดยส่งเหรียญกลับมายังกระเป๋าเงินนี้เท่านั้น ซึ่งมีค่าธรรมเนียม';
+      'อีกฝ่ายยังทำการชำระเงินนี้ให้เสร็จได้ กู้คืนเหรียญ จะนำเหรียญกลับมา โดยมีค่าธรรมเนียมเครือข่าย';
 
   @override
   String get errorPoolUnread => 'โหนดไม่ตอบ ไม่มีการเปลี่ยนแปลงใด';
 
   @override
   String get errorNotPosted =>
-      'บันทึกการชำระเงินแล้ว แต่โหนดไม่รับ กระเป๋าเงินจะส่งเข้าเครือข่ายอีกครั้งในการรีเฟรชครั้งถัดไป';
+      'บันทึกการชำระเงินไว้ในประวัติแล้ว ส่งเข้าเครือข่ายอีกครั้งที่นั่น อย่าจ่ายซ้ำ';
+
+  @override
+  String errorFeeAboveMaximum(String fee) {
+    return 'ไม่ได้ส่ง: ค่าธรรมเนียมเครือข่ายตอนนี้คือ $fee ยืนยันอีกครั้ง';
+  }
+
+  @override
+  String get errorFeeAboveMaximumPlain =>
+      'ไม่ได้ส่ง: ค่าธรรมเนียมเครือข่ายเปลี่ยนไป ยืนยันอีกครั้ง';
+
+  @override
+  String get errorPaymentMadeAlready => 'การชำระเงินนี้ทำไปแล้ว ดูได้ในประวัติ';
 
   @override
   String get cancelAlreadyCancelled => 'การชำระเงินนี้ถูกยกเลิกไปแล้ว';
@@ -14871,8 +14585,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get scanUndecided =>
-      'สอบถามโหนดเกี่ยวกับการชำระเงินบางรายการไม่ได้ สแกนอีกครั้ง';
+  String get scanUndecided => 'ตรวจสอบการชำระเงินบางรายการไม่ได้ สแกนอีกครั้ง';
 
   @override
   String get scanOpenTitle => 'การชำระเงินที่ยังไม่ยืนยัน';
@@ -14914,13 +14627,13 @@ class AppLocalizationsTh extends AppLocalizations {
   String get scanKeptNodeUnread => 'สอบถามโหนดไม่ได้';
 
   @override
-  String get scanKeptRecoveryOpen => 'กำลังย้ายเหรียญกลับ';
+  String get scanKeptRecoveryOpen => 'กำลังกู้คืนเหรียญ';
 
   @override
-  String get scanKeptSpendBackRefused => 'โหนดปฏิเสธการย้ายเหรียญกลับ';
+  String get scanKeptSpendBackRefused => 'โหนดปฏิเสธการกู้คืน';
 
   @override
-  String get scanKeptSpendBackFailed => 'ย้ายเหรียญกลับไม่ได้';
+  String get scanKeptSpendBackFailed => 'สร้างการกู้คืนไม่ได้';
 
   @override
   String get scanKeptChanged => 'มีการเปลี่ยนแปลงระหว่างสแกน';
@@ -14931,16 +14644,7 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get deskErrInputsSpentElsewhere =>
-      'โหนดแสดงว่าเหรียญเหล่านี้ถูกใช้ไปแล้ว และกระเป๋าเงินนี้ไม่ได้ใช้ เป็นไปได้มากว่ากระเป๋าเงินอื่นที่ใช้วลีกู้คืนเดียวกันใช้ไป';
-
-  @override
   String get slAddedByYou => 'คุณเพิ่มเอง';
-
-  @override
-  String slCount(int n, int limit) {
-    return '$n จาก $limit';
-  }
 
   @override
   String get slKeepOne => 'ต้องเลือกอย่างน้อยหนึ่งรายการ';
@@ -15046,13 +14750,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get devicesEmptyLine =>
-      'หากต้องการใช้กระเป๋าเงินนี้บนอุปกรณ์เครื่องที่สอง ให้ตั้งค่าที่นั่นด้วยวลีกู้คืนเดียวกัน แล้วเชื่อมโยงทั้งสองเครื่องที่นี่ จากนั้นทั้งสองเครื่องจะแสดงทุกการชำระเงิน';
+      'ตั้งค่ากระเป๋าเงินนี้บนอุปกรณ์เครื่องที่สองด้วยวลีกู้คืนเดียวกัน แล้วเชื่อมโยงทั้งสองเครื่องที่นี่ จากนั้นทั้งสองเครื่องจะแสดงทุกการชำระเงิน';
 
   @override
   String get devicesLink => 'เชื่อมโยงอุปกรณ์';
-
-  @override
-  String get devicesServers => 'เซิร์ฟเวอร์';
 
   @override
   String get devicesPause => 'หยุดแชร์ชั่วคราว';
@@ -15084,7 +14785,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String devicesReleaseBody(String name) {
-    return '$name อาจยังทำการชำระเงินนี้ให้เสร็จ ถ้าเป็นอย่างนั้น การชำระเงินที่ทำที่นี่ด้วยเงินนี้จะไม่สำเร็จ แต่ไม่มีอะไรสูญหาย มีผลกับอุปกรณ์นี้เท่านั้น';
+    return '$name อาจยังทำการชำระเงินนี้ให้เสร็จ ในกรณีนั้น การชำระเงินที่ทำที่นี่ด้วยเหรียญเดียวกันจะไม่สำเร็จ';
   }
 
   @override
@@ -15106,7 +14807,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String devicesRemoveBody(String name) {
-    return 'อุปกรณ์นี้และ $name จะหยุดแชร์การชำระเงิน $name ยังมีกระเป๋าเงินและจ่ายเงินจากกระเป๋าเงินได้ ถ้าอุปกรณ์นั้นหายหรืออยู่ในมือคนอื่น ให้ย้ายเงินไปยังกระเป๋าเงินใหม่';
+    return 'อุปกรณ์นี้และ $name จะหยุดแชร์การชำระเงิน $name ยังมีกระเป๋าเงินและจ่ายจากกระเป๋าเงินได้ หากอุปกรณ์นั้นอยู่กับคนอื่น ให้ย้ายเหรียญไปยังกระเป๋าเงินใหม่';
   }
 
   @override
@@ -15125,7 +14826,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get devicesMoneyNote =>
-      'การเชื่อมโยงไม่ได้จำกัดกระเป๋าเงินไว้เฉพาะสองอุปกรณ์นี้ อุปกรณ์ใดที่มีวลีกู้คืนก็จ่ายเงินจากกระเป๋าเงินนี้ได้';
+      'อุปกรณ์ใดที่มีวลีกู้คืนก็จ่ายจากกระเป๋าเงินนี้ได้';
 
   @override
   String get devicesLinkedLine =>
@@ -15287,17 +14988,17 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String devicesEndLineCancelled(String name) {
-    return '$name ยกเลิกการชำระเงินนี้ ไม่มีการจ่ายเงิน จำนวนนี้กลับมาใช้ได้อีกครั้ง';
+    return '$name ยกเลิกการชำระเงินนี้ ไม่มีการชำระเงิน';
   }
 
   @override
   String devicesEndLineExpired(String name) {
-    return '$name ทำการชำระเงินนี้ไม่เสร็จทันเวลา จำนวนนี้กลับมาใช้ได้อีกครั้ง';
+    return '$name ทำการชำระเงินนี้ไม่เสร็จทันเวลา เหรียญกลับเข้ายอดคงเหลือแล้ว';
   }
 
   @override
   String devicesWhyNotDelivered(String name) {
-    return '$name นำส่งรายการนี้ถึงผู้รับไม่ได้ จำนวนนี้กลับมาใช้ได้อีกครั้ง';
+    return '$name ส่งรายการนี้ถึงผู้รับไม่ได้ เหรียญกลับเข้ายอดคงเหลือแล้ว';
   }
 
   @override
@@ -15306,7 +15007,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get devicesWhyInputsSpent =>
-      'เงินที่รายการนี้ใช้ถูกใช้ไปในการชำระเงินอื่นก่อนแล้ว';
+      'เหรียญของรายการนี้ถูกใช้ในการชำระเงินอื่นแล้ว';
 
   @override
   String devicesWhyOther(String name) {
@@ -15352,11 +15053,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetAdvConfirmations => 'การยืนยัน';
-
-  @override
-  String deskSetAdvConfirmationsHint(int byDefault, int min, int max) {
-    return 'จำนวนบล็อกที่การชำระเงินที่ได้รับต้องรอก่อนที่เอาต์พุตจะใช้ได้ ค่าเริ่มต้นคือ $byDefault ตั้งได้ตั้งแต่ $min ถึง $max';
-  }
 
   @override
   String get deskSetAdvConfirmationsDefault => 'ค่าเริ่มต้น';
@@ -15428,7 +15124,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String slPlainHttpBody(String host) {
-    return '$host อยู่ในช่วงที่อยู่ที่ใช้ร่วมกัน: tailnet ส่วนตัว (Tailscale) หรือเครือข่ายของผู้ให้บริการอินเทอร์เน็ต เมื่อใช้ http ที่ไม่เข้ารหัส ทุกคนในเครือข่ายนั้นอ่านได้ว่ากระเป๋าเงินถามอะไรจากโหนดนี้ เพิ่มเฉพาะเมื่อที่อยู่นี้อยู่ใน tailnet ที่คุณควบคุม';
+    return '$host อยู่ในเครือข่ายที่ใช้ร่วมกัน และ http ธรรมดาไม่ได้เข้ารหัส เพิ่มเฉพาะเมื่อที่อยู่นี้อยู่ใน tailnet ที่คุณควบคุม';
   }
 
   @override
@@ -15499,7 +15195,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskErrMacKeychain =>
-      'macOS ไม่อนุญาตให้แอปอ่านข้อมูลที่บันทึกไว้ในพวงกุญแจ ออกจาก BT Wallet แล้วเปิดใหม่ หาก macOS ถาม ให้ใส่รหัสผ่านเข้าสู่ระบบของ Mac แล้วเลือก “อนุญาตเสมอ”';
+      'macOS ไม่อนุญาตให้แอปอ่านข้อมูลที่บันทึกไว้ ออกจาก BT Wallet แล้วเปิดใหม่ หาก macOS ถาม ให้ใส่รหัสผ่านเข้าสู่ระบบของ Mac แล้วเลือก “อนุญาตเสมอ”';
 
   @override
   String get deskUpdOpenDmg => 'เปิดดิสก์อิมเมจ';
@@ -15781,7 +15477,7 @@ class AppLocalizationsTh extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'มีการชำระเงิน $count รายการรอผู้รับผ่าน Epicbox หรือลิงก์ รายการเหล่านั้นจะหยุดชั่วคราวและดำเนินต่อเมื่อคุณออกจาก $mode ไม่มีสิ่งใดถูกยกเลิก',
+          'มีการชำระเงิน $count รายการรอผู้รับอยู่ จะหยุดชั่วคราวและดำเนินต่อเมื่อคุณออกจาก $mode',
     );
     return '$_temp0';
   }
@@ -15986,7 +15682,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get postFinishedNote =>
-      'การส่งจะนำรายการเข้าสู่เครือข่าย กระเป๋าเงินที่สร้างรายการจะแสดงว่ากำลังยืนยันเมื่อเห็นรายการบนบล็อกเชน';
+      'การส่งจะนำรายการเข้าเครือข่าย จากนั้นกระเป๋าเงินที่สร้างรายการจะแสดงว่ากำลังยืนยัน';
 
   @override
   String get postFinishedPost => 'ส่งเข้าเครือข่าย';
@@ -15999,7 +15695,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get postFinishedDoneBody =>
-      'โหนดรับไว้แล้ว กระเป๋าเงินที่สร้างรายการจะแสดงว่ากำลังยืนยันเมื่อเห็นรายการบนบล็อกเชน';
+      'โหนดรับไว้แล้ว จากนั้นกระเป๋าเงินที่สร้างรายการจะแสดงว่ากำลังยืนยัน';
 
   @override
   String get postFinishedNotFinished =>
@@ -16009,11 +15705,15 @@ class AppLocalizationsTh extends AppLocalizations {
   String get postFinishedFailed => 'โหนดไม่รับไว้ ลองอีกครั้ง';
 
   @override
+  String get postFinishedUnknown =>
+      'โหนดไม่ตอบสนอง ตรวจสอบการชำระเงินในกระเป๋าเงินที่สร้างรายการ';
+
+  @override
   String get postFinishedUnreachable => 'โหนดไม่ตอบสนอง';
 
   @override
   String deskFinNotPostedKillBody(String amount) {
-    return '$amount เสร็จแล้ว แต่สวิตช์ฉุกเฉินเปิดอยู่ คอมพิวเตอร์เครื่องนี้จึงส่งเข้าเครือข่ายไม่ได้ บันทึกหรือคัดลอกไว้ แล้วส่งเข้าเครือข่ายจากอุปกรณ์ที่ออนไลน์: รับ › ไฟล์ชำระเงิน › เปิด';
+    return '$amount เสร็จแล้ว สวิตช์ฉุกเฉินเปิดอยู่ ให้ส่งเข้าเครือข่ายจากอุปกรณ์ที่ออนไลน์: รับ › ไฟล์ชำระเงิน › เปิด';
   }
 
   @override
@@ -16047,11 +15747,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get cancelStoppedWaitingText =>
-      'เหรียญกลับมาใช้ได้อีกครั้ง การชำระเงินยังอาจสำเร็จได้ หากสำเร็จจะแสดงว่าชำระแล้ว';
+      'เหรียญกลับมาใช้ได้อีกครั้ง หากการชำระเงินยังสำเร็จ จะแสดงว่าชำระแล้ว';
 
   @override
   String get errorPaymentCancelledCoinsMoved =>
-      'การชำระเงินนี้ถูกยกเลิกแล้ว และเหรียญของรายการถูกย้ายไปแล้ว จึงสำเร็จไม่ได้อีก';
+      'การชำระเงินนี้ถูกยกเลิกแล้วและสำเร็จไม่ได้อีก';
 
   @override
   String get errorPinKeyLost =>
@@ -16234,7 +15934,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetReportFullDetailsInfo =>
-      'ส่งบันทึกฉบับเต็มของแอปแทนฉบับที่สั้นกว่า ที่อยู่ยังคงถูกย่อ และจำนวนจะแสดงเป็นช่วง วลีกู้คืน คีย์ และรหัสผ่านจะถูกลบออก ตรวจสอบตัวอย่างก่อนส่ง';
+      'ส่งบันทึกฉบับเต็ม ที่อยู่จะถูกย่อ และจำนวนจะแสดงเป็นช่วง วลีกู้คืน คีย์ และรหัสผ่านจะถูกลบออก';
 
   @override
   String get deskOutNoteWaitingRecipient => 'รอผู้รับ';
@@ -16301,7 +16001,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get undercoverHelp =>
-      'Tor เท่านั้น ตั้งแต่การเชื่อมต่อแรก ทุกการเชื่อมต่อผ่าน Tor การเริ่มต้นจึงนานขึ้น\n\nยังไม่มีการเชื่อมต่อใด ๆ เหมือนกับ โหมดการเชื่อมต่อ › Tor เท่านั้น ปิดได้ภายหลังที่ การตั้งค่า › เครือข่ายและความเป็นส่วนตัว';
+      'ทุกการเชื่อมต่อผ่าน Tor ตั้งแต่การเชื่อมต่อแรก การเริ่มต้นใช้เวลานานขึ้น\n\nเหมือนกับ โหมดการเชื่อมต่อ › Tor เท่านั้น ปิดได้ที่ การตั้งค่า › เครือข่ายและความเป็นส่วนตัว';
 
   @override
   String get torWaitTitle => 'กำลังเชื่อมต่อผ่าน Tor';
@@ -16324,11 +16024,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get payArriving => 'กำลังมาถึง';
-
-  @override
-  String payConfirming(int count, int target) {
-    return 'กำลังยืนยัน $count จาก $target';
-  }
 
   @override
   String payConfirmingOf(int count, int target) {
@@ -16369,12 +16064,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get statusNotChecked => 'ยังไม่ได้ตรวจสอบ';
 
   @override
-  String get statusBoxListening => 'เชื่อมต่อแล้ว · รอรับการชำระเงิน';
-
-  @override
-  String get statusBoxNotReachable => 'เข้าถึงไม่ได้ · กำลังลองต่อ';
-
-  @override
   String statusSwitchedNotice(String name) {
     return 'ตอนนี้ใช้ $name แล้ว ที่อยู่ใหม่พร้อมแล้ว';
   }
@@ -16393,14 +16082,10 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get payPosted => 'ส่งเข้าเครือข่ายแล้ว';
-
-  @override
   String get deskUndercoverAbout => 'เกี่ยวกับโหมด Tor เท่านั้น';
 
   @override
-  String get deskSendNothingLeaves =>
-      'ไม่มีสิ่งใดออกไปจนกว่าจะกด ส่ง หลังจากนั้นเรียกคืนไม่ได้';
+  String get deskSendNothingLeaves => 'การชำระเงินจะส่งออกเมื่อคุณกด ส่ง';
 
   @override
   String deskPayOnItsWayTo(String name) {
@@ -16575,7 +16260,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String mailboxResendBody(Object name) {
-    return 'การชำระเงินที่รออยู่จะถูกยกเลิก และจำนวนเท่าเดิมจะส่งไปยังที่อยู่ Epicbox สาธารณะของ $name เป็นการชำระเงินปกติ ในประวัติจะมีสองแถว';
+    return 'การชำระเงินที่รออยู่จะถูกยกเลิก และจำนวนเท่าเดิมจะส่งไปยังที่อยู่ Epicbox สาธารณะของ $name เป็นการชำระเงินปกติ';
   }
 
   @override
@@ -16586,6 +16271,19 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get mailboxResent => 'ยกเลิกและส่งไปยังที่อยู่ Epicbox สาธารณะแล้ว';
+
+  @override
+  String get mailboxResendNotSent =>
+      'ยกเลิกการชำระเงินเดิมแล้ว ยังไม่ได้ส่งรายการใหม่';
+
+  @override
+  String mailboxResendFeeNow(String fee) {
+    return 'ยกเลิกการชำระเงินเดิมแล้ว ยังไม่ได้ส่งรายการใหม่: ค่าธรรมเนียมเครือข่ายตอนนี้คือ $fee ใช้ ส่ง สำหรับการชำระเงินใหม่';
+  }
+
+  @override
+  String get mailboxResendStored =>
+      'ยกเลิกการชำระเงินเดิมแล้ว รายการใหม่รออยู่ในประวัติ';
 
   @override
   String get torRelayCaption =>
@@ -16900,21 +16598,19 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get helpPairRouteP2 =>
-      'การชำระเงินที่จับคู่ส่งผ่านกล่องข้อความ การจับคู่จะแนะนำเซิร์ฟเวอร์ กระเป๋าเงินจะรับไว้ก็ต่อเมื่อเซิร์ฟเวอร์นั้นอยู่ในรายการเซิร์ฟเวอร์อยู่แล้ว มิฉะนั้นจะถามก่อน สำหรับเซิร์ฟเวอร์ การชำระเงินที่จับคู่คือข้อความเข้ารหัสเหมือนข้อความอื่น';
+      'การชำระเงินที่จับคู่ส่งผ่านกล่องข้อความ การจับคู่จะแนะนำเซิร์ฟเวอร์ และกระเป๋าเงินจะถามก่อนเพิ่มเซิร์ฟเวอร์ใหม่';
 
   @override
-  String helpPairRouteP3(String paired) {
-    return 'ตัวเลือก **$paired** ใช้คีย์แยกต่างหาก และไม่มีการแสดงที่อยู่นี้ มีเพียงผู้ติดต่อที่จับคู่แล้วเท่านั้นที่ส่งใบแจ้งหนี้ถึงคุณได้';
-  }
+  String get helpPairRouteP3 =>
+      'การชำระเงินที่จับคู่ใช้คีย์แยกต่างหาก มีเพียงผู้ติดต่อที่จับคู่แล้วที่ส่งใบแจ้งหนี้ถึงคุณได้';
 
   @override
-  String helpPairRouteP4(String paired) {
-    return 'จะเลือก **ที่อยู่สาธารณะ** แทน เมื่อ: ผู้ติดต่อตอบล่าสุดจากแอปกระเป๋าเงินอื่น; ไม่มีการติดต่อจากผู้ติดต่อมานาน; การชำระเงินด้วย **$paired** ไม่มีการตอบกลับ; หรือเซิร์ฟเวอร์ของผู้ติดต่อล่ม การชำระเงินที่ยังไม่มีการตอบกลับจะแสดง **ยกเลิกและส่งไปยังที่อยู่ Epicbox สาธารณะ** กระเป๋าเงินจะถามก่อน';
-  }
+  String get helpPairRouteP4 =>
+      'ระบบจะเลือก **ที่อยู่สาธารณะ** เมื่อผู้ติดต่อตอบครั้งล่าสุดจากแอปกระเป๋าเงินอื่น ไม่มีการติดต่อมานาน หรือเซิร์ฟเวอร์ของผู้ติดต่อไม่ทำงาน การชำระเงินที่ไม่มีคำตอบจะมีตัวเลือก **ยกเลิกและส่งไปยังที่อยู่ Epicbox สาธารณะ**';
 
   @override
   String get helpPairRouteP5 =>
-      '**ปิดผนึกไฟล์ชำระเงิน** ในหน้าผู้ติดต่อ จะเข้ารหัสไฟล์ที่ส่งถึงผู้ติดต่อนั้น สวิตช์นี้ครอบคลุมเฉพาะไฟล์ ไม่เปลี่ยนที่อยู่ ผู้ติดต่อที่จับคู่ด้วยคำเชิญหรือ QR ไม่มีที่อยู่ Epicbox สาธารณะ เว้นแต่คุณเพิ่มใน [[ผู้ติดต่อ|Contacts]]';
+      '**ปิดผนึกไฟล์ชำระเงิน** ในหน้าผู้ติดต่อ จะเข้ารหัสไฟล์ที่ส่งถึงผู้ติดต่อนั้น ผู้ติดต่อที่จับคู่ด้วยคำเชิญหรือ QR จะมีที่อยู่ Epicbox สาธารณะเมื่อคุณเพิ่มใน [[ผู้ติดต่อ|Contacts]] เท่านั้น';
 
   @override
   String get helpPairTwoWaysTitle => 'สองวิธีในการจับคู่';
@@ -16924,15 +16620,15 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get helpPairTwoWaysP1 =>
-      '**จับคู่กับผู้ติดต่อ** สำหรับผู้ติดต่อที่คุณเคยจ่ายหรือเคยรับการชำระเงินผ่าน Epicbox ปุ่ม จับคู่ จะส่งคำขอไปยังที่อยู่นั้น กระเป๋าเงินของผู้ติดต่อจะแสดงคำขอเมื่อเปิดอยู่ แตะครั้งเดียวเพื่อตอบ ทั้งสองกระเป๋าเงินจะเป็น ยืนยันแล้ว โดยไม่ต้องเปรียบเทียบคำตรวจสอบ เพราะคำขอและคำตอบต่างพิสูจน์ที่อยู่ซึ่งอยู่ใน ผู้ติดต่อ ของอีกฝ่ายอยู่แล้ว';
+      '**จับคู่กับผู้ติดต่อ** ปุ่ม จับคู่ จะส่งคำขอถึงผู้ติดต่อที่คุณเคยจ่ายหรือเคยรับการชำระเงินผ่าน Epicbox แตะครั้งเดียวเพื่อตอบ และทั้งสองกระเป๋าเงินจะเป็น ยืนยันแล้ว โดยไม่ต้องใช้คำตรวจสอบ';
 
   @override
   String get helpPairTwoWaysP2 =>
-      '**จับคู่ด้วยคำเชิญ** ผู้ติดต่อ › จับคู่ แสดงคำเชิญของกระเป๋าเงินนี้ ใช้ได้ 7 วัน กระเป๋าเงินอีกฝ่ายสแกนคำเชิญหรือเปิดลิงก์ ทั้งสองฝ่ายทำให้เสร็จผ่านกล่องข้อความ แล้วเปรียบเทียบคำตรวจสอบสี่คำ หากฝ่ายใดฝ่ายหนึ่งใช้โหมดโหนดเท่านั้น หน้าจอเดียวกันจะส่งคำตอบและการยืนยันด้วยมือ: แชร์ และ วาง';
+      '**จับคู่ด้วยคำเชิญ** ผู้ติดต่อ › จับคู่ แสดงคำเชิญที่ใช้ได้ 7 วัน กระเป๋าเงินอีกใบสแกนคำเชิญหรือเปิดลิงก์ แล้วเปรียบเทียบคำตรวจสอบสี่คำ ในโหมด โหนดเท่านั้น ให้ส่งคำตอบด้วยมือผ่าน แชร์ และ วาง';
 
   @override
   String get helpPairTwoWaysP3 =>
-      'คำขอจะส่งไปยังกระเป๋าเงินที่แสดงแล้วว่าใช้ BT Wallet เท่านั้น นั่นคือมีการชำระเงินที่ทำเครื่องหมายไว้ระหว่างสองที่อยู่ภายใน 30 วันที่ผ่านมา สำหรับรายอื่น ปุ่ม จับคู่ จะแสดงคำเชิญของกระเป๋าเงินนี้';
+      'คำขอต้องมีการชำระเงินที่ทำเครื่องหมายไว้ระหว่างสองที่อยู่ภายใน 30 วันที่ผ่านมา สำหรับรายอื่น ปุ่ม จับคู่ จะแสดงคำเชิญ';
 
   @override
   String get helpPairWhyTitle2 => 'ทำไมต้องตรวจคำ';
@@ -16942,19 +16638,19 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get helpPairWhyP1b =>
-      'หลังจับคู่ด้วยคำเชิญ ทั้งสองกระเป๋าเงินจะแสดงภาพและชื่อสี่ชุดเหมือนกัน เปรียบเทียบกันแบบพบหน้า ทางเสียง หรือทางวิดีโอคอล ห้ามเปรียบเทียบในแชตที่ใช้ส่งคำเชิญ เพราะผู้ที่เปลี่ยนคำเชิญได้ก็เปลี่ยนแชตนั้นได้เช่นกัน';
+      'หลังจับคู่ด้วยคำเชิญ ทั้งสองกระเป๋าเงินจะแสดงภาพและชื่อสี่ชุดเหมือนกัน เปรียบเทียบกันแบบพบหน้า ทางเสียง หรือทางวิดีโอคอล ไม่ใช่ในแชตที่ใช้ส่งคำเชิญ';
 
   @override
   String get helpPairWhyP2b =>
-      '**ตรงกัน** ทำให้ผู้ติดต่อมีสถานะ ยืนยันแล้ว กระเป๋าเงินอีกฝ่ายจะรับรู้และแสดง “ยืนยันแล้วเช่นกัน” **ไม่ตรงกัน** จะสิ้นสุดการจับคู่ทั้งสองฝ่าย และสิ่งที่ส่งผ่านการจับคู่นั้นจะไม่เสร็จ การเลือกโดยพลาดก็สิ้นสุดการจับคู่เช่นกัน: จับคู่อีกครั้งด้วยคำเชิญใหม่';
+      '**ตรงกัน** ทำให้ผู้ติดต่อมีสถานะ ยืนยันแล้ว **ไม่ตรงกัน** จะสิ้นสุดการจับคู่ทั้งสองฝั่ง ให้จับคู่อีกครั้งด้วยคำเชิญใหม่';
 
   @override
   String get helpPairWhyP3b =>
-      'ยืนยันแล้ว หมายความว่าผู้ติดต่อคือกระเป๋าเงินที่อยู่เบื้องหลังที่อยู่ใน ผู้ติดต่อ หลังคำขอระหว่างผู้ติดต่อสองราย สถานะนี้จะตั้งโดยไม่ต้องใช้คำตรวจสอบ เพราะคำขอและคำตอบต่างพิสูจน์ที่อยู่นั้นแล้ว';
+      'ยืนยันแล้ว หมายความว่าผู้ติดต่อคือกระเป๋าเงินที่อยู่เบื้องหลังที่อยู่ใน ผู้ติดต่อ คำขอระหว่างผู้ติดต่อสองรายจะตั้งสถานะนี้โดยไม่ต้องใช้คำตรวจสอบ';
 
   @override
   String get helpPairWhyP4b =>
-      '“พิสูจน์แล้ว” หมายถึงมีการชำระเงินที่ทั้งสองกระเป๋าเงินทำเครื่องหมายไว้ ผ่านระหว่างสองที่อยู่ Epicbox ภายใน 30 วัน ผู้ติดต่อที่มีแอปกระเป๋าเงินอื่นตอบมาหลังจากนั้น จะไม่นับว่าพิสูจน์แล้วจนกว่าจะมีการชำระเงินที่ทำเครื่องหมายครั้งถัดไป';
+      '“พิสูจน์แล้ว” หมายถึงมีการชำระเงินที่ทำเครื่องหมายไว้ระหว่างสองที่อยู่ Epicbox ภายใน 30 วัน';
 
   @override
   String get pairStandingFootnote =>
@@ -17208,7 +16904,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetRowExportDataInfo =>
-      'มีเพียงกระเป๋าเงินที่ใช้วลีกู้คืนนี้เท่านั้นที่เปิดไฟล์ได้ ส่วนเหรียญกู้คืนได้จากวลีกู้คืน';
+      'มีเพียงกระเป๋าเงินที่มีวลีกู้คืนนี้เท่านั้นที่เปิดไฟล์ได้';
 
   @override
   String get deskSetSynExportData =>
@@ -17318,10 +17014,6 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get deskSetRowTorPayHint =>
       'จากกระเป๋าเงินถึงกระเป๋าเงินผ่านที่อยู่ Tor ของกระเป๋าเงินนี้ ขณะที่ทั้งสองฝ่ายเปิดอยู่ ทุกกระเป๋าเงิน';
-
-  @override
-  String get deskSetRowTorPayInfo =>
-      'Tor ทำงานเพื่อส่งและรับการชำระเงินที่ที่อยู่ Tor เท่านั้น โหนด ราคา และการอัปเดตยังคงใช้การตั้งค่าใน เครือข่ายและความเป็นส่วนตัว';
 
   @override
   String get deskSetSynTorPay =>
@@ -18152,7 +17844,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskErrKeyMissing(String name) {
-    return 'ไฟล์ของ $name อยู่บนคอมพิวเตอร์เครื่องนี้ แต่คีย์ที่ใช้เปิดหายไปจากที่เก็บข้อมูลที่ปลอดภัย (บน Mac คือพวงกุญแจ) ใส่วลีกู้คืนของกระเป๋าเงินเพื่อเปิดอีกครั้ง ประวัติยังอยู่';
+    return 'คีย์ที่ใช้เปิด $name หายไปจากที่เก็บข้อมูลที่ปลอดภัย ใส่วลีกู้คืนของกระเป๋าเงินเพื่อเปิดอีกครั้ง ประวัติยังอยู่';
   }
 
   @override
@@ -18524,9 +18216,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskIpSent => 'ส่งแล้ว';
 
   @override
-  String get deskIpReceived => 'ได้รับแล้ว';
-
-  @override
   String get deskIpPasteAnswer => 'วางคำตอบ';
 
   @override
@@ -18562,9 +18251,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskIpScanAim => 'เล็งกล้องไปที่โค้ดบนอุปกรณ์อีกเครื่อง';
-
-  @override
-  String get deskIpPostFailed => 'ส่งคำตอบไม่สำเร็จ ลองอีกครั้ง';
 
   @override
   String get deskE1PhCopyLink => 'คัดลอกลิงก์';
@@ -18611,9 +18297,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskE1PhCancelUnlock => 'ยกเลิกและปลดล็อก';
 
   @override
-  String get deskE1PhCancelled => 'ยกเลิกการชำระเงินแล้ว เหรียญกลับมาใช้ได้';
-
-  @override
   String get deskE1PhSent => 'ส่งแล้ว';
 
   @override
@@ -18624,7 +18307,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskE1SetInfo =>
-      'จ่ายและรับชำระด้วยที่อยู่ epic1 ของกระเป๋าเงินนี้และลิงก์ของที่อยู่นั้น แบบพบหน้า และด้วยไฟล์ epic1 หน้า รับ แสดงที่อยู่ epic1 ก่อน เมื่อปิด จะเปิดสิ่งเหล่านี้ไม่ได้ ทุกกระเป๋าเงิน';
+      'จ่ายและรับชำระด้วยที่อยู่ epic1 ของกระเป๋าเงินนี้ ลิงก์ epic1 และไฟล์ epic1 รวมถึงแบบพบหน้า ใช้กับทุกกระเป๋าเงิน';
 
   @override
   String get deskE1SetSyn => 'epic1, ปิดผนึก, ลิงก์, พบหน้า, โค้ด';
@@ -18841,12 +18524,12 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskTxCancelOutgoingViaBody(String amount, String via) {
-    return '$amount EPIC $via ยังไม่มีการชำระเงิน การยกเลิกไม่มีค่าธรรมเนียมและมีผลแน่นอน';
+    return '$amount EPIC $via ยังไม่มีการชำระเงิน การยกเลิกไม่มีค่าธรรมเนียม';
   }
 
   @override
   String deskTxCancelNotPostedViaBody(String amount, String via) {
-    return '$amount EPIC $via การชำระเงินนี้ยังอาจสำเร็จได้ในภายหลัง';
+    return '$amount EPIC $via หากการชำระเงินยังสำเร็จ จะแสดงว่าชำระแล้ว';
   }
 
   @override
@@ -18887,7 +18570,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetTxQrHint =>
-      'จ่ายและรับชำระโดยแสดงและสแกนธุรกรรมเป็นโค้ด QR เคลื่อนไหว ไม่ต้องใช้เครือข่าย บนคอมพิวเตอร์เครื่องนี้มาพร้อมกับ โอนไฟล์: แสดงโค้ด QR และ สแกนโค้ด อยู่ข้างปุ่มไฟล์';
+      'จ่ายและรับชำระด้วยโค้ด QR เคลื่อนไหว ไม่ต้องใช้เครือข่าย อยู่ข้างปุ่ม โอนไฟล์';
 
   @override
   String get deskQrScanImport => 'หรือสแกนการชำระเงินหรือใบแจ้งหนี้เป็นโค้ด QR';
@@ -19090,10 +18773,6 @@ class AppLocalizationsTh extends AppLocalizations {
       'การเลือกเหรียญกำหนดว่าการชำระเงินจะใช้เหรียญใด';
 
   @override
-  String get phoneSettingsEpicboxLine =>
-      'รับและส่งไปยังที่อยู่ Epicbox แบบเดิม ผู้ติดต่อ อุปกรณ์ที่เชื่อมโยง ลิงก์ epic1 และการจับคู่ใช้กล่องข้อความและทำงานต่อได้เมื่อปิดสวิตช์นี้';
-
-  @override
   String get phoneSettingsInPerson => 'พบหน้า';
 
   @override
@@ -19205,8 +18884,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'ธีม ภาษา และสกุลเงินใช้เฉพาะบนอุปกรณ์นี้';
 
   @override
-  String get phoneSettingsAppearanceHelp2 =>
-      'ราคาเป็นค่าประมาณจากแหล่งภายนอก และไม่เปลี่ยนการชำระเงิน';
+  String get phoneSettingsAppearanceHelp2 => 'ราคาเป็นค่าประมาณจากแหล่งภายนอก';
 
   @override
   String get phoneSettingsHubInPerson => 'พบหน้า';
@@ -19291,9 +18969,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get phoneProgPosting => 'กำลังส่งเข้าเครือข่าย';
-
-  @override
-  String get phoneProgKillSwitch => 'ถูกระงับขณะปิดการเชื่อมต่อทั้งหมด';
 
   @override
   String get phoneProgNotPosted =>
@@ -19382,7 +19057,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'การชำระเงินที่ยังไม่เสร็จจะอยู่ด้านบนในส่วนกำลังดำเนินการ';
 
   @override
-  String get phoneActHelp3 => 'แตะการชำระเงินเพื่อดูสถานะและสิ่งที่ทำได้';
+  String get phoneActHelp3 => 'แตะการชำระเงินเพื่อดูสถานะและตัวเลือก';
 
   @override
   String get phonePayHelpTitle => 'เกี่ยวกับการชำระเงิน';
@@ -19392,7 +19067,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get phonePayHelp2 =>
-      'ระหว่างที่การชำระเงินรออยู่ เหรียญจะถูกกันไว้ หากไม่เสร็จสักที คุณยกเลิกได้';
+      'ระหว่างที่การชำระเงินรออยู่ เหรียญจะถูกล็อก ยกเลิกเพื่อปลดล็อก';
 
   @override
   String get phonePayHelp3 =>
@@ -19417,15 +19092,12 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get phonePayNever => 'ถ้าไม่เสร็จสักทีล่ะ?';
-
-  @override
   String get phonePayNeverSend =>
-      'ระหว่างที่การชำระเงินรออยู่ เหรียญจะถูกล็อกและไม่สูญหาย หากไม่เสร็จสักที ให้ยกเลิก แล้วเหรียญจะกลับเข้ายอดคงเหลือ';
+      'ระหว่างที่การชำระเงินรออยู่ เหรียญจะถูกล็อก ยกเลิกเพื่อปลดล็อก';
 
   @override
   String get phonePayNeverReceive =>
-      'ยอดคงเหลือจะไม่เพิ่มจนกว่าการชำระเงินจะได้รับการยืนยัน หากไม่เสร็จสักที ให้ยกเลิกที่นี่ แล้วการชำระเงินจะถูกทิ้ง';
+      'จำนวนนี้จะเข้ายอดคงเหลือเมื่อการชำระเงินได้รับการยืนยัน หากไม่เสร็จสักที ให้ยกเลิกที่นี่';
 
   @override
   String get phonePayNote => 'โน้ต';
@@ -19609,15 +19281,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get phoneRestoreLookingFrom => 'ค้นหาตั้งแต่';
 
   @override
-  String get phoneRestoreScanNote =>
-      'การส่งและรับจะเปิดเมื่อการค้นหาจบ หากหยุด ระบบจะทำต่อที่หน้าแรก';
-
-  @override
   String get phoneRestoreStoppedTitle => 'การค้นหาหยุดลง';
 
   @override
   String get phoneRestoreDoneBody =>
-      'วลีกู้คืนนำยอดคงเหลือกลับมาแล้ว ประวัติ ผู้ติดต่อ และการตั้งค่าจะกลับมาจากไฟล์ข้อมูลกระเป๋าเงิน หากคุณเคยส่งออกไว้';
+      'ยอดคงเหลือกลับมาแล้ว ไฟล์ข้อมูลกระเป๋าเงินจะนำประวัติ ผู้ติดต่อ และการตั้งค่ากลับมาด้วย';
 
   @override
   String phoneStepOf(int n, int total, String title) {
@@ -19743,8 +19411,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get phoneFilePasteTextSub => 'หากมาในรูปข้อความ';
 
   @override
-  String get phoneFileOpenNote =>
-      'การเปิดไฟล์ยังไม่ใช่การยอมรับ จะเห็นก่อนว่ามาจากใครและจำนวนเท่าใด';
+  String get phoneFileOpenNote => 'ผู้จ่ายและจำนวนจะแสดงก่อน';
 
   @override
   String get phoneAcceptTitle => 'มีคนกำลังจ่ายให้คุณ';
@@ -19863,7 +19530,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String phoneHomeInvoiceBody(String amount) {
-    return '$amount จะไม่มีการชำระเงินจนกว่าคุณจะอนุมัติ';
+    return '$amount รอคุณอนุมัติ';
   }
 
   @override
@@ -20159,7 +19826,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get phoneRestoreStartNote =>
-      'การค้นหาเหรียญเริ่มจากเดือนนี้ ถ้าไม่แน่ใจ ให้เลือกเดือนก่อนหน้า เดือนหลังอาจพลาดเหรียญ เดือนที่เก่ากว่าทำให้การค้นหานานขึ้น';
+      'การค้นหาเหรียญเริ่มจากเดือนนี้ ถ้าไม่แน่ใจ ให้เลือกเดือนก่อนหน้า';
 
   @override
   String get phoneSendRouteEpicbox => 'ที่อยู่ Epicbox';
@@ -20179,8 +19846,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get phoneSendHelpStep1 => 'คุณเลือกผู้รับและจำนวน';
 
   @override
-  String get phoneSendHelpStep1Sub =>
-      'ไม่มีสิ่งใดออกจากกระเป๋าเงินนี้ก่อนการตรวจสอบและ PIN';
+  String get phoneSendHelpStep1Sub => 'การตรวจสอบและ PIN มาก่อน';
 
   @override
   String get phoneSendHelpStep2 => 'กระเป๋าเงินของผู้รับตอบ';
@@ -20306,21 +19972,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSendPickChoose => 'เลือก';
 
   @override
-  String get deskLicTitle => 'ข้อความสัญญาอนุญาต';
-
-  @override
-  String get deskLicDesc =>
-      'BT Wallet และส่วนประกอบที่ใช้สร้าง แต่ละส่วนพร้อมสัญญาอนุญาต เปิดรายการเพื่ออ่านฉบับเต็ม';
-
-  @override
-  String deskLicSearch(int count) {
-    return 'ค้นหาในแพ็กเกจ $count รายการ';
-  }
-
-  @override
-  String get deskLicNone => 'ไม่มีแพ็กเกจที่มีคำนี้ในชื่อ';
-
-  @override
   String get deskSetLndMoveFrom => 'จาก';
 
   @override
@@ -20375,12 +20026,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskSendPickKeyTake => 'ใช้รายการที่เลือก';
 
   @override
-  String get deskLicEmpty => 'บิลด์นี้ไม่มีข้อความสัญญาอนุญาต';
-
-  @override
-  String get deskLicKeyOpen => 'เปิดแพ็กเกจ';
-
-  @override
   String get deskOnbKeyNextCreate => 'ช่องถัดไป แล้วสร้าง';
 
   @override
@@ -20394,7 +20039,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get errorCancelledOnRelay =>
-      'อีกฝ่ายยกเลิกการชำระเงินนี้แล้ว จึงถูกยกเลิกที่นี่ด้วย';
+      'อีกฝ่ายยกเลิกการชำระเงินนี้แล้ว ยกเลิกในประวัติเพื่อปลดล็อกเหรียญ';
 
   @override
   String get phoneSendMaxNoteNoFee => 'ทั้งหมดที่คุณมี หักค่าธรรมเนียม';
@@ -20427,7 +20072,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String phoneBalanceChangeNote(int target) {
-    return 'การชำระเงินใช้เหรียญทั้งเหรียญ ส่วนที่เหลือจะกลับเข้ายอดคงเหลือหลังยืนยัน $target ครั้งนับจากที่การชำระเงินอยู่ในบล็อก ประมาณ $target นาที หากการชำระเงินถูกยกเลิก จำนวนทั้งหมดจะกลับมา';
+    return 'การชำระเงินใช้เหรียญทั้งเหรียญ เงินทอนจะกลับเข้ายอดคงเหลือหลังยืนยัน $target ครั้งนับจากที่การชำระเงินอยู่ในบล็อก';
   }
 
   @override
@@ -20519,12 +20164,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String reqSealedNotVerified(String name) {
-    return 'ยังไม่ได้ยืนยัน $name ยืนยัน $name เพื่อให้แน่ใจว่าใบแจ้งหนี้มาจาก $name';
+    return 'ยังไม่ได้ยืนยัน $name ยืนยันผู้ติดต่อนี้ก่อนชำระ';
   }
 
   @override
-  String get deskInvIssuerFailed =>
-      'ไม่ได้ส่งใบแจ้งหนี้ ไม่มีสิ่งใดเปลี่ยนแปลง ลองอีกครั้ง';
+  String get deskInvIssuerFailed => 'ไม่ได้ส่งใบแจ้งหนี้ ลองอีกครั้ง';
 
   @override
   String get deskKitQrEnlarge => 'ขยายโค้ด QR';
@@ -20686,12 +20330,11 @@ class AppLocalizationsTh extends AppLocalizations {
   }
 
   @override
-  String get deskNodeCatchingUpNote =>
-      'โหนดในเครื่องกำลังตามให้ทัน กระเป๋าเงินจะกลับไปใช้โหนดนี้เองเมื่อซิงค์เสร็จ';
+  String get deskNodeCatchingUpNote => 'โหนดในเครื่องกำลังตามให้ทัน';
 
   @override
   String deskNodeCatchingUpNotePct(String percent) {
-    return 'โหนดในเครื่องกำลังตามให้ทัน $percent กระเป๋าเงินจะกลับไปใช้โหนดนี้เองเมื่อซิงค์เสร็จ';
+    return 'โหนดในเครื่องกำลังตามให้ทัน $percent';
   }
 
   @override
@@ -20699,12 +20342,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskNodeNotSyncingNote(int minutes) {
-    return 'โหนดในเครื่องไม่ซิงค์: ไม่คืบหน้ามา $minutes นาทีแล้ว การรีสตาร์ทมักช่วยให้กลับมาซิงค์ได้';
-  }
-
-  @override
-  String deskSetLnodeNotSyncingText(int minutes) {
-    return 'ไม่คืบหน้ามา $minutes นาทีแล้ว การรีสตาร์ทมักช่วยให้กลับมาซิงค์ได้';
+    return 'ไม่คืบหน้ามา $minutes นาทีแล้ว รีสตาร์ทโหนด';
   }
 
   @override
@@ -20863,7 +20501,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskMbLastDefaultText =>
-      'หากไม่มีกล่องข้อความเริ่มต้น จะมีเพียงกระเป๋าเงินที่มีกล่องข้อความกล่องใดกล่องหนึ่งของกระเป๋าเงินนี้ในรายการเท่านั้นที่ชำระเงินให้ได้ และการจ่ายด้วยลิงก์ epic1 จะถามหากล่องข้อความของผู้รับ';
+      'หากไม่มีกล่องข้อความเริ่มต้น จะมีเพียงกระเป๋าเงินที่มีกล่องข้อความของกระเป๋าเงินนี้ในรายการเท่านั้นที่จ่ายให้ได้';
 
   @override
   String get deskMbNoneReachableTitle => 'ไม่มีกล่องข้อความที่เข้าถึงได้';
@@ -20926,11 +20564,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskE1ErrOlderVersion =>
-      'สร้างโดยแอปเวอร์ชันเก่าและอ่านไม่ได้แล้ว ใช้ที่อยู่ Epicbox แบบเดิม หรือที่อยู่หรือลิงก์ epic1 จากแอปที่อัปเดตแล้ว';
+      'สร้างโดยแอปเวอร์ชันเก่า ใช้ที่อยู่ Epicbox แบบเดิม หรือที่อยู่หรือลิงก์ epic1 จากแอปที่อัปเดตแล้ว';
 
   @override
   String deskErrNotDeliveredRefused(String relay) {
-    return 'ส่งไม่ถึง: $relay ปฏิเสธ การชำระเงินรออยู่ในประวัติ ยกเลิกที่นั่นเพื่อปลดล็อกเหรียญ';
+    return 'ส่งไม่ถึง: $relay ปฏิเสธ ส่งอีกครั้งหรือยกเลิกในประวัติ';
   }
 
   @override
@@ -20944,20 +20582,20 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskInvNoticePaymentRefused =>
-      'การชำระเงินขาเข้าถูกปฏิเสธ: กระเป๋าเงินนี้มีการชำระเงินที่รอผู้ส่งดำเนินการให้เสร็จมากเกินไป ส่งอีกครั้งได้เมื่อบางรายการสำเร็จ';
+      'การชำระเงินขาเข้าถูกปฏิเสธ: มีการชำระเงินที่รอผู้ส่งทำให้เสร็จมากเกินไป ส่งอีกครั้งภายหลังได้';
 
   @override
   String get deskInvNoticePaymentRefusedSender =>
-      'การชำระเงินขาเข้าถูกปฏิเสธ: มีการชำระเงินจากผู้ส่งรายเดียวกันที่รอผู้ส่งรายนั้นมากเกินไป ส่งอีกครั้งได้เมื่อบางรายการสำเร็จ';
+      'การชำระเงินขาเข้าถูกปฏิเสธ: มีการชำระเงินจากผู้ส่งรายเดียวกันรออยู่มากเกินไป ส่งอีกครั้งภายหลังได้';
 
   @override
   String deskInvNoticePaymentRefusedFrom(String who) {
-    return 'การชำระเงินจาก $who ถูกปฏิเสธ: กระเป๋าเงินนี้มีการชำระเงินที่รอผู้ส่งดำเนินการให้เสร็จมากเกินไป ส่งอีกครั้งได้เมื่อบางรายการสำเร็จ';
+    return 'การชำระเงินจาก $who ถูกปฏิเสธ: มีการชำระเงินที่รอผู้ส่งทำให้เสร็จมากเกินไป ส่งอีกครั้งภายหลังได้';
   }
 
   @override
   String deskInvNoticePaymentRefusedSenderFrom(String who) {
-    return 'การชำระเงินจาก $who ถูกปฏิเสธ: มีการชำระเงินจากผู้ส่งรายนี้ที่รอผู้ส่งมากเกินไป ส่งอีกครั้งได้เมื่อบางรายการสำเร็จ';
+    return 'การชำระเงินจาก $who ถูกปฏิเสธ: มีการชำระเงินจากผู้ส่งรายนี้รออยู่มากเกินไป ส่งอีกครั้งภายหลังได้';
   }
 
   @override
@@ -20967,11 +20605,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskFinPostedBeforeText =>
-      'การชำระเงินนี้ทำให้เสร็จและส่งเข้าเครือข่ายไปแล้วก่อนหน้านี้ ไม่มีการส่งซ้ำ ติดตามได้ในประวัติ';
+      'การชำระเงินนี้ส่งเข้าเครือข่ายไปแล้ว ไม่มีการส่งซ้ำ ติดตามได้ในประวัติ';
 
   @override
   String deskImpSignedBeforeText(String file) {
-    return 'ไฟล์ชำระเงินนี้ลงนามไว้แล้วก่อนหน้านี้ บันทึกไฟล์ตอบกลับเดิมอีกครั้งเป็น $file ส่งคืนให้ผู้ส่งหากผู้ส่งยังไม่ได้รับ';
+    return 'ไฟล์ชำระเงินนี้ลงนามไว้แล้วก่อนหน้านี้ บันทึกไฟล์ตอบกลับเดิมเป็น $file';
   }
 
   @override
@@ -20994,13 +20632,8 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskCoDomainChecked => 'ตรวจสอบโดเมนแล้ว';
 
   @override
-  String deskCoApproveOnlyAt(String domain) {
-    return 'อนุมัติเฉพาะเมื่อคุณกำลังชำระเงินที่ $domain อยู่ตอนนี้';
-  }
-
-  @override
   String get deskCoCaution =>
-      'คำขอนี้ไม่ได้พิสูจน์ว่าเว็บไซต์ใดสร้างขึ้น อนุมัติเฉพาะเมื่อคุณเริ่มการชำระเงินนี้เอง';
+      'ยังไม่ได้ยืนยันเว็บไซต์ที่ส่งคำขอนี้ อนุมัติเฉพาะการชำระเงินที่คุณเริ่มเอง';
 
   @override
   String get deskCoAmount => 'จำนวน';
@@ -21040,7 +20673,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskCoKeyChanged(String domain) {
-    return '$domain ลงนามคำขอนี้ด้วยคีย์ใหม่ เว็บไซต์อาจเปลี่ยนคีย์ หรืออาจมีคนแอบอ้างเป็นเว็บไซต์นี้';
+    return '$domain ลงนามคำขอนี้ด้วยคีย์ใหม่ ตรวจสอบว่านี่คือเว็บไซต์ที่คุณกำลังจ่ายให้';
   }
 
   @override
@@ -21048,7 +20681,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskCoKeyChangedConfirmBody(String domain) {
-    return 'อนุมัติเฉพาะเมื่อคุณกำลังชำระเงินที่ $domain อยู่ตอนนี้ จากนั้นวอลเล็ตจะจำคีย์ใหม่ไว้';
+    return 'อนุมัติเฉพาะเมื่อคุณกำลังชำระเงินที่ $domain อยู่ตอนนี้';
   }
 
   @override
@@ -21059,7 +20692,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskCoWhyNoClaim =>
-      'ลิงก์ต้องระบุว่าเว็บไซต์ใดสร้างคำขอ ลิงก์นี้ไม่ได้ระบุ ไม่มีการชำระเงิน';
+      'ลิงก์ไม่ได้ระบุว่าเว็บไซต์ใดสร้างคำขอ ไม่มีการชำระเงิน';
 
   @override
   String deskCoWhyNotChecked(String domain) {
@@ -21068,7 +20701,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskCoWhyFalseClaim(String domain) {
-    return '$domain ไม่ได้ยืนยันคำขอนี้ อาจมีคนแอบอ้างเป็นเว็บไซต์นี้ ไม่มีการชำระเงิน';
+    return '$domain ไม่ได้ยืนยันคำขอนี้ ไม่มีการชำระเงิน';
   }
 
   @override
@@ -21110,7 +20743,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskCoCancelFailed =>
-      'วอลเล็ตกู้คืนเหรียญไม่ได้ ลองใช้ “กู้คืนเหรียญ” ในประวัติ หรือรอ เหรียญจะกลับเข้ายอดคงเหลือเมื่อการชำระเงินหมดอายุ';
+      'ไม่ได้กู้คืนเหรียญ ลองใช้ กู้คืนเหรียญ ในประวัติ';
 
   @override
   String deskCoPaymentTo(String domain) {
@@ -21156,11 +20789,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get deskCoCancelPayment => 'ยกเลิกการชำระเงิน';
 
   @override
-  String get deskCoCancelled => 'การชำระเงินของคุณถูกยกเลิก ไม่มีการชำระเงิน';
+  String get deskCoCancelled => 'ยกเลิกการชำระเงินแล้ว ไม่มีการชำระเงิน';
 
   @override
   String get deskCoTorOnly =>
-      'ติดต่อร้านค้าไม่ได้ขณะที่วอลเล็ตใช้ Tor เท่านั้น “กู้คืนเหรียญ” ปลดล็อกยอดเงินของคุณได้ทันทีโดยเสียค่าธรรมเนียมเครือข่าย หรือยอดเงินจะกลับมาเมื่อการชำระเงินหมดอายุ';
+      'ติดต่อร้านค้าไม่ได้เมื่อใช้ Tor เท่านั้น กู้คืนเหรียญ จะนำเหรียญกลับมา โดยมีค่าธรรมเนียมเครือข่าย';
 
   @override
   String get deskCoRefusedCancelled => 'ร้านค้ายกเลิกคำขอนี้แล้ว';
@@ -21205,7 +20838,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskSetAcctPayOffBody =>
-      'ใครก็ตามที่ใช้คอมพิวเตอร์เครื่องนี้ขณะกระเป๋าเงินปลดล็อกอยู่ สามารถส่ง EPIC ของคุณได้ การปลดล็อกยังต้องใช้รหัสผ่านเหมือนเดิม';
+      'ใครก็ตามที่ใช้คอมพิวเตอร์เครื่องนี้ขณะกระเป๋าเงินปลดล็อกอยู่ส่ง EPIC ได้ การปลดล็อกยังต้องใช้รหัสผ่าน';
 
   @override
   String get deskSetAcctPayOffKeep => 'ถามต่อไป';
@@ -21342,7 +20975,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get sendWaitNotificationTitle => 'กำลังดำเนินการชำระเงินให้เสร็จ';
 
   @override
-  String get sendWaitNotificationText => 'กำลังรอกระเป๋าเงินของผู้รับตอบกลับ';
+  String get sendWaitNotificationText => 'รอกระเป๋าเงินของผู้รับตอบ';
 
   @override
   String get sendWaitNotificationChannel => 'กำลังรอการชำระเงิน';
@@ -21359,22 +20992,17 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get sendWaitingKeepOpen =>
-      'กำลังรอกระเป๋าเงินของผู้รับ เปิดแอปไว้จนกว่าจะยืนยัน';
+      'รอกระเป๋าเงินของผู้รับ เปิดแอปไว้จนกว่าจะยืนยัน';
 
   @override
   String get txDetailsCheckingAnswer => 'กำลังตรวจสอบคำตอบของผู้รับ…';
 
   @override
   String get txDetailsAnswerCame =>
-      'กระเป๋าเงินของผู้รับตอบกลับแล้ว การชำระเงินกำลังดำเนินการ จึงยกเลิกไม่ได้';
+      'กระเป๋าเงินของผู้รับตอบแล้ว การชำระเงินกำลังดำเนินการและยกเลิกไม่ได้';
 
   @override
-  String get txDetailsMailboxNotRead =>
-      'อ่านกล่องข้อความไม่ได้ อาจยังมีคำตอบอยู่ในนั้น';
-
-  @override
-  String get deskErrInputsReorged =>
-      'บล็อกล่าสุดในเครือข่ายถูกแทนที่ การชำระเงินของคุณจะสำเร็จเมื่อได้รับการยืนยันอีกครั้ง โดยปกติภายในไม่กี่นาที';
+  String get txDetailsMailboxNotRead => 'อ่านกล่องข้อความไม่ได้ ลองอีกครั้ง';
 
   @override
   String phoneChangeInMinutes(int minutes) {
@@ -21447,12 +21075,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get phoneStepRequestShow => 'แสดงโค้ดใบแจ้งหนี้';
 
   @override
-  String get deskSetCurrencyHint =>
-      'สกุลเงินสำหรับมูลค่าและราคา EPIC รายการโปรดอยู่ด้านบนของรายการและในหน้าราคา EPIC';
+  String get deskSetCurrencyHint => 'สกุลเงินสำหรับมูลค่าและราคา EPIC';
 
   @override
   String get deskSetShowPricesHint =>
-      'แสดงมูลค่าในสกุลเงินที่เลือกใต้จำนวนเงิน และราคา EPIC ในแถบสถานะ BT Labs เป็นผู้รวบรวมและลงนามราคา กระเป๋าเงินดาวน์โหลดรายการเดียวสำหรับทุกสกุลเงิน';
+      'แสดงมูลค่าในสกุลเงินที่เลือก และราคา EPIC ในแถบสถานะ BT Labs รวบรวมราคาและลงนามกำกับ';
 
   @override
   String get deskBarNoPrice => 'ไม่มีราคา';
@@ -21552,7 +21179,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get deskFinPostingText =>
-      'ทำการชำระเงินให้เสร็จแล้ว โหนดยังไม่รับ ติดตามได้ในประวัติ';
+      'โหนดยังไม่รับการชำระเงิน ติดตามได้ในประวัติ';
 
   @override
   String deskInvPaySaysPosted(String name) {
@@ -21580,8 +21207,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'dandelion, stem, fluff, broadcast, relay, ความเป็นส่วนตัว, ส่งเข้าเครือข่าย, กระจาย';
 
   @override
-  String get deskCoCoinsBackAtExpiry =>
-      'หากไม่กู้คืน เหรียญจะกลับเข้ายอดคงเหลือเมื่อการชำระเงินหมดอายุ';
+  String get paymentReceiving => 'กำลังรับการชำระเงิน';
 
   @override
   String get firstPaymentReceived => 'ได้รับการชำระเงิน';
@@ -21678,7 +21304,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String homeReceivedConfirming(String count, String target) {
-    return 'ได้รับแล้ว กำลังยืนยัน $count จาก $target';
+    return 'กำลังรับ กำลังยืนยัน $count จาก $target';
   }
 
   @override
@@ -21781,7 +21407,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String deskSignInErrNotRelated(String site, String primary) {
-    return '$site ไม่ได้เชื่อมกับ $primary ไม่มีการส่งข้อมูลใด';
+    return '$site ไม่ได้เชื่อมกับ $primary ไม่ได้ส่งสิ่งใด';
   }
 
   @override
@@ -21861,4 +21487,81 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get deskSignInBrowserOff =>
       'เว็บไซต์นี้รับการลงชื่อเข้าใช้ผ่านเบราว์เซอร์ เบราว์เซอร์ปิดอยู่ในโหมดเครือข่ายนี้';
+
+  @override
+  String deskSlotPaymentsIn(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'การชำระเงิน $count รายการกำลังเข้ามา',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deskBarCancelRunningTitle => 'กำลังยกเลิกการชำระเงินอยู่';
+
+  @override
+  String get deskBarStaysOpen => 'มีการชำระเงินที่ไม่เสร็จ แอปยังเปิดอยู่';
+
+  @override
+  String get deskIpNoNewCode => 'ไม่มีการสร้างโค้ดใหม่';
+
+  @override
+  String openPayments(int n) {
+    return 'การชำระเงินที่เปิดอยู่: $n';
+  }
+
+  @override
+  String openPaymentsRestore(int n) {
+    return 'การชำระเงินที่เปิดอยู่: $n จะไม่แสดงในกระเป๋าเงินที่กู้คืน';
+  }
+
+  @override
+  String openPaymentsWith(String name, int n) {
+    return 'การชำระเงินที่เปิดอยู่กับ $name: $n';
+  }
+
+  @override
+  String get deskIpNoServer =>
+      'โค้ดนี้ไม่มีเซิร์ฟเวอร์ให้ส่งคำตอบ การชำระเงินรออยู่ในประวัติ';
+
+  @override
+  String get deskIpAnswerUnsent =>
+      'อุปกรณ์อีกเครื่องยังไม่ยืนยันคำตอบ ส่งอีกครั้ง ไม่มีการจ่ายซ้ำ';
+
+  @override
+  String deskInvIssuerNotSentText(String payer) {
+    return 'รอกล่องข้อความของ $payer';
+  }
+
+  @override
+  String get deskInvNoticeUnknownRefused =>
+      'มีคำตอบรออุปกรณ์อื่นอยู่มากเกินไป คำตอบใหม่จึงไม่ถูกเก็บไว้ เปิดกระเป๋าเงินนี้ที่นั่นเพื่อทำให้เสร็จ คำตอบใหม่ต้องส่งอีกครั้ง';
+
+  @override
+  String get sendRepeatOpenRemoved =>
+      'การชำระเงินจำนวนนี้ที่ยังไม่เสร็จสิ้นผ่านการจับคู่ที่ถูกลบแล้ว';
+
+  @override
+  String get phoneUnlockResetOpen =>
+      'การชำระเงินที่เปิดอยู่จะสิ้นสุดพร้อมกับกระเป๋าเงินบนอุปกรณ์นี้';
+
+  @override
+  String get msgKeptRemoveAnswer =>
+      'ข้อความนี้อาจมีคำตอบของการชำระเงิน คำตอบนั้นจะถูกลบไปด้วย';
+
+  @override
+  String get deskErrSignedNotSaved =>
+      'ลงนามการชำระเงินแล้ว แต่บันทึกไฟล์ตอบกลับไม่ได้ เปิดการชำระเงินเดิมอีกครั้งเพื่อบันทึกไฟล์';
+
+  @override
+  String get deskTfNotOpened => 'ไม่ได้เปิด';
+
+  @override
+  String get deskIpActivityShows => 'ดูในประวัติว่าบันทึกการชำระเงินไว้หรือไม่';
+
+  @override
+  String get deskIpCheckAfter =>
+      'แสดงโค้ดตรวจสอบเมื่ออุปกรณ์อีกเครื่องได้รับคำตอบแล้วเท่านั้น';
 }

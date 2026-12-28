@@ -1,0 +1,31 @@
+{
+  "deskSetAcctRememberedHint": "Opens at start without the password, for 30 days from when it was set. Sends still ask the password. {who}",
+  "@deskSetAcctRememberedHint": {
+    "description": "Settings > This wallet: hint under the Remembered row. {who} is another sentence about who can open the wallet, supplied by the app in English.",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSetAcctDeleteHint": "Deletes its keys and database.",
+  "@deskSetAcctDeleteHint": {
+    "description": "Settings > This wallet: hint under the Delete wallet row."
+  },
+  "deskSetAcctPayPassword": "Ask for password on payments",
+  "@deskSetAcctPayPassword": {
+    "description": "Settings › Security: switch row title. On (the default), sends and invoice payments ask the wallet password."
+  },
+  "deskSetAcctPayPasswordHint": "Before each send or payment. This wallet only.",
+  "@deskSetAcctPayPasswordHint": {
+    "description": "Settings › Security: hint under the Ask for password on payments row."
+  },
+  "deskSetAcctPayOffTitle": "Pay without the password?",
+  "@deskSetAcctPayOffTitle": {
+    "description": "Title of the warning dialog when Ask for password on payments is turned off."
+  },
+  "deskSetAcctPayOffBody": "Anyone at this computer while the wallet is unlocked can send EPIC. Unlocking still asks for the password.",
+  "@deskSetAcctPayOffBody": {
+    "description": "Body of the warning dialog when Ask for password on payments is turned off. Below it is the password field."
+  }
+}

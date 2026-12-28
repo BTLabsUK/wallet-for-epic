@@ -83,11 +83,10 @@
   "deskNodeTipNotSyncing": "正在使用 {host} · 本地节点未在同步",
   "deskNodeCatchingUp": "本地节点正在同步",
   "deskNodeCatchingUpPct": "本地节点正在同步 {percent}",
-  "deskNodeCatchingUpNote": "本地节点正在同步。同步完成后，钱包会自动切回该节点。",
-  "deskNodeCatchingUpNotePct": "本地节点正在同步 {percent}。同步完成后，钱包会自动切回该节点。",
+  "deskNodeCatchingUpNote": "本地节点正在同步。",
+  "deskNodeCatchingUpNotePct": "本地节点正在同步 {percent}。",
   "deskNodeNotSyncing": "本地节点未在同步",
-  "deskNodeNotSyncingNote": "本地节点未在同步：已 {minutes} 分钟没有进展。重启通常能让它恢复。",
-  "deskSetLnodeNotSyncingText": "已 {minutes} 分钟没有进展。重启通常能让它恢复。",
+  "deskNodeNotSyncingNote": "已 {minutes} 分钟没有进展。请重启节点。",
   "deskNodeRestart": "重启节点",
   "deskNodeMarkerNotSyncing": "未在同步"
 }

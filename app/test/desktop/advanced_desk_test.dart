@@ -225,13 +225,13 @@ void main() {
 
     testWidgets('Overview: what a sender reports posted leaves Waiting for sender for its own line', (tester) async {
       await _open(tester, DeskRoute.overview);
-      expect(find.text(_l.deskTxStatusSenderPosted), findsNothing);
+      expect(find.text(_l.txStatusSenderPosted), findsNothing);
       expect(find.textContaining('12.5'), findsWidgets, reason: 'the mock awaits 12.5 EPIC finalization');
       _wallet.addSenderPostedShot();
       await tester.runAsync(() => _container.read(deskProvider.notifier).refresh());
       await _settle(tester);
       // Its own line (and the row): 7.25 reported, 5.25 still awaiting; Total unchanged.
-      expect(find.text(_l.deskTxStatusSenderPosted), findsWidgets);
+      expect(find.text(_l.txStatusSenderPosted), findsWidgets);
       expect(find.textContaining('5.25'), findsWidgets);
       expect(find.textContaining('7.25'), findsWidgets);
     });

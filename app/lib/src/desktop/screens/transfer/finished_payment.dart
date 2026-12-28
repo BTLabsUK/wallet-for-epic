@@ -137,7 +137,8 @@ class _FinishedNotPostedPanelState extends ConsumerState<FinishedNotPostedPanel>
     final c = context.dc;
     return ResultPanel(
       title: l.finalizeNotPostedTitle,
-      text: l.deskFinNotPostedKillBody(epicTextL(l, widget.tx.amount)),
+      // 0: neither the row nor the file said the amount.
+      text: widget.tx.amount > 0 ? l.deskFinNotPostedKillBody(epicTextL(l, widget.tx.amount)) : l.deskInvIssuerNotPostedText,
       glyph: const ResultGlyph.waiting(),
       body: _error == null ? null : Text(_error!, key: const ValueKey('finished-error'), style: context.ts.small.copyWith(color: c.dim)),
       actions: [

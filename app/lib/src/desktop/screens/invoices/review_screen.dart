@@ -3,6 +3,8 @@
 /// to [DeskInvoices.pay]. Owned by the payer part.
 library;
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +12,7 @@ import '../../../l10n.dart' show localDayMonth;
 import '../../../trust_ids.dart';
 import '../../desk_l10n.dart';
 import '../../../ui/pairing/pairing_parts.dart' show SealedBadge, TrustBadge;
+import '../../app/desk_pay_fee.dart';
 import '../../data/invoice_state.dart';
 import '../../data/pairing_state.dart';
 import '../../widgets/kit.dart';
@@ -59,14 +62,15 @@ class InvoiceReviewScreen extends ConsumerWidget {
     return EPage(
       title: l.reqTitle,
       onBack: back,
-      child: InvoiceReview(invoice: invoice, book: book, onBack: back),
+      child: InvoiceReview(key: ValueKey(invoice.slateId), invoice: invoice, book: book, onBack: back),
     );
   }
 }
 
 /// One invoice to pay or decline: in the Invoices list's side pane on a wide window
-/// ([PayTab]), on a page of its own on a narrow one.
-class InvoiceReview extends ConsumerWidget {
+/// ([PayTab]), on a page of its own on a narrow one. Approve waits for the fee ([DeskPayFee]).
+/// Keyed by the invoice's slate id: the fee asked here is that invoice's.
+class InvoiceReview extends ConsumerStatefulWidget {
   const InvoiceReview({super.key, required this.invoice, required this.book, required this.onBack, this.pane = false});
 
   /// In the Invoices list's side pane: the buttons under the amount, as the canvas has them.
@@ -76,6 +80,23 @@ class InvoiceReview extends ConsumerWidget {
   final InvoiceBook book;
   final VoidCallback onBack;
 
+  @override
+  ConsumerState<InvoiceReview> createState() => _InvoiceReviewState();
+}
+
+class _InvoiceReviewState extends ConsumerState<InvoiceReview> with FeeRetry<InvoiceReview>, DeskFeeRetry<InvoiceReview>, PayFee<InvoiceReview>, DeskPayFee<InvoiceReview>, _ReviewPage<InvoiceReview> {
+  @override
+  ({BigInt amount, BigInt? fee}) get toPay =>
+      (amount: BigInt.from(widget.invoice.amount), fee: widget.invoice.feeKnown ? BigInt.from(widget.invoice.fee) : null);
+
+  bool get _open => _stands == null && widget.invoice.state == PayState.waiting && widget.invoice.expiresAt.isAfter(widget.book.now);
+
+  @override
+  void initState() {
+    super.initState();
+    if (_open) unawaited(askPayFee());
+  }
+
   /// "3 h 10 min" or "25 min".
   String _ago(BuildContext context, Duration d) {
     final l = context.l10n;
@@ -84,16 +105,21 @@ class InvoiceReview extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    listenFeeRetry();
     final l = context.l10n;
     final c = context.dc;
     final ts = context.ts;
-    final i = invoice;
+    final (book, pane, onBack) = (widget.book, widget.pane, widget.onBack);
+    final fee = payFee;
+    final i = fee == null ? widget.invoice : widget.invoice.copyWith(fee: fee.toInt());
     final balance = ref.watch(deskProvider.select((s) => s.balance));
     final nodeDown = ref.watch(deskProvider.select(_nodeNotReady));
     final spendable = balance?.spendable;
-    final open = i.state == PayState.waiting && i.expiresAt.isAfter(book.now);
-    final gate = deskPayGate(spendable, amount: i.amount, fee: i.feeKnown ? i.fee : null);
+    final open = _open;
+    // The book may still have it as waiting: what Approve ended with says more.
+    final unclear = _stands != null && i.state == PayState.waiting;
+    final gate = payGate(spendable);
     final short = open && spendable != null && gate.notEnough;
     final same = open ? book.samePaidBefore(i) : null;
     final pairing = i.pairingId == null ? null : ref.watch(deskPairingByIdProvider(i.pairingId!));
@@ -103,34 +129,13 @@ class InvoiceReview extends ConsumerWidget {
     final String? readOnly = open
         ? null
         : switch (i.state) {
-            PayState.waiting => l.invoiceExpired,
-            _ => deskInvoiceEndedText(l, i),
+            PayState.waiting => _stands ?? l.invoiceExpired,
+            _ => deskInvoiceEndedText(context, i, deskMinConfirmations(ref)),
           };
 
-    final money = <(String, Widget)>[
-      // No estimate (too little to spend): unknown, never a fee of 0.
-      (l.deskInvPayerFee, i.feeKnown ? EMoney(i.fee, size: Fs.md) : Text('—', style: ts.mono(size: Fs.md, color: c.faint))),
-      (l.deskInvPayerTotal, i.feeKnown ? PayAmount(i.total) : Text('—', style: ts.mono(size: Fs.md, color: c.faint))),
-      if (spendable != null && open && (i.feeKnown || short))
-        (
-          l.deskInvPayerBalanceAfter,
-          short
-              ? Text(l.deskInvPayerShort, style: ts.body.copyWith(color: c.risk))
-              : EMoney(spendable - i.total, size: Fs.md, color: c.dim),
-        ),
-    ];
+    final money = _money(i.amount, i.feeKnown ? i.fee : null, spendable, open: open, short: short);
     // In the pane the box holds the amount alone; the fee and the rest go with the details.
-    final amountPanel = EPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(l.deskInvYouPay, style: ts.small),
-          SizedBox(height: Sp.x1),
-          FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: PayAmount(i.amount, size: Fs.h1)),
-          if (!pane) ...[SizedBox(height: Sp.x4), EFacts(money)],
-        ],
-      ),
-    );
+    final amountPanel = _amountPanel(i.amount, pane ? null : money);
 
     final messagePanel = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -216,7 +221,7 @@ class InvoiceReview extends ConsumerWidget {
       ]),
     );
 
-    final blocked = !gate.ready || nodeDown;
+    final blocked = !gate.ready || nodeDown || fee == null;
     final actions = open
           ? [
               InvButton(label: l.invoiceDecline, width: InvW.md, size: EBtnSize.md, onPressed: () => showDeclineInvoice(context, i)),
@@ -227,12 +232,14 @@ class InvoiceReview extends ConsumerWidget {
                 size: EBtnSize.md,
                 kind: EBtnKind.primary,
                 tooltip: nodeDown ? l.deskInvPayerNodeDownTitle : (gate.notEnough ? l.deskInvPayerShort : null),
-                onPressed: blocked ? null : () => showApproveInvoice(context, i),
+                onPressed: blocked ? null : () => showApproveInvoice(context, i, onFailed: _onFailed),
               ),
             ]
           : [
               if (i.txId != null)
-                InvButton(label: l.deskInvPayerView, width: InvW.md, size: EBtnSize.md, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.activity, i.txId)),
+                InvButton(label: l.deskInvPayerView, width: InvW.md, size: EBtnSize.md, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.activity, i.txId))
+              else if (unclear)
+                _viewActivity(l, ref),
               InvButton(label: l.deskInvPayerBack, width: InvW.md, size: EBtnSize.md, kind: EBtnKind.primary, onPressed: onBack),
             ];
     // In the pane the two share one row as a dialog's footer does (1 : 1.35); the page keeps
@@ -248,12 +255,12 @@ class InvoiceReview extends ConsumerWidget {
             EAvatar(i.label),
             SizedBox(width: Sp.x3),
             Expanded(child: Semantics(header: true, child: Text(l.invoiceReviewAsks(i.nameIn(l)), style: pane ? ts.h3 : ts.h2))),
-            if (!open) PayStateTag(i),
+            if (!open && !unclear) PayStateTag(i),
           ],
         ),
         SizedBox(height: Sp.x5),
         if (readOnly != null) ...[
-          ENotice(tone: ETone.neutral, icon: EIcons.lock, title: readOnly),
+          unclear ? ENotice(tone: ETone.warn, title: readOnly) : ENotice(tone: ETone.neutral, icon: EIcons.lock, title: readOnly),
           SizedBox(height: Sp.x4),
         ] else ...[
           ENotice(tone: ETone.warn, icon: EIcons.shield, title: l.deskInvPayerSafetyTitle, text: l.deskInvPayerSafetyText),
@@ -266,19 +273,7 @@ class InvoiceReview extends ConsumerWidget {
             ),
             SizedBox(height: Sp.x3),
           ],
-          // Why Approve is off, above the panels so it shows without scrolling.
-          if (short) ...[
-            ENotice(
-              tone: ETone.risk,
-              title: l.deskInvPayerShort,
-              text: l.deskInvPayerShortText(formatEpicL(l, i.total), formatEpicL(l, spendable), deskMinConfirmations(ref)),
-            ),
-            SizedBox(height: Sp.x3),
-          ],
-          if (nodeDown) ...[
-            ENotice(tone: ETone.risk, icon: EIcons.node, title: l.deskInvPayerNodeDownTitle, text: l.deskInvPayerNodeDownText),
-            SizedBox(height: Sp.x3),
-          ],
+          ..._whyOff(i.total, spendable, short: short, nodeDown: nodeDown),
           SizedBox(height: Sp.x1),
         ],
         if (pane) ...[
@@ -328,8 +323,9 @@ const Key deskRequestFileApproveKey = ValueKey('desk-request-file-approve');
 /// Review request in its file form (DESIGN §3.3): a payment request read from a file, which
 /// names nobody. A warn notice says so; the message box is the file's own text, cleaned.
 /// Approve asks for the password, pays the amount shown and saves the answer
-/// ([onAnswered]); Not now ([onNotNow]) pays, stores and sends nothing.
-class RequestFileReview extends ConsumerWidget {
+/// ([onAnswered]); Not now ([onNotNow]) pays, stores and sends nothing. Approve waits for the
+/// fee ([DeskPayFee]).
+class RequestFileReview extends ConsumerStatefulWidget {
   const RequestFileReview({super.key, required this.file, required this.onAnswered, required this.onNotNow});
 
   final RequestFile file;
@@ -337,42 +333,36 @@ class RequestFileReview extends ConsumerWidget {
   final VoidCallback onNotNow;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RequestFileReview> createState() => _RequestFileReviewState();
+}
+
+class _RequestFileReviewState extends ConsumerState<RequestFileReview>
+    with FeeRetry<RequestFileReview>, DeskFeeRetry<RequestFileReview>, PayFee<RequestFileReview>, DeskPayFee<RequestFileReview>, _ReviewPage<RequestFileReview> {
+  @override
+  ({BigInt amount, BigInt? fee}) get toPay =>
+      (amount: BigInt.from(widget.file.amount), fee: widget.file.feeKnown ? BigInt.from(widget.file.fee) : null);
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.file.alreadyPaid) unawaited(askPayFee());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    listenFeeRetry();
     final l = context.l10n;
     final c = context.dc;
     final ts = context.ts;
-    final f = file;
+    final fee = payFee;
+    final f = fee == null ? widget.file : widget.file.withFee(fee.toInt());
     final balance = ref.watch(deskProvider.select((s) => s.balance));
     final nodeDown = ref.watch(deskProvider.select(_nodeNotReady));
     final spendable = balance?.spendable;
-    final open = !f.alreadyPaid;
-    final gate = deskPayGate(spendable, amount: f.amount, fee: f.feeKnown ? f.fee : null);
+    final open = !f.alreadyPaid && _stands == null;
+    final gate = payGate(spendable);
     final short = open && spendable != null && gate.notEnough;
     final message = cleanInvoiceText(f.message);
-
-    final amountPanel = EPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(l.deskInvYouPay, style: ts.small),
-          SizedBox(height: Sp.x1),
-          FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: PayAmount(f.amount, size: Fs.h1)),
-          SizedBox(height: Sp.x4),
-          EFacts([
-            // No estimate (too little to spend): unknown, never a fee of 0.
-            (l.deskInvPayerFee, f.feeKnown ? EMoney(f.fee, size: Fs.md) : Text('—', style: ts.mono(size: Fs.md, color: c.faint))),
-            (l.deskInvPayerTotal, f.feeKnown ? PayAmount(f.total) : Text('—', style: ts.mono(size: Fs.md, color: c.faint))),
-            if (spendable != null && open && (f.feeKnown || short))
-              (
-                l.deskInvPayerBalanceAfter,
-                short
-                    ? Text(l.deskInvPayerShort, style: ts.body.copyWith(color: c.risk))
-                    : EMoney(spendable - f.total, size: Fs.md, color: c.dim),
-              ),
-          ]),
-        ],
-      ),
-    );
 
     final messagePanel = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -383,7 +373,7 @@ class RequestFileReview extends ConsumerWidget {
       ],
     );
 
-    final blocked = !gate.ready || nodeDown;
+    final blocked = !gate.ready || nodeDown || fee == null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -396,28 +386,17 @@ class RequestFileReview extends ConsumerWidget {
         ),
         SizedBox(height: Sp.x5),
         if (!open) ...[
-          ENotice(tone: ETone.neutral, icon: EIcons.lock, title: l.reqFileAlreadyPaid),
+          f.alreadyPaid ? ENotice(tone: ETone.neutral, icon: EIcons.lock, title: l.deskInvPayerAlreadyAnswered) : ENotice(tone: ETone.warn, title: _stands!),
           SizedBox(height: Sp.x4),
         ] else ...[
           ENotice(key: deskRequestFileWarnKey, tone: ETone.warn, icon: EIcons.shield, title: l.reqFromFileWarn),
           SizedBox(height: Sp.x3),
           ENotice(tone: ETone.warn, icon: EIcons.shield, title: l.deskInvPayerSafetyTitle, text: l.deskInvPayerSafetyText),
           SizedBox(height: Sp.x3),
-          if (short) ...[
-            ENotice(
-              tone: ETone.risk,
-              title: l.deskInvPayerShort,
-              text: l.deskInvPayerShortText(formatEpicL(l, f.total), formatEpicL(l, spendable), deskMinConfirmations(ref)),
-            ),
-            SizedBox(height: Sp.x3),
-          ],
-          if (nodeDown) ...[
-            ENotice(tone: ETone.risk, icon: EIcons.node, title: l.deskInvPayerNodeDownTitle, text: l.deskInvPayerNodeDownText),
-            SizedBox(height: Sp.x3),
-          ],
+          ..._whyOff(f.total, spendable, short: short, nodeDown: nodeDown),
           SizedBox(height: Sp.x1),
         ],
-        amountPanel,
+        _amountPanel(f.amount, _money(f.amount, f.feeKnown ? f.fee : null, spendable, open: open, short: short)),
         SizedBox(height: Sp.x5),
         messagePanel,
         if (advancedHas(ref, AdvancedFeature.technicalDetails)) ...[
@@ -433,7 +412,8 @@ class RequestFileReview extends ConsumerWidget {
           spacing: Sp.x3,
           runSpacing: Sp.x3,
           children: [
-            InvButton(label: open ? l.reqNotNow : l.deskInvPayerBack, width: InvW.md, size: EBtnSize.md, onPressed: onNotNow),
+            InvButton(label: open ? l.reqNotNow : l.deskInvPayerBack, width: InvW.md, size: EBtnSize.md, onPressed: widget.onNotNow),
+            if (_stands != null) _viewActivity(l, ref),
             if (open)
               InvButton(
                 key: deskRequestFileApproveKey,
@@ -445,8 +425,12 @@ class RequestFileReview extends ConsumerWidget {
                 onPressed: blocked
                     ? null
                     : () async {
-                        final saved = await showApproveRequestFile(context, f);
-                        if (saved != null) onAnswered(saved);
+                        final saved = await showApproveRequestFile(
+                          context,
+                          f,
+                          onFailed: _onFailed,
+                        );
+                        if (saved != null) widget.onAnswered(saved);
                       },
               ),
           ],
@@ -454,6 +438,85 @@ class RequestFileReview extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// A review page: what it pays, why it cannot, and an Approve that failed.
+mixin _ReviewPage<W extends ConsumerStatefulWidget> on DeskPayFee<W> {
+  /// Why the payment is not offered again: it may be paid.
+  String? _stands;
+
+  void _onFailed(Object error, String? stands) {
+    takeNeededFee(error);
+    if (mounted && stands != null) setState(() => _stands = stands);
+  }
+
+  /// The fee, the total and what stays of [spendable]. No estimate (too little to spend): the
+  /// [fee] is unknown, never 0.
+  List<(String, Widget)> _money(int amount, int? fee, int? spendable, {required bool open, required bool short}) {
+    final l = context.l10n;
+    final c = context.dc;
+    final ts = context.ts;
+    return [
+      (l.deskInvPayerFee, fee != null ? EMoney(fee, size: Fs.md) : _NoFee(asking: askingPayFee)),
+      (l.deskInvPayerTotal, fee != null ? PayAmount(amount + fee) : Text('—', style: ts.mono(size: Fs.md, color: c.faint))),
+      if (spendable != null && open && (fee != null || short))
+        (
+          l.deskInvPayerBalanceAfter,
+          short || fee == null
+              ? Text(l.deskInvPayerShort, style: ts.body.copyWith(color: c.risk))
+              : EMoney(spendable - amount - fee, size: Fs.md, color: c.dim),
+        ),
+    ];
+  }
+
+  Widget _amountPanel(int amount, List<(String, Widget)>? money) => EPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(context.l10n.deskInvYouPay, style: context.ts.small),
+        SizedBox(height: Sp.x1),
+        FittedBox(alignment: Alignment.centerLeft, fit: BoxFit.scaleDown, child: PayAmount(amount, size: Fs.h1)),
+        if (money != null) ...[SizedBox(height: Sp.x4), EFacts(money)],
+      ],
+    ),
+  );
+
+  /// Why Approve is off, above the panels so it shows without scrolling.
+  List<Widget> _whyOff(int total, int? spendable, {required bool short, required bool nodeDown}) {
+    final l = context.l10n;
+    // Too little to spend, or a silent node, has said it already.
+    final feeNotice = short || nodeDown ? null : payFeeNotice();
+    return [
+      if (short)
+        ENotice(
+          tone: ETone.risk,
+          title: l.deskInvPayerShort,
+          text: l.deskInvPayerShortText(formatEpicL(l, total), formatEpicL(l, spendable!)),
+        ),
+      if (nodeDown) ENotice(tone: ETone.risk, icon: EIcons.node, title: l.deskInvPayerNodeDownTitle, text: l.deskInvPayerNodeDownText),
+      ?feeNotice,
+    ].expand((notice) => [notice, SizedBox(height: Sp.x3)]).toList();
+  }
+}
+
+/// Where a payment that stands or may is found.
+InvButton _viewActivity(AppLocalizations l, WidgetRef ref) => InvButton(
+  label: l.deskFinViewActivity,
+  width: InvW.md,
+  size: EBtnSize.md,
+  onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.activity),
+);
+
+/// The fee's place while it is not known: a spinner while it is asked, "—" when it could not be.
+class _NoFee extends StatelessWidget {
+  const _NoFee({required this.asking});
+
+  final bool asking;
+
+  @override
+  Widget build(BuildContext context) => asking
+      ? Align(alignment: AlignmentDirectional.centerStart, child: ESpinner(size: 16.u))
+      : Text('—', style: context.ts.mono(size: Fs.md, color: context.dc.faint)); // l10n-ok
 }
 
 /// The file tile of a request read from a file, in place of the sender's avatar.

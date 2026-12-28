@@ -1,0 +1,7 @@
+{
+  "phoneContactsAsks": "Prosi o {amount}",
+  "phoneContactsYouPaid": "Zapłacono",
+  "phoneContactsPaidYou": "Odebrano",
+  "phoneContactsArriving": "{count} płatności w drodze",
+  "phoneContactsWaitingAnswer": "Czeka, aż odpowie portfel kontaktu {who}"
+}

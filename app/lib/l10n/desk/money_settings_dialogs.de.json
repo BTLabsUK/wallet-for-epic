@@ -1,0 +1,16 @@
+{
+  "deskSetDlgPwDescPlain": "Ab jetzt entsperrt das neue Passwort diese Wallet, und dieser Computer merkt es sich nicht mehr.",
+  "deskSetDlgRemoveDeleteHint": "Löscht ihre Schlüssel und ihre Datenbank aus {folder}. Nur die Wiederherstellungsphrase stellt sie wieder her.",
+  "deskSetDlgRemoveUnlockHintSecurity": "Um auch ihre Dateien zu löschen, entsperren Sie diese Wallet und nutzen Sie „Wallet löschen“ unter Einstellungen › Wallet.",
+  "deskSetDlgRemoveIrreversibleBody": "Nur die Wiederherstellungsphrase stellt die Wallet wieder her.",
+  "deskSetDlgRemoveTypeName": "Geben Sie zur Bestätigung {name} ein.",
+  "deskSetDlgPhraseWritten": "Die Wiederherstellungsphrase ist aufgeschrieben",
+  "deskSetDlgDeleteTitle": "Diese Wallet löschen?",
+  "deskSetDlgDeleteDesc": "Löscht die Wallet von diesem Computer. Nur die Wiederherstellungsphrase stellt sie wieder her.",
+  "deskSetDlgDeleteWallet": "Wallet löschen",
+  "deskSetDlgRemoveIrreversible": "Nicht rückgängig zu machen",
+  "deskSetDlgRemoveToastList": "{name} aus der Liste entfernt",
+  "deskSetDlgRemoveToastDeleted": "{name} gelöscht",
+  "deskSetDlgRemoveFilesKept": "Dateien behalten.",
+  "deskSetDlgRemoveFromListHint": "Die Dateien bleiben in {folder}; „Wallet hinzufügen“ holt sie zurück."
+}

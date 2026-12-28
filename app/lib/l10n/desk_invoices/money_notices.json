@@ -1,0 +1,100 @@
+{
+  "deskInvNoticePaid": "{payer} is paying {amount} EPIC.",
+  "@deskInvNoticePaid": {
+    "description": "Notice: a payer paid an invoice this wallet issued; the wallet finalized it. payer is the contact name or a short address; amount is the number only; EPIC follows it.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvNoticeDeclined": "{payer} declined the invoice.",
+  "@deskInvNoticeDeclined": {
+    "description": "Warning notice: the payer declined an invoice this wallet issued; the wallet withdrew it.",
+    "placeholders": {
+      "payer": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvNoticeIssuedExpired": "An invoice you issued expired unpaid.",
+  "@deskInvNoticeIssuedExpired": {
+    "description": "Notice: an invoice this wallet issued ran out of time unpaid."
+  },
+  "deskInvNoticeWithdrawn": "{service} withdrew an invoice before you answered it.",
+  "@deskInvNoticeWithdrawn": {
+    "description": "Notice: a service withdrew an invoice that was waiting for the user. service is the user's label for it.",
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvNoticeExpired": "An invoice expired before you answered it.",
+  "@deskInvNoticeExpired": {
+    "description": "Notice: an invoice waiting for the user ran out of time."
+  },
+  "deskInvNoticeUnknownPayment": "A payment arrived for an invoice made on another device. Open this wallet there within a day to finish it.",
+  "@deskInvNoticeUnknownPayment": {
+    "description": "Warning notice (desktop and phone): the payment of an invoice this install does not know arrived; LEPIC leaves it on the relay for a day for another install on the same recovery phrase, which may have issued it. Unverified: names no sender."
+  },
+  "deskInvNoticeUnknownAnswer": "An answer arrived for a payment made on another device. Open this wallet there within a day to finish it.",
+  "@deskInvNoticeUnknownAnswer": {
+    "description": "Warning notice (desktop and phone): the answer to a send this install does not know arrived; LEPIC leaves it on the relay for a day for another install on the same recovery phrase, which may have made the send. Unverified: names no sender."
+  },
+  "deskInvNoticeUnknownRefused": "Too many answers are waiting for another device, so a new one was not kept. Open this wallet there to finish them. The new one has to be sent again.",
+  "@deskInvNoticeUnknownRefused": {
+    "description": "Warning notice (desktop and phone): the answer to a send, or the payment of an invoice, this install does not know arrived while too many already wait for another install on the same recovery phrase, so LEPIC did not keep it. Unverified: names no sender."
+  },
+  "deskInvNoticeReceiveSuperseded": "A payment did not arrive here. Its sender used the coins in another transaction.",
+  "@deskInvNoticeReceiveSuperseded": {
+    "description": "Notice (desktop): the sender's coins of a payment this wallet was receiving were spent in another transaction, so the receive ended. That is a recovery by the sender, or the answer of another install on this recovery phrase; the core cannot tell which."
+  },
+  "deskInvNoticeSendDeclined": "The coins are back in the balance. The recipient declined the payment.",
+  "@deskInvNoticeSendDeclined": {
+    "description": "Warning notice (desktop and phone): the recipient declined a payment this wallet sent. The wallet has removed the payment and released its coins, so nothing in Activity shows it."
+  },
+  "deskInvNoticeSendDeclinedTitle": "Payment declined by the recipient",
+  "@deskInvNoticeSendDeclinedTitle": {
+    "description": "Warning notice title (desktop and phone), shown over deskInvNoticeSendDeclinedNote: the recipient declined a payment this wallet sent and gave a note with the refusal. Without a note the notice is deskInvNoticeSendDeclined."
+  },
+  "deskInvNoticeSendDeclinedNote": "Recipient’s note: “{note}”. The coins are back in the balance.",
+  "@deskInvNoticeSendDeclinedNote": {
+    "description": "Warning notice detail (desktop and phone), under deskInvNoticeSendDeclinedTitle: the short note the recipient's wallet sent with its refusal (for example a shop's payment check), then that the coins came back. The wallet removed the payment, so nothing in Activity shows it. Unchecked plain text; the same words as txDetailsReceiverNote.",
+    "placeholders": {
+      "note": {
+        "type": "String",
+        "example": "Order 1042 is 1.0 EPIC"
+      }
+    }
+  },
+  "deskInvNoticePaymentRefused": "An incoming payment was refused: too many payments are waiting for senders to finish. It can be sent again later.",
+  "@deskInvNoticePaymentRefused": {
+    "description": "Warning notice (desktop and phone): this wallet refused a payment sent to it, because this wallet holds too many received payments that senders have not finished yet. Nothing was stored. The sender can send it again later."
+  },
+  "deskInvNoticePaymentRefusedSender": "An incoming payment was refused: too many payments from the same sender are waiting. It can be sent again later.",
+  "@deskInvNoticePaymentRefusedSender": {
+    "description": "Warning notice (desktop and phone): this wallet refused a payment sent to it, because too many received payments from that same sender still wait for the sender to finish them. Nothing was stored. The sender can send it again later."
+  },
+  "deskInvNoticePaymentRefusedFrom": "A payment from {who} was refused: too many payments are waiting for senders to finish. It can be sent again later.",
+  "@deskInvNoticePaymentRefusedFrom": {
+    "description": "Warning notice (desktop and phone): this wallet refused a payment sent to it, because this wallet holds too many received payments that senders have not finished yet. Nothing was stored. The sender can send it again later. who is the sender: the contact name or a short address. Without a known sender the notice is deskInvNoticePaymentRefused.",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "deskInvNoticePaymentRefusedSenderFrom": "A payment from {who} was refused: too many payments from this sender are waiting. It can be sent again later.",
+  "@deskInvNoticePaymentRefusedSenderFrom": {
+    "description": "Warning notice (desktop and phone): this wallet refused a payment sent to it, because too many received payments from that same sender still wait for the sender to finish them. Nothing was stored. The sender can send it again later. who is the sender: the contact name or a short address. Without a known sender the notice is deskInvNoticePaymentRefusedSender.",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  }
+}

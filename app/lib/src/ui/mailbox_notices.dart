@@ -30,15 +30,15 @@ class _MailboxNoticesState extends ConsumerState<MailboxNotices> {
   @override
   void initState() {
     super.initState();
-    ref.listenManual<List<Mailbox>>(mailboxListProvider, (_, list) => _follow(list));
+    ref.listenManual<List<Mailbox>>(mailboxListProvider, (_, _) => _follow());
     // The words need the context: after the first frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _follow(ref.read(mailboxListProvider)));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _follow());
   }
 
-  void _follow(List<Mailbox> list) {
+  void _follow() {
     if (!mounted) return;
     final l = context.l10n;
-    final down = noMailboxReachable(list, told: ref.read(mailboxListProvider.notifier).told);
+    final down = ref.read(mailboxListProvider.notifier).noneReachable;
     // Once per failing spell (state_notices.dart): a rebuilt list does not bring a closed warning back.
     ref.read(stateNoticeSpellsProvider.notifier).follow(noMailboxNoticeTag, down ? l.deskMbNoneReachableTitle : null, () {
       ref.read(noticeProvider.notifier).show(

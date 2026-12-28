@@ -25,7 +25,6 @@
   "deskActEmptyText": "Wysłane i odebrane płatności, od najnowszej.",
   "deskActShowAddress": "Pokaż adres",
   "deskActReceiveFile": "Odbierz plik",
-  "deskTxStatusWaitingFor": "Czeka na podpis: {name}",
   "deskActNoneUnderFilter": "Brak wyników dla tego filtra",
   "deskActSearchHintFull": "Notatka, kontakt, adres lub kwota"
 }

@@ -1,0 +1,6 @@
+{
+  "deskSendNothingLeaves": "The payment goes out when you press Send.",
+  "@deskSendNothingLeaves": {
+    "description": "Line under the Send button on Send at the Shallow level, and under the title of the password dialog that follows."
+  }
+}

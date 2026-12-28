@@ -317,6 +317,14 @@ MergedTx _fromLive(TxEntry e, Meta meta) {
   final posted = e.slateId != null && meta.paidInvoices[e.slateId]?.status == InvoiceStatus.posted;
   if (posted && m.checkout != null) m.checkout = m.checkout!.asPosted();
   if (posted && m.checkout == null && e.flow == TxFlow.invoice && e.kind == TxKind.sent) m.issuerPosted = true;
+  // LEPIC keeps no delivery for an answer given in person: this wallet recorded how its post went.
+  if (m.delivery == null && m.epic1Via == Epic1Via.inPerson && e.kind == TxKind.sent && e.status == TxStatus.awaitingRecipient) {
+    m.delivery = switch (meta.paidInvoices[e.slateId]?.status) {
+      InvoiceStatus.replyFailed => TxDelivery.failed,
+      InvoiceStatus.replied || InvoiceStatus.posted => TxDelivery.sent,
+      InvoiceStatus.withdrawn || null => null,
+    };
+  }
   if (e.slateId != null && meta.plainResends.contains(e.slateId)) m.sentPlain = true;
   if (e.slateId != null) m.fiatRate = meta.paymentRates[e.slateId];
   final ann = e.slateId == null ? null : meta.annotations[e.slateId];

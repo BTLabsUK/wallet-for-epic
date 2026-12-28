@@ -1,0 +1,10 @@
+{
+  "deskSlotSending": "Zahlung wird gesendet",
+  "deskSlotPaymentOut": "Zahlung unterwegs",
+  "deskSlotPaymentIn": "Zahlung trifft ein",
+  "deskSlotPaymentsOut": "{count, plural, one{{count} Zahlung unterwegs} other{{count} Zahlungen unterwegs}}",
+  "deskSlotPaymentsIn": "{count, plural, one{{count} Zahlung trifft ein} other{{count} Zahlungen treffen ein}}",
+  "deskSlotPaymentsMoving": "{count, plural, one{{count} Zahlung wird bestätigt} other{{count} Zahlungen werden bestätigt}}",
+  "deskSlotOf": "Bestätigung {done} von {needed}",
+  "deskSlotNotPosted": "Zahlung nicht übertragen"
+}

@@ -4,6 +4,7 @@
 // receipt; the payer scans it with no switch on, approves behind the PIN and shows the answer
 // back at once. A request that expired or does not fit this network pays nothing.
 
+import 'package:epic_wallet/src/epic1.dart' show FakeEpic1;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/price.dart';
@@ -12,6 +13,7 @@ import 'package:epic_wallet/src/qr_slate.dart';
 import 'package:epic_wallet/src/settings.dart';
 import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/ui/common.dart';
+import 'package:epic_wallet/src/ui/in_person/in_person_screens.dart' show inPersonCheckKey;
 import 'package:epic_wallet/src/ui/invoice_request_screen.dart';
 import 'package:epic_wallet/src/ui/invoice_review_screen.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart';
@@ -255,6 +257,33 @@ void main() {
       expect(tester.widget<KitButton>(find.byKey(requestShowQrKey)).onPressed, isNull);
     });
 
+    // Audit report 16: the page kept "posted to the network" after the node dropped the payment.
+    testWidgets('the receipt follows the payment: dropped by the node, it reads paid no more', (tester) async {
+      final h = _Harness();
+      await h.pump(tester, const InvoiceRequestScreen(asQr: true));
+      await _type(tester, '12.5');
+      await tester.tap(find.byKey(requestShowQrKey));
+      await tester.pumpAndSettle();
+      final id = tester.widget<RequestQrScreen>(find.byType(RequestQrScreen)).slate;
+      final paid = await h.session.payRequestFile(slateJson: id.json, amount: epic(12.5));
+      await tester.tap(find.byKey(requestQrScanKey));
+      await h.cameraUp(tester);
+      await h.scan(tester, paid.json);
+      await h.finished(tester);
+      expect(find.text(_l.reqQrPaidHeadline(epicExact(_l, epic(12.5)))), findsOneWidget);
+      h.session.transactionsValue = [
+        fakeTx(id: 9, slateId: id.slateId, kind: TxKind.received, flow: TxFlow.invoice, status: TxStatus.awaitingConfirmation, repostable: true, amountCredited: epic(12.5), nodePost: (attempts: 1, last: NodePostResult.refused, answer: NodePostAnswer.refused, reason: null, lastAtUnix: 1790000600, accepted: false)),
+      ];
+      final c = ProviderScope.containerOf(tester.element(find.byType(RequestQrScreen)));
+      await c.read(homeProvider.notifier).relist();
+      await tester.pumpAndSettle();
+      expect(find.text(_l.reqQrPaidHeadline(epicExact(_l, epic(12.5)))), findsNothing);
+      expect(find.text(_l.reqQrPaidTitle), findsNothing);
+      expect(find.byType(NotPostedNotice), findsOneWidget);
+      // Whoever is paid has nothing to pay again.
+      expect(find.text(_l.txDetailsStuckBody), findsOneWidget);
+    });
+
     testWidgets('an answer to another request is refused on the request screen; nothing is finished', (tester) async {
       final h = _Harness();
       final other = await h.session.pairing.requestFile(amount: epic(3));
@@ -334,6 +363,68 @@ void main() {
         }
       });
     }
+
+    // The app may have ended after the answer came: only the open code screen read it.
+    group('made as an In Person code', () {
+      Future<(_Harness, FakeEpic1, String)> page(WidgetTester tester, {required bool answered}) async {
+        final h = _Harness();
+        final epic1 = h.session.epic1Fake = FakeEpic1();
+        final code = await epic1.inPersonRequest(amount: epic(5));
+        if (answered) epic1.answerCode(code.slateId);
+        final tx = fakeTx(
+          id: code.txId,
+          slateId: code.slateId,
+          status: TxStatus.awaitingConfirmation,
+          createdAtUnix: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+          amountCredited: epic(5),
+          cancellable: true,
+          flow: TxFlow.invoice,
+          epic1Via: Epic1Via.inPerson,
+        );
+        h.session.transactionsValue = [tx];
+        await h.pump(tester, Scaffold(body: ListView(children: [IssuedInvoiceBlock(tx: tx)])));
+        return (h, epic1, code.slateId);
+      }
+
+      testWidgets('its stored answer is offered for the check, and only Matches finishes it', (tester) async {
+        final (_, epic1, _) = await page(tester, answered: true);
+        expect(find.textContaining(_l.deskIpStepReceived), findsOneWidget);
+        await tester.tap(find.byKey(issuedCheckCodeKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(inPersonCheckKey), findsOneWidget);
+        expect(epic1.calls, isNot(contains('inPersonFinalize')));
+        await tester.tap(find.text(_l.deskIpMatches));
+        await tester.pump(const Duration(seconds: 1));
+        expect(epic1.calls, contains('inPersonFinalize'));
+        // The home screen's refresh after it.
+        await tester.pump(const Duration(seconds: 1));
+      });
+
+      testWidgets('a second answer with the same check code came after the page read the first: Matches finishes nothing', (tester) async {
+        final (_, epic1, slateId) = await page(tester, answered: true);
+        epic1.answerCode(slateId);
+        await tester.tap(find.byKey(issuedCheckCodeKey));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(_l.deskIpMatches));
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.text(_l.deskE1SameCodeTwice), findsOneWidget);
+        expect((await epic1.inPersonAnswers(slateId)).finalized, isNull);
+        await tester.pump(const Duration(seconds: 1));
+      });
+
+      testWidgets('without an answer it says what it waits for, and offers the check once one comes', (tester) async {
+        final (_, epic1, slateId) = await page(tester, answered: false);
+        expect(find.textContaining(_l.deskInvIssuerWaitingInPerson), findsOneWidget);
+        expect(find.textContaining(_l.issuedDetailsWaiting), findsNothing);
+        expect(find.byKey(requestFileWaitingKey), findsNothing);
+        expect(find.byKey(issuedCheckCodeKey), findsNothing);
+        epic1.answerCode(slateId);
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+        expect(find.byKey(issuedCheckCodeKey), findsOneWidget);
+        expect(epic1.calls, isNot(contains('inPersonFinalize')));
+      });
+    });
 
     testWidgets('an answer to another request is refused there; nothing is finished', (tester) async {
       final h = _Harness();
@@ -470,7 +561,7 @@ void main() {
       expect(find.byKey(paidShowAnswerKey), findsNothing);
       expect(find.text(_l.txDetailsSendAgain), findsNothing);
       // Cancelled, or cancelled with its coins unspent: what the desktop's block says.
-      expect(find.text(_l.deskInvPayCancelled).evaluate().length + find.text(_l.cancelStoppedWaitingText).evaluate().length, 1);
+      expect(find.text(_l.txStatusCancelled).evaluate().length + find.text(_l.cancelStoppedWaitingText).evaluate().length, 1);
     });
 
     testWidgets('a request for another network pays nothing and says so', (tester) async {

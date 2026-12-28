@@ -432,6 +432,7 @@ final List<DeskShot> walletShots = [
   DeskShot(id: '19j-dlg-split-posting', title: 'Split, posting', route: DeskRoute.outputs, before: _outputsOn, arg: _outputsSix, dialog: (c) => showSplitDialog(c, shot: const SelfSendShot(SelfSendPhase.posting))),
   DeskShot(id: '19k-dlg-split-done', title: 'Split, done', route: DeskRoute.outputs, before: _outputsOn, arg: _outputsSix, dialog: (c) => showSplitDialog(c, shot: const SelfSendShot(SelfSendPhase.done))),
   DeskShot(id: '19l-dlg-split-not-posted', title: 'Split, not posted', route: DeskRoute.outputs, before: _outputsOn, arg: _outputsSix, dialog: (c) => showSplitDialog(c, shot: const SelfSendShot(SelfSendPhase.notPosted))),
+  DeskShot(id: '19p-dlg-split-unclear', title: 'Split, end unclear', route: DeskRoute.outputs, before: _outputsOn, arg: _outputsSix, dialog: (c) => showSplitDialog(c, shot: const SelfSendShot(SelfSendPhase.unclear))),
   DeskShot(id: '19m-dlg-consolidate', title: 'Consolidate outputs', route: DeskRoute.outputs, before: _outputsOn, arg: _outputsSix, dialog: (c) => showConsolidateDialog(c, spendableCount: 4)),
   DeskShot(
     id: '19n-dlg-consolidate-done',

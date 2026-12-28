@@ -304,6 +304,7 @@ Map<String, Object?> deskSettingsToJson(DeskSettings s) => {
   'helpLanguage': s.helpLanguage,
   'hideAmounts': s.hideAmounts,
   'systemNotices': s.systemNotices,
+  'showCancelled': s.showCancelled,
   'internetGuideSeen': s.internetGuideSeen,
   'tourSeen': s.tourSeen,
   'importWarningSeen': s.importWarningSeen,
@@ -326,6 +327,7 @@ DeskSettings deskSettingsFromJson(Map<String, dynamic> j) {
   final scale = j['scale'];
   final hide = j['hideAmounts'];
   final sysNotices = j['systemNotices'];
+  final showCancelled = j['showCancelled'];
   final language = j['language'];
   final helpLanguage = j['helpLanguage'];
   final guide = j['internetGuideSeen'];
@@ -348,6 +350,7 @@ DeskSettings deskSettingsFromJson(Map<String, dynamic> j) {
     helpLanguage: helpLanguage is String && appLanguages.any((a) => a.code == helpLanguage) ? helpLanguage : null,
     hideAmounts: hide is bool ? hide : d.hideAmounts,
     systemNotices: sysNotices is bool ? sysNotices : d.systemNotices,
+    showCancelled: showCancelled is bool ? showCancelled : d.showCancelled,
     internetGuideSeen: guide is bool ? guide : d.internetGuideSeen,
     tourSeen: tour is bool ? tour : d.tourSeen,
     importWarningSeen: importWarned is bool ? importWarned : d.importWarningSeen,

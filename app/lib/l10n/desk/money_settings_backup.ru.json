@@ -1,0 +1,23 @@
+{
+  "deskSetBackupExportHint": "История платежей, контакты, счета и настройки в файле, который откроет только кошелёк с этой фразой восстановления.",
+  "deskSetBackupImportHint": "Возвращает из файла данных кошелька историю платежей, контакты, счета и настройки. Ничего не удаляется.",
+  "deskSetBackupCsvHint": "Простая таблица для табличных редакторов. Без шифрования, импортировать нельзя.",
+  "deskSetBackupInFileSub": "Кто кому платил, комиссии, заметки и метки; счета; настройки",
+  "deskSetBackupNotInValue": "Фраза восстановления, ключи, пароль",
+  "deskSetBackupOpensWithValue": "Этот кошелёк или кошелёк, восстановленный по его фразе восстановления",
+  "deskSetBackupExportDesc": "Файл с историей платежей, контактами, счетами и настройками этого кошелька.",
+  "deskSetBackupBringsBackValue": "Сведения о платежах и заметки, старые платежи, пропавшие из списка, контакты, счета и настройки",
+  "deskSetBackupNeedsValue": "Файл этого кошелька (та же фраза восстановления). Сначала восстановите кошелёк по его фразе.",
+  "deskSetBackupImportDesc": "Возвращает историю платежей, контакты, счета и настройки этого кошелька; существующие записи остаются.",
+  "deskSetBackupNotEncrypted": "Без шифрования.",
+  "deskSetBackupNotEncryptedBody": "Любой, у кого есть файл, увидит суммы, даты, адреса и заметки.",
+  "deskSetBackupReminderNever": "{count, plural, one{{count} платёж не входит в экспортированные данные кошелька.} few{{count} платежа не входят в экспортированные данные кошелька.} many{{count} платежей не входят в экспортированные данные кошелька.} other{{count} платежа не входят в экспортированные данные кошелька.}}",
+  "deskSetBackupReminderChanged": "{count, plural, one{{count} платёж добавлен или изменён после последнего экспорта данных кошелька.} few{{count} платежа добавлены или изменены после последнего экспорта данных кошелька.} many{{count} платежей добавлены или изменены после последнего экспорта данных кошелька.} other{{count} платежа добавлены или изменены после последнего экспорта данных кошелька.}}",
+  "deskSetBackupReminderBody": "Файл данных кошелька хранит сведения о платежах; фраза восстановления возвращает баланс.",
+  "deskSetBackupLastExportSince": "Последний экспорт: {when} · {count, plural, one{с тех пор {count} платёж} few{с тех пор {count} платежа} many{с тех пор {count} платежей} other{с тех пор {count} платежа}}.",
+  "deskSetBackupInFileCounts": "{payments, plural, one{{payments} платёж} few{{payments} платежа} many{{payments} платежей} other{{payments} платежа}}, {contacts, plural, one{{contacts} контакт} few{{contacts} контакта} many{{contacts} контактов} other{{contacts} контакта}}",
+  "deskSetBackupInFile": "В файле",
+  "deskSetBackupNotIn": "Не входит",
+  "deskSetBackupOpensWith": "Откроет",
+  "deskSetBackupFileNote": "Файл содержит всё на текущий момент."
+}

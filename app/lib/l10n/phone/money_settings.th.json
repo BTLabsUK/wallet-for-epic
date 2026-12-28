@@ -1,0 +1,23 @@
+{
+  "phoneSettingsPhraseBackedUp": "สำรองวลีกู้คืนแล้ว",
+  "phoneSettingsPayOffBody": "ส่งการชำระเงินได้โดยไม่ใช้ PIN การปลดล็อกยังคงถาม PIN",
+  "phoneSettingsPayOffBodyPassphrase": "ส่งการชำระเงินได้โดยไม่ใช้วลีรหัสผ่าน การปลดล็อกยังคงถามวลีรหัสผ่าน",
+  "phoneSettingsSecurityHelp2": "วลีกู้คืนใช้เปิดกระเป๋าเงินบนอุปกรณ์อื่น",
+  "phoneSettingsSecurityHelp3": "วลีผ่านเปลี่ยนกระเป๋าเงินที่วลีกู้คืนเปิดได้ หากไม่มีจะเปิดกระเป๋าเงินเปล่า",
+  "phoneSettingsWalletHelp2": "การลบกระเป๋าเงินจะนำออกจากอุปกรณ์นี้ มีเพียงวลีกู้คืนที่นำกลับมาได้",
+  "phoneSettingsPayPassphrase": "ถามวลีรหัสผ่านเมื่อชำระเงิน",
+  "phoneSettingsPayOffTitlePassphrase": "ชำระเงินโดยไม่ใช้วลีรหัสผ่าน?",
+  "phoneSettingsPayOffPassphraseReason": "ใส่วลีรหัสผ่านเพื่อเลิกถามวลีรหัสผ่านเมื่อชำระเงิน",
+  "phoneSettingsPayPin": "ถาม PIN เมื่อชำระเงิน",
+  "phoneSettingsPayPinLine": "ก่อนการส่งหรือชำระเงินทุกครั้ง",
+  "phoneSettingsPayOffTitle": "ชำระเงินโดยไม่ใช้ PIN?",
+  "phoneSettingsPayOffKeep": "ถามต่อไป",
+  "phoneSettingsPayOffConfirm": "ปิด",
+  "phoneSettingsPayOffPinReason": "ใส่ PIN เพื่อเลิกถาม PIN เมื่อชำระเงิน",
+  "phoneSettingsPhraseLine": "เปิดกระเป๋าเงินนี้ได้บนอุปกรณ์ทุกเครื่อง",
+  "phoneSettingsPassphraseLine": "รหัสลับที่ยาวกว่า ใช้แทน PIN",
+  "phoneSettingsSecurityHelp1": "PIN หรือชีวมิติใช้ปลดล็อกกระเป๋าเงินบนอุปกรณ์นี้",
+  "phoneSettingsWalletHelp1": "การส่งออกบันทึกข้อมูลกระเป๋าเงินลงในไฟล์ที่คุณเก็บไว้",
+  "phoneSettingsExportLine": "ประวัติ ผู้ติดต่อ และการตั้งค่าในไฟล์เดียว",
+  "phoneSettingsRestoreLine": "แทนที่กระเป๋าเงินนี้ หลังตรวจสอบวลีแล้ว"
+}

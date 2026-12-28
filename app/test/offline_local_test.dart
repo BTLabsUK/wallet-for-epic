@@ -188,7 +188,7 @@ void main() {
       expect(describeError(englishStrings, e), englishStrings.netBlockKillSwitch);
       expect(deskErrorText(e), englishStrings.statusOffByMode('Kill switch'));
       const t = NetBlocked(NetworkMode.torOnly, 'send over HTTP');
-      expect(describeError(englishStrings, t), englishStrings.advModeTorOnlyLine);
+      expect(describeError(englishStrings, t), englishStrings.advModeTorOnlyHint);
     });
   });
 

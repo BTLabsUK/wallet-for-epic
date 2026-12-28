@@ -83,11 +83,10 @@
   "deskNodeTipNotSyncing": "Nutzt {host} · der lokale Node synchronisiert nicht",
   "deskNodeCatchingUp": "der lokale Node holt auf",
   "deskNodeCatchingUpPct": "der lokale Node holt auf ({percent})",
-  "deskNodeCatchingUpNote": "Der lokale Node holt auf. Die Wallet wechselt von selbst zu ihm zurück, sobald er synchronisiert ist.",
-  "deskNodeCatchingUpNotePct": "Der lokale Node holt auf ({percent}). Die Wallet wechselt von selbst zu ihm zurück, sobald er synchronisiert ist.",
+  "deskNodeCatchingUpNote": "Der lokale Node holt auf.",
+  "deskNodeCatchingUpNotePct": "Der lokale Node holt auf ({percent}).",
   "deskNodeNotSyncing": "Der lokale Node synchronisiert nicht",
-  "deskNodeNotSyncingNote": "Der lokale Node synchronisiert nicht: seit {minutes} Min. kein Fortschritt. Ein Neustart bringt ihn oft wieder in Gang.",
-  "deskSetLnodeNotSyncingText": "Seit {minutes} Min. kein Fortschritt. Ein Neustart hilft oft.",
+  "deskNodeNotSyncingNote": "Seit {minutes} Min. kein Fortschritt. Starten Sie den Node neu.",
   "deskNodeRestart": "Node neu starten",
   "deskNodeMarkerNotSyncing": "synchronisiert nicht"
 }

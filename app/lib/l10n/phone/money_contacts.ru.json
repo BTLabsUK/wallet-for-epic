@@ -1,0 +1,7 @@
+{
+  "phoneContactsAsks": "Просит {amount}",
+  "phoneContactsYouPaid": "Вы заплатили",
+  "phoneContactsPaidYou": "Вам заплатили",
+  "phoneContactsArriving": "Платежей в пути: {count}",
+  "phoneContactsWaitingAnswer": "Ожидание ответа кошелька получателя {who}"
+}

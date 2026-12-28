@@ -679,7 +679,7 @@ class ReceivingGroup extends ConsumerWidget {
           key: const ValueKey('adv-minConfirmations'),
           anchor: SetId.confirmations,
           title: l.deskSetAdvConfirmations,
-          hint: l.deskSetAdvConfirmationsHint(defaultMinimumConfirmations, minMinimumConfirmations, maxMinimumConfirmations),
+          hint: l.advConfirmationsHint(defaultMinimumConfirmations, minMinimumConfirmations, maxMinimumConfirmations),
           hintTitle: l.deskSetAdvConfirmations,
           wrap: true,
           control: Row(

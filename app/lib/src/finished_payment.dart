@@ -94,24 +94,27 @@ FinishedPaymentText readFinishedPayment(String text) {
   );
 }
 
-/// Whether a node's refusal says the transaction is already there: in its pool or on chain.
-bool alreadyPosted(String error) {
-  final e = error.toLowerCase();
-  return e.contains('duplicate') || e.contains('already') || e.contains('dup ');
-}
+/// Whether a node's refusal says it has this very transaction: its pool answers "Duplicate tx"
+/// for the same kernels only, as an `Internal` error. "Duplicate commitment" names an output,
+/// which another transaction may have made.
+bool alreadyPosted(Object? err) => err is Map && '${err['Internal']}'.toLowerCase().contains('duplicate tx');
 
 /// Posts the finished payment [text] to the node at [nodeUrl] (`<node>/v2/foreign`,
 /// `push_transaction`): with [fluff] true ("At once") the node passes it to every peer; false
-/// ("Quietly first") it goes through a few peers first. One the node already has (pool or chain) counts as posted.
+/// ("Quietly first") it goes through a few peers first. One the node already has counts as posted: in its
+/// pool by its own answer ([alreadyPosted]), on the chain by [kernelOnChain], asked for
+/// each of its kernels after any other refusal.
 /// Throws [NetBlocked] in Kill switch, [WalletError] (`invalidSlate`) for a text that is not a
-/// finished payment, `nodeUnreachable` when the node does not answer and `transportFailed`
-/// when it refuses the transaction. [post] stands in for [httpPost] in tests.
+/// finished payment, `nodeUnreachable` when the node does not answer, or says neither yes nor no, and `transportFailed`
+/// when it refuses the transaction, or `notPosted` when it is not known whether the network has it: the
+/// chain could not be read, or an output of it is already there. [post] stands in for [httpPost] in tests.
 Future<FinishedPayment> pushFinishedPayment(
   String text, {
   required String nodeUrl,
   required bool fluff,
   String? nodeApiSecret,
   Future<HttpReply> Function(Uri url, List<int> body, Map<String, String> headers)? post,
+  Future<KernelLocation?> Function(String excess)? kernelOnChain,
 }) async {
   NetGate.checkNode('post finished');
   final f = readFinishedPayment(text);
@@ -142,8 +145,22 @@ Future<FinishedPayment> pushFinishedPayment(
   final err = result is Map && result.containsKey('Err') ? result['Err'] : error;
   if (err != null) {
     final why = err is String ? err : jsonEncode(err);
-    if (alreadyPosted(why)) return f.payment;
+    if (alreadyPosted(err)) return f.payment;
+    var known = !why.toLowerCase().contains('duplicate');
+    try {
+      var found = kernelOnChain != null;
+      for (final k in (f.tx['body'] as Map)['kernels'] as List) {
+        found = found && await kernelOnChain!((k as Map)['excess'] as String) != null;
+      }
+      if (found) return f.payment;
+    } on Object {
+      known = false;
+    }
+    if (!known) throw WalletError(kind: WalletErrorKind.notPosted, message: 'post finished: not known ($why)');
     throw WalletError(kind: WalletErrorKind.transportFailed, message: 'post finished: node refused it ($why)');
+  }
+  if (result is! Map || !result.containsKey('Ok')) {
+    throw const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'post finished: no clear answer');
   }
   return f.payment;
 }

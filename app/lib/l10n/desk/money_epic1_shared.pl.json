@@ -1,0 +1,8 @@
+{
+  "deskE1ErrFinalized": "Już zakończona.",
+  "deskE1ErrCodeExpired": "Ten kod wygasł.",
+  "deskE1PaymentStopped": "Płatność zatrzymana. Nic nie zostało opublikowane.",
+  "deskE1SendLinkAsks": "Link prosi o {amount}",
+  "deskE1AddrChangedPhTitle": "Adres epic1 się zmienił",
+  "deskE1AddrChangedText": "Linki i kody udostępnione przed tą aktualizacją już nie działają. Udostępnij adres ponownie."
+}

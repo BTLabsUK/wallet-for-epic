@@ -1,0 +1,1395 @@
+{
+  "slateCopyTooltip": "Copy payment text",
+  "@slateCopyTooltip": {
+    "description": "Tooltip on the copy button of a box holding a transaction's text (an Epic Cash slate, JSON) that the user passes to the other side."
+  },
+  "slatePastedTitle": "Pasted payment",
+  "@slatePastedTitle": {
+    "description": "Heading of the payment file screen when the payment came as pasted text, where a file name would be."
+  },
+  "slateCopyReply": "Copy response",
+  "@slateCopyReply": {
+    "description": "Button that copies the signed reply's text, after a pasted payment was accepted."
+  },
+  "sendScanButton": "Scan",
+  "@sendScanButton": {
+    "description": "Short button label under the recipient field; opens the camera to read a QR code."
+  },
+  "sendChooseContactTooltip": "Choose a contact",
+  "@sendChooseContactTooltip": {
+    "description": "Tooltip of the button that picks the recipient from the address book."
+  },
+  "sendContactsButton": "Contacts",
+  "@sendContactsButton": {
+    "description": "Short button label under the recipient field; opens the address book."
+  },
+  "sendMessageCounter": "{used}/{limit}",
+  "@sendMessageCounter": {
+    "description": "Counter under the message field: how much of the message's size limit is used, in bytes. Most letters count 1, accented letters 2, Chinese characters 3.",
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "sendCopyPasteInstead": "Copy and paste instead",
+  "@sendCopyPasteInstead": {
+    "description": "Heading of a section that expands to exchange the transaction as text instead of a file."
+  },
+  "sendSlateBoxTitle": "Payment text",
+  "@sendSlateBoxTitle": {
+    "description": "Title of a box with the payment's text (the slate, JSON) to copy to the recipient."
+  },
+  "sendHelp": "Help",
+  "@sendHelp": {
+    "description": "Button after a send that opens the matching help answer."
+  },
+  "sendReviewEdit": "Edit",
+  "@sendReviewEdit": {
+    "description": "Button in the payment review that goes back to change the payment."
+  },
+  "slateFileTitle": "Payment file",
+  "@slateFileTitle": {
+    "description": "Title of the screen that opens a transaction file (a file holding a payment's slate, JSON) to accept or finish it."
+  },
+  "slateReading": "Reading the file",
+  "@slateReading": {
+    "description": "Screen reader label of the spinner while a transaction file is being read."
+  },
+  "slateReadingQr": "Reading the payment",
+  "@slateReadingQr": {
+    "description": "Spoken label while the scanned payment is read."
+  },
+  "slateHandOverFailed": "Could not save or share {file}. Try again.",
+  "@slateHandOverFailed": {
+    "description": "Notice when saving or sharing a transaction file failed.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "0f3c…e1.tx"
+      }
+    }
+  },
+  "slateSaveToDevice": "Save to device",
+  "@slateSaveToDevice": {
+    "description": "Button that saves a transaction file where the user picks (Downloads, Drive, a USB stick)."
+  },
+  "slateSaved": "Saved {file}",
+  "@slateSaved": {
+    "description": "Notice after a transaction file was saved.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "0f3c…e1.tx"
+      }
+    }
+  },
+  "slateSaveDialogTitle": "Save payment file",
+  "@slateSaveDialogTitle": {
+    "description": "Title of the system dialog that saves a transaction file."
+  },
+  "slateOpenDialogTitle": "Open payment file",
+  "@slateOpenDialogTitle": {
+    "description": "Title of the system dialog that picks a transaction file."
+  },
+  "methodQr": "QR Payment",
+  "@methodQr": {
+    "description": "Method name under a Direct header, and the QR screens' title: two phones next to each other, a code on a screen. The full form is methodDirectQr, the short one methodShortQr."
+  },
+  "methodArtCaptionQr": "In person",
+  "@methodArtCaptionQr": {
+    "description": "Caption under the QR method picture; two or three words."
+  },
+  "methodSendQrTitle": "For a device next to you.",
+  "@methodSendQrTitle": {
+    "description": "Bold line of the strip under Send's method selector when QR is chosen."
+  },
+  "methodReceiveQrTitle": "Scan the payer’s screen.",
+  "@methodReceiveQrTitle": {
+    "description": "Bold line of the strip on Receive's QR tab."
+  },
+  "fileHelpTitle": "How a payment file works",
+  "@fileHelpTitle": {
+    "description": "Title of the sheet that explains, with an animation, how paying by file works: one wallet makes a file, the other signs it and sends it back."
+  },
+  "fileHelpYou": "You",
+  "@fileHelpYou": {
+    "description": "Label under the figure that stands for the user in the payment file animation."
+  },
+  "fileHelpFriend": "Friend",
+  "@fileHelpFriend": {
+    "description": "Label under the figure that stands for the other person in the payment file animation."
+  },
+  "fileHelpSendStep1": "You make a payment file.",
+  "@fileHelpSendStep1": {
+    "description": "Payment file animation, told by the person who pays, step 1 of 4."
+  },
+  "fileHelpSendStep2": "Send it to the recipient by any route, such as a chat app or a USB stick.",
+  "@fileHelpSendStep2": {
+    "description": "Payment file animation, sender's side, step 2 of 4."
+  },
+  "fileHelpSendStep3": "The recipient opens it and sends back a response file.",
+  "@fileHelpSendStep3": {
+    "description": "Payment file animation, sender's side, step 3 of 4. The reply is a second file."
+  },
+  "fileHelpSendStep4": "You open the response file, and the payment is on its way.",
+  "@fileHelpSendStep4": {
+    "description": "Payment file animation, sender's side, step 4 of 4."
+  },
+  "fileHelpReceiveStep1": "The sender makes a payment file.",
+  "@fileHelpReceiveStep1": {
+    "description": "Payment file animation, told by the person who gets paid, step 1 of 4."
+  },
+  "fileHelpReceiveStep2": "The file arrives by any route, such as a chat app or a USB stick.",
+  "@fileHelpReceiveStep2": {
+    "description": "Payment file animation, receiver's side, step 2 of 4."
+  },
+  "fileHelpReceiveStep3": "Open it in this wallet and send back the response file.",
+  "@fileHelpReceiveStep3": {
+    "description": "Payment file animation, receiver's side, step 3 of 4. The reply is a second file."
+  },
+  "fileHelpReceiveStep4": "The sender opens the response file, and the payment is on its way.",
+  "@fileHelpReceiveStep4": {
+    "description": "Payment file animation, receiver's side, step 4 of 4."
+  },
+  "fileHelpStepOf": "Step {step} of {count}",
+  "@fileHelpStepOf": {
+    "description": "Screen-reader label of the dots under the payment file animation.",
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fileHelpPause": "Pause the animation",
+  "@fileHelpPause": {
+    "description": "Screen-reader label of the payment file animation while it plays; a tap pauses it."
+  },
+  "fileHelpPlay": "Play the animation",
+  "@fileHelpPlay": {
+    "description": "Screen-reader label of the payment file animation while it is paused; a tap plays it."
+  },
+  "postWayStem": "Quietly first",
+  "@postWayStem": {
+    "description": "Post payments, choice 1 and the default. A name used inside sentences (postWayHint): one or two words. Means: first passed on without announcing, then announced."
+  },
+  "postWayFluff": "At once",
+  "@postWayFluff": {
+    "description": "Post payments, choice 2. A name used inside sentences (postWayHint): one or two words. Means: immediately, with no quiet phase."
+  },
+  "postWayStemText": "Passed from node to node first, then announced to every node. Hides which node it started from. Can take a little longer to confirm.",
+  "@postWayStemText": {
+    "description": "Under choice 1 (Quietly first) in the picker, and under the posting picture."
+  },
+  "postWayFluffText": "Announced to every node right away. Can confirm a little sooner. The node it started from is easier to tell.",
+  "@postWayFluffText": {
+    "description": "Under choice 2 (At once) in the picker, and under the posting picture."
+  },
+  "postWayLine": "How a finished payment is handed to the network.",
+  "@postWayLine": {
+    "description": "Subtitle of the Post payments picker."
+  },
+  "postWayHint": "How a finished payment is handed to the network.",
+  "@postWayHint": {
+    "description": "Desktop: hover text of the info icon beside Post payments. Phone: fourth line of the Payments page help. Quietly first and At once are the choice names (postWayStem, postWayFluff)."
+  },
+  "postWayHelpOpen": "How posting works",
+  "@postWayHelpOpen": {
+    "description": "Phone: quiet button in the Post payments picker that opens the picture. Desktop: what a screen reader calls the info icon beside Post payments."
+  },
+  "postWayHelpTitle": "How a payment reaches the network",
+  "@postWayHelpTitle": {
+    "description": "Title of the posting help sheet (phone), the help dialog (desktop) and the Help topic."
+  },
+  "postWayPicShow": "Show in the picture",
+  "@postWayPicShow": {
+    "description": "Screen-reader name of the two-button switch above the posting picture: which way the picture shows. It does not change the setting."
+  },
+  "postWayPicStemHops": "Passed on quietly, one node at a time",
+  "@postWayPicStemHops": {
+    "description": "Caption under the posting picture, Quietly first, while the payment is passed from node to node."
+  },
+  "postWayPicStemSpread": "Then the circled node announces it to every node",
+  "@postWayPicStemSpread": {
+    "description": "Caption under the posting picture, Quietly first, from the moment the last node (drawn with a circle round it) announces the payment."
+  },
+  "postWayPicFluffSpread": "The wallet’s node announces it to every node at once",
+  "@postWayPicFluffSpread": {
+    "description": "Caption under the posting picture, At once."
+  },
+  "postWayPicStemStill": "Passed on quietly, then announced by the circled node",
+  "@postWayPicStemStill": {
+    "description": "Caption under the posting picture, Quietly first, when the picture does not move (reduced motion)."
+  },
+  "postWayPicWallet": "Wallet",
+  "@postWayPicWallet": {
+    "description": "Small label under the wallet square in the posting picture. Keep it short."
+  },
+  "postWayPicStemA11y": "Picture: the payment goes from the wallet to its node, passes through three nodes one at a time, and the last of them announces it to every node.",
+  "@postWayPicStemA11y": {
+    "description": "What a screen reader says for the posting picture, Quietly first."
+  },
+  "postWayPicFluffA11y": "Picture: the payment goes from the wallet to its node, and that node announces it to every node at once.",
+  "@postWayPicFluffA11y": {
+    "description": "What a screen reader says for the posting picture, At once."
+  },
+  "sendStepReview": "Review",
+  "@sendStepReview": {
+    "description": "Send, step 3: heading of the step that shows the payment before it is sent."
+  },
+  "sendHowItWorks": "How it works",
+  "@sendHowItWorks": {
+    "description": "Send: tooltip and label of the info button that opens the animated explanation of how an Epic payment works; also the heading of that sheet."
+  },
+  "sendSaveContact": "Save as contact",
+  "@sendSaveContact": {
+    "description": "Send: quiet button that saves the recipient's address as a contact."
+  },
+  "sendRecent": "Recent",
+  "@sendRecent": {
+    "description": "Send, step 1: heading of the short list of people the user paid recently."
+  },
+  "sendAddNote": "Add a message",
+  "@sendAddNote": {
+    "description": "Send, step 2: folded row that opens the optional note field."
+  },
+  "sendNoteLabel": "Message",
+  "@sendNoteLabel": {
+    "description": "Send, step 2: label of the optional note field."
+  },
+  "sendPayWithFile": "Pay with a file instead",
+  "@sendPayWithFile": {
+    "description": "Send, review: button that switches to paying with a payment file, keeping the amount and note."
+  },
+  "sendFileTitle": "Direct · File Transfer",
+  "@sendFileTitle": {
+    "description": "Send, file route: heading of the steps that pay with a payment file."
+  },
+  "sendMakeFile": "Make payment file",
+  "@sendMakeFile": {
+    "description": "Send, file route: button that makes the payment file for the amount."
+  },
+  "sendOpenReply": "Open response file",
+  "@sendOpenReply": {
+    "description": "Send, file route: button that opens the file the other person sent back."
+  },
+  "handshakeRequest": "Invoice",
+  "@handshakeRequest": {
+    "description": "How it works sheet: toggle segment for the flow where you ask someone for coins (an invoice)."
+  },
+  "handshakeYou": "This wallet",
+  "@handshakeYou": {
+    "description": "How it works sheet: label of the user's wallet in the diagram."
+  },
+  "handshakeThem": "Other wallet",
+  "@handshakeThem": {
+    "description": "How it works sheet: label of the other person's wallet in the diagram."
+  },
+  "handshakeNetwork": "Network",
+  "@handshakeNetwork": {
+    "description": "How it works sheet: label of the Epic network in the diagram."
+  },
+  "handshakePay1": "This wallet sends the payment to the Epicbox server. The coins are locked.",
+  "@handshakePay1": {
+    "description": "How it works, payment, step 1: your wallet sends the payment to the epicbox relay."
+  },
+  "handshakePay2": "The server passes it on. The recipient’s wallet adds its part and signs.",
+  "@handshakePay2": {
+    "description": "How it works, payment, step 2: the relay hands it to their wallet, which signs."
+  },
+  "handshakeFinish": "This wallet finishes it and posts it to the network.",
+  "@handshakeFinish": {
+    "description": "How it works, step 3 of both flows: the wallet that started finishes and broadcasts it."
+  },
+  "handshakeConfirm": "The network confirms it.",
+  "@handshakeConfirm": {
+    "description": "How it works, step 4 of both flows."
+  },
+  "handshakeReq1": "This wallet sends the invoice to the Epicbox server.",
+  "@handshakeReq1": {
+    "description": "How it works, request, step 1: you ask them for coins through the relay."
+  },
+  "handshakeReq2": "The server passes it on. Once the payer approves, the payer’s wallet adds the coins and signs.",
+  "@handshakeReq2": {
+    "description": "How it works, request, step 2: the relay hands the request to the payer, who approves; their wallet pays and signs."
+  },
+  "handshakeRelay": "Epicbox server",
+  "@handshakeRelay": {
+    "description": "How it works sheet: label of the epicbox relay in the diagram, which carries the payment between the two wallets."
+  },
+  "handshakeFile": "File Transfer",
+  "@handshakeFile": {
+    "description": "How it works sheet: toggle segment for paying with a payment file, and the label of the file in the diagram. Keep it short."
+  },
+  "handshakeBack": "The other wallet sends it back to the Epicbox server.",
+  "@handshakeBack": {
+    "description": "How it works, step 3 of the payment and the request: the other wallet sends it back to the relay."
+  },
+  "handshakeRelayBack": "The server passes it back to this wallet.",
+  "@handshakeRelayBack": {
+    "description": "How it works, step 4 of the payment and the request: the relay hands it back to your wallet."
+  },
+  "handshakeFile1": "This wallet saves a payment file. Send it to the recipient in any app.",
+  "@handshakeFile1": {
+    "description": "How it works, payment file, step 1: your wallet makes a payment file and you pass it on by hand (message, email…)."
+  },
+  "handshakeFile2": "The recipient’s wallet opens it, adds its part, signs and saves a response file.",
+  "@handshakeFile2": {
+    "description": "How it works, payment file, step 2."
+  },
+  "handshakeFile3": "The recipient sends the response file back.",
+  "@handshakeFile3": {
+    "description": "How it works, payment file, step 3."
+  },
+  "handshakeFile4": "Open the response file in this wallet.",
+  "@handshakeFile4": {
+    "description": "How it works, payment file, step 4: you open the reply file."
+  },
+  "handshakePrevious": "Previous step",
+  "@handshakePrevious": {
+    "description": "How it works sheet: tooltip of the button that shows the step before."
+  },
+  "handshakeLink1": "This wallet sends the payment straight to the recipient’s wallet, over the internet or Tor. The coins are locked.",
+  "@handshakeLink1": {
+    "description": "How it works sheet: caption of a step of the Link or Direct · QR Payment diagram (QR Payment: R is the receiver's side)."
+  },
+  "handshakeLink2": "The recipient’s wallet adds its part, signs and answers on the same connection.",
+  "@handshakeLink2": {
+    "description": "How it works sheet: caption of a step of the Link or Direct · QR Payment diagram (QR Payment: R is the receiver's side)."
+  },
+  "handshakeQr1": "This wallet shows a code.",
+  "@handshakeQr1": {
+    "description": "How it works sheet: caption of a step of the Link or Direct · QR Payment diagram (QR Payment: R is the receiver's side)."
+  },
+  "handshakeQr2": "The recipient’s wallet scans it.",
+  "@handshakeQr2": {
+    "description": "How it works sheet: caption of a step of the Link or Direct · QR Payment diagram (QR Payment: R is the receiver's side)."
+  },
+  "handshakeQr3": "The recipient’s wallet shows an answer code.",
+  "@handshakeQr3": {
+    "description": "How it works sheet: caption of a step of the Link or Direct · QR Payment diagram (QR Payment: R is the receiver's side)."
+  },
+  "handshakeQr4": "You scan it.",
+  "@handshakeQr4": {
+    "description": "How it works sheet: caption of a step of the Link or Direct · QR Payment diagram (QR Payment: R is the receiver's side)."
+  },
+  "handshakeQr5": "This wallet posts it to the network.",
+  "@handshakeQr5": {
+    "description": "How it works sheet: caption of a step of the Link or Direct · QR Payment diagram (QR Payment: R is the receiver's side)."
+  },
+  "handshakeQrR1": "The payer’s wallet shows a code.",
+  "@handshakeQrR1": {
+    "description": "How it works sheet: caption of a step of the Link or Direct · QR Payment diagram (QR Payment: R is the receiver's side)."
+  },
+  "handshakeQrR2": "This wallet scans it.",
+  "@handshakeQrR2": {
+    "description": "How it works sheet: caption of a step of the Link or Direct · QR Payment diagram (QR Payment: R is the receiver's side)."
+  },
+  "handshakeQrR3": "This wallet shows an answer code.",
+  "@handshakeQrR3": {
+    "description": "How it works sheet: caption of a step of the Link or Direct · QR Payment diagram (QR Payment: R is the receiver's side)."
+  },
+  "handshakeQrR4": "The payer scans it.",
+  "@handshakeQrR4": {
+    "description": "How it works sheet: caption of a step of the Link or Direct · QR Payment diagram (QR Payment: R is the receiver's side)."
+  },
+  "handshakeQrR5": "The payer’s wallet posts it to the network.",
+  "@handshakeQrR5": {
+    "description": "How it works sheet: caption of a step of the Link or Direct · QR Payment diagram (QR Payment: R is the receiver's side)."
+  },
+  "handshakeNext": "Next step",
+  "@handshakeNext": {
+    "description": "How it works sheet: tooltip of the button that shows the next step."
+  },
+  "sendRefusedWaitSeconds": "{count, plural, =1{The server asked to wait 1 second before the next try.} other{The server asked to wait {count} seconds before the next try.}}",
+  "@sendRefusedWaitSeconds": {
+    "description": "Send (phone and desktop), a second line under a refused send: the mailbox or Epicbox server that refused it named a wait before it takes the next post (a rate limit or a full mailbox). {count} is that wait in seconds, under two minutes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sendRefusedWaitMinutes": "{count, plural, =1{The server asked to wait 1 minute before the next try.} other{The server asked to wait {count} minutes before the next try.}}",
+  "@sendRefusedWaitMinutes": {
+    "description": "Send (phone and desktop), a second line under a refused send: the mailbox or Epicbox server that refused it named a wait before it takes the next post (a rate limit or a full mailbox). {count} is that wait in minutes, rounded up.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sendLeaveIt": "Leave it for now",
+  "@sendLeaveIt": {
+    "description": "Send, review after a failed send: leaves the payment on hold (it can be cancelled later from Wallet) and goes back to Wallet."
+  },
+  "sendOnionIncomplete": "This is not a complete Tor address. Copy it again from the recipient.",
+  "@sendOnionIncomplete": {
+    "description": "Send, step 1, and a contact's address: the text looks like a Tor (onion) address but its checksum fails: a typo or a cut."
+  },
+  "sendTorUnavailable": "This app cannot send over Tor, so a Tor address cannot be paid here.",
+  "@sendTorUnavailable": {
+    "description": "Send, step 1: the recipient is a Tor address but this build or platform has no Tor."
+  },
+  "sendOverTor": "Over Tor",
+  "@sendOverTor": {
+    "description": "Small label on the recipient card and the review when the payment goes over Tor (the address is an onion address)."
+  },
+  "methodEpicbox": "Epicbox",
+  "@methodEpicbox": {
+    "description": "Method name on Send and Receive segments."
+  },
+  "methodDirectHttp": "Link · HTTP",
+  "@methodDirectHttp": {
+    "description": "Method name: Link, with HTTP as its transport. The Link word, then a middle dot, then HTTP. Shown wherever a payment's method is named."
+  },
+  "methodDirectTor": "Link · Tor",
+  "@methodDirectTor": {
+    "description": "Method name: Link, with Tor as its transport. The Link word, then a middle dot, then Tor. Shown wherever a payment's method is named."
+  },
+  "methodFile": "File Transfer",
+  "@methodFile": {
+    "description": "Method name under a Direct header, and Receive's step names: a transaction file handed over by hand. The short form where space is short is methodShortFile."
+  },
+  "methodShortHttp": "Link · HTTP",
+  "@methodShortHttp": {
+    "description": "Method name in badges, tags, chips and segments: the family, a middle dot, HTTP. Never HTTP alone. Keep the Latin letters."
+  },
+  "methodShortTor": "Link · Tor",
+  "@methodShortTor": {
+    "description": "Method name in badges, tags, chips and segments: the family, a middle dot, Tor. Never Tor alone. Keep the Latin letters; Tor is a name."
+  },
+  "methodShortQr": "Direct · QR",
+  "@methodShortQr": {
+    "description": "Short method name where space is short (badges, tags, chips, segments): the Direct family, a middle dot, QR. The full name is methodDirectQr."
+  },
+  "methodShortFile": "Direct · File",
+  "@methodShortFile": {
+    "description": "Short method name where space is short (badges, tags, chips, segments, table cells): the Direct family, a middle dot, File. The full name is methodDirectFile."
+  },
+  "methodGroupHttp": "HTTP",
+  "@methodGroupHttp": {
+    "description": "Link · HTTP under a Link header (Settings › Transactions, grouped by family): the sub-option alone. Keep the Latin letters."
+  },
+  "methodGroupTor": "Tor",
+  "@methodGroupTor": {
+    "description": "Link · Tor under a Link header (Settings › Transactions, grouped by family): the sub-option alone. Keep the Latin letters; Tor is a name."
+  },
+  "methodDirectQr": "Direct · QR Payment",
+  "@methodDirectQr": {
+    "description": "Full method name: the Direct family, a middle dot, then QR Payment. Shown where no Direct header stands around it."
+  },
+  "methodDirectFile": "Direct · File Transfer",
+  "@methodDirectFile": {
+    "description": "Full method name: the Direct family, a middle dot, then File Transfer. Shown where no Direct header stands around it."
+  },
+  "methodDirectFamily": "Direct",
+  "@methodDirectFamily": {
+    "description": "Name of the Direct family of methods (QR Payment and File Transfer): hand to hand, no network between the two wallets. A header or a segment."
+  },
+  "methodArtCaptionEpicbox": "Epicbox server holds it",
+  "@methodArtCaptionEpicbox": {
+    "description": "Caption under the Epicbox picture, a few words, shown in capitals."
+  },
+  "methodArtCaptionHttp": "Straight to the recipient’s wallet",
+  "@methodArtCaptionHttp": {
+    "description": "Caption under the HTTP picture, a few words, shown in capitals."
+  },
+  "methodArtCaptionFile": "File out, response back",
+  "@methodArtCaptionFile": {
+    "description": "Caption under the File picture, a few words, shown in capitals."
+  },
+  "methodArtLabelEpicbox": "Epicbox: the payment goes to the Epicbox server, which holds it until the recipient’s wallet is back",
+  "@methodArtLabelEpicbox": {
+    "description": "Screen reader label of the Epicbox picture."
+  },
+  "methodSendEpicboxTitle": "The recipient can be offline.",
+  "@methodSendEpicboxTitle": {
+    "description": "Send strip title for Epicbox."
+  },
+  "methodSendEpicboxLine": "The Epicbox server holds the payment until the recipient’s wallet comes online.",
+  "@methodSendEpicboxLine": {
+    "description": "Send strip line for Epicbox."
+  },
+  "methodSendHttpTitle": "Straight to the recipient’s wallet.",
+  "@methodSendHttpTitle": {
+    "description": "Send strip title for HTTP."
+  },
+  "methodSendFileTitle": "No connection needed.",
+  "@methodSendFileTitle": {
+    "description": "Send strip title for File."
+  },
+  "methodSendFileLine": "Hand the file over, get the response file back, then open it here.",
+  "@methodSendFileLine": {
+    "description": "Send strip line for File."
+  },
+  "methodReceiveFileTitle": "Hand a file back and forth.",
+  "@methodReceiveFileTitle": {
+    "description": "Receive strip title for File."
+  },
+  "methodReceiveFileLine": "Works with no connection between the wallets.",
+  "@methodReceiveFileLine": {
+    "description": "Receive strip line for File."
+  },
+  "sendMethodLabel": "Method",
+  "@sendMethodLabel": {
+    "description": "Screen reader name of Send's method selector, and the review row naming the method."
+  },
+  "sendToLabel": "To",
+  "@sendToLabel": {
+    "description": "Label of Send's recipient field."
+  },
+  "sendPlainHttpOffWithTor": "Plain http:// does not work with Tor on.",
+  "@sendPlainHttpOffWithTor": {
+    "description": "Send: under To, a plain http:// address to another device while the Tor switch is on. Plain http through a Tor exit is not sent."
+  },
+  "methodDirect": "Link",
+  "@methodDirect": {
+    "description": "Name of the Link family of methods (Link · HTTP and Link · Tor): straight to the other wallet, at an http(s) or onion address. A header, a segment or a tab."
+  },
+  "methodSendDirectLine": "The recipient’s wallet must be open. An onion address goes over Tor.",
+  "@methodSendDirectLine": {
+    "description": "Send's strip line for Link."
+  },
+  "methodArtSpokenLink": "{method}: the payment goes straight to the recipient’s wallet, which must be open",
+  "@methodArtSpokenLink": {
+    "description": "Screen reader label of the Link family's picture on Send and Receive. {method} is the family's name (\"Link\").",
+    "placeholders": {
+      "method": {
+        "type": "String",
+        "example": "Link"
+      }
+    }
+  },
+  "methodArtSpokenQr": "{method}: a code passes from one device to the device next to it",
+  "@methodArtSpokenQr": {
+    "description": "Screen reader label of the QR Payment picture on Send and Receive. {method} is the method's full name (\"Direct · QR Payment\").",
+    "placeholders": {
+      "method": {
+        "type": "String",
+        "example": "Direct · QR Payment"
+      }
+    }
+  },
+  "methodArtSpokenFile": "{method}: a payment file is handed over, a response file comes back, then the sender finalizes",
+  "@methodArtSpokenFile": {
+    "description": "Screen reader label of the File Transfer picture on Send and Receive. {method} is the method's full name (\"Direct · File Transfer\").",
+    "placeholders": {
+      "method": {
+        "type": "String",
+        "example": "Direct · File Transfer"
+      }
+    }
+  },
+  "methodReceiveEpicboxShort": "Share the address to get paid.",
+  "@methodReceiveEpicboxShort": {
+    "description": "Receive's Epicbox strip line: share the address to get paid. No \"app\": the web preview shows it too."
+  },
+  "methodReceiveEpicboxMore": "The Epicbox server holds a payment until this wallet opens.",
+  "@methodReceiveEpicboxMore": {
+    "description": "Behind the info icon of Receive's Epicbox strip: what Epicbox does for the receiver."
+  },
+  "methodReceiveDirectTitle": "Straight to this wallet.",
+  "@methodReceiveDirectTitle": {
+    "description": "Receive's Link strip title."
+  },
+  "methodReceiveDirectLine": "Works while the app is open.",
+  "@methodReceiveDirectLine": {
+    "description": "Receive's Link strip line: the onion address answers only while the app runs."
+  },
+  "methodLineOverTor": "{line} Over Tor.",
+  "@methodLineOverTor": {
+    "description": "A strip line followed by 'Over Tor.' when its connection goes through Tor.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "slNodeField": "Node address",
+  "@slNodeField": {
+    "description": "Label of the one field at the top of the Node sheet: it starts empty, filters the list while typed in, and adds an address that is not listed."
+  },
+  "slRelayField": "Legacy Epicbox server",
+  "@slRelayField": {
+    "description": "Label of the one field at the top of the Epicbox sheet."
+  },
+  "slRestoreHint": "Pick the server your old address ends with to keep that address.",
+  "@slRestoreHint": {
+    "description": "Under the Legacy Epicbox server choice when a wallet is restored from its phrase, and over its list. An address is <key>@<server>."
+  },
+  "slFieldHint": "Paste or type to filter or add",
+  "@slFieldHint": {
+    "description": "Placeholder of the Node and Epicbox list field while it is empty: the field filters the list and adds an address that is not listed. The server in use is never shown in it."
+  },
+  "slSwitchTitle": "Switch to {host}?",
+  "@slSwitchTitle": {
+    "description": "Title of the Epicbox confirm that opens when a server in the list is tapped. {host} is the server.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "slSwitchBody": "Switching changes the Legacy Epicbox address.",
+  "@slSwitchBody": {
+    "description": "Neutral line shown where the user chooses another Epicbox server, and in the confirm before a switch: switching gives a new address. Conditional, not a warning; nothing has changed yet."
+  },
+  "slSwitch": "Switch",
+  "@slSwitch": {
+    "description": "Button that confirms the Epicbox switch, and the action beside the Added foot line of the Node and Epicbox lists. Short."
+  },
+  "slHelpAddable": "Not in the list.",
+  "@slHelpAddable": {
+    "description": "Under the field while it holds an address no row has: the Add row is offered above the list."
+  },
+  "slHelpMatches": "{count, plural, =0{No match.} one{{count} match.} other{{count} matches.}}",
+  "@slHelpMatches": {
+    "description": "Under the field while it filters the list.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "slClear": "Clear",
+  "@slClear": {
+    "description": "Tooltip of the field's clear button."
+  },
+  "slAddRow": "Add {host}",
+  "@slAddRow": {
+    "description": "Screen-reader label of the inline Add row. {host} is the typed server.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "slAddTestsNode": "Tests the node first, then offers the switch.",
+  "@slAddTestsNode": {
+    "description": "Second line of the inline Add row in the Node sheet."
+  },
+  "slAddTestsRelay": "Tests the server first, then offers the switch.",
+  "@slAddTestsRelay": {
+    "description": "Second line of the inline Add row in the Epicbox sheet."
+  },
+  "slAdded": "Added {host}.",
+  "@slAdded": {
+    "description": "Foot line after a server joined the list. {host} is its host.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "slRemove": "Remove",
+  "@slRemove": {
+    "description": "Tooltip of the remove button on every row."
+  },
+  "slRemoved": "Removed {host}.",
+  "@slRemoved": {
+    "description": "Foot line after a row left the list, with Undo beside it. {host} is its host.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "slUndo": "Undo",
+  "@slUndo": {
+    "description": "Button beside the Removed foot line: puts the server back."
+  },
+  "slInUseSwitchFirst": "In use. Switch first.",
+  "@slInUseSwitchFirst": {
+    "description": "Foot line when the remove button of the server in use is tapped."
+  },
+  "slRelayWarning": "Switching changes the Legacy Epicbox address.",
+  "@slRelayWarning": {
+    "description": "Neutral secondary-text line under the Epicbox list/field, where the user chooses another server: switching gives a new address. Never a warning; the after-switch notices say Share the new one."
+  },
+  "slNotAnAddress": "Not a server address. Use host or host:port.",
+  "@slNotAnAddress": {
+    "description": "Under the field when Add is tapped on text that is no server address. \"host\" and \"host:port\" are literal forms; keep them as they are."
+  },
+  "slRelayNoAnswer": "No answer from this server. Nothing added.",
+  "@slRelayNoAnswer": {
+    "description": "Under the field when the Epicbox server being added did not answer the test; it was not added."
+  },
+  "sendContactOnlyEpicbox": "{name} has only an Epicbox address.",
+  "@sendContactOnlyEpicbox": {
+    "description": "Send, under the Epicbox-off reason, when the recipient is a saved contact: the contact can be paid only over Epicbox. {name} is the contact's name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sendContactOnlyMethod": "{name} has only a {method} address.",
+  "@sendContactOnlyMethod": {
+    "description": "Send, under the method-off reason, when the recipient is a saved contact whose only address is of that kind. {name} is the contact's name, {method} the method's full name (Link · HTTP or Link · Tor).",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "sendRequestDismiss": "Dismiss",
+  "@sendRequestDismiss": {
+    "description": "Tooltip and screen-reader label of the × that hides the payment-request banner."
+  },
+  "sendAmountFromCode": "Requested by the code",
+  "@sendAmountFromCode": {
+    "description": "Helper under the amount field while it still holds the amount a payment code asked for."
+  },
+  "sendCodeNoteUnreadable": "This code’s message cannot be read.",
+  "@sendCodeNoteUnreadable": {
+    "description": "Payment-request banner line: the message for the recipient in the code was not readable text and was dropped."
+  },
+  "sendCodeTooLong": "Part of this code was too long and was ignored.",
+  "@sendCodeTooLong": {
+    "description": "Payment-request banner line: a part of the code (note, name, amount) was over its length limit and was dropped."
+  },
+  "sendOriginQr": "From a QR code",
+  "@sendOriginQr": {
+    "description": "Send review: small pill saying the payment details came from a scanned QR code."
+  },
+  "sendOriginLink": "From a link",
+  "@sendOriginLink": {
+    "description": "Send review: small pill saying the payment details came from a link opened in another app."
+  },
+  "sendOriginPasted": "Pasted",
+  "@sendOriginPasted": {
+    "description": "Send review: small pill saying the payment details were pasted."
+  },
+  "sendDirectHost": "Host",
+  "@sendDirectHost": {
+    "description": "Send review: caption over the host of a Link address that came from a code."
+  },
+  "reqTitle": "Review invoice",
+  "@reqTitle": {
+    "description": "Screen title (replaces Review invoice for requests from paired contacts)."
+  },
+  "reqReference": "Reference",
+  "@reqReference": {
+    "description": "Row label."
+  },
+  "reqSendAgain": "Send again",
+  "@reqSendAgain": {
+    "description": "Button."
+  },
+  "reqNewTitle": "New invoice",
+  "@reqNewTitle": {
+    "description": "Request form title."
+  },
+  "reqNewLead": "Ask a paired contact to pay you, or create an invoice for anyone.",
+  "@reqNewLead": {
+    "description": "Request form lead (also the Receive hint)."
+  },
+  "reqNewLeadContacts": "Ask a paired contact to pay you.",
+  "@reqNewLeadContacts": {
+    "description": "Request form lead when this wallet cannot save a request as a file (LEPIC asks paired contacts only)."
+  },
+  "reqNewTo": "To",
+  "@reqNewTo": {
+    "description": "Field label: the paired contact."
+  },
+  "reqNewToHintContacts": "Paired contacts whose wallet pays invoices.",
+  "@reqNewToHintContacts": {
+    "description": "Under To on New request when the wallet cannot save a request as a file: the reqNewToHint without the file part."
+  },
+  "reqNoPayersContacts": "No paired contact pays invoices yet. Pair with a contact and verify first.",
+  "@reqNoPayersContacts": {
+    "description": "No payer yet on New request when the wallet cannot save a request as a file: the reqNoPayers without the file part."
+  },
+  "reqNewToHint": "Paired contacts whose wallet pays invoices. Anyone else: a file or a QR code.",
+  "@reqNewToHint": {
+    "description": "Under the To field."
+  },
+  "reqNewSend": "Send invoice",
+  "@reqNewSend": {
+    "description": "Primary button."
+  },
+  "sendRoutePairedInline": "paired address",
+  "@sendRoutePairedInline": {
+    "description": "The name of the first option mid-sentence (lowercase where the language has case); filled into the {route} placeholders."
+  },
+  "sendRouteReasonNotHeard": "Picked because {name}’s wallet has not been heard from since {date}.",
+  "@sendRouteReasonNotHeard": {
+    "description": "Same: nothing heard from the contact’s wallet since a date.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      },
+      "date": {
+        "type": "String",
+        "example": "3 Oct"
+      }
+    }
+  },
+  "sendRouteReasonUnanswered": "Picked because {name}’s wallet has not answered through the {route} since {date}.",
+  "@sendRouteReasonUnanswered": {
+    "description": "Same: a payment through the paired address has waited for an answer since a date. {route} is sendRoutePairedInline.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      },
+      "route": {
+        "type": "String",
+        "example": "paired address"
+      },
+      "date": {
+        "type": "String",
+        "example": "3 Oct"
+      }
+    }
+  },
+  "sendRouteReasonNotAnswering": "Picked because {name}’s wallet is not answering through the {route}.",
+  "@sendRouteReasonNotAnswering": {
+    "description": "Same: the contact’s wallet is not answering through the paired address. {route} is sendRoutePairedInline.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      },
+      "route": {
+        "type": "String",
+        "example": "paired address"
+      }
+    }
+  },
+  "sendRouteReasonRelayDown": "Picked because {relay}, the Epicbox server of the {route}, is not answering.",
+  "@sendRouteReasonRelayDown": {
+    "description": "Same: the Epicbox server of the paired address is not answering and the public address uses another one. {route} is sendRoutePairedInline.",
+    "placeholders": {
+      "relay": {
+        "type": "String",
+        "example": "epicbox.example.org"
+      },
+      "route": {
+        "type": "String",
+        "example": "paired address"
+      }
+    }
+  },
+  "sendRouteServerDown": "{relay} is not answering. Both addresses use this Epicbox server.",
+  "@sendRouteServerDown": {
+    "description": "Amber line under the selector on either option: the Epicbox server is not answering and both addresses use it, so the selector stays on the paired address.",
+    "placeholders": {
+      "relay": {
+        "type": "String",
+        "example": "epicbox.example.org"
+      }
+    }
+  },
+  "sendSealedTitle": "Sealed for {name}",
+  "@sendSealedTitle": {
+    "description": "Payment file screen title.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "sendSealedBody": "Only {name}’s wallet can open this file. Send it any way, then open the response file that comes back.",
+  "@sendSealedBody": {
+    "description": "Payment file screen body.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "sendSealOrPlainTitle": "Seal this file?",
+  "@sendSealOrPlainTitle": {
+    "description": "Chooser after a plain fallback (seal degraded)."
+  },
+  "sendSealOrPlainBody": "The last file to {name} went plain. Sealed is the default again.",
+  "@sendSealOrPlainBody": {
+    "description": "Chooser body.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "sendSealedOption": "Sealed",
+  "@sendSealedOption": {
+    "description": "Chooser option."
+  },
+  "sendSealedOptionHint": "Only {name}’s wallet can read it",
+  "@sendSealedOptionHint": {
+    "description": "Chooser option hint.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "sendPlainOption": "Plain",
+  "@sendPlainOption": {
+    "description": "Chooser option."
+  },
+  "sendPlainOptionHint": "Anyone with the file can read it",
+  "@sendPlainOptionHint": {
+    "description": "Chooser option hint."
+  },
+  "sendNotHeardTitle": "Not heard from {name}’s wallet in 90 days",
+  "@sendNotHeardTitle": {
+    "description": "Edge card on Send (RFC 9.4).",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "sendNotHeardBody": "{name} will need BT Wallet to open this file.",
+  "@sendNotHeardBody": {
+    "description": "Body.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Anna"
+      }
+    }
+  },
+  "sendPlainShort": "Send plain",
+  "@sendPlainShort": {
+    "description": "Button on that card."
+  },
+  "sendVia": "Send via",
+  "@sendVia": {
+    "description": "Label of the method segments on Send for a contact with several addresses."
+  },
+  "reqNoPayers": "No paired contact pays invoices yet. Pair and verify a contact, or create an invoice for anyone.",
+  "@reqNoPayers": {
+    "description": "Request form when no verified contact can pay requests."
+  },
+  "reqPickContact": "Choose a contact",
+  "@reqPickContact": {
+    "description": "Placeholder of the To field."
+  },
+  "reqFileTitle": "Invoice",
+  "@reqFileTitle": {
+    "description": "Title of the request file screen."
+  },
+  "sendClearRecipient": "Clear recipient",
+  "@sendClearRecipient": {
+    "description": "Tooltip of the × on Send's recipient card: back to the empty To field."
+  },
+  "reqToFile": "Anyone, with a file or a QR code",
+  "@reqToFile": {
+    "description": "Request form (desktop): the last item of the To select, an invoice for anyone, handed over as a file or a QR code on the next view."
+  },
+  "reqSaveFile": "Save as file",
+  "@reqSaveFile": {
+    "description": "Desktop, Invoice created: the button of the File row. It opens the system save dialog."
+  },
+  "reqCreate": "Create invoice",
+  "@reqCreate": {
+    "description": "Request form (desktop): the main button when the invoice is for anyone. It makes the invoice; the next view hands it over as a file or a QR code."
+  },
+  "reqHandFile": "File",
+  "@reqHandFile": {
+    "description": "Desktop, Invoice created: title of the row that saves the invoice as a file."
+  },
+  "reqHandQr": "QR code",
+  "@reqHandQr": {
+    "description": "Desktop, Invoice created: title of the row that shows the invoice as a QR code."
+  },
+  "reqByFile": "By file",
+  "@reqByFile": {
+    "description": "Requests sent: the row's subtitle in place of a contact name, for a request saved as a file."
+  },
+  "reqToAnyone": "Anyone with the file",
+  "@reqToAnyone": {
+    "description": "Request details: who was asked, for a request saved as a file."
+  },
+  "reqToAnyoneQr": "Anyone with the code or the file",
+  "@reqToAnyoneQr": {
+    "description": "Request details: who was asked, for a request for anyone on a phone that scans answer codes (shown as a QR code or saved as a file; the app does not record which)."
+  },
+  "reqToAnyoneCode": "Anyone with the code",
+  "@reqToAnyoneCode": {
+    "description": "Request details: who was asked, for a request for anyone shown as an In Person QR code."
+  },
+  "reqFromFileTitle": "Invoice from a file",
+  "@reqFromFileTitle": {
+    "description": "Review of a payment request opened from a file: the title beside the file tile."
+  },
+  "reqNotNow": "Not now",
+  "@reqNotNow": {
+    "description": "Review of a payment request opened from a file: closes it; nothing is paid, sent or stored."
+  },
+  "reqAnswerTitle": "Response saved",
+  "@reqAnswerTitle": {
+    "description": "After paying a payment request from a file: the title of the answer file screen."
+  },
+  "reqFromQrTitle": "Invoice from a QR code",
+  "@reqFromQrTitle": {
+    "description": "Customer review title for a scanned request."
+  },
+  "sendTurnOnMethod": "Turn on {method}",
+  "@sendTurnOnMethod": {
+    "description": "Phone Send: button under the note that a Link method is off; turns its switch on. {method} is the method's full name, e.g. Link · HTTP.",
+    "placeholders": {
+      "method": {
+        "type": "String"
+      }
+    }
+  },
+  "reqPickContactOrMethod": "Choose a contact or method",
+  "@reqPickContactOrMethod": {
+    "description": "Phone Request screen: placeholder and error of the To field, where a contact, a QR code or a file is chosen."
+  },
+  "sendTorNotInVersion": "This version cannot send to Tor addresses.",
+  "@sendTorNotInVersion": {
+    "description": "Short error under an address (Send's To field, a contact's address) that is a Tor (.onion) address, in the build without Tor."
+  },
+  "methodSendDirectLineNoTor": "The recipient’s wallet must be open.",
+  "@methodSendDirectLineNoTor": {
+    "description": "Send's strip line for Link, in the build without Tor (methodSendDirectLine without its Tor sentence)."
+  },
+  "handshakeLink1NoTor": "This wallet sends the payment straight to the recipient’s wallet, over the internet. The coins are locked.",
+  "@handshakeLink1NoTor": {
+    "description": "handshakeLink1 in the build without Tor: the same caption without Tor."
+  },
+  "slAddedByYou": "Added by you",
+  "@slAddedByYou": {
+    "description": "Badge on a server row the user typed in, beside Default; also on the Epicbox servers page."
+  },
+  "slKeepOne": "Keep at least one.",
+  "@slKeepOne": {
+    "description": "Foot line when the last chosen server is unticked."
+  },
+  "slResetDefaults": "Reset to defaults",
+  "@slResetDefaults": {
+    "description": "Row at the foot of the selection list while the chosen set differs from the defaults."
+  },
+  "slReset": "Reset to defaults.",
+  "@slReset": {
+    "description": "Foot line after the chosen set was reset to the defaults."
+  },
+  "offerLinkRestore": "Using this wallet on another device too? Link the two so both show every payment.",
+  "@offerLinkRestore": {
+    "description": "Quiet offer at the end of a restore."
+  },
+  "offerLinkOtherWallet": "Made on your other device? Link the two so both show every payment, with its details.",
+  "@offerLinkOtherWallet": {
+    "description": "Quiet offer at the end of the details of a payment another wallet on the same phrase made."
+  },
+  "slPlainHttpTitle": "Use this node without encryption?",
+  "@slPlainHttpTitle": {
+    "description": "Title of the dialog shown when the user adds a plain-http node at a 100.64.0.0/10 address (a Tailscale tailnet or a provider's carrier-grade NAT), before the node is tested."
+  },
+  "slPlainHttpBody": "{host} is on a shared network, and plain http is not encrypted. Add it only if the address is on a tailnet you control.",
+  "@slPlainHttpBody": {
+    "description": "Body of that dialog. {host} is the node's address. Plain http and Tailscale stay as they are.",
+    "placeholders": {
+      "host": {
+        "type": "String",
+        "example": "100.64.21.31:<port>"
+      }
+    }
+  },
+  "slPlainHttpUse": "Use this node",
+  "@slPlainHttpUse": {
+    "description": "Button of that dialog that adds the node anyway; Cancel adds nothing."
+  },
+  "slSwitchFirst": "Switch first",
+  "@slSwitchFirst": {
+    "description": "Server list: tooltip of the disabled Remove on the server in use."
+  },
+  "postFinishedOffKill": "Off in Kill switch: nothing connects here.",
+  "@postFinishedOffKill": {
+    "description": "Post a finished payment while Kill switch is chosen."
+  },
+  "finishedSaveFile": "Save file",
+  "@finishedSaveFile": {
+    "description": "Button: save the finished payment as a file."
+  },
+  "finishedShowQr": "Show QR code",
+  "@finishedShowQr": {
+    "description": "Button: show the finished payment as an animated QR code."
+  },
+  "finishedSaved": "Saved {name}",
+  "@finishedSaved": {
+    "description": "Confirmation after saving the finished payment file.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "26-11-30-a1f9e8d7-finished.tx"
+      }
+    }
+  },
+  "finishedUnavailable": "This version cannot save a finished payment yet.",
+  "@finishedUnavailable": {
+    "description": "Shown when the wallet core can’t produce the finished payment text yet."
+  },
+  "postFinishedTitle": "Post a finished payment",
+  "@postFinishedTitle": {
+    "description": "Title of the screen and menu entry that posts a payment another device finished under Kill switch."
+  },
+  "postFinishedIntroOffline": "Post a payment another device finished with no connection.",
+  "@postFinishedIntroOffline": {
+    "description": "Lead of Post a finished payment (phone screen, desktop dialog and the desktop Receive row): put on the chain a payment another device finished without a connection. Plain words."
+  },
+  "postFinishedOpenFile": "Open file",
+  "@postFinishedOpenFile": {
+    "description": "Button: choose the finished payment file."
+  },
+  "postFinishedScanQr": "Scan a code",
+  "@postFinishedScanQr": {
+    "description": "Button: scan the animated QR code of a finished payment."
+  },
+  "postFinishedPaste": "Paste",
+  "@postFinishedPaste": {
+    "description": "Button: paste the finished payment text."
+  },
+  "postFinishedChooseFile": "Choose file",
+  "@postFinishedChooseFile": {
+    "description": "Desktop button: choose the finished payment file."
+  },
+  "postFinishedKernel": "Kernel",
+  "@postFinishedKernel": {
+    "description": "Summary row."
+  },
+  "payOpen": "Open",
+  "@payOpen": {
+    "description": "Level 1 Receive: opens the arriving payment's details."
+  },
+  "payStarted": "Started",
+  "@payStarted": {
+    "description": "Level 1 payment details: when the payment started."
+  },
+  "payCopyDetails": "Copy details",
+  "@payCopyDetails": {
+    "description": "Details sheet button."
+  },
+  "sendRouteLinkHttps": "Link · HTTPS",
+  "@sendRouteLinkHttps": {
+    "description": "Send: the method line under the To field for an https:// address."
+  },
+  "sendRouteThisPhone": "This device",
+  "@sendRouteThisPhone": {
+    "description": "Send: tag on the method line, the address is on this phone (localhost)."
+  },
+  "sendRouteThisComputer": "This computer",
+  "@sendRouteThisComputer": {
+    "description": "Send (desktop): tag on the method line, the address is on this computer (localhost)."
+  },
+  "sendRouteYourNetwork": "Local network",
+  "@sendRouteYourNetwork": {
+    "description": "Send: tag on the method line, the address is on the local network (LAN)."
+  },
+  "sendRouteOverTor": "Over Tor",
+  "@sendRouteOverTor": {
+    "description": "Send: tag on the method line, the payment goes through Tor."
+  },
+  "sendRouteTorStarts": "Tor starts when you send.",
+  "@sendRouteTorStarts": {
+    "description": "Send: under the method line for an onion address while Tor is off."
+  },
+  "sendRouteChange": "Change",
+  "@sendRouteChange": {
+    "description": "Send: button on the method line that opens a contact's other addresses."
+  },
+  "sendRouteAddressesOf": "{name}’s addresses",
+  "@sendRouteAddressesOf": {
+    "description": "Send: heading of the menu of a contact's addresses.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sendHeldKillSwitch": "Kill switch is on. Nothing connects.",
+  "@sendHeldKillSwitch": {
+    "description": "Send: notice under the To field in Kill switch mode."
+  },
+  "sendHeldNodeOnly": "Node only is on. Only the node connects.",
+  "@sendHeldNodeOnly": {
+    "description": "Send: notice under the To field in Node only mode."
+  },
+  "sendHeldTorOnly": "Tor only is on. Plain http:// cannot go over Tor.",
+  "@sendHeldTorOnly": {
+    "description": "Send: notice for a plain http address in Tor only mode."
+  },
+  "sendHeldTorOn": "Tor is on. Plain http:// cannot go over Tor.",
+  "@sendHeldTorOn": {
+    "description": "Send: notice for a plain http internet address while the Tor switch is on."
+  },
+  "sendHeldFixKillSwitch": "Turn off Kill switch",
+  "@sendHeldFixKillSwitch": {
+    "description": "Send: the one action in the Kill switch notice: network mode back to Normal."
+  },
+  "sendHeldFixNodeOnly": "Turn off Node only",
+  "@sendHeldFixNodeOnly": {
+    "description": "Send: the one action in the Node only notice: network mode back to Normal."
+  },
+  "sendHeldFixTorOnly": "Turn off Tor only",
+  "@sendHeldFixTorOnly": {
+    "description": "Send: the one action in the Tor only notice: network mode back to Normal."
+  },
+  "sendHeldByKillSwitch": "Off while Kill switch is on",
+  "@sendHeldByKillSwitch": {
+    "description": "Send: why an address in a contact's address menu cannot be used now."
+  },
+  "sendHeldByNodeOnly": "Off while Node only is on",
+  "@sendHeldByNodeOnly": {
+    "description": "Send: why an address in a contact's address menu cannot be used now."
+  },
+  "sendHeldByTorOnly": "Off while Tor only is on",
+  "@sendHeldByTorOnly": {
+    "description": "Send: why an address in a contact's address menu cannot be used now."
+  },
+  "sendHeldWhileTorOn": "Off while Tor is on",
+  "@sendHeldWhileTorOn": {
+    "description": "Send: why an address in a contact's address menu cannot be used now."
+  },
+  "sendHeldModeNormal": "Connection mode: All connections.",
+  "@sendHeldModeNormal": {
+    "description": "Send: toast after a notice's action set the network mode back to Normal."
+  },
+  "sendHeldTorIsOff": "Tor is off.",
+  "@sendHeldTorIsOff": {
+    "description": "Send: toast after Turn Tor off in a notice."
+  },
+  "sendNoAddress": "No address?",
+  "@sendNoAddress": {
+    "description": "Send (phone): lead-in above Pay in person and Pay with a file under the empty To field."
+  },
+  "sendWithoutConnection": "Without a connection:",
+  "@sendWithoutConnection": {
+    "description": "Send: lead-in above Pay in person and Pay with a file under a connection notice."
+  },
+  "sendPayInPerson": "Pay in person",
+  "@sendPayInPerson": {
+    "description": "Send (phone): text button that starts Direct · QR Payment."
+  },
+  "sendPayByFile": "Pay with a file",
+  "@sendPayByFile": {
+    "description": "Send: text button that starts Direct · File Transfer."
+  },
+  "sendIsSlateText": "This is a payment text, not an address.",
+  "@sendIsSlateText": {
+    "description": "Send: a slatepack or transaction text was pasted into the To field."
+  },
+  "sendOpenSlateText": "Open it",
+  "@sendOpenSlateText": {
+    "description": "Send: button that opens a pasted transaction text."
+  },
+  "sendProblemNotAddress": "Not an address, and no contact has this name.",
+  "@sendProblemNotAddress": {
+    "description": "Send: To field error, shown once the field loses focus."
+  },
+  "sendProblemOtherScheme": "Not an address this wallet can pay.",
+  "@sendProblemOtherScheme": {
+    "description": "Send: To field error."
+  },
+  "sendProblemIncomplete": "This address looks incomplete.",
+  "@sendProblemIncomplete": {
+    "description": "Send: To field error."
+  },
+  "sendProblemOnion": "This is not a complete Tor address. Copy it again from the recipient.",
+  "@sendProblemOnion": {
+    "description": "Send: To field error."
+  },
+  "sendProblemPort": "The port must be 1 to 65535.",
+  "@sendProblemPort": {
+    "description": "Send: To field error."
+  },
+  "sendProblemCredentials": "An address with a user name in it cannot be paid.",
+  "@sendProblemCredentials": {
+    "description": "Send: To field error."
+  },
+  "sendProblemCharacters": "This address has characters an address cannot have.",
+  "@sendProblemCharacters": {
+    "description": "Send: To field error."
+  },
+  "sendProblemTooLong": "This address is too long.",
+  "@sendProblemTooLong": {
+    "description": "Send: To field error."
+  },
+  "sendProblemOwn": "This is this wallet’s own address.",
+  "@sendProblemOwn": {
+    "description": "Send: To field error."
+  },
+  "sendReachChecking": "Checking…",
+  "@sendReachChecking": {
+    "description": "Send: faint line while the recipient's wallet is asked, shown only for a slow answer."
+  },
+  "sendReachNone": "No wallet answers at {host}.",
+  "@sendReachNone": {
+    "description": "Send: the recipient's wallet did not answer the quiet check.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "sendReachNotWallet": "{host} answers, but not as an Epic wallet.",
+  "@sendReachNotWallet": {
+    "description": "Send: something answered the quiet check, but not a wallet.",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "sendReachTheirOnion": "the recipient’s Tor address",
+  "@sendReachTheirOnion": {
+    "description": "Send: {host} of sendReachNone/sendReachNotWallet for an onion."
+  },
+  "sendReachTryAgain": "Try again",
+  "@sendReachTryAgain": {
+    "description": "Send: asks the recipient's wallet again."
+  },
+  "sendFactVia": "Via",
+  "@sendFactVia": {
+    "description": "Send review: row label, the method."
+  },
+  "sendFactHost": "Host",
+  "@sendFactHost": {
+    "description": "Send review: row label, the host and port contacted."
+  },
+  "sendFactConnection": "Connection",
+  "@sendFactConnection": {
+    "description": "Send review: row label."
+  },
+  "sendFactNotEncrypted": "Not encrypted · http://",
+  "@sendFactNotEncrypted": {
+    "description": "Send review: plain http to another device, a neutral fact."
+  },
+  "sendFactTor": "Tor",
+  "@sendFactTor": {
+    "description": "Send review: row label."
+  },
+  "sendFactTorStarts": "Starts when you send",
+  "@sendFactTorStarts": {
+    "description": "Send review: Tor row for an onion while Tor is off."
+  },
+  "sendFactOffline": "The recipient’s wallet can be offline.",
+  "@sendFactOffline": {
+    "description": "Send review: under Via, Epicbox."
+  },
+  "sendFactOnline": "The recipient’s wallet has to be open.",
+  "@sendFactOnline": {
+    "description": "Send review: under Via, a Link method."
+  }
+}

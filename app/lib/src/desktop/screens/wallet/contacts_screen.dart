@@ -28,6 +28,7 @@ import '../../../models.dart' show KeysChoice, PairingEndReason, PairingRecord, 
 import '../../../relay_moves.dart' show relayLabelOf;
 import '../../../pairing_text.dart' show pairingEndedRowText, pairingEndedText, peerLabel;
 import '../../../ui/method_names.dart' show contactAddressLabel, recipientMethodWord;
+import '../../data/open_payments_desk.dart';
 import '../../../ui/pairing/pairing_parts.dart' show NoPaymentsBadge, NoPaymentsMark, PairPendingBadge, TrustBadge;
 import '../../data/pairing_state.dart';
 import '../pairing/add_to_contacts_button.dart' show DeskAddToContactsButton;
@@ -586,7 +587,7 @@ class _OrphanRowState extends ConsumerState<_OrphanRow> with _BusyRun<_OrphanRow
             buttonKey: deskPairingMoreKey(r.id),
             items: [
               (deskPairingRemoveKey, EIcons.trash, l.contactRemovePairing, true, () async {
-                if (r.ended || await deskConfirmRemovePairing(context, peerLabel(l, r))) await _run(() => deskPairingCall(ref, (api) => api.removePairing(r.id)));
+                if (r.ended || await deskConfirmRemovePairing(context, peerLabel(l, r), pairing: r.id)) await _run(() => deskPairingCall(ref, (api) => api.removePairing(r.id)));
               }),
             ],
           ),
@@ -867,7 +868,11 @@ class _ContactDetail extends ConsumerWidget {
                 }),
           );
           Future<void> delete() async {
-            final ok = await showDeleteContactDialog(context, x, paired: pairing != null);
+            final ok = await showDeleteContactDialog(
+              context,
+              x,
+              pairings: pairing == null ? null : contactPairingIds(ref.read(deskPairingsProvider).value ?? const [], x.id, pairing: pairing.id),
+            );
             if (ok != true || !context.mounted) return;
             try {
               // Deleting a paired contact removes this wallet's pairing with it (C-19).
@@ -1381,22 +1386,28 @@ class _ContactFormState extends ConsumerState<_ContactForm> {
   }
 }
 
-/// Asks before deleting a contact; a [paired] one says its pairing goes too.
-Future<bool?> showDeleteContactDialog(BuildContext context, Contact x, {bool paired = false}) => showEDialog<bool>(
+/// Asks before deleting a contact; one with [pairings] says the pairing goes too, and the open payments through them.
+Future<bool?> showDeleteContactDialog(BuildContext context, Contact x, {Set<String>? pairings}) => askWithCount(
   context,
-  builder: (context) {
-    final l = context.l10n;
-    return EDialog(
-      title: l.deskConDeleteTitle(x.name),
-      icon: EIcons.trash,
-      tone: ETone.risk,
-      description: paired ? '${l.deskConDeleteBody}\n\n${l.contactDeletePaired(x.name)}' : l.deskConDeleteBody,
-      actions: [
-        EButton(label: l.deskConKeep, onPressed: () => Navigator.pop(context, false)),
-        EButton(label: l.deskConDeleteAction, icon: EIcons.trash, kind: EBtnKind.danger, onPressed: () => Navigator.pop(context, true)),
-      ],
-    );
-  },
+  () async => pairings == null ? null : await readDeskOpenPayments(context, pairings: pairings),
+  (open) => showEDialog<bool>(
+    context,
+    builder: (context) {
+      final l = context.l10n;
+      return EDialog(
+        title: l.deskConDeleteTitle(x.name),
+        icon: EIcons.trash,
+        tone: ETone.risk,
+        description: pairings == null
+            ? l.deskConDeleteBody
+            : withOpenPayments('${l.deskConDeleteBody}\n\n${l.contactDeletePaired(x.name)}', open, (n) => l.openPaymentsWith(x.name, n)),
+        actions: [
+          EButton(label: l.deskConKeep, onPressed: () => Navigator.pop(context, false)),
+          EButton(label: l.deskConDeleteAction, icon: EIcons.trash, kind: EBtnKind.danger, onPressed: () => Navigator.pop(context, true)),
+        ],
+      );
+    },
+  ),
 );
 
 /// A contact's Pairing block, per state: Not paired with Pair; a request sent (the date,
@@ -1437,7 +1448,7 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> with _BusyR
     onPressed: _busy
         ? null
         : () async {
-            if (await deskConfirmRemovePairing(context, name)) await _run(() => deskPairingCall(ref, (api) => api.removePairing(p.id)));
+            if (await deskConfirmRemovePairing(context, name, pairing: p.id)) await _run(() => deskPairingCall(ref, (api) => api.removePairing(p.id)));
           },
   );
 
@@ -1539,7 +1550,12 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> with _BusyR
     final noPayments = ref.watch(paymentRefusalsProvider).refusesPayments(pairingId: p.id);
     final waiting = p.state == PairingState.waiting;
     final locked = _busy || changed || waiting;
-    final keyCheckOpen = keyCheckOpenFor(ref.watch(deskPairingsProvider).value ?? const <PairingRecord>[], p);
+    final pairings = ref.watch(deskPairingsProvider).value ?? const <PairingRecord>[];
+    final keyCheckOpen = keyCheckOpenFor(pairings, p);
+    // The payments run through the contact's earlier pairing too, whose keys changed.
+    final open = !changed
+        ? 0
+        : countDeskOpenPayments(ref.watch(deskProvider.select((s) => s.txs)) ?? const <Tx>[], pairings: contactPairingIds(pairings, x.id, pairing: p.id));
     final back = ref.watch(deskKeysBackProvider).contains(p.id);
     final provesOther = p.paymentsAddress != null && x.epicbox != null && !pairingVouchesFor(p, x.epicbox);
     // A pairing made before addresses were proven: nothing confirms the contact's address.
@@ -1590,7 +1606,7 @@ class _DeskPairingBlockState extends ConsumerState<DeskPairingBlock> with _BusyR
         if (changed) ...[
           ENotice(
             title: l.contactKeysChangedTitle(name),
-            text: l.contactKeysChangedBody,
+            text: withOpenPayments(l.contactKeysChangedBody, open, (n) => l.openPaymentsWith(name, n)),
             tone: ETone.warn,
             actionsBelow: true,
             actions: [

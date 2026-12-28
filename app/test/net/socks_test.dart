@@ -14,7 +14,6 @@ import 'package:epic_wallet/src/net/tor_switch.dart';
 import 'package:epic_wallet/src/net/ws_probe.dart';
 import 'package:epic_wallet/src/models.dart';
 import 'package:epic_wallet/src/network.dart';
-import 'package:epic_wallet/src/providers.dart' show ListenerState;
 import 'package:epic_wallet/src/relay_directory.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:epic_wallet/src/send_preflight.dart';
@@ -355,7 +354,7 @@ void main() {
       // The review reads that as "no word": neither ready-to-send nor a relay that is down.
       final checks = sendPreflight(
         node: AsyncData(NodeTip(height: BigInt.one, nodeVersion: 'x')),
-        listener: const ListenerState(connected: true),
+        listener: CheckOutcome.passed,
         relays: const AsyncData(<RelayStatus>[]),
         relay: relay,
         probe: AsyncError<bool>(const ProbeNotRun(), StackTrace.empty),

@@ -206,7 +206,7 @@ void main() {
     await tester.tap(find.text('Close when it finishes'));
     await settle(tester);
     expect(quits, 0);
-    expect(byTip('Closes when the payment is sent'), findsOneWidget);
+    expect(byTip('Closes when it finishes'), findsOneWidget);
     // Ctrl+Q mid-send asks too, never quits at once.
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);

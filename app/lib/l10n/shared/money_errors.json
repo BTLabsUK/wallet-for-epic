@@ -1,0 +1,92 @@
+{
+  "errorInvalidMnemonic": "The recovery phrase is not valid. Check each word and the word order.",
+  "errorWrongPassword": "Wrong password.",
+  "errorNotEnoughFunds": "Not enough spendable EPIC for this amount plus the fee.",
+  "errorInvalidSlate": "This payment text is not valid for this step. Check that you pasted all of it.",
+  "errorTransportFailed": "Could not reach the recipient.",
+  "@errorTransportFailed": {
+    "description": "Summary in front of a technical detail in English."
+  },
+  "errorOnionUnreachable": "The recipient’s wallet was not reached over Tor.",
+  "@errorOnionUnreachable": {
+    "description": "A payment over Tor did not reach the recipient's wallet at its Tor address. Same words as the start of sendTorNotReached."
+  },
+  "errorPaymentExpired": "The answer came too late. The payment was cancelled. Nothing was sent.",
+  "errorAnswerLateUnknown": "The answer came too late. Activity shows how this payment stands.",
+  "@errorAnswerLateUnknown": {
+    "description": "The reply to a payment came past its time limit, and the wallet cannot tell which payment it belongs to."
+  },
+  "errorInputsSpentElsewhere": "These coins were already spent, most likely by another device with this wallet.",
+  "@errorInputsSpentElsewhere": {
+    "description": "Error for the core's InputsSpentElsewhere: posting a send failed because the chain shows its coins already spent by another wallet using the same recovery phrase. The send is released and a refresh follows."
+  },
+  "errorInputsReorged": "This payment’s coins are confirming again. Post it again in Activity after that.",
+  "@errorInputsReorged": {
+    "description": "Error for the core's InputsReorged: a send, finalize or invoice payment was refused because a chain reorganisation (a recent block replaced on the network) took its coins. The payment stays open with its coins held, and nothing posts it again by itself. Also the note under a payment such a reorganisation touched, which may still be in the node's pool."
+  },
+  "errorRecoveryOpen": "A recovery of this payment is already under way.",
+  "@errorRecoveryOpen": {
+    "description": "Error when Recover coins is pressed on a payment whose recovery is already under way (pending or not yet confirmed). Recover coins is txDetailsRecoverCoins."
+  },
+  "errorNotRecoverable": "This payment can no longer be recovered.",
+  "@errorNotRecoverable": {
+    "description": "Error when Recover coins is pressed on a payment the node already holds (in its pool or in a block), or whose coins cannot pay for a recovery. Recover coins is txDetailsRecoverCoins."
+  },
+  "errorRequestPastLimit": "This request has expired.",
+  "@errorRequestPastLimit": {
+    "description": "The network step of a paid request of this wallet was asked for again after its time limit."
+  },
+  "errorResendRecovered": "Recover coins was used for this payment, so it is not sent again.",
+  "@errorResendRecovered": {
+    "description": "Error when Send again is pressed on a payment whose coins a recovery was started for (open, done or failed): the core refuses to send it again."
+  },
+  "errorOnChain": "The network already has this payment in a block. It shows as confirmed after the next refresh.",
+  "@errorOnChain": {
+    "description": "Error when a payment cannot be cancelled or recovered because the node already holds it in a block."
+  },
+  "errorInPool": "The network still has this payment. It may confirm; try again in a few minutes.",
+  "@errorInPool": {
+    "description": "Error when a payment cannot be cancelled or recovered because it waits in the node's pool of unconfirmed payments."
+  },
+  "errorNeedsSpendBack": "The other side can still finish this payment. Recover coins returns the coins, for a network fee.",
+  "@errorNeedsSpendBack": {
+    "description": "Error when a payment the other side could still finish (a posted send, a paid invoice) can only be ended by sending its coins back to this wallet (a spend back), which costs a network fee."
+  },
+  "errorPoolUnread": "The node did not answer. Nothing was changed.",
+  "@errorPoolUnread": {
+    "description": "Error when the node did not answer the check of its pool of unconfirmed payments, so nothing was cancelled."
+  },
+  "errorNotPosted": "The payment is saved in Activity. Post it again there; do not pay again.",
+  "@errorNotPosted": {
+    "description": "Error when a finished payment was stored but the node refused or did not answer its post. Post is sending the payment to the network."
+  },
+  "errorFeeAboveMaximum": "Not sent: the network fee is now {fee}. Confirm again.",
+  "@errorFeeAboveMaximum": {
+    "description": "Error when a payment would now cost a higher network fee than the one shown when it was approved. Nothing was sent; the payment has to be confirmed again. {fee} is the fee it needs now, with its unit (e.g. 0.0080 EPIC).",
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "errorFeeAboveMaximumPlain": "Not sent: the network fee changed. Confirm again.",
+  "@errorFeeAboveMaximumPlain": {
+    "description": "The same error when the fee needed now is not known."
+  },
+  "errorPaymentMadeAlready": "This payment was made already. See it in Activity.",
+  "@errorPaymentMadeAlready": {
+    "description": "Error when the same approval was sent a second time (a retry) and its payment had been made by the first try. Activity is the page with the list of payments."
+  },
+  "errorPaymentCancelledCoinsMoved": "This payment was cancelled and can no longer go through.",
+  "@errorPaymentCancelledCoinsMoved": {
+    "description": "Plain reason when the network refuses a late post of a cancelled payment whose coins were spent back (the receiving side's view, and the cancelled payment's own late post). Replaces the node's internal error."
+  },
+  "errorCancelledOnRelay": "The other side cancelled this payment. Cancel it in Activity to free the coins.",
+  "@errorCancelledOnRelay": {
+    "description": "Plain reason when a send or an answer is refused because the other wallet cancelled the payment on the relay first. The payment stays open in this wallet, with its coins locked, until it is cancelled here or expires."
+  },
+  "errorPinKeyLost": "This wallet now opens with its recovery phrase. Tap Forgot PIN and restore it, with the passphrase if one was set.",
+  "@errorPinKeyLost": {
+    "description": "Unlock error when the Android Keystore lost the key that seals the PIN key. Forgot PIN must match the pinForgot button text."
+  }
+}

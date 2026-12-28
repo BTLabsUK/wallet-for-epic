@@ -369,17 +369,10 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
       // Finishing says what is wrong, if anything.
       return null;
     }
-    if (issued == null) {
-      _answerUnknown = true;
-      return (AppLocalizations l) => l.reqAnswerUnknown;
-    }
-    return switch (issued.state) {
-      IssuedInvoiceState.waiting => null,
-      // A second payer's answer to a code shown in person: say what it means for them.
-      IssuedInvoiceState.paid when widget.scanned => (AppLocalizations l) => l.reqQrAlreadyPaid,
-      IssuedInvoiceState.paid => (AppLocalizations l) => l.reqFileAlreadyPaid,
-      _ => (AppLocalizations l) => l.reqFileEnded,
-    };
+    if (issued?.state == IssuedInvoiceState.waiting) return null;
+    // One only a backup knows cannot be finished here, and nothing shows that it was paid.
+    _answerUnknown = issued == null || (issued.txId == null && issued.state == IssuedInvoiceState.paid && issued.standing == PaidStanding.unchecked);
+    return (AppLocalizations l) => issuedAnswerRefusal(l, issued, scanned: widget.scanned)!;
   }
 
   /// The answer names no request this wallet has: a risk card and Close, nothing to finish.
@@ -403,6 +396,10 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
     );
   }
 
+  /// Why [error] stopped a step: a refused file says so where the wallet named the reason; a
+  /// scanned code has no file.
+  String _why(AppLocalizations l, Object error) => (widget.scanned ? null : slateRefusalText(l, error)) ?? describeError(l, error);
+
   /// Runs one wallet action at a time, then refreshes home, even if this screen has closed,
   /// unless the action returns false because it changed nothing.
   Future<void> _run(Future<bool> Function(WalletSession session) action) async {
@@ -417,8 +414,7 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
     try {
       if (await action(session)) container.invalidate(homeProvider);
     } catch (error) {
-      // A refused file says why where the wallet named the reason; a scanned code has no file.
-      if (mounted) setState(() => _error = (l) => (widget.scanned ? null : slateRefusalText(l, error)) ?? describeError(l, error));
+      if (mounted) setState(() => _error = (l) => _why(l, error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -473,14 +469,14 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
       final answer = _info?.stage == SlateStage.requestAnswer;
       final TxEntry tx;
       try {
-        tx = await hold.during(
+        tx = await hold.payment(
           () => sealedText != null ? session.pairing.finalizeSealed(sealedText) : session.finalizeAndPost(slateJson: _file.json),
         );
       } catch (error) {
+        final stands = fileFinishMayStand(error);
         final refused = answer ? requestFileRefusal(error) : null;
-        if (refused == null) rethrow;
-        if (mounted) setState(() => _error = refused);
-        return false;
+        if (mounted) setState(() => _error = refused ?? (l) => stands ? finishFailedText(l, error, _why(l, error), pays: !answer) : _why(l, error));
+        return stands;
       }
       if (answer) ref.invalidate(issuedInvoicesProvider);
       if (mounted) setState(() => _posted = tx);
@@ -681,6 +677,8 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
                     ? PaymentPrefs.phoneDefaults
                     : PaymentPrefs.defaults))
             .directFile;
+    // The page stays open while the node may drop the payment.
+    final posted = _posted == null ? null : liveRow(ref, _posted!);
     final List<Widget> body;
     Widget? foot;
     final receivingNow = info?.stage == SlateStage.send;
@@ -704,20 +702,23 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
           onPressed: () => Navigator.pop(context, false),
         ),
       ];
-    } else if (_posted case final posted? when posted.repostable) {
+    } else if (posted != null && posted.repostable) {
       body = [
-        NotPostedNotice(tx: posted),
+        NotPostedNotice(tx: posted, amount: _info!.amount),
         const SizedBox(height: 8),
         KitButton(label: l.commonDone, semanticsId: TrustIds.fileDone, onPressed: () => Navigator.pop(context, true)),
       ];
-    } else if (_posted != null) {
+    } else if (posted != null) {
       body = [
-        _Headline(
-          icon: Icons.check_circle,
-          text: l.slatePostedHeadline(epicExact(l, info!.amount)),
-        ),
-        const SizedBox(height: 8),
-        Text(l.slatePostedBody(confirmationsTargetOf(ref)), style: KitType.body.copyWith(color: t.dim)),
+        if (posted.onNetwork) ...[
+          _Headline(
+            icon: Icons.check_circle,
+            text: l.slatePostedHeadline(epicExact(l, info!.amount)),
+          ),
+          const SizedBox(height: 8),
+          Text(l.slatePostedBody(confirmationsTargetOf(ref)), style: KitType.body.copyWith(color: t.dim)),
+        ] else
+          Text(txStatusLabel(l, posted, tipHeight(ref), target: confirmationsTargetOf(ref)), style: KitType.rowTitle.copyWith(color: t.text)),
         const SizedBox(height: 24),
         KitButton(label: l.commonDone, semanticsId: TrustIds.fileDone, onPressed: () => Navigator.pop(context, true)),
       ];
@@ -891,9 +892,9 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
     }
     final error = _error;
     final strip = _steps(l, info);
-    final title = widget.scanned
-        ? (receivingNow == false && info?.stage != SlateStage.requestAnswer ? l.phoneQrTitlePay : l.phoneQrTitleReceive)
-        : (receivingNow == false ? l.sendPayByFile : l.phoneFileTitleReceive);
+    // The answer to this wallet's own invoice pays it.
+    final paying = receivingNow == false && info?.stage != SlateStage.requestAnswer;
+    final title = widget.scanned ? (paying ? l.phoneQrTitlePay : l.phoneQrTitleReceive) : (paying ? l.sendPayByFile : l.phoneFileTitleReceive);
     return SlotScaffold(
       body: SafeArea(
         child: Column(
@@ -906,7 +907,7 @@ class _SlateFileScreenState extends ConsumerState<SlateFileScreen> {
               leadingId: TrustIds.fileBack,
               onHelp: widget.scanned || info == null
                   ? null
-                  : () => showFileExchangeHelp(context, role: receivingNow == false ? FileExchangeRole.sender : FileExchangeRole.receiver),
+                  : () => showFileExchangeHelp(context, role: paying ? FileExchangeRole.sender : FileExchangeRole.receiver),
             ),
             if (strip != null) KitStepStrip(labels: strip.$1, current: strip.$2),
             Expanded(
@@ -1165,18 +1166,21 @@ class SlateFileButtons extends ConsumerWidget {
 /// A send that is finished (finalized) but that the network has not taken yet. The wallet will
 /// broadcast it again from the payment; sending again would pay twice.
 class NotPostedNotice extends StatelessWidget {
-  const NotPostedNotice({super.key, required this.tx});
+  const NotPostedNotice({super.key, required this.tx, required this.amount});
 
   final TxEntry tx;
 
-  /// The explanation under the headline.
-  static String text(AppLocalizations l) => l.slateNotPostedBody;
+  /// The amount as the screen that finished the payment knows it: [tx] can come without one
+  /// ([WalletSession.finalizeAndPost]).
+  final BigInt amount;
 
   @override
   Widget build(BuildContext context) {
     // Finalized under Kill switch: not a refusal, a payment for a device that is online.
-    if (isPostElsewhere(tx)) return FinishedNotPosted(tx: tx);
+    if (isPostElsewhere(tx)) return FinishedNotPosted(tx: tx, amount: amount);
     final l = context.l10n;
+    // By the kind: a row that could not be read has no amounts to tell it by.
+    final pays = tx.kind == TxKind.sent;
     final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1189,7 +1193,7 @@ class NotPostedNotice extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  l.slateNotPostedTitle,
+                  notPostedTitle(l, tx.nodePost, other: l.slateNotPostedTitle),
                   style: theme.textTheme.titleLarge,
                 ),
               ),
@@ -1197,7 +1201,7 @@ class NotPostedNotice extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        Text(text(l), style: theme.textTheme.bodyLarge),
+        Text(notPostedText(l, tx.nodePost, pays: pays, refused: pays ? l.slateNotPostedBody : l.txDetailsStuckBody), style: theme.textTheme.bodyLarge),
         if (tx.statusDetail case final detail? when detail.trim().isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 8),

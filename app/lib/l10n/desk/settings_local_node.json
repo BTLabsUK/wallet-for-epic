@@ -409,7 +409,7 @@
       }
     }
   },
-  "deskSetLndAskNote": "Asked once. The node and the choice can be changed under Settings › Node › While syncing.",
+  "deskSetLndAskNote": "Change it under Settings › Node › While syncing.",
   "@deskSetLndAskNote": {
     "description": "Fallback question dialog: small note. \"Settings › Node › While syncing\" is a menu path."
   },
@@ -467,7 +467,7 @@
       }
     }
   },
-  "deskSetLndDeleteDescNoSize": "Removes the chain data from {path}. The node stops, and the whole chain downloads again on the next start (hours). Wallet keys and history are not touched.",
+  "deskSetLndDeleteDescNoSize": "Removes the chain data from {path}; the chain downloads again on the next start. Keys and history stay.",
   "@deskSetLndDeleteDescNoSize": {
     "description": "Delete chain data dialog: description when the size is not known. {path} is a folder path.",
     "placeholders": {
@@ -522,7 +522,7 @@
   "@deskSetLndReuseTitle": {
     "description": "Reuse chain data dialog: title."
   },
-  "deskSetLndReuseDesc": "Another Epic node left chain data here. The local node can read that folder instead of downloading the chain.",
+  "deskSetLndReuseDesc": "Another Epic node left chain data here. The local node can use it instead of downloading the chain.",
   "@deskSetLndReuseDesc": {
     "description": "Reuse chain data dialog: description."
   },

@@ -132,6 +132,7 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text(_l.deskSetDlgRemoveUnlockHintSecurity), findsOneWidget);
+    expect(find.textContaining('Open payments'), findsNothing, reason: 'its payments cannot be read');
     await tester.tap(find.text(_l.deskSetDlgRemoveUnlock));
     await _wait(tester);
     expect(api.locked, isTrue, reason: 'the open wallet is locked first');
@@ -157,6 +158,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text(_l.deskSetDlgDeleteWallet), findsOneWidget);
     expect(find.text(_l.deskSetDlgRemoveUnlock), findsNothing, reason: 'the open wallet can be deleted here');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text(_l.openPayments(3)), findsOneWidget, reason: "the mock's two sends and its answered request");
     await tester.tap(find.text(_l.deskSetDlgDeleteWallet));
     await tester.pump(const Duration(milliseconds: 300));
     final button = find.widgetWithText(EButton, _l.deskSetDlgDeleteWallet);

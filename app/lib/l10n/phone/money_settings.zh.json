@@ -1,0 +1,23 @@
+{
+  "phoneSettingsPhraseBackedUp": "助记词已备份",
+  "phoneSettingsPayOffBody": "付款无需 PIN 码。解锁时仍需输入。",
+  "phoneSettingsPayOffBodyPassphrase": "付款无需密码短语。解锁时仍需输入。",
+  "phoneSettingsSecurityHelp2": "助记词可在其他设备上打开钱包。",
+  "phoneSettingsSecurityHelp3": "密码短语会改变助记词所打开的钱包。没有密码短语时，助记词打开的是一个空钱包。",
+  "phoneSettingsWalletHelp2": "删除钱包会将其从这台设备移除。只有助记词能把它找回来。",
+  "phoneSettingsPayPassphrase": "付款时要求输入密码短语",
+  "phoneSettingsPayOffTitlePassphrase": "不输入密码短语即可付款？",
+  "phoneSettingsPayOffPassphraseReason": "输入密码短语，付款时将不再要求输入。",
+  "phoneSettingsPayPin": "付款时要求输入 PIN 码",
+  "phoneSettingsPayPinLine": "每次发送或付款前",
+  "phoneSettingsPayOffTitle": "不输入 PIN 码即可付款？",
+  "phoneSettingsPayOffKeep": "继续要求",
+  "phoneSettingsPayOffConfirm": "关闭",
+  "phoneSettingsPayOffPinReason": "输入 PIN 码，付款时将不再要求输入。",
+  "phoneSettingsPhraseLine": "可在任何设备上打开此钱包",
+  "phoneSettingsPassphraseLine": "代替 PIN 码的更长密码",
+  "phoneSettingsSecurityHelp1": "PIN 码或生物识别用于在此设备上解锁钱包。",
+  "phoneSettingsWalletHelp1": "导出会把钱包数据保存为一个由你保管的文件。",
+  "phoneSettingsExportLine": "历史记录、联系人和设置，存入一个文件",
+  "phoneSettingsRestoreLine": "核对其助记词无误后，替换此钱包"
+}

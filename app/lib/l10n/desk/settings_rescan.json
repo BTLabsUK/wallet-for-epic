@@ -23,14 +23,6 @@
   "@deskSetRescanRecheckAgain": {
     "description": "The same button after a recheck ended or failed."
   },
-  "deskSetRescanDeleteUnconfirmed": "Delete unconfirmed",
-  "@deskSetRescanDeleteUnconfirmed": {
-    "description": "Settings > Recheck balance: checkbox label."
-  },
-  "deskSetRescanDeleteHint": "Also cancels every open payment and unlocks its coins. A payment already posted to the network is cancelled by spending its coins back to this wallet, which costs a fee.",
-  "@deskSetRescanDeleteHint": {
-    "description": "Settings > Recheck balance: small text under the Delete unconfirmed checkbox."
-  },
   "deskSetRescanScanning": "Scanning the chain. The wallet stays usable; the balance updates when the scan ends.",
   "@deskSetRescanScanning": {
     "description": "Settings > Recheck balance: text while a scan runs."
@@ -52,14 +44,6 @@
   "@deskSetRescanFailed": {
     "description": "Settings > Recheck balance: title of the error notice when the scan failed."
   },
-  "deskSetRescanNoneFound": "No unconfirmed payment was found.",
-  "@deskSetRescanNoneFound": {
-    "description": "Settings > Recheck balance: result sentence after Delete unconfirmed found nothing."
-  },
-  "deskSetRescanCancelled": "Unconfirmed payments were cancelled and the coins unlocked.",
-  "@deskSetRescanCancelled": {
-    "description": "Settings > Recheck balance: result sentence after Delete unconfirmed."
-  },
   "deskSetRescanNotRead": "Not read",
   "@deskSetRescanNotRead": {
     "description": "Settings > Recheck balance: shown instead of a balance that could not be read."
@@ -76,21 +60,9 @@
   "@deskSetRescanResumed": {
     "description": "Settings > Recheck balance: result sentence after a resumed scan; follows another sentence after a space."
   },
-  "deskSetRescanStoppedEarly": "Stopped before the end. The balance was read again; start again to carry on.",
+  "deskSetRescanStoppedEarly": "Stopped before the end. Start again to carry on.",
   "@deskSetRescanStoppedEarly": {
     "description": "Settings > Recheck balance: first sentence of the result after a stopped scan. A further sentence may follow after a space."
-  },
-  "deskSetRescanNotDeleted": "Unconfirmed payments were not cancelled: that runs only when a scan completes.",
-  "@deskSetRescanNotDeleted": {
-    "description": "Settings > Recheck balance: result sentence after a stopped scan with Delete unconfirmed; follows another sentence after a space."
-  },
-  "deskSetRescanBefore": "Balance before",
-  "@deskSetRescanBefore": {
-    "description": "Settings > Recheck balance: label of a fact in the result card."
-  },
-  "deskSetRescanAfter": "Balance after",
-  "@deskSetRescanAfter": {
-    "description": "Settings > Recheck balance: label of a fact in the result card."
   },
   "deskSetRescanFound": "Outputs found",
   "@deskSetRescanFound": {

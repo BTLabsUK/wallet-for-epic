@@ -1,0 +1,14 @@
+{
+  "deskOvCantReachNodeText": "Salda mogą być nieaktualne. Sprawdź węzeł albo wybierz inny w ustawieniach węzła.",
+  "deskOvSpendableNow": "{amount} do wydania teraz",
+  "deskOvPendingFiles": "{count, plural, one{{count} płatność plikiem do sfinalizowania} few{{count} płatności plikiem do sfinalizowania} many{{count} płatności plikiem do sfinalizowania} other{{count} płatności plikiem do sfinalizowania}}",
+  "deskHomeSendTo": "Wyślij {amount} do: {name}",
+  "deskHomeSendAmount": "Wyślij {amount}",
+  "deskHomeRequestFrom": "Poproś o {amount}: {name}",
+  "deskHomeRequestAmount": "Poproś o {amount}",
+  "deskHomeOver": "Więcej niż dostępne ({spendable})",
+  "deskHomeFee": "Opłata {fee} · Saldo po: {after}",
+  "deskOvAvailableIn": "{amount} do wydania za ok. {minutes} min",
+  "deskOvWaitingAnswer": "{amount} czeka na odpowiedź",
+  "deskOvWaitingBlock": "{amount} czeka na blok"
+}

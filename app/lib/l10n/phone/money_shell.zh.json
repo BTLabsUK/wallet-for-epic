@@ -1,0 +1,15 @@
+{
+  "phoneHomeArriving": "+{amount} 即将到账",
+  "phoneHomeInSends": "{amount} 在发送中",
+  "phoneChangeAmountInMinutes": "{amount} 约 {minutes} 分钟后可用",
+  "phoneBalanceArriving": "到账中",
+  "phoneChangeAmountWaitingFor": "{amount} 等待 {name} 回复",
+  "phoneChangeAmountWaitingAnswer": "{amount} 等待回复",
+  "phoneChangeAmountWaitingAnswers": "{amount} 等待 {count} 个回复",
+  "phoneChangeAmountWaitingBlock": "{amount} 等待区块",
+  "phoneHomeInvoiceBody": "{amount}。正在等待你批准。",
+  "phoneChangeWaitingFor": "等待 {name} 回复",
+  "phoneChangeWaitingAnswer": "等待回复",
+  "phoneChangeWaitingBlock": "等待区块",
+  "phoneChangeWaitingAnswers": "等待 {count} 个回复"
+}

@@ -1,6 +1,6 @@
 {
-  "deskSetCurrencyHint": "Waluta wartości i ceny EPIC. Ulubione są na górze listy i na stronie ceny EPIC.",
-  "deskSetShowPricesHint": "Pokazuje wartość w wybranej walucie pod kwotami i cenę EPIC na pasku stanu. Ceny zbiera i podpisuje BT Labs. Portfel pobiera jedną listę dla wszystkich walut.",
+  "deskSetCurrencyHint": "Waluta wartości i ceny EPIC.",
+  "deskSetShowPricesHint": "Pokazuje wartości w wybranej walucie i cenę EPIC na pasku stanu. Ceny zbiera i podpisuje BT Labs.",
   "deskBarNoPrice": "Brak ceny",
   "deskCurKeyMove": "Przejdź",
   "deskCurKeyChoose": "Wybierz",

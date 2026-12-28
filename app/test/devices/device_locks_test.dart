@@ -73,7 +73,16 @@ void main() {
       expect(after.state, HoldState.byHand);
       expect(after.postedHeight, 950);
       expect(after.kernel, 'k1');
-      expect(applyStatus(sweepHold(_hold(), spent: const {}, tip: null, now: _t0.add(holdMaxAge)), 'posted', spent: const {}, now: _t0).state, HoldState.timedOut);
+    });
+
+    test('a payment the clock freed is held again once its device says it is signed', () {
+      final expired = sweepHold(_hold(cutoff: 1000), spent: const {}, tip: 1011, now: _t0);
+      final signed = applyStatus(expired, 'finalized', kernel: '09${'6' * 64}', spent: const {}, now: _t0);
+      expect(sweepHold(signed, spent: const {}, tip: 9000, now: _t0).state, HoldState.held);
+      final timedOut = sweepHold(_hold(), spent: const {}, tip: null, now: _t0.add(holdMaxAge));
+      expect(applyStatus(timedOut, 'posted', spent: const {}, now: _t0).state, HoldState.posted);
+      // Nothing shows it is signed: the next sweep would free it again.
+      expect(applyStatus(expired, 'finalized', spent: const {}, now: _t0).state, HoldState.expired);
     });
 
     test('a late notice never moves a confirmed payment back', () {
@@ -93,10 +102,21 @@ void main() {
       expect(sweepHold(_hold(cutoff: 1000), spent: const {}, tip: 1011, now: _t0).state, HoldState.expired);
     });
 
-    test('posted and 1,440 blocks without the spend, it is given up', () {
-      final h = _hold(state: HoldState.posted, posted: 2000, cutoff: 100000);
-      expect(sweepHold(h, spent: const {}, tip: 3439, now: _t0).state, HoldState.posted);
-      expect(sweepHold(h, spent: const {}, tip: 3440, now: _t0).state, HoldState.timedOut);
+    test('posted: held past its cutoff, however long, until the chain or its device decides', () {
+      final h = _hold(state: HoldState.posted, posted: 2000, cutoff: 2100);
+      expect(sweepHold(h, spent: const {}, tip: 9000, now: _t0).state, HoldState.posted);
+      expect(sweepHold(h, spent: const {}, tip: 9000, now: _t0.add(const Duration(days: 30))).state, HoldState.posted);
+      expect(sweepHold(h, spent: const {}, tip: null, now: _t0.add(const Duration(days: 30))).state, HoldState.posted);
+      // Mined, or cancelled or recovered on its device.
+      expect(sweepHold(h, spent: {_c(1)}, tip: 9000, now: _t0).state, HoldState.spent);
+      expect(applyStatus(h, 'cancelled', spent: const {}, now: _t0).state, HoldState.released);
+      expect(releaseByHand(h, _t0).state, HoldState.byHand);
+    });
+
+    test('signed and not known as posted: held past its cutoff the same', () {
+      final h = applyStatus(_hold(cutoff: 2100), 'finalized', kernel: '09${'6' * 64}', spent: const {}, now: _t0);
+      expect(sweepHold(h, spent: const {}, tip: 9000, now: _t0.add(const Duration(days: 30))).state, HoldState.held);
+      expect(sweepHold(h, spent: const {}, tip: null, now: _t0.add(const Duration(days: 30))).state, HoldState.held);
     });
 
     test('held 7 days, it is given up', () {
@@ -148,12 +168,10 @@ void main() {
       }
     });
 
-    test('off chain, coins unspent: ends only 60 blocks after the post', () {
+    test('off chain, coins unspent: it may still be mined, its coins stay held', () {
       final absent = <String, KernelLocation?>{k: null};
-      expect(sweepHold(posted(), spent: const {}, tip: 2000 + holdKernelAbsentBlocks - 1, now: _t0, kernels: absent).state, HoldState.posted);
-      expect(sweepHold(posted(), spent: const {}, tip: 2000 + holdKernelAbsentBlocks, now: _t0, kernels: absent).state, HoldState.timedOut);
-      // Not asked, or the node could not be asked: nothing follows.
-      expect(sweepHold(posted(), spent: const {}, tip: 2000 + holdKernelAbsentBlocks, now: _t0).state, HoldState.posted);
+      expect(sweepHold(posted(), spent: const {}, tip: 9000, now: _t0, kernels: absent).state, HoldState.posted);
+      expect(sweepHold(posted(), spent: const {}, tip: 9000, now: _t0).state, HoldState.posted);
       // Finalized and not posted: it may still be posted elsewhere.
       final finalized = posted(at: null).copyWith(state: HoldState.held);
       expect(sweepHold(finalized, spent: const {}, tip: 9000, now: _t0, kernels: absent).state, HoldState.held);
@@ -165,12 +183,8 @@ void main() {
       expect(sweepHold(out, spent: {_c(1)}, tip: 2003, now: _t0).state, HoldState.released, reason: 'the coins alone never make it its spend again');
     });
 
-    test('posted with no height, as 26.10.24 stored it: counted from when it changed', () {
-      final old = posted(at: null);
-      expect(sweepHold(old, spent: const {}, tip: 5000, now: _t0.add(const Duration(minutes: 59)), kernels: {k: null}).state, HoldState.posted);
-      expect(sweepHold(old, spent: const {}, tip: 5000, now: _t0.add(const Duration(hours: 1)), kernels: {k: null}).state, HoldState.timedOut);
-      expect(sweepHold(old, spent: const {}, tip: 5000, now: _t0.add(const Duration(hours: 23, minutes: 59))).state, HoldState.posted);
-      expect(sweepHold(old, spent: const {}, tip: 5000, now: _t0.add(const Duration(days: 1))).state, HoldState.timedOut);
+    test('posted with no height, as 26.10.24 stored it: held the same', () {
+      expect(sweepHold(posted(at: null), spent: const {}, tip: 5000, now: _t0.add(const Duration(days: 8)), kernels: {k: null}).state, HoldState.posted);
     });
 
     test('a posted notice without a height counts from this device height', () {

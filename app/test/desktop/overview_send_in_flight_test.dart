@@ -10,6 +10,7 @@ import 'package:epic_wallet/src/desktop/screens/wallet/tx_display.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/models.dart' as core show RecoveryState, TxRecovery;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +19,7 @@ final _l = englishStrings;
 
 const _change = 8200000;
 
-Tx _send({int? height, TxState state = TxState.posted, int confirmations = 0}) => Tx(
+Tx _send({int? height, TxState state = TxState.posted, int confirmations = 0, core.TxRecovery? recovery}) => Tx(
   id: 1,
   slateId: 'a1',
   direction: TxDirection.sent,
@@ -30,6 +31,7 @@ Tx _send({int? height, TxState state = TxState.posted, int confirmations = 0}) =
   height: height,
   confirmations: confirmations,
   credited: _change,
+  recovery: recovery,
 );
 
 class _Wallet extends MockDeskWallet {
@@ -60,6 +62,8 @@ void main() {
     final late = ownChangeBack([_send(height: 10, state: TxState.confirming, confirmations: 9)]);
     expect(late.minutes, 1);
     expect(ownChangeBack([_send(state: TxState.cancelled), received]).minutes, isNull);
+    final recovering = _send(recovery: core.TxRecovery(state: core.RecoveryState.posted, fee: BigInt.one));
+    expect((ownChangeOffChain([recovering]), ownChangeBack([recovering]).offChain), (0, 0), reason: 'the core counts it nowhere');
     const b = Balance(spendable: 0, awaitingConfirmation: 0, locked: 10000000, awaitingFinalization: _change);
     expect(b.total, b.spendable + b.awaitingConfirmation + b.locked, reason: 'no double count, nothing missing');
   });

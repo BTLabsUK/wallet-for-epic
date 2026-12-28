@@ -1,7 +1,7 @@
 {
   "deskKeyringMissingTitle": "未找到密钥环",
-  "deskKeyringMissingText": "BT Wallet 将其设置和钱包的密封密码保存在系统密钥环中，但没有密钥环响应。请安装或启动密钥环（GNOME Keyring 或 KWallet），或使用运行密钥环的桌面会话，然后选择重试。",
+  "deskKeyringMissingText": "BT Wallet 需要系统密钥环，但没有密钥环响应。请启动 GNOME Keyring 或 KWallet，然后选择“重试”。",
   "deskKeyringLockedTitle": "密钥环已锁定",
-  "deskKeyringLockedText": "BT Wallet 将其设置和钱包的密封密码保存在系统密钥环中，而密钥环已锁定。选择“立即解锁”让系统询问密钥环密码，或用其他方式解锁后选择“重试”。",
+  "deskKeyringLockedText": "系统密钥环已锁定。选择“立即解锁”并输入密钥环密码，或用其他方式解锁后选择“重试”。",
   "deskKeyringUnlockNow": "立即解锁"
 }

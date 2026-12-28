@@ -1,19 +1,13 @@
 {
   "deskSetPhraseNotCopied": "Не скопировано",
   "deskSetPhraseClipboardRefused": "Буфер обмена не принял текст.",
-  "deskSetPhraseCopied": "Фраза скопирована",
-  "deskSetPhraseCleared": "Буфер обмена очистится через 60 с.",
   "deskSetPhraseEnterPassword": "Введите пароль.",
   "deskSetPhraseWrongPassword": "Неверный пароль.",
-  "deskSetPhraseIntro": "Запишите эти слова на бумаге по порядку. Только с их помощью можно восстановить этот кошелёк.",
   "deskSetPhrasePanel": "Введите пароль, чтобы показать слова",
   "deskSetPhraseShowWords": "Показать фразу восстановления",
   "deskSetPhraseWordsLabel": "{count, plural, one{Фраза восстановления, {count} слово} few{Фраза восстановления, {count} слова} many{Фраза восстановления, {count} слов} other{Фраза восстановления, {count} слова}}",
   "deskSetPhraseShowQr": "Показать QR-код",
   "deskSetPhraseHideWords": "Скрыть фразу восстановления",
   "deskSetPhraseHidesIn": "Скроется через {seconds} с",
-  "deskSetPhraseBackUp": "Сохраните фразу",
-  "deskSetPhraseBackUpText": "Любой, у кого есть эти слова, может забрать монеты. Убедитесь, что никто не видит экран.",
-  "deskSetPhraseCopyTitle": "Скопировать фразу восстановления?",
-  "deskSetPhraseCopyText": "Любой, у кого есть эти слова, может забрать монеты. Храните копию в надёжном месте."
+  "deskSetPhraseBackUp": "Сохраните фразу"
 }

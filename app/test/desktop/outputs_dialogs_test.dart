@@ -2,7 +2,9 @@
 // The Outputs page's cards and its Split and Consolidate dialogs.
 import 'package:epic_wallet/src/cancel_final.dart' show CancelResult;
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
-import 'package:epic_wallet/src/models.dart' show nothingToConsolidate;
+import 'package:epic_wallet/src/advanced.dart' show NetworkMode;
+import 'package:epic_wallet/src/models.dart' show Approval, WalletError, WalletErrorKind, nothingToConsolidate;
+import 'package:epic_wallet/src/network_gate.dart' show NetBlocked;
 import 'package:epic_wallet/src/desktop/screens/wallet/outputs_dialogs.dart';
 import 'package:epic_wallet/src/desktop/screens/wallet/outputs_screen.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
@@ -28,6 +30,7 @@ class _Wallet extends MockDeskWallet {
   final splits = <int>[];
   int consolidates = 0;
   Object? sendThrows;
+  final approvals = <Approval?>[];
   final reposts = <int>[];
   final cancels = <int>[];
   OutputPrefs? saved;
@@ -53,16 +56,19 @@ class _Wallet extends MockDeskWallet {
   }
 
   @override
-  Future<SelfSend> splitOutputs(int outputs) async {
+  Future<SelfSend> splitOutputs(int outputs, {Approval? approval}) async {
     splits.add(outputs);
+    approvals.add(approval);
     if (sendThrows != null) throw sendThrows!;
     final e = _est(outputs);
     return SelfSend(txId: 50, receivedTxId: 51, amount: e.amount, fee: e.fee, inputCount: inputs, outputCount: outputs);
   }
 
   @override
-  Future<SelfSend> consolidateOutputs() async {
+  Future<SelfSend> consolidateOutputs({Approval? approval}) async {
     consolidates++;
+    approvals.add(approval);
+    if (sendThrows != null) throw sendThrows!;
     final e = _est(1);
     return SelfSend(txId: 50, receivedTxId: 51, amount: e.amount, fee: e.fee, inputCount: inputs, outputCount: 1);
   }
@@ -143,6 +149,41 @@ void main() {
       expect(find.textContaining(_l.deskOutFactFee), findsOneWidget);
     });
 
+    for (final (name, key) in [('Enter', LogicalKeyboardKey.enter), ('numpad Enter', LogicalKeyboardKey.numpadEnter)]) {
+      testWidgets('$name still held from opening the dialog splits nothing; a new press does', (tester) async {
+        await tester.sendKeyDownEvent(key);
+        await open(tester, (c) => showSplitDialog(c));
+        expect(pressed(tester, 'Split into 4'), isNotNull);
+        await tester.sendKeyRepeatEvent(key);
+        await tester.sendKeyRepeatEvent(key);
+        await tester.pumpAndSettle();
+        expect(wallet.splits, isEmpty);
+        await tester.sendKeyUpEvent(key);
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(wallet.splits, [4]);
+      });
+
+      testWidgets('$name on the focused Cancel closes and splits nothing', (tester) async {
+        await open(tester, (c) => showSplitDialog(c));
+        Focus.of(tester.element(find.text(_l.commonCancel))).requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(key);
+        await tester.pumpAndSettle();
+        expect(wallet.splits, isEmpty);
+        expect(find.text(_l.deskOutSplitDialogTitle), findsNothing);
+      });
+    }
+
+    testWidgets('Enter in the count field splits into that count', (tester) async {
+      await open(tester, (c) => showSplitDialog(c));
+      await tester.enterText(find.byType(EditableText), '3');
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(wallet.splits, [3]);
+    });
+
     testWidgets('a new count waits for its own estimate before Split can go', (tester) async {
       await open(tester, (c) => showSplitDialog(c));
       expect(pressed(tester, 'Split into 4'), isNotNull);
@@ -200,6 +241,17 @@ void main() {
       expect(find.text(_l.deskOutSplitPosted), findsOneWidget);
     });
 
+    testWidgets('no answer from the node: not said to be refused, and Post again keeps to that', (tester) async {
+      wallet.sendThrows = const DeskError('Not posted', notPostedTx: 77, nodeUnreachable: true);
+      await open(tester, (c) => showSplitDialog(c));
+      await tester.tap(find.text('Split into 4'));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.txStatusNodeSilent), findsOneWidget);
+      expect(find.text(_l.txDetailsNodeSilentIncoming), findsOneWidget, reason: 'own coins: nobody is paid');
+      expect(find.text(_l.deskOutNotPostedSplit), findsNothing);
+      expect(find.text(_l.deskOutPostAgain), findsOneWidget);
+    });
+
     testWidgets('not posted, cancelled', (tester) async {
       wallet.sendThrows = const DeskError('Not posted', notPostedTx: 77);
       await open(tester, (c) => showSplitDialog(c));
@@ -222,6 +274,68 @@ void main() {
       expect(find.text('Split into 4'), findsOneWidget);
     });
   });
+
+  for (final split in [true, false]) {
+    testWidgets('${split ? 'Split' : 'Consolidate'} at a fee that rose: the new fee shows, and the next press is the same approval', (tester) async {
+      final risen = _nano(0.05);
+      wallet.sendThrows = WalletError(kind: WalletErrorKind.feeAboveMaximum, message: 'fee', neededFee: BigInt.from(risen));
+      await open(tester, (c) => split ? showSplitDialog(c) : showConsolidateDialog(c, spendableCount: 3));
+      final press = find.widgetWithText(EButton, split ? 'Split into 4' : _l.deskOutConsolidateButton);
+      await tester.tap(press);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('0.05'), findsWidgets);
+      if (find.text(_l.deskOutTryAgain).evaluate().isNotEmpty) {
+        await tester.tap(find.text(_l.deskOutTryAgain));
+        await tester.pumpAndSettle();
+      }
+      wallet.sendThrows = null;
+      await tester.tap(press);
+      await tester.pumpAndSettle();
+      final [refused, made] = wallet.approvals;
+      expect(refused!.maxFee, lessThan(BigInt.from(risen)));
+      expect(made!.maxFee, BigInt.from(risen));
+      expect(made.slateId, refused.slateId);
+    });
+
+    group('${split ? 'Split' : 'Consolidate'} that ended unclear', () {
+      Future<void> fails(WidgetTester tester, Object error) async {
+        wallet.sendThrows = error;
+        await open(tester, (c) => split ? showSplitDialog(c) : showConsolidateDialog(c, spendableCount: 3));
+        await tester.tap(find.widgetWithText(EButton, split ? 'Split into 4' : _l.deskOutConsolidateButton));
+        await tester.pumpAndSettle();
+      }
+
+      final ends = {
+        'the payment may stand': (
+          DeskError.l10n((l) => l.deskErrInterruptedLock, walletError: const WalletError(kind: WalletErrorKind.cancelled, message: 'closed', mayBeStored: true)),
+          _l.deskErrInterruptedLock,
+        ),
+        'an error nobody knows': (StateError('x'), _l.deskSendNotConfirmed),
+      };
+      for (final MapEntry(key: name, value: (error, words)) in ends.entries) {
+        testWidgets('$name: no Try again, Activity opens', (tester) async {
+          await fails(tester, error);
+          expect(find.text(words), findsOneWidget);
+          expect(find.text(_l.deskOutNotDoneTitle), findsNothing);
+          expect(find.textContaining('unchanged'), findsNothing);
+          expect(find.text(_l.deskOutTryAgain), findsNothing);
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          expect(wallet.splits.length + wallet.consolidates, 1);
+          await tester.tap(find.text(_l.deskFinViewActivity));
+          await tester.pumpAndSettle();
+          expect(find.byType(EDialog), findsNothing);
+          expect(container.read(deskNavProvider).route, DeskRoute.activity);
+        });
+      }
+
+      testWidgets('refused by the network mode: nothing went out, Try again stays', (tester) async {
+        await fails(tester, const NetBlocked(NetworkMode.torOnly, 'x'));
+        expect(find.text(_l.deskOutNotDoneTitle), findsOneWidget);
+        expect(find.text(_l.deskOutTryAgain), findsOneWidget);
+      });
+    });
+  }
 
   group('Consolidate', () {
     testWidgets('one output: nothing to do', (tester) async {

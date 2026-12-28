@@ -6,8 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../devices/device_ending.dart' show deviceEndingLabel;
-import '../../../l10n.dart' show localClock, localDay, localDayMonth;
-import '../../../models.dart' show CancelReason, DeviceEnding, Epic1Via, TxChainReplaced, nodeBusy;
+import '../../../l10n.dart' show deliveryFailed, deliveryWord, localClock, localDay, localDayMonth, notPostedTitle, postingWord, recoveringWord;
+import '../../../models.dart' show CancelReason, DeviceEnding, Epic1Via, RecoveryState, TxChainReplaced;
 import '../../../ui/common.dart' show moveTitle;
 import '../../../ui/via.dart';
 import '../../../ui/theme/epic1_mark.dart' show Epic1Glyph;
@@ -47,8 +47,10 @@ String whoOf(AppLocalizations l, Tx t) {
   if (cp == null && t.fromBackup && !t.isInvoice) return t.incoming ? l.deskTxReceived : l.deskTxSent;
   // A link or an in-person code names no one: the row says how it went.
   if (cp == null && t.epic1Via != null) return MethodIcons.epic1Name(l, t.epic1Via!);
-  // An invoice this wallet paid by file or QR code names no one: its issuer is the requester.
-  if (cp == null && t.isInvoice && !t.incoming) return l.invoiceUnknownRequester;
+  // An invoice paid another way than by file, with no name left: its issuer is the requester.
+  if (cp == null && t.isInvoice && !t.incoming && t.method != TxMethod.file) return l.invoiceUnknownRequester;
+  // An invoice or a request paid by file names no one.
+  if (cp == null && t.isInvoice) return l.reqByFile;
   if (cp == null) return t.incoming ? l.deskTxUnknownSender : l.deskTxUnknownRecipient;
   // A file is named by its file name ([fileNameOf]), as a contact is by name.
   if (t.method == TxMethod.file) return fileNameOf(t) ?? l.slateFileTitle;
@@ -112,7 +114,8 @@ FoundTexts foundTexts(AppLocalizations l, Tx t) {
 /// payment: the address book's ([Tx.contactName], the row's title) comes before the name the
 /// pairing shows, so the title, the status and the steps never name two.
 String? deskTxMailboxName(WidgetRef ref, Tx t, {bool any = false}) {
-  if (t.isInvoice || t.fromBackup || !ref.watch(deskPairsProvider)) return null;
+  // A sealed file made by hand names its contact, but went through no mailbox.
+  if (t.isInvoice || t.fromBackup || (t.pairingId != null && t.byFile) || !ref.watch(deskPairsProvider)) return null;
   if (t.pairingId case final id?) {
     final paired = ref.watch(deskPairingNameProvider(id));
     final name = t.contactName ?? paired;
@@ -130,12 +133,12 @@ String? deskTxMailboxName(WidgetRef ref, Tx t, {bool any = false}) {
 /// [statusOf], with "Waiting for Anna to sign" for a send through [mailbox]'s mailbox, and
 /// "Waiting for Anna" for a payment from it: Anna's wallet finalizes by itself, no file.
 (String, ETone) statusWithMailbox(AppLocalizations l, Tx t, String? mailbox, {DateTime? now}) {
-  if (mailbox == null || t.state != TxState.waitingRecipient || t.undelivered || t.senderPosted || t.senderCancelled) return statusOf(l, t);
+  if (mailbox == null || t.recovering || t.state != TxState.waitingRecipient || t.openDelivery != null || t.senderPosted || t.senderCancelled) return statusOf(l, t);
   if (t.incoming) return (l.txStatusWaitingFor(mailbox), ETone.info);
   // Unanswered for a day, or gone from the relay after seven: the stage, not the name.
   final stage = now == null ? null : mailboxStageWord(l, t.created, now);
   if (stage != null) return (stage, ETone.warn);
-  return (l.deskTxStatusWaitingFor(mailbox), ETone.info);
+  return (l.txStatusWaitingFor(mailbox), ETone.info);
 }
 
 /// [statusWithMailbox] in plain words for an ordinary payment (Waiting for Alice, Maturing,
@@ -144,10 +147,11 @@ String? deskTxMailboxName(WidgetRef ref, Tx t, {bool any = false}) {
 (String, ETone) payStatusWithMailbox(AppLocalizations l, Tx t, String? mailbox, {DateTime? now}) {
   final today = statusWithMailbox(l, t, mailbox, now: now);
   final own = t.deviceEnding != null ||
+      t.recovering ||
       (mailbox != null && !t.incoming && t.state == TxState.waitingRecipient && now != null && mailboxStageWord(l, t.created, now) != null) ||
       t.fromBackup ||
       t.isInvoice ||
-      t.undelivered ||
+      t.openDelivery != null ||
       t.unanswered ||
       t.notPosted ||
       t.posting ||
@@ -162,12 +166,9 @@ String? deskTxMailboxName(WidgetRef ref, Tx t, {bool any = false}) {
     case TxState.waitingRecipient:
       if (t.incoming) return today;
       if (name == null) return today;
-      return (l.deskTxStatusWaitingFor(name), ETone.info);
-    case TxState.posted:
-      return (l.payPosted, ETone.info);
+      return (l.txStatusWaitingFor(name), ETone.info);
     case TxState.confirming:
-      if (NetGate.killSwitch) return today;
-      return (l.payConfirming(t.confirmations, t.confirmationsNeeded), ETone.info);
+    case TxState.posted:
     case TxState.confirmed:
     case TxState.cancelled:
       return today;
@@ -247,16 +248,16 @@ Widget deskDeviceStatusInfo(AppLocalizations l, Tx t) {
 String? deskReorgNote(AppLocalizations l, Tx t) {
   if (t.state == TxState.cancelled || t.state == TxState.confirmed) return null;
   return switch (t.chainReplaced) {
-    TxChainReplaced.inputsReplaced => l.deskErrInputsReorged,
+    TxChainReplaced.inputsReplaced => l.errorInputsReorged,
     TxChainReplaced.reopened => l.txDetailsReorgReopened,
     TxChainReplaced.recent => l.txDetailsReorgRecent,
     null => null,
   };
 }
 
-/// Whether [statusOf] reads "Not on the network" for [t]: finished, and the node refused it
-/// (not a full pool, not Kill switch). The Payment sent modal says the same by this test.
-bool deskShowsNotPosted(AppLocalizations l, Tx t) => statusOf(l, t).$1 == l.deskTxStatusNotPosted;
+/// Whether [statusOf] warns that [t] is finished and not seen on the network: the node refused
+/// it or gave no answer (not a full pool, not Kill switch). The Payment sent modal says the same by this test.
+bool deskShowsNotPosted(Tx t) => t.state == TxState.posted && t.notPosted && !t.recovering && !t.postElsewhere;
 
 /// The state in words, with a tone for its colour. A linked device's payment that failed there
 /// is a warning; one cancelled, expired or released is grey, as any cancelled payment.
@@ -266,10 +267,12 @@ bool deskShowsNotPosted(AppLocalizations l, Tx t) => statusOf(l, t).$1 == l.desk
     ? (l.deskTxFromBackup, ETone.neutral)
     : t.immature
     ? (l.deskTxStatusImmature, ETone.info)
+    : t.recovering
+    ? (recoveringWord(l, t.recovery), t.recovery!.state == RecoveryState.uncertain ? ETone.warn : ETone.info)
     : switch (t.state) {
         // The linked device's word: pending until this install's chain check finds it.
         TxState.waitingRecipient when t.reportedOn => (l.historySectionPending, ETone.info),
-        TxState.waitingRecipient when t.undelivered => (l.deskTxStatusUndelivered, ETone.warn),
+        TxState.waitingRecipient when t.openDelivery != null => (deliveryWord(l, t.openDelivery!), deliveryFailed(t.openDelivery) ? ETone.warn : ETone.info),
         // A checkout payment: the shop completes it, refuses it, or lets it expire.
         TxState.waitingRecipient when t.checkout?.posted ?? false => (l.deskCoStatusPosted, ETone.info),
         TxState.waitingRecipient when t.checkout != null => (l.deskCoStatusWaiting, ETone.info),
@@ -282,28 +285,28 @@ bool deskShowsNotPosted(AppLocalizations l, Tx t) => statusOf(l, t).$1 == l.desk
         // The receiver refused it: the core cancelled the send.
         TxState.cancelled when !t.incoming && t.receiverDeclined => (l.txStatusReceiverDeclined, ETone.neutral),
         // The sender's word, not the chain's: in progress, never Received before a block.
-        TxState.waitingRecipient when t.incoming && t.senderPosted => (l.deskTxStatusSenderPosted, ETone.info),
+        TxState.waitingRecipient when t.incoming && t.senderPosted => (l.txStatusSenderPosted, ETone.info),
+        // An invoice this wallet paid: the requester posts it.
+        TxState.waitingRecipient when t.isInvoice && !t.incoming => (l.deskInvPayDelivered, ETone.info),
         TxState.waitingRecipient => (
-          t.incoming ? l.deskTxStatusWaitingSender : (t.byFile ? l.deskTxStatusWaitingResponseFile : l.deskTxStatusWaitingRecipient),
+          t.incoming ? l.txStatusWaitingSender : (t.waitsForFile ? l.deskTxStatusWaitingResponseFile : l.txStatusWaitingRecipient),
           // Waiting is in progress (blue); amber only for a wait that went wrong.
           ETone.info,
         ),
         // Finished under Kill switch: a device that is online posts it (in progress, not a fault).
-        TxState.posted when t.notPosted && NetGate.killSwitch => (l.txPostElsewhere, ETone.info),
-        // The node's pool was full: the wallet posts it again by itself (in progress).
-        TxState.posted when t.notPosted && nodeBusy(t.nodePost) => (l.txStatusNodeBusy, ETone.info),
-        TxState.posted when t.notPosted => (l.deskTxStatusNotPosted, ETone.warn),
+        TxState.posted when t.postElsewhere => (l.txPostElsewhere, ETone.info),
+        TxState.posted when t.notPosted => (notPostedTitle(l, t.nodePost), ETone.warn),
         // Finished moments ago and its post may still be under way: no warning yet.
-        TxState.posted when t.posting => (l.postFinishedPosting, ETone.info),
-        TxState.posted => (l.deskTxStatusWaitingBlock, ETone.neutral),
+        TxState.posted when t.posting => (postingWord(l, t.nodePost, l.postFinishedPosting), ETone.info),
+        TxState.posted => (l.deskTxStatusWaitingBlock, ETone.info),
         // Kill switch asks no node: the count is the one seen last.
-        TxState.confirming when NetGate.killSwitch => (l.lastKnownConfirming(l.deskTxStatusConfirming(t.confirmations, t.confirmationsNeeded)), ETone.info),
-        TxState.confirming => (l.deskTxStatusConfirming(t.confirmations, t.confirmationsNeeded), ETone.info),
+        TxState.confirming when NetGate.killSwitch => (l.lastKnownConfirming(l.payConfirmingOf(t.confirmations, t.confirmationsNeeded)), ETone.info),
+        TxState.confirming => (l.payConfirmingOf(t.confirmations, t.confirmationsNeeded), ETone.info),
         TxState.confirmed => (t.incoming ? l.deskTxReceived : l.deskTxSent, ETone.ok),
         // Its coins went in a payment from another device: none came back here.
         TxState.cancelled when t.cancelReason == CancelReason.spentElsewhere => (l.txNodeSpentInputs, ETone.neutral),
         TxState.cancelled when !t.incoming => (l.deskTxStatusCancelledReturned, ETone.neutral),
-        TxState.cancelled => (l.deskTxStatusCancelled, ETone.neutral),
+        TxState.cancelled => (l.txStatusCancelled, ETone.neutral),
       };
 
 final _time = DateFormat('HH:mm');
@@ -480,7 +483,7 @@ class TxStateMark extends StatelessWidget {
     if (tx.fromBackup) return circled(EIcons.archive, c.dim);
     return switch (tx.state) {
       TxState.cancelled => ERing(confirmations: 0, size: size, off: true),
-      TxState.waitingRecipient => circled(EIcons.sand, tx.undelivered ? c.warn : c.info),
+      TxState.waitingRecipient => circled(EIcons.sand, deliveryFailed(tx.openDelivery) ? c.warn : c.info),
       TxState.posted => ERing(confirmations: 0, size: size),
       _ => ERing(confirmations: tx.confirmations, needed: tx.confirmationsNeeded, size: size),
     };
@@ -742,7 +745,7 @@ class _TxRowState extends ConsumerState<TxRow> {
       ],
     );
     // A file send waits for an answer file; an epic1 payment's answer comes by itself.
-    final finalizable = !compact && !t.incoming && t.byFile && t.state == TxState.waitingRecipient;
+    final finalizable = !compact && t.waitsForFile;
     final row = Row(
       children: [
         // The time leads, as the canvas's list: a day's rows read down the clock.
@@ -862,8 +865,8 @@ extension on _TxRowState {
 
 /// "Requested from Piotr", "Paid invoice — Coffee Roasters"; null for a plain payment.
 String? invoiceTitleOf(BuildContext context, Tx t) {
-  // An in-person request names no one: [whoOf]'s method name alone.
-  if (!t.isInvoice || (t.epic1Via != null && t.counterparty == null)) return null;
+  // A request in person or by file names no one: [whoOf]'s method name alone.
+  if (!t.isInvoice || (t.counterparty == null && (t.epic1Via != null || (t.contactName == null && (t.incoming || t.method == TxMethod.file))))) return null;
   final l = context.l10n;
   return t.incoming ? l.deskInvIssuerTo(whoOf(l, t)) : l.deskInvActFrom(whoOf(l, t));
 }

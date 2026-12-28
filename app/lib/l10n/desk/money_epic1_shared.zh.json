@@ -1,0 +1,8 @@
+{
+  "deskE1ErrFinalized": "已完成。",
+  "deskE1ErrCodeExpired": "此代码已过期。",
+  "deskE1PaymentStopped": "付款已停止。未广播任何内容。",
+  "deskE1SendLinkAsks": "链接要求 {amount}",
+  "deskE1AddrChangedPhTitle": "epic1 地址已更改",
+  "deskE1AddrChangedText": "本次更新前分享的链接和码已失效。请重新分享地址。"
+}

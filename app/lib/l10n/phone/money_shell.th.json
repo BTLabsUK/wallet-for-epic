@@ -1,0 +1,15 @@
+{
+  "phoneHomeArriving": "+{amount} กำลังมาถึง",
+  "phoneHomeInSends": "{amount} ในการส่ง",
+  "phoneChangeAmountInMinutes": "{amount} ใช้ได้ในอีกประมาณ {minutes} นาที",
+  "phoneBalanceArriving": "กำลังเข้า",
+  "phoneChangeAmountWaitingFor": "{amount} รอ {name} ตอบกลับ",
+  "phoneChangeAmountWaitingAnswer": "{amount} รอคำตอบ",
+  "phoneChangeAmountWaitingAnswers": "{amount} รอคำตอบ {count} รายการ",
+  "phoneChangeAmountWaitingBlock": "{amount} รอบล็อก",
+  "phoneHomeInvoiceBody": "{amount} รอคุณอนุมัติ",
+  "phoneChangeWaitingFor": "รอ {name} ตอบกลับ",
+  "phoneChangeWaitingAnswer": "รอคำตอบ",
+  "phoneChangeWaitingBlock": "รอบล็อก",
+  "phoneChangeWaitingAnswers": "รอคำตอบ {count} รายการ"
+}

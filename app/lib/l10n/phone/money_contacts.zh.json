@@ -1,0 +1,7 @@
+{
+  "phoneContactsAsks": "请求 {amount}",
+  "phoneContactsYouPaid": "你已付款",
+  "phoneContactsPaidYou": "已向你付款",
+  "phoneContactsArriving": "{count} 笔付款在途中",
+  "phoneContactsWaitingAnswer": "等待 {who} 的钱包回复"
+}

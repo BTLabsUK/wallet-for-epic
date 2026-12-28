@@ -26,6 +26,7 @@ import '../../data/net_mode_view.dart';
 import '../../desk_l10n.dart';
 import '../../../amount.dart' show AmountSurface, epicUnit, surfaceEpic;
 import '../../../l10n.dart' show localDigits, localInt;
+import '../../../models.dart' show activityRows;
 import '../../../ui/common.dart' show epicExact, exactAmountTip;
 import '../../../ui/mailbox_notices.dart' show noMailboxNoticeTag;
 import '../../../ui/notices.dart' show Notice, NoticeAction, NoticeCard, NoticeLevel, noticeProvider, slotNotices;
@@ -37,7 +38,6 @@ import '../settings/backup.dart' show HistoryReminder, historyBackupProvider, sh
 import '../transfer/epicbox_notice.dart' show deskEpicboxDownText, deskTurnOnTor;
 import '../settings/prefs.dart' show SettingsJump, settingsPrefsProvider;
 import '../settings/settings_mailboxes.dart' show deskMailboxListProvider;
-import '../../../mailboxes.dart' show noMailboxReachable;
 import '../../../recent_activity.dart' show recentActivityCount, showViewAll;
 import 'activity_screen.dart' show ActivityArgs;
 import 'home_contacts.dart';
@@ -221,11 +221,11 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     final nav = ref.read(deskNavProvider.notifier);
     final nodeUrl = shownUrl(s.status?.node.url ?? hostSettings.nodeFallback);
 
-    final recent = _Recent(txs: txs, onOpen: (t) => nav.go(DeskRoute.activity, t.id), onAll: () => nav.go(DeskRoute.activity));
+    final recent = _Recent(txs: txs == null ? null : activityRows(txs, (t) => (id: t.id, recovery: t.recovery)), onOpen: (t) => nav.go(DeskRoute.activity, t.id), onAll: () => nav.go(DeskRoute.activity));
     final pending = empty ? 0 : s.pendingFiles;
     // The payment the In motion card shows, when it is a file send waiting for its response.
     final top = txs?.where(payInFlight).firstOrNull;
-    final onCard = top != null && _waitsForFile(top) ? 1 : 0;
+    final onCard = top != null && top.waitsForFile ? 1 : 0;
     final gap = SizedBox(height: Sp.x4);
     final book = ref.watch(deskInvoicesProvider);
     final invoicesWait = book != null && (book.waiting.isNotEmpty || book.openRequests.isNotEmpty || book.needsAction.isNotEmpty);
@@ -259,7 +259,8 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     }
     final nodeWords = _nodeWords(nodeDownSaid, nodeUrl);
     if (shot == null) {
-      final noMailbox = ref.watch(deskEpic1OnProvider) && noMailboxReachable(ref.watch(deskMailboxListProvider), told: ref.read(deskMailboxListProvider.notifier).told);
+      ref.watch(deskMailboxListProvider);
+      final noMailbox = ref.watch(deskEpic1OnProvider) && ref.read(deskMailboxListProvider.notifier).noneReachable;
       final status = s.status;
       // Not for an empty wallet, during the connection grace or while Epicbox waits for Tor, like
       // the phone's.
@@ -637,7 +638,7 @@ class _BalancePanel extends ConsumerWidget {
         if (b.awaitingConfirmation - backInBlock > 0) (l.deskPayTileConfirming, b.awaitingConfirmation - backInBlock),
         if (b.immature > 0) (l.deskPayTileMining, b.immature),
         if (b.awaitingFinalization - own - posted > 0) (l.deskPayTileAwaiting, b.awaitingFinalization - own - posted),
-        if (posted > 0) (l.deskTxStatusSenderPosted, posted),
+        if (posted > 0) (l.txStatusSenderPosted, posted),
         // The coins a send takes, its amount and fee: the change in the same inputs is above.
         if (b.locked - own > 0) (l.deskPayTileLocked, b.locked - own),
         if (b.total != b.figure(own)) (l.deskOvBreakTotal, b.total),
@@ -1034,7 +1035,7 @@ class _InFlight extends ConsumerWidget {
     final name = deskTxMailboxName(ref, t, any: true) ?? t.contactName;
     // A file send that waits for the recipient's file: the next step is on its card, beside
     // the amount, or under the title in a window too narrow for both.
-    final reply = _waitsForFile(t)
+    final reply = t.waitsForFile
         ? EButton(key: const ValueKey('home-open-reply'), label: l.sendOpenReply, size: EBtnSize.sm, onPressed: () => ref.read(deskNavProvider.notifier).go(DeskRoute.finalize))
         : null;
     final roomy = MediaQuery.sizeOf(context).width >= Lay.lg;
@@ -1124,9 +1125,6 @@ class _InFlight extends ConsumerWidget {
   }
 }
 
-/// A file send that waits for the recipient's response file (what [DeskState.pendingFiles] counts).
-bool _waitsForFile(Tx t) => t.byFile && t.state == TxState.waitingRecipient && !t.incoming;
-
 /// A payment under way on one line: who, the step it is at in words, the five steps as dots
 /// (dropped when the row is narrow), the amount.
 class _InFlightRow extends ConsumerWidget {
@@ -1182,6 +1180,8 @@ class _InFlightRow extends ConsumerWidget {
 /// "On its way to Alice"; a payment coming in reads "Arriving from Bob". [name] is the name the
 /// steps use. With none, the way names it ("via file", "in person"), else the address.
 String _inFlightTitle(AppLocalizations l, Tx t, String? name) {
+  // Nothing shows that it left: its status word, never "On its way".
+  if (t.canSendAgain) return '${statusOf(l, t).$1} · ${name ?? whoOf(l, t)}';
   final via = name == null ? viaOf(t) : null;
   if (via == Via.inPerson && !t.incoming) return l.deskPaySendingInPerson;
   if (via != null) return t.incoming ? l.deskPayArrivingVia(viaPhrase(l, via)) : l.deskPaySendingVia(viaPhrase(l, via));

@@ -1,11 +1,10 @@
 {
   "deskE1SetSwitch": "epic1",
-  "deskE1SetInfo": "Платите и получайте платежи по адресу epic1 этого кошелька и его ссылкам, лично и через файлы epic1. «Получить» сначала показывает адрес epic1. Если выключено, ничего из этого не открывается. Все кошельки.",
+  "deskE1SetInfo": "Платите и получайте платежи по адресу epic1 этого кошелька, ссылкам epic1 и файлам epic1, в том числе лично. Действует для всех кошельков.",
   "deskE1SetSyn": "epic1, запечатанные, ссылки, лично, коды",
   "deskE1LinkTitle": "Ссылка epic1",
   "deskE1CopyLink": "Копировать ссылку",
   "deskE1MakeLink": "Создать ссылку",
-  "deskE1LinkAsks": "Запрашивает {amount}",
   "deskE1AnyAmount": "Любая сумма",
   "deskE1InPerson": "Лично",
   "deskE1InPersonSub": "Код, который плательщик считывает с этого экрана.",
@@ -17,9 +16,6 @@
   "deskE1ReviewTitle": "Проверка платежа",
   "deskE1To": "Кому",
   "deskE1Send": "Отправить",
-  "deskE1Waiting": "Ожидание получателя",
-  "deskE1CancelUnlock": "Отменить и разблокировать",
-  "deskE1Cancelled": "Платёж отменён",
   "deskE1Done": "Готово",
   "deskE1PayInPerson": "Оплатить лично",
   "deskE1Back": "Назад"

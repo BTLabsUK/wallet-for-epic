@@ -47,6 +47,14 @@ class SyncTest(unittest.TestCase):
                                                  "deskSend": "Send", "@deskSend": {"description": "s"}})
         put(self.root, f"{D}/desk/wallet.de.json", {"deskTitle": "Wallet-DE", "deskOld": "x"})
         put(self.root, f"{D}/desk/gone.de.json", {"deskGone": "weg"})
+        put(self.root, f"{D}/desk_invoices/core.json", {"deskInvOld": "Invoice"})
+        put(self.root, f"{D}/shared/money_app.json", {
+            "hello": "Hello {name}", "@hello": {"description": "greeting"},
+            "count": "{n, plural, one{{n} item} other{{n} items}}", "newKey": "New text"})
+        for loc in ("de", "pl"):
+            have = get(self.root, f"{D}/app_{loc}.arb")
+            put(self.root, f"{D}/shared/money_app.{loc}.json",
+                {k: have[k] for k in ("hello", "count", "newKey") if k in have})
         self.s = l10n.Strings(self.root)
 
     def test_check_before(self):
@@ -70,7 +78,7 @@ class SyncTest(unittest.TestCase):
         # a translation found only in the ARB file moves into the new fragment
         self.assertEqual(get(self.root, f"{D}/desk/wallet.pl.json"), {"deskTitle": "Portfel", "deskSend": "Send"})
         self.assertFalse(os.path.exists(os.path.join(self.root, D, "desk/gone.de.json")))
-        # merged into the ARB files: English gets the fragment's key too, deskInv* without a fragment stays
+        # merged into the ARB files: English gets the fragment's key too
         self.assertEqual(en["deskSend"], "Send")
         self.assertEqual(de["deskSend"], "Send")
         self.assertEqual(de["deskInvOld"], "Rechnung")
@@ -81,7 +89,7 @@ class SyncTest(unittest.TestCase):
         self.assertIn(("pl", "hello"), [(loc, k) for loc, k, _ in rep["placeholders"]])
         lines = l10n.report_lines(self.s, rep)
         self.assertIn("  deskSend -> lib/l10n/desk/wallet.de.json", lines)
-        self.assertIn("  newKey -> lib/l10n/app_de.arb", lines)
+        self.assertIn("  newKey -> lib/l10n/shared/money_app.de.json", lines)
 
     def test_sync_again_changes_nothing_and_a_translation_leaves_the_list(self):
         self.s.sync(gen=False)
@@ -95,6 +103,52 @@ class SyncTest(unittest.TestCase):
         self.s.sync(gen=False)
         self.assertEqual(get(self.root, f"{D}/untranslated.json")["de"], ["newKey"])
         self.assertEqual(get(self.root, f"{D}/app_de.arb")["deskSend"], "Senden")
+
+    def test_generated_matches_its_sources_until_edited_by_hand(self):
+        self.s.sync(gen=False)
+        self.assertEqual(l10n.stale_generated(self.root, gen=False), [])
+        de = get(self.root, f"{D}/app_de.arb")
+        put(self.root, f"{D}/app_de.arb", {**de, "deskSend": "HAND"})
+        before = text(os.path.join(self.root, D, "app_de.arb"))
+        self.assertEqual(l10n.stale_generated(self.root, gen=False), [f"{D}/app_de.arb"])
+        self.assertEqual(text(os.path.join(self.root, D, "app_de.arb")), before)  # nothing is written
+
+    def test_a_hand_edit_of_a_shared_string_fails(self):
+        """A text that once lived only in the ARB file: an edit, an addition or an @ entry written
+        there by hand is stale."""
+        self.s.sync(gen=False)
+        path = f"{D}/app_de.arb"
+        de = get(self.root, path)
+        for edit in ({"hello": "HAND {name}"}, {"handAdded": "x"}, {"@hello": {"description": "x"}}):
+            put(self.root, path, {**de, **edit})
+            self.assertEqual(l10n.stale_generated(self.root, gen=False), [path], edit)
+
+    def test_a_translation_keeps_its_metadata_entry(self):
+        put(self.root, f"{D}/shared/money_app.de.json",
+            {"hello": "Hallo {name}", "@hello": {"description": "Gruss"}})
+        self.s.sync(gen=False)
+        self.assertEqual(get(self.root, f"{D}/app_de.arb")["@hello"], {"description": "Gruss"})
+
+    def test_a_metadata_entry_stays_with_its_key(self):
+        """An @ entry in another part than its key: refused in English, dropped in a translation."""
+        put(self.root, f"{D}/shared/other.de.json", {"@hello": {"description": "x"}})
+        put(self.root, f"{D}/shared/other.json", {})
+        self.s.sync(gen=False)
+        self.assertEqual(get(self.root, f"{D}/shared/other.de.json"), {})
+        self.assertNotIn("@hello", get(self.root, f"{D}/app_de.arb"))
+        put(self.root, f"{D}/shared/other.json", {"@hello": {"description": "x"}})
+        with self.assertRaises(ValueError):
+            self.s.sync(gen=False)
+
+    def test_a_text_cannot_drop_out_unnoticed(self):
+        """A key twice in one file, and a language whose ARB file is gone."""
+        support.write(self.root, f"{D}/shared/twice.json", '{"a": "one", "a": "two"}\n')
+        with self.assertRaisesRegex(ValueError, "twice"):
+            self.s.sync(gen=False)
+        os.remove(os.path.join(self.root, D, "shared/twice.json"))
+        os.remove(os.path.join(self.root, D, "app_pl.arb"))
+        with self.assertRaisesRegex(ValueError, "language"):
+            l10n.stale_generated(self.root, gen=False)
 
     def test_check_after(self):
         self.s.sync(gen=False)

@@ -1,0 +1,23 @@
+{
+  "phoneSettingsPhraseBackedUp": "Fraza odzyskiwania zapisana",
+  "phoneSettingsPayOffBody": "Płatności wychodzą bez PIN-u. Odblokowanie nadal go wymaga.",
+  "phoneSettingsPayOffBodyPassphrase": "Płatności wychodzą bez hasła. Odblokowanie nadal go wymaga.",
+  "phoneSettingsSecurityHelp2": "Fraza odzyskiwania otwiera portfel na innym urządzeniu.",
+  "phoneSettingsSecurityHelp3": "Hasło zmienia portfel, który otwiera fraza. Bez niego fraza otwiera pusty portfel.",
+  "phoneSettingsWalletHelp2": "Opcja „Usuń portfel” usuwa go z tego urządzenia. Przywraca go tylko fraza odzyskiwania.",
+  "phoneSettingsPayPassphrase": "Pytaj o hasło przy płatnościach",
+  "phoneSettingsPayOffTitlePassphrase": "Płacić bez hasła?",
+  "phoneSettingsPayOffPassphraseReason": "Wpisz hasło, aby przestać o nie pytać przy płatnościach.",
+  "phoneSettingsPayPin": "Pytaj o PIN przy płatnościach",
+  "phoneSettingsPayPinLine": "Przed każdym wysłaniem i płatnością",
+  "phoneSettingsPayOffTitle": "Płacić bez PIN-u?",
+  "phoneSettingsPayOffKeep": "Nadal pytaj",
+  "phoneSettingsPayOffConfirm": "Wyłącz",
+  "phoneSettingsPayOffPinReason": "Wpisz PIN, aby przestać o niego pytać przy płatnościach.",
+  "phoneSettingsPhraseLine": "Otwiera ten portfel na każdym urządzeniu",
+  "phoneSettingsPassphraseLine": "Dłuższe hasło zamiast PIN-u",
+  "phoneSettingsSecurityHelp1": "PIN lub biometria odblokowują portfel na tym urządzeniu.",
+  "phoneSettingsWalletHelp1": "Eksport zapisuje dane portfela w pliku, który przechowujesz.",
+  "phoneSettingsExportLine": "Historia, kontakty i ustawienia w jednym pliku",
+  "phoneSettingsRestoreLine": "Zastępuje ten portfel po sprawdzeniu frazy"
+}

@@ -9,8 +9,8 @@ library;
 
 import 'package:flutter/widgets.dart';
 
-import '../../models.dart' show WalletError, WalletErrorKind;
-import 'models.dart' show DeskError;
+import '../../models.dart' show RecoveryState, TxDelivery, TxRecovery, WalletError, WalletErrorKind;
+import 'models.dart' show DeskError, Tx;
 
 /// How long an invoice stays payable unless Settings says otherwise (24 h, 48 h at most).
 const Duration defaultInvoiceExpiry = Duration(hours: 24);
@@ -47,7 +47,7 @@ enum RequestState {
   /// Delivered to the payer's mailbox, no answer yet. It can be withdrawn.
   waiting,
 
-  /// The payer paid; this wallet finalized the payment and is posting it.
+  /// The payer paid; where the payment stands is not read yet.
   paid,
 
   /// Posted; in the pool ([IssuedRequest.confirmations] 0) or in blocks under the count.
@@ -56,8 +56,11 @@ enum RequestState {
   /// Enough confirmations: spendable.
   completed,
 
-  /// Finalized, but the node refused or could not be reached: Repost.
+  /// Finalized, and not known to be on the network ([TxEntry.notOnNetwork]): Repost.
   notPosted,
+
+  /// Finalized moments ago, its post still under way ([PaidStanding.posting]): no Repost yet.
+  posting,
 
   /// The payer declined it (wallet-for-epic and LEPIC payers only); the app withdrew it.
   declined,
@@ -70,13 +73,17 @@ enum RequestState {
 
   /// Paid but never posted, then cancelled here: it will not
   /// arrive.
-  cancelled;
+  cancelled,
+
+  /// Paid by a history backup's word only, or posted by an older version and not asked of the node
+  /// yet ([PaidStanding.unchecked]).
+  unchecked;
 
   /// Ended without a payment: nothing arrives.
   bool get endedUnpaid => this == declined || this == expired || this == withdrawn || this == cancelled;
 
   /// The payer's money is on its way or here.
-  bool get paidOut => this == paid || this == confirming || this == completed || this == notPosted;
+  bool get paidOut => this == paid || this == confirming || this == completed || this == notPosted || this == posting;
 }
 
 /// A request this wallet sent: the paired contact at [payerAddress] is asked for [amount].
@@ -98,6 +105,7 @@ class IssuedRequest {
     this.lateReplyRefused = false,
     this.byFile = false,
     this.inPerson = false,
+    this.delivery,
   });
 
   final String slateId;
@@ -128,6 +136,12 @@ class IssuedRequest {
   /// also set); the exchange's own record tells which it was.
   final bool inPerson;
 
+  /// Where a contact's copy stands; null when nothing is queued for it.
+  final TxDelivery? delivery;
+
+  /// It waits, and the contact's mailbox is not known to have it.
+  bool get notDelivered => state == RequestState.waiting && delivery != null && delivery != TxDelivery.sent;
+
   bool get withdrawable => state == RequestState.waiting;
 
   IssuedRequest copyWith({RequestState? state, int? confirmations, DateTime? answeredAt, bool? lateReplyRefused}) => IssuedRequest(
@@ -145,6 +159,7 @@ class IssuedRequest {
     lateReplyRefused: lateReplyRefused ?? this.lateReplyRefused,
     byFile: byFile,
     inPerson: inPerson,
+    delivery: delivery,
   );
 }
 
@@ -192,12 +207,18 @@ class RequestFile {
   final bool alreadyPaid;
 
   int get total => amount + fee;
+
+  RequestFile withFee(int fee) =>
+      RequestFile(slateId: slateId, amount: amount, fee: fee, feeKnown: true, json: json, source: source, message: message, alreadyPaid: alreadyPaid);
 }
 
 /// Where an invoice this wallet received stands.
 enum PayState {
   /// In Requests › To pay: nothing is paid until the user approves it.
   waiting,
+
+  /// Approved and signed; the reply is on its way to the relay right now.
+  sending,
 
   /// Approved and signed; the reply did not reach the relay. The coins stay locked. Retry
   /// sends the stored reply again without a second approval.
@@ -206,8 +227,8 @@ enum PayState {
   /// The reply reached the relay: the service finalizes and posts it.
   delivered,
 
-  /// Delivered, but the payment is still not on the network a while after paying, though the
-  /// app sent the reply again by itself: Send again. Never cancelled by the app.
+  /// Delivered, but the payment is still not on the network a while after paying (windows-05): Send
+  /// again. Never cancelled by the app.
   stalled,
 
   /// The node took the payment, as the core recorded; in no block yet.
@@ -224,6 +245,12 @@ enum PayState {
   /// may cancel it.
   pastTtl,
 
+  /// Its coins are on their way back (Recover coins); in no block yet.
+  recovering,
+
+  /// As [recovering], and no node confirmed the recovery: the user recovers again.
+  recoverAgain,
+
   /// The user cancelled the payment; the coins are back.
   cancelled,
 
@@ -237,17 +264,20 @@ enum PayState {
   withdrawn;
 
   /// Paid: an outgoing transaction exists for it.
-  bool get paid => this == notDelivered || this == delivered || this == stalled || this == posted || this == confirming || this == completed || this == withdrawnAfterPay || this == pastTtl || this == cancelled;
+  bool get paid => this == sending || this == notDelivered || this == delivered || this == stalled || this == posted || this == confirming || this == completed || this == withdrawnAfterPay || this == pastTtl || _coinsBack || this == cancelled;
 
-  /// The user should act on the payment (Retry or Cancel payment).
-  bool get needsAction => this == notDelivered || this == stalled || this == withdrawnAfterPay || this == pastTtl;
+  /// The user should act on the payment (Retry, Cancel payment or Recover coins).
+  bool get needsAction => this == notDelivered || this == stalled || this == withdrawnAfterPay || this == pastTtl || this == recoverAgain;
 
   /// The coins of the payment are locked by it.
-  bool get locking => this == notDelivered || this == delivered || this == stalled || this == posted || this == withdrawnAfterPay || this == pastTtl;
+  bool get locking => this == notDelivered || this == delivered || this == stalled || this == posted || this == withdrawnAfterPay || this == pastTtl || _coinsBack;
 
   /// The payment can still be cancelled by the user: every paid state in no block, as
-  /// [locking]. The payment page's Cancel asks the core, which has the last word.
-  bool get cancellable => locking;
+  /// [locking], but one whose coins are on their way back. The payment page's Cancel asks the
+  /// core, which has the last word.
+  bool get cancellable => locking && !_coinsBack;
+
+  bool get _coinsBack => this == recovering || this == recoverAgain;
 }
 
 /// An invoice a paired contact the user allows billed this wallet with.
@@ -327,15 +357,15 @@ class IncomingInvoice {
     return left.isNegative ? Duration.zero : left;
   }
 
-  IncomingInvoice copyWith({PayState? state, int? confirmations, int? txId, DateTime? answeredAt, String? kernel, bool? servicePosted, bool? cancelNotFinal}) => IncomingInvoice(
+  IncomingInvoice copyWith({PayState? state, int? confirmations, int? txId, DateTime? answeredAt, String? kernel, bool? servicePosted, bool? cancelNotFinal, int? fee}) => IncomingInvoice(
     slateId: slateId,
     senderAddress: senderAddress,
     label: label,
     pairingId: pairingId,
     reference: reference,
     amount: amount,
-    fee: fee,
-    feeKnown: feeKnown,
+    fee: fee ?? this.fee,
+    feeKnown: feeKnown || fee != null,
     message: message,
     receivedAt: receivedAt,
     expiresAt: expiresAt,
@@ -349,6 +379,9 @@ class IncomingInvoice {
   );
 }
 
+
+/// Where a paid invoice stands while its payment's coins are on their way back.
+PayState recoveringPayState(TxRecovery r) => r.state == RecoveryState.uncertain ? PayState.recoverAgain : PayState.recovering;
 
 /// The last check of the paired contacts' mailboxes (the collect) and the payments address.
 enum InvoiceCheck { ok, checking, failed }
@@ -381,10 +414,17 @@ class InvoiceBook {
   /// Why the last check failed, in a few words.
   final String? checkProblem;
 
+  /// The same book with the recoveries of the wallet's rows [txs]: a row is read again sooner
+  /// than the book, and both say the same.
+  InvoiceBook withRecoveries(List<Tx> txs) {
+    final states = {for (final t in txs) if (t.recovering) t.id: recoveringPayState(t.recovery!)};
+    return states.isEmpty ? this : at(now, toPay: [for (final i in toPay) i.copyWith(state: states[i.txId])]);
+  }
+
   /// The same book read at [now] (a countdown tick; nothing reloaded).
-  InvoiceBook at(DateTime now) => InvoiceBook(
+  InvoiceBook at(DateTime now, {List<IncomingInvoice>? toPay}) => InvoiceBook(
     now: now,
-    toPay: toPay,
+    toPay: toPay ?? this.toPay,
     sent: sent,
     expiry: expiry,
     lastCheck: lastCheck,
@@ -431,13 +471,14 @@ class InvoiceBook {
   IncomingInvoice? invoiceOfTx(int txId) => toPay.where((i) => i.txId == txId).firstOrNull;
   IssuedRequest? requestOfTx(int txId) => sent.where((r) => r.txId == txId).firstOrNull;
 
-  /// Another paid invoice from the same sender for the same amount in the last 48 h.
+  /// Another paid invoice from the same sender for the same amount in the last 48 h. A payment
+  /// cancelled here that the sender may still finish counts as paid.
   IncomingInvoice? samePaidBefore(IncomingInvoice i) => toPay
       .where(
         (p) =>
             p.slateId != i.slateId &&
             p.state.paid &&
-            p.state != PayState.cancelled &&
+            (p.state != PayState.cancelled || p.cancelNotFinal) &&
             (p.pairingId != null ? p.pairingId == i.pairingId : addressKey(p.senderAddress) == addressKey(i.senderAddress)) &&
             p.amount == i.amount &&
             now.difference(p.answeredAt ?? p.receivedAt) < const Duration(hours: 48),
@@ -464,6 +505,9 @@ enum InvoiceNoticeKind {
   /// A payer paid an invoice this wallet issued; the wallet finalized it.
   paid,
 
+  /// A payer paid an invoice this wallet issued, and the payment is not on the network yet.
+  notPosted,
+
   /// The payer declined an issued invoice; the wallet withdrew it.
   declined,
 
@@ -488,7 +532,12 @@ enum InvoiceNoticeKind {
   /// made it. Unverified: names no one.
   unknownAnswer,
 
-  /// Another install on the same phrase completed a payment this one was receiving too.
+  /// As those two, but too many already wait for that install, so it was not kept.
+  unknownRefused,
+
+  /// The sender's coins of a payment this wallet was receiving were spent in another
+  /// transaction: the sender recovered them, or completed the answer of another install on this
+  /// phrase. The core cannot tell which.
   receiveSuperseded,
 
   /// The recipient declined a payment this wallet sent; the wallet erased it and released its

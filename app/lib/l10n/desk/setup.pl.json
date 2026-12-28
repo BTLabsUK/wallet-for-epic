@@ -29,8 +29,8 @@
   "deskSetupEpicboxText": "Serwer Epicbox przechowuje płatności, dopóki portfel się nie otworzy.",
   "deskSetupEpicboxServer": "Stary serwer Epicbox",
   "deskSetupSaveStartsFallback": "Zapisanie uruchomi węzeł; do czasu synchronizacji zastąpi go węzeł {node}.",
-  "deskSetupSaveStarts": "Zapisanie uruchomi węzeł. Pierwsza synchronizacja trwa godzinami; portfel otworzy się w międzyczasie.",
+  "deskSetupSaveStarts": "Zapisanie uruchomi węzeł. Podczas synchronizacji można używać portfela.",
   "deskSetupSaveFailedTitle": "Nie zapisano ustawień",
   "deskSetupSaveFailedText": "{reason}. Zapisz ponownie albo pomiń, aby zachować dotychczas zapisane ustawienia.",
-  "deskSetupResumeLead": "Konfiguracja nie została ostatnio dokończona. Portfel czyta łańcuch i wysyła płatności przez węzeł Epic."
+  "deskSetupResumeLead": "Konfiguracja nie została ostatnio dokończona. Wybierz węzeł, z którym połączy się portfel."
 }

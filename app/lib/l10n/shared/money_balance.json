@@ -1,0 +1,427 @@
+{
+  "homeSendButton": "Send",
+  "@homeSendButton": {
+    "description": "Label of the left tab of the bottom tab bar, where payments are sent. Short."
+  },
+  "homeReceiveButton": "Receive",
+  "@homeReceiveButton": {
+    "description": "Label of the right tab of the bottom tab bar, which shows the wallet's address. Short."
+  },
+  "homeBackedUpNotice": "Recovery phrase backed up",
+  "@homeBackedUpNotice": {
+    "description": "Short notice after the user wrote down the recovery phrase (the 12 or 24 words)."
+  },
+  "homeNoticeReceived": "A payment is on the way.",
+  "@homeNoticeReceived": {
+    "description": "Notice: the wallet accepted an incoming payment; the sender still has to finish it."
+  },
+  "homeNoticeReceivedFrom": "A payment from {who} is on the way.",
+  "@homeNoticeReceivedFrom": {
+    "description": "Notice: the wallet accepted an incoming payment from a saved contact; the sender still has to finish it.",
+    "placeholders": {
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "homeNoticeReceivedAmount": "{amount} on the way.",
+  "@homeNoticeReceivedAmount": {
+    "description": "Notice: the wallet accepted an incoming payment of this amount; the sender still has to finish it.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "homeNoticeReceivedAmountFrom": "{amount} from {who} on the way.",
+  "@homeNoticeReceivedAmountFrom": {
+    "description": "Notice: the wallet accepted an incoming payment of this amount from a saved contact; the sender still has to finish it.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "2 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "homeNoticeArrived": "Payment received.",
+  "@homeNoticeArrived": {
+    "description": "Notice: an incoming payment is confirmed (amount and sender hidden or unknown)."
+  },
+  "homeNoticeArrivedFrom": "Payment received from {who}.",
+  "@homeNoticeArrivedFrom": {
+    "description": "Notice: an incoming payment from a saved contact is confirmed.",
+    "placeholders": {
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "homeNoticeArrivedAmount": "{amount} received.",
+  "@homeNoticeArrivedAmount": {
+    "description": "Notice: an incoming payment of this amount is confirmed.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "2 EPIC"
+      }
+    }
+  },
+  "homeNoticeArrivedAmountFrom": "{amount} received from {who}.",
+  "@homeNoticeArrivedAmountFrom": {
+    "description": "Notice: an incoming payment of this amount from a saved contact is confirmed.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "2 EPIC"
+      },
+      "who": {
+        "type": "String",
+        "example": "Alice"
+      }
+    }
+  },
+  "homeNoticeSenderPosted": "Sender says a payment was posted.",
+  "@homeNoticeSenderPosted": {
+    "description": "Notice: the sender of an incoming payment reports that it posted it (amount hidden or unknown). Never say received: the blockchain has not confirmed it."
+  },
+  "homeNoticeSenderPostedAmount": "Sender says {amount} was posted.",
+  "@homeNoticeSenderPostedAmount": {
+    "description": "Notice: the sender of an incoming payment of this amount reports that it posted it. Never say received: the blockchain has not confirmed it.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1.5 EPIC"
+      }
+    }
+  },
+  "homeNoticeFinished": "Payment finished. Confirming.",
+  "@homeNoticeFinished": {
+    "description": "Notice: an outgoing payment was finished and posted to the chain, not yet confirmed."
+  },
+  "homeNoticeFinishedTo": "Payment to {who} finished. Confirming.",
+  "@homeNoticeFinishedTo": {
+    "description": "Notice: an outgoing payment was finished and posted to the chain, not yet confirmed. who is a contact name or a short address.",
+    "placeholders": {
+      "who": {
+        "type": "String",
+        "example": "Bob"
+      }
+    }
+  },
+  "homeNoticeDelayed": "Cannot reach the node. The payment waits.",
+  "@homeNoticeDelayed": {
+    "description": "Notice: the answer to a payment arrived but the node (the Epic Cash server the wallet reads the chain from) could not be reached; the wallet finishes it once the node answers."
+  },
+  "homeNoticePaymentFailed": "A payment failed.",
+  "@homeNoticePaymentFailed": {
+    "description": "Notice: something went wrong with one payment."
+  },
+  "homeHistoryNotBackedUp": "{count, plural, one{1 payment is not in the exported wallet data.} other{{count} payments are not in the exported wallet data.}}",
+  "@homeHistoryNotBackedUp": {
+    "description": "Card on home before the first history backup. A history backup is a file with the payment list, notes and contacts; a restore from the recovery phrase (the 12 or 24 words) finds the funds but not that list.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeHistoryChangedSinceBackup": "{count, plural, one{1 payment is new or changed since the last wallet data export.} other{{count} payments are new or changed since the last wallet data export.}}",
+  "@homeHistoryChangedSinceBackup": {
+    "description": "Card on home when payments changed after the last history backup (a file with the payment list, notes and contacts).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeBalanceSpendableNow": "Spendable now",
+  "@homeBalanceSpendableNow": {
+    "description": "Row of the balance sheet, shown when it differs from the balance: what Send can use now."
+  },
+  "balanceWalletHelp": "Spendable now, plus payments and change still confirming, and money set aside for the linked device’s payments.",
+  "@balanceWalletHelp": {
+    "description": "Explanation under Balance in the balance sheet: what the big figure counts."
+  },
+  "balanceSpendableNowHelp": "What you can send now. The rest becomes spendable once it confirms.",
+  "@balanceSpendableNowHelp": {
+    "description": "Explanation under Spendable now in the balance sheet."
+  },
+  "balanceTotal": "Total",
+  "@balanceTotal": {
+    "description": "Label in the balance explanation: everything in the wallet. Followed by a colon and the amount."
+  },
+  "balanceHelpRow": "{label}: {amount}",
+  "@balanceHelpRow": {
+    "description": "One balance in the balance explanation: its name, then the amount.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Total"
+      },
+      "amount": {
+        "type": "String",
+        "example": "50 EPIC"
+      }
+    }
+  },
+  "balanceTotalHelp": "Everything in this wallet, spendable or not.",
+  "@balanceTotalHelp": {
+    "description": "Explanation under Total in the balance explanation."
+  },
+  "homeBalanceHiddenLabel": "Balance hidden",
+  "@homeBalanceHiddenLabel": {
+    "description": "Screen-reader label of the balance while amounts are hidden."
+  },
+  "balanceExactTip": "Exact amount: {amount}",
+  "@balanceExactTip": {
+    "description": "Tooltip on the big balance figure (phone: tap; desktop: hover): the amount with every decimal, as the figure itself shows only two. Short.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "1,234.56781234 EPIC"
+      }
+    }
+  },
+  "homeBalanceConfirming": "Confirming",
+  "@homeBalanceConfirming": {
+    "description": "Row of the balance breakdown: payments on the chain still collecting confirmations."
+  },
+  "balanceConfirmingHelp": "On the chain, waiting for enough confirmations.",
+  "@balanceConfirmingHelp": {
+    "description": "Explanation under Confirming in the balance explanation."
+  },
+  "homeBalanceNotOnChain": "Not on chain yet",
+  "@homeBalanceNotOnChain": {
+    "description": "Row of the balance breakdown: outputs not in a block yet (payments the sender has not finished, payments in the pool, change of a send). Never counted as money."
+  },
+  "balanceNotOnChainHelp": "Incoming payments and change that are not in a block yet. Counted once they are on the chain.",
+  "@balanceNotOnChainHelp": {
+    "description": "Explanation under Not on chain yet in the balance explanation."
+  },
+  "homeBalanceLocked": "Locked by a payment in progress",
+  "@homeBalanceLocked": {
+    "description": "Row of the balance breakdown: funds held by an outgoing payment until it finishes or is cancelled."
+  },
+  "balanceLockedHelp": "Held for a payment you started; the change comes back when it completes.",
+  "@balanceLockedHelp": {
+    "description": "Explanation under Locked in the balance explanation."
+  },
+  "homeBalanceImmature": "Mining rewards",
+  "@homeBalanceImmature": {
+    "description": "Row of the balance breakdown: mined coins that need more blocks before they can be spent."
+  },
+  "balanceImmatureHelp": "Mining rewards wait a set number of blocks before they can be spent.",
+  "@balanceImmatureHelp": {
+    "description": "Explanation under the mining rewards line in the balance explanation."
+  },
+  "balanceLineAllConfirmed": "All confirmed",
+  "@balanceLineAllConfirmed": {
+    "description": "That line when nothing is pending: the whole balance is spendable. No full stop."
+  },
+  "homeSyncNodeUnreachable": "Node unreachable. Balances may be out of date.",
+  "@homeSyncNodeUnreachable": {
+    "description": "Status line under the balance. The node is the Epic Cash server the wallet reads the chain from."
+  },
+  "homeSyncNotValidated": "Not validated with node. Balances may be out of date.",
+  "@homeSyncNotValidated": {
+    "description": "Status line under the balance: the node (the Epic Cash server the wallet reads the chain from) has not confirmed the figures."
+  },
+  "balanceLineOnHold": "{amount} locked",
+  "@balanceLineOnHold": {
+    "description": "Under the balance: coins a send holds until it completes (locked outputs), with the amount. Keep it short; it shares one line with balanceLineComingIn.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "10"
+      }
+    }
+  },
+  "balanceLineComingIn": "+{amount} coming in",
+  "@balanceLineComingIn": {
+    "description": "Under the balance: coins on their way in (in a block and confirming, mining rewards maturing), with the amount. Keep it short.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "7.49"
+      }
+    }
+  },
+  "homeWalletBalance": "Balance",
+  "@homeWalletBalance": {
+    "description": "Caption above Wallet's big figure, and the first row of the balance sheet: the wallet's balance (what can be spent, plus payments and the wallet's own change still confirming). Same word as the desktop's deskOvBalance."
+  },
+  "homeTileWaitingSender": "Waiting for sender",
+  "@homeTileWaitingSender": {
+    "description": "Balance tile label: payments offered to this wallet that are not in a block yet (awaiting finalization). 1 to 3 words."
+  },
+  "homeTileLocked": "Locked in sends",
+  "@homeTileLocked": {
+    "description": "Balance tile label: coins a send in progress holds until it confirms. 1 to 3 words."
+  },
+  "homeTileTotal": "Total",
+  "@homeTileTotal": {
+    "description": "Balance tile label: the whole balance, spendable and pending together."
+  },
+  "outputsConfirming": "Confirming",
+  "@outputsConfirming": {
+    "description": "Outputs tile and filter: outputs waiting for confirmations."
+  },
+  "outputsLockedTile": "Locked in sends",
+  "@outputsLockedTile": {
+    "description": "Outputs tile: outputs a send in progress spends."
+  },
+  "outputsWordSpendable": "Spendable",
+  "@outputsWordSpendable": {
+    "description": "Status word of an output."
+  },
+  "outputsWordConfirming": "Confirming",
+  "@outputsWordConfirming": {
+    "description": "Status word of an output."
+  },
+  "outputsWordFinalizing": "Waiting for the answer",
+  "@outputsWordFinalizing": {
+    "description": "Status word of an output."
+  },
+  "outputsWordLocked": "Locked",
+  "@outputsWordLocked": {
+    "description": "Status word of an output."
+  },
+  "outputsNoteSend": "Send to {who}",
+  "@outputsNoteSend": {
+    "description": "Row note on a locked output: the send that holds it.",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "outputsNoteSendPlain": "Send in progress",
+  "@outputsNoteSendPlain": {
+    "description": "Row note on a locked output when the send is not known."
+  },
+  "outputsSplitText": "Spends {spent} ({amount}) and makes {made} of about {each} each. Everything spendable is locked for {blocks, plural, one{{blocks} confirmation} other{{blocks} confirmations}}.",
+  "@outputsSplitText": {
+    "description": "Split sheet paragraph. {spent} and {made} are counts such as \"3 outputs\". {blocks} is the confirmations the wallet waits for (its Minimum confirmations setting).",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "each": {
+        "type": "String"
+      },
+      "made": {
+        "type": "String"
+      },
+      "spent": {
+        "type": "String"
+      },
+      "blocks": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "outputsFactFee": "Network fee",
+  "@outputsFactFee": {
+    "description": "Sheet fact."
+  },
+  "outputsFactEach": "Each output",
+  "@outputsFactEach": {
+    "description": "Sheet fact: value of each new output."
+  },
+  "outputsFactAbout": "about {amount}",
+  "@outputsFactAbout": {
+    "description": "A value with \"about\" in front.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "outputsFactLockedValue": "{amount}, about {blocks, plural, one{{blocks} block} other{{blocks} blocks}}",
+  "@outputsFactLockedValue": {
+    "description": "Sheet fact value. {blocks} is the confirmations the wallet waits for (its Minimum confirmations setting).",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "blocks": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "outputsConsolidateText": "Spends {spent} ({amount}) and makes one output of {result}. Everything spendable is locked for {blocks, plural, one{{blocks} confirmation} other{{blocks} confirmations}}.",
+  "@outputsConsolidateText": {
+    "description": "Consolidate sheet paragraph. {spent} is a count such as \"3 outputs\". {blocks} is the confirmations the wallet waits for (its Minimum confirmations setting).",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "result": {
+        "type": "String"
+      },
+      "spent": {
+        "type": "String"
+      },
+      "blocks": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "outputsSplitPin": "Confirm with the PIN to split outputs",
+  "@outputsSplitPin": {
+    "description": "Reason shown in the PIN prompt."
+  },
+  "outputsConsolidatePin": "Confirm with the PIN to consolidate outputs",
+  "@outputsConsolidatePin": {
+    "description": "Reason shown in the PIN prompt."
+  },
+  "outputsSplitStarted": "Split started: {count} outputs, confirming in about {blocks, plural, one{{blocks} block} other{{blocks} blocks}}",
+  "@outputsSplitStarted": {
+    "description": "Notice after a split was posted. {blocks} is the confirmations the wallet waits for (its Minimum confirmations setting).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "blocks": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "outputsConsolidateStarted": "Consolidate started: one output, confirming in about {blocks, plural, one{{blocks} block} other{{blocks} blocks}}",
+  "@outputsConsolidateStarted": {
+    "description": "Notice after a consolidation was posted. {blocks} is the confirmations the wallet waits for (its Minimum confirmations setting).",
+    "placeholders": {
+      "blocks": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "homeReceivedConfirming": "Receiving. Confirming {count} of {target}.",
+  "@homeReceivedConfirming": {
+    "description": "Under Home's balance while it includes coins that are confirming. Never say received: they are not confirmed yet.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "outputsMeanFinalizing": "Waiting for the sender to finish the payment.",
+  "@outputsMeanFinalizing": {
+    "description": "One line in the output sheet."
+  }
+}

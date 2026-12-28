@@ -1,0 +1,327 @@
+{
+  "homeNoticeView": "View",
+  "@homeNoticeView": {
+    "description": "Button on a payment notice that opens the payment's details. Short."
+  },
+  "homeHistoryReminderNotNow": "Not now",
+  "@homeHistoryReminderNotNow": {
+    "description": "Button that hides the history backup card for a week."
+  },
+  "homeHistoryExportButton": "Export wallet data",
+  "@homeHistoryExportButton": {
+    "description": "Button on the history backup card that saves the backup file."
+  },
+  "balanceHelpLabel": "What these balances mean",
+  "@balanceHelpLabel": {
+    "description": "Screen-reader label of the ? beside the balance; a tap shows every balance with a short explanation."
+  },
+  "homeSyncSyncing": "Syncing…",
+  "@homeSyncSyncing": {
+    "description": "Status line under the balance while the wallet syncs with the node."
+  },
+  "homeSyncSyncingPercent": "Syncing… {percent}%",
+  "@homeSyncSyncingPercent": {
+    "description": "Status line under the balance while the wallet syncs with the node.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "homeSyncUpToDate": "Up to date.",
+  "@homeSyncUpToDate": {
+    "description": "Status line under the balance when it matches the chain."
+  },
+  "homeSyncContactingNode": "Contacting node…",
+  "@homeSyncContactingNode": {
+    "description": "Status line under the balance before the node (the Epic Cash server the wallet reads the chain from) answered."
+  },
+  "homeEpicboxConnecting": "Connecting to Epicbox…",
+  "@homeEpicboxConnecting": {
+    "description": "Second sentence of the status line while the app connects to epicbox (the relay service that carries payments, a proper name)."
+  },
+  "homeSyncedAtBlock": "Synced at block {height}",
+  "@homeSyncedAtBlock": {
+    "description": "Tooltip of the status line: the chain height the balance was last checked at.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "2,500,000"
+      }
+    }
+  },
+  "homeDestActivity": "Activity",
+  "@homeDestActivity": {
+    "description": "Home destination tile: the payment history."
+  },
+  "homeDestOutputs": "Outputs",
+  "@homeDestOutputs": {
+    "description": "Home destination tile: the Outputs screen (the pieces the balance is made of)."
+  },
+  "outputsTitle": "Outputs",
+  "@outputsTitle": {
+    "description": "Outputs screen title and Settings row title."
+  },
+  "outputsSpendable": "Spendable",
+  "@outputsSpendable": {
+    "description": "Outputs tile and filter: outputs that can be spent now."
+  },
+  "outputsCount": "{count, plural, =1{1 output} other{{count} outputs}}",
+  "@outputsCount": {
+    "description": "Under a tile value: how many outputs.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outputsSplitButton": "Split…",
+  "@outputsSplitButton": {
+    "description": "Button: open the Split sheet."
+  },
+  "outputsConsolidateButton": "Consolidate…",
+  "@outputsConsolidateButton": {
+    "description": "Button: open the Consolidate sheet."
+  },
+  "outputsSplitNeeds": "Split needs at least 1 EPIC spendable.",
+  "@outputsSplitNeeds": {
+    "description": "Caption under the buttons: why Split is disabled."
+  },
+  "outputsConsolidateNeeds": "Consolidate needs at least 2 spendable outputs.",
+  "@outputsConsolidateNeeds": {
+    "description": "Caption under the buttons: why Consolidate is disabled."
+  },
+  "outputsWaitLocked": "Wait until the payment in progress has {blocks, plural, one{{blocks} confirmation} other{{blocks} confirmations}}.",
+  "@outputsWaitLocked": {
+    "description": "Caption under the buttons: a send is in progress. {blocks} is the confirmations the wallet waits for (its Minimum confirmations setting).",
+    "placeholders": {
+      "blocks": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "outputsStrategy": "Strategy for sends",
+  "@outputsStrategy": {
+    "description": "Row: which outputs a send spends."
+  },
+  "outputsSmallest": "Smallest",
+  "@outputsSmallest": {
+    "description": "Strategy name."
+  },
+  "outputsAll": "All",
+  "@outputsAll": {
+    "description": "Strategy name and filter."
+  },
+  "outputsSmallestText": "Spends the smallest outputs that cover the amount; the rest stays spendable.",
+  "@outputsSmallestText": {
+    "description": "Strategy explanation, one line."
+  },
+  "outputsAllText": "Spends every spendable output and returns one. Everything is locked until it confirms.",
+  "@outputsAllText": {
+    "description": "Strategy explanation, one line."
+  },
+  "outputsSplitChange": "Split change",
+  "@outputsSplitChange": {
+    "description": "Row with a switch: split the change of a send."
+  },
+  "outputsFilterAll": "All {count}",
+  "@outputsFilterAll": {
+    "description": "Filter segment with a count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outputsFilterSpendable": "Spendable {count}",
+  "@outputsFilterSpendable": {
+    "description": "Filter segment with a count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outputsFilterConfirming": "Confirming {count}",
+  "@outputsFilterConfirming": {
+    "description": "Filter segment with a count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outputsFilterLocked": "Locked {count}",
+  "@outputsFilterLocked": {
+    "description": "Filter segment with a count, shown only when any output is locked.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outputsShowSpent": "Show spent",
+  "@outputsShowSpent": {
+    "description": "Toggle: list outputs already spent."
+  },
+  "outputsHideSpent": "Hide spent",
+  "@outputsHideSpent": {
+    "description": "Toggle: hide outputs already spent."
+  },
+  "outputsWordImmature": "Maturing",
+  "@outputsWordImmature": {
+    "description": "Status word of an output."
+  },
+  "outputsWordMining": "Mining",
+  "@outputsWordMining": {
+    "description": "Status word of an output."
+  },
+  "outputsWordSpent": "Spent",
+  "@outputsWordSpent": {
+    "description": "Status word of an output."
+  },
+  "outputsMeanSpendable": "Can be spent now.",
+  "@outputsMeanSpendable": {
+    "description": "One line in the output sheet."
+  },
+  "outputsMeanConfirming": "Needs {need} confirmations before it can be spent.",
+  "@outputsMeanConfirming": {
+    "description": "One line in the output sheet.",
+    "placeholders": {
+      "need": {
+        "type": "int"
+      }
+    }
+  },
+  "outputsMeanImmature": "A mining reward. It can be spent after a delay.",
+  "@outputsMeanImmature": {
+    "description": "One line in the output sheet."
+  },
+  "outputsMeanMining": "A mining reward not confirmed yet.",
+  "@outputsMeanMining": {
+    "description": "One line in the output sheet."
+  },
+  "outputsMeanLocked": "Being spent by a payment in progress.",
+  "@outputsMeanLocked": {
+    "description": "One line in the output sheet."
+  },
+  "outputsMeanSpent": "Already spent.",
+  "@outputsMeanSpent": {
+    "description": "One line in the output sheet."
+  },
+  "outputsNoteReceived": "Received {date}",
+  "@outputsNoteReceived": {
+    "description": "Row note: when the output was received.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "outputsFactHeight": "Height",
+  "@outputsFactHeight": {
+    "description": "Output sheet fact."
+  },
+  "outputsFactConfirmations": "Confirmations",
+  "@outputsFactConfirmations": {
+    "description": "Output sheet fact."
+  },
+  "outputsFactTransaction": "Transaction",
+  "@outputsFactTransaction": {
+    "description": "Output sheet fact."
+  },
+  "outputsFactCommitment": "Commitment",
+  "@outputsFactCommitment": {
+    "description": "Output sheet label above the full commitment."
+  },
+  "outputsCopy": "Copy",
+  "@outputsCopy": {
+    "description": "Button: copy the commitment."
+  },
+  "outputsEmpty": "No outputs yet",
+  "@outputsEmpty": {
+    "description": "Empty state title."
+  },
+  "outputsEmptyHint": "The first payment received makes one.",
+  "@outputsEmptyHint": {
+    "description": "Empty state hint."
+  },
+  "outputsNoMatch": "No outputs in this view",
+  "@outputsNoMatch": {
+    "description": "Empty list under a filter."
+  },
+  "outputsRetry": "Retry",
+  "@outputsRetry": {
+    "description": "Button: load the outputs again."
+  },
+  "outputsCancel": "Cancel",
+  "@outputsCancel": {
+    "description": "Button: close a sheet."
+  },
+  "outputsSplitTitle": "Split outputs",
+  "@outputsSplitTitle": {
+    "description": "Sheet title."
+  },
+  "outputsToMake": "Outputs to make",
+  "@outputsToMake": {
+    "description": "Stepper label in the Split sheet."
+  },
+  "outputsStepperHint": "2 to 10",
+  "@outputsStepperHint": {
+    "description": "Stepper range hint."
+  },
+  "outputsFactLocked": "Locked",
+  "@outputsFactLocked": {
+    "description": "Sheet fact: what gets locked and for how long."
+  },
+  "outputsNothingSpendable": "Nothing stays spendable meanwhile.",
+  "@outputsNothingSpendable": {
+    "description": "Warning line in the sheets."
+  },
+  "outputsMinEach": "Each output must be at least 0.5 EPIC.",
+  "@outputsMinEach": {
+    "description": "Warning line: Split needs bigger outputs."
+  },
+  "outputsSplitInto": "Split into {count}",
+  "@outputsSplitInto": {
+    "description": "Button in the Split sheet.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "outputsConsolidateTitle": "Consolidate outputs",
+  "@outputsConsolidateTitle": {
+    "description": "Sheet title."
+  },
+  "outputsConsolidateAction": "Consolidate",
+  "@outputsConsolidateAction": {
+    "description": "Button in the Consolidate sheet."
+  },
+  "outputsAdvanced": "Manage outputs",
+  "@outputsAdvanced": {
+    "description": "Outputs screen: head of the section under the table that holds Split, Consolidate, the strategy and Split change."
+  },
+  "outputsColState": "State",
+  "@outputsColState": {
+    "description": "Output table header: the column with each output's state mark, word and note. One word."
+  },
+  "outputsColValue": "Value",
+  "@outputsColValue": {
+    "description": "Output table header: the column with each output's amount."
+  },
+  "outputsColConfirmations": "Confirmations",
+  "@outputsColConfirmations": {
+    "description": "Output table header: the column with an output's confirmations out of the needed, e.g. 1 / 3. The column is narrow: keep it to one short word."
+  },
+  "outputsDefaultsMoved": "Send defaults are in Settings › Payments",
+  "@outputsDefaultsMoved": {
+    "description": "Row on the Outputs page that opens Settings › Transactions, where Strategy for sends and Split change now are."
+  },
+  "balanceSheetTitle": "Balances",
+  "@balanceSheetTitle": {
+    "description": "Title of the sheet a tap on the balance opens: every balance of the wallet with its exact amount and a short explanation."
+  }
+}

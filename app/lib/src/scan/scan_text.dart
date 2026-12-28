@@ -25,6 +25,7 @@ List<String> requestProblemLines(
   if (problems.contains(RequestProblem.amountTooLarge))
     l.sendCodeAmountTooLarge,
   if (problems.contains(RequestProblem.tooLong)) l.sendCodeTooLong,
+  if (problems.contains(RequestProblem.noteUnreadable)) l.sendCodeNoteUnreadable,
   if (problems.contains(RequestProblem.minimumInvalid)) l.sendCodeMinimumInvalid,
 ];
 

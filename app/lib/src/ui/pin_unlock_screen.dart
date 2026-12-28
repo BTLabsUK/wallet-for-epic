@@ -662,7 +662,7 @@ class _ForgotSheetState extends State<_ForgotSheet> {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text(l.phoneUnlockResetBody, style: KitType.body.copyWith(color: t.dim, fontSize: 14, height: 1.45)),
+            child: Text('${l.phoneUnlockResetBody}\n\n${l.phoneUnlockResetOpen}', style: KitType.body.copyWith(color: t.dim, fontSize: 14, height: 1.45)),
           ),
           const SizedBox(height: 16),
           Padding(

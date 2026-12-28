@@ -5,6 +5,7 @@
 // keeps quiet where it has nothing to say.
 import 'package:epic_wallet/src/address_notice.dart' show newWalletNoticesSeen;
 import 'package:epic_wallet/src/connection_grace.dart';
+import 'package:epic_wallet/src/connection_state.dart' show nodeSettleProvider;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/net/http.dart';
 import 'package:epic_wallet/src/network.dart';
@@ -125,6 +126,7 @@ Future<FakeWalletSession> _pump(
       retry: (_, _) => null,
       overrides: [
         connectionGraceLengthProvider.overrideWithValue(grace),
+        nodeSettleProvider.overrideWithValue(Duration.zero),
         networkModeProvider.overrideWithValue(mode),
         relayProbeProvider.overrideWithValue(FakeRelayProbe()),
         relayDirectoryProvider.overrideWithValue(_Directory(inUseHealthy: blocked)),

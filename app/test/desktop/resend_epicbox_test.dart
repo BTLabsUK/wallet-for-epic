@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // An undelivered Epicbox, HTTP or Tor send on the desktop: the row says Not delivered and offers
-// Send again beside Cancel; the send being made right now is not offered; unlock sends each
-// Epicbox one again once; Send again goes to the stored URL or onion.
+// Send again beside Cancel; the send being made right now is not offered; unlock sends
+// nothing; Send again goes to the stored URL or onion.
 import 'dart:io';
 
 import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart';
@@ -31,10 +31,13 @@ class _Desk extends MockDeskWallet {
   bool fail = false;
 
   @override
-  Future<void> resendTx(int id) async {
+  Future<bool> resendTx(int id) async {
     if (fail) throw StateError('relay down');
     resent.add(id);
+    return confirms;
   }
+
+  bool confirms = true;
 
   @override
   Future<void> repostTx(int id) async => reposted.add(id);
@@ -46,13 +49,17 @@ Tx _tx({bool undelivered = false, TxMethod method = TxMethod.epicbox, bool notPo
   direction: TxDirection.sent,
   state: notPosted ? TxState.posted : TxState.waitingRecipient,
   notPosted: notPosted,
+  nodePost: notPosted
+      ? (attempts: 1, last: core.NodePostResult.refused, answer: core.NodePostAnswer.refused, reason: null, lastAtUnix: 1790000000, accepted: false)
+      : null,
   method: method,
   amount: 250000000,
   fee: 7000000,
   created: DateTime(2026, 10, 20),
   counterparty: method == TxMethod.http ? 'http://100.64.21.31:3415/v2/foreign' : 'esAlice@epicbox.example',
   cancellable: true,
-  undelivered: undelivered,
+  canSendAgain: undelivered,
+  openDelivery: undelivered ? core.TxDelivery.failed : null,
 );
 
 Future<void> _pump(WidgetTester tester, Tx tx, _Desk desk) async {
@@ -89,10 +96,8 @@ void main() {
     (tester) async {
       final desk = _Desk();
       await _pump(tester, _tx(undelivered: true), desk);
-      expect(statusOf(englishStrings, _tx(undelivered: true)).$1, _l.deskTxStatusUndelivered);
-      expect(find.textContaining('Not delivered: the Epicbox server'), findsOneWidget);
-      // the relay that did not answer is named.
-      expect(find.textContaining('epicbox.example did not answer'), findsOneWidget);
+      expect(statusOf(englishStrings, _tx(undelivered: true)).$1, _l.txStatusNotDelivered);
+      expect(find.text(_l.txDetailsNotDeliveredBody), findsOneWidget);
       expect(find.widgetWithText(EButton, _l.deskTxCancelOutgoingAction), findsOneWidget);
       await tester.tap(find.widgetWithText(EButton, 'Send again'));
       await tester.pump();
@@ -123,10 +128,8 @@ void main() {
       final desk = _Desk();
       final tx = _tx(undelivered: true, method: TxMethod.http);
       await _pump(tester, tx, desk);
-      expect(statusOf(englishStrings, tx).$1, _l.deskTxStatusUndelivered);
-      expect(find.textContaining('Not delivered. The recipient'), findsOneWidget);
-      // Its words fit the method: no epicbox for an HTTP send.
-      expect(find.textContaining('(Link · HTTP)'), findsOneWidget);
+      expect(statusOf(englishStrings, tx).$1, _l.txStatusNotDelivered);
+      expect(find.text(_l.txDetailsNotDeliveredBody), findsOneWidget);
       expect(find.textContaining('did not reach the epicbox'), findsNothing);
       await tester.tap(find.widgetWithText(EButton, 'Send again'));
       await tester.pump();
@@ -136,20 +139,14 @@ void main() {
     },
   );
 
-  testWidgets('a Tor send that was not delivered names Tor', (tester) async {
-    await _pump(tester, _tx(undelivered: true, method: TxMethod.tor), _Desk());
-    expect(find.textContaining('(Link · Tor)'), findsOneWidget);
-    expect(find.textContaining('did not reach the epicbox'), findsNothing);
-  });
-
   testWidgets(
     'a send the node refused says it is not on the network and offers Broadcast again at once',
     (tester) async {
       final desk = _Desk();
       final tx = _tx(notPosted: true);
       await _pump(tester, tx, desk);
-      expect(statusOf(englishStrings, tx).$1, _l.deskTxStatusNotPosted);
-      expect(find.textContaining('Not on the network.'), findsOneWidget);
+      expect(statusOf(englishStrings, tx).$1, _l.txStatusNotPosted);
+      expect(find.text(_l.txDetailsNodeMissing), findsOneWidget);
       expect(find.textContaining('waiting for a block'), findsNothing);
       await tester.tap(find.widgetWithText(EButton, 'Post again'));
       await tester.pump();
@@ -163,13 +160,54 @@ void main() {
     'a send that is not undelivered (the one being sent now) has no Send again',
     (tester) async {
       await _pump(tester, _tx(), _Desk());
-      expect(statusOf(englishStrings, _tx()).$1, _l.deskTxStatusWaitingRecipient);
+      expect(statusOf(englishStrings, _tx()).$1, _l.txStatusWaitingRecipient);
       expect(find.widgetWithText(EButton, 'Send again'), findsNothing);
       expect(find.widgetWithText(EButton, _l.deskTxCancelOutgoingAction), findsOneWidget);
     },
   );
 
-  test('unlock sends each undelivered epicbox send again, once', () async {
+  testWidgets('a contact payment not known to be delivered is not said on its way, and is sent again by a press', (tester) async {
+    for (final delivery in [core.TxDelivery.waiting, core.TxDelivery.failed, core.TxDelivery.uncertain]) {
+      final desk = _Desk()..confirms = delivery != core.TxDelivery.uncertain;
+      final undelivered = delivery != core.TxDelivery.uncertain;
+      // As the wallet lists it, through the desktop's own mapping.
+      final tx = deskTx(
+        core.fakeTx(
+          id: 77,
+          slateId: 'f0e1d2c3-b4a5-4697-8879-9f3a7c21a0b1',
+          kind: core.TxKind.sent,
+          status: core.TxStatus.awaitingRecipient,
+          amountDebited: BigInt.from(250000000),
+          transport: 'epicbox',
+          cancellable: true,
+          pairingId: 'bob',
+          delivery: delivery,
+          undelivered: undelivered,
+        ),
+        tip: 1000,
+        minConf: 10,
+        fallbackId: -1,
+      );
+      final word = undelivered ? _l.txStatusNotDelivered : _l.deskTxSendUnconfirmed;
+      expect(statusOf(_l, tx), (word, ETone.warn));
+      expect(payStatusWithMailbox(_l, tx, 'Bob').$1, word);
+      await _pump(tester, tx, desk);
+      expect(find.textContaining('on its way'), findsNothing, reason: '$delivery');
+      expect(find.text(_l.txDetailsNotDeliveredBody), findsOneWidget, reason: '$delivery');
+      expect(find.widgetWithText(EButton, _l.deskTxCancelOutgoingAction), findsOneWidget);
+      expect(desk.resent, isEmpty);
+      await tester.tap(find.widgetWithText(EButton, _l.deskTxSendAgain));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(desk.resent, [77]);
+      // Not confirmed: the payment's own state says it, and the answer to the press.
+      expect(find.text(desk.confirms ? _l.deskTxSentAgain : _l.deskTxSendUnconfirmed), desk.confirms ? findsOneWidget : findsNWidgets(3));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 30));
+    }
+  });
+
+  test('unlock sends no undelivered send again', () async {
     final dir = Directory.systemTemp.createTempSync('resend');
     addTearDown(() => dir.deleteSync(recursive: true));
     final secrets = MemorySecretStore();
@@ -214,7 +252,7 @@ void main() {
     );
     expect(await wallet.unlock(_password), isTrue);
     await Future<void>.delayed(const Duration(milliseconds: 100));
-    expect(session.resentEpicboxKeys, ['s:a']);
+    expect(session.resentEpicboxKeys, isEmpty);
     expect(session.httpSends, isEmpty);
     await wallet.dispose();
   });
@@ -267,7 +305,7 @@ void main() {
     await expectLater(wallet.resendTx(7), throwsA(isA<DeskError>()));
     expect(session.torSends, isEmpty);
     expect(session.resentEpicboxKeys, isEmpty);
-    expect((await wallet.transactions()).where((t) => t.undelivered).map((t) => t.id), [7]);
+    expect((await wallet.transactions()).where((t) => t.canSendAgain).map((t) => t.id), [7]);
     await wallet.dispose();
   });
 

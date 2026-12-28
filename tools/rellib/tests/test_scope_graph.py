@@ -164,7 +164,7 @@ class GraphTest(unittest.TestCase):
                 for v in ("tor", "notor"):
                     self.assertIn("source-check", by[f"build-{p}-{v}"].needs, (builds, p, v))
             # The Apple builds are hand-offs to the Mac: they wait for G2 too.
-            for x in ("apple-mac-tor", "apple-mac-notor", "ios-testflight"):
+            for x in ("apple-mac-tor", "apple-mac-notor", "ios-check"):
                 self.assertIn("source-check", by[x].needs, x)
             if builds:
                 self.assertEqual(by["hosted-dispatch"].needs, ["source", "source-check"])
@@ -189,7 +189,7 @@ class GraphTest(unittest.TestCase):
         check = next(x for x in steps if x.id == "apple-mac-check-tor")
         self.assertEqual(check.needs, ["apple-mac-tor"])
         self.assertNotIn("apple-mac-notor", ids)
-        self.assertIn("ios-testflight", ids)  # iOS is only ever the build without Tor
+        self.assertIn("ios-check", ids)  # iOS is only ever the build without Tor
         self.assertNotIn("manifests", ids)
         self.assertNotIn("publish-manifests", ids)
 
@@ -313,12 +313,12 @@ class ScriptsTest(unittest.TestCase):
         s, steps = graph()
         ids = [x.id for x in steps]
         self.assertIn("apple-mac-tor", ids)
-        self.assertIn("ios-testflight", ids)
+        self.assertIn("ios-check", ids)
         self.assertFalse([i for i in ids if i.startswith("apple-adhoc")])
         # A test release: the Mac builds what 26.10.24 shipped (ad-hoc dmg, unsigned ipa), per variant.
         s, steps = graph(sets=["apple.signed=false"])
         by = {x.id: x for x in steps}
-        for gone in ("apple-mac-tor", "apple-mac-check-tor", "ios-testflight"):
+        for gone in ("apple-mac-tor", "apple-mac-check-tor", "ios-check"):
             self.assertNotIn(gone, by)
         self.assertEqual(by["apple-adhoc-notor"].kind, "handoff")
         self.assertIn("WFE_TOR=0", by["apple-adhoc-notor"].run)

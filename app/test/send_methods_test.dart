@@ -8,6 +8,7 @@
 
 import 'dart:async';
 
+import 'package:epic_wallet/src/errors.dart' show waitsInActivity;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/phone_tor.dart';
@@ -17,7 +18,7 @@ import 'package:epic_wallet/src/relay_directory.dart';
 import 'package:epic_wallet/src/send_preflight.dart';
 import 'package:epic_wallet/src/send_route.dart' show RecipientInput;
 import 'package:epic_wallet/src/send_reach.dart';
-import 'package:epic_wallet/src/settings.dart' show appSettingsProvider;
+import 'package:epic_wallet/src/settings.dart' show appSettingsProvider, autoLockHoldProvider;
 import 'package:epic_wallet/src/slate_files.dart';
 import 'package:epic_wallet/src/tor_location.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart';
@@ -59,15 +60,15 @@ const String _plainHttp = 'http://wallet.example.com:3415';
 
 const TorBundle _bundle = TorBundle(binary: '/data/app/lib/arm64/libtor.so');
 
-WalletSummary _summary() => WalletSummary(
+WalletSummary _summary({BigInt? spendable, BigInt? locked}) => WalletSummary(
   lastConfirmedHeight: BigInt.from(2499990),
   minimumConfirmations: BigInt.from(3),
   total: epic(40),
-  spendable: epic(40),
+  spendable: spendable ?? epic(40),
   awaitingConfirmation: BigInt.zero,
   awaitingFinalization: BigInt.zero,
   immature: BigInt.zero,
-  locked: BigInt.zero,
+  locked: locked ?? BigInt.zero,
   validatedWithNode: true,
 );
 
@@ -108,6 +109,44 @@ class _Mainnet extends WalletConfigNotifier {
 class _DirectSession extends FakeWalletSession {
   _DirectSession() : super(summary: _summary());
 
+  /// Thrown by a send that made its payment.
+  Object? crash;
+
+  /// Thrown by every read of the payments once a send was made.
+  Object? readsFail;
+  bool _made = false;
+
+  @override
+  Future<List<TxEntry>> transactions({required bool refresh}) async {
+    if (_made) {
+      if (readsFail case final error?) throw error;
+    }
+    return super.transactions(refresh: refresh);
+  }
+
+  @override
+  Future<TxEntry> sendEpicbox({
+    required BigInt amount,
+    required BigInt minimumConfirmations,
+    required String address,
+    String? message,
+    SendOptions? options,
+  }) async {
+    _made = true;
+    final tx = await super.sendEpicbox(
+      amount: amount,
+      minimumConfirmations: minimumConfirmations,
+      address: address,
+      message: message,
+      options: options,
+    );
+    if (crash case final error?) {
+      transactionsValue.add(tx);
+      throw error;
+    }
+    return tx;
+  }
+
   void _answered(int txId) {
     final i = transactionsValue.indexWhere((t) => t.id == txId);
     final tx = transactionsValue[i];
@@ -132,6 +171,7 @@ class _DirectSession extends FakeWalletSession {
     String? message,
     SendOptions? options,
   }) async {
+    _made = true;
     final sent = await super.sendHttp(
       amount: amount,
       minimumConfirmations: minimumConfirmations,
@@ -140,6 +180,7 @@ class _DirectSession extends FakeWalletSession {
       message: message,
       options: options,
     );
+    if (crash case final error?) throw error;
     _answered(sent.txId);
     return sent;
   }
@@ -799,6 +840,43 @@ void main() {
       expect(find.text(_l.phoneProgInNetwork), findsNothing);
     });
 
+    for (final to in [_https, _bob]) {
+      final way = to == _bob ? 'Epicbox' : 'HTTP';
+      testWidgets('$way: a send that breaks off after it made its payment offers no second one', (tester) async {
+        final h = _Harness();
+        await h.pump(tester, payments: _directOn);
+        await h.toReview(tester, to);
+        h.session.crash = StateError('broken off');
+        await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
+        expect(h.session.transactionsValue, hasLength(1));
+        expect(find.text('Send 1.0\u00a0EPIC'), findsNothing);
+        expect(to == _bob ? find.text(_l.sendCancelAndFile) : find.byKey(sendCancelPaymentKey), findsOneWidget);
+      });
+
+      testWidgets('$way: a failed send whose payments cannot be read is not offered again', (tester) async {
+        final h = _Harness();
+        await h.pump(tester, payments: _directOn);
+        await h.toReview(tester, to);
+        h.session
+          ..sendError = const WalletError(kind: WalletErrorKind.transportFailed, message: 'no answer')
+          ..readsFail = StateError('busy');
+        await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
+        expect(find.text('Send 1.0\u00a0EPIC'), findsNothing);
+        expect(find.text(_l.commonDone), findsOneWidget);
+      });
+    }
+
+    testWidgets('delivered, then the payments cannot be read: no Send again', (tester) async {
+      var left = 0;
+      final h = _Harness();
+      await h.pump(tester, payments: _directOn, body: SendView(onDone: () => left++));
+      await h.toReview(tester, _https);
+      h.session.readsFail = const WalletError(kind: WalletErrorKind.io, message: 'busy');
+      await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
+      expect(h.session.httpSends, hasLength(1));
+      expect(left, 1);
+    });
+
     testWidgets('not reached: on hold, Try again delivers it again', (
       tester,
     ) async {
@@ -1045,7 +1123,7 @@ void main() {
       await _tap(tester, makeFile());
       expect(find.text(_l.phoneStepPayFileReply), findsOneWidget);
       expect(find.byKey(offlineNoPeersKey), findsOneWidget);
-      expect(find.text(_l.netOfflineNoPeers), findsOneWidget);
+      expect(find.text(_l.deskNetOfflineNoPeers), findsOneWidget);
     });
 
     testWidgets('Offline: an onion in To gives the Offline reason, never Turn on Tor', (tester) async {
@@ -1161,7 +1239,7 @@ void main() {
       expect(h.container.read(phoneTorProvider).receiving, isFalse);
       expect(find.byKey(receiveTorAddressKey), findsOneWidget);
       expect(find.text('Tor\u00A0· Starting'), findsOneWidget);
-      expect(find.text(_l.receiveTorCaption), findsOneWidget);
+      expect(find.text(_l.deskRecvTorOnion), findsOneWidget);
       // No switch on Receive: the link goes to Settings.
       expect(find.byType(Switch), findsNothing);
       expect(find.text(_l.torSettingsLink), findsOneWidget);
@@ -1227,6 +1305,146 @@ void main() {
       expect(find.text(l.sendSealedBody('Bob')), findsOneWidget);
       expect(find.text(sealedFileName(h.session.sendSlate.slateId)), findsOneWidget);
       expect(h.session.pairing.calls, contains('seal'));
+    });
+
+    testWidgets('a file that cannot be sealed cancels its payment', (tester) async {
+      final h = _Harness();
+      pairBob(h);
+      h.session.pairing.sealError = const WalletError(kind: WalletErrorKind.io, message: 'disk full');
+      h.session.transactionsValue.add(
+        fakeTx(id: 5, slateId: h.session.sendSlate.slateId, kind: TxKind.sent, status: TxStatus.awaitingRecipient, cancellable: true),
+      );
+      await h.pump(tester, advanced: offline);
+      await toFile(tester);
+      await _tap(tester, makeFile());
+      expect(find.text(l.sendSealedBody('Bob'), skipOffstage: false), findsNothing);
+      expect(find.text(sealedFileName(h.session.sendSlate.slateId), skipOffstage: false), findsNothing);
+      expect(h.session.cancelledTxIds, [5]);
+    });
+
+    group('a file neither sealed nor cancelled', () {
+      final text = lookupAppLocalizations(const Locale('en'));
+
+      Future<_Harness> stuck(WidgetTester tester, {AdvancedPrefs advanced = offline}) async {
+        final h = _Harness();
+        pairBob(h);
+        h.session
+          ..pairing.sealError = const WalletError(kind: WalletErrorKind.io, message: 'disk full')
+          ..cancelError = const WalletError(kind: WalletErrorKind.io, message: 'busy');
+        h.session.transactionsValue.add(
+          fakeTx(id: 5, slateId: h.session.sendSlate.slateId, kind: TxKind.sent, status: TxStatus.awaitingRecipient, amountDebited: epic(1), cancellable: true),
+        );
+        await h.pump(tester, advanced: advanced);
+        await toFile(tester);
+        await _tap(tester, makeFile());
+        expect(find.text(l.deskErrFileNotSaved, skipOffstage: false), findsOneWidget);
+        expect(h.session.sentMessages, hasLength(1));
+        return h;
+      }
+
+      /// The press cancels the kept payment 5 and asks the fee again; the next one makes the new.
+      Future<void> cancelsOnly(WidgetTester tester, _Harness h) async {
+        final asked = h.session.estimateOptions.length;
+        await _tap(tester, makeFile());
+        await _settle(tester);
+        expect(h.session.cancelledTxIds.last, 5);
+        expect(h.session.sentMessages, hasLength(1));
+        expect(h.session.estimateOptions.length, greaterThan(asked));
+        expect(find.text(sealedFileName(h.session.sendSlate.slateId)), findsNothing);
+        await _tap(tester, makeFile());
+        expect(h.session.sentMessages, hasLength(2));
+      }
+
+      testWidgets('pressed again: the same payment is sealed, no second one', (tester) async {
+        final h = await stuck(tester);
+        // Its own coins are the ones locked: nothing else is left to spend.
+        h.session.summaryValue = _summary(spendable: BigInt.zero, locked: epic(40));
+        h.container.invalidate(homeProvider);
+        await _settle(tester);
+        h.session.pairing.sealError = null;
+        await _tap(tester, makeFile());
+        expect(find.text(sealedFileName(h.session.sendSlate.slateId)), findsOneWidget);
+        expect(h.session.sentMessages, hasLength(1));
+      });
+
+      testWidgets('another amount: the first payment is cancelled before the new one', (tester) async {
+        final h = await stuck(tester);
+        await _enter(tester, 'Amount (EPIC)', '2');
+        await _tap(tester, makeFile());
+        // Not cancelled yet: no second payment, and where the first one is.
+        expect(h.session.sentMessages, hasLength(1));
+        expect(find.textContaining(waitsInActivity(text, '').trim(), skipOffstage: false), findsOneWidget);
+        h.session
+          ..cancelError = null
+          ..pairing.sealError = null;
+        await cancelsOnly(tester, h);
+      });
+
+      testWidgets('another choice of coins: cancelled, and the new fee waits for a press', (tester) async {
+        final h = await stuck(tester, advanced: offline.withFeature(AdvancedFeature.sendOptions, true));
+        h.session
+          ..cancelError = null
+          ..pairing.sealError = null;
+        await _tap(tester, find.descendant(of: find.byKey(sendStrategyKey), matching: find.text(text.outputsAll)));
+        await _settle(tester);
+        await cancelsOnly(tester, h);
+        expect(h.session.estimateOptions.last?.strategy, SelectionStrategy.all);
+      });
+
+      testWidgets('another choice of coins whose fee did not come: the kept payment is not used', (tester) async {
+        final h = await stuck(tester, advanced: offline.withFeature(AdvancedFeature.sendOptions, true));
+        h.session
+          ..pairing.sealError = null
+          ..feeError = const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'no node');
+        await _tap(tester, find.descendant(of: find.byKey(sendStrategyKey), matching: find.text(text.outputsAll)));
+        await tester.pump(const Duration(seconds: 1));
+        h.session.cancelError = null;
+        await _tap(tester, makeFile());
+        await tester.pump(const Duration(seconds: 1));
+        expect(h.session.cancelledTxIds.last, 5);
+        expect(find.text(sealedFileName(h.session.sendSlate.slateId)), findsNothing);
+        expect(h.session.sentMessages, hasLength(1));
+        // The fee's own retry ends with the page.
+        await tester.pumpWidget(const SizedBox());
+      });
+
+      testWidgets('another note: cancelled, and the new payment waits for a press', (tester) async {
+        final h = await stuck(tester);
+        h.session
+          ..cancelError = null
+          ..pairing.sealError = null;
+        await _tap(tester, find.text(text.sendAddNote));
+        await tester.enterText(find.byKey(sendFileNoteFieldKey), 'lunch');
+        await _settle(tester);
+        await cancelsOnly(tester, h);
+        expect(h.session.sentMessages.last, 'lunch');
+      });
+
+      testWidgets('making, sealing and cancelling hold the auto-lock', (tester) async {
+        final h = _Harness();
+        pairBob(h);
+        await h.pump(tester, advanced: offline);
+        await toFile(tester);
+        final held = <int>[];
+        h.session.pairing.onSeal = () => held.add(h.container.read(autoLockHoldProvider));
+        await _tap(tester, makeFile());
+        expect(held, [1]);
+        expect(h.container.read(autoLockHoldProvider), 0);
+      });
+
+      testWidgets('cancelled in Activity meanwhile: a new payment is made', (tester) async {
+        final h = await stuck(tester);
+        h.session.transactionsValue
+          ..clear()
+          ..add(fakeTx(id: 5, slateId: h.session.sendSlate.slateId, kind: TxKind.sentCancelled, status: TxStatus.cancelled));
+        h.session.pairing.sealError = null;
+        // Its coins are free again, so the fee may be another one: asked first.
+        await _tap(tester, makeFile());
+        await _settle(tester);
+        expect(h.session.sentMessages, hasLength(1));
+        await _tap(tester, makeFile());
+        expect(h.session.sentMessages, hasLength(2));
+      });
     });
 
     testWidgets('after a plain file: Seal this file? with Sealed preselected; Plain makes it plain', (tester) async {

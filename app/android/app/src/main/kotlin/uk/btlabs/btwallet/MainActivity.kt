@@ -141,7 +141,10 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
         }
-        readIncoming(intent)?.let { pendingFile = it }
+        // Once only, as with a link below: Recents brings the old file again.
+        if (!restored && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) {
+            readIncoming(intent)?.let { pendingFile = it }
+        }
         // Payment links (epic:, epiccash:), kept apart from files: the text is the link itself.
         linkChannel = MethodChannel(messenger, "epic_wallet/incoming_link").also {
             it.setMethodCallHandler { call, result ->
@@ -415,7 +418,10 @@ class MainActivity : FlutterFragmentActivity() {
         return intent?.action == Intent.ACTION_VIEW && (scheme == "epic" || scheme == "epiccash" || scheme == "epic-signin" || scheme == "https")
     }
 
-    /** Name and text of a transaction file from a VIEW or SEND intent, or null. */
+    /**
+     * Name and text of a transaction file from a VIEW or SEND intent, or null when it brings none.
+     * A file that is too large or cannot be read comes as `error` (IncomingFileError in Dart).
+     */
     private fun readIncoming(intent: Intent?): Map<String, String>? {
         if (readLink(intent) != null || isLinkScheme(intent)) return null
         val uri: Uri = when (intent?.action) {
@@ -436,12 +442,12 @@ class MainActivity : FlutterFragmentActivity() {
             val bytes = contentResolver.openInputStream(uri)?.use { input ->
                 // Slate files are a few kilobytes; read at most 1 MB plus one byte to detect more.
                 val buffer = input.readNBytesCompat(MAX_BYTES + 1)
-                if (buffer.size > MAX_BYTES) return null
+                if (buffer.size > MAX_BYTES) return mapOf("error" to "tooLarge")
                 buffer
-            } ?: return null
+            } ?: return mapOf("error" to "unreadable")
             mapOf("name" to name.substringAfterLast('/'), "text" to String(bytes, Charsets.UTF_8))
         } catch (e: Exception) {
-            null
+            mapOf("error" to "unreadable")
         }
     }
 

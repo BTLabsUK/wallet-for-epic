@@ -157,12 +157,14 @@ int? paymentsNotInBackup(
 
 /// The notice for a listener event: what happened to which payment, never the raw message.
 /// [tx] is the transaction with the event's slate id, else its tx id, when the list has it.
+/// [arrived]: the incoming payment is confirmed already ([paymentReceived]).
 String paymentNotice(
   AppLocalizations l,
   ListenerEvent event,
   TxEntry? tx, {
   String? contactName,
   bool hidden = false,
+  bool arrived = false,
   String? ownServer,
 }) {
   final counterparty = tx?.counterparty;
@@ -173,16 +175,13 @@ String paymentNotice(
           : shortAddress(counterparty, ownServer: ownServer));
   switch (event.kind) {
     case ListenerEventKind.received:
-      // The listener only accepted it; the sender still has to finish it.
       final amount = event.amount ?? (tx == null ? null : txAmount(tx).amount);
       final shown = hidden || amount == null ? null : epicText(l, amount);
-      return switch ((shown, contactName)) {
-        (null, null) => l.homeNoticeReceived,
-        (null, final from?) => l.homeNoticeReceivedFrom(from),
-        (final a?, null) => l.homeNoticeReceivedAmount(a),
-        (final a?, final from?) => l.homeNoticeReceivedAmountFrom(a, from),
-      };
+      return arrivalNotice(l, amount: shown, from: contactName, arrived: arrived);
     case ListenerEventKind.finalized:
+      // Told before the node is asked: finished says nothing yet of the network.
+      if (tx != null && tx.repostable) return notPostedTitle(l, tx.nodePost);
+      if (tx != null && tx.posting) return l.deskFinPosting;
       // Finished and posted, not yet confirmed: "Completed" is kept for the balance's confirmations.
       return who == null ? l.homeNoticeFinished : l.homeNoticeFinishedTo(who);
     case ListenerEventKind.expired:
@@ -218,7 +217,9 @@ String senderPostedNotice(AppLocalizations l, TxEntry? tx, {bool hidden = false}
 /// The level of a listener event's notice: a payment that arrived or finished is a success, a
 /// payment that expired or waits on the node is a warning, and a
 /// relay or payment failure is an error.
-NoticeLevel paymentNoticeLevel(ListenerEventKind kind) => switch (kind) {
+NoticeLevel paymentNoticeLevel(ListenerEventKind kind, {TxEntry? tx}) => switch (kind) {
+  ListenerEventKind.finalized when tx?.repostable ?? false => NoticeLevel.warning,
+  ListenerEventKind.finalized when tx?.posting ?? false => NoticeLevel.info,
   ListenerEventKind.received ||
   ListenerEventKind.finalized => NoticeLevel.success,
   ListenerEventKind.expired || ListenerEventKind.delayed => NoticeLevel.warning,
@@ -310,6 +311,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       // unlock checks from `WalletApp`.
       ref.read(updateProvider.notifier).checkOnOpening();
       _openIncoming();
+      _sayFileError();
       _openLink();
       // After unlock, once: the last session froze or crashed, its log can be sent.
       _offerLastSession();
@@ -685,6 +687,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _open(SlateFileScreen(file: file));
   }
 
+  /// A file another app handed over could not be opened: why.
+  void _sayFileError() {
+    if (!mounted) return;
+    final l = context.l10n;
+    final text = switch (ref.read(incomingFileErrorProvider.notifier).take()) {
+      IncomingFileError.tooLarge => l.slateFileTooLarge,
+      IncomingFileError.unreadable => l.deskFinUnreadableText,
+      null => null,
+    };
+    if (text != null) ref.read(noticeProvider.notifier).show(text, level: NoticeLevel.warning);
+  }
+
   /// Opens [screen] over home. Coming back does not refresh: screens that change the wallet
   /// reload home themselves, and the timer keeps it current.
   Future<void> _open(Widget screen) =>
@@ -753,6 +767,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         tx = data.transactions
             .where((t) => slateId != null ? t.slateId == slateId : t.id == txId)
             .firstOrNull;
+        // A recovery moves this wallet's own coins: its payment's page tells how it goes.
+        final id = tx?.id;
+        if (id != null && data.transactions.any((t) => t.recovery?.owns(id) ?? false)) return;
       } catch (error) {
         // Word it without the transaction.
         logInfo('home', 'list not read for a notice: ${errorKind(error)}');
@@ -774,12 +791,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
     final contacts = ref.read(contactsProvider).value ?? const <Contact>[];
     final hidden = ref.read(appSettingsProvider).value?.hideBalances ?? false;
+    final arrived = tx != null && paymentReceived(tx, tipHeight(ref), target: confirmationsTargetOf(ref));
     final text = paymentNotice(
       context.l10n,
       event,
       tx,
       contactName: contactNameFor(contacts, tx?.counterparty),
       hidden: hidden,
+      arrived: arrived,
       ownServer: ref.read(walletConfigProvider)?.epicboxDomain,
     );
     final key = tx?.key;
@@ -791,7 +810,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _showNotice(
       message ?? text,
       title: message == null ? null : text,
-      level: paymentNoticeLevel(event.kind),
+      level: paymentNoticeLevel(event.kind, tx: tx),
       txKey: key,
       // A failed payment the list does not name yet still has a way in: Activity.
       activity: event.kind == ListenerEventKind.error && event.slateId != null && key == null,
@@ -801,7 +820,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       // Its own notice: two payments with the same words do not fold into one View.
       stays: event.kind == ListenerEventKind.received,
       passes: event.kind != ListenerEventKind.received || !_arrivalSays(key),
-      tag: event.kind == ListenerEventKind.received && (event.slateId ?? key) != null ? arrivalNoticeTag(event.slateId ?? key!) : null,
+      tag: event.kind == ListenerEventKind.received && (event.slateId ?? key) != null ? arrivalNoticeTag(event.slateId ?? key!, arrived: arrived) : null,
     );
   }
 
@@ -943,6 +962,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     ref.listen(incomingSlateProvider, (_, file) {
       if (file != null) _openIncoming();
+    });
+    ref.listen(incomingFileErrorProvider, (_, error) {
+      if (error != null) _sayFileError();
     });
     ref.listen(incomingLinkProvider, (_, link) {
       if (link != null) _openLink();
@@ -1218,6 +1240,9 @@ class _FirstPaymentPage extends ConsumerWidget {
 
     return PaymentMomentPage(
       amount: amount,
+      title: tx == null
+          ? context.l10n.paymentReceiving
+          : arrivalTitle(context.l10n, tx, tipHeight(ref), target: confirmationsTargetOf(ref)),
       from: tx == null ? null : txPartyShown(ref, tx, name: txPartyName(ref, tx)),
       // Written by the sender: not with the amounts hidden (it may name one).
       message: tx == null || hidden ? null : messageBy(tx.messages, SlateRole.sender),

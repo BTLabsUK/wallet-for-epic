@@ -1,0 +1,23 @@
+{
+  "deskE1PhLinkAsks": "Asks {amount}",
+  "@deskE1PhLinkAsks": {
+    "description": "Under the link: the amount it asks, with its unit.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "deskE1PhWaiting": "Waiting for the recipient",
+  "@deskE1PhWaiting": {
+    "description": "Send: the payment is on the server and waits for the recipient's wallet."
+  },
+  "deskE1PhCancelUnlock": "Cancel and unlock",
+  "@deskE1PhCancelUnlock": {
+    "description": "Button that cancels the payment and frees its coins."
+  },
+  "deskE1PhSent": "Sent",
+  "@deskE1PhSent": {
+    "description": "Send: the recipient answered and the payment is complete."
+  }
+}

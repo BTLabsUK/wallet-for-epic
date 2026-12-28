@@ -269,6 +269,8 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.needsSpendBack => WalletErrorKind.needsSpendBack,
     lepic.WalletErrorKind.poolUnread => WalletErrorKind.poolUnread,
     lepic.WalletErrorKind.notPosted => WalletErrorKind.notPosted,
+    lepic.WalletErrorKind.feeAboveMaximum => WalletErrorKind.feeAboveMaximum,
+    lepic.WalletErrorKind.slateIdTaken => WalletErrorKind.slateIdTaken,
     // A history file of another wallet or a damaged one.
     lepic.WalletErrorKind.foreignAppData ||
     lepic.WalletErrorKind.damagedAppData => WalletErrorKind.invalidArgument,
@@ -323,6 +325,7 @@ WalletError mapLepicError(lepic.WalletError error) {
     lepic.WalletErrorKind.epic1RelayInvalid => WalletErrorKind.epic1RelayInvalid,
     lepic.WalletErrorKind.epic1MessageInvalid => WalletErrorKind.epic1MessageInvalid,
     lepic.WalletErrorKind.epic1Finalized => WalletErrorKind.epic1Finalized,
+    lepic.WalletErrorKind.inPersonSameCode => WalletErrorKind.inPersonSameCode,
     lepic.WalletErrorKind.epic1WrongNetwork => WalletErrorKind.epic1WrongNetwork,
     lepic.WalletErrorKind.notAnEpic1Link => WalletErrorKind.notAnEpic1Link,
     // An epic1 address or link of LEPIC 0.5 or earlier: nothing stored, the old format's line.
@@ -343,6 +346,7 @@ WalletError mapLepicError(lepic.WalletError error) {
   return WalletError(
     kind: kind,
     txId: error.txId,
+    neededFee: error.neededFee,
     setAside: error.setAside,
     retryAfterSecs: error.retryAfterSecs,
     // The link of an earlier release names its mailbox too; that is no refusal.
@@ -583,19 +587,18 @@ ListenerEvent lepicListenerEvent(lepic.ListenerEvent e) {
 
 /// The app's send options as LEPIC's. Strategy All spends every output, a consolidating
 /// send, so its change is always one output, whatever count it was given.
-/// [exclude]: commitments no coin selection may take (coins another linked device holds).
-lepic.SendOptions lepicSendOptions(SendOptions o, {Set<String> exclude = const {}}) => switch (o.strategy) {
-  SelectionStrategy.smallest => lepic.SendOptions(
-    strategy: lepic.SelectionStrategy.smallest,
-    changeOutputs: o.changeOutputs,
-    excludeOutputs: exclude.isEmpty ? const [] : [...exclude],
-  ),
-  SelectionStrategy.all => lepic.SendOptions(
-    strategy: lepic.SelectionStrategy.all,
-    changeOutputs: 1,
-    excludeOutputs: exclude.isEmpty ? const [] : [...exclude],
-  ),
-};
+/// [exclude]: commitments no coin selection may take (coins another linked device holds). The
+/// slate id and the most fee are the approval's; [maxFee] alone is for a payment under the asker's id.
+lepic.SendOptions lepicSendOptions(SendOptions o, {Set<String> exclude = const {}, BigInt? maxFee}) => lepic.SendOptions(
+  strategy: switch (o.strategy) {
+    SelectionStrategy.smallest => lepic.SelectionStrategy.smallest,
+    SelectionStrategy.all => lepic.SelectionStrategy.all,
+  },
+  changeOutputs: o.strategy == SelectionStrategy.all ? 1 : o.changeOutputs,
+  excludeOutputs: exclude.isEmpty ? const [] : [...exclude],
+  slateId: o.approval?.slateId,
+  maxFee: maxFee ?? o.approval?.maxFee,
+);
 
 FeeEstimate lepicFeeEstimate(lepic.FeeEstimate e) => FeeEstimate(
   amount: e.amount,
@@ -669,12 +672,13 @@ List<SlateMessage> lepicMessages(List<lepic.SlateMessage> messages) => [
     ),
 ];
 
-/// LEPIC's recovery of a send as the app's.
-TxRecovery? lepicRecovery(lepic.TransactionRecovery? r) => r == null
+/// LEPIC's recovery of a send as the app's. [running]: its post is under way. LEPIC stores it as
+/// uncertain until the node answered, which is no outcome yet.
+TxRecovery? lepicRecovery(lepic.TransactionRecovery? r, {bool running = false}) => r == null
     ? null
     : TxRecovery(
         state: switch (r.state) {
-          lepic.RecoveryState.uncertain => RecoveryState.uncertain,
+          lepic.RecoveryState.uncertain => running ? RecoveryState.posting : RecoveryState.uncertain,
           lepic.RecoveryState.posted => RecoveryState.posted,
           lepic.RecoveryState.confirming => RecoveryState.confirming,
           lepic.RecoveryState.done => RecoveryState.done,
@@ -684,6 +688,8 @@ TxRecovery? lepicRecovery(lepic.TransactionRecovery? r) => r == null
         needed: r.needed.toInt(),
         fee: r.fee,
         error: r.error,
+        sentTxId: r.sentTxId,
+        receivedTxId: r.receivedTxId,
       );
 
 /// A message as LEPIC takes it: trimmed, and none when blank.
@@ -738,6 +744,7 @@ InvoiceEvent? lepicInvoiceEvent(lepic.WalletEvent e) {
     lepic.WalletEventKind.unknownSlate when e.slateStage == 'I2' =>
       InvoiceEventKind.unknownInvoicePayment,
     lepic.WalletEventKind.unknownSlate => InvoiceEventKind.unknownSendAnswer,
+    lepic.WalletEventKind.unknownSlateRefused => InvoiceEventKind.unknownAnswerRefused,
     lepic.WalletEventKind.receiveSuperseded => InvoiceEventKind.receiveSuperseded,
     // An ordinary Epicbox payment's sender reports it posted: advisory, LEPIC checked who.
     lepic.WalletEventKind.paymentPosted => InvoiceEventKind.paymentPosted,
@@ -801,7 +808,7 @@ int lepicTxId(String key) {
   return id;
 }
 
-/// The transports whose undelivered sends are sent again: Epicbox, HTTP and Tor.
+/// The transports whose undelivered sends LEPIC marks itself: Epicbox, HTTP and Tor.
 const resendTransports = {'epicbox', 'http', 'tor'};
 
 /// What LEPIC is given when the Node list is empty (`[node] servers = []`): it opens a wallet
@@ -816,35 +823,12 @@ const noNodeUrl = 'https://no-node.invalid';
 /// change. The app keeps the empty name and shows no address.
 const noEpicboxDomain = 'epicbox.invalid';
 
-/// The wait before the one more try of a Tor send whose onion was not reached: a published
-/// onion is often reached at the second try, once its circuits are built.
-Duration get onionRetryWait => appConfig.onionRetry;
-
-/// Sends over Tor with [send]. When the onion was not reached and the send stayed stored (the
-/// one waiting sent payment not in the list before), waits [wait] and delivers it again once
-/// with [resend]; its failure is the answer. Never another method.
-@visibleForTesting
-Future<HttpSent> sendTorRetryingOnce({
-  required Future<HttpSent> Function() send,
-  required Future<HttpSent> Function(int txId) resend,
-  required Future<List<TxEntry>> Function() transactions,
-  Duration? wait,
-}) async {
-  wait ??= onionRetryWait;
-  final before = {for (final t in await transactions()) t.key};
-  try {
-    return await send();
-  } on WalletError catch (e) {
-    if (e.kind != WalletErrorKind.onionUnreachable) rethrow;
-    final left = [
-      for (final t in await transactions())
-        if (!before.contains(t.key) && t.kind == TxKind.sent && t.status == TxStatus.awaitingRecipient && t.id != null) t,
-    ];
-    if (left.length != 1) rethrow;
-    logInfo('tor', 'onion not reached; one more try in ${wait.inSeconds} s');
-    await Future<void>.delayed(wait);
-    return resend(left.single.id!);
-  }
+/// The core's refusal to finish or post [e] past its cutoff, said for a payment that is signed
+/// already. Null when [e] is not: its answer came too late, and the core cancelled it.
+WalletError? pastLimitError(TxEntry e) {
+  if (e.signedUnmined) return const WalletError(kind: WalletErrorKind.signedPastLimit, message: 'a signed payment past its cutoff');
+  if (e.status != TxStatus.awaitingConfirmation) return null;
+  return const WalletError(kind: WalletErrorKind.requestPastLimit, message: 'a paid request past its cutoff');
 }
 
 /// A LEPIC transaction as a history row. Keys are `l:<tx id>` ([lepicTxId]) until the merge
@@ -853,8 +837,10 @@ Future<HttpSent> sendTorRetryingOnce({
 /// the app's, so `note` and `label` stay empty here; `messages` are the slate's, which
 /// LEPIC verified.
 ///
+/// [sending]: a send of [d] runs right now, so what LEPIC says of its delivery is not final.
 /// [posting]: [d] is finalized and its post may still be under way ([TxEntry.posting]).
-TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool posting = false, String? pairingId}) {
+/// [recovering]: Recover coins of [d] runs right now ([lepicRecovery]).
+TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool posting = false, bool recovering = false, String? pairingId}) {
   final outgoing = d.direction == lepic.TxDirection.outgoing;
   final ended =
       d.status == lepic.TxStatus.cancelled ||
@@ -870,6 +856,8 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool pos
   final createdAt = d.createdAtMs ~/ 1000;
   final confirmedAt = d.confirmedAtMs == null ? null : d.confirmedAtMs! ~/ 1000;
   final imported = d.imported;
+  // Posted by the core's word, with no answer of the node on record.
+  final unchecked = d.status == lepic.TxStatus.posted && d.post == null && imported == null;
   // An output a scan found with no record; also one the old wallet's own scan found, which it
   // knew no more about.
   final foundByScan =
@@ -915,23 +903,33 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool pos
     counterparty: d.counterparty,
     transport: d.transport,
     messages: lepicMessages(d.messages),
-    ttlCutoffHeight: d.ttlCutoffHeight,
+    // A signed payment's last block is the one the core stops posting it at; the slate may set none.
+    ttlCutoffHeight: d.postCutoffHeight ?? d.ttlCutoffHeight,
     cancellable:
         d.status == lepic.TxStatus.sent || d.status == lepic.TxStatus.received,
-    // Finalized but refused by the node: LEPIC stores it for a repost. While its post may still
-    // be under way it is posting instead, never "Not on the network".
-    repostable: d.status == lepic.TxStatus.finalized && !posting,
-    posting: d.status == lepic.TxStatus.finalized && posting,
+    // Finished, and the node did not take it or no longer has it: a post again is the user's.
+    // While its first post may still be under way it is posting instead, never "Not on the
+    // network".
+    repostable: switch (d.status) {
+      lepic.TxStatus.finalized => !posting,
+      lepic.TxStatus.posted => switch (d.post?.answer) {
+        null || lepic.NodePostAnswer.accepted || lepic.NodePostAnswer.alreadyOnChain => false,
+        _ => true,
+      },
+      _ => false,
+    },
+    posting: unchecked || d.status == lepic.TxStatus.finalized && posting,
     // LEPIC also says undelivered during the first attempt of a send still running: not then.
-    // A file send has no delivery to redo.
+    // A payment to a contact or an epic1 address has its delivery instead; a file has neither.
     undelivered:
-        d.undelivered &&
         !sending &&
         outgoing &&
         d.status == lepic.TxStatus.sent &&
-        resendTransports.contains(d.transport),
+        ((d.undelivered && resendTransports.contains(d.transport)) ||
+            (d.flow == lepic.TxFlow.payment &&
+                (d.delivery?.state == lepic.DeliveryState.queued || d.delivery?.state == lepic.DeliveryState.failed))),
     recoverable: d.recoverable,
-    recovery: lepicRecovery(d.recovery),
+    recovery: lepicRecovery(d.recovery, running: recovering),
     relayCancellable: d.relayCancellable,
     needsSpendBack: d.needsSpendBack,
     cancelReason: d.cancelledReason != null
@@ -981,6 +979,9 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool pos
     // file says it was taken in person (the merge prefers that mark).
     epic1Via: !outgoing && d.receivedAtEpic1 ? Epic1Via.link : null,
     delivery: switch (d.delivery?.state) {
+      // The other side answered: a later resend that fails says nothing about this payment.
+      != null when const {lepic.TxStatus.finalized, lepic.TxStatus.posted, lepic.TxStatus.confirmed}.contains(d.status) => TxDelivery.sent,
+      lepic.DeliveryState.queued || lepic.DeliveryState.uncertain || lepic.DeliveryState.failed when sending => TxDelivery.sending,
       lepic.DeliveryState.queued => TxDelivery.waiting,
       lepic.DeliveryState.sent => TxDelivery.sent,
       lepic.DeliveryState.uncertain => TxDelivery.uncertain,
@@ -990,9 +991,10 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool pos
     nodePost: switch (d.post) {
       final p? => (
         attempts: p.attempts,
-        // The core counts a full pool as not reached; the app words it by itself.
+        // The core counts a full pool as not reached and a dropped payment as accepted.
         last: switch (p.lastOutcome) {
-          _ when nodePostAnswerOf(p.answer) == NodePostAnswer.overCapacity => NodePostResult.busy,
+          _ when p.answer == lepic.NodePostAnswer.overCapacity => NodePostResult.refused,
+          _ when p.answer == lepic.NodePostAnswer.dropped => NodePostResult.dropped,
           lepic.NodePostOutcome.accepted => NodePostResult.accepted,
           lepic.NodePostOutcome.refused => NodePostResult.refused,
           lepic.NodePostOutcome.unreachable => NodePostResult.unreachable,
@@ -1000,10 +1002,9 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool pos
         answer: nodePostAnswerOf(p.answer),
         reason: p.lastError,
         lastAtUnix: p.lastAttemptAtMs ~/ 1000,
-        nextHeight: p.nextAttemptHeight?.toInt(),
         accepted: p.acceptedOnce,
       ),
-      null => null,
+      null => unchecked ? uncheckedPost : null,
     },
   );
 }
@@ -1017,6 +1018,7 @@ NodePostAnswer nodePostAnswerOf(lepic.NodePostAnswer a) => switch (a) {
   lepic.NodePostAnswer.chainUnread => NodePostAnswer.chainUnread,
   lepic.NodePostAnswer.refused => NodePostAnswer.refused,
   lepic.NodePostAnswer.unreachable => NodePostAnswer.unreachable,
+  lepic.NodePostAnswer.dropped => NodePostAnswer.dropped,
 };
 
 /// Where an imported transaction came from and how the blockchain judged it, in words.
@@ -2076,12 +2078,23 @@ class LepicWalletSession
     _wallet.dispose();
   }
 
+  /// The sends whose Recover coins runs right now.
+  final Set<int> _recovering = {};
+
+  /// LEPIC's stored transactions, and the sends whose Recover coins ran while they were read.
+  Future<(List<lepic.TransactionDetails>, Set<int>)> _stored() async {
+    final recovering = {..._recovering};
+    final stored = await _wallet.transactions();
+    return (stored, recovering..addAll(_recovering));
+  }
+
   /// LEPIC's rows, before the archive is merged in, each with the pairing it was exchanged
   /// with.
   Future<List<TxEntry>> _live() async {
+    final (stored, recovering) = await _stored();
     final rows = [
-      for (final d in await _wallet.transactions())
-        lepicTxEntry(d, sending: _sending > 0, posting: _posting(d), pairingId: await _pairingOfTx(d)),
+      for (final d in stored)
+        lepicTxEntry(d, sending: _isSending(d), posting: _posting(d), recovering: recovering.contains(d.txId), pairingId: await _pairingOfTx(d)),
     ];
     _listed = true;
     return _withRewardLocks(rows);
@@ -2239,9 +2252,10 @@ class LepicWalletSession
   /// The stored row of [txId], as the history shows it. Only its own pairing is asked: the
   /// history takes a row's pairing from that row alone.
   Future<TxEntry> _entry(int txId) async {
+    final (stored, recovering) = await _stored();
     final live = [
-      for (final d in await _wallet.transactions())
-        lepicTxEntry(d, sending: _sending > 0, posting: _posting(d), pairingId: d.txId == txId ? await _pairingOfTx(d) : null),
+      for (final d in stored)
+        lepicTxEntry(d, sending: _isSending(d), posting: _posting(d), recovering: recovering.contains(d.txId), pairingId: d.txId == txId ? await _pairingOfTx(d) : null),
     ];
     final shown = _history
         .transactions(live)
@@ -2249,7 +2263,144 @@ class LepicWalletSession
         .firstOrNull;
     if (shown != null) return shown;
     final d = await _wallet.transaction(txId: txId);
-    return lepicTxEntry(d, sending: _sending > 0, posting: _posting(d));
+    return lepicTxEntry(d, sending: _isSending(d), posting: _posting(d));
+  }
+
+  /// [_entry] of a payment the core has just made, [made] when its row cannot be read: the
+  /// payment stands, and a call that made it never fails for the read after it.
+  Future<TxEntry> _madeEntry(int txId, TxEntry Function() made) async {
+    try {
+      return await _entry(txId);
+    } on Object catch (error) {
+      logWarn('history', 'a payment just made is not read back (${error.runtimeType})');
+      return made();
+    }
+  }
+
+  /// The row of [sent], a payment the core has stored and sent.
+  Future<TxEntry> _sentEntry(lepic.SentTx sent, {String? counterparty, String? pairingId}) =>
+      _madeEntry(sent.txId, () => _rowMade(
+        sent.txId,
+        sent.slateId,
+        kind: TxKind.sent,
+        status: TxStatus.awaitingRecipient,
+        debited: sent.amount + sent.fee,
+        fee: sent.fee,
+        counterparty: counterparty,
+        pairingId: pairingId,
+      ));
+
+  /// Runs [finish], which finishes a payment and posts it, and returns its row. The row before
+  /// is kept for its amounts: they are all there is when it cannot be read after. With neither,
+  /// the payment is finished all the same: the row then says its id, its slate and whether it
+  /// was posted, and debits and credits nothing, as its amount is not known. [slate] reads the
+  /// answer's slate id, to tell one that came too late from a payment finished before, which the
+  /// core refuses past its cutoff alike, and its stage: an answered invoice pays this wallet.
+  Future<TxEntry> _finished(Future<({String? id, lepic.SlateStage? stage})> Function() slate, Future<lepic.FinalizedTx> Function() finish) async {
+    Future<({String? id, lepic.SlateStage? stage})> read() => Future.sync(slate).onError<Object>((_, _) => (id: null, stage: null));
+    var before = const <lepic.TransactionDetails>[];
+    try {
+      before = await _wallet.transactions();
+    } on Object catch (error) {
+      logWarn('history', 'the rows before a finalize are not read (${error.runtimeType})');
+    }
+    final lepic.FinalizedTx done;
+    try {
+      done = await finish();
+    } on Object catch (error) {
+      final after = await _settleFinalized();
+      final kind = error is lepic.WalletError ? error.kind : null;
+      if (kind == lepic.WalletErrorKind.paymentExpired || kind == lepic.WalletErrorKind.notPosted) {
+        final (:id, stage: _) = await read();
+        // Mining rewards have no slate id either.
+        bool ours(lepic.TransactionDetails d) => id != null && d.slateId == id;
+        final stored = after.where(ours).firstOrNull;
+        // Finished and stored: the row says what the node did with it, the error does not.
+        if (stored != null && kind == lepic.WalletErrorKind.notPosted) return _madeEntry(stored.txId, () => lepicTxEntry(stored));
+        final row = before.where(ours).firstOrNull ?? stored;
+        if (row != null) throw pastLimitError(lepicTxEntry(row)) ?? error;
+        // Not known which payment it is: nothing says that it was not sent before.
+        if (kind == lepic.WalletErrorKind.paymentExpired) throw const WalletError(kind: WalletErrorKind.paymentExpired, message: '', mayBeStored: true);
+      }
+      rethrow;
+    }
+    // Its post ended: a row never read finalized before does not count as being posted now.
+    _finalizedSeen[done.txId] = _settled;
+    final row = before.where((d) => d.txId == done.txId).firstOrNull;
+    final incoming = row == null && const {lepic.SlateStage.i1, lepic.SlateStage.i2}.contains((await read()).stage);
+    return _madeEntry(done.txId, () {
+      if (row == null) {
+        return _rowMade(done.txId, done.slateId, kind: incoming ? TxKind.received : TxKind.sent, status: TxStatus.awaitingConfirmation, repostable: !done.posted);
+      }
+      final was = lepicTxEntry(row);
+      return _rowMade(
+        done.txId,
+        done.slateId,
+        kind: was.kind,
+        status: TxStatus.awaitingConfirmation,
+        credited: was.amountCredited,
+        debited: was.amountDebited,
+        fee: was.fee,
+        counterparty: was.counterparty,
+        repostable: !done.posted,
+      );
+    });
+  }
+
+  /// Counts every finalized row as settled, after a finish that failed without naming its payment:
+  /// one it stored but could not post shows at once. Returns the rows finished by now, none when
+  /// they cannot be read.
+  Future<List<lepic.TransactionDetails>> _settleFinalized() async {
+    try {
+      final rows = await _wallet.transactions();
+      for (final d in rows) {
+        if (d.status == lepic.TxStatus.finalized) _finalizedSeen[d.txId] = _settled;
+      }
+      return [
+        for (final d in rows)
+          if (d.status case lepic.TxStatus.finalized || lepic.TxStatus.posted || lepic.TxStatus.confirmed) d,
+      ];
+    } on Object catch (error) {
+      logWarn('history', 'the rows after a failed finalize are not read (${error.runtimeType})');
+      return const [];
+    }
+  }
+
+  static TxEntry _rowMade(
+    int txId,
+    String slateId, {
+    required TxKind kind,
+    required TxStatus status,
+    BigInt? credited,
+    BigInt? debited,
+    BigInt? fee,
+    String? counterparty,
+    String? pairingId,
+    bool repostable = false,
+  }) {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return TxEntry(
+      key: 's:$slateId',
+      id: txId,
+      slateId: slateId,
+      kind: kind,
+      status: status,
+      source: TxSource.wallet,
+      createdAtUnix: now,
+      timeUnix: now,
+      confirmed: false,
+      amountCredited: credited ?? BigInt.zero,
+      amountDebited: debited ?? BigInt.zero,
+      fee: fee,
+      numInputs: 0,
+      numOutputs: 0,
+      outputCommits: const [],
+      counterparty: counterparty,
+      pairingId: pairingId,
+      cancellable: status == TxStatus.awaitingRecipient,
+      repostable: repostable,
+      recoverable: false,
+    );
   }
 
   /// The LEPIC id behind a history key: `l:<id>`, a key ending `#l<id>` (one side of a
@@ -2261,7 +2412,7 @@ class LepicWalletSession
     if (own != null) return int.parse(own.group(1)!);
     final id = _history
         .transactions([
-          for (final d in await _wallet.transactions()) lepicTxEntry(d, sending: _sending > 0, posting: _posting(d)),
+          for (final d in await _wallet.transactions()) lepicTxEntry(d, sending: _isSending(d), posting: _posting(d)),
         ])
         .where((t) => t.key == key)
         .firstOrNull
@@ -2369,6 +2520,7 @@ class LepicWalletSession
       await _guard(() => _posted(() => _wallet.repostTransaction(txId: txId), txId: txId));
     } on WalletError catch (e) {
       logWarn('wallet', 'repost: ${e.kind.name}, answer ${await _postAnswerName(txId)}');
+      if (e.kind == WalletErrorKind.paymentExpired) throw pastLimitError(await _guard(() async => lepicTxEntry(await _wallet.transaction(txId: txId)))) ?? e;
       rethrow;
     }
     logInfo('wallet', 'repost: accepted');
@@ -2401,14 +2553,31 @@ class LepicWalletSession
       NetGate.checkNode('post finished');
       throw const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'post finished: no node');
     }
-    await pushFinishedPayment(text, nodeUrl: node, fluff: _postWay == PostWay.fluff, nodeApiSecret: nodeApiSecret);
+    await pushFinishedPayment(
+      text,
+      nodeUrl: node,
+      fluff: _postWay == PostWay.fluff,
+      nodeApiSecret: nodeApiSecret,
+      kernelOnChain: kernelOnChain,
+    );
   }
 
   @override
   Future<RecoverOutcome> recoverTransaction({required String key}) => _nodeNetGuard('recover', () async {
-    final result = await _wallet.recoverTransaction(txId: await _txIdOf(key));
+    final txId = await _txIdOf(key);
+    _recovering.add(txId);
+    final lepic.RecoverResult result;
+    try {
+      result = await _wallet.recoverTransaction(txId: txId);
+    } finally {
+      _recovering.remove(txId);
+    }
     return switch (result.outcome) {
-      lepic.RecoverOutcome.recovering => RecoverOutcome.recovering,
+      lepic.RecoverOutcome.recovering => switch (result.transaction.recovery?.state) {
+        lepic.RecoveryState.uncertain => RecoverOutcome.uncertain,
+        lepic.RecoveryState.failed => RecoverOutcome.refused,
+        _ => RecoverOutcome.recovering,
+      },
       lepic.RecoverOutcome.spentElsewhere => RecoverOutcome.spentElsewhere,
     };
   });
@@ -2419,18 +2588,45 @@ class LepicWalletSession
   BigInt? _maxAmount;
 
   /// Send-all: every coin but the [heldOutputs] into one change output.
-  lepic.SendOptions get _sendAll => lepic.SendOptions(
-    strategy: lepic.SelectionStrategy.all,
-    changeOutputs: 1,
-    excludeOutputs: heldOutputs.isEmpty ? const [] : [...heldOutputs],
-  );
+  lepic.SendOptions _sendAll([Approval? approval]) =>
+      lepicSendOptions(_withApproval(const SendOptions(strategy: SelectionStrategy.all), approval), exclude: heldOutputs);
 
+  static SendOptions _withApproval(SendOptions plan, Approval? approval) =>
+      approval == null ? plan : SendOptions.approved(plan, approval);
+
+  /// Runs [call], a payment made with [approval]. LEPIC refuses its slate id when an earlier try
+  /// made the payment. One that was cancelled since leaves nothing paid: this press then is
+  /// another approval, and [call] runs again with its id.
+  Future<T> _approved<T>(Approval? approval, Future<T> Function() call) async {
+    try {
+      return await call();
+    } on lepic.WalletError catch (e) {
+      if (approval == null || e.kind != lepic.WalletErrorKind.slateIdTaken || !await _isCancelled(e.txId)) rethrow;
+      approval.renew();
+      return call();
+    }
+  }
+
+  Future<bool> _isCancelled(int? txId) async {
+    if (txId == null) return false;
+    try {
+      final tx = (await transactions(refresh: false)).where((t) => t.id == txId).firstOrNull;
+      return tx != null && tx.status == TxStatus.cancelled && !tx.needsSpendBack && !tx.repostable;
+    } on Object catch (e) {
+      logWarn('send', 'the earlier payment was not read: ${e.runtimeType}');
+      return false;
+    }
+  }
   // Every call that chooses coins passes [heldOutputs] to LEPIC: sends through [_optionsFor] or
   // [estimateMax], invoice payments and request files through [_heldOnly]; a non-empty set turns
   // LEPIC's default, null, into the standard options with the exclusion. Split and Consolidate
-  // take no exclusion in LEPIC, so they wait while any coin is held ([_noneHeld]).
+  // take no exclusion in LEPIC, so they wait while any coin is held ([_noneHeld]). The calls
+  // that spend ask the linked devices first ([_askHeld]); estimates use what is known.
   @override
   Set<String> heldOutputs = const {};
+
+  @override
+  Future<void> Function()? beforeSpend;
 
   // LEPIC's kernel lookup. A failure stays a failure: the linked devices read it as "unknown",
   // never as "absent" (null), which would end payments that are still on their way.
@@ -2443,9 +2639,31 @@ class LepicWalletSession
     return found == null ? null : KernelLocation(height: found.height.toInt(), mmrIndex: found.mmrIndex.toInt());
   });
 
-  /// LEPIC's default options, or the standard ones without the [heldOutputs].
-  lepic.SendOptions? get _heldOnly =>
-      heldOutputs.isEmpty ? null : lepicSendOptions(const SendOptions(), exclude: heldOutputs);
+  /// Asks [beforeSpend] what other devices hold. It never fails or stops the payment.
+  Future<void> _askHeld() async {
+    try {
+      await beforeSpend?.call();
+    } on Object catch (error) {
+      logWarn('send', 'linked devices not asked: ${error.runtimeType}');
+    }
+  }
+
+  /// [_optionsFor] for a call that spends: the linked devices are asked first.
+  Future<lepic.SendOptions?> _spendOptions(BigInt amount, BigInt minimumConfirmations, [SendOptions? options]) async {
+    await _askHeld();
+    return _optionsFor(amount, minimumConfirmations, options);
+  }
+
+  /// [_heldOnly] for a call that spends: the linked devices are asked first.
+  Future<lepic.SendOptions?> _spendHeldOnly({required BigInt? maxFee}) async {
+    await _askHeld();
+    return _heldOnly(maxFee: maxFee);
+  }
+
+  /// LEPIC's default options, or the standard ones without the [heldOutputs] and with [maxFee].
+  /// A paid invoice or request keeps the slate id of whoever asked.
+  lepic.SendOptions? _heldOnly({BigInt? maxFee}) =>
+      heldOutputs.isEmpty && maxFee == null ? null : lepicSendOptions(SendOptions.standard, exclude: heldOutputs, maxFee: maxFee);
 
   /// Split and Consolidate spend every spendable coin: refused while another device holds some.
   void _noneHeld(String what) {
@@ -2453,23 +2671,27 @@ class LepicWalletSession
     throw WalletError(kind: WalletErrorKind.walletBusy, message: '$what waits: coins are held by a linked device');
   }
 
-  /// The caller's [options] when given. Else send-all when [amount] is still the wallet's
-  /// maximum, checked again now: a max remembered from before the balance changed must not
-  /// turn a typed amount into a send-all. Null (LEPIC's default) otherwise.
+  /// The caller's [options] when they have a plan. Else send-all when [amount] is still the
+  /// wallet's maximum, checked again now: a max remembered from before the balance changed must
+  /// not turn a typed amount into a send-all. Null (LEPIC's default) otherwise. The approval in
+  /// [options] goes along either way.
   Future<lepic.SendOptions?> _optionsFor(
     BigInt amount,
     BigInt minimumConfirmations, [
     SendOptions? options,
   ]) async {
-    if (options != null) return lepicSendOptions(options, exclude: heldOutputs);
-    final standard = heldOutputs.isEmpty ? null : lepicSendOptions(const SendOptions(), exclude: heldOutputs);
+    if (options?.plan != null) return lepicSendOptions(options!, exclude: heldOutputs);
+    final approval = options?.approval;
+    final standard = heldOutputs.isEmpty && approval == null
+        ? null
+        : lepicSendOptions(_withApproval(SendOptions.standard, approval), exclude: heldOutputs);
     if (_maxAmount == null || amount != _maxAmount) return standard;
     final now = await _wallet.estimateMax(
       minimumConfirmations: minimumConfirmations,
-      options: _sendAll,
+      options: _sendAll(),
     );
     _maxAmount = now.amount;
-    return now.amount == amount ? _sendAll : standard;
+    return now.amount == amount ? _sendAll(approval) : standard;
   }
 
   @override
@@ -2479,11 +2701,14 @@ class LepicWalletSession
     String? message,
     SendOptions? options,
   }) => _nodeGuard('send file', () async {
-    final slate = await _wallet.createSendSlate(
-      amount: amount,
-      minimumConfirmations: minimumConfirmations,
-      message: _message(message),
-      options: await _optionsFor(amount, minimumConfirmations, options),
+    final slate = await _approved(
+      options?.approval,
+      () async => _wallet.createSendSlate(
+        amount: amount,
+        minimumConfirmations: minimumConfirmations,
+        message: _message(message),
+        options: await _spendOptions(amount, minimumConfirmations, options),
+      ),
     );
     return Slate(slateId: slate.slateId, json: slate.json);
   });
@@ -2513,7 +2738,7 @@ class LepicWalletSession
       _nodeGuard('max estimate', () async {
         final e = await _wallet.estimateMax(
           minimumConfirmations: minimumConfirmations,
-          options: _sendAll,
+          options: _sendAll(),
         );
         _maxAmount = e.amount;
         return lepicFeeEstimate(e);
@@ -2525,13 +2750,16 @@ class LepicWalletSession
     return [for (final o in list) lepicWalletOutput(o)];
   });
 
-  /// Split into [outputs] outputs: all spendable outputs into that many.
-  static lepic.SelfSendRequest _splitRequest(int outputs) => lepic.SelfSendRequest(
+  /// Split into [outputs] outputs: all spendable outputs into that many. [approval] when it is
+  /// made, none for an estimate.
+  static lepic.SelfSendRequest _splitRequest(int outputs, [Approval? approval]) => lepic.SelfSendRequest(
     inputs: lepic.SelfInputs.all,
     named: const [],
     outputs: lepic.SelfOutputs.count,
     count: outputs,
     amounts: Uint64List(0),
+    slateId: approval?.slateId,
+    maxFee: approval?.maxFee,
   );
 
   @override
@@ -2552,12 +2780,17 @@ class LepicWalletSession
   Future<SelfSentTx> splitOutputs({
     required int outputs,
     required BigInt minimumConfirmations,
+    Approval? approval,
   }) => _nodeGuard('split', () async {
+    await _askHeld();
     _noneHeld('split');
     return lepicSelfSentTx(
-      await _wallet.sendToSelf(
-        request: _splitRequest(outputs),
-        minimumConfirmations: minimumConfirmations,
+      await _approved(
+        approval,
+        () => _wallet.sendToSelf(
+          request: _splitRequest(outputs, approval),
+          minimumConfirmations: minimumConfirmations,
+        ),
       ),
     );
   });
@@ -2578,12 +2811,17 @@ class LepicWalletSession
   @override
   Future<SelfSentTx> consolidateOutputs({
     required BigInt minimumConfirmations,
+    Approval? approval,
   }) => _nodeGuard('consolidate', () async {
+    await _askHeld();
     _noneHeld('consolidate');
     return lepicSelfSentTx(
-      await _wallet.sendToSelf(
-        request: _splitRequest(1),
-        minimumConfirmations: minimumConfirmations,
+      await _approved(
+        approval,
+        () => _wallet.sendToSelf(
+          request: _splitRequest(1, approval),
+          minimumConfirmations: minimumConfirmations,
+        ),
       ),
     );
   });
@@ -2627,10 +2865,16 @@ class LepicWalletSession
 
   @override
   Future<TxEntry> finalizeAndPost({required String slateJson}) =>
-      _nodeGuard('finalize', () async {
-        final tx = await _posted(() => _wallet.finalizeAndPost(slateJson: slateJson));
-        return _entry(tx.txId);
-      });
+      _nodeGuard(
+        'finalize',
+        () => _finished(
+          () async {
+            final slate = jsonDecode(slateJson) as Map<String, Object?>;
+            return (id: slate['id'] as String?, stage: slate['sta'] == 'I2' ? lepic.SlateStage.i2 : null);
+          },
+          () => _posted(() => _wallet.finalizeAndPost(slateJson: slateJson)),
+        ),
+      );
 
   @override
   Future<TxEntry> sendEpicbox({
@@ -2640,64 +2884,91 @@ class LepicWalletSession
     String? message,
     SendOptions? options,
   }) => _epicboxGuard('send over Epicbox', () async {
-    _sending++;
-    final lepic.SentTx tx;
-    try {
-      tx = await _wallet.sendEpicbox(
-        amount: amount,
-        minimumConfirmations: minimumConfirmations,
-        address: lepicEpicboxAddress(address),
-        message: _message(message),
-        options: await _optionsFor(amount, minimumConfirmations, options),
-      );
-    } finally {
-      _sending--;
-    }
-    return _entry(tx.txId);
+    final tx = await _counted(
+      () => _approved(
+        options?.approval,
+        () async => _wallet.sendEpicbox(
+          amount: amount,
+          minimumConfirmations: minimumConfirmations,
+          address: lepicEpicboxAddress(address),
+          message: _message(message),
+          options: await _spendOptions(amount, minimumConfirmations, options),
+        ),
+      ),
+    );
+    return _sentEntry(tx, counterparty: address);
   });
 
-  /// Epicbox, HTTP and Tor sends and resends under way: LEPIC calls a send undelivered until
-  /// its first attempt ends, so none of the rows shows "Not delivered" meanwhile.
-  int _sending = 0;
+  /// The sends under way, each with the row it sends again or, for a new one, when it began:
+  /// LEPIC calls a row undelivered until its first attempt ends, which is not known yet.
+  final _sends = <({int? txId, int since})>[];
 
-  /// Runs [send] counted in [_sending].
-  Future<T> _counted<T>(Future<T> Function() send) async {
-    _sending++;
+  /// Whether a send of [d] itself runs right now; every other row keeps its status.
+  bool _isSending(lepic.TransactionDetails d) =>
+      _sends.any((s) => s.txId == null ? d.createdAtMs >= s.since : s.txId == d.txId);
+
+  /// Runs [send], of a new row or again of [txId], counted in [_sends].
+  Future<T> _counted<T>(Future<T> Function() send, {int? txId}) async {
+    final running = (txId: txId, since: DateTime.now().millisecondsSinceEpoch);
+    _sends.add(running);
     try {
       return await send();
     } finally {
-      _sending--;
+      _sends.remove(running);
     }
   }
 
   /// [resend], a send again of payment [txId]. LEPIC refuses it once a recovery of the payment
   /// is stored, open or failed (send.rs resendable_slate, NotResendable; the contact outbox
-  /// answers UnknownTransaction): that refusal says so ([WalletErrorKind.resendRecovered]).
+  /// answers UnknownTransaction): that refusal says so ([WalletErrorKind.resendRecovered]). It
+  /// refuses a signed payment past its cutoff the same way ([WalletErrorKind.signedPastLimit]).
   Future<T> _resendOf<T>(int? txId, Future<T> Function() resend) async {
     try {
       return await resend();
     } on lepic.WalletError catch (error) {
       if (txId != null &&
           (error.kind == lepic.WalletErrorKind.invalidArgument || error.kind == lepic.WalletErrorKind.noSlateToSend)) {
-        final recovery = await _wallet.transaction(txId: txId).then((d) => d.recovery, onError: (Object _) => null);
-        if (recovery != null) {
+        final row = await _wallet.transaction(txId: txId).then<lepic.TransactionDetails?>((d) => d, onError: (Object _) => null);
+        if (row?.recovery != null) {
           throw const WalletError(kind: WalletErrorKind.resendRecovered, message: 'a recovery of this payment is stored');
+        }
+        if (row != null) {
+          final entry = lepicTxEntry(row);
+          final tip = (await _wallet.summary(refresh: false)).lastConfirmedHeight;
+          if (entry.signedPastLimit(tip)) throw pastLimitError(entry) ?? error;
         }
       }
       rethrow;
     }
   }
 
+  /// Payment [txId]'s current message, posted again to [contact]'s mailbox.
+  Future<bool> _postPayment(String contact, int txId) =>
+      _wallet.contactPostSlate(contactId: contact, txId: txId, purpose: lepic.SlatePurpose.payment, relayMode: lepicRelayMode());
+
   @override
-  Future<void> resendEpicbox({required String key}) => _epicboxGuard('resend over Epicbox', () async {
-    final txId = await _txIdOf(key);
-    _sending++;
-    try {
-      await _resendOf(txId, () => _wallet.resendEpicbox(txId: txId));
-    } finally {
-      _sending--;
+  Future<bool> sendAgain({required String key}) async {
+    final row = await _guard(() async => _wallet.transaction(txId: await _txIdOf(key)));
+    final txId = row.txId;
+    // LEPIC files a contact's payment under Epicbox too, with no address of its own.
+    if (row.transport != 'file' && row.counterparty != null) {
+      await _epicboxGuard('resend over Epicbox', () => _counted(txId: txId, () => _resendOf(txId, () => _wallet.resendEpicbox(txId: txId))));
+      return true;
     }
-  });
+    // To a contact or an epic1 address.
+    return _mailboxGuard(
+      'send a payment again',
+      () => _counted(
+        txId: txId,
+        () => _resendOf(txId, () async {
+          final contact = await _wallet.contactOfTransaction(txId: txId);
+          if (contact != null) return _postPayment(contact, txId);
+          final paid = await _wallet.epic1PostNext(slateId: row.slateId ?? '', relayMode: lepicRelayMode());
+          return paid.posted != null;
+        }),
+      ),
+    );
+  }
 
   @override
   Stream<ListenerEvent> startListener() => _epicboxStream('listener', () => _listenerEvents(_wallet.startListener()));
@@ -2776,16 +3047,15 @@ class LepicWalletSession
     SendOptions? options,
   }) => _nodeGuard('send over HTTP', () async {
     final to = await _directUrl(url, 'send over HTTP');
-    final sendOptions = await _optionsFor(amount, minimumConfirmations, options);
     final tx = await _counted(
-      () => _directWhenLocal(to, () => _wallet.sendHttp(
+      () => _approved(options?.approval, () => _directWhenLocal(to, () async => _wallet.sendHttp(
         amount: amount,
         minimumConfirmations: minimumConfirmations,
         url: to,
         allowPlainHttp: allowPlainHttp,
         message: _message(message),
-        options: sendOptions,
-      )),
+        options: await _spendOptions(amount, minimumConfirmations, options),
+      ))),
     );
     return HttpSent(txId: tx.txId, slateId: tx.slateId, posted: tx.posted);
   });
@@ -2798,6 +3068,7 @@ class LepicWalletSession
   }) => _nodeGuard('resend over HTTP', () async {
     final to = await _directUrl(url, 'resend over HTTP');
     final tx = await _counted(
+      txId: txId,
       () => _resendOf(txId, () => _directWhenLocal(to, () => _wallet.resendHttp(
         txId: txId,
         url: to,
@@ -2964,28 +3235,27 @@ class LepicWalletSession
     required String onion,
     String? message,
     SendOptions? options,
-  }) => sendTorRetryingOnce(
-    transactions: () => transactions(refresh: false),
-    resend: (txId) => resendTor(txId: txId, onion: onion),
-    send: () => _netGuard('send over Tor', () async {
-      final sendOptions = await _optionsFor(amount, minimumConfirmations, options);
-      final tx = await _counted(
-        () => _wallet.sendTor(
+  }) => _netGuard('send over Tor', () async {
+    final tx = await _counted(
+      () => _approved(
+        options?.approval,
+        () async => _wallet.sendTor(
           amount: amount,
           minimumConfirmations: minimumConfirmations,
           onion: onion,
           message: _message(message),
-          options: sendOptions,
+          options: await _spendOptions(amount, minimumConfirmations, options),
         ),
-      );
-      return HttpSent(txId: tx.txId, slateId: tx.slateId, posted: tx.posted);
-    }),
-  );
+      ),
+    );
+    return HttpSent(txId: tx.txId, slateId: tx.slateId, posted: tx.posted);
+  });
 
   @override
   Future<HttpSent> resendTor({required int txId, required String onion}) =>
       _netGuard('resend over Tor', () async {
         final tx = await _counted(
+          txId: txId,
           () => _resendOf(txId, () => _wallet.resendTor(txId: txId, onion: onion)),
         );
         return HttpSent(txId: tx.txId, slateId: tx.slateId, posted: tx.posted);
@@ -3205,6 +3475,21 @@ class LepicWalletSession
     }
   }
 
+  /// Records whether a route [took] the answer of the request paid under [slateId], as the reply
+  /// of a paid invoice is; its lists and page read it. A route that took it stays recorded when a
+  /// later post fails, and so does the payment's own end. An answer to a send code pays nothing.
+  Future<void> _notePosted(String slateId, {required bool took}) async {
+    try {
+      final known = _history.paidInvoiceRecord(slateId)?.status;
+      if (known != null && !(took && known == InvoiceStatus.replyFailed)) return;
+      if (await _paidInvoice(slateId) == null) return;
+      await _history.putPaidInvoice(slateId, took ? InvoiceStatus.replied : InvoiceStatus.replyFailed);
+      if (!_invoiceEvents.isClosed) _invoiceEvents.add(InvoiceEvent(kind: InvoiceEventKind.deliveryChanged, slateId: slateId));
+    } on Object catch (e) {
+      logWarn('history', 'in-person post not saved (${e.runtimeType})');
+    }
+  }
+
   /// LEPIC stores heights and times as it confirms, so nothing is left to fill in.
   @override
   Future<int> enrichHistory() async => 0;
@@ -3394,11 +3679,8 @@ class LepicWalletSession
   final StreamController<IssuerEvent> _issuerEvents =
       StreamController<IssuerEvent>.broadcast();
 
-  /// Slates LEPIC reported as unknown in this session, so a redelivered one is told once.
-  final Set<String> _unknownSlates = {};
-
-  /// Payments refused at a limit on waiting receipts that the user was already told about.
-  final Set<String> _refusedSlates = {};
+  /// The notices about slates this wallet stored nothing of, told in this session.
+  final Set<(InvoiceEventKind, String)> _told = {};
 
   /// Invoices this wallet was asked to pay and has not answered: LEPIC deletes a waiting one
   /// it withdraws, so only this tells a real withdraw from an event about something else.
@@ -3473,6 +3755,12 @@ class LepicWalletSession
               slate,
               e.kind == lepic.WalletEventKind.outboxDelivered ? InvoiceStatus.replied : InvoiceStatus.replyFailed,
             );
+          } else if (status != null) {
+            return;
+          }
+          // An invoice this wallet sent, or its answer to one: lists and pages show the delivery.
+          if (!_invoiceEvents.isClosed) {
+            _invoiceEvents.add(InvoiceEvent(kind: InvoiceEventKind.deliveryChanged, slateId: slate));
           }
           return;
         default:
@@ -3518,9 +3806,11 @@ class LepicWalletSession
           _waitingSlates.remove(event.slateId);
         case InvoiceEventKind.unknownInvoicePayment ||
             InvoiceEventKind.unknownSendAnswer ||
-            InvoiceEventKind.receiveSuperseded:
-          // A relay that did not settle the message delivers it again: one notice per slate.
-          if (!_unknownSlates.add(event.slateId)) return;
+            InvoiceEventKind.unknownAnswerRefused ||
+            InvoiceEventKind.receiveSuperseded ||
+            InvoiceEventKind.paymentRefused:
+          // A relay that did not settle the message delivers it again: each is told once per slate.
+          if (!_told.add((event.kind, event.slateId))) return;
         case InvoiceEventKind.paymentPosted ||
             InvoiceEventKind.paymentCancelled ||
             InvoiceEventKind.paymentDeclined ||
@@ -3528,9 +3818,6 @@ class LepicWalletSession
             InvoiceEventKind.deliveryChanged:
           // LEPIC raises it once per payment and records the report itself.
           break;
-        case InvoiceEventKind.paymentRefused:
-          // A relay that offers the payment again raises it again: one notice per slate.
-          if (!_refusedSlates.add(event.slateId)) return;
       }
     } on WalletError catch (error) {
       logWarn(
@@ -3552,13 +3839,13 @@ class LepicWalletSession
   /// Pays the request (I1) in [slateJson] with LEPIC's `pay_invoice_slate`, which checks the
   /// amount against the one signed into it, and returns the answer (I2).
   @override
-  Future<PaidRequestFile> payRequestFile({required String slateJson, required BigInt amount}) =>
+  Future<PaidRequestFile> payRequestFile({required String slateJson, required BigInt amount, BigInt? maxFee}) =>
       _nodeGuard('pay request file', () async {
         final paid = await _wallet.payInvoiceSlate(
           slateJson: slateJson,
           amount: amount,
           minimumConfirmations: await _balanceConfirmations(),
-          options: _heldOnly,
+          options: await _spendHeldOnly(maxFee: maxFee),
         );
         logInfo('invoices', 'request file paid');
         await _keepRequestAnswer(paid.slateId, paid.json);
@@ -3587,7 +3874,7 @@ class LepicWalletSession
     if (json == null) return null;
     for (final d in await _wallet.transactions()) {
       if (d.slateId != slateId || d.direction != lepic.TxDirection.outgoing) continue;
-      final entry = lepicTxEntry(d, sending: _sending > 0, posting: _posting(d));
+      final entry = lepicTxEntry(d, sending: _isSending(d), posting: _posting(d));
       return entry.status == TxStatus.awaitingRecipient ? json : null;
     }
     return null;
@@ -3638,8 +3925,9 @@ class LepicWalletSession
 
   /// Expires invoices on both sides: waiting ones to pay are deleted, issued ones cancelled,
   /// each with its event. A failure is logged only; the next collect sweeps again. The payments
-  /// it lists as cancellable are left as they are: Cancel is already offered on every payment in
-  /// no block, and the invoice's time only changes the words around it (overdue).
+  /// it lists as cancellable are signed: their coins stay locked, and each payment's own page
+  /// offers Recover coins, at any time. The invoice's time only changes the words around it
+  /// (overdue).
   Future<void> _sweep() async {
     try {
       await _wallet.sweepInvoices(expirySecs: _expirySecs);
@@ -3661,6 +3949,7 @@ class LepicWalletSession
   Future<PaidInvoice> payInvoice({
     required String slateId,
     required BigInt amount,
+    BigInt? maxFee,
   }) => _mailboxGuard('pay invoice', () async {
     final pending = (await _wallet.contactInvoices()).where((i) => i.slateId == slateId).firstOrNull;
     if (pending == null) {
@@ -3670,29 +3959,32 @@ class LepicWalletSession
       );
     }
     // Sealed to the contact and queued for its mailbox; its delivery moves the status.
-    final paid = await _wallet.contactPayInvoice(
-      slateId: slateId,
-      amount: amount,
-      minimumConfirmations: await _balanceConfirmations(),
-      options: _heldOnly,
-      relayMode: lepicRelayMode(),
+    final paid = await _counted(
+      () async => _wallet.contactPayInvoice(
+        slateId: slateId,
+        amount: amount,
+        minimumConfirmations: await _balanceConfirmations(),
+        options: await _spendHeldOnly(maxFee: maxFee),
+        relayMode: lepicRelayMode(),
+      ),
     );
     _collectSoon();
     final result = PaidInvoice(
       slateId: slateId,
       senderAddress: '',
       amount: pending.amount,
-      status: InvoiceStatus.replied,
+      status: await _deliveryOf(paid.txId) == TxDelivery.sent ? InvoiceStatus.replied : InvoiceStatus.replyFailed,
       txId: paid.txId,
       pairingId: pending.contactId,
       format: lepicSlateFormat(paid.format),
     );
     _waitingSlates.remove(slateId);
     try {
-      await _history.putPaidInvoice(slateId, result.status);
-    } on WalletError catch (error) {
+      // As answered: what the mailbox has is read from the transaction ([paidInvoiceOf]).
+      await _history.putPaidInvoice(slateId, InvoiceStatus.replied);
+    } on Object catch (error) {
       // The payment stands either way; only its details screen loses the invoice.
-      logWarn('invoices', 'could not record a paid invoice: ${error.kind.name}');
+      logWarn('invoices', 'could not record a paid invoice: ${error is WalletError ? error.kind.name : error.runtimeType}');
     }
     return result;
   });
@@ -3708,14 +4000,23 @@ class LepicWalletSession
           );
         }
         // "Send again": the outbox posts the same answer once more (RFC 8.6).
-        for (final c in await _wallet.contacts()) {
-          final entry = (await _wallet.contactOutbox(contactId: c.contactId)).where((o) => o.slateId == slateId).firstOrNull;
-          if (entry == null) continue;
-          await _resendOf(paid.txId, () => _wallet.contactOutboxResend(id: entry.id, relayMode: lepicRelayMode()));
+        final txId = paid.txId;
+        Future<PaidInvoice> again(Future<void> Function() post) async {
+          await _counted(txId: txId, () => _resendOf(txId, post));
           await _history.setPaidInvoiceStatus(slateId, InvoiceStatus.replied);
           return paid.withStatus(InvoiceStatus.replied);
         }
-        throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'nothing to send again for this invoice');
+
+        for (final c in await _wallet.contacts()) {
+          final entry = (await _wallet.contactOutbox(contactId: c.contactId)).where((o) => o.slateId == slateId).firstOrNull;
+          if (entry != null) return again(() => _wallet.contactOutboxResend(id: entry.id, relayMode: lepicRelayMode()));
+        }
+        // No stored message left: the answer is posted from the payment itself.
+        final contact = txId == null ? null : await _wallet.contactOfTransaction(txId: txId);
+        if (contact == null) throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'nothing to send again for this invoice');
+        return again(() async {
+          if (!await _postPayment(contact, txId!)) throw const WalletError(kind: WalletErrorKind.transportFailed, message: 'no server took the answer');
+        });
       });
 
   @override
@@ -3742,7 +4043,7 @@ class LepicWalletSession
     for (final d in rows) {
       if (d.slateId != slateId) continue;
       final paid = paidInvoiceOf(
-        lepicTxEntry(d, sending: _sending > 0, posting: _posting(d)),
+        lepicTxEntry(d, sending: _isSending(d), posting: _posting(d)),
         status: record?.status,
         kernelExcess: record?.kernelExcess,
       );
@@ -3761,7 +4062,7 @@ class LepicWalletSession
       );
     }
     // One a history backup brought back: shown as recorded, never resent.
-    final live = [for (final d in rows) lepicTxEntry(d, sending: _sending > 0, posting: _posting(d))];
+    final live = [for (final d in rows) lepicTxEntry(d, sending: _isSending(d), posting: _posting(d))];
     for (final t in _history.transactions(live)) {
       if (t.source == TxSource.wallet || t.slateId != slateId) continue;
       final paid = paidInvoiceOf(t, status: record?.status, kernelExcess: record?.kernelExcess);
@@ -3793,7 +4094,7 @@ class LepicWalletSession
   Future<List<IssuedInvoice>> _requests() async {
     final live = [
       for (final d in await _wallet.transactions())
-        lepicTxEntry(d, sending: _sending > 0, posting: _posting(d)),
+        lepicTxEntry(d, sending: _isSending(d), posting: _posting(d)),
     ];
     // With the ended requests a history backup brought back, which LEPIC no longer holds as
     // requests (a paid one's output may be a row a scan found).
@@ -3813,9 +4114,9 @@ class LepicWalletSession
   final Map<int, String?> _txContacts = {};
 
   Future<String?> _contactOfTx(int txId) async {
-    if (_txContacts.containsKey(txId)) return _txContacts[txId];
     try {
-      return _txContacts[txId] = await _wallet.contactOfTransaction(txId: txId);
+      final id = _txContacts.containsKey(txId) ? _txContacts[txId] : _txContacts[txId] = await _wallet.contactOfTransaction(txId: txId);
+      return _pairing._folded[id] ?? id;
     } on lepic.WalletError catch (error) {
       // Shown without its contact; asked again next time.
       logInfo('contacts', 'contact of a payment not read: ${error.kind.name}');
@@ -3869,11 +4170,12 @@ class LepicWalletSession
       try {
         await _wallet.cancelTransaction(txId: issued.txId!);
       } on lepic.WalletError catch (error) {
-        // The sweep cancels it when its time runs out.
+        // It stays waiting: the sweep cancels it when its time runs out.
         logWarn(
           'invoices',
           '${state.name} invoice not withdrawn: ${error.kind.name}',
         );
+        return;
       }
     }
     await _settleIssued(slateId, state, payerAddress: issued.payerAddress, pairingId: issued.pairingId);
@@ -3897,13 +4199,15 @@ class LepicWalletSession
     final expires = now.add(invoiceExpiry);
     final lepic.IssuedInvoice sent;
     try {
-      sent = await _wallet.contactIssueInvoice(
-        contactId: contactId,
-        amount: amount,
-        message: text,
-        purpose: lepic.SlatePurpose.request,
-        expires: BigInt.from(expires.millisecondsSinceEpoch ~/ 1000),
-        relayMode: lepicRelayMode(),
+      sent = await _counted(
+        () => _wallet.contactIssueInvoice(
+          contactId: contactId,
+          amount: amount,
+          message: text,
+          purpose: lepic.SlatePurpose.request,
+          expires: BigInt.from(expires.millisecondsSinceEpoch ~/ 1000),
+          relayMode: lepicRelayMode(),
+        ),
       );
     } on lepic.WalletError catch (error) {
       final failure = lepicPairingFailure(error.kind, error.message);
@@ -3922,6 +4226,7 @@ class LepicWalletSession
       issuedAt: now,
       expiresAt: expires,
       state: IssuedInvoiceState.waiting,
+      delivery: await _deliveryOf(sent.txId),
     );
     try {
       await _history.putIssuedInvoice(issued.slateId);
@@ -3932,9 +4237,18 @@ class LepicWalletSession
         'could not record an issued invoice: ${error.kind.name}',
       );
     }
-    logInfo('invoices', 'request sent to a paired contact');
+    logInfo('invoices', 'request to a paired contact: ${issued.delivery?.name}');
     return issued;
   });
+
+  /// Whether the contact's mailbox took the message of [txId]; not yet, when nothing says so.
+  Future<TxDelivery> _deliveryOf(int txId) async {
+    try {
+      return lepicTxEntry(await _wallet.transaction(txId: txId)).delivery ?? TxDelivery.waiting;
+    } on Object {
+      return TxDelivery.waiting;
+    }
+  }
 
   @override
   Future<List<IssuedInvoice>> issuedInvoices() => _guard(() async {
@@ -3975,13 +4289,22 @@ class LepicWalletSession
         return requests.where((i) => i.slateId == slateId).firstOrNull;
       });
 
-  /// Tells the relay that the invoice this wallet issued as [txId] is withdrawn, when the relay
-  /// holds it ([lepic.TransactionDetails.relayCancellable]). A relay that cannot be asked is
-  /// logged and ignored: the withdrawal goes on.
+  /// Whether the relay holds the invoice this wallet issued as [txId]
+  /// ([lepic.TransactionDetails.relayCancellable]). Asked before it is cancelled: never true
+  /// after.
+  Future<bool> _relayHoldsIssued(int txId) async {
+    try {
+      return (await _wallet.transactions()).any((t) => t.txId == txId && t.relayCancellable);
+    } on Object catch (e) {
+      logWarn('invoices', 'not known whether the relay holds the invoice: ${e is lepic.WalletError ? e.kind.name : e.runtimeType}');
+      return false;
+    }
+  }
+
+  /// Tells the relay that the invoice this wallet issued as [txId] is withdrawn. A relay that
+  /// cannot be asked is logged and ignored: the invoice is withdrawn here already.
   Future<void> _relayCancelIssued(int txId) async {
     try {
-      final d = (await _wallet.transactions()).where((t) => t.txId == txId).firstOrNull;
-      if (d == null || !d.relayCancellable) return;
       final outcome = await _wallet.relayCancelTransaction(txId: txId);
       logInfo('invoices', 'relay told of the withdrawal: ${outcome.name}');
     } on Object catch (e) {
@@ -4000,10 +4323,11 @@ class LepicWalletSession
               message: 'only a waiting invoice can be withdrawn',
             );
           }
-          // The relay first, so a payer's answer it still holds is refused; then LEPIC sends a
-          // LEPIC payer the `withdrawn` notice.
-          await _relayCancelIssued(issued.txId!);
+          // Here first, as [cancelTellingRelay]: a cancel LEPIC refuses tells nobody. LEPIC sends
+          // a LEPIC payer the `withdrawn` notice; the relay then refuses an answer to the invoice.
+          final onRelay = await _relayHoldsIssued(issued.txId!);
           await _wallet.cancelTransaction(txId: issued.txId!);
+          if (onRelay) await _relayCancelIssued(issued.txId!);
           await _settleIssued(
             slateId,
             IssuedInvoiceState.withdrawn,
@@ -4080,7 +4404,7 @@ InPersonStage _inPersonStage(lepic.SlateStage s) => switch (s) {
   _ => InPersonStage.send,
 };
 
-Epic1Payment _epic1Payment(lepic.Epic1Paid p) => Epic1Payment(txId: p.txId, slateId: p.slateId, address: p.address);
+Epic1Payment _epic1Payment(lepic.Epic1Paid p) => Epic1Payment(txId: p.txId, slateId: p.slateId, address: p.address, delivered: p.posted != null);
 
 InPersonCodeMade _inPersonCode(lepic.InPersonCode c) => InPersonCodeMade(
   txId: c.txId,
@@ -4095,6 +4419,7 @@ InPersonAnswerMade _inPersonAnswer(lepic.InPersonReply r) => InPersonAnswerMade(
   slateId: r.slateId,
   envelope: r.envelope,
   armored: r.armored,
+  checkCode: r.checkCode,
   mailbox: r.mailbox == null ? null : _inPersonHost(r.mailbox!),
 );
 
@@ -4212,17 +4537,20 @@ class _LepicEpic1 implements Epic1Wallet {
     SendOptions? options,
   }) => _mailboxGuard('pay an epic1 link', () async {
     final paid = await _s._counted(
-      () async => _w.epic1Pay(
-        link: link.trim(),
-        amount: amount,
-        minimumConfirmations: minimumConfirmations,
-        // As the field has it: null is the link's message, an empty one sends none.
-        message: message,
-        options: await _s._optionsFor(amount ?? BigInt.zero, minimumConfirmations, options),
-        // The whole list: a payee's mailbox the user adds at NoSharedMailbox is on it.
-        mailboxes: const [],
-        relayMode: lepicRelayMode(),
-        requireProof: false,
+      () => _s._approved(
+        options?.approval,
+        () async => _w.epic1Pay(
+          link: link.trim(),
+          amount: amount,
+          minimumConfirmations: minimumConfirmations,
+          // As the field has it: null is the link's message, an empty one sends none.
+          message: message,
+          options: await _s._spendOptions(amount ?? BigInt.zero, minimumConfirmations, options),
+          // The whole list: a payee's mailbox the user adds at NoSharedMailbox is on it.
+          mailboxes: const [],
+          relayMode: lepicRelayMode(),
+          requireProof: false,
+        ),
       ),
     );
     await _s._markEpic1(paid.slateId, Epic1Via.link);
@@ -4347,12 +4675,15 @@ class _LepicEpic1 implements Epic1Wallet {
     String? message,
     SendOptions? options,
   }) => _s._nodeGuard('send in person', () async => _inPersonMarked(_inPersonCode(
-    await _w.inPersonSend(
-      amount: amount,
-      minimumConfirmations: minimumConfirmations,
-      message: _message(message),
-      options: await _s._optionsFor(amount, minimumConfirmations, options),
-      relayMode: lepicRelayMode(),
+    await _s._approved(
+      options?.approval,
+      () async => _w.inPersonSend(
+        amount: amount,
+        minimumConfirmations: minimumConfirmations,
+        message: _message(message),
+        options: await _s._spendOptions(amount, minimumConfirmations, options),
+        relayMode: lepicRelayMode(),
+      ),
     ),
   )));
 
@@ -4365,6 +4696,8 @@ class _LepicEpic1 implements Epic1Wallet {
           options: await _s._optionsFor(BigInt.zero, minimumConfirmations, options),
           relayMode: lepicRelayMode(),
         );
+        // Before the payment: the app may end between the payment and a mark written after it.
+        await _s._markEpic1(r.slateId, Epic1Via.inPerson);
         return InPersonCodeInfo(
           slateId: r.slateId,
           stage: _inPersonStage(r.stage),
@@ -4397,7 +4730,7 @@ class _LepicEpic1 implements Epic1Wallet {
       amount: amount,
       minimumConfirmations: minimumConfirmations,
       message: _message(message),
-      options: await _s._optionsFor(amount, minimumConfirmations, options),
+      options: await _s._spendOptions(amount, minimumConfirmations, options),
       relayMode: lepicRelayMode(),
     ),
   )));
@@ -4405,7 +4738,16 @@ class _LepicEpic1 implements Epic1Wallet {
   @override
   Future<InPersonPosted> inPersonPost({required String slateId}) =>
       _mailboxGuard('post an in-person answer', () async {
-        final posted = await _w.inPersonPost(slateId: slateId, relayMode: lepicRelayMode());
+        final lepic.InPersonPosted posted;
+        try {
+          posted = await _w.inPersonPost(slateId: slateId, relayMode: lepicRelayMode());
+        } on Object catch (e) {
+          // With no route to go by, the answer is meant to be shown.
+          final shown = e is lepic.WalletError && e.kind == lepic.WalletErrorKind.inPersonNoMailbox;
+          if (!shown) await _s._notePosted(slateId, took: false);
+          rethrow;
+        }
+        if (posted.routes.isNotEmpty) await _s._notePosted(slateId, took: posted.routes.any((r) => r.outcome == lepic.InPersonPostOutcome.accepted));
         return InPersonPosted(
           checkCode: posted.checkCode,
           routes: [
@@ -4422,6 +4764,10 @@ class _LepicEpic1 implements Epic1Wallet {
           ],
         );
       });
+
+  @override
+  Future<InPersonAnswerMade> inPersonAnswer(String slateId) =>
+      _guard(() async => _inPersonAnswer(await _w.inPersonAnswer(slateId: slateId)));
 
   @override
   Uint8List inPersonLinkParse(String text) => _guardSync(() => lepic_in_person.inPersonLinkParse(text: text.trim()));
@@ -4474,10 +4820,14 @@ class _LepicEpic1 implements Epic1Wallet {
 
   @override
   Future<TxEntry> inPersonFinalize({required String slateId, required int answer}) =>
-      _s._nodeGuard('finalize in person', () async {
-        final f = await _w.inPersonFinalize(slateId: slateId, answer: answer);
-        return _s._entry(f.txId);
-      });
+      _s._nodeGuard(
+        'finalize in person',
+        () => _s._finished(
+          // The id is known even when the code shown cannot be read.
+          () async => (id: slateId, stage: await Future.sync(() => _w.inPersonAnswers(slateId: slateId)).then<lepic.SlateStage?>((c) => c.stage, onError: (Object _) => null)),
+          () => _s._posted(() => _w.inPersonFinalize(slateId: slateId, answer: answer)),
+        ),
+      );
 
   /// [made] after its slate is marked as an in-person exchange.
   Future<T> _inPersonMarked<T extends Object>(T made) async {
@@ -4838,10 +5188,11 @@ class _LepicPairing implements PairingApi {
   /// Key checks this wallet started (RFC 7.8): the new pairing and the old one it checks.
   final Map<String, String> _checking = {};
 
-  /// New pairings the engine folded into the old one when the key check found the old keys.
+  /// New pairings the engine folded into the old one when the key check found the old keys, with
+  /// that old one, which their payments belong to since.
   /// It deletes them once their last message is out, later and with no event, so
   /// they are never listed meanwhile: a contact has one pairing, the old one.
-  final Set<String> _folded = {};
+  final Map<String, String> _folded = {};
 
   /// A call to LEPIC: its pairing errors as the app's [PairingFailure], the rest mapped.
   /// [attach]: the call attaches a pairing ([lepicPairingFailure]).
@@ -5030,7 +5381,7 @@ class _LepicPairing implements PairingApi {
     if (await _settleMoves(contacts)) contacts = await _w.contacts();
     final paired = [
       for (final c in contacts)
-        if (!_folded.contains(c.contactId)) _record(c),
+        if (!_folded.containsKey(c.contactId)) _record(c),
     ];
     // Newest first, as the app lists them; a new pairing still checking the keys of its
     // contact's old one last, so the contact's pairing stays the old one, which stays whatever
@@ -5051,7 +5402,7 @@ class _LepicPairing implements PairingApi {
   Future<PairingRecord?> pairingForContact(String contactId) => _call(() async {
     final found = [
       for (final c in (await _w.pairingsForAppContact(appContact: contactId)).reversed)
-        if (!_folded.contains(c.contactId)) _record(c),
+        if (!_folded.containsKey(c.contactId)) _record(c),
     ];
     return contactPairingOf(found, contactId);
   });
@@ -5403,16 +5754,17 @@ class _LepicPairing implements PairingApi {
   });
 
   @override
-  Future<PaidSealedRequest> paySealedRequest(String text, {required BigInt amount}) => _s._nodeGuard('pay sealed request', () async {
+  Future<PaidSealedRequest> paySealedRequest(String text, {required BigInt amount, BigInt? maxFee}) => _s._nodeGuard('pay sealed request', () async {
     final a = await _call(
       () async => _w.sealedPay(
         text: text.trim(),
         amount: amount,
         minimumConfirmations: await _s._balanceConfirmations(),
-        options: _s._heldOnly,
+        options: await _s._spendHeldOnly(maxFee: maxFee),
       ),
     );
     logInfo('invoices', 'sealed request paid');
+    await _s._keepRequestAnswer(a.slateId, a.answer);
     return PaidSealedRequest(
       paid: PaidRequestFile(txId: a.txId, slateId: a.slateId, amount: a.amount, fee: a.fee, json: a.answer),
       sealed: a.sealed,
@@ -5426,10 +5778,12 @@ class _LepicPairing implements PairingApi {
   });
 
   @override
-  Future<TxEntry> finalizeSealed(String text) => _call(() async {
-    final tx = await _w.sealedFinalize(text: text.trim());
-    return _s._entry(tx.txId);
-  });
+  Future<TxEntry> finalizeSealed(String text) => _call(
+    () => _s._finished(
+      () => _w.sealedOpen(text: text.trim()).then((slate) => (id: slate.slateId, stage: slate.stage)),
+      () => _w.sealedFinalize(text: text.trim()),
+    ),
+  );
 
   @override
   Future<TxEntry> sendViaMailbox({
@@ -5442,26 +5796,21 @@ class _LepicPairing implements PairingApi {
     // LEPIC checks the pairing before it locks anything, makes the payment and queues it
     // sealed for the contact's mailbox (RFC 9.1), posted when relays may be reached; one it
     // could not queue it cancels. The answer comes back by collecting.
-    final sent = await _w.contactSend(
-      contactId: id,
-      amount: amount,
-      minimumConfirmations: minimumConfirmations,
-      message: _message(message),
-      options: await _s._optionsFor(amount, minimumConfirmations, options),
-      purpose: lepic.SlatePurpose.payment,
-      relayMode: lepicRelayMode(),
+    final sent = await _s._approved(
+      options?.approval,
+      () async => _w.contactSend(
+        contactId: id,
+        amount: amount,
+        minimumConfirmations: minimumConfirmations,
+        message: _message(message),
+        options: await _s._spendOptions(amount, minimumConfirmations, options),
+        purpose: lepic.SlatePurpose.payment,
+        relayMode: lepicRelayMode(),
+      ),
     );
     _slates[sent.slateId] = PairingSlate(pairingId: id, purpose: SlatePurpose.payment);
     _s._collectSoon();
-    return _s._entry(sent.txId);
-  });
-
-  @override
-  Future<void> repostViaMailbox(String txKey) => _call(() async {
-    final int? txId = txKey.startsWith('s:') ? await _txOfSlate(txKey.substring(2)) : await _s._txIdOf(txKey);
-    final contact = txId == null ? null : await _w.contactOfTransaction(txId: txId);
-    if (txId == null || contact == null) throw const WalletError(kind: WalletErrorKind.invalidArgument, message: 'not a sealed send');
-    await _w.contactPostSlate(contactId: contact, txId: txId, purpose: lepic.SlatePurpose.payment, relayMode: lepicRelayMode());
+    return _s._sentEntry(sent, pairingId: id);
   });
 
   // The engine marks pairings restored from a backup; they work here as they are.
@@ -5567,7 +5916,7 @@ class _LepicPairing implements PairingApi {
       // The old pairing [id] has its keys back: the new one checking it was folded into it.
       for (final fresh in [for (final c in _checking.entries) if (c.value == id) c.key]) {
         _checking.remove(fresh);
-        _folded.add(fresh);
+        _folded[fresh] = id;
       }
     }
     if (e.kind == lepic.WalletEventKind.contactKeysChanged && id != null) _checking.remove(id);

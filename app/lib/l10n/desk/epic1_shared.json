@@ -7,21 +7,13 @@
   "@deskE1ErrMessageInvalid": {
     "description": "Inline error under the payment message field."
   },
-  "deskE1ErrFinalized": "Already completed.",
-  "@deskE1ErrFinalized": {
-    "description": "The payment was already completed."
-  },
   "deskE1ErrWrongNetwork": "This link is for another network.",
   "@deskE1ErrWrongNetwork": {
     "description": "The payment link belongs to another Epic Cash network."
   },
-  "deskE1ErrOlderVersion": "Made by an older version of the app and no longer readable. Use the legacy Epicbox address, or an epic1 address or link from the updated app.",
+  "deskE1ErrOlderVersion": "Made by an older version of the app. Use the legacy Epicbox address, or an epic1 address or link from the updated app.",
   "@deskE1ErrOlderVersion": {
     "description": "Error (desktop and phone): an epic1 address or link made by an older version of the app, in a format this version no longer reads. The recipient's legacy Epicbox address (the one with an @) still works, and so does an epic1 address or link from the updated app."
-  },
-  "deskE1ErrCodeExpired": "This code has expired.",
-  "@deskE1ErrCodeExpired": {
-    "description": "An epic1 or in-person payment code is no longer valid."
   },
   "deskE1ErrNotLink": "Not an epic1 link.",
   "@deskE1ErrNotLink": {
@@ -38,10 +30,6 @@
   "deskE1ErrWalletTooNew": "Made by a newer version of the app. Update to open this wallet.",
   "@deskE1ErrWalletTooNew": {
     "description": "The wallet's data was written by a newer app version."
-  },
-  "deskE1PaymentStopped": "Payment stopped. Nothing was posted.",
-  "@deskE1PaymentStopped": {
-    "description": "The user stopped a payment before it was sent to the network."
   },
   "deskE1SameCodeTwice": "Two devices answered with the same code.",
   "@deskE1SameCodeTwice": {
@@ -76,15 +64,6 @@
   "@deskE1FromLink": {
     "description": "Helper under the Amount or Message field of Send when the value came from the epic1 link and the payer has not changed it."
   },
-  "deskE1SendLinkAsks": "The link asks {amount}",
-  "@deskE1SendLinkAsks": {
-    "description": "Helper under Send's Amount field when the payer changed the amount the epic1 link asks. {amount} is the link's amount with its unit (\"5 EPIC\").",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "deskE1PaymentLink": "Payment link",
   "@deskE1PaymentLink": {
     "description": "Kind of an epic1 link that carries only the address, no amount or message: shown under the recipient on Send and as a QR caption on Receive."
@@ -116,13 +95,5 @@
   "deskRecvQrRequest": "request link",
   "@deskRecvQrRequest": {
     "description": "What desktop Receive's QR code is of, lower case where the language allows; it goes in \"QR code: {title}\". The epic1 link with an amount or a message."
-  },
-  "deskE1AddrChangedPhTitle": "epic1 address changed",
-  "@deskE1AddrChangedPhTitle": {
-    "description": "Phone Home notice title, shown once to a wallet from before the update: its epic1 address changed."
-  },
-  "deskE1AddrChangedText": "Links and codes shared before this update no longer work. Share the address again.",
-  "@deskE1AddrChangedText": {
-    "description": "Text of the one-time Home notice about the changed epic1 address, phone and desktop."
   }
 }

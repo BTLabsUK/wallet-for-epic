@@ -1,0 +1,158 @@
+{
+  "scanPhraseFoundQr": "This QR code holds a recovery phrase. Keep it private.",
+  "@scanPhraseFoundQr": {
+    "description": "Sheet text after a scan that read a recovery phrase QR; the words are never shown."
+  },
+  "scanPhraseFoundPasted": "That is a recovery phrase, so it was not pasted. Keep it private.",
+  "@scanPhraseFoundPasted": {
+    "description": "Note under a To field when a recovery phrase was pasted into it; the field stays empty."
+  },
+  "qrHiddenBodyPayment": "Show it only to the person you are paying.",
+  "@qrHiddenBodyPayment": {
+    "description": "Body on the covered payment QR card: why it stays hidden."
+  },
+  "qrStatusSendHidden": "Show this to the recipient.",
+  "@qrStatusSendHidden": {
+    "description": "Status line on the payment QR screen while the code is hidden."
+  },
+  "qrStatusSendShowing": "Waiting for the recipient to scan. Then scan the answer.",
+  "@qrStatusSendShowing": {
+    "description": "Status line on the payment QR screen while the code shows."
+  },
+  "qrStatusReplyShowing": "Waiting for the sender to scan.",
+  "@qrStatusReplyShowing": {
+    "description": "Status line on the reply QR screen while the code shows."
+  },
+  "qrStatusReceivedWaiting": "Waiting for the sender to scan and post the payment.",
+  "@qrStatusReceivedWaiting": {
+    "description": "Status line on the reply QR screen: the sender still has to scan the answer and post the payment. Never say received."
+  },
+  "qrStatusReceived": "Received.",
+  "@qrStatusReceived": {
+    "description": "Status line on the reply QR screen: the payment is received."
+  },
+  "qrScanReplyScanned": "Answer scanned.",
+  "@qrScanReplyScanned": {
+    "description": "Dock line of the camera screen when the whole reply is read."
+  },
+  "qrScanPosting": "Answer scanned. Posting…",
+  "@qrScanPosting": {
+    "description": "Dock line of the camera screen while the scanned reply is being posted."
+  },
+  "qrScanPosted": "Posted.",
+  "@qrScanPosted": {
+    "description": "Dock line of the camera screen once the payment is posted."
+  },
+  "qrStatusRequestShowing": "Waiting for the payer to scan and approve. Then scan the answer.",
+  "@qrStatusRequestShowing": {
+    "description": "Status line, request QR showing."
+  },
+  "qrStatusPaidShowing": "Waiting for the recipient to scan and post it.",
+  "@qrStatusPaidShowing": {
+    "description": "Status line, payer's reply QR showing."
+  },
+  "qrStatusPaid": "Paid.",
+  "@qrStatusPaid": {
+    "description": "Status line once the paid request is confirmed."
+  },
+  "scanOnNetwork": "Balance on the network: {amount}",
+  "@scanOnNetwork": {
+    "description": "Recheck balance result (phone and desktop): the coins the chain holds for this wallet, as a fresh restore would find them. {amount} is a formatted EPIC amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "scanUndecided": "Some payments could not be checked. Run the scan again.",
+  "@scanUndecided": {
+    "description": "Recheck balance result (phone and desktop): shown above the list when some payments could not be checked with the node."
+  },
+  "scanOpenTitle": "Unconfirmed payments",
+  "@scanOpenTitle": {
+    "description": "Recheck balance result (phone and desktop): heading of the list of payments the scan found unconfirmed, with what each is now (still open, cancelled or confirmed)."
+  },
+  "scanCountsChange": "counts change {amount}",
+  "@scanCountsChange": {
+    "description": "Recheck balance result (phone and desktop): a row's detail; the balance counts this payment's unconfirmed change. {amount} is a formatted EPIC amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "scanLocks": "locks {amount}",
+  "@scanLocks": {
+    "description": "Recheck balance result (phone and desktop): a row's detail; this payment locks coins of this value. {amount} is a formatted EPIC amount.",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "scanStatusCancelled": "Cancelled",
+  "@scanStatusCancelled": {
+    "description": "Recheck balance result (phone and desktop): status word of a payment the scan cancelled (Delete unconfirmed)."
+  },
+  "scanStatusConfirmed": "Confirmed",
+  "@scanStatusConfirmed": {
+    "description": "Recheck balance result (phone and desktop): status word of a payment the scan found in a block."
+  },
+  "scanStatusSpendingBack": "Spending back",
+  "@scanStatusSpendingBack": {
+    "description": "Recheck balance result (phone and desktop): status word of a posted payment whose coins the scan is spending back to this wallet."
+  },
+  "scanStatusKept": "Kept: {reason}",
+  "@scanStatusKept": {
+    "description": "Recheck balance result (phone and desktop): status word of a payment the scan could not cancel; {reason} is one of the scanKept… texts.",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "scanKeptInPool": "the network still has it",
+  "@scanKeptInPool": {
+    "description": "Recheck balance result (phone and desktop): reason a payment was kept open; the node's pool holds it and it may still confirm."
+  },
+  "scanKeptPoolUnread": "the node did not answer",
+  "@scanKeptPoolUnread": {
+    "description": "Recheck balance result (phone and desktop): reason a payment was kept open; the node did not answer the check."
+  },
+  "scanKeptNodeUnread": "the node could not be asked",
+  "@scanKeptNodeUnread": {
+    "description": "Recheck balance result (phone and desktop): reason a payment was kept open; the node could not be reached for this payment."
+  },
+  "scanKeptRecoveryOpen": "a recovery is under way",
+  "@scanKeptRecoveryOpen": {
+    "description": "Recheck balance result (phone and desktop): reason a payment was kept open; its coins are already being spent back."
+  },
+  "scanKeptSpendBackRefused": "the node refused the recovery",
+  "@scanKeptSpendBackRefused": {
+    "description": "Recheck balance result (phone and desktop): reason a payment was kept open; the node refused the transaction that spends its coins back."
+  },
+  "scanKeptSpendBackFailed": "the recovery could not be made",
+  "@scanKeptSpendBackFailed": {
+    "description": "Recheck balance result (phone and desktop): reason a payment was kept open; the wallet could not build the spend back."
+  },
+  "scanKeptChanged": "it changed during the scan",
+  "@scanKeptChanged": {
+    "description": "Recheck balance result (phone and desktop): reason a payment was kept open; another action changed it while the scan ran."
+  },
+  "qrHiddenBodyFinished": "Show it to a device that is online. It posts the payment; no key is needed.",
+  "@qrHiddenBodyFinished": {
+    "description": "Body under the hidden code of a finished payment."
+  },
+  "firstPaymentReceived": "Payment received",
+  "@firstPaymentReceived": {
+    "description": "Headline of the full-screen moment when the wallet's first payment arrives; the amount stands under it. Also read out by screen readers."
+  },
+  "firstReceiveWaiting": "Waiting for the payment",
+  "@firstReceiveWaiting": {
+    "description": "First receive page: nothing has arrived yet."
+  },
+  "firstReceiveComing": "Payment coming in",
+  "@firstReceiveComing": {
+    "description": "First receive page: a payment is being received."
+  }
+}

@@ -12,7 +12,7 @@
   "deskOwnSourceNone": "Pytany bezpośrednio co 15 s · brak szczytu sieci do porównania",
   "deskOwnSyncingLine": "Dopóki się nie zsynchronizuje, portfel nie wyśle ani nie odbierze przez niego płatności",
   "deskOwnAccess": "Dostęp właściciela",
-  "deskOwnAccessHint": "Z sekretem właściciela węzła ta strona pokazuje etap synchronizacji i peery węzła oraz pozwala zablokować peera. Sekret zostaje w pęku kluczy tego komputera, nigdy w ustawieniach ani w pliku danych portfela.",
+  "deskOwnAccessHint": "Z sekretem właściciela węzła ta strona pokazuje etap synchronizacji i peery węzła oraz pozwala zablokować peera. Sekret zostaje w pęku kluczy tego komputera.",
   "deskOwnAccessNotSet": "Nie ustawiono",
   "deskOwnAccessOn": "Dodano",
   "deskOwnAccessRefused": "Nieprzyjmowany od {time}",

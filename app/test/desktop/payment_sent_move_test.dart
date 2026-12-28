@@ -12,6 +12,7 @@ import 'package:epic_wallet/src/desktop/screens/transfer/payment_sent.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/models.dart' show TxDelivery;
 import 'package:epic_wallet/src/ui/sent_move.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -20,7 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _id = 900;
 
-Tx _tx(TxState state, {bool notPosted = false, bool posting = false}) => Tx(
+Tx _tx(TxState state, {bool notPosted = false, bool posting = false, TxDelivery? delivery}) => Tx(
   id: _id,
   slateId: 'f0e1d2c3-b4a5-4697-8879-9f3a7c21a0b1',
   direction: TxDirection.sent,
@@ -32,6 +33,8 @@ Tx _tx(TxState state, {bool notPosted = false, bool posting = false}) => Tx(
   counterparty: 'esAlice@epicbox.example',
   notPosted: notPosted,
   posting: posting,
+  canSendAgain: delivery != null,
+  openDelivery: delivery,
 );
 
 /// Lists the sent payment as [row] says.
@@ -132,6 +135,20 @@ void main() {
     _expectMoved();
   });
 
+  for (final key in ['payment-sent-done', 'payment-sent-activity']) {
+    testWidgets('$key pressed again while the modal closes leaves the page under it', (tester) async {
+      await _open(tester, _tx(TxState.waitingRecipient));
+      final button = tester.widget<EButton>(find.descendant(of: find.byKey(ValueKey(key)), matching: find.byType(EButton), matchRoot: true));
+      button.onPressed!();
+      await tester.pump();
+      button.onPressed!();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(_modal, findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
+  }
+
   testWidgets('a payment posted when the modal opens (HTTP) is read first, then leaves', (tester) async {
     await _open(tester, _tx(TxState.posted));
     await tester.pump(sentMoveDwell - const Duration(milliseconds: 400));
@@ -167,9 +184,21 @@ void main() {
     expect(find.text(l.deskPaySentTitle), findsOneWidget);
     await _become(tester, _tx(TxState.posted, notPosted: true));
     expect(find.text(l.deskSlotNotPosted), findsOneWidget);
-    expect(find.text(l.deskTxNowNotPosted), findsOneWidget);
+    expect(find.text(l.phoneProgNotPosted), findsOneWidget, reason: 'the row has no answer of a node');
     expect(find.text(l.deskPaySentTitle), findsNothing);
     expect(find.text(l.deskPaySentBody), findsNothing);
+  });
+
+  testWidgets('a payment no server confirmed, or none delivered, is not Payment sent', (tester) async {
+    final l = englishStrings;
+    await _open(tester, _tx(TxState.waitingRecipient));
+    await _become(tester, _tx(TxState.waitingRecipient, delivery: TxDelivery.uncertain));
+    expect(find.text(l.deskTxSendUnconfirmed), findsWidgets);
+    expect(find.text(l.txDetailsNotDeliveredBody), findsOneWidget);
+    expect(find.text(l.deskPaySentTitle), findsNothing);
+    await _become(tester, _tx(TxState.waitingRecipient, delivery: TxDelivery.failed));
+    expect(find.text(l.txDetailsNotDeliveredBody), findsOneWidget);
+    expect(find.text(l.deskPaySentTitle), findsNothing);
   });
 
   testWidgets('a key pressed in the modal keeps it for good', (tester) async {

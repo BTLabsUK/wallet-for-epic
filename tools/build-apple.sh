@@ -64,7 +64,11 @@
 #             (hardened runtime, timestamp, each Mach-O inside out), notarised, stapled; the .dmg
 #             signed, notarised, stapled; gatekeeper. Out: mac-release/bt-wallet-<v>-macos.dmg,
 #             .dmg.sha256 and .REPORT.txt, which go to the owner
-#   ios-prepare  the TestFlight step, before the public release: release-check, doctor, sources,
+#   ios-archive  the iOS check before the publish gate: ios-prepare, then xcodebuild archive signed by
+#             the team; no export, no upload (the upload is step store-ios, after the gate)
+#   ios-upload   after the gate: the same, then xcodebuild -exportArchive with destination upload (App
+#             Store Connect API key); by command line, nobody at the Mac. Env: see ios_ship
+#   ios-prepare  the by-hand route to TestFlight (Xcode Archive); the release steps use ios-archive and ios-upload: release-check, doctor, sources,
 #             lepic (iOS), flutter build ios --config-only; then Xcode archives and uploads
 #             (Product > Archive). Needs WFE_TOR=0 (the App Store build is the one without Tor)
 #             and WFE_DIST=appstore (no in-app updater). Before the release has its tag, build
@@ -299,7 +303,7 @@ doctor() {
     echo "flutter: $v"
     if [ "$v" != "$flutter_version" ]; then
       echo "Flutter is ${v:-unknown}, the app is built with $flutter_version: git -C \"$(flutter_dir)\" fetch --tags && git -C \"$(flutter_dir)\" checkout $flutter_version && flutter --version" >&2
-      if wants release-check release mac-release ios-prepare; then ok=0; fi
+      if wants release-check release mac-release ios-prepare ios-archive ios-upload; then ok=0; fi
     fi
   fi
   # Swift Package Manager is on by default in Flutter 3.47 and later; CocoaPods only when it is turned off.
@@ -324,7 +328,7 @@ doctor() {
   local dirty
   dirty="$(dirty_paths)"
   if [ -n "$dirty" ]; then
-    if wants release-check release mac-release ios-prepare; then
+    if wants release-check release mac-release ios-prepare ios-archive ios-upload; then
       echo "the checkout is not clean, which release builds refuse; from the repo root:" >&2
       ok=0
     else
@@ -1176,7 +1180,94 @@ ios_prepare() {
   pub_get
   (cd "$app" && flutter build ios --release --config-only --no-pub -t lib/main.dart \
     --dart-define=WFE_BUILD_ID="$(build_id)" ${tor_def:+"$tor_def"} ${dist_def:+"$dist_def"})
-  result PASS ios-prepare "team $team; now open app/ios/Runner.xcworkspace in Xcode, scheme Runner, Product > Archive"
+  if [ "$step" = ios-prepare ]; then
+    result PASS ios-prepare "team $team; now open app/ios/Runner.xcworkspace in Xcode, scheme Runner, Product > Archive"
+  else
+    result PASS ios-prepare "team $team; the build is prepared for the command-line archive"
+  fi
+}
+
+# iOS by command line, no Xcode window and nobody at the Mac. ios-prepare, then the distribution
+# signing for the Runner Release target (a manual profile; Xcode's automatic one needs a login),
+# then Archive. `ios-archive` stops there: the check before the publish gate, nothing exported or
+# uploaded. `ios-upload` goes on to `xcodebuild -exportArchive` with destination upload (App Store
+# Connect, API key): step store-ios, after the gate. Set on the Mac ([host.apple] env of the release
+# hosts file): IOS_PROFILE_UUID (the App Store provisioning profile), ASC_KEY_PATH (the .p8),
+# ASC_KEY_ID and ASC_ISSUER_ID (upload only). IOS_BUNDLE_ID defaults to uk.btlabs.btwallet.ios.
+# results/REPORT.txt beside the out dir (the hand-off's result file), when APPLE_OUT is set.
+ios_report() {  # <build number> <what happened>
+  [ -n "${APPLE_OUT:-}" ] || return 0
+  mkdir -p "$APPLE_OUT/../results"
+  printf 'iOS build %s\ncommit %s\n%s\n' "$1" "${RELEASE_COMMIT:-$(git -C "$root" rev-parse HEAD)}" "$2" > "$APPLE_OUT/../results/REPORT.txt"
+}
+
+ios_ship() {  # <archive|upload>
+  local mode="$1" out="${APPLE_OUT:-$root/out}" bundle="${IOS_BUNDLE_ID:-uk.btlabs.btwallet.ios}" want got team
+  [ -n "${IOS_PROFILE_UUID:-}" ] || die "ios-$mode: IOS_PROFILE_UUID (the App Store provisioning profile) is not set"
+  if [ "$mode" = upload ]; then
+    [ -f "${ASC_KEY_PATH:-}" ] && [ -n "${ASC_KEY_ID:-}" ] && [ -n "${ASC_ISSUER_ID:-}" ] \
+      || die "ios-upload: ASC_KEY_PATH, ASC_KEY_ID and ASC_ISSUER_ID are needed (App Store Connect API key)"
+  fi
+  mkdir -p "$out"
+  ios_prepare
+  team="$(team_id)"
+  want="$(sed -n 's/^version: .*+\([0-9]*\)$/\1/p' "$app/pubspec.yaml")"
+  grep -q "^FLUTTER_BUILD_NUMBER=$want$" "$app/ios/Flutter/Generated.xcconfig" \
+    || die "ios-$mode: Generated.xcconfig does not carry build number $want"
+  python3 - "$app/ios/Runner.xcodeproj/project.pbxproj" "$bundle" "$IOS_PROFILE_UUID" <<'PY' || die "ios-$mode: the signing patch found no Runner Release block"
+import sys
+f, bundle, prof = sys.argv[1:4]
+L = open(f).read().split("\n"); hits = 0
+for i, l in enumerate(L):
+    if "baseConfigurationReference = 7AFA3C8E1D35360C0083082E" in l:
+        j = i
+        while "name = " not in L[j]: j += 1
+        if "name = Release;" in L[j] and any(f"PRODUCT_BUNDLE_IDENTIFIER = {bundle};" in x for x in L[i:j]):
+            for k in range(i, j):
+                if "CODE_SIGN_STYLE = Automatic;" in L[k]:
+                    ind = L[k][:len(L[k]) - len(L[k].lstrip())]
+                    L[k] = "\n".join([ind + "CODE_SIGN_STYLE = Manual;",
+                        ind + 'CODE_SIGN_IDENTITY = "Apple Distribution";',
+                        ind + '"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";',
+                        ind + f'PROVISIONING_PROFILE_SPECIFIER = "{prof}";'])
+                    hits += 1
+open(f, "w").write("\n".join(L)); sys.exit(0 if hits else 1)
+PY
+  rm -rf "$out/Runner.xcarchive" "$out/export"
+  xcodebuild -workspace "$app/ios/Runner.xcworkspace" -scheme Runner -configuration Release \
+    -destination 'generic/platform=iOS' -archivePath "$out/Runner.xcarchive" archive \
+    ${KEYCHAIN_PATH:+OTHER_CODE_SIGN_FLAGS=--keychain="$KEYCHAIN_PATH"} > "$out/ios-archive.log" 2>&1 \
+    || { tail -20 "$out/ios-archive.log" >&2; die "ios-$mode: xcodebuild archive failed (log: $out/ios-archive.log)"; }
+  got="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$out/Runner.xcarchive/Products/Applications/Runner.app/Info.plist")"
+  [ "$got" = "$want" ] || die "ios-$mode: archived build number $got, pubspec says $want"
+  if [ "$mode" = archive ]; then
+    ios_report "$got" "archived and signed, not uploaded"
+    result PASS ios-archive "build $got archived and signed (team $team); nothing exported or uploaded"
+    return
+  fi
+  cat > "$out/ExportOptions.plist" <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>method</key><string>app-store-connect</string>
+<key>destination</key><string>upload</string>
+<key>teamID</key><string>$team</string>
+<key>signingStyle</key><string>manual</string>
+<key>signingCertificate</key><string>Apple Distribution</string>
+<key>provisioningProfiles</key><dict><key>$bundle</key><string>$IOS_PROFILE_UUID</string></dict>
+<key>uploadSymbols</key><true/>
+<key>manageAppVersionAndBuildNumber</key><false/>
+</dict></plist>
+PL
+  # System tools first: Homebrew's rsync breaks the IPA copy.
+  PATH=/usr/bin:/bin:/usr/sbin:/sbin xcodebuild -exportArchive -archivePath "$out/Runner.xcarchive" \
+    -exportPath "$out/export" -exportOptionsPlist "$out/ExportOptions.plist" -allowProvisioningUpdates \
+    -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" \
+    -authenticationKeyIssuerID "$ASC_ISSUER_ID" > "$out/ios-export.log" 2>&1 \
+    || { tail -20 "$out/ios-export.log" >&2; die "ios-upload: exportArchive failed (log: $out/ios-export.log)"; }
+  grep -q "Upload succeeded" "$out/ios-export.log" || die "ios-upload: no 'Upload succeeded' in $out/ios-export.log"
+  ios_report "$got" "uploaded"
+  result PASS ios-upload "build $got uploaded to App Store Connect (team $team)"
 }
 
 # `all`: both variants, each in a run of this script of its own, so nothing of the first variant
@@ -1234,6 +1325,10 @@ while [ $# -gt 0 ]; do
       [ "${WFE_TOR:-1}" = 0 ] && [ "$dist" = appstore ] \
         || die "the App Store build is the one without Tor and updater: WFE_TOR=0 WFE_DIST=appstore tools/build-apple.sh ios-prepare"
       release_check; doctor; sources; lepic_libs "$ios_targets"; ios_prepare ;;
+    ios-archive|ios-upload)
+      [ "${WFE_TOR:-1}" = 0 ] && [ "$dist" = appstore ] \
+        || die "the App Store build is the one without Tor and updater: WFE_TOR=0 WFE_DIST=appstore tools/build-apple.sh $step"
+      release_check; doctor; sources; lepic_libs "$ios_targets"; ios_ship "${step#ios-}" ;;
     release) release_check; doctor; sources; lepic_libs; macos; if ios_built; then ipa; fi; handoff ;;
     handoff) handoff ;;
     dmg-signed) [ $# -gt 0 ] || die "dmg-signed needs the signed .app tar.gz"; dmg_signed "$1"; shift ;;

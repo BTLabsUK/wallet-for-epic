@@ -9,6 +9,6 @@
   "deskQrNotTx": "Das ist kein Zahlungs-QR-Code.",
   "deskQrScannedName": "Gescannter QR-Code",
   "deskQrPastedName": "Eingefügter Text",
-  "deskSetTxQrHint": "Zahlen und bezahlt werden, indem Sie eine Transaktion als animierten QR-Code zeigen und scannen, ganz ohne Netzwerk. Auf diesem Computer gehört es zur Dateiübertragung: „QR-Code anzeigen“ und „Code scannen“ stehen neben den Datei-Schaltflächen.",
+  "deskSetTxQrHint": "Zahlen und bezahlt werden mit einem animierten QR-Code, ganz ohne Netzwerk. Er steht neben den Schaltflächen der Dateiübertragung.",
   "deskQrScanImport": "Oder scannen Sie die Zahlung oder Rechnung als QR-Code."
 }

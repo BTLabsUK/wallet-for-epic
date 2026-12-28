@@ -337,7 +337,7 @@ FakeWalletSession _fundedSession() => FakeWalletSession(
     total: _epic(16),
     spendable: _epic(12.5),
     awaitingConfirmation: _epic(1),
-    awaitingFinalization: BigInt.zero,
+    awaitingFinalization: _epic(3.992),
     immature: _epic(0.5),
     locked: _epic(2),
     validatedWithNode: false,
@@ -464,6 +464,7 @@ void main() {
       await _pumpFrames(tester);
       await _pumpFrames(tester);
       expect(find.byType(PaymentMomentPage), findsOneWidget);
+      expect(find.text(_l.paymentReceiving), findsOneWidget);
       expect(find.text('+5.0'), findsOneWidget);
       expect(find.textContaining('from Max'), findsOneWidget);
       // Not with the amounts hidden: it may name one.
@@ -477,6 +478,20 @@ void main() {
       expect(find.textContaining('from Max'), findsOneWidget);
       expect(device.store.values['wallet.mainnet.firstReceive'], isNull);
 
+      // Cancelled while the page is open: no longer Receiving payment.
+      final signed = session.transactionsValue;
+      final onPage = ProviderScope.containerOf(tester.element(find.byType(PaymentMomentPage)));
+      session.transactionsValue = [
+        fakeTx(id: 1, status: TxStatus.cancelled, confirmed: false, createdAtUnix: now, amountCredited: _epic(5)),
+      ];
+      onPage.invalidate(homeProvider);
+      await _pumpFrames(tester);
+      expect(find.text(_l.txDetailsPaymentCancelled), findsOneWidget);
+      expect(find.text(_l.paymentReceiving), findsNothing);
+      session.transactionsValue = signed;
+      onPage.invalidate(homeProvider);
+      await _pumpFrames(tester);
+
       // View payment opens it over Home.
       await tester.tap(find.text(_l.phoneRecvViewPayment));
       await _pumpFrames(tester);
@@ -487,7 +502,7 @@ void main() {
       expect(find.byType(TxDetailsScreen), findsNothing);
       expect(find.text(_l.firstReceiveTitle), findsNothing);
       expect(find.descendant(of: find.byKey(homeFigureKey), matching: find.textContaining('5', findRichText: true)), findsWidgets);
-      expect(find.textContaining(_l.homeReceivedConfirming('0', '10').split('0').first.trim()), findsOneWidget);
+      expect(find.text(_l.deskTxStatusWaitingBlock), findsWidgets);
       expect(find.byKey(noticeKey), findsNothing);
       expect(find.text(_l.setupTitle), findsNothing);
       expect(device.lock.reasons, isEmpty);
@@ -501,9 +516,13 @@ void main() {
       });
       addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
       final app = ProviderScope.containerOf(tester.element(find.byKey(homeFigureKey)));
-      TxEntry later(int id, {bool confirmed = false}) => fakeTx(
+      TxEntry later(int id, {bool confirmed = false, bool cancelled = false}) => fakeTx(
         id: id,
-        status: confirmed ? TxStatus.confirmed : TxStatus.awaitingConfirmation,
+        status: cancelled
+            ? TxStatus.cancelled
+            : confirmed
+            ? TxStatus.confirmed
+            : TxStatus.awaitingConfirmation,
         confirmed: confirmed,
         createdAtUnix: now + id,
         amountCredited: _epic(id),
@@ -517,15 +536,34 @@ void main() {
 
       await list([later(2)]);
       expect(find.byType(ReceiveArrivalSheet), findsOneWidget);
+      Finder title(String text) => find.descendant(of: find.byType(ReceiveArrivalSheet), matching: find.text(text));
+      expect(title(_l.paymentReceiving), findsOneWidget);
+      expect(title(_l.firstPaymentReceived), findsNothing);
       expect(find.descendant(of: find.byType(ReceiveArrivalSheet), matching: find.text('+2.0')), findsOneWidget);
       // Not a contact: its address, short as in the list, without the wallet's own server.
       expect(find.descendant(of: find.byType(ReceiveArrivalSheet), matching: find.text('EPIC from esVeVU…3es6TA')), findsOneWidget);
+      expect(sounds, ['playLater']);
+      // Confirmed while the sheet is open: its title changes, without a second sound.
+      await list([later(2, confirmed: true)]);
+      expect(title(_l.firstPaymentReceived), findsOneWidget);
+      expect(title(_l.paymentReceiving), findsNothing);
       expect(sounds, ['playLater']);
       await tester.tap(find.text(_l.commonClose));
       await _pumpFrames(tester);
       expect(find.byType(ReceiveArrivalSheet), findsNothing);
       await list([later(2, confirmed: true)]);
       expect(find.byType(ReceiveArrivalSheet), findsNothing);
+
+      // Cancelled while its sheet is open: no longer Receiving payment.
+      await list([later(8), later(2, confirmed: true)]);
+      expect(title(_l.paymentReceiving), findsOneWidget);
+      await list([later(8, cancelled: true), later(2, confirmed: true)]);
+      expect(title(_l.txDetailsPaymentCancelled), findsOneWidget);
+      expect(title(_l.paymentReceiving), findsNothing);
+      await tester.tap(find.text(_l.commonClose));
+      await _pumpFrames(tester);
+      expect(find.byType(ReceiveArrivalSheet), findsNothing);
+      sounds.clear();
 
       // Two at once on another tab, behind a dialog: one after the other when it closes.
       app.read(shellTabProvider.notifier).go(ShellTab.activity);
@@ -546,7 +584,7 @@ void main() {
       await _pumpFrames(tester);
       expect(find.byType(ReceiveArrivalSheet), findsNothing);
       expect(tester.widget<TxDetailsScreen>(find.byType(TxDetailsScreen)).txKey, later(4).key);
-      expect(sounds, ['playLater', 'playLater', 'playLater']);
+      expect(sounds, ['playLater', 'playLater']);
       navigator.pop();
       await _pumpFrames(tester);
 
@@ -689,6 +727,31 @@ void main() {
       expect(find.text(_l.restoreScanNoPhrase), findsNothing);
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.controller!.text, service.phrase);
+      await _tapText(tester, _l.commonContinue);
+      expect(pinPad, findsOneWidget);
+    });
+
+    testWidgets('Scan QR takes a Stack Wallet JSON code and a comma list; broken JSON is refused', (tester) async {
+      final service = FakeWalletService();
+      final words = service.phrase.split(' ');
+      final device = _Device()
+        ..scanner = (FakeQrScanner()
+          ..codes.addAll([
+            '{"mnemonic":["${words.first}","${words[1]}"',
+            '{"mnemonic":[\n${words.map((w) => '"$w"').join(', ')}\n]}',
+            words.join(','),
+          ]));
+      await _pumpApp(tester, service, device);
+      await _openRestore(tester);
+      await tester.tap(find.byKey(restoreScanKey));
+      await tester.pumpAndSettle();
+      expect(find.text(_l.restoreScanNoPhrase), findsOneWidget);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.byKey(restoreScanKey));
+        await tester.pumpAndSettle();
+        expect(find.text(_l.restoreScanNoPhrase), findsNothing);
+        expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, service.phrase);
+      }
       await _tapText(tester, _l.commonContinue);
       expect(pinPad, findsOneWidget);
     });
@@ -1485,6 +1548,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(_l.phoneAcceptTitle), findsOneWidget);
     });
+
+    for (final (error, text) in [('tooLarge', _l.slateFileTooLarge), ('unreadable', _l.deskFinUnreadableText)]) {
+      testWidgets('a file shared from another app that is $error is said after unlock', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        const channel = MethodChannel('epic_wallet/incoming_slate');
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (call) async => {'error': error});
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        await _pumpApp(tester, _existing(session: _fundedSession()), _Device(sealedMainnet: true));
+        final container = ProviderScope.containerOf(tester.element(find.text(_l.unlockTitle)));
+        await _unlockToHome(tester, keepNotices: true);
+        expect(container.read(noticeProvider).latest?.text, text);
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
   });
 
   // One "restore not finished" state driven by the core's flag.
@@ -1503,7 +1582,7 @@ void main() {
 
       expect(session.scanStarts, [null], reason: 'no start height: the core starts at block 0');
       expect(find.text(_l.restoreUnfinishedTitle), findsOneWidget);
-      expect(find.textContaining('this wallet’s coins. Receiving and sending open'), findsOneWidget);
+      expect(find.text(_l.restoreUnfinishedRunning), findsOneWidget);
       scan.add(const ScanProgress(percent: 40, message: 'Scanning', finished: false));
       await _pumpFrames(tester);
       expect(find.text('Scanning the chain (40%)'), findsOneWidget);
@@ -1525,7 +1604,7 @@ void main() {
       await _unlockToHome(tester);
 
       expect(find.text(_l.restoreUnfinishedTitle), findsOneWidget);
-      expect(find.textContaining('The scan stopped and is retried by itself.'), findsOneWidget);
+      expect(find.textContaining('The scan stopped and will retry.'), findsOneWidget);
       session.scanEvents = const [ScanProgress(percent: 100, message: 'Done', finished: true)];
       await _clearNotices(tester);
       await _tap(tester, find.byKey(RestoreCard.retryKey));
@@ -1537,7 +1616,7 @@ void main() {
       final l = lookupAppLocalizations(const Locale('en'));
       expect(
         describeError(l, const WalletError(kind: WalletErrorKind.restoreScanRequired, message: 'a restore scan must complete')),
-        _l.errorRestoreScanRequired,
+        _l.restoreUnfinishedRunning,
       );
     });
 
@@ -1664,7 +1743,7 @@ void main() {
       // The core ends a stopped scan's stream.
       await scan.close();
       await _pumpFrames(tester);
-      expect(find.textContaining('Stopped. Receiving and sending open only when this scan finishes'), findsOneWidget);
+      expect(find.textContaining('Stopped. The scan goes on from Home'), findsOneWidget);
       expect(calls.where((c) => c.method == 'keepScreenOn').map((c) => c.arguments), [true, false]);
       // The Home scan waits while this screen is up.
       expect(session.scanCalls, 1);

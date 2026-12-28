@@ -11,6 +11,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 export 'known_relays.dart' show recipientRelay;
+import 'connection_state.dart' show walletStatusProvider;
 import 'log.dart';
 import 'net/tor_switch.dart';
 import 'net/ws_probe.dart';
@@ -18,6 +19,7 @@ import 'network.dart';
 import 'providers.dart';
 import 'relay_alias.dart' show sameRelay;
 import 'relay_directory.dart';
+import 'ui/status.dart' show EpicboxState;
 import 'wallet_service.dart';
 import 'settings_file/host_settings.dart' show appConfig;
 
@@ -66,7 +68,7 @@ class SendPreflight {
 /// answer, [probe] (the relay's own handshake, when asked) decides.
 SendPreflight sendPreflight({
   required AsyncValue<NodeTip> node,
-  required ListenerState listener,
+  required CheckOutcome listener,
   required AsyncValue<List<RelayStatus>> relays,
   required EpicboxRelay? relay,
   AsyncValue<bool>? probe,
@@ -102,7 +104,7 @@ SendPreflight sendPreflight({
   }
   return SendPreflight(
     node: nodeOutcome,
-    listener: listener.shownConnected ? CheckOutcome.passed : CheckOutcome.failed,
+    listener: listener,
     relay: relayOutcome == null ? null : relay,
     relayOutcome: relayOutcome,
   );
@@ -197,6 +199,16 @@ final relayProbeProvider = Provider<RelayProbe>(
   (ref) => const WebSocketRelayProbe(),
 );
 
+/// Whether our Epicbox connection is up, as the status shows it: running while it connects or a
+/// drop has not lasted. An offline mode connects nothing, so it is not waited for.
+final epicboxCheckProvider = Provider.autoDispose<CheckOutcome>(
+  (ref) => switch (ref.watch(walletStatusProvider.select((s) => s.epicbox))) {
+    EpicboxState.online => CheckOutcome.passed,
+    EpicboxState.connecting when !ref.watch(listenerProvider.select((l) => l.offline)) => CheckOutcome.running,
+    _ => CheckOutcome.failed,
+  },
+);
+
 /// One handshake with [relay], asked again by each review (it is disposed when the review is
 /// left).
 final relayProbeCheckProvider = FutureProvider.autoDispose
@@ -224,7 +236,7 @@ final sendPreflightProvider = Provider.autoDispose
           relays.requireValue.any((r) => sameRelay(r.relay, relay));
       return sendPreflight(
         node: ref.watch(sendNodeCheckProvider),
-        listener: ref.watch(listenerProvider),
+        listener: ref.watch(epicboxCheckProvider),
         relays: relays,
         relay: relay,
         probe: relay == null || relays.isLoading || listed

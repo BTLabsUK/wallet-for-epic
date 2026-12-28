@@ -1,0 +1,11 @@
+{
+  "phoneSendAddressCheck": "ตรวจอักขระหกตัวแรกและหกตัวสุดท้ายกับคนที่คุณจ่ายให้",
+  "phoneSendOver": "เกินที่ส่งได้ {amount} แตะ สูงสุด เพื่อส่งทั้งหมด",
+  "phoneSendMaxNote": "ทั้งหมดที่คุณมี หักค่าธรรมเนียม {fee}",
+  "phoneSendMaxNoteNoFee": "ทั้งหมดที่คุณมี หักค่าธรรมเนียม",
+  "phoneSendNotSavedPaid": "ยังไม่บันทึก · จ่ายเมื่อ {date}",
+  "phoneSendNoAddressBody": "สร้างการชำระเงินที่นี่ ผู้รับตอบ แล้วก็เสร็จ ยกเลิกได้จนกว่าคำตอบจะมาถึง",
+  "phoneSendOnItsWayTo": "กำลังไปยัง {name}",
+  "phoneSendReviewHintOffline": "กระเป๋าเงินของ {name} ออฟไลน์ได้ การชำระเงินจะเสร็จเมื่อกระเป๋าเงินเปิดอีกครั้ง",
+  "phoneSendReviewHintOfflineNoName": "กระเป๋าเงินของผู้รับออฟไลน์ได้ การชำระเงินจะเสร็จเมื่อกระเป๋าเงินเปิดอีกครั้ง"
+}

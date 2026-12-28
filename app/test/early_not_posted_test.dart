@@ -6,6 +6,8 @@
 // `EpicWallet`; no native library is loaded.
 import 'dart:async';
 
+import 'package:epic_wallet/src/l10n.dart' show englishStrings;
+import 'package:epic_wallet/src/errors.dart';
 import 'package:epic_wallet/src/lepic_wallet_service.dart';
 import 'package:epic_wallet/src/wallet_service.dart';
 import 'package:epic_wallet/src/watch_mode.dart' show postingFor, postingNow;
@@ -51,13 +53,44 @@ class _PostingWallet implements lepic.EpicWallet {
     status(txId, lepic.TxStatus.posted);
   }
 
-  void status(int txId, lepic.TxStatus status) => stored[txId] = lepic.TransactionDetails(
+  /// How a finish ends once it stored the payment: null leaves it not posted, a kind throws it.
+  lepic.WalletErrorKind? finishError;
+
+  lepic.FinalizedTx _finish() {
+    status(20, lepic.TxStatus.finalized);
+    final kind = finishError;
+    if (kind != null) throw lepic.WalletError(kind: kind, code: 0, message: kind.name);
+    return lepic.FinalizedTx(txId: 20, slateId: 'send-20', posted: false);
+  }
+
+  @override
+  Future<lepic.FinalizedTx> finalizeAndPost({required String slateJson}) async => _finish();
+
+  @override
+  Future<lepic.FinalizedTx> sealedFinalize({required String text}) async => _finish();
+
+  /// Whether the slate id of a sealed text can be read.
+  bool opens = true;
+
+  @override
+  Future<lepic.SealedSlateView> sealedOpen({required String text}) async => !opens
+      ? throw const lepic.WalletError(kind: lepic.WalletErrorKind.invalidSlate, code: 0, message: 'unreadable')
+      : lepic.SealedSlateView(stage: lepic.SlateStage.s2, slateId: 'send-20', amount: BigInt.from(100), fee: BigInt.one, messages: const []);
+
+  @override
+  Future<lepic.FinalizedTx> inPersonFinalize({required String slateId, required int answer}) async => _finish();
+
+  void status(int txId, lepic.TxStatus status, {bool coinbase = false}) => stored[txId] = lepic.TransactionDetails(
     receivedAtEpic1: false,
     relayCancellable: false,
     txId: txId,
     direction: lepic.TxDirection.outgoing,
     status: status,
-    slateId: 'send-$txId',
+    // LEPIC records the post before it calls the row posted.
+    post: status == lepic.TxStatus.posted
+        ? const lepic.NodePostView(attempts: 1, lastAttemptAtMs: 1790000000000, lastOutcome: lepic.NodePostOutcome.accepted, answer: lepic.NodePostAnswer.accepted, acceptedOnce: true)
+        : null,
+    slateId: coinbase ? null : 'send-$txId',
     counterparty: 'bob@epicbox.example',
     transport: 'epicbox',
     amountCredited: BigInt.zero,
@@ -74,7 +107,7 @@ class _PostingWallet implements lepic.EpicWallet {
     outputCommits: const [],
     spentCommits: const [],
     unverified: false,
-    coinbase: false,
+    coinbase: coinbase,
   );
 }
 
@@ -134,6 +167,49 @@ void main() {
     final late = await row(9);
     expect(late.posting, isFalse);
     expect(late.repostable, isTrue);
+  });
+
+  for (final (name, finish) in [
+    ('a pasted answer', (LepicWalletSession s) => s.finalizeAndPost(slateJson: '{"id":"send-20"}')),
+    ('a sealed file', (LepicWalletSession s) => s.pairing.finalizeSealed('sealed')),
+    ('an in-person answer', (LepicWalletSession s) => s.epic1Wallet.inPersonFinalize(slateId: 'send-20', answer: 1)),
+  ]) {
+    for (final kind in [null, lepic.WalletErrorKind.notPosted]) {
+      test('$name finished and not posted (${kind?.name ?? 'said in the row'}), first seen finalized now: not posted at once', () async {
+        wallet.status(20, lepic.TxStatus.sent);
+        await row(20);
+        wallet.finishError = kind;
+        // The payment is stored however its post ended: the finish gives its row.
+        final made = await finish(session);
+        expect(made.id, 20);
+        expect(made.posting, isFalse);
+        expect(made.repostable, isTrue);
+        final listed = await row(20);
+        expect(listed.posting, isFalse);
+        expect(listed.repostable, isTrue);
+      });
+    }
+  }
+
+  test('a slate id that cannot be read is no row without one', () async {
+    wallet
+      ..status(3, lepic.TxStatus.confirmed, coinbase: true)
+      ..opens = false
+      ..finishError = lepic.WalletErrorKind.notPosted;
+    await expectLater(session.pairing.finalizeSealed('sealed'), throwsA(isA<WalletError>().having((e) => e.kind, 'kind', WalletErrorKind.notPosted)));
+  });
+
+  // Report 3: which payment the late answer belongs to is not known, so neither is its end.
+  test('an answer too late whose payment cannot be read: nothing says that nothing was sent', () async {
+    wallet
+      ..status(3, lepic.TxStatus.confirmed, coinbase: true)
+      ..opens = false
+      ..finishError = lepic.WalletErrorKind.paymentExpired;
+    late WalletError error;
+    await expectLater(session.pairing.finalizeSealed('sealed'), throwsA(isA<WalletError>().having((e) => error = e, 'error', anything)));
+    final l = englishStrings;
+    expect(describeError(l, error), l.errorAnswerLateUnknown);
+    expect(describeError(l, error), isNot(contains('Nothing was sent')));
   });
 
   test("the app's own post refused: not posted at once", () async {

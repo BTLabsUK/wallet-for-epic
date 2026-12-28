@@ -1,0 +1,8 @@
+{
+  "deskE1ErrFinalized": "สำเร็จแล้ว",
+  "deskE1ErrCodeExpired": "โค้ดนี้หมดอายุแล้ว",
+  "deskE1PaymentStopped": "หยุดการชำระเงินแล้ว ไม่มีสิ่งใดถูกส่งเข้าเครือข่าย",
+  "deskE1SendLinkAsks": "ลิงก์ขอ {amount}",
+  "deskE1AddrChangedPhTitle": "ที่อยู่ epic1 เปลี่ยนแล้ว",
+  "deskE1AddrChangedText": "ลิงก์และโค้ดที่แชร์ก่อนอัปเดตนี้ใช้ไม่ได้แล้ว แชร์ที่อยู่อีกครั้ง"
+}

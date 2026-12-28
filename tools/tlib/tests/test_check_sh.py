@@ -160,6 +160,27 @@ class ReleaseToolsSkipTest(unittest.TestCase):
         self.assertEqual(self.decide()[0], 1)       # newest ancestor (new) differs; old is not used
 
 
+class TextLevelTest(unittest.TestCase):
+    def test_usage(self):
+        for args in (["--level"], ["--level", "look"], ["--level", "text", "more"]):
+            r = subprocess.run(["bash", CHECK, *args], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 64, args)
+
+    def test_every_mode_compares_the_generated_files_before_anything_can_rewrite_them(self):
+        t = text()
+        at = t.index('step "generated translations')
+        self.assertLess(at, t.index("check passed (text)"))
+        for later in ('flutter pub get', 'tools/lepic.sh" build'):
+            self.assertLess(at, t.index(later), later)
+
+    def test_the_text_level_exits_before_the_steps_of_the_other_modes(self):
+        t = text()
+        block = t[t.index('step "text files only'):t.index("check passed (text)")]
+        for cmd in ("lepic.sh\" build", "build_web", "discover -s", "t\" affected", "t\" full"):
+            self.assertNotIn(cmd, block)
+        self.assertLess(t.index("check passed (text)"), t.index('step "LEPIC at the pin'))
+
+
 class CachedModeTest(unittest.TestCase):
     def test_usage_and_no_green_record_for_a_cached_run(self):
         r = subprocess.run(["bash", CHECK, "--cached"], capture_output=True, text=True)

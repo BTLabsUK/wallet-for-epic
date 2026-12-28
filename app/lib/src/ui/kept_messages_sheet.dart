@@ -43,53 +43,12 @@ class KeptMessagesSheet extends ConsumerStatefulWidget {
   ConsumerState<KeptMessagesSheet> createState() => _KeptMessagesSheetState();
 }
 
-typedef _Result = ({String text, NoticeLevel level});
-
-class _KeptMessagesSheetState extends ConsumerState<KeptMessagesSheet> {
-  List<KeptMessage>? _kept;
-  bool _loadFailed = false;
-  final Map<String, _Result> _results = {};
-  final Set<String> _busy = {};
-  _Result? _gone;
+class _KeptMessagesSheetState extends ConsumerState<KeptMessagesSheet> with KeptMessagesList {
+  @override
+  PairingApi get keptApi => ref.read(pairingApiProvider);
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final kept = await ref.read(pairingApiProvider).keptMessages();
-      if (mounted) setState(() => _kept = kept);
-    } on Object {
-      if (mounted) setState(() => _loadFailed = true);
-    }
-  }
-
-  Future<void> _retry(KeptMessage m) async {
-    final l = context.l10n;
-    setState(() => _busy.add(m.id));
-    try {
-      await pairingCall(ref, (api) => api.retryKept(id: m.id));
-      final kept = await ref.read(pairingApiProvider).keptMessages();
-      if (!mounted) return;
-      final still = kept.any((k) => k.id == m.id);
-      setState(() {
-        _kept = kept;
-        if (still) {
-          _results[m.id] = (text: l.msgKeptStillKept, level: NoticeLevel.warning);
-        } else {
-          _results.remove(m.id);
-          _gone = (text: l.msgKeptRetried, level: NoticeLevel.success);
-        }
-      });
-    } on Object {
-      if (mounted) setState(() => _results[m.id] = (text: l.msgKeptActionFailed, level: NoticeLevel.error));
-    } finally {
-      if (mounted) setState(() => _busy.remove(m.id));
-    }
-  }
+  Future<Object?> keptCall(Future<Object?> Function(PairingApi api) action) => pairingCall(ref, action);
 
   Future<void> _remove(KeptMessage m) async {
     final l = context.l10n;
@@ -98,22 +57,12 @@ class _KeptMessagesSheetState extends ConsumerState<KeptMessagesSheet> {
       title: l.msgKeptRemoveTitle,
       icon: Icons.delete_outline,
       tone: DialogTone.risk,
-      description: l.msgKeptRemoveBody,
+      description: keptRemoveText(l, m),
       cancelLabel: l.commonCancel,
       confirmLabel: l.msgKeptRemoveConfirm,
       risk: true,
     );
-    if (!sure || !mounted) return;
-    setState(() => _busy.add(m.id));
-    try {
-      await pairingCall(ref, (api) => api.removeKept(m.id));
-      final kept = await ref.read(pairingApiProvider).keptMessages();
-      if (mounted) setState(() => _kept = kept);
-    } on Object {
-      if (mounted) setState(() => _results[m.id] = (text: l.msgKeptActionFailed, level: NoticeLevel.error));
-    } finally {
-      if (mounted) setState(() => _busy.remove(m.id));
-    }
+    if (sure && mounted) await remove(m);
   }
 
   @override
@@ -121,7 +70,7 @@ class _KeptMessagesSheetState extends ConsumerState<KeptMessagesSheet> {
     final l = context.l10n;
     final t = context.tokens;
     final text = Theme.of(context).textTheme;
-    final kept = _kept;
+    final kept = this.kept;
     return SingleChildScrollView(
       key: keptSheetKey,
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -133,21 +82,21 @@ class _KeptMessagesSheetState extends ConsumerState<KeptMessagesSheet> {
           const SizedBox(height: 8),
           Text(l.msgKeptIntro(appConfig.number('contacts.quarantine_keep_days')), style: text.bodyMedium?.copyWith(color: t.dim)),
           const SizedBox(height: 16),
-          if (_loadFailed)
+          if (loadFailed)
             InlineNotice(level: NoticeLevel.error, text: l.msgKeptLoadFailed)
           else if (kept == null)
             const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Center(child: CircularProgressIndicator()))
           else ...[
-            if (_gone case final g?) ...[InlineNotice(level: g.level, text: g.text, liveRegion: true), const SizedBox(height: 12)],
+            if (retried) ...[InlineNotice(level: NoticeLevel.success, text: l.msgKeptRetried, liveRegion: true), const SizedBox(height: 12)],
             if (kept.isEmpty) Text(l.msgKeptEmpty, style: text.bodyMedium?.copyWith(color: t.dim)),
             for (final (n, m) in kept.indexed) ...[
               if (n > 0) const SizedBox(height: 12),
               _KeptCard(
                 key: ValueKey(m.id),
                 message: m,
-                busy: _busy.contains(m.id),
-                result: _results[m.id],
-                onRetry: () => _retry(m),
+                busy: busy.contains(m.id),
+                result: results[m.id],
+                onRetry: () => retry(m),
                 onRemove: () => _remove(m),
               ),
             ],
@@ -181,7 +130,7 @@ class _KeptCard extends ConsumerWidget {
 
   final KeptMessage message;
   final bool busy;
-  final _Result? result;
+  final ({String text, bool failed})? result;
   final VoidCallback onRetry;
   final VoidCallback onRemove;
 
@@ -219,7 +168,7 @@ class _KeptCard extends ConsumerWidget {
             Text(keptArrived(l, m), style: text.bodySmall?.copyWith(color: t.dim)),
             const SizedBox(height: 8),
             Text(keptWhy(l, m), style: text.bodyMedium),
-            if (result case final r?) ...[const SizedBox(height: 8), InlineNotice(level: r.level, text: r.text, liveRegion: true)],
+            if (result case final r?) ...[const SizedBox(height: 8), InlineNotice(level: r.failed ? NoticeLevel.error : NoticeLevel.warning, text: r.text, liveRegion: true)],
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,

@@ -1045,7 +1045,7 @@ void main() {
       });
     }
 
-    testWidgets('a long title and detail are cut to two lines each', (tester) async {
+    testWidgets('a long title is cut to two lines, its detail to six', (tester) async {
       final c = await _pump(tester, textScale: 2);
       const title = 'Your payment to the contact could not be sent because the contact cannot be reached right now at all';
       const detail = 'The wallet tried every address it knows for the contact and none of them answered. Nothing was spent, and you can try again later.';
@@ -1058,7 +1058,7 @@ void main() {
       });
       expect(texts, hasLength(2));
       for (final t in texts) {
-        expect(t.maxLines, 2);
+        expect(t.maxLines, _textOf(t) == title ? 2 : 6);
       }
       await _end(tester, c);
     });
@@ -1103,7 +1103,7 @@ void main() {
       final handle = tester.ensureSemantics();
       final c = await _pump(tester);
       const long =
-          'Could not reach the node. The payment is unchanged, and the app tries again by itself in a minute. Nothing is lost while it waits, '
+          'Could not reach the node. The payment is unchanged and stays in Activity, where you can send it again. Nothing is lost while it waits, '
           'and you can keep using the wallet.';
       c.notices.show(long, level: NoticeLevel.error);
       await tester.pumpAndSettle();

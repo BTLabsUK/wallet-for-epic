@@ -19,15 +19,6 @@
   "@deskE1PhMakeLink": {
     "description": "Button that makes a link with the amount and message."
   },
-  "deskE1PhLinkAsks": "Asks {amount}",
-  "@deskE1PhLinkAsks": {
-    "description": "Under the link: the amount it asks, with its unit.",
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      }
-    }
-  },
   "deskE1PhAnyAmount": "Any amount",
   "@deskE1PhAnyAmount": {
     "description": "Button that goes back to a link without a set amount."
@@ -55,22 +46,6 @@
   "deskE1PhSend": "Send",
   "@deskE1PhSend": {
     "description": "Button that sends the reviewed payment."
-  },
-  "deskE1PhWaiting": "Waiting for the recipient",
-  "@deskE1PhWaiting": {
-    "description": "Send: the payment is on the server and waits for the recipient's wallet."
-  },
-  "deskE1PhCancelUnlock": "Cancel and unlock",
-  "@deskE1PhCancelUnlock": {
-    "description": "Button that cancels the payment and frees its coins."
-  },
-  "deskE1PhCancelled": "Payment cancelled. The coins are free again.",
-  "@deskE1PhCancelled": {
-    "description": "Notice after cancelling an epic1 payment."
-  },
-  "deskE1PhSent": "Sent",
-  "@deskE1PhSent": {
-    "description": "Send: the recipient answered and the payment is complete."
   },
   "deskE1PhDone": "Done",
   "@deskE1PhDone": {

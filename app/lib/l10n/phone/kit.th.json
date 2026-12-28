@@ -2,7 +2,6 @@
   "phoneKitReady": "พร้อม",
   "phoneKitReconnecting": "กำลังเชื่อมต่อใหม่",
   "phoneKitAvailable": "ใช้ได้",
-  "phoneKitLeaves": "จะเหลือ {amount} หลังหักค่าธรรมเนียม {fee}",
   "phoneKitBack": "กลับ",
   "phoneKitDeleteDigit": "ลบตัวเลขล่าสุด",
   "phoneKitPinDigits": "ใส่แล้ว {count} จาก {total} หลัก",

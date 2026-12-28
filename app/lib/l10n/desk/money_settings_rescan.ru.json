@@ -1,0 +1,9 @@
+{
+  "deskSetRescanDeleteUnconfirmed": "Удалить неподтверждённые",
+  "deskSetRescanCancelled": "Неподтверждённые платежи отменены, монеты разблокированы.",
+  "deskSetRescanNotDeleted": "Неподтверждённые платежи не отменены. Чтобы отменить их, дождитесь конца сканирования.",
+  "deskSetRescanBefore": "Баланс до",
+  "deskSetRescanAfter": "Баланс после",
+  "deskSetRescanDeleteHint": "Также отменяет открытые платежи. За отмену некоторых взимается сетевая комиссия.",
+  "deskSetRescanNoneFound": "Неподтверждённых платежей не найдено."
+}

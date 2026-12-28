@@ -447,7 +447,7 @@ List<String> deskOpenPaymentFacts(Iterable<Tx> txs) => [
           if (t.posting) 'posting',
           if (t.recoverable) 'recoverable',
           if (t.recovery case final r?) 'recovery ${r.state.name}',
-          if (t.undelivered) 'undelivered',
+          if (t.canSendAgain) 'can send again', // l10n-ok
           if (t.delivery case final d?) 'delivery ${d.name}',
           if (t.unanswered) 'unanswered',
           if (t.senderPosted) 'sender says posted', // l10n-ok

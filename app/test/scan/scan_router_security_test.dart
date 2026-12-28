@@ -341,7 +341,7 @@ void main() {
       expect(_pay('epic:$_e?message=%252B').note, '%2B');
     });
 
-    test('bad UTF-8 or a broken escape drops the part, silently', () {
+    test('bad UTF-8 or a broken escape in a note drops it, and says so whatever the name', () {
       for (final raw in [
         '%E0%A4',
         '%FF',
@@ -353,11 +353,19 @@ void main() {
         '%G1',
         '%%41',
       ]) {
-        final p = _pay('epic:$_e?message=$raw&amount=1');
-        expect(p.note, isNull, reason: raw);
-        expect(p.amount, _epic, reason: raw);
-        expect(p.problems, isEmpty, reason: raw);
+        for (final name in ['message', 'note', 'memo']) {
+          final p = _pay('epic:$_e?$name=$raw&amount=1');
+          expect(p.note, isNull, reason: raw);
+          expect(p.amount, _epic, reason: raw);
+          expect(p.problems, {RequestProblem.noteUnreadable}, reason: '$name=$raw');
+        }
+        // A label is only a name for the address: dropped without a word.
+        expect(_pay('epic:$_e?label=$raw&amount=1').problems, isEmpty, reason: raw);
       }
+      // The note that counts is the first name's: another one that cannot be read is no matter.
+      final p = _pay('epic:$_e?message=Order%207&memo=%FF');
+      expect(p.note, 'Order 7');
+      expect(p.problems, isEmpty);
     });
 
     test('+ is a space; lower-case hex is read', () {

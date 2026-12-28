@@ -211,10 +211,10 @@ List<ServiceItem> receivingRailItems(AppLocalizations l, ServiceStatus? st, Desk
 
 /// The epic1 mailboxes' row: the [list] the wallet reads, apart from the Epicbox server of the
 /// legacy address.
-ServiceItem mailboxRailItem(AppLocalizations l, ServiceStatus? st, DeskSettings settings, List<Mailbox> list, {bool told = false}) {
+ServiceItem mailboxRailItem(AppLocalizations l, ServiceStatus? st, DeskSettings settings, List<Mailbox> list, {bool noneReachable = false}) {
   final mode = settings.advanced.networkMode;
   final way = torWay(TorRoute.epicbox, netTorState(settings, st));
-  final reach = mailboxReach(list, told: told);
+  final reach = mailboxReach(list, noneReachable: noneReachable);
   final (shown, state) = switch (reach) {
     _ when st == null => (ShownState.checking, EState.of(ShownState.checking)),
     _ when way == TorWay.blocked => (ShownState.notConnected, EState.risk),
@@ -410,7 +410,7 @@ class _ServiceRowsState extends ConsumerState<ServiceRows> {
     final receiving = receivingRailItems(l, status, settings, reachClosed: reachClosed);
     if (ref.watch(deskEpic1OnProvider)) {
       final list = ref.watch(deskMailboxListProvider);
-      receiving.insert(1, mailboxRailItem(l, status, settings, list, told: ref.read(deskMailboxListProvider.notifier).told));
+      receiving.insert(1, mailboxRailItem(l, status, settings, list, noneReachable: ref.read(deskMailboxListProvider.notifier).noneReachable));
     }
     final items = graceRailItems(l, [nodeItem, ...receiving], grace: ref.watch(connectionGraceProvider));
     if (widget.builder != null) return widget.builder!(context, items);

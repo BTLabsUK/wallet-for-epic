@@ -1,0 +1,8 @@
+{
+  "deskE1ErrFinalized": "Bereits abgeschlossen.",
+  "deskE1ErrCodeExpired": "Dieser Code ist abgelaufen.",
+  "deskE1PaymentStopped": "Zahlung gestoppt. Es wurde nichts übertragen.",
+  "deskE1SendLinkAsks": "Der Link fordert {amount} an",
+  "deskE1AddrChangedPhTitle": "epic1-Adresse geändert",
+  "deskE1AddrChangedText": "Vor diesem Update geteilte Links und Codes funktionieren nicht mehr. Teilen Sie die Adresse erneut."
+}

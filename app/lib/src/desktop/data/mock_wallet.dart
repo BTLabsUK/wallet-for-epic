@@ -25,7 +25,7 @@ import '../../devices/device_model.dart' show DeviceBook, HoldState;
 import '../../devices/device_service.dart' show DeviceHost, ForwardedNotice;
 import '../../wallet_service.dart' show OutputCategory, WalletOutput, WalletOutputStatus, fakeAddressSignature;
 import '../../message_checks.dart' show MessageChecks;
-import '../../models.dart' show NodePostAnswer, NodePostResult, CancelOutcome, RecoverOutcome, ScanAction, ScanReport, WalletError, PostRefusal, TxDelivery, Epic1Via, RecoveryState, TxRecovery, KernelLocation, StoreMigrationProgress, DeviceEnding, FinishedPayment, QrSlateProgress, TxEntry, PairingCaps, PairingParty, PairingSlate, PairingState, SealMode, SlatePurpose, maxMinimumConfirmations, minMinimumConfirmations;
+import '../../models.dart' show Approval, NodePostAnswer, NodePostResult, CancelOutcome, RecoverOutcome, ScanAction, ScanReport, WalletError, PostRefusal, TxDelivery, Epic1Via, RecoveryState, TxRecovery, KernelLocation, StoreMigrationProgress, DeviceEnding, FinishedPayment, QrSlateProgress, TxEntry, PairingCaps, PairingParty, PairingSlate, PairingState, SealMode, SlatePurpose, maxMinimumConfirmations, minMinimumConfirmations;
 import '../../ui/network_mode_text.dart' show networkModeName;
 import '../../network_gate.dart';
 import '../../boosts.dart' show Boosts, MemoryBoosts;
@@ -50,6 +50,7 @@ import 'http_address.dart';
 import 'invoices.dart';
 import 'phrase_check.dart';
 import 'models.dart';
+import 'payments_out.dart';
 
 export 'invoices.dart' show InvoiceError, InvoiceProblem;
 
@@ -544,6 +545,10 @@ class MockDeskWallet implements DeskWalletApi {
     }
   }
 
+  /// As `LepicDeskWallet._paying`.
+  Future<T> _paying<T>(Future<T> Function() call, {bool cancels = false, bool Function(T result)? failed}) =>
+      payingOut.during(() => _running(call), cancels: cancels, failed: failed);
+
   static const _demoWords = [
     'demo', 'only', 'not', 'real', 'fake', 'words', 'demo', 'only', 'not', 'real', 'fake', 'words',
     'demo', 'only', 'not', 'real', 'fake', 'words', 'demo', 'only', 'not', 'real', 'fake', 'words',
@@ -690,6 +695,11 @@ class MockDeskWallet implements DeskWalletApi {
   @override
   set noticeForwarder(NoticeForwarder? forward) {}
 
+  Future<void> Function()? _beforeSpend;
+
+  @override
+  set beforeSpend(Future<void> Function()? ask) => _beforeSpend = ask;
+
   @override
   Future<void> applyForwarded(ForwardedNotice notice) async {}
 
@@ -826,7 +836,7 @@ class MockDeskWallet implements DeskWalletApi {
   }
 
   @override
-  Future<void> repostTx(int id) async {
+  Future<void> repostTx(int id) => _paying(() async {
     await _wait();
     final t = _txs.where((t) => t.id == id).firstOrNull;
     // As LepicDeskWallet: a payment it does not have, the core's refusal, or the node's answer.
@@ -839,27 +849,36 @@ class MockDeskWallet implements DeskWalletApi {
       attempts: (t!.nodePost?.attempts ?? 0) + 1,
       last: switch (answer) {
         NodePostAnswer.unreachable => NodePostResult.unreachable,
-        NodePostAnswer.overCapacity => NodePostResult.busy,
+        NodePostAnswer.dropped => NodePostResult.dropped,
         _ => NodePostResult.refused,
       },
       answer: answer,
       reason: null,
       lastAtUnix: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      nextHeight: null,
       accepted: t.nodePost?.accepted ?? false,
     );
-    throw DeskError.l10n((l) => l.deskErrNodeAnswered(nodeAnswerWord(l, post.answer)), nodeUnreachable: answer == NodePostAnswer.unreachable);
-  }
+    throw DeskError.l10n((l) => l.deskErrNodeAnswered(nodeAnswerWord(l, post)), nodeUnreachable: answer == NodePostAnswer.unreachable);
+  });
 
   /// When set, the next Post again is refused with this answer of the node.
   NodePostAnswer? repostAnswer;
 
   @override
-  Future<void> resendTx(int id) => _wait();
+  Future<bool> resendTx(int id) => _paying(() async {
+    await _wait();
+    return true;
+  });
 
   @override
   Future<String> finishedPayment(int id) async {
     await _wait(0.2);
+    // As the core: once given out, only a spend back ends it.
+    final i = _txs.indexWhere((t) => t.id == id);
+    if (i >= 0) {
+      final t = _txs[i];
+      _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: t.state, method: t.method, amount: t.amount, fee: t.fee, created: t.created, counterparty: t.counterparty, contactName: t.contactName, message: t.message, cancellable: t.cancellable, notPosted: t.notPosted, recoverable: true, needsSpendBack: true);
+      _changes.add(null);
+    }
     return FakeWalletSession.fakeFinishedText(id);
   }
 
@@ -900,11 +919,11 @@ class MockDeskWallet implements DeskWalletApi {
   }
 
   @override
-  Future<void> postFinished(String text) async {
+  Future<void> postFinished(String text) => _paying(() async {
     // As the adapter: Kill switch posts nothing.
     if (NetGate.killSwitch) throw DeskError.l10n((l) => l.statusOffByMode(networkModeName(l, NetGate.mode)));
     await inspectFinished(text);
-  }
+  });
 
   Future<SendEstimate> _selfEstimate(int outputs) async {
     await _wait(0.4);
@@ -923,7 +942,7 @@ class MockDeskWallet implements DeskWalletApi {
   }
 
   @override
-  Future<SelfSend> splitOutputs(int outputs) => _running(() => _split(outputs));
+  Future<SelfSend> splitOutputs(int outputs, {Approval? approval}) => _paying(() => _split(outputs));
 
   Future<SelfSend> _split(int outputs) async {
     final e = await estimateSplit(outputs);
@@ -959,7 +978,7 @@ class MockDeskWallet implements DeskWalletApi {
   Future<SendEstimate> estimateConsolidate() => _selfEstimate(1);
 
   @override
-  Future<SelfSend> consolidateOutputs() => _running(_consolidate);
+  Future<SelfSend> consolidateOutputs({Approval? approval}) => _paying(_consolidate);
 
   Future<SelfSend> _consolidate() async {
     final e = await estimateConsolidate();
@@ -1040,18 +1059,13 @@ class MockDeskWallet implements DeskWalletApi {
   }
 
   @override
-  Future<SendResult> send(SendRequest r) => _running(() => _send(r));
+  Future<SendResult> send(SendRequest r) => _running(() async {
+    await _beforeSpend?.call();
+    return _send(r);
+  });
 
   Future<SendResult> _send(SendRequest r) async {
     await _wait(4);
-    if (refuseNextSend case final refusal? when r.method == TxMethod.epicbox) {
-      refuseNextSend = null;
-      // The recipient's own server, as the adapter names it when the core names none.
-      final named = refusal.mailbox;
-      final mailbox = named ?? recipientRelay((r.to ?? '').trim())?.label ?? mockBox;
-      final e = WalletError(kind: WalletErrorKind.transportFailed, message: 'the mailbox refused the message', retryAfterSecs: refusal.waitSecs, refusal: PostRefusal(mailbox: named));
-      return SendFailed.l10n((l) => withRefusalWait(l, e, named != null ? l.sendMailboxRefusedNothing(mailbox) : l.sendRelayRefusedNothing(mailbox)));
-    }
     if (r.to != null && r.to!.contains('offline')) {
       return const SendFailed('The recipient did not answer. Nothing was sent.');
     }
@@ -1077,6 +1091,20 @@ class MockDeskWallet implements DeskWalletApi {
       expiryHeight: mockTip + 10080,
     );
     _txs.insert(0, tx);
+    if (refuseNextSend case final refusal? when r.method == TxMethod.epicbox) {
+      refuseNextSend = null;
+      // As the core: the payment is stored before its post and waits. The recipient's own server
+      // is named when the core names none, as the adapter does.
+      final mailbox = refusal.mailbox ?? recipientRelay((r.to ?? '').trim())?.label ?? mockBox;
+      final e = WalletError(
+        kind: WalletErrorKind.transportFailed,
+        message: 'the mailbox refused the message',
+        txId: tx.id,
+        retryAfterSecs: refusal.waitSecs,
+        refusal: PostRefusal(mailbox: refusal.mailbox),
+      );
+      return SendFailed.l10n((l) => withRefusalWait(l, e, l.deskErrNotDeliveredRefused(mailbox)), inActivity: true);
+    }
     if (r.method == TxMethod.file && r.sealFor != null) {
       // Sealed as the phone seals it (RFC 9.2); the text is kept by file name for the tour and tests.
       final name = sealedFileName(tx.slateId);
@@ -1124,14 +1152,14 @@ class MockDeskWallet implements DeskWalletApi {
   }
 
   @override
-  Future<Tx> finalizeFile(String fileName) => _running(() => _finalize(fileName));
+  Future<Tx> finalizeFile(String fileName) => _paying(failed: (tx) => tx.notPosted, () => _finalize(fileName));
 
   /// The tour's and tests' answer text names its stage as a slate does (`"sta":"S2"`).
   @override
   Future<bool> isResponseText(String text) async => RegExp(r'"sta"\s*:\s*"S[23]"').hasMatch(text);
 
   @override
-  Future<Tx> finalizeText(String text) => _running(() => _finalize('pasted'));
+  Future<Tx> finalizeText(String text) => _paying(failed: (tx) => tx.notPosted, () => _finalize('pasted'));
 
   /// The finalized payment as the core returns it once the node took it: posted.
   Future<Tx> _finalize(String fileName) async {
@@ -1175,7 +1203,7 @@ class MockDeskWallet implements DeskWalletApi {
   RecoverOutcome nextRecoverOutcome = RecoverOutcome.recovering;
 
   @override
-  Future<CancelResult> cancelTx(int id) async {
+  Future<CancelResult> cancelTx(int id) => _paying(cancels: true, failed: cancelNotDone, () async {
     cancelledTxIds.add(id);
     await _wait();
     final i = _txs.indexWhere((t) => t.id == id);
@@ -1212,13 +1240,13 @@ class MockDeskWallet implements DeskWalletApi {
     if (t.isInvoice && !t.incoming) proto._setInv(t.slateId, (x) => x.copyWith(state: PayState.cancelled));
     _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: TxState.cancelled, method: t.method, amount: t.amount, fee: t.fee, created: t.created, counterparty: t.counterparty, contactName: t.contactName, message: t.message);
     return CancelResult.cancelled;
-  }
+  });
 
   @override
   Future<int?> recoveryFee(int id) async => _epic(0.004);
 
   @override
-  Future<RecoverOutcome> recoverTx(int id) async {
+  Future<RecoverOutcome> recoverTx(int id) => _paying(cancels: true, failed: (o) => o == RecoverOutcome.refused, () async {
     await _wait();
     final i = _txs.indexWhere((t) => t.id == id);
     _rule(() => checkKnownTx(known: i >= 0, id: id), (_) => DeskError.l10n((l) => l.deskErrTxNotFound));
@@ -1237,9 +1265,12 @@ class MockDeskWallet implements DeskWalletApi {
       _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: TxState.cancelled, method: t.method, amount: t.amount, fee: t.fee, created: t.created, counterparty: t.counterparty, contactName: t.contactName, message: t.message, cancelFinal: true);
       return outcome;
     }
-    _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: t.state, method: t.method, amount: t.amount, fee: t.fee, created: t.created, counterparty: t.counterparty, contactName: t.contactName, message: t.message, recovery: const TxRecovery(state: RecoveryState.posted, needed: 10));
+    // The invoice's book follows its payment, as in [cancelTx].
+    if (t.isInvoice && !t.incoming && outcome != RecoverOutcome.refused) proto._setInv(t.slateId, (x) => x.copyWith(state: PayState.recovering));
+    _txs[i] = Tx(id: t.id, slateId: t.slateId, direction: t.direction, state: t.state, method: t.method, flow: t.flow, amount: t.amount, fee: t.fee, created: t.created, counterparty: t.counterparty, contactName: t.contactName, message: t.message, needsSpendBack: t.needsSpendBack, recoverable: outcome != RecoverOutcome.recovering, recovery: TxRecovery(state: switch (outcome) { RecoverOutcome.uncertain => RecoveryState.uncertain, RecoverOutcome.refused => RecoveryState.failed, _ => RecoveryState.posted }, needed: 10));
+    if (t.isInvoice) proto._changed();
     return outcome;
-  }
+  });
 
   /// Replaces row [key] with the user's entries; null when no row has that key.
   Tx? _typed(String key, Tx Function(Tx t) change) {
@@ -1723,14 +1754,14 @@ class MockDeskWallet implements DeskWalletApi {
       RegExp(r'"sta"\s*:\s*"I1"').hasMatch(text) ? _mockRequest('pasted') : null; // l10n-ok
 
   @override
-  Future<ReceivedFile> payRequestFile(RequestFile file, {required String? password}) async {
+  Future<ReceivedFile> payRequestFile(RequestFile file, {required String? password, BigInt? maxFee}) => _paying(() async {
     await _wait(1.5);
     if (password == 'wrong' || password == null && _settings.askPayPassword) throw const InvoiceError(InvoiceProblem.wrongPassword, 'Wrong password'); // l10n-ok
     if (!_paidRequests.add(file.slateId)) throw const InvoiceError(InvoiceProblem.alreadyAnswered, 'This request is already paid.'); // l10n-ok
     final tx = Tx(id: _nextId++, slateId: file.slateId, direction: TxDirection.sent, state: TxState.waitingRecipient, method: TxMethod.file, amount: file.amount, fee: file.fee, cancellable: true, created: DateTime.now(), flow: TxFlow.invoice, recoverable: true, needsSpendBack: true);
     _txs.insert(0, tx);
     return ReceivedFile(tx, replyFileName(file.slateId, loaded: file.source == 'pasted' ? null : file.source, what: FileWhat.invoice));
-  }
+  });
 
   @override
   Future<String?> requestFileText(String slateId) async {
@@ -1748,21 +1779,21 @@ class MockDeskWallet implements DeskWalletApi {
   }
 
   @override
-  Future<void> cancelRequestPayment(String slateId) async {
+  Future<void> cancelRequestPayment(String slateId) => _paying(cancels: true, () async {
     await _wait(1.2);
     proto.cancelRequestPayment(slateId);
     proto._changed();
-  }
+  });
 
   @override
-  Future<void> repostRequest(String slateId) async {
+  Future<void> repostRequest(String slateId) => _paying(() async {
     await _wait(1.2);
     proto.repost(slateId);
     proto._changed();
-  }
+  });
 
   @override
-  Future<IncomingInvoice> payInvoice(String slateId, {required int amount, required String? password}) async {
+  Future<IncomingInvoice> payInvoice(String slateId, {required int amount, required String? password, BigInt? maxFee}) async {
     await _wait(2);
     if (password == null && _settings.askPayPassword) throw const InvoiceError(InvoiceProblem.wrongPassword, 'Wrong password'); // l10n-ok
     final paid = proto.pay(slateId, amount, password);
@@ -1771,12 +1802,12 @@ class MockDeskWallet implements DeskWalletApi {
   }
 
   @override
-  Future<IncomingInvoice> retryInvoiceReply(String slateId) async {
+  Future<IncomingInvoice> retryInvoiceReply(String slateId) => _paying(() async {
     await _wait(1.2);
     final i = proto.retry(slateId);
     proto._changed();
     return i;
-  }
+  });
 
   @override
   Future<void> declineInvoice(String slateId) async {
@@ -1787,7 +1818,33 @@ class MockDeskWallet implements DeskWalletApi {
 
   /// The epic1 payments of the selected wallet. A paid link or in-person request joins the list
   /// as LEPIC keeps it: a file send that names no one, waiting for the recipient.
-  late final FakeEpic1 epic1Fake = FakeEpic1()
+  late final FakeEpic1 epic1Fake = _MockEpic1(
+    // The payment of a code this wallet shows: open until its answer is finished or it is cancelled.
+    onCode: (slateId, amount) {
+      final id = _nextId++;
+      _txs.insert(
+        0,
+        Tx(
+          id: id,
+          slateId: slateId,
+          direction: TxDirection.sent,
+          state: TxState.waitingRecipient,
+          cancellable: true,
+          method: TxMethod.file,
+          amount: amount.toInt(),
+          fee: _epic(0.006),
+          created: DateTime.now(),
+        ),
+      );
+      return id;
+    },
+    onFinished: (slateId) {
+      final i = _txs.indexWhere((t) => t.slateId == slateId && t.state == TxState.waitingRecipient);
+      if (i < 0) return;
+      final t = _txs[i];
+      _txs[i] = Tx(id: t.id, slateId: slateId, direction: t.direction, state: TxState.posted, method: t.method, amount: t.amount, fee: t.fee, created: t.created);
+    },
+  )
     ..onPaid = (slateId, amount) {
       final id = _nextId++;
       _txs.insert(
@@ -1833,6 +1890,9 @@ class MockDeskWallet implements DeskWalletApi {
 
   @override
   Epic1Wallet? get epic1 => epic1Fake;
+
+  @override
+  final PaymentsOut payingOut = PaymentsOut();
 
   /// Sign in with Epic Cash, scripted.
   final FakeSignIn signInFake = FakeSignIn();
@@ -2121,6 +2181,27 @@ class MockDeskWallet implements DeskWalletApi {
 }
 
 /// The mock's linked-devices host: the prototype's pairing engine, no coins of its own.
+/// [FakeEpic1] whose send codes are payments in the mock's list, as LEPIC stores them.
+class _MockEpic1 extends FakeEpic1 {
+  _MockEpic1({required this.onCode, required this.onFinished});
+
+  final int Function(String slateId, BigInt amount) onCode;
+  final void Function(String slateId) onFinished;
+
+  @override
+  Future<InPersonCodeMade> inPersonSend({required BigInt amount, required BigInt minimumConfirmations, String? message, SendOptions? options}) async {
+    final made = await super.inPersonSend(amount: amount, minimumConfirmations: minimumConfirmations, message: message, options: options);
+    return InPersonCodeMade(txId: onCode(made.slateId, amount), slateId: made.slateId, bytes: made.bytes, ttlCutoff: made.ttlCutoff, mailbox: made.mailbox);
+  }
+
+  @override
+  Future<TxEntry> inPersonFinalize({required String slateId, required int answer}) async {
+    final tx = await super.inPersonFinalize(slateId: slateId, answer: answer);
+    onFinished(slateId);
+    return tx;
+  }
+}
+
 class _MockDeviceHost implements DeviceHost {
   _MockDeviceHost(this.pairing, this._online, this._outputs);
 

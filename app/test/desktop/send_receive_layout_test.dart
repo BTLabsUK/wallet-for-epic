@@ -80,6 +80,8 @@ Future<_Wallet> _pump(WidgetTester tester, Widget screen) async {
   final container = _container = ProviderContainer(overrides: [deskApiProvider.overrideWithValue(wallet)]);
   addTearDown(container.dispose);
   await tester.runAsync(() => container.read(deskProvider.notifier).refresh());
+  // The app is on the page: from the start screen it would count as gone, and a notice tells.
+  container.read(deskNavProvider.notifier).reset(screen is SendScreen ? DeskRoute.send : DeskRoute.receive);
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,

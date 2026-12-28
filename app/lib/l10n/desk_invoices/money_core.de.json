@@ -1,0 +1,13 @@
+{
+  "deskInvCompleted": "Abgeschlossen",
+  "deskInvDeclined": "Abgelehnt",
+  "deskInvExpired": "Abgelaufen",
+  "deskInvWithdrawn": "Zurückgezogen",
+  "deskInvPayWaiting": "Zu zahlen",
+  "deskInvPayDelivered": "Wartet auf Übertragung",
+  "deskInvPayWithdrawnAfterPay": "Nach Zahlung zurückgezogen",
+  "deskInvUnpaid": "Unbezahlt",
+  "deskInvPaySaysPosted": "Laut {name} übertragen",
+  "deskInvPayNotInBlock": "Noch in keinem Block",
+  "deskInvFailed": "Das hat nicht funktioniert. Es wurde nichts geändert. Versuchen Sie es erneut."
+}

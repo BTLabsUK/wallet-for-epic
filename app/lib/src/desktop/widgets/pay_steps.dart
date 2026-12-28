@@ -12,9 +12,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../known_relays.dart' show recipientRelay;
-import '../../network_gate.dart' show NetGate;
+import '../../l10n.dart' show deliveryWord;
 import '../desk_l10n.dart';
-import '../screens/wallet/tx_display.dart' show deskTxMailboxName;
+import '../screens/wallet/tx_display.dart' show deskTxMailboxName, statusOf;
 import 'kit.dart';
 
 /// Where a step stands.
@@ -58,7 +58,7 @@ class PayFacts {
       posted: posted,
       inBlock: inBlock,
       done: t.state == TxState.confirmed,
-      notPostedKill: t.notPosted && NetGate.killSwitch,
+      notPostedKill: t.postElsewhere,
     );
   }
 
@@ -90,12 +90,17 @@ class PayFacts {
 /// Whether [t] is an ordinary payment whose steps are the five of [payStepList]: not a mining
 /// reward, a scan find, another wallet's, a backup's, an invoice's, a cancelled one.
 bool payHasSteps(Tx t) =>
-    !t.coinbase && !t.foundByScan && !t.otherWallet && !t.fromBackup && !t.isInvoice && t.deviceName == null && t.state != TxState.cancelled && !t.senderCancelled;
+    !t.coinbase && !t.foundByScan && !t.otherWallet && !t.fromBackup && !t.isInvoice && t.deviceName == null && t.state != TxState.cancelled && !t.senderCancelled && !t.recovering;
 
-/// Whether [t] is a payment still under way (the in-flight card).
-bool payInFlight(Tx t) => payHasSteps(t) && t.state != TxState.confirmed;
+/// Whether [t] is a payment still under way (the in-flight card). Coins this wallet moves to
+/// itself come in from nobody: their sent side stands for them.
+bool payInFlight(Tx t) => payHasSteps(t) && !(t.incoming && t.toSelf) && t.state != TxState.confirmed;
 
 final _clock = DateFormat('HH:mm:ss');
+
+/// The words of the Posted step: while [t] is finished and not in the network, its status ("Not
+/// on the network", "Posting…"); the step never says posted before it is.
+String postedStepWord(AppLocalizations l, Tx t) => t.state == TxState.posted && !t.onNetwork ? statusOf(l, t).$1 : l.txStepPosted;
 
 /// The five steps of [t], the phone's own five ([sendSteps] and [paymentSteps] there):
 /// Payment started (or arrived), Recipient signed (or Signed and returned), Posted to the
@@ -113,12 +118,12 @@ List<PayStep> payStepList(AppLocalizations l, Tx t, {String? name, bool times = 
   // jargon. Over Epicbox the relay's host is in the tooltip, never broken across lines (#06).
   final String? recipientSub;
   String? recipientTip;
-  // Windows: never "Recipient signed" beside "Not delivered". A send no attempt delivered
+  // Windows N6: never "Recipient signed" beside "Not delivered". A send nothing shows delivered
   // is still at its first step; the recipient's is ahead.
-  final undelivered = !t.incoming && !f.signed && t.undelivered;
+  final undelivered = !t.incoming && !f.signed && t.openDelivery != null;
   if (t.incoming || f.signed || undelivered) {
     recipientSub = null;
-  } else if (t.byFile) {
+  } else if (t.byFile && !t.isInvoice) {
     recipientSub = l.deskTxStepWaitingFile;
   } else if (t.method != TxMethod.epicbox) {
     recipientSub = null;
@@ -133,13 +138,13 @@ List<PayStep> payStepList(AppLocalizations l, Tx t, {String? name, bool times = 
   // Never "Confirming 0 of 6": until a block has it, Posted is under way.
   final postedHolds = inBlockNow && n <= 0;
 
-  final first = PayStep(t.incoming ? l.txStepArrived : l.txStepStarted, undelivered ? PayStepState.now : PayStepState.done, started, sub: undelivered ? l.deskTxStatusUndelivered : null);
+  final first = PayStep(t.incoming ? l.txStepArrived : l.txStepStarted, undelivered ? PayStepState.now : PayStepState.done, started, sub: undelivered ? deliveryWord(l, t.openDelivery!) : null);
   final second = t.incoming
       ? PayStep(
           l.txStepSenderFinished,
           at2(!f.waitingSender, true),
           '',
-          sub: f.waitingSender ? (t.senderPosted ? l.deskTxStatusSenderPosted : l.deskTxStatusWaitingSender) : null,
+          sub: f.waitingSender ? statusOf(l, t).$1 : null,
         )
       : PayStep(
           name == null ? l.txStepAccepted : l.paySigned(name),
@@ -149,10 +154,9 @@ List<PayStep> payStepList(AppLocalizations l, Tx t, {String? name, bool times = 
           subTip: recipientTip,
         );
   final third = PayStep(
-    l.txStepPosted,
+    postedStepWord(l, t),
     postedHolds ? PayStepState.now : at2(f.posted, f.postedNow(t)),
     '',
-    sub: f.notPostedKill ? l.txPostElsewhere : null,
   );
   final fourth = PayStep(
     f.done

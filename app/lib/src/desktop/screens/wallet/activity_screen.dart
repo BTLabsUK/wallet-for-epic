@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../amount.dart' as shared show formatEpic;
+import '../../../models.dart' show activityRows;
 
 import '../../data/net_mode_view.dart' show deskLastKnownProvider;
 import '../../desk_l10n.dart';
@@ -64,6 +65,9 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
   late int _page = _args.page;
   bool _refreshing = false;
 
+  /// The user's setting, read at the start of each build.
+  bool _showCancelled = true;
+
   bool get _noTxs => _args.empty || _args.waitingNode;
 
   @override
@@ -84,12 +88,19 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     }
   }
 
-  List<Tx> _filtered(List<Tx> all) {
+  void _setShowCancelled(bool on) {
+    setState(() => _page = 0);
+    ref.read(deskProvider.notifier).saveSettings(ref.read(deskProvider).settings.copyWith(showCancelled: on));
+  }
+
+  /// The payments of [all] under the filter and the search. [showCancelled] false leaves the
+  /// cancelled ones out of All.
+  List<Tx> _filtered(List<Tx> all, {required bool showCancelled}) {
     final q = _query.text.trim().toLowerCase();
     final l = context.l10n;
     return [
       for (final t in all)
-        if (_matches(t, _filter) &&
+        if (_matches(t, _filter, showCancelled: showCancelled) &&
             (q.isEmpty ||
                 whoOf(l, t).toLowerCase().contains(q) ||
                 (t.labelText ?? '').toLowerCase().contains(q) ||
@@ -107,8 +118,8 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
 
   /// The phone's filters: Sent and Received leave out cancelled payments, which have
   /// their own; Pending is what still waits for the other side or for blocks.
-  static bool _matches(Tx t, _Filter f) => switch (f) {
-    _Filter.all => true,
+  static bool _matches(Tx t, _Filter f, {required bool showCancelled}) => switch (f) {
+    _Filter.all => showCancelled || t.state != TxState.cancelled,
     _Filter.sent => !t.isInvoice && !t.incoming && t.state != TxState.cancelled,
     _Filter.received => !t.isInvoice && t.incoming && t.state != TxState.cancelled,
     _Filter.pending => !t.isInvoice && !t.fromBackup && t.pending,
@@ -145,6 +156,7 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
 
   Widget _buildPage(BuildContext context, double width) {
     final s = ref.watch(deskProvider);
+    _showCancelled = s.settings.showCancelled;
     final l = context.l10n;
     final split = width >= Lay.xl;
     // Below this the tabs and the search move out of the header into the page.
@@ -153,6 +165,10 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     final selectedTx = all?.where((t) => t.id == _selected).firstOrNull;
     final hasItems = all?.isNotEmpty ?? false;
     final actions = <Widget>[
+      Padding(
+        padding: EdgeInsets.only(right: Sp.x3),
+        child: ESwitch(value: _showCancelled, label: l.historyShowCancelled, onChanged: hasItems ? _setShowCancelled : null),
+      ),
       if (roomy) _search(full: false, hasItems: hasItems),
       _refreshing
           ? SizedBox.square(
@@ -233,17 +249,20 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     ),
   );
 
-  Widget _txList(List<Tx>? all) {
+  Widget _txList(List<Tx>? txs) {
     final c = context.dc;
     final ts = context.ts;
     final l = context.l10n;
-    if (all == null) return _waiting(l.deskActLoading);
+    if (txs == null) return _waiting(l.deskActLoading);
+    final all = activityRows(txs, (t) => (id: t.id, recovery: t.recovery));
     if (all.isEmpty) return _args.waitingNode ? _waiting(l.deskActWaitingNode) : _panel(const _Learn());
-    final shown = _filtered(all);
+    final shown = _filtered(all, showCancelled: _showCancelled);
+    // Nothing listed only because the switch leaves the cancelled ones out.
+    final onlyHidden = shown.isEmpty && !_showCancelled && _filtered(all, showCancelled: true).isNotEmpty;
     final pages = (shown.length / _pageSize).ceil();
     final page = _page.clamp(0, (pages - 1).clamp(0, 999));
     final slice = shown.skip(page * _pageSize).take(_pageSize).toList();
-    int count(_Filter f) => all.where((t) => _matches(t, f)).length;
+    int count(_Filter f) => all.where((t) => _matches(t, f, showCancelled: _showCancelled)).length;
     final rows = <Widget>[];
     String? day;
     for (final t in slice) {
@@ -298,7 +317,17 @@ class _ActivityScreenState extends ConsumerState<ActivityScreen> {
     return _panel(
       head: tabs,
       foot: pages > 1 ? ListPager(pages: pages, page: page, top: 0, onPage: (p) => setState(() => _page = p)) : null,
-      shown.isEmpty
+      onlyHidden
+          ? EEmpty(
+              icon: EIcons.activity,
+              title: l.phoneActNoneTitle,
+              text: l.historyCancelledHidden,
+              actions: [
+                EButton.ghost(label: l.historyShowCancelled, onPressed: () => _setShowCancelled(true)),
+                if (_query.text.trim().isNotEmpty) EButton.ghost(label: l.deskActClearSearch, onPressed: () => setState(_query.clear)),
+              ],
+            )
+          : shown.isEmpty
           ? EEmpty(
               icon: EIcons.search,
               title: _query.text.trim().isEmpty ? l.deskActNoneUnderFilter : l.deskActNoMatchTitle(_query.text.trim()),

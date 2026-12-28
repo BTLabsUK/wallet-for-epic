@@ -7,7 +7,6 @@
   "deskSetAboutNode": "Узел {version}",
   "deskSetAboutLicences": "Лицензии",
   "deskSetAboutSource": "Исходный код",
-  "deskSetAboutView": "Открыть",
   "deskSetAboutChecked": "Проверено {ago}.",
   "deskSetAboutLatest": "{version} — последняя версия",
   "deskSetAboutAvailable": "Доступно обновление: {version}",
@@ -21,11 +20,5 @@
   "deskSetAboutCopyLink": "Копировать ссылку",
   "deskSetAboutDownloadPage": "Страница загрузки",
   "deskSetAboutVersionLabel": "Версия",
-  "deskSetAboutNodeLabel": "Узел",
-  "deskLicTitle": "Тексты лицензий",
-  "deskLicDesc": "BT Wallet и части, из которых он собран, каждая со своей лицензией. Откройте одну, чтобы прочитать её полностью.",
-  "deskLicSearch": "Поиск по пакетам: {count}",
-  "deskLicNone": "Ни в одном названии пакета этого нет.",
-  "deskLicEmpty": "В этой сборке нет текстов лицензий.",
-  "deskLicKeyOpen": "Открыть пакет"
+  "deskSetAboutNodeLabel": "Узел"
 }

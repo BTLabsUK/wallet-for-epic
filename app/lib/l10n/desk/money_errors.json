@@ -1,0 +1,119 @@
+{
+  "deskErrNotEnoughFunds": "Not enough EPIC",
+  "@deskErrNotEnoughFunds": {
+    "description": "An error message the user reads when the spendable balance is too small."
+  },
+  "deskErrPaymentExpired": "Payment expired",
+  "@deskErrPaymentExpired": {
+    "description": "An error message the user reads when a payment has expired."
+  },
+  "deskErrAmountMismatch": "Amount differs from the invoice",
+  "@deskErrAmountMismatch": {
+    "description": "An error message the user reads when the amount does not match the invoice."
+  },
+  "deskErrInvoiceChanged": "Invoice changed",
+  "@deskErrInvoiceChanged": {
+    "description": "An error message the user reads when an invoice changed since it was read."
+  },
+  "deskErrNotAccepted": "Not accepted",
+  "@deskErrNotAccepted": {
+    "description": "An error message the user reads when the wallet core did not accept an input and gave no detail."
+  },
+  "deskErrNotAcceptedDetail": "Not accepted: {detail}",
+  "@deskErrNotAcceptedDetail": {
+    "description": "An error message the user reads when the wallet core did not accept an input. {detail} is the core's own English sentence.",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "deskErrCancelRefused": "Not cancelled: the node already has this payment.",
+  "@deskErrCancelRefused": {
+    "description": "An error message the user reads when a cancel was refused because the node already has the payment."
+  },
+  "deskErrNotPosted": "Not posted",
+  "@deskErrNotPosted": {
+    "description": "An error message the user reads when a split or consolidation was stored but the node did not take it."
+  },
+  "deskErrFileNotSaved": "File not saved. The payment waits in Activity; cancel it there to free the coins.",
+  "@deskErrFileNotSaved": {
+    "description": "Why a file send failed: the transaction file could not be saved."
+  },
+  "deskErrRecipientNoAnswerWaits": "The recipient’s wallet did not answer or refused. The payment waits in Activity; cancel it there to free the coins.",
+  "@deskErrRecipientNoAnswerWaits": {
+    "description": "Why a direct send failed: the payment may exist and waits in Activity."
+  },
+  "deskErrNotDelivered": "Not delivered. Send it again or cancel it in Activity.",
+  "@deskErrNotDelivered": {
+    "description": "Why an Epicbox send failed: the payment waits in Activity."
+  },
+  "deskErrInterruptedLock": "Interrupted by the lock. Check Activity before sending again.",
+  "@deskErrInterruptedLock": {
+    "description": "Why a send ended: the wallet was locked during it."
+  },
+  "deskErrStoredWaits": "{detail}. The payment waits in Activity; cancel it there to free the coins.",
+  "@deskErrStoredWaits": {
+    "description": "Why a send failed with a reason, when the payment may exist. {detail} is the reason without its final full stop.",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
+  "deskErrNodeRefused": "Signed by both wallets, but the node refused it. Cancel it in Activity to free the coins.",
+  "@deskErrNodeRefused": {
+    "description": "Why a direct send failed: both wallets signed but the node refused the transaction."
+  },
+  "deskErrResponseNotSaved": "Response file not saved",
+  "@deskErrResponseNotSaved": {
+    "description": "An error message the user reads when the response file could not be written."
+  },
+  "deskErrSignedNotSaved": "The payment is signed, but the response file could not be saved. Open the same payment again to save it.",
+  "@deskErrSignedNotSaved": {
+    "description": "Error after a payment file was signed and stored but its response file could not be written, e.g. on a full disk. Opening the same payment file or text again writes the response file."
+  },
+  "deskErrCannotCancel": "This payment cannot be cancelled",
+  "@deskErrCannotCancel": {
+    "description": "An error message the user reads when a payment cannot be cancelled."
+  },
+  "deskErrPasswordNotChanged": "Password not changed. The current password still opens the wallet.",
+  "@deskErrPasswordNotChanged": {
+    "description": "An error message the user reads when changing the password failed."
+  },
+  "deskErrSecretProtect": "Windows could not protect the wallet’s secrets, so nothing was saved. Sign in to Windows at this computer with a normal user account, then try again.",
+  "@deskErrSecretProtect": {
+    "description": "Error when Windows refused to protect the wallet's secrets, e.g. in a remote or service session. Windows is a name."
+  },
+  "deskErrNotDeliveredRelay": "Not delivered: {relay} did not answer. Send it again or cancel it in Activity.",
+  "@deskErrNotDeliveredRelay": {
+    "description": "Why an Epicbox send failed: the recipient's relay did not answer; the payment waits in Activity. {relay} is its host name, as in the address.",
+    "placeholders": {
+      "relay": {
+        "type": "String"
+      }
+    }
+  },
+  "deskErrNotDeliveredRefused": "Not delivered: {relay} refused it. Send it again or cancel it in Activity.",
+  "@deskErrNotDeliveredRefused": {
+    "description": "Send (desktop): the mailbox or Epicbox server refused the payment; the wallet keeps it in Activity with its coins on hold. {relay} is the host name of the server that refused it: the mailbox the error named, else the recipient's Epicbox server.",
+    "placeholders": {
+      "relay": {
+        "type": "String"
+      }
+    }
+  },
+  "deskErrKeyMissing": "The key that opens {name} is missing from secure storage. Enter the wallet’s recovery phrase to open it again; its history stays.",
+  "@deskErrKeyMissing": {
+    "description": "Unlock failure when the wallet's folder is there but the sealed key (the vault that holds the seed, kept in the system keychain or key store) is gone, for example after keychain entries were removed. The way out is the recovery phrase, which seals a new key and keeps the wallet's files.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskErrRecipientNoAnswer": "The recipient’s wallet did not answer or refused.",
+  "@deskErrRecipientNoAnswer": {
+    "description": "Why a direct send failed: nothing was sent."
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "phoneHomeArriving": "+{amount} nadchodzi",
+  "phoneHomeInSends": "{amount} w wysyłkach",
+  "phoneChangeAmountInMinutes": "{amount} dostępne za ok. {minutes} min",
+  "phoneBalanceArriving": "Nadchodzące",
+  "phoneChangeAmountWaitingFor": "{amount} czeka na odpowiedź od {name}",
+  "phoneChangeAmountWaitingAnswer": "{amount} czeka na odpowiedź",
+  "phoneChangeAmountWaitingAnswers": "{amount} czeka na odpowiedzi: {count}",
+  "phoneChangeAmountWaitingBlock": "{amount} czeka na blok",
+  "phoneHomeInvoiceBody": "{amount}. Czeka na twoje zatwierdzenie.",
+  "phoneChangeWaitingFor": "Czeka na odpowiedź od {name}",
+  "phoneChangeWaitingAnswer": "Czeka na odpowiedź",
+  "phoneChangeWaitingBlock": "Czeka na blok",
+  "phoneChangeWaitingAnswers": "Czeka na odpowiedzi: {count}"
+}

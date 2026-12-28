@@ -1,0 +1,10 @@
+{
+  "deskSlotSending": "Отправка платежа",
+  "deskSlotPaymentOut": "Платёж в пути",
+  "deskSlotPaymentIn": "Платёж поступает",
+  "deskSlotPaymentsOut": "{count, plural, one{{count} платёж в пути} few{{count} платежа в пути} many{{count} платежей в пути} other{{count} платежа в пути}}",
+  "deskSlotPaymentsIn": "{count, plural, one{{count} платёж поступает} few{{count} платежа поступают} many{{count} платежей поступают} other{{count} платежа поступают}}",
+  "deskSlotPaymentsMoving": "{count, plural, one{{count} платёж подтверждается} few{{count} платежа подтверждаются} many{{count} платежей подтверждаются} other{{count} платежа подтверждаются}}",
+  "deskSlotOf": "Подтверждение {done} из {needed}",
+  "deskSlotNotPosted": "Платёж не опубликован"
+}

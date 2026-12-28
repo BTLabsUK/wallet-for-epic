@@ -119,6 +119,24 @@ void main() {
     expect(session.scanCalls, 1);
   });
 
+  test('a Recheck balance asked for while a recheck by itself runs keeps the wallet from locking', () async {
+    final session = _Session();
+    final c = ProviderContainer(
+      retry: (_, _) => null,
+      overrides: [sessionProvider.overrideWith(() => _Open(session))],
+    );
+    addTearDown(c.dispose);
+    final scan = c.read(scanProvider.notifier);
+    final byItself = scan.run(byItself: true);
+    await pumpEventQueue();
+    expect(scan.holdsLock, isFalse);
+    expect(await scan.run(), isFalse, reason: 'one scan at a time');
+    expect(scan.holdsLock, isTrue);
+    session.scans.last.add(const ScanProgress(percent: 100, message: 'Done', finished: true));
+    await session.scans.last.close();
+    await byItself;
+  });
+
   test('a scan pauses with the app and goes on from where it was when the app is back', () async {
     final session = _Session();
     final c = ProviderContainer(

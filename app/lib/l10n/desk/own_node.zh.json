@@ -12,7 +12,7 @@
   "deskOwnSourceNone": "每 15 秒直接询问 · 没有可比较的网络高度",
   "deskOwnSyncingLine": "同步完成前，钱包无法通过它发送或接收",
   "deskOwnAccess": "所有者访问",
-  "deskOwnAccessHint": "有了节点的所有者密钥，此页面会显示其同步阶段和对等节点，并可封禁对等节点。密钥保存在这台电脑的密钥环中，不在设置或钱包数据文件里。",
+  "deskOwnAccessHint": "有了节点的所有者密钥，此页面会显示其同步阶段和对等节点，并可封禁对等节点。密钥保存在这台电脑的密钥环中。",
   "deskOwnAccessNotSet": "未设置",
   "deskOwnAccessOn": "已添加",
   "deskOwnAccessRefused": "自 {time} 起被拒绝",

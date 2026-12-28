@@ -1,0 +1,17 @@
+{
+  "deskFinWrongTypeText": "Ten plik nie jest plikiem odpowiedzi. Wybierz plik odesłany przez odbiorcę.",
+  "deskFinFailed": "Finalizacja nie powiodła się",
+  "deskFinNotPosted": "Nie opublikowano",
+  "deskFinPosted": "Płatność opublikowana",
+  "deskFinPosting": "Publikowanie płatności",
+  "deskFinPostingText": "Węzeł jeszcze nie przyjął płatności. Śledź ją w Aktywności.",
+  "deskFinPostedText": "Opublikowano w sieci. Śledź ją w Aktywności.",
+  "deskImpNoticeTitle": "Podpisanie niczego nie wydaje",
+  "deskImpNoticeText": "Odeślij plik odpowiedzi nadawcy tą samą drogą, którą przyszedł plik.",
+  "deskImpSavedText": "Odeślij plik odpowiedzi nadawcy. EPIC dotrą, gdy nadawca go sfinalizuje.",
+  "deskFinPostedBeforeText": "Ta płatność została już opublikowana. Nic nie wysłano ponownie. Śledź ją w Aktywności.",
+  "deskImpSignedBeforeText": "Ten plik płatności został już podpisany. Ta sama odpowiedź jest zapisana jako {file}.",
+  "deskFinFailedText": "Portfel nie mógł sfinalizować tego pliku. Może należy do innej transakcji albo jest już sfinalizowany.",
+  "deskImpFailedText": "Portfel nie mógł podpisać tego pliku. Może być przeznaczony dla innego portfela albo już użyty.",
+  "deskImpFailedDetail": "Portfel nie mógł podpisać tego pliku. Może być przeznaczony dla innego portfela albo już użyty. {detail}."
+}

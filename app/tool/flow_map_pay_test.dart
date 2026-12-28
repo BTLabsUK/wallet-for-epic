@@ -1101,7 +1101,7 @@ void main() {
     );
     await t.push(Scaffold(
       appBar: AppBar(title: Text(t.l.sendFileTitle)),
-      body: ScreenBody(children: [FinishedNotPosted(tx: tx)]),
+      body: ScreenBody(children: [FinishedNotPosted(tx: tx, amount: tx.amountDebited)]),
     ));
     await t.shot('fm-pay-send-not-posted');
   }, setup: (t) => t.mode = NetworkMode.killSwitch);

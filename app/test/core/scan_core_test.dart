@@ -177,6 +177,13 @@ void main() => coreTests(() {
       await tester.tap(find.byKey(const ValueKey('rescan-delete-unconfirmed')));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(EButton, l.deskSetRescanRecheck));
+      // The open send makes it ask first.
+      for (var i = 0; i < 100 && find.byType(EDialog).evaluate().isEmpty; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byType(EDialog), matching: find.widgetWithText(EButton, l.deskSetRescanRecheck)));
       for (var i = 0; i < 500 && find.text(l.deskSetRescanFinished).evaluate().isEmpty; i++) {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
         await tester.pump();

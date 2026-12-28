@@ -433,6 +433,6 @@ void main() {
     expect(files.disk, isEmpty, reason: 'nothing written');
     final text = deskErrorText(error!);
     expect(text, isNot('Something went wrong'));
-    expect(text, contains('DPAPI'));
+    expect(text, contains('Sign in to Windows'));
   });
 }

@@ -93,11 +93,14 @@ const int epic1MessageMax = 120;
 
 /// A payment to an epic1 link, from [Epic1Wallet.payLink].
 class Epic1Payment {
-  const Epic1Payment({required this.txId, required this.slateId, required this.address});
+  const Epic1Payment({required this.txId, required this.slateId, required this.address, this.delivered = true});
 
   final int txId;
   final String slateId;
   final String address;
+
+  /// Whether a server took the payment. When false it is stored, and only Send again sends it.
+  final bool delivered;
 }
 
 /// An answer this wallet made to a payment that came to one of its links.
@@ -363,7 +366,11 @@ class InPersonCodeInfo {
 /// The answer to a scanned code, from [Epic1Wallet.inPersonReceive] or [Epic1Wallet.inPersonPay].
 /// It is stored.
 class InPersonAnswerMade {
-  const InPersonAnswerMade({required this.txId, required this.slateId, required this.envelope, required this.armored, this.mailbox});
+  const InPersonAnswerMade({required this.txId, required this.slateId, required this.envelope, required this.armored, required this.checkCode, this.mailbox}) : again = false;
+
+  /// The answer of a payment made before that the wallet does not give out: it can still send it
+  /// ([Epic1Wallet.inPersonPost]), but there is nothing to show.
+  InPersonAnswerMade.again({required this.txId, required this.slateId, this.mailbox}) : envelope = Uint8List(0), armored = '', checkCode = '', again = true;
 
   final int txId;
   final String slateId;
@@ -374,7 +381,17 @@ class InPersonAnswerMade {
   /// [envelope] as `BEGINEPICTX.` text, to copy.
   final String armored;
 
+  /// The four digits of [envelope]. Shown only once the other phone has the answer: seen earlier,
+  /// they let someone else make an answer with the same digits.
+  final String checkCode;
+
   final Epic1Host? mailbox;
+
+  /// No new payment: the one made before, whose [envelope], [armored] and [checkCode] are empty.
+  final bool again;
+
+  /// The code named no server, so the answer goes back as a QR code and is posted nowhere.
+  bool get byQr => !again && mailbox == null;
 }
 
 /// One answer taken for a code this wallet showed.
@@ -400,7 +417,7 @@ class InPersonStatus {
   final BigInt ttlCutoff;
   final String? mailbox;
 
-  /// No more answers are taken.
+  /// An answer is stored: the code is not shown any more, the check may still wait.
   final bool closed;
 
   /// The number of the answer finalized.
@@ -522,6 +539,10 @@ abstract interface class Epic1Wallet {
   /// finalizes the answer showing the same) and what each route did. Refusals cancel nothing.
   Future<InPersonPosted> inPersonPost({required String slateId});
 
+  /// The answer stored for a payment, to show it again: nothing is posted. Throws codeExpired
+  /// when there is none, and what [inPersonPost] throws once the payment ended or passed its limit.
+  Future<InPersonAnswerMade> inPersonAnswer(String slateId);
+
   /// The code an `epiccash://invoice/1/…` link carries. Throws invalidArgument for text that
   /// is no invoice link or over 8 KiB, invalidSlate for a payload that is not a request.
   Uint8List inPersonLinkParse(String text);
@@ -609,6 +630,9 @@ class FakeEpic1 implements Epic1Wallet {
 
   /// The claim [inPersonRead] reports, and the verdict [inPersonRequestVerify] gives.
   InPersonClaim? inPersonClaim;
+
+  /// The fee [inPersonRead] names for a request; null: the read could not tell it.
+  BigInt? inPersonFee = BigInt.from(700000);
   InPersonDomainCheck inPersonVerdict = const InPersonDomainCheck(state: InPersonDomainState.checked, domain: 'shop.example');
 
   /// The routes [inPersonPost] reports; none for a plain code.
@@ -656,6 +680,9 @@ class FakeEpic1 implements Epic1Wallet {
   /// The amount and message of each [payLink] call, in order.
   final List<({BigInt? amount, String? message})> paid = [];
 
+  /// The message of the last [inPersonSend].
+  String? inPersonMessage;
+
   /// A mock wallet lists each payment [payLink] and [inPersonPay] make: it gets the slate id and
   /// the amount and gives the payment's id in its own list. Unset, the payment gets the fake's own id.
   int Function(String slateId, BigInt? amount)? onPaid;
@@ -663,6 +690,26 @@ class FakeEpic1 implements Epic1Wallet {
   /// As [onPaid], for [inPersonPay] alone when set: the core keeps that payment as a paid invoice
   /// (needsSpendBack, recoverable), a link payment as a send.
   int Function(String slateId, BigInt? amount)? onInPersonPaid;
+
+  /// The approvals the paying calls were given, in order; null for a call without one.
+  final List<Approval?> approvals = [];
+
+  /// The payment each approved slate id made. Another call with the id is refused, as LEPIC does.
+  final Map<String, int> approvedTx = {};
+
+  /// The fee a paying call finds when it builds its payment. Unset, the one shown.
+  BigInt? builtFee;
+
+  void checkApproval(Approval? approval, {bool slateId = true}) {
+    approvals.add(approval);
+    if (approval == null) return;
+    if (slateId && approvedTx.containsKey(approval.slateId)) {
+      throw WalletError(kind: WalletErrorKind.slateIdTaken, message: 'fake', txId: approvedTx[approval.slateId]);
+    }
+    if (builtFee case final fee? when fee > approval.maxFee) {
+      throw WalletError(kind: WalletErrorKind.feeAboveMaximum, message: 'fake', neededFee: fee);
+    }
+  }
 
   final Map<String, InPersonStatus> _codes = {};
   final List<Epic1Answer> answerList = [];
@@ -722,6 +769,9 @@ class FakeEpic1 implements Epic1Wallet {
     );
   }
 
+  /// What [payLink] answers: false for a payment no server took.
+  bool payDelivered = true;
+
   @override
   Future<Epic1Payment> payLink({required String link, BigInt? amount, required BigInt minimumConfirmations, String? message, SendOptions? options}) async {
     _call('payLink');
@@ -731,11 +781,14 @@ class FakeEpic1 implements Epic1Wallet {
       _noSharedAt = _mailboxesSaved;
       throw NoSharedMailbox(mailboxShipped);
     }
+    checkApproval(options?.approval);
     paid.add((amount: amount, message: message));
     sentMessages.add(message == null ? info.message : (message.isEmpty ? null : message));
     final id = _next;
     final slate = _slate();
-    return Epic1Payment(txId: onPaid?.call(slate, amount ?? info.amount) ?? id, slateId: slate, address: info.address);
+    final txId = onPaid?.call(slate, amount ?? info.amount) ?? id;
+    if (options?.approval case final a?) approvedTx[a.slateId] = txId;
+    return Epic1Payment(txId: txId, slateId: slate, address: info.address, delivered: payDelivered);
   }
 
   @override
@@ -844,7 +897,11 @@ class FakeEpic1 implements Epic1Wallet {
   @override
   Future<InPersonCodeMade> inPersonSend({required BigInt amount, required BigInt minimumConfirmations, String? message, SendOptions? options}) async {
     _call('inPersonSend');
-    return _code(InPersonStage.send, amount);
+    checkApproval(options?.approval);
+    inPersonMessage = message;
+    final made = _code(InPersonStage.send, amount);
+    if (options?.approval case final a?) approvedTx[a.slateId] = made.txId;
+    return made;
   }
 
   @override
@@ -856,7 +913,7 @@ class FakeEpic1 implements Epic1Wallet {
       slateId: _slate(),
       stage: InPersonStage.values[code.first],
       amount: BigInt.from(100000000),
-      fee: BigInt.from(700000),
+      fee: inPersonFee,
       ttlCutoff: inPersonCutoff,
       mailbox: inPersonNoMailbox ? null : const Epic1Host(host: 'relay.example.invalid', port: 443),
       claim: inPersonClaim,
@@ -866,7 +923,7 @@ class FakeEpic1 implements Epic1Wallet {
   InPersonAnswerMade _answer({BigInt? paid}) {
     final slateId = _slate();
     final envelope = Uint8List.fromList(utf8.encode('BEGINEPICTX. fake $slateId. ENDEPICTX.'));
-    return InPersonAnswerMade(txId: (paid == null ? null : (onInPersonPaid ?? onPaid)?.call(slateId, paid)) ?? _next, slateId: slateId, envelope: envelope, armored: utf8.decode(envelope), mailbox: inPersonNoMailbox ? null : const Epic1Host(host: 'relay.example.invalid', port: 443));
+    return inPersonStored[slateId] = InPersonAnswerMade(txId: (paid == null ? null : (onInPersonPaid ?? onPaid)?.call(slateId, paid)) ?? _next, slateId: slateId, envelope: envelope, armored: utf8.decode(envelope), checkCode: '4821', mailbox: inPersonNoMailbox ? null : const Epic1Host(host: 'relay.example.invalid', port: 443));
   }
 
   @override
@@ -878,6 +935,8 @@ class FakeEpic1 implements Epic1Wallet {
   @override
   Future<InPersonAnswerMade> inPersonPay(List<int> code, {required BigInt amount, required BigInt minimumConfirmations, String? message, SendOptions? options}) async {
     _call('inPersonPay');
+    // The issuer chose the slate id: only the fee counts here.
+    checkApproval(options?.approval, slateId: false);
     return _answer(paid: amount);
   }
 
@@ -887,6 +946,16 @@ class FakeEpic1 implements Epic1Wallet {
     await inPersonPostHold?.future;
     if (inPersonServerDown) throw const WalletError(kind: WalletErrorKind.transportFailed, message: 'server down');
     return InPersonPosted(checkCode: '4821', routes: inPersonRoutes);
+  }
+
+  /// The answers [inPersonAnswer] gives out, by slate id.
+  final Map<String, InPersonAnswerMade> inPersonStored = {};
+
+  @override
+  Future<InPersonAnswerMade> inPersonAnswer(String slateId) async {
+    // Only read: [failNext] is for the call after it.
+    calls.add('inPersonAnswer');
+    return inPersonStored[slateId] ?? (throw const WalletError(kind: WalletErrorKind.codeExpired, message: 'no answer stored'));
   }
 
   @override
@@ -917,6 +986,7 @@ class FakeEpic1 implements Epic1Wallet {
       stage: s.stage,
       ttlCutoff: s.ttlCutoff,
       mailbox: s.mailbox,
+      closed: true,
       answers: [...s.answers, InPersonAnswer(number: s.answers.length + 1, checkCode: checkCode, sameCode: same, receivedAt: DateTime.now())],
     );
   }
@@ -933,7 +1003,7 @@ class FakeEpic1 implements Epic1Wallet {
   @override
   Future<InPersonTaken> inPersonTake(List<int> answer) async {
     _call('inPersonTake');
-    final open = _codes.values.where((c) => !c.closed).toList();
+    final open = _codes.values.where((c) => c.finalized == null).toList();
     if (open.isEmpty) throw const WalletError(kind: WalletErrorKind.invalidSlate, message: 'answers no open code');
     final c = open.last;
     if (!inPersonTakeKnown || c.answers.isEmpty) answerCode(c.slateId);
@@ -948,7 +1018,10 @@ class FakeEpic1 implements Epic1Wallet {
     if (s == null || answer < 1 || answer > s.answers.length) {
       throw const WalletError(kind: WalletErrorKind.codeExpired, message: 'no such code or answer');
     }
-    if (s.closed) throw const WalletError(kind: WalletErrorKind.epic1Finalized, message: 'finalized');
+    if (s.finalized != null) throw const WalletError(kind: WalletErrorKind.epic1Finalized, message: 'finalized');
+    if (s.answers.where((a) => a.checkCode == s.answers[answer - 1].checkCode).length > 1) {
+      throw const WalletError(kind: WalletErrorKind.inPersonSameCode, message: 'same check code');
+    }
     _codes[slateId] = InPersonStatus(txId: s.txId, slateId: slateId, stage: s.stage, ttlCutoff: s.ttlCutoff, mailbox: s.mailbox, closed: true, finalized: answer, answers: s.answers);
     return fakeTx(id: s.txId, slateId: slateId, kind: s.stage == InPersonStage.send ? TxKind.sent : TxKind.received);
   }

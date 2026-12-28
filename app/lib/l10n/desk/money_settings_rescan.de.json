@@ -1,0 +1,9 @@
+{
+  "deskSetRescanDeleteUnconfirmed": "Unbestätigte löschen",
+  "deskSetRescanCancelled": "Unbestätigte Zahlungen wurden storniert und die Coins freigegeben.",
+  "deskSetRescanNotDeleted": "Unbestätigte Zahlungen wurden nicht storniert. Lassen Sie dafür einen Scan bis zum Ende laufen.",
+  "deskSetRescanBefore": "Guthaben vorher",
+  "deskSetRescanAfter": "Guthaben danach",
+  "deskSetRescanDeleteHint": "Storniert auch offene Zahlungen. Bei einigen kostet das eine Netzwerkgebühr.",
+  "deskSetRescanNoneFound": "Es wurde keine unbestätigte Zahlung gefunden."
+}

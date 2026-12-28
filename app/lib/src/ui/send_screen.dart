@@ -36,10 +36,10 @@ import 'package:intl/intl.dart' show NumberFormat;
 
 import '../app_log.dart';
 import '../amount.dart';
-import '../cancel_final.dart' show relayCancelFirst;
+import '../cancel_final.dart' show cancelTellingRelay;
 import '../contacts.dart';
 import '../trust/trust_providers.dart' show mailboxDefaultFor;
-import '../epic1.dart' show looksLikeEpic1Link;
+import '../epic1.dart' show NoSharedMailbox, looksLikeEpic1Link;
 import 'epic1/epic1_common.dart' show openEpic1Settings;
 import '../contact_epic1.dart' show contactEpic1First;
 import 'method_names.dart' show recipientMethodWord;
@@ -59,6 +59,7 @@ import '../network_gate.dart';
 import '../payment_prefs.dart';
 import '../phone_tor.dart';
 import '../price.dart';
+import 'fee_retry.dart';
 import 'fiat_amount_field.dart' show AmountPriceBadge;
 import '../providers.dart';
 import '../connection_state.dart' show walletStatusProvider;
@@ -83,6 +84,7 @@ import '../tor_phone.dart';
 import '../tor_routes.dart';
 import '../utf8_limit.dart';
 import '../wallet_service.dart';
+import '../wallet/approval.dart';
 import '../wallet/stored_send.dart';
 import '../devices/device_providers.dart' show heldValueByDevice;
 import '../devices/phone_devices.dart' show deviceServiceProvider, phoneDevices, watchHistory;
@@ -168,6 +170,7 @@ const Key sendNoteFieldKey = ValueKey('send-note-field');
 const Key sendNoteMissingKey = ValueKey('send-note-missing');
 const Key sendReviewNoteMissingKey = ValueKey('send-review-note-missing');
 const Key sendBelowMinimumKey = ValueKey('send-below-minimum');
+const Key sendReviewRepeatKey = ValueKey('send-review-repeat');
 const Key sendReviewBelowMinimumKey = ValueKey('send-review-below-minimum');
 
 /// The review's "Uses all N outputs · change 1 output" line (strategy All).
@@ -182,6 +185,9 @@ const Key sendReplyFieldKey = ValueKey('send-reply-field');
 const Key sendShowQrKey = ValueKey('send-show-qr');
 const Key sendScanReplyKey = ValueKey('send-scan-reply');
 const Key sendOpenReplyKey = ValueKey('send-open-reply');
+
+/// View in Activity on the review of a payment an earlier press made, for tests.
+const Key sendMadeAlreadyKey = ValueKey('send-made-already');
 
 /// Try again and Cancel payment on the review after a failed Tor send, for tests.
 const Key sendTryAgainKey = ValueKey('send-try-again');
@@ -248,6 +254,13 @@ enum SendStage {
   fileSent,
 }
 
+/// What picks a payment's coins besides its amount.
+typedef _CoinChoice = ({SelectionStrategy strategy, bool splitChange, bool max});
+
+/// A payment made for a file that was neither sealed nor cancelled, with the fee, the balance
+/// and the choices it was made with.
+typedef _Unsealed = ({Slate slate, FeeEstimate estimate, BigInt? spendable, String message, _CoinChoice choice});
+
 /// The Send tab's content. The recipient comes from [sendRecipientProvider] (a scanned QR code,
 /// Send again), at the start and whenever a new one is handed over.
 class SendView extends ConsumerStatefulWidget {
@@ -313,7 +326,7 @@ class _Sent {
 BigInt _pending(WalletSummary s) =>
     s.awaitingConfirmation + s.awaitingFinalization + s.immature + s.locked;
 
-class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderStateMixin {
+class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderStateMixin, FeeRetry<SendView> {
   late final SentMove _move = SentMove(_leaveToPayment, vsync: this);
 
   /// A send runs, or its "Payment sent" moment is up: the page under it neither moves nor leaves.
@@ -351,6 +364,9 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
   FeeEstimate? _estimate;
   String? _estimateError;
 
+  /// Counts the amounts put in by the user or a code: a Max answered after one is dropped.
+  int _amountEdits = 0;
+
   /// What [_estimate] was made with: the Outputs strategy and change outputs.
   SendOptions? _options;
 
@@ -365,6 +381,12 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
   /// The options a send goes out with: those reviewed, or LEPIC's send-all after Max.
   SendOptions? get _sendOptions => _maxUsed ? null : _options;
 
+  final _approvals = Approvals();
+
+  /// [_sendOptions] with the approval of [amount] for the recipient in To, at the [fee] shown.
+  SendOptions _approve(BigInt amount, BigInt fee) =>
+      SendOptions.approved(_sendOptions, _approvals.give('$amount ${_recipient.text.trim()}', maxFee: fee));
+
   /// The strategy picked for this one payment under Advanced › Send options; null = the setting.
   SelectionStrategy? _strategyOverride;
 
@@ -374,16 +396,22 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     BigInt amount,
     BigInt minimumConfirmations,
   ) {
-    final settings = ref.read(appSettingsProvider).value;
+    final choice = _coinChoice;
     return planSessionSend(
       session,
       amount: amount,
       minimumConfirmations: minimumConfirmations,
-      strategy:
-          _strategyOverride ??
-          settings?.sendStrategy ??
-          SelectionStrategy.smallest,
+      strategy: choice.strategy,
+      splitChange: choice.splitChange,
+    );
+  }
+
+  _CoinChoice get _coinChoice {
+    final settings = ref.read(appSettingsProvider).value;
+    return (
+      strategy: _strategyOverride ?? settings?.sendStrategy ?? SelectionStrategy.smallest,
       splitChange: settings?.splitChange ?? true,
+      max: _maxUsed,
     );
   }
 
@@ -413,6 +441,12 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
   /// mailbox the refusal names, and the wait it asked for. Set by each failed send.
   PostRefusal? _refused;
   int? _refusedWait;
+
+  /// Why the failed send ended, when it was not the delivery: the payment waits all the same.
+  WalletError? _storedError;
+
+  /// The failed send may be stored, but its payment was not found: nothing is paid beside it.
+  bool _storedUnknown = false;
 
   /// The address in To is on a known service's relay: no payment file is offered for it.
   bool get _toService => takesNoFile(_read.isAddress ? _read.address : _recipient.text.trim());
@@ -526,7 +560,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       if (amount != null && _parsedAmount == amount && !_fiatEntry) {
         _amount.clear();
         _parsedAmount = null;
-        _estimate = null;
+        _dropEstimate();
       }
       if (request.note != null && _note.text == request.note) _note.clear();
     }
@@ -945,7 +979,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
         : localDecimal(context.l10n, formatEpic(amount));
     _parsedAmount = amount;
     _amountError = null;
-    _estimate = null;
+    _dropEstimate();
     final note = request.note;
     // The note travels in the payment, signed, up to its byte limit; a longer one shows only
     // in the payee block, never cut. Prefilled, its tile stays folded and shows it.
@@ -1260,8 +1294,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     setState(() {
       _parsedAmount = problem == null ? amount : null;
       _amountError = problem;
-      _estimate = null;
-      _estimateError = null;
+      _dropEstimate();
       _error = null;
     });
     final valid = _parsedAmount;
@@ -1274,24 +1307,49 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     }
   }
 
+  /// Another amount: the old one's estimate, its error and its retry go. Inside setState.
+  void _dropEstimate() {
+    _amountEdits++;
+    _estimate = null;
+    _estimateError = null;
+    feeSettled();
+  }
+
+  @override
+  bool get canRetryFee =>
+      !_busy &&
+      !_estimating &&
+      (_stage == SendStage.recipient || _stage == SendStage.amount || _stage == SendStage.fileAmount);
+
+  @override
+  void clearFeeError() {
+    _estimate = null;
+    _estimateError = null;
+  }
+
   Future<FeeEstimate?> _estimateFee(BigInt amount) async {
     final session = ref.read(sessionProvider);
     if (session == null) return null;
+    final strategy = _strategyOverride;
     try {
       final plan = await _plan(
         session,
         amount,
         ref.read(countedConfirmationsProvider),
       );
-      if (mounted && _parsedAmount == amount) {
+      // One asked for the strategy picked before says nothing about this one.
+      if (mounted && _parsedAmount == amount && _strategyOverride == strategy) {
+        feeSettled();
         setState(() {
           _estimate = plan.estimate;
           _options = plan.options;
+          _estimateError = null;
         });
       }
       return plan.estimate;
     } catch (error) {
-      if (mounted && _parsedAmount == amount) {
+      if (mounted && _parsedAmount == amount && _strategyOverride == strategy) {
+        feeFailed(error, () => _estimateFee(amount));
         setState(() => _estimateError = describeError(context.l10n, error));
       }
       return null;
@@ -1302,7 +1360,10 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     // The estimate was made for the other strategy: the confirm waits for the new one.
     setState(() {
       _strategyOverride = strategy;
-      if (!_maxUsed) _estimate = null;
+      if (!_maxUsed) {
+        _estimate = null;
+        _options = null;
+      }
     });
     final amount = _parsedAmount;
     if (amount != null && !_maxUsed) _estimateFee(amount);
@@ -1397,6 +1458,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     final session = ref.read(sessionProvider);
     if (session == null) return;
     _debounce?.cancel();
+    final edits = _amountEdits;
     setState(() {
       _busy = true;
       _error = null;
@@ -1405,7 +1467,8 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       final estimate = await session.estimateMax(
         minimumConfirmations: ref.read(countedConfirmationsProvider),
       );
-      if (!mounted) return;
+      if (!mounted || edits != _amountEdits) return;
+      feeSettled();
       _amount.text = localDecimal(context.l10n, formatEpic(estimate.amount));
       setState(() {
         _fiatEntry = false;
@@ -1416,7 +1479,8 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
         _estimateError = null;
       });
     } catch (error) {
-      if (mounted) {
+      if (mounted && edits == _amountEdits) {
+        feeFailed(error, _fillMax);
         setState(() => _estimateError = describeError(context.l10n, error));
       }
     } finally {
@@ -1426,18 +1490,87 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
 
   /// The amount against the spendable balance and the estimate made for it
   /// ([SendAmountGate]): Continue, Make payment file and Make payment QR wait for it.
-  SendAmountGate get _gate => _gateWith(_estimate);
+  SendAmountGate get _gate => _gateWith(_feeShown);
 
   SendAmountGate _gateWith(FeeEstimate? estimate) => SendAmountGate.check(
     amount: _parsedAmount?.toInt(),
-    spendable: ref.read(homeProvider).value?.summary.spendable.toInt(),
+    spendable: (_keptFits?.spendable ?? ref.read(homeProvider).value?.summary.spendable)?.toInt(),
     estimate: estimate == null
         ? null
         : (amount: estimate.amount.toInt(), fee: estimate.fee.toInt()),
-    estimateFailed: _estimateError != null,
+    estimateFailed: _keptFits == null && _estimateError != null,
   );
 
   bool get _amountReady => _gate.ready && !_estimating;
+
+  /// A payment made for a file that was then neither sealed nor cancelled: it waits in the
+  /// wallet with its coins locked, and its slate is in no one's hands. The next press seals this
+  /// one again, or only cancels it when something changed since ([_unsealedStands]).
+  _Unsealed? _unsealed;
+
+  /// [_unsealed] while the file step asks for its amount with its choice of coins; null
+  /// otherwise. Its own fee and the balance it was made from are shown then: its coins are
+  /// locked, so an estimate made now is for others.
+  _Unsealed? get _keptFits {
+    final kept = _unsealed;
+    if (kept == null || _stage != SendStage.fileAmount) return null;
+    return kept.estimate.amount == _parsedAmount && kept.choice == _coinChoice ? kept : null;
+  }
+
+  /// The estimate on screen: [_keptFits]'s own, or the last one asked.
+  FeeEstimate? get _feeShown => _keptFits?.estimate ?? _estimate;
+
+  /// Whether the press may do something: the amount fits, or [_unsealed] is there to be sealed
+  /// or cancelled.
+  bool get _fileReady => _amountReady || (!_estimating && _unsealed != null && _parsedAmount != null);
+
+  /// Whether the press goes on to make the file. No, when [_unsealed] is another payment than the
+  /// one asked now, or is gone: it is cancelled, the fee is asked again now that its coins are
+  /// free, and the next press makes the new one with that fee on screen.
+  Future<bool> _unsealedStands(String message) async {
+    final kept = _unsealed;
+    if (kept == null) return true;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final hold = ref.read(autoLockHoldProvider.notifier);
+    var stands = false;
+    await _run((session) => hold.payment(() async {
+      var cancelled = false;
+      try {
+        final row = (await session.transactions(refresh: false))
+            .where((t) => t.key == 's:${kept.slate.slateId}' && t.status == TxStatus.awaitingRecipient && t.id != null)
+            .firstOrNull;
+        if (row != null && _keptFits != null && kept.message == message) {
+          stands = true;
+          return;
+        }
+        if (row != null) {
+          await cancelTellingRelay(session, row);
+          cancelled = true;
+        }
+      } catch (error) {
+        logWarn('send', 'the payment without a file is not cancelled: ${describeError(englishStrings, error)}');
+        if (mounted) setState(() => _error = waitsInActivity(context.l10n, describeError(context.l10n, error)));
+        return;
+      } finally {
+        container.invalidate(homeProvider);
+      }
+      _unsealed = null;
+      if (cancelled && mounted) ref.read(noticeProvider.notifier).show(context.l10n.txDetailsPaymentCancelled, level: NoticeLevel.success);
+    }));
+    final amount = _parsedAmount;
+    if (stands || !mounted || _unsealed != null || amount == null) return stands;
+    if (_maxUsed) {
+      await _fillMax();
+    } else {
+      setState(() {
+        _estimate = null;
+        _options = null;
+        _estimateError = null;
+      });
+      await _estimateFee(amount);
+    }
+    return false;
+  }
 
   // Review.
 
@@ -1451,6 +1584,26 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
   EpicboxRelay? get _relay => _pairingTo != null
       ? null
       : recipientRelay(parseRecipient(_recipient.text).address);
+
+  /// The open payment of this amount the review names ([repeatedPayment]): looked up before this
+  /// payment is made, so it never names itself.
+  ({TxEntry tx, bool removed})? _repeat;
+
+  ({TxEntry tx, bool removed})? _openPayment(BigInt amount) => repeatedPayment(
+    (ref.read(homeProvider).value?.transactions ?? const <TxEntry>[]).where(
+      (tx) =>
+          tx.kind == TxKind.sent &&
+          tx.move == null &&
+          tx.blockHeight == null &&
+          (tx.status == TxStatus.awaitingRecipient || tx.status == TxStatus.awaitingConfirmation) &&
+          txAmount(tx).amount == amount,
+    ),
+    (tx) => (tx.counterparty, tx.pairingId),
+    [for (final c in ref.read(contactsProvider).value ?? const <Contact>[]) (c.id, c.addresses)],
+    ref.read(pairingsProvider).value,
+    to: _read.address,
+    pairingId: _payMailbox(watch: false)?.id,
+  );
 
   /// Asks the wallet for the fee again (outputs may have changed since the last estimate)
   /// while [sendPreflightProvider] checks the node and epicbox, then shows the review.
@@ -1498,6 +1651,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
           : await _plan(session, amount, minimum);
       final estimate = plan.estimate;
       if (!mounted) return;
+      feeSettled();
       // The fresh estimate must fit what can be spent now, or the review does not open (Max
       // asked for what fits).
       if (!_maxUsed && !_gateWith(estimate).ready) {
@@ -1522,11 +1676,13 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
             );
           }
         }
+        _repeat = _openPayment(estimate.amount);
         _stage = SendStage.review;
       });
     } catch (error) {
       _closeChecks();
       if (mounted) {
+        feeFailed(error, _maxUsed ? _fillMax : () => _estimateFee(amount));
         setState(() => _estimateError = describeError(context.l10n, error));
       }
     } finally {
@@ -1574,14 +1730,29 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       _busy = true;
       _error = null;
     });
-    // Linked devices: one read (at most 3 s) so coins another device just took stay out, and
-    // after the send the others hear at once.
+    // The linked devices hear of the send at once. The payment itself reads them first
+    // ([WalletSession.beforeSpend]).
     final devices = ref.read(deviceServiceProvider);
     try {
-      await devices?.beforeSend();
       await action(session);
     } catch (error) {
-      if (mounted) setState(() => _error = describeError(context.l10n, error));
+      if (mounted) {
+        setState(() {
+          _error = paymentErrorText(context.l10n, error);
+          if (error is! WalletError) return;
+          // Not paid: the review shows what it costs now, and Send waits for another press.
+          if (error.neededFee case final fee?) _estimate = _estimate?.atFee(fee);
+          if (error.kind == WalletErrorKind.slateIdTaken && _stage == SendStage.review) {
+            _error = null;
+            _sendFailed = true;
+            _undelivered = null;
+            _nothingStored = false;
+            _storedUnknown = true;
+            _storedError = error;
+          }
+        });
+        nodeFailed(error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
       unawaited(devices?.announceNow());
@@ -1649,8 +1820,9 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       if (!mounted) return;
       if (_sentUnlisted) return _done();
       final sent = _sent;
-      // Answered over Tor or HTTP but not posted: the page says so, with no moment before it.
-      if (_stage == SendStage.sent && sent != null && !_unposted && sent.tx.status != TxStatus.cancelled) {
+      // Answered over Tor or HTTP but not posted, or not delivered: the page says so, with no
+      // moment before it.
+      if (_stage == SendStage.sent && sent != null && !_unposted && !sent.tx.canSendAgain && sent.tx.status != TxStatus.cancelled) {
         await showPaymentSent(context, amount: sent.amount, name: _sentName(sent) ?? shortAddress(sent.to.address));
       }
     } finally {
@@ -1662,13 +1834,13 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
   /// The moment of a file or QR payment whose reply was posted here, over its steps.
   Future<void> _fileMoment() async {
     final tx = _filePosted;
-    if (!mounted || _stage != SendStage.fileSent || tx == null || tx.repostable || tx.posting) return;
+    if (!mounted || _stage != SendStage.fileSent || tx == null || !_onItsWay(tx)) return;
     setState(() => _moment = true);
     try {
       final sealedFor = _sealedFor;
       await showPaymentSent(
         context,
-        amount: txAmount(tx).amount,
+        amount: _parsedAmount ?? txAmount(tx).amount,
         name: sealedFor == null ? null : _pairingNameOf(sealedFor.id),
       );
     } finally {
@@ -1683,6 +1855,8 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     if (reviewed == null || _stage != SendStage.review) return;
     // A second tap while the first one's dialogs show opens no second set.
     if (_asking) return;
+    // A failed send the wallet may still hold: it is delivered again or cancelled, never paid beside.
+    if (_sendFailed && !_nothingStored) return;
     // Asked again on the tap: the reviewed amount and its fee must fit what can be spent now.
     if (!_gateWith(reviewed).ready) {
       setState(() {});
@@ -1705,10 +1879,11 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       final begun = running;
       if (begun != null) return await begun;
       if (!passed) return;
+      // Held until the payment ends, as when it runs under the sheet.
+      await _sendNow(reviewed, to);
     } finally {
       _asking = false;
     }
-    await _sendNow(reviewed, to);
   }
 
   /// Sends [reviewed] to [to], approved a moment ago.
@@ -1719,24 +1894,23 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       setState(() {});
       return;
     }
-    if (to.kind == RecipientKind.tor) return _sendTor(reviewed, to);
-    if (to.kind == RecipientKind.http) return _sendHttp(reviewed, to);
+    if (to.kind == RecipientKind.tor || to.kind == RecipientKind.http) return _sendDirect(reviewed, to, overTor: to.kind == RecipientKind.tor);
     // Captured now: after the await the screen may be gone, and home must still refresh.
     final container = ProviderScope.containerOf(context, listen: false);
-    // A slow send must not lock the wallet under the user and lose the tracker.
+    // A slow send must not lock the wallet under the user and lose the tracker, or the note.
     final hold = ref.read(autoLockHoldProvider.notifier);
     final amount = reviewed.amount;
-    final options = _sendOptions;
+    final options = _approve(amount, reviewed.fee);
     final note = _noteText;
     // Through the pairing, sealed (RFC 9.1): a contact with no address, or one whose switch
     // is on (the rule's default, or the user's choice). Read now: the screen may be gone
     // after the await.
     final pairingTo = _pairingTo;
-    final mailbox = pairingTo != null ? _toPairing(watch: false) : _addressMailbox(watch: false);
+    final mailbox = _payMailbox(watch: false);
     if (pairingTo != null && mailbox == null) return;
     final pairingApi = ref.read(pairingApiProvider);
     final minimum = ref.read(countedConfirmationsProvider);
-    return _run((session) async {
+    return _run((session) => hold.payment(() async {
       // What the wallet held before, to tell the payment a failed send leaves behind.
       final before = await SendBefore.take(
         session,
@@ -1744,43 +1918,50 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       );
       final TxEntry tx;
       try {
-        tx = await hold.during(
-          () => mailbox != null
-              ? pairingApi.sendViaMailbox(
-                  id: mailbox.id,
-                  amount: amount,
-                  minimumConfirmations: minimum,
-                  message: note.isEmpty ? null : note,
-                  options: options,
-                )
-              : session.sendEpicbox(
-                  amount: amount,
-                  minimumConfirmations: minimum,
-                  address: to.address,
-                  message: note.isEmpty ? null : note,
-                  options: options,
-                ),
-        );
-      } on WalletError catch (error) {
-        if (error.kind != WalletErrorKind.transportFailed) rethrow;
-        logWarn(
-          'send',
-          'the relay did not take it: ${describeError(englishStrings, error)}',
-        );
-        // LEPIC stores the payment and holds its coins before the relay refuses it.
-        container.invalidate(homeProvider);
+        tx = await (mailbox != null
+            ? pairingApi.sendViaMailbox(
+                id: mailbox.id,
+                amount: amount,
+                minimumConfirmations: minimum,
+                message: note.isEmpty ? null : note,
+                options: options,
+              )
+            : session.sendEpicbox(
+                amount: amount,
+                minimumConfirmations: minimum,
+                address: to.address,
+                message: note.isEmpty ? null : note,
+                options: options,
+              ));
+      } on NoSharedMailbox {
+        // Asked before anything is made.
+        rethrow;
+      } on Object catch (e) {
+        final error = asWalletError(e);
+        // LEPIC stores the payment and holds its coins before the relay refuses it, or before
+        // anything else fails.
         final left = await before.leftBehind(
+          error: error,
           to: to.address,
           amount: amount,
           match: SentToMatch.exact,
           minimumConfirmations: minimum,
         );
+        final undelivered = error.kind == WalletErrorKind.transportFailed;
+        if (!undelivered && !left.stored) rethrow;
+        logWarn(
+          'send',
+          'the relay did not take it: ${describeError(englishStrings, error)}',
+        );
+        container.invalidate(homeProvider);
         if (mounted) {
           setState(() {
             _sendFailed = true;
             _failedViaMailbox = pairingTo == null && mailbox != null;
             _undelivered = left.payment;
             _nothingStored = left.nothingStored;
+            _storedUnknown = left.stored && left.payment == null;
+            _storedError = undelivered ? null : error;
             _refused = error.refusal;
             _refusedWait = error.retryAfterSecs;
           });
@@ -1817,77 +1998,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
           _stage = SendStage.sent;
         });
       }
-    });
-  }
-
-  /// A payment straight to a wallet URL over HTTP. Reaching it is the whole exchange, as over
-  /// Tor, so a success lands on the tracker past "signed". When LEPIC stored the payment
-  /// before the failure (their wallet did not answer or refused), it waits with its coins on
-  /// hold: the review offers Try again ([_resendDirect]) and Cancel payment. A failure that
-  /// stored nothing (a bad address) shows in words.
-  Future<void> _sendHttp(FeeEstimate reviewed, Recipient to) {
-    final container = ProviderScope.containerOf(context, listen: false);
-    final hold = ref.read(autoLockHoldProvider.notifier);
-    final amount = reviewed.amount;
-    final options = _sendOptions;
-    final note = _noteText;
-    final minimum = ref.read(countedConfirmationsProvider);
-    return _run((session) async {
-      final before = await SendBefore.take(session);
-      final HttpSent sent;
-      try {
-        sent = await hold.during(
-          () => session.sendHttp(
-            amount: amount,
-            minimumConfirmations: minimum,
-            url: to.address,
-            allowPlainHttp: plainHttpToOtherDevice(to.address),
-            message: note.isEmpty ? null : note,
-            options: options,
-          ),
-        );
-      } on WalletError catch (error) {
-        container.invalidate(homeProvider);
-        final stuck = (await before.leftBehind(
-          to: to.address,
-          amount: amount,
-          match: SentToMatch.host,
-        )).payment;
-        if (stuck == null) rethrow;
-        logWarn(
-          'send',
-          'not delivered over HTTP: ${describeError(englishStrings, error)}',
-        );
-        if (note.isNotEmpty) {
-          try {
-            await session.setTxNote(key: stuck.key, note: note);
-          } catch (error) {
-            logWarn(
-              'send',
-              'saving the note failed: ${describeError(englishStrings, error)}',
-            );
-          }
-        }
-        if (mounted) {
-          setState(() {
-            _sendFailed = true;
-            _undelivered = stuck;
-            _nothingStored = false;
-          });
-        }
-        return;
-      }
-      await _directSent(
-        session,
-        container,
-        slateId: sent.slateId,
-        posted: sent.posted,
-        amount: amount,
-        to: to,
-        reviewedFee: reviewed.fee,
-        note: note,
-      );
-    });
+    }));
   }
 
   /// Failures that leave a Tor send stored and waiting (LEPIC): the review offers Try again
@@ -1898,45 +2009,53 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     WalletErrorKind.transportFailed,
   }.contains(kind);
 
-  /// A payment over Tor: tor starts if it is off (the review shows it connecting), then the
-  /// other wallet is reached, which can take a while. Reaching it is the whole exchange, so
-  /// a success lands on the tracker past "signed". A failure to reach it leaves the payment
-  /// stored and waiting: the review offers Try again ([_resendDirect]) and Cancel payment.
-  Future<void> _sendTor(FeeEstimate reviewed, Recipient to) {
+  /// A payment straight to their wallet, over HTTP or [overTor] (tor starts if it is off, the
+  /// review shows it connecting). Reaching it is the whole exchange, so a success lands on the
+  /// tracker past "signed". A failure that left the payment stored, its coins on hold, and over
+  /// Tor any failure to reach them ([_torStores]), is kept in the review: Try again
+  /// ([_resendDirect]) and Cancel payment. Any other shows in words.
+  Future<void> _sendDirect(FeeEstimate reviewed, Recipient to, {required bool overTor}) {
     final container = ProviderScope.containerOf(context, listen: false);
     final hold = ref.read(autoLockHoldProvider.notifier);
-    final tor = ref.read(phoneTorProvider.notifier);
+    final tor = overTor ? ref.read(phoneTorProvider.notifier) : null;
     final amount = reviewed.amount;
-    final options = _sendOptions;
+    final options = _approve(amount, reviewed.fee);
     final note = _noteText;
+    final message = note.isEmpty ? null : note;
     final minimum = ref.read(countedConfirmationsProvider);
-    return _run((session) async {
+    return _run((session) => hold.payment(() async {
       final before = await SendBefore.take(session);
       final HttpSent sent;
       try {
-        sent = await hold.during(
-          () => tor.whileSending(
-            () => session.sendTor(
-              amount: amount,
-              minimumConfirmations: minimum,
-              onion: to.address,
-              message: note.isEmpty ? null : note,
-              options: options,
-            ),
-          ),
-        );
-      } on WalletError catch (error) {
-        if (!_torStores(error.kind)) rethrow;
-        logWarn(
-          'send',
-          'not delivered over Tor: ${describeError(englishStrings, error)}',
-        );
-        container.invalidate(homeProvider);
-        final stuck = (await before.leftBehind(
+        sent = await (tor == null
+            ? session.sendHttp(
+                amount: amount,
+                minimumConfirmations: minimum,
+                url: to.address,
+                allowPlainHttp: plainHttpToOtherDevice(to.address),
+                message: message,
+                options: options,
+              )
+            : tor.whileSending(
+                () => session.sendTor(amount: amount, minimumConfirmations: minimum, onion: to.address, message: message, options: options),
+              ));
+      } on Object catch (e) {
+        final error = asWalletError(e);
+        if (!overTor) container.invalidate(homeProvider);
+        final left = await before.leftBehind(
+          error: error,
           to: to.address,
           amount: amount,
           match: SentToMatch.host,
-        )).payment;
+        );
+        final notReached = overTor && _torStores(error.kind);
+        if (!notReached && !left.stored) rethrow;
+        logWarn(
+          'send',
+          'not delivered over ${overTor ? 'Tor' : 'HTTP'}: ${describeError(englishStrings, error)}',
+        );
+        if (overTor) container.invalidate(homeProvider);
+        final stuck = left.payment;
         // The note is the sender's own record; a resend sends the stored message again.
         if (stuck != null && note.isNotEmpty) {
           try {
@@ -1952,7 +2071,9 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
           setState(() {
             _sendFailed = true;
             _undelivered = stuck;
-            _nothingStored = stuck == null;
+            _nothingStored = !left.stored;
+            _storedUnknown = left.stored && stuck == null;
+            _storedError = notReached || (!overTor && stuck != null) ? null : error;
           });
         }
         return;
@@ -1967,7 +2088,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
         reviewedFee: reviewed.fee,
         note: note,
       );
-    });
+    }));
   }
 
   /// Delivers the waiting Tor or HTTP payment [_undelivered] again.
@@ -1983,20 +2104,18 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     final container = ProviderScope.containerOf(context, listen: false);
     final hold = ref.read(autoLockHoldProvider.notifier);
     final tor = ref.read(phoneTorProvider.notifier);
-    return _run((session) async {
+    return _run((session) => hold.payment(() async {
       final HttpSent sent;
       try {
-        sent = await hold.during(
-          () => http
-              ? session.resendHttp(
-                  txId: stuck.id!,
-                  url: to.address,
-                  allowPlainHttp: plainHttpToOtherDevice(to.address),
-                )
-              : tor.whileSending(
-                  () => session.resendTor(txId: stuck.id!, onion: to.address),
-                ),
-        );
+        sent = await (http
+            ? session.resendHttp(
+                txId: stuck.id!,
+                url: to.address,
+                allowPlainHttp: plainHttpToOtherDevice(to.address),
+              )
+            : tor.whileSending(
+                () => session.resendTor(txId: stuck.id!, onion: to.address),
+              ));
       } on WalletError catch (error) {
         final stillWaiting = http
             ? error.kind == WalletErrorKind.transportFailed
@@ -2021,7 +2140,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
         reviewedFee: _estimate?.fee,
         note: '',
       );
-    });
+    }));
   }
 
   /// The other wallet answered over Tor or HTTP and the payment is finalized: the tracker
@@ -2037,9 +2156,16 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     required String note,
   }) async {
     _unposted = !posted;
-    final tx = (await session.transactions(refresh: false))
-        .where((t) => t.slateId == slateId)
-        .firstOrNull;
+    // The payment is out: payments that cannot be read now must not look like a failed send.
+    TxEntry? found;
+    try {
+      found = (await session.transactions(refresh: false))
+          .where((t) => t.slateId == slateId)
+          .firstOrNull;
+    } catch (error) {
+      logWarn('send', 'reading the payments after a direct send failed: ${describeError(englishStrings, error)}');
+    }
+    final tx = found;
     container.invalidate(homeProvider);
     if (tx == null) {
       // Sent, but not found by its id: Wallet shows it. Nothing to track from here.
@@ -2088,23 +2214,30 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
 
   /// After a failed pairing send: the same amount and note to the contact's public Epicbox
   /// address, the one in To. A payment LEPIC holds is cancelled first; the switch goes off
-  /// for this recipient, and the send asks for the PIN again.
+  /// for this recipient, and the send asks for the PIN again. The press was for the amount and
+  /// the fee on the review: when the freed coins changed one, or the new fee did not come, the
+  /// review waits for a press of Send.
   Future<void> _sendPublicFallback() async {
     if (_busy || _pairingTo != null) return;
+    final pressed = _estimate;
     if (_undelivered != null) {
       await _cancelUndelivered(then: SendStage.review);
       // The cancel failed, or their reply came first: its own buttons say what is next.
       if (!mounted || _undelivered != null || _stage != SendStage.review) return;
       _checks ??= ref.listenManual(sendPreflightProvider(_relay), (_, _) {});
     }
+    final now = _estimate;
+    final noFee = _estimateError;
     setState(() {
       _viaMailboxChoice = false;
       _sendFailed = false;
       _failedViaMailbox = false;
       _nothingStored = false;
-      _error = null;
+      _error = noFee;
+      _estimateError = null;
+      feeSettled();
     });
-    await _send();
+    if (noFee == null && now?.amount == pressed?.amount && now?.fee == pressed?.fee) await _send();
   }
 
   /// Cancels the payment of the file made here (the foot of the made page): its coins are free
@@ -2167,8 +2300,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       _error = null;
     });
     try {
-      await relayCancelFirst(session, stuck);
-      await session.cancelTransaction(txId: stuck.id!);
+      await cancelTellingRelay(session, stuck);
       // The linked devices free its coins at once, not at the next tick.
       unawaited(container.read(deviceServiceProvider)?.announceNow());
       container.invalidate(homeProvider);
@@ -2223,26 +2355,49 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     if (_maxUsed) {
       await _fillMax();
     } else if (amount != null) {
+      // The review keeps its sums until the new ones are there.
+      final review = then == SendStage.review;
       setState(() {
-        _estimate = null;
+        if (!review) _estimate = null;
         _estimateError = null;
+        _busy = review;
       });
       await _estimateFee(amount);
+      if (review && mounted) setState(() => _busy = false);
     }
   }
 
   // File route.
 
+  /// Makes the payment file or code. A second tap while the PIN is asked asks no second one,
+  /// and a payment link that comes meanwhile is dropped, as in [_send].
   Future<void> _createFile() async {
+    // A tap can land on the old button after the file is made.
+    if (_asking || _stage != SendStage.fileAmount) return;
+    final busy = ref.read(linkBusyProvider.notifier);
+    _asking = true;
+    busy.set(true);
+    try {
+      await _createFileAsked();
+    } finally {
+      _asking = false;
+      busy.set(false);
+    }
+  }
+
+  Future<void> _createFileAsked() async {
     final amount = _parsedAmount;
+    final message = _noteText;
     if (amount == null) return;
     // Asked again on the tap: nothing is built for an amount that does not fit, or before its
     // estimate has come.
-    if (!_amountReady) {
+    if (!_fileReady) {
       setState(() {});
       return;
     }
+    if (!await _unsealedStands(message) || !mounted) return;
     final l = context.l10n;
+    final options = _approve(amount, _feeShown!.fee);
     final amountText = epicText(l, amount);
     final reason = switch ((_viaQr, usesPassphrase(ref))) {
       (true, true) => l.sendQrPassphraseReason(amountText),
@@ -2253,15 +2408,19 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     if (!await _pinGate(reason)) return;
     if (!mounted) return;
     // The amount, the balance or the estimate may have moved while the PIN was asked.
-    if (_parsedAmount != amount || !_amountReady) {
+    final estimate = _feeShown;
+    final kept = _keptFits;
+    if (_parsedAmount != amount || !_fileReady || estimate == null || (_unsealed != null && kept == null)) {
       setState(() {});
       return;
     }
     final container = ProviderScope.containerOf(context, listen: false);
-    final options = _sendOptions;
-    await _run((session) async {
-      final message = _noteText;
-      final slate = await session.createSendSlate(
+    // Until the file is sealed or its payment cancelled, no lock comes between.
+    final hold = ref.read(autoLockHoldProvider.notifier);
+    final spendable = ref.read(homeProvider).value?.summary.spendable;
+    final choice = _coinChoice;
+    await _run((session) => hold.payment(() async {
+      final slate = kept?.slate ?? await session.createSendSlate(
         amount: amount,
         minimumConfirmations: ref.read(countedConfirmationsProvider),
         message: message.isEmpty ? null : message,
@@ -2281,7 +2440,31 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       }
       // Sealed for the paired contact (RFC 9.2): only its wallet opens the file.
       final sealFor = _filePlain ? null : _fileSealTarget(watch: false);
-      final sealed = sealFor == null ? null : await session.pairing.sealSlate(id: sealFor.id, slateJson: slate.json);
+      final String? sealed;
+      try {
+        sealed = sealFor == null ? null : await session.pairing.sealSlate(id: sealFor.id, slateJson: slate.json);
+      } catch (_) {
+        // No file, so no one can answer it: the payment is cancelled and its coins freed.
+        container.invalidate(homeProvider);
+        try {
+          final made = (await session.transactions(refresh: false)).firstWhere((t) => t.key == 's:${slate.slateId}');
+          await cancelTellingRelay(session, made);
+        } catch (error) {
+          logWarn('send', 'a file that was not sealed is not cancelled: ${describeError(englishStrings, error)}');
+          if (mounted) {
+            setState(() {
+              _error = context.l10n.deskErrFileNotSaved;
+              _unsealed =
+                  kept ?? (slate: slate, estimate: estimate, spendable: spendable, message: message, choice: choice);
+            });
+          }
+          return;
+        }
+        _unsealed = null;
+        container.invalidate(homeProvider);
+        rethrow;
+      }
+      _unsealed = null;
       container.invalidate(homeProvider);
       if (mounted) {
         setState(() {
@@ -2293,7 +2476,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
         // The QR way goes on to the code at once; the step under it waits for the reply.
         if (_viaQr) Future.microtask(() => _showQr(slate));
       }
-    });
+    }));
   }
 
   Future<void> _openReply() async {
@@ -2374,7 +2557,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
         }
         return;
       }
-      final tx = await hold.during(
+      final tx = await hold.payment(
         () => session.finalizeAndPost(slateJson: json),
       );
       container.invalidate(homeProvider);
@@ -2400,14 +2583,13 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
   TxEntry _liveRow(_Sent sent) =>
       ref.watch(homeProvider).value?.transactions.where((tx) => tx.key == sent.tx.key).firstOrNull ?? sent.tx;
 
-  /// The posted file or QR payment: the wallet's row from [txs] (the list), or the row as the
-  /// reply was posted. The wallet's own row follows the payment as it confirms; what the send
-  /// returned is the first look at it.
-  TxEntry? _fileRow(List<TxEntry>? txs) {
-    final slate = _slate;
-    final inHistory = slate == null ? null : txs?.where((tx) => tx.key == 's:${slate.slateId}').firstOrNull;
-    return _viaQr ? (inHistory ?? _filePosted) : (_filePosted ?? inHistory);
-  }
+  /// The posted file or QR payment: the wallet's row from [txs] (the list), which follows it, or
+  /// the row as the reply was posted while the list still waits for that reply.
+  TxEntry? _fileRow(List<TxEntry>? txs) =>
+      txs?.where((tx) => tx.key == 's:${_slate?.slateId}' && tx.status != TxStatus.awaitingRecipient).firstOrNull ?? _filePosted;
+
+  /// Whether the finished [tx] is with the network, as far as its row says.
+  static bool _onItsWay(TxEntry tx) => tx.onNetwork && !tx.recovering;
 
   /// Tells [_move] what this build shows, once the build is done. The page leaves only when its
   /// payment is posted and the page has nothing the user should read.
@@ -2420,12 +2602,12 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
         final live = _liveRow(sent);
         final track = sendTrackerAt(live, tipHeight(ref), target: confirmationsTargetOf(ref));
         return (track == SendTrack.confirming || track == SendTrack.completed) &&
-            !live.posting &&
+            _onItsWay(live) &&
             sent.changedFee == null &&
             sent.noteSaved;
       }(),
       SendStage.fileSent => switch (_fileRow(ref.watch(homeProvider).value?.transactions)) {
-        final posted? => !posted.repostable && !posted.posting,
+        final posted? => _onItsWay(posted),
         null => false,
       },
       _ => false,
@@ -2453,6 +2635,14 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
     final key = _paymentKey;
     if (key != null) _done(payment: key);
+  }
+
+  /// On to the payment an earlier press made, under Activity; to the list when it is not in it.
+  void _toMadePayment() {
+    final txId = _storedError?.txId;
+    final made = txId == null ? null : ref.read(homeProvider).value?.transactions.where((t) => t.id == txId).firstOrNull;
+    if (made == null) ref.read(shellTabProvider.notifier).go(ShellTab.activity);
+    _done(payment: made?.key);
   }
 
   /// The payment is done: the form is cleared and the shell goes on, to Wallet or, with
@@ -2536,6 +2726,10 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     if (id == null) return null;
     return watch ? ref.watch(pairingByIdProvider(id)) : ref.read(pairingByIdProvider(id));
   }
+
+  /// The pairing whose mailbox this payment goes through: the recipient's own, or the one of the
+  /// contact the address belongs to. Null for a payment to an address.
+  PairingRecord? _payMailbox({bool watch = true}) => _pairingTo != null ? _toPairing(watch: watch) : _addressMailbox(watch: watch);
 
   /// The name of the pairing [id]: its contact's, else the one it chose.
   String _pairingNameOf(String id, {bool watch = true}) =>
@@ -2628,6 +2822,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     // Offline allows on any node (the note under the button says so).
     _postBlock = watchPaymentBlock(context, ref);
     _offlineNode = watchOfflineUsesNode(context, ref);
+    listenFeeRetry();
     // An estimate made against the old balance is stale: coins that confirmed may cover it
     // now, or a send elsewhere may have spent them.
     ref.listen(homeProvider.select((home) => home.value?.summary.spendable), (
@@ -2635,7 +2830,8 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       now,
     ) {
       final amount = _parsedAmount;
-      if (before == now || amount == null) return;
+      // The coins that went are those of the payment kept for this very file.
+      if (before == now || amount == null || _keptFits != null) return;
       if (_stage != SendStage.amount && _stage != SendStage.fileAmount) {
         return;
       }
@@ -2733,7 +2929,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (noPeers)
-                NetBlockNote(NetBlock.none, key: offlineNoPeersKey, line: context.l10n.netOfflineNoPeers)
+                NetBlockNote(NetBlock.none, key: offlineNoPeersKey, line: context.l10n.deskNetOfflineNoPeers)
               else if (offlineNode)
                 const OfflineNodeNote()
               else ...[
@@ -3943,7 +4139,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     final price = ref.watch(priceProvider).value;
     final currency = ref.watch(displayCurrencyProvider);
     final amount = _parsedAmount;
-    final estimate = _estimate;
+    final estimate = _feeShown;
     final gate = _gate;
     // The other unit under the figure.
     String? fiat;
@@ -3971,8 +4167,10 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     ];
     // What is left, or why not: the line under the figure.
     Widget? status;
-    if (_estimateError != null) {
+    if (_estimateError != null && _keptFits == null && !gate.notEnough) {
       status = ErrorText(_estimateError!);
+    } else if (feeRetrying && estimate == null && !gate.notEnough) {
+      status = KitAfterLine(line: l.sendChecking);
     } else if (gate.notEnough && summary != null) {
       final need = (estimate != null && estimate.amount == amount ? estimate.amount + estimate.fee : amount) ?? BigInt.zero;
       final over = need - summary.spendable;
@@ -3993,7 +4191,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
               live: true,
             )
           : KitLeavesLine(
-              amount: epicFor(l, summary.spendable - estimate.amount - estimate.fee, unit: false),
+              amount: epicFor(l, (_keptFits?.spendable ?? summary.spendable) - estimate.amount - estimate.fee, unit: false),
               fee: epicFor(l, estimate.fee, unit: false),
             );
     } else if (_amountError != null && !_amount.text.endsWith(_point(l))) {
@@ -4083,7 +4281,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
           child: Text(line, textAlign: TextAlign.center, style: KitType.rowSub.copyWith(color: t.dim)),
         ),
       // Coins another linked device is spending: why the amount does not fit.
-      if (_estimateError != null || gate.notEnough) ..._heldLines(context),
+      if ((_estimateError != null && _keptFits == null) || gate.notEnough) ..._heldLines(context),
       if (!_maxUsed && AdvancedOptions.has(context, AdvancedFeature.sendOptions)) _strategyPicker(context),
       if (!file)
         if (_noteWarning(l) case final warning?)
@@ -4165,7 +4363,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
   }
 
   void _submitAmount({required bool file}) {
-    if (!_amountReady || _busy) return;
+    if (!(file ? _fileReady : _amountReady) || _busy) return;
     if (file) {
       _createFile();
       return;
@@ -4234,6 +4432,12 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     final String? failed;
     if (!_sendFailed) {
       failed = null;
+    } else if (_storedError case final error?) {
+      failed = switch (error.kind) {
+        WalletErrorKind.cancelled => l.deskErrInterruptedLock,
+        final kind when saysWhereItWaits(kind) || kind == WalletErrorKind.slateIdTaken => describeError(l, error),
+        _ => waitsInActivity(l, describeError(l, error)),
+      };
     } else if (overHttp) {
       failed = l.sendHttpNotReached(sendTtlDays);
     } else if (overTor) {
@@ -4267,8 +4471,8 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
           : _undelivered == null
           ? (named != null ? l.sendMailboxRefusedLost(named) : l.sendRelayRefusedLost(relayName))
           : (named != null
-                ? l.sendMailboxRefused(sendTtlDays, named)
-                : l.sendRelayRefused(sendTtlDays, relayName));
+                ? l.sendMailboxRefused(named)
+                : l.sendRelayRefused(relayName));
       final wait = _refusedWait;
       failed = wait == null || wait <= 0 ? what : '$what\n${refusalWaitText(l, wait)}';
     }
@@ -4280,7 +4484,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
         ),
         const SizedBox(height: 12),
       ],
-      _reviewTo(context, pairing),
+      _reviewTo(context),
       // Keys changed, or no mailbox yet: the words say why this is not sealed.
       if (pairing != null && !pairing.paysByMailbox)
         Padding(
@@ -4329,7 +4533,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
                     estimate.locked <= spendable
                 ? spendable - estimate.locked
                 : null,
-            mailbox: pairing ?? _addressMailbox(),
+            mailbox: _payMailbox(),
             cancelNote: !_sendFailed,
           ),
         ],
@@ -4344,6 +4548,23 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
             style: KitType.rowSub.copyWith(color: t.dim),
           ),
         ),
+      if (_repeat case final repeat? when !_sendFailed && !_busy) ...[
+        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Kit.gutter),
+          child: InlineNotice(
+            key: sendReviewRepeatKey,
+            level: NoticeLevel.warning,
+            text: repeat.removed ? l.sendRepeatOpenRemoved : l.sendRepeatOpen,
+            actions: [
+              InlineTextButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TxDetailsScreen(txKey: repeat.tx.key))),
+                child: Text(l.deskSendViewTx),
+              ),
+            ],
+          ),
+        ),
+      ],
       // The message the code or the address expects is empty: a warning, the user may send.
       if (_noteWarning(l) case final warning? when !_sendFailed) ...[
         const SizedBox(height: 8),
@@ -4385,13 +4606,13 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
   /// Who it goes to (Send-3): the face, the name, the short address with its ends in gold, and
   /// the Sealed chip when the payment goes through a pairing's mailbox. A contact with more than
   /// one address gets a sheet of them behind the row.
-  Widget _reviewTo(BuildContext context, PairingRecord? pairing) {
+  Widget _reviewTo(BuildContext context) {
     final l = context.l10n;
     final to = _read;
     final t = context.tokens;
     final contact = _contact;
     final name = _toName(l);
-    final sealedBy = pairing ?? _addressMailbox();
+    final sealedBy = _payMailbox();
     final sealed = sealedBy != null && sealedBy.paysByMailbox;
     final ownServer = ownEpicboxServer(ref);
     final short = to.isUrl ? to.address : shortAddress(to.address, ownServer: ownServer);
@@ -4535,7 +4756,9 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // The send failed and LEPIC holds the payment: never a second send from here.
-        if (_sendFailed && _cancelFailed)
+        if (_sendFailed && _storedError?.kind == WalletErrorKind.slateIdTaken)
+          BusyButton(kit: true, key: sendMadeAlreadyKey, label: l.deskSendViewTx, onPressed: _toMadePayment)
+        else if (_sendFailed && _cancelFailed)
           BusyButton(kit: true, semanticsId: TrustIds.commonDone, label: l.commonDone, onPressed: _done)
         // Over Tor or HTTP the waiting payment is delivered again, or cancelled.
         else if (_sendFailed &&
@@ -4556,7 +4779,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
             onPressed: _busy ? null : _cancelDirectSend,
             child: Text(l.sendCancelPayment),
           ),
-        ] else if (_sendFailed && _overTor) ...[
+        ] else if (_sendFailed && _overTor && _nothingStored) ...[
           // Tor did not connect, nothing was sent: the same send again.
           BusyButton(
             kit: true,
@@ -4572,7 +4795,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
             onPressed: _busy ? null : _done,
             child: TrustId(TrustIds.commonDone, child: Text(l.commonDone)),
           ),
-        ] else if (_sendFailed && _failedViaMailbox && _pairingTo == null) ...[
+        ] else if (_sendFailed && _failedViaMailbox && _pairingTo == null && !_storedUnknown) ...[
           // The pairing's relay did not take it: the same payment to the contact's public
           // Epicbox address, the one in To. A held payment is cancelled first.
           BusyButton(
@@ -4702,6 +4925,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     final tip = tipHeight(ref);
     final track = sendTrackerAt(live, tip, target: target);
     _sentWave = switch (track) {
+      _ when live.recovering => SendWave.idle,
       SendTrack.waitingRecipient => SendWave.waiting,
       SendTrack.confirming || SendTrack.completed => SendWave.answered,
       SendTrack.notPosted || SendTrack.cancelled => SendWave.idle,
@@ -4710,14 +4934,13 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       // Finished but not taken by the network: no way back to the form, so it cannot be
       // sent twice.
       _header(context, '', onClose: _done);
-      return [NotPostedNotice(tx: live)];
+      return [NotPostedNotice(tx: live, amount: sent.amount)];
     }
     final name = _sentName(sent);
     final who = name ?? shortAddress(sent.to.address);
     final confirmations = txConfirmations(live, tip) ?? 0;
     final waiting = track == SendTrack.waitingRecipient;
     // The payment's own steps; the wallet waited on is the current step's line.
-    final fee = live.fee ?? sent.tx.fee ?? BigInt.zero;
     final now = ref.read(clockProvider)();
     // Blocks that came without it read as such here too, as on the details page.
     final wait = tip == null ? BlockWait.none : ref.read(blockWatchProvider).waitOf(live, now: now, tip: tip);
@@ -4728,7 +4951,6 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
       now: now,
       who: name,
       target: target,
-      reserved: epicText(l, sent.amount + fee),
       wait: wait,
       killSwitch: NetGate.killSwitch,
     );
@@ -4738,13 +4960,15 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     final delivered =
         sent.to.kind != RecipientKind.epicbox &&
         track == SendTrack.confirming &&
-        !live.posting &&
+        _onItsWay(live) &&
         confirmations == 0;
     final declined = track == SendTrack.cancelled && receiverDeclined(live);
     final cancelled = track == SendTrack.cancelled;
+    // What its row says of it stands in for the steps.
+    final unsent = live.recovering || waiting && live.canSendAgain;
     // An Epicbox send waits for their wallet's answer through the relay: the app must still
     // be running to take it (send_wait.dart).
-    final keepOpen = waiting && awaitsAnswer(live, now);
+    final keepOpen = waiting && !unsent && awaitsAnswer(live, now);
     final noteText = _noteText;
     _header(context, '', onClose: _done);
     return [
@@ -4764,6 +4988,8 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
               ? l.txStatusReceiverDeclined
               : cancelled
               ? l.sendTrackCancelled
+              : unsent
+              ? txStatusLabel(l, live, tip, target: target, now: now)
               : l.phoneSendOnItsWayTo(who),
           textAlign: TextAlign.center,
           // The waves pass behind it.
@@ -4789,6 +5015,10 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
           liveRegion: true,
           child: Text(l.sendDeliveredWaitingBlock, style: KitType.rowTitle.copyWith(color: t.text)),
         ),
+        const SizedBox(height: 12),
+      ],
+      if (unsent) ...[
+        Text(txExplanation(l, live, tip, now: now, target: target), style: KitType.rowTitle.copyWith(color: t.text)),
         const SizedBox(height: 12),
       ],
       if (keepOpen) ...[
@@ -4832,7 +5062,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     ];
   }
 
-  /// "What if it never finishes?": the payment is cancelled by itself after a while, and the help
+  /// "If it takes longer": the payment is cancelled by itself after a while, and the help
   /// topic says more.
   Future<void> _ifNotSheet(BuildContext context) {
     final l = context.l10n;
@@ -4868,7 +5098,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
 
   /// The same for the file or QR payment once it is posted; before that, Done.
   Widget _fileSentAction(TxEntry? posted) =>
-      posted == null || posted.repostable ? _doneAction() : _doneWithPayment(posted.key);
+      posted == null || isStuck(posted) ? _doneAction() : _doneWithPayment(posted.key);
 
   /// "View payment", then Close, as on a received payment. "View payment" carries the sign of the
   /// sent page's move ([SentMoveCue]), since the move goes where that button goes.
@@ -4928,7 +5158,7 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
     button: KitButton(
       label: _viaQr ? context.l10n.sendMakeQr : context.l10n.sendMakeFile,
       busy: _estimating,
-      onPressed: _amountReady && !_busy ? _createFile : null,
+      onPressed: _fileReady && !_busy ? _createFile : null,
     ),
   );
 
@@ -5232,12 +5462,15 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
   List<Widget> _fileSentStep(BuildContext context) {
     final l = context.l10n;
     final posted = _fileRow(ref.watch(homeProvider).value?.transactions);
-    if (posted != null && posted.repostable) {
-      return [NotPostedNotice(tx: posted)];
+    if (posted != null && isStuck(posted)) {
+      return [NotPostedNotice(tx: posted, amount: _parsedAmount ?? txAmount(posted).amount)];
     }
     return [
       _header(context, _viaQr ? MethodIcons.fullName(l, MethodKind.directQr) : l.sendFileTitle, onClose: _done),
-      _fileSteps(context, 3, _parsedAmount ?? BigInt.zero, posted: posted),
+      if (posted != null && (posted.recovering || posted.status == TxStatus.cancelled))
+        Text(recoveryLine(l, posted.recovery) ?? txStatusLabel(l, posted, tipHeight(ref)), style: KitType.rowTitle.copyWith(color: context.tokens.text))
+      else
+        _fileSteps(context, 3, _parsedAmount ?? BigInt.zero, posted: posted),
     ];
   }
 }

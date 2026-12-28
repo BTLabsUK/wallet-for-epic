@@ -1,0 +1,52 @@
+{
+  "deskInvCompleted": "Completed",
+  "@deskInvCompleted": {
+    "description": "State: the payment has enough confirmations."
+  },
+  "deskInvDeclined": "Declined",
+  "@deskInvDeclined": {
+    "description": "State: the invoice or request was declined."
+  },
+  "deskInvExpired": "Expired",
+  "@deskInvExpired": {
+    "description": "State: time ran out before an answer."
+  },
+  "deskInvWithdrawn": "Withdrawn",
+  "@deskInvWithdrawn": {
+    "description": "State: the request was withdrawn by the one who sent it."
+  },
+  "deskInvPayWaiting": "To pay",
+  "@deskInvPayWaiting": {
+    "description": "State of an invoice you received: waiting for your answer."
+  },
+  "deskInvPayDelivered": "Waiting to post",
+  "@deskInvPayDelivered": {
+    "description": "State of an invoice you paid: the requester (a person or a service) has your payment and must post it. Also the phone's Activity and Home row for that payment. Short."
+  },
+  "deskInvPaySaysPosted": "{name} says posted",
+  "@deskInvPaySaysPosted": {
+    "description": "State of an invoice you paid: the issuer reports that it posted the payment. Its word only: the wallet has not seen the payment on the network. {name} is the issuer's name. Keep it short, like 'Sender says posted'.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Coffee"
+      }
+    }
+  },
+  "deskInvPayWithdrawnAfterPay": "Withdrawn after paying",
+  "@deskInvPayWithdrawnAfterPay": {
+    "description": "State of an invoice you paid: the service withdrew it afterwards; you may cancel the payment."
+  },
+  "deskInvUnpaid": "Unpaid",
+  "@deskInvUnpaid": {
+    "description": "Word beside the amount of an invoice this wallet issued that is not paid: it is not money received."
+  },
+  "deskInvPayNotInBlock": "Not in a block yet",
+  "@deskInvPayNotInBlock": {
+    "description": "State of an invoice you paid whose time limit has passed while no block holds the payment. Short."
+  },
+  "deskInvFailed": "That did not work. Nothing changed. Try again.",
+  "@deskInvFailed": {
+    "description": "Error notice when an invoice action failed for a reason without its own words."
+  }
+}

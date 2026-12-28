@@ -89,7 +89,7 @@ class Epic1ListeningLine extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = context.l10n;
     final t = context.tokens;
-    final reach = mailboxReach(ref.watch(mailboxListProvider), told: ref.read(mailboxListProvider.notifier).told);
+    final reach = mailboxReach(ref.watch(mailboxListProvider), noneReachable: ref.read(mailboxListProvider.notifier).noneReachable);
     final (String word, Color color) = switch (reach) {
       MailboxReach.listening => (l.phoneRecvListening, t.ok),
       MailboxReach.connecting => (l.deskMbStateConnecting, t.dim),

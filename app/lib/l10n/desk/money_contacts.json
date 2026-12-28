@@ -1,0 +1,6 @@
+{
+  "deskConDeleteBody": "Removes the contact; past payments stay in Activity.",
+  "@deskConDeleteBody": {
+    "description": "Body of the dialog that asks before deleting a contact."
+  }
+}

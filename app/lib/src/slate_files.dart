@@ -280,6 +280,26 @@ final incomingSlateProvider =
       IncomingSlateNotifier.new,
     );
 
+/// Why a file another app handed over cannot be opened, waiting like [incomingSlateProvider]
+/// until a wallet is open to say it.
+enum IncomingFileError { tooLarge, unreadable }
+
+final incomingFileErrorProvider = NotifierProvider<IncomingFileErrorNotifier, IncomingFileError?>(IncomingFileErrorNotifier.new);
+
+class IncomingFileErrorNotifier extends Notifier<IncomingFileError?> {
+  @override
+  IncomingFileError? build() => null;
+
+  void put(IncomingFileError error) => state = error;
+
+  /// Hands the waiting error over and forgets it.
+  IncomingFileError? take() {
+    final error = state;
+    state = null;
+    return error;
+  }
+}
+
 class IncomingSlateNotifier extends Notifier<SlateFile?> {
   static const MethodChannel _channel = MethodChannel(
     'epic_wallet/incoming_slate',
@@ -306,6 +326,10 @@ class IncomingSlateNotifier extends Notifier<SlateFile?> {
 
   void _accept(Object? arguments) {
     if (arguments is! Map) return;
+    if (IncomingFileError.values.asNameMap()[arguments['error']] case final error?) {
+      ref.read(incomingFileErrorProvider.notifier).put(error);
+      return;
+    }
     final name = arguments['name'];
     final text = arguments['text'];
     if (name is! String || text is! String) return;

@@ -8,6 +8,8 @@ import 'package:epic_wallet/src/desktop/data/desk_store.dart';
 import 'package:epic_wallet/src/desktop/data/lepic_desk_wallet.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
+import 'package:epic_wallet/src/errors.dart' show leftWaiting;
+import 'package:epic_wallet/src/l10n.dart' show englishStrings;
 import 'package:epic_wallet/src/secret_store_api.dart';
 import 'package:epic_wallet/src/smart_outputs.dart';
 import 'package:epic_wallet/src/wallet_registry.dart' show WalletRegistry;
@@ -37,6 +39,40 @@ core.WalletOutput _out(
   confirmations: BigInt.from(confirmations),
   txId: txId,
 );
+
+/// Its split and consolidation end with [selfSendError], when set; [meanwhile] is what the
+/// wallet stored by then.
+class _Session extends core.FakeWalletSession {
+  core.WalletError? selfSendError;
+  List<core.TxEntry> meanwhile = const [];
+
+  /// The read of the list after the split fails.
+  bool listUnread = false;
+
+  Never _refuse(core.WalletError error) {
+    transactionsValue = [...transactionsValue, ...meanwhile];
+    _failing = listUnread;
+    throw error;
+  }
+
+  bool _failing = false;
+
+  @override
+  Future<List<core.TxEntry>> transactions({required bool refresh}) =>
+      _failing ? Future.error(const core.WalletError(kind: core.WalletErrorKind.io, message: 'disk')) : super.transactions(refresh: refresh);
+
+  @override
+  Future<core.SelfSentTx> splitOutputs({required int outputs, required BigInt minimumConfirmations, core.Approval? approval}) async {
+    if (selfSendError case final error?) _refuse(error);
+    return super.splitOutputs(outputs: outputs, minimumConfirmations: minimumConfirmations, approval: approval);
+  }
+
+  @override
+  Future<core.SelfSentTx> consolidateOutputs({required BigInt minimumConfirmations, core.Approval? approval}) async {
+    if (selfSendError case final error?) _refuse(error);
+    return super.consolidateOutputs(minimumConfirmations: minimumConfirmations, approval: approval);
+  }
+}
 
 void main() {
   group('deskOutput', () {
@@ -96,7 +132,7 @@ void main() {
 
     setUp(() async {
       support = await Directory.systemTemp.createTemp('desk-outputs-test-');
-      service = core.FakeWalletService(password: _password);
+      service = core.FakeWalletService(password: _password, session: _Session());
       secrets = MemorySecretStore();
       wallet = LepicDeskWallet(
         service: service,
@@ -211,6 +247,150 @@ void main() {
       expect(done.outputCount, 1);
       expect(session().consolidations, 1);
       await expectLater(wallet.estimateSplit(11), throwsA(isA<DeskError>()));
+    });
+
+    group('a split or consolidation that may stand says so', () {
+      final l = englishStrings;
+      Future<void> ends(core.WalletError error, String words, {bool stands = true}) async {
+        (session() as _Session).selfSendError = error;
+        for (final run in [() => wallet.splitOutputs(4), wallet.consolidateOutputs]) {
+          final e = await run().then<Object?>((_) => null, onError: (Object e) => e);
+          expect(e, isA<DeskError>());
+          expect(deskErrorText(e!, l), words);
+          expect(leftWaiting(e), stands);
+        }
+      }
+
+      test('the node went silent', () => ends(
+        const core.WalletError(kind: core.WalletErrorKind.nodeUnreachable, message: 'x', mayBeStored: true),
+        '${deskErrorText(const core.WalletError(kind: core.WalletErrorKind.nodeUnreachable, message: 'x'), l)}. ${l.deskSendNotConfirmed}',
+      ));
+
+      test('a lock ended it', () => ends(const core.WalletError(kind: core.WalletErrorKind.cancelled, message: 'closed'), l.deskErrInterruptedLock));
+
+      test('refused before anything was stored: only why', () => ends(
+        const core.WalletError(kind: core.WalletErrorKind.nodeUnreachable, message: 'x'),
+        deskErrorText(const core.WalletError(kind: core.WalletErrorKind.nodeUnreachable, message: 'x'), l),
+        stands: false,
+      ));
+    });
+
+    group('a split the node did not take names its own payment only', () {
+      final l = englishStrings;
+      const refused = core.WalletError(kind: core.WalletErrorKind.notPosted, message: 'refused');
+      core.TxEntry arrived(int id) => core.fakeTx(id: id, slateId: 'in-$id', status: core.TxStatus.awaitingConfirmation, amountCredited: BigInt.from(_epic));
+      core.TxEntry own(int id, {core.TxKind kind = core.TxKind.sent, bool posting = false, bool taken = false}) => core.fakeTx(
+        id: id,
+        slateId: 'self-$id',
+        kind: kind,
+        transport: 'self',
+        status: core.TxStatus.awaitingConfirmation,
+        repostable: kind == core.TxKind.sent && !posting && !taken,
+        posting: posting,
+      );
+
+      Future<DeskError> ends(core.WalletError error, List<core.TxEntry> rows, {bool listUnread = false}) async {
+        (session() as _Session)
+          ..selfSendError = error
+          ..meanwhile = rows
+          ..listUnread = listUnread
+          .._failing = false;
+        final e = await wallet.splitOutputs(4).then<Object?>((_) => null, onError: (Object e) => e);
+        expect(e, isA<DeskError>());
+        return e! as DeskError;
+      }
+
+      void unclear(DeskError e) {
+        expect(e.notPostedTx, isNull);
+        expect(deskErrorText(e, l), l.deskSendNotConfirmed);
+        expect(leftWaiting(e), isTrue);
+      }
+
+      test('a payment arrived first: the split is named', () async {
+        final e = await ends(refused, [arrived(900), own(901), own(902, kind: core.TxKind.received)]);
+        expect(e.notPostedTx, 901);
+        expect(deskErrorText(e, l), l.deskErrNotPosted);
+        expect(e.nodeUnreachable, isFalse);
+      });
+
+      test('the node gave no answer: the split is named and that is said', () async {
+        final silent = core.fakeTx(
+          id: 901,
+          slateId: 'self-901',
+          kind: core.TxKind.sent,
+          transport: 'self',
+          status: core.TxStatus.awaitingConfirmation,
+          repostable: true,
+          nodePost: (
+            attempts: 1,
+            last: core.NodePostResult.unreachable,
+            answer: core.NodePostAnswer.unreachable,
+            reason: null,
+            lastAtUnix: 1790000000,
+            accepted: false,
+          ),
+        );
+        final e = await ends(refused, [silent]);
+        expect((e.notPostedTx, e.nodeUnreachable), (901, true));
+      });
+
+      test('its row still reads as being posted: the split is named', () async {
+        expect((await ends(refused, [arrived(900), own(901, posting: true)])).notPostedTx, 901);
+      });
+
+      test('a payment arrived and the split is not in the list: none is named', () async => unclear(await ends(refused, [arrived(900)])));
+
+      test('two payments to itself: none is named', () async => unclear(await ends(refused, [own(900), own(901)])));
+
+      test('the node has it by now: none is named', () async => unclear(await ends(refused, [own(901, taken: true)])));
+
+      test('the list cannot be read: none is named', () async => unclear(await ends(refused, [own(901)], listUnread: true)));
+
+      test('stopped before it was stored while a payment arrived: only why', () async {
+        const silent = core.WalletError(kind: core.WalletErrorKind.nodeUnreachable, message: 'x');
+        final e = await ends(silent, [arrived(900)]);
+        expect(e.notPostedTx, isNull);
+        expect(deskErrorText(e, l), deskErrorText(silent, l));
+        expect(leftWaiting(e), isFalse);
+      });
+
+      test('a replaced block: it is kept and goes out later, and only that is said', () async {
+        const reorged = core.WalletError(kind: core.WalletErrorKind.inputsReorged, message: 'x');
+        for (final unread in [false, true]) {
+          final e = await ends(reorged, [own(901)], listUnread: unread);
+          expect(deskErrorText(e, l), l.errorInputsReorged);
+          expect(leftWaiting(e), isTrue);
+        }
+      });
+
+      const disk = core.WalletError(kind: core.WalletErrorKind.io, message: 'disk');
+
+      test('a store error with the split in the list: it may stand', () async {
+        for (final unread in [false, true]) {
+          final e = await ends(disk, [arrived(900), own(901)], listUnread: unread);
+          expect(deskErrorText(e, l), endsWith(l.deskSendNotConfirmed));
+          expect(leftWaiting(e), isTrue);
+        }
+      });
+
+      test('a store error with no split in the list: only why', () async {
+        for (final rows in [<core.TxEntry>[], [arrived(900)], [own(901, kind: core.TxKind.received)]]) {
+          final e = await ends(disk, rows);
+          expect(deskErrorText(e, l), deskErrorText(disk, l));
+          expect(leftWaiting(e), isFalse);
+        }
+      });
+
+      test('its coins were spent elsewhere: the wallet ended it, whatever the list says', () async {
+        for (final kind in [core.WalletErrorKind.inputsSpentElsewhere, core.WalletErrorKind.inputsSpentByOwnPayment]) {
+          for (final unread in [false, true]) {
+            final error = core.WalletError(kind: kind, message: 'x');
+            final e = await ends(error, [own(901, taken: true)], listUnread: unread);
+            expect(deskErrorText(e, l), deskErrorText(error, l));
+            expect(leftWaiting(e), isFalse);
+          }
+        }
+      });
     });
 
     test('Outputs choices: Smallest and SmartOutputs on unless saved', () async {

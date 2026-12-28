@@ -56,6 +56,56 @@ class GraphTest(unittest.TestCase):
         self.assertTrue(self.g.hit("app/test/gone_test.dart", {"app/lib/src/removed.dart"}))
 
 
+class TextChangeTest(unittest.TestCase):
+    """A change of translation and docs files (tools/text-paths.txt) runs the three translation tests."""
+
+    ARB = "app/lib/l10n/app_en.arb"
+
+    def setUp(self):
+        self.root = support.make_app(git=True)
+        self.addCleanup(shutil.rmtree, self.root)
+        support.write(self.root, s.TEXT_PATHS, "# text\ndocs/**\n*.md\napp/lib/l10n/**\n")
+        for t in s.TEXT_TESTS:
+            support.write(self.root, t, "void main() {}\n")
+
+    def pick(self, changed):
+        return s.select(self.root, changed)
+
+    def test_translation_files_select_the_three_tests_and_nothing_else(self):
+        sel = self.pick([self.ARB, "app/lib/l10n/app_localizations_en.dart", "docs/a.md", "README.md"])
+        self.assertEqual(set(sel.tests), set(s.TEXT_TESTS))
+
+    def test_one_other_file_or_docs_alone_is_the_usual_selection(self):
+        sel = self.pick([self.ARB, "app/lib/src/ui/home.dart"])
+        self.assertIn("app/test/home_test.dart", sel.tests)
+        self.assertNotEqual(set(self.pick(["README.md"]).tests), set(s.TEXT_TESTS))
+
+    def test_a_moved_file_counts_at_its_old_path(self):
+        old = "app/lib/src/model.dart"
+        s.git(self.root, "mv", old, "docs-model.md")
+        self.assertIn(old, s.changed_files(self.root, "HEAD"))
+
+    def test_a_test_naming_a_changed_key_is_named_as_not_run(self):
+        support.write(self.root, "app/test/named_test.dart", "final k = 'freshKey';\n")
+        support.write(self.root, self.ARB, '{"freshKey": "x"}\n')
+        sel = s.select(self.root, [self.ARB], base="HEAD")
+        self.assertIn("app/test/named_test.dart", sel.left)
+        self.assertTrue(any("app/test/named_test.dart" in n for n in sel.notes))
+
+    def test_the_real_text_list_takes_generated_dart_only(self):
+        root = os.path.dirname(support.TOOLS)
+        generated = ["app/lib/l10n/app_localizations.dart", "app/lib/l10n/app_localizations_de.dart",
+                     "app/lib/l10n/desk/send.de.json"]
+        other = ["app/lib/l10n/app_localizationsHelper.dart", "app/lib/l10n/helper.dart"]
+        self.assertEqual(s.not_text(root, generated + other), sorted(other))
+
+    def test_the_globs(self):
+        self.assertTrue(s.glob_re("app/test/**/*send*.dart").match("app/test/send_test.dart"))
+        self.assertTrue(s.glob_re("app/test/**/*send*.dart").match("app/test/a/b/send_test.dart"))
+        self.assertFalse(s.glob_re("app/lib/*.arb").match("app/lib/l10n/app_en.arb"))
+        self.assertEqual(s.not_text(self.root, ["a/b.md", "a/b.dart"]), ["a/b.dart"])
+
+
 class SelectTest(unittest.TestCase):
     def setUp(self):
         self.root = support.make_app(git=True)

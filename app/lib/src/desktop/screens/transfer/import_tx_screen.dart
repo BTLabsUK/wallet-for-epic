@@ -35,20 +35,20 @@ class ImportArgs {
 enum ImportError {
   wrongType,
   unreadable,
-  noPlace,
+  notSaved,
   failed;
 
   String title(AppLocalizations l) => switch (this) {
     wrongType => l.deskImpWrongType,
     unreadable => l.deskImpUnreadable,
-    noPlace => l.deskImpNoPlace,
+    notSaved => l.deskErrResponseNotSaved,
     failed => l.deskImpFailed,
   };
 
   String text(AppLocalizations l) => switch (this) {
     wrongType => l.deskImpWrongTypeText,
     unreadable => l.deskImpUnreadableText,
-    noPlace => l.deskImpNoPlaceText,
+    notSaved => l.deskErrSignedNotSaved,
     failed => l.deskImpFailedText,
   };
 }
@@ -194,7 +194,7 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
     } on DeskError catch (e) {
       if (mounted) {
         setState(() {
-          _error = e.unreadable ? ImportError.unreadable : (e.wrongType ? ImportError.wrongType : ImportError.failed);
+          _error = e.unreadable ? ImportError.unreadable : (e.wrongType ? ImportError.wrongType : (e.signedNotSaved ? ImportError.notSaved : ImportError.failed));
           _detail = e;
         });
       }
@@ -247,6 +247,7 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
         title: l.reqTitle,
         onBack: _again,
         child: RequestFileReview(
+          key: ValueKey(request.slateId),
           file: request,
           onNotNow: _again,
           onAnswered: (r) => setState(() {
@@ -297,7 +298,8 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   FileChip(_response!),
-                  if (_tx != null) ...[
+                  // 0: neither the row nor the file said the amount.
+                  if (_tx != null && _tx!.amount > 0) ...[
                     SizedBox(height: Sp.x3),
                     Row(children: [Text(l.deskImpAmount, style: ts.small), EMoney(_tx!.amount)]),
                   ],
@@ -351,7 +353,7 @@ class _ImportTxScreenState extends ConsumerState<ImportTxScreen> {
 /// Why signing a file failed. An unfinished restore says only that (the file is fine); other
 /// reasons follow the usual lead, without a second full stop.
 String _failedText(AppLocalizations l, String detail) {
-  if (detail == l.deskErrRestoreScanRequired) return detail;
+  if (detail == l.restoreUnfinishedRunning) return detail;
   final bare = detail.endsWith('.') || detail.endsWith('。') ? detail.substring(0, detail.length - 1) : detail;
   return l.deskImpFailedDetail(bare);
 }

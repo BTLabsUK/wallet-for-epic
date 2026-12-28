@@ -25,7 +25,6 @@
   "deskActEmptyText": "Gesendete und empfangene Zahlungen, neueste zuerst.",
   "deskActShowAddress": "Adresse anzeigen",
   "deskActReceiveFile": "Datei empfangen",
-  "deskTxStatusWaitingFor": "Wartet auf Signatur von {name}",
   "deskActNoneUnderFilter": "Nichts unter diesem Filter",
   "deskActSearchHintFull": "Notiz, Kontakt, Adresse oder Betrag"
 }

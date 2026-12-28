@@ -548,11 +548,11 @@
       }
     }
   },
-  "deskNodeCatchingUpNote": "The local node is catching up. The wallet moves back to it by itself once it is synced.",
+  "deskNodeCatchingUpNote": "The local node is catching up.",
   "@deskNodeCatchingUpNote": {
     "description": "Node popover note while a public node stands in for the user's own node that is still syncing."
   },
-  "deskNodeCatchingUpNotePct": "The local node is catching up {percent}. The wallet moves back to it by itself once it is synced.",
+  "deskNodeCatchingUpNotePct": "The local node is catching up {percent}.",
   "@deskNodeCatchingUpNotePct": {
     "description": "Node popover note while a public node stands in for the user's own node that is still syncing, with its progress (\"29%\").",
     "placeholders": {
@@ -566,19 +566,9 @@
   "@deskNodeNotSyncing": {
     "description": "Status bar and node popover: the user's own node has made no progress for a long while; a Restart node action follows."
   },
-  "deskNodeNotSyncingNote": "The local node is not syncing: no progress for {minutes} min. A restart often gets it going again.",
+  "deskNodeNotSyncingNote": "No progress for {minutes} min. Restart the node.",
   "@deskNodeNotSyncingNote": {
     "description": "Node popover note and tooltip line: the user's own node has not moved for this many minutes; a Restart node button follows.",
-    "placeholders": {
-      "minutes": {
-        "type": "int",
-        "example": "15"
-      }
-    }
-  },
-  "deskSetLnodeNotSyncingText": "No progress for {minutes} min. A restart often gets it going again.",
-  "@deskSetLnodeNotSyncingText": {
-    "description": "Settings, Local node: text of the 'Your node is not syncing' notice, under the title; minutes without progress, then the restart hint.",
     "placeholders": {
       "minutes": {
         "type": "int",

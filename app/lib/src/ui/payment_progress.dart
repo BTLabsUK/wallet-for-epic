@@ -25,11 +25,9 @@ library;
 
 import '../l10n.dart';
 import '../models.dart';
-import '../network_gate.dart' show NetGate;
-import '../stall_retry.dart' show invoiceAnswered, invoicePaymentStalled;
+import '../stall_retry.dart' show invoicePaymentStalled;
 import '../watch_mode.dart' show BlockWait;
 import 'common.dart';
-import 'finished_not_posted.dart' show isPostElsewhere;
 import 'kit/kit_steps.dart' show KitStep, KitStepState;
 
 /// The steps of one payment and where it is.
@@ -60,9 +58,9 @@ class PaymentProgress {
 /// The progress of [tx] at chain height [tip] and time [now], or null where steps say nothing.
 ///
 /// [who] is the other side's name (null: "the recipient" or "the sender"), [target] the
-/// confirmations the wallet counts a payment complete at, [reserved] the formatted amount a
-/// waiting send keeps set aside ("12.508 EPIC"), [wait] why a payment past its watch window is
+/// confirmations the wallet counts a payment complete at, [wait] why a payment past its watch window is
 /// still in no block, [killSwitch] that every connection is held,
+/// [answered] that the answer to a send is stored and waits for its check,
 /// [clockAt] that a step done today carries "at 18:12" instead of "Today 18:12".
 PaymentProgress? paymentProgress(
   AppLocalizations l,
@@ -71,12 +69,12 @@ PaymentProgress? paymentProgress(
   required DateTime now,
   String? who,
   int? target,
-  String? reserved,
   BlockWait wait = BlockWait.none,
   bool killSwitch = false,
+  bool answered = false,
   bool clockAt = false,
 }) {
-  if (tx.source != TxSource.wallet || tx.kind == TxKind.coinbase || tx.origin != TxOrigin.thisWallet) return null;
+  if (tx.source != TxSource.wallet || tx.kind == TxKind.coinbase || tx.origin != TxOrigin.thisWallet || tx.recovering) return null;
   final phase = txPhase(tx, tip, target: target);
   final goal = target ?? confirmationsTarget;
   final confirmations = txConfirmations(tx, tip) ?? 0;
@@ -84,16 +82,23 @@ PaymentProgress? paymentProgress(
   final request = tx.isRequest;
   final name = who;
   final incoming = !request && !outgoing;
+  // Nothing arrives from anyone: the status says what is waited for.
+  if (incoming && tx.toSelf) return null;
 
   final List<String> labels;
   if (request) {
-    labels = [l.txStepRequested, l.txStepPaid, l.phoneProgNetwork, l.txStepConfirmed];
+    // Paid only once the payment is on the network: until then this wallet has the payer's answer.
+    labels = [l.txStepRequested, tx.notOnNetwork ? l.deskIpStepReceived : l.txStepPaid, l.phoneProgNetwork, l.txStepConfirmed];
   } else if (outgoing) {
     labels = [
       l.phoneProgSent,
       // The frame's words for the second step: it is the other wallet that answers. An invoice
       // this wallet paid waits for the requester to post it: the answer is already sent.
-      if (tx.flow == TxFlow.invoice)
+      if (answered)
+        l.deskIpStepReceived
+      else if (tx.flow == TxFlow.invoice && tx.issuerPosted)
+        l.txStatusRequesterPosted
+      else if (tx.flow == TxFlow.invoice)
         name == null ? l.phoneProgWaitingPost : l.phoneProgWaitingPostNamed(name)
       else
         name == null ? l.phoneProgWaitingAnswer : l.phoneProgWaitingAnswerNamed(name),
@@ -113,17 +118,26 @@ PaymentProgress? paymentProgress(
       return null;
     case TxPhase.completed:
       at = 4;
+    case TxPhase.waitingPayer when tx.openDelivery != null:
+      at = 0;
+      reason = txStatusLabel(l, tx, tip, target: target, now: now);
     case TxPhase.waitingPayer:
       at = 1;
       reason = name == null ? l.phoneProgPayerPending : l.phoneProgPayerPendingNamed(name);
+    // Past its limit: signed, and nothing posts or delivers it any more.
+    case TxPhase.waitingRecipient || TxPhase.confirming when tx.signedPastLimit(tip):
+      at = 2;
+      reason = l.txWaitNotInBlock;
     case TxPhase.waitingRecipient:
       if (!outgoing) {
         at = 0;
         reason = name == null ? l.phoneProgSenderPending : l.phoneProgSenderPendingNamed(name);
-      } else if (tx.undelivered || invoicePaymentStalled(tx, now)) {
-        // It never went out: back to the first step, with the status the wallet already words.
+      } else if (tx.openDelivery != null || invoicePaymentStalled(tx, now)) {
+        // Not sent yet, or nothing shows that it was: the first step, with the status the wallet already words.
         at = 0;
         reason = txStatusLabel(l, tx, tip, target: target, now: now);
+      } else if (answered) {
+        at = 1;
       } else if (sendUnanswered(tx) || tx.checkout != null) {
         // It went out and a day passed without an answer, or a checkout's shop has it (posted is
         // this wallet's finding in the pool): the step stays, the word changes.
@@ -132,31 +146,32 @@ PaymentProgress? paymentProgress(
       } else if (tx.flow == TxFlow.invoice) {
         // An invoice this wallet paid: no answer comes back, the requester posts it.
         at = 1;
-        reason = reserved == null ? null : l.phoneProgSetAside(reserved);
+        reason = _setAside(l, tx);
       } else {
         at = 1;
-        reason = _waitingReason(l, tx, name, reserved);
+        reason = _waitingReason(l, tx, name);
       }
     case TxPhase.waitingSender:
       if (senderCancelled(tx)) return null;
       // The sender's report that it posted is a claim: the step stays until the chain has it.
       at = 0;
-      reason = senderReportsPosted(tx, now: now)
+      reason = tx.openDelivery != null
+          ? l.txDetailsAnswerNotDelivered
+          : senderReportsPosted(tx, now: now)
           ? (name == null ? l.phoneProgReported : l.phoneProgReportedNamed(name))
           : (name == null ? l.phoneProgSenderPending : l.phoneProgSenderPendingNamed(name));
     case TxPhase.confirming:
-      if (outgoing && toPostElsewhere(tx, killSwitch: killSwitch)) {
+      // Whoever finishes a payment posts it: the sender, or the wallet that asked for it.
+      final posts = outgoing || request;
+      if (posts && toPostElsewhere(tx, killSwitch: killSwitch)) {
         at = 2;
         reason = l.phoneProgPostElsewhere;
-      } else if (outgoing && tx.posting) {
+      } else if (posts && tx.posting) {
         at = 2;
-        network = true;
-        reason = l.phoneProgPosting;
-      } else if (outgoing && (tx.repostable || killSwitch && tx.blockHeight == null)) {
+        reason = postingText(l, tx.nodePost, l.phoneProgPosting, pays: outgoing && !tx.toSelf);
+      } else if (posts && tx.repostable) {
         at = 2;
-        reason = killSwitch
-            ? l.phoneProgKillSwitch
-            : (nodeBusy(tx.nodePost) ? l.txDetailsNodeBusy : l.phoneProgNotPosted);
+        reason = notPostedText(l, tx.nodePost, pays: outgoing && !tx.toSelf, refused: l.phoneProgNotPosted);
       } else if (tx.blockHeight == null || confirmations < 1) {
         at = 2;
         network = true;
@@ -167,7 +182,7 @@ PaymentProgress? paymentProgress(
         };
       } else {
         at = 3;
-        reason = incoming ? l.phoneProgFinishesByItself : l.payConfirming(confirmations, goal);
+        reason = incoming ? l.phoneProgFinishesByItself : l.payConfirmingOf(confirmations, goal);
       }
   }
 
@@ -195,14 +210,15 @@ PaymentProgress? paymentProgress(
       for (final s in stages)
         KitStep(
           title: switch (s) {
-            0 => stage > 0 ? l.phoneProgArrived : l.payArriving,
+            0 when stage > 0 => l.phoneProgArrived,
+            0 => tx.openDelivery == null ? l.payArriving : deliveryWord(l, tx.openDelivery!),
             2 => l.phoneProgNetwork,
-            3 => stage >= 4 ? l.txStepConfirmed : l.payConfirming(confirmations, goal),
+            3 => stage >= 4 ? l.txStepConfirmed : l.payConfirmingOf(confirmations, goal),
             _ => l.phoneProgReadyToSpend,
           },
           state: s < stage || stage >= 4 ? KitStepState.done : (s == stage ? KitStepState.now : KitStepState.later),
           detail: s < stage || stage >= 4 ? (s == 0 || s == 3 ? times[s] : null) : (s == stage ? reason : null),
-          network: s == 2,
+          network: s == 2 && network,
         ),
     ];
     return PaymentProgress(
@@ -223,11 +239,14 @@ PaymentProgress? paymentProgress(
         KitStep(
           // A send the node has not taken is not in the network: the step says so.
           title: i == 2 && at == 2 && !network
-              ? (!killSwitch && nodeBusy(tx.nodePost) ? l.txStatusNodeBusy : l.txStatusNotPosted)
+              ? (tx.posting ? postingWord(l, tx.nodePost, l.deskFinPosting) : notPostedTitle(l, tx.nodePost))
+              // "Sent" only once it is: until then the step is the status.
+              : i == 0 && at == 0
+              ? reason!
               : labels[i],
           state: i < at ? KitStepState.done : (i == at ? KitStepState.now : KitStepState.later),
-          detail: i < at ? times[i] : (i == at ? reason : null),
-          network: i == 2,
+          detail: i < at ? times[i] : (i == at && i > 0 ? reason : null),
+          network: i == 2 && network,
         ),
     ],
     current: at,
@@ -238,42 +257,18 @@ PaymentProgress? paymentProgress(
 }
 
 /// Why a send waits for the other side's answer, by how it travels. A paid epic1 link waits on
-/// a server like an Epicbox payment, whatever the wallet names its transport.
-String _waitingReason(AppLocalizations l, TxEntry tx, String? who, String? reserved) {
-  final answer = switch (tx.epic1Via == Epic1Via.link ? 'epicbox' : tx.transport) {
+/// a server like an Epicbox payment, whatever the wallet names its transport; so does one through
+/// a paired contact's mailbox, which LEPIC keeps with no address.
+String _waitingReason(AppLocalizations l, TxEntry tx, String? who) {
+  final byServer = tx.epic1Via == Epic1Via.link || (tx.pairingId != null && tx.counterparty == null && !tx.sealedFile);
+  final answer = switch (byServer ? 'epicbox' : tx.transport) {
     'epicbox' => who == null ? l.phoneProgAnswersEpicbox : l.phoneProgAnswersEpicboxNamed(who),
     'file' => who == null ? l.phoneProgAnswersFile : l.phoneProgAnswersFileNamed(who),
     _ => who == null ? l.phoneProgAnswersLive : l.phoneProgAnswersLiveNamed(who),
   };
-  return reserved == null ? answer : '$answer ${l.phoneProgSetAside(reserved)}';
+  return [answer, ?_setAside(l, tx)].join(' ');
 }
 
-/// The word under a row's name in the Activity list while a payment is open: "Waiting for Tom",
-/// "Arriving", "Confirming 1 of 3", "Posted". The same words as the level screens' plain style,
-/// without the level: the phone shows one wording to everyone. [who] is the other side's name,
-/// [pairedWith] the payee of a paired send.
-String paymentRowWord(
-  AppLocalizations l,
-  TxEntry tx,
-  BigInt? tip, {
-  int? target,
-  DateTime? now,
-  String? who,
-  String? pairedWith,
-}) {
-  final today = txStatusLabel(l, tx, tip, target: target, now: now, pairedWith: pairedWith);
-  return switch (txPhase(tx, tip, target: target)) {
-    TxPhase.waitingRecipient when tx.undelivered || tx.checkout != null || pairedWith != null || sendUnanswered(tx) || (invoiceAnswered(tx) && who == null) => today,
-    TxPhase.waitingRecipient when now != null && invoicePaymentStalled(tx, now) => today,
-    TxPhase.waitingRecipient => who == null ? l.txStatusWaitingRecipient : l.txStatusWaitingFor(who),
-    TxPhase.waitingSender when senderCancelled(tx) || pairedWith != null => today,
-    TxPhase.waitingSender when now != null && senderReportsPosted(tx, now: now) => today,
-    TxPhase.waitingSender => l.payArriving,
-    TxPhase.confirming when isPostElsewhere(tx) || tx.repostable || tx.posting || NetGate.killSwitch => today,
-    TxPhase.confirming => switch (txConfirmations(tx, tip) ?? 0) {
-      0 => l.payPosted,
-      final n => l.payConfirming(n, target ?? confirmationsTarget),
-    },
-    _ => today,
-  };
-}
+/// What a waiting send of this wallet's keeps set aside: the coins it spends, change included.
+String? _setAside(AppLocalizations l, TxEntry tx) =>
+    tx.kind == TxKind.sent && tx.amountDebited > BigInt.zero ? l.phoneProgSetAside(epicText(l, tx.amountDebited)) : null;

@@ -5,12 +5,21 @@ library;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../l10n.dart' show invoiceNotDelivered;
+import '../../../ui/in_person/in_person_logic.dart' show answerToCheckProvider;
 import '../../desk_l10n.dart';
 import '../../data/invoice_state.dart';
 import '../../widgets/kit.dart';
+import '../in_person/in_person_entry.dart' show openDeskInPersonCheck;
 import 'invoice_parts.dart';
 import 'issuer_actions.dart';
 import '../settings/settings_advanced.dart' show advancedHas, AdvancedFeature;
+
+/// Scan answer on a waiting request for anyone.
+const Key deskTxScanReplyKey = ValueKey('desk-tx-scan-reply');
+
+/// Check code on an In Person request whose answer is stored.
+const Key deskTxCheckCodeKey = ValueKey('desk-tx-check-code');
 
 class IssueTab extends ConsumerStatefulWidget {
   const IssueTab({super.key, required this.book, this.selected});
@@ -35,11 +44,49 @@ String payerWordOf(AppLocalizations l, IssuedRequest r) => r.inPerson ? l.deskE1
   final who = payerWordOf(l, r);
   final nameless = r.byFile || r.inPerson;
   return switch (r.state) {
+    RequestState.waiting when r.notDelivered => (invoiceNotDelivered(l, r.delivery!, who), ETone.neutral),
     RequestState.waiting => (r.inPerson ? l.deskInvIssuerWaitingInPerson : (r.byFile ? l.reqFileLead : l.deskInvIssuerWaitingText(who)), ETone.neutral),
     RequestState.paid || RequestState.confirming || RequestState.completed => (nameless ? l.deskFinPostedText : l.deskInvIssuerPaidText(who), ETone.ok),
     RequestState.notPosted => (l.deskInvIssuerNotPostedText, ETone.risk),
+    RequestState.posting => (l.txDetailsPosting, ETone.info),
+    RequestState.unchecked => (l.stateUnchecked, ETone.neutral),
+    RequestState.withdrawn => (l.issuedDetailsWithdrawn, ETone.neutral),
     _ => (l.deskInvIssuerEnded, ETone.neutral),
   };
+}
+
+/// What a request says and offers, here and on its payment's page. [onScan] adds Scan answer.
+({String text, ETone tone, List<Widget> actions}) requestView(BuildContext context, WidgetRef ref, IssuedRequest r, {VoidCallback? onScan}) {
+  final l = context.l10n;
+  final waiting = r.state == RequestState.waiting;
+  final wallet = r.inPerson && waiting ? ref.watch(deskApiProvider).epic1 : null;
+  final toCheck = wallet == null ? null : answerToCheckProvider((wallet: wallet, slateId: r.slateId));
+  final answer = toCheck == null ? null : ref.watch(toCheck).value;
+  final (text, tone) = requestStateText(l, r);
+  return (
+    text: answer != null ? l.deskIpStepReceived : text,
+    tone: tone,
+    actions: [
+      if (answer != null)
+        InvButton(
+          key: deskTxCheckCodeKey,
+          label: l.deskIpCheckTitle,
+          kind: EBtnKind.primary,
+          width: InvW.md,
+          onPressed: () async {
+            await openDeskInPersonCheck(context, wallet!, answer);
+            if (context.mounted) ref.invalidate(toCheck!);
+          },
+        ),
+      // A request for anyone is finished by the payer's answer: read it again here until
+      // the request is paid, withdrawn or expired.
+      if (waiting && r.byFile && onScan != null)
+        InvButton(key: deskTxScanReplyKey, label: l.qrScanReply, kind: answer == null ? EBtnKind.primary : EBtnKind.secondary, width: InvW.md, onPressed: onScan),
+      if (waiting) InvButton(label: l.deskInvIssuerWithdraw, kind: EBtnKind.danger, width: InvW.md, onPressed: () => showWithdrawRequest(context, ref, r)),
+      if (r.state == RequestState.notPosted)
+        InvButton(label: l.deskInvIssuerRepost, kind: EBtnKind.primary, width: InvW.md, onPressed: () => repostRequestPayment(context, ref, r)),
+    ],
+  );
 }
 
 class _IssueTabState extends ConsumerState<IssueTab> {
@@ -177,7 +224,7 @@ class RequestAmount extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         EMoney(request.amount, sign: paid, size: size ?? Fs.md, color: paid ? c.ok : (ended ? c.faint : c.text), weight: FontWeight.w600),
-        if (!request.state.paidOut) Text(context.l10n.deskInvUnpaid, style: ts.caption.copyWith(color: c.dim)),
+        if (!request.state.paidOut && request.state != RequestState.unchecked) Text(context.l10n.deskInvUnpaid, style: ts.caption.copyWith(color: c.dim)),
       ],
     );
   }
@@ -281,10 +328,10 @@ class RequestDetail extends ConsumerWidget {
     final technical = advancedHas(ref, AdvancedFeature.technicalDetails);
     // A request file has no payer: "Anyone with the file", and the file's own texts.
     final who = payerWordOf(l, r);
-    final (text, tone) = requestStateText(l, r);
+    final view = requestView(context, ref, r);
     final step = switch (r.state) {
-      RequestState.waiting => 0,
-      RequestState.paid || RequestState.notPosted => 1,
+      RequestState.waiting when !r.notDelivered => 0,
+      RequestState.paid || RequestState.notPosted || RequestState.posting => 1,
       RequestState.confirming => 2,
       RequestState.completed => 3,
       _ => -1,
@@ -304,9 +351,9 @@ class RequestDetail extends ConsumerWidget {
         Align(alignment: Alignment.centerLeft, child: _BigAmount(r)),
         SizedBox(height: Sp.x4),
         ENotice(
-          tone: tone,
-          icon: tone.icon,
-          title: text,
+          tone: view.tone,
+          icon: view.tone.icon,
+          title: view.text,
         ),
         if (r.lateReplyRefused) ...[
           SizedBox(height: Sp.x3),
@@ -336,10 +383,7 @@ class RequestDetail extends ConsumerWidget {
           runSpacing: Sp.x3,
           children: [
             if (r.state == RequestState.waiting && r.byFile && !r.inPerson) RequestFileAgain(key: ValueKey('request-file-again-${r.slateId}'), slateId: r.slateId, issuedAt: r.issuedAt),
-            if (r.state == RequestState.waiting)
-              InvButton(label: l.deskInvIssuerWithdraw, kind: EBtnKind.danger, width: InvW.md, onPressed: () => showWithdrawRequest(context, ref, r)),
-            if (r.state == RequestState.notPosted)
-              InvButton(label: l.deskInvIssuerRepost, kind: EBtnKind.primary, width: InvW.md, onPressed: () => repostRequestPayment(context, ref, r)),
+            ...view.actions,
           ],
         ),
         // Advanced › Technical details shows the slate id; Cancel payment, a recovery, always shows.
@@ -388,7 +432,7 @@ class _BigAmount extends StatelessWidget {
       textBaseline: TextBaseline.alphabetic,
       children: [
         EMoney(r.amount, sign: paid, size: Fs.h1, weight: FontWeight.w600, color: paid ? c.ok : (r.state.endedUnpaid ? c.faint : c.text)),
-        if (!r.state.paidOut) ...[SizedBox(width: Sp.x3), Text(context.l10n.deskInvUnpaid, style: ts.small.copyWith(color: c.dim))],
+        if (!r.state.paidOut && r.state != RequestState.unchecked) ...[SizedBox(width: Sp.x3), Text(context.l10n.deskInvUnpaid, style: ts.small.copyWith(color: c.dim))],
       ],
     );
   }
@@ -412,7 +456,7 @@ class _Steps extends StatelessWidget {
     final names = [
       l.deskInvIssuerStepIssued,
       l.deskInvIssuerStepPaid,
-      step == 2 ? l.deskInvConfirming(confirmations, needed) : l.deskInvIssuerStepConfirming,
+      step == 2 ? l.payConfirmingOf(confirmations, needed) : l.deskInvIssuerStepConfirming,
       l.deskInvCompleted,
     ];
     return Row(

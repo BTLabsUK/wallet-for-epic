@@ -249,7 +249,8 @@ abstract interface class PairingApi {
 
   /// Pays the payment request (I1) in sealed [text] for exactly [amount], the amount the user
   /// approved, and returns the answer, sealed to the contact that sent it when it can be.
-  Future<PaidSealedRequest> paySealedRequest(String text, {required BigInt amount});
+  /// [maxFee] as in [WalletSession.payRequestFile].
+  Future<PaidSealedRequest> paySealedRequest(String text, {required BigInt amount, BigInt? maxFee});
 
   /// Sends [amount] to the paired contact [id] through its mailbox on its relay, sealed (RFC
   /// 9.1, "Send through Anna's mailbox"). The answer comes back the same way. Refused
@@ -261,11 +262,6 @@ abstract interface class PairingApi {
     String? message,
     SendOptions? options,
   });
-
-  /// Posts the waiting mailbox send [txKey] again to its contact's current mailbox (RFC 10.5):
-  /// for a send already delivered to the keys the contact lost, which the engine does not
-  /// redirect. A receiver that holds the slate answers again; the engine drops duplicates.
-  Future<void> repostViaMailbox(String txKey);
 
   /// The paired contact and purpose of the transaction with slate [slateId] (a payment to or
   /// from the contact, a request it paid, ...), or null when no pairing took part.
@@ -445,7 +441,7 @@ class NoPairing implements PairingApi {
   Future<TxEntry> finalizeSealed(String text) async => throw pairingUnsupported('finalizeSealed');
 
   @override
-  Future<PaidSealedRequest> paySealedRequest(String text, {required BigInt amount}) async =>
+  Future<PaidSealedRequest> paySealedRequest(String text, {required BigInt amount, BigInt? maxFee}) async =>
       throw pairingUnsupported('paySealedRequest');
 
   @override
@@ -456,9 +452,6 @@ class NoPairing implements PairingApi {
     String? message,
     SendOptions? options,
   }) async => throw pairingUnsupported('sendViaMailbox');
-
-  @override
-  Future<void> repostViaMailbox(String txKey) async => throw pairingUnsupported('repostViaMailbox');
 
   @override
   Future<int> useImportedPairings() async => 0;

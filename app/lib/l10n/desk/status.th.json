@@ -83,11 +83,10 @@
   "deskNodeTipNotSyncing": "กำลังใช้ {host} · โหนดในเครื่องไม่ซิงค์",
   "deskNodeCatchingUp": "โหนดในเครื่องกำลังตามให้ทัน",
   "deskNodeCatchingUpPct": "โหนดในเครื่องกำลังตามให้ทัน {percent}",
-  "deskNodeCatchingUpNote": "โหนดในเครื่องกำลังตามให้ทัน กระเป๋าเงินจะกลับไปใช้โหนดนี้เองเมื่อซิงค์เสร็จ",
-  "deskNodeCatchingUpNotePct": "โหนดในเครื่องกำลังตามให้ทัน {percent} กระเป๋าเงินจะกลับไปใช้โหนดนี้เองเมื่อซิงค์เสร็จ",
+  "deskNodeCatchingUpNote": "โหนดในเครื่องกำลังตามให้ทัน",
+  "deskNodeCatchingUpNotePct": "โหนดในเครื่องกำลังตามให้ทัน {percent}",
   "deskNodeNotSyncing": "โหนดในเครื่องไม่ซิงค์",
-  "deskNodeNotSyncingNote": "โหนดในเครื่องไม่ซิงค์: ไม่คืบหน้ามา {minutes} นาทีแล้ว การรีสตาร์ทมักช่วยให้กลับมาซิงค์ได้",
-  "deskSetLnodeNotSyncingText": "ไม่คืบหน้ามา {minutes} นาทีแล้ว การรีสตาร์ทมักช่วยให้กลับมาซิงค์ได้",
+  "deskNodeNotSyncingNote": "ไม่คืบหน้ามา {minutes} นาทีแล้ว รีสตาร์ทโหนด",
   "deskNodeRestart": "เริ่มโหนดใหม่",
   "deskNodeMarkerNotSyncing": "ไม่ซิงค์"
 }

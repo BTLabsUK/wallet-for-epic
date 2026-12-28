@@ -1,0 +1,14 @@
+{
+  "deskOnbWelcomeTagline": "密钥和币都保存在这台电脑上，由密码锁定。",
+  "deskOnbCreateLead": "密码用于在这台电脑上解锁此钱包；只有助记词才能恢复币。",
+  "deskOnbCreatePhraseLead": "请将这些单词按顺序抄写在纸上。它们是恢复此钱包的唯一方式。",
+  "deskOnbCreateWarn": "这些单词可以打开钱包。请妥善保密。",
+  "deskOnbImportRelayKeepHint": "地址不变；该服务器加入 Epicbox 列表。",
+  "deskOnbImportRelayAppHint": "钱包会有新地址。",
+  "deskOnbImportStopBody": "已导入的钱包会被移除。旧文件夹不会改动。",
+  "deskOnbCreateQrWarn": "此二维码可以打开钱包。请妥善保密。",
+  "deskOnbCreateQrWarnText": "只扫描到你信任的另一个钱包中。",
+  "deskOnbCreateWritten": "已抄下全部 {count, plural, other{{count} 个单词}}",
+  "deskOnbUnlockWhoWindows": "任何以你的身份使用这台电脑的人都能打开此钱包。",
+  "deskOnbUnlockWho": "任何以你的身份使用这台电脑的人都能打开此钱包。"
+}

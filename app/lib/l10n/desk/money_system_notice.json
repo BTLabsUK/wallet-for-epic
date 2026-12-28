@@ -1,0 +1,6 @@
+{
+  "deskSysNoticeTitle": "Payment received",
+  "@deskSysNoticeTitle": {
+    "description": "Title of the operating system's notification when a payment arrives while the wallet window is not in front. The body is the same sentence as the in-app notice."
+  }
+}

@@ -167,7 +167,7 @@ class _Harness {
     session.listenerEvents.add(ListenerEvent(kind: kind, message: 'x'));
     await tester.pumpAndSettle();
     // A drop shows once it lasts (walletStatusProvider).
-    await tester.pump(statusSettle);
+    await tester.pump(nodeSettle);
     await tester.pumpAndSettle();
   }
 }
@@ -611,7 +611,7 @@ void main() {
       h.session.listenerEvents.addError(StateError('relay gone'));
       await h.session.listenerEvents.close();
       await tester.pumpAndSettle();
-      await tester.pump(statusSettle);
+      await tester.pump(nodeSettle);
       final state = h.container.read(listenerProvider);
       expect(state.lost, isTrue);
       expect(state.stopped, isFalse);
@@ -686,7 +686,7 @@ void main() {
         );
       }
       await tester.pumpAndSettle();
-      await tester.pump(statusSettle);
+      await tester.pump(nodeSettle);
       await tester.pumpAndSettle();
       expect(find.text(_down), findsOneWidget);
       expect(find.textContaining('This network blocks'), findsNothing);

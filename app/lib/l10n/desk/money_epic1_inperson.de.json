@@ -1,0 +1,20 @@
+{
+  "deskIpActivityShows": "Unter Aktivität sehen Sie, ob die Zahlung gespeichert wurde.",
+  "deskIpCheckPayer": "Zeigt das Gerät des Zahlers {code}?",
+  "deskIpMatches": "Stimmt überein",
+  "deskIpSent": "Gesendet",
+  "deskIpNoServer": "Dieser Code nennt keinen Server für die Antwort. Die Zahlung wartet unter Aktivität.",
+  "deskIpAnswerUnsent": "Das andere Gerät hat die Antwort nicht bestätigt. Senden Sie sie erneut; nichts wird zweimal bezahlt.",
+  "deskIpStepPosting": "Antwort wird gesendet…",
+  "deskIpStepSent": "Antwort gesendet",
+  "deskIpStepReceived": "Antwort empfangen",
+  "deskIpStepCancelled": "Abgebrochen",
+  "deskIpOnlineCancel": "Online-Antwort abbrechen",
+  "deskIpWaiting": "Warten auf die Antwort…",
+  "deskIpCheckOther": "Zeigt das andere Gerät {code}?",
+  "deskIpDifferent": "Anders",
+  "deskIpCheckTitle": "Prüfcode",
+  "deskIpCheckLead": "Das andere Gerät muss denselben Code zeigen.",
+  "deskIpStepFailed": "Nicht zugestellt",
+  "deskIpStepDown": "Nicht erreichbar. Neuer Versuch."
+}

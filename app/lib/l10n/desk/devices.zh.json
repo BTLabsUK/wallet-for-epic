@@ -1,6 +1,5 @@
 {
   "deskDevPausedOffline": "离线开启时已暂停。",
-  "deskDevHeldAmount": "{amount} EPIC",
   "deskDevRenameThis": "重命名这台电脑",
   "deskDevRenameDevice": "重命名 {name}",
   "deskDevPasteLead": "粘贴另一台设备显示的邀请。",

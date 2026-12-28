@@ -4,7 +4,6 @@
   "deskE1PhAmount": "Betrag",
   "deskE1PhMessage": "Nachricht (optional)",
   "deskE1PhMakeLink": "Link erstellen",
-  "deskE1PhLinkAsks": "Fordert {amount} an",
   "deskE1PhAnyAmount": "Beliebiger Betrag",
   "deskE1PhSettings": "Einstellungen",
   "deskE1PhPayInPerson": "Persönlich bezahlen",
@@ -12,9 +11,5 @@
   "deskE1PhTo": "An",
   "deskE1PhNote": "Nachricht",
   "deskE1PhSend": "Senden",
-  "deskE1PhWaiting": "Wartet auf den Empfänger",
-  "deskE1PhCancelUnlock": "Stornieren und freigeben",
-  "deskE1PhCancelled": "Zahlung storniert. Die Coins sind wieder frei.",
-  "deskE1PhSent": "Gesendet",
   "deskE1PhDone": "Fertig"
 }

@@ -107,18 +107,35 @@ int autoLockChoice(int minutes) =>
 /// The wall clock. Tests override it to move time.
 final clockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 
-/// How many of our own trips to another app (file picker, share sheet) are in progress. While
-/// any is, leaving the app does not count towards auto-lock.
+/// How many calls hold the auto-lock up now: our own trips to another app
+/// ([AutoLockHold.during]) and running payments ([AutoLockHold.payment]).
 final autoLockHoldProvider = NotifierProvider<AutoLockHold, int>(
   AutoLockHold.new,
 );
 
 class AutoLockHold extends Notifier<int> {
+  int _trips = 0;
+
   @override
   int build() => 0;
 
+  /// Whether one of our own trips to another app (file picker, share sheet, camera) is in
+  /// progress: leaving the app then does not count towards auto-lock.
+  bool get onTrip => _trips > 0;
+
   /// Runs [action], which may open another app, without the trip counting towards auto-lock.
-  Future<T> during<T>(Future<T> Function() action) async {
+  Future<T> during<T>(Future<T> Function() action) => payment(() async {
+    _trips++;
+    try {
+      return await action();
+    } finally {
+      _trips--;
+    }
+  });
+
+  /// Runs [action], a payment or its cancel, which no lock may cut. The time away counts all
+  /// the while: a lock that comes due waits for the end of [action].
+  Future<T> payment<T>(Future<T> Function() action) async {
     state++;
     try {
       return await action();
@@ -136,6 +153,7 @@ class AppSettings {
     this.fiatFavourites = const [],
     this.hideBalances = false,
     this.paymentAnimations = true,
+    this.showCancelled = true,
     this.paymentSound = true,
     this.paymentHaptics = true,
     this.autoLockMinutes = autoLockDefault,
@@ -204,6 +222,9 @@ class AppSettings {
   /// the system's reduced motion.
   final bool paymentAnimations;
 
+  /// Cancelled payments stay in Activity's All list.
+  final bool showCancelled;
+
   /// The sound and the tap of a payment received or sent, on a phone.
   final bool paymentSound;
   final bool paymentHaptics;
@@ -247,6 +268,7 @@ class AppSettings {
     List<String>? fiatFavourites,
     bool? hideBalances,
     bool? paymentAnimations,
+    bool? showCancelled,
     bool? paymentSound,
     bool? paymentHaptics,
     int? Function()? autoLockMinutes,
@@ -272,6 +294,7 @@ class AppSettings {
     fiatFavourites: fiatFavourites ?? this.fiatFavourites,
     hideBalances: hideBalances ?? this.hideBalances,
     paymentAnimations: paymentAnimations ?? this.paymentAnimations,
+    showCancelled: showCancelled ?? this.showCancelled,
     paymentSound: paymentSound ?? this.paymentSound,
     paymentHaptics: paymentHaptics ?? this.paymentHaptics,
     autoLockMinutes: autoLockMinutes != null
@@ -335,6 +358,7 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
   static const String _favouritesKey = 'app.fiat_favourites';
   static const String _hideKey = 'app.hide_balances';
   static const String _paymentAnimationsKey = 'app.payment_animations';
+  static const String _showCancelledKey = 'app.show_cancelled';
   static const String _paymentSoundKey = 'app.payment_sound';
   static const String _paymentHapticsKey = 'app.payment_haptics';
   static const String _autoLockKey = 'app.auto_lock';
@@ -385,6 +409,7 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
     final favourites = await store.read(_favouritesKey);
     final hide = await store.read(_hideKey);
     final paymentAnimations = await store.read(_paymentAnimationsKey);
+    final showCancelled = await store.read(_showCancelledKey);
     final paymentSound = await store.read(_paymentSoundKey);
     final paymentHaptics = await store.read(_paymentHapticsKey);
     final autoLock = await store.read(_autoLockKey);
@@ -437,6 +462,7 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
       fiatFavourites: decodeFiatFavourites(favourites),
       hideBalances: hide == null ? defaults.hideBalances : hide == 'true',
       paymentAnimations: paymentAnimations != 'false',
+      showCancelled: showCancelled != 'false',
       paymentSound: paymentSound != 'false',
       paymentHaptics: paymentHaptics != 'false',
       autoLockMinutes: switch (autoLock) {
@@ -561,6 +587,9 @@ class AppSettingsNotifier extends AsyncNotifier<AppSettings> {
 
   Future<void> setPaymentAnimations(bool on) async =>
       _put(_paymentAnimationsKey, '$on', (await _current()).copyWith(paymentAnimations: on));
+
+  Future<void> setShowCancelled(bool on) async =>
+      _put(_showCancelledKey, '$on', (await _current()).copyWith(showCancelled: on));
 
   Future<void> setPaymentSound(bool on) async =>
       _put(_paymentSoundKey, '$on', (await _current()).copyWith(paymentSound: on));

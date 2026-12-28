@@ -12,6 +12,7 @@ import 'package:epic_wallet/src/contacts.dart' show contactsProvider;
 import 'package:epic_wallet/src/l10n.dart';
 import 'package:epic_wallet/src/network.dart';
 import 'package:epic_wallet/src/address_notice.dart' show markNewWalletNoticesSeen;
+import 'package:epic_wallet/src/notice_digest.dart';
 import 'package:epic_wallet/src/price.dart';
 import 'package:epic_wallet/src/providers.dart';
 import 'package:epic_wallet/src/secret_store.dart';
@@ -26,6 +27,7 @@ import 'package:epic_wallet/src/ui/settings_history.dart';
 import 'support/fake_history_files.dart';
 import 'package:epic_wallet/src/ui/settings_invoices.dart';
 import 'package:epic_wallet/src/ui/kit/kit_headers.dart' show KitFlowHeader, KitIconButton, KitPageHeader;
+import 'package:epic_wallet/src/ui/theme/protocol.dart';
 import 'package:epic_wallet/src/ui/kit/kit_button.dart';
 import 'package:epic_wallet/src/ui/kit/kit_icons.dart';
 import 'package:epic_wallet/src/ui/theme/tokens.dart';
@@ -103,17 +105,30 @@ final class _NoticeLog extends ProviderObserver {
   }
 }
 
+/// Pays an invoice once [gate] is open.
+class _SlowPay extends FakeWalletSession {
+  _SlowPay() : super(summary: _Harness._summary);
+
+  final gate = Completer<void>();
+
+  @override
+  Future<PaidInvoice> payInvoice({required String slateId, required BigInt amount, BigInt? maxFee}) async {
+    await gate.future;
+    return super.payInvoice(slateId: slateId, amount: amount, maxFee: maxFee);
+  }
+}
+
 class _Harness {
-  _Harness() {
+  _Harness({FakeWalletSession? session}) : session = session ?? FakeWalletSession(summary: _summary) {
     store.values['wallet.mainnet.backedUp'] = '1';
     store.values['wallet.mainnet.pinSealed'] = fakeSealedPassword(_pin);
-    session.clock = () => now;
+    this.session.clock = () => now;
     // The PIN check goes through the service that opened the session.
-    session.owner = service;
+    this.session.owner = service;
   }
 
   DateTime now = DateTime(2026, 10, 5, 12);
-  final session = FakeWalletSession(summary: _summary);
+  final FakeWalletSession session;
   final store = MemorySecretStore();
   final bio = MemoryBiometricStore();
   late final service = FakeWalletService(session: session);
@@ -462,7 +477,7 @@ void main() {
     ) async {
       final h = _Harness();
       await h.pump(tester, const InvoicesScreen());
-      expect(find.text(_l.invoicesEmpty), findsOneWidget);
+      expect(find.text(_l.deskInvPayerEmptyText), findsOneWidget);
       await tester.tap(find.text(_l.invoicesEmptyAction));
       await tester.pumpAndSettle();
       expect(find.byType(InvoiceSettingsScreen), findsOneWidget);
@@ -524,7 +539,7 @@ void main() {
       // The message's first line follows the time left.
       expect(_rich('Order 1042'), findsNWidgets(2));
       expect(find.textContaining('binance'), findsNothing);
-      expect(find.text(_l.invoicesEmpty), findsNothing);
+      expect(find.text(_l.deskInvPayerEmptyText), findsNothing);
     });
 
     testWidgets('drains when opened and on pull to refresh', (tester) async {
@@ -551,7 +566,7 @@ void main() {
       await tester.pump(const Duration(minutes: 1));
       await tester.pumpAndSettle();
       expect(find.text('My Exchange'), findsNothing);
-      expect(find.text(_l.invoicesEmpty), findsOneWidget);
+      expect(find.text(_l.deskInvPayerEmptyText), findsOneWidget);
     });
   });
 
@@ -636,6 +651,7 @@ void main() {
       await h.invoice(amount: 100);
       await h.review(tester);
       expect(find.textContaining('short'), findsNothing);
+      await buildInPage(tester, find.text(_l.invoicesCheckNode));
       expect(find.text(_l.invoicesCheckNode), findsOneWidget);
       expect(find.text(_l.invoicesCheckEpicbox), findsOneWidget);
     });
@@ -701,9 +717,49 @@ void main() {
         );
         expect(_notice(tester), _l.invoicePaidNotice('My Exchange'));
         expect(find.text(_l.reqTitle), findsNothing);
-        expect(find.text(_l.invoicesEmpty), findsOneWidget);
+        expect(find.text(_l.deskInvPayerEmptyText), findsOneWidget);
       },
     );
+
+    testWidgets('Approve tapped twice in one frame asks the PIN once and pays once', (tester) async {
+      final h = _Harness();
+      await h.invoice();
+      await h.review(tester);
+      tester.widget<BusyButton>(find.widgetWithText(BusyButton, _l.invoiceApprove)).onPressed!
+        ..call()
+        ..call();
+      await tester.pumpAndSettle();
+      expect(find.text(_l.paymentApproveTitle), findsOneWidget);
+      await enterPin(tester, _pin);
+      await tester.pumpAndSettle();
+      expect(h.session.invoicePayments, 1);
+      expect(find.text(_l.paymentApproveTitle), findsNothing);
+      expect(find.text(_l.reqTitle), findsNothing);
+    });
+
+    testWidgets('Approve waits for the fee, and pays no more than the one shown', (tester) async {
+      final h = _Harness();
+      h.session.feeError = const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'no node');
+      await h.invoice();
+      await h.review(tester);
+      BusyButton approve() => tester.widget(find.widgetWithText(BusyButton, _l.invoiceApprove));
+      expect(approve().onPressed, isNull);
+      h.session.feeError = null;
+      await buildInPage(tester, find.byKey(const ValueKey('pay-fee-retry')));
+      await tester.tap(find.byKey(const ValueKey('pay-fee-retry')));
+      await tester.pumpAndSettle();
+      final shown = h.session.fee;
+      final risen = h.session.builtFee = shown + BigInt.from(300000);
+      for (var press = 0; press < 2; press++) {
+        approve().onPressed!();
+        await tester.pumpAndSettle();
+        await enterPin(tester, _pin);
+        await tester.pumpAndSettle();
+        expect(h.session.invoicePayments, press);
+        if (press == 0) expect(find.textContaining('Not sent', skipOffstage: false), findsOneWidget);
+      }
+      expect(h.session.maxFees, [shown, risen]);
+    });
 
     testWidgets('approve takes the biometric copy of the PIN', (tester) async {
       final h = _Harness();
@@ -783,6 +839,26 @@ void main() {
       expect(find.text(_l.reqTitle), findsNothing);
     });
 
+    testWidgets('a failed reply with the page gone says where the payment is', (tester) async {
+      final slow = _SlowPay()..replyError = const WalletError(kind: WalletErrorKind.transportFailed, message: 'relay closed the socket');
+      final h = _Harness(session: slow);
+      await h.invoice();
+      await h.review(tester);
+      await tester.tap(find.text(_l.invoiceApprove));
+      await tester.pumpAndSettle();
+      await enterPin(tester, _pin);
+      await tester.pump(const Duration(seconds: 1));
+      tester.state<NavigatorState>(find.byType(Navigator).first).popUntil((r) => r.isFirst);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(_l.reqTitle), findsNothing);
+      slow.gate.complete();
+      await tester.pumpAndSettle();
+      expect(slow.invoicePayments, 1);
+      expect(h.noticeTitles, contains(_l.deskInvPayerNotDeliveredToast));
+      expect(h.notices, isNot(contains(_l.invoiceReplyFailedNotice)), reason: 'its Retry is on the page that is gone');
+    });
+
     testWidgets('decline confirms, tells the service and pays nothing', (
       tester,
     ) async {
@@ -802,7 +878,7 @@ void main() {
       expect(h.session.declinedInvoices, ['inv-1']);
       expect(h.session.invoicePayments, 0);
       expect(_notice(tester), _l.invoiceDeclinedNotice);
-      expect(find.text(_l.invoicesEmpty), findsOneWidget);
+      expect(find.text(_l.deskInvPayerEmptyText), findsOneWidget);
     });
 
     testWidgets('an invoice withdrawn while open can no longer be answered', (
@@ -890,6 +966,56 @@ void main() {
       expect(find.textContaining('To Floo C'), findsOneWidget, reason: 'the hero line');
     });
 
+    testWidgets('a cancelled payment of a request shows no Paid or Delivered step', (tester) async {
+      final h = _Harness();
+      h.session.pairing.seedPaired(name: 'Floo C', kind: PairingParty.person, allowInvoices: true, paymentsAddress: _shop);
+      await h.invoice();
+      await h.session.collectInvoices();
+      await h.session.payInvoice(slateId: 'inv-1', amount: epic(8));
+      final txs = h.session.transactionsValue;
+      final paid = txs.single;
+      txs[0] = fakeTx(
+        id: paid.id,
+        slateId: paid.slateId,
+        kind: TxKind.sent,
+        status: TxStatus.cancelled,
+        createdAtUnix: paid.createdAtUnix,
+        amountDebited: paid.amountDebited,
+        fee: paid.fee,
+        flow: TxFlow.invoice,
+      );
+      await details(tester, h);
+      expect(find.text(_l.reqTlPaid), findsNothing);
+      expect(find.text(_l.reqTlDelivered), findsNothing);
+    });
+
+    testWidgets('withdrawn after paying: Delivered is a done step only for a payment the mailbox took', (tester) async {
+      for (final (delivery, posted) in [
+        (TxDelivery.waiting, false),
+        (TxDelivery.uncertain, false),
+        (TxDelivery.sent, false),
+        (TxDelivery.waiting, true),
+      ]) {
+        final tx = fakeTx(
+          slateId: 'inv-1',
+          kind: TxKind.sent,
+          status: posted ? TxStatus.awaitingConfirmation : TxStatus.awaitingRecipient,
+          flow: TxFlow.invoice,
+          delivery: delivery,
+        );
+        final paid = PaidInvoice(slateId: 'inv-1', senderAddress: '', amount: epic(8), status: InvoiceStatus.withdrawn);
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(body: RequestTimeline(paid: paid, tx: tx, name: 'Floo C', tip: null, target: 10)),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final step = tester.widget<StatusTimeline>(find.byType(StatusTimeline)).steps[1];
+        expect(step.state, delivery == TxDelivery.sent || posted ? TimelineState.done : TimelineState.current, reason: '$delivery, posted: $posted');
+      }
+    });
+
     testWidgets('show the service and message, waiting for the receipt', (
       tester,
     ) async {
@@ -970,6 +1096,30 @@ void main() {
         expect(h.session.invoicePayments, 1);
       },
     );
+
+    testWidgets('reports of payments in no block are not counted as paid invoices', (tester) async {
+      final h = _Harness();
+      for (final id in ['inv-1', 'inv-2']) {
+        await h.invoice(slateId: id);
+        await h.session.collectInvoices();
+        await h.session.payInvoice(slateId: id, amount: epic(8));
+      }
+      await h.pump(tester, const HomeScreen());
+      final digests = <NoticeDigest>[];
+      final sub = h.session.checks.notices.digests.listen(digests.add);
+      addTearDown(sub.cancel);
+      h.notices.clear();
+      await h.session.checks.notices.during(() async {
+        for (final id in ['inv-1', 'inv-2']) {
+          h.session.relayNotice(from: _shop, kind: InvoiceEventKind.posted, slateId: id, kernelExcess: '09abc');
+        }
+        await h.session.collectInvoices();
+      });
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(digests, isEmpty);
+      expect(h.notices, contains(_l.invoiceDetailsPosted('My Exchange')));
+    });
 
     testWidgets('warn of a withdrawal after payment; the page\'s Cancel asks first', (
       tester,

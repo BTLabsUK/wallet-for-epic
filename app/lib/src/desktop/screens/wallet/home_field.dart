@@ -22,6 +22,7 @@ import '../../../settings_file/host_settings.dart' show appConfig;
 import '../../../settings_file/settings_providers.dart' show hostSettingsProvider;
 import '../../../smart_outputs.dart';
 import '../../../ui/send_route_text.dart' show sendContactedText, sendMethodName, sendProblemText;
+import '../../app/desk_fee_retry.dart';
 import '../../data/pairing_state.dart' show deskContactPairingProvider, deskInvoicesShownProvider, deskPairsProvider;
 import '../../desk_l10n.dart';
 import '../../widgets/kit.dart';
@@ -106,7 +107,7 @@ class HomeField extends ConsumerStatefulWidget {
   ConsumerState<HomeField> createState() => _HomeFieldState();
 }
 
-class _HomeFieldState extends ConsumerState<HomeField> {
+class _HomeFieldState extends ConsumerState<HomeField> with FeeRetry<HomeField>, DeskFeeRetry<HomeField> {
   final _text = TextEditingController();
   late final _focus = FocusNode(debugLabel: 'home-field', onKeyEvent: _key);
   Timer? _timer;
@@ -123,6 +124,16 @@ class _HomeFieldState extends ConsumerState<HomeField> {
   /// was asked for.
   SendEstimate? _max;
   int _maxAt = -1;
+
+  /// The last ask for a fee or the max; an older one's answer is dropped.
+  int _asked = 0;
+
+  @override
+  bool get canRetryFee => _text.text.isNotEmpty;
+
+  /// The field shows no fee error: the note comes with the fee.
+  @override
+  void clearFeeError() {}
 
   @override
   void initState() {
@@ -191,6 +202,8 @@ class _HomeFieldState extends ConsumerState<HomeField> {
   /// Asks for the fee (or the max) of what is typed, once typing pauses.
   void _ask() {
     _timer?.cancel();
+    _asked++;
+    feeSettled();
     final r = _readTyped(_text.text, _people());
     if (r.verb != HomeVerb.send || r.amount == null) return;
     final a = _amountOf(r);
@@ -206,22 +219,25 @@ class _HomeFieldState extends ConsumerState<HomeField> {
   Future<void> _loadMax() async {
     final s = _spendable;
     if (s == null || s <= 0) return;
-    SendEstimate? e;
+    final ask = ++_asked;
+    SendEstimate? max;
     try {
-      e = await ref.read(deskApiProvider).estimateMax();
-    } on Object {
-      e = null;
+      max = await ref.read(deskApiProvider).estimateMax();
+    } on Object catch (e) {
+      if (mounted && ask == _asked) feeFailed(e, _loadMax);
     }
-    if (!mounted) return;
+    if (!mounted || ask != _asked) return;
+    if (max != null) feeSettled();
     setState(() {
-      _max = e;
-      _maxAt = e == null ? -1 : s;
+      _max = max;
+      _maxAt = max == null ? -1 : s;
     });
   }
 
   /// The fee Send would show: its own plan (strategy, Split change).
   Future<void> _loadFee(int n) async {
     final api = ref.read(deskApiProvider);
+    final ask = ++_asked;
     SendEstimate? est;
     try {
       final prefs = ref.read(deskOutputPrefsProvider).value ?? const OutputPrefs();
@@ -240,10 +256,11 @@ class _HomeFieldState extends ConsumerState<HomeField> {
         splitRefused: deskSplitRefused,
       );
       est = plan.estimate;
-    } on Object {
-      est = null;
+    } on Object catch (e) {
+      if (mounted && ask == _asked) feeFailed(e, () => _loadFee(n));
     }
-    if (!mounted) return;
+    if (!mounted || ask != _asked) return;
+    if (est != null) feeSettled();
     setState(() {
       _est = est;
       _feeFor = est == null ? -1 : n;
@@ -389,6 +406,7 @@ class _HomeFieldState extends ConsumerState<HomeField> {
 
   void _nav(DeskRoute route, Object? args) {
     _text.clear();
+    _ask();
     setState(() => _sel = 0);
     ref.read(deskNavProvider.notifier).go(route, args);
   }
@@ -483,8 +501,14 @@ class _HomeFieldState extends ConsumerState<HomeField> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final nav = ref.read(deskNavProvider.notifier);
+    listenFeeRetry();
     ref.listen(homeFieldFocusProvider, (_, _) {
       if (ref.read(homeFieldFocusProvider.notifier).take()) _focus.requestFocus();
+    });
+    // A payment moved the balance: the fee is the coins' before it, so it is asked again.
+    ref.listen(deskProvider.select((s) => s.balance?.spendable), (_, _) {
+      _feeFor = -1;
+      _ask();
     });
     // The contacts, the past payments and the balance move the line with them.
     ref.watch(deskProvider.select((s) => (s.contacts, s.txs, s.balance?.spendable)));

@@ -1,0 +1,518 @@
+{
+  "scanStarting": "Starting scan",
+  "@scanStarting": {
+    "description": "Progress line when a scan of the blockchain for the wallet's funds begins."
+  },
+  "scanProgress": "Scanning the chain ({percent}%)",
+  "@scanProgress": {
+    "description": "Progress line of a scan of the blockchain for the wallet's funds.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "scanComplete": "Scan complete",
+  "scanResuming": "Resuming the scan",
+  "@scanResuming": {
+    "description": "Progress line of a paused scan of the blockchain when the app is open again, until it reports progress beyond where it stopped."
+  },
+  "receiveEpicboxConnected": "Connected · {server}",
+  "@receiveEpicboxConnected": {
+    "description": "Receive and the status sheet: the Epicbox line when the server answers; server is its host name.",
+    "placeholders": {
+      "server": {
+        "type": "String",
+        "example": "epicbox.example.org"
+      }
+    }
+  },
+  "receiveQrLabel": "QR code of this wallet’s address",
+  "@receiveQrLabel": {
+    "description": "Screen-reader label of the QR code image."
+  },
+  "receiveAddressLabel": "Legacy Epicbox address",
+  "@receiveAddressLabel": {
+    "description": "Caption above the wallet's full epicbox address on the Receive tab; a tap on the card copies the address."
+  },
+  "receiveEpic1Label": "epic1 address",
+  "@receiveEpic1Label": {
+    "description": "Receive: caption of the wallet's public epic1 address (shown first, as a code) and of the row that holds it when the Epicbox address is shown instead."
+  },
+  "receiveEpic1QrLabel": "QR code of the epic1 address",
+  "@receiveEpic1QrLabel": {
+    "description": "Receive: spoken name of the QR code of the wallet's public epic1 address."
+  },
+  "receiveShareCardHeadline": "Pay me in Epic Cash",
+  "@receiveShareCardHeadline": {
+    "description": "One line at the top of the picture Share sends, above the QR code and the address. Epic Cash is the coin's name."
+  },
+  "receiveFileTitle": "Receive by payment file",
+  "@receiveFileTitle": {
+    "description": "Heading of the Receive tab's card for a payment that comes as a file (or its text) instead of over epicbox."
+  },
+  "receivePasteEmpty": "Copy the payment text first, then tap Paste.",
+  "@receivePasteEmpty": {
+    "description": "Notice when Paste is tapped and the clipboard holds no text."
+  },
+  "firstRunTitle": "Welcome",
+  "@firstRunTitle": {
+    "description": "Title of the first screen after installing, where the user picks a PIN while the wallet is made."
+  },
+  "firstRunRestore": "Restore from phrase",
+  "@firstRunRestore": {
+    "description": "Button on the first screen, and row in Settings › Wallet, that opens the restore from a recovery phrase instead of making a new wallet."
+  },
+  "firstRunSecuring": "Securing the wallet…",
+  "@firstRunSecuring": {
+    "description": "Shown after the PIN while the wallet is locked under it."
+  },
+  "firstRunTryAgain": "Try again",
+  "@firstRunTryAgain": {
+    "description": "Button after making the wallet failed."
+  },
+  "firstRunBiometricsNotSetUp": "Biometric unlock was not set up. You can turn it on in Settings.",
+  "@firstRunBiometricsNotSetUp": {
+    "description": "Notice after the first run when the fingerprint or face unlock the user asked for could not be enabled."
+  },
+  "scanQrTooltip": "Scan a code",
+  "@scanQrTooltip": {
+    "description": "Tooltip of a button that opens the camera to read an address from a QR code."
+  },
+  "scanQrTitle": "Scan a code",
+  "@scanQrTitle": {
+    "description": "Title of the camera screen that reads a QR code."
+  },
+  "scanQrHint": "Point the camera at the recipient’s QR code.",
+  "@scanQrHint": {
+    "description": "Shown over the camera picture."
+  },
+  "scanQrPhraseHint": "Point the camera at the recovery phrase QR code.",
+  "@scanQrPhraseHint": {
+    "description": "Shown over the camera picture when scanning a recovery phrase QR on Restore."
+  },
+  "scanQrCameraDenied": "Camera access is off. Allow it in the device’s settings, or paste the address instead.",
+  "scanQrCameraFailed": "The camera could not start. Paste the address instead, or try again.",
+  "scanQrTryAgain": "Try again",
+  "@scanQrTryAgain": {
+    "description": "Button that starts the camera again."
+  },
+  "scanQrBack": "Back",
+  "@scanQrBack": {
+    "description": "Button that leaves the camera screen."
+  },
+  "qrShowReplyAsQr": "Show answer as QR",
+  "@qrShowReplyAsQr": {
+    "description": "Button on the accepted payment screen that shows the signed reply as an animated QR code for the sender's phone."
+  },
+  "qrShowTitlePayment": "Payment QR",
+  "@qrShowTitlePayment": {
+    "description": "App bar title of the screen that shows the payment as a QR code."
+  },
+  "qrShowTitleReply": "Answer QR",
+  "@qrShowTitleReply": {
+    "description": "App bar title of the screen that shows the reply as a QR code."
+  },
+  "qrHiddenTitle": "Hidden until you show it",
+  "@qrHiddenTitle": {
+    "description": "Title on the covered QR card before the user shows it."
+  },
+  "qrShow": "Show QR code",
+  "@qrShow": {
+    "description": "Button that starts the countdown and then shows the QR code."
+  },
+  "qrShowAgain": "Show again",
+  "@qrShowAgain": {
+    "description": "Button that shows the QR code again after it hid itself."
+  },
+  "qrHide": "Hide",
+  "@qrHide": {
+    "description": "Button that hides the QR code at once."
+  },
+  "qrCountdownLabel": "Showing in {seconds}",
+  "@qrCountdownLabel": {
+    "description": "Spoken label of the 3, 2, 1 numeral before the QR code appears.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "qrPartOf": "Part {part} of {count}",
+  "@qrPartOf": {
+    "description": "Which part of the animated QR code is on screen, such as Part 3 of 7.",
+    "placeholders": {
+      "part": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "qrSecondsLeft": "{seconds, plural, =1{1 second left} other{{seconds} seconds left}}",
+  "@qrSecondsLeft": {
+    "description": "Spoken when 10 seconds are left before the QR code hides.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "qrHoldHint": "Hold the other device’s camera to this code.",
+  "@qrHoldHint": {
+    "description": "Hint under the QR code: what the other person does."
+  },
+  "qrSecureLine": "Screenshots are off on this screen",
+  "@qrSecureLine": {
+    "description": "Small line under the QR code on Android: screenshots are blocked on this screen."
+  },
+  "qrTimedOutTitle": "Hidden after {seconds} s",
+  "@qrTimedOutTitle": {
+    "description": "Title on the covered QR card after the code hid itself.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "qrAwayTitle": "Hidden while the app was away",
+  "@qrAwayTitle": {
+    "description": "Title on the covered QR card after the app left the screen."
+  },
+  "qrAwayBody": "The code hides whenever the app leaves the screen.",
+  "@qrAwayBody": {
+    "description": "Body on the card after the app left the screen."
+  },
+  "qrSemanticsPayment": "Payment QR code, {state}",
+  "@qrSemanticsPayment": {
+    "description": "Spoken label of the payment QR card. {state} is Hidden or Showing.",
+    "placeholders": {
+      "state": {
+        "type": "String",
+        "example": "hidden"
+      }
+    }
+  },
+  "qrSemanticsReply": "Answer QR code, {state}",
+  "@qrSemanticsReply": {
+    "description": "Spoken label of the reply QR card. {state} is Hidden or Showing.",
+    "placeholders": {
+      "state": {
+        "type": "String",
+        "example": "hidden"
+      }
+    }
+  },
+  "qrStateHidden": "hidden",
+  "@qrStateHidden": {
+    "description": "State word in the spoken QR card label."
+  },
+  "qrStateShowing": "showing",
+  "@qrStateShowing": {
+    "description": "State word in the spoken QR card label."
+  },
+  "qrScanPayment": "Scan payment QR",
+  "@qrScanPayment": {
+    "description": "Title of the camera screen that scans a payment QR, and the Receive button that opens it."
+  },
+  "qrScanReply": "Scan the answer",
+  "@qrScanReply": {
+    "description": "Title of the camera screen that scans the reply QR, and the Send button that opens it."
+  },
+  "qrScanAimPayment": "Point the camera at the code on the other device.",
+  "@qrScanAimPayment": {
+    "description": "Hint on the camera screen before any part is read."
+  },
+  "qrScanSteady": "Hold steady, or move a little closer.",
+  "@qrScanSteady": {
+    "description": "Hint on the camera screen when no new part came for a few seconds."
+  },
+  "qrScanGot": "Code read",
+  "@qrScanGot": {
+    "description": "Scanner dock once the whole code was read: a state, not a button."
+  },
+  "qrScanCount": "{got} of {count}",
+  "@qrScanCount": {
+    "description": "Parts read so far, such as 4 of 7.",
+    "placeholders": {
+      "got": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "qrScanCountLabel": "Parts read",
+  "@qrScanCountLabel": {
+    "description": "Spoken label of the parts-read count on the camera screen."
+  },
+  "qrScanNotPayment": "That is not a payment code. Scan the payment code on the other device.",
+  "@qrScanNotPayment": {
+    "description": "Camera screen warning: the code seen is not a payment QR."
+  },
+  "qrScanNotReply": "That is not an answer code. Scan the answer code on the other device.",
+  "@qrScanNotReply": {
+    "description": "Camera screen warning: the code seen is not a reply QR."
+  },
+  "qrScanOtherPayment": "This code belongs to a different payment. Starting over.",
+  "@qrScanOtherPayment": {
+    "description": "Camera screen warning: parts of two different payments were seen, so reading starts over."
+  },
+  "qrScanCameraDenied": "Camera access is off. Allow it in the device’s settings, or open a file instead.",
+  "@qrScanCameraDenied": {
+    "description": "Panel on the camera screen when the camera permission is refused."
+  },
+  "qrScanCameraFailed": "The camera could not start. Try again, or open the file instead.",
+  "@qrScanCameraFailed": {
+    "description": "Panel on the camera screen when the camera could not start."
+  },
+  "qrScanOpenSettings": "Open settings",
+  "@qrScanOpenSettings": {
+    "description": "Button that opens the phone's settings page of this app, to allow the camera."
+  },
+  "qrScanOpenFileInstead": "Open a file instead",
+  "@qrScanOpenFileInstead": {
+    "description": "Button on the camera refused panel that leaves the camera and opens a payment file instead."
+  },
+  "qrScanAgain": "Scan again",
+  "@qrScanAgain": {
+    "description": "Button after a failed scan that opens the camera again."
+  },
+  "receiveQrTitle": "Next to the other device?",
+  "@receiveQrTitle": {
+    "description": "Title of the QR card on Receive."
+  },
+  "receiveQrBody": "Or ask for an amount and show it as a QR code for the payer to scan.",
+  "@receiveQrBody": {
+    "description": "Text of the QR card on Receive."
+  },
+  "qrStatusHiddenAgain": "Hidden",
+  "@qrStatusHiddenAgain": {
+    "description": "Status line on a QR screen after the code hid itself."
+  },
+  "qrStatusReplyHidden": "Hidden",
+  "@qrStatusReplyHidden": {
+    "description": "Status line on the reply QR screen while the code is hidden."
+  },
+  "qrScanProgress": "Scanned {got} of {count}. Keep the code in the frame.",
+  "@qrScanProgress": {
+    "description": "Dock line of the camera screen while parts are read.",
+    "placeholders": {
+      "got": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "receiveTorAddressLabel": "Link · Tor address",
+  "@receiveTorAddressLabel": {
+    "description": "Caption above the wallet's full Tor address (the onion address) on the Receive tab, named like the Link · HTTP card (receiveHttpTitle); a tap on the card copies it."
+  },
+  "receiveTorQrLabel": "QR code of this wallet’s Tor address",
+  "@receiveTorQrLabel": {
+    "description": "Screen reader label of the QR code of the wallet's Tor address."
+  },
+  "receiveTabDirect": "Link",
+  "@receiveTabDirect": {
+    "description": "Receive tab: receiving straight to this wallet at its onion address."
+  },
+  "receiveDirectNeedsTor": "Link · Tor needs Tor.",
+  "@receiveDirectNeedsTor": {
+    "description": "Receive's Link tab while Tor is off."
+  },
+  "scanStartChange": "Change the start",
+  "@scanStartChange": {
+    "description": "Tooltip and screen-reader name of the calendar button beside the scan-start line: opens the month or block height choice."
+  },
+  "scanStartInfoTitle": "Scan start",
+  "@scanStartInfoTitle": {
+    "description": "Title of the info sheet or popover behind the scan-start line's info button."
+  },
+  "scanStartInfo": "Only coins from this point on are found. An earlier start finds older coins and takes longer.",
+  "@scanStartInfo": {
+    "description": "Text of the scan-start info sheet or popover; under it the Scan from the start button."
+  },
+  "scanStartTip": "A newer wallet scans faster from the month it was created.",
+  "@scanStartTip": {
+    "description": "Tip under the scan-start line or the Wallet created row while the scan starts from the chain's first block (the default): picking the month the wallet was made makes the scan shorter."
+  },
+  "receiveEpicboxOffText": "Payments wait on the Epicbox server until Legacy Epicbox address is on again.",
+  "@receiveEpicboxOffText": {
+    "description": "Receive while Epicbox is off: what happens to payments sent to the Epicbox address meanwhile."
+  },
+  "scanNotEpicTitle": "Not an Epic code",
+  "@scanNotEpicTitle": {
+    "description": "Title of the sheet after a scan or link that read something other than an Epic address or payment code."
+  },
+  "scanNotEpicBody": "This is not an Epic address or payment code.",
+  "@scanNotEpicBody": {
+    "description": "Text of the \"Not an Epic code\" sheet, and the To field error for such text."
+  },
+  "scanBadAddress": "The address in this code is not valid.",
+  "@scanBadAddress": {
+    "description": "An epic: payment code whose address is not valid: sheet text and To field error."
+  },
+  "scanWrongNetworkTitle": "Other network",
+  "@scanWrongNetworkTitle": {
+    "description": "Title of the sheet for an address of the other Epic network. Never name the networks."
+  },
+  "scanWrongNetworkBody": "This address is for a different Epic network. This wallet cannot pay it.",
+  "@scanWrongNetworkBody": {
+    "description": "Text of the \"Other network\" sheet and the To field error for such an address."
+  },
+  "scanSlateTextBody": "This is the text of a payment file, not an address.",
+  "@scanSlateTextBody": {
+    "description": "Sheet text when the scanned or pasted text is a transaction file's text; its button opens the file flow."
+  },
+  "scanPairingTitle": "Pairing link",
+  "@scanPairingTitle": {
+    "description": "Title of the sheet for a contact pairing link (epiccash://pair/…)."
+  },
+  "scanPairingUnavailable": "Pairing is not available in this version.",
+  "@scanPairingUnavailable": {
+    "description": "Text of the pairing-link sheet while this version has no pairing."
+  },
+  "scanCodeTextLabel": "Scanned text",
+  "@scanCodeTextLabel": {
+    "description": "Screen-reader label of the box that shows the start of the scanned text."
+  },
+  "scanCopied": "Copied",
+  "@scanCopied": {
+    "description": "Notice after Copy on a scan-result sheet copied the scanned text."
+  },
+  "qrShowTitleRequest": "Invoice",
+  "@qrShowTitleRequest": {
+    "description": "Title of the screen that shows a payment request as a QR."
+  },
+  "qrHiddenBodyRequest": "Show it only to the person paying.",
+  "@qrHiddenBodyRequest": {
+    "description": "Card text while the request QR is hidden."
+  },
+  "qrStatusRequestHidden": "Show this to the person paying.",
+  "@qrStatusRequestHidden": {
+    "description": "Status line, request QR hidden."
+  },
+  "qrSemanticsRequest": "Invoice QR code, {state}",
+  "@qrSemanticsRequest": {
+    "description": "Spoken label of the request QR card.",
+    "placeholders": {
+      "state": {
+        "type": "String",
+        "example": "hidden"
+      }
+    }
+  },
+  "qrHiddenBodyPaid": "Show it to the device that asked for the payment. Only that wallet can use it.",
+  "@qrHiddenBodyPaid": {
+    "description": "Card text while the payer's reply QR is hidden."
+  },
+  "qrStatusPaidHidden": "Show this to whoever asked.",
+  "@qrStatusPaidHidden": {
+    "description": "Status line, payer's reply QR hidden."
+  },
+  "receiveQrRequest": "Request an amount",
+  "@receiveQrRequest": {
+    "description": "Receive › Direct · QR card button: make a payment request and show it as a QR."
+  },
+  "scanStatusOpen": "Open",
+  "@scanStatusOpen": {
+    "description": "Recheck balance result (phone and desktop): status word of a payment the scan left as it was."
+  },
+  "scanPaymentFallback": "Payment {id}",
+  "@scanPaymentFallback": {
+    "description": "Recheck balance result (phone and desktop): row title when the payment is not in the history list; {id} is the wallet's local payment number.",
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveEpicboxOffMode": "Mailboxes and Epicbox are off in {mode}.",
+  "@receiveEpicboxOffMode": {
+    "description": "Receive › Epicbox: title of the notice while the mode turns Epicbox off.",
+    "placeholders": {
+      "mode": {
+        "type": "String",
+        "example": "Node only"
+      }
+    }
+  },
+  "receiveEpicboxOffModeBody": "Payments to this address wait on the server and arrive when you leave {mode}.",
+  "@receiveEpicboxOffModeBody": {
+    "description": "Receive › Epicbox: body of that notice.",
+    "placeholders": {
+      "mode": {
+        "type": "String",
+        "example": "Node only"
+      }
+    }
+  },
+  "receiveLinkOffMode": "Link receiving is off in {mode}.",
+  "@receiveLinkOffMode": {
+    "description": "Receive › Link: notice while the mode turns Link off.",
+    "placeholders": {
+      "mode": {
+        "type": "String",
+        "example": "Node only"
+      }
+    }
+  },
+  "qrStatusFinishedHidden": "Hidden",
+  "@qrStatusFinishedHidden": {
+    "description": "QR screen of a finished payment (Kill switch): state line while the code is hidden."
+  },
+  "qrStatusFinishedShowing": "Waiting for a device that is online to scan.",
+  "@qrStatusFinishedShowing": {
+    "description": "State line while the finished payment's code shows."
+  },
+  "qrSemanticsFinished": "Finished payment QR code, {state}",
+  "@qrSemanticsFinished": {
+    "description": "Screen reader label of the finished payment's code.",
+    "placeholders": {
+      "state": {
+        "type": "String",
+        "example": "hidden"
+      }
+    }
+  },
+  "qrScanFinished": "Scan finished payment",
+  "@qrScanFinished": {
+    "description": "Title of the camera screen that reads a payment finished under Kill switch."
+  },
+  "qrScanNotFinished": "That code is not a finished payment.",
+  "@qrScanNotFinished": {
+    "description": "Camera screen hint for a code that is not a finished payment."
+  },
+  "qrScanAimFinished": "Aim at the code on the other device.",
+  "@qrScanAimFinished": {
+    "description": "Camera screen hint before any part of the finished payment is read."
+  },
+  "receiveWatchNotificationTitle": "Waiting for a payment",
+  "@receiveWatchNotificationTitle": {
+    "description": "Android and iPhone notification title while the app stays running in the background for up to 15 minutes after the user copied or shared a receive address or link, until a payment comes in."
+  },
+  "receiveWatchNotificationText": "Checks for incoming payments for up to 15 minutes.",
+  "@receiveWatchNotificationText": {
+    "description": "Body of the receiveWatchNotificationTitle notification."
+  },
+  "firstReceiveTitle": "Your wallet is ready",
+  "@firstReceiveTitle": {
+    "description": "First receive page, right after the wallet was made."
+  },
+  "firstReceiveBody": "Let’s receive your first payment.",
+  "@firstReceiveBody": {
+    "description": "First receive page, under the title."
+  },
+  "firstReceiveHint": "Ask the sender to scan this code.",
+  "@firstReceiveHint": {
+    "description": "First receive page, under the QR code."
+  },
+  "firstReceiveGo": "Go to wallet",
+  "@firstReceiveGo": {
+    "description": "First receive page: leave it for Home."
+  }
+}

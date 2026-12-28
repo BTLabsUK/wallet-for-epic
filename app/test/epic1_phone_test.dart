@@ -3,14 +3,17 @@
 // Payments (applies at once), the epic1 address as Receive's main code with its request link,
 // the link flow on Send beside the classic form, Sent, the stop that says epic1 is off for its
 // links, codes and files, and contacts paid through either.
+import 'dart:async' show Completer;
 import 'dart:io' show File;
 
+import 'package:epic_wallet/src/connection_state.dart' show nodeSettle;
 import 'package:epic_wallet/src/amount.dart' show epicFor;
 import 'package:epic_wallet/src/btlabs_public.dart' show parseBundledCurrencies;
 import 'package:epic_wallet/src/connection_state.dart' show WalletStatusNotifier, walletStatusProvider;
 import 'package:epic_wallet/src/epic1.dart';
 import 'package:epic_wallet/src/epicmail_mark.dart' show EpicmailName;
 import 'package:epic_wallet/src/l10n.dart';
+import 'package:epic_wallet/src/log.dart' show AppLog, MemoryLogSink;
 import 'package:epic_wallet/src/mailboxes.dart' show storeMailboxEdit;
 import 'package:epic_wallet/src/payment_prefs.dart';
 import 'package:epic_wallet/src/price.dart';
@@ -22,6 +25,7 @@ import 'package:epic_wallet/src/relay_directory.dart';
 import 'package:epic_wallet/src/send_preflight.dart' show FakeRelayProbe, relayProbeProvider;
 import 'package:epic_wallet/src/settings_file/host_settings.dart' show HostSettings, hostSettings;
 import 'package:epic_wallet/src/slate_files.dart';
+import 'package:epic_wallet/src/ui/first_payment/sent_moment.dart' show SentMomentPage;
 import 'package:epic_wallet/src/ui/backup_screen.dart' show backedUpProvider;
 import 'package:epic_wallet/src/ui/common.dart';
 import 'package:epic_wallet/src/ui/epic1/epic1_common.dart';
@@ -33,6 +37,7 @@ import 'package:epic_wallet/src/ui/in_person/in_person_entry.dart' show openScan
 import 'package:epic_wallet/src/ui/in_person/in_person_screens.dart' show InPersonFormScreen;
 import 'package:epic_wallet/src/ui/kit/kit_button.dart' show KitButton;
 import 'package:epic_wallet/src/ui/kit/kit_copy.dart' show KitCopyButton;
+import 'package:epic_wallet/src/ui/kit/kit_headers.dart' show KitFlowHeader;
 import 'package:epic_wallet/src/ui/kit/kit_row.dart' show KitSwitch;
 import 'package:epic_wallet/src/ui/mailboxes_sheet.dart';
 import 'package:epic_wallet/src/ui/receive_other.dart' show ReceiveInPersonPage, receiveOtherCodeRowKey;
@@ -122,6 +127,56 @@ final _forty = WalletSummary(
 
 /// A session with 40 EPIC and epic1.
 FakeWalletSession _session() => FakeWalletSession(summary: _forty)..epic1Fake = FakeEpic1();
+
+/// Its list does not show the payment to a link yet.
+class _Unlisted extends FakeWalletSession {
+  _Unlisted() : super(summary: _forty) {
+    epic1Fake = FakeEpic1();
+  }
+
+  @override
+  Future<List<TxEntry>> transactions({bool refresh = true}) async => const [];
+
+  @override
+  Future<CancelOutcome> cancelTransaction({required int txId}) async {
+    cancelledTxIds.add(txId);
+    return CancelOutcome.cancelled;
+  }
+}
+
+/// Holds each link payment until its test lets it end.
+class _SlowEpic1 extends FakeEpic1 {
+  final holds = <Completer<void>>[];
+
+  @override
+  Future<Epic1Payment> payLink({required String link, BigInt? amount, required BigInt minimumConfirmations, String? message, SendOptions? options}) async {
+    final hold = Completer<void>();
+    holds.add(hold);
+    await hold.future;
+    return super.payLink(link: link, amount: amount, minimumConfirmations: minimumConfirmations, message: message, options: options);
+  }
+}
+
+/// Reads no fee: the node does not answer.
+class _NoFee extends FakeWalletSession {
+  _NoFee({super.summary});
+
+  @override
+  Future<FeeEstimate> estimateFee({required BigInt amount, required BigInt minimumConfirmations, SendOptions? options}) async =>
+      throw const WalletError(kind: WalletErrorKind.nodeUnreachable, message: 'no node');
+}
+
+/// Makes a payment [stores] puts in the list, then fails with an error that does not name it.
+class _Unnamed extends FakeEpic1 {
+  void Function() stores = () {};
+
+  @override
+  Future<Epic1Payment> payLink({required String link, BigInt? amount, required BigInt minimumConfirmations, String? message, SendOptions? options}) async {
+    calls.add('payLink');
+    stores();
+    throw const WalletError(kind: WalletErrorKind.io, message: 'disk full');
+  }
+}
 
 /// The default mailboxes the app ships.
 List<String> get _shipped => hostSettings.config.mailboxesShipped;
@@ -545,6 +600,7 @@ void main() {
           ..mailboxShipped = [host]
           ..mailboxHealth[mailboxKey(host)] = health;
         await _pump(tester, session, receive, extra: [walletStatusProvider.overrideWith(() => _Epicbox(EpicboxState.offline))]);
+        if (word == _l.deskRecvNoMailbox) await tester.pump(nodeSettle);
         Finder inLine(Finder f) => find.descendant(of: _key(epic1ListeningKey), matching: f);
         // Null: "Connected · Epicmail".
         expect(inLine(find.byType(EpicmailName)), word == null ? findsOneWidget : findsNothing);
@@ -572,6 +628,25 @@ void main() {
       expect(find.byType(Epic1LinkSendScreen), findsNothing);
       expect(find.text(_l.netBlockMethodOff(_l.deskE1SetSwitch)), findsNothing);
       expect(_key(epic1FieldSettingsKey), findsNothing);
+    });
+
+    testWidgets('no server took the payment: not confirmed, never Sent', (tester) async {
+      final session = _session();
+      session.epic1Fake
+        ..payDelivered = false
+        ..onPaid = null;
+      await _pump(tester, session, send());
+      await tester.enterText(_key(sendRecipientFieldKey), _link);
+      await _frames(tester);
+      await _tapFrames(tester, _key(epic1SendButtonKey));
+      await answerPin(tester, settle: false);
+      await _frames(tester);
+      expect(_key(epic1UndeliveredKey), findsOneWidget);
+      expect(find.text(_l.deskTxSendUnconfirmed), findsWidgets);
+      expect(find.byType(SentMomentPage), findsNothing);
+      expect(find.text(_l.paymentSent), findsNothing);
+      expect(find.text(_l.deskE1PhWaiting), findsNothing);
+      expect(_key(epic1CancelUnlockKey), findsOneWidget);
     });
 
     testWidgets('epic1 on: a link reviews, waits, then Sent; a classic address works after', (tester) async {
@@ -605,6 +680,56 @@ void main() {
       expect(find.byType(Epic1LinkSendScreen), findsNothing);
     });
 
+    testWidgets('Cancel of a waiting payment to a link cancels it here and tells the relay', (tester) async {
+      final session = _session();
+      final container = await _pump(tester, session, send());
+      await tester.enterText(_key(sendRecipientFieldKey), _link);
+      await _frames(tester);
+      await _tapFrames(tester, _key(epic1SendButtonKey));
+      await answerPin(tester, settle: false);
+      await _frames(tester);
+      session.transactionsValue = [
+        fakeTx(
+          id: 1,
+          slateId: '00000000-0000-4000-8000-000000000002',
+          kind: TxKind.sent,
+          status: TxStatus.awaitingRecipient,
+          cancellable: true,
+          relayCancellable: true,
+        ),
+      ];
+      container.invalidate(homeProvider);
+      await _frames(tester);
+      await _tapFrames(tester, _key(epic1CancelUnlockKey));
+      await _frames(tester);
+      expect(session.cancelledTxIds, [1]);
+      expect(session.relayCancelledTxIds, [1]);
+    });
+
+    testWidgets('Cancel of a payment not listed yet cancels it here and leaves a line in the log', (tester) async {
+      final log = MemoryLogSink();
+      final before = AppLog.sink;
+      AppLog.use(log);
+      // It took over what earlier tests logged.
+      log.entries.clear();
+      addTearDown(() => AppLog.use(before));
+      final session = _Unlisted();
+      await _pump(tester, session, send());
+      await tester.enterText(_key(sendRecipientFieldKey), _link);
+      await _frames(tester);
+      await _tapFrames(tester, _key(epic1SendButtonKey));
+      await answerPin(tester, settle: false);
+      await _frames(tester);
+      // The moment of the payment made covers the page first.
+      await _frames(tester);
+      await _tapFrames(tester, _key(epic1CancelUnlockKey));
+      await _frames(tester);
+      expect(session.cancelledTxIds, [1]);
+      expect(session.relayCancelledTxIds, isEmpty);
+      // How it ended, and nothing of the payment.
+      expect([for (final e in log.entries) if (e.target == 'dart.cancel') e.message], ['payment not listed yet, cancelled here only: cancelled']);
+    });
+
     testWidgets('epic1 on: the review shows the payee and the link\'s amount in its field, and pays', (tester) async {
       final session = _session();
       await _pump(tester, session, send());
@@ -619,6 +744,134 @@ void main() {
       await _frames(tester);
       expect(session.epic1Fake.calls, contains('payLink'));
       expect(_key(epic1WaitingKey), findsOneWidget);
+    });
+
+    testWidgets('a fee that rose since the review pays nothing: the new one shows, and the next press pays it once', (tester) async {
+      final session = _session();
+      await _pump(tester, session, send());
+      await tester.enterText(_key(sendRecipientFieldKey), _link);
+      await _frames(tester);
+      final risen = session.epic1Fake.builtFee = session.fee + BigInt.from(300000);
+      await _tapFrames(tester, _key(epic1SendButtonKey));
+      await answerPin(tester, settle: false);
+      await _frames(tester);
+      expect(session.epic1Fake.approvedTx, isEmpty);
+      expect(find.text(_l.errorFeeAboveMaximum(epicExact(_l, risen))), findsOneWidget);
+      await _tapFrames(tester, _key(epic1SendButtonKey));
+      await answerPin(tester, settle: false);
+      await _frames(tester);
+      expect(session.epic1Fake.approvedTx, hasLength(1));
+      expect(session.epic1Fake.approvals.map((a) => a!.maxFee), [session.fee, risen]);
+      expect(session.epic1Fake.approvals.map((a) => a!.slateId).toSet(), hasLength(1));
+    });
+
+    testWidgets('a failed payment that is still stored says it waits in Activity, and Send pays no second time', (tester) async {
+      final session = _session();
+      await _pump(tester, session, send());
+      await tester.enterText(_key(sendRecipientFieldKey), _link);
+      await _frames(tester);
+      await _tapFrames(tester, _key(epic1SendButtonKey));
+      // LEPIC could not cancel the payment it made: the error names it.
+      session.epic1Fake.failNext = const WalletError(kind: WalletErrorKind.io, message: 'disk full', txId: 7);
+      await answerPin(tester, settle: false);
+      await _frames(tester);
+      expect(session.epic1Fake.calls.where((c) => c == 'payLink'), hasLength(1));
+      expect(find.textContaining('The payment waits in Activity'), findsOneWidget);
+      expect(tester.widget<BusyButton>(_key(epic1SendButtonKey)).onPressed, isNull);
+      // Nor after a change of the amount.
+      await tester.enterText(_key(epic1ReviewAmountKey), '3');
+      await _frames(tester);
+      expect(tester.widget<BusyButton>(_key(epic1SendButtonKey)).onPressed, isNull);
+      expect(find.textContaining('The payment waits in Activity'), findsOneWidget);
+    });
+
+    testWidgets('a failed payment the error does not name is found in the list: it waits in Activity, and Send pays no second time', (tester) async {
+      final session = _session();
+      final unnamed = session.epic1Fake = _Unnamed()
+        ..stores = () => session.transactionsValue = [
+          fakeTx(
+            id: 9,
+            kind: TxKind.sent,
+            status: TxStatus.awaitingRecipient,
+            amountDebited: BigInt.from(250700000),
+            fee: BigInt.from(700000),
+            numInputs: 1,
+            numOutputs: 0,
+          ),
+        ];
+      await _pump(tester, session, send());
+      await tester.enterText(_key(sendRecipientFieldKey), _link);
+      await _frames(tester);
+      await _tapFrames(tester, _key(epic1SendButtonKey));
+      await answerPin(tester, settle: false);
+      await _frames(tester);
+      expect(unnamed.calls.where((c) => c == 'payLink'), hasLength(1));
+      expect(find.textContaining('The payment waits in Activity'), findsOneWidget);
+      expect(tester.widget<BusyButton>(_key(epic1SendButtonKey)).onPressed, isNull);
+    });
+
+    testWidgets('Send waits for the fee of exactly this amount', (tester) async {
+      final session = _NoFee(summary: _forty)..epic1Fake = FakeEpic1();
+      await _pump(tester, session, send());
+      await tester.enterText(_key(sendRecipientFieldKey), _link);
+      await _frames(tester);
+      expect(tester.widget<BusyButton>(_key(epic1SendButtonKey)).onPressed, isNull);
+    });
+
+    // Payments that ask no PIN: no sheet stands over the review while it pays.
+    Future<(_SlowEpic1, ProviderContainer)> paying(WidgetTester tester) async {
+      final slow = _SlowEpic1();
+      final session = _session()..epic1Fake = slow;
+      final container = await _pump(tester, session, send());
+      await container.read(vaultProvider).setPaymentsAskPin(Chain.mainnet, false);
+      await tester.enterText(_key(sendRecipientFieldKey), _link);
+      await _frames(tester);
+      await _tapFrames(tester, _key(epic1SendButtonKey));
+      expect(slow.holds, hasLength(1));
+      return (slow, container);
+    }
+
+    testWidgets('while a link is paid Back leaves nothing: the payment ends on its own page', (tester) async {
+      final (slow, _) = await paying(tester);
+      await tester.binding.handlePopRoute();
+      await _frames(tester);
+      expect(find.byType(Epic1LinkSendScreen), findsOneWidget);
+      expect(tester.widget<KitFlowHeader>(find.descendant(of: find.byType(Epic1LinkSendScreen), matching: find.byType(KitFlowHeader))).showLeading, isFalse);
+
+      slow.holds.single.complete();
+      await _frames(tester);
+      expect(_key(epic1WaitingKey), findsOneWidget);
+    });
+
+    testWidgets('a payment that failed gives Back again', (tester) async {
+      final (slow, _) = await paying(tester);
+      slow.failNext = const WalletError(kind: WalletErrorKind.io, message: 'no answer');
+      slow.holds.single.complete();
+      await _frames(tester);
+      expect(find.byType(Epic1LinkSendScreen), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await _frames(tester);
+      expect(find.byType(Epic1LinkSendScreen), findsNothing);
+    });
+
+    testWidgets('the same link opened again while it is paid pays no second time; once paid it can be', (tester) async {
+      final (slow, _) = await paying(tester);
+      // The link comes in again, from another app say, over the page that pays it.
+      tester.state<NavigatorState>(find.byType(Navigator).first).push(MaterialPageRoute<Object?>(builder: (_) => const Epic1LinkSendScreen(link: _link)));
+      await _frames(tester);
+      final again = find.byKey(epic1SendButtonKey);
+      expect(again, findsOneWidget);
+      await _tapFrames(tester, again);
+      expect(slow.holds, hasLength(1));
+
+      slow.holds.single.complete();
+      await _frames(tester);
+      expect(slow.paid, hasLength(1));
+      await _tapFrames(tester, again);
+      expect(slow.holds, hasLength(2));
+      slow.holds.last.complete();
+      await _frames(tester);
+      expect(slow.paid, hasLength(2));
     });
 
     testWidgets('epic1 on: a request link paid with a changed amount and message pays what was changed', (tester) async {
@@ -715,6 +968,7 @@ void main() {
         expect(find.byType(Epic1LinkSendScreen), findsOneWidget);
         expect(find.byWidgetPredicate((w) => w is TextField && w.key == epic1ReviewAmountKey), findsOneWidget, reason: 'the address asks no amount');
         await tester.enterText(_key(epic1ReviewAmountKey), '2');
+        await _frames(tester); // the fee of this amount
         await _tapFrames(tester, _key(epic1SendButtonKey));
         await answerPin(tester, settle: false);
         await _frames(tester);
@@ -954,7 +1208,11 @@ void main() {
         session.epic1Fake.mailboxHealth[mailboxKey(h)] = const MailboxHealth(failures: 2);
       }
       await _pump(tester, session, const SlotScaffold(body: ReceiveView()));
-      expect(find.descendant(of: _key(epic1ListeningKey), matching: find.text(_l.deskRecvNoMailbox)), findsOneWidget);
+      final none = find.descendant(of: _key(epic1ListeningKey), matching: find.text(_l.deskRecvNoMailbox));
+      expect(none, findsNothing, reason: 'still connecting');
+      await tester.pump(nodeSettle);
+      await tester.pumpAndSettle();
+      expect(none, findsOneWidget);
       await _tap(tester, _key(epic1MailboxesLinkKey));
       expect(_key(mailboxesSheetKey), findsOneWidget);
       expect(_key(mailboxesRowKey(_shipped[0])), findsOneWidget);
@@ -970,7 +1228,15 @@ void main() {
         ..mailboxesNoneReachable = true
         ..mailboxChanges.add(null);
       await tester.pumpAndSettle();
+      expect(none, findsNothing, reason: 'a short loss is not told');
+      await tester.pump(nodeSettle);
+      await tester.pumpAndSettle();
       expect(none, findsOneWidget);
+      session.epic1Fake
+        ..failNext = const WalletError(kind: WalletErrorKind.io, message: 'not read')
+        ..mailboxChanges.add(null);
+      await tester.pumpAndSettle();
+      expect(none, findsOneWidget, reason: 'a list that could not be read ends no outage');
       // mailboxBack.
       session.epic1Fake
         ..mailboxesNoneReachable = false

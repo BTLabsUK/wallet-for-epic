@@ -20,7 +20,6 @@ import '../scan/scan_checks.dart' show addressOfScan;
 import '../trust_ids.dart';
 import '../wallet_service.dart';
 import 'address_view.dart' show ShortAddressText;
-import 'app_dialog.dart';
 import 'common.dart';
 import 'contact_activity_row.dart';
 import 'contact_page.dart';
@@ -691,7 +690,7 @@ class _OrphanRowState extends ConsumerState<_OrphanRow> {
           await _run(() => pairingCall(ref, (api) => api.cancelInvite(record.id)));
         }
       case 'remove':
-        if (record.ended || await confirmRemovePairing(context, peerLabel(context.l10n, record))) await _run(() => pairingCall(ref, (api) => api.removePairing(record.id)));
+        if (record.ended || await confirmRemovePairing(context, peerLabel(context.l10n, record), pairing: record.id)) await _run(() => pairingCall(ref, (api) => api.removePairing(record.id)));
     }
   }
 
@@ -1174,18 +1173,7 @@ class _ContactEditScreenState extends ConsumerState<ContactEditScreen> with Hold
     final contact = widget.contact;
     if (contact == null) return;
     final pairing = ref.read(contactPairingProvider(contact.id));
-    final l = context.l10n;
-    final sure = await confirmAppDialog(
-      context,
-      title: l.contactsDeleteTitle(contact.name),
-      icon: Icons.person_remove_outlined,
-      tone: DialogTone.risk,
-      description: pairing == null ? l.contactsDeleteBody : '${l.contactsDeleteBody}\n\n${l.contactDeletePaired(contact.name)}',
-      cancelLabel: l.contactsKeep,
-      confirmLabel: l.commonDelete,
-      risk: true,
-    );
-    if (!sure || !mounted) return;
+    if (!await confirmDeleteContact(context, ref, contact, pairing) || !mounted) return;
     try {
       // Deleting a paired contact removes its pairing (C-19).
       if (pairing != null) await pairingCall(ref, (api) => api.removePairing(pairing.id));

@@ -454,7 +454,7 @@ StatusWords statusWords(AppLocalizations l, LocalNodeState s, {required String f
       if (notSyncing) {
         return StatusWords(
           detail: metaLine([stage, l.deskNodeMarkerNotSyncing]),
-          notice: (tone: ETone.warn, title: l.deskNodeNotSyncing, text: l.deskSetLnodeNotSyncingText(notSyncingAfter.inMinutes), action: null),
+          notice: (tone: ETone.warn, title: l.deskNodeNotSyncing, text: l.deskNodeNotSyncingNote(notSyncingAfter.inMinutes), action: null),
         );
       }
       if (accepted) return StatusWords(detail: l.deskSetLnodeStageUsing(stage, fallback));

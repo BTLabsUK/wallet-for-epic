@@ -1,0 +1,10 @@
+{
+  "deskSlotSending": "Wysyłanie płatności",
+  "deskSlotPaymentOut": "Płatność w drodze",
+  "deskSlotPaymentIn": "Płatność nadchodzi",
+  "deskSlotPaymentsOut": "{count, plural, one{{count} płatność w drodze} few{{count} płatności w drodze} many{{count} płatności w drodze} other{{count} płatności w drodze}}",
+  "deskSlotPaymentsIn": "{count, plural, one{{count} płatność nadchodzi} few{{count} płatności nadchodzą} many{{count} płatności nadchodzi} other{{count} płatności nadchodzi}}",
+  "deskSlotPaymentsMoving": "{count, plural, one{{count} płatność się potwierdza} few{{count} płatności się potwierdzają} many{{count} płatności się potwierdza} other{{count} płatności się potwierdza}}",
+  "deskSlotOf": "Potwierdzanie {done} z {needed}",
+  "deskSlotNotPosted": "Płatność nieopublikowana"
+}

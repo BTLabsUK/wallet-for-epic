@@ -1,0 +1,380 @@
+{
+  "passwordShow": "Show password",
+  "passwordHide": "Hide password",
+  "biometricPromptTitle": "Unlock wallet",
+  "@biometricPromptTitle": {
+    "description": "Title of the system fingerprint/face prompt."
+  },
+  "biometricPromptSubtitle": "Confirm with fingerprint or face",
+  "biometricPromptUsePin": "Use PIN",
+  "@biometricPromptUsePin": {
+    "description": "Button in the system biometric prompt that falls back to the 6-digit PIN."
+  },
+  "autoLockNever": "Never",
+  "@autoLockNever": {
+    "description": "Auto-lock choice: the wallet never locks by itself."
+  },
+  "autoLockImmediately": "Immediately",
+  "@autoLockImmediately": {
+    "description": "Auto-lock choice: lock as soon as the app goes to the background."
+  },
+  "autoLockAfterMinutes": "{minutes, plural, =1{After 1 minute} other{After {minutes} minutes}}",
+  "@autoLockAfterMinutes": {
+    "description": "Auto-lock choice: lock this long after the app went to the background.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "restoreStartByMonth": "Month",
+  "@restoreStartByMonth": {
+    "description": "Segment button: give the scan's start as a month and year. Short."
+  },
+  "restoreStartByHeight": "Block height",
+  "@restoreStartByHeight": {
+    "description": "Segment button: give the scan's start as a block number. Short."
+  },
+  "restorePickMonthShort": "Pick a month",
+  "@restorePickMonthShort": {
+    "description": "Button that opens the month picker for a recheck's start. Short."
+  },
+  "restoreMonthEarlierYear": "Earlier year",
+  "@restoreMonthEarlierYear": {
+    "description": "Icon button in the month picker: show the year before. Screen-reader label and tooltip."
+  },
+  "restoreMonthLaterYear": "Later year",
+  "@restoreMonthLaterYear": {
+    "description": "Icon button in the month picker: show the year after. Screen-reader label and tooltip."
+  },
+  "restoreOpenWallet": "Open wallet",
+  "@restoreOpenWallet": {
+    "description": "Button after the scan that goes to the wallet's home screen."
+  },
+  "restoreDoneIconLabel": "Done",
+  "@restoreDoneIconLabel": {
+    "description": "Screen-reader label of the check icon above 'Your wallet is restored'."
+  },
+  "restoreImportNotNow": "Not now",
+  "@restoreImportNotNow": {
+    "description": "Button that skips the history import and opens the wallet."
+  },
+  "restoreImportLater": "You can import one later from Settings.",
+  "restoreScanProgressLabel": "Scan progress",
+  "@restoreScanProgressLabel": {
+    "description": "Screen-reader label of the progress bar of a scan of the blockchain for the wallet's funds."
+  },
+  "backupConsentReady": "Have paper and a pen ready.",
+  "@backupConsentReady": {
+    "description": "Consent card: what to have ready."
+  },
+  "backupWordSpoken": "Word {number}: {word}",
+  "@backupWordSpoken": {
+    "description": "Screen-reader label of one word of the recovery phrase. The word is always English; number is its position.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "word": {
+        "type": "String",
+        "example": "apple"
+      }
+    }
+  },
+  "pinBiometricsIconLabel": "Biometrics",
+  "@pinBiometricsIconLabel": {
+    "description": "Screen-reader label of the fingerprint icon above the question about fingerprint or face unlock."
+  },
+  "pinBiometricsQuestion": "Unlock with biometrics?",
+  "@pinBiometricsQuestion": {
+    "description": "Asked after a new PIN, on devices with fingerprint or face recognition."
+  },
+  "pinBiometricsEnable": "Use biometrics",
+  "@pinBiometricsEnable": {
+    "description": "Button answering yes to 'Unlock with fingerprint or face?': turns fingerprint or face unlock on."
+  },
+  "pinBiometricsNotNow": "Not now",
+  "@pinBiometricsNotNow": {
+    "description": "Button answering no to 'Unlock with fingerprint or face?'."
+  },
+  "pinChecking": "Checking the PIN…",
+  "@pinChecking": {
+    "description": "Shown under the PIN field when the wait before checking a PIN is over."
+  },
+  "pinPromptTitle": "Enter PIN",
+  "@pinPromptTitle": {
+    "description": "Title of the dialog that asks for the PIN before a protected action."
+  },
+  "pinUseBiometrics": "Use biometrics",
+  "@pinUseBiometrics": {
+    "description": "Button that unlocks now with fingerprint or face instead of the PIN."
+  },
+  "restoreScanningFrom": "Scanning from {month}",
+  "@restoreScanningFrom": {
+    "description": "Restore, mainnet: where the scan starts, shown above the link that changes it. The month is localised (January 2025).",
+    "placeholders": {
+      "month": {
+        "type": "String",
+        "example": "January 2025"
+      }
+    }
+  },
+  "restoreScanningFromStart": "Scanning from the start",
+  "@restoreScanningFromStart": {
+    "description": "Restore: the scan starts from the chain's first block, after the user chose Scan from the start."
+  },
+  "restoreScanFromStart": "Scan from the start",
+  "@restoreScanFromStart": {
+    "description": "Restore: link that makes the scan start from the chain's first block instead of a month."
+  },
+  "restoreScanningFromBlock": "Scanning from block {height}",
+  "@restoreScanningFromBlock": {
+    "description": "The scan-start line when a block height was typed (restore and Recheck balance). The number is localised.",
+    "placeholders": {
+      "height": {
+        "type": "String",
+        "example": "2,800,000"
+      }
+    }
+  },
+  "backupServerLine": "Legacy Epicbox server: {server}",
+  "@backupServerLine": {
+    "description": "Importing a history backup: the Epicbox server the file brings, named before it is used.",
+    "placeholders": {
+      "server": {
+        "type": "String"
+      }
+    }
+  },
+  "restoreUseContactsBody": "{count, plural, =1{1 pairing in this file was used on another device. The other device should stop using it.} other{{count} pairings in this file were used on another device. The other device should stop using them.}}",
+  "@restoreUseContactsBody": {
+    "description": "Dialog body.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupListSeparator": ", ",
+  "@backupListSeparator": {
+    "description": "Joins the items of a short list in a sentence, all but the last join: \", \" in English. Keep the spaces the language needs."
+  },
+  "backupListLastSeparator": " and ",
+  "@backupListLastSeparator": {
+    "description": "Joins the last two items of a short list in a sentence: \" and \" in English. Keep the spaces the language needs."
+  },
+  "backupRestoredPayments": "{n, plural, =1{1 payment} other{{n} payments}}",
+  "@backupRestoredPayments": {
+    "description": "Item of the backupRestoredSummary list: payments restored. Lowercase, no full stop.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "backupRestoredNotes": "{n, plural, =1{1 note} other{{n} notes}}",
+  "@backupRestoredNotes": {
+    "description": "Item of the backupRestoredSummary list: payment notes restored. Lowercase, no full stop.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "backupRestoredLabels": "{n, plural, =1{1 label} other{{n} labels}}",
+  "@backupRestoredLabels": {
+    "description": "Item of the backupRestoredSummary list: payment labels restored. Lowercase, no full stop.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "backupRestoredContacts": "{n, plural, =1{1 contact} other{{n} contacts}}",
+  "@backupRestoredContacts": {
+    "description": "Item of the backupRestoredSummary list: contacts added to the address book. Lowercase, no full stop.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "backupRestoredStars": "{n, plural, =1{1 starred contact} other{{n} starred contacts}}",
+  "@backupRestoredStars": {
+    "description": "Item of the backupRestoredSummary list: contacts that got their star back. Lowercase, no full stop.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "backupRestoredPairings": "{n, plural, =1{1 pairing} other{{n} pairings}}",
+  "@backupRestoredPairings": {
+    "description": "Item of the backupRestoredSummary list: paired contacts restored. Lowercase, no full stop.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "backupRestoredInvoices": "{n, plural, =1{1 invoice} other{{n} invoices}}",
+  "@backupRestoredInvoices": {
+    "description": "Item of the backupRestoredSummary list: invoices and payment requests restored. Lowercase, no full stop.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "backupRestoredSettings": "settings",
+  "@backupRestoredSettings": {
+    "description": "Item of the backupRestoredSummary list, no number: the settings were restored. Lowercase."
+  },
+  "backupRestoredWalletName": "the wallet name",
+  "@backupRestoredWalletName": {
+    "description": "Item of the backupRestoredSummary list, no number: the wallet name was restored (desktop). Lowercase."
+  },
+  "backupSettingsTitle": "Use the settings from this file?",
+  "@backupSettingsTitle": {
+    "description": "Title of the one question an import asks when settings changed here differ from the backup."
+  },
+  "backupSettingsBody": "{n, plural, =1{1 setting here differs from the file.} other{{n} settings here differ from the file.}} The rest of the file is already imported.",
+  "@backupSettingsBody": {
+    "description": "Text of the settings question: how many settings differ; everything else in the backup is already imported.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "backupSettingsUseBackup": "Use the file’s",
+  "@backupSettingsUseBackup": {
+    "description": "Button of the settings question: take the settings from the backup. Short."
+  },
+  "backupSettingsKeepMine": "Keep current",
+  "@backupSettingsKeepMine": {
+    "description": "Button of the settings question: keep the settings of this wallet. Short."
+  },
+  "restoreWordNumber": "Word {position}",
+  "@restoreWordNumber": {
+    "description": "Restore: a chip under the phrase box for a word that is not in the recovery word list. Shows its number in the phrase only, never the word.",
+    "placeholders": {
+      "position": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "unlockTryAgain": "Try again",
+  "@unlockTryAgain": {
+    "description": "Unlock screen button shown with errorKeystoreRefused: runs the unlock again."
+  },
+  "passwordCharacterCount": "{count, plural, =1{1 character} other{{count} characters}}",
+  "@passwordCharacterCount": {
+    "description": "Password and passphrase hints (phone and desktop): how many characters were typed, e.g. '14 characters'. Followed by ' · ' and the time to crack.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "passwordCrackUnderMinute": "under a minute to crack",
+  "@passwordCrackUnderMinute": {
+    "description": "Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. Lowercase: it follows '10 characters · '."
+  },
+  "passwordCrackMinutes": "{count, plural, =1{about 1 minute to crack} other{about {count} minutes to crack}}",
+  "@passwordCrackMinutes": {
+    "description": "Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. count is 1 to 50.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "passwordCrackHours": "{count, plural, =1{about 1 hour to crack} other{about {count} hours to crack}}",
+  "@passwordCrackHours": {
+    "description": "Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. count is 1 to 20.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "passwordCrackDays": "{count, plural, =1{about 1 day to crack} other{about {count} days to crack}}",
+  "@passwordCrackDays": {
+    "description": "Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. count is 1 to 20.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "passwordCrackMonths": "{count, plural, =1{about 1 month to crack} other{about {count} months to crack}}",
+  "@passwordCrackMonths": {
+    "description": "Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. count is 1 to 10.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "passwordCrackYears": "{count, plural, =1{about 1 year to crack} other{about {count} years to crack}}",
+  "@passwordCrackYears": {
+    "description": "Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. count is 1 to 1000, rounded to one significant figure (7, 30, 300, 1000).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "passwordCrackOverThousandYears": "more than 1,000 years to crack",
+  "@passwordCrackOverThousandYears": {
+    "description": "Password and passphrase hints (phone and desktop), after the character count: the estimated time an offline attacker needs to guess the password. The longest time shown."
+  },
+  "passphraseUsePinInstead": "Use PIN instead",
+  "@passphraseUsePinInstead": {
+    "description": "Small link on the unlock screen that swaps the passphrase field for the 6-digit PIN field. Shown only to wallets that ever had a passphrase."
+  },
+  "passphraseUsePassphraseInstead": "Use passphrase instead",
+  "@passphraseUsePassphraseInstead": {
+    "description": "Small link on the unlock screen that swaps the PIN field for the passphrase field. Shown only to wallets that ever had a passphrase."
+  },
+  "storeEncrypting": "Encrypting wallet records…",
+  "@storeEncrypting": {
+    "description": "Unlock progress, phone and desktop: the first unlock after the update copies the wallet's records into its encrypted store. Shown while it runs."
+  },
+  "storeRecordsPlain": "Wallet records stay unencrypted for now. The app tries again next time.",
+  "@storeRecordsPlain": {
+    "description": "Info notice after unlock, once per session, phone and desktop: the copy into the encrypted store did not go through (for example a full disk), so this session uses the unencrypted records."
+  },
+  "screenLockFailed": "The screen lock did not answer. Try again.",
+  "@screenLockFailed": {
+    "description": "Notice: the phone's screen lock check could not run."
+  },
+  "setPinTitle": "Set a PIN",
+  "@setPinTitle": {
+    "description": "Title, row and button: the wallet has no PIN yet."
+  },
+  "setPinNewTitle": "New PIN",
+  "@setPinNewTitle": {
+    "description": "Title: a new PIN in place of a forgotten one."
+  },
+  "setPinBiometrics": "Use biometrics next time",
+  "@setPinBiometrics": {
+    "description": "Offer after a PIN was set, where the kind of biometrics has no name."
+  },
+  "setPinBiometricsNamed": "Use {name} next time",
+  "@setPinBiometricsNamed": {
+    "description": "Offer after a PIN was set; name is Face ID or Touch ID.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "setupTitle": "Finish setting up",
+  "@setupTitle": {
+    "description": "Home card and sheet: what is left to set up, the recovery phrase and the PIN."
+  }
+}

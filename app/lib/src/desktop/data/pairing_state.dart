@@ -16,7 +16,6 @@ import '../../notice_digest.dart' show NoticeDigest;
 import '../../models.dart' show PairingEndReason, PairingEvent, PairingEventKind, PairingRecord, PairingSlate, PairingState, contactPairingOf;
 import '../../pairing_api.dart';
 import '../../l10n.dart' show AppLocalizations;
-import '../../pairing_providers.dart' show repostWaitingSends;
 import '../../pairing_text.dart' show pairingName, pairingStrings, unnamedPeerName;
 import '../../trust/policy.dart';
 import 'invoices.dart' show deskFailureKind;
@@ -151,11 +150,6 @@ class DeskKeysBack extends Notifier<Set<String>> {
       final id = e.pairingId;
       if (e.kind == PairingEventKind.keysRestored && id != null) {
         state = {...state, id};
-        final keys = [
-          for (final t in ref.read(deskProvider.select((s) => s.txs)) ?? const <Tx>[])
-            if (t.pairingId == id && t.direction == TxDirection.sent && t.state == TxState.waitingRecipient) t.key,
-        ];
-        if (keys.isNotEmpty) unawaited(repostWaitingSends(ref.read(deskPairingApiProvider), keys));
       }
     });
     ref.onDispose(sub.cancel);

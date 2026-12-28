@@ -34,7 +34,8 @@ typedef OpenChange = ({
 });
 
 /// The sends among [txs] whose change cannot be spent yet: sends that are not cancelled and
-/// not completed, with change ([TxEntry.amountCredited]). One block is about one minute: in a
+/// not completed, with change ([TxEntry.amountCredited]), and the coins this wallet moves to
+/// itself ([TxEntry.toSelf]). One block is about one minute: in a
 /// block the change needs the confirmations left of [target], at least one. Not in a block, no
 /// time is known: a post can wait for a block for any length of time. Sorted by the soonest,
 /// then the ones waiting for a block, the ones waiting for a reply last.
@@ -46,7 +47,8 @@ List<OpenChange> openChange(
 }) {
   final out = <OpenChange>[];
   for (final tx in txs) {
-    if (tx.kind != TxKind.sent || tx.amountCredited <= BigInt.zero) continue;
+    // A payment under recovery makes no change: the recovery's own entry brings the coins back.
+    if (!(tx.kind == TxKind.sent || tx.kind == TxKind.received && tx.toSelf) || tx.amountCredited <= BigInt.zero || tx.recovering) continue;
     final phase = txPhase(tx, tip, target: target);
     if (phase != TxPhase.waitingRecipient && phase != TxPhase.confirming) continue;
     final got = txConfirmations(tx, tip) ?? 0;
@@ -78,31 +80,35 @@ List<OpenChange> openChange(
 /// finishes leaves the figure after it; the balance sheet still lists it.
 const Duration signedCounts = Duration(hours: 1);
 
-/// The payments coming in among [txs]: the sum of the signed ones no block holds yet, and the
-/// least confirmations of all of them, null with none on the way.
-({BigInt signed, int? confirmations}) openReceived(
+/// The payments this wallet receives among [txs]: the sum of the signed ones no block holds yet,
+/// the sum of those only [offered], and the least confirmations of all on the way, null with none.
+({BigInt signed, BigInt offered, int? confirmations}) openReceived(
   Iterable<TxEntry> txs,
   BigInt? tip, {
   required int target,
   required DateTime now,
 }) {
   var signed = BigInt.zero;
+  var offered = BigInt.zero;
   int? least;
   for (final tx in txs) {
-    if (tx.kind != TxKind.received || tx.source != TxSource.wallet || senderCancelled(tx)) continue;
+    if (tx.kind != TxKind.received || tx.source != TxSource.wallet || tx.toSelf || isReportedReceive(tx)) continue;
     final phase = txPhase(tx, tip, target: target);
     if (phase != TxPhase.waitingSender && phase != TxPhase.confirming) continue;
     var got = 0;
     if (tx.blockHeight == null) {
       final age = now.difference(DateTime.fromMillisecondsSinceEpoch(tx.timeUnix * 1000));
-      if (phase == TxPhase.waitingSender && age > signedCounts && !senderReportsPosted(tx, now: now)) continue;
+      if (senderCancelled(tx) || phase == TxPhase.waitingSender && age > signedCounts && !senderReportsPosted(tx, now: now)) {
+        offered += tx.amountCredited;
+        continue;
+      }
       signed += tx.amountCredited;
     } else {
       got = txConfirmations(tx, tip) ?? 0;
     }
     if (least == null || got < least) least = got;
   }
-  return (signed: signed, confirmations: least);
+  return (signed: signed, offered: offered, confirmations: least);
 }
 
 /// The change of [sends] together.
@@ -113,6 +119,16 @@ BigInt changeSum(Iterable<OpenChange> sends) =>
 BigInt changeInBlock(Iterable<OpenChange> sends) => changeSum(
   sends.where((c) => c.wait == ChangeWait.confirming),
 );
+
+/// What of [summary] others pay in, without [sends]' change: [confirming] and, not on the network
+/// yet, [offered]. Change in no block waits in [WalletSummary.awaitingFinalization]; coins moved
+/// to this wallet itself count as confirming once the node took them.
+({BigInt confirming, BigInt offered}) comingFromOthers(WalletSummary summary, List<OpenChange> sends) {
+  BigInt least0(BigInt v) => v < BigInt.zero ? BigInt.zero : v;
+  final offered = summary.awaitingFinalization - (changeSum(sends) - changeInBlock(sends));
+  final taken = least0(-offered);
+  return (confirming: least0(summary.awaitingConfirmation - changeInBlock(sends) - taken), offered: least0(offered));
+}
 
 /// A name for the chip: up to [max] characters, cut at a word with "…" when longer, or at
 /// [max] characters when its first word is longer.

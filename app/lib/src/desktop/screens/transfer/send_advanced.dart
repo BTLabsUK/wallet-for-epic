@@ -68,8 +68,8 @@ class SendAdvanced extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                radio(SelectionStrategy.smallest, l.deskSendStrategySmallest, l.deskSendAdvSmallestText),
-                radio(SelectionStrategy.all, l.deskSendStrategyAll, l.deskSendAdvAllText),
+                radio(SelectionStrategy.smallest, l.deskSendStrategySmallest, l.outputsSmallestText),
+                radio(SelectionStrategy.all, l.deskSendStrategyAll, l.outputsAllText),
               ],
             ),
           ),

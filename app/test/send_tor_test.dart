@@ -394,6 +394,61 @@ void main() {
       expect(h.done, 1);
     });
 
+    testWidgets('Send tapped again while the payment goes out asks no second PIN and pays once', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await h.container.read(phoneTorProvider.notifier).setReceiving(true);
+      await h.emit(tester, TorEventKind.ready);
+      await h.toReview(tester);
+      h.session
+        ..torSendGate = Completer<void>()
+        ..sendError = const WalletError(kind: WalletErrorKind.onionUnreachable, message: 'not reached');
+      final send = tester.widget<BusyButton>(find.widgetWithText(BusyButton, 'Send 1.0\u00a0EPIC')).onPressed!;
+      send();
+      await _settle(tester);
+      await answerPin(tester, settle: false);
+      await _settle(tester);
+      expect(h.session.torSends, hasLength(1));
+      send();
+      await _settle(tester);
+      expect(pinAsked, findsNothing);
+      h.session.torSendGate!.complete();
+      await _settle(tester);
+      expect(find.byKey(sendTryAgainKey), findsOneWidget);
+      expect(h.session.torSends, hasLength(1));
+    });
+
+    testWidgets('a fee that rose since the review sends nothing; the next press sends it once', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await h.container.read(phoneTorProvider.notifier).setReceiving(true);
+      await h.emit(tester, TorEventKind.ready);
+      await h.toReview(tester);
+      final risen = h.session.builtFee = h.session.fee + BigInt.from(300000);
+      await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
+      expect(h.session.torSends, isEmpty);
+      expect(find.textContaining('Not sent: the network fee'), findsOneWidget);
+      await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
+      expect(h.session.torSends, hasLength(1));
+      expect(h.session.approvals.map((a) => a!.maxFee), [h.session.fee, risen]);
+      expect(h.session.approvals.map((a) => a!.slateId).toSet(), hasLength(1));
+    });
+
+    testWidgets('any error that names a stored payment says it waits, and sends no second one', (tester) async {
+      final h = _Harness();
+      await h.pump(tester);
+      await h.container.read(phoneTorProvider.notifier).setReceiving(true);
+      await h.emit(tester, TorEventKind.ready);
+      await h.toReview(tester);
+      // 101: the id the fake wallet gives the first send it stores.
+      h.session.sendError = const WalletError(kind: WalletErrorKind.io, message: 'disk full', txId: 101);
+      await _tap(tester, find.text('Send 1.0\u00a0EPIC'));
+      expect(find.textContaining('The payment waits in Activity'), findsOneWidget);
+      expect(find.byKey(sendCancelPaymentKey), findsOneWidget);
+      expect(find.text('Send 1.0\u00a0EPIC'), findsNothing);
+      expect(h.session.torSends, hasLength(1));
+    });
+
     testWidgets('tor already on: ready line, then straight to reaching them', (
       tester,
     ) async {

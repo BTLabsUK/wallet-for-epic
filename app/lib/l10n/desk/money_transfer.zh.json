@@ -1,0 +1,17 @@
+{
+  "deskFinWrongTypeText": "该文件不是回复文件。请选择接收方发回的文件。",
+  "deskFinFailed": "完成交易失败",
+  "deskFinNotPosted": "未广播",
+  "deskFinPosted": "付款已广播",
+  "deskFinPosting": "正在广播付款",
+  "deskFinPostingText": "节点尚未接收这笔付款。可在“活动”中查看进度。",
+  "deskFinPostedText": "已广播到网络。可在“活动”中查看进度。",
+  "deskImpNoticeTitle": "签署不会花费任何东西",
+  "deskImpNoticeText": "用文件传来的同一方式把回复文件发回给发送方。",
+  "deskImpSavedText": "把回复文件发回给发送方。发送方完成交易后，EPIC 即会到账。",
+  "deskFinPostedBeforeText": "此付款此前已广播。没有再次发送任何内容。可在“活动”中查看进度。",
+  "deskImpSignedBeforeText": "此付款文件此前已签名。同一回复已保存为 {file}。",
+  "deskFinFailedText": "钱包无法完成此文件。它可能属于另一笔交易，或已经完成过。",
+  "deskImpFailedText": "钱包无法签署此文件。它可能属于另一个钱包，或已被使用。",
+  "deskImpFailedDetail": "钱包无法签署此文件。它可能属于另一个钱包，或已被使用。{detail}。"
+}

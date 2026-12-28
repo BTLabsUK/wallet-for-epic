@@ -230,7 +230,7 @@ String statusBrief(String detail, {String? host}) {
   StatusEntry mailboxEntry() {
     if (killSwitch || nodeOnly) return off(mailboxesStatusKey, EpicGlyphs.mailboxes, l.deskMbTitle);
     final list = ref.watch(mailboxListProvider);
-    final (dot, state) = switch (mailboxReach(list, told: ref.read(mailboxListProvider.notifier).told)) {
+    final (dot, state) = switch (mailboxReach(list, noneReachable: ref.read(mailboxListProvider.notifier).noneReachable)) {
       MailboxReach.listening => (StatusDot.ok, ShownState.connected),
       MailboxReach.connecting => (StatusDot.busy, ShownState.connecting),
       MailboxReach.none => (StatusDot.bad, ShownState.notConnected),

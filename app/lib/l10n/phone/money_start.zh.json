@@ -1,0 +1,18 @@
+{
+  "phoneUnlockResetBody": "从此设备删除该钱包，然后用助记词恢复。",
+  "phoneUnlockResetOpen": "未完成的付款会随此设备上的钱包一起终止。",
+  "phoneStartPinHelpLost": "有了助记词，你可以恢复钱包并设置新的 PIN 码。",
+  "phoneRestoreHelpPhrase": "助记词可找回余额。输入其中的单词、粘贴，或扫描它的二维码。",
+  "phoneQrDoneTitlePaid": "已当面付款",
+  "phoneQrDoneTitleReceived": "已当面收款",
+  "phoneQrPaidWhen": "读取回复后即支付 {amount}。",
+  "phoneFileSendHint": "用任何应用发送。接收方打开后会发回一个回复文件。",
+  "phoneFileReplyHint": "按原路发回。付款方打开后，付款即完成。",
+  "phoneFileHeld": "{amount} 已先预留。你可以离开此页面，付款会在“活动”中等待。",
+  "phoneAcceptHintQr": "先接受，再向付款方出示回复二维码。付款方扫描后才会到账。",
+  "phoneAcceptHintFile": "先接受，再发回回复文件。付款方打开后才会到账。",
+  "phoneQrReplyShowing": "付款方扫描后即付款，之后会显示在“活动”中。",
+  "phonePinChooseHint": "用于解锁钱包和批准付款。",
+  "phoneStartPinHelpUnlock": "PIN 码用于在这台设备上解锁钱包并批准每笔付款，它不会离开设备。",
+  "phoneQrDoneFinishes": "会自动完成。你可以收起设备。"
+}

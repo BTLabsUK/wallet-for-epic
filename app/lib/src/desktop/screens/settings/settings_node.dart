@@ -655,7 +655,7 @@ class NodeFailoverRow extends ConsumerWidget {
       key: const ValueKey('adv-nodeFailover'),
       anchor: SetId.failover,
       title: l.deskSetNodeFailover,
-      hint: l.deskSetAdvNodeFailoverHint,
+      hint: l.advNodeFailoverHint,
       hintTitle: l.deskSetNodeFailover,
       control: ESwitch(
         value: s.advanced.nodeFailover,
