@@ -1178,7 +1178,7 @@ ios_prepare() {
   local team
   team="$(team_id)"
   pub_get
-  (cd "$app" && flutter build ios --release --config-only --no-pub -t lib/main.dart \
+  (cd "$app" && flutter build ios --release --config-only --no-codesign --no-pub -t lib/main.dart \
     --dart-define=WFE_BUILD_ID="$(build_id)" ${tor_def:+"$tor_def"} ${dist_def:+"$dist_def"})
   if [ "$step" = ios-prepare ]; then
     result PASS ios-prepare "team $team; now open app/ios/Runner.xcworkspace in Xcode, scheme Runner, Product > Archive"
@@ -1235,7 +1235,7 @@ open(f, "w").write("\n".join(L)); sys.exit(0 if hits else 1)
 PY
   rm -rf "$out/Runner.xcarchive" "$out/export"
   xcodebuild -workspace "$app/ios/Runner.xcworkspace" -scheme Runner -configuration Release \
-    -destination 'generic/platform=iOS' -archivePath "$out/Runner.xcarchive" archive \
+    -destination 'generic/platform=iOS' DEVELOPMENT_TEAM="$team" -archivePath "$out/Runner.xcarchive" archive \
     ${KEYCHAIN_PATH:+OTHER_CODE_SIGN_FLAGS=--keychain="$KEYCHAIN_PATH"} > "$out/ios-archive.log" 2>&1 \
     || { tail -20 "$out/ios-archive.log" >&2; die "ios-$mode: xcodebuild archive failed (log: $out/ios-archive.log)"; }
   got="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$out/Runner.xcarchive/Products/Applications/Runner.app/Info.plist")"
