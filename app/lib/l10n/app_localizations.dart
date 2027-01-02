@@ -34548,6 +34548,198 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show the check code only once the other device has the answer.'**
   String get deskIpCheckAfter;
+
+  /// Send, review: the recipient's relay was not reached (no answer, as against a refusal); the wallet keeps the payment with its coins on hold until it is cancelled. {relay} is the relay's host name, as in the address.
+  ///
+  /// In en, this message translates to:
+  /// **'The recipient’s Epicbox server ({relay}) could not be reached. Cancel the payment in Activity to free the coins.'**
+  String sendRelayNotReached(String relay);
+
+  /// Send, review: the recipient's relay was not reached and the stored payment was not found. {relay} is the relay's host name.
+  ///
+  /// In en, this message translates to:
+  /// **'The recipient’s Epicbox server ({relay}) could not be reached. Check Activity before sending again.'**
+  String sendRelayNotReachedLost(String relay);
+
+  /// Desktop, macOS, first screen after an update: keychain entries made by an earlier version need the system's own dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved data from an earlier version'**
+  String get deskMacKeychainTitle;
+
+  /// Desktop, macOS: what happens after Continue. 'Always Allow' is the button of the macOS keychain dialog, in macOS's own wording.
+  ///
+  /// In en, this message translates to:
+  /// **'macOS now asks for the Mac’s login password, once for each saved item. Choose Always Allow.'**
+  String get deskMacKeychainText;
+
+  /// Unlock button, settings row and the button beside a payment's password. name is Touch ID or Windows Hello, never translated.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with {name}'**
+  String deskBioUse(String name);
+
+  /// One line on what Touch ID does here.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks this wallet and confirms payments. The password still works.'**
+  String get deskBioHintTouch;
+
+  /// One line on what Windows Hello does here; it always takes the Windows PIN as well.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks this wallet and confirms payments. Includes the Windows PIN. The password still works.'**
+  String get deskBioHintHello;
+
+  /// Settings search: the line under the Touch ID or Windows Hello row.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlocks this wallet and confirms payments.'**
+  String get deskBioRowHint;
+
+  /// Title of the optional last step after a wallet was created. name is Touch ID or Windows Hello.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with {name}?'**
+  String deskBioOffer(String name);
+
+  /// Button and dialog title. name is Touch ID or Windows Hello.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on {name}'**
+  String deskBioTurnOn(String name);
+
+  /// Under the password on Unlock, and as a notice: other fingerprints are enrolled than when Touch ID was turned on.
+  ///
+  /// In en, this message translates to:
+  /// **'The fingerprints on this Mac changed, so Touch ID is off. Enter the password.'**
+  String get deskBioChangedTouch;
+
+  /// The same for Windows Hello: a reset Windows PIN removed the key.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows Hello was reset, so it is off for this wallet. Enter the password.'**
+  String get deskBioChangedHello;
+
+  /// Under the password on Unlock: the password behind Touch ID or Windows Hello is no longer right; it is off now.
+  ///
+  /// In en, this message translates to:
+  /// **'The password changed. Enter the password.'**
+  String get deskBioRefused;
+
+  /// The system's check failed for another reason than a cancel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} did not answer. Enter the password.'**
+  String deskBioNotRead(String name);
+
+  /// After a cancelled or failed check in the step after creating a wallet. Settings › Security is the page.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} was not turned on. It is also in Settings › Security.'**
+  String deskBioNotSetUp(String name);
+
+  /// Under the password in Settings: the system's check was cancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Not confirmed with {name}'**
+  String deskBioNotConfirmed(String name);
+
+  /// macOS puts it after “BT Wallet is trying to”: no capital, no full stop.
+  ///
+  /// In en, this message translates to:
+  /// **'unlock the wallet'**
+  String get deskBioReasonUnlock;
+
+  /// macOS puts it after “BT Wallet is trying to”: no capital, no full stop.
+  ///
+  /// In en, this message translates to:
+  /// **'confirm a payment'**
+  String get deskBioReasonPay;
+
+  /// macOS puts it after “BT Wallet is trying to”: no capital, no full stop.
+  ///
+  /// In en, this message translates to:
+  /// **'turn on Touch ID'**
+  String get deskBioReasonTurnOn;
+
+  /// Settings search: other words that find the Touch ID or Windows Hello row, comma-separated, lower case. Not shown.
+  ///
+  /// In en, this message translates to:
+  /// **'biometrics, touch id, windows hello, face, pin, unlock'**
+  String get deskBioSynonyms;
+
+  /// Apple's name; never translated.
+  ///
+  /// In en, this message translates to:
+  /// **'Touch ID'**
+  String get deskBioTouchId;
+
+  /// Microsoft's name; never translated.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows Hello'**
+  String get deskBioWindowsHello;
+
+  /// Lock screen, beside the Touch ID sign while it waits for a finger: either opens the wallet.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} or password'**
+  String deskBioListening(String name);
+
+  /// Not shown. Home's field, typed by the user: words that start a payment to someone ("send 5 to Anna"): the verbs people type, each form they use. Comma-separated, lower case. Use the words people type in this language, also without accents; the English ones always work too.
+  ///
+  /// In en, this message translates to:
+  /// **'send, pay'**
+  String get deskHomeWordsSend;
+
+  /// Not shown. Home's field, typed by the user: words that ask someone for a payment ("request 5 from Anna"); a verb of two words may stand here with its space. Comma-separated, lower case. Use the words people type in this language, also without accents; the English ones always work too.
+  ///
+  /// In en, this message translates to:
+  /// **'request'**
+  String get deskHomeWordsRequest;
+
+  /// Not shown. Home's field, typed by the user: the small words before the name or address that is paid ("5 to Anna"). A word used for both directions stands here and in deskHomeWordsFrom. Comma-separated, lower case. Use the words people type in this language, also without accents; the English ones always work too.
+  ///
+  /// In en, this message translates to:
+  /// **'to'**
+  String get deskHomeWordsTo;
+
+  /// Not shown. Home's field, typed by the user: the words after which the payment's message starts ("5 to Anna for lunch"). Comma-separated, lower case. Use the words people type in this language, also without accents; the English ones always work too.
+  ///
+  /// In en, this message translates to:
+  /// **'for'**
+  String get deskHomeWordsMessage;
+
+  /// Not shown. Home's field, typed by the user: words for the whole spendable balance ("max to Anna"). Comma-separated, lower case. Use the words people type in this language, also without accents; the English ones always work too.
+  ///
+  /// In en, this message translates to:
+  /// **'max, all'**
+  String get deskHomeWordsMax;
+
+  /// Placeholder of the field on Home: an example sentence in quotation marks, then what else it takes. The sentence must be one the field reads in this language: an amount, the name Anna and a message, with words from deskHomeWordsTo and deskHomeWordsMessage (a test types it). One line, no full stop.
+  ///
+  /// In en, this message translates to:
+  /// **'Try “5 to Anna for lunch”, or paste an address or a payment code'**
+  String get deskOvFieldExample;
+
+  /// Title of the tour card for the field on Home where a payment is typed in one line. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment line'**
+  String get deskTourFieldTitle;
+
+  /// Text of the tour card for the field on Home; the example is the same as deskOvFieldExample's. Two short sentences.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a payment in one line, like “5 to Anna for lunch”, or paste an address or a code. Enter opens Send, filled in to check.'**
+  String get deskTourFieldText;
+
+  /// Not shown. Home's field, typed by the user: the small words before the name or address that is asked for a payment ("5 from Anna"). Without a verb such a word alone makes it a request. Comma-separated, lower case. Use the words people type in this language, also without accents; the English ones always work too.
+  ///
+  /// In en, this message translates to:
+  /// **'from'**
+  String get deskHomeWordsFrom;
 }
 
 class _AppLocalizationsDelegate

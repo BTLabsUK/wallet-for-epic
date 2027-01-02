@@ -60,6 +60,7 @@ class HomeCase {
     this.list,
     this.recipient,
     this.enters = true,
+    this.asks = false,
     this.line,
   });
 
@@ -89,6 +90,9 @@ class HomeCase {
   /// Whether Enter opens anything.
   final bool enters;
 
+  /// Whether nobody is chosen yet: Enter waits for a person to be picked.
+  final bool asks;
+
   /// The line under the field, when the case names it.
   final String? line;
 
@@ -101,10 +105,10 @@ const homeCases = <HomeCase>[
   HomeCase('N03', 'name', 'Bt LaBs', HomeKind.person, 'Send · To BT Labs', to: 'btl', list: ['btl']),
   HomeCase('N04', 'name', 'labs', HomeKind.person, 'Send · To BT Labs', to: 'btl', list: ['btl']),
   HomeCase('N05', 'name', 'bt', HomeKind.person, 'Send · To BT Labs', to: 'btl', list: ['btl']),
-  HomeCase('N06', 'name', 'anna', HomeKind.person, 'Send · To Anna Kowalska (favourite first); Anna Nowak listed', to: 'ak', list: ['ak', 'an']),
-  HomeCase('N07', 'name', 'anna n', HomeKind.person, 'Send · To Anna Nowak', to: 'an', list: ['an']),
+  HomeCase('N06', 'name', 'anna', HomeKind.person, 'Asks · Anna Kowalska (favourite first) or Anna Nowak', to: 'ak', list: ['ak', 'an'], enters: false, asks: true),
+  HomeCase('N07', 'name', 'anna n', HomeKind.person, 'Asks · Anna Nowak or Anna Kowalska', to: 'an', list: ['an', 'ak'], enters: false, asks: true),
   HomeCase('N08', 'name', 'kowalska', HomeKind.person, 'Send · To Anna Kowalska', to: 'ak', list: ['ak']),
-  HomeCase('N09', 'name', 'exchange', HomeKind.person, 'Send · To Exchange deposit (name starts with it); Northwind Exchange listed', to: 'ex', list: ['ex', 'nw']),
+  HomeCase('N09', 'name', 'exchange', HomeKind.person, 'Asks · Exchange deposit (name starts with it) or Northwind Exchange', to: 'ex', list: ['ex', 'nw'], enters: false, asks: true),
   HomeCase('N10', 'name', 'room 4', HomeKind.person, 'Send · To Room 4 (the 4 is part of the name)', to: 'room4', list: ['room4']),
   HomeCase('N11', 'name', 'all stars', HomeKind.person, 'Send · To All Stars (the whole name beats "all")', to: 'stars', list: ['stars']),
   HomeCase('N12', 'name', 'btl', HomeKind.person, 'Send · To BT Labs (initials)', to: 'btl', list: ['btl']),
@@ -123,20 +127,20 @@ const homeCases = <HomeCase>[
   HomeCase('A08', 'amount', 'max', HomeKind.amount, 'Send · Amount spendable minus fee, To empty', max: true),
   HomeCase('A09', 'amount', 'all', HomeKind.amount, 'Send · Amount spendable minus fee, To empty', max: true),
   // Amount and name, any order
-  HomeCase('M01', 'amount+name', '4 bt labs', HomeKind.person, 'Send · To BT Labs · Amount 4', to: 'btl', amount: '4'),
-  HomeCase('M02', 'amount+name', 'bt labs 4', HomeKind.person, 'Send · To BT Labs · Amount 4', to: 'btl', amount: '4'),
-  HomeCase('M03', 'amount+name', '4 to bt labs', HomeKind.person, 'Send · To BT Labs · Amount 4', to: 'btl', amount: '4'),
-  HomeCase('M04', 'amount+name', '4.5 epic bt labs', HomeKind.person, 'Send · To BT Labs · Amount 4.5', to: 'btl', amount: '4.5'),
+  HomeCase('M01', 'amount+name', '4 bt labs', HomeKind.person, 'Asks · BT Labs or Room 4, no amount (the 4 may be of Room 4)', to: 'btl', enters: false, asks: true),
+  HomeCase('M02', 'amount+name', 'bt labs 4', HomeKind.person, 'Asks · BT Labs or Room 4, no amount (the 4 may be of Room 4)', to: 'btl', enters: false, asks: true),
+  HomeCase('M03', 'amount+name', '4 to bt labs', HomeKind.person, 'Asks · BT Labs or Room 4, no amount (the 4 may be of Room 4)', to: 'btl', enters: false, asks: true),
+  HomeCase('M04', 'amount+name', '4.5 epic bt labs', HomeKind.person, 'Asks · BT Labs or Room 4, no amount (the 4 may be of Room 4)', to: 'btl', enters: false, asks: true),
   HomeCase('M05', 'amount+name', 'send 5 epic to bt labs', HomeKind.person, 'Send · To BT Labs · Amount 5', to: 'btl', amount: '5'),
   HomeCase('M06', 'amount+name', 'pay bt labs 5', HomeKind.person, 'Send · To BT Labs · Amount 5', to: 'btl', amount: '5'),
-  HomeCase('M07', 'amount+name', 'bt labs 4,5', HomeKind.person, 'Send · To BT Labs · Amount 4,5', to: 'btl', amount: '4,5'),
+  HomeCase('M07', 'amount+name', 'bt labs 4,5', HomeKind.person, 'Asks · BT Labs or Room 4, no amount (the 4 may be of Room 4)', to: 'btl', enters: false, asks: true),
   HomeCase('M08', 'amount+name', 'bt labs 1,000.5', HomeKind.person, 'Send · To BT Labs · Amount 1,000.5', to: 'btl', amount: '1,000.5'),
-  HomeCase('M09', 'amount+name', '4 anna', HomeKind.person, 'Send · To Anna Kowalska · Amount 4 (Anna Nowak listed)', to: 'ak', amount: '4', list: ['ak', 'an']),
-  HomeCase('M10', 'amount+name', 'room 4 5', HomeKind.person, 'Send · To Room 4 · Amount 5', to: 'room4', amount: '5'),
-  HomeCase('M11', 'amount+name', '5 room 4', HomeKind.person, 'Send · To Room 4 · Amount 5', to: 'room4', amount: '5'),
+  HomeCase('M09', 'amount+name', '4 anna', HomeKind.person, 'Asks · Anna Kowalska, Anna Nowak or Room 4, no amount', to: 'ak', list: ['ak', 'an', 'room4'], enters: false, asks: true),
+  HomeCase('M10', 'amount+name', 'room 4 5', HomeKind.person, 'Asks · Room 4, no amount (the 4 may be of its name)', to: 'room4', enters: false, asks: true),
+  HomeCase('M11', 'amount+name', '5 room 4', HomeKind.person, 'Asks · Room 4, no amount (the 4 may be of its name)', to: 'room4', enters: false, asks: true),
   HomeCase('M12', 'amount+name', 'bt labz 5', HomeKind.person, 'Send · To BT Labs · Amount 5 (one typo)', to: 'btl', amount: '5'),
   HomeCase('M13', 'amount+name', 'max bt labs', HomeKind.person, 'Send · To BT Labs · Amount spendable minus fee', to: 'btl', max: true),
-  HomeCase('M14', 'amount+name', 'send all to bt labs', HomeKind.person, 'Send · To BT Labs · Amount spendable minus fee', to: 'btl', max: true),
+  HomeCase('M14', 'amount+name', 'send all to bt labs', HomeKind.person, 'Asks · BT Labs or All Stars, no amount', to: 'btl', enters: false, asks: true),
   // Message
   HomeCase('G01', 'message', 'bt labs 5 for concert tickets', HomeKind.person, 'Send · To BT Labs · Amount 5 · Message "concert tickets"', to: 'btl', amount: '5', message: 'concert tickets'),
   HomeCase('G02', 'message', '5 to bt labs for lunch', HomeKind.person, 'Send · To BT Labs · Amount 5 · Message "lunch"', to: 'btl', amount: '5', message: 'lunch'),

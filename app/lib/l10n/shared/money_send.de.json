@@ -64,6 +64,8 @@
   "sendNoCoins": "Noch keine Coins zum Senden.",
   "sendFileOnHold": "{amount} gesperrt",
   "sendFileWaitingReply": "Warten auf die Antwortdatei",
+  "sendRelayNotReached": "Der Epicbox-Server des Empfängers ({relay}) war nicht erreichbar. Stornieren Sie die Zahlung unter Aktivität, um die Coins freizugeben.",
+  "sendRelayNotReachedLost": "Der Epicbox-Server des Empfängers ({relay}) war nicht erreichbar. Sehen Sie unter Aktivität nach, bevor Sie erneut senden.",
   "sendRelayRefused": "Der Epicbox-Server des Empfängers ({relay}) hat sie abgewiesen. Stornieren Sie sie unter Aktivität, um die Coins freizugeben.",
   "sendRelayRefusedLost": "Der Epicbox-Server des Empfängers ({relay}) hat sie abgewiesen. Sehen Sie unter Aktivität nach, bevor Sie erneut senden.",
   "sendRelayRefusedNothing": "Der Epicbox-Server des Empfängers ({relay}) hat sie abgewiesen. Es wurde nichts gesendet.",

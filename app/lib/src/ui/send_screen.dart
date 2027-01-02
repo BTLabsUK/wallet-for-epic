@@ -4468,6 +4468,8 @@ class _SendViewState extends ConsumerState<SendView> with SingleTickerProviderSt
                 : named != null
                 ? l.sendMailboxRefusedNothing(named)
                 : l.sendRelayRefusedNothing(relayName))
+          : refused == null
+          ? (_undelivered == null ? l.sendRelayNotReachedLost(relayName) : l.sendRelayNotReached(relayName))
           : _undelivered == null
           ? (named != null ? l.sendMailboxRefusedLost(named) : l.sendRelayRefusedLost(relayName))
           : (named != null

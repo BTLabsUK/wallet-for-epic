@@ -46,6 +46,7 @@ bool FlutterWindow::OnCreate() {
         }
       });
   tray_.Init(GetHandle(), flutter_controller_->engine()->messenger());
+  hello_.Init(GetHandle(), flutter_controller_->engine()->messenger());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -75,6 +76,7 @@ void FlutterWindow::DeliverLink(const std::string& link) {
 
 void FlutterWindow::OnDestroy() {
   tray_.Shutdown();
+  hello_.Shutdown();
   link_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -99,6 +101,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 
   // The tray icon, its menu and the session end.
   if (std::optional<LRESULT> result = tray_.HandleMessage(hwnd, message, wparam, lparam)) {
+    return *result;
+  }
+
+  if (std::optional<LRESULT> result = hello_.HandleMessage(message)) {
     return *result;
   }
 

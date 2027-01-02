@@ -22546,4 +22546,129 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get deskIpCheckAfter =>
       'Pokaż kod kontrolny dopiero, gdy drugie urządzenie ma odpowiedź.';
+
+  @override
+  String sendRelayNotReached(String relay) {
+    return 'Nie udało się połączyć z serwerem Epicbox odbiorcy ($relay). Anuluj płatność w Aktywności, aby odblokować monety.';
+  }
+
+  @override
+  String sendRelayNotReachedLost(String relay) {
+    return 'Nie udało się połączyć z serwerem Epicbox odbiorcy ($relay). Sprawdź Aktywność przed ponownym wysłaniem.';
+  }
+
+  @override
+  String get deskMacKeychainTitle => 'Dane zapisane przez wcześniejszą wersję';
+
+  @override
+  String get deskMacKeychainText =>
+      'macOS zapyta teraz o hasło logowania do Maca, raz dla każdego zapisanego elementu. Wybierz „Zawsze pozwalaj”.';
+
+  @override
+  String deskBioUse(String name) {
+    return 'Odblokuj przez $name';
+  }
+
+  @override
+  String get deskBioHintTouch =>
+      'Odblokowuje ten portfel i potwierdza płatności. Hasło nadal działa.';
+
+  @override
+  String get deskBioHintHello =>
+      'Odblokowuje ten portfel i potwierdza płatności. Obejmuje kod PIN systemu Windows. Hasło nadal działa.';
+
+  @override
+  String get deskBioRowHint =>
+      'Odblokowuje ten portfel i potwierdza płatności.';
+
+  @override
+  String deskBioOffer(String name) {
+    return 'Odblokowywać przez $name?';
+  }
+
+  @override
+  String deskBioTurnOn(String name) {
+    return 'Włącz $name';
+  }
+
+  @override
+  String get deskBioChangedTouch =>
+      'Odciski palców na tym Macu się zmieniły, więc Touch ID jest wyłączone. Wpisz hasło.';
+
+  @override
+  String get deskBioChangedHello =>
+      'Windows Hello zostało zresetowane i jest wyłączone dla tego portfela. Wpisz hasło.';
+
+  @override
+  String get deskBioRefused => 'Hasło zostało zmienione. Wpisz hasło.';
+
+  @override
+  String deskBioNotRead(String name) {
+    return '$name nie odpowiada. Wpisz hasło.';
+  }
+
+  @override
+  String deskBioNotSetUp(String name) {
+    return '$name nie zostało włączone. Jest też w Ustawienia › Bezpieczeństwo.';
+  }
+
+  @override
+  String deskBioNotConfirmed(String name) {
+    return 'Nie potwierdzono przez $name';
+  }
+
+  @override
+  String get deskBioReasonUnlock => 'odblokować portfel';
+
+  @override
+  String get deskBioReasonPay => 'potwierdzić płatność';
+
+  @override
+  String get deskBioReasonTurnOn => 'włączyć Touch ID';
+
+  @override
+  String get deskBioSynonyms =>
+      'biometria, touch id, windows hello, twarz, pin, odblokowanie';
+
+  @override
+  String get deskBioTouchId => 'Touch ID';
+
+  @override
+  String get deskBioWindowsHello => 'Windows Hello';
+
+  @override
+  String deskBioListening(String name) {
+    return '$name lub hasło';
+  }
+
+  @override
+  String get deskHomeWordsSend =>
+      'wyślij, wyslij, zapłać, zaplac, przelej, prześlij, przeslij';
+
+  @override
+  String get deskHomeWordsRequest =>
+      'poproś o, popros o, poprosić o, poprosic o, poproś, popros, poprosić, poprosic';
+
+  @override
+  String get deskHomeWordsTo => 'do, dla';
+
+  @override
+  String get deskHomeWordsMessage => 'za';
+
+  @override
+  String get deskHomeWordsMax => 'wszystko, całość, calosc';
+
+  @override
+  String get deskOvFieldExample =>
+      'Na przykład „5 do BT Labs za obiad” albo wklej adres lub kod płatności';
+
+  @override
+  String get deskTourFieldTitle => 'Płatność w jednej linii';
+
+  @override
+  String get deskTourFieldText =>
+      'Wpisz płatność w jednej linii, na przykład „5 do BT Labs za obiad”, albo wklej adres lub kod. Enter otwiera wypełnione okno Wyślij do sprawdzenia.';
+
+  @override
+  String get deskHomeWordsFrom => 'od';
 }

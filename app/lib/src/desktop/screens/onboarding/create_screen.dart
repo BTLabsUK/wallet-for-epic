@@ -4,15 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../trust_ids.dart';
 import '../../desk_l10n.dart';
+import '../../data/desk_biometrics.dart';
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../../log.dart';
 import '../../../secret_store_api.dart' show SecretProtectError;
+import '../../widgets/biometric_button.dart' show biometricHint;
 import '../../widgets/kit.dart';
 import '../settings/settings_phrase.dart' show copyPhrase;
 import 'onboarding_parts.dart';
 import 'setup_screen.dart' show afterWalletAdded;
 
-enum CreateStep { account, creating, failed, phrase, locking }
+enum CreateStep { account, creating, failed, phrase, locking, biometrics }
 
 /// The shots' phrase step with the words shown and the checkbox ticked.
 enum CreateShot { phraseShown }
@@ -55,9 +57,15 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
   bool _busy = false;
   Set<String> _before = {};
 
+  /// Touch ID or Windows Hello, when this computer has it set up: offered after the phrase.
+  DeskBiometricKind? _biometric;
+  UnlockAdded? _added;
+  String? _biometricError;
+
   @override
   void initState() {
     super.initState();
+    ref.read(deskBiometricsProvider).kind().then((k) => mounted ? setState(() => _biometric = k) : null);
     switch (_step) {
       case CreateStep.phrase:
         // Opened on this step (the tour), it starts as the flow does: words hidden until Reveal.
@@ -65,7 +73,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
       case CreateStep.failed:
         _stage = 'save';
         _diskFull = true;
-      case CreateStep.creating || CreateStep.locking || CreateStep.account:
+      case CreateStep.creating || CreateStep.locking || CreateStep.account || CreateStep.biometrics:
         break;
     }
   }
@@ -126,7 +134,46 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
     }
     final added = await addedWallet(ref.read(deskApiProvider), _before, _created, password: _password.text);
     if (!mounted) return;
+    if (_biometric != null && added.id != null) {
+      setState(() {
+        _added = added;
+        _busy = false;
+        _step = CreateStep.biometrics;
+      });
+      return;
+    }
     await afterWalletAdded(ref, added, second: _before.isNotEmpty);
+  }
+
+  Future<void> _leaveBiometrics() => afterWalletAdded(ref, _added!, second: _before.isNotEmpty);
+
+  Future<void> _skipBiometrics() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    await _leaveBiometrics();
+  }
+
+  Future<void> _turnOnBiometrics() async {
+    if (_busy) return;
+    final l = context.l10n;
+    final kind = _biometric!;
+    setState(() {
+      _busy = true;
+      _biometricError = null;
+    });
+    try {
+      await ref.read(deskBiometricsProvider).turnOn(_added!.id!, _password.text, reason: l.deskBioReasonTurnOn);
+    } on Object catch (e) {
+      logInfo('biometrics', 'not turned on: ${e.runtimeType}');
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _biometricError = l.deskBioNotSetUp(kind.label(l));
+        });
+      }
+      return;
+    }
+    if (mounted) await _leaveBiometrics();
   }
 
   @override
@@ -134,8 +181,9 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
     final nav = ref.read(deskNavProvider.notifier);
     final flow = ref.watch(onbFlowProvider);
     final l = context.l10n;
-    final rail = railOf([l.deskOnbStepPassword, l.deskOnbStepPhrase], switch (_step) {
+    final rail = railOf([l.deskOnbStepPassword, l.deskOnbStepPhrase, if (_biometric != null) _biometric!.label(l)], switch (_step) {
       CreateStep.phrase || CreateStep.locking => 1,
+      CreateStep.biometrics => 2,
       _ => 0,
     });
     switch (_step) {
@@ -195,6 +243,24 @@ class _CreateScreenState extends ConsumerState<CreateScreen> {
         );
       case CreateStep.phrase:
         return _phraseStep(context, rail);
+      case CreateStep.biometrics:
+        final kind = _biometric!;
+        // The wallet is made: Back must not lead to it again.
+        return DeskStepBack(
+          onBack: () {},
+          child: EOnbFrame(
+            sideTitle: l.deskOnbCreateSide,
+            steps: rail,
+            title: l.deskBioOffer(kind.label(l)),
+            lead: biometricHint(l, kind),
+            icon: EIcons.biometric,
+            actions: [
+              EButton(key: const ValueKey('create-biometric-skip'), label: l.pinBiometricsNotNow, onPressed: _busy ? null : _skipBiometrics),
+              EButton.primary(key: const ValueKey('create-biometric-on'), label: l.deskBioTurnOn(kind.label(l)), busy: _busy, onPressed: _busy ? null : _turnOnBiometrics),
+            ],
+            child: _biometricError == null ? const SizedBox.shrink() : Semantics(liveRegion: true, child: ENotice(title: _biometricError!, tone: ETone.warn)),
+          ),
+        );
     }
   }
 

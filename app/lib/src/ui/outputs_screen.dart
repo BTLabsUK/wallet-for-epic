@@ -97,7 +97,7 @@ String? _rowNote(
       ? null
       : shortDay(
           l,
-          DateTime.fromMillisecondsSinceEpoch(tx.timeUnix * 1000),
+          DateTime.fromMillisecondsSinceEpoch(tx.settledUnix * 1000),
           now,
         );
   final received = tx != null && tx.kind != TxKind.sent && when != null

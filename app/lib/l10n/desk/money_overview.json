@@ -95,6 +95,30 @@
       }
     }
   },
+  "deskHomeWordsSend": "send, pay",
+  "@deskHomeWordsSend": {
+    "description": "Not shown. Home's field, typed by the user: words that start a payment to someone (\"send 5 to Anna\"): the verbs people type, each form they use. Comma-separated, lower case. Use the words people type in this language, also without accents; the English ones always work too."
+  },
+  "deskHomeWordsRequest": "request",
+  "@deskHomeWordsRequest": {
+    "description": "Not shown. Home's field, typed by the user: words that ask someone for a payment (\"request 5 from Anna\"); a verb of two words may stand here with its space. Comma-separated, lower case. Use the words people type in this language, also without accents; the English ones always work too."
+  },
+  "deskHomeWordsTo": "to",
+  "@deskHomeWordsTo": {
+    "description": "Not shown. Home's field, typed by the user: the small words before the name or address that is paid (\"5 to Anna\"). A word used for both directions stands here and in deskHomeWordsFrom. Comma-separated, lower case. Use the words people type in this language, also without accents; the English ones always work too."
+  },
+  "deskHomeWordsFrom": "from",
+  "@deskHomeWordsFrom": {
+    "description": "Not shown. Home's field, typed by the user: the small words before the name or address that is asked for a payment (\"5 from Anna\"). Without a verb such a word alone makes it a request. Comma-separated, lower case. Use the words people type in this language, also without accents; the English ones always work too."
+  },
+  "deskHomeWordsMessage": "for",
+  "@deskHomeWordsMessage": {
+    "description": "Not shown. Home's field, typed by the user: the words after which the payment's message starts (\"5 to Anna for lunch\"). Comma-separated, lower case. Use the words people type in this language, also without accents; the English ones always work too."
+  },
+  "deskHomeWordsMax": "max, all",
+  "@deskHomeWordsMax": {
+    "description": "Not shown. Home's field, typed by the user: words for the whole spendable balance (\"max to Anna\"). Comma-separated, lower case. Use the words people type in this language, also without accents; the English ones always work too."
+  },
   "deskOvAvailableIn": "{amount} available in about {minutes} min",
   "@deskOvAvailableIn": {
     "description": "Line under Overview's big balance: the change of this wallet's own sends that are in a block, spendable again in about this many minutes (the confirmations still needed). Never call it confirming. amount is the EPIC amount with its unit, or dots when amounts are hidden.",

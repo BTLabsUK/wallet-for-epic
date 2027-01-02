@@ -303,7 +303,7 @@ doctor() {
     echo "flutter: $v"
     if [ "$v" != "$flutter_version" ]; then
       echo "Flutter is ${v:-unknown}, the app is built with $flutter_version: git -C \"$(flutter_dir)\" fetch --tags && git -C \"$(flutter_dir)\" checkout $flutter_version && flutter --version" >&2
-      if wants release-check release mac-release ios-prepare ios-archive ios-upload; then ok=0; fi
+      if wants release-check release mac-release ios-prepare ios-archive ios-upload ios-signcheck; then ok=0; fi
     fi
   fi
   # Swift Package Manager is on by default in Flutter 3.47 and later; CocoaPods only when it is turned off.
@@ -328,7 +328,7 @@ doctor() {
   local dirty
   dirty="$(dirty_paths)"
   if [ -n "$dirty" ]; then
-    if wants release-check release mac-release ios-prepare ios-archive ios-upload; then
+    if wants release-check release mac-release ios-prepare ios-archive ios-upload ios-signcheck; then
       echo "the checkout is not clean, which release builds refuse; from the repo root:" >&2
       ok=0
     else
@@ -1201,7 +1201,32 @@ ios_report() {  # <build number> <what happened>
   printf 'iOS build %s\ncommit %s\n%s\n' "$1" "${RELEASE_COMMIT:-$(git -C "$root" rev-parse HEAD)}" "$2" > "$APPLE_OUT/../results/REPORT.txt"
 }
 
-ios_ship() {  # <archive|upload>
+# The signing part of the archive, and nothing after it: xcodebuild reads the profile, the team and
+# the identity while it plans the build, so its first build task means they were accepted. The
+# build is stopped there. ios-signcheck, which tools/rel's preflight runs before anything is built.
+ios_signcheck() {  # <xcodebuild arguments...>
+  local log="$out/ios-signcheck.log" pid rc=0 planned=0
+  set -m
+  xcodebuild "$@" > "$log" 2>&1 &
+  pid=$!
+  set +m
+  while kill -0 "$pid" 2>/dev/null; do
+    if grep -qE '^(PhaseScriptExecution|CompileC|SwiftCompile|SwiftDriver|CompileSwift|ProcessPCH|Ld )' "$log"; then
+      planned=1
+      kill -TERM -- "-$pid" 2>/dev/null || true
+      break
+    fi
+    sleep 2
+  done
+  wait "$pid" || rc=$?
+  grep -qE '^(PhaseScriptExecution|CompileC|SwiftCompile|SwiftDriver|CompileSwift|ProcessPCH|Ld )' "$log" && planned=1
+  if grep -qE '(^|: )error: ' "$log" || [ "$planned" = 0 ]; then
+    { grep -E 'error: ' "$log" || tail -20 "$log"; } | head -20 >&2
+    die "ios-signcheck: xcodebuild did not get past signing (log: $log)"
+  fi
+}
+
+ios_ship() {  # <signcheck|archive|upload>
   local mode="$1" out="${APPLE_OUT:-$root/out}" bundle="${IOS_BUNDLE_ID:-uk.btlabs.btwallet.ios}" want got team
   [ -n "${IOS_PROFILE_UUID:-}" ] || die "ios-$mode: IOS_PROFILE_UUID (the App Store provisioning profile) is not set"
   if [ "$mode" = upload ]; then
@@ -1234,9 +1259,16 @@ for i, l in enumerate(L):
 open(f, "w").write("\n".join(L)); sys.exit(0 if hits else 1)
 PY
   rm -rf "$out/Runner.xcarchive" "$out/export"
-  xcodebuild -workspace "$app/ios/Runner.xcworkspace" -scheme Runner -configuration Release \
-    -destination 'generic/platform=iOS' DEVELOPMENT_TEAM="$team" -archivePath "$out/Runner.xcarchive" archive \
-    ${KEYCHAIN_PATH:+OTHER_CODE_SIGN_FLAGS=--keychain="$KEYCHAIN_PATH"} > "$out/ios-archive.log" 2>&1 \
+  local archive=(-workspace "$app/ios/Runner.xcworkspace" -scheme Runner -configuration Release
+    -destination 'generic/platform=iOS' DEVELOPMENT_TEAM="$team" -archivePath "$out/Runner.xcarchive" archive
+    ${KEYCHAIN_PATH:+OTHER_CODE_SIGN_FLAGS=--keychain="$KEYCHAIN_PATH"})
+  if [ "$mode" = signcheck ]; then
+    ios_signcheck "${archive[@]}"
+    ios_report "$want" "signing accepted, nothing archived"
+    result PASS ios-signcheck "team $team; the archive's signing is accepted"
+    return
+  fi
+  xcodebuild "${archive[@]}" > "$out/ios-archive.log" 2>&1 \
     || { tail -20 "$out/ios-archive.log" >&2; die "ios-$mode: xcodebuild archive failed (log: $out/ios-archive.log)"; }
   got="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$out/Runner.xcarchive/Products/Applications/Runner.app/Info.plist")"
   [ "$got" = "$want" ] || die "ios-$mode: archived build number $got, pubspec says $want"
@@ -1297,7 +1329,9 @@ fi
 
 # A step that dies (or fails a command) gets its FAIL line here unless it wrote one itself.
 step_failed="" step=""
-trap 'rc=$?; if [ "$rc" != 0 ] && [ -n "$step" ] && [ -z "$step_failed" ]; then result FAIL "$step" "exit $rc"; fi' EXIT
+# The apps `flutter test` built for smoke and live carry the release's link schemes: not kept.
+drop_test_apps() { ! wants smoke live || python3 "$root/tools/testbin/mac_apps.py" drop "$app/build/macos/Build/Products/Debug"; }
+trap 'rc=$?; drop_test_apps || true; if [ "$rc" != 0 ] && [ -n "$step" ] && [ -z "$step_failed" ]; then result FAIL "$step" "exit $rc"; fi' EXIT
 
 if [ $# -eq 0 ]; then
   set -- doctor sources lepic macos dmg
@@ -1325,6 +1359,10 @@ while [ $# -gt 0 ]; do
       [ "${WFE_TOR:-1}" = 0 ] && [ "$dist" = appstore ] \
         || die "the App Store build is the one without Tor and updater: WFE_TOR=0 WFE_DIST=appstore tools/build-apple.sh ios-prepare"
       release_check; doctor; sources; lepic_libs "$ios_targets"; ios_prepare ;;
+    ios-signcheck)
+      [ "${WFE_TOR:-1}" = 0 ] && [ "$dist" = appstore ] \
+        || die "the App Store build is the one without Tor and updater: WFE_TOR=0 WFE_DIST=appstore tools/build-apple.sh $step"
+      release_check; doctor; sources; ios_ship signcheck ;;
     ios-archive|ios-upload)
       [ "${WFE_TOR:-1}" = 0 ] && [ "$dist" = appstore ] \
         || die "the App Store build is the one without Tor and updater: WFE_TOR=0 WFE_DIST=appstore tools/build-apple.sh $step"

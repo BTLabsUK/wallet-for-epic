@@ -128,12 +128,12 @@ abstract class _ApproveState<W extends ConsumerStatefulWidget> extends ConsumerS
     super.dispose();
   }
 
-  Future<void> _pay() async {
+  Future<void> _pay([String? biometric]) async {
     // Disabled on the first tap: a second tap (or Enter) cannot pay twice.
     if (_busy || _final != null) return;
     final l = context.l10n;
     final asks = ref.read(deskAsksPayPasswordProvider);
-    if (asks && _password.text.isEmpty) {
+    if (asks && biometric == null && _password.text.isEmpty) {
       setState(() => _fieldError = l.deskInvPayerEnterPassword);
       return;
     }
@@ -149,7 +149,7 @@ abstract class _ApproveState<W extends ConsumerStatefulWidget> extends ConsumerS
     });
     final outcome = ref.read(deskPaymentOutcomeProvider.notifier).begin();
     try {
-      await _send(outcome, asks ? _password.text : null);
+      await _send(outcome, asks ? biometric ?? _password.text : null);
     } on Object catch (e) {
       if (!outcome.pageTells(mounted)) _tellPayFailed(outcome, e, l, file: _file);
       if (!mounted) return;
@@ -203,6 +203,7 @@ abstract class _ApproveState<W extends ConsumerStatefulWidget> extends ConsumerS
                   if (_fieldError != null) setState(() => _fieldError = null);
                 },
                 onSubmitted: (_) => _pay(),
+                biometricPay: _pay,
               ),
             ),
           if (_problem != null) ...[

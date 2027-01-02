@@ -56,6 +56,7 @@
   "deskOvInMotion": "กำลังดำเนินการ",
   "deskOvSendTo": "ส่งให้ {name}",
   "deskOvFieldHint": "พิมพ์ชื่อ จำนวน ที่อยู่ หรือโค้ดชำระเงิน",
+  "deskOvFieldExample": "ลองพิมพ์ “5 ให้ Anna สำหรับมื้อเที่ยง” หรือวางที่อยู่หรือโค้ดชำระเงิน",
   "deskOvLast30": "30 วันล่าสุด",
   "deskOvIn": "เข้า",
   "deskOvOut": "ออก",

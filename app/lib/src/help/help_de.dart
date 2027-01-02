@@ -48,7 +48,7 @@ List<HelpTopic> helpTopicsDe(int confirmations, {required HelpPlatform platform,
           const HelpBlock.ul([
             '**Guthaben**: was diese Wallet hält. Darunter, was jetzt verfügbar ist, und die Teile, die noch unterwegs sind: in Bestätigung, wartend auf den Absender, gesperrt in einer ausgehenden Zahlung. **Beträge verbergen** in der Titelleiste verbirgt jeden Betrag.',
             '**Senden**, **Empfangen** und **Scannen**: die drei Wege, anzufangen. Scannen liest einen Code mit der Kamera oder nimmt einen eingefügten an.',
-            '**Name, Betrag, Adresse oder Zahlungscode eingeben**: das Feld unter dem Guthaben. Der Name eines Kontakts, eine Adresse oder ein eingefügter Code öffnet Senden mit diesen Angaben. Strg K springt dorthin.',
+            '**Das Feld unter dem Guthaben** nimmt eine Zahlung in einer Zeile an, zum Beispiel **5 an Anna für Mittagessen** oder **5 von Anna anfordern**. Ein Name, ein Betrag, eine Adresse oder ein eingefügter Code allein geht auch. Enter öffnet Senden oder Anfordern mit diesen Angaben; aus dem Feld wird nichts gesendet. Strg K springt dorthin.',
             '**Unterwegs**: die laufenden Zahlungen, jede mit ihren Schritten, vom Start bis zum Abschluss.',
             '**Letzte Aktivität**: die neuesten Zahlungen; **Alle anzeigen** öffnet den Tab Aktivität.',
           ]),

@@ -242,7 +242,7 @@ List<HelpTopic> helpTopics(int confirmations, {required HelpPlatform platform, b
           const HelpBlock.ul([
             '**Balance**: what this wallet holds. Under it, what can be spent now and the parts still on the way: confirming, waiting for the sender, locked in a payment being sent. **Hide amounts** in the title bar hides every amount.',
             '**Send**, **Receive** and **Scan**: the three ways to start. Scan reads a code with the camera, or takes one pasted.',
-            '**Type a name, an amount, an address or a payment code**: the field under the balance. A contact’s name, an address or a pasted code opens Send with it filled in. Ctrl K jumps to it.',
+            '**The field under the balance** takes a payment in one line, such as **5 to Anna for lunch** or **request 5 from Anna**. A name, an amount, an address or a pasted code alone works too. Enter opens Send or Request with it filled in; nothing is sent from the field. Ctrl K jumps to it.',
             '**In motion**: the payments under way, each with its steps, from started to completed.',
             '**Recent activity**: the latest payments; **View all** opens the Activity tab.',
           ]),

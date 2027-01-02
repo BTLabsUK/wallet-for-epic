@@ -9,6 +9,7 @@ import '../../advanced.dart' show NetworkMode;
 import '../../errors.dart' show describeError, leftWaiting, leftWaitingText, slateRefusalText;
 import '../../l10n.dart' show AppLocalizations, englishStrings;
 import '../../models.dart';
+import '../../mac_secret_store.dart' show KeychainRefused;
 import '../../network_gate.dart';
 import '../../relay_refusal.dart' show withRefusalWait;
 import '../../secret_store_api.dart' show SecretProtectError;
@@ -21,12 +22,12 @@ const String scanRunning = 'A scan is already running.'; // l10n-ok: the English
 /// Why a cancel was refused: LEPIC reports a payment in the pool or on chain as invalid input.
 const String cancelRefusedText = 'Not cancelled: the node already has this payment.'; // l10n-ok: the English the tests compare; the throws word deskErrCancelRefused
 
-/// A keychain read or write macOS refused (flutter_secure_storage reports the OSStatus as the
-/// code): the login keychain's password is wrong (-25293) or it is locked and may not ask
+/// A keychain read or write macOS refused (`KeychainRefused`; flutter_secure_storage reports the
+/// OSStatus as the code): the login keychain's password is wrong (-25293) or it is locked and may not ask
 /// (-25308), the user cancelled its prompt (-128), or the app lacks the entitlement (-34018).
 /// An unsigned app meets these after every update (a new signature) or a password change.
 bool isMacKeychainRefusal(Object error) =>
-    error is PlatformException && const {'-25293', '-25308', '-128', '-34018'}.contains(error.code);
+    error is KeychainRefused || error is PlatformException && const {'-25293', '-25308', '-128', '-34018'}.contains(error.code);
 
 /// The title over [deskErrorText] when a post failed: a node that gave no answer did not refuse
 /// the payment.

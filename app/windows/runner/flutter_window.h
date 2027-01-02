@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 
+#include "hello.h"
 #include "tray.h"
 #include "win32_window.h"
 
@@ -47,6 +48,9 @@ class FlutterWindow : public Win32Window {
 
   // epic_wallet/tray: the notification-area icon.
   Tray tray_;
+
+  // epic_wallet/hello: Windows Hello keys.
+  Hello hello_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

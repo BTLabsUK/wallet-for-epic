@@ -51,6 +51,7 @@ lepic.TransactionDetails _tx({
   bool needsSpendBack = false,
   BigInt? ttl,
   int createdAtMs = 1790000000000,
+  int? confirmedAtMs,
   lepic.DeliveryState? delivery,
   lepic.RecoveryState? recovery,
 }) => lepic.TransactionDetails(
@@ -72,6 +73,7 @@ lepic.TransactionDetails _tx({
   amountDebited: debited ?? BigInt.zero,
   fee: direction == lepic.TxDirection.outgoing ? BigInt.from(100) : null,
   createdAtMs: createdAtMs,
+  confirmedAtMs: confirmedAtMs,
   confirmedHeight: confirmedHeight,
   recoverable: recoverable,
   needsSpendBack: needsSpendBack,
@@ -763,6 +765,21 @@ void main() {
       expect(await paidBefore(), 'old');
       lepicWallet.outputsError = null;
       expect(await paidBefore(), isNull, reason: 'read: no coin of it is left to spend');
+    });
+
+    test('the same bill again within 48 hours of the first one\'s block is told', () async {
+      lepicWallet.park('old', 5000);
+      await wallet.sync();
+      await wallet.payInvoice('old', amount: 5000, password: _password);
+      int ago(int hours) => DateTime.now().subtract(Duration(hours: hours)).millisecondsSinceEpoch;
+      lepicWallet.stored
+        ..removeWhere((t) => t.txId == 9)
+        ..add(_tx(txId: 9, slateId: 'old', direction: lepic.TxDirection.outgoing, status: lepic.TxStatus.confirmed, debited: BigInt.from(5100), confirmedHeight: BigInt.one, createdAtMs: ago(49), confirmedAtMs: ago(47)));
+      lepicWallet.park('new', 5000);
+      await wallet.sync();
+      await wallet.relist();
+      final book = await wallet.invoices();
+      expect(book.samePaidBefore(book.invoice('new')!)?.slateId, 'old');
     });
 
     test('a decline withdraws the issued invoice and tells', () async {

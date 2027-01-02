@@ -884,7 +884,9 @@ TxEntry lepicTxEntry(lepic.TransactionDetails d, {bool sending = false, bool pos
     status: status,
     source: foundByScan && !coinbase ? TxSource.restored : TxSource.wallet,
     createdAtUnix: createdAt,
-    timeUnix: confirmedAt ?? createdAt,
+    // A row keeps the time it started, so the list does not move when a block takes it. One the
+    // chain alone told of has no start of its own: its block's time.
+    timeUnix: foundByScan || coinbase || d.origin == lepic.TxOrigin.otherWallet ? confirmedAt ?? createdAt : createdAt,
     confirmed: status == TxStatus.confirmed,
     blockHeight: d.confirmedHeight,
     blockTimeUnix: confirmedAt,

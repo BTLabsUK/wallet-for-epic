@@ -286,6 +286,8 @@ class Engine:
             result["inputs_digest"] = None if self.dry else self.inputs_digest(step)
             if rkey:
                 result["reuse_key"] = rkey
+        if result.get("status") == "done" and not result.get("reused_from") and (step.env or {}).get("WFE_BUILD_ID"):
+            result["build_id"] = step.env["WFE_BUILD_ID"]
         st = self.run.set_status(step.id, **result)
         self.close_attempt(step, lane, st, log, dur, self.load.step_ended(step.id), infra_try)
         icon = {"done": "✓", "failed": "✗", "waiting": "⏸", "held": "✋", "closed": "✋", "skipped": "⏭"}.get(st["status"], "?")
@@ -385,6 +387,10 @@ class Engine:
                   "note": f"reused from {src['label']} ({src['commit'][:12]}): nothing it depends on changed"}
         if src["kind"] == "run":
             result.update(reuse.reuse_into(self, step, src))
+            # The commit the files were really built from (through any chain of reuses).
+            result["built_commit"] = src["status"].get("built_commit") or src["commit"]
+            if src["status"].get("build_id"):
+                result["build_id"] = src["status"]["build_id"]  # what their About line shows
         return k, result
 
     def metric(self, step, st, dur, load=None, infra_try=0):

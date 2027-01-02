@@ -21942,4 +21942,126 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deskIpCheckAfter =>
       'Show the check code only once the other device has the answer.';
+
+  @override
+  String sendRelayNotReached(String relay) {
+    return 'The recipient’s Epicbox server ($relay) could not be reached. Cancel the payment in Activity to free the coins.';
+  }
+
+  @override
+  String sendRelayNotReachedLost(String relay) {
+    return 'The recipient’s Epicbox server ($relay) could not be reached. Check Activity before sending again.';
+  }
+
+  @override
+  String get deskMacKeychainTitle => 'Saved data from an earlier version';
+
+  @override
+  String get deskMacKeychainText =>
+      'macOS now asks for the Mac’s login password, once for each saved item. Choose Always Allow.';
+
+  @override
+  String deskBioUse(String name) {
+    return 'Unlock with $name';
+  }
+
+  @override
+  String get deskBioHintTouch =>
+      'Unlocks this wallet and confirms payments. The password still works.';
+
+  @override
+  String get deskBioHintHello =>
+      'Unlocks this wallet and confirms payments. Includes the Windows PIN. The password still works.';
+
+  @override
+  String get deskBioRowHint => 'Unlocks this wallet and confirms payments.';
+
+  @override
+  String deskBioOffer(String name) {
+    return 'Unlock with $name?';
+  }
+
+  @override
+  String deskBioTurnOn(String name) {
+    return 'Turn on $name';
+  }
+
+  @override
+  String get deskBioChangedTouch =>
+      'The fingerprints on this Mac changed, so Touch ID is off. Enter the password.';
+
+  @override
+  String get deskBioChangedHello =>
+      'Windows Hello was reset, so it is off for this wallet. Enter the password.';
+
+  @override
+  String get deskBioRefused => 'The password changed. Enter the password.';
+
+  @override
+  String deskBioNotRead(String name) {
+    return '$name did not answer. Enter the password.';
+  }
+
+  @override
+  String deskBioNotSetUp(String name) {
+    return '$name was not turned on. It is also in Settings › Security.';
+  }
+
+  @override
+  String deskBioNotConfirmed(String name) {
+    return 'Not confirmed with $name';
+  }
+
+  @override
+  String get deskBioReasonUnlock => 'unlock the wallet';
+
+  @override
+  String get deskBioReasonPay => 'confirm a payment';
+
+  @override
+  String get deskBioReasonTurnOn => 'turn on Touch ID';
+
+  @override
+  String get deskBioSynonyms =>
+      'biometrics, touch id, windows hello, face, pin, unlock';
+
+  @override
+  String get deskBioTouchId => 'Touch ID';
+
+  @override
+  String get deskBioWindowsHello => 'Windows Hello';
+
+  @override
+  String deskBioListening(String name) {
+    return '$name or password';
+  }
+
+  @override
+  String get deskHomeWordsSend => 'send, pay';
+
+  @override
+  String get deskHomeWordsRequest => 'request';
+
+  @override
+  String get deskHomeWordsTo => 'to';
+
+  @override
+  String get deskHomeWordsMessage => 'for';
+
+  @override
+  String get deskHomeWordsMax => 'max, all';
+
+  @override
+  String get deskOvFieldExample =>
+      'Try “5 to Anna for lunch”, or paste an address or a payment code';
+
+  @override
+  String get deskTourFieldTitle => 'The payment line';
+
+  @override
+  String get deskTourFieldText =>
+      'Type a payment in one line, like “5 to Anna for lunch”, or paste an address or a code. Enter opens Send, filled in to check.';
+
+  @override
+  String get deskHomeWordsFrom => 'from';
 }

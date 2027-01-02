@@ -1,0 +1,21 @@
+{
+  "deskBioTouchId": "Touch ID",
+  "deskBioWindowsHello": "Windows Hello",
+  "deskBioUse": "ปลดล็อกด้วย {name}",
+  "deskBioListening": "{name} หรือรหัสผ่าน",
+  "deskBioHintTouch": "ปลดล็อกกระเป๋าเงินนี้และยืนยันการชำระเงิน รหัสผ่านยังใช้ได้",
+  "deskBioHintHello": "ปลดล็อกกระเป๋าเงินนี้และยืนยันการชำระเงิน รวมถึง PIN ของ Windows รหัสผ่านยังใช้ได้",
+  "deskBioRowHint": "ปลดล็อกกระเป๋าเงินนี้และยืนยันการชำระเงิน",
+  "deskBioOffer": "ปลดล็อกด้วย {name} ไหม",
+  "deskBioTurnOn": "เปิด {name}",
+  "deskBioChangedTouch": "ลายนิ้วมือใน Mac เครื่องนี้เปลี่ยนไป Touch ID จึงปิดอยู่ ใส่รหัสผ่าน",
+  "deskBioChangedHello": "Windows Hello ถูกรีเซ็ต จึงปิดอยู่สำหรับกระเป๋าเงินนี้ ใส่รหัสผ่าน",
+  "deskBioRefused": "รหัสผ่านเปลี่ยนไปแล้ว ใส่รหัสผ่าน",
+  "deskBioNotRead": "{name} ไม่ตอบสนอง ใส่รหัสผ่าน",
+  "deskBioNotSetUp": "ยังไม่ได้เปิด {name} เปิดได้ที่ การตั้งค่า › ความปลอดภัย",
+  "deskBioNotConfirmed": "ไม่ได้ยืนยันด้วย {name}",
+  "deskBioReasonUnlock": "ปลดล็อกกระเป๋าเงิน",
+  "deskBioReasonPay": "ยืนยันการชำระเงิน",
+  "deskBioReasonTurnOn": "เปิด Touch ID",
+  "deskBioSynonyms": "ไบโอเมตริก, touch id, windows hello, ใบหน้า, pin, ปลดล็อก"
+}

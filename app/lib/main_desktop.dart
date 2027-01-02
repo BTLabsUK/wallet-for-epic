@@ -40,6 +40,7 @@ import 'src/desktop/data/desk_node.dart';
 import 'src/announcements/announcements_service.dart' show announcementsFeedProvider, announcementsPlatformProvider;
 import 'src/desktop/data/desk_update.dart' show deskUpdateAutoProvider;
 import 'src/desktop/keyring_check.dart';
+import 'src/desktop/mac_keychain_screen.dart';
 import 'src/desktop/screens/settings/local_node_dialogs.dart' show deskPickFolder;
 import 'src/desktop/screens/transfer/send_screen.dart' show deskPickSendFolder;
 import 'src/desktop/data/desk_first_start.dart';
@@ -146,6 +147,14 @@ Future<void> main(List<String> args) async {
       runApp(KeyringApp(problem: keyring, check: checkLinuxKeyring, onReady: () => ready.isCompleted ? null : ready.complete()));
       await ready.future;
     }
+    // macOS: the entries earlier versions made, before the first read; what needs the system's
+    // dialog is asked for here, in one go (mac_secret_store.dart).
+    if (Platform.isMacOS && await macSecrets.open() > 0) {
+      await placeDeskWindow(null);
+      final done = Completer<void>();
+      runApp(MacKeychainApp(ask: macSecrets.askNow, onDone: () => done.isCompleted ? null : done.complete()));
+      await done.future;
+    }
     final overrides = await deskOverrides();
     // The app's own title bar from here on (the keyring screen above keeps the system's).
     final DeskWindow? window = await SystemDeskWindow.init() ?? await MacDeskWindow.init();
@@ -156,6 +165,7 @@ Future<void> main(List<String> args) async {
     _windowKeeper = await placeDeskWindow(DeskStore(createSecretStore()));
     // Wallet errors are final answers (wrong password, node down); do not retry them silently.
     runApp(ProviderScope(retry: (_, _) => null, overrides: overrides, child: const DeskApp()));
+    if (Platform.isMacOS) macSecrets.started();
   }, (error, stack) {
     logError('zone', error, stack);
     // macOS keeps the window hidden until it is placed: never leave it so after a failed start.

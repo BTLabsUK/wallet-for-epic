@@ -22,7 +22,7 @@ import '../../log.dart' show logError;
 import '../../notice_digest.dart' show DigestPlace, HeldNotice, NoticeDigest, raiseNotice;
 import '../../notice_digest_text.dart';
 import '../../ui/pairing/pairing_notices.dart' show heldKindOf, pairingEventOnScreen, pairingNoticeOf;
-import '../../models.dart' show PairingEventKind, PairingRecord;
+import '../../models.dart' show PairingEvent, PairingEventKind, PairingRecord;
 import '../data/devices_state.dart' show deskDeviceServiceProvider;
 import '../data/listing_wind_down_state.dart' show deskListingWindDownProvider;
 import '../../devices/device_service.dart' show DeviceSyncTrigger;
@@ -390,12 +390,48 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     );
   }
 
-  /// A click on a system notification: the window comes forward, the payment opens.
+  bool get _inFront {
+    final window = ref.read(deskWindowProvider);
+    return window.state.value.focused && window.visible.value;
+  }
+
+  /// Whether news also goes to the system's notifications.
+  bool get _toSystem => !_inFront && ref.read(deskProvider).settings.systemNotices;
+
+  /// The payload of an invoice's system notification, before its slate id; a payment's is its id.
+  static const _invoicePayload = 'invoice:'; // l10n-ok: a notification payload
+
+  /// A click on a system notification: the window comes forward, the payment or invoice opens.
   void _systemNoticeTapped(String? payload) {
     mockLaneLog('system notice tapped, payload $payload'); // l10n-ok: test lane log
     if (!mounted) return;
     unawaited(ref.read(deskWindowProvider).show());
+    if (payload != null && payload.startsWith(_invoicePayload)) return _openInvoice(payload.substring(_invoicePayload.length));
     _openIncoming(int.tryParse(payload ?? ''));
+  }
+
+  void _openInvoice(String slateId) => _goWhenFree(DeskRoute.invoiceReview, slateId);
+
+  /// A contact's invoice: the phone's sentence with View, and the system's notification while the
+  /// window is not in front. With amounts hidden it names the sender only.
+  void _invoiceNotice(PairingEvent e, String text) {
+    final l = context.l10n;
+    final slateId = e.slateId ?? '';
+    final hidden = ref.read(deskProvider).settings.hideAmounts || e.amount == null;
+    showEToast(
+      context,
+      hidden ? e.name : text,
+      text: hidden ? l.invoiceNoticeReceived : null,
+      tone: ETone.info,
+      event: true,
+      // Its own notice: two invoices with the same words do not fold into one View.
+      tag: 'invoice-received:$slateId',
+      action: (label: l.homeNoticeView, run: () => _openInvoice(slateId)),
+    );
+    if (!_toSystem) return;
+    unawaited(
+      ref.read(deskSystemNotifierProvider).show(title: l.invoiceNoticeReceived, body: hidden ? e.name : text, payload: '$_invoicePayload$slateId', openLabel: l.deskSysNoticeOpen),
+    );
   }
 
   void _openIncoming(int? txId) => _goWhenFree(DeskRoute.activity, txId);
@@ -428,7 +464,9 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     }
     if (!mounted || !context.mounted || (tx?.toSelf ?? false)) return;
     final s = ref.read(deskProvider);
-    final name = tx?.contactName;
+    // No contact: the address, short, as on its row.
+    final sender = tx?.counterparty?.trim() ?? '';
+    final name = tx?.contactName ?? (sender.isEmpty ? null : shortAddress(sender, compact: true));
     final amount = p.amount ?? tx?.amount;
     final shown = s.settings.hideAmounts || amount == null ? null : formatEpicL(l, amount);
     // Received only where Activity says so; until then it can still be cancelled.
@@ -449,10 +487,8 @@ class _DeskShellState extends ConsumerState<DeskShell> {
       tag: payment == null ? null : arrivalNoticeTag(payment, arrived: arrived),
       action: (label: l.homeNoticeView, run: () => _openIncoming(txId)),
     );
-    final window = ref.read(deskWindowProvider);
-    final inFront = window.state.value.focused && window.visible.value;
-    mockLaneLog('payment notice: in front $inFront, system notices ${s.settings.systemNotices}'); // l10n-ok: test lane log
-    if (s.settings.systemNotices && !inFront) {
+    mockLaneLog('payment notice: in front $_inFront, system notices ${s.settings.systemNotices}'); // l10n-ok: test lane log
+    if (_toSystem) {
       final title = arrived ? l.deskSysNoticeTitle : l.paymentReceiving;
       unawaited(ref.read(deskSystemNotifierProvider).show(title: title, body: text, payload: '${txId ?? ''}', openLabel: l.deskSysNoticeOpen));
     }
@@ -473,7 +509,7 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     // while the window is not in front.
     ref.listen(deskIncomingProvider, (_, next) {
       final p = next.value;
-      if (p != null && mounted) unawaited(_incomingNotice(context, p));
+      if (p != null && !next.isLoading && mounted) unawaited(_incomingNotice(context, p));
     });
     // A payment that was on its way got into a block, or was cancelled, since the last load: its
     // notice goes.
@@ -490,7 +526,8 @@ class _DeskShellState extends ConsumerState<DeskShell> {
     // words check themselves, Pending invites keeps the rest.
     ref.listen(deskPairingEventsProvider, (_, next) {
       final e = next.value;
-      if (e == null) return;
+      // Reloading keeps the last value: each event is told once.
+      if (e == null || next.isLoading) return;
       // A mailbox payment's answer was finalized: Activity shows it posted.
       if (e.kind == PairingEventKind.paymentFinalized) unawaited(ref.read(deskProvider.notifier).refresh());
       final n = pairingNoticeOf(context.l10n, e);
@@ -500,8 +537,10 @@ class _DeskShellState extends ConsumerState<DeskShell> {
       final check = (e.kind == PairingEventKind.replied || e.kind == PairingEventKind.confirmed) && id != null
           ? (label: context.l10n.noticeCheckWords, run: () => unawaited(showDeskCheckWords(context, ref, id)))
           : null;
+      final invoice = e.kind == PairingEventKind.invoiceFromContact;
       void toast() {
         if (!mounted) return;
+        if (invoice) return _invoiceNotice(e, n.text);
         showEToast(
           context,
           n.text,
@@ -517,7 +556,17 @@ class _DeskShellState extends ConsumerState<DeskShell> {
       }
       final held = heldKindOf(e.kind);
       if (held == null) return toast();
-      raiseNotice(ref.read(deskApiProvider).messageChecks?.notices, HeldNotice(held, slateId: e.slateId, named: true, show: toast));
+      raiseNotice(
+        ref.read(deskApiProvider).messageChecks?.notices,
+        HeldNotice(
+          held,
+          slateId: e.slateId,
+          named: true,
+          show: toast,
+          // Behind other windows each invoice of a run is told by itself: the digest has no sender.
+          apart: invoice ? () async => mounted && _toSystem : null,
+        ),
+      );
     });
     // The result of a run with several notices. Reloading keeps the last value: a digest shows
     // once.

@@ -3,5 +3,7 @@
   "deskKeyringMissingText": "BT Wallet ต้องใช้พวงกุญแจของระบบ แต่ไม่มีพวงกุญแจใดตอบสนอง เริ่ม GNOME Keyring หรือ KWallet แล้วเลือก ลองอีกครั้ง",
   "deskKeyringLockedTitle": "พวงกุญแจถูกล็อก",
   "deskKeyringLockedText": "พวงกุญแจของระบบถูกล็อกอยู่ เลือก ปลดล็อกตอนนี้ แล้วใส่รหัสผ่านของพวงกุญแจ หรือปลดล็อกด้วยวิธีอื่นแล้วเลือก ลองอีกครั้ง",
-  "deskKeyringUnlockNow": "ปลดล็อกตอนนี้"
+  "deskKeyringUnlockNow": "ปลดล็อกตอนนี้",
+  "deskMacKeychainTitle": "ข้อมูลที่บันทึกไว้จากเวอร์ชันก่อน",
+  "deskMacKeychainText": "macOS จะถามรหัสผ่านเข้าสู่ระบบของ Mac หนึ่งครั้งต่อข้อมูลที่บันทึกไว้แต่ละรายการ เลือก “อนุญาตเสมอ”"
 }

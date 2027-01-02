@@ -22526,4 +22526,128 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get deskIpCheckAfter =>
       'Покажите проверочный код, только когда ответ уже на другом устройстве.';
+
+  @override
+  String sendRelayNotReached(String relay) {
+    return 'Не удалось связаться с сервером Epicbox получателя ($relay). Отмените платёж в «Активности», чтобы освободить монеты.';
+  }
+
+  @override
+  String sendRelayNotReachedLost(String relay) {
+    return 'Не удалось связаться с сервером Epicbox получателя ($relay). Проверьте «Активность», прежде чем отправлять снова.';
+  }
+
+  @override
+  String get deskMacKeychainTitle => 'Данные, сохранённые предыдущей версией';
+
+  @override
+  String get deskMacKeychainText =>
+      'Сейчас macOS спросит пароль входа в Mac, по одному разу для каждой сохранённой записи. Выберите «Всегда разрешать».';
+
+  @override
+  String deskBioUse(String name) {
+    return 'Разблокировать через $name';
+  }
+
+  @override
+  String get deskBioHintTouch =>
+      'Разблокирует этот кошелёк и подтверждает платежи. Пароль продолжает работать.';
+
+  @override
+  String get deskBioHintHello =>
+      'Разблокирует этот кошелёк и подтверждает платежи. Включает PIN-код Windows. Пароль продолжает работать.';
+
+  @override
+  String get deskBioRowHint =>
+      'Разблокирует этот кошелёк и подтверждает платежи.';
+
+  @override
+  String deskBioOffer(String name) {
+    return 'Разблокировать через $name?';
+  }
+
+  @override
+  String deskBioTurnOn(String name) {
+    return 'Включить $name';
+  }
+
+  @override
+  String get deskBioChangedTouch =>
+      'Отпечатки на этом Mac изменились, поэтому Touch ID выключен. Введите пароль.';
+
+  @override
+  String get deskBioChangedHello =>
+      'Windows Hello был сброшен и выключен для этого кошелька. Введите пароль.';
+
+  @override
+  String get deskBioRefused => 'Пароль изменён. Введите пароль.';
+
+  @override
+  String deskBioNotRead(String name) {
+    return '$name не отвечает. Введите пароль.';
+  }
+
+  @override
+  String deskBioNotSetUp(String name) {
+    return '$name не включён. Это также есть в разделе «Настройки › Безопасность».';
+  }
+
+  @override
+  String deskBioNotConfirmed(String name) {
+    return 'Не подтверждено через $name';
+  }
+
+  @override
+  String get deskBioReasonUnlock => 'разблокировать кошелёк';
+
+  @override
+  String get deskBioReasonPay => 'подтвердить платёж';
+
+  @override
+  String get deskBioReasonTurnOn => 'включить Touch ID';
+
+  @override
+  String get deskBioSynonyms =>
+      'биометрия, touch id, windows hello, лицо, pin, пин-код, разблокировка';
+
+  @override
+  String get deskBioTouchId => 'Touch ID';
+
+  @override
+  String get deskBioWindowsHello => 'Windows Hello';
+
+  @override
+  String deskBioListening(String name) {
+    return '$name или пароль';
+  }
+
+  @override
+  String get deskHomeWordsSend =>
+      'отправь, отправить, заплати, заплатить, переведи, перевести';
+
+  @override
+  String get deskHomeWordsRequest => 'запроси, запросить, попроси, попросить';
+
+  @override
+  String get deskHomeWordsTo => 'для';
+
+  @override
+  String get deskHomeWordsMessage => 'за';
+
+  @override
+  String get deskHomeWordsMax => 'всё, все, максимум';
+
+  @override
+  String get deskOvFieldExample =>
+      'Например, «5 для BT Labs за обед», или вставьте адрес либо код платежа';
+
+  @override
+  String get deskTourFieldTitle => 'Платёж одной строкой';
+
+  @override
+  String get deskTourFieldText =>
+      'Введите платёж одной строкой, например «5 для BT Labs за обед», или вставьте адрес либо код. Enter открывает заполненную страницу «Отправить» для проверки.';
+
+  @override
+  String get deskHomeWordsFrom => 'от, у';
 }

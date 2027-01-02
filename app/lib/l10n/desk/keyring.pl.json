@@ -3,5 +3,7 @@
   "deskKeyringMissingText": "BT Wallet potrzebuje systemowego pęku kluczy, a żaden nie odpowiedział. Uruchom GNOME Keyring lub KWallet, a potem wybierz „Ponów”.",
   "deskKeyringLockedTitle": "Pęk kluczy jest zablokowany",
   "deskKeyringLockedText": "Systemowy pęk kluczy jest zablokowany. Wybierz „Odblokuj teraz” i wpisz hasło pęku kluczy albo odblokuj go w inny sposób i wybierz „Ponów”.",
-  "deskKeyringUnlockNow": "Odblokuj teraz"
+  "deskKeyringUnlockNow": "Odblokuj teraz",
+  "deskMacKeychainTitle": "Dane zapisane przez wcześniejszą wersję",
+  "deskMacKeychainText": "macOS zapyta teraz o hasło logowania do Maca, raz dla każdego zapisanego elementu. Wybierz „Zawsze pozwalaj”."
 }

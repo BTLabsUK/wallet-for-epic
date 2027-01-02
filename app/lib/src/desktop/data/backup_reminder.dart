@@ -24,7 +24,7 @@ const Duration deskReminderQuiet = Duration(minutes: 10);
 /// note ([snapshot]). Restored and imported rows are left out.
 int deskUnbackedPayments(Iterable<TxEntry> txs, {int? exportedAt, HistoryExportSnapshot? snapshot}) {
   bool changed(TxEntry t) {
-    if (exportedAt == null || t.timeUnix > exportedAt) return true;
+    if (exportedAt == null || t.settledUnix > exportedAt) return true;
     if (snapshot == null) return false;
     final settled = snapshot.pendingKeys.contains(t.key) && (t.status == TxStatus.confirmed || t.status == TxStatus.cancelled);
     return settled || snapshot.noteHashes[t.key] != HistoryExportSnapshot.noteHash(t.note);
@@ -49,7 +49,7 @@ int? deskPaymentsNotInBackup(
   if (n < deskReminderMinPayments) return null;
   final nowSeconds = now.millisecondsSinceEpoch ~/ 1000;
   final quietFrom = nowSeconds - deskReminderQuiet.inSeconds;
-  if (txs.any((t) => t.source == TxSource.wallet && t.timeUnix > quietFrom)) return null;
+  if (txs.any((t) => t.source == TxSource.wallet && t.settledUnix > quietFrom)) return null;
   final marks = [exportedAt, dismissedAt, firstSeenAt].nonNulls;
   if (marks.isEmpty) return null;
   final since = marks.reduce((a, b) => a > b ? a : b);

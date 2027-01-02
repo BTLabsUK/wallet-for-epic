@@ -1,0 +1,21 @@
+{
+  "deskBioTouchId": "Touch ID",
+  "deskBioWindowsHello": "Windows Hello",
+  "deskBioUse": "Mit {name} entsperren",
+  "deskBioListening": "{name} oder Passwort",
+  "deskBioHintTouch": "Entsperrt diese Wallet und bestätigt Zahlungen. Das Passwort funktioniert weiterhin.",
+  "deskBioHintHello": "Entsperrt diese Wallet und bestätigt Zahlungen. Schließt die Windows-PIN ein. Das Passwort funktioniert weiterhin.",
+  "deskBioRowHint": "Entsperrt diese Wallet und bestätigt Zahlungen.",
+  "deskBioOffer": "Mit {name} entsperren?",
+  "deskBioTurnOn": "{name} einschalten",
+  "deskBioChangedTouch": "Die Fingerabdrücke auf diesem Mac haben sich geändert, daher ist Touch ID aus. Geben Sie das Passwort ein.",
+  "deskBioChangedHello": "Windows Hello wurde zurückgesetzt und ist für diese Wallet aus. Geben Sie das Passwort ein.",
+  "deskBioRefused": "Das Passwort wurde geändert. Geben Sie das Passwort ein.",
+  "deskBioNotRead": "{name} hat nicht geantwortet. Geben Sie das Passwort ein.",
+  "deskBioNotSetUp": "{name} wurde nicht eingeschaltet. Es steht auch unter Einstellungen › Sicherheit.",
+  "deskBioNotConfirmed": "Nicht mit {name} bestätigt",
+  "deskBioReasonUnlock": "die Wallet zu entsperren",
+  "deskBioReasonPay": "eine Zahlung zu bestätigen",
+  "deskBioReasonTurnOn": "Touch ID einzuschalten",
+  "deskBioSynonyms": "biometrie, touch id, windows hello, gesicht, pin, entsperren"
+}

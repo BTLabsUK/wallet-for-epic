@@ -27,6 +27,8 @@ abstract final class EIcons {
   static const prototype = Icons.science_outlined;
   static const lock = Icons.lock_outline;
   static const lockOpen = Icons.lock_open_outlined;
+  // Touch ID and Windows Hello alike: no finger, since Hello also takes a face or the PIN.
+  static const biometric = Icons.verified_user_outlined;
   static const swap = Icons.swap_horiz;
   static const eye = Icons.visibility_outlined;
   static const eyeOff = Icons.visibility_off_outlined;

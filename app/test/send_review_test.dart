@@ -1036,11 +1036,11 @@ void main() {
         expect(find.textContaining('relay sent nothing'), findsNothing);
         expect(byTip(_l.scanQrBack), findsNothing);
         // The message block above pushes the line down: scroll to it.
-        final refused = find.text(
-          'The recipient’s Epicbox server (box.epic.invalid) refused it. Cancel it in Activity to free the coins.',
+        final unreached = find.text(
+          'The recipient’s Epicbox server (box.epic.invalid) could not be reached. Cancel the payment in Activity to free the coins.',
         );
-        await tester.scrollUntilVisible(refused, 100, scrollable: find.byType(Scrollable).last);
-        expect(refused, findsOneWidget);
+        await tester.scrollUntilVisible(unreached, 100, scrollable: find.byType(Scrollable).last);
+        expect(unreached, findsOneWidget);
         // No second payment: neither Send anyway nor a plain file offer.
         expect(find.text(_l.sendAnyway), findsNothing);
         expect(_fileButton, findsNothing);
@@ -1213,7 +1213,7 @@ void main() {
         await _tap(tester, _sendButton);
         expect(
           find.text(
-            "The recipient’s Epicbox server (box.epic.invalid) refused it. Check Activity before sending again.",
+            "The recipient’s Epicbox server (box.epic.invalid) could not be reached. Check Activity before sending again.",
           ),
           findsOneWidget,
         );

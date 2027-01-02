@@ -3,5 +3,7 @@
   "deskKeyringMissingText": "BT Wallet braucht den Schlüsselbund des Systems, aber keiner hat geantwortet. Starten Sie GNOME Keyring oder KWallet und wählen Sie dann „Wiederholen“.",
   "deskKeyringLockedTitle": "Der Schlüsselbund ist gesperrt",
   "deskKeyringLockedText": "Der Schlüsselbund des Systems ist gesperrt. Wählen Sie „Jetzt entsperren“ und geben Sie das Passwort des Schlüsselbunds ein, oder entsperren Sie ihn auf anderem Weg und wählen Sie „Wiederholen“.",
-  "deskKeyringUnlockNow": "Jetzt entsperren"
+  "deskKeyringUnlockNow": "Jetzt entsperren",
+  "deskMacKeychainTitle": "Gespeicherte Daten einer früheren Version",
+  "deskMacKeychainText": "macOS fragt jetzt nach dem Anmeldepasswort des Mac, einmal für jeden gespeicherten Eintrag. Wählen Sie „Immer erlauben“."
 }

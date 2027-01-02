@@ -14,6 +14,7 @@ import 'package:epic_wallet/src/desktop/screens/wallet/contacts_transfer.dart';
 import 'package:epic_wallet/src/desktop/theme/theme.dart';
 import 'package:epic_wallet/src/desktop/widgets/kit.dart';
 import 'package:epic_wallet/src/l10n.dart';
+import 'package:epic_wallet/src/wallet_service.dart' show PairingEvent, PairingEventKind;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,6 +45,22 @@ class _Own extends MockDeskWallet {
   @override
   Future<List<Tx>> transactions() async => [
     Tx(id: 900, slateId: 'recovery', direction: TxDirection.received, state: TxState.posted, method: TxMethod.epicbox, amount: 5, fee: 0, created: DateTime.now(), toSelf: true),
+  ];
+}
+
+/// A payment from an address in no contact; the event names only its row, as the core's does.
+class _Stranger extends MockDeskWallet {
+  _Stranger() : super(delay: Duration.zero);
+
+  static const address = 'esYb3kq9TzWmR8uPfVc2LdN6hJx4gA7sKeQ1oBnC5vD9rHtF3w@box.epic.invalid';
+  final said = StreamController<IncomingPayment>.broadcast();
+
+  @override
+  Stream<IncomingPayment> incomingPayments() => said.stream;
+
+  @override
+  Future<List<Tx>> transactions() async => [
+    Tx(id: 901, slateId: 'in', direction: TxDirection.received, state: TxState.waitingRecipient, method: TxMethod.epicbox, amount: 1250000000, fee: 0, created: DateTime.now(), counterparty: address),
   ];
 }
 
@@ -128,6 +145,59 @@ void main() {
     final amount = formatEpicL(_l, tx.amount);
     return confirmed ? _l.homeNoticeArrivedAmountFrom(amount, tx.contactName!) : _l.homeNoticeReceivedAmountFrom(amount, tx.contactName!);
   }
+
+  Future<void> invoiceFrom(WidgetTester tester, MockDeskWallet api, String slateId) async {
+    api.pairing.emit(PairingEvent(PairingEventKind.invoiceFromContact, name: 'Ola', slateId: slateId, amount: BigInt.from(1250000000)));
+    await settle(tester);
+  }
+
+  testWidgets('a payment from no contact names its address, short; hidden amounts stay out', (tester) async {
+    for (final hide in [false, true]) {
+      final wallet = _Stranger();
+      addTearDown(wallet.said.close);
+      final (c, _, notifier) = await open(tester, inFront: false, wallet: wallet);
+      await tester.runAsync(() => c.read(deskProvider.notifier).saveSettings(c.read(deskProvider).settings.copyWith(hideAmounts: hide)));
+      wallet.said.add(const IncomingPayment(txId: 901));
+      await settle(tester);
+      final body = notifier.shown.single.body;
+      expect(body, contains(shortAddress(_Stranger.address, compact: true)));
+      expect(body, hide ? isNot(contains('12.5')) : contains('12.5'));
+      c.read(noticeProvider.notifier).clear();
+      await settle(tester);
+    }
+  });
+
+  testWidgets('an invoice arrives behind other windows: the app and the system say who and how much', (tester) async {
+    final (c, api, notifier) = await open(tester, inFront: false);
+    await invoiceFrom(tester, api, 'inv-1');
+    const text = 'Ola requests 12.5 EPIC.';
+    expect(find.text(text), findsOneWidget);
+    expect(notifier.shown, [(title: _l.invoiceNoticeReceived, body: text, payload: 'invoice:inv-1')]);
+    notifier.tap!('invoice:inv-1');
+    await settle(tester);
+    expect((c.read(deskNavProvider).route, c.read(deskNavProvider).arg), (DeskRoute.invoiceReview, 'inv-1'));
+    c.read(noticeProvider.notifier).clear();
+    await settle(tester);
+  });
+
+  testWidgets('an invoice with the window in front: View opens it, the system says nothing', (tester) async {
+    final (c, api, notifier) = await open(tester, inFront: true);
+    await invoiceFrom(tester, api, 'inv-1');
+    expect(notifier.shown, isEmpty);
+    await tester.tap(find.text(_l.homeNoticeView));
+    await settle(tester);
+    expect((c.read(deskNavProvider).route, c.read(deskNavProvider).arg), (DeskRoute.invoiceReview, 'inv-1'));
+  });
+
+  testWidgets('an invoice with amounts hidden names the sender only', (tester) async {
+    final (c, api, notifier) = await open(tester, inFront: false);
+    await tester.runAsync(() => c.read(deskProvider.notifier).saveSettings(c.read(deskProvider).settings.copyWith(hideAmounts: true)));
+    await invoiceFrom(tester, api, 'inv-1');
+    expect(notifier.shown.single, (title: _l.invoiceNoticeReceived, body: 'Ola', payload: 'invoice:inv-1'));
+    expect(find.textContaining('12.5'), findsNothing);
+    c.read(noticeProvider.notifier).clear();
+    await settle(tester);
+  });
 
   testWidgets('two invoices signed and not posted: a notice each, though the words are the same', (tester) async {
     final wallet = _Invoices();

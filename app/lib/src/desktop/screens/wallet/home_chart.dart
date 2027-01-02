@@ -16,7 +16,7 @@ const homeChartDays = 30;
 /// ([total] is the balance now).
 ({int inSum, int outSum, List<(DateTime, int)> steps}) homeChartData(List<Tx> txs, int total, DateTime now) {
   final from = now.subtract(const Duration(days: homeChartDays));
-  final recent = [for (final t in txs) if (t.state == TxState.confirmed && t.created.isAfter(from)) t]..sort((a, b) => a.created.compareTo(b.created));
+  final recent = [for (final t in txs) if (t.state == TxState.confirmed && t.settledAt.isAfter(from)) t]..sort((a, b) => a.settledAt.compareTo(b.settledAt));
   int net(Tx t) => t.incoming ? t.amount : -(t.amount + t.fee);
   var inSum = 0;
   var outSum = 0;
@@ -31,7 +31,7 @@ const homeChartDays = 30;
   final steps = <(DateTime, int)>[(from, balance)];
   for (final t in recent) {
     balance += net(t);
-    steps.add((t.created, balance));
+    steps.add((t.settledAt, balance));
   }
   steps.add((now, balance));
   return (inSum: inSum, outSum: outSum, steps: steps);

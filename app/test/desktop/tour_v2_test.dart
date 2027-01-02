@@ -78,10 +78,11 @@ void main() {
   tearDown(() => debugTourSteps = null);
 
   group('steps', () {
-    test('without the Invoices page: eight, Home to Help, Advanced before Help', () {
+    test('without the Invoices page: nine, Home to Help, Advanced before Help', () {
       final steps = tourStepsFor(invoices: false);
-      expect(steps.map((s) => s.title), ['Home', 'Send', 'Receive', 'Activity', 'Contacts', 'Settings\u00a0›\u00a0Node', 'Advanced', 'Help']);
+      expect(steps.map((s) => s.title), ['Home', _l.deskTourFieldTitle, 'Send', 'Receive', 'Activity', 'Contacts', 'Settings\u00a0›\u00a0Node', 'Advanced', 'Help']);
       expect(steps.map((s) => s.route), [
+        DeskRoute.overview,
         DeskRoute.overview,
         DeskRoute.send,
         DeskRoute.receive,
@@ -94,27 +95,38 @@ void main() {
       expect(steps.first.navId, 'nav-overview');
       expect(steps.last.navId, 'nav-settings');
       expect(steps.last.subId, 'subnav-settingsHelp');
-      expect(steps[5].subId, 'subnav-settingsNode');
-      expect(steps[6].subId, 'subnav-settingsAdvanced');
+      expect(steps[6].subId, 'subnav-settingsNode');
+      expect(steps[7].subId, 'subnav-settingsAdvanced');
     });
 
-    test('with the Invoices page: nine, Invoices after Receive, lighting its tabs and sidebar entry', () {
+    test('with the Invoices page: ten, Invoices after Receive, lighting its tabs and sidebar entry', () {
       final steps = tourStepsFor(invoices: true);
-      expect(steps.length, 9);
-      expect(steps[3].title, _l.deskTourInvoicesTitle);
-      expect(steps[3].targets, ['invoices-tabs']);
-      expect(steps[2].title, _l.deskTourReceiveTitle);
-      expect(steps[4].title, _l.deskTourActivityTitle);
-      expect(steps[3].text, 'Pay an invoice someone sent, or issue one to someone who owes you.');
+      expect(steps.length, 10);
+      expect(steps[4].title, _l.deskTourInvoicesTitle);
+      expect(steps[4].targets, ['invoices-tabs']);
+      expect(steps[3].title, _l.deskTourReceiveTitle);
+      expect(steps[5].title, _l.deskTourActivityTitle);
+      expect(steps[4].text, 'Pay an invoice someone sent, or issue one to someone who owes you.');
+    });
+
+    test('Home’s field comes right after Home; an empty wallet, which has no field, has no step for it', () {
+      final steps = tourStepsFor(invoices: true);
+      expect(steps[1].targets, ['field']);
+      expect(steps[1].navId, 'nav-overview');
+      for (final invoices in [true, false]) {
+        final without = deskTourStepsFor(supportsInvoices: invoices, field: false);
+        expect(without.any((s) => s.targets.contains('field')), isFalse);
+        expect(without.length, deskTourStepsFor(supportsInvoices: invoices).length - 1);
+      }
     });
 
     test('this build follows the routes: the step is there exactly when DeskRoute.invoices is', () {
       final has = DeskRoute.values.any((r) => r.name == 'invoices');
       expect(deskInvoicesRoute != null, has);
-      expect(deskTourSteps.length, has ? 9 : 8);
+      expect(deskTourSteps.length, has ? 10 : 9);
       expect(deskTourSteps.any((s) => s.title == 'Invoices'), has);
       if (has) {
-        final step = deskTourSteps[3];
+        final step = deskTourSteps[4];
         expect(step.route, deskInvoicesRoute);
         expect(step.navId, 'nav-invoices');
       }
@@ -128,6 +140,21 @@ void main() {
         expect(s.text.toLowerCase(), isNot(contains('telegram')), reason: s.title);
       }
     });
+  });
+
+  testWidgets('the card never covers Home’s field: above it in a low window, at the foot in a tall one', (tester) async {
+    // One window, then resized: the card follows.
+    final container = await _open(tester, DeskRoute.overview, size: const Size(1000, 700));
+    container.read(deskTourProvider.notifier).open(at: 1);
+    for (final (size, above) in [(const Size(1000, 700), true), (const Size(1280, 960), false)]) {
+      tester.view.physicalSize = size;
+      await _settle(tester);
+      final field = tester.getRect(find.byKey(tourKey('field')));
+      final card = tester.getRect(find.ancestor(of: _inCard(_l.deskTourFieldTitle), matching: find.byType(Container)).first);
+      expect(card.overlaps(field), isFalse, reason: '$size: $card over $field');
+      expect(card.bottom <= field.top, above, reason: '$size: $card, $field');
+      expect(card.top, greaterThanOrEqualTo(0));
+    }
   });
 
   testWidgets('the tabs run Home, Activity, Contacts, Invoices, Outputs, Settings; each step lights one of them', (tester) async {
@@ -147,6 +174,46 @@ void main() {
     for (final step in tourStepsFor(invoices: true)) {
       expect(find.byKey(tourKey(step.navId)), findsOneWidget, reason: step.title);
     }
+  });
+
+  testWidgets('the steps follow Home while the tour is open: its field gone, its step gives way; back, it is there again', (tester) async {
+    final container = await _open(tester, DeskRoute.overview);
+    final desk = container.read(deskProvider.notifier);
+    final full = container.read(deskProvider);
+    container.read(deskTourProvider.notifier).open(at: 1);
+    await _settle(tester);
+    expect(_inCard(_l.deskTourFieldTitle), findsOneWidget);
+    final n = deskTourSteps.length;
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    desk.state = full.copyWith(balance: const Balance(spendable: 0, awaitingConfirmation: 0, locked: 0, awaitingFinalization: 0), txs: const []);
+    await _settle(tester);
+    expect(homeFieldShown(container.read(deskProvider)), isFalse);
+    expect(_inCard(_l.deskTourFieldTitle), findsNothing);
+    expect(_inCard('1 of ${n - 1}'), findsOneWidget);
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    desk.state = full;
+    await _settle(tester);
+    expect(_inCard('1 of $n'), findsOneWidget);
+    // Gone before the tour's first frame, opened on its last step: that step, not one past it.
+    container.read(deskTourProvider.notifier).close();
+    await _settle(tester);
+    container.read(deskTourProvider.notifier).open(at: n - 1);
+    await tester.pump(Duration.zero, EnginePhase.build);
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    desk.state = full.copyWith(balance: const Balance(spendable: 0, awaitingConfirmation: 0, locked: 0, awaitingFinalization: 0), txs: const []);
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(_inCard('${n - 1} of ${n - 1}'), findsOneWidget);
+    // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+    desk.state = full;
+    container.read(deskTourProvider.notifier).open();
+    container.read(deskTourProvider.notifier).close();
+    await _settle(tester);
+    container.read(deskTourProvider.notifier).open();
+    await _settle(tester);
+    await tester.tap(_inCard(_l.deskTourNext));
+    await _settle(tester);
+    expect(_inCard(_l.deskTourFieldTitle), findsOneWidget);
   });
 
   testWidgets('Next walks every page in order, lights the area and its tab, and ends on Help', (tester) async {
@@ -206,8 +273,12 @@ void main() {
     await _settle(tester);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await _settle(tester);
-    expect(container.read(deskNavProvider).route, DeskRoute.send);
+    expect(container.read(deskNavProvider).route, DeskRoute.overview);
+    expect(_inCard(_l.deskTourFieldTitle), findsOneWidget);
     expect(_inCard('2 of ${deskTourSteps.length}'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await _settle(tester);
+    expect(container.read(deskNavProvider).route, DeskRoute.send);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await _settle(tester);
     expect(container.read(deskNavProvider).route, DeskRoute.receive);
@@ -217,6 +288,9 @@ void main() {
     await tester.tap(_inCard(_l.deskTourBack));
     await _settle(tester);
     expect(container.read(deskNavProvider).route, DeskRoute.overview);
+    expect(_inCard('2 of ${deskTourSteps.length}'), findsOneWidget);
+    await tester.tap(_inCard(_l.deskTourBack));
+    await _settle(tester);
     expect(_inCard('1 of ${deskTourSteps.length}'), findsOneWidget);
     // On the first step the left arrow does nothing.
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
@@ -229,10 +303,10 @@ void main() {
     final container = await _open(tester, DeskRoute.overview);
     container.read(deskTourProvider.notifier).open();
     await _settle(tester);
-    await tester.tap(_inCard(_l.deskTourNext));
-    await _settle(tester);
-    await tester.tap(_inCard(_l.deskTourNext));
-    await _settle(tester);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(_inCard(_l.deskTourNext));
+      await _settle(tester);
+    }
     expect(container.read(deskNavProvider).route, DeskRoute.receive);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await _settle(tester);
@@ -284,17 +358,17 @@ void main() {
     // The page is not on this build: the step opens on Overview with no page area to light.
     debugTourSteps = tourStepsFor(invoices: true);
     final container = await _open(tester, DeskRoute.overview);
-    container.read(deskTourProvider.notifier).open(at: 2);
+    container.read(deskTourProvider.notifier).open(at: 3);
     await _settle(tester);
     expect(_inCard('Receive'), findsOneWidget);
     await tester.tap(_inCard('Next'));
     await _settle(tester);
-    expect(_inCard('4 of 9'), findsOneWidget);
+    expect(_inCard('5 of 10'), findsOneWidget);
     expect(_inCard('Invoices'), findsOneWidget);
     expect(_inCard('Next'), findsOneWidget);
     await tester.tap(_inCard('Next'));
     await _settle(tester);
-    expect(_inCard('5 of 9'), findsOneWidget);
+    expect(_inCard('6 of 10'), findsOneWidget);
     expect(container.read(deskNavProvider).route, DeskRoute.activity);
   });
 

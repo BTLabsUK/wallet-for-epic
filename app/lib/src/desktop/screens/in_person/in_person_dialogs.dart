@@ -161,7 +161,7 @@ class _DeskInPersonCodeDialogState extends ConsumerState<DeskInPersonCodeDialog>
     return made;
   }
 
-  Future<void> _make() async {
+  Future<void> _make([String? biometric]) async {
     // One press, one code: a second in the same frame makes none.
     if (!_ready || _watch != null) return;
     final l = context.l10n;
@@ -182,7 +182,7 @@ class _DeskInPersonCodeDialogState extends ConsumerState<DeskInPersonCodeDialog>
     setState(() => _busy = true);
     try {
       if (_send) {
-        final refused = await deskInPersonPasswordError(ref, l, _password.text);
+        final refused = await deskInPersonPasswordError(ref, l, biometric ?? _password.text);
         if (refused != null) {
           if (!outcome.pageTells(mounted)) outcome.failed((_) => refused, inActivity: false);
           if (mounted) setState(() => _passwordError = refused);
@@ -544,6 +544,7 @@ class _DeskInPersonCodeDialogState extends ConsumerState<DeskInPersonCodeDialog>
                 semanticLabel: l.deskInvPayerPassword,
                 onChanged: (_) => setState(() => _passwordError = null),
                 onSubmitted: (_) => _busy ? null : _make(),
+                biometricPay: (password) => _busy ? null : _make(password),
               ),
             ),
       actions: [
@@ -827,7 +828,7 @@ class _DeskInPersonReviewDialogState extends ConsumerState<DeskInPersonReviewDia
     if (mounted) setState(() {});
   }
 
-  Future<void> _answerCode() async {
+  Future<void> _answerCode([String? biometric]) async {
     // One press, one answer: a second in the same frame pays nothing.
     if (!_ready || _answer != null) return;
     final l = context.l10n;
@@ -844,7 +845,7 @@ class _DeskInPersonReviewDialogState extends ConsumerState<DeskInPersonReviewDia
     try {
       var minimum = BigInt.zero;
       if (_pay) {
-        final refused = await deskInPersonPasswordError(ref, l, _password.text);
+        final refused = await deskInPersonPasswordError(ref, l, biometric ?? _password.text);
         if (refused != null) {
           if (!outcome.pageTells(mounted)) outcome.failed((_) => refused, inActivity: false);
           if (mounted) setState(() => _passwordError = refused);
@@ -957,6 +958,7 @@ class _DeskInPersonReviewDialogState extends ConsumerState<DeskInPersonReviewDia
                 semanticLabel: l.deskInvPayerPassword,
                 onChanged: (_) => setState(() => _passwordError = null),
                 onSubmitted: (_) => _busy ? null : _answerCode(),
+                biometricPay: (password) => _busy ? null : _answerCode(password),
               ),
             ),
       actions: [

@@ -46,6 +46,8 @@
   "deskShellSwitchWallet": "切换钱包",
   "deskTourOverviewTitle": "首页",
   "deskTourOverviewText": "余额、仍在确认中的金额和最近的付款。其余功能在顶部的标签页中。",
+  "deskTourFieldTitle": "一行付款",
+  "deskTourFieldText": "用一行输入付款，例如“给 Anna 发 5 用于午餐”，或粘贴地址或代码。按 Enter 打开已填好的发送页供您检查。",
   "deskTourSendTitle": "发送",
   "deskTourSendText": "向地址、付款链接或联系人付款，或生成付款文件让对方签署。",
   "deskTourReceiveTitle": "接收",

@@ -39,6 +39,16 @@ TxEntry _tx(String note, String counterparty) => fakeTx(
 
 void main() {
   group('csv', () {
+    test('dates a payment by its block, one of a history file by the file', () {
+      String dateOf(TxSource source) {
+        final tx = fakeTx(key: 's:1', createdAtUnix: 1790000000, blockHeight: BigInt.from(12), blockTimeUnix: 1790003600, source: source);
+        return historyCsv([tx], BigInt.from(40)).split('\n')[1].split(',').first;
+      }
+
+      expect(dateOf(TxSource.wallet), isoUtc(1790003600));
+      expect(dateOf(TxSource.imported), isoUtc(1790000000));
+    });
+
     test('quotes and defuses formulas', () {
       final out = historyCsv([
         _tx('rent, "march"\nsecond line', '=HYPERLINK("x")'),

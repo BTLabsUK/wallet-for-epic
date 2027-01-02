@@ -103,6 +103,7 @@ import 'backup_reminder.dart';
 import 'backup_settings_desk.dart';
 import '../../relay_refusal.dart' show withRefusalWait;
 import 'desk_errors.dart';
+import 'desk_biometrics.dart';
 import 'desk_store.dart';
 import 'desk_update.dart' show deskAppVersion;
 import 'features.dart';
@@ -184,6 +185,7 @@ class LepicDeskWallet implements DeskWalletApi {
     OnionDirectory? onions,
     this.paymentsEvery = const Duration(seconds: 60),
     HttpReachCache? httpReach,
+    DeskBiometrics? biometrics,
   }) : nodePoll = nodePoll ?? appConfig.nodePoll,
        nodeRecheck = nodeRecheck ?? appConfig.nodeRecheck,
        nodeStale = nodeStale ?? appConfig.nodeStaleAfter,
@@ -198,6 +200,7 @@ class LepicDeskWallet implements DeskWalletApi {
        _legacyRoots = legacyRoots ?? legacy.LegacyRoots.current,
        _minConfFallback = minimumConfirmations ?? BigInt.from(defaultMinimumConfirmations),
        _registryGiven = registry,
+       _biometrics = biometrics ?? DeskBiometrics(store: _secrets, seal: platformBiometricSeal()),
        _remember = RememberedPasswords(
          secrets: _secrets,
          dir: rememberDir ?? () async => Directory('${(await appDataDirectory()).path}${Platform.pathSeparator}remember'),
@@ -220,6 +223,9 @@ class LepicDeskWallet implements DeskWalletApi {
 
   /// Passwords remembered on this computer, per wallet.
   final RememberedPasswords _remember;
+
+  /// The passwords behind Touch ID or Windows Hello, per wallet.
+  final DeskBiometrics _biometrics;
 
   /// The public IP and port check for HTTP From the internet.
   final HttpReachCache _reach;
@@ -852,6 +858,7 @@ class LepicDeskWallet implements DeskWalletApi {
         case WalletRemoval.list:
           await r.forget(id);
           await _remember.forget(id);
+          await _biometrics.forget(id);
           if (entry.isLegacy) await _setMeta({'unlisted': true}, _metaKey(null));
         case WalletRemoval.delete:
           // LEPIC deletes no folder a wallet still holds open: the wallet locks first (its
@@ -860,6 +867,7 @@ class LepicDeskWallet implements DeskWalletApi {
           if (open) await lock();
           await _deleteWhenFree(r, id, config);
           await _remember.forget(id);
+          await _biometrics.forget(id);
           final metaKey = _metaKey(entry.walletId);
           await _metaTurn(metaKey, () => _store.delete(metaKey));
           await _store.delete(DeskStore.favouritesKeyOf(entry.walletId));
@@ -1643,6 +1651,7 @@ class LepicDeskWallet implements DeskWalletApi {
     }
     logInfo('desk', 'password reset');
     await _remember.forget(id);
+    await _biometrics.forget(id);
     _selectedId = id;
     // The core checked the phrase against this wallet: a wallet made before the app kept
     // fingerprints gets one now, so a restore of the same phrase finds it.
@@ -4356,10 +4365,7 @@ class LepicDeskWallet implements DeskWalletApi {
             _relayMaybeBlocked(e.reason ?? e.message);
             _epicboxDropped();
           case core.ListenerEventKind.received || core.ListenerEventKind.finalized || core.ListenerEventKind.expired:
-            if (e.kind == core.ListenerEventKind.received && !_incoming.isClosed) {
-              _incoming.add(IncomingPayment(txId: e.txId, slateId: e.slateId, amount: e.amount?.toInt()));
-            }
-            unawaited(_reload());
+            unawaited(e.kind == core.ListenerEventKind.received ? _arrived(session, e) : _reload());
           case core.ListenerEventKind.stopped:
             _setEpicboxHealth(ServiceHealth.off);
             _listener = null;
@@ -4378,6 +4384,18 @@ class LepicDeskWallet implements DeskWalletApi {
         _changed();
       },
     );
+  }
+
+  /// A payment came in: told once the list has its row. The core's event names the row only, and
+  /// the notice reads the amount and the sender from it.
+  Future<void> _arrived(core.WalletSession session, core.ListenerEvent e) async {
+    try {
+      await _reload();
+    } on Object catch (error) {
+      logWarn('desk', 'reload for a payment that arrived: ${error.runtimeType}');
+    }
+    if (_session != session || _incoming.isClosed) return;
+    _incoming.add(IncomingPayment(txId: e.txId, slateId: e.slateId, amount: e.amount?.toInt()));
   }
 
   void _setEpicboxHealth(ServiceHealth to) {
@@ -5053,7 +5071,10 @@ class LepicDeskWallet implements DeskWalletApi {
       };
     }
     logInfo('desk', 'password changed');
-    if (id != null) await _remember.forget(id);
+    if (id != null) {
+      await _remember.forget(id);
+      await _biometrics.passwordChanged(id, next);
+    }
   }
 
   // ---- History backup and its reminder. The archive, the sealing and the merge
@@ -5124,7 +5145,7 @@ class LepicDeskWallet implements DeskWalletApi {
     return historyCsv(
       [
         for (final t in txs)
-          if ((start == null || t.timeUnix >= start) && (end == null || t.timeUnix < end)) t,
+          if ((start == null || t.settledUnix >= start) && (end == null || t.settledUnix < end)) t,
       ],
       _tip > 0 ? BigInt.from(_tip) : null,
       target: _minConf.toInt(),
@@ -5684,12 +5705,12 @@ class LepicDeskWallet implements DeskWalletApi {
           amount: record.amount.toInt(),
           fee: tx.fee,
           message: _line(record.message),
-          receivedAt: tx.created,
-          expiresAt: tx.created.add(_invoiceExpiry),
-          state: payState(e, record.status, tip: _tip, minConf: minConf, overdueAt: tx.created.add(_invoiceExpiry), now: now),
+          receivedAt: tx.settledAt,
+          expiresAt: tx.settledAt.add(_invoiceExpiry),
+          state: payState(e, record.status, tip: _tip, minConf: minConf, overdueAt: tx.settledAt.add(_invoiceExpiry), now: now),
           confirmations: tx.confirmations,
           txId: e.id,
-          answeredAt: tx.created,
+          answeredAt: tx.settledAt,
           kernel: record.kernelExcess,
           servicePosted: record.status == core.InvoiceStatus.posted,
           cancelNotFinal: _cancelFinal[e.id] == false,

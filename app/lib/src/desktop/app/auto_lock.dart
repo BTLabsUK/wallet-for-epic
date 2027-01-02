@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../log.dart';
 import '../data/state.dart';
+import '../screens/onboarding/unlock_screen.dart' show UnlockLocked;
 import 'shell.dart';
 
 /// Wraps the open wallet's shell: any key or pointer in the window starts the idle time again.
@@ -82,7 +83,7 @@ class _DeskAutoLockState extends ConsumerState<DeskAutoLock> {
       return;
     }
     logInfo('session', 'auto-lock');
-    unawaited(lockOrTell(ref));
+    unawaited(lockOrTell(ref, then: const UnlockLocked()));
   }
 
   @override

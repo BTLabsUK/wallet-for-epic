@@ -310,6 +310,20 @@ void main() {
       expect(service.session.scanCalls, 1);
     });
 
+    // The core's event names the row only: the notice reads its amount and sender from the list.
+    test('a payment that arrives is told once the list has its row', () async {
+      await created();
+      await wallet.setEpicboxListening(true);
+      await pumpEventQueue();
+      final has = <bool>[];
+      final sub = wallet.incomingPayments().listen((p) async => has.add((await wallet.transactions()).any((t) => t.id == p.txId)));
+      addTearDown(sub.cancel);
+      service.session.transactionsValue.add(core.fakeTx(key: 'l:77', id: 77, slateId: 'in-77', kind: core.TxKind.received, amountCredited: BigInt.from(5)));
+      service.session.listenerEvents.add(const core.ListenerEvent(kind: core.ListenerEventKind.received, message: '', txId: 77));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(has, [true]);
+    });
+
     // As the phone does: this wallet on another device may have received it.
     test('a receive the sender ended elsewhere: the wallet scans by itself', () async {
       await created();

@@ -8,6 +8,12 @@
   "deskHomeRequestAmount": "Poproś o {amount}",
   "deskHomeOver": "Więcej niż dostępne ({spendable})",
   "deskHomeFee": "Opłata {fee} · Saldo po: {after}",
+  "deskHomeWordsSend": "wyślij, wyslij, zapłać, zaplac, przelej, prześlij, przeslij",
+  "deskHomeWordsRequest": "poproś o, popros o, poprosić o, poprosic o, poproś, popros, poprosić, poprosic",
+  "deskHomeWordsTo": "do, dla",
+  "deskHomeWordsFrom": "od",
+  "deskHomeWordsMessage": "za",
+  "deskHomeWordsMax": "wszystko, całość, calosc",
   "deskOvAvailableIn": "{amount} do wydania za ok. {minutes} min",
   "deskOvWaitingAnswer": "{amount} czeka na odpowiedź",
   "deskOvWaitingBlock": "{amount} czeka na blok"

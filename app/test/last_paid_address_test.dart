@@ -9,7 +9,7 @@ const _epicbox = 'esYHnzCd6PjFmUeUBxFjwApmDe5jRVWFeGGqQsvAj5zrgFWtbR2P@epicbox.e
 const _url = 'https://wallet.example.org';
 final _contact = Contact(id: 'c1', name: 'Ana', epicbox: _epicbox, http: _url);
 
-TxEntry _tx(String? to, int time, {TxKind kind = TxKind.sent, TxStatus status = TxStatus.confirmed}) => TxEntry(
+TxEntry _tx(String? to, int time, {TxKind kind = TxKind.sent, TxStatus status = TxStatus.confirmed, int? block}) => TxEntry(
   key: 'l:$time',
   id: time,
   kind: kind,
@@ -17,6 +17,7 @@ TxEntry _tx(String? to, int time, {TxKind kind = TxKind.sent, TxStatus status = 
   source: TxSource.wallet,
   createdAtUnix: time,
   timeUnix: time,
+  blockTimeUnix: block,
   confirmed: status == TxStatus.confirmed,
   amountCredited: BigInt.zero,
   amountDebited: BigInt.from(100000000),
@@ -33,6 +34,10 @@ void main() {
   test('the newest successful send names the address', () {
     final txs = [_tx(_epicbox, 10), _tx(_url, 20), _tx(_epicbox, 5)];
     expect(lastPaidAddress(_contact, txs), _url);
+  });
+
+  test('of two confirmed sends the one a block took last names it', () {
+    expect(lastPaidAddress(_contact, [_tx(_url, 20, block: 30), _tx(_epicbox, 10, block: 40)]), _epicbox);
   });
 
   test('a cancelled, received or unanswered send does not count', () {

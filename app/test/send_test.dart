@@ -1021,7 +1021,7 @@ void main() {
     });
 
     testWidgets(
-      'a send the relay refuses is never sent again from the review',
+      'a send the relay does not answer is never sent again from the review',
       (tester) async {
         final h = _Harness();
         await h.pump(tester, _sendTab());
@@ -1031,9 +1031,9 @@ void main() {
           message: 'the relay did not answer',
         );
         await _tap(tester, find.text('Send 2.0\u00a0EPIC'));
-        await _reveal(tester, find.textContaining("refused it."));
+        await _reveal(tester, find.textContaining("could not be reached."));
         expect(
-          find.textContaining("refused it."),
+          find.textContaining("could not be reached."),
           findsOneWidget,
         );
         expect(find.text(_l.sendAnyway), findsNothing);

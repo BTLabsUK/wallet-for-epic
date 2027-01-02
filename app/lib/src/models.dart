@@ -1873,7 +1873,8 @@ class TxEntry {
   final TxSource source;
   final int createdAtUnix;
 
-  /// Best known time: the block time for restored rows when known, else `created_at_unix`.
+  /// The time the list is ordered and dated by: when the payment started, or for a row only the
+  /// chain told of (restored, another wallet's, a reward) its block's time when known.
   final int timeUnix;
   final bool confirmed;
   final BigInt? blockHeight;
@@ -2053,6 +2054,11 @@ class TxEntry {
   /// (unix seconds), while LEPIC still holds it waiting and the report is under an hour old;
   /// null otherwise. The sender's word only: [senderReportsPosted] says when to show it.
   final int? senderReportedPostedAtUnix;
+
+  /// When the money moved: the block's time once it has one, else [timeUnix]. A row of a history
+  /// file keeps the time the file gave it. For the CSV, the outputs, the balance chart, the
+  /// backup reminder, the address a contact was last paid at and an invoice's paid time.
+  int get settledUnix => source == TxSource.imported ? timeUnix : blockTimeUnix ?? timeUnix;
 
   /// When the sender of this incoming payment, already answered by this wallet, reported that
   /// it cancelled it (unix seconds); null otherwise. LEPIC keeps it after the payment ends here

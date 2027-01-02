@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Home's field: what Enter opens, and the contacts a typed name brings up under it.
+import 'package:epic_wallet/l10n/app_localizations.dart';
 import 'package:epic_wallet/src/desktop/app/desk_app.dart';
 import 'package:epic_wallet/src/desktop/data/mock_wallet.dart';
+import 'package:epic_wallet/src/desktop/screens/epic1/send_link.dart' show Epic1SendPage;
 import 'package:epic_wallet/src/desktop/screens/invoices/issue_invoice_screen.dart' show RequestArgs;
 import 'package:epic_wallet/src/desktop/screens/transfer/send_screen.dart' show SendArgs;
 import 'package:epic_wallet/src/desktop/screens/wallet/home_field.dart';
@@ -91,6 +93,65 @@ void main() {
       expect(a.contact?.name, 'Anna Kowalska');
       expect(a.amount, '5.5');
       expect(a.message, 'lunch');
+      await _end(tester);
+    });
+
+    testWidgets('a sentence that fits two people chooses nobody: Enter waits for the arrow keys', (tester) async {
+      // All of it for Anna, or the start of the other name.
+      final container = await _open(tester, extra: Contact(id: '', name: 'Max Anna Berg', epicbox: 'esMASi45ub7Qe4ZE36UT5G6cU4ud8Fhhe4deS4F3cw9KTAb8dLcu@epicbox.example.org'));
+      await _type(tester, 'max anna');
+      expect(_line(tester), contains(_l.deskConIdle));
+      await _enter(tester);
+      expect(container.read(deskNavProvider).route, DeskRoute.overview);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(_line(tester), contains('Max Anna Berg'));
+      await _enter(tester);
+      final a = container.read(deskNavProvider).arg as SendArgs;
+      expect(a.contact?.name, 'Max Anna Berg');
+      expect((a.all, a.amount), (false, null));
+      await _end(tester);
+    });
+
+    testWidgets('a name in another case is listed, not chosen, also when it is the only one (Polish)', (tester) async {
+      final container = await _open(tester);
+      final pl = lookupAppLocalizations(const Locale('pl'));
+      await tester.runAsync(() => container.read(deskProvider.notifier).saveSettings(container.read(deskProvider).settings.copyWith(language: () => 'pl')));
+      await tester.pump(const Duration(milliseconds: 300));
+      await _type(tester, 'wyślij 5 do Anny Kowalskiej');
+      expect(_line(tester), contains(pl.deskConIdle));
+      await _enter(tester);
+      expect(container.read(deskNavProvider).route, DeskRoute.overview);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(_line(tester), contains('Anna Kowalska'));
+      await _enter(tester);
+      final a = container.read(deskNavProvider).arg as SendArgs;
+      expect((a.contact?.name, a.amount), ('Anna Kowalska', '5'));
+      await _end(tester);
+    });
+
+    testWidgets('the person picked with the arrow keys stays picked when the contacts are sorted anew, or goes with the contact', (tester) async {
+      final container = await _open(tester, extra: Contact(id: '', name: 'Anna Nowak', epicbox: 'esMASi45ub7Qe4ZE36UT5G6cU4ud8Fhhe4deS4F3cw9KTAb8dLcu@epicbox.example.org'));
+      final desk = container.read(deskProvider.notifier);
+      await _type(tester, '4 anna');
+      // Two contacts are called Anna: nobody is chosen at first, so the second one is two keys down.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      final picked = container.read(deskProvider).contacts!.firstWhere((c) => c.name.startsWith('Anna') && c.name != 'Anna Kowalska');
+      expect(_line(tester), contains(picked.name));
+      final st = container.read(deskProvider);
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      desk.state = st.copyWith(contacts: [for (final c in st.contacts!) c.id == picked.id ? c.copyWith(favourite: true, lastUsed: DateTime(2100)) : c.copyWith(favourite: false)]);
+      await tester.pump();
+      expect(_line(tester), contains(picked.name));
+      // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+      desk.state = st.copyWith(contacts: [for (final c in st.contacts!) if (c.id != picked.id) c]);
+      await tester.pump();
+      expect(_line(tester), contains(_l.deskConIdle));
+      await _enter(tester);
+      expect(container.read(deskNavProvider).route, DeskRoute.overview);
       await _end(tester);
     });
 
@@ -230,6 +291,21 @@ void main() {
       expect(container.read(deskNavProvider).route, DeskRoute.send);
       expect(a.contact?.name, 'Epic One');
       expect(a.amount, '4');
+      await _end(tester);
+    });
+
+    testWidgets('the message typed on Home stands on the epic1 page', (tester) async {
+      final container = await openWithE1Contact(tester);
+      await _type(tester, '4 epic one for lunch');
+      await _enter(tester);
+      expect((container.read(deskNavProvider).arg as SendArgs).message, 'lunch');
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      expect(find.byType(Epic1SendPage), findsOneWidget);
+      final typed = tester.widgetList<EditableText>(find.descendant(of: find.byType(Epic1SendPage), matching: find.byType(EditableText))).map((e) => e.controller.text);
+      expect(typed, containsAll(['4', 'lunch']));
       await _end(tester);
     });
 

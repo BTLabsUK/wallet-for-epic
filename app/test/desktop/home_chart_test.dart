@@ -33,6 +33,12 @@ void main() {
     expect(d.steps.length, 4);
   });
 
+  test('a payment moves the balance at its block, not at its start', () {
+    final block = now.subtract(const Duration(days: 2));
+    final sent = Tx(id: 1, slateId: 's1', direction: TxDirection.sent, state: TxState.confirmed, method: TxMethod.epicbox, amount: 30, fee: 1, created: now.subtract(const Duration(days: 9)), confirmedAt: block);
+    expect([for (final s in homeChartData([sent], 1000, now).steps) s.$1], contains(block));
+  });
+
   test('no payments in the 30 days: a flat line at the balance', () {
     final d = homeChartData(const [], 500, now);
     expect(d.inSum, 0);

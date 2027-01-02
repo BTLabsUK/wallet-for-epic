@@ -22211,4 +22211,130 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get deskIpCheckAfter =>
       'Zeigen Sie den Prüfcode erst, wenn das andere Gerät die Antwort hat.';
+
+  @override
+  String sendRelayNotReached(String relay) {
+    return 'Der Epicbox-Server des Empfängers ($relay) war nicht erreichbar. Stornieren Sie die Zahlung unter Aktivität, um die Coins freizugeben.';
+  }
+
+  @override
+  String sendRelayNotReachedLost(String relay) {
+    return 'Der Epicbox-Server des Empfängers ($relay) war nicht erreichbar. Sehen Sie unter Aktivität nach, bevor Sie erneut senden.';
+  }
+
+  @override
+  String get deskMacKeychainTitle =>
+      'Gespeicherte Daten einer früheren Version';
+
+  @override
+  String get deskMacKeychainText =>
+      'macOS fragt jetzt nach dem Anmeldepasswort des Mac, einmal für jeden gespeicherten Eintrag. Wählen Sie „Immer erlauben“.';
+
+  @override
+  String deskBioUse(String name) {
+    return 'Mit $name entsperren';
+  }
+
+  @override
+  String get deskBioHintTouch =>
+      'Entsperrt diese Wallet und bestätigt Zahlungen. Das Passwort funktioniert weiterhin.';
+
+  @override
+  String get deskBioHintHello =>
+      'Entsperrt diese Wallet und bestätigt Zahlungen. Schließt die Windows-PIN ein. Das Passwort funktioniert weiterhin.';
+
+  @override
+  String get deskBioRowHint =>
+      'Entsperrt diese Wallet und bestätigt Zahlungen.';
+
+  @override
+  String deskBioOffer(String name) {
+    return 'Mit $name entsperren?';
+  }
+
+  @override
+  String deskBioTurnOn(String name) {
+    return '$name einschalten';
+  }
+
+  @override
+  String get deskBioChangedTouch =>
+      'Die Fingerabdrücke auf diesem Mac haben sich geändert, daher ist Touch ID aus. Geben Sie das Passwort ein.';
+
+  @override
+  String get deskBioChangedHello =>
+      'Windows Hello wurde zurückgesetzt und ist für diese Wallet aus. Geben Sie das Passwort ein.';
+
+  @override
+  String get deskBioRefused =>
+      'Das Passwort wurde geändert. Geben Sie das Passwort ein.';
+
+  @override
+  String deskBioNotRead(String name) {
+    return '$name hat nicht geantwortet. Geben Sie das Passwort ein.';
+  }
+
+  @override
+  String deskBioNotSetUp(String name) {
+    return '$name wurde nicht eingeschaltet. Es steht auch unter Einstellungen › Sicherheit.';
+  }
+
+  @override
+  String deskBioNotConfirmed(String name) {
+    return 'Nicht mit $name bestätigt';
+  }
+
+  @override
+  String get deskBioReasonUnlock => 'die Wallet zu entsperren';
+
+  @override
+  String get deskBioReasonPay => 'eine Zahlung zu bestätigen';
+
+  @override
+  String get deskBioReasonTurnOn => 'Touch ID einzuschalten';
+
+  @override
+  String get deskBioSynonyms =>
+      'biometrie, touch id, windows hello, gesicht, pin, entsperren';
+
+  @override
+  String get deskBioTouchId => 'Touch ID';
+
+  @override
+  String get deskBioWindowsHello => 'Windows Hello';
+
+  @override
+  String deskBioListening(String name) {
+    return '$name oder Passwort';
+  }
+
+  @override
+  String get deskHomeWordsSend =>
+      'sende, senden, schicke, schicken, zahle, zahlen, bezahle, bezahlen, überweise, überweisen, ueberweise, ueberweisen';
+
+  @override
+  String get deskHomeWordsRequest => 'fordere, anfordern';
+
+  @override
+  String get deskHomeWordsTo => 'an';
+
+  @override
+  String get deskHomeWordsMessage => 'für, fuer';
+
+  @override
+  String get deskHomeWordsMax => 'alles, maximal';
+
+  @override
+  String get deskOvFieldExample =>
+      'Zum Beispiel „5 an Anna für Mittagessen“, oder Adresse oder Zahlungscode einfügen';
+
+  @override
+  String get deskTourFieldTitle => 'Die Zahlungszeile';
+
+  @override
+  String get deskTourFieldText =>
+      'Geben Sie eine Zahlung in einer Zeile ein, etwa „5 an Anna für Mittagessen“, oder fügen Sie eine Adresse oder einen Code ein. Enter öffnet Senden, ausgefüllt zum Prüfen.';
+
+  @override
+  String get deskHomeWordsFrom => 'von';
 }

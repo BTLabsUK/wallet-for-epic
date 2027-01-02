@@ -907,7 +907,7 @@ class _TxDetailState extends ConsumerState<TxDetail> {
           ],
         ),
         EFacts(labelWidth: 96.u, [
-          (l.deskTxFactDate, Text(dateTimeOf(l, t))),
+          (l.deskTxFactDate, Text(dateTimeOf(l, t, at: t.settledAt))),
           // Through the pairing: the contact, never the mailbox as an address (DESIGN 1.3).
           if (mailboxName != null)
             (
@@ -1420,12 +1420,12 @@ class _ResendDialogState extends ConsumerState<_ResendDialog> {
     super.dispose();
   }
 
-  Future<void> _go() async {
+  Future<void> _go([String? biometric]) async {
     if (_busy) return;
     setState(() => _busy = true);
     String? refused;
     try {
-      refused = await deskInPersonPasswordError(ref, context.l10n, _password.text);
+      refused = await deskInPersonPasswordError(ref, context.l10n, biometric ?? _password.text);
     } on Object catch (e) {
       if (mounted) refused = deskErrorText(e, context.l10n);
     }
@@ -1450,7 +1450,7 @@ class _ResendDialogState extends ConsumerState<_ResendDialog> {
               child: EField(
                 label: l.deskSendPassword,
                 error: _wrong,
-                child: EPasswordInput(controller: _password, autofocus: true, invalid: _wrong != null, onChanged: (_) => setState(() => _wrong = null)),
+                child: EPasswordInput(controller: _password, autofocus: true, invalid: _wrong != null, biometricPay: _go, onChanged: (_) => setState(() => _wrong = null)),
               ),
             )
           : null,

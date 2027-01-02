@@ -4,7 +4,10 @@
 one is proven live."""
 import os
 import stat
+import subprocess
+import tempfile
 import tomllib
+import unittest
 
 from support import FAKE_PIPELINE, Base
 from rellib import engine
@@ -139,3 +142,33 @@ class RemoteHandoffTest(Base):
         apple = load_hosts(path)["host"]["apple"]
         self.assertEqual(apple["workdir"], "~/rel-jobs")
         self.assertEqual(apple["staging"], os.path.expanduser("~/x"))
+
+
+class RemoteAppCopiesTest(unittest.TestCase):
+    """The real apple-remote.sh, with stand-ins for ssh and rsync."""
+
+    def run_script(self, remote_rc):
+        with tempfile.TemporaryDirectory() as tmp:
+            bin_dir, job, results = (os.path.join(tmp, n) for n in ("bin", "job", "results"))
+            os.makedirs(bin_dir)
+            os.makedirs(job)
+            calls = os.path.join(tmp, "calls")
+            stubs = {"ssh": f'echo "$*" >> {calls}\ncase "$*" in *remote-run.sh*) exit {remote_rc} ;; '
+                            f'*" drop "*) cat > {tmp}/sent ;; *) cat > /dev/null ;; esac',
+                     "rsync": 'last="${@: -1}"; case "$last" in */results/) echo x > "$last/r.dmg" ;; esac'}
+            for name, body in stubs.items():
+                with open(os.path.join(bin_dir, name), "w") as f:
+                    f.write(f"#!/bin/bash\n{body}\n")
+                os.chmod(os.path.join(bin_dir, name), 0o755)
+            env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}", APPLE_REMOTE_CMD="true")
+            p = subprocess.run(["bash", engine.APPLE_REMOTE, "mac", "~/rel-jobs", "run-1", "apple-mac-tor", job,
+                                results, "c" * 40, tmp, "5", "r.dmg"], env=env, capture_output=True, text=True)
+            with open(calls) as f, open(os.path.join(tmp, "sent")) as s:
+                return p, f.read().strip().splitlines()[-1], s.read()
+
+    def test_the_apps_are_dropped_after_the_results_and_after_a_failure(self):
+        for remote_rc, rc in ((0, 0), (3, 1)):
+            p, last, sent = self.run_script(remote_rc)
+            self.assertEqual(p.returncode, rc, p.stderr)
+            self.assertTrue(last.endswith("mac python3 - drop ~/rel-jobs/run-1/apple-mac-tor"), last)
+            self.assertIn("def drop(roots):", sent)

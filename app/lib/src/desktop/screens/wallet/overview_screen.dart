@@ -204,7 +204,7 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
     final loading = shot == OverviewShot.loading || s.balance == null;
     // The scan a restore owes: its progress, not the empty-wallet state.
     final restore = shot == null ? s.status?.restoreScan : null;
-    final empty = shot == OverviewShot.empty || (shot == null && restore == null && s.balance?.total == 0 && (s.txs?.isEmpty ?? false));
+    final empty = shot == OverviewShot.empty || (shot == null && !homeFieldShown(s));
     final shotView = _shotBalance(shot);
     // Offline (but with a local node) and Tor only: the node is not asked, so its last answer
     // is not news.

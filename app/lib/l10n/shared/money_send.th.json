@@ -64,6 +64,8 @@
   "sendNoCoins": "ยังไม่มีเหรียญให้ส่ง",
   "sendFileOnHold": "ล็อก {amount}",
   "sendFileWaitingReply": "รอไฟล์ตอบกลับ",
+  "sendRelayNotReached": "เชื่อมต่อเซิร์ฟเวอร์ Epicbox ของผู้รับ ({relay}) ไม่ได้ ยกเลิกการชำระเงินในประวัติเพื่อปลดล็อกเหรียญ",
+  "sendRelayNotReachedLost": "เชื่อมต่อเซิร์ฟเวอร์ Epicbox ของผู้รับ ({relay}) ไม่ได้ ตรวจสอบประวัติก่อนส่งอีกครั้ง",
   "sendRelayRefused": "เซิร์ฟเวอร์ Epicbox ของผู้รับ ({relay}) ปฏิเสธรายการ ยกเลิกในประวัติเพื่อปลดล็อกเหรียญ",
   "sendRelayRefusedLost": "เซิร์ฟเวอร์ Epicbox ของผู้รับ ({relay}) ปฏิเสธรายการ ตรวจสอบประวัติก่อนส่งอีกครั้ง",
   "sendRelayRefusedNothing": "เซิร์ฟเวอร์ Epicbox ของผู้รับ ({relay}) ปฏิเสธรายการ ไม่ได้ส่งสิ่งใด",

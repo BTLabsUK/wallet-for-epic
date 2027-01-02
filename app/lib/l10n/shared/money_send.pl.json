@@ -64,6 +64,8 @@
   "sendNoCoins": "Jeszcze brak monet do wysłania.",
   "sendFileOnHold": "{amount} zablokowane",
   "sendFileWaitingReply": "Oczekiwanie na plik odpowiedzi",
+  "sendRelayNotReached": "Nie udało się połączyć z serwerem Epicbox odbiorcy ({relay}). Anuluj płatność w Aktywności, aby odblokować monety.",
+  "sendRelayNotReachedLost": "Nie udało się połączyć z serwerem Epicbox odbiorcy ({relay}). Sprawdź Aktywność przed ponownym wysłaniem.",
   "sendRelayRefused": "Serwer Epicbox odbiorcy ({relay}) jej nie przyjął. Anuluj ją w Aktywności, aby odblokować monety.",
   "sendRelayRefusedLost": "Serwer Epicbox odbiorcy ({relay}) jej nie przyjął. Sprawdź Aktywność przed ponownym wysłaniem.",
   "sendRelayRefusedNothing": "Serwer Epicbox odbiorcy ({relay}) jej nie przyjął. Nic nie zostało wysłane.",

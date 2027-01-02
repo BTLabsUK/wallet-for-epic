@@ -3,5 +3,7 @@
   "deskKeyringMissingText": "BT Wallet 需要系统密钥环，但没有密钥环响应。请启动 GNOME Keyring 或 KWallet，然后选择“重试”。",
   "deskKeyringLockedTitle": "密钥环已锁定",
   "deskKeyringLockedText": "系统密钥环已锁定。选择“立即解锁”并输入密钥环密码，或用其他方式解锁后选择“重试”。",
-  "deskKeyringUnlockNow": "立即解锁"
+  "deskKeyringUnlockNow": "立即解锁",
+  "deskMacKeychainTitle": "早期版本保存的数据",
+  "deskMacKeychainText": "macOS 现在会询问这台 Mac 的登录密码，每个已保存的项目询问一次。请选择“始终允许”。"
 }

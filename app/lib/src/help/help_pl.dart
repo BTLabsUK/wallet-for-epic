@@ -48,7 +48,7 @@ List<HelpTopic> helpTopicsPl(int confirmations, {required HelpPlatform platform,
           const HelpBlock.ul([
             '**Saldo**: to, co ma ten portfel. Pod nim to, co można wydać teraz, i części jeszcze w drodze: potwierdzane, czekające na nadawcę, zablokowane w wysyłanej płatności. **Ukryj kwoty** na pasku tytułu ukrywa każdą kwotę.',
             '**Wyślij**, **Odbierz** i **Skanuj**: trzy sposoby na początek. Skanuj czyta kod kamerą albo przyjmuje wklejony.',
-            '**Wpisz nazwę, kwotę, adres lub kod płatności**: pole pod saldem. Nazwa kontaktu, adres albo wklejony kod otwiera Wyślij z wypełnionymi danymi. Ctrl K przenosi do niego.',
+            '**Pole pod saldem** przyjmuje płatność w jednej linii, na przykład **5 do BT Labs za obiad** albo **poproś o 5 od BT Labs**. Sama nazwa, kwota, adres albo wklejony kod też wystarczy. Enter otwiera Wyślij lub Poproś z wypełnionymi danymi; z samego pola nic nie jest wysyłane. Ctrl K przenosi do niego.',
             '**W toku**: płatności w trakcie, każda ze swoimi krokami, od rozpoczęcia do zakończenia.',
             '**Ostatnia aktywność**: najnowsze płatności; **Zobacz wszystkie** otwiera kartę Aktywność.',
           ]),

@@ -32,6 +32,7 @@ app/linux/runner/my_application.cc
 app/windows/CMakeLists.txt
 app/windows/runner/CMakeLists.txt
 app/windows/runner/main.cpp
+app/windows/runner/hello.*
 
 # Native code: keys, PIN, links opened by the system, background receiving
 app/android/app/src/main/kotlin/**
@@ -66,6 +67,8 @@ app/lib/src/app_log*.dart
 app/lib/src/vault.dart
 app/lib/src/pin_wrap.dart
 app/lib/src/secret_store*.dart
+app/lib/src/mac_secret_store.dart
+app/lib/src/mac_keychain.dart
 app/lib/src/sealed_*.dart
 app/lib/src/windows_*.dart
 app/lib/src/owner_only_windows.dart
@@ -235,6 +238,10 @@ app/lib/src/desktop/data/history_files.dart
 app/lib/src/desktop/data/backup_settings_desk.dart
 app/lib/src/desktop/data/files.dart
 app/lib/src/desktop/data/remember.dart
+app/lib/src/desktop/data/desk_biometrics.dart
+app/lib/src/desktop/data/hello_seal.dart
+app/lib/src/desktop/widgets/biometric_button.dart
+app/lib/src/desktop/widgets/biometric_listener.dart
 app/lib/src/desktop/data/own_node.dart
 app/lib/src/desktop/data/desk_store.dart
 app/lib/src/desktop/data/desk_update_apply.dart

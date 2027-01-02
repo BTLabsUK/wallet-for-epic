@@ -21564,4 +21564,126 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get deskIpCheckAfter =>
       'แสดงโค้ดตรวจสอบเมื่ออุปกรณ์อีกเครื่องได้รับคำตอบแล้วเท่านั้น';
+
+  @override
+  String sendRelayNotReached(String relay) {
+    return 'เชื่อมต่อเซิร์ฟเวอร์ Epicbox ของผู้รับ ($relay) ไม่ได้ ยกเลิกการชำระเงินในประวัติเพื่อปลดล็อกเหรียญ';
+  }
+
+  @override
+  String sendRelayNotReachedLost(String relay) {
+    return 'เชื่อมต่อเซิร์ฟเวอร์ Epicbox ของผู้รับ ($relay) ไม่ได้ ตรวจสอบประวัติก่อนส่งอีกครั้ง';
+  }
+
+  @override
+  String get deskMacKeychainTitle => 'ข้อมูลที่บันทึกไว้จากเวอร์ชันก่อน';
+
+  @override
+  String get deskMacKeychainText =>
+      'macOS จะถามรหัสผ่านเข้าสู่ระบบของ Mac หนึ่งครั้งต่อข้อมูลที่บันทึกไว้แต่ละรายการ เลือก “อนุญาตเสมอ”';
+
+  @override
+  String deskBioUse(String name) {
+    return 'ปลดล็อกด้วย $name';
+  }
+
+  @override
+  String get deskBioHintTouch =>
+      'ปลดล็อกกระเป๋าเงินนี้และยืนยันการชำระเงิน รหัสผ่านยังใช้ได้';
+
+  @override
+  String get deskBioHintHello =>
+      'ปลดล็อกกระเป๋าเงินนี้และยืนยันการชำระเงิน รวมถึง PIN ของ Windows รหัสผ่านยังใช้ได้';
+
+  @override
+  String get deskBioRowHint => 'ปลดล็อกกระเป๋าเงินนี้และยืนยันการชำระเงิน';
+
+  @override
+  String deskBioOffer(String name) {
+    return 'ปลดล็อกด้วย $name ไหม';
+  }
+
+  @override
+  String deskBioTurnOn(String name) {
+    return 'เปิด $name';
+  }
+
+  @override
+  String get deskBioChangedTouch =>
+      'ลายนิ้วมือใน Mac เครื่องนี้เปลี่ยนไป Touch ID จึงปิดอยู่ ใส่รหัสผ่าน';
+
+  @override
+  String get deskBioChangedHello =>
+      'Windows Hello ถูกรีเซ็ต จึงปิดอยู่สำหรับกระเป๋าเงินนี้ ใส่รหัสผ่าน';
+
+  @override
+  String get deskBioRefused => 'รหัสผ่านเปลี่ยนไปแล้ว ใส่รหัสผ่าน';
+
+  @override
+  String deskBioNotRead(String name) {
+    return '$name ไม่ตอบสนอง ใส่รหัสผ่าน';
+  }
+
+  @override
+  String deskBioNotSetUp(String name) {
+    return 'ยังไม่ได้เปิด $name เปิดได้ที่ การตั้งค่า › ความปลอดภัย';
+  }
+
+  @override
+  String deskBioNotConfirmed(String name) {
+    return 'ไม่ได้ยืนยันด้วย $name';
+  }
+
+  @override
+  String get deskBioReasonUnlock => 'ปลดล็อกกระเป๋าเงิน';
+
+  @override
+  String get deskBioReasonPay => 'ยืนยันการชำระเงิน';
+
+  @override
+  String get deskBioReasonTurnOn => 'เปิด Touch ID';
+
+  @override
+  String get deskBioSynonyms =>
+      'ไบโอเมตริก, touch id, windows hello, ใบหน้า, pin, ปลดล็อก';
+
+  @override
+  String get deskBioTouchId => 'Touch ID';
+
+  @override
+  String get deskBioWindowsHello => 'Windows Hello';
+
+  @override
+  String deskBioListening(String name) {
+    return '$name หรือรหัสผ่าน';
+  }
+
+  @override
+  String get deskHomeWordsSend => 'ส่ง, จ่าย, โอน';
+
+  @override
+  String get deskHomeWordsRequest => 'ขอ, เรียกเก็บ';
+
+  @override
+  String get deskHomeWordsTo => 'ให้, ถึง';
+
+  @override
+  String get deskHomeWordsMessage => 'สำหรับ';
+
+  @override
+  String get deskHomeWordsMax => 'ทั้งหมด, สูงสุด';
+
+  @override
+  String get deskOvFieldExample =>
+      'ลองพิมพ์ “5 ให้ Anna สำหรับมื้อเที่ยง” หรือวางที่อยู่หรือโค้ดชำระเงิน';
+
+  @override
+  String get deskTourFieldTitle => 'ช่องพิมพ์การชำระเงิน';
+
+  @override
+  String get deskTourFieldText =>
+      'พิมพ์การชำระเงินในบรรทัดเดียว เช่น “5 ให้ Anna สำหรับมื้อเที่ยง” หรือวางที่อยู่หรือโค้ด กด Enter เพื่อเปิดหน้าส่งที่กรอกไว้ให้ตรวจสอบ';
+
+  @override
+  String get deskHomeWordsFrom => 'จาก';
 }

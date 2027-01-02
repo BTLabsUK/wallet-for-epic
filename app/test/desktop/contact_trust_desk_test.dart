@@ -22,6 +22,8 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'review_password.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../pair_shot_fonts.dart';
@@ -191,6 +193,19 @@ void main() {
       expect(r.pairingId, isNull, reason: 'an ordinary payment, no mailbox');
       expect(r.options?.approval?.maxFee, BigInt.from(send.fee), reason: 'the fee on this page is the one approved');
       expect(find.text(_l.mailboxResent), findsOneWidget);
+      await _end(tester);
+    });
+
+    testWidgets('Touch ID or Windows Hello confirms Cancel and send', (tester) async {
+      final send = _mailboxSend(_ago(const Duration(hours: 30)));
+      await _open(tester, (_) => _detail(send));
+      _mock.addTx(send);
+      await tester.tap(find.byKey(deskTxResendKey));
+      await _real(tester);
+      payByBiometric(tester);
+      await _real(tester, 10);
+      expect(_mock.cancelled, [77]);
+      expect(_mock.sent, hasLength(1));
       await _end(tester);
     });
 

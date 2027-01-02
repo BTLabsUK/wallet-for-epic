@@ -25,6 +25,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'review_password.dart';
+
 final _l = englishStrings;
 
 /// The text [s] on stage: plain, or drawn with the epic1 wordmark in place of the word.
@@ -350,6 +352,21 @@ void main() {
   });
 
   group('Send', () {
+    testWidgets('Touch ID or Windows Hello confirms the payment', (tester) async {
+      await _open(tester, DeskRoute.send);
+      await _pasteLink(tester);
+      await _tap(tester, 'e1-review');
+      payByBiometric(tester, 'wrong');
+      await _settle(tester);
+      expect(_wallet.epic1Fake.calls, isNot(contains('payLink')));
+      _wallet.e1State = TxState.waitingRecipient;
+      payByBiometric(tester);
+      await _settle(tester);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await _settle(tester);
+      expect(_wallet.epic1Fake.calls, contains('payLink'));
+    });
+
     testWidgets('an epic1 link pasted into the classic form fills the amount, reviews, then the modal over the waiting page', (tester) async {
       await _open(tester, DeskRoute.send);
       // The classic form is the start.

@@ -8,6 +8,12 @@
   "deskHomeRequestAmount": "请求 {amount}",
   "deskHomeOver": "超过可用金额（{spendable}）",
   "deskHomeFee": "手续费 {fee} · 付款后余额 {after}",
+  "deskHomeWordsSend": "发送, 支付, 付款, 转账, 发, 付, 转",
+  "deskHomeWordsRequest": "请求, 收款",
+  "deskHomeWordsTo": "给, 向",
+  "deskHomeWordsFrom": "从, 向",
+  "deskHomeWordsMessage": "用于, 备注",
+  "deskHomeWordsMax": "全部, 最大",
   "deskOvAvailableIn": "{amount} 约 {minutes} 分钟后可用",
   "deskOvWaitingAnswer": "{amount} 等待回复",
   "deskOvWaitingBlock": "{amount} 等待区块"

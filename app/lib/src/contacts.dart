@@ -259,7 +259,7 @@ String? lastPaidAddress(Contact contact, Iterable<TxEntry> transactions) {
                 (t.status == TxStatus.confirmed || t.status == TxStatus.awaitingConfirmation),
           )
           .toList()
-        ..sort((a, b) => b.timeUnix.compareTo(a.timeUnix));
+        ..sort((a, b) => b.settledUnix.compareTo(a.settledUnix));
   for (final tx in sends) {
     final address = mine[_comparable(tx.counterparty!)];
     if (address != null) return address;

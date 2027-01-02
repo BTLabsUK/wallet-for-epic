@@ -9,9 +9,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../trust_ids.dart';
 import '../../desk_l10n.dart';
 import '../../data/mock_wallet.dart' show MockDeskWallet;
+import '../../data/desk_biometrics.dart';
 import '../../data/remember.dart';
 import '../../data/desk_errors.dart' show deskErrorText;
 import '../../../models.dart' show StoreMigrationProgress, WalletError, WalletErrorKind;
+import '../../widgets/biometric_button.dart' show biometricProblem;
+import '../../widgets/biometric_listener.dart';
 import '../../widgets/kit.dart';
 import '../settings/prefs.dart' show settingsPrefsProvider;
 import '../settings/dialogs.dart' show RemoveMode, showRemoveWalletDialog;
@@ -37,7 +40,14 @@ class UnlockPick {
   final bool switched;
 }
 
-/// Opens the app. [arg] is an [UnlockShow], an [UnlockAdded] or an [UnlockPick].
+/// Unlock after the auto-lock: Windows Hello is asked by itself, as at start. After Lock wallet the
+/// user presses its button. Touch ID waits for the finger on every visit ([BiometricUnlockSign]).
+class UnlockLocked {
+  const UnlockLocked();
+}
+
+/// Opens the app. [arg] is an [UnlockShow], an [UnlockAdded], an [UnlockPick] or an
+/// [UnlockLocked].
 ///
 /// Mock passwords: `wrong` is refused, `fail` stops at the wallet service.
 class UnlockScreen extends ConsumerStatefulWidget {
@@ -117,10 +127,14 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     _loadWallets();
   }
 
+  /// The system's check is asked by itself only once per visit, not after a list reload.
+  bool _askedBiometric = false;
+
   Future<void> _loadWallets() async {
     // At start, and for a wallet chosen in the wallet switch: Unlock after a Lock, after
     // adding a wallet, or a second load of this screen (a wallet removed from the list) asks.
     final arg = widget.arg;
+    final askBiometric = !rememberAutoTried && arg == null || arg is UnlockLocked || (arg is UnlockPick && arg.switched);
     final tryRemembered = (!rememberAutoTried && arg == null) || (arg is UnlockPick && arg.switched);
     rememberAutoTried = true;
     final List<WalletEntry> w;
@@ -164,7 +178,12 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
       await _unlock();
       return;
     }
-    if (tryRemembered && remembered && !pick.missing) await _unlock(remembered: true);
+    if (tryRemembered && remembered && !pick.missing) {
+      await _unlock(remembered: true);
+    } else if (askBiometric && !_askedBiometric && !pick.missing && !ref.read(deskBiometricsProvider).listens) {
+      _askedBiometric = true;
+      await _askWhenInFront(pick.id);
+    }
   }
 
   /// A wallet whose first-run setup was not saved (the app was closed halfway) goes to the
@@ -195,7 +214,8 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
   }
 
   Future<void> _select(String? id) async {
-    if (id == null) return;
+    // Not while a wallet opens: its password belongs to that one.
+    if (id == null || _stage != null) return;
     setState(() {
       _id = id;
       _missing = _selected?.missing ?? false;
@@ -226,6 +246,7 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
 
   @override
   void dispose() {
+    _inFront?.dispose();
     _password.dispose();
     _passwordFocus.dispose();
     super.dispose();
@@ -275,11 +296,73 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     });
   }
 
-  /// Opens the wallet with the typed password, or with the one remembered on this computer.
-  Future<void> _unlock({bool remembered = false}) async {
+  /// Asks for Touch ID or Windows Hello by itself, but never over another app: with this one in
+  /// the background, once it comes to the front.
+  Future<void> _askWhenInFront(String id) async {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) {
+      _inFront ??= AppLifecycleListener(onResume: () {
+        _inFront?.dispose();
+        _inFront = null;
+        if (mounted && _id == id && _password.text.isEmpty) unawaited(_unlockBiometric());
+      });
+      return;
+    }
+    await _unlockBiometric();
+  }
+
+  AppLifecycleListener? _inFront;
+  bool _askingBiometric = false;
+
+  /// Opens the wallet with the password behind Touch ID or Windows Hello, if it is on.
+  Future<void> _unlockBiometric() async {
+    final id = _id;
+    if (id == null || _stage != null || _missing || _askingBiometric) return;
+    final l = context.l10n;
+    final biometrics = ref.read(deskBiometricsProvider);
+    final (:kind, :on) = await ref.read(deskBiometricProvider(id).future);
+    if (kind == null || !on || !mounted) return;
+    setState(() => _askingBiometric = true);
+    String? password;
+    String? problem;
+    try {
+      password = await biometrics.password(id, reason: l.deskBioReasonUnlock);
+    } on Object catch (e) {
+      problem = biometricProblem(l, kind, e);
+    }
+    if (!mounted) return;
+    setState(() {
+      _askingBiometric = false;
+      if (_id == id && problem != null) _error = problem;
+    });
+    if (password == null) {
+      ref.invalidate(deskBiometricProvider(id));
+      _passwordFocus.requestFocus();
+      return;
+    }
+    if (_id == id) await _unlock(biometric: password);
+  }
+
+  /// Touch ID gave no password: what to say, if anything. The password is asked.
+  void _biometricProblem(String id, String? problem) {
+    if (_id != id || _stage != null) return;
+    if (problem != null) setState(() => _error = problem);
+    ref.invalidate(deskBiometricProvider(id));
+    _passwordFocus.requestFocus();
+  }
+
+  /// The system's dialog opens by itself once per visit.
+  bool _mayOpenDialog() {
+    if (_askedBiometric) return false;
+    return _askedBiometric = true;
+  }
+
+  /// Opens the wallet with the typed password, with the one remembered on this computer, or with
+  /// the one the system's check gave ([biometric]).
+  Future<void> _unlock({bool remembered = false, String? biometric}) async {
     // Enter in the password field of a wallet whose folder is missing opens nothing.
     if (_stage != null || _missing) return;
-    final password = _password.text;
+    final password = biometric ?? _password.text;
     if (password.isEmpty && !remembered) {
       setState(() => _error = context.l10n.deskOnbUnlockEnter);
       return;
@@ -354,6 +437,12 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
       if (remembered) {
         setState(() => _remember = false);
         _backToForm(error: context.l10n.deskOnbUnlockRememberedForgotten);
+      } else if (biometric != null && _id != null) {
+        // The password is another one by now: the copy is of no use.
+        final id = _id!;
+        await ref.read(deskBiometricsProvider).forget(id);
+        ref.invalidate(deskBiometricProvider(id));
+        if (mounted) _backToForm(error: context.l10n.deskBioRefused);
       } else {
         _backToForm(error: context.l10n.deskOnbUnlockWrong);
         // The wrong password that forgot a remembered one (the last allowed try) unticks the
@@ -417,6 +506,8 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
     final l = context.l10n;
     final wallets = _wallets;
     final selected = _selected;
+    final state = selected == null ? null : ref.watch(deskBiometricProvider(selected.id)).value;
+    final biometric = state != null && state.on ? state.kind : null;
     final added = widget.arg is UnlockAdded ? (widget.arg as UnlockAdded).notice ?? context.l10n.deskSetupNewWalletAdded : null;
     // Top-anchored: the tile stays put across the list, a missing folder, a wrong password
     // and the progress that follows; a form taller than the window scrolls.
@@ -560,6 +651,29 @@ class _UnlockScreenState extends ConsumerState<UnlockScreen> {
               )
             else
               EButton.primary(key: _unlockKey, semanticsId: TrustIds.unlockSubmit, label: l.deskOnbUnlockButton, icon: EIcons.lockOpen, expand: true, onPressed: _unlock),
+            if (!_missing && biometric != null) ...[
+              SizedBox(height: Sp.x3),
+              if (ref.read(deskBiometricsProvider).listens)
+                BiometricUnlockSign(
+                  key: ValueKey(selected!.id),
+                  id: selected.id,
+                  kind: biometric,
+                  mayOpenDialog: _mayOpenDialog,
+                  onPassword: (password) {
+                    if (_id == selected.id) unawaited(_unlock(biometric: password));
+                  },
+                  onProblem: (problem) => _biometricProblem(selected.id, problem),
+                )
+              else
+                EButton(
+                  key: const ValueKey('unlock-biometric'),
+                  label: l.deskBioUse(biometric.label(l)),
+                  icon: EIcons.biometric,
+                  expand: true,
+                  busy: _askingBiometric,
+                  onPressed: _askingBiometric ? null : _unlockBiometric,
+                ),
+            ],
           ],
         ),
       ),

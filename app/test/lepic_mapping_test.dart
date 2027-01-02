@@ -1068,8 +1068,35 @@ void main() {
       expect(row.status, TxStatus.confirmed);
       expect(row.confirmed, isTrue);
       expect(row.blockHeight, BigInt.from(42));
-      expect(row.timeUnix, 1790000600);
+      // It keeps its place in the list; the block's time is its own field.
+      expect(row.timeUnix, 1790000000);
+      expect(row.blockTimeUnix, 1790000600);
+      expect(row.settledUnix, 1790000600);
       expect(row.kernelExcess, 'ab');
+    });
+
+    test('a payment sent before another one arrived stays below it once confirmed', () {
+      final sent = lepicTxEntry(details(status: lepic.TxStatus.confirmed, confirmedAtMs: 1790000600000, confirmedHeight: BigInt.from(42)));
+      expect(sent.timeUnix, lessThan(1790000300), reason: 'one received five minutes later is newer');
+    });
+
+    // What expiry, recovery, cancel and retry read: LEPIC gives a time of the block to a confirmed
+    // payment only, so an open one has the time it always had.
+    test('a payment no block holds is dated by its start', () {
+      for (final s in lepic.TxStatus.values.where((s) => s != lepic.TxStatus.confirmed)) {
+        final row = lepicTxEntry(details(status: s));
+        expect((row.timeUnix, row.settledUnix, row.createdAtUnix), (1790000000, 1790000000, 1790000000), reason: s.name);
+      }
+    });
+
+    test('a row only the chain told of is dated by its block', () {
+      for (final row in [
+        lepicTxEntry(details(status: lepic.TxStatus.confirmed, confirmedAtMs: 1790000600000, origin: lepic.TxOrigin.foundByScan)),
+        lepicTxEntry(details(status: lepic.TxStatus.confirmed, confirmedAtMs: 1790000600000, origin: lepic.TxOrigin.otherWallet)),
+        lepicTxEntry(details(status: lepic.TxStatus.confirmed, confirmedAtMs: 1790000600000, coinbase: true)),
+      ]) {
+        expect(row.timeUnix, 1790000600);
+      }
     });
 
     test('an expired receive is a cancelled one, by expiry', () {

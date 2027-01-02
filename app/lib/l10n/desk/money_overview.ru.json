@@ -8,6 +8,12 @@
   "deskHomeRequestAmount": "Запросить {amount}",
   "deskHomeOver": "Больше доступного ({spendable})",
   "deskHomeFee": "Комиссия {fee} · Баланс после: {after}",
+  "deskHomeWordsSend": "отправь, отправить, заплати, заплатить, переведи, перевести",
+  "deskHomeWordsRequest": "запроси, запросить, попроси, попросить",
+  "deskHomeWordsTo": "для",
+  "deskHomeWordsFrom": "от, у",
+  "deskHomeWordsMessage": "за",
+  "deskHomeWordsMax": "всё, все, максимум",
   "deskOvAvailableIn": "{amount} доступно примерно через {minutes} мин",
   "deskOvWaitingAnswer": "{amount} ждут ответа",
   "deskOvWaitingBlock": "{amount} ждут блока"

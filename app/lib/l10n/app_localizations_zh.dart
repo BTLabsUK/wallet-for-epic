@@ -20677,4 +20677,120 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deskIpCheckAfter => '仅在另一台设备收到此回复后再显示核对代码。';
+
+  @override
+  String sendRelayNotReached(String relay) {
+    return '无法连接接收方的 Epicbox 服务器（$relay）。请在“活动”中取消这笔付款以释放这些币。';
+  }
+
+  @override
+  String sendRelayNotReachedLost(String relay) {
+    return '无法连接接收方的 Epicbox 服务器（$relay）。再次发送前请先查看“活动”。';
+  }
+
+  @override
+  String get deskMacKeychainTitle => '早期版本保存的数据';
+
+  @override
+  String get deskMacKeychainText =>
+      'macOS 现在会询问这台 Mac 的登录密码，每个已保存的项目询问一次。请选择“始终允许”。';
+
+  @override
+  String deskBioUse(String name) {
+    return '使用 $name 解锁';
+  }
+
+  @override
+  String get deskBioHintTouch => '解锁此钱包并确认付款。密码仍然可用。';
+
+  @override
+  String get deskBioHintHello => '解锁此钱包并确认付款。包括 Windows PIN。密码仍然可用。';
+
+  @override
+  String get deskBioRowHint => '解锁此钱包并确认付款。';
+
+  @override
+  String deskBioOffer(String name) {
+    return '使用 $name 解锁？';
+  }
+
+  @override
+  String deskBioTurnOn(String name) {
+    return '开启 $name';
+  }
+
+  @override
+  String get deskBioChangedTouch => '这台 Mac 上的指纹已更改，Touch ID 已关闭。请输入密码。';
+
+  @override
+  String get deskBioChangedHello => 'Windows Hello 已重置，已对此钱包关闭。请输入密码。';
+
+  @override
+  String get deskBioRefused => '密码已更改。请输入密码。';
+
+  @override
+  String deskBioNotRead(String name) {
+    return '$name 没有响应。请输入密码。';
+  }
+
+  @override
+  String deskBioNotSetUp(String name) {
+    return '$name 未开启。也可在“设置 › 安全”中开启。';
+  }
+
+  @override
+  String deskBioNotConfirmed(String name) {
+    return '未通过 $name 确认';
+  }
+
+  @override
+  String get deskBioReasonUnlock => '解锁钱包';
+
+  @override
+  String get deskBioReasonPay => '确认付款';
+
+  @override
+  String get deskBioReasonTurnOn => '开启 Touch ID';
+
+  @override
+  String get deskBioSynonyms => '生物识别, touch id, windows hello, 面容, pin, 解锁';
+
+  @override
+  String get deskBioTouchId => 'Touch ID';
+
+  @override
+  String get deskBioWindowsHello => 'Windows Hello';
+
+  @override
+  String deskBioListening(String name) {
+    return '$name 或密码';
+  }
+
+  @override
+  String get deskHomeWordsSend => '发送, 支付, 付款, 转账, 发, 付, 转';
+
+  @override
+  String get deskHomeWordsRequest => '请求, 收款';
+
+  @override
+  String get deskHomeWordsTo => '给, 向';
+
+  @override
+  String get deskHomeWordsMessage => '用于, 备注';
+
+  @override
+  String get deskHomeWordsMax => '全部, 最大';
+
+  @override
+  String get deskOvFieldExample => '试试“给 Anna 发 5 用于午餐”，或粘贴地址或付款码';
+
+  @override
+  String get deskTourFieldTitle => '一行付款';
+
+  @override
+  String get deskTourFieldText =>
+      '用一行输入付款，例如“给 Anna 发 5 用于午餐”，或粘贴地址或代码。按 Enter 打开已填好的发送页供您检查。';
+
+  @override
+  String get deskHomeWordsFrom => '从, 向';
 }

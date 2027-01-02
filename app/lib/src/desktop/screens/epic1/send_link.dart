@@ -51,13 +51,16 @@ import 'no_shared_dialog.dart' show showDeskNoSharedMailbox;
 enum _Step { form, waiting }
 
 class Epic1SendPage extends ConsumerStatefulWidget {
-  const Epic1SendPage({super.key, this.code, this.amount, this.contact});
+  const Epic1SendPage({super.key, this.code, this.amount, this.message, this.contact});
 
   /// A link or text Send opens with (a desktop link, [SendArgs.code]).
   final String? code;
 
   /// The amount Send opens with (an amount typed on Home); a link's own amount replaces it.
   final String? amount;
+
+  /// The message Send opens with (typed on Home), for [code] only; a link's own message replaces it.
+  final String? message;
 
   /// The contact whose epic1 link [code] is: its other ways (an address, a pairing) are offered
   /// under To.
@@ -248,7 +251,7 @@ class _Epic1SendPageState extends ConsumerState<Epic1SendPage> with FeeRetry<Epi
     }
     if (!mounted || ask != _readAsked) return;
     if (info.amount case final asked?) _amount.text = localDecimal(context.l10n, shared.formatEpic(asked));
-    _message.text = info.message ?? '';
+    _message.text = info.message ?? (_to.text.trim() == widget.code?.trim() ? widget.message : null) ?? '';
     setState(() {
       _reading = false;
       _link = link;
@@ -1027,13 +1030,13 @@ class _E1ReviewState extends State<_E1Review> {
     super.dispose();
   }
 
-  Future<void> _go() async {
-    if (!_ready) return;
+  Future<void> _go([String? biometric]) async {
+    if (_busy || (!_ready && biometric == null)) return;
     setState(() => _busy = true);
     if (!_asks) return _send();
     bool ok;
     try {
-      ok = await widget.checkPassword!(_password.text);
+      ok = await widget.checkPassword!(biometric ?? _password.text);
     } on Object catch (e) {
       logWarn('desk', 'epic1 send password check ended with ${e.runtimeType}');
       ok = false;
@@ -1089,6 +1092,7 @@ class _E1ReviewState extends State<_E1Review> {
             controller: _password,
             autofocus: true,
             invalid: _wrong != null,
+            biometricPay: _go,
             onChanged: (_) => setState(() => _wrong = null),
           ),
         ),

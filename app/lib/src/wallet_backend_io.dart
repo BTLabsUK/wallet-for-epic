@@ -10,6 +10,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'data_folder_io.dart' show appDataDirectory;
 
 import 'lepic_wallet_service.dart';
+import 'mac_keychain.dart';
+import 'mac_secret_store.dart';
 import 'secret_store.dart';
 import 'vault.dart' show LegacyFiles, WalletFiles, hasWalletFiles, setAsideLegacyWalletFiles;
 import 'wallet_registry.dart' show WalletRegistry;
@@ -39,9 +41,18 @@ WalletService createWalletService(SecretStore secrets) =>
     );
 
 /// The platform keystore; on Windows the crash-safe store over the plugin's file
-/// (windows_secret_store.dart), one per process so its writes share one lock.
-SecretStore createSecretStore() =>
-    Platform.isWindows ? _windowsSecrets : const PlatformSecretStore();
+/// (windows_secret_store.dart), on macOS one entry of the login keychain
+/// (mac_secret_store.dart); both one per process so their writes wait for each other.
+SecretStore createSecretStore() => Platform.isWindows
+    ? _windowsSecrets
+    : Platform.isMacOS
+    ? macSecrets
+    : const PlatformSecretStore();
+
+final MacSecretStore macSecrets = MacSecretStore(
+  keychain: const ChannelMacKeychain(),
+  lock: FileStoreLock(() async => (await appDataDirectory()).path),
+);
 
 final SecretStore _windowsSecrets = WindowsSecretStore(
   directory: () async => (await appDataDirectory()).path,

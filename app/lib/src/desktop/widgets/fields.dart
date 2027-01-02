@@ -7,6 +7,7 @@ import '../app/routes.dart' show deskNoLock;
 import '../desk_l10n.dart';
 import '../theme/icons.dart';
 import '../theme/tokens.dart';
+import 'biometric_button.dart';
 import 'buttons.dart';
 import 'data.dart' show ESelect, ESelectItem;
 import 'keyboard.dart';
@@ -473,6 +474,7 @@ class EPasswordInput extends StatefulWidget {
     this.semanticsId,
     this.textInputAction,
     this.wallet = true,
+    this.biometricPay,
   });
 
   final TextEditingController? controller;
@@ -489,6 +491,11 @@ class EPasswordInput extends StatefulWidget {
   /// A field for the wallet's own password. The web demo draws none of these (a node secret
   /// is not one, so it passes false).
   final bool wallet;
+
+  /// Set where the password confirms a payment: with Touch ID or Windows Hello on for the open
+  /// wallet, a button beside the eye hands the password to this. It never enters the field: the
+  /// eye or Undo would show it.
+  final ValueChanged<String>? biometricPay;
 
   bool get _hidden => deskNoLock && wallet;
 
@@ -533,11 +540,17 @@ class _EPasswordInputState extends State<EPasswordInput> {
       semanticLabel: widget.semanticLabel,
       semanticsId: widget.semanticsId,
       textInputAction: widget.textInputAction,
-      trailing: EIconButton(
-        icon: _show ? EIcons.eyeOff : EIcons.eye,
-        label: _show ? context.l10n.deskKitPasswordHide(_keys) : context.l10n.deskKitPasswordShow(_keys),
-        tabStop: false,
-        onPressed: _toggle,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.biometricPay != null) BiometricPayButton(onPassword: widget.biometricPay!),
+          EIconButton(
+            icon: _show ? EIcons.eyeOff : EIcons.eye,
+            label: _show ? context.l10n.deskKitPasswordHide(_keys) : context.l10n.deskKitPasswordShow(_keys),
+            tabStop: false,
+            onPressed: _toggle,
+          ),
+        ],
       ),
     ),
   );

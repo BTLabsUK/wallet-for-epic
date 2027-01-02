@@ -4,11 +4,13 @@ skips, the publish phase and exit codes."""
 import pathlib
 import json
 import os
+import shutil
 import subprocess
 import time
 import unittest
 
 from support import FAKE_PIPELINE, REPO, Base
+from rellib import builtins
 from rellib.engine import EXIT_DENIED, EXIT_FAILED, EXIT_OK, EXIT_PREFLIGHT, EXIT_WAITING, Engine
 
 
@@ -129,6 +131,38 @@ class EngineTest(Base):
         d = self.make_run(version="26.10.26", only="linux", sets=["publish.manifests=false"])
         self.engine(d).drive(self.build_ids(d))
         self.assertEqual(self.calls().count("linux tor"), 3)
+
+    def test_a_new_build_id_alone_reuses_the_build_and_names_its_commit(self):
+        def build(commit):
+            run = self.make_run(only="linux", sets=["publish.manifests=false"])
+            run.info["commit"] = commit
+            run.save_info()
+            for s in run.steps:
+                if s.base == "build-linux":
+                    s.env["WFE_BUILD_ID"] = commit[:7]
+            self.engine(run).drive(self.build_ids(run))
+            return run, run.status("build-linux-tor")
+
+        first, st = build("c" * 40)
+        by = os.path.join(first.step_dir("build-linux-tor"), "out", "built_by.json")
+        bundle = os.path.join(os.path.dirname(by), "attestations", "app.json")
+        os.makedirs(os.path.dirname(bundle), exist_ok=True)
+        for path, text in ((by, '{"via": "hosted"}'), (bundle, "{}")):
+            with open(path, "w") as f:
+                f.write(text)
+        earlier = [first.path]
+        for commit in ("d" * 40, "e" * 40):  # the second reuses a reuse
+            run, st = build(commit)
+            self.assertIn("reused from", st["note"])
+            self.assertEqual((st["built_commit"], st["build_id"]), ("c" * 40, "c" * 7))
+            self.assertTrue(os.path.isfile(os.path.join(run.step_dir("build-linux-tor"), "out", "attestations",
+                                                        "app.json")))
+            earlier.append(run.path)
+        for path in earlier[:-1]:  # as cleanup removes earlier runs, the reused one with them
+            shutil.rmtree(path)
+        step = next(s for s in run.steps if s.id == "build-linux-tor")
+        self.assertEqual(builtins.built_by(self.engine(run), step)["via"], "hosted")
+        self.assertEqual(self.calls().count("linux tor"), 1, "not built again")
 
     def test_reuse_key_follows_the_content_of_the_paths(self):
         from rellib import reuse

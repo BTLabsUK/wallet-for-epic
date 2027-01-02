@@ -13,6 +13,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 import tomllib
 import urllib.request
@@ -47,14 +48,15 @@ def hosted_dispatch(engine, step, say):
 
 
 def built_by(engine, s):
-    """Who built a release file: {stage}/built_by.json of a hosted build (of the run it was reused
-    from, when reused), else a local build."""
+    """Who built a release file: {stage}/built_by.json of a hosted build (the copy a reuse takes
+    along; else that of the run it was reused from), else a local build."""
     st = engine.run.status(s.id)
     src = st.get("reused_from") or {}
     out = {"via": "local"}
     try:
         stage = engine.run.step_dir(s.id)
-        if src.get("kind") == "run":
+        # This run's own copy first: cleanup may have removed the run it was reused from.
+        if src.get("kind") == "run" and not os.path.isfile(os.path.join(stage, "out", "built_by.json")):
             stage = Run.find(os.path.dirname(os.path.dirname(engine.run.path)), src["label"]).step_dir(s.id)
         got = read_json(os.path.join(stage, "out", "built_by.json"))
         if isinstance(got, dict) and got.get("via"):
@@ -262,6 +264,8 @@ def preflight(engine, step, say):
             else:
                 warns.append(msg)
                 say("warn", msg)
+    if "ios" in plats:
+        ios_signing_check(engine, ok, bad, say)
     if hosted.is_hosted(s):
         hosted.preflight_checks(engine, ok, bad)  # published, main's tip, buildcheck, the dispatch cap
     engine.run.save_info()
@@ -270,6 +274,71 @@ def preflight(engine, step, say):
         return {"status": "failed", "note": f"{len(problems)} problem(s): " + "; ".join(problems)[:300], "problems": problems}
     return {"status": "done", "note": "ok" + (f"; {len(warns)} warning(s)" if warns else ""),
             "warnings": warns}
+
+
+IOS_SIGNCHECK_MINUTES = 30
+
+
+def ios_signing_check(engine, ok, bad, say):
+    """The iOS signing, tried on the Mac before anything is built (build-apple.sh ios-signcheck:
+    the archive's own preparation and signing, stopped at its first build task). Without it a
+    signing fault shows only at ios-check, in the middle of a run. Only where the Mac runs
+    ios-check by itself over ssh, with team signing."""
+    from . import engine as eng
+    apple = engine.hosts["host"].get("apple", {})
+    info = engine.info
+    if not info["scope"].get("apple", {}).get("signed", True):
+        return
+    if engine.dry or not apple.get("ssh") or "ios-check" not in (apple.get("auto") or []):
+        return
+    commit = info["commit"]
+    name = f"signcheck-{commit[:12]}"
+    workdir = apple.get("workdir") or "~/rel-jobs"
+    tmp = tempfile.mkdtemp(prefix="ios-signcheck-")
+    try:
+        job, results = os.path.join(tmp, "job"), os.path.join(tmp, "results")
+        os.makedirs(job)
+        # One commit and no history: all the Mac needs, and little to copy.
+        bare, ref = os.path.join(job, "wfe.git"), f"refs/rel/{name}-{os.getpid()}"
+        git = ["git", "-C", engine.repo]
+        rc, _ = sh(git + ["update-ref", ref, commit], say)
+        if rc == 0:
+            rc, _ = sh(["git", "init", "-q", "--bare", bare], say)
+        if rc == 0:
+            rc, _ = sh(["git", "-C", bare, "fetch", "-q", "--depth", "1", "file://" + os.path.abspath(engine.repo),
+                        f"{ref}:refs/heads/signcheck"], say)
+        sh(git + ["update-ref", "-d", ref], say)
+        if rc != 0:
+            bad(f"iOS signing check: no copy of {commit[:12]} for the Mac")
+            return
+        command = ("rm -rf src out && git clone -q --depth 1 -b signcheck file://$PWD/job/wfe.git src && cd src && "
+                   f"RELEASE_COMMIT={commit} RELEASE_VERSION={info['version']} WFE_TOR=0 WFE_DIST=appstore "
+                   "APPLE_OUT=$PWD/../out KEYCHAIN_PATH=$HOME/Library/Keychains/build.keychain-db "
+                   "tools/build-apple.sh ios-signcheck")
+        env = dict(os.environ, APPLE_REMOTE_CMD=command,
+                   APPLE_REMOTE_ENV="\n".join(f"{k}={v}" for k, v in sorted((apple.get("env") or {}).items())))
+        argv = ["bash", eng.APPLE_REMOTE, apple["ssh"], workdir, name, "ios-signcheck", job, results, commit, engine.repo,
+                str(IOS_SIGNCHECK_MINUTES), "REPORT.txt"]
+        say("ios signing check on", apple["ssh"])
+        try:
+            p = subprocess.run(argv, env=engine.spawn_env(env), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, errors="replace",
+                               timeout=(IOS_SIGNCHECK_MINUTES + 5) * 60)
+            rc, out = p.returncode, p.stdout
+        except subprocess.TimeoutExpired:
+            rc, out = 124, "apple-remote: timed out"
+        say(out[-4000:])
+        # The check's folder on the Mac, by its exact path (a "~/" is the Mac's home).
+        folder = f"{workdir.rstrip('/')}/{name}"
+        folder = "$HOME/" + folder[2:] if folder.startswith("~/") else folder
+        sh(["ssh", "-o", "BatchMode=yes", apple["ssh"], f'rm -rf -- "{folder}"'], say, timeout=120)
+        if rc == 0:
+            ok(f"iOS signing on {apple['ssh']} (build-apple.sh ios-signcheck)")
+        else:
+            why = [l.strip() for l in out.splitlines() if "error:" in l or "FAIL" in l or l.startswith("apple-remote:")]
+            bad(f"iOS signing on {apple['ssh']}: " + " | ".join(why[-4:])[-400:])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 # ---- source -------------------------------------------------------------------------------------
@@ -411,6 +480,11 @@ def artefacts(engine, step, say):
         meta[name] = {"bytes": size, "sha256": run.status(s.id)["outputs"].get(name, {}).get("sha256") if s else None,
                       "step": s.id if s else None, "host": s.host if s else None,
                       "built_by": built_by(engine, s) if s else None}
+        built = run.status(s.id).get("built_commit") if s else None
+        if built and built != info["commit"]:
+            meta[name]["built_commit"] = built  # reused: the commit it was built from
+        if s and run.status(s.id).get("build_id"):
+            meta[name]["build_id"] = run.status(s.id)["build_id"]  # the commit on its About line
         if name in carried:
             meta[name].update(sha256=carried[name]["sha256"], carried_from=carried[name]["from"])
     if "android" in [p for p in PLATFORMS if info["scope"]["platforms"].get(p)]:

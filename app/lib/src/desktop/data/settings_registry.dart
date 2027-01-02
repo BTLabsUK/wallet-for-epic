@@ -11,6 +11,7 @@ import '../desk_l10n.dart';
 import '../screens/settings/search/settings_sections.dart';
 import '../screens/settings/setting_ids.dart';
 import '../widgets/kit.dart' show DeskRoute;
+import 'desk_biometrics.dart' show deskBiometricsBuilt, platformBiometricSeal;
 import 'features.dart' show DeskFeatures;
 
 export '../screens/settings/setting_ids.dart';
@@ -66,7 +67,7 @@ class SetEntry {
 }
 
 /// The rows of a part this build leaves out (Link · Tor without Tor): on no page, not searched.
-const Set<String> settingsNotBuilt = {if (!DeskFeatures.tor) SetId.torPay};
+final Set<String> settingsNotBuilt = {if (!DeskFeatures.tor) SetId.torPay, if (!deskBiometricsBuilt) SetId.biometrics};
 
 /// Every row of this build, in navigation order.
 final List<SetEntry> settingsRegistry = [
@@ -80,6 +81,7 @@ final List<SetEntry> settingsRegistry = [
   SetEntry(SetId.recheckDrop, DeskRoute.settingsRescan, label: (l) => l.deskSetRescanDeleteUnconfirmed, hint: (l) => l.deskSetRowRecheckDropHint, synonyms: (l) => l.deskSetSynRecheckDrop, gate: SetGate(features: [AdvancedFeature.recheckFromHeight])),
   SetEntry(SetId.phraseGo, DeskRoute.settingsSecurity, label: (l) => l.deskSetFramePhrase, hint: (l) => l.deskSetRowPhraseGoHint, synonyms: (l) => l.deskSetSynPhraseGo),
   SetEntry(SetId.password, DeskRoute.settingsSecurity, label: (l) => l.deskSetDlgPassword, hint: (l) => l.deskSetRowPasswordHint, synonyms: (l) => l.deskSetSynPassword),
+  if (deskBiometricsBuilt) SetEntry(SetId.biometrics, DeskRoute.settingsSecurity, label: (l) => l.deskBioUse(platformBiometricSeal()!.kind.label(l)), hint: (l) => l.deskBioRowHint, synonyms: (l) => l.deskBioSynonyms),
   SetEntry(SetId.remembered, DeskRoute.settingsSecurity, label: (l) => l.deskSetAcctRemembered, hint: (l) => l.deskSetRowRememberedHint, synonyms: (l) => l.deskSetSynRemembered),
   SetEntry(SetId.autolock, DeskRoute.settingsSecurity, label: (l) => l.settingsAutoLock, hint: (l) => l.deskSetRowAutolockHint, synonyms: (l) => l.deskSetSynAutolock),
   SetEntry(SetId.payPassword, DeskRoute.settingsSecurity, label: (l) => l.deskSetAcctPayPassword, hint: (l) => l.deskSetAcctPayPasswordHint, synonyms: (l) => l.deskSetSynPayPassword),

@@ -41,6 +41,14 @@ mkdir -p "$d/job"
 printf %s "$commit" > "$d/COMMIT"
 EOF
 
+# Whatever happens next, the apps the step built do not stay on the Mac: macOS would open one for a
+# link. The results (dmg, ipa) are files of their own.
+drop_apps() {
+  "${SSH[@]}" "$host" python3 - drop "$rdir" < "$(dirname "$0")/../../testbin/mac_apps.py" \
+    || say "app copies may remain in $host:$rdir" >&2
+}
+trap drop_apps EXIT
+
 # 2. The script the Mac runs (kept in job/ as the record of what ran), the job, the LEPIC pins.
 {
   echo "# What apple-remote.sh ran on the Mac for this step; not secret."

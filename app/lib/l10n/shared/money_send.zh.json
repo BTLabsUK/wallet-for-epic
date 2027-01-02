@@ -64,6 +64,8 @@
   "sendNoCoins": "还没有可发送的币。",
   "sendFileOnHold": "{amount} 已锁定",
   "sendFileWaitingReply": "等待回复文件",
+  "sendRelayNotReached": "无法连接接收方的 Epicbox 服务器（{relay}）。请在“活动”中取消这笔付款以释放这些币。",
+  "sendRelayNotReachedLost": "无法连接接收方的 Epicbox 服务器（{relay}）。再次发送前请先查看“活动”。",
   "sendRelayRefused": "接收方的 Epicbox 服务器（{relay}）拒绝了这笔付款。请在“活动”中取消它以释放这些币。",
   "sendRelayRefusedLost": "接收方的 Epicbox 服务器（{relay}）拒绝了这笔付款。再次发送前请先查看“活动”。",
   "sendRelayRefusedNothing": "接收方的 Epicbox 服务器（{relay}）拒绝了这笔付款。未发送任何内容。",

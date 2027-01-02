@@ -8,8 +8,9 @@ built once into a store on this host and reused by every agent and worktree.
         A hit prints at once. A miss builds it once into the store, under the store's build
         lock (a second caller waits for the first and then reuses its build), and prints it.
         linux: the bundle directory (run <path>/btwallet); apk: the .apk file.
-        macos: bt-wallet-<app12>-<variant>-macos.tar, the ad-hoc signed arm64 "BT Wallet.app"
-        (tor or notor; tar -xf it on a Mac). ios-sim: bt-wallet-<app12>-notor-ios-simulator.zip,
+        macos: bt-wallet-<app12>-<variant>-macos.tar, the ad-hoc signed arm64 test app
+        (tor or notor; tar -xf it on a Mac). It is "BT Wallet TEST.app" (mac_apps.py): no link
+        schemes, its own bundle id, and a HOME of its own however macOS starts it. ios-sim: bt-wallet-<app12>-notor-ios-simulator.zip,
         the Simulator .app (notor only; the default variant for it). Both are built on the Mac
         (TESTBIN_MAC_HOST, else ssh under [host.apple] in the release hosts file) with
         tools/build-apple.sh: the commit is
@@ -146,8 +147,10 @@ def read_manifest(entry):
 
 def have(entry, variant, what):
     m = read_manifest(entry)
-    return bool(m and f"{variant}/{what}" in m.get("artifacts", {})
-                and artifact_path(entry, variant, what).exists())
+    a = (m or {}).get("artifacts", {}).get(f"{variant}/{what}")
+    if a is None or (what == "macos" and not a.get("test_app")):  # an older tar holds the release's identity
+        return False
+    return artifact_path(entry, variant, what).exists()
 
 
 def write_manifest(entry, m):
@@ -422,6 +425,15 @@ def mac_ssh(script, **kw):
                            shlex.quote(script)], **kw)
 
 
+MAC_APPS = Path(__file__).resolve().with_name("mac_apps.py")  # ~/.local/bin holds a link
+
+
+def mac_apps(args, then="", **kw):
+    """Runs mac_apps.py on the Mac (its source over ssh's stdin, so any commit can be built)."""
+    # its lines go to stderr: `get` prints the artifact's path alone
+    return mac_ssh(f"python3 - {args}{then}", input=MAC_APPS.read_bytes(), stdout=sys.stderr, **kw)
+
+
 def push_lepic(src, bare, rev):
     """Makes the pinned LEPIC rev exist in the Mac's bare repo, pushing it from here if missing."""
     if not rev:
@@ -455,7 +467,7 @@ def build_mac(sha, lepic, binding, variant, what):
         raise SystemExit(f"testbin: pushing {s12} to the Mac failed: {r.stderr.strip()}")
     push_lepic(LEPIC_SRC, "lepic.git", lepic)
     push_lepic(LEPIC_FLUTTER_SRC, "lepic-flutter.git", binding)
-    out = f"$HOME/wfe-wt/testbin-out/{s12}-{variant}"  # one folder per build: nothing to clean
+    out = f"$HOME/wfe-wt/testbin-out/{s12}-{variant}"  # one folder per build, removed once fetched
     notor = "WFE_TOR=0 " if variant == "notor" else ""
     steps = "doctor sources lepic " + ("macos" if what == "macos" else "ios-sim")
     script = " && ".join([
@@ -469,6 +481,16 @@ def build_mac(sha, lepic, binding, variant, what):
         f"{notor}APPLE_OUT={out} /usr/bin/lockf -k {MAC_LOCK} tools/build-apple.sh {steps}"])
     logf = entry / variant / f".tmp-build-{what}.log"
     (entry / variant).mkdir(parents=True, exist_ok=True)
+    try:
+        return fetch_mac(sha, lepic, binding, variant, what, script, out, logf)
+    finally:
+        # no app stays on the Mac, also after a failure: macOS would open it for a link
+        if mac_apps(f'drop {MAC_WT}/app/build "{out}"', f' && rm -rf "{out}"').returncode != 0:
+            log(f"app copies may remain on {MAC_HOST} under {MAC_WT}/app/build and {out}")
+
+
+def fetch_mac(sha, lepic, binding, variant, what, script, out, logf):
+    entry, s12 = entry_dir(sha, lepic), sha[:12]
     log(f"building {what} ({variant}) of {s12} on {MAC_HOST}; log {logf}")
     t0 = time.time()
     with open(logf, "w") as o:
@@ -482,8 +504,10 @@ def build_mac(sha, lepic, binding, variant, what):
     tmp = entry / variant / f".tmp-{what}"
     remove(tmp)
     if what == "macos":
+        if mac_apps(f'test "{out}/BT Wallet.app"').returncode != 0:
+            raise SystemExit("testbin: making the test app on the Mac failed")
         with open(tmp, "wb") as o:
-            rc = mac_ssh(f"tar -C {out} -cf - 'BT Wallet.app'", stdout=o).returncode
+            rc = mac_ssh(f"tar -C {out} -cf - 'BT Wallet TEST.app'", stdout=o).returncode
     else:
         r = mac_ssh(f"ls {out}/*-ios-simulator.zip", capture_output=True, text=True)
         names = r.stdout.split()
@@ -503,7 +527,7 @@ def build_mac(sha, lepic, binding, variant, what):
         "path": str(dst.relative_to(entry)), "variant": variant,
         "built": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "sha256": digest, "sha256_of": "file", "size": size_of(dst), "build_seconds": seconds,
-        "built_on": MAC_HOST, "log": f"{variant}/build-{what}.log"}
+        "built_on": MAC_HOST, "log": f"{variant}/build-{what}.log", "test_app": what == "macos"}
     shutil.copy2(logf, entry / variant / f"build-{what}.log")
     remove(logf)
     write_manifest(entry, m)

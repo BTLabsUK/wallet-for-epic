@@ -14,6 +14,8 @@ class MainFlutterWindow: NSWindow {
     RegisterGeneratedPlugins(registry: flutterViewController)
     IncomingLink.shared.attach(flutterViewController.engine.binaryMessenger)
     OldApp.attach(flutterViewController.engine.binaryMessenger)
+    Keychain.attach(flutterViewController.engine.binaryMessenger)
+    TouchId.attach(flutterViewController.registrar(forPlugin: "TouchId"))
 
     super.awakeFromNib()
   }

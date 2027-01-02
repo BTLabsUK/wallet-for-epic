@@ -344,7 +344,8 @@ TxEntry deviceRow(HeldPayment h, String name, {TxEntry? chain, List<TxEntry> cha
     status: status,
     source: TxSource.wallet,
     createdAtUnix: made,
-    timeUnix: chain?.timeUnix ?? apart.firstOrNull?.timeUnix ?? made,
+    // As the other device orders it, when its notice said when the payment was made.
+    timeUnix: h.createdAt != null ? made : chain?.timeUnix ?? apart.firstOrNull?.timeUnix ?? made,
     confirmed: status == TxStatus.confirmed,
     blockHeight: block,
     blockTimeUnix: chain?.blockTimeUnix ?? apart.firstOrNull?.blockTimeUnix,

@@ -50,6 +50,10 @@ List<HomePerson> homeFieldPeople(List<Contact> contacts, List<Tx> txs, {int past
   return [for (final c in contacts) HomePerson.contact(c), ...past];
 }
 
+/// The small words the field knows in [l]'s language, English among them.
+HomeWords homeWordsOf(AppLocalizations l) =>
+    HomeWords.withLists(send: l.deskHomeWordsSend, request: l.deskHomeWordsRequest, to: l.deskHomeWordsTo, from: l.deskHomeWordsFrom, message: l.deskHomeWordsMessage, max: l.deskHomeWordsMax, declines: const {'pl', 'ru'}.contains(l.localeName));
+
 /// Asks Home's field for the focus (Ctrl+K): a count, so every press asks again.
 final homeFieldFocusProvider = NotifierProvider<HomeFieldFocus, int>(HomeFieldFocus.new);
 
@@ -112,8 +116,10 @@ class _HomeFieldState extends ConsumerState<HomeField> with FeeRetry<HomeField>,
   late final _focus = FocusNode(debugLabel: 'home-field', onKeyEvent: _key);
   Timer? _timer;
 
-  /// The match Enter takes when several fit.
-  int _sel = 0;
+  /// The id of the match picked with the arrow keys; null while none is: Enter takes the first
+  /// then, or none when the sentence is [HomeRead.unsure]. By id: the contacts may be sorted anew
+  /// while the sentence stands.
+  String? _sel;
   HomeRead _last = HomeRead.blank;
 
   /// The fee asked for [_feeFor] (null while none, or when the estimate failed).
@@ -157,6 +163,7 @@ class _HomeFieldState extends ConsumerState<HomeField> with FeeRetry<HomeField>,
   HomeRead _readTyped(String typed, List<HomePerson> people) => readHomeField(
     typed,
     people: people,
+    words: homeWordsOf(context.l10n),
     classify: (t) => classifyScan(t, check: deskScanCheck(ref.read(deskApiProvider))),
     read: _readOf,
   );
@@ -194,8 +201,15 @@ class _HomeFieldState extends ConsumerState<HomeField> with FeeRetry<HomeField>,
 
   int? get _spendable => ref.read(deskProvider).balance?.spendable;
 
+  /// Which of [r]'s matches Enter takes; -1 for none yet, also when the one picked is gone.
+  int _taken(HomeRead r) {
+    if (r.matches.isEmpty) return -1;
+    if (_sel != null) return r.matches.indexWhere((p) => p.id == _sel);
+    return r.unsure ? -1 : 0;
+  }
+
   void _changed(String _) {
-    setState(() => _sel = 0);
+    setState(() => _sel = null);
     _ask();
   }
 
@@ -407,7 +421,7 @@ class _HomeFieldState extends ConsumerState<HomeField> with FeeRetry<HomeField>,
   void _nav(DeskRoute route, Object? args) {
     _text.clear();
     _ask();
-    setState(() => _sel = 0);
+    setState(() => _sel = null);
     ref.read(deskNavProvider.notifier).go(route, args);
   }
 
@@ -462,8 +476,9 @@ class _HomeFieldState extends ConsumerState<HomeField> with FeeRetry<HomeField>,
   /// Enter: opens what the line says; nothing when it says why not.
   void _go(String typed) {
     final r = _readTyped(typed, _people());
-    final people = r.matches;
-    final who = people.isEmpty ? null : people[_sel.clamp(0, people.length - 1)];
+    final at = _taken(r);
+    if (at < 0 && r.matches.isNotEmpty) return;
+    final who = at < 0 ? null : r.matches[at];
     final i = _intentFor(context.l10n, r, who);
     if (i == null || !i.enabled) return;
     unawaited(i.open!());
@@ -474,13 +489,14 @@ class _HomeFieldState extends ConsumerState<HomeField> with FeeRetry<HomeField>,
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
     final r = _last;
     final key = e.logicalKey;
-    if ((key == LogicalKeyboardKey.arrowDown || key == LogicalKeyboardKey.arrowUp) && r.kind == HomeKind.person && r.matches.length > 1) {
+    if ((key == LogicalKeyboardKey.arrowDown || key == LogicalKeyboardKey.arrowUp) && r.kind == HomeKind.person && (r.matches.length > 1 || _taken(r) < 0)) {
       final n = r.matches.length;
-      setState(() => _sel = (_sel + (key == LogicalKeyboardKey.arrowDown ? 1 : n - 1)) % n);
+      final at = _taken(r);
+      setState(() => _sel = r.matches[key == LogicalKeyboardKey.arrowDown ? (at + 1) % n : (at < 1 ? n : at) - 1].id);
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.tab && !HardwareKeyboard.instance.isShiftPressed && r.kind == HomeKind.person && r.nameStart >= 0 && r.matches.isNotEmpty) {
-      final who = r.matches[_sel.clamp(0, r.matches.length - 1)];
+    if (key == LogicalKeyboardKey.tab && !HardwareKeyboard.instance.isShiftPressed && r.kind == HomeKind.person && r.nameStart >= 0 && _taken(r) >= 0) {
+      final who = r.matches[_taken(r)];
       final typed = homeClean(_text.text);
       final name = who.contact?.name ?? who.name;
       final done = typed.replaceRange(r.nameStart, r.nameEnd, name);
@@ -516,9 +532,10 @@ class _HomeFieldState extends ConsumerState<HomeField> with FeeRetry<HomeField>,
     final people = _people();
     final r = _readTyped(_text.text, people);
     _last = r;
-    final sel = r.matches.isEmpty ? 0 : _sel.clamp(0, r.matches.length - 1);
-    final who = r.matches.isEmpty ? null : r.matches[sel];
-    final intent = _intentFor(l, r, who);
+    final sel = _taken(r);
+    final who = sel < 0 ? null : r.matches[sel];
+    final choose = sel < 0 && r.matches.isNotEmpty;
+    final intent = choose ? HomeIntent(line: l.deskConIdle, icon: EIcons.contacts, problem: l.deskConIdle) : _intentFor(l, r, who);
     // The page's one place to type: taller than a form's field, as the canvas draws it.
     final field = ConstrainedBox(
       constraints: BoxConstraints(minHeight: 58.u),
@@ -527,8 +544,9 @@ class _HomeFieldState extends ConsumerState<HomeField> with FeeRetry<HomeField>,
         controller: _text,
         focusNode: _focus,
         onChanged: _changed,
-        leading: EIcons.search,
-        hint: l.deskOvFieldHint,
+        // A pencil, not a magnifier: the field takes a whole sentence, it does not search.
+        leading: EIcons.pencil,
+        hint: l.deskOvFieldExample,
         semanticLabel: l.deskOvFieldHint,
         onSubmitted: _go,
         trailing: Row(

@@ -335,6 +335,24 @@
   "@sendFileWaitingReply": {
     "description": "Send, file route tracker, current step: waiting for the file the other person sends back."
   },
+  "sendRelayNotReached": "The recipient’s Epicbox server ({relay}) could not be reached. Cancel the payment in Activity to free the coins.",
+  "@sendRelayNotReached": {
+    "description": "Send, review: the recipient's relay was not reached (no answer, as against a refusal); the wallet keeps the payment with its coins on hold until it is cancelled. {relay} is the relay's host name, as in the address.",
+    "placeholders": {
+      "relay": {
+        "type": "String"
+      }
+    }
+  },
+  "sendRelayNotReachedLost": "The recipient’s Epicbox server ({relay}) could not be reached. Check Activity before sending again.",
+  "@sendRelayNotReachedLost": {
+    "description": "Send, review: the recipient's relay was not reached and the stored payment was not found. {relay} is the relay's host name.",
+    "placeholders": {
+      "relay": {
+        "type": "String"
+      }
+    }
+  },
   "sendRelayRefused": "The recipient’s Epicbox server ({relay}) refused it. Cancel it in Activity to free the coins.",
   "@sendRelayRefused": {
     "description": "Send, review: the send failed at the recipient's relay; the wallet keeps the payment with its coins on hold until it is cancelled, and cancels it by itself after {days} days. {relay} is the relay's host name, as in the address.",

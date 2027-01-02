@@ -86,6 +86,19 @@ void main() {
     expect(wallet.sends, 1);
   });
 
+  testWidgets('Touch ID or Windows Hello: its password sends, once', (tester) async {
+    await review(tester);
+    payByBiometric(tester, 'wrong');
+    await pumpSent(tester);
+    expect(wallet.sends, 0);
+    expect(tester.widget<EButton>(sendButton()).onPressed, isNull, reason: 'the field is empty');
+    payByBiometric(tester);
+    payByBiometric(tester);
+    await pumpSent(tester);
+    expect(wallet.checked, ['wrong', 'secret-pass']);
+    expect(wallet.sends, 1);
+  });
+
   testWidgets('Send on the review pressed twice in one frame sends once', (tester) async {
     await review(tester);
     await tester.enterText(password(), 'secret-pass');

@@ -376,11 +376,11 @@ String historyCsv(List<TxEntry> txs, BigInt? tip, {int target = confirmationsTar
   final rateCurrency = rates?.currency.toUpperCase() ?? '';
   for (final tx in txs) {
     final rate = tx.fiatRate;
-    final atTx = rates?.at(tx.timeUnix);
+    final atTx = rates?.at(tx.settledUnix);
     out
       ..write(
         [
-          csvField(isoUtc(tx.timeUnix), text: false),
+          csvField(isoUtc(tx.settledUnix), text: false),
           csvField(typeWord(tx.kind), text: false),
           csvField(statusWords(tx, tip, target: target), text: false),
           csvField(epicDecimal(netAmount(tx)), text: false),

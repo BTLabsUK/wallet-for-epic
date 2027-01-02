@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../data/desk_biometrics.dart' show deskBiometricProvider;
+import '../../../data/settings_registry.dart';
 import '../../../desk_l10n.dart';
 import '../../../widgets/kit.dart';
 import '../help_pairing.dart' show HelpAt;
@@ -68,13 +70,30 @@ class SettingsSearchCursor extends Notifier<int> {
 }
 
 
+/// Every row of this build.
+final settingsBuiltRowsProvider = Provider<List<SetEntry>>((ref) => settingsRegistry);
+
+/// The rows search looks through: those of the build that this computer has. Without Touch ID or
+/// Windows Hello set up, or without an open wallet, the Security page leaves that row out, and so
+/// does search. autoDispose: kept, it would hold the state of [deskBiometricProvider] for the whole
+/// run, and the Security and unlock screens would never ask the computer again.
+final settingsSearchRowsProvider = Provider.autoDispose<List<SetEntry>>((ref) {
+  final rows = ref.watch(settingsBuiltRowsProvider);
+  if (!rows.any((e) => e.id == SetId.biometrics)) return rows;
+  final id = ref.watch(deskProvider.select((d) => d.account == null ? null : d.account!.id ?? ''));
+  if (id != null && ref.watch(deskBiometricProvider(id)).value?.kind != null) return rows;
+  return [for (final e in rows) if (e.id != SetId.biometrics) e];
+});
+
 /// The sections with results while searching (navigation entries outside it are dimmed and
 /// read "No results"); null while not searching.
-final settingsSearchRoutesProvider = Provider<Set<DeskRoute>?>((ref) {
+final settingsSearchRoutesProvider = Provider.autoDispose<Set<DeskRoute>?>((ref) {
   final q = ref.watch(settingsQueryProvider);
+  // The column watches this on every Settings page: the rows are looked up only for a search.
+  if (q.trim().isEmpty) return null;
   // Recomputed when the language changes: the synonyms are the language's.
   ref.watch(deskProvider.select((s) => s.settings.language));
-  final r = searchSettings(q, l: deskStrings, view: ref.watch(setViewProvider));
+  final r = searchSettings(q, l: deskStrings, view: ref.watch(setViewProvider), registry: ref.watch(settingsSearchRowsProvider));
   return r.words.isEmpty ? null : r.routes;
 });
 
@@ -83,7 +102,7 @@ List<HelpTopic> _topics(WidgetRef ref) => helpTopicsShown(helpTopicsFor(deskMinC
 
 /// The search of the query, as the results show it.
 SetSearch _search(BuildContext context, WidgetRef ref) =>
-    searchSettings(ref.watch(settingsQueryProvider), l: context.l10n, view: ref.watch(setViewProvider), topics: _topics(ref));
+    searchSettings(ref.watch(settingsQueryProvider), l: context.l10n, view: ref.watch(setViewProvider), registry: ref.watch(settingsSearchRowsProvider), topics: _topics(ref));
 
 /// One result in walking order: a setting shown here, a Help topic, a hidden setting.
 sealed class _Item {}
@@ -187,7 +206,11 @@ class _SettingsSearchSlotState extends ConsumerState<SettingsSearchSlot> {
     _text.selection = TextSelection(baseOffset: 0, extentOffset: _text.text.length);
   }
 
+  /// Nothing to walk: a lookup from a key press would hold the rows until the field is built again.
+  bool get _empty => ref.read(settingsQueryProvider).trim().isEmpty;
+
   void _move(int by) {
+    if (_empty) return;
     final r = _search(context, ref);
     if (r.isEmpty) return;
     final cur = ref.read(settingsSearchCursorProvider.notifier);
@@ -195,6 +218,7 @@ class _SettingsSearchSlotState extends ConsumerState<SettingsSearchSlot> {
   }
 
   void _enter() {
+    if (_empty) return;
     final items = _walk(_search(context, ref));
     if (items.isEmpty) return;
     unawaited(_go(context, ref, items[ref.read(settingsSearchCursorProvider).clamp(0, items.length - 1)]));

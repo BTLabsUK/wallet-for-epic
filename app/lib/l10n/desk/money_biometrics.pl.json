@@ -1,0 +1,21 @@
+{
+  "deskBioTouchId": "Touch ID",
+  "deskBioWindowsHello": "Windows Hello",
+  "deskBioUse": "Odblokuj przez {name}",
+  "deskBioListening": "{name} lub hasło",
+  "deskBioHintTouch": "Odblokowuje ten portfel i potwierdza płatności. Hasło nadal działa.",
+  "deskBioHintHello": "Odblokowuje ten portfel i potwierdza płatności. Obejmuje kod PIN systemu Windows. Hasło nadal działa.",
+  "deskBioRowHint": "Odblokowuje ten portfel i potwierdza płatności.",
+  "deskBioOffer": "Odblokowywać przez {name}?",
+  "deskBioTurnOn": "Włącz {name}",
+  "deskBioChangedTouch": "Odciski palców na tym Macu się zmieniły, więc Touch ID jest wyłączone. Wpisz hasło.",
+  "deskBioChangedHello": "Windows Hello zostało zresetowane i jest wyłączone dla tego portfela. Wpisz hasło.",
+  "deskBioRefused": "Hasło zostało zmienione. Wpisz hasło.",
+  "deskBioNotRead": "{name} nie odpowiada. Wpisz hasło.",
+  "deskBioNotSetUp": "{name} nie zostało włączone. Jest też w Ustawienia › Bezpieczeństwo.",
+  "deskBioNotConfirmed": "Nie potwierdzono przez {name}",
+  "deskBioReasonUnlock": "odblokować portfel",
+  "deskBioReasonPay": "potwierdzić płatność",
+  "deskBioReasonTurnOn": "włączyć Touch ID",
+  "deskBioSynonyms": "biometria, touch id, windows hello, twarz, pin, odblokowanie"
+}

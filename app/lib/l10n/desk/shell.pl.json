@@ -46,6 +46,8 @@
   "deskShellSwitchWallet": "Zmień portfel",
   "deskTourOverviewTitle": "Start",
   "deskTourOverviewText": "Saldo, to, co jeszcze się potwierdza, i ostatnie płatności. Reszta jest na kartach u góry.",
+  "deskTourFieldTitle": "Płatność w jednej linii",
+  "deskTourFieldText": "Wpisz płatność w jednej linii, na przykład „5 do BT Labs za obiad”, albo wklej adres lub kod. Enter otwiera wypełnione okno Wyślij do sprawdzenia.",
   "deskTourSendTitle": "Wyślij",
   "deskTourSendText": "Zapłać na adres, z linku płatności lub kontaktowi albo utwórz plik płatności do podpisania przez kogoś.",
   "deskTourReceiveTitle": "Odbierz",

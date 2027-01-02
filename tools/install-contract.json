@@ -834,8 +834,8 @@
         "macos",
         "ios"
       ],
-      "value": "flutter_secure_storage, first_unlock_this_device, login keychain on macOS",
-      "note": "Not frozen until the first signed Apple release: the keychain entries follow the bundle id and Team ID."
+      "value": "iOS: flutter_secure_storage, first_unlock_this_device. macOS: login keychain, one entry, service uk.btlabs.btwallet.store, account = Team ID",
+      "note": "Not frozen until the first signed Apple release: the keychain entries follow the bundle id and Team ID. macOS 26.12.3 and older: one entry per value, service flutter_secure_storage_service, account = key; read, copied and kept up to date until the release that drops them."
     }
   ],
   "changes": [

@@ -824,7 +824,7 @@ class _OutputRow extends StatelessWidget {
   }
 
   String _txText(AppLocalizations l, Tx t) {
-    final date = shortDayMonth(l, t.created);
+    final date = shortDayMonth(l, t.settledAt);
     return t.incoming ? l.deskOutTxReceived(date) : l.deskOutTxSent(date);
   }
 

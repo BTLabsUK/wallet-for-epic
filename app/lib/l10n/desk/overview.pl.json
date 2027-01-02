@@ -56,6 +56,7 @@
   "deskOvInMotion": "W toku",
   "deskOvSendTo": "Wyślij do: {name}",
   "deskOvFieldHint": "Wpisz nazwę, kwotę, adres lub kod płatności",
+  "deskOvFieldExample": "Na przykład „5 do BT Labs za obiad” albo wklej adres lub kod płatności",
   "deskOvLast30": "Ostatnie 30 dni",
   "deskOvIn": "wpłynęło",
   "deskOvOut": "wypłynęło",

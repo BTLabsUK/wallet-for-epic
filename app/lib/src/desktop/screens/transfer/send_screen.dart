@@ -286,14 +286,14 @@ class SendScreen extends ConsumerWidget {
     if (ref.watch(deskEpic1OnProvider)) {
       final text = a is SendArgs ? a.code ?? a.recipient : null;
       if (text != null && epic1Shaped(text)) {
-        return Epic1SendPage(key: ValueKey(text), code: unwrapAddress(text.trim()), amount: a is SendArgs ? a.amount : null);
+        return Epic1SendPage(key: ValueKey(text), code: unwrapAddress(text.trim()), amount: a is SendArgs ? a.amount : null, message: a is SendArgs ? a.message : null);
       }
       final picked = a is Contact ? a : (a is SendArgs ? a.contact : null);
       // A contact is paid by its epic1 link first; a way picked instead (an address handed in,
       // a pairing) opens the classic form.
       if (picked != null && !(a is SendArgs && (a.pairingTo != null || a.recipient != null))) {
         if (contactEpic1Link(ref, picked) case final link?) {
-          return Epic1SendPage(key: ValueKey(link), code: link, amount: a is SendArgs ? a.amount : null, contact: picked);
+          return Epic1SendPage(key: ValueKey(link), code: link, amount: a is SendArgs ? a.amount : null, message: a is SendArgs ? a.message : null, contact: picked);
         }
       }
     }
@@ -3452,15 +3452,15 @@ class _ReviewDialogState extends State<_ReviewDialog> {
 
   // From the press on, a send is in progress: closing the app waits for it (close_guard.dart),
   // also while the password is checked.
-  Future<void> _go() async {
-    if (!_ready) return;
+  Future<void> _go([String? biometric]) async {
+    if (_busy || (!_ready && biometric == null)) return;
     final sending = ProviderScope.containerOf(context, listen: false).read(deskSendingProvider.notifier);
-    await sending.during(_send, failed: (done) => !done);
+    await sending.during(() => _send(biometric), failed: (done) => !done);
   }
 
   /// Whether the payment went as asked. A changed fee, a wrong password and a check that failed
   /// are not: this dialog or the page says what to do.
-  Future<bool> _send() async {
+  Future<bool> _send(String? biometric) async {
     setState(() => _busy = true);
     final recheck = widget.recheck;
     if (recheck != null && !_feeNamed) {
@@ -3485,7 +3485,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
     if (_asks) {
       bool ok;
       try {
-        ok = await widget.checkPassword!(_password.text);
+        ok = await widget.checkPassword!(biometric ?? _password.text);
       } on Object catch (e) {
         logWarn('desk', 'send password check ended with ${e.runtimeType}');
         ok = false;
@@ -3726,6 +3726,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                   controller: _password,
                   autofocus: true,
                   invalid: _wrong != null,
+                  biometricPay: _go,
                   onChanged: (_) => setState(() => _wrong = null),
                 ),
               ),

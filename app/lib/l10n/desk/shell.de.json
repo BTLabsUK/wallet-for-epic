@@ -46,6 +46,8 @@
   "deskShellSwitchWallet": "Wallet wechseln",
   "deskTourOverviewTitle": "Start",
   "deskTourOverviewText": "Das Guthaben, was noch bestätigt wird, und die letzten Zahlungen. Alles Übrige finden Sie in den Tabs oben.",
+  "deskTourFieldTitle": "Die Zahlungszeile",
+  "deskTourFieldText": "Geben Sie eine Zahlung in einer Zeile ein, etwa „5 an Anna für Mittagessen“, oder fügen Sie eine Adresse oder einen Code ein. Enter öffnet Senden, ausgefüllt zum Prüfen.",
   "deskTourSendTitle": "Senden",
   "deskTourSendText": "An eine Adresse, einen Zahlungslink oder einen Kontakt zahlen oder eine Zahlungsdatei erstellen, die jemand signiert.",
   "deskTourReceiveTitle": "Empfangen",

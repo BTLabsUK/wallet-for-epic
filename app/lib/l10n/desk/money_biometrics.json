@@ -1,0 +1,113 @@
+{
+  "deskBioTouchId": "Touch ID",
+  "@deskBioTouchId": {
+    "description": "Apple's name; never translated."
+  },
+  "deskBioWindowsHello": "Windows Hello",
+  "@deskBioWindowsHello": {
+    "description": "Microsoft's name; never translated."
+  },
+  "deskBioUse": "Unlock with {name}",
+  "@deskBioUse": {
+    "description": "Unlock button, settings row and the button beside a payment's password. name is Touch ID or Windows Hello, never translated.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskBioListening": "{name} or password",
+  "@deskBioListening": {
+    "description": "Lock screen, beside the Touch ID sign while it waits for a finger: either opens the wallet.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskBioHintTouch": "Unlocks this wallet and confirms payments. The password still works.",
+  "@deskBioHintTouch": {
+    "description": "One line on what Touch ID does here."
+  },
+  "deskBioHintHello": "Unlocks this wallet and confirms payments. Includes the Windows PIN. The password still works.",
+  "@deskBioHintHello": {
+    "description": "One line on what Windows Hello does here; it always takes the Windows PIN as well."
+  },
+  "deskBioRowHint": "Unlocks this wallet and confirms payments.",
+  "@deskBioRowHint": {
+    "description": "Settings search: the line under the Touch ID or Windows Hello row."
+  },
+  "deskBioOffer": "Unlock with {name}?",
+  "@deskBioOffer": {
+    "description": "Title of the optional last step after a wallet was created. name is Touch ID or Windows Hello.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskBioTurnOn": "Turn on {name}",
+  "@deskBioTurnOn": {
+    "description": "Button and dialog title. name is Touch ID or Windows Hello.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskBioChangedTouch": "The fingerprints on this Mac changed, so Touch ID is off. Enter the password.",
+  "@deskBioChangedTouch": {
+    "description": "Under the password on Unlock, and as a notice: other fingerprints are enrolled than when Touch ID was turned on."
+  },
+  "deskBioChangedHello": "Windows Hello was reset, so it is off for this wallet. Enter the password.",
+  "@deskBioChangedHello": {
+    "description": "The same for Windows Hello: a reset Windows PIN removed the key."
+  },
+  "deskBioRefused": "The password changed. Enter the password.",
+  "@deskBioRefused": {
+    "description": "Under the password on Unlock: the password behind Touch ID or Windows Hello is no longer right; it is off now."
+  },
+  "deskBioNotRead": "{name} did not answer. Enter the password.",
+  "@deskBioNotRead": {
+    "description": "The system's check failed for another reason than a cancel.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskBioNotSetUp": "{name} was not turned on. It is also in Settings › Security.",
+  "@deskBioNotSetUp": {
+    "description": "After a cancelled or failed check in the step after creating a wallet. Settings › Security is the page.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskBioNotConfirmed": "Not confirmed with {name}",
+  "@deskBioNotConfirmed": {
+    "description": "Under the password in Settings: the system's check was cancelled.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskBioReasonUnlock": "unlock the wallet",
+  "@deskBioReasonUnlock": {
+    "description": "macOS puts it after “BT Wallet is trying to”: no capital, no full stop."
+  },
+  "deskBioReasonPay": "confirm a payment",
+  "@deskBioReasonPay": {
+    "description": "macOS puts it after “BT Wallet is trying to”: no capital, no full stop."
+  },
+  "deskBioReasonTurnOn": "turn on Touch ID",
+  "@deskBioReasonTurnOn": {
+    "description": "macOS puts it after “BT Wallet is trying to”: no capital, no full stop."
+  },
+  "deskBioSynonyms": "biometrics, touch id, windows hello, face, pin, unlock",
+  "@deskBioSynonyms": {
+    "description": "Settings search: other words that find the Touch ID or Windows Hello row, comma-separated, lower case. Not shown."
+  }
+}

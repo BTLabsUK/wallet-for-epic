@@ -115,7 +115,7 @@ int unbackedPayments(
   HistoryExportSnapshot? snapshot,
 }) {
   bool changed(TxEntry t) {
-    if (exportedAt == null || t.timeUnix > exportedAt) return true;
+    if (exportedAt == null || t.settledUnix > exportedAt) return true;
     if (snapshot == null) return false;
     final settled =
         snapshot.pendingKeys.contains(t.key) &&
@@ -145,7 +145,7 @@ int? paymentsNotInBackup(
   if (n < historyReminderMinPayments) return null;
   final nowSeconds = now.millisecondsSinceEpoch ~/ 1000;
   final quietFrom = nowSeconds - historyReminderQuiet.inSeconds;
-  if (txs.any((t) => t.source == TxSource.wallet && t.timeUnix > quietFrom)) {
+  if (txs.any((t) => t.source == TxSource.wallet && t.settledUnix > quietFrom)) {
     return null;
   }
   final marks = [exportedAt, dismissedAt, firstSeenAt].nonNulls;

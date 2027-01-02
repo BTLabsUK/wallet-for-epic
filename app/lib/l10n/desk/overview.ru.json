@@ -56,6 +56,7 @@
   "deskOvInMotion": "В процессе",
   "deskOvSendTo": "Отправить: {name}",
   "deskOvFieldHint": "Введите имя, сумму, адрес или код платежа",
+  "deskOvFieldExample": "Например, «5 для BT Labs за обед», или вставьте адрес либо код платежа",
   "deskOvLast30": "Последние 30 дней",
   "deskOvIn": "поступило",
   "deskOvOut": "ушло",

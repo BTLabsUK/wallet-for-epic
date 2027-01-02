@@ -669,8 +669,8 @@ class _ExportCsvDialogState extends ConsumerState<ExportCsvDialog> {
   int _count(List<Tx> txs, ({DateTime? from, DateTime? to}) days) {
     final from = days.from, to = days.to;
     return txs.where((t) {
-      if (from != null && t.created.isBefore(from)) return false;
-      if (to != null && !t.created.isBefore(DateTime(to.year, to.month, to.day + 1))) return false;
+      if (from != null && t.settledAt.isBefore(from)) return false;
+      if (to != null && !t.settledAt.isBefore(DateTime(to.year, to.month, to.day + 1))) return false;
       return true;
     }).length;
   }

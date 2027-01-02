@@ -18,5 +18,13 @@
   "deskKeyringUnlockNow": "Unlock now",
   "@deskKeyringUnlockNow": {
     "description": "Desktop, Linux, locked keyring: go on, and the system asks for the keyring's password."
+  },
+  "deskMacKeychainTitle": "Saved data from an earlier version",
+  "@deskMacKeychainTitle": {
+    "description": "Desktop, macOS, first screen after an update: keychain entries made by an earlier version need the system's own dialog."
+  },
+  "deskMacKeychainText": "macOS now asks for the Mac’s login password, once for each saved item. Choose Always Allow.",
+  "@deskMacKeychainText": {
+    "description": "Desktop, macOS: what happens after Continue. 'Always Allow' is the button of the macOS keychain dialog, in macOS's own wording."
   }
 }

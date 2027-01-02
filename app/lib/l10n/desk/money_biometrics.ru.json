@@ -1,0 +1,21 @@
+{
+  "deskBioTouchId": "Touch ID",
+  "deskBioWindowsHello": "Windows Hello",
+  "deskBioUse": "Разблокировать через {name}",
+  "deskBioListening": "{name} или пароль",
+  "deskBioHintTouch": "Разблокирует этот кошелёк и подтверждает платежи. Пароль продолжает работать.",
+  "deskBioHintHello": "Разблокирует этот кошелёк и подтверждает платежи. Включает PIN-код Windows. Пароль продолжает работать.",
+  "deskBioRowHint": "Разблокирует этот кошелёк и подтверждает платежи.",
+  "deskBioOffer": "Разблокировать через {name}?",
+  "deskBioTurnOn": "Включить {name}",
+  "deskBioChangedTouch": "Отпечатки на этом Mac изменились, поэтому Touch ID выключен. Введите пароль.",
+  "deskBioChangedHello": "Windows Hello был сброшен и выключен для этого кошелька. Введите пароль.",
+  "deskBioRefused": "Пароль изменён. Введите пароль.",
+  "deskBioNotRead": "{name} не отвечает. Введите пароль.",
+  "deskBioNotSetUp": "{name} не включён. Это также есть в разделе «Настройки › Безопасность».",
+  "deskBioNotConfirmed": "Не подтверждено через {name}",
+  "deskBioReasonUnlock": "разблокировать кошелёк",
+  "deskBioReasonPay": "подтвердить платёж",
+  "deskBioReasonTurnOn": "включить Touch ID",
+  "deskBioSynonyms": "биометрия, touch id, windows hello, лицо, pin, пин-код, разблокировка"
+}

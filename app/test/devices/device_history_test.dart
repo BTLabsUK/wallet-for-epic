@@ -82,6 +82,12 @@ void main() {
     expect(row.counterparty, 'esBob@epicbox.epiccash.com');
   });
 
+  test('a linked device\'s send keeps its place once the chain confirms it', () {
+    final before = mergeDeviceHistory(const [], _book([_hold('s1', [1])])).single;
+    final after = mergeDeviceHistory([_otherWallet('k:abc', [1], 1790000500)], _book([_hold('s1', [1], state: HoldState.spent)])).single;
+    expect((before.timeUnix, after.timeUnix), (1790000100, 1790000100));
+  });
+
   test('a coin a cancelled payment freed and the next payment spent: the chain row is the next one\'s', () {
     final chain = _otherWallet('k:abc', [1], 1790000500);
     final cancelled = HeldPayment(

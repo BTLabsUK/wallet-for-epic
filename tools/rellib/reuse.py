@@ -4,7 +4,7 @@
 A step with `reuse = [paths]` in release/pipeline.toml has a key: the git object id of each path
 at the release commit (a tree for a folder, a blob for a file; "!path" leaves a part of a listed
 folder out), the step's id, its environment (and the contents of any file that environment
-names), its output names and the version. The toolchain is part of the key through the pins the
+names; not WFE_BUILD_ID), its output names and the version. The toolchain is part of the key through the pins the
 tree holds (scripts/linux/flutter.version, scripts/linux/Dockerfile, the Gradle files), and G1
 checks the installed Flutter against that pin.
 
@@ -23,6 +23,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 
 # What `tools/version.sh set` writes: a line in one of these files that fully matches is the version.
@@ -68,7 +69,10 @@ def key(repo, commit, version, step, paths):
     """-> (key, parts): what the step's result depends on, at commit."""
     excludes = [p[1:].rstrip("/") for p in paths if p.startswith("!")]
     trees = {p: path_id(repo, commit, p, excludes) for p in paths if not p.startswith("!")}
-    env = {k: str(v) for k, v in sorted((step.env or {}).items())}
+    # WFE_BUILD_ID (the About line) names the commit and nothing else: left out, so a commit that
+    # changes none of the step's paths reuses the file built before it. That file keeps the id of
+    # the commit it was built from, and provenance.json names that commit (built_commit).
+    env = {k: str(v) for k, v in sorted((step.env or {}).items()) if k != "WFE_BUILD_ID"}
     parts = {
         "step": step.id, "version": version, "trees": trees, "excludes": sorted(excludes), "env": env,
         "env_files": {k: _file_hash(v) for k, v in env.items() if _file_hash(v)},
@@ -199,5 +203,14 @@ def reuse_into(engine, step, src):
         sub = "extra" if o.get("extra") else "files"
         place(os.path.join(src["run_dir"], sub, name),
               os.path.join(engine.run.extra if o.get("extra") else engine.run.files, name))
+    # Who built them on a GitHub runner goes along, so a reuse of this reuse still names it.
+    by = os.path.join(src["run_dir"], "steps", step.id, "out", "built_by.json")
+    if os.path.isfile(by):
+        os.makedirs(os.path.join(engine.run.step_dir(step.id), "out"), exist_ok=True)
+        place(by, os.path.join(engine.run.step_dir(step.id), "out", "built_by.json"))
+        bundles = os.path.join(os.path.dirname(by), "attestations")  # built_by.json names them
+        if os.path.isdir(bundles):
+            shutil.copytree(bundles, os.path.join(engine.run.step_dir(step.id), "out", "attestations"),
+                            dirs_exist_ok=True)
     total = sum(o.get("bytes") or 0 for o in outs.values() if not o.get("extra"))
     return {"outputs": outs, "bytes": total or None}

@@ -11,6 +11,14 @@ Future<void> enterReviewPassword(WidgetTester tester, [String password = 'secret
   await tester.pump();
 }
 
+/// What the Touch ID or Windows Hello button does once the check gave [password]; the field of the
+/// payment dialog on top stays empty.
+void payByBiometric(WidgetTester tester, [String password = 'secret-pass']) {
+  final field = tester.widget<EPasswordInput>(find.byType(EPasswordInput).last);
+  field.biometricPay!(password);
+  expect(field.controller!.text, isEmpty);
+}
+
 /// Pumps a second of frames after the review's Send was pressed. Bounded: the Payment sent modal
 /// that follows a send shows a spinner, which never settles.
 Future<void> pumpSent(WidgetTester tester) async {

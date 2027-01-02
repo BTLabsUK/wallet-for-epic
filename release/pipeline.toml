@@ -252,7 +252,7 @@ extras = ["emulator/bt-wallet-{version}{notor}-android-x86_64.apk"]
 timeout = "120m"
 # The app without its tests and side tools, the build script and the tools it calls, the pins.
 reuse = ["app", "!app/test", "!app/integration_test", "!app/tool", "app/tool/build_android_release.sh",
-         "scripts/linux/flutter.version", "tools/env.sh", "tools/version.sh", "tools/lepic.sh", "tools/lepic.rev",
+         "app/tool/verify_android_release.sh", ".github/workflows/build.yml", ".github/actions", "tools/build-inputs.json", "scripts/linux/flutter.version", "tools/env.sh", "tools/version.sh", "tools/lepic.sh", "tools/lepic.rev",
          "tools/lepic-flutter.rev", "tools/build-tor-android.sh", "tools/tor-src.json", "tools/fetch-tor.sh",
          "tools/tor-bundle.json", "tools/dist-check.sh"]
 
@@ -306,7 +306,7 @@ outputs = ["bt-wallet-{version}{notor}-linux-x86_64.AppImage"]
 timeout = "120m"
 # The app without its tests and side tools, the container build (scripts/), the tools it calls.
 reuse = ["app", "!app/test", "!app/integration_test", "!app/tool", "scripts", "tools/env.sh", "tools/version.sh",
-         "tools/lepic.rev", "tools/lepic-flutter.rev", "tools/fetch-tor.sh", "tools/tor-bundle.json"]
+         "tools/build-inputs.json", "tools/fetch-build-inputs.sh", ".github/workflows/build.yml", ".github/actions", "tools/lepic.rev", "tools/lepic-flutter.rev", "tools/fetch-tor.sh", "tools/tor-bundle.json"]
 
 [step.build-windows]
 title = "Windows installer ({variant})"
@@ -330,8 +330,10 @@ timeout = "150m"
 # The app without its tests and side tools, the two build scripts, the tools and pins they read
 # (the Windows toolchain lives on that machine), as for the other builds.
 reuse = ["app", "!app/test", "!app/integration_test", "!app/tool", "app/tool/build_windows_release.ps1",
-         "app/tool/build_windows_release_remote.sh", "tools/lepic.rev", "tools/lepic-flutter.rev",
-         "tools/fetch-tor.sh", "tools/tor-bundle.json"]
+         "app/tool/build_windows_release_remote.sh", "app/tool/verify_windows_release.sh", "app/tool/windows_build_cache.ps1", ".github/workflows/build.yml",
+         ".github/actions", "scripts/linux/flutter.version",
+         "tools/env.sh", "tools/version.sh", "tools/build-inputs.json", "tools/fetch-build-inputs.sh",
+         "tools/lepic.rev", "tools/lepic-flutter.rev", "tools/fetch-tor.sh", "tools/tor-bundle.json"]
 
 # Apple (tools/apple-release.md): the Mac builds, signs with Developer ID, notarises and staples
 # (Xcode's automatic signing). Hand-off steps write a job for the Mac and wait for its results,

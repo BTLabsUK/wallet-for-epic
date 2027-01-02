@@ -218,6 +218,14 @@
   "@deskTourOverviewText": {
     "description": "Text of the tour card for this page (first-unlock tour); one or two short sentences."
   },
+  "deskTourFieldTitle": "The payment line",
+  "@deskTourFieldTitle": {
+    "description": "Title of the tour card for the field on Home where a payment is typed in one line. Short."
+  },
+  "deskTourFieldText": "Type a payment in one line, like “5 to Anna for lunch”, or paste an address or a code. Enter opens Send, filled in to check.",
+  "@deskTourFieldText": {
+    "description": "Text of the tour card for the field on Home; the example is the same as deskOvFieldExample's. Two short sentences."
+  },
   "deskTourSendTitle": "Send",
   "@deskTourSendTitle": {
     "description": "Title of the tour card for this page (first-unlock tour). Short."

@@ -8,6 +8,12 @@
   "deskHomeRequestAmount": "ขอ {amount}",
   "deskHomeOver": "มากกว่ายอดที่ใช้ได้ ({spendable})",
   "deskHomeFee": "ค่าธรรมเนียม {fee} · ยอดคงเหลือหลังส่ง {after}",
+  "deskHomeWordsSend": "ส่ง, จ่าย, โอน",
+  "deskHomeWordsRequest": "ขอ, เรียกเก็บ",
+  "deskHomeWordsTo": "ให้, ถึง",
+  "deskHomeWordsFrom": "จาก",
+  "deskHomeWordsMessage": "สำหรับ",
+  "deskHomeWordsMax": "ทั้งหมด, สูงสุด",
   "deskOvAvailableIn": "{amount} ใช้ได้ในอีกประมาณ {minutes} นาที",
   "deskOvWaitingAnswer": "{amount} รอคำตอบ",
   "deskOvWaitingBlock": "{amount} รอบล็อก"

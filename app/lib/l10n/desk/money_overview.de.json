@@ -8,6 +8,12 @@
   "deskHomeRequestAmount": "{amount} anfordern",
   "deskHomeOver": "Mehr als verfügbar ({spendable})",
   "deskHomeFee": "Gebühr {fee} · Guthaben danach {after}",
+  "deskHomeWordsSend": "sende, senden, schicke, schicken, zahle, zahlen, bezahle, bezahlen, überweise, überweisen, ueberweise, ueberweisen",
+  "deskHomeWordsRequest": "fordere, anfordern",
+  "deskHomeWordsTo": "an",
+  "deskHomeWordsFrom": "von",
+  "deskHomeWordsMessage": "für, fuer",
+  "deskHomeWordsMax": "alles, maximal",
   "deskOvAvailableIn": "{amount} in ca. {minutes} Min. verfügbar",
   "deskOvWaitingAnswer": "{amount} warten auf eine Antwort",
   "deskOvWaitingBlock": "{amount} warten auf einen Block"

@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n.dart' show autoLockLabel;
 import '../../../settings.dart' show autoLockChoices;
 import '../../desk_l10n.dart';
+import '../../../secret_store.dart' show BiometricCancelled;
+import '../../data/desk_biometrics.dart';
 import '../../data/desk_errors.dart' show deskErrorText;
+import '../../widgets/biometric_button.dart' show biometricHint;
 import '../../widgets/kit.dart';
 import '../onboarding/unlock_screen.dart' show rememberWho;
 import '../signin/sites_dialog.dart' show showDeskSignInSites;
@@ -99,6 +102,7 @@ class _SettingsSecurityScreenState extends ConsumerState<SettingsSecurityScreen>
                 hint: l.deskSetAcctPasswordHint,
                 control: ERowControl(child: EButton(label: l.deskSetAcctChangePassword, size: EBtnSize.sm, icon: EIcons.lock, onPressed: () => showChangePasswordDialog(context))),
               ),
+              if (!deskNoLock && ref.watch(deskProvider.select((d) => d.account != null))) const _BiometricRow(),
               if (_remembered)
                 ESetRow(
                   anchor: SetId.remembered,
@@ -184,7 +188,7 @@ class _PayPasswordRow extends ConsumerWidget {
     final l = context.l10n;
     final asks = ref.watch(deskProvider.select((d) => d.settings.askPayPassword));
     Future<void> changed(bool ask) async {
-      if (!ask && await showEDialog<bool>(context, builder: (_) => const _PayOffDialog()) != true) return;
+      if (!ask && await showEDialog<bool>(context, builder: (_) => const _PasswordDialog.payOff()) != true) return;
       final n = ref.read(deskProvider.notifier);
       await n.saveSettings(ref.read(deskProvider).settings.copyWith(askPayPassword: ask));
     }
@@ -198,16 +202,52 @@ class _PayPasswordRow extends ConsumerWidget {
   }
 }
 
-/// The warning before payments stop asking: anyone at the unlocked computer can send. The
-/// password is asked once here; true when it was right and the user chose Turn off.
-class _PayOffDialog extends ConsumerStatefulWidget {
-  const _PayOffDialog();
+/// Touch ID or Windows Hello for this wallet (`desk_biometrics.dart`): off by default. Turning it
+/// on asks the password and the system's check once; turning it off asks nothing. Hidden where
+/// the computer has none set up.
+class _BiometricRow extends ConsumerWidget {
+  const _BiometricRow();
 
   @override
-  ConsumerState<_PayOffDialog> createState() => _PayOffDialogState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = context.l10n;
+    final id = ref.watch(deskProvider.select((d) => d.account?.id ?? ''));
+    final state = ref.watch(deskBiometricProvider(id)).value;
+    final kind = state?.kind;
+    if (kind == null) return const SizedBox.shrink();
+    Future<void> changed(bool on) async {
+      if (on) {
+        await showEDialog<bool>(context, builder: (_) => _PasswordDialog.biometric(id: id, kind: kind));
+      } else {
+        await ref.read(deskBiometricsProvider).forget(id);
+      }
+      ref.invalidate(deskBiometricProvider(id));
+    }
+
+    return ESetRow(
+      anchor: SetId.biometrics,
+      title: l.deskBioUse(kind.label(l)),
+      hint: biometricHint(l, kind),
+      control: ERowControl(child: ESwitch(value: state!.on, semanticLabel: l.deskBioUse(kind.label(l)), onChanged: changed)),
+    );
+  }
 }
 
-class _PayOffDialogState extends ConsumerState<_PayOffDialog> {
+/// Asks the wallet's password once; true when it was right and the change is made. Without
+/// [kind], the warning before payments stop asking: anyone at the unlocked computer can send.
+/// With it, Touch ID or Windows Hello is turned on for the wallet [id].
+class _PasswordDialog extends ConsumerStatefulWidget {
+  const _PasswordDialog.payOff() : id = '', kind = null;
+  const _PasswordDialog.biometric({required this.id, required DeskBiometricKind this.kind});
+
+  final String id;
+  final DeskBiometricKind? kind;
+
+  @override
+  ConsumerState<_PasswordDialog> createState() => _PasswordDialogState();
+}
+
+class _PasswordDialogState extends ConsumerState<_PasswordDialog> {
   final _password = TextEditingController();
   bool _busy = false;
   String? _error;
@@ -232,6 +272,16 @@ class _PayOffDialogState extends ConsumerState<_PayOffDialog> {
     bool ok;
     try {
       ok = await ref.read(deskApiProvider).checkPassword(_password.text);
+      if (ok && widget.kind != null) {
+        await ref.read(deskBiometricsProvider).turnOn(widget.id, _password.text, reason: l.deskBioReasonTurnOn);
+      }
+    } on BiometricCancelled {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = l.deskBioNotConfirmed(widget.kind!.label(l));
+      });
+      return;
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {
@@ -254,13 +304,14 @@ class _PayOffDialogState extends ConsumerState<_PayOffDialog> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final kind = widget.kind;
     return PopScope(
       canPop: !_busy,
       child: EDialog(
-        title: l.deskSetAcctPayOffTitle,
-        description: l.deskSetAcctPayOffBody,
-        icon: EIcons.alert,
-        tone: ETone.warn,
+        title: kind == null ? l.deskSetAcctPayOffTitle : l.deskBioTurnOn(kind.label(l)),
+        description: kind == null ? l.deskSetAcctPayOffBody : biometricHint(l, kind),
+        icon: kind == null ? EIcons.alert : EIcons.biometric,
+        tone: kind == null ? ETone.warn : ETone.gold,
         dismissible: !_busy,
         body: EForm(
           onSubmit: _busy ? null : _confirm,
@@ -280,8 +331,11 @@ class _PayOffDialogState extends ConsumerState<_PayOffDialog> {
           ),
         ),
         actions: [
-          EButton(label: l.deskSetAcctPayOffKeep, tabStop: false, onPressed: _busy ? null : () => Navigator.of(context).pop(false)),
-          EButton(kind: EBtnKind.danger, label: l.deskSetAcctPayOffConfirm, busy: _busy, onPressed: _confirm),
+          EButton(label: kind == null ? l.deskSetAcctPayOffKeep : l.commonCancel, tabStop: false, onPressed: _busy ? null : () => Navigator.of(context).pop(false)),
+          if (kind == null)
+            EButton(kind: EBtnKind.danger, label: l.deskSetAcctPayOffConfirm, busy: _busy, onPressed: _confirm)
+          else
+            EButton.primary(label: l.deskBioTurnOn(kind.label(l)), busy: _busy, onPressed: _confirm),
         ],
       ),
     );

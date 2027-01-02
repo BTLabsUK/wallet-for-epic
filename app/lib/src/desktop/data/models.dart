@@ -595,9 +595,12 @@ class Tx {
   final String? pairingId;
   final DateTime? confirmedAt;
 
-  /// When this wallet made or took in the slate; [created] becomes the block's time once it
-  /// confirms. Null: [created].
+  /// When this wallet made or took in the slate; [created] is the block's time for a row only the
+  /// chain told of (LNX2-3). Null: [created].
   final DateTime? startedAt;
+
+  /// When the money moved ([TxEntry.settledUnix]).
+  DateTime get settledAt => fromBackup ? created : confirmedAt ?? created;
 
   /// Why the state is what it is, when that is not obvious: where an imported transaction came
   /// from, or what the blockchain says against the older wallet.

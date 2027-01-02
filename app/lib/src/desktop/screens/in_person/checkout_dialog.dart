@@ -166,18 +166,18 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog>
   String? _host() =>
       checkoutAnswerHost(widget.info, torOnly: deskNetMode(ref.read(deskProvider)) == NetworkMode.torOnly);
 
-  Future<void> _approve(CheckoutOpen open) async {
+  Future<void> _approve(CheckoutOpen open, [String? biometric]) async {
     // One payment for the request, also when the button is pressed twice in one frame.
     if (_approving || _stored || _answer != null || payFee == null) return;
     _approving = true;
     try {
-      await _pay(open);
+      await _pay(open, biometric);
     } finally {
       _approving = false;
     }
   }
 
-  Future<void> _pay(CheckoutOpen open) async {
+  Future<void> _pay(CheckoutOpen open, String? biometric) async {
     final l = context.l10n;
     final domain = open.domain;
     if (open.keyChanged && domain != null && !_keyConfirmed) {
@@ -197,7 +197,7 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog>
       _passwordError = null;
     });
     try {
-      final refused = await deskInPersonPasswordError(ref, l, _password.text);
+      final refused = await deskInPersonPasswordError(ref, l, biometric ?? _password.text);
       if (refused != null) {
         if (!outcome.pageTells(mounted)) outcome.failed((_) => refused, inActivity: false);
         if (mounted) setState(() => _passwordError = refused);
@@ -395,6 +395,7 @@ class _DeskCheckoutDialogState extends ConsumerState<DeskCheckoutDialog>
                 semanticLabel: l.deskInvPayerPassword,
                 onChanged: (_) => setState(() => _passwordError = null),
                 onSubmitted: (_) => _busy ? null : _approve(open),
+                biometricPay: (password) => _busy ? null : _approve(open, password),
               ),
             ),
       actions: [
