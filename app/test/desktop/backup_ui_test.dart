@@ -115,6 +115,7 @@ void main() {
   test('CSV ranges: local days, inclusive; a custom day that is not a date gives none', () {
     final now = DateTime(2026, 10, 22);
     expect(csvDays(CsvRange.all, now: now), (from: null, to: null));
+    expect(csvDays(CsvRange.thisYear, now: now), (from: DateTime(2026), to: DateTime(2026, 12, 31)));
     expect(csvDays(CsvRange.lastYear, now: now), (from: DateTime(2025), to: DateTime(2025, 12, 31)));
     expect(csvDays(CsvRange.custom, now: now, from: '2026-01-01', to: '2026-02-30'), isNull);
     expect(csvDays(CsvRange.custom, now: now, from: '2026-01-01', to: '2026-01-31'), (from: DateTime(2026), to: DateTime(2026, 1, 31)));

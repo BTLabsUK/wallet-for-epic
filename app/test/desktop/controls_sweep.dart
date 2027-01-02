@@ -62,7 +62,10 @@ final Map<RegExp, String> _allowed = {
   RegExp(r'^settingsReceiving\|Direct · (File Transfer|QR Payment)$'):
       'The one method left on cannot be turned off: pressed, it says so in a toast (transactions_settings tests check it).',
   RegExp('^21d-dlg-reuse-chain\\|Epic GUI[ \u00a0]· '): 'The mock lists a folder another program holds: its card is dimmed and says so, and cannot be picked.',
-  RegExp(r'^25j-dlg-export-csv\|This year$'): 'Every mock payment is from this year, so the count stays; Last year changes it.',
+  // The mock payments are all from 2026: the one year range that holds them counts the same as
+  // All, so nothing changes. From 2028 both ranges are empty and both must change the count.
+  if (DateTime.now().year == 2026) RegExp(r'^25j-dlg-export-csv\|This year$'): 'Counts the same payments as All; backup_ui_test checks its days.',
+  if (DateTime.now().year == 2027) RegExp(r'^25j-dlg-export-csv\|Last year$'): 'Counts the same payments as All; backup_ui_test checks its days.',
   RegExp(r'^activity\|\d{1,2}:\d{2}$'):
       'A payment row, named by its time (the first column): on a shot with its details open it is the selected row, and pressing it again shows the same.',
   RegExp(r'^settingsNode\|Try now$'):

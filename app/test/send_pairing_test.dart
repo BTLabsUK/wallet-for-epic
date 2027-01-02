@@ -273,7 +273,7 @@ void main() {
         await _toReview(tester);
         await _tap(tester, find.widgetWithText(FilledButton, 'Send 1.5\u00a0EPIC'));
         expect(find.widgetWithText(FilledButton, 'Send 1.5\u00a0EPIC'), findsNothing);
-        expect(find.textContaining(kind == WalletErrorKind.io ? 'The payment waits in Activity' : 'Cancel it in Activity'), findsOneWidget);
+        expect(find.textContaining(kind == WalletErrorKind.io ? 'The payment waits in Activity' : 'Cancel the payment in Activity'), findsOneWidget);
         await _tap(tester, find.text(_l.sendCancelAndFile));
         expect(h.session.cancelledTxIds, [101]);
       });
